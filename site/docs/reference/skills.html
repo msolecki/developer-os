@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@bad3d593d21c">
+<meta name="dos-source" content="docs/reference/skills.md@2c7a1a5b3ad4">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -137,7 +137,9 @@ state file (<code>git check-ignore -q docs/plans/.devos-state.md</code>) and <co
 <code>docs/index.md</code>, <code>docs/CURRENT-STATE.md</code>, <code>docs/pitfalls.md</code>, decision records, runbooks. It
 proposes only pieces that would carry real content now.</li>
 <li><strong>Drift:</strong> commands in <code>AGENTS.md</code>/<code>CLAUDE.md</code>/README that are not in the manifest or <code>Makefile</code>;
-paths and <code>path:line</code> references that no longer exist (<code>git ls-files</code>, <code>rg</code>); stack versions
+paths and <code>path:line</code> references that no longer exist (<code>git ls-files</code>, <code>rg</code>), also in project
+agents, skills and <code>*.md.disabled</code> agents (a disabled agent is proposed for deletion); history,
+dates and hashes in files loaded every session; full model ids where an alias would do; stack versions
 that differ from the lockfile; a <code>CURRENT-STATE.md</code> commit that is not an ancestor of HEAD or is
 more than 50 commits behind; stale <code>last-verified</code> dates and <code>_Context.md</code> "State as of";
 decision records that contradict each other or the code; <code>DESIGN.md</code> older than the styling

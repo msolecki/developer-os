@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-11-17
+last-verified: 2026-11-29
 ---
 
 # Skills reference
@@ -100,7 +100,9 @@ standard.
   `docs/index.md`, `docs/CURRENT-STATE.md`, `docs/pitfalls.md`, decision records, runbooks. It
   proposes only pieces that would carry real content now.
 - **Drift:** commands in `AGENTS.md`/`CLAUDE.md`/README that are not in the manifest or `Makefile`;
-  paths and `path:line` references that no longer exist (`git ls-files`, `rg`); stack versions
+  paths and `path:line` references that no longer exist (`git ls-files`, `rg`), also in project
+  agents, skills and `*.md.disabled` agents (a disabled agent is proposed for deletion); history,
+  dates and hashes in files loaded every session; full model ids where an alias would do; stack versions
   that differ from the lockfile; a `CURRENT-STATE.md` commit that is not an ancestor of HEAD or is
   more than 50 commits behind; stale `last-verified` dates and `_Context.md` "State as of";
   decision records that contradict each other or the code; `DESIGN.md` older than the styling
