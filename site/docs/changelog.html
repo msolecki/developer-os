@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@715cfe48971f">
+<meta name="dos-source" content="CHANGELOG.md@5ae180f969ad">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -47,6 +47,13 @@
     <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/development/CHANGELOG.md">CHANGELOG.md</a></span></p>
     <p>This project follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>.</p>
     <h2 id="unreleased">[Unreleased]</h2>
+    <h3 id="unreleased-changed">Changed</h3>
+<ul>
+<li>code-review: a review the user asked for directly that leaves any finding open now ends with one question:
+A) fix the P0 and P1 findings, or the P2 ones when there is no P0 or P1 (recommended) B) fix every finding
+C) stop here. A or B hands that set to fix-pr. Before, only a <code>REQUEST_CHANGES</code> verdict named fix-pr, and
+"fix all the findings" was typed by hand after the review (7 times in one week).</li>
+</ul>
     <h2 id="031---2026-11-24">[0.3.1] - 2026-11-24</h2>
     <h3 id="031-added">Added</h3>
 <ul>
