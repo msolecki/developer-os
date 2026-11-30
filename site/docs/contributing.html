@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CONTRIBUTING.md@be805bd50823">
+<meta name="dos-source" content="CONTRIBUTING.md@919c087150aa">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -54,7 +54,7 @@
 <code>last-verified</code> frontmatter in every <code>docs/*.md</code>, validates skills (name
 matches the folder, description 80–1024 characters and at most 12000 in total, <code>## Stop point</code> and
 <code>## Never</code> in action skills), rejects local paths such as <code>/Users&#47;</code> anywhere in <code>plugin/</code> and <code>site/</code>, caps
-<code>plugin/rules/core.md</code> at 8900 bytes, runs every <code>tests/*.test.sh</code> (<code>tests/check.test.sh</code> only when <code>CI</code> is set), validates the plugin and the
+<code>plugin/rules/core.md</code> at 7000 bytes, runs every <code>tests/*.test.sh</code> (<code>tests/check.test.sh</code> only when <code>CI</code> is set), validates the plugin and the
 marketplace with <code>--strict</code>, and scans tracked and untracked, not ignored files for secrets. The full
 list of stages is in <a href="development.html#the-check">docs/development.md</a>. CI runs the same script.</p>
     <p>Hook tests live in <code>tests/*.test.sh</code> and run with <code>sh</code> (they call <code>python3</code>); after changing a hook script, run its test

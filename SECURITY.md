@@ -23,7 +23,7 @@ Never include the content of a vault or a secret. Describe it instead.
 
 ## Scope
 
-- The plugin is Markdown (skills, agents, output styles, rules) plus 8 hooks in
+- The plugin is Markdown (skills, agents, output styles, rules) plus 9 hooks in
   `plugin/hooks/hooks.json`: `SessionStart` runs `cat` on `plugin/rules/core.md` and, after a
   compaction, resume or fork, `state-card.py`, which prints the git branch, newest plan, `docs/plans/.devos-state.md` and worktrees of the
   working directory, and on a new session `notices.py`, which reads the plugin version, the `Brain vault:`

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@715cfe48971f">
+<meta name="dos-source" content="CHANGELOG.md@91649380673d">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -47,6 +47,19 @@
     <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/development/CHANGELOG.md">CHANGELOG.md</a></span></p>
     <p>This project follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>.</p>
     <h2 id="unreleased">[Unreleased]</h2>
+    <h3 id="unreleased-changed">Changed</h3>
+<ul>
+<li>Core rules drop from 8892 to 6893 bytes and their cap from 8900 to 7000 (D10 amended). The parallel-agent rules
+move to <code>rules/parallel.md</code>, which a new <code>SessionStart</code> hook, <code>parallel-rules.py</code>, prints only in a repository with
+more than one git worktree (on startup, <code>/clear</code>, compact and resume); core keeps one line: every parallel agent
+gets its own worktree, named before dispatch. The external-repository procedure shrinks to one line, the
+conventions-routing section leaves core (session-retro and brain-capture route lessons), and the exit-status
+rule adds <code>; echo "exit=$?"</code> for a deciding check that may print nothing. <code>DEVELOPER_OS_PARALLEL_RULES=off</code>
+turns the hook off.</li>
+<li>State card: from the second compaction of one session it opens with a line asking the agent to finish the
+current step, write the task state to <code>docs/plans/.devos-state.md</code> and the active plan, and suggest a fresh
+session ("continue from &lt;plan path&gt;"). Compactions are counted per session id in the plugin data directory.</li>
+</ul>
     <h2 id="031---2026-11-24">[0.3.1] - 2026-11-24</h2>
     <h3 id="031-added">Added</h3>
 <ul>

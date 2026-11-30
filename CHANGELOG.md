@@ -4,6 +4,19 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Core rules drop from 8892 to 6893 bytes and their cap from 8900 to 7000 (D10 amended). The parallel-agent rules
+  move to `rules/parallel.md`, which a new `SessionStart` hook, `parallel-rules.py`, prints only in a repository with
+  more than one git worktree (on startup, `/clear`, compact and resume); core keeps one line: every parallel agent
+  gets its own worktree, named before dispatch. The external-repository procedure shrinks to one line, the
+  conventions-routing section leaves core (session-retro and brain-capture route lessons), and the exit-status
+  rule adds `; echo "exit=$?"` for a deciding check that may print nothing. `DEVELOPER_OS_PARALLEL_RULES=off`
+  turns the hook off.
+- State card: from the second compaction of one session it opens with a line asking the agent to finish the
+  current step, write the task state to `docs/plans/.devos-state.md` and the active plan, and suggest a fresh
+  session ("continue from <plan path>"). Compactions are counted per session id in the plugin data directory.
+
 ## [0.3.1] - 2026-11-24
 
 ### Added

@@ -11,6 +11,16 @@
         ]
       },
       {
+        "matcher": "startup|clear|compact|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/parallel-rules.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
         "matcher": "compact|resume|fork",
         "hooks": [
           {

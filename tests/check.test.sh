@@ -231,10 +231,13 @@ edit plugin/agents/qa-expert.md '/^## Final status$/d'
 run "an agent without ## Final status" fail "agents: plugin/agents/qa-expert.md: no ## Final status section"
 
 printf '%9000s\n' x >> "$r/plugin/rules/core.md"
-run "core.md over 8900 bytes" fail "size: plugin/rules/core.md"
+run "core.md over 7000 bytes" fail "size: plugin/rules/core.md"
+
+printf '%3000s\n' x >> "$r/plugin/rules/parallel.md"
+run "parallel.md over its hook cap" fail "size: plugin/rules/parallel.md"
 
 edit plugin/hooks/state-card.py 's/^CAP = .*/CAP = 2000/'
-run "a state-card cap that overflows 10000" fail "state card cap 2000 leaves no room"
+run "a state-card cap that overflows 10000" fail "caps leave no room under 10000"
 
 echo 'See /Users/bob/x.' > "$r/plugin/notes.txt"
 run "a local path in an untracked plugin file" fail "local path"

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@d7d00e868bf0">
+<meta name="dos-source" content="docs/reference/hooks.md@74931b5e5375">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -46,13 +46,13 @@
     <h1 id="hooks-reference">Hooks reference</h1>
     <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/development/docs/reference/hooks.md">docs/reference/hooks.md</a></span><span>Verified 2026-11-12</span></p>
     <p>Defined in <code>plugin/hooks/hooks.json</code>. Commands run with <code>${CLAUDE_PLUGIN_ROOT}</code> set to the installed
-<code>plugin/</code> directory; each has a 10-second timeout. There are 8 hooks: one <code>cat</code> and seven
+<code>plugin/</code> directory; each has a 10-second timeout. There are 9 hooks: one <code>cat</code> and eight
 Python 3 scripts run as <code>python3 "${CLAUDE_PLUGIN_ROOT}/hooks/&lt;script&gt;.py"</code>. The scripts use the
 standard library only, need <code>python3</code> 3.8 or later on <code>PATH</code>, make no network call, and fail open.
-Without <code>python3</code> the core rules still load; the state card, notices, note index, guard, patterns, repeat-failure and nudge fail with a
+Without <code>python3</code> the core rules still load; the state card, parallel rules, notices, note index, guard, patterns, repeat-failure and nudge fail with a
 non-blocking hook error and the session goes on as if they were absent. Why Python and not <code>sh</code>:
 <a href="../product/decisions.html#d2-no-runtime-small-hook-scripts-without-dependencies">decisions D2</a>.
-Tests: <code>tests/state-card.test.sh</code>, <code>tests/notices.test.sh</code>, <code>tests/brain-index.test.sh</code>, <code>tests/guard.test.sh</code>, <code>tests/patterns.test.sh</code>, <code>tests/repeat-failure.test.sh</code>, <code>tests/capture-nudge.test.sh</code>.</p>
+Tests: <code>tests/state-card.test.sh</code>, <code>tests/state-card-compactions.test.sh</code>, <code>tests/parallel-rules.test.sh</code>, <code>tests/notices.test.sh</code>, <code>tests/brain-index.test.sh</code>, <code>tests/guard.test.sh</code>, <code>tests/patterns.test.sh</code>, <code>tests/repeat-failure.test.sh</code>, <code>tests/capture-nudge.test.sh</code>.</p>
     <h2 id="sessionstart--core-rules-and-state-card">SessionStart - core rules and state card</h2>
     <p>The core rules and the state card are separate <code>SessionStart</code> entries that run independently on compact, resume and fork, so the card is not guaranteed to follow the rules.</p>
     <div class="table-wrap">
@@ -63,7 +63,7 @@ Tests: <code>tests/state-card.test.sh</code>, <code>tests/notices.test.sh</code>
           <tr><td>Command</td><td><code>cat "${CLAUDE_PLUGIN_ROOT}/rules/core.md"</code>, timeout 10 s</td><td><code>python3 "${CLAUDE_PLUGIN_ROOT}/hooks/state-card.py"</code>, timeout 10 s</td></tr>
           <tr><td>Input</td><td>none</td><td>the hook JSON on stdin; uses <code>source</code> and <code>cwd</code> (when set)</td></tr>
           <tr><td>Output</td><td>stdout becomes session context</td><td>stdout becomes session context</td></tr>
-          <tr><td>Limit</td><td>Claude Code caps hook output at 10,000 characters; <code>scripts/check.sh</code> caps <code>core.md</code> at 8900 bytes and checks that <code>CAP</code> in <code>state-card.py</code> still fits beside it</td><td></td></tr>
+          <tr><td>Limit</td><td>Claude Code caps hook output at 10,000 characters; <code>scripts/check.sh</code> caps <code>core.md</code> at 7000 bytes and checks that it, <code>CAP</code> in <code>parallel-rules.py</code> and <code>CAP</code> in <code>state-card.py</code> fit together</td><td></td></tr>
           <tr><td>Off switch</td><td>disable the plugin; override single rules in <code>~/.claude/CLAUDE.md</code></td><td>disable the plugin</td></tr>
         </tbody>
       </table>
@@ -96,8 +96,12 @@ Worktrees:
     not started, what is not verified, If-X-then-Y contingencies, next step) and is
     git-ignored with the plans. session-retro proposes deleting it with a finished plan. Its path is fixed,
     even when a project moves its plans; <code>Newest plan</code> reads only <code>docs/plans/</code> too.</p>
+    <p><strong>Compactions:</strong> on <code>source</code> <code>compact</code> with a <code>session_id</code> of 8 to 64 letters, digits or hyphens, the script counts the session's compactions in <code>compactions/&lt;session_id&gt;</code> under <code>CLAUDE_PLUGIN_DATA</code> (else <code>$TMPDIR/developer-os-&lt;uid&gt;</code>) and removes counters older than 7 days. From the second compaction the card opens, right after its header, with a line that asks the agent to finish the current step, write the task state to <code>docs/plans/.devos-state.md</code> and the active plan, and suggest a fresh session with "continue from &lt;plan path&gt;". It suggests; it does not stop the session.</p>
     <p><strong>Failure:</strong> every error exits 0; malformed input, another <code>source</code>, a <code>cwd</code> that does not exist or a directory
     outside git print nothing, so the session has the rules alone.</p>
+    <h2 id="sessionstart--parallel-rules">SessionStart - parallel rules</h2>
+    <p>Matcher <code>startup|clear|compact|resume</code>; command <code>python3 "${CLAUDE_PLUGIN_ROOT}/hooks/parallel-rules.py"</code>, timeout 10 s. When <code>cwd</code> (or the directory the hook runs in) is in a git repository whose <code>git worktree list</code> has more than one entry, it prints <code>plugin/rules/parallel.md</code>, the rules for parallel agents, and the output becomes session context. With one worktree, or outside git, it prints nothing: those rules then cost no context. The core rules keep one line on it: every parallel agent gets its own worktree, named before dispatch.</p>
+    <p><strong>Limit:</strong> <code>CAP</code> in <code>parallel-rules.py</code> (1856 bytes); a larger <code>parallel.md</code> prints nothing and <code>scripts/check.sh</code> fails on it. <strong>Off switch:</strong> <code>DEVELOPER_OS_PARALLEL_RULES=off</code>. <strong>Failure:</strong> every error exits 0 with no output.</p>
     <h2 id="sessionstart-on-startup--noticespy">SessionStart on startup - <code>notices.py</code></h2>
     <p>Claude Code has no install or update hook, so this hook stands in for one, and for a schedule: it
     reminds, it runs nothing. Matcher <code>startup</code>, so it never runs beside the state card (<code>compact|resume|fork</code>);
