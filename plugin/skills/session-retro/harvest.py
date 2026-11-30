@@ -1,4 +1,11 @@
-"""Lists correction candidates from Claude Code session transcripts for session-retro's window mode.
+"""Lists correction and success candidates from Claude Code session transcripts for session-retro's window mode.
+
+Failure kinds: rejection, interjection, retraction, repeated-error. Success kinds (ReasoningBank: distil strategies
+both from what worked and from what failed):
+- accepted: a short affirmative user reply (at most 60 characters) right after an assistant turn; snippet: the first
+  line of that turn's last text, i.e. what the user accepted.
+- clean-finish: a session with a successful `git commit` or `gh pr merge` and no rejection, interjection or
+  retraction; snippet: the session's first user prompt. At most one per session file.
 
 Usage: python3 -I harvest.py --since 14d|YYYY-MM-DD|all [--root <projects dir>] [--cwd <path>]
 Prints kind, date, count, project and snippet per candidate, tab-separated, then a footer; never a file name.
@@ -14,6 +21,9 @@ USAGE = "usage: harvest.py --since 14d|YYYY-MM-DD|all [--root <projects dir>] [-
 RETRACTION = re.compile(r"you['\u2019]?re right|I was wrong|my mistake|I misread|that was incorrect|I retract", re.I)
 REJECTED = "User rejected tool use"
 INTERRUPTED = "[Request interrupted by user"
+AFFIRM = re.compile(r"(yes|ok|okay|great|perfect|thanks|thank you|works|lgtm|good|nice|tak|okej|super|"
+                    r"[sś]wietnie|dzi[eę]ki|dzia[lł]a|dok[lł]adnie|o to chodzi[lł]o)\b", re.I)
+FINISH = re.compile(r"\bgit\b(?:\s+-C\s+\S+)?\s+commit\b|\bgh\s+pr\s+merge\b")
 
 
 def usage():
@@ -76,7 +86,11 @@ def normalize(line):
 
 def scan(path, start, cwd, seen, found, errors):
     names = {}
+    finishers = set()  # tool_use ids of `git commit` / `gh pr merge` calls
     pending = None  # a rejection or interjection waiting for the user's next text
+    said = ""  # first line of the assistant's last text, for `accepted`
+    opener, finish, troubled = None, None, False  # for `clean-finish`
+    main_session = os.sep + "subagents" + os.sep not in path  # a subagent's "user" turns are briefs, not the user
     with open(path, encoding="utf-8", errors="replace") as f:
         for raw in f:
             try:
@@ -103,21 +117,38 @@ def scan(path, start, cwd, seen, found, errors):
                 for b in blocks:
                     if b.get("type") == "tool_use":
                         names[b.get("id")] = b.get("name", "?")
-                    elif b.get("type") == "text" and RETRACTION.search(b.get("text", "")):
-                        found.append(["retraction", date, 1, project, one_line(b["text"])])
+                        command = (b.get("input") or {}).get("command") if b.get("name") == "Bash" else None
+                        if isinstance(command, str) and FINISH.search(command):
+                            finishers.add(b.get("id"))
+                    elif b.get("type") == "text":
+                        text = b.get("text", "")
+                        if text.strip():
+                            said = one_line(next(l for l in text.splitlines() if l.strip()))
+                        if RETRACTION.search(text):
+                            troubled = True
+                            found.append(["retraction", date, 1, project, one_line(text)])
                 continue
             results = [b for b in blocks if b.get("type") == "tool_result"]
             if not results:
                 text = user_text(content).strip()
                 if text.startswith(INTERRUPTED):
+                    troubled = True
                     pending = ["interjection", date, 1, project, ""]
                     found.append(pending)
                 elif text and pending:
                     pending[4] = one_line(text)
                     pending = None
+                elif text and main_session and not text.startswith("<"):
+                    if opener is None:
+                        opener = one_line(text)
+                    elif said and len(text) <= 60 and AFFIRM.match(text):
+                        found.append(["accepted", date, 1, project, said])
+                    said = ""
                 continue
             for b in results:
                 if not b.get("is_error"):
+                    if b.get("tool_use_id") in finishers:
+                        finish = (date, project)
                     continue
                 name = names.get(b.get("tool_use_id"), "?")
                 text = result_text(b)
@@ -125,6 +156,7 @@ def scan(path, start, cwd, seen, found, errors):
                     if d.get("toolDenialKind", "user-rejected") != "user-rejected":
                         continue  # a permission rule or auto mode refused it, not the user
                     reason = text.split("the user said:", 1)[1] if "the user said:" in text else ""
+                    troubled = True
                     pending = ["rejection", date, 1, project, one_line(reason) or name]
                     found.append(pending)
                     if reason.strip():
@@ -134,6 +166,8 @@ def scan(path, start, cwd, seen, found, errors):
                     key = (name, project, normalize(first.strip()))
                     count, last = errors.get(key, (0, ""))
                     errors[key] = (count + 1, max(last, date))
+    if main_session and finish and opener and not troubled:
+        found.append(["clean-finish", finish[0], 1, finish[1], opener])
 
 
 def main():

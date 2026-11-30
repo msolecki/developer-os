@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@715cfe48971f">
+<meta name="dos-source" content="CHANGELOG.md@1822ccacc001">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -47,6 +47,14 @@
     <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/development/CHANGELOG.md">CHANGELOG.md</a></span></p>
     <p>This project follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>.</p>
     <h2 id="unreleased">[Unreleased]</h2>
+    <h3 id="unreleased-added">Added</h3>
+<ul>
+<li>session-retro window mode learns from what worked too: <code>harvest.py</code> adds two success kinds, <code>accepted</code> (a short
+approval, at most 60 characters, right after an assistant turn; snippet: the first line of what was approved) and
+<code>clean-finish</code> (a session with a successful <code>git commit</code> or <code>gh pr merge</code> and no rejection, interruption or
+retraction; snippet: its first prompt). Subagent transcripts are skipped for both. A success lesson names the
+strategy that worked, needs at least 2 success candidates from different sessions, and counts toward the 5.</li>
+</ul>
     <h2 id="031---2026-11-24">[0.3.1] - 2026-11-24</h2>
     <h3 id="031-added">Added</h3>
 <ul>
