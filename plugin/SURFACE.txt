@@ -55,6 +55,7 @@ skill project-baseline
 skill project-init
 skill session-retro
 skill setup-check
+skill ship
 skill skill-usage
 skill spec
 skill testing-conventions

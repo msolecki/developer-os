@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ship · developer-os skills</title>
+<meta name="description" content="Commit the current change on a feature branch, push it and open a pull request against the integration branch, after the fast check and one question.">
+<link rel="canonical" href="https://msolecki.github.io/developer-os/skills/ship.html">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="developer-os">
+<meta property="og:title" content="ship · developer-os skills">
+<meta property="og:description" content="Commit the current change on a feature branch, push it and open a pull request against the integration branch, after the fast check and one question.">
+<meta property="og:url" content="https://msolecki.github.io/developer-os/skills/ship.html">
+<meta property="og:image" content="https://msolecki.github.io/developer-os/assets/og/skills.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The developer-os skill library">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="dos-source" content="plugin/skills/ship/SKILL.md@1ac117574dff">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true"></span>developer-os</a>
+    <nav class="site-nav" aria-label="Site">
+      <a href="../docs/index.html">Docs</a>
+      <a href="../skills/index.html">Skills</a>
+      <a href="../agents.html" class="hide-sm">Agents</a>
+      <a href="https://github.com/msolecki/developer-os">GitHub</a>
+    </nav>
+    <a class="btn btn-solid" href="../index.html#install">Install</a>
+  </div>
+</header>
+
+<div class="wrap doc-layout">
+  <aside class="sidebar" aria-label="Documentation">
+    <details><summary>Documentation menu</summary><nav id="sidebar-nav"><a href="../docs/index.html">Documentation index</a></nav></details>
+  </aside>
+
+  <main id="main" class="prose">
+    <p class="breadcrumb"><a href="index.html">Skills</a> / Engineering</p>
+    <h1 id="ship">ship</h1>
+    <p class="lede">Commits the current change on a feature branch, pushes it and opens a pull request against the integration branch, after the fast check and one question.</p>
+
+    <dl class="facts">
+      <div class="fact"><dt>Group</dt><dd>Engineering</dd></div>
+      <div class="fact"><dt>Kind</dt><dd>Action</dd></div>
+      <div class="fact"><dt>Writes</dt><dd>A branch, a commit, a push and a pull request</dd></div>
+      <div class="fact"><dt>Asks before</dt><dd>The commit, once, with push and PR as one of the answers</dd></div>
+      <div class="fact"><dt>Needs</dt><dd><code>gh</code>, to open the PR (without it, it stops after the push)</dd></div>
+    </dl>
+
+    <h2 id="when-it-runs">When it runs</h2>
+    <p>When you ask it to ship work as a pull request, optionally with <code>--draft</code>:</p>
+    <ul class="chips">
+      <li class="chip">commit and open a PR</li>
+      <li class="chip">push this and make a PR</li>
+    </ul>
+
+    <h2 id="what-it-does">What it does</h2>
+    <ol>
+      <li><strong>Reads the state.</strong> The working tree, the current branch and the integration branch (the one the project names, else the remote's default). On the default or integration branch it proposes a feature branch named from the change; it never commits there.</li>
+      <li><strong>Picks the files.</strong> It groups the changed files into this change and the rest, and leaves out another task's files, <code>docs/plans/</code>, generated output, <code>.env*</code> and anything a secret scan flags, listing them. It stages explicit paths only.</li>
+      <li><strong>Runs the fast check.</strong> Lint, types and the tests of the changed area; on red it shows the failures and stops.</li>
+      <li><strong>Asks once.</strong> It drafts the commit message in the repository's convention, with only the trailers the repository's or your instructions ask for, shows the branch, the files, the left-out files and the message, and asks: commit, push and open the PR (recommended), commit only, or stop.</li>
+      <li><strong>Commits</strong> with explicit paths. A hook that refuses the commit is final: it shows the output and stops, never skipping hooks.</li>
+      <li><strong>Pushes and opens the PR.</strong> It runs the full suite once, pushes without force and opens the PR with <code>gh pr create</code>, the body from the repository's PR template or, without one, what changed, why, how it was verified and the risks. Without <code>gh</code> it stops after the push and gives the compare URL.</li>
+      <li><strong>Reports</strong> the branch, the commit, the checks with their results and the PR URL, and offers <a href="pr-cycle.html">pr-cycle</a> to take the PR to a merge verdict.</li>
+    </ol>
+
+    <h2 id="boundaries">Boundaries</h2>
+    <div class="callout">
+      <h3 id="stops-when">Stops when</h3>
+      <p>The PR is open, the commit is made on "commit only", a check is red or a hook refuses, or you answer stop with nothing committed. Review, fixes and merging are separate steps you start.</p>
+    </div>
+    <div class="callout never">
+      <h3 id="never">Never</h3>
+      <ul>
+        <li>Commit to or push the default or integration branch.</li>
+        <li>Force-push, amend or rebase a pushed commit, or skip hooks with <code>--no-verify</code>.</li>
+        <li>Stage with <code>git add -A</code> or <code>git add .</code>, or commit files you did not see in the list.</li>
+        <li>Commit or push before your answer, or push with a red full suite.</li>
+        <li>Merge the pull request.</li>
+      </ul>
+    </div>
+
+    <h2 id="related">Related</h2>
+    <ul>
+      <li><a href="pr-cycle.html">pr-cycle</a> takes the opened PR to a merge verdict.</li>
+      <li><a href="pr-finish.html">pr-finish</a> takes it all the way to the merge.</li>
+      <li><a href="code-review.html">code-review</a> reviews the change before or after you ship it.</li>
+    </ul>
+
+    <nav class="doc-foot" aria-label="Source">
+      <a href="https://github.com/msolecki/developer-os/blob/development/plugin/skills/ship/SKILL.md">Read SKILL.md on GitHub</a>
+      <a href="index.html">All skills</a>
+    </nav>
+  </main>
+
+  <aside id="toc" class="toc" aria-label="On this page"></aside>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <nav aria-label="Footer">
+      <a href="https://github.com/msolecki/developer-os">Repository</a>
+      <a href="../docs/changelog.html">Changelog</a>
+      <a href="../docs/security.html">Security</a>
+      <a href="https://github.com/msolecki/developer-os/issues">Issues</a>
+    </nav>
+    <p>MIT License. Made by Mateusz Solecki.</p>
+  </div>
+</footer>
+<script src="../assets/site.js"></script>
+</body>
+</html>

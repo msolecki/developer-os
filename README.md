@@ -143,14 +143,14 @@ without it the core rules still load and the other hooks do not run.
 - **Brain skills:** brain-setup, brain-search, brain-capture, brain-review, brain-garden,
   brain-compile, brain-project-refresh (bring the repository's project hub note up to date),
   brain-import-memory (move a project's Claude Code auto memory into the vault, item by item). They read and write the vault with the agent's own file tools.
-- **Engineering skills:** code-review, spec, audit-to-backlog, implement-backlog, fix-pr, pr-cycle,
+- **Engineering skills:** code-review, spec, audit-to-backlog, implement-backlog, fix-pr, ship (commit, push and open a PR after the fast check and one question), pr-cycle,
   pr-finish (pr-cycle, then green CI, merge and clean-up, with every decision asked up front), bug-triage, deploy-checklist, instruction-review (add `--prune` for a periodic cut), plan-status,
   client-reply, docs-sync, project-baseline, project-init (adopt developer-os in a repository in one
   pass), parallel-lanes (independent tasks as headless lanes, one worktree each, integrated locally).
 - **Session skills:** session-retro (end-of-session wrap-up: state check, cleanup proposals,
   Done / Not done / Needs you, plan update or close, approval-gated capture) and skill-usage
   (read-only report of how often each developer-os skill fired locally, with
-  keep/merge/rewrite-description/remove suggestions), and setup-check (read-only report of what the
+  keep/merge/rewrite-description/remove suggestions; on request every installed skill, with a health check), and setup-check (read-only report of what the
   machine lacks: `python3`, `rg`, `jq`, `gh`, `git`, the vault path).
 - **Conventions skills** (load only when relevant): comments-conventions,
   error-handling-conventions, defensive-coding-conventions, monitoring-conventions,

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="README.md@113d374280c2">
+<meta name="dos-source" content="README.md@5227d781f7fe">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -157,14 +157,14 @@ without it the core rules still load and the other hooks do not run.</p>
 <li><strong>Brain skills:</strong> brain-setup, brain-search, brain-capture, brain-review, brain-garden,
 brain-compile, brain-project-refresh (bring the repository's project hub note up to date),
 brain-import-memory (move a project's Claude Code auto memory into the vault, item by item). They read and write the vault with the agent's own file tools.</li>
-<li><strong>Engineering skills:</strong> code-review, spec, audit-to-backlog, implement-backlog, fix-pr, pr-cycle,
+<li><strong>Engineering skills:</strong> code-review, spec, audit-to-backlog, implement-backlog, fix-pr, ship (commit, push and open a PR after the fast check and one question), pr-cycle,
 pr-finish (pr-cycle, then green CI, merge and clean-up, with every decision asked up front), bug-triage, deploy-checklist, instruction-review (add <code>--prune</code> for a periodic cut), plan-status,
 client-reply, docs-sync, project-baseline, project-init (adopt developer-os in a repository in one
 pass), parallel-lanes (independent tasks as headless lanes, one worktree each, integrated locally).</li>
 <li><strong>Session skills:</strong> session-retro (end-of-session wrap-up: state check, cleanup proposals,
 Done / Not done / Needs you, plan update or close, approval-gated capture) and skill-usage
 (read-only report of how often each developer-os skill fired locally, with
-keep/merge/rewrite-description/remove suggestions), and setup-check (read-only report of what the
+keep/merge/rewrite-description/remove suggestions; on request every installed skill, with a health check), and setup-check (read-only report of what the
 machine lacks: <code>python3</code>, <code>rg</code>, <code>jq</code>, <code>gh</code>, <code>git</code>, the vault path).</li>
 <li><strong>Conventions skills</strong> (load only when relevant): comments-conventions,
 error-handling-conventions, defensive-coding-conventions, monitoring-conventions,

@@ -1,6 +1,6 @@
 ---
 name: skill-usage
-description: Report how often each developer-os skill has fired in local Claude Code session history (calls in the last 30 days, last use) with a keep/merge/rewrite-description/remove verdict per skill. Read-only; changes nothing. Use when the user asks which skills are used, which never trigger, or before adding or pruning skills ("how often have I used the skills", "which skills work", "skill stats").
+description: Report how often each skill has fired in local Claude Code session history (calls in the last 30 days, last use) with a keep/merge/rewrite-description/remove verdict - developer-os skills by default, every installed skill plus a health check on request. Read-only. Use when the user asks which skills are used or never trigger, or before adding or pruning skills ("skill stats", "check all my skills").
 license: MIT
 compatibility: "Claude Code"
 context: fork
@@ -49,3 +49,24 @@ Verdicts are suggestions, not actions:
 - `hide`: called, but only ever typed as `/developer-os:<name>` (rerun the block with only the `<command-name>` half of the pattern: the same count means no model call). Suggest `disable-model-invocation: true` in its frontmatter: the description leaves Claude Code's skill listing, whose character budget every installed plugin shares and which drops the least-used skills' descriptions first, and the typed command keeps working.
 
 Below the table, list names found in the transcripts that are not current skills (renamed or removed) with their counts, and state the date range covered. For what each skill costs in context, point the user to the built-in `/skill-doctor` (Claude Code 2.1.252 or later) instead of estimating it. End with: "Nothing was changed."
+
+## 4. All skills (on request)
+
+When the user asks about all skills rather than developer-os ones ("check all my skills", which plugin skills they use, a skills cleanup), also cover every other skill this machine loads:
+
+- **Inventory.** Personal skills `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/*/`, the current repository's `.claude/skills/*/`, and the skills of every plugin set to `true` under `enabledPlugins` in the user's or this repository's settings; a plugin's directory is its `installPath` in `plugins/installed_plugins.json` under the same config directory. Name each skill as Claude Code invokes it: `<dir>` for personal and project skills, `<plugin>:<dir>` for plugin skills. List disabled plugins once by name, without counting them.
+- **Count** with step 2's method, the pattern widened to any skill name. Keep only names in the inventory; the rest are built-in commands or removed skills.
+
+```sh
+from=$(date -u -v-30d +%F 2>/dev/null || date -u -d '30 days ago' +%F)
+rg -o --no-filename -g '*.jsonl' -r '${1}${2} ${3} ${4}' \
+  '(?:"name":"Skill","input":\{"skill":"([A-Za-z0-9:_.-]+)"|<command-name>/([A-Za-z0-9:_.-]+)</command-name>).*"uuid":"([0-9a-f-]+)","timestamp":"(\d{4}-\d{2}-\d{2})' \
+  "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects" 2>/dev/null |
+  sort -u -k2,2 | sort -k1,1 -k3,3 | awk -v from="$from" '{ all[$(1)]++; if ($(3) >= from) m[$(1)]++; last[$(1)] = $(3) }
+    END { for (k in all) printf "%s %d %d %s\n", k, m[k], all[k], last[k] }'
+```
+
+- **Health**, one line per problem with its path: a symlink whose target is missing, a skill directory without `SKILL.md`, a `SKILL.md` whose frontmatter lacks `name` or `description` or whose `name` differs from its directory, and one invoked name provided twice (a personal and a project skill).
+- **Overlap.** Read the descriptions and name the pairs that answer the same request; give each pair `merge` and say which one to keep.
+
+Report a second table with the step-3 columns plus `source` (personal, project, or the plugin name), then the health lines and the overlapping pairs. End with: "Nothing was changed."
