@@ -182,8 +182,10 @@ that ended in text, not for a correction that opens with "ok" or a reply after a
 `clean-finish` only for a session with a real commit (also after `git -c`, and after a compaction summary,
 which is not the opener), not for a dry run, an `echo`, a `--help` call, a failed commit, a rejection, a
 retraction or a subagent transcript; a table then checks `finishes` once per tokenizer branch and guard
-(prefixes such as `sudo` and `env`, `gh -R`, quoted operators, `2>&1`, a heredoc, a backslash-newline, a
-later `;`, `||`, `|`, `&` or new line that would hide a failed commit, `--auto`) and `AFFIRM` once per case;
+(prefixes such as `sudo` and `env`, also with a value option like `sudo -u bob`, `gh -R`, quoted operators,
+`2>&1`, a heredoc, a backslash-newline, a later `;`, `||`, `|`, `&` or new line that would hide a failed commit,
+`--auto`, a `-h` that is the value of `-m` or `-F`, a commit at the end of a `then` branch or a `{ …; }` block,
+and one in a condition, an `else` branch, a loop or a function body, which never counts) and `AFFIRM` once per case;
 `tests/lanes.test.sh` runs parallel-lanes' `lanes.py` in a temporary repository with a stub `claude` first on
 `PATH` and checks the launch (one `pids.txt` line per lane, the `.git` deny rules, and a second launch, a
 moved worktree `HEAD`, a lane without a budget or with an infinite one, a duplicate or path-like lane name, a
@@ -263,7 +265,12 @@ Release, by hand:
    with `plugin.json`.
 2. When `check` is green on `development`: `git push origin origin/development:main`. Only a fast-forward
    is accepted; the `main` ruleset lets the repository admin push without a pull request (bypass mode "Always"), so `main`
-   keeps the same SHAs as `development`.
+   keeps the same SHAs as `development`. Before it, `git merge-base --is-ancestor origin/main origin/development`
+   must exit 0. When it exits 1, `main` holds a commit `development` lacks (0.3.1 reached `main` as the merge
+   commit 8c00cfd6), and no pull request can carry it back, because the repository disallows merge commits.
+   Then the admin merges `origin/main` into an up-to-date local `development` and pushes that merge, a
+   fast-forward of `development`, which the `baseline` ruleset accepts only from a bypass actor: add the admin as
+   one, push, and remove the bypass again.
 3. `git tag -a v<version> -m v<version> origin/main && git push origin v<version>` at once (a fetch
    prunes an unpushed tag; a lightweight `git tag` stops with "no tag message?" where `tag.gpgSign` is set),
    then `gh release create v<version> --notes-file <the changelog section>`. The `release-tags` ruleset forbids moving or deleting a `v*` tag.
