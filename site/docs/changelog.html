@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@2ec807adc6c8">
+<meta name="dos-source" content="CHANGELOG.md@72a7a4ad4794">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -52,7 +52,7 @@
 <li>session-retro window mode learns from what worked too: <code>harvest.py</code> adds two success kinds, <code>accepted</code> (a reply of
 at most 60 characters made only of approval words, right after an assistant turn that ended in text; snippet: the
 first line of what was approved) and <code>clean-finish</code> (a session with a successful <code>git commit</code> or <code>gh pr merge</code>, not
-a dry run or a help call, and no rejection, interruption or retraction; snippet: its first prompt, never a
+a dry run, a help call or an <code>--auto</code> merge, followed on its line only by <code>&amp;&amp;</code>, and no rejection, interruption or retraction; snippet: its first prompt, never a
 compaction summary). Subagent transcripts are skipped for both. A success lesson names the
 strategy that worked, needs at least 2 success candidates from different sessions, and counts toward the 5.</li>
 </ul>

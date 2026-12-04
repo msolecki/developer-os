@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@7134549ebaeb">
+<meta name="dos-source" content="docs/development.md@5983dbd2d315">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -168,7 +168,9 @@ an old rejection outside the window, a duplicate uuid, an invalid line), and tha
 that ended in text, not for a correction that opens with "ok" or a reply after a tool call, and
 <code>clean-finish</code> only for a session with a real commit (also after <code>git -c</code>, and after a compaction summary,
 which is not the opener), not for a dry run, an <code>echo</code>, a <code>--help</code> call, a failed commit, a rejection, a
-retraction or a subagent transcript;
+retraction or a subagent transcript; a table then checks <code>finishes</code> once per tokenizer branch and guard
+(prefixes such as <code>sudo</code> and <code>env</code>, <code>gh -R</code>, quoted operators, <code>2&gt;&amp;1</code>, a heredoc, a backslash-newline, a
+later <code>;</code>, <code>||</code>, <code>|</code>, <code>&amp;</code> or new line that would hide a failed commit, <code>--auto</code>) and <code>AFFIRM</code> once per case;
 <code>tests/lanes.test.sh</code> runs parallel-lanes' <code>lanes.py</code> in a temporary repository with a stub <code>claude</code> first on
 <code>PATH</code> and checks the launch (one <code>pids.txt</code> line per lane, the <code>.git</code> deny rules, and a second launch, a
 moved worktree <code>HEAD</code>, a lane without a budget or with an infinite one, a duplicate or path-like lane name, a

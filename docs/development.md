@@ -181,7 +181,9 @@ an old rejection outside the window, a duplicate uuid, an invalid line), and tha
 that ended in text, not for a correction that opens with "ok" or a reply after a tool call, and
 `clean-finish` only for a session with a real commit (also after `git -c`, and after a compaction summary,
 which is not the opener), not for a dry run, an `echo`, a `--help` call, a failed commit, a rejection, a
-retraction or a subagent transcript;
+retraction or a subagent transcript; a table then checks `finishes` once per tokenizer branch and guard
+(prefixes such as `sudo` and `env`, `gh -R`, quoted operators, `2>&1`, a heredoc, a backslash-newline, a
+later `;`, `||`, `|`, `&` or new line that would hide a failed commit, `--auto`) and `AFFIRM` once per case;
 `tests/lanes.test.sh` runs parallel-lanes' `lanes.py` in a temporary repository with a stub `claude` first on
 `PATH` and checks the launch (one `pids.txt` line per lane, the `.git` deny rules, and a second launch, a
 moved worktree `HEAD`, a lane without a budget or with an infinite one, a duplicate or path-like lane name, a

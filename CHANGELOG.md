@@ -9,7 +9,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - session-retro window mode learns from what worked too: `harvest.py` adds two success kinds, `accepted` (a reply of
   at most 60 characters made only of approval words, right after an assistant turn that ended in text; snippet: the
   first line of what was approved) and `clean-finish` (a session with a successful `git commit` or `gh pr merge`, not
-  a dry run or a help call, and no rejection, interruption or retraction; snippet: its first prompt, never a
+  a dry run, a help call or an `--auto` merge, followed on its line only by `&&`, and no rejection, interruption or retraction; snippet: its first prompt, never a
   compaction summary). Subagent transcripts are skipped for both. A success lesson names the
   strategy that worked, needs at least 2 success candidates from different sessions, and counts toward the 5.
 

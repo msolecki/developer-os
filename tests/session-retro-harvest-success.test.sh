@@ -64,4 +64,37 @@ expect "clean-finish: only the sessions with a real finish and without trouble" 
   "$(printf '%s\n' "$out" | grep '^clean-finish')"
 expect "failure kinds still reported" 1 "$(printf '%s\n' "$out" | grep -c '^rejection')"
 expect "the retraction is reported" 1 "$(printf '%s\n' "$out" | grep -c '^retraction')"
+
+# One case per tokenizer branch and per guard: the line, then whether it is a finish (F) or an approval (A).
+wrong=$(python3 -I - "$H" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("harvest", sys.argv[1])
+h = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(h)
+F = [
+    ("git commit -m fix", True), ("gh pr merge 12 --merge", True), ("git -C /w/demo commit -m x", True),
+    ("git --git-dir=/w/.git commit -m x", True), ("git -c user.name=x commit -m x", True),
+    ("A=1 git commit -m x", True), ("sudo git commit -m x", True), ("env X=1 git commit -m x", True),
+    ("gh -R o/r pr merge 3", True), ("git add a && git commit -m x && git push", True),
+    ('cd /w && git commit -m "a; b | c"', True), ("git commit -m x 2>&1", True), ("(git commit -m x)", True),
+    ("git commit -m x;", True), ("git commit -m \"$(cat <<'EOF'\nfix\n-h\nEOF\n)\"", True),
+    ("git commit -m x -- -h", True), ("git commit \\\n  -m x", True),
+    ("git commit --dry-run", False), ("git commit --help", False), ("gh pr merge --help", False),
+    ("gh pr merge 3 --auto", False), ("echo git commit", False), ("git commit-tree abc", False),
+    ('git log --grep "git commit"', False), ("git commit -m x \\\n  --dry-run", False),
+    ("git commit -m x || true", False), ("git commit -m x; git log", False), ("git commit -m x\ngit status", False),
+    ("git commit -m x | tee log", False), ("git commit -m x &", False),
+]
+A = [("ok", True), ("OK!", True), ("dzieki, swietnie", True), ("dziękuję", True), ("tak, dobrze", True),
+     ("ok, ale cofnij to", False), ("thanks, now fix the bug", False), ("tak jak mowilem, usun to", False),
+     ("okok", False), ("ok\n\nnow do X", False)]
+for line, want in F:
+    if h.finishes(line) != want:
+        print("F", repr(line), "expected", want)
+for line, want in A:
+    if bool(h.AFFIRM.fullmatch(line)) != want:
+        print("A", repr(line), "expected", want)
+PY
+)
+expect "finishes and approvals: every table case" "" "$wrong"
 exit $failed
