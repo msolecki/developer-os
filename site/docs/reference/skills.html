@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@4e61b9198d1c">
+<meta name="dos-source" content="docs/reference/skills.md@aa2de6bf2481">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -88,6 +88,12 @@ backlog items with a <code>Check</code> that fails while the violation is there.
 you, and the <code>Backlog:</code> line is a numbered item like the rest.</li>
 <li><strong>Deliberate choices:</strong> a practice the project's <code>AGENTS.md</code>, <code>docs/pitfalls.md</code> or decision
 records reject on purpose is reported as <code>deliberate</code>, never proposed.</li>
+<li><strong>Plans and conflicts:</strong> every collected item is matched against the plan files in the planning
+location (<code>docs/plans/</code> unless the instructions name another) and the backlog, as audit-to-backlog
+does: each is labelled <code>new</code> or <code>extends &lt;ref&gt;</code>, and one a plan already covers is left out. Two items
+from different skills that ask for opposite end states of the same code, or an item that
+contradicts a plan step, become one "needs your decision" line quoting both sides, never two
+numbered items that "all" could accept together.</li>
 <li><strong>Output:</strong> the stack, which skills applied, one numbered list across all of them, and one
 A/B/C question.</li>
     </ul>
@@ -125,7 +131,9 @@ manager's outdated report, and a missing one becomes a <code>BASE-NN</code> back
 </table>
     </div>
     <p>It never picks a default for the package manager, test runner, auth library, monitoring stack or
-commit language: inconsistent evidence becomes a question.</p>
+commit language: inconsistent evidence becomes a question. Each item is matched against the plan
+files and the backlog: labelled <code>new</code> or <code>extends &lt;ref&gt;</code>, left out when a plan already covers it, and
+asked as a decision when it contradicts a plan step.</p>
     <h3 id="docs-sync">docs-sync</h3>
     <p><a href="../../skills/docs-sync.html">Source</a>. Checks the docs against the code and the docs
 standard.</p>
@@ -186,7 +194,14 @@ code-review would verify (each P0 and P1, up to five P2 correctness findings) go
 (the <code>verifier</code> agent); refuted ones are listed as Disputed, not written, and an undecided one is
 written with an <code>Unverified:</code> line. Findings are deduplicated by file and root cause against the backlog and
 its done file; one already fixed in the done file or in flight in an open pull request (<code>gh pr list</code>,
-skipped when <code>gh</code> is unavailable) is dropped and named in the report. A perspective whose reviewer ended <code>BLOCKED</code>, failed or hit its turn cap is listed under
+skipped when <code>gh</code> is unavailable) is dropped and named in the report. Each remaining finding is
+grepped against the open backlog items, the plan files in the planning location (<code>docs/plans/</code>
+unless the instructions name another) and the house rules (<code>AGENTS.md</code>/<code>CLAUDE.md</code>,
+<code>docs/pitfalls.md</code>, decision records) and labelled <code>new</code>, <code>extends &lt;ref&gt;</code> (written with an
+<code>Extends:</code> line), <code>planned &lt;ref&gt;</code> (dropped) or <code>deliberate</code> (contradicts a house rule; dropped). A
+finding that contradicts a plan step, and two findings that ask for opposite end states of the same
+code, become one numbered decision with both sides and no recommendation; neither is written until
+you pick. A perspective whose reviewer ended <code>BLOCKED</code>, failed or hit its turn cap is listed under
 <code>Not covered:</code> at the top of the backlog and in the report, with the union of the reviewers'
 <code>Not read:</code> lines (in-scope paths they did not open). For a backlog whose base commit is old, or after
 a large rename, it recommends re-verifying it before implement-backlog. With a vault configured it

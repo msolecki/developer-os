@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@751a244c0618">
+<meta name="dos-source" content="CHANGELOG.md@99f99cb50f22">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -62,9 +62,18 @@ the full suite before the push and opens the PR from the repository's template, 
 the branch already has. A refused hook is final; it never merges.</li>
 <li>Eval case <code>code-review-fix-question</code>: a directly requested review with an open P0 or P1 ends with the A/B/C
 question and edits nothing.</li>
+<li>Eval case <code>project-init-plans</code>: with git-ignored plans, a finding that adds to a plan step is labelled <code>extends</code>,
+one a plan already covers is left out, and the error envelope against a plan step that keeps <code>{ message }</code> is one
+decision, not a numbered item.</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
+<li>audit-to-backlog, project-init and project-baseline read the plan files in the planning location (<code>docs/plans/</code>
+unless the instructions name another) and label each finding <code>new</code>, <code>extends &lt;ref&gt;</code> (written with an <code>Extends:</code>
+line) or leave it out as <code>planned &lt;ref&gt;</code>; audit-to-backlog also drops a finding that contradicts a house rule as
+<code>deliberate</code>. A finding that contradicts a plan step, and two findings from different skills or perspectives
+that ask for opposite end states of the same code, become one decision with both sides that "accept all" cannot
+take (#165).</li>
 <li>security-auditor opens with a context map (entry points, trust boundaries, sensitive data flows,
 invariants), reads authentication, permission, crypto, parser and state-machine code line by line,
 and ties every finding to the boundary or invariant it breaks.</li>
