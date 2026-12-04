@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="SECURITY.md@8bd88c2700ec">
+<meta name="dos-source" content="SECURITY.md@4458a804ac66">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -62,7 +62,7 @@ from <code>main</code>. Only the latest release receives security fixes.</p>
     <p>Never include the content of a vault or a secret. Describe it instead.</p>
     <h2 id="scope">Scope</h2>
     <ul>
-<li>The plugin is Markdown (skills, agents, output styles, rules) plus 8 hooks in
+<li>The plugin is Markdown (skills, agents, output styles, rules) plus 9 hooks in
 <code>plugin/hooks/hooks.json</code>: <code>SessionStart</code> runs <code>cat</code> on <code>plugin/rules/core.md</code> and, after a
 compaction, resume or fork, <code>state-card.py</code>, which prints the git branch, newest plan, <code>docs/plans/.devos-state.md</code> and worktrees of the
 working directory, and on a new session <code>notices.py</code>, which reads the plugin version, the <code>Brain vault:</code>

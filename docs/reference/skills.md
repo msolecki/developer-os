@@ -218,14 +218,15 @@ it runs no command and opens no URL from them. A fix for a defect comes with a s
 pattern: matches in the PR's files are fixed under the same approval, the rest go into the report as
 backlog proposals.
 
-### ship
+### open-pr
 
-[Source](../../plugin/skills/ship/SKILL.md). Commits the current change on a feature branch
+[Source](../../plugin/skills/open-pr/SKILL.md). Commits the current change on a feature branch
 (proposing one when it is on the default or integration branch), stages explicit paths only and
 leaves out another task's files, plans, generated output and `.env*`, runs the fast check, then asks
 once: commit, push and open the PR, commit only, or stop. It runs the full suite before the push,
-pushes without force and opens the PR with `gh pr create`, the body from the repository's template.
-A hook that refuses the commit is final; it never merges the PR.
+pushes without force and opens the PR with `gh pr create`, the body from the repository's template,
+or reports the PR the branch already has. A hook that refuses the commit or the push is final; it
+never merges the PR.
 
 ## Planning and backlog
 

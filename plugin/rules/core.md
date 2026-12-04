@@ -18,11 +18,9 @@
 - A reviewer's finding is a hypothesis: read the code and the project's canonical helper or schema before fixing; a framework claim needs the framework's docs or source.
 - Run the area's tests before applying a reviewer's fix; a red pinned test means it reverses a decision, so surface it.
 
-### External repositories (clients and OSS) - first-session procedure
+### External repositories (clients and OSS)
 
-- Before the first session in an external repository, read its `.claude/settings.json`, `.claude/hooks/`, and `.mcp.json` (and any other agent's equivalents): its hooks run in your shell, its MCP servers once you approve them.
-- Use a sandbox or a plan-only permission mode for the first session in an external repository. Inspect first, then grant permissions.
-- Never copy configuration or hooks from an external repository into your user-level agent configuration (`~/.claude`) without reading every line.
+- Before the first session in an external repository, read its `.claude/settings.json`, `.claude/hooks/` and `.mcp.json` (or another agent's equivalents), start it in plan mode, and copy none of its configuration into `~/.claude` unread.
 
 ## Workflow
 
@@ -34,27 +32,17 @@
 - An agent handoff (a file or a subagent prompt) contains the objective, file paths, constraints, expected output format, and what is not started or not verified. Exclude debugging history, rejected approaches, and full conversation dumps.
 - Before a large task, look for earlier decisions: when a vault is configured (the `brain_vault` option or a `Brain vault:` line), run the `brain-search` skill and read the selected note (otherwise skip silently), then read the project's active plan. Search raw session transcripts only when the user asks.
 - During compaction, preserve the modified-file list, the project's test commands, the current objective, and the user's language. Task state that must survive it lives in `docs/plans/.devos-state.md`, not only in chat.
-- Show only failing test and build output.
-- Judge a gate by its own exit status: never read it through `| tail` or `| grep` without `pipefail`, or redirect to a file and read its summary line.
+- Show only failures from tests and builds, never a full passing log.
+- Judge a gate by its own exit status: never read it through `| tail` or `| grep` without `pipefail`, or redirect to a file and read its summary line; a check that decides the next step and may print nothing ends with `; echo "exit=$?"`.
 - Claims such as "works" or "fixed" require evidence: test output, command result, or screenshot. A declaration alone is not evidence. A new or changed gate or test counts only after you saw it fail: mutate with an edit, watch it go red, undo that edit (not with git, which discards other work).
 - Before saying done, list the background shells and tasks you started and stop those no longer needed.
 - Never promise to report back later ("I'll let you know"): you cannot act between turns; run the work as a background task that notifies on completion, or give an ETA and what to check.
 - If the user asks for the same thing three times, say so and propose a skill or hook.
 
-### Parallel agents - one checkout each
+### Parallel agents
 
-- Run every parallel agent in its own git worktree (`git worktree add`, or the project's worktree script). Two sessions in one checkout corrupt each other's staging, and one's push restarts CI on the other's older state.
-- Stage explicit paths, never `git add -A` or `git add .`; if a checkout is shared anyway, commit with `git commit -F <msg-file> -- <paths>`. Re-run `git status` right before the first edit.
-- Two sessions share a checkout anyway: before a commit, a branch switch or an edit of a file the other may hold, tell that session (`ListAgents`, `SendMessage`) and wait for its answer before a commit or switch. If the message cannot be delivered: for an edit, check `git status` right before and after it and tell the user which session you could not reach; for a commit or switch, stop and ask the user.
-- No `git stash` in a lane: worktrees share one stash; compare with `git show HEAD:<path>` instead.
-- One orchestrator owns push and integrate. Lanes produce commits inside their worktree and stop there; they do not push, merge, or rebase shared branches.
-- Before dispatching parallel agents, state which worktree each one gets; "both in the main repository" is the failure above.
-- When the project provisions per-worktree resources (ports, a compose project name, an environment file), use those, not the defaults, and release them with the project's cleanup command when the branch is done.
-- After integrating lanes, run the repository-wide gate on the result. Resume an interrupted lane only through parallel-lanes' Resume mode; otherwise start a fresh, smaller one.
-
-### Conventions skills
-
-Stack- and file-specific conventions are the `*-conventions` skills. Do not copy them into these rules. A new lesson goes to the project's own instructions when it is stack- or file-specific, to the knowledge base (the `brain-capture` skill) when other projects can use it, and to these core rules only when it governs every kind of work.
+- Each parallel agent gets its own git worktree, named before dispatch; full rules (`rules/parallel.md`) print where worktrees exist.
+- Sharing a checkout: stage explicit paths, never `git add -A`; before a commit or branch switch, tell the other session (`SendMessage`) and wait; if unreachable, ask the user.
 
 ## Communication
 

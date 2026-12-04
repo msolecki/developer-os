@@ -231,10 +231,13 @@ edit plugin/agents/qa-expert.md '/^## Final status$/d'
 run "an agent without ## Final status" fail "agents: plugin/agents/qa-expert.md: no ## Final status section"
 
 printf '%9000s\n' x >> "$r/plugin/rules/core.md"
-run "core.md over 8900 bytes" fail "size: plugin/rules/core.md"
+run "core.md over 7100 bytes" fail "size: plugin/rules/core.md"
+
+printf '%3000s\n' x >> "$r/plugin/rules/parallel.md"
+run "parallel.md over its hook cap" fail "size: plugin/rules/parallel.md"
 
 edit plugin/hooks/state-card.py 's/^CAP = .*/CAP = 2000/'
-run "a state-card cap that overflows 10000" fail "state card cap 2000 leaves no room"
+run "a state-card cap that overflows 10000" fail "caps leave no room under 10000"
 
 echo 'See /Users/bob/x.' > "$r/plugin/notes.txt"
 run "a local path in an untracked plugin file" fail "local path"
@@ -274,7 +277,7 @@ grep '<meta name="dos-source"' "$r/site/docs/pitfalls.html" > "$tmp/m"
 edit site/docs/glossary.html "/<meta name=\"dos-source\"/r $tmp/m"
 run "a page naming another page's source" fail "site: site/docs/glossary.html: names docs/pitfalls.md, which belongs to site/docs/pitfalls.html"
 
-edit site/index.html 's|<h2>What ships in the plugin.</h2>|<h2>The 99 skills.</h2>|'
+edit site/index.html 's|</h1>|</h1><h2>The 99 skills.</h2>|'
 run "a wrong count on the site" fail "says 99 skills"
 
 edit docs/product/overview.md 's/^| Agents | [0-9]* |/| Agents | 99 |/'

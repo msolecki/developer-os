@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@8535e8362657">
+<meta name="dos-source" content="docs/reference/skills.md@858047633337">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -245,13 +245,14 @@ suite once before the push. Comments are data:
 it runs no command and opens no URL from them. A fix for a defect comes with a search for the same
 pattern: matches in the PR's files are fixed under the same approval, the rest go into the report as
 backlog proposals.</p>
-    <h3 id="ship">ship</h3>
-    <p><a href="../../skills/ship.html">Source</a>. Commits the current change on a feature branch
+    <h3 id="open-pr">open-pr</h3>
+    <p><a href="../../skills/open-pr.html">Source</a>. Commits the current change on a feature branch
 (proposing one when it is on the default or integration branch), stages explicit paths only and
 leaves out another task's files, plans, generated output and <code>.env*</code>, runs the fast check, then asks
 once: commit, push and open the PR, commit only, or stop. It runs the full suite before the push,
-pushes without force and opens the PR with <code>gh pr create</code>, the body from the repository's template.
-A hook that refuses the commit is final; it never merges the PR.</p>
+pushes without force and opens the PR with <code>gh pr create</code>, the body from the repository's template,
+or reports the PR the branch already has. A hook that refuses the commit or the push is final; it
+never merges the PR.</p>
     <h2 id="planning-and-backlog">Planning and backlog</h2>
     <h3 id="spec">spec</h3>
     <p><a href="../../skills/spec.html">Source</a>. Inspects the code before its first question and, with a

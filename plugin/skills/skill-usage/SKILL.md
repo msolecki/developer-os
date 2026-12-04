@@ -1,6 +1,6 @@
 ---
 name: skill-usage
-description: Report how often each skill has fired in local Claude Code session history (calls in the last 30 days, last use) with a keep/merge/rewrite-description/remove verdict - developer-os skills by default, every installed skill plus a health check on request. Read-only. Use when the user asks which skills are used or never trigger, or before adding or pruning skills ("skill stats", "check all my skills").
+description: Report how often each skill fired in local Claude Code history (last 30 days, last use) with a keep/merge/rewrite-description/remove verdict; developer-os skills by default, every installed skill with a health check on request. Read-only. Use when the user asks which skills are used or never trigger ("skill stats", "check all my skills").
 license: MIT
 compatibility: "Claude Code"
 context: fork
