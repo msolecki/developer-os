@@ -160,6 +160,8 @@ safe to show, and that the card is cut to its cap; `tests/guard.test.sh` feeds c
 stage's message; it runs the whole check once per case (several minutes), so `scripts/check.sh` runs it
 only when `CI` is set (GitHub Actions sets it), split into one shard per CPU run side by side, each in its own copy
 (`CHECK_TEST_SHARD=K/N` runs every Nth case from the Kth on): after changing `scripts/check.sh`, run `sh tests/check.test.sh` yourself;
+it copies the tree of the current directory, so run it from the checkout under test, not by another checkout's path;
+with `CI` set, its pass cases fail unless `agnix` and `skill-scanner` are on `PATH`, since the check fails a stage whose tool is missing in CI;
 it sets `CHECK_TEST_COPY`, so `tests/guard.test.sh` in its copies skips the CPU-time limits that the top-level run measures;
 a case never clears `CHECK_TEST_COPY`, since that brings back those limits on CPUs the shards share and fails `guard.test.sh`; to run a stage the copies skip, a case sets that stage's own variable, such as `SKILL_SCANNER`;
 a cancelled or timed-out job still prints what each shard wrote so far;
