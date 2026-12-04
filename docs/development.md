@@ -48,7 +48,7 @@ and point a `Brain vault:` line in that directory's `CLAUDE.md` at it.
 | Surface | `plugin/SURFACE.txt` differs from the skills, agents, output styles, hook events and hook scripts on disk |
 | Stale names | A skill, agent or output-style name removed from `plugin/SURFACE.txt` in the uncommitted diff (in a pull request, since the merge base with `origin/$GITHUB_BASE_REF`) still appears as a bare word (the prefixed form fails in References) in `plugin/`, `templates/` or `README.md`; the check runs before the rename is committed |
 | Counts | A count written as digits in the README, `docs/`, `evals/README.md`, the `[Unreleased]` section of `CHANGELOG.md` or `site/docs/changelog.html` (both are read only up to the first released section), `CONTRIBUTING.md`, `SECURITY.md` or a page under `site/` ("N skills", "N eval cases"; not "N cases of"), a fact row on the landing page (brain skills, skills, agents and output styles, hooks), a scope-table row (a Brain skills, Agents, Output styles or Hooks cell followed by its count, in Markdown or HTML) or a total in words before "developer-os" ("the N developer-os subagents", N a word from zero to twenty) differs from the disk; the landing page names no release, or one other than `plugin.json`'s `version` |
-| Core-rules size | `plugin/rules/core.md` exceeds 8900 bytes, or `CAP` in `state-card.py` no longer fits under the 10,000-character hook output limit |
+| Core-rules size | `plugin/rules/core.md` exceeds 7100 bytes, `plugin/rules/parallel.md` exceeds `CAP` in `parallel-rules.py`, or the two caps and `CAP` in `state-card.py` no longer fit under the 10,000-character hook output limit |
 | References | A `developer-os:<name>` string in `plugin/` (Markdown and hook scripts), `docs/`, `templates/`, `evals/`, `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md` or `SECURITY.md` names no skill, agent or output style |
 | Links | A relative Markdown link outside fenced or inline code does not resolve from its own file, or its `#fragment` matches no GitHub heading slug in the target Markdown file (letters of any script, link text only, `-1`, `-2` for repeated headings) |
 | Site | A doc, root document, skill, agent or output style has no page under `site/` that names it in a `dos-source` meta; a page's hash differs from its source's; a relative `href` or `src` in `site/`, or a page in `NAV` in `site/assets/site.js`, does not resolve to a file inside `site/` (in exact case) or names no `id` in the target page; a page names a source that belongs to another page; a page under `site/docs/` whose words differ from its source's (D28); a page lacks its canonical URL or an `og:image` that exists under `site/`; `site/sitemap.xml` does not list exactly the pages' canonical URLs. It reports every failure at once. Git-ignored docs (for example `docs/superpowers/`) need no page |
@@ -160,6 +160,8 @@ safe to show, and that the card is cut to its cap; `tests/guard.test.sh` feeds c
 stage's message; it runs the whole check once per case (several minutes), so `scripts/check.sh` runs it
 only when `CI` is set (GitHub Actions sets it), split into one shard per CPU run side by side, each in its own copy
 (`CHECK_TEST_SHARD=K/N` runs every Nth case from the Kth on): after changing `scripts/check.sh`, run `sh tests/check.test.sh` yourself;
+it copies the tree of the current directory, so run it from the checkout under test, not by another checkout's path;
+with `CI` set, its pass cases fail unless `agnix` and `skill-scanner` are on `PATH`, since the check fails a stage whose tool is missing in CI;
 it sets `CHECK_TEST_COPY`, so `tests/guard.test.sh` in its copies skips the CPU-time limits that the top-level run measures;
 a case never clears `CHECK_TEST_COPY`, since that brings back those limits on CPUs the shards share and fails `guard.test.sh`; to run a stage the copies skip, a case sets that stage's own variable, such as `SKILL_SCANNER`;
 a cancelled or timed-out job still prints what each shard wrote so far;
@@ -224,7 +226,7 @@ is dropped as stale by implement-backlog's triage, so its case never claims or d
    `CHANGELOG.md`, and [product/functional-spec.md](product/functional-spec.md). Counts written as digits are
    checked; fix any the check reports.
 
-Changing `plugin/rules/core.md`: keep it under the 8900-byte cap (`wc -c < plugin/rules/core.md`).
+Changing `plugin/rules/core.md`: keep it under the 7100-byte cap (`wc -c < plugin/rules/core.md`).
 Every added line must replace or shorten another, unless a D10 amendment raises the cap; run `instruction-review --prune` on it inside this repository.
 
 ## Branches and releases

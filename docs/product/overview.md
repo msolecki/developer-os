@@ -54,7 +54,7 @@ the user approved.
    a second, unreviewed store, so the recommended setup turns it off and brain-import-memory moves
    what it holds into the vault (D24;
    [workflow.md, Where knowledge belongs](../workflow.md#where-knowledge-belongs)).
-6. **Small fixed cost per session.** The core rules are capped at 8900 bytes and the skill
+6. **Small fixed cost per session.** The core rules are capped at 7100 bytes and the skill
    descriptions at 12000 characters in total, because both load into every session.
 7. **No runtime.** Anything that would need a process, a schedule or the network is either left to
    Claude Code itself (routines, the marketplace) or not built. Vault upkeep is not scheduled: a
@@ -72,7 +72,7 @@ In scope for the first release:
 | Conventions skills | 7 (`*-conventions`) | `plugin/skills/` |
 | Agents | 11 | `plugin/agents/` |
 | Output styles | 4 | `plugin/output-styles/` |
-| Hooks | 8 (four on `SessionStart`, one on `Stop`, one on `PreToolUse` for Bash, Edit, Write and MultiEdit, one on `PostToolUse` for Edit, Write and MultiEdit, one on `PostToolUseFailure`) | `plugin/hooks/hooks.json` |
+| Hooks | 9 (five on `SessionStart`, one on `Stop`, one on `PreToolUse` for Bash, Edit, Write and MultiEdit, one on `PostToolUse` for Edit, Write and MultiEdit, one on `PostToolUseFailure`) | `plugin/hooks/hooks.json` |
 | Core rules | 1 file | `plugin/rules/core.md` |
 | Vault template | 1 | `plugin/vault-template/` |
 | Project template | 1 | `templates/project/` (in the repository, not in the installed plugin) |

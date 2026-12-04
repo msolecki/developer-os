@@ -69,13 +69,13 @@ full setup, with Obsidian settings and a first test, is in [docs/workflow.md](do
 
 ## What the hooks do
 
-The plugin has 8 hooks. On every `SessionStart` (startup, resume, `/clear`, compaction and fork), in
+The plugin has 9 hooks. On every `SessionStart` (startup, resume, `/clear`, compaction and fork), in
 every project, it prints [`plugin/rules/core.md`](plugin/rules/core.md) with `cat`; the output becomes
 session context. After a compaction, a resume or a fork inside a git repository, a second `SessionStart` hook,
 [`plugin/hooks/state-card.py`](plugin/hooks/state-card.py), adds a state card of at most 1 KB: the branch, a
 `Newest plan:` line, `docs/plans/.devos-state.md` (the task state that implement-backlog, pr-cycle,
 audit-to-backlog and parallel-lanes keep there; hidden once it is older than 7 days), then up to 10 worktrees. A
-longer card is cut at a whole line and ends with a cut marker. Installing the plugin therefore changes how the agent behaves everywhere, not only
+longer card is cut at a whole line and ends with a cut marker. From the second compaction of one session the card opens with a line that asks the agent to write the task state down and suggest a fresh session. In a repository with more than one worktree, a third hook, [`plugin/hooks/parallel-rules.py`](plugin/hooks/parallel-rules.py), prints [`plugin/rules/parallel.md`](plugin/rules/parallel.md), the rules for parallel agents. Installing the plugin therefore changes how the agent behaves everywhere, not only
 when you call a skill; read [`core.md`](plugin/rules/core.md) for the rules themselves.
 
 To turn it off, disable the plugin (`/plugin`, then disable developer-os). To keep the plugin but
