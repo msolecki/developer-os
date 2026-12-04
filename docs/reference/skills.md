@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-11-29
+last-verified: 2026-12-04
 ---
 
 # Skills reference
@@ -101,7 +101,7 @@ standard.
   proposes only pieces that would carry real content now.
 - **Drift:** commands in `AGENTS.md`/`CLAUDE.md`/README that are not in the manifest or `Makefile`;
   paths and `path:line` references that no longer exist (`git ls-files`, `rg`), also in project
-  agents, skills and `*.md.disabled` agents (a disabled agent is proposed for deletion); history
+  agents, skills and `*.md.disabled` agents (a disabled agent is proposed for deletion, with a warning when it is untracked); history
   (dates, hashes, deploy or run ids, change-relative phrasing) in `AGENTS.md`, `CLAUDE.md`, project
   agents and skills, except the evidence under `## Likely agent mistakes here`; full model ids where
   an alias would do; stack versions

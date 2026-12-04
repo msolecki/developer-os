@@ -7,9 +7,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - docs-sync also reports stale paths in project agents and skills, proposes deleting a disabled
-  `*.md.disabled` agent, flags history (dates, commit hashes, "until now") in `AGENTS.md`, `CLAUDE.md`,
-  project agents and skills for the decision records, and flags full model ids where an alias would do.
-  The evidence of items under `## Likely agent mistakes here` stays.
+  `*.md.disabled` agent (warning when it is untracked), flags history (dates, commit hashes, "until now")
+  in `AGENTS.md`, `CLAUDE.md`, project agents and skills for the decision records, and flags full model ids
+  where an alias would do. The `commit <sha>` or `session <date>` evidence of items under
+  `## Likely agent mistakes here` stays.
 - instruction-review `--prune` deletes history lines, keeping that evidence.
 - Project template: `AGENTS.md` states these rules and, for projects calling the Claude API, asks for
   structured outputs, handling of the `refusal` and `max_tokens` stop reasons, and a refusal fallback.

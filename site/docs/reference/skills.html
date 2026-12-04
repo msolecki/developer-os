@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@cdff6f9b4e7b">
+<meta name="dos-source" content="docs/reference/skills.md@b362a94b5043">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -138,7 +138,7 @@ state file (<code>git check-ignore -q docs/plans/.devos-state.md</code>) and <co
 proposes only pieces that would carry real content now.</li>
 <li><strong>Drift:</strong> commands in <code>AGENTS.md</code>/<code>CLAUDE.md</code>/README that are not in the manifest or <code>Makefile</code>;
 paths and <code>path:line</code> references that no longer exist (<code>git ls-files</code>, <code>rg</code>), also in project
-agents, skills and <code>*.md.disabled</code> agents (a disabled agent is proposed for deletion); history
+agents, skills and <code>*.md.disabled</code> agents (a disabled agent is proposed for deletion, with a warning when it is untracked); history
 (dates, hashes, deploy or run ids, change-relative phrasing) in <code>AGENTS.md</code>, <code>CLAUDE.md</code>, project
 agents and skills, except the evidence under <code>## Likely agent mistakes here</code>; full model ids where
 an alias would do; stack versions

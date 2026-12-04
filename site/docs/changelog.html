@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@5a47ea8beeeb">
+<meta name="dos-source" content="CHANGELOG.md@249573c811c3">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -50,9 +50,10 @@
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
 <li>docs-sync also reports stale paths in project agents and skills, proposes deleting a disabled
-<code>*.md.disabled</code> agent, flags history (dates, commit hashes, "until now") in <code>AGENTS.md</code>, <code>CLAUDE.md</code>,
-project agents and skills for the decision records, and flags full model ids where an alias would do.
-The evidence of items under <code>## Likely agent mistakes here</code> stays.</li>
+<code>*.md.disabled</code> agent (warning when it is untracked), flags history (dates, commit hashes, "until now")
+in <code>AGENTS.md</code>, <code>CLAUDE.md</code>, project agents and skills for the decision records, and flags full model ids
+where an alias would do. The <code>commit &lt;sha&gt;</code> or <code>session &lt;date&gt;</code> evidence of items under
+<code>## Likely agent mistakes here</code> stays.</li>
 <li>instruction-review <code>--prune</code> deletes history lines, keeping that evidence.</li>
 <li>Project template: <code>AGENTS.md</code> states these rules and, for projects calling the Claude API, asks for
 structured outputs, handling of the <code>refusal</code> and <code>max_tokens</code> stop reasons, and a refusal fallback.</li>
