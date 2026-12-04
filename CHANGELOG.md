@@ -48,11 +48,13 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   session ("continue from <plan path>"). Compactions are counted per session id in the plugin data directory; a
   counter that cannot be written leaves the card without that line.
 - docs-sync also reports stale paths in project agents and skills, proposes deleting a disabled
-  `*.md.disabled` agent (warning when it is untracked), flags history (dates, commit hashes, "until now")
-  in `AGENTS.md`, `CLAUDE.md`, project agents and skills for the decision records, and flags full model ids
-  where an alias would do. The `commit <sha>` or `session <date>` evidence of items under
-  `## Likely agent mistakes here` stays.
-- instruction-review `--prune` deletes history lines, keeping that evidence.
+  `*.md.disabled` agent (warning when it is untracked), flags history (dates, commit hashes, deploy or run
+  ids, phrasing that describes a past change rather than a current rule) in `AGENTS.md`, `CLAUDE.md`,
+  project agents and skills for the decision records, and flags full model ids where an alias would do
+  (a `model` field in a configuration file is exempt). The `commit <sha>` or `session <date>` evidence of
+  items under `## Likely agent mistakes here` stays.
+- instruction-review `--prune` deletes history lines, keeping that evidence, and names the decision record
+  that history carrying a reason moves to.
 - Project template: `AGENTS.md` states these rules and, for projects calling the Claude API, asks for
   structured outputs, handling of the `refusal` and `max_tokens` stop reasons, and a refusal fallback.
 

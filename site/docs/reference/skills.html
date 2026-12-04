@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@ab28a938f19f">
+<meta name="dos-source" content="docs/reference/skills.md@4e61b9198d1c">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -139,9 +139,10 @@ proposes only pieces that would carry real content now.</li>
 <li><strong>Drift:</strong> commands in <code>AGENTS.md</code>/<code>CLAUDE.md</code>/README that are not in the manifest or <code>Makefile</code>;
 paths and <code>path:line</code> references that no longer exist (<code>git ls-files</code>, <code>rg</code>), also in project
 agents, skills and <code>*.md.disabled</code> agents (a disabled agent is proposed for deletion, with a warning when it is untracked); history
-(dates, hashes, deploy or run ids, change-relative phrasing) in <code>AGENTS.md</code>, <code>CLAUDE.md</code>, project
-agents and skills, except the evidence under <code>## Likely agent mistakes here</code>; full model ids where
-an alias would do; stack versions
+(dates, hashes, deploy or run ids, phrasing that describes a past change rather than a current
+rule) in <code>AGENTS.md</code>, <code>CLAUDE.md</code>, project agents and skills, except the evidence under
+<code>## Likely agent mistakes here</code>; full model ids where an alias would do (a <code>model</code> field in a
+configuration file is exempt); stack versions
 that differ from the lockfile; a <code>CURRENT-STATE.md</code> commit that is not an ancestor of HEAD or is
 more than 50 commits behind; stale <code>last-verified</code> dates and <code>_Context.md</code> "State as of";
 decision records that contradict each other or the code; <code>DESIGN.md</code> older than the styling
@@ -164,7 +165,9 @@ rules or global instructions; flags stale or contradicted lines; keeps the file 
 would reverse.</li>
 <li><strong>Repeated mechanical mistake:</strong> proposes a lint rule, test or script instead of a line.</li>
 <li><strong><code>--prune</code>:</strong> a DELETE/KEEP/REWRITE verdict for every line, each with its source; deletes
-history (dates, hashes, "until now") but keeps the evidence under <code>## Likely agent mistakes here</code>;
+history (dates, hashes, deploy or run ids, phrasing that describes a past change) but keeps the
+evidence under <code>## Likely agent mistakes here</code>, and names the decision record that history with a
+reason moves to;
 never deletes a truthfulness rule; lists every check it did not run under <code>NOT RUN</code>. Inside the developer-os repository it also reviews <code>plugin/rules/core.md</code>.</li>
     </ul>
     <h3 id="audit-to-backlog">audit-to-backlog</h3>

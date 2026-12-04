@@ -102,9 +102,10 @@ standard.
 - **Drift:** commands in `AGENTS.md`/`CLAUDE.md`/README that are not in the manifest or `Makefile`;
   paths and `path:line` references that no longer exist (`git ls-files`, `rg`), also in project
   agents, skills and `*.md.disabled` agents (a disabled agent is proposed for deletion, with a warning when it is untracked); history
-  (dates, hashes, deploy or run ids, change-relative phrasing) in `AGENTS.md`, `CLAUDE.md`, project
-  agents and skills, except the evidence under `## Likely agent mistakes here`; full model ids where
-  an alias would do; stack versions
+  (dates, hashes, deploy or run ids, phrasing that describes a past change rather than a current
+  rule) in `AGENTS.md`, `CLAUDE.md`, project agents and skills, except the evidence under
+  `## Likely agent mistakes here`; full model ids where an alias would do (a `model` field in a
+  configuration file is exempt); stack versions
   that differ from the lockfile; a `CURRENT-STATE.md` commit that is not an ancestor of HEAD or is
   more than 50 commits behind; stale `last-verified` dates and `_Context.md` "State as of";
   decision records that contradict each other or the code; `DESIGN.md` older than the styling
@@ -128,7 +129,9 @@ standard.
   would reverse.
 - **Repeated mechanical mistake:** proposes a lint rule, test or script instead of a line.
 - **`--prune`:** a DELETE/KEEP/REWRITE verdict for every line, each with its source; deletes
-  history (dates, hashes, "until now") but keeps the evidence under `## Likely agent mistakes here`;
+  history (dates, hashes, deploy or run ids, phrasing that describes a past change) but keeps the
+  evidence under `## Likely agent mistakes here`, and names the decision record that history with a
+  reason moves to;
   never deletes a truthfulness rule; lists every check it did not run under `NOT RUN`. Inside the developer-os
   repository it also reviews `plugin/rules/core.md`.
 

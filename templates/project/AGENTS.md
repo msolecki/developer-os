@@ -5,7 +5,7 @@
      global instructions (~/.claude/CLAUDE.md); do not repeat them.
      Test every line: "Would deleting this make the agent produce errors?" If not, remove it.
      Domain knowledge needed only sometimes belongs in a project skill, not in this file.
-     Write the current rule and its reason; history (dates, commits, "until now") goes to the
+     Write the current rule and its reason; history (dates, commits, deploy or run ids, phrasing like "until now") goes to the
      decision records (e.g. docs/decisions/ or a decision register). The evidence under "Likely agent mistakes here" stays.
      Name models by alias (sonnet, opus, haiku); full model ids live only in the configuration code.
      Delete a disabled agent instead of keeping .claude/agents/*.md.disabled; once committed, git keeps it.

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/instruction-review/SKILL.md@df6f2a2646d2">
+<meta name="dos-source" content="plugin/skills/instruction-review/SKILL.md@44e3be42c221">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -69,7 +69,7 @@
       <li><strong>Flags stale entries.</strong> Lines that are stale or contradict the code are proposed for removal, each with its reason. The file stays under 100 lines; overflow moves to project docs behind a one-line pointer.</li>
       <li><strong>Checks the history.</strong> Before proposing a line it searches the file's history for its key phrase (<code>git log -p -S</code>). A change that reverses an earlier commit shows that commit and asks whether to reverse it. A mistake made at least twice that a lint rule, test or script can catch is proposed as that check, not as a line.</li>
       <li><strong>Proposes a minimal diff</strong> with three bullets linking each proposal to its evidence and naming removed duplication. With nothing durable to add, it says exactly <code>NO CHANGES</code>.</li>
-      <li><strong>Prunes, in <code>--prune</code> mode.</strong> Every non-blank line that is not a heading gets one verdict: <strong>DELETE</strong> (discoverable from the code, duplicated, stale, contradicted, history such as dates, commit hashes or "until now" (the evidence under <code>## Likely agent mistakes here</code> is kept), or a hedge that changes no behavior), <strong>REWRITE</strong> (a real rule that is vague or contradicts another line, with the new text) or <strong>KEEP</strong>. Every DELETE and REWRITE names its source. Truthfulness rules (requiring evidence, forbidding unverified claims, requiring failures to be reported) are never deleted. Checks it could not run are listed under <code>NOT RUN</code>, and their lines stay KEEP.</li>
+      <li><strong>Prunes, in <code>--prune</code> mode.</strong> Every non-blank line that is not a heading gets one verdict: <strong>DELETE</strong> (discoverable from the code, duplicated, stale, contradicted, history such as dates, commit hashes, deploy or run ids or phrasing that describes a past change (the evidence under <code>## Likely agent mistakes here</code> is kept; history that carries a reason names the decision record it moves to), or a hedge that changes no behavior), <strong>REWRITE</strong> (a real rule that is vague or contradicts another line, with the new text) or <strong>KEEP</strong>. Every DELETE and REWRITE names its source. Truthfulness rules (requiring evidence, forbidding unverified claims, requiring failures to be reported) are never deleted. Checks it could not run are listed under <code>NOT RUN</code>, and their lines stay KEEP.</li>
     </ol>
 
     <h2 id="example-output">Example output</h2>

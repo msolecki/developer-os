@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@232164182ea3">
+<meta name="dos-source" content="CHANGELOG.md@10fb3dba5646">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -91,11 +91,13 @@ current step, write the task state to <code>docs/plans/.devos-state.md</code> an
 session ("continue from &lt;plan path&gt;"). Compactions are counted per session id in the plugin data directory; a
 counter that cannot be written leaves the card without that line.</li>
 <li>docs-sync also reports stale paths in project agents and skills, proposes deleting a disabled
-<code>*.md.disabled</code> agent (warning when it is untracked), flags history (dates, commit hashes, "until now")
-in <code>AGENTS.md</code>, <code>CLAUDE.md</code>, project agents and skills for the decision records, and flags full model ids
-where an alias would do. The <code>commit &lt;sha&gt;</code> or <code>session &lt;date&gt;</code> evidence of items under
-<code>## Likely agent mistakes here</code> stays.</li>
-<li>instruction-review <code>--prune</code> deletes history lines, keeping that evidence.</li>
+<code>*.md.disabled</code> agent (warning when it is untracked), flags history (dates, commit hashes, deploy or run
+ids, phrasing that describes a past change rather than a current rule) in <code>AGENTS.md</code>, <code>CLAUDE.md</code>,
+project agents and skills for the decision records, and flags full model ids where an alias would do
+(a <code>model</code> field in a configuration file is exempt). The <code>commit &lt;sha&gt;</code> or <code>session &lt;date&gt;</code> evidence of
+items under <code>## Likely agent mistakes here</code> stays.</li>
+<li>instruction-review <code>--prune</code> deletes history lines, keeping that evidence, and names the decision record
+that history carrying a reason moves to.</li>
 <li>Project template: <code>AGENTS.md</code> states these rules and, for projects calling the Claude API, asks for
 structured outputs, handling of the <code>refusal</code> and <code>max_tokens</code> stop reasons, and a refusal fallback.</li>
 </ul>
