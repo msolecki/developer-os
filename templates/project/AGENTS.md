@@ -5,9 +5,10 @@
      global instructions (~/.claude/CLAUDE.md); do not repeat them.
      Test every line: "Would deleting this make the agent produce errors?" If not, remove it.
      Domain knowledge needed only sometimes belongs in a project skill, not in this file.
-     Write the current rule and its reason; history (dates, commits, "until now") goes to docs/decisions/.
+     Write the current rule and its reason; history (dates, commits, "until now") goes to the
+     decision records (docs/decisions/). The evidence under "Likely agent mistakes here" stays.
      Name models by alias (sonnet, opus, haiku); full model ids live only in the configuration code.
-     Delete a disabled agent instead of keeping .claude/agents/*.md.disabled: git keeps its history.
+     Delete a disabled agent instead of keeping .claude/agents/*.md.disabled; once committed, git keeps it.
      Target: fewer than 100 lines. Keep _Context.md as the short navigation signpost.
      CLAUDE.md only imports this file (`@AGENTS.md`), so edit here. -->
 
@@ -55,7 +56,8 @@ Full suite (before push/PR): <the whole test suite and build>
      API projects should be concrete: pagination default and maximum, cursor or offset,
      the deprecation signal at sunset, the date format, and the error envelope.
      Projects calling the Claude API: JSON through output_config.format (structured outputs), not a
-     shape described in the prompt; handle stop_reason "refusal" and "max_tokens"; consider fallbacks. -->
+     shape described in the prompt; handle stop_reason "refusal" and "max_tokens"; on a refusal, fall back to
+     another model with the API's server-side fallbacks parameter, or the SDK's refusal-fallback middleware. -->
 
 ## Dependency policy
 

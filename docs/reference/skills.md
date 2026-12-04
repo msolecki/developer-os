@@ -101,8 +101,10 @@ standard.
   proposes only pieces that would carry real content now.
 - **Drift:** commands in `AGENTS.md`/`CLAUDE.md`/README that are not in the manifest or `Makefile`;
   paths and `path:line` references that no longer exist (`git ls-files`, `rg`), also in project
-  agents, skills and `*.md.disabled` agents (a disabled agent is proposed for deletion); history,
-  dates and hashes in files loaded every session; full model ids where an alias would do; stack versions
+  agents, skills and `*.md.disabled` agents (a disabled agent is proposed for deletion); history
+  (dates, hashes, deploy or run ids, change-relative phrasing) in `AGENTS.md`, `CLAUDE.md`, project
+  agents and skills, except the evidence under `## Likely agent mistakes here`; full model ids where
+  an alias would do; stack versions
   that differ from the lockfile; a `CURRENT-STATE.md` commit that is not an ancestor of HEAD or is
   more than 50 commits behind; stale `last-verified` dates and `_Context.md` "State as of";
   decision records that contradict each other or the code; `DESIGN.md` older than the styling
@@ -125,8 +127,9 @@ standard.
 - **History:** `git log -p -S '<phrase>'` for each proposed line, and shows the commit a change
   would reverse.
 - **Repeated mechanical mistake:** proposes a lint rule, test or script instead of a line.
-- **`--prune`:** a DELETE/KEEP/REWRITE verdict for every line, each with its source; never deletes
-  a truthfulness rule; lists every check it did not run under `NOT RUN`. Inside the developer-os
+- **`--prune`:** a DELETE/KEEP/REWRITE verdict for every line, each with its source; deletes
+  history (dates, hashes, "until now") but keeps the evidence under `## Likely agent mistakes here`;
+  never deletes a truthfulness rule; lists every check it did not run under `NOT RUN`. Inside the developer-os
   repository it also reviews `plugin/rules/core.md`.
 
 ### audit-to-backlog

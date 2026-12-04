@@ -41,8 +41,8 @@ Check claims against the code. Each finding names the doc `path:line`, the claim
 
 - Commands in `AGENTS.md`/`CLAUDE.md`/`README` that are not scripts in the package manifest, `Makefile`, or equivalent, and manifest scripts used in CI that no doc mentions.
 - Paths, files, and `path:line` references in docs that no longer exist (`git ls-files`, `rg`), including in `.claude/agents/*.md`, `.claude/skills/*/SKILL.md` and disabled `*.md.disabled` agents.
-- A disabled agent (`.claude/agents/*.md.disabled`): propose deleting it, since git keeps its history and an unloaded file drifts unseen.
-- History in a file loaded every session (`AGENTS.md`, `CLAUDE.md`, `SKILL.md`): dates, commit hashes, deploy or run ids, and change-relative phrasing ("until now", "used to", "no longer", "as of"). Propose the current rule and its reason, and the history in `docs/decisions/`. Evidence hashes in `## Likely agent mistakes here` stay.
+- A disabled agent (`.claude/agents/*.md.disabled`): propose deleting it, since an unloaded file drifts unseen; when it is untracked (`git ls-files`), say that deleting it loses its only copy.
+- History in an instruction file an agent reads as current rules (`AGENTS.md`, `CLAUDE.md`, project agents and skills): dates, commit hashes, deploy or run ids, and change-relative phrasing ("until now", "used to", "no longer", "as of"). Propose the current rule and its reason, and the history in the project's decision records (`docs/decisions/` or its decision register). The evidence of items under `## Likely agent mistakes here` (`commit <short sha>`, `session <YYYY-MM-DD>`) stays.
 - Full model ids in instruction files where an alias (`sonnet`, `opus`, `haiku`) would do; full ids belong in the configuration code.
 - Stack versions that differ from the manifest or lockfile.
 - `docs/CURRENT-STATE.md`: its commit is not an ancestor of HEAD (`git merge-base --is-ancestor`), or more than 50 commits behind; claims under "Works" whose entry point is gone.

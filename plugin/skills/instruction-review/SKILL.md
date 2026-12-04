@@ -25,7 +25,7 @@ Cuts instead of adds. Use it when the user invokes `instruction-review --prune` 
 Scope: the project's `CLAUDE.md` or `AGENTS.md`. Review `plugin/rules/core.md` only inside the developer-os repository itself; elsewhere it belongs to the plugin, not the project.
 
 1. Read the same sources as step 1. Give every non-blank line that is not a heading one verdict:
-   - **DELETE**: code-discoverable, duplicated in the core rules or global instructions, stale or contradicted by the code, history (dates, commit hashes outside `## Likely agent mistakes here`, "until now", "used to", "no longer"), or a hedge that changes no behaviour ("verify twice", "don't overthink", "be careful").
+   - **DELETE**: code-discoverable, duplicated in the core rules or global instructions, stale or contradicted by the code, history (dates, commit hashes, "until now", "used to", "no longer"; the `commit <sha>` or `session <YYYY-MM-DD>` evidence of an item under `## Likely agent mistakes here` is not history), or a hedge that changes no behaviour ("verify twice", "don't overthink", "be careful").
    - **REWRITE**: a real rule that is vague, hedged, or contradicts another line. Give the new text.
    - **KEEP**: everything else.
 2. Every DELETE and REWRITE names its source: `file:line`, a commit, the duplicated rule, or for a contradiction the other line's number. Flag both lines of a contradicting pair.
