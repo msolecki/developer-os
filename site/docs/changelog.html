@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@751a244c0618">
+<meta name="dos-source" content="CHANGELOG.md@b690f82fc283">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -65,6 +65,9 @@ question and edits nothing.</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
+<li>Core rules and testing-conventions: a test of new behavior is seen red by running it before the code
+exists; a mutation with an edit, undone by hand, stays for a test that pins existing behavior, and when
+auto mode refuses that edit the user is asked to allow or run it. (#164)</li>
 <li>security-auditor opens with a context map (entry points, trust boundaries, sensitive data flows,
 invariants), reads authentication, permission, crypto, parser and state-machine code line by line,
 and ties every finding to the boundary or invariant it breaks.</li>

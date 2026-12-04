@@ -22,6 +22,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Core rules and testing-conventions: a test of new behavior is seen red by running it before the code
+  exists; a mutation with an edit, undone by hand, stays for a test that pins existing behavior, and when
+  auto mode refuses that edit the user is asked to allow or run it. (#164)
 - security-auditor opens with a context map (entry points, trust boundaries, sensitive data flows,
   invariants), reads authentication, permission, crypto, parser and state-machine code line by line,
   and ties every finding to the boundary or invariant it breaks.
