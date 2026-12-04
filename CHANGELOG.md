@@ -19,9 +19,18 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the branch already has. A refused hook is final; it never merges.
 - Eval case `code-review-fix-question`: a directly requested review with an open P0 or P1 ends with the A/B/C
   question and edits nothing.
+- Eval case `project-init-plans`: with git-ignored plans, a finding that adds to a plan step is labelled `extends`,
+  one a plan already covers is left out, and the error envelope against a plan step that keeps `{ message }` is one
+  decision, not a numbered item.
 
 ### Changed
 
+- audit-to-backlog, project-init and project-baseline read the plan files in the planning location (`docs/plans/`
+  unless the instructions name another) and label each finding `new`, `extends <ref>` (written with an `Extends:`
+  line) or leave it out as `planned <ref>`; audit-to-backlog also drops a P2 or P3 finding that contradicts a house
+  rule as `deliberate`. A finding that contradicts a plan step, a P0 or P1 that contradicts a house rule, and two
+  findings from different skills or perspectives that ask for opposite end states of the same code, become one A/B
+  decision with both sides that "accept all" cannot take (#165).
 - Core rules and testing-conventions: a test of new behavior is seen red by running it against the
   unchanged code; a mutation with an edit, undone by hand, stays for a test that pins existing behavior, and when
   auto mode refuses that edit the user is asked to allow or run it. (#164)
