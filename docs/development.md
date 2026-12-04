@@ -74,7 +74,7 @@ is downloaded again on every run until the file changes, since a cache key is ne
 errors with exponential backoff for up to 5 minutes per tarball (each try at most 60 s), and the setup step times out after 15
 minutes, because GitHub's release host has answered 504 for minutes at a time (D29).
 It pins its actions to commit SHAs, does not persist credentials, has
-read-only `contents` permission, installs `@anthropic-ai/claude-code@2.1.322` (with `--ignore-scripts`, then only its own `install.cjs`, which links the native binary, then `claude --version`),
+read-only `contents` permission, installs `@anthropic-ai/claude-code@2.1.336` (with `--ignore-scripts`, then only its own `install.cjs`, which links the native binary, then `claude --version`),
 and, on a pull request, runs `gitleaks git` over the PR's commits, so a secret added and
 removed inside one PR still fails. The same step fails a PR that changes `.gitleaks.toml` or
 `.gitleaksignore` or adds a `gitleaks:allow` marker; the workflow file itself comes from the PR, so

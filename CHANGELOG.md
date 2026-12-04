@@ -4,6 +4,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- CI pins Claude Code 2.1.336 (D18).
+
 ## [0.3.1] - 2026-11-24
 
 ### Added
