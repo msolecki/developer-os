@@ -4,12 +4,20 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Eval case `code-review-fix-question`: a directly requested review with an open P0 or P1 ends with the A/B/C
+  question and edits nothing.
+
 ### Changed
 
-- code-review: a review the user asked for directly that leaves any finding open now ends with one question:
+- code-review: a review the user asked for directly that leaves a P0–P2 finding open now ends with one question:
   A) fix the P0 and P1 findings, or the P2 ones when there is no P0 or P1 (recommended) B) fix every finding
-  C) stop here. A or B hands that set to fix-pr. Before, only a `REQUEST_CHANGES` verdict named fix-pr, and
-  "fix all the findings" was typed by hand after the review (7 times in one week).
+  C) stop here; with only P3 findings open it asks B or C, C recommended. A or B hands that set to fix-pr.
+  Before, only a `REQUEST_CHANGES` verdict named fix-pr, and "fix all the findings" was typed by hand after
+  the review (7 times in one week).
+- fix-pr: findings pasted in chat, named in a file or picked in a code-review answer are worked through also
+  when the PR has unresolved threads; before, they were read only on a PR without threads.
 
 ## [0.3.1] - 2026-11-24
 
