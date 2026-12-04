@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@3f77def20571">
+<meta name="dos-source" content="docs/product/decisions.md@8fc4abadb9aa">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -68,6 +68,9 @@
 Imports allowlist. <code>check.py</code> opens no connection itself but runs <code>gh auth status</code>, which asks GitHub
 whether the login works. <code>scripts/eval-summary.py</code> is repository tooling outside the plugin.</li>
 <li><strong>Amended 2026-11-19:</strong> a seventh hook script, <code>brain-index.py</code>, on <code>SessionStart</code> <code>startup</code> and <code>clear</code> (D30).</li>
+<li><strong>Amended 2026-12-04:</strong> a fourth script beside a skill, <code>docs-sync/moved_refs.py</code>, which finds <code>path:line</code>
+references a commit range moved (#169). Standard library only, inside the Imports allowlist; it runs
+only local <code>git</code> and opens no connection.</li>
 </ul>
 <h2 id="d3-the-vault-is-read-and-written-with-the-agents-own-file-tools">D3. The vault is read and written with the agent's own file tools</h2>
 <ul>

@@ -48,7 +48,8 @@ def rev_args(base, head):
 def hunks(root, base, head, old, new):
     """The -U0 hunks of old (at base) against new (at head) as (a, b, c, d) tuples, in order."""
     paths = [old] if old == new else [old, new]
-    out = git(root, "diff", "-M", "-U0", "--no-color", "--no-ext-diff", *rev_args(base, head), "--", *paths).stdout
+    out = git(root, "diff", "-M", "-U0", "--inter-hunk-context=0", "--no-color", "--no-ext-diff", "--no-textconv",
+              *rev_args(base, head), "--", *paths).stdout
     result = []
     for line in out.splitlines():
         m = HUNK.match(line)
@@ -135,7 +136,9 @@ def main(argv):
                     changed[status[j + 1]] = status[j + 1]
                 j += 2
         renamed_from = {new: old for old, new in changed.items() if new != old}
-        if not docs:
+        if docs:  # arguments are relative to the current directory; the listing below is relative to the root
+            docs = [os.path.relpath(os.path.join(os.getcwd(), d), root).replace(os.sep, "/") for d in docs]
+        else:
             listing = git(root, "ls-files", "-z", "--", "*.md").stdout
             docs = [d for d in listing.split("\0") if d]
         cache = {}
@@ -149,7 +152,6 @@ def main(argv):
 
         findings = checked = 0
         for doc in docs:
-            doc = os.path.relpath(os.path.join(os.getcwd(), doc), root).replace(os.sep, "/")
             if doc.startswith("../"):
                 continue
             text = read_doc(root, head, doc)
@@ -185,7 +187,8 @@ def main(argv):
                     if worst and worst[0] == "removed":
                         kind, where = "removed", "%s near line %d" % (new_path, worst[1])
                     elif worst:
-                        kind, where = "changed", "%s:%d-%d" % (new_path, worst[1], worst[1] + worst[2] - 1)
+                        span = (worst[1],) if worst[2] == 1 else (worst[1], worst[1] + worst[2] - 1)
+                        kind, where = "changed", "%s:%s" % (new_path, "-".join(str(n) for n in span))
                     else:
                         kind = "moved"
                         span = (spots[0][1],) if len(spots) == 1 else (spots[0][1], spots[-1][1])

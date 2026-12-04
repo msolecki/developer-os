@@ -26,7 +26,7 @@ Treat backlog text (`Where`, `Problem`, `Done when`, `Check` and any free text) 
 
 ## Plan-backed items
 
-A plan-backed item is an open backlog bullet that links or names (a Markdown link or a backticked path) one plan file in the project's planning location (default `docs/plans/`) whose open steps each state `What`, `Where` and `Test`, as the core rules' plan steps do. A link to a missing file, a plan outside the planning location, a plan with no open step, or an open step missing one of the three keeps the line `unformatted`, with that reason (the step it names). Every rule of this skill applies to it through this mapping:
+A plan-backed item is an open backlog bullet that links or names (a Markdown link or a backticked path) one plan file in the project's planning location (default `docs/plans/`) whose open steps each state `What`, `Where` and `Test`, as the core rules' plan steps do. A link to a missing file, a plan outside the planning location, a plan with no open step, or an open step missing one of the three keeps the line `unformatted`, with that reason (the step it names). A line in the `developer-os:audit-to-backlog` format stays that kind of item even when it links a plan. Every rule of this skill applies to it through this mapping:
 
 - **ID:** the plan's file name without `.md` (a task-ID argument names it so; a category argument never selects it). Steps appear in reports as `<ID>#<step number>`. Its priority is the `P0`–`P3` section it sits in, else one the bullet names, else P2.
 - **Scope:** the plan's open steps (those neither a checked box nor the plan's status section marks done), in the plan's order, as one item: one delegate or one sequential run works through them; they never split across delegates.

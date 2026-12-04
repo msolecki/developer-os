@@ -59,11 +59,30 @@ git -C "$r" reset -q --hard "$base"
 sed 's/^a8$/a8 edited/' "$r/src/a.py" > "$T/a.py"
 cp "$T/a.py" "$r/src/a.py"
 got=$(cd "$r" && python3 -I "$M" --base "$base" docs/x.md)
-want="docs/x.md:1	src/a.py:8	changed	src/a.py:8-8
-docs/x.md:3	src/a.py:7-9	changed	src/a.py:8-8
-docs/x.md:7	src/a.py:8	changed	src/a.py:8-8
+want="docs/x.md:1	src/a.py:8	changed	src/a.py:8
+docs/x.md:3	src/a.py:7-9	changed	src/a.py:8
+docs/x.md:7	src/a.py:8	changed	src/a.py:8
 checked 9 references in 1 docs; 3 moved, changed or removed"
 expect "working tree head, a line rewritten in place" "$want" "$got"
+
+# Without doc arguments the listing is relative to the root, so a subdirectory reads the same docs.
+root_out=$(cd "$r" && python3 -I "$M" --base "$base")
+sub_out=$(cd "$r/docs" && python3 -I "$M" --base "$base")
+expect "no doc arguments from a subdirectory reads the same docs as from the root" "$root_out" "$sub_out"
+expect "no doc arguments from the root finds the rewritten line" "4 moved, changed or removed" "${root_out##*; }"
+
+# a7 and a9 rewritten, a8 untouched between them: a configured inter-hunk context must not fuse the hunks.
+git -C "$r" reset -q --hard "$base"
+sed -e 's/^a7$/a7 edited/' -e 's/^a9$/a9 edited/' "$r/src/a.py" > "$T/a.py"
+cp "$T/a.py" "$r/src/a.py"
+git -C "$r" config diff.interHunkContext 5
+got=$(cd "$r" && python3 -I "$M" --base "$base" docs/x.md)
+git -C "$r" config --unset diff.interHunkContext
+want="docs/x.md:3	src/a.py:7-9	changed	src/a.py:7
+docs/x.md:5	../src/a.py:9	changed	src/a.py:9
+docs/x.md:9	./src/a.py:9	changed	src/a.py:9
+checked 9 references in 1 docs; 3 moved, changed or removed"
+expect "diff.interHunkContext does not mark an untouched line changed" "$want" "$got"
 
 git -C "$r" reset -q --hard "$base"
 code=$(cd "$r" && python3 -I "$M" --base "$base" > /dev/null; echo $?)

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@84a230e3775d">
+<meta name="dos-source" content="docs/reference/skills.md@1e195a6b2321">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -289,8 +289,8 @@ items in the backlog format or plan-backed items (no open <code>Blocked by</code
 lists every other open line as <code>unformatted</code> with its next step (complete the plan, rewrite it as a
 backlog item, or run it through parallel-lanes); asks up front about auth/security items. With a
 vault configured it runs brain-search on the batch's topic and reads the top note.</li>
-<li><strong>Plan-backed items:</strong> a backlog bullet, checkbox or plain, that links one plan in the planning
-location whose open steps state <code>What</code>, <code>Where</code> and <code>Test</code> is one item named after the plan file:
+<li><strong>Plan-backed items:</strong> a backlog bullet, checkbox or plain, that links or names one plan in the planning
+location whose open steps state <code>What</code>, <code>Where</code> and <code>Test</code>, and is not in the backlog format, is one item named after the plan file:
 <code>Where</code> from the steps, <code>Done when</code> from each <code>What</code>, a <code>Check</code> per step from a <code>Test</code> that is one
 backticked command (otherwise <code>Manual:</code>), its <code>Owner</code> and <code>Amended</code> lines under the bullet. Its
 steps run in order in one delegate, whose brief carries their text; a step whose <code>Check</code> passes
@@ -325,7 +325,7 @@ gap as a <code>FEAT-</code> item for your approval.</li>
     <p><a href="../../skills/plan-status.html">Source</a>. Counts, never estimates: done, open and blocked
 in the active plan (a top-level file of the planning location, not <code>approved/</code> or <code>lanes/</code>) by a
 stated rule; backlog items per P0–P3 and in exactly one of orphaned (an
-<code>Owner</code> older than 7 days), waiting, claimed or ready; a backlog bullet that links a plan counts as
+<code>Owner</code> older than 7 days), waiting, claimed or ready; a backlog bullet that links or names a plan, outside the backlog format, counts as
 one item, under its <code>P0</code>–<code>P3</code> section, else a priority it names, else P2. Open decisions become at most five numbered
 A/B/C questions. It runs no test or build to get a number.</p>
     <h3 id="bug-triage">bug-triage</h3>

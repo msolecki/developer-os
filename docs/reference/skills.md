@@ -268,8 +268,8 @@ clarification marker under open questions. It can turn the steps into `FEAT-` ba
   lists every other open line as `unformatted` with its next step (complete the plan, rewrite it as a
   backlog item, or run it through parallel-lanes); asks up front about auth/security items. With a
   vault configured it runs brain-search on the batch's topic and reads the top note.
-- **Plan-backed items:** a backlog bullet, checkbox or plain, that links one plan in the planning
-  location whose open steps state `What`, `Where` and `Test` is one item named after the plan file:
+- **Plan-backed items:** a backlog bullet, checkbox or plain, that links or names one plan in the planning
+  location whose open steps state `What`, `Where` and `Test`, and is not in the backlog format, is one item named after the plan file:
   `Where` from the steps, `Done when` from each `What`, a `Check` per step from a `Test` that is one
   backticked command (otherwise `Manual:`), its `Owner` and `Amended` lines under the bullet. Its
   steps run in order in one delegate, whose brief carries their text; a step whose `Check` passes
@@ -305,7 +305,7 @@ clarification marker under open questions. It can turn the steps into `FEAT-` ba
 [Source](../../plugin/skills/plan-status/SKILL.md). Counts, never estimates: done, open and blocked
 in the active plan (a top-level file of the planning location, not `approved/` or `lanes/`) by a
 stated rule; backlog items per P0–P3 and in exactly one of orphaned (an
-`Owner` older than 7 days), waiting, claimed or ready; a backlog bullet that links a plan counts as
+`Owner` older than 7 days), waiting, claimed or ready; a backlog bullet that links or names a plan, outside the backlog format, counts as
 one item, under its `P0`–`P3` section, else a priority it names, else P2. Open decisions become at most five numbered
 A/B/C questions. It runs no test or build to get a number.
 

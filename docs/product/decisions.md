@@ -48,6 +48,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   Imports allowlist. `check.py` opens no connection itself but runs `gh auth status`, which asks GitHub
   whether the login works. `scripts/eval-summary.py` is repository tooling outside the plugin.
 - **Amended 2026-11-19:** a seventh hook script, `brain-index.py`, on `SessionStart` `startup` and `clear` (D30).
+- **Amended 2026-12-04:** a fourth script beside a skill, `docs-sync/moved_refs.py`, which finds `path:line`
+  references a commit range moved (#169). Standard library only, inside the Imports allowlist; it runs
+  only local `git` and opens no connection.
 
 ## D3. The vault is read and written with the agent's own file tools
 
