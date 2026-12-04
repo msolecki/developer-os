@@ -106,6 +106,7 @@ F = [
     ("while x; do if a; then b; elif c; then d; fi; done; git commit -m x", True),
     ("sudo -R /x git commit -m x", True), ("git commit -am -h", True), ("git commit -mfix -h", False),
     ("gh pr merge 3 -t -h", True), ("( git commit -m x )", True), ("( git commit -m x ) || true", False),
+    ("f() ( git commit -m x )", False), ("git commit -ah", False), ("git commit -mh", True),
 ]
 A = [("ok", True), ("OK!", True), ("dzieki, swietnie", True), ("dziękuję", True), ("tak, dobrze", True),
      ("ok, ale cofnij to", False), ("thanks, now fix the bug", False), ("tak jak mowilem, usun to", False),

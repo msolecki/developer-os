@@ -111,6 +111,7 @@ def flags(args, value_options):
             i += 1
         elif not word.startswith("--"):
             for k in range(1, len(word)):
+                found.add("-" + word[k])  # `-ah` holds `-h`; letters after a value option are its value
                 if "-" + word[k] in value_options:
                     i += 0 if word[k + 1:] else 1
                     break
@@ -152,7 +153,8 @@ def finishes(command):
     construct exits with its last command's status, and nor do redirections after the closing word. Known limit:
     when an `if` condition is false the `then` branch never runs and the line still exits 0, so
     `if x; then git commit; fi` counts on a skipped commit. A commit in an `if` or `elif` condition, an `else`
-    branch, a loop or a function body (`f()`, `function f`, its `{` on the same line or the next) never counts.
+    branch, a loop or a function body (`f()`, `function f`, its `{` on the same line or the next, or a one-line
+    `f() ( … )`) never counts.
     """
     commands, words, previous = [], [], None
     for token in TOKEN.findall(command.replace("\\\n", " ")) + ["\n"]:
@@ -187,6 +189,7 @@ def finishes(command):
                 defining = True
                 continue
             else:
+                words = [] if defining else words  # `f() ( … )`: a subshell body that this line only defines
                 defining = False
                 break
             defining = False
