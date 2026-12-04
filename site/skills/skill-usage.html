@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/skill-usage/SKILL.md@6f371c520c09">
+<meta name="dos-source" content="plugin/skills/skill-usage/SKILL.md@60868ddc9ace">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -45,7 +45,7 @@
   <main id="main" class="prose">
     <p class="breadcrumb"><a href="index.html">Skills</a> / Session and communication</p>
     <h1 id="skill-usage">skill-usage</h1>
-    <p class="lede">Reports how often each developer-os skill has fired in your local Claude Code session history, with a keep, merge, rewrite-description or remove verdict per skill, and changes nothing.</p>
+    <p class="lede">Reports how often each developer-os skill (on request, every installed skill, with a health check) has fired in your local Claude Code session history, with a keep, merge, rewrite-description or remove verdict per skill, and changes nothing.</p>
 
     <dl class="facts">
       <div class="fact"><dt>Group</dt><dd>Session and communication</dd></div>
@@ -61,6 +61,7 @@
       <li class="chip">how often have I used the skills</li>
       <li class="chip">which skills work</li>
       <li class="chip">skill stats</li>
+      <li class="chip">check all my skills</li>
     </ul>
 
     <h2 id="what-it-does">What it does</h2>
@@ -68,6 +69,7 @@
       <li><strong>Lists the skills.</strong> From the plugin's own <code>skills/</code> directory, so a skill with zero calls still appears.</li>
       <li><strong>Counts calls.</strong> It searches the <code>*.jsonl</code> transcripts under your Claude config directory's <code>projects</code> folder (subagent transcripts included, plus the <code>projects</code> folder of any extra config directory you name) for model-invoked <code>developer-os:&lt;name&gt;</code> Skill calls and typed <code>/developer-os:&lt;name&gt;</code> commands. It counts calls in the last 30 days and ever, with the last date, drops lines a resumed or forked transcript repeats, and never prints file names, which encode local paths. If reading the transcripts is denied, it asks you to grant access or to run the command and paste the output.</li>
       <li><strong>Reports with a verdict.</strong> One row per skill, fewest calls first. The verdicts are suggestions, not actions: <code>keep</code> (called in the last 30 days), <code>rewrite-description</code> (not called in 30 days; the description likely misses how you ask), <code>merge</code> (two skills cover the same request, named as a pair), <code>remove</code> (never called, and another skill does the job) and <code>hide</code> (only ever typed as <code>/developer-os:&lt;name&gt;</code>: set <code>disable-model-invocation: true</code>, so its description leaves the skill listing that every installed plugin shares, and the typed command keeps working). Below the table it lists names found that are no longer skills and the date range covered.</li>
+      <li><strong>On request, all skills.</strong> Asked about all skills, it also lists your personal skills, the repository's <code>.claude/skills</code> and the skills of every enabled plugin (disabled plugins are named once, without counts), counts their calls the same way, and adds a second table with a <code>source</code> column, the health problems (a broken symlink, a skill directory without <code>SKILL.md</code>, a missing or mismatched <code>name</code> or <code>description</code>, one name provided twice) and the pairs of skills that answer the same request.</li>
     </ol>
 
     <h2 id="example-output">Example output</h2>

@@ -16,7 +16,7 @@ It parses every JSON file, every `.base` and `evals/*.yaml` file and the frontma
 `last-verified` frontmatter in every `docs/*.md`, validates skills (name
 matches the folder, description 80–1024 characters and at most 12000 in total, `## Stop point` and
 `## Never` in action skills), rejects local paths such as `/Users/` anywhere in `plugin/` and `site/`, caps
-`plugin/rules/core.md` at 8900 bytes, runs every `tests/*.test.sh` (`tests/check.test.sh` only when `CI` is set), validates the plugin and the
+`plugin/rules/core.md` at 7100 bytes, runs every `tests/*.test.sh` (`tests/check.test.sh` only when `CI` is set), validates the plugin and the
 marketplace with `--strict`, and scans tracked and untracked, not ignored files for secrets. The full
 list of stages is in [docs/development.md](docs/development.md#the-check). CI runs the same script.
 
