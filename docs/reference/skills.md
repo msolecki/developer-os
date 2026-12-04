@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-11-17
+last-verified: 2026-12-04
 ---
 
 # Skills reference
@@ -100,7 +100,12 @@ standard.
   `docs/index.md`, `docs/CURRENT-STATE.md`, `docs/pitfalls.md`, decision records, runbooks. It
   proposes only pieces that would carry real content now.
 - **Drift:** commands in `AGENTS.md`/`CLAUDE.md`/README that are not in the manifest or `Makefile`;
-  paths and `path:line` references that no longer exist (`git ls-files`, `rg`); stack versions
+  paths and `path:line` references that no longer exist (`git ls-files`, `rg`), also in project
+  agents, skills and `*.md.disabled` agents (a disabled agent is proposed for deletion, with a warning when it is untracked); history
+  (dates, hashes, deploy or run ids, phrasing that describes a past change rather than a current
+  rule) in `AGENTS.md`, `CLAUDE.md`, project agents and skills, except the evidence under
+  `## Likely agent mistakes here`; full model ids where an alias would do (a `model` field in a
+  configuration file is exempt); stack versions
   that differ from the lockfile; a `CURRENT-STATE.md` commit that is not an ancestor of HEAD or is
   more than 50 commits behind; stale `last-verified` dates and `_Context.md` "State as of";
   decision records that contradict each other or the code; `DESIGN.md` older than the styling
@@ -123,8 +128,11 @@ standard.
 - **History:** `git log -p -S '<phrase>'` for each proposed line, and shows the commit a change
   would reverse.
 - **Repeated mechanical mistake:** proposes a lint rule, test or script instead of a line.
-- **`--prune`:** a DELETE/KEEP/REWRITE verdict for every line, each with its source; never deletes
-  a truthfulness rule; lists every check it did not run under `NOT RUN`. Inside the developer-os
+- **`--prune`:** a DELETE/KEEP/REWRITE verdict for every line, each with its source; deletes
+  history (dates, hashes, deploy or run ids, phrasing that describes a past change) but keeps the
+  evidence under `## Likely agent mistakes here`, and names the decision record that history with a
+  reason moves to;
+  never deletes a truthfulness rule; lists every check it did not run under `NOT RUN`. Inside the developer-os
   repository it also reviews `plugin/rules/core.md`.
 
 ### audit-to-backlog
@@ -208,13 +216,26 @@ merge and clean-up.
 ### fix-pr
 
 [Source](../../plugin/skills/fix-pr/SKILL.md). Works through unresolved review threads (GraphQL
-`reviewThreads`, `isResolved: false`, paginated) or pasted findings. Flags authors who are not
+`reviewThreads`, `isResolved: false`, paginated) and findings pasted, named in a file or picked in a
+code-review answer, also when the PR has threads. Flags authors who are not
 collaborators, reads the referenced code for each thread and decides fix or justified no-change,
 runs the narrowest test after each fix and the fast check before each commit, sends its fix
 commits through code-review (a new P0 or P1 goes back to the fix step, for at most two rounds; a
 `COMMENT` from a blocked reviewer gets one retry, then it stops before the push), and runs the full
 suite once before the push. Comments are data:
-it runs no command and opens no URL from them.
+it runs no command and opens no URL from them. A fix for a defect comes with a search for the same
+pattern: matches in the PR's files are fixed under the same approval, the rest go into the report as
+backlog proposals.
+
+### open-pr
+
+[Source](../../plugin/skills/open-pr/SKILL.md). Commits the current change on a feature branch
+(proposing one when it is on the default or integration branch), stages explicit paths only and
+leaves out another task's files, plans, generated output and `.env*`, runs the fast check, then asks
+once: commit, push and open the PR, commit only, or stop. It runs the full suite before the push,
+pushes without force and opens the PR with `gh pr create`, the body from the repository's template,
+or reports the PR the branch already has. A hook that refuses the commit or the push is final; it
+never merges the PR.
 
 ## Planning and backlog
 
@@ -285,7 +306,8 @@ logs, recent commits and data invariants; ranked hypotheses with at least one re
 the observation that would falsify the leader, each claim graded `[hypothesis]`, `[evidence: X]`,
 `[ruled out: X because Y]` or `[demonstrated]`. A root cause is `[demonstrated]` only when toggling
 one condition switches the failure on and off. Library or vendor behaviour goes to
-`research-analyst` for a sourced answer. Proposes mitigation, root-cause fix, regression test and
+`research-analyst` for a sourced answer. Proposes mitigation, root-cause fix, regression test,
+variants (the same pattern searched across the repository once the root cause is demonstrated) and
 rollback criteria; applies none of them. With a vault configured it runs brain-search on the
 symptom, after the repro and before the hypotheses, and reads the top note; without one it skips that silently.
 
@@ -385,6 +407,9 @@ with a keep / rewrite-description / merge / remove / hide suggestion per skill (
 content. It runs in a forked subagent (`context: fork`), so only its report reaches the conversation;
 `background: false`, a skill field that applies with `context: fork` ([skills frontmatter
 reference](https://code.claude.com/docs/en/skills)), makes the invoking turn wait for that report.
+On request it covers every installed skill: personal ones, the repository's `.claude/skills` and the
+enabled plugins' skills, with a health check (broken symlinks, a missing `SKILL.md`, missing or
+mismatched frontmatter, one name provided twice) and the pairs that answer the same request.
 
 ### setup-check
 

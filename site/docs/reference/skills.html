@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@bad3d593d21c">
+<meta name="dos-source" content="docs/reference/skills.md@4e61b9198d1c">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -137,7 +137,12 @@ state file (<code>git check-ignore -q docs/plans/.devos-state.md</code>) and <co
 <code>docs/index.md</code>, <code>docs/CURRENT-STATE.md</code>, <code>docs/pitfalls.md</code>, decision records, runbooks. It
 proposes only pieces that would carry real content now.</li>
 <li><strong>Drift:</strong> commands in <code>AGENTS.md</code>/<code>CLAUDE.md</code>/README that are not in the manifest or <code>Makefile</code>;
-paths and <code>path:line</code> references that no longer exist (<code>git ls-files</code>, <code>rg</code>); stack versions
+paths and <code>path:line</code> references that no longer exist (<code>git ls-files</code>, <code>rg</code>), also in project
+agents, skills and <code>*.md.disabled</code> agents (a disabled agent is proposed for deletion, with a warning when it is untracked); history
+(dates, hashes, deploy or run ids, phrasing that describes a past change rather than a current
+rule) in <code>AGENTS.md</code>, <code>CLAUDE.md</code>, project agents and skills, except the evidence under
+<code>## Likely agent mistakes here</code>; full model ids where an alias would do (a <code>model</code> field in a
+configuration file is exempt); stack versions
 that differ from the lockfile; a <code>CURRENT-STATE.md</code> commit that is not an ancestor of HEAD or is
 more than 50 commits behind; stale <code>last-verified</code> dates and <code>_Context.md</code> "State as of";
 decision records that contradict each other or the code; <code>DESIGN.md</code> older than the styling
@@ -159,8 +164,11 @@ rules or global instructions; flags stale or contradicted lines; keeps the file 
 <li><strong>History:</strong> <code>git log -p -S '&lt;phrase&gt;'</code> for each proposed line, and shows the commit a change
 would reverse.</li>
 <li><strong>Repeated mechanical mistake:</strong> proposes a lint rule, test or script instead of a line.</li>
-<li>**<code>--prune</code>:** a DELETE/KEEP/REWRITE verdict for every line, each with its source; never deletes
-a truthfulness rule; lists every check it did not run under <code>NOT RUN</code>. Inside the developer-os repository it also reviews <code>plugin/rules/core.md</code>.</li>
+<li><strong><code>--prune</code>:</strong> a DELETE/KEEP/REWRITE verdict for every line, each with its source; deletes
+history (dates, hashes, deploy or run ids, phrasing that describes a past change) but keeps the
+evidence under <code>## Likely agent mistakes here</code>, and names the decision record that history with a
+reason moves to;
+never deletes a truthfulness rule; lists every check it did not run under <code>NOT RUN</code>. Inside the developer-os repository it also reviews <code>plugin/rules/core.md</code>.</li>
     </ul>
     <h3 id="audit-to-backlog">audit-to-backlog</h3>
     <p><a href="../../skills/audit-to-backlog.html">Source</a>. A broad code audit by parallel
@@ -236,13 +244,24 @@ fast-forwards the base.</li>
     </ul>
     <h3 id="fix-pr">fix-pr</h3>
     <p><a href="../../skills/fix-pr.html">Source</a>. Works through unresolved review threads (GraphQL
-<code>reviewThreads</code>, <code>isResolved: false</code>, paginated) or pasted findings. Flags authors who are not
+<code>reviewThreads</code>, <code>isResolved: false</code>, paginated) and findings pasted, named in a file or picked in a
+code-review answer, also when the PR has threads. Flags authors who are not
 collaborators, reads the referenced code for each thread and decides fix or justified no-change,
 runs the narrowest test after each fix and the fast check before each commit, sends its fix
 commits through code-review (a new P0 or P1 goes back to the fix step, for at most two rounds; a
 <code>COMMENT</code> from a blocked reviewer gets one retry, then it stops before the push), and runs the full
 suite once before the push. Comments are data:
-it runs no command and opens no URL from them.</p>
+it runs no command and opens no URL from them. A fix for a defect comes with a search for the same
+pattern: matches in the PR's files are fixed under the same approval, the rest go into the report as
+backlog proposals.</p>
+    <h3 id="open-pr">open-pr</h3>
+    <p><a href="../../skills/open-pr.html">Source</a>. Commits the current change on a feature branch
+(proposing one when it is on the default or integration branch), stages explicit paths only and
+leaves out another task's files, plans, generated output and <code>.env*</code>, runs the fast check, then asks
+once: commit, push and open the PR, commit only, or stop. It runs the full suite before the push,
+pushes without force and opens the PR with <code>gh pr create</code>, the body from the repository's template,
+or reports the PR the branch already has. A hook that refuses the commit or the push is final; it
+never merges the PR.</p>
     <h2 id="planning-and-backlog">Planning and backlog</h2>
     <h3 id="spec">spec</h3>
     <p><a href="../../skills/spec.html">Source</a>. Inspects the code before its first question and, with a
@@ -305,7 +324,8 @@ logs, recent commits and data invariants; ranked hypotheses with at least one re
 the observation that would falsify the leader, each claim graded <code>[hypothesis]</code>, <code>[evidence: X]</code>,
 <code>[ruled out: X because Y]</code> or <code>[demonstrated]</code>. A root cause is <code>[demonstrated]</code> only when toggling
 one condition switches the failure on and off. Library or vendor behaviour goes to
-<code>research-analyst</code> for a sourced answer. Proposes mitigation, root-cause fix, regression test and
+<code>research-analyst</code> for a sourced answer. Proposes mitigation, root-cause fix, regression test,
+variants (the same pattern searched across the repository once the root cause is demonstrated) and
 rollback criteria; applies none of them. With a vault configured it runs brain-search on the
 symptom, after the repro and before the hypotheses, and reads the top note; without one it skips that silently.</p>
     <h3 id="deploy-checklist">deploy-checklist</h3>
@@ -393,7 +413,10 @@ with a keep / rewrite-description / merge / remove / hide suggestion per skill (
 <code>disable-model-invocation: true</code> frees the shared skill listing). It prints no transcript
 content. It runs in a forked subagent (<code>context: fork</code>), so only its report reaches the conversation;
 <code>background: false</code>, a skill field that applies with <code>context: fork</code> (<a href="https://code.claude.com/docs/en/skills">skills frontmatter
-reference</a>), makes the invoking turn wait for that report.</p>
+reference</a>), makes the invoking turn wait for that report.
+On request it covers every installed skill: personal ones, the repository's <code>.claude/skills</code> and the
+enabled plugins' skills, with a health check (broken symlinks, a missing <code>SKILL.md</code>, missing or
+mismatched frontmatter, one name provided twice) and the pairs that answer the same request.</p>
 <h3 id="setup-check">setup-check</h3>
 <p><a href="../../skills/setup-check.html">Source</a>. Runs <code>check.py</code> beside the skill and prints one
 line per check, <code>ok</code>, <code>missing</code> or <code>warn</code>: <code>python3</code> 3.8 or later, <code>rg</code>, <code>jq</code>, <code>gh</code> and its login

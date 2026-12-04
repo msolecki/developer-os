@@ -292,10 +292,15 @@ named=$(grep -o 'at release [0-9][0-9A-Za-z.+-]*[0-9A-Za-z]' site/index.html | h
 
 # Claude Code caps hook output at 10,000 characters; the core rules and the state card land in the same context, so
 # together they must fit.
+# core.md loads in every session; rules/parallel.md only in a repository with worktrees, and then also on compact
+# together with core and the state card, so the three caps must fit together.
 size=$(wc -c < plugin/rules/core.md | tr -d " ")
-[ "$size" -le 8900 ] || fail size plugin/rules/core.md "$size bytes, limit 8900"
+[ "$size" -le 7100 ] || fail size plugin/rules/core.md "$size bytes, limit 7100; move a conditional rule out (see rules/parallel.md)"
+pcap=$(sed -n 's/^CAP = //p' plugin/hooks/parallel-rules.py)
+psize=$(wc -c < plugin/rules/parallel.md | tr -d " ")
+[ -n "$pcap" ] && [ "$psize" -le "$pcap" ] || fail size plugin/rules/parallel.md "$psize bytes, parallel-rules.py cap ${pcap:-unset}"
 cap=$(sed -n 's/^CAP = //p' plugin/hooks/state-card.py)
-[ -n "$cap" ] && [ $((8900 + cap + 64)) -le 10000 ] || fail size plugin/hooks/state-card.py "state card cap ${cap:-unset} leaves no room under 10000"
+[ -n "$cap" ] && [ $((7100 + pcap + cap + 64)) -le 10000 ] || fail size plugin/hooks/state-card.py "core, parallel rules and state card caps leave no room under 10000"
 
 files 'plugin/*.md' 'plugin/*.py' 'docs/*.md' README.md 'templates/*.md' 'evals/*' CHANGELOG.md CONTRIBUTING.md SECURITY.md | ruby -e '
   $stdin.read.split("\0").each do |f|

@@ -69,13 +69,13 @@ full setup, with Obsidian settings and a first test, is in [docs/workflow.md](do
 
 ## What the hooks do
 
-The plugin has 8 hooks. On every `SessionStart` (startup, resume, `/clear`, compaction and fork), in
+The plugin has 9 hooks. On every `SessionStart` (startup, resume, `/clear`, compaction and fork), in
 every project, it prints [`plugin/rules/core.md`](plugin/rules/core.md) with `cat`; the output becomes
 session context. After a compaction, a resume or a fork inside a git repository, a second `SessionStart` hook,
 [`plugin/hooks/state-card.py`](plugin/hooks/state-card.py), adds a state card of at most 1 KB: the branch, a
 `Newest plan:` line, `docs/plans/.devos-state.md` (the task state that implement-backlog, pr-cycle,
 audit-to-backlog and parallel-lanes keep there; hidden once it is older than 7 days), then up to 10 worktrees. A
-longer card is cut at a whole line and ends with a cut marker. Installing the plugin therefore changes how the agent behaves everywhere, not only
+longer card is cut at a whole line and ends with a cut marker. From the second compaction of one session the card opens with a line that asks the agent to write the task state down and suggest a fresh session. In a repository with more than one worktree, a third hook, [`plugin/hooks/parallel-rules.py`](plugin/hooks/parallel-rules.py), prints [`plugin/rules/parallel.md`](plugin/rules/parallel.md), the rules for parallel agents. Installing the plugin therefore changes how the agent behaves everywhere, not only
 when you call a skill; read [`core.md`](plugin/rules/core.md) for the rules themselves.
 
 To turn it off, disable the plugin (`/plugin`, then disable developer-os). To keep the plugin but
@@ -143,14 +143,14 @@ without it the core rules still load and the other hooks do not run.
 - **Brain skills:** brain-setup, brain-search, brain-capture, brain-review, brain-garden,
   brain-compile, brain-project-refresh (bring the repository's project hub note up to date),
   brain-import-memory (move a project's Claude Code auto memory into the vault, item by item). They read and write the vault with the agent's own file tools.
-- **Engineering skills:** code-review, spec, audit-to-backlog, implement-backlog, fix-pr, pr-cycle,
+- **Engineering skills:** code-review, spec, audit-to-backlog, implement-backlog, fix-pr, open-pr (commit, push and open a PR after the fast check and one question), pr-cycle,
   pr-finish (pr-cycle, then green CI, merge and clean-up, with every decision asked up front), bug-triage, deploy-checklist, instruction-review (add `--prune` for a periodic cut), plan-status,
   client-reply, docs-sync, project-baseline, project-init (adopt developer-os in a repository in one
   pass), parallel-lanes (independent tasks as headless lanes, one worktree each, integrated locally).
 - **Session skills:** session-retro (end-of-session wrap-up: state check, cleanup proposals,
   Done / Not done / Needs you, plan update or close, approval-gated capture) and skill-usage
   (read-only report of how often each developer-os skill fired locally, with
-  keep/merge/rewrite-description/remove suggestions), and setup-check (read-only report of what the
+  keep/merge/rewrite-description/remove suggestions; on request every installed skill, with a health check), and setup-check (read-only report of what the
   machine lacks: `python3`, `rg`, `jq`, `gh`, `git`, the vault path).
 - **Conventions skills** (load only when relevant): comments-conventions,
   error-handling-conventions, defensive-coding-conventions, monitoring-conventions,

@@ -23,3 +23,20 @@ else
   printf 'FAIL skill-usage: expected\n%s\ngot\n%s\n' "$want" "$got" >&2
   exit 1
 fi
+
+# Step 4: the all-skills block counts any skill name, plugin-prefixed or not, and typed commands.
+mkdir -p "$T/projects/q"
+{
+  printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"other-plugin:do-thing"}}]},"uuid":"dddd-4444","timestamp":"'"$today"'T11:00:00.000Z"}'
+  printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"my-skill"}}]},"uuid":"eeee-5555","timestamp":"2020-02-01T10:00:00.000Z"}'
+  printf '%s\n' '{"message":{"content":"<command-name>/clear</command-name>"},"uuid":"ffff-6666","timestamp":"2020-03-01T10:00:00.000Z"}'
+} > "$T/projects/q/b.jsonl"
+sed -n '/^```sh$/,/^```$/p' plugin/skills/skill-usage/SKILL.md | sed '1d;$d' > "$T/count-all.sh"
+got=$(CLAUDE_CONFIG_DIR=$T sh "$T/count-all.sh" | sort)
+want=$(printf 'clear 0 1 2020-03-01\ndeveloper-os:brain2x 1 1 %s\ndeveloper-os:spec 0 1 2020-01-01\nmy-skill 0 1 2020-02-01\nother-plugin:do-thing 1 1 %s' "$today" "$today")
+if [ "$got" = "$want" ]; then
+  echo "ok   skill-usage all-skills block counts every skill name once"
+else
+  printf 'FAIL skill-usage all-skills: expected\n%s\ngot\n%s\n' "$want" "$got" >&2
+  exit 1
+fi

@@ -4,8 +4,66 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- session-retro window mode learns from what worked too: `harvest.py` adds two success kinds, `accepted` (a reply of
+  at most 60 characters made only of approval words, right after an assistant turn that ended in text; snippet: the
+  first line of what was approved) and `clean-finish` (a session with a successful `git commit` or `gh pr merge`, not
+  a dry run, a help call or an `--auto` merge, followed on its line only by `&&`, and no rejection, interruption or
+  retraction; snippet: its first prompt, never a compaction summary). Subagent transcripts are skipped for both. A
+  success lesson names the strategy that worked, needs at least 2 success candidates from different sessions, and
+  counts toward the 5.
+- open-pr skill: commits the current change on a feature branch (proposed when on the default or integration branch), stages
+  explicit paths only, runs the fast check, asks once (commit, push and PR / commit only / stop), runs
+  the full suite before the push and opens the PR from the repository's template, or reports the PR
+  the branch already has. A refused hook is final; it never merges.
+- Eval case `code-review-fix-question`: a directly requested review with an open P0 or P1 ends with the A/B/C
+  question and edits nothing.
+
 ### Changed
 
+- security-auditor opens with a context map (entry points, trust boundaries, sensitive data flows,
+  invariants), reads authentication, permission, crypto, parser and state-machine code line by line,
+  and ties every finding to the boundary or invariant it breaks.
+- verifier: a security finding is `CONFIRMED` only with four gates shown by `file:line` (attacker
+  control of the source, an unbroken path to the sink, no protection on it, reachability from an
+  untrusted entry point); a disproved gate refutes it, an unsettled one leaves it `UNDECIDED`.
+- bug-triage, fix-pr and implement-backlog search the repository for the same pattern after a
+  defect's root cause or fix, and list the other matches (bug-triage marks each same defect, safe or
+  unclear); matches outside the change are proposed as backlog items.
+- skill-usage covers, on request, every installed skill (personal, project and enabled plugins'
+  skills) with a health check and the pairs of skills that answer the same request.
+- Core rules: a request open to two readings that lead to different code counts as an open decision,
+  asked up front.
+- code-review: a review the user asked for directly that leaves a P0–P2 finding open now ends with one question:
+  A) fix the P0 and P1 findings, or the P2 ones when there is no P0 or P1 (recommended) B) fix every finding
+  C) stop here; with only P3 findings open it asks B or C, C recommended. A or B hands that set to fix-pr.
+  Before, only a `REQUEST_CHANGES` verdict named fix-pr, and "fix all the findings" was typed by hand after
+  the review (7 times in one week).
+- fix-pr: findings pasted in chat, named in a file or picked in a code-review answer are worked through also
+  when the PR has unresolved threads; before, they were read only on a PR without threads.
+- Core rules drop from 8892 to 7017 bytes and their cap from 8900 to 7100 (D10 amended). The parallel-agent rules
+  move to `rules/parallel.md`, which a new `SessionStart` hook, `parallel-rules.py`, prints only in a repository with
+  more than one git worktree (on startup, `/clear`, compact and resume); core keeps two lines: every parallel agent
+  gets its own worktree, named before dispatch, and a session sharing a checkout stages explicit paths and tells the
+  other session before a commit or branch switch. The external-repository procedure shrinks to one line, the
+  conventions-routing section leaves core (session-retro and brain-capture route lessons), and the exit-status
+  rule adds `; echo "exit=$?"` for a deciding check that may print nothing. `DEVELOPER_OS_PARALLEL_RULES=off`
+  turns the hook off.
+- State card: from the second compaction of one session it opens with a line asking the agent to finish the
+  current step, write the task state to `docs/plans/.devos-state.md` and the active plan, and suggest a fresh
+  session ("continue from <plan path>"). Compactions are counted per session id in the plugin data directory; a
+  counter that cannot be written leaves the card without that line.
+- docs-sync also reports stale paths in project agents and skills, proposes deleting a disabled
+  `*.md.disabled` agent (warning when it is untracked), flags history (dates, commit hashes, deploy or run
+  ids, phrasing that describes a past change rather than a current rule) in `AGENTS.md`, `CLAUDE.md`,
+  project agents and skills for the decision records, and flags full model ids where an alias would do
+  (a `model` field in a configuration file is exempt). The `commit <sha>` or `session <date>` evidence of
+  items under `## Likely agent mistakes here` stays.
+- instruction-review `--prune` deletes history lines, keeping that evidence, and names the decision record
+  that history carrying a reason moves to.
+- Project template: `AGENTS.md` states these rules and, for projects calling the Claude API, asks for
+  structured outputs, handling of the `refusal` and `max_tokens` stop reasons, and a refusal fallback.
 - CI pins Claude Code 2.1.336 (D18).
 
 ## [0.3.1] - 2026-11-24
