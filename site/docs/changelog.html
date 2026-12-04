@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@860e420fdde1">
+<meta name="dos-source" content="CHANGELOG.md@921d263ec0f4">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -66,16 +66,19 @@ question and edits nothing.</li>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
 <li>session-retro <code>clean-finish</code> now also counts <code>sudo -u &lt;user&gt; git commit</code> and <code>env -u &lt;var&gt; git commit</code>, a commit
-at the end of a <code>then</code> branch or a <code>{ …; }</code> block, and <code>git commit -m -h</code> (a message, not help). A commit in a
-condition, an <code>else</code> branch, a loop or a function body still never counts; a commit in a <code>then</code> branch whose
-condition was false reads as a finish.</li>
+at the end of a <code>then</code> branch or a <code>{ …; }</code> block, also before a redirection, and <code>git commit -m -h</code> or
+<code>-am -h</code> (a message, not help). A commit in a condition, an <code>else</code> branch, a loop or a function body, also one
+whose <code>{</code> is on the next line, still never counts; a commit in a <code>then</code> branch whose condition was false reads
+as a finish.</li>
 <li>pr-cycle: with more than about ten conflict hunks, step 3 first splits them read-only into mechanical (one fixed
-rule: imports, lockfiles, generated lines) and manual, shows the split, and regenerates derived files last.</li>
+rule: imports, lockfiles, generated lines) and manual, shows the split, and regenerates derived files last,
+asking before a lockfile's regeneration, which is a dependency install.</li>
 <li>pr-finish: after a push it waits on <code>gh run watch &lt;id&gt;</code> for the run whose <code>headSha</code> is the pushed commit, since
 <code>gh pr checks --watch</code> right after a push can report the previous run; the check list stays the verdict.</li>
 <li>verifier: after the answer, a claim-by-claim ledger ending with <code>claims_checked: &lt;n&gt;</code>; it judges only the input
-shape (key prefix, field, branch) the claim names. code-review names that shape in each claim and dispatches a
-refutation that traced another shape once more.</li>
+shape (key prefix, field, branch) the claim names. code-review and audit-to-backlog name that shape in each
+claim, and code-review dispatches a refutation that traced another shape, or a ledger shorter than the claims,
+once more.</li>
 <li>docs-writer says that under <code>isolation: worktree</code> it still does not commit: the caller copies its files out and
 removes the worktree, and a lane that must commit uses a general-purpose agent.</li>
 <li>spec: the description matches planning requests ("plan this feature", "how should we build X", "break this

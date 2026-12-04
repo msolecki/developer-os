@@ -23,16 +23,19 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - session-retro `clean-finish` now also counts `sudo -u <user> git commit` and `env -u <var> git commit`, a commit
-  at the end of a `then` branch or a `{ …; }` block, and `git commit -m -h` (a message, not help). A commit in a
-  condition, an `else` branch, a loop or a function body still never counts; a commit in a `then` branch whose
-  condition was false reads as a finish.
+  at the end of a `then` branch or a `{ …; }` block, also before a redirection, and `git commit -m -h` or
+  `-am -h` (a message, not help). A commit in a condition, an `else` branch, a loop or a function body, also one
+  whose `{` is on the next line, still never counts; a commit in a `then` branch whose condition was false reads
+  as a finish.
 - pr-cycle: with more than about ten conflict hunks, step 3 first splits them read-only into mechanical (one fixed
-  rule: imports, lockfiles, generated lines) and manual, shows the split, and regenerates derived files last.
+  rule: imports, lockfiles, generated lines) and manual, shows the split, and regenerates derived files last,
+  asking before a lockfile's regeneration, which is a dependency install.
 - pr-finish: after a push it waits on `gh run watch <id>` for the run whose `headSha` is the pushed commit, since
   `gh pr checks --watch` right after a push can report the previous run; the check list stays the verdict.
 - verifier: after the answer, a claim-by-claim ledger ending with `claims_checked: <n>`; it judges only the input
-  shape (key prefix, field, branch) the claim names. code-review names that shape in each claim and dispatches a
-  refutation that traced another shape once more.
+  shape (key prefix, field, branch) the claim names. code-review and audit-to-backlog name that shape in each
+  claim, and code-review dispatches a refutation that traced another shape, or a ledger shorter than the claims,
+  once more.
 - docs-writer says that under `isolation: worktree` it still does not commit: the caller copies its files out and
   removes the worktree, and a lane that must commit uses a general-purpose agent.
 - spec: the description matches planning requests ("plan this feature", "how should we build X", "break this

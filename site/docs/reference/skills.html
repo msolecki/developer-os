@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@ca4eb0020270">
+<meta name="dos-source" content="docs/reference/skills.md@0075ec082844">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -223,7 +223,7 @@ close verdict before merging; age and sunk effort are not evidence.</li>
 <li><strong>Merge:</strong> merges the base in (never rebases a pushed branch), resolves only conflicts whose
 intent is clear, never takes a side wholesale, and runs the fast check before the merge commit. With
 more than about ten hunks it first splits them read-only into mechanical (one fixed rule) and manual,
-shows the split, and regenerates derived files last.</li>
+shows the split, and regenerates derived files last, asking before a lockfile's regeneration.</li>
 <li><strong>Review:</strong> code-review on the PR diff, the conflict resolutions sent to <code>code-reviewer</code>, and the
 unresolved review threads rated P0–P3; fix commits are reviewed again before the push (at most two
 rounds). A <code>COMMENT</code> from a blocked reviewer is not a review: one retry, then it stops before the

@@ -184,8 +184,9 @@ which is not the opener), not for a dry run, an `echo`, a `--help` call, a faile
 retraction or a subagent transcript; a table then checks `finishes` once per tokenizer branch and guard
 (prefixes such as `sudo` and `env`, also with a value option like `sudo -u bob`, `gh -R`, quoted operators,
 `2>&1`, a heredoc, a backslash-newline, a later `;`, `||`, `|`, `&` or new line that would hide a failed commit,
-`--auto`, a `-h` that is the value of `-m` or `-F`, a commit at the end of a `then` branch or a `{ …; }` block,
-and one in a condition, an `else` branch, a loop or a function body, which never counts) and `AFFIRM` once per case;
+`--auto`, a `-h` that is the value of `-m` or `-F`, also in a cluster like `-am`, a commit at the end of a `then`
+branch or a `{ …; }` block, also before a redirection such as `fi 2>&1`, and one in a condition, an `else` branch,
+a loop or a function body, also with its `{` on the next line, which never counts) and `AFFIRM` once per case;
 `tests/lanes.test.sh` runs parallel-lanes' `lanes.py` in a temporary repository with a stub `claude` first on
 `PATH` and checks the launch (one `pids.txt` line per lane, the `.git` deny rules, and a second launch, a
 moved worktree `HEAD`, a lane without a budget or with an infinite one, a duplicate or path-like lane name, a

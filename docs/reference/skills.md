@@ -193,7 +193,7 @@ runs brain-search on the audited area first and reads the top note.
 - **Merge:** merges the base in (never rebases a pushed branch), resolves only conflicts whose
   intent is clear, never takes a side wholesale, and runs the fast check before the merge commit. With
   more than about ten hunks it first splits them read-only into mechanical (one fixed rule) and manual,
-  shows the split, and regenerates derived files last.
+  shows the split, and regenerates derived files last, asking before a lockfile's regeneration.
 - **Review:** code-review on the PR diff, the conflict resolutions sent to `code-reviewer`, and the
   unresolved review threads rated P0–P3; fix commits are reviewed again before the push (at most two
   rounds). A `COMMENT` from a blocked reviewer is not a review: one retry, then it stops before the
