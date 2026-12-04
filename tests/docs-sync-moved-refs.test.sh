@@ -1,0 +1,77 @@
+#!/bin/sh
+# plugin/skills/docs-sync/moved_refs.py: path:line references a range of commits moved. Run from the repository root.
+T=$(mktemp -d) || exit 1
+trap 'rm -rf "$T"' EXIT
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
+M=$(pwd)/${MOVED_REFS:-plugin/skills/docs-sync/moved_refs.py}
+failed=0
+expect() {
+  if [ "$3" = "$2" ]; then echo "ok   moved_refs: $1"; else printf 'FAIL moved_refs: %s: expected\n%s\ngot\n%s\n' "$1" "$2" "$3" >&2; failed=1; fi
+}
+r=$T/repo
+mkdir -p "$r/src" "$r/docs"
+git init -q "$r"
+git -C "$r" config core.hooksPath /dev/null
+seq 1 10 | sed 's/^/a/' > "$r/src/a.py"
+seq 1 5 | sed 's/^/b/' > "$r/src/b.py"
+printf '%s\n' \
+  'Retry at `src/a.py:8`.' \
+  'Gone at src/a.py:5 now.' \
+  'Range `src/a.py:7-9`.' \
+  'Untouched `src/a.py:1` before the insert.' \
+  'Relative `../src/a.py:9` from docs.' \
+  'Renamed `src/b.py:2`.' \
+  'Edited later `src/a.py:8`.' \
+  'Not a file: example.com:8080 and `missing.py:3`.' \
+  'Dot-relative `./src/a.py:9` from the root.' > "$r/docs/x.md"
+printf 'Latin-1 caf\351 `src/a.py:1`.\n' >> "$r/docs/x.md"
+printf 'Old name `src/a.py:8`.\n' > "$r/docs/old.md"
+git -C "$r" add -A
+git -C "$r" commit -qm base
+base=$(git -C "$r" rev-parse HEAD)
+
+# Two lines inserted after a1, a5 deleted: a1 stays, a8 moves to 9, a9 to 10; b.py renamed with its lines.
+{ echo a1; echo new1; echo new2; seq 2 4 | sed 's/^/a/'; seq 6 10 | sed 's/^/a/'; } > "$r/src/a.py"
+git -C "$r" mv src/b.py src/c.py
+LC_ALL=C sed 's/^Edited later `src\/a.py:8`\./Edited later `src\/a.py:9`./' "$r/docs/x.md" > "$T/x.md"
+cp "$T/x.md" "$r/docs/x.md"
+printf 'New doc `src/a.py:8`.\n' > "$r/docs/new.md"
+git -C "$r" mv docs/old.md docs/moved.md
+git -C "$r" add -A
+git -C "$r" commit -qm change
+
+want="docs/x.md:1	src/a.py:8	moved	src/a.py:9
+docs/x.md:2	src/a.py:5	removed	src/a.py near line 6
+docs/x.md:3	src/a.py:7-9	moved	src/a.py:8-10
+docs/x.md:5	../src/a.py:9	moved	src/a.py:10
+docs/x.md:6	src/b.py:2	moved	src/c.py:2
+docs/x.md:9	./src/a.py:9	moved	src/a.py:10
+docs/moved.md:1	src/a.py:8	moved	src/a.py:9
+checked 11 references in 3 docs; 7 moved, changed or removed"
+got=$(cd "$r" && python3 -I "$M" --base "$base" --head HEAD docs/x.md docs/new.md docs/moved.md)
+code=$(cd "$r" && python3 -I "$M" --base "$base" --head HEAD docs/x.md docs/new.md > /dev/null; echo $?)
+expect "moved, removed, range, relative, dot-relative, renamed file and doc, non-UTF-8 doc; touched and new doc lines skipped" "$want" "$got"
+expect "findings exit 1" 1 "$code"
+
+# Working tree as the head: a8 rewritten in place reads as changed; nothing in the doc touched.
+git -C "$r" reset -q --hard "$base"
+sed 's/^a8$/a8 edited/' "$r/src/a.py" > "$T/a.py"
+cp "$T/a.py" "$r/src/a.py"
+got=$(cd "$r" && python3 -I "$M" --base "$base" docs/x.md)
+want="docs/x.md:1	src/a.py:8	changed	src/a.py:8-8
+docs/x.md:3	src/a.py:7-9	changed	src/a.py:8-8
+docs/x.md:7	src/a.py:8	changed	src/a.py:8-8
+checked 9 references in 1 docs; 3 moved, changed or removed"
+expect "working tree head, a line rewritten in place" "$want" "$got"
+
+git -C "$r" reset -q --hard "$base"
+code=$(cd "$r" && python3 -I "$M" --base "$base" > /dev/null; echo $?)
+expect "nothing changed exits 0" 0 "$code"
+code=$(cd "$r" && python3 -I "$M" --base --head 2> /dev/null; echo $?)
+expect "missing base value exits 2" 2 "$code"
+code=$(cd "$r" && python3 -I "$M" --base -x 2> /dev/null; echo $?)
+expect "option-shaped base exits 2" 2 "$code"
+code=$(cd "$r" && python3 -I "$M" --base no-such-ref 2> /dev/null; echo $?)
+expect "unknown base exits 2" 2 "$code"
+exit $failed

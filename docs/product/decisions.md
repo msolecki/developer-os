@@ -373,6 +373,13 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   full item text, instead of running the batch sequentially; a run of 9 parallel lanes over 63 items
   worked this way (#134). When the user asks for a PR, it pushes the batch branch and opens one, never
   merging it, instead of the local fast-forward.
+- **Amended 2026-12-04:** implement-backlog also takes a plan-backed item, a backlog bullet that links
+  a plan whose steps state `What`, `Where` and `Test`, mapping the steps onto `Where`, `Done when` and
+  `Check` instead of requiring a rewrite into the item format; any other line is still `unformatted`,
+  now with its next step (#169). A run over such bullets otherwise skipped the whole batch, or went
+  ahead outside the skill's rules: no `Check` to screen, no triage, no line to hold `Owner`.
+  Rejected: converting the bullets into `PLAN-` items first (a second copy of the plan that drifts
+  from it).
 
 ## D18. agnix in CI only, pinned
 

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@f7f972b9030f">
+<meta name="dos-source" content="docs/product/decisions.md@3f77def20571">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -236,6 +236,7 @@ machine's tools and user-level config and writes nothing. It still carries both 
 <li><strong>Decision:</strong> backlog items carry <code>Size</code>, <code>Done when</code>, a runnable <code>Check</code>, <code>Blocked by</code> and <code>Owner</code>; <code>Done when</code> changes only by an appended <code>Amended</code> line. The skills write and read the format; no lint is proposed to projects yet.</li>
 <li><strong>Why:</strong> parallel agents took the same or blocked items, and implementers could lower a criterion to pass. A project lint waits until plan-status shows the format drifting.</li>
 <li><strong>Amended 2026-11-08:</strong> with a git-ignored backlog, implement-backlog keeps the <code>Owner</code> lines uncommitted in the orchestrator's checkout and still runs parallel delegates, each brief carrying the full item text, instead of running the batch sequentially; a run of 9 parallel lanes over 63 items worked this way (#134). When the user asks for a PR, it pushes the batch branch and opens one, never merging it, instead of the local fast-forward.</li>
+<li><strong>Amended 2026-12-04:</strong> implement-backlog also takes a plan-backed item, a backlog bullet that links a plan whose steps state <code>What</code>, <code>Where</code> and <code>Test</code>, mapping the steps onto <code>Where</code>, <code>Done when</code> and <code>Check</code> instead of requiring a rewrite into the item format; any other line is still <code>unformatted</code>, now with its next step (#169). A run over such bullets otherwise skipped the whole batch, or went ahead outside the skill's rules: no <code>Check</code> to screen, no triage, no line to hold <code>Owner</code>. Rejected: converting the bullets into <code>PLAN-</code> items first (a second copy of the plan that drifts from it).</li>
 </ul>
 <h2 id="d18-agnix-in-ci-only-pinned">D18. agnix in CI only, pinned</h2>
 <ul>

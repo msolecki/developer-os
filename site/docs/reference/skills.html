@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@4e61b9198d1c">
+<meta name="dos-source" content="docs/reference/skills.md@84a230e3775d">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -138,7 +138,10 @@ state file (<code>git check-ignore -q docs/plans/.devos-state.md</code>) and <co
 proposes only pieces that would carry real content now.</li>
 <li><strong>Drift:</strong> commands in <code>AGENTS.md</code>/<code>CLAUDE.md</code>/README that are not in the manifest or <code>Makefile</code>;
 paths and <code>path:line</code> references that no longer exist (<code>git ls-files</code>, <code>rg</code>), also in project
-agents, skills and <code>*.md.disabled</code> agents (a disabled agent is proposed for deletion, with a warning when it is untracked); history
+agents, skills and <code>*.md.disabled</code> agents (a disabled agent is proposed for deletion, with a warning when it is untracked);
+<code>path:line</code> references that still resolve but whose line the code has since moved, rewritten or
+deleted, found by <code>moved_refs.py</code> over the range from the merge base with the default branch (on
+that branch, from the <code>CURRENT-STATE.md</code> commit), skipping doc lines the range itself changed; history
 (dates, hashes, deploy or run ids, phrasing that describes a past change rather than a current
 rule) in <code>AGENTS.md</code>, <code>CLAUDE.md</code>, project agents and skills, except the evidence under
 <code>## Likely agent mistakes here</code>; full model ids where an alias would do (a <code>model</code> field in a
@@ -204,7 +207,8 @@ or a value format is rated against the project's canonical helper, schema or bus
 scoping, soft-delete filters, query ownership, breaking API changes, missing tests, error
 handling, Server Component defaults, loading and error states, accessibility; a weakened
 <code>Done when</code> without an <code>Amended</code> line (P1); a doc, or a site page restating a doc or skill, the
-diff makes false (P2, no verdict change).</li>
+diff makes false (P2, no verdict change), including a <code>path:line</code> reference the diff moved, which
+docs-sync's <code>moved_refs.py</code> finds.</li>
 <li><strong>Specialists:</strong> a diff that touches a migration, a schema or the query layer also goes to
 <code>database-reviewer</code>, one that touches IaC or a CI workflow to <code>infra-reviewer</code> (never on an
 untrusted head); their findings merge into the review.</li>
@@ -281,9 +285,17 @@ clarification marker under open questions. It can turn the steps into <code>FEAT
     <p><a href="../../skills/implement-backlog.html">Source</a>. Executes ready backlog items in batches.</p>
     <ul>
 <li><strong>Before starting:</strong> runs the project's validation and stops on a red baseline; takes only ready
-items in the backlog format (no open <code>Blocked by</code>, no other <code>Owner</code>); asks up front about
-auth/security items. With a vault configured it runs brain-search on the batch's topic and reads the
-top note.</li>
+items in the backlog format or plan-backed items (no open <code>Blocked by</code>, no other <code>Owner</code>) and
+lists every other open line as <code>unformatted</code> with its next step (complete the plan, rewrite it as a
+backlog item, or run it through parallel-lanes); asks up front about auth/security items. With a
+vault configured it runs brain-search on the batch's topic and reads the top note.</li>
+<li><strong>Plan-backed items:</strong> a backlog bullet, checkbox or plain, that links one plan in the planning
+location whose open steps state <code>What</code>, <code>Where</code> and <code>Test</code> is one item named after the plan file:
+<code>Where</code> from the steps, <code>Done when</code> from each <code>What</code>, a <code>Check</code> per step from a <code>Test</code> that is one
+backticked command (otherwise <code>Manual:</code>), its <code>Owner</code> and <code>Amended</code> lines under the bullet. Its
+steps run in order in one delegate, whose brief carries their text; a step whose <code>Check</code> passes
+before the change is noted and left to the review rather than making the item stale, and a
+<code>Test</code> that names a file an open step creates is red, not broken.</li>
 <li>**<code>Check</code> screening:** never runs a <code>Check</code> that pipes into a shell, fetches from the network or
 writes outside the repository; reads any script a <code>Check</code> calls first.</li>
 <li><strong>Triage:</strong> before the claim, checks every batch item itself, read-only: its <code>Where</code> still
@@ -313,7 +325,8 @@ gap as a <code>FEAT-</code> item for your approval.</li>
     <p><a href="../../skills/plan-status.html">Source</a>. Counts, never estimates: done, open and blocked
 in the active plan (a top-level file of the planning location, not <code>approved/</code> or <code>lanes/</code>) by a
 stated rule; backlog items per P0–P3 and in exactly one of orphaned (an
-<code>Owner</code> older than 7 days), waiting, claimed or ready. Open decisions become at most five numbered
+<code>Owner</code> older than 7 days), waiting, claimed or ready; a backlog bullet that links a plan counts as
+one item, under its <code>P0</code>–<code>P3</code> section, else a priority it names, else P2. Open decisions become at most five numbered
 A/B/C questions. It runs no test or build to get a number.</p>
     <h3 id="bug-triage">bug-triage</h3>
     <p><a href="../../skills/bug-triage.html">Source</a>. Severity first, then the stack trace,
@@ -343,7 +356,7 @@ runbook in <code>docs/runbooks/</code>).</li>
     </ul>
     <h3 id="parallel-lanes">parallel-lanes</h3>
     <p><a href="../../skills/parallel-lanes.html">Source</a>. For free-form tasks that can run at once;
-backlog items go to implement-backlog. Before a launch: a clean tree, <code>claude</code> and <code>python3</code> on
+backlog items, and backlog bullets that link a plan, go to implement-backlog. Before a launch: a clean tree, <code>claude</code> and <code>python3</code> on
 <code>PATH</code>, a known fast check, 2–6 lanes whose owned paths do not overlap (shared files such as a
 lockfile belong to no lane), a budget in USD you name for each lane (there is no default), and a
 git-ignored run directory and <code>.worktrees/</code>. The skill writes <code>lanes.json</code> (the root, the base commit,
