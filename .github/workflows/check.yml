@@ -66,7 +66,7 @@ jobs:
       # which links its native binary, runs, by name. npm's cache is not kept: nothing here would check it.
       - name: Install Claude Code
         run: |
-          npm install -g --ignore-scripts --fetch-retries=5 @anthropic-ai/claude-code@2.1.322
+          npm install -g --ignore-scripts --fetch-retries=5 @anthropic-ai/claude-code@2.1.336
           node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"
           claude --version
       # skill-scanner: static security scan of the skills, run by scripts/check.sh (D32); policy in .skill-scanner.yaml.

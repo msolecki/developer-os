@@ -64,6 +64,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   that history carrying a reason moves to.
 - Project template: `AGENTS.md` states these rules and, for projects calling the Claude API, asks for
   structured outputs, handling of the `refusal` and `max_tokens` stop reasons, and a refusal fallback.
+- CI pins Claude Code 2.1.336 (D18).
 
 ## [0.3.1] - 2026-11-24
 

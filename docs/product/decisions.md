@@ -389,6 +389,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   optional: without it the stage prints `SKIP agnix`.
 - **Amended 2026-11-12:** CI pins agnix v0.61.0 with its new SHA-256, `actions/checkout` v7.0.1 and Claude
   Code 2.1.322 (`claude_code` in `.agnix.toml` moves with it, the Tool versions stage).
+- **Amended 2026-12-04:** CI pins Claude Code 2.1.336, with `claude_code` in `.agnix.toml`. Releases since 2.1.322
+  added `claude plugin validate` checks (unsafe paths and links in 2.1.325, a `Runs` list in 2.1.333, `bin/` files
+  in 2.1.336) that the old pin never ran; `claude plugin validate plugin --strict` passes on 2.1.336 (D33).
 
 ## D19. A Codex installer that copies, not symlinks (superseded by D21)
 
@@ -655,6 +658,26 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   preset (it adds bytecode findings for a local `__pycache__` that the tracked copy already excludes).
 - **Revisit when:** a release changes findings on unchanged skills, the suppressions grow past a handful, or the
   install time dominates the CI run.
+
+## D33. Features of Claude Code 2.1.318 to 2.1.336 left unused
+
+- **Date:** 2026-12-04 · Claude Code changelog 2.1.318 to 2.1.336
+- **Decision:** `plugin.json` declares no `engines` range, and the `PreSkillShellCommand` hook event,
+  `"onFailure": "block"` and a subagent check in `state-card.py` are not adopted.
+- **Why not `engines`:** only 2.1.323 and later read `engines["claude-code"]` and refuse a plugin outside it.
+  The plugin's real floor is 2.1.246, the oldest release that returns an agent's output marked partial at its turn
+  cap (D25), and every release that reads the field is above it, so the range would refuse nothing. Older releases
+  ignore it, except 2.0.15 to 2.1.75, which reject a manifest that has the field (Claude Code's plugins reference).
+- **Why not `PreSkillShellCommand`:** it lets a hook refuse a skill's inline shell commands as the skill loads, but
+  it cannot ask: `ask`, `defer` and `updatedInput` block the command like `deny`. A guard on it would deny, against
+  D6. The plugin's own skills have no inline commands.
+- **Why not `onFailure: "block"`:** it turns a failed hook into a block; D6 hooks fail open.
+- **Why no subagent check in the state card:** 2.1.323 fixed post-compaction `SessionStart` hooks not receiving
+  `agent_id` and `agent_type` when a subagent compacts, but the hooks reference does not say whether such a hook's
+  output reaches the subagent, and `agent_type` is also set in a main session started with `claude --agent`, so
+  skipping on it would drop the card there.
+- **Revisit when:** the plugin needs a feature of 2.1.323 or later (then declare it in `engines`),
+  `PreSkillShellCommand` gains an `ask`, or a project reports a state card shown inside a subagent.
 
 ## Rules history
 
