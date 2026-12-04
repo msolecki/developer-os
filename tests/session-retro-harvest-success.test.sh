@@ -83,7 +83,8 @@ F = [
     ("gh pr merge 3 --auto", False), ("echo git commit", False), ("git commit-tree abc", False),
     ('git log --grep "git commit"', False), ("git commit -m x \\\n  --dry-run", False),
     ("git commit -m x || true", False), ("git commit -m x; git log", False), ("git commit -m x\ngit status", False),
-    ("git commit -m x | tee log", False), ("git commit -m x &", False),
+    ("git commit -m x | tee log", False), ("git commit -m x &", False), ("git commit -m x && sleep 1 &", False),
+    ("git commit -m x && git push;", True),
 ]
 A = [("ok", True), ("OK!", True), ("dzieki, swietnie", True), ("dziękuję", True), ("tak, dobrze", True),
      ("ok, ale cofnij to", False), ("thanks, now fix the bug", False), ("tak jak mowilem, usun to", False),

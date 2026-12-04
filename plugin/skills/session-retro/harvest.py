@@ -109,8 +109,9 @@ def finishes(command):
         else:
             words.append(token)
     commands = [c for c in commands if c[0]]  # `a;` or a trailing new line ends the line, it adds no command
-    for i, (words, op) in enumerate(commands):
-        if finishing(words) and op != "&" and all(later == "&&" for _, later in commands[i:-1]):
+    for i, (words, _) in enumerate(commands):
+        ops = [later for _, later in commands[i:]]  # the last one ends the line: `;`, a new line, or `&` for a list
+        if finishing(words) and ops[-1] != "&" and all(later == "&&" for later in ops[:-1]):
             return True
     return False
 
