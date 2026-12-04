@@ -27,10 +27,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - audit-to-backlog, project-init and project-baseline read the plan files in the planning location (`docs/plans/`
   unless the instructions name another) and label each finding `new`, `extends <ref>` (written with an `Extends:`
-  line) or leave it out as `planned <ref>`; audit-to-backlog also drops a finding that contradicts a house rule as
-  `deliberate`. A finding that contradicts a plan step, and two findings from different skills or perspectives
-  that ask for opposite end states of the same code, become one decision with both sides that "accept all" cannot
-  take (#165).
+  line) or leave it out as `planned <ref>`; audit-to-backlog also drops a P2 or P3 finding that contradicts a house
+  rule as `deliberate`. A finding that contradicts a plan step, a P0 or P1 that contradicts a house rule, and two
+  findings from different skills or perspectives that ask for opposite end states of the same code, become one A/B
+  decision with both sides that "accept all" cannot take (#165).
 - security-auditor opens with a context map (entry points, trust boundaries, sensitive data flows,
   invariants), reads authentication, permission, crypto, parser and state-machine code line by line,
   and ties every finding to the boundary or invariant it breaks.

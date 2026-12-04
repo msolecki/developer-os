@@ -87,8 +87,8 @@ While reviewers run, keep `Backlog:` (the backlog path), `Agents:` (perspective 
   - `new`: nothing planned touches it.
   - `extends <ref>`: it adds to a planned item or plan step; write it with an `Extends: <ref>` line.
   - `planned <ref>`: a planned item already does what its fix says; drop it and name the item in the report.
-  - `deliberate <file:line>`: its fix contradicts a house rule or a decision record; drop it and name the rule in the report.
-- Conflicts: a finding whose fix contradicts a plan step (the plan says "never auto-cancel", the fix auto-cancels), and two findings, from different perspectives or skills, that ask for opposite end states of the same code (two shapes of one error envelope, caching a response against never caching it), become one numbered decision each. Compare every pair of findings that share a file, a route or a contract. The decision quotes both sides with their source and `file:line` and recommends neither; write neither side until the user picks one, then write the chosen side as an item (the plan step is never edited). A decision is never part of an "accept all" answer.
+  - `deliberate <file:line>`: a P2 or P3 whose fix contradicts a house rule or a decision record; drop it and name the rule in the report. A P0 or P1 that contradicts one is a conflict (below), never dropped.
+- Conflicts: a finding whose fix contradicts a plan step (the plan says "never auto-cancel", the fix auto-cancels), a P0 or P1 that contradicts a house rule, and two findings, from different perspectives or skills, that ask for opposite end states of the same code (two shapes of one error envelope, caching a response against never caching it), become one decision each. Compare every pair of findings that share a file, a route or a contract. Ask each decision as a numbered A/B question in one batch (answerable as "1A 2B"): each option quotes one side with its source and `file:line`; recommend the side a plan step, house rule or decision record takes, except against a P0 or P1, where you recommend nothing and say why; between two findings with no such evidence, recommend nothing and say so. Write neither side until the user picks one, then write the chosen side as an item (the plan step and the house rule are never edited). A decision is never part of an "accept all" answer.
 - Continue existing category numbering.
 - Group 5–7 related tasks per implementation session without mixing P0 and P3, one line per session under `## Implementation sessions`: `Session N: <ID>, <ID>, …`. A session is done when every ID is checked or in the done file.
 - Report only measured metrics.
@@ -105,4 +105,4 @@ Stop after the backlog is written and validated. Delete `docs/plans/.devos-state
 - Create the backlog files before the user chooses their paths.
 - Record an audit finding without `file:line` evidence (a `FEAT-` item from spec cites its spec section instead), or resurrect one from the done file.
 - Let a reviewer write code or tests.
-- Write either side of a conflict before the user picks it, a finding that contradicts a house rule, or an edit to a plan file.
+- Write either side of a conflict before the user picks it, or edit a plan file or a house rule.

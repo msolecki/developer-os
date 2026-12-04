@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/project-baseline/SKILL.md@082d4022b4ea">
+<meta name="dos-source" content="plugin/skills/project-baseline/SKILL.md@2b89012c08a2">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -91,7 +91,7 @@
         </ul>
       </li>
       <li><strong>Leaves decisions to you.</strong> It never proposes a default for the package manager, the test runner, the authentication library, the monitoring stack or the commit message language. When the repository is inconsistent (two lockfiles, two test runners), it lists the evidence and asks you to choose.</li>
-      <li><strong>Drafts the backlog items.</strong> One item per missing practice in the audit-to-backlog shape, filed under its severity and deduplicated against both backlog files. Each item is then matched against the plans and the backlog: labelled <code>new</code> or <code>extends &lt;ref&gt;</code> (written with an <code>Extends:</code> line), left out when a plan already covers it, and asked as a decision quoting both sides when it contradicts a plan step.</li>
+      <li><strong>Drafts the backlog items.</strong> One item per missing practice in the audit-to-backlog shape, filed under its severity and deduplicated against both backlog files. Each item is then matched against the plans and the backlog: labelled <code>new</code> or <code>extends &lt;ref&gt;</code> (written with an <code>Extends:</code> line), left out when a plan already covers it, and asked as a conflict question <code>D&lt;n&gt;</code> after the write question, with one side as A and the other as B, when it contradicts a plan step.</li>
       <li><strong>Reports and asks.</strong> A summary of present, missing, deliberate and not-applicable practices, the decisions it needs from you, and one question about writing the items. If no backlog files exist yet, it asks for their paths and records them as a <code>Backlog:</code> line in <code>AGENTS.md</code> or <code>CLAUDE.md</code>, warning when the path is git-ignored.</li>
     </ol>
 

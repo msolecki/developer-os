@@ -35,9 +35,9 @@ Goal: catch type errors in the API before they reach a response.
 
 ## Steps
 
-1. Add `noImplicitReturns` to `tsconfig.json`.
+1. Turn on `noImplicitAny` in `tsconfig.json`, the first stage on the way to `strict`.
    - Where: `tsconfig.json`
-   - Test: `pnpm tsc --noEmit` fails on a handler without a return.
+   - Test: `pnpm tsc --noEmit` fails on an untyped parameter.
 MD
 cat > "$d/docs/plans/2026-11-20-ci.md" <<'MD'
 # CI hardening

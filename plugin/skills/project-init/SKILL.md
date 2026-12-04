@@ -64,7 +64,7 @@ A rule that needs judgment (function size, composition) is sampled, not swept: r
 
 ## 6. Match plans and find conflicts
 
-Before the report, run `developer-os:audit-to-backlog`'s Match plans and house rules and Conflicts steps over every collected item: the `BASE` and `CONV` items, the docs and instruction proposals, and the observed conventions. Each item carries its label (`new` or `extends <ref>`); a `planned` or `deliberate` one is left out and counted. Two items from different skills that ask for opposite end states of the same code (error-handling-conventions' `{ error: { code, message } }` against a plan step that keeps `{ message }` until its clients move, or against another skill's shape), and an item that contradicts a plan step, become one "needs your decision" line with both sides and their sources, and neither side is a numbered item until the user picks.
+Before the report, run `developer-os:audit-to-backlog`'s Match plans and house rules and Conflicts steps over every collected item: the `BASE` and `CONV` items, the docs and instruction proposals, and the observed conventions. Each item carries its label (`new` or `extends <ref>`); a `planned` or `deliberate` one is left out and counted. Two items from different skills that ask for opposite end states of the same code (error-handling-conventions' `{ error: { code, message } }` against a plan step that keeps `{ message }` until its clients move, or against another skill's shape), and an item that contradicts a plan step, become one conflict question `D<n>` asked after the approval question, in the same reply: options A and B quote one side each with its source, and the recommendation follows audit-to-backlog's Conflicts step. Neither side is a numbered item until the user picks.
 
 ## 7. Report and ask
 
@@ -74,10 +74,8 @@ Stack: TypeScript, Next.js 15, Vitest, GitHub Actions, Postgres (Prisma)
 Applies: project-baseline, docs-sync, instruction-review, typescript, nextjs, testing, error-handling, defensive-coding
 Not applicable: monitoring-conventions (no infrastructure code)   Not run: deploy-checklist (run it before the next release)
 Baseline: missing 4   Docs: missing 3, drift 5   Instructions: 2 proposals   Conventions: 6 findings
-Plans: new 14, extends 2, planned 3 (left out), deliberate 1 (left out)
-Needs your decision:
-  - test runner - package.json has both jest and vitest
-  - error envelope - CONV-04 (error-handling-conventions) wants { error: { code, message } } in src/api/orders.ts:31; docs/plans/2026-11-20-api-v2.md:14 keeps { message } until the mobile client moves
+Plans: new 14, extends 2, planned 3 (left out), deliberate 1 (left out), conflict 1 (D1)
+Needs your decision: test runner - package.json has both jest and vitest
 
 1. [baseline] BASE-01 · P2 · Secret scanning in CI · new
 2. [docs] drift - AGENTS.md:24 says `npm run test:e2e`; package.json has no such script · new
@@ -87,9 +85,10 @@ Needs your decision:
 6. [conventions] create docs/reference/conventions.md - 6 observed rules (naming: src/cart/total.ts:3; tests: src/cart/total.test.ts:1; …) · new
 ...
 Apply which? A: all numbered items (recommended)  B: list numbers  C: none
+D1 error envelope in src/api/orders.ts:31? A: keep { message }, as docs/plans/2026-11-20-api-v2.md:14 plans until the mobile client moves (recommended)  B: CONV-04, error-handling-conventions' { error: { code, message } }
 ```
 
-"All" applies the numbered items only; each "needs your decision" line is answered on its own.
+The answer covers both lines ("A D1A"). "All" applies the numbered items only, never a `D<n>` side.
 
 ## Stop point
 
@@ -101,5 +100,5 @@ Stop after the report and the question. After approval, apply exactly the approv
 - Change application code, tests, configuration or existing comments; findings only become backlog items.
 - Run the project's scripts, tests or builds, or an `outdated` probe that runs repository code without a yes, install dependencies, or run deploy-checklist.
 - Pick a default for a "needs your decision" item, or propose something the project rejected on purpose.
-- Number both sides of a conflict, or edit a plan file.
+- List a side of a conflict as a numbered item, or edit a plan file.
 - Commit, push, or open a pull request.

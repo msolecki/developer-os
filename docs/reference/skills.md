@@ -56,10 +56,10 @@ and audit skills below in one pass.
   location (`docs/plans/` unless the instructions name another) and the backlog, as audit-to-backlog
   does: each is labelled `new` or `extends <ref>`, and one a plan already covers is left out. Two items
   from different skills that ask for opposite end states of the same code, or an item that
-  contradicts a plan step, become one "needs your decision" line quoting both sides, never two
+  contradicts a plan step, become one conflict question `D<n>` with sides A and B, never two
   numbered items that "all" could accept together.
-- **Output:** the stack, which skills applied, one numbered list across all of them, and one
-  A/B/C question.
+- **Output:** the stack, which skills applied, one numbered list across all of them, one
+  A/B/C question, and a `D<n>` A/B question per conflict, answered in the same line ("A D1A").
 
 ### project-baseline
 
@@ -164,10 +164,11 @@ skipped when `gh` is unavailable) is dropped and named in the report. Each remai
 grepped against the open backlog items, the plan files in the planning location (`docs/plans/`
 unless the instructions name another) and the house rules (`AGENTS.md`/`CLAUDE.md`,
 `docs/pitfalls.md`, decision records) and labelled `new`, `extends <ref>` (written with an
-`Extends:` line), `planned <ref>` (dropped) or `deliberate` (contradicts a house rule; dropped). A
-finding that contradicts a plan step, and two findings that ask for opposite end states of the same
-code, become one numbered decision with both sides and no recommendation; neither is written until
-you pick. A perspective whose reviewer ended `BLOCKED`, failed or hit its turn cap is listed under
+`Extends:` line), `planned <ref>` (dropped) or `deliberate` (a P2 or P3 that contradicts a house
+rule; dropped). A finding that contradicts a plan step, a P0 or P1 that contradicts a house rule, and
+two findings that ask for opposite end states of the same code become one numbered A/B decision with
+both sides, recommending the side the plan or house rule takes (none against a P0 or P1, and none
+between two findings without such evidence); neither is written until you pick. A perspective whose reviewer ended `BLOCKED`, failed or hit its turn cap is listed under
 `Not covered:` at the top of the backlog and in the report, with the union of the reviewers'
 `Not read:` lines (in-scope paths they did not open). For a backlog whose base commit is old, or after
 a large rename, it recommends re-verifying it before implement-backlog. With a vault configured it

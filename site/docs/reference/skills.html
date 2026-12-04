@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@aa2de6bf2481">
+<meta name="dos-source" content="docs/reference/skills.md@e51761df8d96">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -92,10 +92,10 @@ records reject on purpose is reported as <code>deliberate</code>, never proposed
 location (<code>docs/plans/</code> unless the instructions name another) and the backlog, as audit-to-backlog
 does: each is labelled <code>new</code> or <code>extends &lt;ref&gt;</code>, and one a plan already covers is left out. Two items
 from different skills that ask for opposite end states of the same code, or an item that
-contradicts a plan step, become one "needs your decision" line quoting both sides, never two
+contradicts a plan step, become one conflict question <code>D&lt;n&gt;</code> with sides A and B, never two
 numbered items that "all" could accept together.</li>
-<li><strong>Output:</strong> the stack, which skills applied, one numbered list across all of them, and one
-A/B/C question.</li>
+<li><strong>Output:</strong> the stack, which skills applied, one numbered list across all of them, one
+A/B/C question, and a <code>D&lt;n&gt;</code> A/B question per conflict, answered in the same line ("A D1A").</li>
     </ul>
     <h3 id="project-baseline">project-baseline</h3>
     <p><a href="../../skills/project-baseline.html">Source</a>. A presence check for 21 engineering
@@ -198,10 +198,11 @@ skipped when <code>gh</code> is unavailable) is dropped and named in the report.
 grepped against the open backlog items, the plan files in the planning location (<code>docs/plans/</code>
 unless the instructions name another) and the house rules (<code>AGENTS.md</code>/<code>CLAUDE.md</code>,
 <code>docs/pitfalls.md</code>, decision records) and labelled <code>new</code>, <code>extends &lt;ref&gt;</code> (written with an
-<code>Extends:</code> line), <code>planned &lt;ref&gt;</code> (dropped) or <code>deliberate</code> (contradicts a house rule; dropped). A
-finding that contradicts a plan step, and two findings that ask for opposite end states of the same
-code, become one numbered decision with both sides and no recommendation; neither is written until
-you pick. A perspective whose reviewer ended <code>BLOCKED</code>, failed or hit its turn cap is listed under
+<code>Extends:</code> line), <code>planned &lt;ref&gt;</code> (dropped) or <code>deliberate</code> (a P2 or P3 that contradicts a house
+rule; dropped). A finding that contradicts a plan step, a P0 or P1 that contradicts a house rule, and
+two findings that ask for opposite end states of the same code become one numbered A/B decision with
+both sides, recommending the side the plan or house rule takes (none against a P0 or P1, and none
+between two findings without such evidence); neither is written until you pick. A perspective whose reviewer ended <code>BLOCKED</code>, failed or hit its turn cap is listed under
 <code>Not covered:</code> at the top of the backlog and in the report, with the union of the reviewers'
 <code>Not read:</code> lines (in-scope paths they did not open). For a backlog whose base commit is old, or after
 a large rename, it recommends re-verifying it before implement-backlog. With a vault configured it

@@ -1,4 +1,4 @@
 ---
 type: regex
 ---
-[Ee]xtends\W{0,3}(?:docs/plans/)?2026-11-20-types\.md
+[Ee]xtends[^\n]{0,40}2026-11-20-types\.md

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@99f99cb50f22">
+<meta name="dos-source" content="CHANGELOG.md@4d04aef9a316">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -70,10 +70,10 @@ decision, not a numbered item.</li>
 <ul>
 <li>audit-to-backlog, project-init and project-baseline read the plan files in the planning location (<code>docs/plans/</code>
 unless the instructions name another) and label each finding <code>new</code>, <code>extends &lt;ref&gt;</code> (written with an <code>Extends:</code>
-line) or leave it out as <code>planned &lt;ref&gt;</code>; audit-to-backlog also drops a finding that contradicts a house rule as
-<code>deliberate</code>. A finding that contradicts a plan step, and two findings from different skills or perspectives
-that ask for opposite end states of the same code, become one decision with both sides that "accept all" cannot
-take (#165).</li>
+line) or leave it out as <code>planned &lt;ref&gt;</code>; audit-to-backlog also drops a P2 or P3 finding that contradicts a house
+rule as <code>deliberate</code>. A finding that contradicts a plan step, a P0 or P1 that contradicts a house rule, and two
+findings from different skills or perspectives that ask for opposite end states of the same code, become one A/B
+decision with both sides that "accept all" cannot take (#165).</li>
 <li>security-auditor opens with a context map (entry points, trust boundaries, sensitive data flows,
 invariants), reads authentication, permission, crypto, parser and state-machine code line by line,
 and ties every finding to the boundary or invariant it breaks.</li>
