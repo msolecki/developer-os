@@ -18,4 +18,6 @@ check "$(has "$(run compact $S)" "Compacted 2 times")" yes "2nd compaction: noti
 check "$(has "$(run compact bbbbbbbb-1111)" "Compacted")" no "other session: own counter"
 check "$(has "$(run compact '../../x')" "Compacted")" no "path-like session id: ignored"
 check "$(ls "$t/data/compactions" | wc -l | tr -d ' ')" 2 "two counter files, none outside the data dir"
+: > "$t/notadir"
+check "$(has "$(CLAUDE_PLUGIN_DATA="$t/notadir" run compact $S)" "state card")" yes "unusable data dir: card still printed"
 [ "$fails" -eq 0 ] && echo PASS || { echo "$fails FAIL"; exit 1; }

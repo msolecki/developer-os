@@ -27,7 +27,7 @@ promise it makes.
 
 ## `core.md` has a size cap
 
-- **Where:** `plugin/rules/core.md` (under its 7000-byte cap, enforced by `scripts/check.sh`; rules for some repositories only go to a conditional file such as `rules/parallel.md`)
+- **Where:** `plugin/rules/core.md` (under its 7100-byte cap, enforced by `scripts/check.sh`; rules for some repositories only go to a conditional file such as `rules/parallel.md`)
 - **Looks like:** an arbitrary limit blocking a useful rule.
 - **Why it is deliberate:** the file loads into every session; the cap keeps the fixed cost bounded
   and, with the state card, under the 10,000-character hook output limit.

@@ -277,9 +277,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   disabling unused plugins, raising `skillListingBudgetFraction`, or hiding a skill that is only ever typed
   (the `hide` verdict of skill-usage) frees the budget. Source: Claude Code's skills documentation,
   "Skill descriptions are cut short".
-- **Amended 2026-11-30:** the core-rules cap is 7000 bytes. Rules that apply only in some repositories load
-  where they apply instead: `rules/parallel.md` (at most its hook's 1856-byte cap) prints only when the
-  repository has more than one worktree. 7000 plus 1856, the 1024-byte state card and 64 bytes of margin stays
+- **Amended 2026-11-30:** the core-rules cap is 7100 bytes. Rules that apply only in some repositories load
+  where they apply instead: `rules/parallel.md` (at most its hook's 1800-byte cap) prints only when the
+  repository has more than one worktree. Rules for two sessions in one checkout stay in core, because that is
+  the single-worktree case. 7100 plus 1800, the 1024-byte state card and 64 bytes of margin stays
   under the 10,000-character hook limit. A new general rule now has to push a conditional one out of core.
 
 ## D11. Plans are local
@@ -600,7 +601,7 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Budget (D10):** the block costs at most 3000 bytes, about 750 tokens, and only in a session whose repository
   names a slug that has notes; a session without one pays nothing. It is a separate hook output: Claude Code caps
   each hook's output at 10,000 characters on its own, "even when several hooks run for the same event"
-  (https://code.claude.com/docs/en/hooks, checked 2026-11-19), so it takes nothing from the core rules' 8900 bytes
+  (https://code.claude.com/docs/en/hooks, checked 2026-11-19), so it takes nothing from the core rules' cap
   or the state card's 1024, and it never runs beside the state card (`compact|resume|fork`).
 - **Trust:** the slug is repository content, so a cloned repository could name another of the user's projects and
   get that project's paths and summaries listed; it cannot point the hook at a directory, since the vault path
@@ -727,4 +728,4 @@ here before reversing a rule.
 | 2026-11-17 | A lane gets no `git diff`, and `lanes.json` refuses a `fast_check` or `allow` entry that runs git (D23 amended) | `parallel-lanes` | `git diff --output=<file>` let a lane overwrite the main checkout's `.git/config` (PR #141 review) |
 | 2026-11-19 | Open decisions are asked up front in one batch of numbered A/B/C questions, one option marked recommended, answerable in one line ("1A 2B"); a decision that surfaces later is asked the same way, never assumed; no confirmation the user's or project's rules already settle. To fit the 8900-byte cap, without dropping a rule: the fast-check source, subagent-bypass, subagent-diff, external-repository, worktree, dispatch, per-worktree-resource, language, plan-step estimate, fresh-reviewer, handoff, brain-search and report-back lines are reworded shorter (8892 bytes) | `plugin/rules/core.md` | 914 interactive sessions (2026-10-20 to 11-18): 1814 AskUserQuestion calls; 61–67 % of single-choice answers took the recommended option; the owner asks for all questions at once and answers "1A 2B 3A"; the most common questions were mechanical and already settled by rules (commit/push 235, backlog or plan location 215, Jira key 90, dependency install 79) |
 | 2026-11-23 | Integration regenerates derived files once after the last lane merge, taking either side of a conflict only in derived lines (amends the 2026-11-08 row); a lane may name a `model`, and a lane or audit pass that only searches, collects or verifies runs on sonnet; without a project worktree script, the git-ignored files a lane's fast check needs are copied only after the launch question's yes | `implement-backlog`, `parallel-lanes`, `audit-to-backlog` | Regenerating after every merge committed hashes that the next merge made stale again (IDEA-05); a general-purpose agent or lane runs on the session's model; a fresh worktree lacks the `.env` its fast check reads (IDEA-06) |
-| 2026-11-30 | Parallel-agent rules move to `rules/parallel.md`, printed by the `parallel-rules.py` SessionStart hook only in a repository with more than one worktree; core keeps one line (own worktree, named before dispatch). The external-repository procedure becomes one line; the conventions-routing section leaves core; the exit-status rule gains `; echo "exit=$?"`. Core 8892 → 6893 bytes, cap 7000 (D10 amended) | `plugin/rules/core.md`, `plugin/rules/parallel.md` | core.md had 8 bytes left and new general rules were queued; conditional rules in always-loaded text compete for attention in every session that does not need them |
+| 2026-11-30 | Parallel-agent rules move to `rules/parallel.md`, printed by the `parallel-rules.py` SessionStart hook only in a repository with more than one worktree; core keeps two lines (own worktree, named before dispatch; a shared checkout stages explicit paths and tells the other session before a commit or branch switch). The external-repository procedure becomes one line; the conventions-routing section leaves core; the exit-status rule gains `; echo "exit=$?"`. Core 8892 → 7017 bytes, cap 7100 (D10 amended) | `plugin/rules/core.md`, `plugin/rules/parallel.md` | core.md had 8 bytes left and new general rules were queued; conditional rules in always-loaded text compete for attention in every session that does not need them |

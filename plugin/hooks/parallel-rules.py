@@ -9,7 +9,7 @@ import re
 import subprocess
 import sys
 
-CAP = 1856
+CAP = 1800
 
 
 def field(text, key):

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/pitfalls.md@4059efdf90dc">
+<meta name="dos-source" content="docs/pitfalls.md@dc9ed206feb3">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -63,7 +63,7 @@
     </ul>
     <h2 id="coremd-has-a-size-cap"><code>core.md</code> has a size cap</h2>
     <ul>
-      <li><strong>Where:</strong> <code>plugin/rules/core.md</code> (under its 7000-byte cap, enforced by <code>scripts/check.sh</code>; rules for some repositories only go to a conditional file such as <code>rules/parallel.md</code>)</li>
+      <li><strong>Where:</strong> <code>plugin/rules/core.md</code> (under its 7100-byte cap, enforced by <code>scripts/check.sh</code>; rules for some repositories only go to a conditional file such as <code>rules/parallel.md</code>)</li>
       <li><strong>Looks like:</strong> an arbitrary limit blocking a useful rule.</li>
       <li><strong>Why it is deliberate:</strong> the file loads into every session; the cap keeps the fixed cost bounded and, with the state card, under the 10,000-character hook output limit.</li>
       <li><strong>Breaks if changed:</strong> raising the cap without a matching cut grows every session's context.</li>

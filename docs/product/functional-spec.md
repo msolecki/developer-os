@@ -14,12 +14,14 @@ in each `SKILL.md`; this page is the contract summary across all of them. Paths 
 
 `rules/core.md` is printed into the session by the `SessionStart` hook on every startup, resume,
 `/clear`, compaction and fork, in every project. After a compaction, resume or fork the hook adds a state
-card ([reference/hooks.md](../reference/hooks.md#sessionstart---core-rules-and-state-card)). It has four sections:
+card ([reference/hooks.md](../reference/hooks.md#sessionstart---core-rules-and-state-card)). In a repository
+with more than one worktree a third hook adds `rules/parallel.md`, the rules for parallel agents
+([reference/hooks.md](../reference/hooks.md#sessionstart---parallel-rules)). Core has four sections:
 
 | Section | What it governs |
 |---|---|
-| Security and change constraints | No auth/middleware change unless asked; ask before dependency installs; never delete or skip tests to pass; two validation tiers (fast check before each commit, full suite before push/PR or when a skill's gate requires it); test-config, coverage or CI-gate changes update the governing decision record; verify subagent work with `git status`/`git diff` and commit what a subagent left uncommitted; first-session procedure for external repositories |
-| Workflow | Stop condition; open decisions asked up front as one batch of numbered A/B/C questions with a recommended option, none a rule already settles; a plan for changes over 50 lines (git-ignored, default `docs/plans/<YYYY-MM-DD-task>.md`, deleted when done); What/Where/How/Test plan steps; reviewer differs from author; handoff contents; brain-search before large tasks when a `Brain vault:` line exists; compaction preserves files, test commands, objective and language, and task state lives in `docs/plans/.devos-state.md`; evidence for "works"; one worktree per parallel agent; conventions live in skills |
+| Security and change constraints | No auth/middleware change unless asked; ask before dependency installs; never delete or skip tests to pass; two validation tiers (fast check before each commit, full suite before push/PR or when a skill's gate requires it); test-config, coverage or CI-gate changes update the governing decision record; verify subagent work with `git status`/`git diff` and commit what a subagent left uncommitted; read an external repository's agent configuration and start it in plan mode |
+| Workflow | Stop condition; open decisions asked up front as one batch of numbered A/B/C questions with a recommended option, none a rule already settles; a plan for changes over 50 lines (git-ignored, default `docs/plans/<YYYY-MM-DD-task>.md`, deleted when done); What/Where/How/Test plan steps; reviewer differs from author; handoff contents; brain-search before large tasks when a `Brain vault:` line exists; compaction preserves files, test commands, objective and language, and task state lives in `docs/plans/.devos-state.md`; evidence for "works"; one worktree per parallel agent; a shared checkout stages explicit paths and tells the other session before a commit or branch switch |
 | Communication | User's language in conversation, English in the repository; plain language for clients; Problem → Cause → Solution → Test; closing **Done / Not done / Needs you** block; ASAP mode; ask for missing data instead of guessing |
 | Stack preferences | Lockfile's package manager; existing stack. Meant to be overridden in the user's own `CLAUDE.md` |
 

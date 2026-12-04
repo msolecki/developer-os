@@ -231,7 +231,7 @@ edit plugin/agents/qa-expert.md '/^## Final status$/d'
 run "an agent without ## Final status" fail "agents: plugin/agents/qa-expert.md: no ## Final status section"
 
 printf '%9000s\n' x >> "$r/plugin/rules/core.md"
-run "core.md over 7000 bytes" fail "size: plugin/rules/core.md"
+run "core.md over 7100 bytes" fail "size: plugin/rules/core.md"
 
 printf '%3000s\n' x >> "$r/plugin/rules/parallel.md"
 run "parallel.md over its hook cap" fail "size: plugin/rules/parallel.md"

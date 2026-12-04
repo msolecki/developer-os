@@ -48,8 +48,8 @@ What occupies the context of a session, and when:
 
 | Part | When it loads | Size today | Limit |
 |---|---|---|---|
-| `rules/core.md` | Every `SessionStart`: startup, resume, `/clear`, compaction, fork | About 6.9 KB | 7000 bytes (`scripts/check.sh`); Claude Code caps hook output at 10,000 characters |
-| `rules/parallel.md` | `SessionStart` (startup, resume, `/clear`, compaction) in a repository with more than one worktree | About 1.7 KB | 1856 bytes (`CAP` in `parallel-rules.py`) |
+| `rules/core.md` | Every `SessionStart`: startup, resume, `/clear`, compaction, fork | About 7 KB | 7100 bytes (`scripts/check.sh`); Claude Code caps hook output at 10,000 characters |
+| `rules/parallel.md` | `SessionStart` (startup, resume, `/clear`, compaction) in a repository with more than one worktree | About 1.7 KB | 1800 bytes (`CAP` in `parallel-rules.py`) |
 | State card | After a compaction, resume or fork inside a git repository | Up to 1024 bytes | The `CAP` in `state-card.py`; the check keeps rules plus card under 10,000 |
 | Project note index | On startup and `/clear`, inside a git repository whose `_Context.md` names a vault project slug that has notes | Up to 3000 bytes | `CAP` and `MAX_NOTES` (25) in `brain-index.py`; a separate hook output, so it has its own 10,000-character cap (D30) |
 | Skill names and descriptions | Every session, by Claude Code's skill listing; a skill with `disable-model-invocation: true` lists no description | About 11,650 characters for 34 skills | 80–1024 each, 12000 total of the listed ones (`scripts/check.sh`); the listing's own character budget, 1% of the context window, is shared with every other plugin and skill, and the least-invoked skills lose their descriptions first (D10) |

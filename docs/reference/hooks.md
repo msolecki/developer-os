@@ -25,7 +25,7 @@ The core rules and the state card are separate `SessionStart` entries that run i
 | Command | `cat "${CLAUDE_PLUGIN_ROOT}/rules/core.md"`, timeout 10 s | `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/state-card.py"`, timeout 10 s |
 | Input | none | the hook JSON on stdin; uses `source` and `cwd` (when set) |
 | Output | stdout becomes session context | stdout becomes session context |
-| Limit | Claude Code caps hook output at 10,000 characters; `scripts/check.sh` caps `core.md` at 7000 bytes and checks that it, `CAP` in `parallel-rules.py` and `CAP` in `state-card.py` fit together | |
+| Limit | Claude Code caps hook output at 10,000 characters; `scripts/check.sh` caps `core.md` at 7100 bytes and checks that it, `CAP` in `parallel-rules.py` and `CAP` in `state-card.py` fit together | |
 | Off switch | disable the plugin; override single rules in `~/.claude/CLAUDE.md` | disable the plugin |
 
 **Core rules:** prints `plugin/rules/core.md` on every source; it does not depend on Python.
@@ -64,16 +64,16 @@ not started, what is not verified, If-X-then-Y contingencies, next step) and is
 git-ignored with the plans. session-retro proposes deleting it with a finished plan. Its path is fixed,
 even when a project moves its plans; `Newest plan` reads only `docs/plans/` too.
 
-**Compactions:** on `source` `compact` with a `session_id` of 8 to 64 letters, digits or hyphens, the script counts the session's compactions in `compactions/<session_id>` under `CLAUDE_PLUGIN_DATA` (else `$TMPDIR/developer-os-<uid>`) and removes counters older than 7 days. From the second compaction the card opens, right after its header, with a line that asks the agent to finish the current step, write the task state to `docs/plans/.devos-state.md` and the active plan, and suggest a fresh session with "continue from <plan path>". It suggests; it does not stop the session.
+**Compactions:** on `source` `compact` with a `session_id` of 8 to 64 letters, digits or hyphens, the script counts the session's compactions in `compactions/<session_id>` under `CLAUDE_PLUGIN_DATA` (else `$TMPDIR/developer-os-<uid>`) and removes counters older than 7 days. From the second compaction the card opens, right after its header, with a line that asks the agent to finish the current step, write the task state to `docs/plans/.devos-state.md` and the active plan, and suggest a fresh session with "continue from <plan path>". It suggests; it does not stop the session. A counter that cannot be read or written drops only that line; the card still prints.
 
 **Failure:** every error exits 0; malformed input, another `source`, a `cwd` that does not exist or a directory
 outside git print nothing, so the session has the rules alone.
 
 ## SessionStart - parallel rules
 
-Matcher `startup|clear|compact|resume`; command `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/parallel-rules.py"`, timeout 10 s. When `cwd` (or the directory the hook runs in) is in a git repository whose `git worktree list` has more than one entry, it prints `plugin/rules/parallel.md`, the rules for parallel agents, and the output becomes session context. With one worktree, or outside git, it prints nothing: those rules then cost no context. The core rules keep one line on it: every parallel agent gets its own worktree, named before dispatch.
+Matcher `startup|clear|compact|resume`; command `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/parallel-rules.py"`, timeout 10 s. When `cwd` (or the directory the hook runs in) is in a git repository whose `git worktree list` has more than one entry, it prints `plugin/rules/parallel.md`, the rules for parallel agents, and the output becomes session context. With one worktree, or outside git, it prints nothing: those rules then cost no context. The core rules keep two lines on it: every parallel agent gets its own worktree, named before dispatch, and a session sharing a checkout stages explicit paths and tells the other session before a commit or branch switch (that case has one worktree, so the hook stays silent).
 
-**Limit:** `CAP` in `parallel-rules.py` (1856 bytes); a larger `parallel.md` prints nothing and `scripts/check.sh` fails on it. **Off switch:** `DEVELOPER_OS_PARALLEL_RULES=off`. **Failure:** every error exits 0 with no output.
+**Limit:** `CAP` in `parallel-rules.py` (1800 bytes); a larger `parallel.md` prints nothing and `scripts/check.sh` fails on it. **Off switch:** `DEVELOPER_OS_PARALLEL_RULES=off`. **Failure:** every error exits 0 with no output.
 
 ## SessionStart on startup - `notices.py`
 

@@ -41,7 +41,8 @@
 
 ### Parallel agents
 
-- Every parallel agent gets its own git worktree; name each one's worktree before dispatching. The full rules print at session start in a repository with worktrees (`rules/parallel.md`).
+- Each parallel agent gets its own git worktree, named before dispatch; full rules (`rules/parallel.md`) print where worktrees exist.
+- Sharing a checkout: stage explicit paths, never `git add -A`; before a commit or branch switch, tell the other session (`SendMessage`) and wait; if unreachable, ask the user.
 
 ## Communication
 

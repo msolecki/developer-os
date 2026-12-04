@@ -10,4 +10,3 @@ Printed at session start because this repository has more than one worktree.
 - Before dispatching parallel agents, state which worktree each one gets; "both in the main repository" is the failure above.
 - When the project provisions per-worktree resources (ports, a compose project name, an environment file), use those, not the defaults, and release them with the project's cleanup command when the branch is done.
 - After integrating lanes, run the repository-wide gate on the result. Resume an interrupted lane only through parallel-lanes' Resume mode; otherwise start a fresh, smaller one.
-
