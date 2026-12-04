@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@2026b564d7e6">
+<meta name="dos-source" content="CHANGELOG.md@c46dcae6d8b7">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -49,11 +49,28 @@
     <h2 id="unreleased">[Unreleased]</h2>
     <h3 id="unreleased-added">Added</h3>
 <ul>
+<li>open-pr skill: commits the current change on a feature branch (proposed when on the default or integration branch), stages
+explicit paths only, runs the fast check, asks once (commit, push and PR / commit only / stop), runs
+the full suite before the push and opens the PR from the repository's template, or reports the PR
+the branch already has. A refused hook is final; it never merges.</li>
 <li>Eval case <code>code-review-fix-question</code>: a directly requested review with an open P0 or P1 ends with the A/B/C
 question and edits nothing.</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
+<li>security-auditor opens with a context map (entry points, trust boundaries, sensitive data flows,
+invariants), reads authentication, permission, crypto, parser and state-machine code line by line,
+and ties every finding to the boundary or invariant it breaks.</li>
+<li>verifier: a security finding is <code>CONFIRMED</code> only with four gates shown by <code>file:line</code> (attacker
+control of the source, an unbroken path to the sink, no protection on it, reachability from an
+untrusted entry point); a disproved gate refutes it, an unsettled one leaves it <code>UNDECIDED</code>.</li>
+<li>bug-triage, fix-pr and implement-backlog search the repository for the same pattern after a
+defect's root cause or fix, and list the other matches (bug-triage marks each same defect, safe or
+unclear); matches outside the change are proposed as backlog items.</li>
+<li>skill-usage covers, on request, every installed skill (personal, project and enabled plugins'
+skills) with a health check and the pairs of skills that answer the same request.</li>
+<li>Core rules: a request open to two readings that lead to different code counts as an open decision,
+asked up front.</li>
 <li>code-review: a review the user asked for directly that leaves a P0–P2 finding open now ends with one question:
 A) fix the P0 and P1 findings, or the P2 ones when there is no P0 or P1 (recommended) B) fix every finding
 C) stop here; with only P3 findings open it asks B or C, C recommended. A or B hands that set to fix-pr.

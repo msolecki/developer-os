@@ -6,11 +6,28 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- open-pr skill: commits the current change on a feature branch (proposed when on the default or integration branch), stages
+  explicit paths only, runs the fast check, asks once (commit, push and PR / commit only / stop), runs
+  the full suite before the push and opens the PR from the repository's template, or reports the PR
+  the branch already has. A refused hook is final; it never merges.
 - Eval case `code-review-fix-question`: a directly requested review with an open P0 or P1 ends with the A/B/C
   question and edits nothing.
 
 ### Changed
 
+- security-auditor opens with a context map (entry points, trust boundaries, sensitive data flows,
+  invariants), reads authentication, permission, crypto, parser and state-machine code line by line,
+  and ties every finding to the boundary or invariant it breaks.
+- verifier: a security finding is `CONFIRMED` only with four gates shown by `file:line` (attacker
+  control of the source, an unbroken path to the sink, no protection on it, reachability from an
+  untrusted entry point); a disproved gate refutes it, an unsettled one leaves it `UNDECIDED`.
+- bug-triage, fix-pr and implement-backlog search the repository for the same pattern after a
+  defect's root cause or fix, and list the other matches (bug-triage marks each same defect, safe or
+  unclear); matches outside the change are proposed as backlog items.
+- skill-usage covers, on request, every installed skill (personal, project and enabled plugins'
+  skills) with a health check and the pairs of skills that answer the same request.
+- Core rules: a request open to two readings that lead to different code counts as an open decision,
+  asked up front.
 - code-review: a review the user asked for directly that leaves a P0–P2 finding open now ends with one question:
   A) fix the P0 and P1 findings, or the P2 ones when there is no P0 or P1 (recommended) B) fix every finding
   C) stop here; with only P3 findings open it asks B or C, C recommended. A or B hands that set to fix-pr.
