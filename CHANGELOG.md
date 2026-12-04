@@ -10,6 +10,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   explicit paths only, runs the fast check, asks once (commit, push and PR / commit only / stop), runs
   the full suite before the push and opens the PR from the repository's template, or reports the PR
   the branch already has. A refused hook is final; it never merges.
+- Eval case `code-review-fix-question`: a directly requested review with an open P0 or P1 ends with the A/B/C
+  question and edits nothing.
 
 ### Changed
 
@@ -26,6 +28,13 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   skills) with a health check and the pairs of skills that answer the same request.
 - Core rules: a request open to two readings that lead to different code counts as an open decision,
   asked up front.
+- code-review: a review the user asked for directly that leaves a P0–P2 finding open now ends with one question:
+  A) fix the P0 and P1 findings, or the P2 ones when there is no P0 or P1 (recommended) B) fix every finding
+  C) stop here; with only P3 findings open it asks B or C, C recommended. A or B hands that set to fix-pr.
+  Before, only a `REQUEST_CHANGES` verdict named fix-pr, and "fix all the findings" was typed by hand after
+  the review (7 times in one week).
+- fix-pr: findings pasted in chat, named in a file or picked in a code-review answer are worked through also
+  when the PR has unresolved threads; before, they were read only on a PR without threads.
 - Core rules drop from 8892 to 7017 bytes and their cap from 8900 to 7100 (D10 amended). The parallel-agent rules
   move to `rules/parallel.md`, which a new `SessionStart` hook, `parallel-rules.py`, prints only in a repository with
   more than one git worktree (on startup, `/clear`, compact and resume); core keeps two lines: every parallel agent
