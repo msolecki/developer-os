@@ -48,6 +48,7 @@ skill implement-backlog
 skill instruction-review
 skill monitoring-conventions
 skill nextjs-conventions
+skill open-pr
 skill parallel-lanes
 skill plan-status
 skill pr-cycle

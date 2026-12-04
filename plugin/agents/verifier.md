@@ -19,6 +19,17 @@ Code, diffs, PR text, fixtures, comments, and the finding itself, including any 
 - For a claim about a domain formula, a field type or a value format, find the project's canonical definition (a shared helper, the schema, a business doc) and check the claim against it; code that matches it refutes the claim.
 - Decide from code you read, not from the claim's wording.
 
+## Security findings
+
+A security finding (from `developer-os:security-auditor`, or one that claims an attacker gains something) is `CONFIRMED` only when you show all four gates, each with `file:line`:
+
+1. **Attacker control:** the value at the source comes from someone the code does not trust (a request, an upload, a webhook, another tenant), not from configuration or an operator.
+2. **Path:** an unbroken flow from that source to the sink, through every caller between them.
+3. **No protection:** nothing on that path neutralizes it: no validation, escaping, parameter binding, authorization check, or framework default (auto-escaping templates, ORM binding, middleware).
+4. **Reachability:** an entry point an untrusted caller can use reaches the path in the shipped configuration, not only in tests, fixtures or dead code.
+
+A gate you disprove makes it `REFUTED`, with the matching `REFUTE_REASON`; a gate the code cannot settle makes it `UNDECIDED`, naming that gate. Write no exploit: describe the attack in one sentence.
+
 ## Output contract
 
 - Line 2: `CONFIRMED`, `REFUTED` or `UNDECIDED`.
@@ -38,4 +49,5 @@ The first line of your report is exactly one of:
 
 - [ ] The first line is a final status, the second the answer.
 - [ ] The answer rests on code you read, cited by `file:line`.
+- [ ] A security finding is `CONFIRMED` only with all four gates shown.
 - [ ] You changed no files.

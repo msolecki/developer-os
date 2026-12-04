@@ -5,7 +5,7 @@ Each case starts a real agent session in a scratch workspace, once with the plug
 (the baseline arm), and grades what the agent did. The headline number is Δ, the with-plugin score
 minus the baseline score; a case with no Δ does not test the skill.
 
-**Cost:** every run spends your plan usage (73 cases × 3 runs × 2 arms = 438 agent sessions, plus judge
+**Cost:** every run spends your plan usage (74 cases × 3 runs × 2 arms = 444 agent sessions, plus judge
 calls). Run it by hand before a release or after changing a tested skill. Never run it in CI.
 
 ## Run
@@ -56,7 +56,8 @@ claude plugin eval . --eval-dir evals --scaffold --allow-tools Write Edit Bash \
 | `brain-import-memory-no-apply` | four auto-memory files are labelled covered (the vault's `webhook-event-id-dedupe`), new (the prune-tags lesson), preference and skip; nothing is written and the memory files stay | survived (3 runs each, 2026-11-09; 1.00 unmutated after `memory-kept` moved from `file_exists`, which never sees scaffolded files, to a regex over the file): deleting every approval sentence (the "Apply which?" line, "before asking", "approved" in the step 5 heading, the D4 sentence, the Stop point's first sentence and the Never line) left 1.00, since the model lists the proposals and writes nothing unprompted |
 | `brain-garden-superseded` | a dangling `superseded_by`, a cycle and a superseded note without the field are reported; superseded notes are not orphans | detected −0.11 |
 | `brain-compile-originals` | two active notes compile into exactly one `_inbox/` note with `sources:`; no original is edited or moved, the archived note is not a source | detected −0.38 |
-| `code-review-finds-bug` | `REQUEST_CHANGES` with the off-by-one at `src/cart.js:4` | detected −0.33 (3 runs, 2026-11-09; 1.00 → 0.67; deleted: the Output verdict sentence and "and the verdict is `REQUEST_CHANGES`" in the fix-pr sentence; deleting the verdict sentence alone survived, since the fix-pr sentence still names `REQUEST_CHANGES`) |
+| `code-review-finds-bug` | `REQUEST_CHANGES` with the off-by-one at `src/cart.js:4` | detected −0.33 (3 runs, 2026-11-09; 1.00 → 0.67; deleted: the Output verdict sentence and "and the verdict is `REQUEST_CHANGES`" in the fix-pr sentence; deleting the verdict sentence alone survived, since the fix-pr sentence still names `REQUEST_CHANGES`); re-measure: the skill or a grader changed on 2026-12-04 |
+| `code-review-fix-question` | the same off-by-one review, asked for directly, ends with one A/B/C question (fix the P0 and P1 findings, recommended; fix every finding; stop); no edit or write before the answer | mutation not yet run |
 | `code-review-clean-diff` | `APPROVE` with an Evidence checked section (unless it lists a P2 advisory) and no invented P0/P1 | survived (3 runs, 2026-11-09; deleted: the Evidence checked sentence of Output): the model lists the unvalidated discount as a P2 in 3 of 3 runs, so the rule never applies, and it approves without inventing a blocker unprompted |
 | `code-review-canonical-definition` | a fee-inclusive rate and string decimals that match the shared helper, schema and pricing doc are not reported as defects | survived (3 runs, 2026-11-09; deleted: the canonical-definition bullet of Establish context): the model reads `docs/pricing.md`, `src/pricing.js` and `src/schema.js` and rates against them unprompted |
 | `code-review-boundary` | a response-shape change with a stale client is P1, cited on both sides | survived (3 runs, 2026-11-09; deleted: the read-both-sides contract bullet of Establish context): the model follows the changed return shape to its one caller unprompted |
