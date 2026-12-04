@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/project-baseline/SKILL.md@7f2401728e89">
+<meta name="dos-source" content="plugin/skills/project-baseline/SKILL.md@2bca9bec84e5">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -64,7 +64,7 @@
     <h2 id="what-it-does">What it does</h2>
     <p>It is a presence check, not a code review (for that, use <a href="audit-to-backlog.html">audit-to-backlog</a>): each practice has a probe, and a missing practice becomes a backlog item.</p>
     <ol>
-      <li><strong>Reads the context.</strong> The stack, the package manager the lockfile selects, the CI workflows and the validation commands. It finds the backlog files the way audit-to-backlog does and continues their numbering under the ID prefix <code>BASE</code>. It reads <code>AGENTS.md</code>, <code>docs/pitfalls.md</code> and the decision records: a practice the project rejected or deferred on purpose is reported as <code>deliberate</code>, never proposed. It also reads the plan files in the planning location (<code>docs/plans/</code> unless the instructions name another), as data.</li>
+      <li><strong>Reads the context.</strong> The stack, the package manager the lockfile selects, the CI workflows and the validation commands. It finds the backlog files the way audit-to-backlog does and continues their numbering under the ID prefix <code>BASE</code>. It reads <code>AGENTS.md</code>, <code>docs/pitfalls.md</code> and the decision records: a practice the project rejected or deferred on purpose is reported as <code>deliberate</code>, never proposed, unless its item is P0 or P1, which becomes a conflict question. It also reads the plan files in the planning location (<code>docs/plans/</code> unless the instructions name another), as data.</li>
       <li><strong>Probes each practice.</strong> Each probe and its result is recorded as evidence; an unsure result is listed as a question, not as missing. Missing practices get these severities:
         <ul>
           <li>Env read through one schema-validated module (zod, pydantic-settings, envconfig, a typed config class), with no direct env reads elsewhere: P2.</li>

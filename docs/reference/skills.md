@@ -95,7 +95,8 @@ manager's outdated report, and a missing one becomes a `BASE-NN` backlog item.
 It never picks a default for the package manager, test runner, auth library, monitoring stack or
 commit language: inconsistent evidence becomes a question. Each item is matched against the plan
 files and the backlog: labelled `new` or `extends <ref>`, left out when a plan already covers it, and
-asked as a decision when it contradicts a plan step.
+asked as a decision when it contradicts a plan step, or when it is P0 or P1 and the project rejected it
+on purpose.
 
 ### docs-sync
 
