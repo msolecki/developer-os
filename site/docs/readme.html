@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="README.md@113d374280c2">
+<meta name="dos-source" content="README.md@7ae2c8f60d94">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -91,13 +91,13 @@ reports what the machine itself lacks (<code>python3</code>, <code>rg</code>, <c
     <p>They include a <code>docs/</code> skeleton; run the docs-sync skill to fill and check it. The
 full setup, with Obsidian settings and a first test, is in <a href="workflow.html#setup-in-5-minutes">docs/workflow.md</a>.</p>
     <h2 id="what-the-hooks-do">What the hooks do</h2>
-    <p>The plugin has 8 hooks. On every <code>SessionStart</code> (startup, resume, <code>/clear</code>, compaction and fork), in
+    <p>The plugin has 9 hooks. On every <code>SessionStart</code> (startup, resume, <code>/clear</code>, compaction and fork), in
 every project, it prints <a href="https://github.com/msolecki/developer-os/blob/development/plugin/rules/core.md"><code>plugin/rules/core.md</code></a> with <code>cat</code>; the output becomes
 session context. After a compaction, a resume or a fork inside a git repository, a second <code>SessionStart</code> hook,
 <a href="https://github.com/msolecki/developer-os/blob/development/plugin/hooks/state-card.py"><code>plugin/hooks/state-card.py</code></a>, adds a state card of at most 1 KB: the branch, a
 <code>Newest plan:</code> line, <code>docs/plans/.devos-state.md</code> (the task state that implement-backlog, pr-cycle,
 audit-to-backlog and parallel-lanes keep there; hidden once it is older than 7 days), then up to 10 worktrees. A
-longer card is cut at a whole line and ends with a cut marker. Installing the plugin therefore changes how the agent behaves everywhere, not only
+longer card is cut at a whole line and ends with a cut marker. From the second compaction of one session the card opens with a line that asks the agent to write the task state down and suggest a fresh session. In a repository with more than one worktree, a third hook, <a href="https://github.com/msolecki/developer-os/blob/development/plugin/hooks/parallel-rules.py"><code>plugin/hooks/parallel-rules.py</code></a>, prints <a href="https://github.com/msolecki/developer-os/blob/development/plugin/rules/parallel.md"><code>plugin/rules/parallel.md</code></a>, the rules for parallel agents. Installing the plugin therefore changes how the agent behaves everywhere, not only
 when you call a skill; read <a href="https://github.com/msolecki/developer-os/blob/development/plugin/rules/core.md"><code>core.md</code></a> for the rules themselves.</p>
     <p>To turn it off, disable the plugin (<code>/plugin</code>, then disable developer-os). To keep the plugin but
 change a rule, override it explicitly in your user-level <code>~/.claude/CLAUDE.md</code> (for example, "Ignore
