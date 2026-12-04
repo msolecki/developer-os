@@ -97,7 +97,7 @@ Validate that every item is evidence-backed, actionable, unique, and absent from
 
 ## Stop point
 
-Stop after the backlog is written and validated. Delete `docs/plans/.devos-state.md`. Return the priority counts, the three highest-impact findings and the numbered decisions; after the user picks a side, write that item and stop again. Implementation belongs to the `implement-backlog` skill. When the backlog's base commit is old or a large rename landed since, recommend re-verifying it (a fresh audit-to-backlog run over the same scope) before implement-backlog.
+Stop after the backlog is written and validated. Return the priority counts, the three highest-impact findings and the numbered decisions. While a decision is open, keep `docs/plans/.devos-state.md` with a `Decisions:` line naming each one and its sides; after the user picks, write the chosen side as an item, then delete the state file and stop again. With no decision, delete it at once. Implementation belongs to the `implement-backlog` skill. When the backlog's base commit is old or a large rename landed since, recommend re-verifying it (a fresh audit-to-backlog run over the same scope) before implement-backlog.
 
 ## Never
 

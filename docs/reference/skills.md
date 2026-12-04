@@ -51,7 +51,8 @@ and audit skills below in one pass.
 - **Backlog paths:** without a `Backlog:` line and default files, the paths are a decision for
   you, and the `Backlog:` line is a numbered item like the rest.
 - **Deliberate choices:** a practice the project's `AGENTS.md`, `docs/pitfalls.md` or decision
-  records reject on purpose is reported as `deliberate`, never proposed.
+  records reject on purpose is reported as `deliberate`, never proposed; a P0 or P1 finding against
+  one is asked as a conflict question instead.
 - **Plans and conflicts:** every collected item is matched against the plan files in the planning
   location (`docs/plans/` unless the instructions name another) and the backlog, as audit-to-backlog
   does: each is labelled `new` or `extends <ref>`, and one a plan already covers is left out. Two items

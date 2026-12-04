@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/audit-to-backlog/SKILL.md@19b3693b7295">
+<meta name="dos-source" content="plugin/skills/audit-to-backlog/SKILL.md@bf391748e5cf">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -89,7 +89,7 @@
     <h2 id="boundaries">Boundaries</h2>
     <div class="callout">
       <h3 id="stops-when">Stops when</h3>
-      <p>The backlog is written and validated. It deletes the state card and returns the priority counts, the three highest-impact findings and the numbered decisions; after you pick a side, it writes that item and stops again. Implementing them is the job of <a href="implement-backlog.html">implement-backlog</a>.</p>
+      <p>The backlog is written and validated. It returns the priority counts, the three highest-impact findings and the numbered decisions. While a decision is open the state card keeps a <code>Decisions:</code> line with each one and its sides; after you pick, it writes the chosen side as an item, deletes the state card and stops again. With no decision it deletes the state card at once. Implementing them is the job of <a href="implement-backlog.html">implement-backlog</a>.</p>
     </div>
     <div class="callout never">
       <h3 id="never">Never</h3>

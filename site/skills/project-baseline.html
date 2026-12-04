@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/project-baseline/SKILL.md@2b89012c08a2">
+<meta name="dos-source" content="plugin/skills/project-baseline/SKILL.md@7f2401728e89">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -92,18 +92,19 @@
       </li>
       <li><strong>Leaves decisions to you.</strong> It never proposes a default for the package manager, the test runner, the authentication library, the monitoring stack or the commit message language. When the repository is inconsistent (two lockfiles, two test runners), it lists the evidence and asks you to choose.</li>
       <li><strong>Drafts the backlog items.</strong> One item per missing practice in the audit-to-backlog shape, filed under its severity and deduplicated against both backlog files. Each item is then matched against the plans and the backlog: labelled <code>new</code> or <code>extends &lt;ref&gt;</code> (written with an <code>Extends:</code> line), left out when a plan already covers it, and asked as a conflict question <code>D&lt;n&gt;</code> after the write question, with one side as A and the other as B, when it contradicts a plan step.</li>
-      <li><strong>Reports and asks.</strong> A summary of present, missing, deliberate and not-applicable practices, the decisions it needs from you, and one question about writing the items. If no backlog files exist yet, it asks for their paths and records them as a <code>Backlog:</code> line in <code>AGENTS.md</code> or <code>CLAUDE.md</code>, warning when the path is git-ignored.</li>
+      <li><strong>Reports and asks.</strong> A summary of present, missing, deliberate and not-applicable practices, the decisions it needs from you, one question about writing the items, and a <code>D&lt;n&gt;</code> A/B question for each item that contradicts a plan step, all answered in one line ("A D1A"); "all" never takes a <code>D&lt;n&gt;</code> side. If no backlog files exist yet, it asks for their paths and records them as a <code>Backlog:</code> line in <code>AGENTS.md</code> or <code>CLAUDE.md</code>, warning when the path is git-ignored.</li>
     </ol>
 
     <h2 id="example-output">Example output</h2>
     <div class="terminal">
       <div class="terminal-bar"><i></i><i></i><i></i><span>project-baseline</span></div>
     <pre><code>Project baseline - &lt;repo&gt;
-Present: 6   Missing: 4 (P2 3, P3 1)   Deliberate: 1   Not applicable: 1
-Plans: new 2, extends 1 (BASE-04 extends docs/plans/2026-11-20-ci.md:12), planned 1 (left out)
+Present: 6   Missing: 5 (P2 4, P3 1)   Deliberate: 1   Not applicable: 1
+Plans: new 2, extends 1 (BASE-04 extends docs/plans/2026-11-20-ci.md:12), planned 1 (left out), conflict 1 (D1)
 Needs your decision: test runner - package.json has both jest and vitest
 
 <span class="t-acc">Write the 3 items to TODO.md? A: all (recommended)  B: list IDs  C: none</span>
+<span class="t-acc">D1 coverage floor in CI? A: defer it, as docs/plans/2026-11-20-tests.md:8 plans until the suite is stable (recommended)  B: BASE-05, a coverage floor that fails CI below the current coverage</span>
 <span class="t-acc">Plan the 2 upgrades with dependency-upgrader first (reads changelogs on the web)? yes / no</span></code></pre>
     </div>
     <p>Each proposed item looks like this:</p>
@@ -122,7 +123,7 @@ Needs your decision: test runner - package.json has both jest and vitest
     <h2 id="boundaries">Boundaries</h2>
     <div class="callout">
       <h3 id="stops-when">Stops when</h3>
-      <p>It has shown the report and asked its question. After your approval it merges the approved items into the backlog file with implementation-session lines of 5–7 items each (one session for fewer than 5), grouped as audit-to-backlog groups them, shows <code>git diff --stat</code> and stops; implementation is implement-backlog's job.</p>
+      <p>It has shown the report and asked its question. After your approval it merges the approved items, and a conflict's chosen side when that side is a <code>BASE</code> item, into the backlog file with implementation-session lines of 5–7 items each (one session for fewer than 5), grouped as audit-to-backlog groups them, shows <code>git diff --stat</code> and stops; implementation is implement-backlog's job.</p>
     </div>
     <div class="callout never">
       <h3 id="never">Never</h3>

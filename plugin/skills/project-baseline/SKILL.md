@@ -73,21 +73,22 @@ One item per missing practice, in audit-to-backlog's shape, filed under its seve
 
 ```
 Project baseline - <repo>
-Present: 6   Missing: 4 (P2 3, P3 1)   Deliberate: 1   Not applicable: 1
-Plans: new 2, extends 1 (BASE-04 extends docs/plans/2026-11-20-ci.md:12), planned 1 (left out)
+Present: 6   Missing: 5 (P2 4, P3 1)   Deliberate: 1   Not applicable: 1
+Plans: new 2, extends 1 (BASE-04 extends docs/plans/2026-11-20-ci.md:12), planned 1 (left out), conflict 1 (D1)
 Needs your decision: test runner - package.json has both jest and vitest
 
 Write the 3 items to TODO.md? A: all (recommended)  B: list IDs  C: none
+D1 coverage floor in CI? A: defer it, as docs/plans/2026-11-20-tests.md:8 plans until the suite is stable (recommended)  B: BASE-05, a coverage floor that fails CI below the current coverage
 Plan the 2 upgrades with dependency-upgrader first (reads changelogs on the web)? yes / no
 ```
 
-The second question appears only when the dependency probe found items. On a yes, dispatch `developer-os:dependency-upgrader` once per dependency, for at most the three furthest behind, and put its steps into the item's Fix and its estimate into its Size before writing; mark its `ASSUMPTION:` lines as such in the item. The install commands in a plan are text for the user to run, never commands this skill runs.
+The answer covers every line ("A D1A yes"); "all" writes the numbered items only, never a `D<n>` side. The upgrade question appears only when the dependency probe found items. On a yes, dispatch `developer-os:dependency-upgrader` once per dependency, for at most the three furthest behind, and put its steps into the item's Fix and its estimate into its Size before writing; mark its `ASSUMPTION:` lines as such in the item. The install commands in a plan are text for the user to run, never commands this skill runs.
 
 If the backlog files do not exist yet, ask for the paths and record them as a `Backlog: <todo path>, <done path>` line in `AGENTS.md` (or `CLAUDE.md`), with its git-ignored path warning, as audit-to-backlog does.
 
 ## Stop point
 
-Stop after the report and the question. After approval, merge the approved items into the backlog file with `Session N: <ID>, …` lines of 5–7 items each (fewer than 5 items: one session) under `## Implementation sessions`, grouped as audit-to-backlog groups them, show `git diff --stat`, and stop; implementation is implement-backlog's job.
+Stop after the report and the question. After approval, merge the approved items, and a conflict's chosen side when that side is a `BASE` item (a plan side changes nothing), into the backlog file with `Session N: <ID>, …` lines of 5–7 items each (fewer than 5 items: one session) under `## Implementation sessions`, grouped as audit-to-backlog groups them, show `git diff --stat`, and stop; implementation is implement-backlog's job.
 
 ## Never
 
