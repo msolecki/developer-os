@@ -1,6 +1,5 @@
 #!/bin/sh
-# Success kinds of plugin/skills/session-retro/harvest.py: accepted and clean-finish.
-# Target: tests/session-retro-harvest-success.test.sh in developer-os. Run from the repository root.
+# Success kinds of plugin/skills/session-retro/harvest.py: accepted and clean-finish. Run from the repository root.
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
 failed=0
@@ -33,12 +32,36 @@ mkdir -p "$T/p/demo/s3/subagents"
 { u s3-1 '"Brief: fix the lint"'; a s3-2 "$commit"; u s3-3 "$ok"
   a s3-4 '[{"type":"text","text":"Done."}]'; u s3-5 '"ok"'
 } > "$T/p/demo/s3/subagents/agent-x.jsonl"
+# Approvals without diacritics count; an approval word that opens a correction does not; an "ok" after a turn
+# that ended in a tool call does not; a dry run, an echo and a help call are not finishes.
+{ u s4-1 '"Refactor the parser"'
+  a s4-2 '[{"type":"text","text":"Parser split into two modules."}]'; u s4-3 '"dzieki, swietnie!"'
+  a s4-4 '[{"type":"text","text":"Renamed the helper."}]'; u s4-5 '"ok, ale cofnij to"'
+  a s4-6 '[{"type":"text","text":"Moving the tests."}]'
+  a s4-7 '[{"type":"tool_use","id":"t4","name":"Bash","input":{"command":"git commit --dry-run; echo git commit; gh pr merge --help"}}]'
+  u s4-8 '[{"type":"tool_result","tool_use_id":"t4","content":"done"}]'; u s4-9 '"ok"'
+} > "$T/p/demo/s4.jsonl"
+# A compaction summary is not the opener; global git options before commit still count as a finish.
+{ printf '{"type":"user","uuid":"s5-0","isCompactSummary":true,"timestamp":"%sT10:00:00.000Z","cwd":"/work/demo","message":{"content":"This session is being continued from a previous conversation."}}\n' "$d"
+  u s5-1 '"Ship the release notes"'
+  a s5-2 '[{"type":"tool_use","id":"t5","name":"Bash","input":{"command":"cd /work/demo && git -c user.name=x commit -m \"notes; done\""}}]'
+  u s5-3 '[{"type":"tool_result","tool_use_id":"t5","content":"[main abc1234] notes"}]'
+} > "$T/p/demo/s5.jsonl"
+# A failed commit is not a finish; a retraction after a good commit takes the clean-finish away.
+{ u s6-1 '"Commit the hotfix"'; a s6-2 "$commit"
+  u s6-3 '[{"type":"tool_result","tool_use_id":"t1","is_error":true,"content":"nothing to commit"}]'
+} > "$T/p/demo/s6.jsonl"
+{ u s7-1 '"Merge the docs fix"'; a s7-2 "$commit"; u s7-3 "$ok"
+  a s7-4 '[{"type":"text","text":"You are right, I misread the diff; the fix is incomplete."}]'
+} > "$T/p/demo/s7.jsonl"
 
 out=$(python3 -I "$H" --since 14d --root "$T/p" | grep -v '^#')
-expect "accepted: the turn the user approved" \
-  "$(printf 'accepted\t%s\t1\tdemo\tRetry fixed with backoff; tests green at abc1234.' "$d")" "$(printf '%s\n' "$out" | grep '^accepted')"
-expect "clean-finish: only the session without trouble" \
-  "$(printf 'clean-finish\t%s\t1\tdemo\tFix the retry in checkout' "$d")" "$(printf '%s\n' "$out" | grep '^clean-finish')"
-expect "a long follow-up request is not an approval" 1 "$(printf '%s\n' "$out" | grep -c '^accepted')"
+expect "accepted: only the turns the user approved" \
+  "$(printf 'accepted\t%s\t1\tdemo\tRetry fixed with backoff; tests green at abc1234.\naccepted\t%s\t1\tdemo\tParser split into two modules.' "$d" "$d")" \
+  "$(printf '%s\n' "$out" | grep '^accepted')"
+expect "clean-finish: only the sessions with a real finish and without trouble" \
+  "$(printf 'clean-finish\t%s\t1\tdemo\tFix the retry in checkout\nclean-finish\t%s\t1\tdemo\tShip the release notes' "$d" "$d")" \
+  "$(printf '%s\n' "$out" | grep '^clean-finish')"
 expect "failure kinds still reported" 1 "$(printf '%s\n' "$out" | grep -c '^rejection')"
+expect "the retraction is reported" 1 "$(printf '%s\n' "$out" | grep -c '^retraction')"
 exit $failed

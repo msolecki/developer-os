@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@d9127c767a80">
+<meta name="dos-source" content="docs/development.md@7134549ebaeb">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -163,6 +163,12 @@ which installs ripgrep;
 <code>tests/fixtures/session-retro/</code> and expects one line per seeded rejection, retraction and repeated
 error and none for the negatives (a permission-rule denial, an <code>api-request-blob</code> copy, a single error,
 an old rejection outside the window, a duplicate uuid, an invalid line), and that a kind stops at 15 lines;
+<code>tests/session-retro-harvest-success.test.sh</code> runs <code>harvest.py</code> on transcripts it writes and expects
+<code>accepted</code> only for replies made of approval words (also without Polish diacritics) right after a turn
+that ended in text, not for a correction that opens with "ok" or a reply after a tool call, and
+<code>clean-finish</code> only for a session with a real commit (also after <code>git -c</code>, and after a compaction summary,
+which is not the opener), not for a dry run, an <code>echo</code>, a <code>--help</code> call, a failed commit, a rejection, a
+retraction or a subagent transcript;
 <code>tests/lanes.test.sh</code> runs parallel-lanes' <code>lanes.py</code> in a temporary repository with a stub <code>claude</code> first on
 <code>PATH</code> and checks the launch (one <code>pids.txt</code> line per lane, the <code>.git</code> deny rules, and a second launch, a
 moved worktree <code>HEAD</code>, a lane without a budget or with an infinite one, a duplicate or path-like lane name, a

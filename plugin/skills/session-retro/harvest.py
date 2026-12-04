@@ -1,11 +1,12 @@
 """Lists correction and success candidates from Claude Code session transcripts for session-retro's window mode.
 
-Failure kinds: rejection, interjection, retraction, repeated-error. Success kinds (ReasoningBank: distil strategies
-both from what worked and from what failed):
-- accepted: a short affirmative user reply (at most 60 characters) right after an assistant turn; snippet: the first
-  line of that turn's last text, i.e. what the user accepted.
-- clean-finish: a session with a successful `git commit` or `gh pr merge` and no rejection, interjection or
-  retraction; snippet: the session's first user prompt. At most one per session file.
+Failure kinds: rejection, interjection, retraction, repeated-error. Success kinds, so lessons come from what worked
+as well as from what failed:
+- accepted: a user reply of at most 60 characters made only of approval words, right after an assistant turn that
+  ended in text; snippet: the first line of that text, i.e. what the user accepted.
+- clean-finish: a session with a successful `git commit` or `gh pr merge` (not `--dry-run` or `--help`) and no
+  rejection, interjection or retraction; snippet: the session's first user prompt, never a compaction summary.
+  At most one per session file.
 
 Usage: python3 -I harvest.py --since 14d|YYYY-MM-DD|all [--root <projects dir>] [--cwd <path>]
 Prints kind, date, count, project and snippet per candidate, tab-separated, then a footer; never a file name.
@@ -21,9 +22,14 @@ USAGE = "usage: harvest.py --since 14d|YYYY-MM-DD|all [--root <projects dir>] [-
 RETRACTION = re.compile(r"you['\u2019]?re right|I was wrong|my mistake|I misread|that was incorrect|I retract", re.I)
 REJECTED = "User rejected tool use"
 INTERRUPTED = "[Request interrupted by user"
-AFFIRM = re.compile(r"(yes|ok|okay|great|perfect|thanks|thank you|works|lgtm|good|nice|tak|okej|super|"
-                    r"[sś]wietnie|dzi[eę]ki|dzia[lł]a|dok[lł]adnie|o to chodzi[lł]o)\b", re.I)
-FINISH = re.compile(r"\bgit\b(?:\s+-C\s+\S+)?\s+commit\b|\bgh\s+pr\s+merge\b")
+APPROVAL = (r"(?:yes|ok|okay|great|perfect|thanks|thank you|works|lgtm|good|nice|tak|okej|super|"
+            r"[sś]wietnie|dzi[eę]ki|dzia[lł]a|dok[lł]adnie|o to chodzi[lł]o)")
+AFFIRM = re.compile(r"\W*%s(?:\W+%s)*\W*" % (APPROVAL, APPROVAL), re.I)  # fullmatch: approval words only
+CONTINUED = "This session is being continued from"
+GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
+SEPARATORS = {";", "&", "&&", "|", "||", "(", ")", "\n"}
+# A shell word keeps its quoted parts (so `-m "a; b"` stays one word); an operator or a newline is its own token.
+TOKEN = re.compile(r"(?:\"(?:[^\"\\]|\\.)*\"|'[^']*'|[^\s;&|()'\"])+|&&|\|\||[;&|()\n]")
 
 
 def usage():
@@ -61,6 +67,33 @@ def parse_args(argv):
 
 def one_line(text):
     return " ".join(str(text).split())[:160]
+
+
+def finishing(words):
+    """True when one simple command is a real `git commit` or `gh pr merge`, not a dry run or help."""
+    while words and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0]):
+        words = words[1:]  # leading VAR=value assignments
+    if words[:1] == ["git"]:
+        i = 1
+        while i < len(words) and words[i].startswith("-"):
+            i += 2 if words[i] in GIT_VALUE_OPTIONS else 1
+        return words[i:i + 1] == ["commit"] and not {"--dry-run", "--help", "-h"} & set(words[i + 1:])
+    if words[:3] == ["gh", "pr", "merge"]:
+        return not {"--help", "-h"} & set(words[3:])
+    return False
+
+
+def finishes(command):
+    """True when any command of a shell line is a real `git commit` or `gh pr merge`."""
+    words = []
+    for token in TOKEN.findall(command) + [";"]:
+        if token in SEPARATORS:
+            if finishing(words):
+                return True
+            words = []
+        else:
+            words.append(token)
+    return False
 
 
 def result_text(block):
@@ -117,8 +150,9 @@ def scan(path, start, cwd, seen, found, errors):
                 for b in blocks:
                     if b.get("type") == "tool_use":
                         names[b.get("id")] = b.get("name", "?")
+                        said = ""  # text followed by a tool call is not what the user answers
                         command = (b.get("input") or {}).get("command") if b.get("name") == "Bash" else None
-                        if isinstance(command, str) and FINISH.search(command):
+                        if isinstance(command, str) and finishes(command):
                             finishers.add(b.get("id"))
                     elif b.get("type") == "text":
                         text = b.get("text", "")
@@ -131,7 +165,9 @@ def scan(path, start, cwd, seen, found, errors):
             results = [b for b in blocks if b.get("type") == "tool_result"]
             if not results:
                 text = user_text(content).strip()
-                if text.startswith(INTERRUPTED):
+                if d.get("isCompactSummary") or text.startswith(CONTINUED):
+                    said = ""  # a compaction summary is neither the opener, an answer nor a correction
+                elif text.startswith(INTERRUPTED):
                     troubled = True
                     pending = ["interjection", date, 1, project, ""]
                     found.append(pending)
@@ -141,7 +177,7 @@ def scan(path, start, cwd, seen, found, errors):
                 elif text and main_session and not text.startswith("<"):
                     if opener is None:
                         opener = one_line(text)
-                    elif said and len(text) <= 60 and AFFIRM.match(text):
+                    elif said and len(text) <= 60 and AFFIRM.fullmatch(text):
                         found.append(["accepted", date, 1, project, said])
                     said = ""
                 continue
