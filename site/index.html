@@ -98,7 +98,7 @@
       <figure class="sysmap" aria-labelledby="sysmap-title">
         <figcaption class="sysmap-head"><b id="sysmap-title">How a session runs with developer-os</b><span>each step links to its reference</span></figcaption>
         <ol class="lanes">
-          <li class="lane"><span class="when">session start</span><span class="what">Core rules load<small>at most 8900 bytes; a state card after compaction, resume or fork; version and upkeep notices and the project's vault notes on a new session</small></span><a class="badge info" href="docs/reference/hooks.html">hook</a></li>
+          <li class="lane"><span class="when">session start</span><span class="what">Core rules load<small>at most 7100 bytes; the parallel-agent rules where a repository has worktrees; a state card after compaction, resume or fork; version and upkeep notices and the project's vault notes on a new session</small></span><a class="badge info" href="docs/reference/hooks.html">hook</a></li>
           <li class="lane"><span class="when">before a task</span><span class="what">Search the vault, read the plan<small>answers cite a note path for every claim</small></span><a class="badge info" href="skills/brain-search.html">skill</a></li>
           <li class="lane"><span class="when">during work</span><span class="what">Specs, reviews, audits, PR cycles<small>evidence on every finding; a fresh agent reviews</small></span><a class="badge info" href="skills/index.html">skills</a></li>
           <li class="lane is-ask"><span class="when">risky command</span><span class="what">Installs, force pushes, hook bypasses, <code>rm -rf</code><small>the guard asks; it never blocks on its own</small></span><span class="badge ask">asks you</span></li>
@@ -158,7 +158,7 @@
         <li><span>Skills, all groups</span><span>34</span></li>
         <li><span>Brain skills</span><span>8</span></li>
         <li><span>Agents, output styles</span><span>11, 4</span></li>
-        <li><span>Hooks</span><span>8</span></li>
+        <li><span>Hooks</span><span>9</span></li>
       </ul>
       <ul class="say">
         <li><a href="skills/brain-search.html"><q>What did we decide about webhooks?</q><span class="skill">brain-search</span></a></li>
@@ -255,7 +255,7 @@
           </details>
           <details>
             <summary>How much context does it cost per session?</summary>
-            <p>The core rules are capped at 8900 bytes and all skill descriptions at 12000 characters in total; <code>scripts/check.sh</code> fails a change that grows past either. Skill bodies load only when a skill runs.</p>
+            <p>The core rules are capped at 7100 bytes and all skill descriptions at 12000 characters in total; <code>scripts/check.sh</code> fails a change that grows past either. Skill bodies load only when a skill runs.</p>
           </details>
           <details>
             <summary>Is it stable?</summary>

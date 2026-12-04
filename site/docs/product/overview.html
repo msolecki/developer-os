@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/overview.md@04482ce82b89">
+<meta name="dos-source" content="docs/product/overview.md@3f50e69a0f5d">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -68,7 +68,7 @@ the user approved.</p>
 <li><strong>Propose, then act on a named yes.</strong> Every skill that changes files, git state or anything outside the machine stops at a defined point and asks; silence or "looks good" is not approval. Each action skill states its <code>## Stop point</code> and <code>## Never</code> sections, and <code>scripts/check.sh</code> fails without them.</li>
 <li><strong>Evidence over declaration.</strong> Findings carry a file and line, reviews rate on one P0–P3 scale, blocking findings go to a fresh verifier, and "works" needs test output.</li>
 <li><strong>One fact in one place.</strong> Code facts and plans stay in the repository; lessons that outlive a repository go to the vault; user preferences go to <code>~/.claude/CLAUDE.md</code>. Claude Code's auto memory is a second, unreviewed store, so the recommended setup turns it off and brain-import-memory moves what it holds into the vault (D24; <a href="../workflow.html#where-knowledge-belongs">workflow.md, Where knowledge belongs</a>).</li>
-<li><strong>Small fixed cost per session.</strong> The core rules are capped at 8900 bytes and the skill descriptions at 12000 characters in total, because both load into every session.</li>
+<li><strong>Small fixed cost per session.</strong> The core rules are capped at 7100 bytes and the skill descriptions at 12000 characters in total, because both load into every session.</li>
 <li><strong>No runtime.</strong> Anything that would need a process, a schedule or the network is either left to Claude Code itself (routines, the marketplace) or not built. Vault upkeep is not scheduled: a startup hook reminds you when it is due, and you run it (D22).</li>
 </ol>
 <h2 id="scope">Scope</h2>
@@ -83,7 +83,7 @@ the user approved.</p>
 <tr><td>Conventions skills</td><td>7 (<code>*-conventions</code>)</td><td><code>plugin/skills/</code></td></tr>
 <tr><td>Agents</td><td>11</td><td><code>plugin/agents/</code></td></tr>
 <tr><td>Output styles</td><td>4</td><td><code>plugin/output-styles/</code></td></tr>
-<tr><td>Hooks</td><td>8 (four on <code>SessionStart</code>, one on <code>Stop</code>, one on <code>PreToolUse</code> for Bash, Edit, Write and MultiEdit, one on <code>PostToolUse</code> for Edit, Write and MultiEdit, one on <code>PostToolUseFailure</code>)</td><td><code>plugin/hooks/hooks.json</code></td></tr>
+<tr><td>Hooks</td><td>9 (five on <code>SessionStart</code>, one on <code>Stop</code>, one on <code>PreToolUse</code> for Bash, Edit, Write and MultiEdit, one on <code>PostToolUse</code> for Edit, Write and MultiEdit, one on <code>PostToolUseFailure</code>)</td><td><code>plugin/hooks/hooks.json</code></td></tr>
 <tr><td>Core rules</td><td>1 file</td><td><code>plugin/rules/core.md</code></td></tr>
 <tr><td>Vault template</td><td>1</td><td><code>plugin/vault-template/</code></td></tr>
 <tr><td>Project template</td><td>1</td><td><code>templates/project/</code> (in the repository, not in the installed plugin)</td></tr>
