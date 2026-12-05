@@ -111,7 +111,10 @@ standard.
   proposes only pieces that would carry real content now.
 - **Drift:** commands in `AGENTS.md`/`CLAUDE.md`/README that are not in the manifest or `Makefile`;
   paths and `path:line` references that no longer exist (`git ls-files`, `rg`), also in project
-  agents, skills and `*.md.disabled` agents (a disabled agent is proposed for deletion, with a warning when it is untracked); history
+  agents, skills and `*.md.disabled` agents (a disabled agent is proposed for deletion, with a warning when it is untracked);
+  `path:line` references that still resolve but whose line the code has since moved, rewritten or
+  deleted, found by `moved_refs.py` over the range from the merge base with the default branch (on
+  that branch, from the `CURRENT-STATE.md` commit), skipping doc lines the range itself changed; history
   (dates, hashes, deploy or run ids, phrasing that describes a past change rather than a current
   rule) in `AGENTS.md`, `CLAUDE.md`, project agents and skills, except the evidence under
   `## Likely agent mistakes here`; full model ids where an alias would do (a `model` field in a
@@ -191,7 +194,8 @@ runs brain-search on the audited area first and reads the top note.
   scoping, soft-delete filters, query ownership, breaking API changes, missing tests, error
   handling, Server Component defaults, loading and error states, accessibility; a weakened
   `Done when` without an `Amended` line (P1); a doc, or a site page restating a doc or skill, the
-  diff makes false (P2, no verdict change).
+  diff makes false (P2, no verdict change), including a `path:line` reference the diff moved, which
+  docs-sync's `moved_refs.py` finds.
 - **Specialists:** a diff that touches a migration, a schema or the query layer also goes to
   `database-reviewer`, one that touches IaC or a CI workflow to `infra-reviewer` (never on an
   untrusted head); their findings merge into the review.
@@ -278,9 +282,17 @@ clarification marker under open questions. It can turn the steps into `FEAT-` ba
 [Source](../../plugin/skills/implement-backlog/SKILL.md). Executes ready backlog items in batches.
 
 - **Before starting:** runs the project's validation and stops on a red baseline; takes only ready
-  items in the backlog format (no open `Blocked by`, no other `Owner`); asks up front about
-  auth/security items. With a vault configured it runs brain-search on the batch's topic and reads the
-  top note.
+  items in the backlog format or plan-backed items (no open `Blocked by`, no other `Owner`) and
+  lists every other open line as `unformatted` with its next step (complete the plan, rewrite it as a
+  backlog item, or run it through parallel-lanes); asks up front about auth/security items. With a
+  vault configured it runs brain-search on the batch's topic and reads the top note.
+- **Plan-backed items:** a backlog bullet, checkbox or plain, that links or names one plan in the planning
+  location whose open steps state `What`, `Where` and `Test`, and is not in the backlog format, is one item named after the plan file:
+  `Where` from the steps, `Done when` from each `What`, a `Check` per step from a `Test` that is one
+  backticked command (otherwise `Manual:`), its `Owner` and `Amended` lines under the bullet. Its
+  steps run in order in one delegate, whose brief carries their text; a step whose `Check` passes
+  before the change is noted and left to the review rather than making the item stale, and a
+  `Test` that names a file an open step creates is red, not broken.
 - **`Check` screening:** never runs a `Check` that pipes into a shell, fetches from the network or
   writes outside the repository; reads any script a `Check` calls first.
 - **Triage:** before the claim, checks every batch item itself, read-only: its `Where` still
@@ -311,7 +323,8 @@ clarification marker under open questions. It can turn the steps into `FEAT-` ba
 [Source](../../plugin/skills/plan-status/SKILL.md). Counts, never estimates: done, open and blocked
 in the active plan (a top-level file of the planning location, not `approved/` or `lanes/`) by a
 stated rule; backlog items per P0–P3 and in exactly one of orphaned (an
-`Owner` older than 7 days), waiting, claimed or ready. Open decisions become at most five numbered
+`Owner` older than 7 days), waiting, claimed or ready; a backlog bullet that links or names a plan, outside the backlog format, counts as
+one item, under its `P0`–`P3` section, else a priority it names, else P2. Open decisions become at most five numbered
 A/B/C questions. It runs no test or build to get a number.
 
 ### bug-triage
@@ -346,7 +359,7 @@ symptom, after the repro and before the hypotheses, and reads the top note; with
 ### parallel-lanes
 
 [Source](../../plugin/skills/parallel-lanes/SKILL.md). For free-form tasks that can run at once;
-backlog items go to implement-backlog. Before a launch: a clean tree, `claude` and `python3` on
+backlog items, and backlog bullets that link a plan, go to implement-backlog. Before a launch: a clean tree, `claude` and `python3` on
 `PATH`, a known fast check, 2–6 lanes whose owned paths do not overlap (shared files such as a
 lockfile belong to no lane), a budget in USD you name for each lane (there is no default), and a
 git-ignored run directory and `.worktrees/`. The skill writes `lanes.json` (the root, the base commit,

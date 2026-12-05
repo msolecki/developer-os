@@ -192,6 +192,10 @@ no full commit id refused), the status table (a changed prompt, a rewritten work
 not read as a running lane, the session's total cost, not counted twice after a resume and kept when a later
 result reports zero), the resume refusals (a forged `pids.txt` line never reaches `claude`) and the conflict
 preview (a lane still running is left out; a failing `git merge-tree` exits 1);
+`tests/docs-sync-moved-refs.test.sh` runs docs-sync's `moved_refs.py` in a temporary repository. It expects a
+finding for a cited line that moved, was removed or was rewritten (one line printed as `path:N`), and none for a
+doc line the range changed, a new doc or a missing file. It also checks the working tree as the head, a run from a
+subdirectory, `diff.interHunkContext` and a textconv driver, and the exit codes (0, 1, 2);
 `tests/patterns.test.sh` feeds edits to `patterns.py` and expects the note for each pattern and silence
 for a test path, a Markdown file and an edit that adds nothing, a state directory of mode 700 with files of
 mode 600, a session file 9 days old removed while newer ones stay, and the list of shown notes cut to its
