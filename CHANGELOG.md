@@ -27,9 +27,21 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - docs-sync `moved_refs.py`: finds `path:line` references in docs that a range of commits moved, rewrote or deleted
   while the doc line stayed unchanged, which the existence probe cannot see (#169). docs-sync runs it from the
   merge base with the default branch; code-review runs it over the reviewed diff for its docs findings.
+- Eval case `project-init-plans`: with git-ignored plans, a finding that adds to a plan step is labelled `extends`,
+  one a plan already covers is left out, and the error envelope against a plan step that keeps `{ message }` is one
+  decision, not a numbered item.
 
 ### Changed
 
+- audit-to-backlog, project-init and project-baseline read the plan files in the planning location (`docs/plans/`
+  unless the instructions name another) and label each finding `new`, `extends <ref>` (written with an `Extends:`
+  line) or leave it out as `planned <ref>`; audit-to-backlog also drops a P2 or P3 finding that contradicts a house
+  rule as `deliberate`. A finding that contradicts a plan step, a P0 or P1 that contradicts a house rule, and two
+  findings from different skills or perspectives that ask for opposite end states of the same code, become one A/B
+  decision with both sides that "accept all" cannot take (#165).
+- Core rules and testing-conventions: a test of new behavior is seen red by running it against the
+  unchanged code; a mutation with an edit, undone by hand, stays for a test that pins existing behavior, and when
+  auto mode refuses that edit the user is asked to allow or run it. (#164)
 - security-auditor opens with a context map (entry points, trust boundaries, sensitive data flows,
   invariants), reads authentication, permission, crypto, parser and state-machine code line by line,
   and ties every finding to the boundary or invariant it breaks.

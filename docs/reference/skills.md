@@ -51,9 +51,16 @@ and audit skills below in one pass.
 - **Backlog paths:** without a `Backlog:` line and default files, the paths are a decision for
   you, and the `Backlog:` line is a numbered item like the rest.
 - **Deliberate choices:** a practice the project's `AGENTS.md`, `docs/pitfalls.md` or decision
-  records reject on purpose is reported as `deliberate`, never proposed.
-- **Output:** the stack, which skills applied, one numbered list across all of them, and one
-  A/B/C question.
+  records reject on purpose is reported as `deliberate`, never proposed; a P0 or P1 finding against
+  one is asked as a conflict question instead.
+- **Plans and conflicts:** every collected item is matched against the plan files in the planning
+  location (`docs/plans/` unless the instructions name another) and the backlog, as audit-to-backlog
+  does: each is labelled `new` or `extends <ref>`, and one a plan already covers is left out. Two items
+  from different skills that ask for opposite end states of the same code, or an item that
+  contradicts a plan step, become one conflict question `D<n>` with sides A and B, never two
+  numbered items that "all" could accept together.
+- **Output:** the stack, which skills applied, one numbered list across all of them, one
+  A/B/C question, and a `D<n>` A/B question per conflict, answered in the same line ("A D1A").
 
 ### project-baseline
 
@@ -86,7 +93,10 @@ manager's outdated report, and a missing one becomes a `BASE-NN` backlog item.
 | Gate verdict in the exit code | no `\|\| true` or `continue-on-error` on a gate |
 
 It never picks a default for the package manager, test runner, auth library, monitoring stack or
-commit language: inconsistent evidence becomes a question.
+commit language: inconsistent evidence becomes a question. Each item is matched against the plan
+files and the backlog: labelled `new` or `extends <ref>`, left out when a plan already covers it, and
+asked as a decision when it contradicts a plan step, or when it is P0 or P1 and the project rejected it
+on purpose.
 
 ### docs-sync
 
@@ -155,7 +165,15 @@ code-review would verify (each P0 and P1, up to five P2 correctness findings) go
 (the `verifier` agent); refuted ones are listed as Disputed, not written, and an undecided one is
 written with an `Unverified:` line. Findings are deduplicated by file and root cause against the backlog and
 its done file; one already fixed in the done file or in flight in an open pull request (`gh pr list`,
-skipped when `gh` is unavailable) is dropped and named in the report. A perspective whose reviewer ended `BLOCKED`, failed or hit its turn cap is listed under
+skipped when `gh` is unavailable) is dropped and named in the report. Each remaining finding is
+grepped against the open backlog items, the plan files in the planning location (`docs/plans/`
+unless the instructions name another) and the house rules (`AGENTS.md`/`CLAUDE.md`,
+`docs/pitfalls.md`, decision records) and labelled `new`, `extends <ref>` (written with an
+`Extends:` line), `planned <ref>` (dropped) or `deliberate` (a P2 or P3 that contradicts a house
+rule; dropped). A finding that contradicts a plan step, a P0 or P1 that contradicts a house rule, and
+two findings that ask for opposite end states of the same code become one numbered A/B decision with
+both sides, recommending the side the plan or house rule takes (none against a P0 or P1, and none
+between two findings without such evidence); neither is written until you pick. A perspective whose reviewer ended `BLOCKED`, failed or hit its turn cap is listed under
 `Not covered:` at the top of the backlog and in the report, with the union of the reviewers'
 `Not read:` lines (in-scope paths they did not open). For a backlog whose base commit is old, or after
 a large rename, it recommends re-verifying it before implement-backlog. With a vault configured it
@@ -566,8 +584,9 @@ TypeScript, Python, Go and PHP are in `references/<lang>.md` beside the skill.
 contract, not current behavior; fixtures pin an absolute instant (`2030-01-01T08:00:00Z`); partial
 module mocks built on the original; a regression test seen red before the fix; the boundary that
 could be wrong is not faked; failure messages show the missing record; no raised retries or
-timeouts to hide a flaky test. A test mutation is undone by
-hand, never with `git checkout`, `git restore` or `git stash`. A convention the project documents wins on layout and tooling (file names,
+timeouts to hide a flaky test. A test of new behavior is seen red by running it against the unchanged
+code; a test that pins existing behavior is seen red by a one-edit mutation undone by hand, never with
+`git checkout`, `git restore` or `git stash`; the user is asked when auto mode refuses that edit. A convention the project documents wins on layout and tooling (file names,
 the mock library, the fixture format); it never permits a regression test that was not seen red, a skipped
 test or a raised retry.
 
