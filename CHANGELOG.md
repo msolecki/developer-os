@@ -19,6 +19,17 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the branch already has. A refused hook is final; it never merges.
 - Eval case `code-review-fix-question`: a directly requested review with an open P0 or P1 ends with the A/B/C
   question and edits nothing.
+- implement-backlog takes plan-backed items (#169): a backlog bullet, checkbox or plain, that links one plan whose
+  open steps state `What`, `Where` and `Test` is one item named after the plan, its `Check`s taken from the steps'
+  `Test` commands (`Manual:` otherwise), its `Owner` line under the bullet, its steps run in order by one delegate.
+  Any other open line is still `unformatted`, now with its next step: complete the plan, rewrite it as a backlog
+  item, or run it through parallel-lanes. plan-status counts such a bullet as one backlog item.
+- docs-sync `moved_refs.py`: finds `path:line` references in docs that a range of commits moved, rewrote or deleted
+  while the doc line stayed unchanged, which the existence probe cannot see (#169). docs-sync runs it from the
+  merge base with the default branch; code-review runs it over the reviewed diff for its docs findings.
+- Eval case `project-init-plans`: with git-ignored plans, a finding that adds to a plan step is labelled `extends`,
+  one a plan already covers is left out, and the error envelope against a plan step that keeps `{ message }` is one
+  decision, not a numbered item.
 
 ### Changed
 
@@ -46,6 +57,15 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   feature into steps").
 - Release procedure: before pushing `development` to `main`, `main` must be an ancestor of `development`; when a
   release left a merge commit on `main`, the admin merges it back into `development` through a ruleset bypass.
+- audit-to-backlog, project-init and project-baseline read the plan files in the planning location (`docs/plans/`
+  unless the instructions name another) and label each finding `new`, `extends <ref>` (written with an `Extends:`
+  line) or leave it out as `planned <ref>`; audit-to-backlog also drops a P2 or P3 finding that contradicts a house
+  rule as `deliberate`. A finding that contradicts a plan step, a P0 or P1 that contradicts a house rule, and two
+  findings from different skills or perspectives that ask for opposite end states of the same code, become one A/B
+  decision with both sides that "accept all" cannot take (#165).
+- Core rules and testing-conventions: a test of new behavior is seen red by running it against the
+  unchanged code; a mutation with an edit, undone by hand, stays for a test that pins existing behavior, and when
+  auto mode refuses that edit the user is asked to allow or run it. (#164)
 - security-auditor opens with a context map (entry points, trust boundaries, sensitive data flows,
   invariants), reads authentication, permission, crypto, parser and state-machine code line by line,
   and ties every finding to the boundary or invariant it breaks.

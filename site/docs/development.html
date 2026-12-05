@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@91c733632b4c">
+<meta name="dos-source" content="docs/development.md@7727f0f0db45">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -184,6 +184,10 @@ no full commit id refused), the status table (a changed prompt, a rewritten work
 not read as a running lane, the session's total cost, not counted twice after a resume and kept when a later
 result reports zero), the resume refusals (a forged <code>pids.txt</code> line never reaches <code>claude</code>) and the conflict
 preview (a lane still running is left out; a failing <code>git merge-tree</code> exits 1);
+<code>tests/docs-sync-moved-refs.test.sh</code> runs docs-sync's <code>moved_refs.py</code> in a temporary repository. It expects a
+finding for a cited line that moved, was removed or was rewritten (one line printed as <code>path:N</code>), and none for a
+doc line the range changed, a new doc or a missing file. It also checks the working tree as the head, a run from a
+subdirectory, <code>diff.interHunkContext</code> and a textconv driver, and the exit codes (0, 1, 2);
 <code>tests/patterns.test.sh</code> feeds edits to <code>patterns.py</code> and expects the note for each pattern and silence
 for a test path, a Markdown file and an edit that adds nothing, a state directory of mode 700 with files of
 mode 600, a session file 9 days old removed while newer ones stay, and the list of shown notes cut to its

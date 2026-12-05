@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@b0e18d231405">
+<meta name="dos-source" content="CHANGELOG.md@84e6934e1901">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -62,6 +62,17 @@ the full suite before the push and opens the PR from the repository's template, 
 the branch already has. A refused hook is final; it never merges.</li>
 <li>Eval case <code>code-review-fix-question</code>: a directly requested review with an open P0 or P1 ends with the A/B/C
 question and edits nothing.</li>
+<li>implement-backlog takes plan-backed items (#169): a backlog bullet, checkbox or plain, that links one plan whose
+open steps state <code>What</code>, <code>Where</code> and <code>Test</code> is one item named after the plan, its <code>Check</code>s taken from the steps'
+<code>Test</code> commands (<code>Manual:</code> otherwise), its <code>Owner</code> line under the bullet, its steps run in order by one delegate.
+Any other open line is still <code>unformatted</code>, now with its next step: complete the plan, rewrite it as a backlog
+item, or run it through parallel-lanes. plan-status counts such a bullet as one backlog item.</li>
+<li>docs-sync <code>moved_refs.py</code>: finds <code>path:line</code> references in docs that a range of commits moved, rewrote or deleted
+while the doc line stayed unchanged, which the existence probe cannot see (#169). docs-sync runs it from the
+merge base with the default branch; code-review runs it over the reviewed diff for its docs findings.</li>
+<li>Eval case <code>project-init-plans</code>: with git-ignored plans, a finding that adds to a plan step is labelled <code>extends</code>,
+one a plan already covers is left out, and the error envelope against a plan step that keeps <code>{ message }</code> is one
+decision, not a numbered item.</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
@@ -89,6 +100,15 @@ removes the worktree, and a lane that must commit uses a general-purpose agent.<
 feature into steps").</li>
 <li>Release procedure: before pushing <code>development</code> to <code>main</code>, <code>main</code> must be an ancestor of <code>development</code>; when a
 release left a merge commit on <code>main</code>, the admin merges it back into <code>development</code> through a ruleset bypass.</li>
+<li>audit-to-backlog, project-init and project-baseline read the plan files in the planning location (<code>docs/plans/</code>
+unless the instructions name another) and label each finding <code>new</code>, <code>extends &lt;ref&gt;</code> (written with an <code>Extends:</code>
+line) or leave it out as <code>planned &lt;ref&gt;</code>; audit-to-backlog also drops a P2 or P3 finding that contradicts a house
+rule as <code>deliberate</code>. A finding that contradicts a plan step, a P0 or P1 that contradicts a house rule, and two
+findings from different skills or perspectives that ask for opposite end states of the same code, become one A/B
+decision with both sides that "accept all" cannot take (#165).</li>
+<li>Core rules and testing-conventions: a test of new behavior is seen red by running it against the
+unchanged code; a mutation with an edit, undone by hand, stays for a test that pins existing behavior, and when
+auto mode refuses that edit the user is asked to allow or run it. (#164)</li>
 <li>security-auditor opens with a context map (entry points, trust boundaries, sensitive data flows,
 invariants), reads authentication, permission, crypto, parser and state-machine code line by line,
 and ties every finding to the boundary or invariant it breaks.</li>

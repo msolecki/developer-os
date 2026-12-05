@@ -51,9 +51,16 @@ and audit skills below in one pass.
 - **Backlog paths:** without a `Backlog:` line and default files, the paths are a decision for
   you, and the `Backlog:` line is a numbered item like the rest.
 - **Deliberate choices:** a practice the project's `AGENTS.md`, `docs/pitfalls.md` or decision
-  records reject on purpose is reported as `deliberate`, never proposed.
-- **Output:** the stack, which skills applied, one numbered list across all of them, and one
-  A/B/C question.
+  records reject on purpose is reported as `deliberate`, never proposed; a P0 or P1 finding against
+  one is asked as a conflict question instead.
+- **Plans and conflicts:** every collected item is matched against the plan files in the planning
+  location (`docs/plans/` unless the instructions name another) and the backlog, as audit-to-backlog
+  does: each is labelled `new` or `extends <ref>`, and one a plan already covers is left out. Two items
+  from different skills that ask for opposite end states of the same code, or an item that
+  contradicts a plan step, become one conflict question `D<n>` with sides A and B, never two
+  numbered items that "all" could accept together.
+- **Output:** the stack, which skills applied, one numbered list across all of them, one
+  A/B/C question, and a `D<n>` A/B question per conflict, answered in the same line ("A D1A").
 
 ### project-baseline
 
@@ -86,7 +93,10 @@ manager's outdated report, and a missing one becomes a `BASE-NN` backlog item.
 | Gate verdict in the exit code | no `\|\| true` or `continue-on-error` on a gate |
 
 It never picks a default for the package manager, test runner, auth library, monitoring stack or
-commit language: inconsistent evidence becomes a question.
+commit language: inconsistent evidence becomes a question. Each item is matched against the plan
+files and the backlog: labelled `new` or `extends <ref>`, left out when a plan already covers it, and
+asked as a decision when it contradicts a plan step, or when it is P0 or P1 and the project rejected it
+on purpose.
 
 ### docs-sync
 
@@ -101,7 +111,10 @@ standard.
   proposes only pieces that would carry real content now.
 - **Drift:** commands in `AGENTS.md`/`CLAUDE.md`/README that are not in the manifest or `Makefile`;
   paths and `path:line` references that no longer exist (`git ls-files`, `rg`), also in project
-  agents, skills and `*.md.disabled` agents (a disabled agent is proposed for deletion, with a warning when it is untracked); history
+  agents, skills and `*.md.disabled` agents (a disabled agent is proposed for deletion, with a warning when it is untracked);
+  `path:line` references that still resolve but whose line the code has since moved, rewritten or
+  deleted, found by `moved_refs.py` over the range from the merge base with the default branch (on
+  that branch, from the `CURRENT-STATE.md` commit), skipping doc lines the range itself changed; history
   (dates, hashes, deploy or run ids, phrasing that describes a past change rather than a current
   rule) in `AGENTS.md`, `CLAUDE.md`, project agents and skills, except the evidence under
   `## Likely agent mistakes here`; full model ids where an alias would do (a `model` field in a
@@ -152,7 +165,15 @@ code-review would verify (each P0 and P1, up to five P2 correctness findings) go
 (the `verifier` agent); refuted ones are listed as Disputed, not written, and an undecided one is
 written with an `Unverified:` line. Findings are deduplicated by file and root cause against the backlog and
 its done file; one already fixed in the done file or in flight in an open pull request (`gh pr list`,
-skipped when `gh` is unavailable) is dropped and named in the report. A perspective whose reviewer ended `BLOCKED`, failed or hit its turn cap is listed under
+skipped when `gh` is unavailable) is dropped and named in the report. Each remaining finding is
+grepped against the open backlog items, the plan files in the planning location (`docs/plans/`
+unless the instructions name another) and the house rules (`AGENTS.md`/`CLAUDE.md`,
+`docs/pitfalls.md`, decision records) and labelled `new`, `extends <ref>` (written with an
+`Extends:` line), `planned <ref>` (dropped) or `deliberate` (a P2 or P3 that contradicts a house
+rule; dropped). A finding that contradicts a plan step, a P0 or P1 that contradicts a house rule, and
+two findings that ask for opposite end states of the same code become one numbered A/B decision with
+both sides, recommending the side the plan or house rule takes (none against a P0 or P1, and none
+between two findings without such evidence); neither is written until you pick. A perspective whose reviewer ended `BLOCKED`, failed or hit its turn cap is listed under
 `Not covered:` at the top of the backlog and in the report, with the union of the reviewers'
 `Not read:` lines (in-scope paths they did not open). For a backlog whose base commit is old, or after
 a large rename, it recommends re-verifying it before implement-backlog. With a vault configured it
@@ -173,7 +194,8 @@ runs brain-search on the audited area first and reads the top note.
   scoping, soft-delete filters, query ownership, breaking API changes, missing tests, error
   handling, Server Component defaults, loading and error states, accessibility; a weakened
   `Done when` without an `Amended` line (P1); a doc, or a site page restating a doc or skill, the
-  diff makes false (P2, no verdict change).
+  diff makes false (P2, no verdict change), including a `path:line` reference the diff moved, which
+  docs-sync's `moved_refs.py` finds.
 - **Specialists:** a diff that touches a migration, a schema or the query layer also goes to
   `database-reviewer`, one that touches IaC or a CI workflow to `infra-reviewer` (never on an
   untrusted head); their findings merge into the review.
@@ -264,9 +286,17 @@ clarification marker under open questions. It can turn the steps into `FEAT-` ba
 [Source](../../plugin/skills/implement-backlog/SKILL.md). Executes ready backlog items in batches.
 
 - **Before starting:** runs the project's validation and stops on a red baseline; takes only ready
-  items in the backlog format (no open `Blocked by`, no other `Owner`); asks up front about
-  auth/security items. With a vault configured it runs brain-search on the batch's topic and reads the
-  top note.
+  items in the backlog format or plan-backed items (no open `Blocked by`, no other `Owner`) and
+  lists every other open line as `unformatted` with its next step (complete the plan, rewrite it as a
+  backlog item, or run it through parallel-lanes); asks up front about auth/security items. With a
+  vault configured it runs brain-search on the batch's topic and reads the top note.
+- **Plan-backed items:** a backlog bullet, checkbox or plain, that links or names one plan in the planning
+  location whose open steps state `What`, `Where` and `Test`, and is not in the backlog format, is one item named after the plan file:
+  `Where` from the steps, `Done when` from each `What`, a `Check` per step from a `Test` that is one
+  backticked command (otherwise `Manual:`), its `Owner` and `Amended` lines under the bullet. Its
+  steps run in order in one delegate, whose brief carries their text; a step whose `Check` passes
+  before the change is noted and left to the review rather than making the item stale, and a
+  `Test` that names a file an open step creates is red, not broken.
 - **`Check` screening:** never runs a `Check` that pipes into a shell, fetches from the network or
   writes outside the repository; reads any script a `Check` calls first.
 - **Triage:** before the claim, checks every batch item itself, read-only: its `Where` still
@@ -297,7 +327,8 @@ clarification marker under open questions. It can turn the steps into `FEAT-` ba
 [Source](../../plugin/skills/plan-status/SKILL.md). Counts, never estimates: done, open and blocked
 in the active plan (a top-level file of the planning location, not `approved/` or `lanes/`) by a
 stated rule; backlog items per P0–P3 and in exactly one of orphaned (an
-`Owner` older than 7 days), waiting, claimed or ready. Open decisions become at most five numbered
+`Owner` older than 7 days), waiting, claimed or ready; a backlog bullet that links or names a plan, outside the backlog format, counts as
+one item, under its `P0`–`P3` section, else a priority it names, else P2. Open decisions become at most five numbered
 A/B/C questions. It runs no test or build to get a number.
 
 ### bug-triage
@@ -332,7 +363,7 @@ symptom, after the repro and before the hypotheses, and reads the top note; with
 ### parallel-lanes
 
 [Source](../../plugin/skills/parallel-lanes/SKILL.md). For free-form tasks that can run at once;
-backlog items go to implement-backlog. Before a launch: a clean tree, `claude` and `python3` on
+backlog items, and backlog bullets that link a plan, go to implement-backlog. Before a launch: a clean tree, `claude` and `python3` on
 `PATH`, a known fast check, 2–6 lanes whose owned paths do not overlap (shared files such as a
 lockfile belong to no lane), a budget in USD you name for each lane (there is no default), and a
 git-ignored run directory and `.worktrees/`. The skill writes `lanes.json` (the root, the base commit,
@@ -557,8 +588,9 @@ TypeScript, Python, Go and PHP are in `references/<lang>.md` beside the skill.
 contract, not current behavior; fixtures pin an absolute instant (`2030-01-01T08:00:00Z`); partial
 module mocks built on the original; a regression test seen red before the fix; the boundary that
 could be wrong is not faked; failure messages show the missing record; no raised retries or
-timeouts to hide a flaky test. A test mutation is undone by
-hand, never with `git checkout`, `git restore` or `git stash`. A convention the project documents wins on layout and tooling (file names,
+timeouts to hide a flaky test. A test of new behavior is seen red by running it against the unchanged
+code; a test that pins existing behavior is seen red by a one-edit mutation undone by hand, never with
+`git checkout`, `git restore` or `git stash`; the user is asked when auto mode refuses that edit. A convention the project documents wins on layout and tooling (file names,
 the mock library, the fixture format); it never permits a regression test that was not seen red, a skipped
 test or a raised retry.
 
