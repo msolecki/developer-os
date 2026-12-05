@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@5761875d13d2">
+<meta name="dos-source" content="docs/development.md@91c733632b4c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -172,7 +172,9 @@ retraction or a subagent transcript; a table then checks <code>finishes</code> o
 (prefixes such as <code>sudo</code> and <code>env</code>, also with a value option like <code>sudo -u bob</code>, <code>gh -R</code>, quoted operators,
 <code>2&gt;&amp;1</code>, a heredoc, a backslash-newline, a later <code>;</code>, <code>||</code>, <code>|</code>, <code>&amp;</code> or new line that would hide a failed commit,
 <code>--auto</code>, a <code>-h</code> that is the value of <code>-m</code> or <code>-F</code>, also in a cluster like <code>-am</code>, a commit at the end of a <code>then</code>
-branch or a <code>{ …; }</code> block, also before a redirection such as <code>fi 2&gt;&amp;1</code>, and one in a condition, an <code>else</code> branch,
+branch, also one followed by <code>else</code> or <code>elif</code>, or a <code>{ …; }</code> block, also before a redirection such as <code>fi 2&gt;&amp;1</code> or
+<code>&gt;&amp; log</code>, a commit followed by <code>&amp;&amp;</code> and a construct such as <code>&amp;&amp; { …; }</code> or <code>&amp;&amp; if …; fi</code>, which counts only when
+nothing after that construct masks it, and one in a condition, an <code>else</code> branch,
 a loop or a function body, also with its <code>{</code> on the next line, which never counts) and <code>AFFIRM</code> once per case;
 <code>tests/lanes.test.sh</code> runs parallel-lanes' <code>lanes.py</code> in a temporary repository with a stub <code>claude</code> first on
 <code>PATH</code> and checks the launch (one <code>pids.txt</code> line per lane, the <code>.git</code> deny rules, and a second launch, a

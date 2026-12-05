@@ -5,9 +5,9 @@ as well as from what failed:
 - accepted: a user reply of at most 60 characters made only of approval words, right after an assistant turn that
   ended in text; snippet: the first line of that text, i.e. what the user accepted.
 - clean-finish: a session with a successful `git commit` or `gh pr merge` (not `--dry-run`, `--help` or `--auto`,
-  and followed on its line only by `&&`, or by the end of its `then` branch or `{ …; }` block, so that its failure
-  would fail the line) and no rejection, interjection or retraction; snippet: the session's first user prompt,
-  never a compaction summary. At most one per session file.
+  and followed on its line only by `&&` and what that `&&` guards, or by the end of its `then` branch or
+  `{ …; }` block, so that its failure would fail the line) and no rejection, interjection or retraction;
+  snippet: the session's first user prompt, never a compaction summary. At most one per session file.
 
 Usage: python3 -I harvest.py --since 14d|YYYY-MM-DD|all [--root <projects dir>] [--cwd <path>]
 Prints kind, date, count, project and snippet per candidate, tab-separated, then a footer; never a file name.
@@ -45,7 +45,7 @@ OPENERS = {"if": "condition", "while": "loop", "until": "loop", "for": "loop", "
 SWITCHES = {"then": "then", "elif": "condition", "else": "else", "do": "loop"}
 CLOSERS = {"fi", "done", "}"}
 # A redirection keeps a compound command's status: a complete one (`2>&1`, `>log`) or an operator and its target.
-REDIRECTION = re.compile(r"\d*(?:[<>]&[\d-]+|(&?>>?|<)(.*))", re.S)
+REDIRECTION = re.compile(r"\d*(?:[<>]&[\d-]+|(>&|&?>>?|<)(.*))", re.S)
 SEPARATORS = {";", "&", "&&", "|", "||", "\n"}
 # A redirection (`2>&1`, `&>`) is a word; a shell word keeps its quoted parts (so `-m "a; b"` stays one word);
 # an operator, a parenthesis or a new line is its own token.
@@ -150,7 +150,9 @@ def finishes(command):
     The transcript keeps one status per line, so a finish counts only when every operator after it is `&&`:
     after `;`, `||`, `|`, `&` or a new line, a later command decides the line's status. Inside a `then` branch
     or a `{ …; }` block, a `;` or new line straight before the closing `fi` or `}` does not mask it, since the
-    construct exits with its last command's status, and nor do redirections after the closing word. Known limit:
+    construct exits with its last command's status, and nor do redirections after the closing word. After `&&`, a
+    construct the `&&` opens runs only when the commit succeeded, so its own operators do not mask it; nor does an
+    `else` or `elif` after the commit's `then` branch, which never runs once that branch did. Known limit:
     when an `if` condition is false the `then` branch never runs and the line still exits 0, so
     `if x; then git commit; fi` counts on a skipped commit. A commit in an `if` or `elif` condition, an `else`
     branch, a loop or a function body (`f()`, `function f`, its `{` on the same line or the next, or a one-line
@@ -195,22 +197,38 @@ def finishes(command):
             defining = False
             words = words[1:]
         parsed.append((words, op, tuple(stack), closes))
-    for i, (words, op, inside, _) in enumerate(parsed):
-        if not finishing(words) or any(c not in ("then", "block") for c in inside):
-            continue
-        depth = len(inside)
-        for j in range(i, len(parsed)):
-            op = parsed[j][1]
-            if j + 1 == len(parsed):
-                if op != "&":  # the last operator ends the line: `;`, a new line, or `&` for a list
-                    return True
-                break
-            following, closes = parsed[j + 1][0], parsed[j + 1][3]
-            if op == "&&" or (op in (";", "\n") and depth and closes and redirections_only(following)):
-                depth -= closes if op != "&&" else 0
-                continue
-            break
-    return False
+    return any(finishing(words) and all(c in ("then", "block") for c in inside) and fails_line(parsed, i)
+               for i, (words, _, inside, _) in enumerate(parsed))
+
+
+def fails_line(parsed, i):
+    """True when a failure of parsed command i would fail the whole line (the rules are in finishes)."""
+    depth, j = len(parsed[i][2]), i  # depth: how many enclosing constructs exit with the command's status
+    while j + 1 < len(parsed):
+        op, inside = parsed[j][1], parsed[j][2]
+        following, after, closes = parsed[j + 1][0], parsed[j + 1][2], parsed[j + 1][3]
+        if op == "&&":
+            j += 1  # a construct opened after `&&` runs only when the command succeeded: skip to its end
+            while j < len(parsed) and len(parsed[j][2]) > depth:
+                j += 1
+            if j == len(parsed):
+                return False  # never closed
+            depth = min(depth, len(parsed[j][2]))
+        elif op not in (";", "\n") or not depth:
+            return False
+        elif closes and redirections_only(following):
+            depth -= closes  # the closing `fi` or `}` exits with the command's status
+            j += 1
+        elif not closes and inside[depth - 1:] == ("then",) and after[depth - 1:depth] in (("else",), ("condition",)):
+            j += 1  # `else` or `elif` after the `then` branch that ran never runs: skip to the closing `fi`
+            while j < len(parsed) and len(parsed[j][2]) >= depth:
+                j += 1
+            if j == len(parsed) or not redirections_only(parsed[j][0]):
+                return False
+            depth = len(parsed[j][2])
+        else:
+            return False
+    return parsed[j][1] != "&"  # the last operator ends the line: `;`, a new line, or `&` for a list
 
 
 def result_text(block):

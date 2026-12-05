@@ -23,15 +23,19 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - session-retro `clean-finish` now also counts `sudo -u <user> git commit` and `env -u <var> git commit`, a commit
-  at the end of a `then` branch or a `{ …; }` block, also before a redirection, and `git commit -m -h` or
-  `-am -h` (a message, not help). A commit in a condition, an `else` branch, a loop or a function body, also one
-  whose `{` is on the next line, still never counts; a commit in a `then` branch whose condition was false reads
-  as a finish.
+  at the end of a `then` branch (also one followed by `else` or `elif`) or a `{ …; }` block, also before a
+  redirection such as `>& log`, a commit followed by `&&` and a construct (`&& { …; }`, `&& if …; fi`), and
+  `git commit -m -h` or `-am -h` (a message, not help). A commit in a condition, an `else` branch, a loop or a
+  function body, also one whose `{` is on the next line, still never counts; a commit in a `then` branch whose
+  condition was false reads as a finish.
 - pr-cycle: with more than about ten conflict hunks, step 3 first splits them read-only into mechanical (one fixed
-  rule: imports, lockfiles, generated lines) and manual, shows the split, and regenerates derived files last,
-  asking before a lockfile's regeneration, which is a dependency install.
-- pr-finish: after a push it waits on `gh run watch <id>` for the run whose `headSha` is the pushed commit, since
-  `gh pr checks --watch` right after a push can report the previous run; the check list stays the verdict.
+  rule: imports, generated lines) and manual, shows the split, and regenerates derived files last. In any conflict,
+  a lockfile's hunks are not resolved: it is regenerated from the resolved manifest after asking, since that is a
+  dependency install.
+- pr-finish: after a push it waits on `gh run watch <id>` for every run of the pushed commit
+  (`gh run list --commit <sha>`), since `gh pr checks --watch` right after a push can report the previous run; the
+  check list stays the verdict.
+- implement-backlog: a spec acceptance criterion sent to the verifier names its concrete input shape.
 - verifier: after the answer, a claim-by-claim ledger ending with `claims_checked: <n>`; it judges only the input
   shape (key prefix, field, branch) the claim names. code-review and audit-to-backlog name that shape in each
   claim, and code-review dispatches a refutation that traced another shape, or a ledger shorter than the claims,

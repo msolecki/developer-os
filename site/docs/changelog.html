@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@921d263ec0f4">
+<meta name="dos-source" content="CHANGELOG.md@b0e18d231405">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -66,15 +66,19 @@ question and edits nothing.</li>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
 <li>session-retro <code>clean-finish</code> now also counts <code>sudo -u &lt;user&gt; git commit</code> and <code>env -u &lt;var&gt; git commit</code>, a commit
-at the end of a <code>then</code> branch or a <code>{ …; }</code> block, also before a redirection, and <code>git commit -m -h</code> or
-<code>-am -h</code> (a message, not help). A commit in a condition, an <code>else</code> branch, a loop or a function body, also one
-whose <code>{</code> is on the next line, still never counts; a commit in a <code>then</code> branch whose condition was false reads
-as a finish.</li>
+at the end of a <code>then</code> branch (also one followed by <code>else</code> or <code>elif</code>) or a <code>{ …; }</code> block, also before a
+redirection such as <code>&gt;&amp; log</code>, a commit followed by <code>&amp;&amp;</code> and a construct (<code>&amp;&amp; { …; }</code>, <code>&amp;&amp; if …; fi</code>), and
+<code>git commit -m -h</code> or <code>-am -h</code> (a message, not help). A commit in a condition, an <code>else</code> branch, a loop or a
+function body, also one whose <code>{</code> is on the next line, still never counts; a commit in a <code>then</code> branch whose
+condition was false reads as a finish.</li>
 <li>pr-cycle: with more than about ten conflict hunks, step 3 first splits them read-only into mechanical (one fixed
-rule: imports, lockfiles, generated lines) and manual, shows the split, and regenerates derived files last,
-asking before a lockfile's regeneration, which is a dependency install.</li>
-<li>pr-finish: after a push it waits on <code>gh run watch &lt;id&gt;</code> for the run whose <code>headSha</code> is the pushed commit, since
-<code>gh pr checks --watch</code> right after a push can report the previous run; the check list stays the verdict.</li>
+rule: imports, generated lines) and manual, shows the split, and regenerates derived files last. In any conflict,
+a lockfile's hunks are not resolved: it is regenerated from the resolved manifest after asking, since that is a
+dependency install.</li>
+<li>pr-finish: after a push it waits on <code>gh run watch &lt;id&gt;</code> for every run of the pushed commit
+(<code>gh run list --commit &lt;sha&gt;</code>), since <code>gh pr checks --watch</code> right after a push can report the previous run; the
+check list stays the verdict.</li>
+<li>implement-backlog: a spec acceptance criterion sent to the verifier names its concrete input shape.</li>
 <li>verifier: after the answer, a claim-by-claim ledger ending with <code>claims_checked: &lt;n&gt;</code>; it judges only the input
 shape (key prefix, field, branch) the claim names. code-review and audit-to-backlog name that shape in each
 claim, and code-review dispatches a refutation that traced another shape, or a ledger shorter than the claims,

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@0075ec082844">
+<meta name="dos-source" content="docs/reference/skills.md@d2a95edb8c7c">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -239,7 +239,7 @@ merge after an <code>APPROVE</code>, and, for an untrusted head, whether to run 
 (an unclear conflict, a red fast check, a new P0 or P1) still ask.</li>
 <li><strong>Merge gate:</strong> only with the merge chosen up front, an <code>APPROVE</code> that is not review-only, the
 reviewed head still on GitHub, and every CI check green and the PR mergeable; after a push it waits
-on <code>gh run watch &lt;id&gt;</code> for the run whose <code>headSha</code> is the pushed commit (<code>gh pr checks --watch</code> can
+on <code>gh run watch &lt;id&gt;</code> for every run of the pushed commit (<code>gh pr checks --watch</code> can
 report the previous run), otherwise on <code>gh pr checks --watch</code>, both in the background, and merges with
 a merge commit pinned to the reviewed head.</li>
 <li><strong>Clean-up:</strong> removes the head's worktree (never a dirty one), deletes the local branch (<code>-D</code> only

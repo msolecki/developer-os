@@ -185,7 +185,9 @@ retraction or a subagent transcript; a table then checks `finishes` once per tok
 (prefixes such as `sudo` and `env`, also with a value option like `sudo -u bob`, `gh -R`, quoted operators,
 `2>&1`, a heredoc, a backslash-newline, a later `;`, `||`, `|`, `&` or new line that would hide a failed commit,
 `--auto`, a `-h` that is the value of `-m` or `-F`, also in a cluster like `-am`, a commit at the end of a `then`
-branch or a `{ …; }` block, also before a redirection such as `fi 2>&1`, and one in a condition, an `else` branch,
+branch, also one followed by `else` or `elif`, or a `{ …; }` block, also before a redirection such as `fi 2>&1` or
+`>& log`, a commit followed by `&&` and a construct such as `&& { …; }` or `&& if …; fi`, which counts only when
+nothing after that construct masks it, and one in a condition, an `else` branch,
 a loop or a function body, also with its `{` on the next line, which never counts) and `AFFIRM` once per case;
 `tests/lanes.test.sh` runs parallel-lanes' `lanes.py` in a temporary repository with a stub `claude` first on
 `PATH` and checks the launch (one `pids.txt` line per lane, the `.git` deny rules, and a second launch, a

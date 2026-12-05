@@ -210,7 +210,7 @@ merge and clean-up.
   (an unclear conflict, a red fast check, a new P0 or P1) still ask.
 - **Merge gate:** only with the merge chosen up front, an `APPROVE` that is not review-only, the
   reviewed head still on GitHub, and every CI check green and the PR mergeable; after a push it waits
-  on `gh run watch <id>` for the run whose `headSha` is the pushed commit (`gh pr checks --watch` can
+  on `gh run watch <id>` for every run of the pushed commit (`gh pr checks --watch` can
   report the previous run), otherwise on `gh pr checks --watch`, both in the background, and merges with
   a merge commit pinned to the reviewed head.
 - **Clean-up:** removes the head's worktree (never a dirty one), deletes the local branch (`-D` only
