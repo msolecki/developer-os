@@ -1,6 +1,6 @@
 ---
 name: spec
-description: Interview the user, inspect the repository, write a feature specification and implementation plan, then hand implementation to a fresh session. Use when the user asks to define or plan a feature before implementation or invokes the spec workflow, for example "plan a new feature with me", "write a spec", "spec this feature".
+description: Plan a feature before any code - inspect the repository, interview the user, write a specification with acceptance criteria and a step-by-step implementation plan, then hand implementation to a fresh session. Use when the user wants to plan, design or scope a feature or a change larger than a quick fix before building it, for example "plan this feature", "write a spec", "how should we build X", "design X before we code it", "break this feature into steps".
 license: MIT
 compatibility: "Claude Code"
 argument-hint: "[feature description]"

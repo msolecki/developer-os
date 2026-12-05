@@ -23,12 +23,12 @@
 <meta name="dos-source" content="plugin/agents/qa-expert.md@51af119a191d">
 <meta name="dos-source" content="plugin/agents/research-analyst.md@4282d16059ca">
 <meta name="dos-source" content="plugin/agents/scout.md@002da0970e96">
-<meta name="dos-source" content="plugin/agents/verifier.md@d6a9c3430f9e">
+<meta name="dos-source" content="plugin/agents/verifier.md@9e3559c75865">
 <meta name="dos-source" content="plugin/agents/security-auditor.md@4595d2ade1c2">
 <meta name="dos-source" content="plugin/agents/database-reviewer.md@929e6a1d11fd">
 <meta name="dos-source" content="plugin/agents/dependency-upgrader.md@caeeaaebbb0e">
 <meta name="dos-source" content="plugin/agents/infra-reviewer.md@f354c4a0df1a">
-<meta name="dos-source" content="plugin/agents/docs-writer.md@29972c1cb88c">
+<meta name="dos-source" content="plugin/agents/docs-writer.md@8ced4b9b8fce">
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css">
 </head>
@@ -150,7 +150,7 @@
     <p><a href="https://github.com/msolecki/developer-os/blob/development/plugin/agents/dependency-upgrader.md">Read dependency-upgrader.md on GitHub</a></p>
 
     <h2 id="docs-writer">docs-writer</h2>
-    <p>Writes or updates the documentation a named change needs: a doc made false by the code, a missing reference section, a README or runbook entry. Use it after a feature lands without docs, or to apply the drift items a docs-sync report lists.</p>
+    <p>Writes or updates the documentation a named change needs: a doc made false by the code, a missing reference section, a README or runbook entry. Use it after a feature lands without docs, or to apply the drift items a docs-sync report lists. It never commits, also under <code>isolation: worktree</code>: the caller copies its files out and removes the worktree, and a lane that must commit uses a general-purpose agent.</p>
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
       <div class="fact"><dt>Turn cap</dt><dd>100</dd></div>
@@ -341,7 +341,7 @@
       <div class="fact"><dt>Used by</dt><dd>code-review, audit-to-backlog and project-init (P0/P1 verification, plus up to five P2 correctness findings), pr-cycle through code-review</dd></div>
     </dl>
     <h3 id="verifier-report">verifier report</h3>
-    <p>After the final status, <code>CONFIRMED</code> or <code>REFUTED</code>, then the quoted <code>file:line</code> evidence; <code>UNDECIDED</code> with what is missing when the code does not decide it, or when it did not read the cited <code>file:line</code>. <code>UNDECIDED</code> is a complete answer that goes with <code>DONE</code>; callers mark the finding unverified and do not retry. It has no shell, so the diff reaches it as a file; for an untrusted head the files on disk are not the head, so it reads the head's changed lines from the diff file. A diff file is read only when the prompt names one. A guard refutes a finding only when it holds on every path from the input to the sink, and a <code>REFUTED</code> answer ends with <code>REFUTE_REASON:</code> <code>doesnt_exist</code>, <code>already_handled</code>, <code>implausible_trigger</code>, <code>intentional_behavior</code>, <code>misread_code</code> or <code>duplicate</code>. It starts without the user's, project's and local <code>CLAUDE.md</code> (<code>omitClaudeMd: true</code>), so it sees only the claim and the code. A security finding is <code>CONFIRMED</code> only with four gates shown, each with <code>file:line</code>: an untrusted party controls the source, an unbroken path leads to the sink, nothing on that path neutralizes it, and an entry point an untrusted caller can use reaches it in the shipped configuration. A disproved gate makes it <code>REFUTED</code>, a gate the code cannot settle <code>UNDECIDED</code>; it writes no exploit.</p>
+    <p>After the final status, <code>CONFIRMED</code> or <code>REFUTED</code>, then the quoted <code>file:line</code> evidence; <code>UNDECIDED</code> with what is missing when the code does not decide it, or when it did not read the cited <code>file:line</code>. <code>UNDECIDED</code> is a complete answer that goes with <code>DONE</code>; callers mark the finding unverified and do not retry. Then a claim-by-claim ledger, each line naming the input shape it traced (key prefix, field, branch) and the <code>file:line</code> it read, ending with <code>claims_checked: &lt;n&gt;</code>; it judges only the path the claim names, so a guard on a neighbouring path refutes nothing. It has no shell, so the diff reaches it as a file; for an untrusted head the files on disk are not the head, so it reads the head's changed lines from the diff file. A diff file is read only when the prompt names one. A guard refutes a finding only when it holds on every path from the input to the sink, and a <code>REFUTED</code> answer ends with <code>REFUTE_REASON:</code> <code>doesnt_exist</code>, <code>already_handled</code>, <code>implausible_trigger</code>, <code>intentional_behavior</code>, <code>misread_code</code> or <code>duplicate</code>. It starts without the user's, project's and local <code>CLAUDE.md</code> (<code>omitClaudeMd: true</code>), so it sees only the claim and the code. A security finding is <code>CONFIRMED</code> only with four gates shown, each with <code>file:line</code>: an untrusted party controls the source, an unbroken path leads to the sink, nothing on that path neutralizes it, and an entry point an untrusted caller can use reaches it in the shipped configuration. A disproved gate makes it <code>REFUTED</code>, a gate the code cannot settle <code>UNDECIDED</code>; it writes no exploit.</p>
     <div class="callout never">
       <h3 id="what-verifier-never-does">What verifier never does</h3>
       <ul>

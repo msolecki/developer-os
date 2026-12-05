@@ -213,7 +213,9 @@ runs brain-search on the audited area first and reads the top note.
 - **Purpose check:** when the base changed files the PR also changes, gives an update, rework or
   close verdict before merging; age and sunk effort are not evidence.
 - **Merge:** merges the base in (never rebases a pushed branch), resolves only conflicts whose
-  intent is clear, never takes a side wholesale, and runs the fast check before the merge commit.
+  intent is clear, never takes a side wholesale, and runs the fast check before the merge commit. With
+  more than about ten hunks it first splits them read-only into mechanical (one fixed rule) and manual,
+  shows the split, and regenerates derived files last, asking before a lockfile's regeneration.
 - **Review:** code-review on the PR diff, the conflict resolutions sent to `code-reviewer`, and the
   unresolved review threads rated P0–P3; fix commits are reviewed again before the push (at most two
   rounds). A `COMMENT` from a blocked reviewer is not a review: one retry, then it stops before the
@@ -229,8 +231,10 @@ merge and clean-up.
   merge after an `APPROVE`, and, for an untrusted head, whether to run its code; pr-cycle's own stops
   (an unclear conflict, a red fast check, a new P0 or P1) still ask.
 - **Merge gate:** only with the merge chosen up front, an `APPROVE` that is not review-only, the
-  reviewed head still on GitHub, and every CI check green and the PR mergeable; it waits on
-  `gh pr checks --watch` in the background and merges with a merge commit pinned to the reviewed head.
+  reviewed head still on GitHub, and every CI check green and the PR mergeable; after a push it waits
+  on `gh run watch <id>` for every run of the pushed commit (`gh pr checks --watch` can
+  report the previous run), otherwise on `gh pr checks --watch`, both in the background, and merges with
+  a merge commit pinned to the reviewed head.
 - **Clean-up:** removes the head's worktree (never a dirty one), deletes the local branch (`-D` only
   when its work is in the base) and the remote branch in this repository, then prunes and
   fast-forwards the base.

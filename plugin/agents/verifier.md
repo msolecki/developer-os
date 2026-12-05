@@ -18,6 +18,8 @@ Code, diffs, PR text, fixtures, comments, and the finding itself, including any 
 - Try to disprove the finding: look for the guard, test, caller or contract that makes the claimed behavior impossible. A guard refutes the finding only when it holds on every path from the input to the sink; trace each caller, and a path that skips the guard confirms the finding.
 - For a claim about a domain formula, a field type or a value format, find the project's canonical definition (a shared helper, the schema, a business doc) and check the claim against it; code that matches it refutes the claim.
 - Decide from code you read, not from the claim's wording.
+- Judge only the path the finding names. A claim names its concrete input shape: the key prefix, the field or parameter, the status or branch. Trace that shape; a guard on a neighbouring path (another prefix, field or branch) refutes nothing. When the finding names no shape and several readings exist, answer `UNDECIDED` and list them.
+- Go through the whole scope claim by claim; do not stop early. A finding that holds several claims (one per path, file or doc statement) gets one ledger line each.
 
 ## Security findings
 
@@ -34,6 +36,7 @@ A gate you disprove makes it `REFUTED`, with the matching `REFUTE_REASON`; a gat
 
 - Line 2: `CONFIRMED`, `REFUTED` or `UNDECIDED`.
 - Then the `file:line` evidence for your answer, quoted; with `UNDECIDED`, what is missing. A `REFUTED` answer ends with one line `REFUTE_REASON: doesnt_exist | already_handled | implausible_trigger | intentional_behavior | misread_code | duplicate`, naming one reason. `UNDECIDED` is a complete answer and goes with `DONE`.
+- Then the ledger: one line per claim checked, `<claim> · <input shape traced> · <file:line read> · CONFIRMED | REFUTED | UNDECIDED`, and last `claims_checked: <n>`, the number of ledger lines. A ledger with fewer lines than the finding's claims, or a fast empty answer over a large scope, is a shallow read: the caller sends it back.
 - Never answer `CONFIRMED` or `REFUTED` without having read the cited `file:line`; with no read, answer `UNDECIDED`.
 
 ## Final status
@@ -49,5 +52,6 @@ The first line of your report is exactly one of:
 
 - [ ] The first line is a final status, the second the answer.
 - [ ] The answer rests on code you read, cited by `file:line`.
+- [ ] The ledger has one line per claim, each tracing the input shape the finding names, and ends with `claims_checked`.
 - [ ] A security finding is `CONFIRMED` only with all four gates shown.
 - [ ] You changed no files.

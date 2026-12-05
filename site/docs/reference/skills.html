@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@2bcbeeab7832">
+<meta name="dos-source" content="docs/reference/skills.md@faa6ae991334">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -243,7 +243,9 @@ collaborator, or either read of its author or head fails; an untrusted head is f
 <li><strong>Purpose check:</strong> when the base changed files the PR also changes, gives an update, rework or
 close verdict before merging; age and sunk effort are not evidence.</li>
 <li><strong>Merge:</strong> merges the base in (never rebases a pushed branch), resolves only conflicts whose
-intent is clear, never takes a side wholesale, and runs the fast check before the merge commit.</li>
+intent is clear, never takes a side wholesale, and runs the fast check before the merge commit. With
+more than about ten hunks it first splits them read-only into mechanical (one fixed rule) and manual,
+shows the split, and regenerates derived files last, asking before a lockfile's regeneration.</li>
 <li><strong>Review:</strong> code-review on the PR diff, the conflict resolutions sent to <code>code-reviewer</code>, and the
 unresolved review threads rated P0–P3; fix commits are reviewed again before the push (at most two
 rounds). A <code>COMMENT</code> from a blocked reviewer is not a review: one retry, then it stops before the
@@ -258,8 +260,10 @@ merge and clean-up.</p>
 merge after an <code>APPROVE</code>, and, for an untrusted head, whether to run its code; pr-cycle's own stops
 (an unclear conflict, a red fast check, a new P0 or P1) still ask.</li>
 <li><strong>Merge gate:</strong> only with the merge chosen up front, an <code>APPROVE</code> that is not review-only, the
-reviewed head still on GitHub, and every CI check green and the PR mergeable; it waits on
-<code>gh pr checks --watch</code> in the background and merges with a merge commit pinned to the reviewed head.</li>
+reviewed head still on GitHub, and every CI check green and the PR mergeable; after a push it waits
+on <code>gh run watch &lt;id&gt;</code> for every run of the pushed commit (<code>gh pr checks --watch</code> can
+report the previous run), otherwise on <code>gh pr checks --watch</code>, both in the background, and merges with
+a merge commit pinned to the reviewed head.</li>
 <li><strong>Clean-up:</strong> removes the head's worktree (never a dirty one), deletes the local branch (<code>-D</code> only
 when its work is in the base) and the remote branch in this repository, then prunes and
 fast-forwards the base.</li>

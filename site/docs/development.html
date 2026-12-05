@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@7a820b030576">
+<meta name="dos-source" content="docs/development.md@7727f0f0db45">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -61,7 +61,7 @@
         <thead><tr><th scope="col">Stage</th><th scope="col">Fails when</th></tr></thead>
         <tbody>
           <tr><td>JSON</td><td>Any <code>*.json</code> does not parse (<code>jq empty</code>)</td></tr>
-          <tr><td>Frontmatter</td><td>Frontmatter in <code>plugin/</code>, <code>templates/</code>, <code>evals/</code> or <code>docs/</code> Markdown does not parse; a <code>docs/*.md</code> lacks <code>status</code> (<code>current</code>, <code>draft</code>, <code>deprecated</code>), <code>owner</code> or a <code>last-verified</code> date; a skill, agent or output style lacks <code>name</code>/<code>description</code> or its <code>name</code> differs from the folder or file name; a line inside the frontmatter of an <code>evals/</code> file contains <code>---</code> (the eval loader ends frontmatter there)</td></tr>
+          <tr><td>Frontmatter</td><td>Frontmatter in <code>plugin/</code>, <code>templates/</code>, <code>evals/</code> or <code>docs/</code> Markdown does not parse (an unquoted <code>description</code> that contains a colon and a space, such as <code>isolation: worktree</code>, is a YAML mapping error: reword it or quote the value); a <code>docs/*.md</code> lacks <code>status</code> (<code>current</code>, <code>draft</code>, <code>deprecated</code>), <code>owner</code> or a <code>last-verified</code> date; a skill, agent or output style lacks <code>name</code>/<code>description</code> or its <code>name</code> differs from the folder or file name; a line inside the frontmatter of an <code>evals/</code> file contains <code>---</code> (the eval loader ends frontmatter there)</td></tr>
           <tr><td>Skill fields</td><td>A skill lacks <code>license</code> or <code>compatibility</code>, or its name does not match <code>^[a-z0-9-]{1,64}$</code></td></tr>
           <tr><td>Skill descriptions</td><td>A description is outside 80–1024 characters, or the descriptions of skills without <code>disable-model-invocation: true</code> together exceed 12000</td></tr>
           <tr><td>Skill sections</td><td>An action skill lacks <code>## Stop point</code> or <code>## Never</code>, or one is empty (a <code>## Never</code> needs at least one <code>- </code> rule) (exempt: <code>brain-search</code>, <code>code-review</code>, <code>plan-status</code>, <code>setup-check</code>, <code>skill-usage</code>, <code>*-conventions</code>); any skill body holds a bare <code>$&lt;digits&gt;</code>, which Claude Code replaces with the skill's argument (write <code>$(N)</code> in awk, <code>${N}</code> in sh)</td></tr>
@@ -169,8 +169,13 @@ that ended in text, not for a correction that opens with "ok" or a reply after a
 <code>clean-finish</code> only for a session with a real commit (also after <code>git -c</code>, and after a compaction summary,
 which is not the opener), not for a dry run, an <code>echo</code>, a <code>--help</code> call, a failed commit, a rejection, a
 retraction or a subagent transcript; a table then checks <code>finishes</code> once per tokenizer branch and guard
-(prefixes such as <code>sudo</code> and <code>env</code>, <code>gh -R</code>, quoted operators, <code>2&gt;&amp;1</code>, a heredoc, a backslash-newline, a
-later <code>;</code>, <code>||</code>, <code>|</code>, <code>&amp;</code> or new line that would hide a failed commit, <code>--auto</code>) and <code>AFFIRM</code> once per case;
+(prefixes such as <code>sudo</code> and <code>env</code>, also with a value option like <code>sudo -u bob</code>, <code>gh -R</code>, quoted operators,
+<code>2&gt;&amp;1</code>, a heredoc, a backslash-newline, a later <code>;</code>, <code>||</code>, <code>|</code>, <code>&amp;</code> or new line that would hide a failed commit,
+<code>--auto</code>, a <code>-h</code> that is the value of <code>-m</code> or <code>-F</code>, also in a cluster like <code>-am</code>, a commit at the end of a <code>then</code>
+branch, also one followed by <code>else</code> or <code>elif</code>, or a <code>{ …; }</code> block, also before a redirection such as <code>fi 2&gt;&amp;1</code> or
+<code>&gt;&amp; log</code>, a commit followed by <code>&amp;&amp;</code> and a construct such as <code>&amp;&amp; { …; }</code> or <code>&amp;&amp; if …; fi</code>, which counts only when
+nothing after that construct masks it, and one in a condition, an <code>else</code> branch,
+a loop or a function body, also with its <code>{</code> on the next line, which never counts) and <code>AFFIRM</code> once per case;
 <code>tests/lanes.test.sh</code> runs parallel-lanes' <code>lanes.py</code> in a temporary repository with a stub <code>claude</code> first on
 <code>PATH</code> and checks the launch (one <code>pids.txt</code> line per lane, the <code>.git</code> deny rules, and a second launch, a
 moved worktree <code>HEAD</code>, a lane without a budget or with an infinite one, a duplicate or path-like lane name, a
@@ -235,7 +240,7 @@ case's with-plugin score fell by more than 0.1 or the case is missing from the n
 <code>unreleased-*</code> heading ids to <code>&lt;version&gt;-*</code> (e.g. <code>025-added</code>); the Site stage compares the words, not
 the ids. Set the release in the landing page's "Is it stable?" answer; the Counts stage compares it
 with <code>plugin.json</code>.</li>
-      <li>When <code>check</code> is green on <code>development</code>: <code>git push origin origin/development:main</code>. Only a fast-forward is accepted; the <code>main</code> ruleset lets the repository admin push without a pull request (bypass mode "Always"), so <code>main</code> keeps the same SHAs as <code>development</code>.</li>
+      <li>When <code>check</code> is green on <code>development</code>: <code>git push origin origin/development:main</code>. Only a fast-forward is accepted; the <code>main</code> ruleset lets the repository admin push without a pull request (bypass mode "Always"), so <code>main</code> keeps the same SHAs as <code>development</code>. Before it, <code>git merge-base --is-ancestor origin/main origin/development</code> must exit 0. When it exits 1, <code>main</code> holds a commit <code>development</code> lacks (0.3.1 reached <code>main</code> as the merge commit 8c00cfd6), and no pull request can carry it back, because the repository disallows merge commits. Then the admin merges <code>origin/main</code> into an up-to-date local <code>development</code> and pushes that merge, a fast-forward of <code>development</code>, which the <code>baseline</code> ruleset accepts only from a bypass actor: add the admin as one, push, and remove the bypass again.</li>
       <li><code>git tag -a v&lt;version&gt; -m v&lt;version&gt; origin/main &amp;&amp; git push origin v&lt;version&gt;</code> at once (a fetch prunes an unpushed tag; a lightweight <code>git tag</code> stops with "no tag message?" where <code>tag.gpgSign</code> is set), then <code>gh release create v&lt;version&gt; --notes-file &lt;the changelog section&gt;</code>. The <code>release-tags</code> ruleset forbids moving or deleting a <code>v*</code> tag.</li>
       <li>Pushing <code>main</code> publishes <code>site/</code> to GitHub Pages. Then confirm that the <code>pages</code> run passed
 (<code>gh run list --workflow pages.yml -L 1</code>) and, when its deploy step failed, rerun it (<code>gh run rerun &lt;id&gt;</code>);

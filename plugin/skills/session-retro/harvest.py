@@ -5,8 +5,9 @@ as well as from what failed:
 - accepted: a user reply of at most 60 characters made only of approval words, right after an assistant turn that
   ended in text; snippet: the first line of that text, i.e. what the user accepted.
 - clean-finish: a session with a successful `git commit` or `gh pr merge` (not `--dry-run`, `--help` or `--auto`,
-  and followed on its line only by `&&`, so that its failure would fail the line) and no rejection, interjection or
-  retraction; snippet: the session's first user prompt, never a compaction summary. At most one per session file.
+  and followed on its line only by `&&` and what that `&&` guards, or by the end of its `then` branch or
+  `{ …; }` block, so that its failure would fail the line) and no rejection, interjection or retraction;
+  snippet: the session's first user prompt, never a compaction summary. At most one per session file.
 
 Usage: python3 -I harvest.py --since 14d|YYYY-MM-DD|all [--root <projects dir>] [--cwd <path>]
 Prints kind, date, count, project and snippet per candidate, tab-separated, then a footer; never a file name.
@@ -27,7 +28,24 @@ APPROVAL = (r"(?:yes|ok|okay|great|perfect|thanks|thank you|works|lgtm|good|nice
 AFFIRM = re.compile(r"\W*%s(?:\W+%s)*\W*" % (APPROVAL, APPROVAL), re.I)  # fullmatch: approval words only
 CONTINUED = "This session is being continued from"
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
-PREFIXES = {"sudo", "env", "time", "command", "nohup", "exec"}
+# The options of `git commit` and `gh pr merge` that take the next word as their value (`-m -h` is a message).
+COMMIT_VALUE_OPTIONS = {"-m", "--message", "-F", "--file", "-C", "--reuse-message", "-c", "--reedit-message",
+                        "--author", "--date", "-t", "--template", "--fixup", "--squash", "--cleanup", "--trailer",
+                        "--pathspec-from-file"}
+MERGE_VALUE_OPTIONS = {"-t", "--subject", "-b", "--body", "-F", "--body-file", "--match-head-commit", "-A",
+                       "--author-email"}
+# A command prefix and the options that take the next word as their value (`sudo -u bob git commit`).
+PREFIXES = {"sudo": {"-u", "--user", "-g", "--group", "-C", "--close-from", "-D", "--chdir", "-h", "--host", "-p",
+                     "--prompt", "-r", "--role", "-t", "--type", "-T", "--command-timeout", "-U", "--other-user",
+                     "-R", "--chroot"},
+            "env": {"-u", "--unset", "-C", "--chdir", "-S", "--split-string"},
+            "time": {"-f", "--format", "-o", "--output"}, "command": set(), "nohup": set(), "exec": {"-a"}}
+# A word that opens, switches or closes a compound command, and what the commands after it are part of.
+OPENERS = {"if": "condition", "while": "loop", "until": "loop", "for": "loop", "{": "block"}
+SWITCHES = {"then": "then", "elif": "condition", "else": "else", "do": "loop"}
+CLOSERS = {"fi", "done", "}"}
+# A redirection keeps a compound command's status: a complete one (`2>&1`, `>log`) or an operator and its target.
+REDIRECTION = re.compile(r"\d*(?:[<>]&[\d-]+|(>&|&?>>?|<)(.*))", re.S)
 SEPARATORS = {";", "&", "&&", "|", "||", "\n"}
 # A redirection (`2>&1`, `&>`) is a word; a shell word keeps its quoted parts (so `-m "a; b"` stays one word);
 # an operator, a parenthesis or a new line is its own token.
@@ -78,18 +96,51 @@ def options_end(words, i, value_options):
     return i
 
 
+def flags(args, value_options):
+    """The options in args, leaving out the value of each option in value_options and everything after `--`.
+
+    In a cluster of short options (`-am`) a value option takes the rest of the cluster (`-mfix`) or the next word.
+    """
+    found, i = set(), 0
+    while i < len(args) and args[i] != "--":
+        word, i = args[i], i + 1
+        if not word.startswith("-"):
+            continue
+        found.add(word)
+        if word in value_options:
+            i += 1
+        elif not word.startswith("--"):
+            for k in range(1, len(word)):
+                found.add("-" + word[k])  # `-ah` holds `-h`; letters after a value option are its value
+                if "-" + word[k] in value_options:
+                    i += 0 if word[k + 1:] else 1
+                    break
+    return found
+
+
+def redirections_only(words):
+    """True when words hold only redirections (`2>&1`, `> log`), which keep a compound command's status."""
+    i = 0
+    while i < len(words):
+        match = REDIRECTION.fullmatch(words[i])
+        if not match:
+            return False
+        i += 2 if match.group(1) and not match.group(2) else 1  # `>` alone takes the next word as its target
+    return True
+
+
 def finishing(words):
     """True when one simple command is a real `git commit` or `gh pr merge`: not a dry run, help or `--auto`."""
     while words and (words[0] in PREFIXES or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0])):
-        words = words[options_end(words, 1, ()) if words[0] in PREFIXES else 1:]  # sudo, env, VAR=value ...
+        words = words[options_end(words, 1, PREFIXES[words[0]]) if words[0] in PREFIXES else 1:]  # sudo, A=1 ...
     if words[:1] == ["git"]:
         i = options_end(words, 1, GIT_VALUE_OPTIONS)
-        args = words[i + 1:words.index("--")] if "--" in words[i + 1:] else words[i + 1:]
-        return words[i:i + 1] == ["commit"] and not {"--dry-run", "--help", "-h"} & set(args)
+        return words[i:i + 1] == ["commit"] and not {"--dry-run", "--help", "-h"} & flags(
+            words[i + 1:], COMMIT_VALUE_OPTIONS)
     if words[:1] == ["gh"]:
         i = options_end(words, 1, {"-R", "--repo"})
-        args = words[i + 2:words.index("--")] if "--" in words[i + 2:] else words[i + 2:]
-        return words[i:i + 2] == ["pr", "merge"] and not {"--help", "-h", "--auto"} & set(args)
+        return words[i:i + 2] == ["pr", "merge"] and not {"--help", "-h", "--auto"} & flags(
+            words[i + 2:], MERGE_VALUE_OPTIONS)
     return False
 
 
@@ -97,23 +148,87 @@ def finishes(command):
     """True when a shell line runs a real `git commit` or `gh pr merge` whose failure would fail the line.
 
     The transcript keeps one status per line, so a finish counts only when every operator after it is `&&`:
-    after `;`, `||`, `|`, `&` or a new line, a later command decides the line's status.
+    after `;`, `||`, `|`, `&` or a new line, a later command decides the line's status. Inside a `then` branch
+    or a `{ …; }` block, a `;` or new line straight before the closing `fi` or `}` does not mask it, since the
+    construct exits with its last command's status, and nor do redirections after the closing word. After `&&`, a
+    construct the `&&` opens runs only when the commit succeeded, so its own operators do not mask it; nor does an
+    `else` or `elif` after the commit's `then` branch, which never runs once that branch did. Known limit:
+    when an `if` condition is false the `then` branch never runs and the line still exits 0, so
+    `if x; then git commit; fi` counts on a skipped commit. A commit in an `if` or `elif` condition, an `else`
+    branch, a loop or a function body (`f()`, `function f`, its `{` on the same line or the next, or a one-line
+    `f() ( … )`) never counts.
     """
-    commands, words = [], []
+    commands, words, previous = [], [], None
     for token in TOKEN.findall(command.replace("\\\n", " ")) + ["\n"]:
-        if token in ("(", ")"):
+        empty_parens, previous = token == ")" and previous == "(", token
+        if empty_parens:
+            words.append("()")  # `f()`: a function definition, not a subshell
+        elif token in ("(", ")"):
             continue  # a subshell boundary neither ends nor masks a status
-        if token in SEPARATORS:
+        elif token in SEPARATORS:
             commands.append((words, token))
             words = []
         else:
             words.append(token)
     commands = [c for c in commands if c[0]]  # `a;` or a trailing new line ends the line, it adds no command
-    for i, (words, _) in enumerate(commands):
-        ops = [later for _, later in commands[i:]]  # the last one ends the line: `;`, a new line, or `&` for a list
-        if finishing(words) and ops[-1] != "&" and all(later == "&&" for later in ops[:-1]):
-            return True
-    return False
+    parsed, stack = [], []  # per command: its words without keywords, its operator, enclosing constructs, closes
+    defining = False  # a function name was read, so the next `{` opens a body that this line only defines
+    for words, op in commands:
+        closes = 0
+        while words:
+            if words[0] in CLOSERS:
+                closes += 1 if stack else 0
+                stack = stack[:-1]
+            elif words[0] == "{" and defining:
+                stack = stack + ["function"]
+            elif words[0] in OPENERS:
+                stack = stack + [OPENERS[words[0]]]
+            elif words[0] in SWITCHES and stack:
+                stack = stack[:-1] + [SWITCHES[words[0]]]
+            elif words[0] == "function" or words[1:2] == ["()"]:
+                words = words[2:]  # `function f`, `function f()` or `f()`
+                words = words[1:] if words[:1] == ["()"] else words
+                defining = True
+                continue
+            else:
+                words = [] if defining else words  # `f() ( … )`: a subshell body that this line only defines
+                defining = False
+                break
+            defining = False
+            words = words[1:]
+        parsed.append((words, op, tuple(stack), closes))
+    return any(finishing(words) and all(c in ("then", "block") for c in inside) and fails_line(parsed, i)
+               for i, (words, _, inside, _) in enumerate(parsed))
+
+
+def fails_line(parsed, i):
+    """True when a failure of parsed command i would fail the whole line (the rules are in finishes)."""
+    depth, j = len(parsed[i][2]), i  # depth: how many enclosing constructs exit with the command's status
+    while j + 1 < len(parsed):
+        op, inside = parsed[j][1], parsed[j][2]
+        following, after, closes = parsed[j + 1][0], parsed[j + 1][2], parsed[j + 1][3]
+        if op == "&&":
+            j += 1  # a construct opened after `&&` runs only when the command succeeded: skip to its end
+            while j < len(parsed) and len(parsed[j][2]) > depth:
+                j += 1
+            if j == len(parsed):
+                return False  # never closed
+            depth = min(depth, len(parsed[j][2]))
+        elif op not in (";", "\n") or not depth:
+            return False
+        elif closes and redirections_only(following):
+            depth -= closes  # the closing `fi` or `}` exits with the command's status
+            j += 1
+        elif not closes and inside[depth - 1:] == ("then",) and after[depth - 1:depth] in (("else",), ("condition",)):
+            j += 1  # `else` or `elif` after the `then` branch that ran never runs: skip to the closing `fi`
+            while j < len(parsed) and len(parsed[j][2]) >= depth:
+                j += 1
+            if j == len(parsed) or not redirections_only(parsed[j][0]):
+                return False
+            depth = len(parsed[j][2])
+        else:
+            return False
+    return parsed[j][1] != "&"  # the last operator ends the line: `;`, a new line, or `&` for a list
 
 
 def result_text(block):
