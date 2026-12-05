@@ -84,6 +84,14 @@ docs/x.md:9	./src/a.py:9	changed	src/a.py:9
 checked 9 references in 1 docs; 3 moved, changed or removed"
 expect "diff.interHunkContext does not mark an untouched line changed" "$want" "$got"
 
+# A textconv driver that drops the first line must not shift the hunks' line numbers.
+printf '*.py diff=drop1\n' > "$r/.gitattributes"
+git -C "$r" config diff.drop1.textconv "sed 1d"
+got=$(cd "$r" && python3 -I "$M" --base "$base" docs/x.md)
+git -C "$r" config --remove-section diff.drop1
+rm "$r/.gitattributes"
+expect "a textconv driver does not shift line numbers" "$want" "$got"
+
 git -C "$r" reset -q --hard "$base"
 code=$(cd "$r" && python3 -I "$M" --base "$base" > /dev/null; echo $?)
 expect "nothing changed exits 0" 0 "$code"
