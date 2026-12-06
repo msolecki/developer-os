@@ -33,6 +33,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The first session after an install suggests setup-check, and the README's Requirements name every tool the
+  plugin calls (`rg`, `jq`, `gh` with a login, git 2.38+, `claude` on `PATH`), what breaks without each, and the
+  Homebrew line. setup-check no longer lists pr-cycle under `jq`: it uses `gh --jq`.
+- implement-backlog: the plan-backed items mapping moved to `references/plan-backed-items.md`, read when the batch
+  holds one, so the skill body stays under agnix's 5000-token limit.
 - session-retro `clean-finish` now also counts `sudo -u <user> git commit` and `env -u <var> git commit`, a commit
   at the end of a `then` branch (also one followed by `else` or `elif`) or a `{ …; }` block, also before a
   redirection such as `>& log`, a commit followed by `&&` and a construct (`&& { …; }`, `&& if …; fi`), and

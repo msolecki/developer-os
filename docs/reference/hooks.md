@@ -93,7 +93,7 @@ the hook print nothing, the vault notices included.
 
 | Notice | When | Repeats |
 |---|---|---|
-| `developer-os <version> is active. What's new: <changelog page>`, then either "Vault upkeep does not run on its own: ask for brain-review weekly and brain-garden monthly." or, with no vault, "No vault configured yet: ask for brain-setup." | No version marker: a fresh install, or the first session after updating from a release without this hook | Once |
+| `developer-os <version> is active. What's new: <changelog page>. To see which tools this machine lacks (rg, jq, gh, git), ask for setup-check.`, then either "Vault upkeep does not run on its own: ask for brain-review weekly and brain-garden monthly." or, with no vault, "No vault configured yet: ask for brain-setup." | No version marker: a fresh install, or the first session after updating from a release without this hook | Once |
 | `developer-os updated <old> -> <new>. What's new: <changelog page>` | The marker holds another version | Once per version |
 | `Vault: <n> inbox notes older than 7 days. Ask for brain-review.` | A note in `_inbox/` has a `created:` date more than 7 days back | At most every 7 days |
 | `Vault: no brain-garden run in 30 days (last run <date>). Ask for brain-garden.` | The last line of `_reports/garden-log.md` and the last garden notice are both 30 days old or more | At most every 30 days |

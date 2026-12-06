@@ -199,8 +199,9 @@ g reset -q
 reset
 
 mkdir "$r/plugin/skills/zzz-new"
-# a short description, so the skill-descriptions budget does not fail first
-sed -e 's/^name: spec$/name: zzz-new/' -e 's/^description: .*/description: A placeholder skill that exists only so the check can see one missing from SURFACE.txt./' \
+# out of the description budget (disable-model-invocation), so the skill-descriptions total does not fail first
+sed -e 's/^name: spec$/name: zzz-new/' -e 's/^description: .*/description: A placeholder skill that exists only so the check can see one missing from SURFACE.txt.\
+disable-model-invocation: true/' \
   "$r/plugin/skills/spec/SKILL.md" > "$r/plugin/skills/zzz-new/SKILL.md"
 run "a new skill missing from SURFACE.txt" fail "surface: plugin/SURFACE.txt: differs from the plugin"
 

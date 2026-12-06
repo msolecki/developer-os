@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """SessionStart hook (startup): shows the user up to four one-line notices.
 
-- The plugin version is new or changed: the version and a link to the changelog page. Claude Code has no
-  install or update hook, so a version marker in the plugin data directory stands in for one.
+- The plugin version is new or changed: the version and a link to the changelog page; on a first install
+  also a pointer to setup-check. Claude Code has no install or update hook, so a version marker in the
+  plugin data directory stands in for one.
 - A first install (no version marker yet): a line that vault upkeep does not run on its own, or, without a
   vault, a line that suggests brain-setup.
 - Inbox notes in the vault are older than 7 days: suggest brain-review, at most once every 7 days.
@@ -157,7 +158,8 @@ def main():
         if seen:
             notes.append("developer-os updated %s -> %s. What's new: %s" % (seen[:32], version, CHANGELOG))
         else:
-            notes.append("developer-os %s is active. What's new: %s" % (version, CHANGELOG))
+            notes.append("developer-os %s is active. What's new: %s. To see which tools this machine lacks"
+                         " (rg, jq, gh, git), ask for setup-check." % (version, CHANGELOG))
             notes.append("Vault upkeep does not run on its own: ask for brain-review weekly and brain-garden monthly."
                          if vault else "No vault configured yet: ask for brain-setup.")
 

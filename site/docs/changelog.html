@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@84e6934e1901">
+<meta name="dos-source" content="CHANGELOG.md@604b5ad99750">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -76,6 +76,11 @@ decision, not a numbered item.</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
+<li>The first session after an install suggests setup-check, and the README's Requirements name every tool the
+plugin calls (<code>rg</code>, <code>jq</code>, <code>gh</code> with a login, git 2.38+, <code>claude</code> on <code>PATH</code>), what breaks without each, and the
+Homebrew line. setup-check no longer lists pr-cycle under <code>jq</code>: it uses <code>gh --jq</code>.</li>
+<li>implement-backlog: the plan-backed items mapping moved to <code>references/plan-backed-items.md</code>, read when the batch
+holds one, so the skill body stays under agnix's 5000-token limit.</li>
 <li>session-retro <code>clean-finish</code> now also counts <code>sudo -u &lt;user&gt; git commit</code> and <code>env -u &lt;var&gt; git commit</code>, a commit
 at the end of a <code>then</code> branch (also one followed by <code>else</code> or <code>elif</code>) or a <code>{ …; }</code> block, also before a
 redirection such as <code>&gt;&amp; log</code>, a commit followed by <code>&amp;&amp;</code> and a construct (<code>&amp;&amp; { …; }</code>, <code>&amp;&amp; if …; fi</code>), and
