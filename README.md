@@ -26,12 +26,20 @@ one release, add the marketplace at its tag: `/plugin marketplace add msolecki/d
 
 ## Requirements
 
-- Claude Code on macOS or Linux, with Python 3.8+ on `PATH` for the hooks.
-- ripgrep (`rg`): the brain skills search the vault with it.
-- `jq`: brain-setup edits `settings.json` with it; without it, it shows the key to add by hand.
-- GitHub CLI (`gh`): for fix-pr, pr-cycle, pr-finish and the open-PR check in session-retro.
+- Claude Code on macOS or Linux, with Python 3.8+ on `PATH` for the hooks. Without `python3` every
+  hook except the core rules stays silent: they fail open, so nothing reports the gap.
+- ripgrep (`rg`): the brain skills, project-baseline, project-init and skill-usage search with it.
+- `jq`: brain-setup and brain-import-memory edit `settings.json` with it; without it, they show the key
+  to add by hand.
+- GitHub CLI (`gh`), logged in with `gh auth login`: for fix-pr, pr-cycle, pr-finish and the open-PR
+  check in session-retro.
+- git 2.38 or later: the conflict preview uses `git merge-tree --write-tree`.
+- The `claude` command on `PATH`: parallel-lanes starts each lane with it.
 - Obsidian 1.9.10 or later for the vault's Bases views. The vault itself is plain Markdown, and the
   engineering skills work without one.
+
+On macOS: `brew install python ripgrep jq gh git`, then `gh auth login`. The setup-check skill reports
+each missing piece with its fix; the first session after an install suggests it.
 
 ## Set up the vault
 
@@ -84,7 +92,7 @@ the developer-os rule on plan files"); that file loads alongside the core rules 
 
 On a new session (`startup`), [`plugin/hooks/notices.py`](plugin/hooks/notices.py) shows you up to
 four one-line notices: after an install or update, the version and a link to the
-[changelog](https://msolecki.github.io/developer-os/docs/changelog.html) (an install adds a line on vault upkeep or on brain-setup); when inbox notes are older
+[changelog](https://msolecki.github.io/developer-os/docs/changelog.html) (an install adds a pointer to setup-check and a line on vault upkeep or on brain-setup); when inbox notes are older
 than 7 days, a brain-review reminder (at most weekly); when brain-garden has not run for 30 days, a
 garden reminder (at most monthly). Vault upkeep never runs on its own: the hook only reminds. It reads
 the vault path from the `brain_vault` option in your user-level `settings.json`, else from the `Brain vault:` line of your user-level `CLAUDE.md`, never from a project file, and prints counts, never note names. Set

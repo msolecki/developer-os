@@ -32,6 +32,7 @@ run
 check "first run exits 0" "$code" 0
 check "first run shows the version and changelog link" "$(has 'developer-os 9.9.9 is active. What'"'"'s new: https://msolecki.github.io/developer-os/docs/changelog.html')" yes
 check "first run without a vault suggests brain-setup" "$(has brain-setup)" yes
+check "first run suggests setup-check" "$(has 'ask for setup-check')" yes
 check "output is a systemMessage" "$(has '"systemMessage": "')" yes
 check "the agent gets the same notices as context" "$(has '"hookEventName": "SessionStart", "additionalContext": "')" yes
 check "output parses as SessionStart JSON with the notices in both fields" "$(python3 -c 'import json, sys
@@ -46,6 +47,7 @@ version 9.10.0
 run
 check "update shows old and new version" "$(has 'developer-os updated 9.9.9 -> 9.10.0')" yes
 check "update has no setup line" "$(has brain-setup)" no
+check "update has no setup-check line" "$(has setup-check)" no
 
 run resume
 check "resume is silent" "$out" ""

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@36b1242bc08d">
+<meta name="dos-source" content="docs/reference/hooks.md@b87a392a6c16">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -119,7 +119,7 @@ Worktrees:
       <table>
         <thead><tr><th scope="col">Notice</th><th scope="col">When</th><th scope="col">Repeats</th></tr></thead>
         <tbody>
-          <tr><td><code>developer-os &lt;version&gt; is active. What's new: &lt;changelog page&gt;</code>, then either "Vault upkeep does not run on its own: ask for brain-review weekly and brain-garden monthly." or, with no vault, "No vault configured yet: ask for brain-setup."</td><td>No version marker: a fresh install, or the first session after updating from a release without this hook</td><td>Once</td></tr>
+          <tr><td><code>developer-os &lt;version&gt; is active. What's new: &lt;changelog page&gt;. To see which tools this machine lacks (rg, jq, gh, git), ask for setup-check.</code>, then either "Vault upkeep does not run on its own: ask for brain-review weekly and brain-garden monthly." or, with no vault, "No vault configured yet: ask for brain-setup."</td><td>No version marker: a fresh install, or the first session after updating from a release without this hook</td><td>Once</td></tr>
           <tr><td><code>developer-os updated &lt;old&gt; -&gt; &lt;new&gt;. What's new: &lt;changelog page&gt;</code></td><td>The marker holds another version</td><td>Once per version</td></tr>
           <tr><td><code>Vault: &lt;n&gt; inbox notes older than 7 days. Ask for brain-review.</code></td><td>A note in <code>_inbox/</code> has a <code>created:</code> date more than 7 days back</td><td>At most every 7 days</td></tr>
           <tr><td><code>Vault: no brain-garden run in 30 days (last run &lt;date&gt;). Ask for brain-garden.</code></td><td>The last line of <code>_reports/garden-log.md</code> and the last garden notice are both 30 days old or more</td><td>At most every 30 days</td></tr>

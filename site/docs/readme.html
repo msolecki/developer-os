@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="README.md@647ceed4fbaf">
+<meta name="dos-source" content="README.md@dc9ef81136b5">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -61,13 +61,20 @@ Auto-update is off for this marketplace unless you turn it on under <code>/plugi
 one release, add the marketplace at its tag: <code>/plugin marketplace add msolecki/developer-os#v0.2.8</code>.</p>
     <h2 id="requirements">Requirements</h2>
     <ul>
-<li>Claude Code on macOS or Linux, with Python 3.8+ on <code>PATH</code> for the hooks.</li>
-<li>ripgrep (<code>rg</code>): the brain skills search the vault with it.</li>
-<li><code>jq</code>: brain-setup edits <code>settings.json</code> with it; without it, it shows the key to add by hand.</li>
-<li>GitHub CLI (<code>gh</code>): for fix-pr, pr-cycle, pr-finish and the open-PR check in session-retro.</li>
+<li>Claude Code on macOS or Linux, with Python 3.8+ on <code>PATH</code> for the hooks. Without <code>python3</code> every
+hook except the core rules stays silent: they fail open, so nothing reports the gap.</li>
+<li>ripgrep (<code>rg</code>): the brain skills, project-baseline, project-init and skill-usage search with it.</li>
+<li><code>jq</code>: brain-setup and brain-import-memory edit <code>settings.json</code> with it; without it, they show the key
+to add by hand.</li>
+<li>GitHub CLI (<code>gh</code>), logged in with <code>gh auth login</code>: for fix-pr, pr-cycle, pr-finish and the open-PR
+check in session-retro.</li>
+<li>git 2.38 or later: the conflict preview uses <code>git merge-tree --write-tree</code>.</li>
+<li>The <code>claude</code> command on <code>PATH</code>: parallel-lanes starts each lane with it.</li>
 <li>Obsidian 1.9.10 or later for the vault's Bases views. The vault itself is plain Markdown, and the
 engineering skills work without one.</li>
 </ul>
+    <p>On macOS: <code>brew install python ripgrep jq gh git</code>, then <code>gh auth login</code>. The setup-check skill reports
+each missing piece with its fix; the first session after an install suggests it.</p>
     <h2 id="set-up-the-vault">Set up the vault</h2>
     <p>Run the <code>brain-setup</code> skill in Claude Code: it copies <a href="https://github.com/msolecki/developer-os/tree/development/plugin/vault-template"><code>plugin/vault-template/</code></a>
 (or connects an existing vault), shows the two config edits as a diff and applies them after you
@@ -104,7 +111,7 @@ change a rule, override it explicitly in your user-level <code>~/.claude/CLAUDE.
 the developer-os rule on plan files"); that file loads alongside the core rules in every session.</p>
     <p>On a new session (<code>startup</code>), <a href="https://github.com/msolecki/developer-os/blob/development/plugin/hooks/notices.py"><code>plugin/hooks/notices.py</code></a> shows you up to
 four one-line notices: after an install or update, the version and a link to the
-<a href="https://msolecki.github.io/developer-os/docs/changelog.html">changelog</a> (an install adds a line on vault upkeep or on brain-setup); when inbox notes are older
+<a href="https://msolecki.github.io/developer-os/docs/changelog.html">changelog</a> (an install adds a pointer to setup-check and a line on vault upkeep or on brain-setup); when inbox notes are older
 than 7 days, a brain-review reminder (at most weekly); when brain-garden has not run for 30 days, a
 garden reminder (at most monthly). Vault upkeep never runs on its own: the hook only reminds. It reads
 the vault path from the <code>brain_vault</code> option in your user-level <code>settings.json</code>, else from the <code>Brain vault:</code> line of your user-level <code>CLAUDE.md</code>, never from a project file, and prints counts, never note names. Set
