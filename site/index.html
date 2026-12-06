@@ -16,7 +16,7 @@
 <meta property="og:image" content="https://msolecki.github.io/developer-os/assets/og/home.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="developer-os: long-term memory and engineering discipline for Claude Code">
+<meta property="og:image:alt" content="developer-os: Claude Code that remembers your projects and asks before risky moves">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
 {
@@ -78,7 +78,7 @@
       <div>
         <span class="eyebrow">For developers who work in Claude Code every day</span>
         <h1>Claude Code that remembers your projects <span>and asks before risky moves.</span></h1>
-        <p class="lede">Each session starts from zero, the agent reviews its own code and force-pushes without asking. developer-os gives Claude Code long-term memory in your Obsidian vault, the habits of a careful engineer and a guard on risky commands. You approve what changes.</p>
+        <p class="lede">Claude Code forgets your decisions between sessions and checks its own work. Once you let it run on its own, nothing stops a force push that overwrites shared history, or a deleted folder. developer-os is a free Claude Code plugin that adds long-term memory in your Obsidian vault, the habits of a careful engineer, and a guard that asks before risky commands. You approve what changes.</p>
         <div class="cta-row">
           <a class="btn btn-solid" href="#install">Get started</a>
           <a class="btn btn-ghost" href="#problem">What it fixes</a>
@@ -100,9 +100,9 @@
           <li class="lane"><span class="when">session start</span><span class="what">Rules and project notes load<small>the agent starts from what you already decided, not from zero</small></span><a class="badge info" href="docs/reference/hooks.html">hook</a></li>
           <li class="lane"><span class="when">before a task</span><span class="what">Search the vault, read the plan<small>every answer names the note it came from</small></span><a class="badge info" href="skills/brain-search.html">skill</a></li>
           <li class="lane"><span class="when">during work</span><span class="what">Specs, reviews, audits, PR cycles<small>findings carry a file and line; an agent that did not write the code reviews it</small></span><a class="badge info" href="skills/index.html">skills</a></li>
-          <li class="lane is-ask"><span class="when">risky command</span><span class="what">Installs, force pushes, hook bypasses, <code>rm -rf</code><small>the guard asks; it never blocks on its own</small></span><span class="badge ask">asks you</span></li>
+          <li class="lane is-ask"><span class="when">risky command</span><span class="what">Installs, force pushes, skipped git hooks, <code>rm -rf</code><small>the guard asks; it never blocks on its own</small></span><span class="badge ask">asks you</span></li>
           <li class="lane"><span class="when">a decision</span><span class="what">Captured as a draft<small>secrets redacted; it waits in the inbox for your review</small></span><a class="badge info" href="skills/brain-capture.html">skill</a></li>
-          <li class="lane is-ok"><span class="when">wrap-up</span><span class="what">You review what becomes knowledge<small>commits, pushes and notes only on a named yes</small></span><span class="badge ok">you approve</span></li>
+          <li class="lane is-ok"><span class="when">wrap-up</span><span class="what">You review what becomes knowledge<small>skills commit, push or move a note out of the inbox only after your explicit yes</small></span><span class="badge ok">you approve</span></li>
         </ol>
       </figure>
     </div>
@@ -116,7 +116,7 @@
       <div class="hooks">
         <div class="hook">
           <p class="event">It forgets <a class="badge info" href="skills/brain-search.html">memory</a></p>
-          <p>The decision from last week, the library you rejected, the bug that took an afternoon: gone at the next session. With developer-os the agent searches your vault before a task, and what you learn today is there tomorrow, in every project.</p>
+          <p>The decision from last week, the library you rejected, the bug that took an afternoon: gone at the next session. With developer-os the agent searches your vault before a task, and what you choose to keep today is there tomorrow, in every project.</p>
         </div>
         <div class="hook">
           <p class="event">It grades its own work <a class="badge info" href="agents.html">review</a></p>
@@ -124,9 +124,10 @@
         </div>
         <div class="hook">
           <p class="event">It acts without asking <span class="badge ask">guard</span></p>
-          <p>Installs, force pushes, hook bypasses, <code>rm -rf</code>. The guard asks you first, and commits, pushes and new notes happen only after you say yes.</p>
+          <p>Installing packages, force-pushing, skipping git hooks or tests, deleting work you have not committed, resetting a database, deploying to production: the guard knows the common commands for each and asks you before they run. It only asks; it never blocks on its own. Skills commit, push or move a note out of the inbox only after your yes; a note you ask for lands in the inbox as a draft.</p>
         </div>
       </div>
+      <p><a href="workflow.html">How it works, step by step</a>: the three layers, the approval model and the daily loop.</p>
     </div>
   </section>
 
@@ -187,12 +188,23 @@
         <div class="fit-card">
           <h3>Look elsewhere if</h3>
           <ul class="checklist no">
-            <li>you want memory that writes itself with no review: approval is the point;</li>
-            <li>you need a server, a search index or a shared team knowledge base: there is no runtime;</li>
-            <li>you want agents to merge without an up-front yes from you, push to a base branch or send messages on their own: no skill does;</li>
-            <li>you work mainly in another agent than Claude Code: developer-os supports Claude Code only.</li>
+            <li>you want memory that writes itself with no review: your approval is the point;</li>
+            <li>you need a server, a search index or a knowledge base shared by a team: nothing runs in the background;</li>
+            <li>you want the agent to merge, push to your main branch or send messages without your explicit yes: no skill does;</li>
+            <li>you work mainly in another AI coding tool: developer-os supports Claude Code only.</li>
           </ul>
         </div>
+      </div>
+      <div class="fit-card" id="limits">
+        <h3>What it does not do</h3>
+        <ul class="checklist no">
+          <li>It does not make the model smarter. It changes the agent's habits, not its skill.</li>
+          <li>Rules are instructions, not locks: the agent can still miss one. The guard checks commands against a list of known risky ones, not every possible command, and it asks rather than blocks.</li>
+          <li>Memory is not automatic. The agent drafts notes; you decide what stays.</li>
+          <li>It does not replace your tests, your CI or a review by a person.</li>
+          <li>It adds some text the model reads at the start of every session (the core rules and the skill descriptions), capped so it stays small.</li>
+          <li>It runs on macOS and Linux only, and it has no team sync.</li>
+        </ul>
       </div>
     </div>
   </section>
@@ -201,13 +213,7 @@
     <div class="wrap">
       <p class="sec-label"><b>05</b>inside</p>
       <h2><span>What ships</span> in the plugin.</h2>
-      <p class="section-copy">Skills load only when a task calls for them: name one, or describe the situation the way you would to a colleague. Each skill page says when it runs, what it writes, where it stops and what it never does.</p>
-      <ul class="ship-facts">
-        <li><span>Skills, all groups</span><span>35</span></li>
-        <li><span>Brain skills</span><span>8</span></li>
-        <li><span>Agents, output styles</span><span>11, 4</span></li>
-        <li><span>Hooks</span><span>9</span></li>
-      </ul>
+      <p class="section-copy">You do not need to learn command names. Say what you want, the way you would to a colleague, and the matching skill loads. Each skill page says when it runs, what it writes, where it stops and what it never does.</p>
       <ul class="say">
         <li><a href="skills/brain-search.html"><q>What did we decide about webhooks?</q><span class="skill">brain-search</span></a></li>
         <li><a href="skills/brain-capture.html"><q>Remember this.</q><span class="skill">brain-capture</span></a></li>
@@ -216,6 +222,14 @@
         <li><a href="skills/fix-pr.html"><q>Fix the review comments on the PR.</q><span class="skill">fix-pr</span></a></li>
         <li><a href="skills/session-retro.html"><q>Let's wrap up.</q><span class="skill">session-retro</span></a></li>
       </ul>
+      <ul class="ship-facts">
+        <li><span>Skills, all groups</span><span>35</span></li>
+        <li><span>Brain skills</span><span>8</span></li>
+        <li><span>Agents, output styles</span><span>11, 4</span></li>
+        <li><span>Hooks</span><span>9</span></li>
+      </ul>
+      <details class="ships-all">
+        <summary>Every skill and agent by name</summary>
       <div class="wf-ships">
         <div>
           <h3>Memory</h3>
@@ -235,6 +249,7 @@
           <p class="small">Agents that did not write the code review it. Every report opens with DONE, REVIEW, BLOCKED or CONTINUING; the verifier answers CONFIRMED, REFUTED or UNDECIDED with file and line evidence.</p>
         </div>
       </div>
+      </details>
       <p>Plus conventions skills for TypeScript, Next.js, tests, error handling, monitoring, comments and defensive coding, which load only when the work matches, and four <a href="output-styles.html">output styles</a>. <a href="skills/index.html">Browse all skills</a> · <a href="agents.html">All agents</a></p>
     </div>
   </section>

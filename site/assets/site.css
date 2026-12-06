@@ -306,6 +306,8 @@ html.fig-lock { overflow: hidden; }
 .checklist.no li::after { left: 0.27rem; top: 0.82rem; width: 0.5rem; height: 0; border-width: 1.5px 0 0 0; border-color: var(--never); transform: none; }
 .fit-card { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; padding: 1.5rem; }
 .fit-card h3 { font-size: 1.1rem; margin-bottom: 1rem; }
+.two + .fit-card { margin-top: 1.5rem; }
+#problem .hooks + p { margin-top: 1.5rem; }
 
 .hooks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1.25rem; }
 .hook { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; padding: 1.15rem 1.2rem; }
@@ -432,6 +434,10 @@ ol.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 0
 .ship-facts { list-style: none; padding: 0; margin: 0 0 2rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.6rem; }
 .ship-facts li { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 0.7rem 0.95rem; font-size: 0.9rem; color: var(--ink-2); }
 .ship-facts li span:last-child { font: 500 0.85rem "IBM Plex Mono", monospace; color: var(--pine); text-align: right; white-space: nowrap; }
+.say + .ship-facts { margin-top: 1.5rem; }
+.ships-all { margin: 0 0 1.5rem; }
+.ships-all summary { cursor: pointer; font-weight: 500; color: var(--pine); }
+.ships-all .wf-ships { margin-top: 1.5rem; }
 .install-cols .faq { margin-top: 0.75rem; }
 .install-cols h3 + .table-wrap { margin-top: 0.75rem; }
 .install-cols .table-wrap + h3 { margin-top: 2.25rem; }
