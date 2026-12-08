@@ -7,6 +7,8 @@ minus the baseline score; a case with no Δ does not test the skill.
 
 **Cost:** every run spends your plan usage (134 cases × 3 runs × 2 arms = 804 agent sessions, plus judge
 calls). Run it by hand before a release or after changing a tested skill. Never run it in CI.
+One run of the full suite measured $36 on 2026-12-08 (Sonnet 5.5 agent, Opus 5.5 judge, `-j 4`, about 40
+minutes); `--max-cost-usd 5` stops it about a sixth of the way through, so set the ceiling from that figure.
 
 ## Run
 
@@ -14,7 +16,7 @@ From the repository root:
 
 ```sh
 claude plugin eval . --eval-dir evals --scaffold --allow-tools Write Edit Bash \
-  --runs 3 --threshold 0.8 --max-cost-usd 5 \
+  --runs 3 --threshold 0.8 --max-cost-usd 120 -j 4 \
   --model <pinned-agent-model> --judge-model <pinned-judge-model> --no-publish
 ```
 
@@ -55,7 +57,7 @@ Every release keeps the scores of one run, so the next release has a baseline to
 
   ```sh
   claude plugin eval . --eval-dir evals --scaffold --allow-tools Write Edit Bash \
-    --tag release --runs 3 --threshold 0.8 --max-cost-usd 5 \
+    --tag release --runs 3 --threshold 0.8 --max-cost-usd 30 -j 4 \
     --model <agentModel> --judge-model <judgeModel> --no-publish
   python3 scripts/eval-summary.py evals/results/<run>/aggregate-result.json
   python3 scripts/eval-summary.py --diff eval-history/<previous>.json eval-history/<version>.json
