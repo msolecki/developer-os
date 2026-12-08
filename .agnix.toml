@@ -25,5 +25,11 @@ disabled_rules = [
 paths = ["plugin/skills/deploy-checklist/SKILL.md"]
 disabled_rules = ["CC-SK-006"]
 
+# CC-SK-005: a plugin agent's name is namespaced (developer-os:scout); agnix accepts only a bare kebab-case name,
+# which would not resolve to the plugin's agent.
+[[overrides]]
+paths = ["plugin/skills/skill-usage/SKILL.md"]
+disabled_rules = ["CC-SK-005"]
+
 [tool_versions]
 claude_code = "2.1.336"
