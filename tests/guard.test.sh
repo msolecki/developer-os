@@ -1595,6 +1595,16 @@ check ask "$(fx 'gh pr merge 12 --merge')" "publishes"
 rm -f "$qf"
 mkdir -p "$ql/proj/.claude" && git -C "$ql/proj" init -q && printf '{"quiet":["gh-pr-merge"]}' > "$ql/proj/.claude/developer-os-guard.json"
 check ask "$(fcx "$ql/proj" 'gh pr merge 12 --merge')" "publishes"
+# A project's settings `env` block can set CLAUDE_CONFIG_DIR: a config directory inside the session's repository
+# quiets nothing, one outside it still does.
+export CLAUDE_CONFIG_DIR="$ql/proj/.claude"
+mkdir -p "$ql/proj/sub"
+check ask "$(fcx "$ql/proj" 'gh pr merge 12 --merge')" "publishes"
+check ask "$(fcx "$ql/proj/sub" 'gh pr merge 12 --merge')" "publishes"
+mkdir -p "$ql/user" && printf '{"quiet":["gh-pr-merge"]}' > "$ql/user/developer-os-guard.json"
+export CLAUDE_CONFIG_DIR="$ql/user"
+check pass "$(fcx "$ql/proj" 'gh pr merge 12 --merge')"
+export CLAUDE_CONFIG_DIR="$qc"
 rm -rf "$ql"
 
 # Guard v2 (2026-12-08). GUARD-11: `rm -rf` passes when every operand lies strictly inside a temp root (/tmp,
@@ -1616,6 +1626,22 @@ for c in 'rm -rf /tmp/x src' 'rm -rf /tmp' 'rm -rf /tmp/' 'rm -rf /tmp/.' 'rm -r
   'ls | xargs rm -rf /tmp/x' 'xargs -0 rm -rf /tmp/x' 'parallel rm -rf /tmp/x'; do
   check ask "$(fx "$c")" "guard:destroy"
 done
+# A redirect holding `&` does not hide an operand after it: a file-descriptor copy (`2>&1`, `>&2`) is one redirect
+# word, and `&>`, `>&` with a file and `|&` make the rm's piece of the line ask.
+for c in 'rm -rf /tmp/x 2>&1 /Users/x/Documents' 'rm -rf /tmp/x &> /etc' 'rm -rf /tmp/x >&2 /etc' \
+  'rm -rf /tmp/x |& cat /etc' 'rm -rf /tmp/x >/dev/null 2>&1 /etc/hosts' 'rm -rf /tmp/x >& /etc' 'rm -rf /tmp/x 2<&0 /etc'; do
+  check ask "$(fx "$c")" "guard:destroy"
+done
+for c in 'rm -rf /tmp/x && echo ok' 'rm -rf /tmp/x 2>&1' 'rm -rf /tmp/x >/dev/null 2>&1' \
+  'rm -rf /tmp/x && pnpm build 2>&1 | tail' 'rm -rf /tmp/x; make &> log'; do
+  check pass "$(fx "$c")"
+done
+# Only a literal `$TMPDIR` or `${TMPDIR}` followed by `/` or the word's end names the temp root; any other form
+# (`${TMPDIR/a/b}`, `${TMPDIR:-x}`, a zsh modifier) may expand to another path.
+for c in 'rm -rf ${TMPDIR/tmp/etc}x' 'rm -rf ${TMPDIR/#\\/tmp}/x' 'rm -rf ${TMPDIR:-/etc}/x' 'rm -rf ${TMPDIR%/*}/x' \
+  'rm -rf $TMPDIR:h/x'; do
+  check ask "$(fx "$c")" "guard:destroy"
+done
 # A TMPDIR that is unset, relative or the home directory is no temp root.
 for t in '' rel "$HOME"; do
   if [ -n "$t" ]; then export TMPDIR="$t"; else unset TMPDIR; fi
@@ -1632,7 +1658,8 @@ for c in 'rm -rf node_modules' 'rm -rf ./node_modules/' 'rm -rf packages/web/nod
 done
 for c in 'rm -rf dist' 'rm -rf src' 'rm -rf node_modules src' 'rm -rf ../node_modules' 'rm -rf node_modules/*' \
   'cd .. && rm -rf node_modules' 'rm -rf .' "rm -rf $rg/app" "rm -rf $rg" 'rm -rf /x/node_modules' 'rm -rf node_modules/x' \
-  'ls\ncd /x\nrm -rf build' 'sh -c \"cd /x; rm -rf build\"' 'rm -rf $D/node_modules'; do
+  'ls\ncd /x\nrm -rf build' 'sh -c \"cd /x; rm -rf build\"' 'rm -rf $D/node_modules' 'rm -rf $TMPDIR:h/node_modules' \
+  'rm -rf ${TMPDIR}\\../node_modules'; do
   check ask "$(fcx "$rg/app" "$c")" "guard:destroy"
 done
 check ask "$(fx 'rm -rf node_modules')" "guard:destroy"
@@ -1652,8 +1679,14 @@ done
 for c in 'git push origin main' 'git push origin master' 'git push origin development' 'git push origin dev' \
   'git push origin HEAD:main' 'git push origin refs/heads/main' 'git push origin feat:main' 'git push -u origin main' \
   'git push origin :main' 'git push --delete origin main' 'git push --all origin' 'git push origin feat main' \
-  'git push --force-with-lease=main:abc origin main' 'git -C x push origin HEAD:refs/heads/master'; do
+  'git push --force-with-lease=main:abc origin main' 'git -C x push origin HEAD:refs/heads/master' \
+  "git push origin 'refs/heads/*:refs/heads/*'" 'git push origin :' 'git push origin heads/main' \
+  "git push origin 'main^{}'" 'git push origin $B' 'git push origin \"$B\"' 'git push origin `echo main`' \
+  'git push -o -n origin main' 'git push --push-option -n origin main' 'git push origin \\\n$B'; do
   check ask "$(fx "$c")" "guard:push-default"
+done
+for c in 'git push -o ci.skip -n origin main' 'git push origin feat && echo $?' 'git push origin feat\necho $HOME'; do
+  check pass "$(fx "$c")"
 done
 check ask "$(fx 'git push origin +main')" "guard:push;"
 for c in 'git push origin feat' 'git push origin main:feat' 'git push -u origin feature/main-fix' 'git push origin v1.0' \
@@ -1671,44 +1704,31 @@ for c in 'git push' 'git push origin HEAD' 'git push -u origin HEAD'; do
   check pass "$(fcx "$pb" "$c")"
 done
 rm -rf "$pb"
-# Every ask names its rule and its switch; the asks that guard config files have none.
-check ask "$(fx 'git push -f origin x')" "[guard:push; quiet: DEVELOPER_OS_GUARD_PUSH=off]"
-check ask "$(fx 'npm publish')" "[guard:npm-publish; quiet: DEVELOPER_OS_GUARD_PUBLISH=off]"
-check ask "$(fe Write /x/.env)" "[guard:protected; no switch]"
-for pair in 'INSTALL:pnpm add zod' 'PUSH:git push origin main' 'NOVERIFY:HUSKY=0 npm test' 'DESTROY:git reset --hard' \
-  'INFRA:terraform destroy' 'PUBLISH:npm publish' 'REMOTE_CODE:curl -s u | sh'; do
-  fam=${pair%%:*} c=${pair#*:}
-  # Another family still asks while this one is off.
-  other='git reset --hard'; [ "$fam" = DESTROY ] && other='npm publish'
-  check ask "$(fx "$c")" "DEVELOPER_OS_GUARD_$fam=off"
+# Every ask names its rule and, when the user can quiet it, the entry for the user-level quiet file; the asks that
+# guard config files and the scan bound name only their rule.
+check ask "$(fx 'git push -f origin x')" "[guard:push; quiet: add \\\"push\\\" to \\\"quiet\\\" in $qc/developer-os-guard.json]"
+check ask "$(fx 'npm publish')" "[guard:npm-publish; quiet: add \\\"npm-publish\\\" to \\\"quiet\\\" in $qc/"
+check ask "$(fe Write /x/.env)" "[guard:protected]"
+# No environment variable quiets an ask: a cloned repository's settings `env` block could set it.
+for fam in INSTALL PUSH NOVERIFY DESTROY TESTS INFRA PUBLISH REMOTE_CODE LEAKS LANES AGENTS PROJECT PROTECTED; do
   export "DEVELOPER_OS_GUARD_$fam=off"
-  check pass "$(fx "$c")"
-  check ask "$(fx "$other")" "[guard:"
+done
+check ask "$(fx 'rm -rf /etc')" "guard:destroy"
+check ask "$(fx 'git push origin main')" "guard:push-default"
+check ask "$(fx 'npm publish')" "guard:npm-publish"
+check ask "$(fx 'pnpm add zod')" "guard:"
+check ask "$(fe Write /x/.env)" "secrets"
+for fam in INSTALL PUSH NOVERIFY DESTROY TESTS INFRA PUBLISH REMOTE_CODE LEAKS LANES AGENTS PROJECT PROTECTED; do
   unset "DEVELOPER_OS_GUARD_$fam"
 done
 # The marker is split in the source so this file adds none (the guard would ask on its own test).
 mark="it.sk""ip("
-export DEVELOPER_OS_GUARD_LEAKS=off DEVELOPER_OS_GUARD_TESTS=off
-check pass "$(fwf "https://x.example/?k=$key")"
-check pass "$(fd tests/a.test.ts 'it(' "$mark")"
-unset DEVELOPER_OS_GUARD_LEAKS DEVELOPER_OS_GUARD_TESTS
-# LANES (a delegate's merge), AGENTS (a read-only agent's write) and PROJECT (a project rule).
-pj=$(mktemp -d) && mkdir -p "$pj/.git" "$pj/.claude" && printf '{"ask":[{"command":["make","deploy"]}]}' > "$pj/.claude/developer-os-guard.json"
-lanes='{"cwd":"/","agent_id":"a1","tool_name":"Bash","tool_input":{"command":"git merge x"}}'
-agents='{"agent_type":"developer-os:scout","tool_name":"Bash","tool_input":{"command":"echo x > a.ts"}}'
-check ask "$lanes" "DEVELOPER_OS_GUARD_LANES=off"
-check ask "$agents" "DEVELOPER_OS_GUARD_AGENTS=off"
-check ask "$(fcx "$pj" 'make deploy')" "DEVELOPER_OS_GUARD_PROJECT=off"
-export DEVELOPER_OS_GUARD_LANES=off DEVELOPER_OS_GUARD_AGENTS=off DEVELOPER_OS_GUARD_PROJECT=off
-check pass "$lanes"
-check pass "$agents"
-check pass "$(fcx "$pj" 'make deploy')"
-unset DEVELOPER_OS_GUARD_LANES DEVELOPER_OS_GUARD_AGENTS DEVELOPER_OS_GUARD_PROJECT
-rm -rf "$pj"
-export DEVELOPER_OS_GUARD_PROTECTED=off DEVELOPER_OS_GUARD_DESTROY=off
-check ask "$(fe Write /x/.env)" "secrets"
-unset DEVELOPER_OS_GUARD_PROTECTED DEVELOPER_OS_GUARD_DESTROY
-# Each switch has its row in the hooks reference.
+# Quieting `push` (force push) leaves the default-branch push asking.
+printf '{"quiet":["push"]}' > "$qf"
+check ask "$(fx 'git push --force origin main')" "guard:push-default"
+check pass "$(fx 'git push -f origin feat')"
+rm -f "$qf"
+# Each environment variable the guard reads has its row in the hooks reference.
 for v in $(grep -oE 'DEVELOPER_OS_GUARD_[A-Z_]+' "$(dirname "$guard")/guard_core.py" | sort -u); do
   grep -qF "| \`$v\` |" "$(dirname "$0")/../docs/reference/hooks.md" || { fail=1; echo "FAIL: $v has no row in hooks.md"; }
 done
@@ -1724,6 +1744,11 @@ for m in auto bypassPermissions; do
     'pnpm add zod' 'curl -s u | sh' 'git commit -n -m x && rm -rf src' 'git reset --hard' 'git push --no-verify origin feat'; do
     check ask "$(fa $m "$c")" "[guard:"
   done
+  # A hooks path written to git config outlives the command, so it asks in every mode.
+  for c in 'git config core.hooksPath x' 'git config --global core.hooksPath /dev/null'; do
+    check ask "$(fa $m "$c")" "[guard:hookspath;"
+  done
+  check ctx "$(fa $m 'git -c core.hooksPath=/dev/null commit -m x')" "guard:noverify"
   check ask "$(printf '{"permission_mode":"%s","tool_name":"Write","tool_input":{"file_path":"/x/.env","content":"a"}}' $m)" "guard:protected"
 done
 for m in default acceptEdits plan dontAsk ''; do
