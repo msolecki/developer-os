@@ -154,7 +154,8 @@ std=$(awk '/^## The standard$/ { f = 1; next } f && /^## / { exit } f' plugin/sk
 t=templates/project/docs
 # names DOC: each name on stdin appears, as a fixed string after a space or ` and before , . ( or `, on the "- `docs/DOC" line.
 names() {
-  line=$(printf '%s\n' "$std" | grep -m 1 -F -e "- \`docs/$1") ||
+  # A here-string: under pipefail `grep -m 1` stopping early could SIGPIPE a printf writer and fail a found line.
+  line=$(grep -m 1 -F -e "- \`docs/$1" <<<"$std") ||
     fail standard plugin/skills/docs-sync/SKILL.md "no \"- \`docs/$1\" line under \"## The standard\""
   while IFS= read -r h; do
     for b in ' ' '`'; do for a in ',' '.' ' (' '`'; do
