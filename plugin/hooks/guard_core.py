@@ -2322,7 +2322,8 @@ def ps_removes(line):
 # A URL that carries data out: a run this long of base64 letters with upper case, lower case and a digit, or of hex;
 # or a query whose such pieces of ENCODED_PIECE letters or more add up to ENCODED_MAX, split over parameters or not.
 # A run of short dash-joined words, SLUG_MAX letters at most, is a slug (an article title), not data. A query piece
-# with a `/` is a path (a `?next=/Account/...` redirect), not part of the volume.
+# counts between its slashes, each segment of 16 letters or more on its own, so the short words of a path (a
+# `?next=/Account/...` redirect) add nothing and standard base64, which holds `/`, still adds up.
 B64_RUN = re.compile(r"[A-Za-z0-9+=_-]{64,}")
 B64_PIECE = re.compile(r"[A-Za-z0-9+/=_-]{16,}")
 SLUG = re.compile(r"[A-Za-z0-9]{1,15}(?:-[A-Za-z0-9]{1,15}){3,}")
@@ -2343,7 +2344,7 @@ def encoded(run):
 
 def leaks(url):
     """A WebFetch URL that holds a SECRET match, a query longer than QUERY_MAX, a long base64 or hex run, or a query
-    whose encoded pieces without a `/` add up to ENCODED_MAX, after percent-decoding: a fetch sends it to the host, so a read file
+    whose encoded pieces, counted between slashes, add up to ENCODED_MAX, after percent-decoding: a fetch sends it to the host, so a read file
     or key would leave the machine. A heuristic: it catches a pasted secret or a bulk payload, not a patient leak."""
     if not isinstance(url, str):
         return False
@@ -2351,7 +2352,7 @@ def leaks(url):
     u = unquote(unquote(url))
     query = u.split("#", 1)[0].partition("?")[2]
     runs = any(encoded(r) for r in B64_RUN.findall(u))
-    volume = sum(len(p) for p in B64_PIECE.findall(query) if "/" not in p and encoded(p))
+    volume = sum(len(s) for p in B64_PIECE.findall(query) for s in p.split("/") if len(s) >= 16 and encoded(s))
     return (bool(SECRET.search(u)) or len(query) > QUERY_MAX or runs or volume >= ENCODED_MAX
             or bool(HEX_RUN.search(u)))
 

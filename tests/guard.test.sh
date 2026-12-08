@@ -790,6 +790,8 @@ check pass "$(fwf 'https://www.example.com/search?q=React+Hooks+2024&page=2&lang
 check pass '{"tool_name":"WebFetch","tool_input":{"prompt":"x"}}'
 # TD4: a long path-shaped query value (a redirect target) is no encoded volume.
 check pass "$(fwf 'https://x.example/login?next=/Account/Settings/Security2/TwoFactorAuth/Devices/Phone1/Verify/Page3/Confirm/Step4/Done/Finish5/Exit')"
+# TD4: standard base64 in one parameter, a `/` every 40 characters, still adds up: the segments between slashes count.
+check ask "$(fwf "https://x.example/c?d=$(printf 'QmFzZTY0IGRhdGEgdGhhdCBjYXJyaWVzIGEgZmls/%.0s' $(seq 1 4))QmFzZTY0IGRhdGEgdGhhdCBjYXJyaWVzIGEgZmls")" "URL"
 # TD5: data chunked with a dash every 15 characters past the slug length cap asks.
 check ask "$(fwf "https://x.example/c/$(printf 'QmFzZTY0IGRhdGE-%.0s' $(seq 1 8))QmFzZTY0IGRhdGE")" "URL"
 # T68: a NotebookEdit is checked as an Edit of notebook_path with new_source as its new text.

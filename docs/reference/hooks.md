@@ -238,11 +238,11 @@ asks with its own reason, `exfil` (rule `webfetch-url`), when the decoded URL ma
 query is longer than 512 characters, it holds a base64 run of 64 or more characters (with upper case, lower case
 and a digit) or a hex run of 80 or more, or the pieces of its query that look like encoded data (runs of 16 or more
 base64 characters with upper case, lower case and a digit) add up to 96 characters, split over parameters or not, since
-the fetch sends the URL to its host. A piece that holds a `/` is a path (a `?next=/Account/Settings/…` redirect), not
-data, and does not add to the 96. A run of short dash-joined words (four or more words of at most 15 characters, as
+the fetch sends the URL to its host. A piece counts between its slashes: each segment of 16 or more characters that
+looks like encoded data adds to the 96, so the short words of a path (a `?next=/Account/Settings/…` redirect) add
+nothing, while standard base64, which holds `/`, still adds up. A run of short dash-joined words (four or more words of at most 15 characters, as
 in an article title) of at most 120 characters is a slug, not data, and counts for neither rule; a longer one counts. This is a heuristic: it catches a pasted secret
-or a bulk payload, not a patient leak in small pieces, nor standard base64 (which holds `/`) split into query
-parameters of fewer than 64 characters each.
+or a bulk payload, not a patient leak in small pieces.
 
 **Input:** the hook JSON on stdin; `tool_input.command` for Bash, Monitor and PowerShell, `tool_name` and `tool_input.file_path` for Edit, Write and MultiEdit (`notebook_path` and `new_source` for NotebookEdit, `url` for WebFetch), `old_string`/`new_string` for Edit, `edits` for MultiEdit and `content` for Write (for a test file, also the first MiB of the file on disk); `agent_type`, present when a subagent makes the call; `agent_id`, present inside a subagent or in-process teammate (the delegate check); `cwd`, the session's working directory when the hook runs (Claude Code's hooks reference lists it among the fields every event receives; it follows a `cd` and is the worktree root after the session enters a worktree), used for the worktree boundary and the project rules. Without `cwd` those two checks are skipped. Claude Code's tools reference no longer lists a MultiEdit tool (checked on 2026-11-23 against 2.1.330); the matchers and checks keep it, at no cost, for older versions that still send it.
 

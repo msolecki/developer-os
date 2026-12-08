@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@5332ae7d161e">
+<meta name="dos-source" content="docs/reference/hooks.md@04bb38c00f05">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -234,11 +234,11 @@ asks with its own reason, <code>exfil</code> (rule <code>webfetch-url</code>), w
 query is longer than 512 characters, it holds a base64 run of 64 or more characters (with upper case, lower case
 and a digit) or a hex run of 80 or more, or the pieces of its query that look like encoded data (runs of 16 or more
 base64 characters with upper case, lower case and a digit) add up to 96 characters, split over parameters or not, since
-the fetch sends the URL to its host. A piece that holds a <code>/</code> is a path (a <code>?next=/Account/Settings/…</code> redirect), not
-data, and does not add to the 96. A run of short dash-joined words (four or more words of at most 15 characters, as
+the fetch sends the URL to its host. A piece counts between its slashes: each segment of 16 or more characters that
+looks like encoded data adds to the 96, so the short words of a path (a <code>?next=/Account/Settings/…</code> redirect) add
+nothing, while standard base64, which holds <code>/</code>, still adds up. A run of short dash-joined words (four or more words of at most 15 characters, as
 in an article title) of at most 120 characters is a slug, not data, and counts for neither rule; a longer one counts. This is a heuristic: it catches a pasted secret
-or a bulk payload, not a patient leak in small pieces, nor standard base64 (which holds <code>/</code>) split into query
-parameters of fewer than 64 characters each.</p>
+or a bulk payload, not a patient leak in small pieces.</p>
     <p><strong>Input:</strong> the hook JSON on stdin; <code>tool_input.command</code> for Bash, Monitor and PowerShell, <code>tool_name</code> and <code>tool_input.file_path</code> for Edit, Write and MultiEdit (<code>notebook_path</code> and <code>new_source</code> for NotebookEdit, <code>url</code> for WebFetch), <code>old_string</code>/<code>new_string</code> for Edit, <code>edits</code> for MultiEdit and <code>content</code> for Write (for a test file, also the first MiB of the file on disk); <code>agent_type</code>, present when a subagent makes the call; <code>agent_id</code>, present inside a subagent or in-process teammate (the delegate check); <code>cwd</code>, the session's working directory when the hook runs (Claude Code's hooks reference lists it among the fields every event receives; it follows a <code>cd</code> and is the worktree root after the session enters a worktree), used for the worktree boundary and the project rules. Without <code>cwd</code> those two checks are skipped. Claude Code's tools reference no longer lists a MultiEdit tool (checked on 2026-11-23 against 2.1.330); the matchers and checks keep it, at no cost, for older versions that still send it.</p>
     <p><strong>Decision:</strong> prints one line and exits 0:</p>
 <pre><code>{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"&lt;reason&gt;"}}</code></pre>
