@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@1dfb5b68d978">
+<meta name="dos-source" content="docs/development.md@f0b571d90a71">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -93,7 +93,7 @@ and point a <code>Brain vault:</code> line in that directory's <code>CLAUDE.md</
 <tr><td>Site</td><td>A doc, root document, skill, agent or output style has no page under <code>site/</code> that names it in a <code>dos-source</code> meta; a page's hash differs from its source's; a relative <code>href</code> or <code>src</code> in <code>site/</code>, or a page in <code>NAV</code> in <code>site/assets/site.js</code>, does not resolve to a file inside <code>site/</code> (in exact case) or names no <code>id</code> in the target page; a page names a source that belongs to another page; a page under <code>site/docs/</code> whose words differ from its source's (D28); a page lacks its canonical URL or an <code>og:image</code> that exists under <code>site/</code>; <code>site/sitemap.xml</code> does not list exactly the canonical URLs of the pages without <code>noindex</code>; a link to this repository on GitHub names a branch other than <code>main</code> or a path that does not exist on disk; a page under <code>site/docs/</code> is missing from <code>NAV</code>. It reports every failure at once. Git-ignored docs (for example <code>docs/superpowers/</code>) need no page. Then <code>scripts/check-site.py</code> fails when a skill page's Never callout has another number of items than the skill's <code>## Never</code> rules, a skill with a <code>## Stop point</code> has no "Stops when" callout on its page, a phrase quoted in a skill's description is not a trigger chip on its page, or <code>site/agents.html</code> lacks an agent's section or states another Tools, Model or Turn cap; a skill, agent or output-style page whose diff changes only its <code>dos-source</code> hash is a warning</td></tr>
 <tr><td>Script tests</td><td>Any <code>tests/*.test.sh</code> exits non-zero; <code>tests/guard.test.sh</code> runs first and alone (it limits the guard's CPU time), then the others side by side, at most one per CPU, each one's output printed in order once all end; the copies <code>tests/check.test.sh</code> makes skip this stage unless a case sets <code>CHECK_TEST_RUN_TESTS</code>; <code>tests/check.test.sh</code> runs only when <code>CI</code> is set, as one shard per CPU side by side (<code>CHECK_TEST_SHARDS</code> sets the number)</td></tr>
 <tr><td>Plugin validation</td><td><code>claude plugin validate . --strict</code> or <code>claude plugin validate plugin --strict</code> fails when <code>--strict</code> exits non-zero, that is on any error or warning (such as an unknown manifest key)</td></tr>
-<tr><td>Release</td><td>The first released section of <code>CHANGELOG.md</code> names another version than <code>plugin.json</code> or the marketplace entry (<code>scripts/check-release.py versions</code>)</td></tr>
+<tr><td>Release</td><td>The first released section of <code>CHANGELOG.md</code> names another version than <code>plugin.json</code> or the marketplace entry, or the entry is not a <code>git-subdir</code> source of this repository with <code>path: plugin</code> and <code>ref: v&lt;version&gt;</code> (<code>scripts/check-release.py versions</code>, D39)</td></tr>
 <tr><td>agnix</td><td><code>agnix --target claude-code --strict --config .agnix.toml .</code> reports an error or warning; the stage runs when <code>agnix</code> is on <code>PATH</code>, prints <code>SKIP agnix</code> otherwise, and fails when it is missing in CI; <code>AGNIX</code> overrides the command</td></tr>
 <tr><td>Secrets</td><td><code>gitleaks</code> is not on <code>PATH</code> (<code>GITLEAKS</code> overrides the command), or <code>gitleaks dir</code> finds a secret in tracked or untracked-not-ignored files</td></tr>
 <tr><td>Skill scan</td><td><code>skill-scanner scan-all</code> over the tracked <code>plugin/skills/</code>, static analyzers only, with <code>.skill-scanner.yaml</code>, reports a high or critical finding or cannot run; the stage runs when <code>skill-scanner</code> is on <code>PATH</code>, prints <code>SKIP skill-scanner</code> otherwise, and fails when it is missing in CI; <code>SKILL_SCANNER</code> overrides the command, and the copies <code>tests/check.test.sh</code> makes skip the stage unless a case sets it (D32)</td></tr>
@@ -104,8 +104,8 @@ and point a <code>Brain vault:</code> line in that directory's <code>CLAUDE.md</
     <p>The file set is tracked plus untracked-not-ignored files, so a new doc is checked before it is
 committed.</p>
     <h2 id="ci">CI</h2>
-    <p><code>.github/workflows/check.yml</code> runs <code>scripts/check.sh</code> on pushes to <code>development</code> and <code>main</code> and on
-every pull request. A newer push to a pull request cancels its older run (a pull request's runs share a group by ref); a push to <code>development</code> or <code>main</code> never does:
+    <p><code>.github/workflows/check.yml</code> runs <code>scripts/check.sh</code> on pushes to <code>main</code> and on
+every pull request. A newer push to a pull request cancels its older run (a pull request's runs share a group by ref); a push to <code>main</code> never does:
 its group is its own SHA, so every SHA there keeps a verdict. The <code>check</code> job runs on <code>ubuntu-24.04</code>, pinned rather than
 <code>ubuntu-latest</code> because the skill-scanner lock is for that image's Python 3.12, and times out after 25 minutes.
 Before the check it puts agnix on <code>PATH</code> for the agnix stage (<code>agent-sh/agnix</code> v0.61.0, <code>--strict</code>, target <code>claude-code</code>),
@@ -127,19 +127,14 @@ in <code>scripts/skill-scanner-requirements.in</code> and its whole dependency t
 virtual environment of its own (the lock's header names the <code>uv pip compile</code> command that remakes it, with
 <code>--exclude-newer</code> a week back). On a pull request that changes <code>.skill-scanner.yaml</code> it prints a warning for a
 maintainer to review the suppressions by hand.
-<code>.github/dependabot.yml</code> proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to <code>development</code>.
-GitHub reads that file from the default branch, so the target takes effect once a release brings it to <code>main</code>, and
-<code>target-branch</code> covers version updates only: a Dependabot security update still opens its pull request against
-<code>main</code>. Close it and carry the bump into <code>development</code> instead, since <code>main</code> moves only on a release (D20).
+<code>.github/dependabot.yml</code> proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to <code>main</code>.
 Dependabot does not read the agnix, gitleaks, ripgrep, actionlint, zizmor and claude-code versions in the run steps, nor
 the skill-scanner lock: bump them by hand (a tarball together with its SHA-256), and
 the claude-code one together with <code>claude_code</code> in <code>.agnix.toml</code> (the Tool versions stage).</p>
-    <p>A <code>release-guard</code> job runs on every push. On <code>development</code> it fails while <code>main</code> has commits <code>development</code> lacks,
-since the next release could not fast-forward. On <code>main</code> it fails when the pushed commit is not on <code>development</code>, or
-when <code>plugin/</code> changed since the latest <code>v*</code> tag without a <code>version</code> bump (<code>scripts/check-release.py bump</code>); it also fails, with an error naming the missing tag, when no <code>v*</code> tag is reachable from <code>main</code>.
-<code>.github/workflows/release.yml</code> runs on a pushed <code>v*</code> tag. It checks that the tag, both manifests and the first
-released <code>CHANGELOG.md</code> section name one version, and that the tagged commit is on <code>main</code>. It then creates the
-GitHub release from that changelog section, unless the release exists.</p>
+    <p><code>.github/workflows/release.yml</code> runs on a pushed <code>v*</code> tag. It checks that the tag, both manifests, the marketplace
+entry's pinned <code>ref</code> and the first released <code>CHANGELOG.md</code> section name one version, and that the tagged commit is
+on <code>main</code>. It then creates the GitHub release from that changelog section, unless the release exists, and calls
+<code>pages.yml</code> to publish <code>site/</code> from the tag (D39).</p>
     <h2 id="the-site">The site</h2>
     <p><code>site/</code> is the public documentation site, hand-written HTML with no build:</p>
     <ul>
@@ -174,7 +169,7 @@ and every page preloads the sans file, so a page loads nothing from another host
 </li>
 </ul>
     <p>A link to a file in this repository on GitHub points at <code>main</code> (<code>.../blob/main/&lt;path&gt;</code> or <code>.../tree/main/&lt;path&gt;</code>),
-the branch the site is published from, so it shows the text the page describes, not unreleased work on <code>development</code>.</p>
+the only branch; between releases it may show text newer than the published site, which is built from the tag.</p>
     <p>A diagram wider than the text column sits in a <code>table-wrap wide-fig</code> element. From a viewport of 1181px it
 widens to the right, across the on-page contents, which <code>site.js</code> hides while a diagram passes them, and fits
 without scrolling; on a narrower viewport it keeps its minimum width and scrolls sideways. <code>site.js</code> adds an
@@ -207,10 +202,11 @@ and carry no hash; update them by hand when the hooks, rules or skills they desc
 The Local paths stage scans <code>site/</code>, so a page that quotes its patterns writes the slash as <code>&amp;#47;</code>,
 as <code>development.html</code> and <code>contributing.html</code> do. CI rejects a pull request that adds the
 gitleaks allow marker, so a page that quotes it writes its colon as <code>&amp;#58;</code>.</p>
-    <p><code>.github/workflows/pages.yml</code> publishes <code>site/</code> to GitHub Pages. <code>check.yml</code> calls it, as its <code>pages</code> job, after the
-check passes on a push to <code>main</code>, so a red <code>main</code> is never published; a failed deploy is retried once. It can also be
-dispatched by hand. Its job runs only on <code>main</code>, so a dispatch from another branch publishes nothing. The repository's
-Pages source must be "GitHub Actions".</p>
+    <p><code>.github/workflows/pages.yml</code> publishes <code>site/</code> to GitHub Pages. <code>release.yml</code> calls it, as its <code>pages</code> job, after a
+pushed <code>v*</code> tag passes the release checks, so the site always describes a released plugin; a failed deploy is retried
+once. It can also be dispatched by hand from a <code>v*</code> tag to republish that release; its job runs only on a <code>v*</code> tag, so
+a dispatch from a branch publishes nothing. The repository's Pages source must be "GitHub Actions", and the
+<code>github-pages</code> environment must allow <code>v*</code> tags.</p>
     <h2 id="script-tests">Script tests</h2>
     <p><code>tests/state-card.test.sh</code> runs <code>state-card.py</code> in a temporary git repository and checks that it
 prints nothing outside <code>compact</code>/<code>resume</code>/<code>fork</code>, that the card holds the plan and state file only when they are
@@ -370,24 +366,26 @@ checked; fix any the check reports.
 Every added line must replace or shorten another, unless a D10 amendment raises the cap; run <code>instruction-review --prune</code> on it inside this repository.</p>
     <h2 id="branches-and-releases">Branches and releases</h2>
     <ul>
-<li><code>main</code> is the default branch and what the marketplace installs; it moves only on a release (D20).
-</li>
-<li><code>development</code> is the work branch. Work lands there through pull requests; the repository disallows
-merge commits.
+<li><code>main</code> is the only branch (D39). Work lands there through pull requests; the repository disallows
+merge commits. <code>main</code> runs ahead of the release: users install the tag, not <code>main</code>.
 </li>
 <li><code>plugin/.claude-plugin/plugin.json</code> and <code>.claude-plugin/marketplace.json</code> carry the same <code>version</code>;
 the Plugin validation stage fails when they differ. Claude Code caches an install by that version, so an
 update reaches users only when it changes.
 </li>
-<li><code>CHANGELOG.md</code> follows Keep a Changelog. A user pins a release by its tag:
+<li>The marketplace entry is a <code>git-subdir</code> source of this repository with <code>path: plugin</code> and <code>ref: v&lt;version&gt;</code>,
+so <code>/plugin marketplace add msolecki/developer-os</code> installs the released tag; the Release stage fails when the
+entry pins another ref.
+</li>
+<li><code>CHANGELOG.md</code> follows Keep a Changelog. A user holds one release by adding the marketplace at its tag:
 <code>/plugin marketplace add msolecki/developer-os#v&lt;version&gt;</code>.
 </li>
 </ul>
     <p>Release, by hand:</p>
     <ol>
-<li>On a branch from <code>development</code>: bump <code>version</code> in both manifests, rename <code>[Unreleased]</code> in
-<code>CHANGELOG.md</code> to <code>[&lt;version&gt;] - &lt;date&gt;</code> under a new empty <code>[Unreleased]</code>, refresh the site pages
-the Site stage names, run <code>bash scripts/check.sh</code>, and merge the pull request. On the release commit, run
+<li>On a branch from <code>main</code>: bump <code>version</code> in both manifests and the entry's <code>ref</code> to <code>v&lt;version&gt;</code>, rename
+<code>[Unreleased]</code> in <code>CHANGELOG.md</code> to <code>[&lt;version&gt;] - &lt;date&gt;</code> under a new empty <code>[Unreleased]</code>, refresh the site
+pages the Site stage names, run <code>bash scripts/check.sh</code>, and merge the pull request. On the release commit, run
 the release eval subset (<code>--tag release --runs 3</code>, the models of the previous summary) and keep its scores:
 <code>python3 scripts/eval-summary.py evals/results/&lt;run&gt;/aggregate-result.json</code> writes
 <code>eval-history/&lt;version&gt;.json</code> (tracked; an existing one is replaced only with <code>--force</code>), and
@@ -399,24 +397,16 @@ case's with-plugin score fell by more than 0.1 or the case is missing from the n
 the ids. Set the release in the landing page's "Is it stable?" answer; the Counts stage compares it
 with <code>plugin.json</code>.
 </li>
-<li>When <code>check</code> is green on <code>development</code> (its <code>release-guard</code> job included: <code>main</code> is an ancestor of
-<code>development</code>): <code>git push origin origin/development:main</code>. Only a fast-forward
-is accepted; the <code>main</code> ruleset lets the repository admin push without a pull request (bypass mode "Always"), so <code>main</code>
-keeps the same SHAs as <code>development</code>. Before it, <code>git merge-base --is-ancestor origin/main origin/development</code>
-must exit 0. When it exits 1, <code>main</code> holds a commit <code>development</code> lacks (0.3.1 reached <code>main</code> as the merge
-commit 8c00cfd6), and no pull request can carry it back, because the repository disallows merge commits.
-Then the admin merges <code>origin/main</code> into an up-to-date local <code>development</code> and pushes that merge, a
-fast-forward of <code>development</code>, which the <code>baseline</code> ruleset accepts only from a bypass actor: add the admin as
-one, push, and remove the bypass again.
+<li>Right after the merge, before anything else lands on <code>main</code>: <code>git fetch origin</code>, then
+<code>git tag -a v&lt;version&gt; -m v&lt;version&gt; origin/main &amp;&amp; git push origin v&lt;version&gt;</code> (a fetch prunes an unpushed
+tag; a lightweight <code>git tag</code> stops with "no tag message?" where <code>tag.gpgSign</code> is set). Until the tag is pushed,
+the entry on <code>main</code> names a tag that does not exist and a fresh install fails, so do not leave this step for
+later. The <code>release-tags</code> ruleset forbids moving or deleting a <code>v*</code> tag.
 </li>
-<li><code>git tag -a v&lt;version&gt; -m v&lt;version&gt; origin/main &amp;&amp; git push origin v&lt;version&gt;</code> at once (a fetch
-prunes an unpushed tag; a lightweight <code>git tag</code> stops with "no tag message?" where <code>tag.gpgSign</code> is set),
-then <code>release.yml</code> checks the tag against the manifests and <code>CHANGELOG.md</code> and creates the GitHub release from
-the changelog section; confirm it with <code>gh run list --workflow release.yml -L 1</code>. The <code>release-tags</code> ruleset forbids moving or deleting a <code>v*</code> tag.
-</li>
-<li>The <code>check</code> run on <code>main</code> publishes <code>site/</code> to GitHub Pages in its <code>pages</code> job, after the check passes, and
-retries a failed deploy once. Confirm that the job passed (<code>gh run list --workflow check.yml --branch main -L 1</code>,
-then <code>gh run view &lt;id&gt;</code>); when it failed, rerun it (<code>gh run rerun &lt;id&gt; --failed</code>).
+<li><code>release.yml</code> checks the tag against the manifests, the entry's <code>ref</code> and <code>CHANGELOG.md</code>, creates the GitHub
+release from the changelog section and publishes <code>site/</code> from the tag to GitHub Pages, retrying a failed deploy
+once. Confirm both jobs passed (<code>gh run list --workflow release.yml -L 1</code>, then <code>gh run view &lt;id&gt;</code>); when one
+failed, rerun it (<code>gh run rerun &lt;id&gt; --failed</code>).
 </li>
 </ol>
     <h2 id="plans">Plans</h2>

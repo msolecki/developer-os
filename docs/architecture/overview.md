@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-07
+last-verified: 2026-12-08
 ---
 
 # Architecture overview
@@ -12,7 +12,7 @@ the agent then reads and writes on the user's behalf.
 ## 1. Repository layout
 
 ```
-.claude-plugin/marketplace.json   marketplace: one plugin, source ./plugin
+.claude-plugin/marketplace.json   marketplace: one plugin, plugin/ at the release tag
 plugin/                           the installed payload
   .claude-plugin/plugin.json      name, version, description, license, keywords
   rules/core.md                   core rules, printed by a SessionStart cat hook
@@ -241,6 +241,6 @@ web tools could send it further, which the plugin cannot prevent ([SECURITY.md](
 ## 7. Validation
 
 `scripts/check.sh` is the single local gate, run before every commit and by
-`.github/workflows/check.yml` (which sets up agnix, gitleaks, ripgrep, actionlint and zizmor first; the agnix lint runs inside the script) on pushes to `development` and `main` and on pull requests. Its stages
+`.github/workflows/check.yml` (which sets up agnix, gitleaks, ripgrep, actionlint and zizmor first; the agnix lint runs inside the script) on pushes to `main` and on pull requests. Its stages
 and prerequisites are in [development.md](../development.md#the-check). Behavior is checked
 separately by the evals, by hand ([evals/README.md](../../evals/README.md)).

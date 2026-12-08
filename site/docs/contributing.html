@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CONTRIBUTING.md@b4ebf633a885">
+<meta name="dos-source" content="CONTRIBUTING.md@a97de34693fb">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -48,8 +48,8 @@
     <p>The plugin is Markdown and JSON plus nine Python 3 hook scripts (standard library only). There is no build step and no runtime.</p>
     <h2 id="workflow">Workflow</h2>
     <ul>
-<li>Branch from <code>development</code> and open the pull request against <code>development</code>, not <code>main</code>: GitHub
-offers <code>main</code> by default, and <code>main</code> moves only on a release.</li>
+<li>Branch from <code>main</code> and open the pull request against <code>main</code>, the only branch; users install the release
+tag, not <code>main</code>.</li>
 <li>The repository disallows merge commits.</li>
 <li>A user-visible change adds a line under <code>[Unreleased]</code> in <a href="changelog.html">CHANGELOG.md</a>, and a
 behavior change updates its docs in the same commit.</li>

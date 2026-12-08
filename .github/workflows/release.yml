@@ -1,7 +1,8 @@
 name: release
 
-# On a pushed v* tag: the tag, both manifests and the first released CHANGELOG.md section name one version, the
-# tagged commit is on main (D20), and the GitHub release is created from that CHANGELOG.md section unless it exists.
+# On a pushed v* tag: the tag, both manifests (the marketplace entry pins this tag) and the first released
+# CHANGELOG.md section name one version and the tagged commit is on main; then the GitHub release is created from
+# that CHANGELOG.md section unless it exists, and site/ at the tag is published to GitHub Pages (D20).
 on:
   push:
     tags: ['v*']
@@ -39,3 +40,12 @@ jobs:
           fi
           python3 scripts/check-release.py notes "${TAG#v}" > "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+
+  # The site describes the released plugin, so it is published from the tag, never from main between releases.
+  pages:
+    needs: release
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

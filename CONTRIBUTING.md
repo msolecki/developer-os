@@ -4,8 +4,8 @@ The plugin is Markdown and JSON plus nine Python 3 hook scripts (standard librar
 
 ## Workflow
 
-- Branch from `development` and open the pull request against `development`, not `main`: GitHub
-  offers `main` by default, and `main` moves only on a release.
+- Branch from `main` and open the pull request against `main`, the only branch; users install the release
+  tag, not `main`.
 - The repository disallows merge commits.
 - A user-visible change adds a line under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md), and a
   behavior change updates its docs in the same commit.

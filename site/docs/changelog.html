@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@2a92d02e1c59">
+<meta name="dos-source" content="CHANGELOG.md@4461c68919ce">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -114,6 +114,12 @@ procedure in <code>evals/README.md</code>: each release commits <code>eval-histo
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
+<li>Installs get the release tag (D39, supersedes D20): the marketplace entry is a <code>git-subdir</code> source pinned to
+<code>v&lt;version&gt;</code>, so <code>/plugin marketplace add msolecki/developer-os</code> installs the release even while <code>main</code> moves
+ahead; before, a fresh install got unreleased work under the last release's version string. <code>main</code> is the only
+branch, <code>development</code> is retired, and a pushed <code>v*</code> tag creates the GitHub release and publishes the site from
+the tag. The Release stage fails when the entry pins another ref; the <code>release-guard</code> job and
+<code>check-release.py bump</code> are removed. The FAQ no longer says installs follow <code>main</code>.</li>
 <li>The first session after an install suggests setup-check, and the README's Requirements name every tool the
 plugin calls (<code>rg</code>, <code>jq</code>, <code>gh</code> with a login, git 2.38+, <code>claude</code> on <code>PATH</code>), what breaks without each, and the
 Homebrew line. setup-check no longer lists pr-cycle under <code>jq</code>: it uses <code>gh --jq</code>.</li>

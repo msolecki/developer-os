@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@b4d6ce72fda1">
+<meta name="dos-source" content="docs/product/decisions.md@62df28b67d3f">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -368,7 +368,7 @@ Code 2.1.322 (<code>claude_code</code> in <code>.agnix.toml</code> moves with it
 <li><strong>Why:</strong> Codex lists skills within 8000 characters by default (the installer counts bytes, which are never fewer than characters); the full descriptions are over 10,000 characters (the <code>scripts/check.sh</code> descriptions stage counts characters), so a symlink cannot fit and a copy must carry a shorter description. Pasting <code>core.md</code> by hand went stale silently; a marked block is replaced in place and backed up. Codex's documentation does not confirm the hook events the guard needs.</li>
 <li><strong>Rejected:</strong> symlinks for skills without Claude-only references (the budget still overflows); installing <code>guard.sh</code> for Codex.</li>
 </ul>
-<h2 id="d20-versioned-releases-from-main">D20. Versioned releases from <code>main</code></h2>
+<h2 id="d20-versioned-releases-from-main-superseded-by-d39">D20. Versioned releases from <code>main</code> (superseded by D39)</h2>
 <ul>
 <li><strong>Date:</strong> 2026-10-16</li>
 <li><strong>Decision:</strong> <code>main</code> is the default branch and the marketplace channel; it moves only on a release, a fast-forward from <code>development</code>. Both manifests carry the same <code>version</code>, bumped on every release and tagged <code>v&lt;version&gt;</code>. The first release is <code>0.1.0</code>.</li>
@@ -378,6 +378,7 @@ Code 2.1.322 (<code>claude_code</code> in <code>.agnix.toml</code> moves with it
 <code>development</code> or that changes <code>plugin/</code> since the latest <code>v*</code> tag without a version bump, and a push to
 <code>development</code> that does not contain <code>main</code>; Pages publishes only after <code>check</code> passes on <code>main</code>; a <code>v*</code> tag
 creates the GitHub release from its <code>CHANGELOG.md</code> section once the versions match the tag (T104, T51).</li>
+<li><strong>Superseded 2026-12-08</strong> by D39.</li>
 </ul>
 <h2 id="d21-claude-code-only">D21. Claude Code only</h2>
 <ul>
@@ -610,6 +611,25 @@ resolution stay skill gates, asked together in one A/B/C. Without a PR, fix-pr c
 or integration branch or over changes that predate its first edit (T40, T20).</li>
 <li><strong>Why:</strong> after the user picked A, fix-pr asked up to four more approvals, while pr-cycle already waived the edit
 and commit questions and the core rules say never to ask a confirmation the user's rules settle.</li>
+</ul>
+<h2 id="d39-one-branch-installs-and-the-site-follow-the-release-tag">D39. One branch; installs and the site follow the release tag</h2>
+<ul>
+<li><strong>Date:</strong> 2026-12-08</li>
+<li><strong>Decision:</strong> <code>main</code> is the only long-lived branch: pull requests target it and <code>development</code> is retired. The
+marketplace entry is a <code>git-subdir</code> source of this repository (<code>path: plugin</code>, <code>ref: v&lt;version&gt;</code>), so an install
+gets the released tag while <code>main</code> moves ahead of it; <code>scripts/check-release.py versions</code> fails when the entry
+pins another ref. A pushed <code>v*</code> tag on <code>main</code> creates the GitHub release and publishes <code>site/</code> from the tag
+(<code>release.yml</code> calls <code>pages.yml</code>). The <code>release-guard</code> job and <code>check-release.py bump</code> are removed: a tag names
+its version and tags never move, so a release cannot reuse a version. Supersedes D20.</li>
+<li><strong>Why:</strong> under D20 <code>main</code> and <code>development</code> diverged (seven commits on <code>main</code> only, merge commits disabled),
+<code>release-guard</code> kept <code>development</code> red, recovery needed a ruleset bypass, and users installed 0.3.1 while 101
+plugin files changed under the same version string on <code>development</code> (strategic audit 2026-12-08, user decision
+1A). Pinning the entry to the tag keeps D20's goal, an install that changes only on a release, with one branch.
+Verified on Claude Code 2.1.339: a <code>git-subdir</code> entry with <code>ref: v0.3.1</code> validates, installs, and caches the
+v0.3.1 tree.</li>
+<li><strong>Alternatives:</strong> keep both branches with <code>release-guard</code> as a warning; one branch with the relative
+<code>./plugin</code> source (rejected: a fresh install would get unreleased <code>main</code> under the last release's version
+string, the 0.3.1 defect).</li>
 </ul>
 <h2 id="rules-history">Rules history</h2>
 <p>One row per approved change to <code>plugin/rules/core.md</code> or a skill's rules, added with the change (session-retro and instruction-review do this). Check here before reversing a rule.</p>

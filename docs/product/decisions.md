@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-07
+last-verified: 2026-12-08
 ---
 
 # Decisions
@@ -528,7 +528,7 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Rejected:** symlinks for skills without Claude-only references (the budget still overflows);
   installing `guard.sh` for Codex.
 
-## D20. Versioned releases from `main`
+## D20. Versioned releases from `main` (superseded by D39)
 
 - **Date:** 2026-10-16
 - **Decision:** `main` is the default branch and the marketplace channel; it moves only on a release,
@@ -542,6 +542,7 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `development` or that changes `plugin/` since the latest `v*` tag without a version bump, and a push to
   `development` that does not contain `main`; Pages publishes only after `check` passes on `main`; a `v*` tag
   creates the GitHub release from its `CHANGELOG.md` section once the versions match the tag (T104, T51).
+- **Superseded 2026-12-08** by D39.
 
 ## D21. Claude Code only
 
@@ -911,6 +912,25 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   or integration branch or over changes that predate its first edit (T40, T20).
 - **Why:** after the user picked A, fix-pr asked up to four more approvals, while pr-cycle already waived the edit
   and commit questions and the core rules say never to ask a confirmation the user's rules settle.
+
+## D39. One branch; installs and the site follow the release tag
+
+- **Date:** 2026-12-08
+- **Decision:** `main` is the only long-lived branch: pull requests target it and `development` is retired. The
+  marketplace entry is a `git-subdir` source of this repository (`path: plugin`, `ref: v<version>`), so an install
+  gets the released tag while `main` moves ahead of it; `scripts/check-release.py versions` fails when the entry
+  pins another ref. A pushed `v*` tag on `main` creates the GitHub release and publishes `site/` from the tag
+  (`release.yml` calls `pages.yml`). The `release-guard` job and `check-release.py bump` are removed: a tag names
+  its version and tags never move, so a release cannot reuse a version. Supersedes D20.
+- **Why:** under D20 `main` and `development` diverged (seven commits on `main` only, merge commits disabled),
+  `release-guard` kept `development` red, recovery needed a ruleset bypass, and users installed 0.3.1 while 101
+  plugin files changed under the same version string on `development` (strategic audit 2026-12-08, user decision
+  1A). Pinning the entry to the tag keeps D20's goal, an install that changes only on a release, with one branch.
+  Verified on Claude Code 2.1.339: a `git-subdir` entry with `ref: v0.3.1` validates, installs, and caches the
+  v0.3.1 tree.
+- **Alternatives:** keep both branches with `release-guard` as a warning; one branch with the relative
+  `./plugin` source (rejected: a fresh install would get unreleased `main` under the last release's version
+  string, the 0.3.1 defect).
 
 ## Rules history
 
