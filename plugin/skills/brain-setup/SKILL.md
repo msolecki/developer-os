@@ -105,6 +105,6 @@ Stop after the smoke test. Report the mode, the vault path, whether git was init
 ## Never
 
 - Copy into a non-empty directory in new-vault mode, or overwrite any existing file in the vault (`.obsidian/`, notes, `.gitignore`, `.base` views).
-- Edit `CLAUDE.md`, `settings.json` or `_Context.md` before the user approves the diff, write a slug the user did not confirm, rewrite `settings.json` by hand, or replace either file with `mv`.
+- Edit `CLAUDE.md`, `settings.json` or `_Context.md` before the user approves the diff, write a slug the user did not confirm, rewrite `settings.json` by hand, or replace any of them with `mv`.
 - Search the disk for vaults or read notes beyond the smoke test.
 - Run `git init` in the vault without a yes, commit an existing vault's notes, or push.
