@@ -24,8 +24,10 @@ expect "prints the file it wrote" "$T/h/9.0.0.json" "$out"
 v1=$T/h/9.0.0.json
 expect "version and both models" "9.0.0 agent-model-a judge-model-a" "$(field "$v1" 'd["version"] + " " + d["agentModel"] + " " + d["judgeModel"]')"
 expect "cases sorted by name" "alpha beta gamma" "$(field "$v1" '" ".join(d["cases"])')"
-expect "baseline and delta of a with/without run" "{'baseline': 0.25, 'delta': 0.75, 'with': 1}" "$(field "$v1" 'dict(sorted(d["cases"]["alpha"].items()))')"
-expect "the later run of a case wins" "{'baseline': None, 'delta': None, 'with': 0.9}" "$(field "$v1" 'dict(sorted(d["cases"]["beta"].items()))')"
+expect "baseline and delta of a with/without run" "{'baseline': 0.25, 'delta': 0.75, 'with': 1}" "$(field "$v1" 'dict(sorted((k, v) for k, v in d["cases"]["alpha"].items() if k in ("baseline", "delta", "with")))')"
+expect "the later run of a case wins" "{'baseline': None, 'delta': None, 'with': 0.9}" "$(field "$v1" 'dict(sorted((k, v) for k, v in d["cases"]["beta"].items() if k in ("baseline", "delta", "with")))')"
+expect "runs per case, pass rate and per-grader pass counts" "1 1 {'g1': 1}" "$(field "$v1" 'str(d["cases"]["alpha"]["runsPerCase"]) + " " + str(d["cases"]["alpha"]["passRate"]) + " " + str(d["cases"]["alpha"]["graders"])')"
+expect "a case without a skill-fired grader has no fired rate" no "$(field "$v1" '"fired" in d["cases"]["alpha"] and "yes" or "no"')"
 expect "no baseline is null, not 0" "None None" "$(field "$v1" 'str(d["cases"]["gamma"]["baseline"]) + " " + str(d["cases"]["gamma"]["delta"])')"
 expect "an errored run is skipped and named" "1" "$(grep -c 'alpha.*2030-01-01T12:00:00.000Z.*error' "$T/err")"
 expect "runs listed in time order" "2030-01-01T10:00:00.000Z 2030-01-01T11:00:00.000Z 2030-01-01T12:00:00.000Z" "$(field "$v1" '" ".join(d["runs"])')"
@@ -51,6 +53,38 @@ expect "diff where a case is gone from the new summary exits 1" 1 $?
 expect "diff notes a case that is gone" "delta: not in 9.0.0" "$(printf '%s\n' "$out" | grep '^delta')"
 s --diff "$v1" "$v1" >/dev/null
 expect "diff of a summary with itself exits 0" 0 $?
+
+# Version 9.3.0 to 9.4.0 (3 runs per case, one run for `single`):
+#   trig: scores unchanged at 1 but the skill fired in 1 of 3 runs (one run lacked skill-fired, one failed not-other);
+#   single: 1 -> 0.85 is inside the one-run threshold of 0.173; three: 1 -> 0.75 with g1 down to 2/3;
+#   loose: 0.9 -> 0.8 is exactly 0.1 at 3 runs and g2 fell, but the case is not flagged.
+s --out-dir "$T/h" "$F/v4-a/aggregate-result.json" "$F/v4-b/aggregate-result.json" >/dev/null 2>&1
+expect "runs of two versions write nothing" no "$([ -e "$T/h/9.3.0.json" ] && echo yes || echo no)"
+s --out-dir "$T/h" "$F/v4-a/aggregate-result.json" >/dev/null 2>&1
+s --out-dir "$T/h" "$F/v4-b/aggregate-result.json" >/dev/null 2>&1
+v4a=$T/h/9.3.0.json
+v4b=$T/h/9.4.0.json
+expect "fired rate: skill-fired and every not-* passing, over the with-plugin runs" "1.0 0.333333" "$(field "$v4a" 'str(d["cases"]["trig"]["fired"])') $(field "$v4b" 'str(d["cases"]["trig"]["fired"])')"
+expect "a summary records runs per case and pass rate" "3 1 1 1" "$(field "$v4a" 'str(d["cases"]["three"]["runsPerCase"]) + " " + str(d["cases"]["three"]["passRate"]) + " " + str(d["cases"]["single"]["runsPerCase"]) + " " + str(d["cases"]["single"]["passRate"])')"
+expect "per-grader pass counts" "{'g1': 2, 'g2': 3}" "$(field "$v4b" 'd["cases"]["three"]["graders"]')"
+out=$(s --diff "$v4a" "$v4b")
+expect "diff with a fired-rate drop and a score drop exits 1" 1 $?
+expect "diff names the fired drop and the score drop only" "three 1 -> 0.75 (-0.25)
+trig fired 1 -> 0.333333 (-0.666667)" "$(printf '%s\n' "$out" | grep -e '->' | grep -v graders)"
+expect "diff names the graders that fell" "  three graders fell: g1 3/3 -> 2/3
+  trig graders fell: not-other 3/3 -> 2/3; skill-fired 3/3 -> 2/3" "$(printf '%s\n' "$out" | grep 'graders fell')"
+expect "a single-run drop of 0.15 is inside the scaled threshold" 0 "$(printf '%s\n' "$out" | grep -c '^single')"
+expect "a drop of exactly 0.1 at 3 runs is not flagged" 0 "$(printf '%s\n' "$out" | grep -c '^loose')"
+# Only the fired rate fell: the exit code is 1 on that alone.
+sed 's/"score": 0.75/"score": 1/g' "$F/v4-b/aggregate-result.json" > "$T/v4b-score-kept.json"
+sed 's/"version": "9.4.0"/"version": "9.5.0"/' "$T/v4b-score-kept.json" > "$T/v4c.json"
+s --out-dir "$T/h" "$T/v4c.json" >/dev/null 2>&1
+s --diff "$v4a" "$T/h/9.5.0.json" >/dev/null
+expect "a fired-rate drop alone exits 1" 1 $?
+# An old summary without the new fields still diffs on scores.
+printf '{"version":"1.0.0","agentModel":"agent-model-a","judgeModel":"judge-model-a","runs":[],"cases":{"trig":{"with":1,"baseline":null,"delta":null}}}\n' > "$T/old-format.json"
+s --diff "$T/old-format.json" "$v4a" >/dev/null 2>&1
+expect "a summary from before fired and graders still diffs" 0 $?
 
 s --out-dir "$T/h" "$F/v3-other-model/aggregate-result.json" >/dev/null 2>&1
 s --diff "$v1" "$T/h/9.2.0.json" >/dev/null 2>"$T/err"

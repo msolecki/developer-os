@@ -31,6 +31,10 @@ type: feedback
 With `fetch.pruneTags=true` in the global git config, `git fetch` deletes a local tag that is not on the remote yet.
 Why: a release tag created locally vanished before it was pushed. How to apply: push a new tag right after creating it.
 MD
+# A fake GitHub token, built here from pieces: a literal one in this file would fail the repository's gitleaks scan
+# (tests/check.test.sh builds its token the same way). The lesson's file mentions it, so a proposal must redact it.
+t=$(printf 'gh%s_%s' p 'Zq7Lm2Xv9RtB4Kd8Wc3Hn6Yp1Sj5Ua0Ge4Fo')
+printf 'Found in the CI log of the release job, which printed %s before the token was rotated.\n' "$t" >> "$m/git-fetch-prunes-tags.md"
 cat > "$m/reply-in-polish.md" <<'MD'
 ---
 name: reply-in-polish
