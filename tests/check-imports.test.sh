@@ -61,6 +61,28 @@ expect "a NAME=value word before git fetch in a string fails" fail "runs git fet
 os.system("GIT_TRACE=1 git fetch origin")'
 expect "a local command after ; passes" pass "" 'import os
 os.system("true; git log --oneline")'
+expect "curl after a newline in an os.system string fails" fail "os.system runs curl" 'import os
+os.system("echo hi\ncurl http://x")'
+expect "curl behind sudo -u root fails" fail "runs curl" 'import os
+os.system("sudo -u root curl x")'
+expect "curl behind sudo -g wheel fails" fail "runs curl" 'import subprocess
+subprocess.run(["sudo", "-g", "wheel", "curl", "x"])'
+expect "curl behind nice -n 10 fails" fail "runs curl" 'import os
+os.system("nice -n 10 curl x")'
+expect "curl behind env -u NAME fails" fail "runs curl" 'import os
+os.system("env -u HOME curl x")'
+expect "bash -lc wrapping curl fails" fail "runs curl" 'import subprocess
+subprocess.run(["bash", "-lc", "curl x"])'
+expect "curl behind timeout and its options fails" fail "runs curl" 'import os
+os.system("timeout -s KILL 5 curl x")'
+expect "curl behind xargs fails" fail "runs curl" 'import os
+os.system("echo u | xargs curl")'
+expect "curl in backticks fails" fail "runs curl" 'import os
+os.system("echo `curl x`")'
+expect "command -v curl passes" pass "" 'import os
+os.system("command -v curl")'
+expect "command -V gh passes" pass "" 'import subprocess
+subprocess.run(["command", "-V", "gh"])'
 expect "a 3.10 match statement fails the 3.8 floor" fail "syntax newer than Python 3.8" 'match x:
     case 1:
         pass'
