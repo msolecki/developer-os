@@ -17,6 +17,9 @@ i=0 ran=0
 # code; a case sets CHECK_TEST_RUN_TESTS through `runtests` to run them) and the skill-scanner stage, and
 # tests/guard.test.sh to skip its CPU-time limit: shards side by side share the CPUs.
 export CHECK_TEST_COPY=1
+# A copy is no pull request: in CI the PR's GITHUB_BASE_REF would reach every case, and a copy has no origin/<base>,
+# so the Rules decisions stage would fail them all. The pull-request cases set it themselves.
+unset GITHUB_BASE_REF
 # CHECK_TEST_LIST=<file> appends the number of each case this shard owns to that file instead of running it, also
 # from a subshell, whose output a `$(...)` would swallow (tests/check-shard.test.sh checks that the shards together
 # own every case exactly once).
