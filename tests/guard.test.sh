@@ -788,6 +788,12 @@ check ask "$(fwf "https://x.example/c?a=$part&b=$part&c=$part")" "URL"
 check pass "$(fwf 'https://example.com/blog/Getting-Started-With-React-Hooks-and-Context-API-in-2024-A-Complete-Guide')"
 check pass "$(fwf 'https://www.example.com/search?q=React+Hooks+2024&page=2&lang=en&sessionId=Ab12Cd34Ef')"
 check pass '{"tool_name":"WebFetch","tool_input":{"prompt":"x"}}'
+# TD4: a long path-shaped query value (a redirect target) is no encoded volume.
+check pass "$(fwf 'https://x.example/login?next=/Account/Settings/Security2/TwoFactorAuth/Devices/Phone1/Verify/Page3/Confirm/Step4/Done/Finish5/Exit')"
+# TD4: standard base64 in one parameter, a `/` every 40 characters, still adds up: the segments between slashes count.
+check ask "$(fwf "https://x.example/c?d=$(printf 'QmFzZTY0IGRhdGEgdGhhdCBjYXJyaWVzIGEgZmls/%.0s' $(seq 1 4))QmFzZTY0IGRhdGEgdGhhdCBjYXJyaWVzIGEgZmls")" "URL"
+# TD5: data chunked with a dash every 15 characters past the slug length cap asks.
+check ask "$(fwf "https://x.example/c/$(printf 'QmFzZTY0IGRhdGE-%.0s' $(seq 1 8))QmFzZTY0IGRhdGE")" "URL"
 # T68: a NotebookEdit is checked as an Edit of notebook_path with new_source as its new text.
 fnb() { printf '{"cwd":"%s","tool_name":"NotebookEdit","tool_input":{"notebook_path":"%s","new_source":"%s","edit_mode":"replace"}}' "$1" "$2" "$3"; }
 check ask "$(fnb /x /x/.env 'a')" "secrets"
@@ -1229,6 +1235,28 @@ export CLAUDE_PLUGIN_DATA=/dev/null/x
 check pass "$(post PostToolUse toolu_raw_1)"
 export CLAUDE_PLUGIN_DATA="$ld/link"
 check pass "$(post PostToolUse toolu_raw_1)"
+# T93: without os.getuid (native Windows) the ask still shows, the ask log and the ran marker are off, and nothing
+# crashes, with or without CLAUDE_PLUGIN_DATA.
+nouid() { # expected (ask|pass), stdin
+  out=$(printf '%s' "$2" | python3 -c 'import os, runpy, sys
+del os.getuid
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")' "$guard" 2>"$gerr"); code=$?
+  if [ -s "$gerr" ]; then fail=1; echo "FAIL: stderr without os.getuid for: $2"; sed 's/^/  /' "$gerr"; return; fi
+  case $1 in
+    ask) printf '%s' "$out" | grep -q '"permissionDecision":"ask"' && [ $code -eq 0 ] && return ;;
+    pass) [ -z "$out" ] && [ $code -eq 0 ] && return ;;
+  esac
+  fail=1; echo "FAIL: expected $1 without os.getuid (exit $code) for: $2"
+}
+export CLAUDE_PLUGIN_DATA="$ld/nouid"
+nouid ask "$(fx 'pnpm add zod')"
+nouid pass "$(post PostToolUse toolu_raw_1)"
+[ ! -e "$ld/nouid/guard" ] || { fail=1; echo "FAIL: ask log written without os.getuid"; }
+unset CLAUDE_PLUGIN_DATA
+nouid ask "$(fx 'pnpm add zod')"
+nouid pass "$(post PostToolUse toolu_raw_1)"
+export CLAUDE_PLUGIN_DATA="$ld/link"
 # A command that only mentions the event name is still checked as a PreToolUse call, also in input that is no JSON.
 check ask "$(fx 'pnpm add zod # \"PostToolUse\"')"
 check ask '{"tool_name":"Bash","tool_input":{"command":"pnpm add zod # \"PostToolUse\""} BROKEN'
@@ -1442,6 +1470,10 @@ done
 for c in 'echo \"rm -rf x\" | (sh)' 'echo \"rm -rf x\" | ( bash -s )' 'sh < <(echo \"rm -rf x\")' 'bash <(echo \"rm -rf x\")'; do
   check ask "$(fx "$c")" "deletes"
 done
+# TD3: the pipe feeds the whole group, also a shell after another command in it; a group without a shell passes.
+check ask "$(fx 'echo \"rm -rf x\" | ( cd /; sh )')" "deletes"
+check ask "$(fx 'echo \"rm -rf x\" | (cd /; (true); bash -s)')" "deletes"
+check pass "$(fx 'echo \"rm -rf x\" | (cd /; ls)')"
 check ask "$(fx 'echo \"terraform destroy\" | bash')" "infrastructure"
 check ask "$(fx 'echo \"kubectl delete pod x\" | sh')" "infrastructure"
 check ask "$(fx 'echo \"gh pr merge 1\" | sh')" "publishes"

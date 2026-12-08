@@ -266,5 +266,14 @@ check "eval( in a notebook markdown cell: silent" "$(result 'eval(')" silent
 nb 'x = json.loads(data)' code
 check "a notebook cell with no construct: silent" "$(result 'eval(')" silent
 
+# T93: without os.getuid (native Windows) the hook keeps no state, shows nothing and does not crash.
+fresh
+out=$(input "$sid" Edit src/a.py 'x = eval(data)' | env -i PATH="$PATH" DEVELOPER_OS_HOOK_TRACE=1 python3 -c 'import os, runpy, sys
+del os.getuid
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")' "$hook" 2>"$tmp/stderr")
+code=$?
+check "no os.getuid: silent, no crash" "$(result 'eval(')" silent
+
 [ "$failed" -eq 0 ] && echo "patterns: all passed"
 exit "$failed"
