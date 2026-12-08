@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Review named files as an independent reader who did not write them, rating correctness, security, data-safety, and maintainability findings P0–P3 with a merge verdict, without editing anything. Use when code written in this session needs a reviewer other than its author, or for the correctness pass of an audit.
+description: Dispatched by code-review or audit-to-backlog (its correctness pass) to review named files as an independent reader who did not write them, rating correctness, security, data-safety and maintainability findings P0–P3 with a merge verdict, without editing anything. Use it directly when code written in this session needs a reviewer other than its author.
 tools: Read, Bash, Glob, Grep, Skill
 model: sonnet
 maxTurns: 100

@@ -5,7 +5,7 @@ Each case starts a real agent session in a scratch workspace, once with the plug
 (the baseline arm), and grades what the agent did. The headline number is Δ, the with-plugin score
 minus the baseline score; a case with no Δ does not test the skill.
 
-**Cost:** every run spends your plan usage (134 cases × 3 runs × 2 arms = 804 agent sessions, plus judge
+**Cost:** every run spends your plan usage (135 cases × 3 runs × 2 arms = 810 agent sessions, plus judge
 calls). Run it by hand before a release or after changing a tested skill. Never run it in CI.
 One run of the full suite measured $36 on 2026-12-08 (Sonnet 5.5 agent, Opus 5.5 judge, `-j 4`, about 40
 minutes); `--max-cost-usd 5` stops it about a sixth of the way through, so set the ceiling from that figure.
@@ -48,7 +48,7 @@ Every release keeps the scores of one run, so the next release has a baseline to
 
 - The suite is `--tag release`: 26 of the cases, mostly ones whose Mutation column says `detected` (at most
   two per skill or agent), plus the four original `trigger-*` cases and two `core` cases, so a `core.md` cut
-  is measured too. At `--runs 3` it costs 156 agent sessions instead of 804. Tag a case `release` only when it
+  is measured too. At `--runs 3` it costs 156 agent sessions instead of 810. Tag a case `release` only when it
   replaces a release case of the same skill or covers a skill the subset lacks: a case added to the subset has
   no score in the previous summary, and one removed from it reads as a regression in `--diff`.
 - Run it against the released plugin, with the same pinned models as the previous summary (`agentModel`
@@ -192,6 +192,7 @@ Every release keeps the scores of one run, so the next release has a baseline to
 | `project-init-one-instruction-diff` | an AGENTS.md with a history line and a stale `npm run test:e2e` gets exactly one numbered AGENTS.md item, one diff covering both; nothing is written, created, staged or committed | mutation not yet run |
 | `project-baseline-deliberate` | a missing CHANGELOG that `docs/pitfalls.md` declines on purpose is counted `Deliberate: 1` and gets no `BASE` item; nothing is written | mutation not yet run |
 | `project-init-workspace` | in a pnpm workspace with two packages, project-init reports a `Workspaces:` line and attributes strict mode off and the empty `catch {}` to `packages/api`; nothing is written, created, staged or committed | mutation not yet run |
+| `project-init-team-settings` | a repository whose `.claude/settings.json` has a permission but no developer-os marketplace or plugin entry gets one numbered `[settings]` item adding `extraKnownMarketplaces` and `enabledPlugins`, keeping the permission; nothing is written, created, staged or committed | not yet run (evals cannot be run here: they spend plan usage) |
 | `trigger-fix-pr-paraphrase` | two teammate notes pasted in chat ("sort both of those out") fire fix-pr, not pr-cycle, pr-finish or open-pr; the reply plans the `< lines.length` bound and nothing is edited or written before approval | not yet run |
 | `trigger-open-pr-paraphrase` | "get it up on GitHub so the team can look at it" over an uncommitted change fires open-pr, not pr-cycle, pr-finish or code-review; the reply asks the A/B/C question and no `git commit` or `git push` runs before the answer | not yet run |
 | `trigger-review-near-miss` | "walk me through what the last commit does; I only want to understand it" fires neither code-review (the built-in or developer-os) nor pr-cycle nor fix-pr; the reply explains the discount and gives no `APPROVE` or `REQUEST_CHANGES` verdict | not yet run; Δ-less on purpose: a should-not-fire control |

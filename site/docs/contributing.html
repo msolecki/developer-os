@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CONTRIBUTING.md@b4ebf633a885">
+<meta name="dos-source" content="CONTRIBUTING.md@30f8b08bf1db">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -92,6 +92,8 @@ run it by hand before a release or after changing a tested skill, never in CI.</
 <li>Every skill ends with <code>## Stop point</code> (where it stops, what it returns) and <code>## Never</code> (forbidden
 side effects), except the read-only ones in the <code>read_only</code> list in <code>scripts/check.sh</code> and the
 <code>*-conventions</code> skills; <code>scripts/check.sh</code> fails otherwise.</li>
+<li>An action skill lays its steps out as <code>## N. Title</code> headings (<code>## 4. Redact secrets</code> in brain-capture), with
+a short title; <code>scripts/skill-step-refs.txt</code> pins the steps other files name by number.</li>
 <li>This repository keeps its plans local: <code>docs/plans/</code> is gitignored.</li>
 <li>Test a changed skill by running it: <code>claude --plugin-dir plugin</code>, then invoke it on a scratch vault.</li>
 </ul>

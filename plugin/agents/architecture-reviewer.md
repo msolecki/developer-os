@@ -1,6 +1,6 @@
 ---
 name: architecture-reviewer
-description: Review a named scope for architecture and type-safety defects - layering and dependency-direction breaks, import cycles, duplicated domain logic, leaked boundaries, dead code with zero references, `any` and unchecked casts, external input used without a validated type, types that drift from the schema - rated P0–P3, without editing anything. Use for the arch and types passes of an audit.
+description: Dispatched by code-review or audit-to-backlog (its arch and types passes) to review a named scope for architecture and type-safety defects - layering breaks, import cycles, duplicated domain logic, leaked boundaries, dead code, `any` and unchecked casts, unvalidated external input, types that drift from the schema - rated P0–P3, without editing anything. Use it directly for the same review.
 tools: Read, Grep, Glob, Skill
 model: sonnet
 maxTurns: 100
