@@ -1502,14 +1502,15 @@ for c in 'pnpm install' 'npm run update' 'npm ci' 'poetry install' 'composer ins
   check pass "$(fx "$c")"
 done
 # T95: npx downloads and runs a package the project lacks without a prompt in a tool call; a local or global bin passes.
+# The local bin has a name no PATH holds: a real one (tsc) is global on CI runners and turns the ask into a pass.
 nx=$(mktemp -d) && mkdir -p "$nx/app/node_modules/.bin" "$nx/app/node_modules/@sc/tool" "$nx/app/src" &&
-  : > "$nx/app/node_modules/.bin/tsc" && : > "$nx/app/node_modules/@sc/tool/package.json"
-for c in 'npx tsc --noEmit' 'npx --no dos-absent-x' 'npx @sc/tool check' 'npx -p @sc/tool tool' 'npx ./bin/x' \
+  : > "$nx/app/node_modules/.bin/dos-local-x" && : > "$nx/app/node_modules/@sc/tool/package.json"
+for c in 'npx dos-local-x --noEmit' 'npx --no dos-absent-x' 'npx @sc/tool check' 'npx -p @sc/tool tool' 'npx ./bin/x' \
   'npx -c \"echo hi\"' 'grep -rn \"npx dos-absent-x\" docs' 'npx sh -c true'; do
   check pass "$(fcx "$nx/app/src" "$c")"
 done
-check pass "$(fcx "$nx" 'cd app/src && npx tsc')"
-check ask "$(fcx "$nx" 'npx tsc')" "npx"
+check pass "$(fcx "$nx" 'cd app/src && npx dos-local-x')"
+check ask "$(fcx "$nx" 'npx dos-local-x')" "npx"
 for c in 'npx dos-absent-x' 'npx dos-absent-x@1.2.3 init' 'npx -p dos-absent-x run' 'npx @sc/other' \
   'npx --package=dos-absent-x run' 'pnpm exec npx dos-absent-x'; do
   check ask "$(fcx "$nx/app/src" "$c")" "npx"
