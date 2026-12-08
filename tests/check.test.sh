@@ -53,6 +53,51 @@ run() {
 # edit FILE SED: rewrites FILE in the copy through sed.
 edit() { sed "$2" "$r/$1" > "$tmp/x" && mv "$tmp/x" "$r/$1"; }
 
+# The budget cases set exact sizes relative to each cap, so they do not depend on the real tree's headroom: a change
+# that grows core.md or a description by a few bytes must not break them (CI run 47663584956).
+# padfile FILE BYTES: appends x's and a newline to FILE in the copy until it is exactly BYTES bytes long.
+padfile() {
+  python3 -I -c 'import os, sys
+f, want = sys.argv[1], int(sys.argv[2])
+need = want - os.path.getsize(f)
+if need < 1:
+    sys.exit("padfile: %s is already %d bytes, want %d" % (f, os.path.getsize(f), want))
+with open(f, "a", encoding="utf-8") as fh:
+    fh.write("x" * (need - 1) + "\n")' "$r/$1" "$2" || { echo "FAIL setup: padfile $1 $2" >&2; failed=1; }
+}
+# padskills TOTAL: appends x's to the descriptions of the copy's skills without disable-model-invocation: true, in
+# name order and each within the 1024-character limit, until they total exactly TOTAL characters, as the Skill
+# descriptions stage counts them (one-line plain descriptions).
+padskills() {
+  python3 -I -c 'import glob, sys
+root, want = sys.argv[1], int(sys.argv[2])
+skills = []
+for p in sorted(glob.glob(root + "/plugin/skills/*/SKILL.md")):
+    with open(p, encoding="utf-8") as fh:
+        lines = fh.read().split("\n")
+    end = lines.index("---", 1)
+    if "disable-model-invocation: true" in lines[1:end]:
+        continue
+    i = next(k for k in range(1, end) if lines[k].startswith("description: "))
+    skills.append((p, lines, i))
+P = len("description: ")
+need = want - sum(len(l[i]) - P for _, l, i in skills)
+if need < 0:
+    sys.exit("padskills: the descriptions already total more than %d" % want)
+for p, lines, i in skills:
+    k = min(need, 1024 - (len(lines[i]) - P))
+    if k <= 0:
+        continue
+    lines[i] += "x" * k
+    need -= k
+    with open(p, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines))
+if need:
+    sys.exit("padskills: no room for %d more characters" % need)' "$r" "$1" || { echo "FAIL setup: padskills $1" >&2; failed=1; }
+}
+# cap NAME FILE: the integer a line `NAME = <int>` of FILE in the copy sets.
+cap() { sed -n "s/^$1 = \\([0-9][0-9]*\\).*/\\1/p" "$r/$2"; }
+
 mv "$r/plugin/skills/implement-backlog" "$r/plugin/skills/backlog-run"
 edit plugin/skills/backlog-run/SKILL.md 's/^name: implement-backlog$/name: backlog-run/'
 edit plugin/SURFACE.txt 's/^skill implement-backlog$/skill backlog-run/'
@@ -257,20 +302,17 @@ run "a skill description under 80 characters" fail "description is 10 characters
 edit plugin/skills/spec/SKILL.md '/^description: /s/Use when/Use it when/'
 run "a skill description without an early Use when" fail "frontmatter: plugin/skills/spec/SKILL.md: description has no \"Use when\" in its first 200 characters"
 
-# Each description stays within 80-1024; 100 more characters on every skill pass the 12000 total.
-for f in "$r"/plugin/skills/*/SKILL.md; do
-  perl -pi -e 's/^(description: .*)$/$1 . " pad" x 25/e' "$f"
-done
+# Each description stays within 80-1024; one character over the 12000 total fails.
+padskills 12001
 run "skill descriptions over 12000 characters in total" fail "limit 12000"
 
-# The same padding, with the brain skills hidden from the model: their descriptions leave the listing and the total,
-# so the check passes the Skill descriptions stage and fails only later, at the Site stage, on the edited skills.
-for f in "$r"/plugin/skills/*/SKILL.md; do
-  perl -pi -e 's/^(description: .*)$/$1 . " pad" x 25/e' "$f"
-done
+# The brain skills hidden from the model: their descriptions leave the listing and the total, so the others at exactly
+# 12000 plus 100 more characters on each brain skill pass the Skill descriptions stage, and the check fails only
+# later, at the Site stage, on the edited skills.
 for f in "$r"/plugin/skills/brain-*/SKILL.md; do
-  perl -pi -e 's/^(description: .*)$/$1\ndisable-model-invocation: true/' "$f"
+  perl -pi -e 's/^(description: .*)$/$1 . " pad" x 25 . "\ndisable-model-invocation: true"/e' "$f"
 done
+padskills 12000
 run "descriptions of skills with disable-model-invocation do not count toward 12000" fail "changed since the page was written"
 
 # Mid-merge, git ls-files prints every stage of an unresolved path (base, ours, theirs): with every skill unresolved,
@@ -353,11 +395,11 @@ run "a review checklist line that drifts in the agent" fail "checklist: plugin/a
 edit plugin/agents/qa-expert.md 's/(`SEC-03`)/(`QA-1`)/'
 run "a reviewer whose backlog-items clause drifts" fail "agents: plugin/agents/qa-expert.md: backlog-items clause differs"
 
-printf '%9000s\n' x >> "$r/plugin/rules/core.md"
-run "core.md over 7100 bytes" fail "size: plugin/rules/core.md"
+padfile plugin/rules/core.md $(($(cap CORE_CAP scripts/check-budget.py) + 1))
+run "core.md one byte over 7100" fail "size: plugin/rules/core.md"
 
-printf '%3000s\n' x >> "$r/plugin/rules/parallel.md"
-run "parallel.md over its hook cap" fail "size: plugin/rules/parallel.md"
+padfile plugin/rules/parallel.md $(($(cap CAP plugin/hooks/parallel-rules.py) + 1))
+run "parallel.md one byte over its hook cap" fail "size: plugin/rules/parallel.md"
 
 edit plugin/hooks/state-card.py 's/^CAP = .*/CAP = 10001/'
 run "a state-card cap over one hook's 10000" fail "size: plugin/hooks/state-card.py: CAP 10001 is over"
@@ -454,11 +496,9 @@ run "a script test not named in docs/development.md" fail "tests: docs/developme
 rm "$r"/eval-history/*.skip
 run "a released version without eval-history" fail "eval-history: eval-history/"
 
-# 40 more characters on every skill keep the total under 12000 but over 90% of it: a warning, then the Site stage fails.
-for f in "$r"/plugin/skills/*/SKILL.md; do
-  perl -pi -e 's/^(description: .*)$/$1 . " pad" x 10/e' "$f"
-done
-run "skill descriptions over 90% of 12000 warn" fail "warning: skills: descriptions total"
+# One character over 90% of 12000 (10800) keeps the total under 12000: a warning, then the Site stage fails.
+padskills 10801
+run "skill descriptions over 90% of 12000 warn" fail "warning: skills: descriptions total 10801 is over 90%"
 
 edit site/index.html 's|<li><span>Agents, output styles</span><span>[0-9]*, |<li><span>Agents, output styles</span><span>99, |'
 run "a wrong count in a landing-page fact row" fail "says 99 agents"
