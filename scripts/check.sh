@@ -425,15 +425,16 @@ files README.md plugin/README.md 'docs/*.md' evals/README.md CHANGELOG.md CONTRI
       break if f == "site/docs/changelog.html" && l =~ /<h2[^>]*>\[/ && l !~ /\[Unreleased\]/
       l.scan(/\b[0-9]+ (?:skills|agents|output styles|hooks|eval cases|cases)\b(?! of\b)/) { |m| puts "#{f}:#{i}:#{m}" }
       l.scan(/(?<!Python )\b([0-9]+) (?:small )?(?:Python 3 )?hook scripts\b/) { |n,| puts "#{f}:#{i}:#{n} hook scripts" }
-      next if history.include?(f)
       # A phrase wrapped onto the next line ("nine small Python 3 hook" / "scripts") is read whole: the first words of
       # the next line are appended, and only a number word on this line counts. A prose phrase becomes spaces.
-      a = l.chomp
-      w = prose.reduce("#{a} #{lines[i].to_s.strip[/\A(?:\S+\s+){0,3}\S*/]}") { |s, p| s.gsub(p) { " " * p.size } }
-      w.to_enum(:scan, words).map { Regexp.last_match }.each do |m|
-        next if m.begin(1) >= a.size
-        k = m[2].downcase.sub("subagents", "agents").sub(/\A(?:python 3 )?(?:hook )?scripts\z/, "hook scripts")
-        puts "#{f}:#{i}:#{value[m[1]]} #{k}"
+      unless history.include?(f)
+        cur = l.chomp
+        w = prose.reduce("#{cur} #{lines[i].to_s.strip[/\A(?:\S+\s+){0,3}\S*/]}") { |s, p| s.gsub(p) { " " * p.size } }
+        w.to_enum(:scan, words).map { Regexp.last_match }.each do |m|
+          next if m.begin(1) >= cur.size
+          k = m[2].downcase.sub("subagents", "agents").sub(/\A(?:python 3 )?(?:hook )?scripts\z/, "hook scripts")
+          puts "#{f}:#{i}:#{value[m[1]]} #{k}"
+        end
       end
       # A scope table states counts as rows: "| Agents | 11 |" in Markdown, <td>Agents</td><td>11</td> on its page.
       l.scan(/^\| (Brain skills|Agents|Output styles|Hooks) \| ([0-9]+)\b|<td>(Brain skills|Agents|Output styles|Hooks)<\/td><td>([0-9]+)\b/) do |a, n, b, m|
