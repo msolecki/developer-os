@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@800e311b0ec5">
+<meta name="dos-source" content="docs/product/decisions.md@b4d6ce72fda1">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -468,6 +468,7 @@ gates the CPU of 20 ordinary calls at 400 ms over 20 bare interpreter starts (th
 <li><strong>Why, <code>PreCompact</code>:</strong> 81 compactions in 1244 local sessions over 30 days. A keyword scan of the first eight user messages after each one found no complaint of lost state. That is no evidence of loss, not proof of none (a silent loss would not show), so the state card (D16) stays the mechanism.</li>
 <li><strong>Amended 2026-12-05 (T12):</strong> the guard's body is in <code>guard_core.py</code>, so its bytecode is cached; the cost figure
 above was re-measured.</li>
+<li><strong>Amended 2026-12-08 (PR #178):</strong> the CPU limits are relative, not in milliseconds: 20 ordinary calls within 6 times, and a 300-line <code>--body</code> within 4.5 times, a fixed pure-Python workload measured in the same rounds on the same machine. The 300 ms cap failed on a CI runner at 439 ms with the guard unchanged and passed in the two runs before it; the ratios equal the former 400 and 300 ms caps where the workload takes about 66 ms.</li>
 </ul>
 <h2 id="d28-site-pages-are-checked-against-their-sources-in-two-ways">D28. Site pages are checked against their sources in two ways</h2>
 <ul>

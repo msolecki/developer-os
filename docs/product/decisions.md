@@ -693,6 +693,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   proof of none (a silent loss would not show), so the state card (D16) stays the mechanism.
 - **Amended 2026-12-05 (T12):** the guard's body is in `guard_core.py`, so its bytecode is cached; the cost figure
   above was re-measured.
+- **Amended 2026-12-08 (PR #178):** the CPU limits are relative, not in milliseconds: 20 ordinary calls within 6
+  times, and a 300-line `--body` within 4.5 times, a fixed pure-Python workload measured in the same rounds on the
+  same machine. The 300 ms cap failed on a CI runner at 439 ms with the guard unchanged and passed in the two runs
+  before it; the ratios equal the former 400 and 300 ms caps where the workload takes about 66 ms.
 
 ## D28. Site pages are checked against their sources in two ways
 

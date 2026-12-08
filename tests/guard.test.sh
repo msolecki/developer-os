@@ -1355,11 +1355,12 @@ ln -s "$sd/elsewhere" "$sd/link"
 fx 'pnpm add zod' | DEVELOPER_OS_GUARD_LOG= CLAUDE_PLUGIN_DATA="$sd/link" python3 "$sd/guard.py" 2>/dev/null
 [ -e "$sd/elsewhere" ] && { fail=1; echo "FAIL: errors.jsonl is written behind a symlinked data directory"; }
 rm -rf "$sd"
-# The cost of a typical call, above the interpreter's own start: the CPU time of 20 ordinary commands within 400 ms
-# more than 20 runs of `python3 -c pass`, and a 300-line --body within 300 ms more than one. A fixed cap on the total
-# failed on a loaded machine, where the start alone grows; three interleaved rounds, each side's fastest kept, so
-# one slow round on either side does not decide. Inside tests/check.test.sh's copies (CHECK_TEST_COPY) the shards
-# share the CPUs and inflate it; the top-level run measures.
+# The cost of a typical call, above the interpreter's own start: the CPU time of 20 ordinary commands within 6 times,
+# and a 300-line --body within 4.5 times, a fixed pure-Python workload (regex splits and string scans) measured the
+# same way on the same machine. A cap in milliseconds failed on a slower CI runner with the guard unchanged; the
+# ratios equal the former 400 and 300 ms caps where the workload takes about 66 ms. Three interleaved rounds, each
+# side's fastest kept, so one slow round on either side does not decide. Inside tests/check.test.sh's copies
+# (CHECK_TEST_COPY) the shards share the CPUs and inflate it; the top-level run measures.
 if [ -n "${CHECK_TEST_COPY:-}" ]; then
   echo "SKIP ordinary-call CPU budget: inside tests/check.test.sh"
 else
@@ -1377,16 +1378,24 @@ def cpu(runs):
         subprocess.run(argv, capture_output=True, input=data)
     u = resource.getrusage(resource.RUSAGE_CHILDREN)
     return u.ru_utime + u.ru_stime - before
+calib = ("import re\np = re.compile(r\"[;&|()`]\")\n"
+         "s = \"git status --short && ls -la src | grep -rn foo src; echo done \" * 40\n"
+         "for _ in range(3000):\n    p.split(s); s.split(); s.find(\"npx\")\n")
 call = lambda c: ([sys.executable, sys.argv[1]], json.dumps({"tool_name": "Bash", "tool_input": {"command": c}}).encode())
 bare = ([sys.executable, "-c", "pass"], b"")
-rounds = [(cpu([bare] * 20), cpu([call(c) for c in cmds]), cpu([bare]), cpu([call(big)])) for _ in range(3)]
+cal = ([sys.executable, "-c", calib], b"")
+rounds = [(cpu([bare] * 20), cpu([call(c) for c in cmds]), cpu([bare]), cpu([call(big)]), cpu([cal]))
+          for _ in range(3)]
 ordinary = min(r[1] for r in rounds) - min(r[0] for r in rounds)
 large = min(r[3] for r in rounds) - min(r[2] for r in rounds)
-if ordinary > 0.4:
-    print("FAIL: 20 ordinary calls took %d ms of CPU over the interpreter start, budget 400" % (ordinary * 1000))
-if large > 0.3:
-    print("FAIL: a 300-line --body took %d ms of CPU over the interpreter start, budget 300" % (large * 1000))
-sys.exit(ordinary > 0.4 or large > 0.3)' "$guard" || fail=1
+unit = min(r[4] for r in rounds) - min(r[2] for r in rounds)
+if ordinary > 6 * unit:
+    print("FAIL: 20 ordinary calls took %d ms of CPU over the interpreter start, budget %d (6 x the %d ms workload)"
+          % (ordinary * 1000, 6 * unit * 1000, unit * 1000))
+if large > 4.5 * unit:
+    print("FAIL: a 300-line --body took %d ms of CPU over the interpreter start, budget %d (4.5 x the %d ms workload)"
+          % (large * 1000, 4.5 * unit * 1000, unit * 1000))
+sys.exit(ordinary > 6 * unit or large > 4.5 * unit)' "$guard" || fail=1
 fi
 
 # T05: a mention passes. A package manager, git (for push) and a hook-bypass word count in command position; the
