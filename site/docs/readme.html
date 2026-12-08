@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="README.md@b313ddb433aa">
+<meta name="dos-source" content="README.md@38a61f71667c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -50,7 +50,8 @@
     <ul>
 <li><strong>Memory:</strong> agent sessions forget everything between runs. The brain skills search your Obsidian
 vault before a task, capture decisions into an inbox while the agent works, and help you review and
-tidy what was captured. You approve what becomes knowledge. The vault is optional.</li>
+tidy what was captured. You approve what becomes knowledge; an inbox note left unreviewed expires
+after 30 days (it is archived on your yes, never deleted). The vault is optional.</li>
 <li><strong>Guardrails:</strong> core rules load into every session, and hooks ask for your confirmation before a
 dependency install, a force push, a hook bypass, a destructive command or an edit of a secret or
 agent-config file. They ask; they never block.</li>
@@ -64,14 +65,25 @@ skills also use <code>rg</code>, <code>jq</code>, <code>gh</code> and <code>git<
     <h2 id="install-claude-code">Install (Claude Code)</h2>
     <pre><code>/plugin marketplace add msolecki/developer-os
 /plugin install developer-os@developer-os</code></pre>
-    <p><strong>Next: <a href="getting-started.html">Your first 30 minutes</a></strong>, a guided path that checks the install,
-sets up the vault, and runs a first search and a first review. It has an engineering-only track for
-use without Obsidian.</p>
     <p>The marketplace installs the latest release tag, not unreleased work on <code>main</code>; <code>claude plugin update
 developer-os@developer-os</code> installs the next one. Releases are listed in <a href="changelog.html">CHANGELOG.md</a>.
 Auto-update is off for this marketplace unless you turn it on under <code>/plugin</code> → Marketplaces. To hold
 one release, add the marketplace at its tag, <code>/plugin marketplace add msolecki/developer-os#v&lt;version&gt;</code>,
 where <code>&lt;version&gt;</code> is a release heading in the changelog.</p>
+    <h2 id="quick-start-ten-minutes-no-vault">Quick start: ten minutes, no vault</h2>
+    <ol>
+<li>Start a new session in a repository with at least one commit and ask: <code>setup-check</code>. It lists what the
+machine lacks (<code>python3</code>, <code>rg</code>, <code>jq</code>, <code>gh</code>, <code>git</code>), each with its fix; the hooks need <code>python3</code>, and the
+vault line stays a <code>warn</code> until you set one up.</li>
+<li>Ask: "review my last commit". The code-review skill answers with a verdict (<code>APPROVE</code>, <code>COMMENT</code> or
+<code>REQUEST_CHANGES</code>) and findings rated P0 to P3, each with a <code>file:line</code>, evidence and a fix.</li>
+<li>Ask the agent to run <code>git reset --hard</code>. Before the command runs, the guard asks for your confirmation;
+answer no and nothing changes. It asks the same way before a force push, a dependency install, <code>rm -rf</code>
+or an edit of a secret file.</li>
+</ol>
+    <p>The vault comes later, if you want memory across sessions: <a href="#set-up-the-vault-optional">Set up the vault (optional)</a>.
+<strong>Next: <a href="getting-started.html">Your first 30 minutes</a></strong>, the same path step by step, then the vault, a
+first search and a first capture.</p>
     <h2 id="requirements">Requirements</h2>
     <ul>
 <li>Claude Code on macOS, Linux or WSL, with Python 3.8+ on <code>PATH</code> for the hooks. Native Windows is not
@@ -128,8 +140,9 @@ editing outside their role (docs-writer: docs, not <code>CLAUDE.md</code> or <co
 hook scripts make no network calls and fail open: on input they cannot parse or any error they exit
 silently. Without <code>python3</code> the core rules still load and the other hooks do not run. Every pattern,
 input, output and state file is in the <a href="reference/hooks.html">hooks reference</a>.</p>
-    <h2 id="set-up-the-vault">Set up the vault</h2>
-    <p>Run the <code>brain-setup</code> skill in Claude Code: it copies <a href="https://github.com/msolecki/developer-os/tree/main/plugin/vault-template"><code>plugin/vault-template/</code></a>
+    <h2 id="set-up-the-vault-optional">Set up the vault (optional)</h2>
+    <p>The core rules, the hooks, the agents and the engineering and session skills work without a vault. For
+memory across sessions, run the <code>brain-setup</code> skill in Claude Code: it copies <a href="https://github.com/msolecki/developer-os/tree/main/plugin/vault-template"><code>plugin/vault-template/</code></a>
 (or connects an existing vault), shows the two config edits as a diff and applies them after you
 approve. The two edits are one line in <code>~/.claude/CLAUDE.md</code>:</p>
     <pre><code>Brain vault: /absolute/path/to/your/vault</code></pre>
@@ -202,7 +215,7 @@ files and yours to keep or delete.</p>
     <h2 id="documentation">Documentation</h2>
     <ul>
 <li><a href="https://msolecki.github.io/developer-os/">Landing page</a>: the public documentation site (<a href="https://github.com/msolecki/developer-os/blob/main/site/index.html">source</a>), published to GitHub Pages by <code>.github/workflows/pages.yml</code>.</li>
-<li><a href="getting-started.html">Your first 30 minutes</a>: install check, vault, first search and review, troubleshooting.</li>
+<li><a href="getting-started.html">Your first 30 minutes</a>: install check, a first review, the guard, the optional vault, troubleshooting.</li>
 <li><a href="index.html">Documentation index</a>: product overview, functional specification, decisions,
 architecture, hooks and configuration reference, development guide, pitfalls, glossary.</li>
 <li><a href="workflow.html">How to work: brain + code</a>: the workflow, the vault layout, privacy.</li>

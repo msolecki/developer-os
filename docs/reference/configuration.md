@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-07
+last-verified: 2026-12-08
 ---
 
 # Configuration reference
@@ -57,6 +57,7 @@ stay symlinks.
 | Item | Meaning |
 |---|---|
 | `_inbox/` | The only folder agents create notes in |
+| `expires:` on an inbox note | brain-capture sets it to `created` plus 30 days. Once today is past it (or past `created` plus 30 days when the key is missing or not a real date), the `status: inbox` note is expired: brain-search and the note-index hook skip it, brain-garden reports it, brain-review lists it under `Expired` and archives it only on your yes, and the notices hook counts notes that expire within 7 days. Nothing is deleted; promotion removes the key, and an `active` note never expires. The 30 days are fixed, not a setting |
 | `_archive/` | Retired notes, `status: archived` |
 | `_views/*.base` | Obsidian Bases views: Inbox, Stale (active, `updated` older than 180 days), By project |
 | `_reports/garden-log.md` | One line per brain-garden run, appended with consent; the notices hook reads its last line |

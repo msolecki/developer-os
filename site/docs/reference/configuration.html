@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/configuration.md@5a1433975912">
+<meta name="dos-source" content="docs/reference/configuration.md@d6aae1e0078e">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="configuration-reference">Configuration reference</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/configuration.md">docs/reference/configuration.md</a></span><span>Verified 2026-12-07</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/configuration.md">docs/reference/configuration.md</a></span><span>Verified 2026-12-08</span></p>
     <p>The plugin has no configuration file of its own at user level. It is configured through optional plugin options
 and through lines and keys in files the user already has, which the skills read; the user may add a guard quiet
 file and a project one optional file of guard rules. This page lists every one of them.</p>
@@ -101,6 +101,7 @@ file and a project one optional file of guard rules. This page lists every one o
         <thead><tr><th scope="col">Item</th><th scope="col">Meaning</th></tr></thead>
         <tbody>
           <tr><td><code>_inbox/</code></td><td>The only folder agents create notes in</td></tr>
+          <tr><td><code>expires:</code> on an inbox note</td><td>brain-capture sets it to <code>created</code> plus 30 days. Once today is past it (or past <code>created</code> plus 30 days when the key is missing or not a real date), the <code>status: inbox</code> note is expired: brain-search and the note-index hook skip it, brain-garden reports it, brain-review lists it under <code>Expired</code> and archives it only on your yes, and the notices hook counts notes that expire within 7 days. Nothing is deleted; promotion removes the key, and an <code>active</code> note never expires. The 30 days are fixed, not a setting</td></tr>
           <tr><td><code>_archive/</code></td><td>Retired notes, <code>status: archived</code></td></tr>
           <tr><td><code>_views/*.base</code></td><td>Obsidian Bases views: Inbox, Stale (active, <code>updated</code> older than 180 days), By project</td></tr>
           <tr><td><code>_reports/garden-log.md</code></td><td>One line per brain-garden run, appended with consent; the notices hook reads its last line</td></tr>
