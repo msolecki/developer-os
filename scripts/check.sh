@@ -26,6 +26,7 @@ done
 # own Python script (no git, gh, rm, tee or other command; no launch, resume, stop, integrate, clean or --apply).
 # Skill descriptions are 80-1024 characters, and the model-visible ones together at most 12000: they load into every
 # session's skill listing. A skill with disable-model-invocation: true is not in the listing, so it does not count.
+# The total prints on every run, with a warning (exit status unchanged) above 90% of 12000.
 # Every skill has a non-empty ## Stop point and a ## Never section with at least one `- ` rule, except the read-only ones: *-conventions,
 # brain-search, plan-status, setup-check and skill-usage (they write nothing inside the repository, send nothing and change no git state);
 # an exempt skill whose body runs `git worktree add`, `git commit`, `git push` or `git merge` fails.
@@ -103,7 +104,10 @@ files 'plugin/*.md' 'templates/*.md' 'evals/*.md' 'docs/*.md' | ruby -e '
       bad.("skill has an empty #{h} section") unless sec.to_s =~ (h == "## Never" ? /^- \S/ : /\S/)
     end
   end
-  abort "skills: descriptions total #{total} characters, limit 12000" if total > 12000'
+  abort "skills: descriptions total #{total} characters, limit 12000" if total > 12000
+  # Every run prints the total, and from 90% of the cap (10800) a warning, so a new skill sees the room left (D10).
+  warn "skills: descriptions total #{total} of 12000"
+  warn "warning: skills: descriptions total #{total} is over 90% of 12000; shorten one before adding a skill" if total > 10800'
 
 # The diff the Last-verified and Stale names stages read: the uncommitted one, and in a pull request (GITHUB_BASE_REF)
 # everything since the merge base, so committed changes are caught too.
@@ -396,21 +400,40 @@ git diff "$base" -- plugin/SURFACE.txt |
 
 # Counts written as digits in the README and docs ("28 skills", "13 eval cases") must match the disk;
 # "3 cases of" and "2 hooks of" are prose, not counts. The landing page's fact rows, scope-table rows and
-# totals in words before "developer-os" count too.
+# totals in words count too: a number word, compounds such as "thirty-five" included, directly before skills,
+# agents, subagents, hooks, hook scripts or output styles, with "developer-os", "small" or "Python 3" allowed in
+# between ("nine small Python 3 hook scripts"). Hook scripts are the plugin/hooks/*.py files hooks.json runs (9);
+# the helper modules they import (_devos.py, guard_core.py) are not hook scripts (D2). The decision records keep old
+# totals as history, so their words are not read; a number word that counts a subset in prose ("between two
+# skills") goes in the prose list below, whole as it appears in the doc and on its page.
 skills=$(surface | grep -c '^skill '); brain=$(surface | grep -c '^skill brain-'); agents=$(surface | grep -c '^agent ')
 styles=$(surface | grep -c '^output-style '); hooks=$(jq '[.hooks[][].hooks[]] | length' plugin/hooks/hooks.json)
+hookscripts=$(grep -o '\${CLAUDE_PLUGIN_ROOT}/hooks/[^"\\[:space:]]*\.py' plugin/hooks/hooks.json | sort -u | wc -l | tr -d ' ')
 cases=$(find evals -mindepth 2 -maxdepth 2 -name case.yaml | wc -l | tr -d ' ')
-files README.md 'docs/*.md' evals/README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md 'site/*.html' | ruby -e '
+files README.md plugin/README.md 'docs/*.md' evals/README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md 'site/*.html' | ruby -e '
+  units = %w[zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen]
+  tens = %w[twenty thirty forty fifty sixty seventy eighty ninety]
+  num = "(?:#{tens.join("|")})(?:-(?:#{units[1, 9].join("|")}))?|#{units.join("|")}"
+  value = ->(w) { t, u = w.downcase.split("-"); tens.include?(t) ? (tens.index(t) + 2) * 10 + units.index(u.to_s).to_i : units.index(t) }
+  prose = ["between two skills", "each of six hooks", "Three skills sit outside", "(two skills cover"]
+  history = %w[docs/product/decisions.md site/docs/product/decisions.html]
+  words = /(?<![\w-])(#{num}) (?:developer-os )?(?:small )?(skills|agents|subagents|output styles|hooks|(?:Python 3 )?hook scripts|Python 3 scripts)(?![\w-]|\.\w)/i
   $stdin.read.split("\0").each do |f|
-    File.foreach(f).with_index(1) do |l, i|
+    lines = File.readlines(f)
+    lines.each.with_index(1) do |l, i|
       break if f == "CHANGELOG.md" && l.start_with?("## [") && !l.start_with?("## [Unreleased]")
       break if f == "site/docs/changelog.html" && l =~ /<h2[^>]*>\[/ && l !~ /\[Unreleased\]/
       l.scan(/\b[0-9]+ (?:skills|agents|output styles|hooks|eval cases|cases)\b(?! of\b)/) { |m| puts "#{f}:#{i}:#{m}" }
-      # A total in words names the plugin ("The ten developer-os subagents"); other number words are prose. Only
-      # zero to twenty are read; the tail of a compound ("twenty-eight") is not a total of its own.
-      words = %w[zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty]
-      l.scan(/(?<![\w-])(#{words.join("|")}) developer-os (skills|agents|subagents|output styles|hooks)\b/i) do |w, k|
-        puts "#{f}:#{i}:#{words.index(w.downcase)} #{k.downcase.sub("subagents", "agents")}"
+      l.scan(/(?<!Python )\b([0-9]+) (?:small )?(?:Python 3 )?hook scripts\b/) { |n,| puts "#{f}:#{i}:#{n} hook scripts" }
+      next if history.include?(f)
+      # A phrase wrapped onto the next line ("nine small Python 3 hook" / "scripts") is read whole: the first words of
+      # the next line are appended, and only a number word on this line counts. A prose phrase becomes spaces.
+      a = l.chomp
+      w = prose.reduce("#{a} #{lines[i].to_s.strip[/\A(?:\S+\s+){0,3}\S*/]}") { |s, p| s.gsub(p) { " " * p.size } }
+      w.to_enum(:scan, words).map { Regexp.last_match }.each do |m|
+        next if m.begin(1) >= a.size
+        k = m[2].downcase.sub("subagents", "agents").sub(/\A(?:python 3 )?(?:hook )?scripts\z/, "hook scripts")
+        puts "#{f}:#{i}:#{value[m[1]]} #{k}"
       end
       # A scope table states counts as rows: "| Agents | 11 |" in Markdown, <td>Agents</td><td>11</td> on its page.
       l.scan(/^\| (Brain skills|Agents|Output styles|Hooks) \| ([0-9]+)\b|<td>(Brain skills|Agents|Output styles|Hooks)<\/td><td>([0-9]+)\b/) do |a, n, b, m|
@@ -431,7 +454,7 @@ files README.md 'docs/*.md' evals/README.md CHANGELOG.md CONTRIBUTING.md SECURIT
     n=${hit##*:}; kind=${n#* }; n=${n%% *}
     case $kind in
       skills) want=$skills ;; "brain skills") want=$brain ;; agents) want=$agents ;; "output styles") want=$styles ;;
-      hooks) want=$hooks ;; *cases) want=$cases ;;
+      hooks) want=$hooks ;; "hook scripts") want=$hookscripts ;; *cases) want=$cases ;;
       "fact row "*) fail counts "${hit%:*}" "a fact row with a count has an unknown label: ${kind#fact row }" ;;
     esac
     [ "$n" = "$want" ] || fail counts "${hit%:*}" "says $n $kind, the repository has $want"
@@ -441,6 +464,46 @@ version=$(jq -r .version plugin/.claude-plugin/plugin.json)
 named=$(grep -o 'at release [0-9][0-9A-Za-z.+-]*[0-9A-Za-z]' site/index.html | head -n 1 | sed 's/^at release //') || true
 [ -n "$named" ] || fail counts site/index.html "names no release (\"at release <version>\"); the FAQ states it"
 [ "$named" = "$version" ] || fail counts site/index.html "says release $named, plugin.json has $version"
+# Every skill and agent in plugin/SURFACE.txt has its chip in the landing page's "Every skill and agent by name" list.
+chips=$(grep 'class="wf-chips"' site/index.html | grep -oE '<a href="(skills/[a-z0-9-]+\.html|agents\.html#[a-z0-9-]+)">[a-z0-9-]+</a>') || true
+while read -r kind name; do
+  case $kind in
+    skill) chip="<a href=\"skills/$name.html\">$name</a>" ;;
+    agent) chip="<a href=\"agents.html#$name\">$name</a>" ;;
+    *) continue ;;
+  esac
+  printf '%s\n' "$chips" | grep -qxF -e "$chip" || fail chips site/index.html "$kind $name has no chip in the wf-chips lists; add $chip to its group"
+done < plugin/SURFACE.txt
+
+# A skill that adds a worktree names the parallel rules, which print at session start only when the session began with
+# several worktrees, so the agent reads them before its first `git worktree add` (T43).
+for s in plugin/skills/*/SKILL.md; do
+  grep -qF 'git worktree add' "$s" || continue
+  grep -qF 'rules/parallel.md' "$s" || fail parallel "$s" "runs \`git worktree add\` without naming rules/parallel.md; tell the agent to read \${CLAUDE_PLUGIN_ROOT}/rules/parallel.md before the first worktree"
+done
+
+# In a pull request (see base above), a change to the rules (plugin/rules/*.md) also changes docs/product/decisions.md:
+# a Rules history row or a D10 amendment records each one. The uncommitted diff is not read: a local run has no PR.
+if [ -n "${GITHUB_BASE_REF:-}" ]; then
+  changed=$(git diff --name-only "$base" HEAD --)
+  if printf '%s\n' "$changed" | grep -q '^plugin/rules/[^/]*\.md$' && ! printf '%s\n' "$changed" | grep -qx 'docs/product/decisions.md'; then
+    fail decisions docs/product/decisions.md "the pull request changes plugin/rules/ without a Rules history row or decision amendment here"
+  fi
+fi
+
+# Every script test is named in docs/development.md, which says what it checks.
+for t in tests/*.test.sh; do
+  [ -e "$t" ] || continue
+  grep -qF "\`$t\`" docs/development.md || fail tests docs/development.md "$t is not named (as \`$t\`) under Script tests"
+done
+
+# A released version (CHANGELOG.md has a "## [<version>]" section; check-release.py below ties it to plugin.json) keeps
+# its eval scores: eval-history/<version>.json from scripts/eval-summary.py, or eval-history/<version>.skip, a
+# non-empty line giving why no run was made (evals/README.md, Release baseline).
+if awk -v h="## [$version]" 'index($0, h) == 1 { f = 1 } END { exit (f ? 0 : 1) }' CHANGELOG.md; then
+  [ -f "eval-history/$version.json" ] || [ -s "eval-history/$version.skip" ] ||
+    fail eval-history "eval-history/$version.json" "release $version has no eval-history/$version.json or non-empty eval-history/$version.skip"
+fi
 
 # D10, the per-session budget: core.md at most 7100 bytes, rules/parallel.md and rules/delegate.md under their hooks' caps, each SessionStart
 # hook's cap under Claude Code's 10,000 characters for one hook's output (each hook on its own, D30), each agent
