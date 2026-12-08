@@ -5,23 +5,29 @@
       Merges the runs of one plugin version into DIR/<version>.json (default: eval-history/ at the
       repository root; an existing file is replaced only with --force): plugin version, agent model,
       judge model and, per case, the with-plugin score,
-      the baseline score and their delta. Baseline and delta are null for a run without a baseline arm.
+      the baseline score and their delta (null for a run without a baseline arm), `runsPerCase`, `passRate`,
+      `graders` (per grader, the with-plugin runs where it passed) and, for a trigger case (one with a
+      `skill-fired` grader), `fired`: the share of with-plugin runs where skill-fired and every not-* grader passed.
       When a case is in several runs, the run that started last wins. A case whose with-plugin runs all
       ended in an error is skipped and named on stderr: it has no score, only a 0.
   python3 scripts/eval-summary.py --diff OLD.json NEW.json
-      Prints each case whose with-plugin score fell by more than 0.1 from OLD to NEW and exits 1;
-      exits 0 when there is none.
+      Prints each case whose with-plugin score or fired rate fell from OLD to NEW by more than
+      0.1 * sqrt(1.5 * (1/n1 + 1/n2)) (n1, n2: runs per case in each summary, 3 when not recorded; so 0.1 at
+      3 runs each, about 0.17 at 1) or that left the summary, names the graders whose pass count fell, and
+      exits 1; exits 0 when there is none.
 
 Exit 2: a usage error, an unreadable file, runs or summaries of different versions or models (a score
 from another agent or judge model is not comparable), or no scored case. It reads result files only;
 it never runs an eval (D13). Standard library only.
 """
 import json
+import math
 import os
 import re
 import sys
 
-DROP = 0.1
+DROP = 0.1  # the tolerated fall of a score or fired rate at DEFAULT_RUNS runs per case
+DEFAULT_RUNS = 3
 
 
 class Refuse(Exception):
@@ -41,6 +47,40 @@ def load(path):
 
 def number(v):
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) != float("inf") else None
+
+
+def grader_results(run):
+    return [g for g in run.get("graders") or [] if isinstance(g, dict) and isinstance(g.get("name"), str)]
+
+
+def pass_rate(agg, with_runs):
+    rate = number(agg.get("passRate"))
+    if rate is None:
+        rate = sum(1 for a in with_runs if a.get("passed") is True) / len(with_runs)
+    return round(rate, 6)
+
+
+def grader_passes(with_runs):
+    """Per grader name: with-plugin runs where it passed (the denominator is runsPerCase)."""
+    counts = {}
+    for run in with_runs:
+        for g in grader_results(run):
+            counts[g["name"]] = counts.get(g["name"], 0) + (1 if g.get("passed") is True and not run.get("error") else 0)
+    return {k: counts[k] for k in sorted(counts)}
+
+
+def fired_rate(with_runs):
+    """Trigger cases only (a grader named skill-fired): the share of with-plugin runs where skill-fired and
+    every not-* grader passed. An errored run did not fire."""
+    if not any(g["name"] == "skill-fired" for run in with_runs for g in grader_results(run)):
+        return None
+    fired = 0
+    for run in with_runs:
+        if run.get("error"):
+            continue
+        gs = {g["name"]: g.get("passed") is True for g in grader_results(run)}
+        fired += gs.get("skill-fired", False) and all(v for k, v in gs.items() if k.startswith("not-"))
+    return round(fired / len(with_runs), 6)
 
 
 def run_key(path, data):
@@ -89,7 +129,13 @@ def summarize(paths, out_dir, force=False):
             delta = number(agg.get("delta"))
             if baseline is not None and delta is None:
                 delta = round(score - baseline, 6)
-            cases[name] = {"with": score, "baseline": baseline, "delta": delta if baseline is not None else None}
+            entry = {"with": score, "baseline": baseline, "delta": delta if baseline is not None else None,
+                     "runsPerCase": len(with_runs), "passRate": pass_rate(agg, with_runs),
+                     "graders": grader_passes(with_runs)}
+            fired = fired_rate(with_runs)
+            if fired is not None:
+                entry["fired"] = fired
+            cases[name] = entry
     if not cases:
         raise Refuse("no scored case in %d run%s" % (len(runs), "" if len(runs) == 1 else "s"))
     summary = {"version": version, "agentModel": agent, "judgeModel": judge,
@@ -111,7 +157,32 @@ def read_summary(path):
     cases = data.get("cases")
     if not isinstance(cases, dict) or not all(isinstance(data.get(k), str) for k in ("version", "agentModel", "judgeModel")):
         raise Refuse("%s: not a summary written by this script" % path)
-    return data, {k: number(v.get("with")) for k, v in cases.items() if isinstance(v, dict)}
+    return data, {k: v for k, v in cases.items() if isinstance(v, dict)}
+
+
+def runs_of(case):
+    n = case.get("runsPerCase")
+    return n if isinstance(n, int) and not isinstance(n, bool) and n > 0 else DEFAULT_RUNS
+
+
+def threshold(old_case, new_case):
+    """DROP at the default 3 runs; larger for fewer runs, smaller for more: the noise of a difference of two
+    means of n1 and n2 runs grows with sqrt(1/n1 + 1/n2), normalised to 1 at n1 = n2 = 3."""
+    n1, n2 = runs_of(old_case), runs_of(new_case)
+    return round(DROP * math.sqrt(DEFAULT_RUNS / 2 * (1 / n1 + 1 / n2)), 6)
+
+
+def fallen_graders(old_case, new_case):
+    og, ng = old_case.get("graders"), new_case.get("graders")
+    if not isinstance(og, dict) or not isinstance(ng, dict):
+        return []
+    n1, n2 = runs_of(old_case), runs_of(new_case)
+    out = []
+    for g in sorted(set(og) & set(ng)):
+        a, b = number(og[g]), number(ng[g])
+        if a is not None and b is not None and round(a / n1 - b / n2, 6) > 0:
+            out.append("%s %g/%d -> %g/%d" % (g, a, n1, b, n2))
+    return out
 
 
 def diff(old_path, new_path):
@@ -122,19 +193,34 @@ def diff(old_path, new_path):
             raise Refuse("%s model differs (%s, %s): the scores are not comparable" % (label, old[key], new[key]))
     fell = 0
     for name in sorted(set(old_cases) | set(new_cases)):
-        a, b = old_cases.get(name), new_cases.get(name)
-        if a is None or b is None:
-            print("%s: not in %s" % (name, (old if a is None else new)["version"]))
+        oc, nc = old_cases.get(name), new_cases.get(name)
+        if oc is None or nc is None:
+            print("%s: not in %s" % (name, (old if oc is None else new)["version"]))
             # A case that errored or was dropped in the new run must not look like a pass.
-            fell += b is None
+            fell += nc is None
             continue
-        # Rounded first: 0.4 - 0.3 is 0.10000000000000003 in floats, and a fall of exactly 0.1 is allowed.
-        drop = round(a - b, 6)
-        if drop > DROP:
+        limit = threshold(oc, nc)
+        flagged = False
+        a, b = number(oc.get("with")), number(nc.get("with"))
+        if a is not None and b is not None:
+            # Rounded first: 0.4 - 0.3 is 0.10000000000000003 in floats, and a fall of exactly the limit is allowed.
+            drop = round(a - b, 6)
+            if drop > limit:
+                flagged = True
+                print("%s %g -> %g (-%g)" % (name, a, b, drop))
+        fa, fb = number(oc.get("fired")), number(nc.get("fired"))
+        if fa is not None and fb is not None:
+            drop = round(fa - fb, 6)
+            if drop > limit:
+                flagged = True
+                print("%s fired %g -> %g (-%g)" % (name, fa, fb, drop))
+        if flagged:
             fell += 1
-            print("%s %g -> %g (-%g)" % (name, a, b, drop))
-    print("%s to %s: %d case%s fell by more than %g or left the summary"
-          % (old["version"], new["version"], fell, "" if fell == 1 else "s", DROP))
+            names = fallen_graders(oc, nc)
+            if names:
+                print("  %s graders fell: %s" % (name, "; ".join(names)))
+    print("%s to %s: %d case%s fell by more than the threshold (%g at %d runs) or left the summary"
+          % (old["version"], new["version"], fell, "" if fell == 1 else "s", DROP, DEFAULT_RUNS))
     return 1 if fell else 0
 
 

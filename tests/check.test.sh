@@ -17,6 +17,9 @@ i=0 ran=0
 # code; a case sets CHECK_TEST_RUN_TESTS through `runtests` to run them) and the skill-scanner stage, and
 # tests/guard.test.sh to skip its CPU-time limit: shards side by side share the CPUs.
 export CHECK_TEST_COPY=1
+# A copy is no pull request: in CI the PR's GITHUB_BASE_REF would reach every case, and a copy has no origin/<base>,
+# so the Rules decisions stage would fail them all. The pull-request cases set it themselves.
+unset GITHUB_BASE_REF
 # CHECK_TEST_LIST=<file> appends the number of each case this shard owns to that file instead of running it, also
 # from a subshell, whose output a `$(...)` would swallow (tests/check-shard.test.sh checks that the shards together
 # own every case exactly once).
@@ -69,6 +72,32 @@ if mine; then
   if [ "$got" = fail ]; then echo "ok   a committed rename fails in a pull request"; else echo "FAIL a committed rename fails in a pull request: got $got" >&2; failed=1; fi
 fi
 g reset -q --hard origin/development && g update-ref -d refs/remotes/origin/development
+
+# A rules change committed on a pull-request branch: without a decisions.md change it fails, with one it passes (the
+# last-verified line changes no site hash).
+g update-ref refs/remotes/origin/development HEAD
+printf '\n- A new rule.\n' >> "$r/plugin/rules/core.md"
+g commit -qam rules
+if mine; then
+  out=$(cd "$r" && GITHUB_BASE_REF=development bash scripts/check.sh 2>&1) && got=pass || got=fail
+  case $out in *"decisions: docs/product/decisions.md: the pull request changes plugin/rules/"*) ;; *) got="$got without the decisions message" ;; esac
+  if [ "$got" = fail ]; then echo "ok   a rules change without decisions.md fails in a pull request"; else echo "FAIL a rules change without decisions.md fails in a pull request: got $got" >&2; printf '%s\n' "$out" | tail -5 >&2; failed=1; fi
+fi
+edit docs/product/decisions.md 's/^last-verified: .*/last-verified: 2099-01-01/'
+g commit -qam decisions
+if mine; then
+  out=$(cd "$r" && GITHUB_BASE_REF=development bash scripts/check.sh 2>&1) && got=pass || got=fail
+  if [ "$got" = pass ]; then echo "ok   a rules change with decisions.md passes in a pull request"; else echo "FAIL a rules change with decisions.md passes in a pull request: got $got" >&2; printf '%s\n' "$out" | tail -5 >&2; failed=1; fi
+fi
+g reset -q --hard origin/development && g update-ref -d refs/remotes/origin/development
+
+# A pull request whose base cannot be found (a shallow clone, an unfetched ref): the rules stage cannot read the PR's
+# changes, so it fails instead of passing unread.
+if mine; then
+  out=$(cd "$r" && GITHUB_BASE_REF=no-such-base bash scripts/check.sh 2>&1) && got=pass || got=fail
+  case $out in *"decisions: docs/product/decisions.md: no merge base with origin/no-such-base"*) ;; *) got="$got without the merge-base message" ;; esac
+  if [ "$got" = fail ]; then echo "ok   a pull request without a merge base fails"; else echo "FAIL a pull request without a merge base fails: got $got" >&2; printf '%s\n' "$out" | tail -5 >&2; failed=1; fi
+fi
 
 # A removed name that survives only in an eval prompt: a committed fake SURFACE.txt line, removed in the working tree,
 # so nothing under plugin/ names it and only the evals/ scan can catch it.
@@ -224,6 +253,9 @@ run "a bare \$1 in a skill body" fail "plugin/skills/plan-status/SKILL.md: skill
 
 edit plugin/skills/spec/SKILL.md 's/^description: .*/description: Too short./'
 run "a skill description under 80 characters" fail "description is 10 characters, allowed 80-1024"
+
+edit plugin/skills/spec/SKILL.md '/^description: /s/Use when/Use it when/'
+run "a skill description without an early Use when" fail "frontmatter: plugin/skills/spec/SKILL.md: description has no \"Use when\" in its first 200 characters"
 
 # Each description stays within 80-1024; 100 more characters on every skill pass the 12000 total.
 for f in "$r"/plugin/skills/*/SKILL.md; do
@@ -402,7 +434,31 @@ edit site/agents.html 's/content="The developer-os subagents:/content="The nine 
 run "a wrong total in words before developer-os" fail "says 9 agents"
 
 edit site/agents.html 's/content="The developer-os subagents:/content="The twenty-eight developer-os subagents:/'
-run "the tail of a compound number word is no total" pass
+run "a wrong compound number word before developer-os" fail "says 28 agents"
+
+edit README.md 's/nine small Python 3 hook$/seven Python 3 hook/'
+run "a wrong number word before Python 3 hook scripts" fail "counts: README.md:20: says 7 hook scripts"
+
+edit site/index.html 's|<a href="skills/spec.html">spec</a>||'
+run "a skill without its landing-page chip" fail "chips: site/index.html: skill spec has no chip"
+
+edit site/index.html 's|<a href="agents.html#scout">scout</a>||'
+run "an agent without its landing-page chip" fail "chips: site/index.html: agent scout has no chip"
+
+printf '%s\n' 'Run `git worktree add <dir> HEAD`.' >> "$r/plugin/skills/spec/SKILL.md"
+run "a skill that adds a worktree without naming parallel.md" fail "parallel: plugin/skills/spec/SKILL.md: runs \`git worktree add\` without naming rules/parallel.md"
+
+printf '#!/bin/sh\nexit 0\n' > "$r/tests/zzz.test.sh"
+run "a script test not named in docs/development.md" fail "tests: docs/development.md: tests/zzz.test.sh is not named"
+
+rm "$r"/eval-history/*.skip
+run "a released version without eval-history" fail "eval-history: eval-history/"
+
+# 40 more characters on every skill keep the total under 12000 but over 90% of it: a warning, then the Site stage fails.
+for f in "$r"/plugin/skills/*/SKILL.md; do
+  perl -pi -e 's/^(description: .*)$/$1 . " pad" x 10/e' "$f"
+done
+run "skill descriptions over 90% of 12000 warn" fail "warning: skills: descriptions total"
 
 edit site/index.html 's|<li><span>Agents, output styles</span><span>[0-9]*, |<li><span>Agents, output styles</span><span>99, |'
 run "a wrong count in a landing-page fact row" fail "says 99 agents"
@@ -513,14 +569,18 @@ run "a bare skill name after run" fail "plugin/skills/spec/SKILL.md"
 edit .agnix.toml 's/^claude_code = .*/claude_code = "9.9.9"/'
 run "the agnix Claude Code version differs from CI's" fail "versions: .agnix.toml: claude_code 9.9.9 differs"
 
+edit plugin/skills/setup-check/check.py 's/^CLAUDE_MIN = (2, 1, 336)/CLAUDE_MIN = (2, 1, 335)/'
+run "setup-check's CLAUDE_MIN differs from CI's Claude Code" fail "versions: plugin/skills/setup-check/check.py: CLAUDE_MIN 2.1.335 differs"
+
 # An ignored doc (docs/superpowers/ is in .gitignore) has no site page; reset keeps ignored files, so remove it.
 mkdir -p "$r/docs/superpowers/plans"
 printf '# Local plan\n' > "$r/docs/superpowers/plans/x.md"
 run "a git-ignored doc under docs/superpowers/ has no site page" pass
 rm -r "$r/docs/superpowers"
 
-# The token is built at run time: a literal one here would fail the real check's own gitleaks scan.
-printf 'token = "gh%s_%s"\n' p "$(LC_ALL=C tr -dc A-Za-z0-9 < /dev/urandom 2>/dev/null | head -c 36)" > "$r/leak.txt"
+# The token is built at run time: a literal one here would fail the real check's own gitleaks scan. python3's
+# secrets, not `tr < /dev/urandom | head`, which never ends where SIGPIPE is ignored (an agent's shell).
+printf 'token = "gh%s_%s"\n' p "$(python3 -c 'import secrets, string; print("".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(36)))')" > "$r/leak.txt"
 run "a secret in an untracked file" fail "leaks found"
 
 # GITLEAKS names a binary that does not exist, as AGNIX does above: dropping gitleaks's directory from PATH would

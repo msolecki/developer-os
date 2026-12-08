@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-07
+last-verified: 2026-12-08
 ---
 
 # Hooks reference
@@ -18,7 +18,7 @@ non-blocking hook error and the session goes on as if they were absent. The core
 "developer-os: no working python3 3.8 or later on PATH, so the guard and every other developer-os hook are off. Tell
 the user and suggest the setup-check skill.", also when `python3` is older than 3.8 or fails to run. On a platform
 without `os.getuid` (native Windows) the hook state (the compaction counter, the notices markers, the capture-nudge
-marker) is off and the hooks still run. Why Python and not `sh`:
+marker, the guard's ask log and error trace, the patterns notes) is off and the hooks still run. Why Python and not `sh`:
 [decisions D2](../product/decisions.md#d2-no-runtime-small-hook-scripts-without-dependencies).
 Tests: `tests/session-start.test.sh`, `tests/state-card.test.sh`, `tests/state-card-compactions.test.sh`, `tests/parallel-rules.test.sh`, `tests/notices.test.sh`, `tests/brain-index.test.sh`, `tests/subagent-rules.test.sh`, `tests/guard.test.sh`, `tests/patterns.test.sh`, `tests/repeat-failure.test.sh`, `tests/capture-nudge.test.sh`, `tests/hook-helpers.test.sh`.
 
@@ -238,8 +238,10 @@ asks with its own reason, `exfil` (rule `webfetch-url`), when the decoded URL ma
 query is longer than 512 characters, it holds a base64 run of 64 or more characters (with upper case, lower case
 and a digit) or a hex run of 80 or more, or the pieces of its query that look like encoded data (runs of 16 or more
 base64 characters with upper case, lower case and a digit) add up to 96 characters, split over parameters or not, since
-the fetch sends the URL to its host. A run of short dash-joined words (four or more words of at most 15 characters, as
-in an article title) is a slug, not data, and counts for neither rule. This is a heuristic: it catches a pasted secret
+the fetch sends the URL to its host. A piece counts between its slashes: each segment of 16 or more characters that
+looks like encoded data adds to the 96, so the short words of a path (a `?next=/Account/Settings/…` redirect) add
+nothing, while standard base64, which holds `/`, still adds up. A run of short dash-joined words (four or more words of at most 15 characters, as
+in an article title) of at most 120 characters is a slug, not data, and counts for neither rule; a longer one counts. This is a heuristic: it catches a pasted secret
 or a bulk payload, not a patient leak in small pieces.
 
 **Input:** the hook JSON on stdin; `tool_input.command` for Bash, Monitor and PowerShell, `tool_name` and `tool_input.file_path` for Edit, Write and MultiEdit (`notebook_path` and `new_source` for NotebookEdit, `url` for WebFetch), `old_string`/`new_string` for Edit, `edits` for MultiEdit and `content` for Write (for a test file, also the first MiB of the file on disk); `agent_type`, present when a subagent makes the call; `agent_id`, present inside a subagent or in-process teammate (the delegate check); `cwd`, the session's working directory when the hook runs (Claude Code's hooks reference lists it among the fields every event receives; it follows a `cd` and is the worktree root after the session enters a worktree), used for the worktree boundary and the project rules. Without `cwd` those two checks are skipped. Claude Code's tools reference no longer lists a MultiEdit tool (checked on 2026-11-23 against 2.1.330); the matchers and checks keep it, at no cost, for older versions that still send it.
@@ -312,8 +314,8 @@ destructive and read-only-agent categories match only a command in command posit
 mention in an argument, such as `grep -rn "rm -rf" plugin`, `git commit -m "… git reset --hard"` or
 `grep -rn "git add" docs`, passes; `sh -c "git reset --hard"`, `su -c "…"`, `eval "…"` and `bash -lc '…'` still ask,
 because the word after a shell's `-c` is in command position. Text piped or here-stringed into a shell in command
-position (`echo "rm -rf x" | sh`, `printf … | bash -s`, `bash <<< "git reset --hard"`), including a shell in a group
-opened right after the pipe (`echo "rm -rf x" | (sh)`) and a shell reading a process substitution (`sh <(echo "rm -rf x")`,
+position (`echo "rm -rf x" | sh`, `printf … | bash -s`, `bash <<< "git reset --hard"`), including a shell anywhere in a
+group opened right after the pipe, up to its closing `)` (`echo "rm -rf x" | (sh)`, `echo "rm -rf x" | (cd /; sh)`), and a shell reading a process substitution (`sh <(echo "rm -rf x")`,
 `sh < <(…)`), is scanned word by word for every category: each word that is not an option counts as a command. A command run on another host or in a
 container (`ssh host rm -rf x`, `docker exec c rm -rf /`, `kubectl exec p -- rm -rf /`) is out of scope:
 it cannot destroy local uncommitted work.

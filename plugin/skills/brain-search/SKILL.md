@@ -30,7 +30,7 @@ Drop notes with `status: archived` unless the user asked for them (Bash calls ke
 V='/path/to/vault'; rg -l '^status: archived' -g '*.md' -g '!_archive/' "$V"
 ```
 
-Drop expired inbox notes the same way, unless the user asked for expired or unreviewed notes. A note with `status: inbox` is expired when today is after its `expires:` date, or more than 30 days after `created` when it has no such key; an `active` note never expires. The script `expired.py` in this skill's directory prints the expired ones (relative to this skill's base directory when `${CLAUDE_PLUGIN_ROOT}` reads as a literal `${...}`):
+Drop expired inbox notes the same way, unless the user asked for expired or unreviewed notes. A note with `status: inbox` is expired when today is after its `expires:` date, or more than 30 days after `created` when it has no such key or the key is not a real date (`never`, `2026-13-45`); an `active` note never expires. The script `expired.py` in this skill's directory prints the expired ones (relative to this skill's base directory when `${CLAUDE_PLUGIN_ROOT}` reads as a literal `${...}`):
 
 ```bash
 python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/brain-search/expired.py" '/path/to/vault'

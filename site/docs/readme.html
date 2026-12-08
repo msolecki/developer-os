@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="README.md@8be94a6aeeb7">
+<meta name="dos-source" content="README.md@b313ddb433aa">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -84,7 +84,8 @@ to add by hand.</li>
 <li>GitHub CLI (<code>gh</code>), logged in with <code>gh auth login</code>: for fix-pr, pr-cycle, pr-finish and the open-PR
 check in session-retro; pr-finish needs gh 2.50 or later (<code>gh pr checks --json</code>).</li>
 <li>git 2.38 or later: the conflict preview uses <code>git merge-tree --write-tree</code>.</li>
-<li>The <code>claude</code> command on <code>PATH</code>: parallel-lanes starts each lane with it.</li>
+<li>The <code>claude</code> command on <code>PATH</code>, 2.1.336 or later (the release CI tests the plugin on): parallel-lanes starts
+each lane with it.</li>
 <li>Obsidian 1.9.10 or later for the vault's Bases views. The vault itself is plain Markdown, and the
 engineering skills work without one.</li>
 </ul>

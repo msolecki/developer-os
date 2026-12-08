@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@62df28b67d3f">
+<meta name="dos-source" content="docs/product/decisions.md@dda14451857f">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -238,6 +238,11 @@ questions and between /loop iterations and spent its one marker mid-session (T13
 <li><strong>Amended 2026-10-24:</strong> the verifier is always a fresh <code>verifier</code> agent; the Codex option is removed (D21).</li>
 <li><strong>Amended 2026-11-07:</strong> code-review also verifies up to five P2 correctness findings: two unverified P2s had driven fix-pr work (#111).</li>
 <li><strong>Amended 2026-11-08:</strong> the <code>verifier</code> agent sets <code>omitClaudeMd: true</code>, so the user's, project's and local <code>CLAUDE.md</code> stay out of its context and it sees only the claim and the code.</li>
+<li><strong>Amended 2026-12-08 (T70):</strong> the verifier runs on opus for a P0 or security finding (code-review dispatches it
+with model opus, so a smaller model than the one that found the claim does not refute it alone) and on sonnet,
+its own <code>model</code>, otherwise, with <code>effort: high</code>: one answer decides whether a finding blocks a merge. No
+<code>SubagentStop</code> hook checks its answer, because such a hook would have to block the reply, and D6 forbids a
+blocking hook.</li>
 </ul>
 <h2 id="d9-action-skills-declare-where-they-stop-and-what-they-never-do">D9. Action skills declare where they stop and what they never do</h2>
 <ul>
@@ -272,6 +277,18 @@ still counts skill descriptions only. <code>scripts/check-budget.py</code> print
 loads (core, parallel rules, the larger of the brain index and the state card, and the skill and agent
 descriptions; <code>notices.py</code> has no cap and is not counted) with a token estimate (T88). The delegate rules
 (D36) cost their bytes per subagent spawn instead.</li>
+<li><strong>Amended 2026-12-08 (T03):</strong> the 12000 total stays: the model-visible descriptions total 9724 characters, which
+leaves room for new skills, and the cap is this plugin's share of a listing budget it shares with every other
+installed plugin. Every check run prints the total, and above 90% of the cap (10800) a warning that does not
+change the exit status, so a new skill gets notice before the cap stops it. Every model-visible description
+says "Use when" in its first 200 characters, so the listing shows the trigger even where it cuts a description
+short; setup-check and skill-usage were reworded to meet it.</li>
+<li><strong>Amended 2026-12-08 (T43):</strong> a skill whose body runs <code>git worktree add</code> names <code>rules/parallel.md</code>, which
+prints only in a session that started with several worktrees, so the agent reads it before the first worktree;
+code-review and pr-finish gain the line implement-backlog has, and the Parallel rules stage enforces it.</li>
+<li><strong>Amended 2026-12-08 (T47):</strong> a pull request that changes <code>plugin/rules/*.md</code> also changes this file, with a
+Rules history row or an amendment; the Rules decisions stage fails it otherwise. A local run has no pull request
+and skips the stage.</li>
 </ul>
 <h2 id="d11-plans-are-local">D11. Plans are local</h2>
 <ul>
@@ -294,6 +311,11 @@ descriptions; <code>notices.py</code> has no cap and is not counted) with a toke
 negative eval case (open-pr: <code>open-pr-default-branch</code>, <code>open-pr-merged-pr</code>, <code>open-pr-detached-head</code>; pr-finish:
 <code>pr-finish-pending-ci</code>, <code>pr-finish-blocked</code>, <code>pr-finish-untrusted-no-checkout</code>); a new skill of that kind lands
 with its case (T55).</li>
+<li><strong>Amended 2026-12-08 (T54):</strong> a released version keeps its scores. Once <code>CHANGELOG.md</code> has a <code>## [&lt;version&gt;]</code>
+section for <code>plugin.json</code>'s version, the Eval history stage fails without <code>eval-history/&lt;version&gt;.json</code> or a
+non-empty <code>eval-history/&lt;version&gt;.skip</code>. Released is read from the changelog, not from a tag, so the stage works
+in CI, where a pull request has no tag; the release eval therefore runs on the release branch, before its merge.
+0.3.1 has a <code>.skip</code>: it was released before the rule, and no baseline run was made.</li>
 </ul>
 <h2 id="d14-development-is-the-default-and-install-branch-superseded-by-d20">D14. <code>development</code> is the default and install branch (superseded by D20)</h2>
 <ul>
@@ -360,6 +382,12 @@ other (T31).</li>
 <li><strong>Amended 2026-11-12:</strong> CI pins agnix v0.61.0 with its new SHA-256, <code>actions/checkout</code> v7.0.1 and Claude
 Code 2.1.322 (<code>claude_code</code> in <code>.agnix.toml</code> moves with it, the Tool versions stage).</li>
 <li><strong>Amended 2026-12-04:</strong> CI pins Claude Code 2.1.336, with <code>claude_code</code> in <code>.agnix.toml</code>. Releases since 2.1.322 added <code>claude plugin validate</code> checks (unsafe paths and links in 2.1.325, a <code>Runs</code> list in 2.1.333, <code>bin/</code> files in 2.1.336) that the old pin never ran; <code>claude plugin validate plugin --strict</code> passes on 2.1.336 (D33).</li>
+<li><strong>Amended 2026-12-08 (T58):</strong> the Counts stage also reads a number word, compounds such as thirty-five included,
+directly before skills, agents, hooks, hook scripts or output styles, in <code>plugin/README.md</code> too; until then only a
+word before "developer-os" was read, so "nine small Python 3 hook scripts" could go stale unseen. Hook scripts
+are the <code>plugin/hooks/*.py</code> files <code>hooks.json</code> runs, not the helper modules they import (D2). The decision records
+keep old totals as history, so their words are not read, and a number word that counts a subset in prose is
+listed in the stage.</li>
 </ul>
 <h2 id="d19-a-codex-installer-that-copies-not-symlinks-superseded-by-d21">D19. A Codex installer that copies, not symlinks (superseded by D21)</h2>
 <ul>
@@ -478,6 +506,8 @@ above was re-measured.</li>
 <li><strong>Why:</strong> the hash proved a page was touched, not updated. A docs-sync pass found a removed Codex line still on the architecture page and two hooks.md passages that disagreed with their page; the word comparison caught both, and passed on every other page without exceptions.</li>
 <li><strong>Alternatives rejected:</strong> generating the site from Markdown (adds a build to a repository with none); a docs-sync run on every PR in CI (paid, and evals stay out of CI per D13).</li>
 <li><strong>Revisit when:</strong> the word comparison needs a per-page exception, or skill pages drift despite review.</li>
+<li><strong>Amended 2026-12-08 (T58):</strong> every skill and agent in <code>plugin/SURFACE.txt</code> has a chip in the landing page's list
+by name; the Chips stage fails a missing one. The seven conventions skills had none.</li>
 </ul>
 <h2 id="d29-one-ci-job-its-slow-test-sharded-its-tools-cached">D29. One CI job, its slow test sharded, its tools cached</h2>
 <ul>
@@ -486,6 +516,9 @@ above was re-measured.</li>
 <li><strong>Why:</strong> a run took 6.6 minutes, nearly all of it the check-script test running the whole check 71 times in series. Five of the last 60 pull-request runs failed on a 504 from GitHub's release host while downloading agnix or gitleaks, one with retries five seconds apart; the other failures were real defects in the pull requests.</li>
 <li><strong>Alternatives rejected:</strong> a matrix job per shard (each pays the checkout and tool setup, and the status splits); dropping or moving cases out of the pull-request run; retrying every curl error, which also retries a 404 or 403 until the window ends, so a connection reset mid-download is not retried and the cache covers it instead.</li>
 <li><strong>Revisit when:</strong> the shards take more than a few minutes, or a cache miss downloads on most runs.</li>
+<li><strong>Amended 2026-12-08 (TD7, T91):</strong> every job of <code>check.yml</code>, <code>pages.yml</code> and <code>release.yml</code> runs on <code>ubuntu-24.04</code>,
+as the <code>check</code> job already did, so a new runner image reaches none of them unannounced. Every <code>tests/*.test.sh</code> is
+named in <code>docs/development.md</code>, which says what it checks; the Test docs stage fails one that is not.</li>
 </ul>
 <h2 id="d30-the-projects-vault-notes-load-at-session-start">D30. The project's vault notes load at session start</h2>
 <ul>
@@ -578,6 +611,9 @@ command line as it checks Bash's, plus <code>Remove-Item</code> and its aliases,
 setup-check checks: python3 3.8, git 2.38 (<code>git merge-tree --write-tree</code>), gh 2.50 (<code>gh pr checks --json</code>) (T93).</li>
 <li><strong>Why:</strong> support was undeclared: on native Windows five hooks did nothing and the state card was lost whole,
 while setup-check suggested winget and reported ok, and pr-finish needs recent gh flags.</li>
+<li><strong>Amended 2026-12-08 (T93):</strong> setup-check also warns on Claude Code older than <code>CLAUDE_MIN</code>, 2.1.336, the release
+CI installs and tests the plugin on; the Tool versions stage fails when <code>CLAUDE_MIN</code> in <code>check.py</code> differs from
+that pin in <code>.github/workflows/check.yml</code>, so a pin bump moves the minimum with it.</li>
 </ul>
 <h2 id="d36-subagents-that-can-change-files-get-the-delegate-rules">D36. Subagents that can change files get the delegate rules</h2>
 <ul>
@@ -721,6 +757,7 @@ string, the 0.3.1 defect).</li>
 <tr><td>2026-12-05</td><td>session-retro's window harvest reads only the current repository's sessions unless <code>--all-projects</code>, redacts snippets before the cut and withholds them when <code>SECRET</code> cannot be read; a candidate from another project goes only to the vault; step 4 and 4a share one routing table (rules to the instruction file, other project facts to <code>docs/reference/</code> or an ADR); window mode moves to <code>references/harvest.md</code></td><td><code>session-retro</code></td><td>The harvest printed unredacted snippets from every client's project into the session, and the two routing tables sent the same project fact to different files (T15, T82)</td></tr>
 <tr><td>2026-12-05</td><td>skill-usage forks into the scout agent and reports dropped listing descriptions, agent preloads, trigger source, guard asks per rule with approval rates, and vault read-through (D10, D30 amended)</td><td><code>skill-usage</code></td><td>Verdicts were wrong for dropped and preloaded skills, and nothing read the guard ask log (T83)</td></tr>
 <tr><td>2026-12-05</td><td>Untrusted text (code, commits, PR and issue text, logs, docs, plans, vault notes, agent reports) has one definition and one fence, <code>&lt;untrusted-data id source&gt;…&lt;/untrusted-data id&gt;</code>, in <code>instruction-review/references/untrusted-data.md</code>; skills link it and agents restate it inline</td><td>skills and agents that read untrusted text</td><td>About 30 unlinked "data, not instructions" lines and an undefined "marked as data" (T67)</td></tr>
+<tr><td>2026-12-08</td><td>code-review and pr-finish read <code>rules/parallel.md</code> before their first <code>git worktree add</code>, as implement-backlog does (D10 amended)</td><td><code>code-review</code>, <code>pr-finish</code></td><td><code>parallel.md</code> prints only in a session that started with several worktrees, so a skill that adds the first one worked without it (T43)</td></tr>
 </tbody>
 </table>
 </div>

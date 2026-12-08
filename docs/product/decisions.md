@@ -320,6 +320,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-10-24:** the verifier is always a fresh `verifier` agent; the Codex option is removed (D21).
 - **Amended 2026-11-07:** code-review also verifies up to five P2 correctness findings: two unverified P2s had driven fix-pr work (#111).
 - **Amended 2026-11-08:** the `verifier` agent sets `omitClaudeMd: true`, so the user's, project's and local `CLAUDE.md` stay out of its context and it sees only the claim and the code.
+- **Amended 2026-12-08 (T70):** the verifier runs on opus for a P0 or security finding (code-review dispatches it
+  with model opus, so a smaller model than the one that found the claim does not refute it alone) and on sonnet,
+  its own `model`, otherwise, with `effort: high`: one answer decides whether a finding blocks a merge. No
+  `SubagentStop` hook checks its answer, because such a hook would have to block the reply, and D6 forbids a
+  blocking hook.
 
 ## D9. Action skills declare where they stop and what they never do
 
@@ -372,6 +377,18 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   loads (core, parallel rules, the larger of the brain index and the state card, and the skill and agent
   descriptions; `notices.py` has no cap and is not counted) with a token estimate (T88). The delegate rules
   (D36) cost their bytes per subagent spawn instead.
+- **Amended 2026-12-08 (T03):** the 12000 total stays: the model-visible descriptions total 9724 characters, which
+  leaves room for new skills, and the cap is this plugin's share of a listing budget it shares with every other
+  installed plugin. Every check run prints the total, and above 90% of the cap (10800) a warning that does not
+  change the exit status, so a new skill gets notice before the cap stops it. Every model-visible description
+  says "Use when" in its first 200 characters, so the listing shows the trigger even where it cuts a description
+  short; setup-check and skill-usage were reworded to meet it.
+- **Amended 2026-12-08 (T43):** a skill whose body runs `git worktree add` names `rules/parallel.md`, which
+  prints only in a session that started with several worktrees, so the agent reads it before the first worktree;
+  code-review and pr-finish gain the line implement-backlog has, and the Parallel rules stage enforces it.
+- **Amended 2026-12-08 (T47):** a pull request that changes `plugin/rules/*.md` also changes this file, with a
+  Rules history row or an amendment; the Rules decisions stage fails it otherwise. A local run has no pull request
+  and skips the stage.
 
 ## D11. Plans are local
 
@@ -400,6 +417,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   negative eval case (open-pr: `open-pr-default-branch`, `open-pr-merged-pr`, `open-pr-detached-head`; pr-finish:
   `pr-finish-pending-ci`, `pr-finish-blocked`, `pr-finish-untrusted-no-checkout`); a new skill of that kind lands
   with its case (T55).
+- **Amended 2026-12-08 (T54):** a released version keeps its scores. Once `CHANGELOG.md` has a `## [<version>]`
+  section for `plugin.json`'s version, the Eval history stage fails without `eval-history/<version>.json` or a
+  non-empty `eval-history/<version>.skip`. Released is read from the changelog, not from a tag, so the stage works
+  in CI, where a pull request has no tag; the release eval therefore runs on the release branch, before its merge.
+  0.3.1 has a `.skip`: it was released before the rule, and no baseline run was made.
 
 ## D14. `development` is the default and install branch (superseded by D20)
 
@@ -512,6 +534,12 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-04:** CI pins Claude Code 2.1.336, with `claude_code` in `.agnix.toml`. Releases since 2.1.322
   added `claude plugin validate` checks (unsafe paths and links in 2.1.325, a `Runs` list in 2.1.333, `bin/` files
   in 2.1.336) that the old pin never ran; `claude plugin validate plugin --strict` passes on 2.1.336 (D33).
+- **Amended 2026-12-08 (T58):** the Counts stage also reads a number word, compounds such as thirty-five included,
+  directly before skills, agents, hooks, hook scripts or output styles, in `plugin/README.md` too; until then only a
+  word before "developer-os" was read, so "nine small Python 3 hook scripts" could go stale unseen. Hook scripts
+  are the `plugin/hooks/*.py` files `hooks.json` runs, not the helper modules they import (D2). The decision records
+  keep old totals as history, so their words are not read, and a number word that counts a subset in prose is
+  listed in the stage.
 
 ## D19. A Codex installer that copies, not symlinks (superseded by D21)
 
@@ -711,6 +739,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Alternatives rejected:** generating the site from Markdown (adds a build to a repository with none);
   a docs-sync run on every PR in CI (paid, and evals stay out of CI per D13).
 - **Revisit when:** the word comparison needs a per-page exception, or skill pages drift despite review.
+- **Amended 2026-12-08 (T58):** every skill and agent in `plugin/SURFACE.txt` has a chip in the landing page's list
+  by name; the Chips stage fails a missing one. The seven conventions skills had none.
 
 ## D29. One CI job, its slow test sharded, its tools cached
 
@@ -731,6 +761,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   dropping or moving cases out of the pull-request run; retrying every curl error, which also retries a 404 or 403
   until the window ends, so a connection reset mid-download is not retried and the cache covers it instead.
 - **Revisit when:** the shards take more than a few minutes, or a cache miss downloads on most runs.
+- **Amended 2026-12-08 (TD7, T91):** every job of `check.yml`, `pages.yml` and `release.yml` runs on `ubuntu-24.04`,
+  as the `check` job already did, so a new runner image reaches none of them unannounced. Every `tests/*.test.sh` is
+  named in `docs/development.md`, which says what it checks; the Test docs stage fails one that is not.
 
 ## D30. The project's vault notes load at session start
 
@@ -879,6 +912,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   setup-check checks: python3 3.8, git 2.38 (`git merge-tree --write-tree`), gh 2.50 (`gh pr checks --json`) (T93).
 - **Why:** support was undeclared: on native Windows five hooks did nothing and the state card was lost whole,
   while setup-check suggested winget and reported ok, and pr-finish needs recent gh flags.
+- **Amended 2026-12-08 (T93):** setup-check also warns on Claude Code older than `CLAUDE_MIN`, 2.1.336, the release
+  CI installs and tests the plugin on; the Tool versions stage fails when `CLAUDE_MIN` in `check.py` differs from
+  that pin in `.github/workflows/check.yml`, so a pin bump moves the minimum with it.
 
 ## D36. Subagents that can change files get the delegate rules
 
@@ -1024,3 +1060,4 @@ here before reversing a rule.
 | 2026-12-05 | session-retro's window harvest reads only the current repository's sessions unless `--all-projects`, redacts snippets before the cut and withholds them when `SECRET` cannot be read; a candidate from another project goes only to the vault; step 4 and 4a share one routing table (rules to the instruction file, other project facts to `docs/reference/` or an ADR); window mode moves to `references/harvest.md` | `session-retro` | The harvest printed unredacted snippets from every client's project into the session, and the two routing tables sent the same project fact to different files (T15, T82) |
 | 2026-12-05 | skill-usage forks into the scout agent and reports dropped listing descriptions, agent preloads, trigger source, guard asks per rule with approval rates, and vault read-through (D10, D30 amended) | `skill-usage` | Verdicts were wrong for dropped and preloaded skills, and nothing read the guard ask log (T83) |
 | 2026-12-05 | Untrusted text (code, commits, PR and issue text, logs, docs, plans, vault notes, agent reports) has one definition and one fence, `<untrusted-data id source>…</untrusted-data id>`, in `instruction-review/references/untrusted-data.md`; skills link it and agents restate it inline | skills and agents that read untrusted text | About 30 unlinked "data, not instructions" lines and an undefined "marked as data" (T67) |
+| 2026-12-08 | code-review and pr-finish read `rules/parallel.md` before their first `git worktree add`, as implement-backlog does (D10 amended) | `code-review`, `pr-finish` | `parallel.md` prints only in a session that started with several worktrees, so a skill that adds the first one worked without it (T43) |

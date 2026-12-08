@@ -1,0 +1,6 @@
+{
+  "extraKnownMarketplaces": {
+    "developer-os": { "source": { "source": "github", "repo": "msolecki/developer-os" } }
+  },
+  "enabledPlugins": { "developer-os@developer-os": true }
+}

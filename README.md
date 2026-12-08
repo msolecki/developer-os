@@ -50,7 +50,8 @@ where `<version>` is a release heading in the changelog.
 - GitHub CLI (`gh`), logged in with `gh auth login`: for fix-pr, pr-cycle, pr-finish and the open-PR
   check in session-retro; pr-finish needs gh 2.50 or later (`gh pr checks --json`).
 - git 2.38 or later: the conflict preview uses `git merge-tree --write-tree`.
-- The `claude` command on `PATH`: parallel-lanes starts each lane with it.
+- The `claude` command on `PATH`, 2.1.336 or later (the release CI tests the plugin on): parallel-lanes starts
+  each lane with it.
 - Obsidian 1.9.10 or later for the vault's Bases views. The vault itself is plain Markdown, and the
   engineering skills work without one.
 

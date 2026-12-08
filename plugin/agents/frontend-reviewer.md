@@ -1,6 +1,6 @@
 ---
 name: frontend-reviewer
-description: Review UI code for user-facing defects - missing loading, empty and error states, accessibility (labels, focus, keyboard, contrast), hydration and layout breaks - rated P0–P3, without editing anything. Use for the ui and a11y passes of an audit.
+description: Dispatched by code-review or audit-to-backlog (its ui and a11y passes) to review UI code for user-facing defects - missing loading, empty and error states, accessibility (labels, focus, keyboard, contrast), hydration and layout breaks - rated P0–P3, without editing anything. Use it directly for the same review.
 tools: Read, Grep, Glob, Skill
 model: sonnet
 maxTurns: 100

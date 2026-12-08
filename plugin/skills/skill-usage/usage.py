@@ -233,8 +233,11 @@ def ask_dirs(configs):
     for c in configs:
         dirs += sorted(glob.glob(os.path.join(c, "plugins", "data", "developer-os*", "guard")))
     data = os.environ.get("CLAUDE_PLUGIN_DATA")
-    dirs.append(os.path.join(data, "guard") if data else
-                "%s/developer-os-%d/guard" % (os.environ.get("TMPDIR") or "/tmp", os.getuid()))
+    getuid = getattr(os, "getuid", None)  # none on native Windows, where the guard keeps no per-user /tmp log
+    if data:
+        dirs.append(os.path.join(data, "guard"))
+    elif getuid:
+        dirs.append("%s/developer-os-%d/guard" % (os.environ.get("TMPDIR") or "/tmp", getuid()))
     seen, out = set(), []
     for d in dirs:
         r = os.path.realpath(d)

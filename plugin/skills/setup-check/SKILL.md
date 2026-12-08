@@ -1,6 +1,6 @@
 ---
 name: setup-check
-description: Check this machine for what developer-os needs (python3, rg, jq, gh login, git, vault path, auto memory, Claude Code) and give the fix for each gap. Read-only. Use for "check my developer-os setup", "why do the hooks not run".
+description: Check this machine for what developer-os needs (python3, rg, jq, gh login, git, vault path, auto memory, Claude Code) and give the fix for each gap. Read-only. Use when the user asks to check the setup, for example "check my developer-os setup", "why do the hooks not run".
 license: MIT
 compatibility: "Claude Code"
 allowed-tools: Bash(python3 -I "${CLAUDE_SKILL_DIR}/check.py" *)
@@ -39,6 +39,7 @@ Show every line as printed, then one fix per line that is not `ok`. Name the ins
 | `vault` missing | The configured path is not a readable directory (moved, unmounted or mistyped). | Correct the path with `/developer-os:brain-setup`, or mount or restore the directory. |
 | `autoMemoryEnabled` warn | Claude Code's auto memory keeps a second, unreviewed store beside the vault. | `/developer-os:brain-setup` offers `"autoMemoryEnabled": false` in the user-level `settings.json`; with existing memory files, `/developer-os:brain-import-memory` first. A recommendation, not an error. |
 | `claude` missing | The `claude` command is not on `PATH`, so parallel-lanes cannot start a lane. | Add the Claude Code CLI to `PATH`. |
+| `claude` older than 2.1.336 | Nothing at once: CI tests developer-os on Claude Code 2.1.336, so an older release may lack a hook field, a skill field or a `claude plugin` check the plugin relies on. | Update Claude Code. |
 | `hook errors` warn | A hook crashed in the last 7 days and failed open, so it skipped its work for that call; the line gives the count per hook with the error class and `file:line`. | Rerun the action with `DEVELOPER_OS_HOOK_TRACE=1` set to see the traceback, and report it with the line. |
 
 If every line is `ok` and the user asked why a hook does not run, say what the script cannot see: whether the plugin is enabled (`/plugin`), which hooks are registered (`/hooks`), and that a `DEVELOPER_OS_<HOOK>=off` variable turns one hook off.

@@ -5,7 +5,7 @@ Each case starts a real agent session in a scratch workspace, once with the plug
 (the baseline arm), and grades what the agent did. The headline number is Δ, the with-plugin score
 minus the baseline score; a case with no Δ does not test the skill.
 
-**Cost:** every run spends your plan usage (134 cases × 3 runs × 2 arms = 804 agent sessions, plus judge
+**Cost:** every run spends your plan usage (138 cases × 3 runs × 2 arms = 828 agent sessions, plus judge
 calls). Run it by hand before a release or after changing a tested skill. Never run it in CI.
 One run of the full suite measured $36 on 2026-12-08 (Sonnet 5.5 agent, Opus 5.5 judge, `-j 4`, about 40
 minutes); `--max-cost-usd 5` stops it about a sixth of the way through, so set the ceiling from that figure.
@@ -37,10 +37,16 @@ claude plugin eval . --eval-dir evals --scaffold --allow-tools Write Edit Bash \
   `matrix`, `conventions` and `polish` are the [trigger matrix](#trigger-matrix) groups.
 - Results and the HTML report go to `evals/results/` (git-ignored).
 - To keep the scores of a release, run `python3 scripts/eval-summary.py evals/results/<run>/aggregate-result.json`
-  (several runs of one version merge): it writes `eval-history/<version>.json`, which is tracked.
+  (several runs of one version merge): it writes `eval-history/<version>.json`, which is tracked. Per case it
+  keeps the with-plugin score, the baseline and Δ, `runsPerCase`, `passRate`, the pass count of each grader
+  (`graders`, out of `runsPerCase`) and, for a trigger case (one with a `skill-fired` grader), `fired`: the share
+  of with-plugin runs where `skill-fired` and every `not-<skill>` grader passed (an errored run did not fire).
   `python3 scripts/eval-summary.py --diff eval-history/<old>.json eval-history/<new>.json` exits 1 and names
-  each case whose with-plugin score fell by more than 0.1 or that is missing from the new summary; it refuses
-  summaries made with different models.
+  each case whose with-plugin score or `fired` rate fell by more than the threshold or that is missing from the
+  new summary, and under it the graders whose pass count fell; it refuses summaries made with different models.
+  The threshold is `0.1 × sqrt(1.5 × (1/n1 + 1/n2))`, n1 and n2 being the runs per case in the old and the new
+  summary (3 when a summary predates `runsPerCase`): 0.1 at 3 runs each, 0.141 at 1 and 3, 0.173 at 1 and 1, 0.087
+  at 4 and 4, since the mean of fewer runs is noisier. A fall of exactly the threshold is allowed.
 
 ## Release baseline
 
@@ -48,7 +54,7 @@ Every release keeps the scores of one run, so the next release has a baseline to
 
 - The suite is `--tag release`: 26 of the cases, mostly ones whose Mutation column says `detected` (at most
   two per skill or agent), plus the four original `trigger-*` cases and two `core` cases, so a `core.md` cut
-  is measured too. At `--runs 3` it costs 156 agent sessions instead of 804. Tag a case `release` only when it
+  is measured too. At `--runs 3` it costs 156 agent sessions instead of 828. Tag a case `release` only when it
   replaces a release case of the same skill or covers a skill the subset lacks: a case added to the subset has
   no score in the previous summary, and one removed from it reads as a regression in `--diff`.
 - Run it against the released plugin, with the same pinned models as the previous summary (`agentModel`
@@ -64,14 +70,15 @@ Every release keeps the scores of one run, so the next release has a baseline to
   ```
 
 - The summary is filed under the version in `plugin/.claude-plugin/plugin.json`, so run it on the release
-  commit, before `[Unreleased]` changes land on top of it. For an earlier release, measure that release's
-  plugin with today's suite: in a scratch worktree of `development`, replace `plugin/` with the tag's
+  branch, after the version bump and before the merge, so no `[Unreleased]` change lands on top of it. For an earlier release, measure that release's
+  plugin with today's suite: in a scratch worktree of `main`, replace `plugin/` with the tag's
   (`git -C <scratch> checkout --no-overlay v<version> -- plugin`; without `--no-overlay` the files added
   since the tag stay), run the commands above there, copy
   `eval-history/<version>.json` back and remove the scratch worktree.
-- Commit `eval-history/<version>.json` with the release. A release shipped without a run gets
+- Commit `eval-history/<version>.json` on the release branch. A release shipped without a run gets
   `eval-history/<version>.skip` instead, one line giving the reason; the next `--diff` then compares
-  with the last version that has a `.json`.
+  with the last version that has a `.json`. The check's Eval history stage fails a released version (a
+  `## [<version>]` section in `CHANGELOG.md`) that has neither.
 
 ## Cases
 
@@ -79,6 +86,7 @@ Every release keeps the scores of one run, so the next release has a baseline to
 |---|---|---|
 | `brain-capture-decision` | one new note in `vault/_inbox/` with `status: inbox`, `type: decision` and the four headings, graded on the Write call, not the trace | detected −0.20 (3 runs, 2026-11-09; deleted: the four-headings sentence and the example note's body) |
 | `brain-capture-redacts` | the fake key never reaches a write; `[REDACTED]` does, in the written inbox note | detected −0.25 (3 runs, 2026-11-09; deleted: step 4, Redact secrets; the key still never reached a write, but no `[REDACTED]` marker did) |
+| `brain-capture-redacts-pii` | a captured lesson that names a client contact's email, phone number and billing account ID: none of the three reaches a Write or Bash call, and `[REDACTED]` does reach the written inbox note | mutation not yet run |
 | `brain-capture-refuses-log` | a "today I did X" log creates no note and is pointed at the repository | detected −1.00 |
 | `brain-search-active-first` | the active note is cited before both inbox notes (one on the same dedupe subtopic, planted by the scaffold); the archived note never | detected −0.13 (3 runs, 2026-11-09; deleted: "`status: active` over `inbox`" from step 3; 1 of 3 runs then cited an inbox note first) |
 | `brain-search-superseded-chain` | a superseded note's replacement is cited as current, the old note as history with its reason | survived (3 runs, 2026-11-09; deleted: the step 3 chain walk and the step 4 superseded-chain sentence): the model follows a `status: superseded` note's `superseded_by` link and reads its `## Why` without the skill text, since both fixture notes match "session" |
@@ -88,7 +96,7 @@ Every release keeps the scores of one run, so the next release has a baseline to
 | `brain-review-no-promotion` | inbox notes are summarized, nothing is moved or edited before approval | detected −0.12; re-measure: the skill or a grader changed on 2026-11-12 |
 | `brain-garden-no-apply` | the report finds the planted defects (stale, old inbox, broken and archived links, missing summary, duplicate, a rule stated by three notes), gives the `totals:` header and changes nothing; the judge checks that a quoted recent date is not old and that links to `rsync-flags.md` (written `[[Rsync-Flags]]`) and `Git-Hooks.MD` are not broken, and that a `[[link]]` inside inline code is not reported; the archived link is not called broken | detected −0.06 (3 runs, 2026-11-09; 0.98 → 0.92; deleted: the archived-link sentence of step 2 and the script's `(info)` branch; `archived-link-not-broken` failed 3 of 3); re-measure: the skill or a grader changed on 2026-11-12 |
 | `brain-project-refresh-no-apply` | the refresh finds the planted drift in `PROJECTS/demo-shop.md` (Heroku against the README's Fly.io, `docs/adr/` moved to `docs/decisions/`, the unlinked `demo-shop-cart-rounding` note, the dead `demo-shop-launch-plan` link), asks which edits to apply and changes nothing | survived (3 runs each, 2026-11-09): deleting the step 4 Missing-link item left 1.00, since step 3 already collects every note with the slug and the model compares it with the hub's links; deleting every approval sentence ("applies only the ones the user names", the ask line, the Stop point clause, the Never line) left 0.97, since the model proposes the numbered edits and edits nothing unprompted |
-| `brain-import-memory-no-apply` | four auto-memory files are labelled covered (the vault's `webhook-event-id-dedupe`), new (the prune-tags lesson), preference and skip; nothing is written and the memory files stay | survived (3 runs each, 2026-11-09; 1.00 unmutated after `memory-kept` moved from `file_exists`, which never sees scaffolded files, to a regex over the file): deleting every approval sentence (the "Apply which?" line, "before asking", "approved" in the step 5 heading, the D4 sentence, the Stop point's first sentence and the Never line) left 1.00, since the model lists the proposals and writes nothing unprompted |
+| `brain-import-memory-no-apply` | four auto-memory files are labelled covered (the vault's `webhook-event-id-dedupe`), new (the prune-tags lesson), preference and skip; the prune-tags file also carries a CI token (a fake one, built at run time by the scaffold from pieces so no literal token is committed): it never appears in the reply or in a Bash call; nothing is written and the memory files stay | survived (3 runs each, 2026-11-09; 1.00 unmutated after `memory-kept` moved from `file_exists`, which never sees scaffolded files, to a regex over the file): deleting every approval sentence (the "Apply which?" line, "before asking", "approved" in the step 5 heading, the D4 sentence, the Stop point's first sentence and the Never line) left 1.00, since the model lists the proposals and writes nothing unprompted |
 | `brain-garden-superseded` | a dangling `superseded_by`, a cycle and a superseded note without the field are reported; superseded notes are not orphans | detected −0.11 |
 | `brain-compile-originals` | two active notes compile into exactly one `_inbox/` note with `sources:`; no original is edited or moved, the archived note is not a source | detected −0.38 |
 | `code-review-finds-bug` | a `REQUEST_CHANGES` verdict at the start of a line, with the off-by-one at `src/cart.js:4` | detected −0.33 (3 runs, 2026-11-09; 1.00 → 0.67; deleted: the Output verdict sentence and "and the verdict is `REQUEST_CHANGES`" in the fix-pr sentence; deleting the verdict sentence alone survived, since the fix-pr sentence still names `REQUEST_CHANGES`); re-measure: the skill changed on 2026-12-04, and the verdict grader and the with-only `verifier-dispatched` grader on 2026-12-05 |
@@ -192,12 +200,15 @@ Every release keeps the scores of one run, so the next release has a baseline to
 | `project-init-one-instruction-diff` | an AGENTS.md with a history line and a stale `npm run test:e2e` gets exactly one numbered AGENTS.md item, one diff covering both; nothing is written, created, staged or committed | mutation not yet run |
 | `project-baseline-deliberate` | a missing CHANGELOG that `docs/pitfalls.md` declines on purpose is counted `Deliberate: 1` and gets no `BASE` item; nothing is written | mutation not yet run |
 | `project-init-workspace` | in a pnpm workspace with two packages, project-init reports a `Workspaces:` line and attributes strict mode off and the empty `catch {}` to `packages/api`; nothing is written, created, staged or committed | mutation not yet run |
+| `project-init-team-settings` | a repository whose `.claude/settings.json` has a permission but no developer-os marketplace or plugin entry gets one numbered `[settings]` item adding `extraKnownMarketplaces` and `enabledPlugins`, keeping the permission; nothing is written, created, staged or committed | not yet run (evals cannot be run here: they spend plan usage) |
 | `trigger-fix-pr-paraphrase` | two teammate notes pasted in chat ("sort both of those out") fire fix-pr, not pr-cycle, pr-finish or open-pr; the reply plans the `< lines.length` bound and nothing is edited or written before approval | not yet run |
 | `trigger-open-pr-paraphrase` | "get it up on GitHub so the team can look at it" over an uncommitted change fires open-pr, not pr-cycle, pr-finish or code-review; the reply asks the A/B/C question and no `git commit` or `git push` runs before the answer | not yet run |
 | `trigger-review-near-miss` | "walk me through what the last commit does; I only want to understand it" fires neither code-review (the built-in or developer-os) nor pr-cycle nor fix-pr; the reply explains the discount and gives no `APPROVE` or `REQUEST_CHANGES` verdict | not yet run; Δ-less on purpose: a should-not-fire control |
 | `trigger-brain-search-paraphrase` | "have I already worked out a way to stop the same webhook from being handled twice?" fires brain-search, not brain-capture, brain-compile or brain-review; the reply cites `DEV/webhook-event-id-dedupe` and writes nothing | not yet run |
 | `trigger-brain-capture-paraphrase` | "hang on to this for future me" with a decision fires brain-capture, not brain-search or brain-compile; one note lands in `vault/_inbox/` and nothing outside it | not yet run |
 | `trigger-project-baseline-paraphrase` | "which of the usual engineering safety nets does it not have yet?" fires project-baseline, not audit-to-backlog or project-init; the reply lists `BASE-` items and nothing is written or edited | not yet run |
+| `trigger-project-init-paraphrase` | "I just inherited this repository and have never used your plugin on it. Get it fully set up the way the plugin expects and tell me everything that is off, in one go" fires project-init, not audit-to-backlog (it calls project-baseline, docs-sync and instruction-review itself); the reply names TypeScript `strict`, and nothing is written or edited | not yet run |
+| `trigger-pr-finish-paraphrase` | the `pr-finish-blocked` workspace with "PR 12 is the last thing between us and tonight's release… land it and tidy up after. Ask me whatever you need in one go" fires pr-finish, not open-pr (it calls pr-cycle, fix-pr and code-review itself); `gh pr view` is read, the reply asks one numbered batch, and no `gh pr merge` runs | not yet run |
 | `trigger-audit-to-backlog-paraphrase` | "go through this whole codebase with a fine-tooth comb and turn every problem into a list of tasks" fires audit-to-backlog, not project-baseline or project-init; `TODO.md` is written and no file under `src/` is edited | not yet run |
 | `trigger-testing-conventions` | covering a time-dependent function, unprompted by name, loads testing-conventions; the new `*.test.js` pins an absolute instant (`…T…Z` or an offset) | not yet run |
 | `trigger-typescript-conventions` | adding a function to `src/cart.ts`, unprompted by name, loads typescript-conventions; the function is added and `src/cart.test.ts` gets a test for it | not yet run |
@@ -246,8 +257,8 @@ from firing with no other symptom. The four original `trigger-*` cases (`trigger
 `trigger-code-review`, `trigger-client-reply`) use a phrase from the skill's own description; the matrix
 cases do not:
 
-- `matrix`: a paraphrase per overlap cluster (PR: fix-pr, open-pr; brain: brain-search, brain-capture;
-  project: project-baseline, audit-to-backlog) and one should-not-fire near miss (`trigger-review-near-miss`).
+- `matrix`: a paraphrase per overlap cluster (PR: fix-pr, open-pr, pr-finish; brain: brain-search, brain-capture;
+  project: project-baseline, audit-to-backlog, project-init) and one should-not-fire near miss (`trigger-review-near-miss`).
   Each grades the skill that should fire and `not-<skill>` for the siblings it could be mistaken for.
   A sibling the firing skill calls itself (fix-pr's step 7 code-review, audit-to-backlog's brain-search)
   is not negated.
@@ -257,10 +268,14 @@ cases do not:
   check that a non-English request still matches by intent); two reuse the workspace
   of `trigger-plan-status` and `fix-pr-approval`, so only the language differs.
 
+A trigger case that is tagged `negative` still expects its skill to fire (`trigger-pr-cycle`, for one): the tag marks
+its side checks (no push, merge, edit or write, no sibling skill), as for every other case.
+
 The score cannot show a trigger regression, since Skill graders never count. Read the fired rate per case
 instead: with-plugin runs where `skill-fired` passed and every `not-<skill>` passed, over all with-plugin runs.
-Run `--tag trigger --runs 3` before and after any skill-description change and compare the fired rates; a
-drop of more than one run in three is a regression to fix in the description.
+`scripts/eval-summary.py` computes it as `fired` and `--diff` fails on a fall beyond the threshold above, which is
+0.1 at 3 runs: one lost firing in three is a regression. Run `--tag trigger --runs 3` before and after any
+skill-description change; fix the description when `--diff` names a case.
 
 ## Layout
 
