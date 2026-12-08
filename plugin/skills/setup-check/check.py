@@ -30,6 +30,7 @@ import time
 PYTHON_MIN = (3, 8)
 GIT_MIN = (2, 38)
 GH_MIN = (2, 50)  # the first gh with `gh pr checks --json` (cli/cli#9079)
+CLAUDE_MIN = (2, 1, 336)  # the Claude Code release CI installs (.github/workflows/check.yml; the Tool versions stage)
 
 
 def head(path, size):
@@ -170,7 +171,7 @@ def main():
     out.append(("git",) + tool("git", GIT_MIN, "; a conflict preview needs `git merge-tree --write-tree`"))
     out.append(("vault",) + vault(config))
     out.append(("autoMemoryEnabled",) + auto_memory(config))
-    out.append(("claude",) + tool("claude"))
+    out.append(("claude",) + tool("claude", CLAUDE_MIN, "; CI tests developer-os on that release"))
     args = sys.argv[1:]
     data = args[args.index("--data") + 1] if "--data" in args[:-1] else ""
     literal = data.startswith("${")  # the skill's ${CLAUDE_PLUGIN_DATA} was not substituted: it names no directory

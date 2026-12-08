@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@3e3c10f05a66">
+<meta name="dos-source" content="docs/product/decisions.md@676aba39ab5a">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -280,9 +280,9 @@ descriptions; <code>notices.py</code> has no cap and is not counted) with a toke
 <li><strong>Amended 2026-12-08 (T03):</strong> the 12000 total stays: the model-visible descriptions total 9724 characters, which
 leaves room for new skills, and the cap is this plugin's share of a listing budget it shares with every other
 installed plugin. Every check run prints the total, and above 90% of the cap (10800) a warning that does not
-change the exit status, so a new skill gets notice before the cap stops it. A rule that every model-visible
-description says "Use when" in its first 200 characters is decided but not yet enforced: the descriptions of
-setup-check and skill-usage do not meet it.</li>
+change the exit status, so a new skill gets notice before the cap stops it. Every model-visible description
+says "Use when" in its first 200 characters, so the listing shows the trigger even where it cuts a description
+short; setup-check and skill-usage were reworded to meet it.</li>
 <li><strong>Amended 2026-12-08 (T43):</strong> a skill whose body runs <code>git worktree add</code> names <code>rules/parallel.md</code>, which
 prints only in a session that started with several worktrees, so the agent reads it before the first worktree;
 code-review and pr-finish gain the line implement-backlog has, and the Parallel rules stage enforces it.</li>
@@ -610,6 +610,9 @@ command line as it checks Bash's, plus <code>Remove-Item</code> and its aliases,
 setup-check checks: python3 3.8, git 2.38 (<code>git merge-tree --write-tree</code>), gh 2.50 (<code>gh pr checks --json</code>) (T93).</li>
 <li><strong>Why:</strong> support was undeclared: on native Windows five hooks did nothing and the state card was lost whole,
 while setup-check suggested winget and reported ok, and pr-finish needs recent gh flags.</li>
+<li><strong>Amended 2026-12-08 (T93):</strong> setup-check also warns on Claude Code older than <code>CLAUDE_MIN</code>, 2.1.336, the release
+CI installs and tests the plugin on; the Tool versions stage fails when <code>CLAUDE_MIN</code> in <code>check.py</code> differs from
+that pin in <code>.github/workflows/check.yml</code>, so a pin bump moves the minimum with it.</li>
 </ul>
 <h2 id="d36-subagents-that-can-change-files-get-the-delegate-rules">D36. Subagents that can change files get the delegate rules</h2>
 <ul>

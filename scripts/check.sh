@@ -26,7 +26,8 @@ done
 # own Python script (no git, gh, rm, tee or other command; no launch, resume, stop, integrate, clean or --apply).
 # Skill descriptions are 80-1024 characters, and the model-visible ones together at most 12000: they load into every
 # session's skill listing. A skill with disable-model-invocation: true is not in the listing, so it does not count.
-# The total prints on every run, with a warning (exit status unchanged) above 90% of 12000.
+# The total prints on every run, with a warning (exit status unchanged) above 90% of 12000. A model-visible
+# description says "Use when" in its first 200 characters, so its trigger comes before the part a listing cuts.
 # Every skill has a non-empty ## Stop point and a ## Never section with at least one `- ` rule, except the read-only ones: *-conventions,
 # brain-search, plan-status, setup-check and skill-usage (they write nothing inside the repository, send nothing and change no git state);
 # an exempt skill whose body runs `git worktree add`, `git commit`, `git push` or `git merge` fails.
@@ -87,7 +88,10 @@ files 'plugin/*.md' 'templates/*.md' 'evals/*.md' 'docs/*.md' | ruby -e '
     end
     n = y["description"].to_s.size
     bad.("description is #{n} characters, allowed 80-1024") unless (80..1024).cover?(n)
-    total += n unless y["disable-model-invocation"] == true
+    unless y["disable-model-invocation"] == true
+      total += n
+      bad.("description has no \"Use when\" in its first 200 characters; the listing may cut the rest") if y["description"].to_s.index("Use when").to_i >= 200 || !y["description"].to_s.include?("Use when")
+    end
     body = lines[close..].join("\n")
     # Claude Code replaces $<digits> in skill content with the skill arguments (brain-garden, PR #136).
     if (m = body[/\$\d+(?!\w)/])
@@ -335,6 +339,10 @@ done
 ci=$(sed -n 's/.*@anthropic-ai\/claude-code@\([0-9.]*\).*/\1/p' .github/workflows/check.yml)
 lint=$(sed -n 's/^claude_code = "\(.*\)"$/\1/p' .agnix.toml)
 [ -n "$ci" ] && [ "$ci" = "$lint" ] || fail versions .agnix.toml "claude_code ${lint:-unset} differs from claude-code ${ci:-unset} in .github/workflows/check.yml"
+# setup-check warns below the release CI tests the plugin on (D35), so its CLAUDE_MIN moves with the pin.
+sc=plugin/skills/setup-check/check.py
+min=$(sed -n 's/^CLAUDE_MIN = (\([0-9]*\), *\([0-9]*\), *\([0-9]*\)).*/\1.\2.\3/p' "$sc")
+[ "$min" = "$ci" ] || fail versions "$sc" "CLAUDE_MIN ${min:-unset} differs from claude-code $ci in .github/workflows/check.yml"
 
 # Every agent ends its report contract with the four final statuses that orchestrating skills read.
 for f in plugin/agents/*.md; do

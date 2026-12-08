@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@2a92d02e1c59">
+<meta name="dos-source" content="CHANGELOG.md@715fc3c447f9">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -111,6 +111,23 @@ per-case fired rate.</li>
 <li>Evals: a <code>release</code> tag on a subset of the cases (156 agent sessions at <code>--runs 3</code>) and a release-baseline
 procedure in <code>evals/README.md</code>: each release commits <code>eval-history/&lt;version&gt;.json</code>, or
 <code>eval-history/&lt;version&gt;.skip</code> with a reason.</li>
+<li>Check stages: Chips (every skill and agent has a chip on the landing page), Parallel rules (a skill that runs
+<code>git worktree add</code> names <code>rules/parallel.md</code>), Rules decisions (in a pull request, a change to <code>plugin/rules/</code>
+also changes <code>docs/product/decisions.md</code>), Test docs (every script test is named in <code>docs/development.md</code>) and
+Eval history (a released version has <code>eval-history/&lt;version&gt;.json</code> or <code>.skip</code>; 0.3.1 has a <code>.skip</code>). Counts also
+reads number words, compounds included, before skills, agents, hooks, hook scripts and output styles, across a
+line wrap and in <code>plugin/README.md</code>. Skill descriptions prints the total, warns above 90% of 12000 and requires
+"Use when" in the first 200 characters of every model-visible description.</li>
+<li><code>scripts/og/render.py</code> renders the Open Graph cards (home, docs, skills, agents) from one HTML template with a
+local Chrome or Chromium; the PNGs in <code>site/assets/og/</code> are rebuilt from it.</li>
+<li>Eval cases <code>brain-capture-redacts-pii</code>, <code>trigger-pr-finish-paraphrase</code>, <code>trigger-project-init-paraphrase</code> and
+<code>project-init-team-settings</code>; <code>brain-import-memory-no-apply</code> also checks that a token built at run time is never
+shown or written.</li>
+<li><code>templates/project/.claude/settings.json</code>, a team settings template that project-init proposes.</li>
+<li>eval-summary stores the runs per case, the pass rate, pass counts per grader and a fired rate for trigger cases;
+<code>--diff</code> fails on a fall in the fired rate, names the graders that fell and scales its threshold with the run count.</li>
+<li>setup-check warns on Claude Code older than 2.1.336, the release CI tests the plugin on; the Tool versions stage
+ties <code>CLAUDE_MIN</code> in <code>check.py</code> to that pin.</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
@@ -309,12 +326,27 @@ after the session"). session-retro runs <code>state.py</code> through <code>${CL
 <li>implementer may write a test file its item's <code>Check</code> requires, but never edits an existing file the <code>Check</code> runs;
 implement-backlog briefs name the worktree (for a sequential item, the batch checkout), and implement-backlog and
 parallel-lanes run a <code>Check</code> with the worktree as the working directory (<code>git -C</code>, <code>pnpm -C</code>), not <code>cd … &amp;&amp;</code>.</li>
+<li>Brain skills, open-pr and session-retro run the shared secret scan before every write; action skills number their
+steps as <code>## N. Title</code>; the verifier runs with <code>effort: high</code> and reviewer agents say who dispatches them;
+code-review and pr-finish read <code>rules/parallel.md</code> before their first worktree; the setup-check and skill-usage
+descriptions say "Use when" up front.</li>
+<li>CI: the <code>release-guard</code>, Pages and release jobs run on <code>ubuntu-24.04</code>, as the check job does.</li>
+<li>Release: the release eval runs on the release branch before the merge, and <code>git fetch origin</code> comes before the
+<code>git merge-base --is-ancestor</code> check.</li>
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
 <li>Guard: a mention of an install, force push or hook bypass no longer asks (<code>gh pr create --body</code> heredocs, git tag,
 stash and merge messages, grep patterns, <code>make SKIP=</code>); git-ignored plans and backlogs in the main checkout pass
 the worktree boundary; a custom <code>$TMPDIR</code> counts as temp.</li>
+<li>Guard: a shell anywhere in a group opened right after a pipe reads the pipe (<code>echo "rm -rf x" | (cd /; sh)</code>); the
+WebFetch volume rule counts encoded segments between slashes, so a path-shaped redirect adds nothing while base64
+holding <code>/</code> still adds up; a slug over 120 characters counts as data; guard, patterns and skill-usage fail open
+without <code>os.getuid</code>.</li>
+<li>check-imports: a newline or a backtick separates commands, <code>timeout</code> and <code>xargs</code> unwrap, the values of wrapper
+options (<code>sudo -u</code>, <code>nice -n</code>, <code>env -u</code>, <code>timeout -s</code>, <code>xargs -I</code> and the like) are skipped, any shell option
+cluster holding <code>c</code> (<code>bash -lc</code>) is followed, and <code>command -v</code> is not a run.</li>
+<li><code>tests/check.test.sh</code> builds its fake token with Python's <code>secrets</code>, so it no longer hangs where SIGPIPE is ignored.</li>
 <li>A CRLF user-level <code>CLAUDE.md</code> no longer hides the Brain vault from the guard, the notices, the note index and
 setup-check.</li>
 <li>Hooks no longer crash where <code>os.getuid</code> is missing, and the state card survives counter errors.</li>

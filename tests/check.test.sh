@@ -243,6 +243,9 @@ run "a bare \$1 in a skill body" fail "plugin/skills/plan-status/SKILL.md: skill
 edit plugin/skills/spec/SKILL.md 's/^description: .*/description: Too short./'
 run "a skill description under 80 characters" fail "description is 10 characters, allowed 80-1024"
 
+edit plugin/skills/spec/SKILL.md '/^description: /s/Use when/Use it when/'
+run "a skill description without an early Use when" fail "frontmatter: plugin/skills/spec/SKILL.md: description has no \"Use when\" in its first 200 characters"
+
 # Each description stays within 80-1024; 100 more characters on every skill pass the 12000 total.
 for f in "$r"/plugin/skills/*/SKILL.md; do
   perl -pi -e 's/^(description: .*)$/$1 . " pad" x 25/e' "$f"
@@ -554,6 +557,9 @@ run "a bare skill name after run" fail "plugin/skills/spec/SKILL.md"
 
 edit .agnix.toml 's/^claude_code = .*/claude_code = "9.9.9"/'
 run "the agnix Claude Code version differs from CI's" fail "versions: .agnix.toml: claude_code 9.9.9 differs"
+
+edit plugin/skills/setup-check/check.py 's/^CLAUDE_MIN = (2, 1, 336)/CLAUDE_MIN = (2, 1, 335)/'
+run "setup-check's CLAUDE_MIN differs from CI's Claude Code" fail "versions: plugin/skills/setup-check/check.py: CLAUDE_MIN 2.1.335 differs"
 
 # An ignored doc (docs/superpowers/ is in .gitignore) has no site page; reset keeps ignored files, so remove it.
 mkdir -p "$r/docs/superpowers/plans"

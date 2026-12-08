@@ -70,14 +70,15 @@ Every release keeps the scores of one run, so the next release has a baseline to
   ```
 
 - The summary is filed under the version in `plugin/.claude-plugin/plugin.json`, so run it on the release
-  commit, before `[Unreleased]` changes land on top of it. For an earlier release, measure that release's
+  branch, after the version bump and before the merge, so no `[Unreleased]` change lands on top of it. For an earlier release, measure that release's
   plugin with today's suite: in a scratch worktree of `development`, replace `plugin/` with the tag's
   (`git -C <scratch> checkout --no-overlay v<version> -- plugin`; without `--no-overlay` the files added
   since the tag stay), run the commands above there, copy
   `eval-history/<version>.json` back and remove the scratch worktree.
-- Commit `eval-history/<version>.json` with the release. A release shipped without a run gets
+- Commit `eval-history/<version>.json` on the release branch. A release shipped without a run gets
   `eval-history/<version>.skip` instead, one line giving the reason; the next `--diff` then compares
-  with the last version that has a `.json`.
+  with the last version that has a `.json`. The check's Eval history stage fails a released version (a
+  `## [<version>]` section in `CHANGELOG.md`) that has neither.
 
 ## Cases
 

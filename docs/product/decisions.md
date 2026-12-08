@@ -380,9 +380,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-08 (T03):** the 12000 total stays: the model-visible descriptions total 9724 characters, which
   leaves room for new skills, and the cap is this plugin's share of a listing budget it shares with every other
   installed plugin. Every check run prints the total, and above 90% of the cap (10800) a warning that does not
-  change the exit status, so a new skill gets notice before the cap stops it. A rule that every model-visible
-  description says "Use when" in its first 200 characters is decided but not yet enforced: the descriptions of
-  setup-check and skill-usage do not meet it.
+  change the exit status, so a new skill gets notice before the cap stops it. Every model-visible description
+  says "Use when" in its first 200 characters, so the listing shows the trigger even where it cuts a description
+  short; setup-check and skill-usage were reworded to meet it.
 - **Amended 2026-12-08 (T43):** a skill whose body runs `git worktree add` names `rules/parallel.md`, which
   prints only in a session that started with several worktrees, so the agent reads it before the first worktree;
   code-review and pr-finish gain the line implement-backlog has, and the Parallel rules stage enforces it.
@@ -911,6 +911,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   setup-check checks: python3 3.8, git 2.38 (`git merge-tree --write-tree`), gh 2.50 (`gh pr checks --json`) (T93).
 - **Why:** support was undeclared: on native Windows five hooks did nothing and the state card was lost whole,
   while setup-check suggested winget and reported ok, and pr-finish needs recent gh flags.
+- **Amended 2026-12-08 (T93):** setup-check also warns on Claude Code older than `CLAUDE_MIN`, 2.1.336, the release
+  CI installs and tests the plugin on; the Tool versions stage fails when `CLAUDE_MIN` in `check.py` differs from
+  that pin in `.github/workflows/check.yml`, so a pin bump moves the minimum with it.
 
 ## D36. Subagents that can change files get the delegate rules
 

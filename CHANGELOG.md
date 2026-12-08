@@ -68,6 +68,23 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Evals: a `release` tag on a subset of the cases (156 agent sessions at `--runs 3`) and a release-baseline
   procedure in `evals/README.md`: each release commits `eval-history/<version>.json`, or
   `eval-history/<version>.skip` with a reason.
+- Check stages: Chips (every skill and agent has a chip on the landing page), Parallel rules (a skill that runs
+  `git worktree add` names `rules/parallel.md`), Rules decisions (in a pull request, a change to `plugin/rules/`
+  also changes `docs/product/decisions.md`), Test docs (every script test is named in `docs/development.md`) and
+  Eval history (a released version has `eval-history/<version>.json` or `.skip`; 0.3.1 has a `.skip`). Counts also
+  reads number words, compounds included, before skills, agents, hooks, hook scripts and output styles, across a
+  line wrap and in `plugin/README.md`. Skill descriptions prints the total, warns above 90% of 12000 and requires
+  "Use when" in the first 200 characters of every model-visible description.
+- `scripts/og/render.py` renders the Open Graph cards (home, docs, skills, agents) from one HTML template with a
+  local Chrome or Chromium; the PNGs in `site/assets/og/` are rebuilt from it.
+- Eval cases `brain-capture-redacts-pii`, `trigger-pr-finish-paraphrase`, `trigger-project-init-paraphrase` and
+  `project-init-team-settings`; `brain-import-memory-no-apply` also checks that a token built at run time is never
+  shown or written.
+- `templates/project/.claude/settings.json`, a team settings template that project-init proposes.
+- eval-summary stores the runs per case, the pass rate, pass counts per grader and a fired rate for trigger cases;
+  `--diff` fails on a fall in the fired rate, names the graders that fell and scales its threshold with the run count.
+- setup-check warns on Claude Code older than 2.1.336, the release CI tests the plugin on; the Tool versions stage
+  ties `CLAUDE_MIN` in `check.py` to that pin.
 
 ### Changed
 
@@ -266,12 +283,27 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - implementer may write a test file its item's `Check` requires, but never edits an existing file the `Check` runs;
   implement-backlog briefs name the worktree (for a sequential item, the batch checkout), and implement-backlog and
   parallel-lanes run a `Check` with the worktree as the working directory (`git -C`, `pnpm -C`), not `cd … &&`.
+- Brain skills, open-pr and session-retro run the shared secret scan before every write; action skills number their
+  steps as `## N. Title`; the verifier runs with `effort: high` and reviewer agents say who dispatches them;
+  code-review and pr-finish read `rules/parallel.md` before their first worktree; the setup-check and skill-usage
+  descriptions say "Use when" up front.
+- CI: the `release-guard`, Pages and release jobs run on `ubuntu-24.04`, as the check job does.
+- Release: the release eval runs on the release branch before the merge, and `git fetch origin` comes before the
+  `git merge-base --is-ancestor` check.
 
 ### Fixed
 
 - Guard: a mention of an install, force push or hook bypass no longer asks (`gh pr create --body` heredocs, git tag,
   stash and merge messages, grep patterns, `make SKIP=`); git-ignored plans and backlogs in the main checkout pass
   the worktree boundary; a custom `$TMPDIR` counts as temp.
+- Guard: a shell anywhere in a group opened right after a pipe reads the pipe (`echo "rm -rf x" | (cd /; sh)`); the
+  WebFetch volume rule counts encoded segments between slashes, so a path-shaped redirect adds nothing while base64
+  holding `/` still adds up; a slug over 120 characters counts as data; guard, patterns and skill-usage fail open
+  without `os.getuid`.
+- check-imports: a newline or a backtick separates commands, `timeout` and `xargs` unwrap, the values of wrapper
+  options (`sudo -u`, `nice -n`, `env -u`, `timeout -s`, `xargs -I` and the like) are skipped, any shell option
+  cluster holding `c` (`bash -lc`) is followed, and `command -v` is not a run.
+- `tests/check.test.sh` builds its fake token with Python's `secrets`, so it no longer hangs where SIGPIPE is ignored.
 - A CRLF user-level `CLAUDE.md` no longer hides the Brain vault from the guard, the notices, the note index and
   setup-check.
 - Hooks no longer crash where `os.getuid` is missing, and the state card survives counter errors.
