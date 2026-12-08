@@ -401,7 +401,8 @@ A rule you approve every time can be quieted in `${CLAUDE_CONFIG_DIR:-~/.claude}
 ```
 
 The names are ask-log rule names or `reason` keys ([below](#ask-log---asksjsonl)). The file is never read from a
-project. A symlink or any malformed content quiets nothing. A quieted hit is skipped and the later checks still run,
+project: a `CLAUDE_CONFIG_DIR` inside the session's repository (a project's settings `env` block can set it)
+quiets nothing. A symlink or any malformed content quiets nothing. A quieted hit is skipped and the later checks still run,
 so another hit in the same command still asks. `protected`, `rules`, `hooks` and `slow` cannot be quieted. Editing
 the file asks, as a protected file under any config directory.
 

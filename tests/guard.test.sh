@@ -1595,6 +1595,16 @@ check ask "$(fx 'gh pr merge 12 --merge')" "publishes"
 rm -f "$qf"
 mkdir -p "$ql/proj/.claude" && git -C "$ql/proj" init -q && printf '{"quiet":["gh-pr-merge"]}' > "$ql/proj/.claude/developer-os-guard.json"
 check ask "$(fcx "$ql/proj" 'gh pr merge 12 --merge')" "publishes"
+# A project's settings `env` block can set CLAUDE_CONFIG_DIR: a config directory inside the session's repository
+# quiets nothing, one outside it still does.
+export CLAUDE_CONFIG_DIR="$ql/proj/.claude"
+mkdir -p "$ql/proj/sub"
+check ask "$(fcx "$ql/proj" 'gh pr merge 12 --merge')" "publishes"
+check ask "$(fcx "$ql/proj/sub" 'gh pr merge 12 --merge')" "publishes"
+mkdir -p "$ql/user" && printf '{"quiet":["gh-pr-merge"]}' > "$ql/user/developer-os-guard.json"
+export CLAUDE_CONFIG_DIR="$ql/user"
+check pass "$(fcx "$ql/proj" 'gh pr merge 12 --merge')"
+export CLAUDE_CONFIG_DIR="$qc"
 rm -rf "$ql"
 
 # Guard v2 (2026-12-08). GUARD-11: `rm -rf` passes when every operand lies strictly inside a temp root (/tmp,

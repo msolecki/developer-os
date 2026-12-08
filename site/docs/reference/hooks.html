@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@266ce475c19c">
+<meta name="dos-source" content="docs/reference/hooks.md@c4621f912ffc">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -377,7 +377,8 @@ like the other protected paths, so an agent cannot edit a rule away without a qu
     <p>A rule you approve every time can be quieted in <code>${CLAUDE_CONFIG_DIR:-~/.claude}/developer-os-guard.json</code>:</p>
 <pre><code>{"quiet": ["gh-pr-merge"]}</code></pre>
     <p>The names are ask-log rule names or <code>reason</code> keys (<a href="#ask-log--asksjsonl">below</a>). The file is never read from a
-project. A symlink or any malformed content quiets nothing. A quieted hit is skipped and the later checks still run,
+project: a <code>CLAUDE_CONFIG_DIR</code> inside the session's repository (a project's settings <code>env</code> block can set it)
+quiets nothing. A symlink or any malformed content quiets nothing. A quieted hit is skipped and the later checks still run,
 so another hit in the same command still asks. <code>protected</code>, <code>rules</code>, <code>hooks</code> and <code>slow</code> cannot be quieted. Editing
 the file asks, as a protected file under any config directory.</p>
     <h3 id="ask-log--asksjsonl">Ask log - <code>asks.jsonl</code></h3>
