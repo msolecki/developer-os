@@ -358,7 +358,8 @@ Release, by hand:
    `unreleased-*` heading ids to `<version>-*` (e.g. `025-added`); the Site stage compares the words, not
    the ids. Set the release in the landing page's "Is it stable?" answer; the Counts stage compares it
    with `plugin.json`.
-2. Right after the merge, before anything else lands on `main`: `git fetch origin`, then
+2. The pull request merges only with a green `check` (the `main` ruleset requires it), so the release commit
+   passed the check. Right after the merge, before anything else lands on `main`: `git fetch origin`, then
    `git tag -a v<version> -m v<version> origin/main && git push origin v<version>` (a fetch prunes an unpushed
    tag; a lightweight `git tag` stops with "no tag message?" where `tag.gpgSign` is set). Until the tag is pushed,
    the entry on `main` names a tag that does not exist and a fresh install fails, so do not leave this step for
