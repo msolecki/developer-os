@@ -5,6 +5,8 @@ Run with the hooks directory (plugin/hooks). Fails, with file:line, on
 - in any Python file there: a string that is a deny or block decision ("deny", "block", or JSON text such as
   '"permissionDecision": "deny"'), an exit with status 2 (sys.exit(2), exit(2), os._exit(2)), or `return 2` in main(),
   whose value the wrapper passes to sys.exit;
+- in any Python file there but `_devos.py`: `os.getuid` or `getattr(os, "getuid")`, since `_devos.uid()` alone
+  reads the user id and gives None on a platform without one;
 - in a script hooks.json runs: no `if __name__ == "__main__":` block that starts with a try whose handler catches
   Exception (or BaseException, or everything) and does not re-raise.
 tests/guard.test.sh checks the guard's decisions at run time; this catches a deny or a lost wrapper in every hook.
@@ -58,7 +60,11 @@ def check(path, source, entry):
         tree = ast.parse(source, path)
     except SyntaxError as e:
         return ["hook contract: %s:%s: does not parse: %s" % (path, e.lineno, e.msg)]
+    helpers = os.path.basename(path) == "_devos.py"
     for node in ast.walk(tree):
+        if not helpers and ((isinstance(node, ast.Attribute) and node.attr == "getuid") or (
+                isinstance(node, ast.Constant) and node.value == "getuid")):
+            bad(node, "os.getuid outside _devos.py; call _devos.uid(), which is None without a user id")
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             if node.value.strip().lower() in ("deny", "block") or DECISION.search(node.value):
                 bad(node, "a deny or block decision; a hook asks or adds context, never blocks (D6)")

@@ -101,6 +101,12 @@ check "another plugin's option: on" "$(CLAUDE_CONFIG_DIR=$tmp/config py "$off")"
 printf '{"pluginConfigs":{"developer-os@x":"bad"}}' > "$tmp/config/settings.json"
 check "malformed entry: on" "$(CLAUDE_CONFIG_DIR=$tmp/config py "$off")" False
 check "CLAUDE_PLUGIN_OPTION_X is not read" "$(CLAUDE_PLUGIN_OPTION_X=false CLAUDE_CONFIG_DIR=$tmp/config py "$off")" False
+# Without an option name only the environment counts (the guard's per-family switches have no plugin option), and
+# settings.json is not read.
+printf '{"pluginConfigs":{"developer-os@x":{"options":{"x":false}}}}' > "$tmp/config/settings.json"
+check "env-only switch: option ignored" "$(CLAUDE_CONFIG_DIR=$tmp/config py 'print(_devos.off("DEVELOPER_OS_X"))')" False
+check "env-only switch: env off" "$(DEVELOPER_OS_X=off CLAUDE_CONFIG_DIR=$tmp/config py 'print(_devos.off("DEVELOPER_OS_X"))')" True
+check "env-only switch: other value on" "$(DEVELOPER_OS_X=0 py 'print(_devos.off("DEVELOPER_OS_X"))')" False
 rm "$tmp/config/settings.json"
 
 # Without os.getuid (native Windows) nothing raises: no data dir, so state that needs an owner check is off.

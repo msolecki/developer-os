@@ -45,7 +45,8 @@ check ask "$(fx 'cd app && yarn add left-pad')"
 check ask "$(fx 'git push -f origin x')"
 check ask "$(fx 'git push origin +main')"
 check pass "$(fx 'git push --force-with-lease')"
-check pass "$(fx 'git push origin main')"
+check ask "$(fx 'git push origin main')" "default branch"
+check pass "$(fx 'git push origin feat')"
 check ask "$(fx 'git push origin {-f,}')"
 check ask "$(fx 'npm i {zod,}')"
 check ask "$(fx 'git push origin -{,f}')"
@@ -53,7 +54,7 @@ check ask "$(fx 'git commit -{,n} -m x')"
 check ask "$(fx 'git push --force-with-lease --force')"
 check ask "$(fx 'git push --force-with-lease -f origin x')"
 check ask "$(fx 'git push --force-with-lease origin +main')"
-check pass "$(fx 'git push --force-with-lease=main:abc origin main')"
+check pass "$(fx 'git push --force-with-lease=feat:abc origin feat')"
 check pass "$(fx 'git push -n origin main')"
 check pass "$(fx 'git push --delete origin x')"
 check pass "$(fx 'git push origin :x')"
@@ -741,15 +742,6 @@ tools = set().union(*(set(h.get("matcher", "").split("|")) for h in hooks if any
 need = set(sys.argv[2:])
 sys.exit(0 if need <= tools else "FAIL: the guard matcher lacks " + " ".join(sorted(need - tools)))' \
   "$(dirname "$0")/../plugin/hooks/hooks.json" Bash Monitor PowerShell Edit Write MultiEdit NotebookEdit WebFetch || fail=1
-# T83: the same tools reach guard.py on PostToolUse and PostToolUseFailure, where it marks an asked call as run.
-for ev in PostToolUse PostToolUseFailure; do
-  python3 -c 'import json, sys
-hooks = json.load(open(sys.argv[1]))["hooks"].get(sys.argv[2], [])
-tools = set().union(*(set(h.get("matcher", "").split("|")) for h in hooks if any("guard.py" in c.get("command", "") for c in h["hooks"])))
-need = set(sys.argv[3:])
-sys.exit(0 if need <= tools else "FAIL: the guard " + sys.argv[2] + " matcher lacks " + " ".join(sorted(need - tools)))' \
-    "$(dirname "$0")/../plugin/hooks/hooks.json" "$ev" Bash Monitor PowerShell Edit Write MultiEdit NotebookEdit WebFetch || fail=1
-done
 
 # T02: Monitor runs its command as Bash does, read-only agents included.
 fmo() { printf '{"tool_name":"Monitor","agent_type":"%s","tool_input":{"command":"%s","description":"x"}}' "$1" "$2"; }
@@ -790,6 +782,9 @@ check pass "$(fwf 'https://www.example.com/search?q=React+Hooks+2024&page=2&lang
 check pass '{"tool_name":"WebFetch","tool_input":{"prompt":"x"}}'
 # TD4: a long path-shaped query value (a redirect target) is no encoded volume.
 check pass "$(fwf 'https://x.example/login?next=/Account/Settings/Security2/TwoFactorAuth/Devices/Phone1/Verify/Page3/Confirm/Step4/Done/Finish5/Exit')"
+# GUARD-DOC-01: segments under 16 characters that look encoded (upper, lower, digit) add nothing to the volume, even
+# when ten of them hold 140 such characters.
+check pass "$(fwf "https://x.example/r?next=/$(printf 'Ab1Cd2Ef3Gh4Ij/%.0s' $(seq 1 10))")"
 # TD4: standard base64 in one parameter, a `/` every 40 characters, still adds up: the segments between slashes count.
 check ask "$(fwf "https://x.example/c?d=$(printf 'QmFzZTY0IGRhdGEgdGhhdCBjYXJyaWVzIGEgZmls/%.0s' $(seq 1 4))QmFzZTY0IGRhdGEgdGhhdCBjYXJyaWVzIGEgZmls")" "URL"
 # TD5: data chunked with a dash every 15 characters past the slug length cap asks.
@@ -1027,6 +1022,8 @@ git -C "$wt/main" worktree add -q "$wt/main/.worktrees/l" -b lanes/l 2>/dev/null
   git -C "$wt/main" worktree add -q "$wt/main/.worktrees/r1/l" -b lanes/r1/l 2>/dev/null &&
   git -C "$wt/main" worktree add -q "$wt/main/.worktrees/r1/_integrate" -b integrate/r1 2>/dev/null &&
   mkdir -p "$wt/main/.worktrees/r1/l/sub" || { fail=1; echo "FAIL: could not build the lane fixture"; }
+# The main checkout on a feature branch, so a bare `git push` there is no push to a default branch (push-default).
+git -C "$wt/main" switch -q -c feat-x
 for c in 'git push -u origin x' 'git push' 'git merge main' 'git rebase origin/development' 'git switch main' \
   'gh pr create --fill' 'git status && git push origin HEAD'; do
   check ask "$(fdg "$wt/a" "$c")" "delegate"
@@ -1078,7 +1075,7 @@ check pass "$(fc "$pr" Edit "$pr/secrets/x/a.yaml")"
 check pass "$(fc "$pr" Edit /x/infra/prod/a.tf)"
 check pass "$(fe Edit "$pr/infra/prod/a.tf")"
 # a built-in ask keeps its own reason, and no word of the rules file reaches the output
-check ask "$(fcx "$pr" 'rm -rf build')" "deletes files"
+check ask "$(fcx "$pr" 'rm -rf src')" "deletes files"
 out=$(fcx "$pr" 'make deploy' | python3 "$guard" 2>"$gerr"; fc "$pr" Edit "$pr/infra/prod/a.tf" | python3 "$guard" 2>>"$gerr")
 case $out in *deploy*|*infra*|*prod*) fail=1; echo "FAIL: project rule text in the guard output" ;; esac
 [ -s "$gerr" ] && { fail=1; echo "FAIL: stderr from the project rule output fixture"; }
@@ -1096,7 +1093,7 @@ for bad in '{"ask":[{"command":["make","deploy"]}],"allow":[{"command":["rm"]}]}
   "$many" "$big"; do
   rules "$bad"
   check pass "$(fcx "$pr" 'make deploy')"
-  check ask "$(fcx "$pr" 'rm -rf build')" "deletes files"
+  check ask "$(fcx "$pr" 'rm -rf src')" "deletes files"
 done
 rules '{"ask":[{"command":["make","deploy"]}]}'
 check ask "$(fcx "$pr" 'make deploy')" "$fixed"
@@ -1206,37 +1203,20 @@ mkdir -p "$ld/d2/guard" && ln -s "$ld/real/target" "$ld/d2/guard/asks.jsonl"
 export CLAUDE_PLUGIN_DATA="$ld/d2"
 check ask "$(fx 'pnpm add zod')" 'Dependency install'
 [ ! -e "$ld/real/target" ] || { fail=1; echo "FAIL: ask log written through a symlinked log file"; }
-# T83: an ask line carries 16-hex-digit hashes of the session and tool_use ids, never the ids; a PostToolUse or
-# PostToolUseFailure of an asked id appends one {"ts","ran"} line, any other id writes nothing, and both print nothing.
+# T83: an ask line carries a 16-hex-digit hash of the session id, never the id, and no tool_use id: nothing joins an
+# ask to its call since the guard left PostToolUse.
 export CLAUDE_PLUGIN_DATA="$ld/ids"; lf="$ld/ids/guard/asks.jsonl"
 check ask "$(printf '{"session_id":"sess-raw-1","tool_use_id":"toolu_raw_1","tool_name":"Bash","tool_input":{"command":"pnpm add zod"}}')"
-check ask "$(printf '{"session_id":"sess-raw-1","tool_use_id":"toolu_raw_2","tool_name":"Bash","tool_input":{"command":"npm i x"}}')"
 check ask "$(fx 'pnpm add zod')"
-post() { printf '{"session_id":"sess-raw-1","hook_event_name":"%s","tool_use_id":"%s","tool_name":"Bash","tool_input":{"command":"pnpm add zod"}}' "$1" "$2"; }
-check pass "$(post PostToolUse toolu_raw_1)"
-check pass "$(post PostToolUseFailure toolu_raw_2)"
-check pass "$(post PostToolUse toolu_never_asked)"
 python3 -c 'import hashlib, json, sys
 h = lambda s: hashlib.sha256(s.encode()).hexdigest()[:16]
 text = open(sys.argv[1]).read()
 e = [json.loads(l) for l in text.splitlines()]
-want = [{"reason", "rule", "tool", "session", "id"}, {"reason", "rule", "tool", "session", "id"}, {"reason", "rule", "tool"},
-        {"ran"}, {"ran"}]
-ok = (len(e) == 5 and [set(x) - {"ts"} for x in e] == want and e[0]["session"] == h("sess-raw-1")
-      and e[0]["id"] == h("toolu_raw_1") and e[1]["id"] == h("toolu_raw_2") and e[3]["ran"] == h("toolu_raw_1")
-      and e[4]["ran"] == h("toolu_raw_2") and "raw" not in text)
-sys.exit(not ok)' "$lf" || { fail=1; echo "FAIL: ask ids and ran lines: $(cat "$lf")"; }
-# A ran marker that cannot write (log off, a data directory that is a file) prints nothing and exits 0 (fail open).
-export DEVELOPER_OS_GUARD_LOG=off
-check pass "$(post PostToolUse toolu_raw_1)"
-unset DEVELOPER_OS_GUARD_LOG
-[ "$(wc -l < "$lf" | tr -d ' ')" = 5 ] || { fail=1; echo "FAIL: DEVELOPER_OS_GUARD_LOG=off still wrote a ran line"; }
-export CLAUDE_PLUGIN_DATA=/dev/null/x
-check pass "$(post PostToolUse toolu_raw_1)"
-export CLAUDE_PLUGIN_DATA="$ld/link"
-check pass "$(post PostToolUse toolu_raw_1)"
-# T93: without os.getuid (native Windows) the ask still shows, the ask log and the ran marker are off, and nothing
-# crashes, with or without CLAUDE_PLUGIN_DATA.
+want = [{"reason", "rule", "tool", "session"}, {"reason", "rule", "tool"}]
+ok = (len(e) == 2 and [set(x) - {"ts"} for x in e] == want and e[0]["session"] == h("sess-raw-1") and "raw" not in text)
+sys.exit(not ok)' "$lf" || { fail=1; echo "FAIL: ask log ids: $(cat "$lf")"; }
+# T93: without os.getuid (native Windows) the ask still shows, the ask log is off, and nothing crashes, with or
+# without CLAUDE_PLUGIN_DATA.
 nouid() { # expected (ask|pass), stdin
   out=$(printf '%s' "$2" | python3 -c 'import os, runpy, sys
 del os.getuid
@@ -1251,13 +1231,11 @@ runpy.run_path(sys.argv[0], run_name="__main__")' "$guard" 2>"$gerr"); code=$?
 }
 export CLAUDE_PLUGIN_DATA="$ld/nouid"
 nouid ask "$(fx 'pnpm add zod')"
-nouid pass "$(post PostToolUse toolu_raw_1)"
+nouid pass "$(fx 'ls')"
 [ ! -e "$ld/nouid/guard" ] || { fail=1; echo "FAIL: ask log written without os.getuid"; }
 unset CLAUDE_PLUGIN_DATA
 nouid ask "$(fx 'pnpm add zod')"
-nouid pass "$(post PostToolUse toolu_raw_1)"
-export CLAUDE_PLUGIN_DATA="$ld/link"
-# A command that only mentions the event name is still checked as a PreToolUse call, also in input that is no JSON.
+# A command that mentions an event name is checked like any other, also in input that is no JSON.
 check ask "$(fx 'pnpm add zod # \"PostToolUse\"')"
 check ask '{"tool_name":"Bash","tool_input":{"command":"pnpm add zod # \"PostToolUse\""} BROKEN'
 unset CLAUDE_PLUGIN_DATA; export DEVELOPER_OS_GUARD_LOG=off
@@ -1356,7 +1334,7 @@ printf '%s\n' "$imports" | grep -q '| *subprocess$' && { fail=1; echo "FAIL: an 
 # The shim finds guard_core under `python3 -I`, and without it fails open.
 out=$(fx 'pnpm add zod' | python3 -I "$guard")
 printf '%s' "$out" | grep -q '"permissionDecision":"ask"' || { fail=1; echo "FAIL: python3 -I guard.py does not ask"; }
-sd=$(mktemp -d) && cp "$guard" "$sd/guard.py"
+sd=$(mktemp -d) && cp "$guard" "$sd/guard.py" && cp "$(dirname "$guard")/_devos.py" "$sd/_devos.py"
 out=$(fx 'pnpm add zod' | python3 "$sd/guard.py" 2>"$sd/err"); code=$?
 { [ -z "$out" ] && [ $code -eq 0 ]; } || { fail=1; echo "FAIL: guard.py without guard_core does not fail open (exit $code)"; }
 grep -q '^ModuleNotFoundError' "$sd/err" || { fail=1; echo "FAIL: DEVELOPER_OS_HOOK_TRACE=1 does not print the import error"; }
@@ -1618,6 +1596,139 @@ rm -f "$qf"
 mkdir -p "$ql/proj/.claude" && git -C "$ql/proj" init -q && printf '{"quiet":["gh-pr-merge"]}' > "$ql/proj/.claude/developer-os-guard.json"
 check ask "$(fcx "$ql/proj" 'gh pr merge 12 --merge')" "publishes"
 rm -rf "$ql"
+
+# Guard v2 (2026-12-08). GUARD-11: `rm -rf` passes when every operand lies strictly inside a temp root (/tmp,
+# /var/tmp, $TMPDIR, symlinks resolved); a root itself, a glob, `..`, a link out of a temp root, any other operand
+# and a bare `rm -rf` ask.
+# The block sets its own TMPDIR, so it reads the same on a CI runner without one.
+otmp=${TMPDIR-}; export TMPDIR="$(mktemp -d /tmp/dos-tmpdir.XXXXXX)"
+tr=$(mktemp -d /tmp/dos-guard.XXXXXX) && mkdir -p "$tr/in" && ln -s "$HOME" "$tr/out"
+for c in "rm -rf $tr/in" 'rm -rf /tmp/dos-guard-x' 'rm -rf /var/tmp/dos-x' 'rm -rf \"$TMPDIR/dos-x\"' \
+  'rm -rf ${TMPDIR}/dos-x' 'rm -fr /tmp/a /tmp/b' 'rm -rf -- /tmp/x' 'rm -rf /tmp/x 2>/dev/null' \
+  'rm -rf /tmp/x > /dev/null'; do
+  check pass "$(fx "$c")"
+done
+[ -d /private/tmp ] && check pass "$(fx 'rm -rf /private/tmp/x')"
+for c in 'rm -rf /tmp/x src' 'rm -rf /tmp' 'rm -rf /tmp/' 'rm -rf /tmp/.' 'rm -rf /tmp/*' 'rm -rf /tmp/x*' 'rm -rf /tmp/../etc' \
+  'rm -rf /tmp/x/../../y' "rm -rf $tr/out" 'rm -rf' 'rm -rf \"$TMPDIR\"' 'rm -rf $TMPDIR/' 'rm -rf TMPDIR/x' \
+  'rm -rf $HOME/x' 'rm -rf ~/x' 'xargs rm -rf' 'rm -rf /var/tmp' 'rm -rf /tmp/{a,..}' 'rm -rf /tmp/x; rm -rf src' \
+  'rm -rf /tmp/$X' 'rm -rf \"$TMPDIR/$X\"' 'rm -rf /tmp/${X}/y' 'rm -rf /tmp/$(cat f)' 'rm -rf /tmp/`cat f`' \
+  'ls | xargs rm -rf /tmp/x' 'xargs -0 rm -rf /tmp/x' 'parallel rm -rf /tmp/x'; do
+  check ask "$(fx "$c")" "guard:destroy"
+done
+# A TMPDIR that is unset, relative or the home directory is no temp root.
+for t in '' rel "$HOME"; do
+  if [ -n "$t" ]; then export TMPDIR="$t"; else unset TMPDIR; fi
+  check ask "$(fx 'rm -rf \"$TMPDIR/x\"')" "guard:destroy"
+done
+rm -rf "$tr"
+if [ -n "$otmp" ]; then export TMPDIR="$otmp"; else unset TMPDIR; fi
+# Regenerable dependency and build directories inside the working directory pass; one that resolves outside it, any
+# other operand, a glob, `..`, a line with `cd` and a call without cwd ask.
+rg=$(mktemp -d) && mkdir -p "$rg/app/node_modules" && ln -s "$HOME" "$rg/app/dist"
+for c in 'rm -rf node_modules' 'rm -rf ./node_modules/' 'rm -rf packages/web/node_modules .next build target __pycache__ .venv' \
+  "rm -rf $rg/app/node_modules"; do
+  check pass "$(fcx "$rg/app" "$c")"
+done
+for c in 'rm -rf dist' 'rm -rf src' 'rm -rf node_modules src' 'rm -rf ../node_modules' 'rm -rf node_modules/*' \
+  'cd .. && rm -rf node_modules' 'rm -rf .' "rm -rf $rg/app" "rm -rf $rg" 'rm -rf /x/node_modules' 'rm -rf node_modules/x' \
+  'ls\ncd /x\nrm -rf build' 'sh -c \"cd /x; rm -rf build\"' 'rm -rf $D/node_modules'; do
+  check ask "$(fcx "$rg/app" "$c")" "guard:destroy"
+done
+check ask "$(fx 'rm -rf node_modules')" "guard:destroy"
+# The destroy reason no longer claims every deleted file is lost for good.
+check ask "$(fcx "$rg/app" 'rm -rf src')" "uncommitted"
+rm -rf "$rg"
+# An install from the project's manifest passes; a new package still asks.
+for c in 'npm install' 'npm i' 'yarn' 'yarn install --immutable' 'bun install' 'pip install -r requirements.txt' \
+  'pip install -e .' 'pip install .' 'pip install -e \".[dev]\"' 'python3 -m pip install -e .' 'uv sync' 'poetry install' \
+  'composer install' 'bundle install'; do
+  check pass "$(fx "$c")"
+done
+for c in 'pip install requests' 'pip install -e ../other' 'pip install -e . requests' 'npm install zod' 'pip install ./x'; do
+  check ask "$(fx "$c")" "guard:install"
+done
+# A push to a default branch asks, force or not; a feature branch, a dry run and a tag pass.
+for c in 'git push origin main' 'git push origin master' 'git push origin development' 'git push origin dev' \
+  'git push origin HEAD:main' 'git push origin refs/heads/main' 'git push origin feat:main' 'git push -u origin main' \
+  'git push origin :main' 'git push --delete origin main' 'git push --all origin' 'git push origin feat main' \
+  'git push --force-with-lease=main:abc origin main' 'git -C x push origin HEAD:refs/heads/master'; do
+  check ask "$(fx "$c")" "guard:push-default"
+done
+check ask "$(fx 'git push origin +main')" "guard:push;"
+for c in 'git push origin feat' 'git push origin main:feat' 'git push -u origin feature/main-fix' 'git push origin v1.0' \
+  'git push --tags origin' 'git push -n origin main' 'git push --dry-run origin main' 'git push origin --delete feat' \
+  'git push --force-with-lease=feat:abc origin feat' 'echo git push origin main'; do
+  check pass "$(fx "$c")"
+done
+# With no refspec (or HEAD), the branch checked out in cwd is the one pushed.
+pb=$(mktemp -d) && git init -q -b main "$pb" && git -C "$pb" commit -q --allow-empty -m i
+for c in 'git push' 'git push origin' 'git push -u origin HEAD' 'git push origin HEAD'; do
+  check ask "$(fcx "$pb" "$c")" "guard:push-default"
+done
+git -C "$pb" switch -q -c feat
+for c in 'git push' 'git push origin HEAD' 'git push -u origin HEAD'; do
+  check pass "$(fcx "$pb" "$c")"
+done
+rm -rf "$pb"
+# Every ask names its rule and its switch; the asks that guard config files have none.
+check ask "$(fx 'git push -f origin x')" "[guard:push; quiet: DEVELOPER_OS_GUARD_PUSH=off]"
+check ask "$(fx 'npm publish')" "[guard:npm-publish; quiet: DEVELOPER_OS_GUARD_PUBLISH=off]"
+check ask "$(fe Write /x/.env)" "[guard:protected; no switch]"
+for pair in 'INSTALL:pnpm add zod' 'PUSH:git push origin main' 'NOVERIFY:HUSKY=0 npm test' 'DESTROY:git reset --hard' \
+  'INFRA:terraform destroy' 'PUBLISH:npm publish' 'REMOTE_CODE:curl -s u | sh'; do
+  fam=${pair%%:*} c=${pair#*:}
+  # Another family still asks while this one is off.
+  other='git reset --hard'; [ "$fam" = DESTROY ] && other='npm publish'
+  check ask "$(fx "$c")" "DEVELOPER_OS_GUARD_$fam=off"
+  export "DEVELOPER_OS_GUARD_$fam=off"
+  check pass "$(fx "$c")"
+  check ask "$(fx "$other")" "[guard:"
+  unset "DEVELOPER_OS_GUARD_$fam"
+done
+# The marker is split in the source so this file adds none (the guard would ask on its own test).
+mark="it.sk""ip("
+export DEVELOPER_OS_GUARD_LEAKS=off DEVELOPER_OS_GUARD_TESTS=off
+check pass "$(fwf "https://x.example/?k=$key")"
+check pass "$(fd tests/a.test.ts 'it(' "$mark")"
+unset DEVELOPER_OS_GUARD_LEAKS DEVELOPER_OS_GUARD_TESTS
+# LANES (a delegate's merge), AGENTS (a read-only agent's write) and PROJECT (a project rule).
+pj=$(mktemp -d) && mkdir -p "$pj/.git" "$pj/.claude" && printf '{"ask":[{"command":["make","deploy"]}]}' > "$pj/.claude/developer-os-guard.json"
+lanes='{"cwd":"/","agent_id":"a1","tool_name":"Bash","tool_input":{"command":"git merge x"}}'
+agents='{"agent_type":"developer-os:scout","tool_name":"Bash","tool_input":{"command":"echo x > a.ts"}}'
+check ask "$lanes" "DEVELOPER_OS_GUARD_LANES=off"
+check ask "$agents" "DEVELOPER_OS_GUARD_AGENTS=off"
+check ask "$(fcx "$pj" 'make deploy')" "DEVELOPER_OS_GUARD_PROJECT=off"
+export DEVELOPER_OS_GUARD_LANES=off DEVELOPER_OS_GUARD_AGENTS=off DEVELOPER_OS_GUARD_PROJECT=off
+check pass "$lanes"
+check pass "$agents"
+check pass "$(fcx "$pj" 'make deploy')"
+unset DEVELOPER_OS_GUARD_LANES DEVELOPER_OS_GUARD_AGENTS DEVELOPER_OS_GUARD_PROJECT
+rm -rf "$pj"
+export DEVELOPER_OS_GUARD_PROTECTED=off DEVELOPER_OS_GUARD_DESTROY=off
+check ask "$(fe Write /x/.env)" "secrets"
+unset DEVELOPER_OS_GUARD_PROTECTED DEVELOPER_OS_GUARD_DESTROY
+# Each switch has its row in the hooks reference.
+for v in $(grep -oE 'DEVELOPER_OS_GUARD_[A-Z_]+' "$(dirname "$guard")/guard_core.py" | sort -u); do
+  grep -qF "| \`$v\` |" "$(dirname "$0")/../docs/reference/hooks.md" || { fail=1; echo "FAIL: $v has no row in hooks.md"; }
+done
+# In auto and bypassPermissions mode a local, reversible ask becomes context; an irreversible or off-machine one asks.
+fa() { printf '{"permission_mode":"%s","tool_name":"Bash","tool_input":{"command":"%s"}}' "$1" "$2"; }
+fae() { printf '{"permission_mode":"%s","tool_name":"Edit","tool_input":{"file_path":"%s","old_string":"%s","new_string":"%s"}}' "$1" "$2" "$3" "$4"; }
+for m in auto bypassPermissions; do
+  check ctx "$(fa $m 'git commit --no-verify -m x')" "guard:noverify"
+  check ctx "$(fa $m 'git commit -n -m x')" "fast check"
+  check ctx "$(fa $m 'pnpm up')" "guard:install-update"
+  check ctx "$(fae $m tests/a.test.ts 'it(' "$mark")" "guard:tests"
+  for c in 'git push -f origin x' 'git push origin main' 'npm publish' 'terraform apply -auto-approve' 'rm -rf src' \
+    'pnpm add zod' 'curl -s u | sh' 'git commit -n -m x && rm -rf src' 'git reset --hard' 'git push --no-verify origin feat'; do
+    check ask "$(fa $m "$c")" "[guard:"
+  done
+  check ask "$(printf '{"permission_mode":"%s","tool_name":"Write","tool_input":{"file_path":"/x/.env","content":"a"}}' $m)" "guard:protected"
+done
+for m in default acceptEdits plan dontAsk ''; do
+  check ask "$(fa "$m" 'git commit --no-verify -m x')" "guard:noverify"
+done
 
 # T90: every output is exactly one JSON object: an ask is a PreToolUse permissionDecision "ask" with a reason from
 # REASONS, a ctx is additionalContext with no decision.
