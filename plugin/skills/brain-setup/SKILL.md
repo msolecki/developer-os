@@ -75,6 +75,23 @@ if grep -q '^Brain vault:' "$C/CLAUDE.md" 2>/dev/null; then t=$(mktemp); V="$V" 
 
 On decline: `rm "$S.brain-setup"`.
 
+## 3a. Name this project in the vault
+
+The note-index hook (brain-index) lists a project's vault notes at session start only when `_Context.md` at the repository's git root holds a `Vault project slug:` line, and lists the notes whose `project:` is that slug. Without the line it stays silent in that repository, and brain-search, brain-capture and brain-project-refresh have no slug to rank or file notes by (they leave `project:` empty or ask). Skip this step when the session's working directory is not in a git work tree.
+
+- The file: `_Context.md` at `git rev-parse --show-toplevel`. In a linked worktree whose root has no `_Context.md`, the hook reads the main checkout's (the parent of `git rev-parse --path-format=absolute --git-common-dir` when that ends in `/.git`), so write that one. A `_Context.md` that is a symlink or not a regular file is not read by the hook: say so and write nothing.
+- An existing line whose first word, without backticks, `*` or `_`, matches `^[a-z0-9-]{1,64}$`: show it and change nothing. The template's `<project-slug>` placeholder or any other value does not count.
+- Otherwise propose a slug: the repository directory's name (the main checkout's in a worktree), lowercased, each run of characters outside `a-z0-9` turned into one `-`, leading and trailing `-` removed, cut to 64 characters. It is only a proposal: ask the user, as a separate yes/no in the same message as step 3's diff, to confirm it or type another, and accept only a slug that matches `^[a-z0-9-]{1,64}$`; set it in single quotes.
+
+After the yes, with `P` the directory that holds the file (an absolute path checked as in step 1) and `SLUG` the confirmed slug; this replaces the first `Vault project slug:` line, since the hook reads only the first, else appends one:
+
+```bash
+P='/abs/path/to/repo'; SLUG='my-app'; f="$P/_Context.md"; t=$(mktemp)
+{ cat "$f" 2>/dev/null || :; } | SLUG="$SLUG" awk '!d && /^[ \t>*_-]*Vault project slug:/ { print "Vault project slug: " ENVIRON["SLUG"]; d = 1; next } { print } END { if (!d) print "Vault project slug: " ENVIRON["SLUG"] }' > "$t" && cat "$t" > "$f"; rm -f "$t"
+```
+
+On a no, write nothing and say the hook stays silent here until the line exists. A note about this project needs `project: <slug>` in its frontmatter to be listed.
+
 If `jq` is missing or `settings.json` is not valid JSON, remove `$S.brain-setup`, change nothing else, and show the user the key to add by hand.
 
 ## 4. Smoke test
@@ -83,11 +100,11 @@ Run the `developer-os:brain-search` skill and give it the vault path `<V>` expli
 
 ## Stop point
 
-Stop after the smoke test. Report the mode, the vault path, whether git was initialized, what was created or appended, which config edits were applied or declined (auto memory on or off), the old vault path still in `permissions.additionalDirectories` (if the path changed; the user removes it by hand), the smoke-test result, and the upkeep cadence.
+Stop after the smoke test. Report the mode, the vault path, whether git was initialized, what was created or appended, which config edits were applied or declined (auto memory on or off), the project slug written to `_Context.md` or why not (declined, no git repository, a symlinked file), the old vault path still in `permissions.additionalDirectories` (if the path changed; the user removes it by hand), the smoke-test result, and the upkeep cadence.
 
 ## Never
 
 - Copy into a non-empty directory in new-vault mode, or overwrite any existing file in the vault (`.obsidian/`, notes, `.gitignore`, `.base` views).
-- Edit `CLAUDE.md` or `settings.json` before the user approves the diff, rewrite `settings.json` by hand, or replace either file with `mv`.
+- Edit `CLAUDE.md`, `settings.json` or `_Context.md` before the user approves the diff, write a slug the user did not confirm, rewrite `settings.json` by hand, or replace either file with `mv`.
 - Search the disk for vaults or read notes beyond the smoke test.
 - Run `git init` in the vault without a yes, commit an existing vault's notes, or push.
