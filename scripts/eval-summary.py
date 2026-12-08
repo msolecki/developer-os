@@ -13,8 +13,8 @@
   python3 scripts/eval-summary.py --diff OLD.json NEW.json
       Prints each case whose with-plugin score or fired rate fell from OLD to NEW by more than
       0.1 * sqrt(1.5 * (1/n1 + 1/n2)) (n1, n2: runs per case in each summary, 3 when not recorded; so 0.1 at
-      3 runs each, about 0.17 at 1) or that left the summary, names the graders whose pass count fell, and
-      exits 1; exits 0 when there is none.
+      3 runs each, about 0.17 at 1), that left the summary or whose new with-plugin score is not a number (a null
+      one is skipped), names the graders whose pass count fell, and exits 1; exits 0 when there is none.
 
 Exit 2: a usage error, an unreadable file, runs or summaries of different versions or models (a score
 from another agent or judge model is not comparable), or no scored case. It reads result files only;
@@ -201,7 +201,14 @@ def diff(old_path, new_path):
             continue
         limit = threshold(oc, nc)
         flagged = False
-        a, b = number(oc.get("with")), number(nc.get("with"))
+        raw = nc.get("with")
+        if raw is not None and number(raw) is None:
+            # A null score has nothing to compare and is skipped; a string or an object is a broken summary, which
+            # must not read as a pass.
+            print("%s: with-plugin score %s is not a number" % (name, json.dumps(raw)))
+            fell += 1
+            continue
+        a, b = number(oc.get("with")), number(raw)
         if a is not None and b is not None:
             # Rounded first: 0.4 - 0.3 is 0.10000000000000003 in floats, and a fall of exactly the limit is allowed.
             drop = round(a - b, 6)

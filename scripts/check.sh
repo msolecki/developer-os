@@ -310,6 +310,29 @@ else
   echo "SKIP grader regexes: node not found; CI runs them" >&2
 fi
 
+# Every Workflow script (plugin/workflows/*.js) begins with its `export const meta = {` literal, as the Workflow tool
+# requires, and parses under `node --check` as the body of an async function, which is how the tool runs it: a plain
+# module rejects the top-level `return` that hands back the result. CI has node; locally it runs when on PATH.
+wf=()
+while IFS= read -r -d '' f; do wf+=("$f"); done < <(files 'plugin/workflows/*.js')
+if [ ${#wf[@]} -gt 0 ]; then
+  if command -v node >/dev/null 2>&1; then
+    wtmp=$(mktemp -d)
+    for f in "${wf[@]}"; do
+      [ "$(head -n 1 "$f")" = 'export const meta = {' ] ||
+        { rm -rf "$wtmp"; fail workflow-scripts "$f" "line 1 is not \`export const meta = {\`; the Workflow tool reads the meta literal first"; }
+      { echo 'async function workflow() {'; sed '1s/^export const meta/const meta/' "$f"; echo '}'; } > "$wtmp/workflow.js"
+      node --check "$wtmp/workflow.js" >&2 ||
+        { rm -rf "$wtmp"; fail workflow-scripts "$f" "does not parse as a Workflow script above (node --check; line numbers are one more than the file's)"; }
+    done
+    rm -rf "$wtmp"
+  elif [ -n "${CI:-}" ]; then
+    fail workflow-scripts . "node not found; CI must set it up"
+  else
+    echo "SKIP workflow scripts: node not found; CI runs them" >&2
+  fi
+fi
+
 # D2: every Python file under plugin/, at any depth, uses the standard library only (the allowlist in
 # scripts/check-imports.py; add a module there deliberately), loads no module dynamically, runs no network tool or
 # network git verb through subprocess or os, and parses as Python 3.8, the floor README.md states. No file at all
