@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>session-retro · developer-os skills</title>
-<meta name="description" content="Wrap up a session: check git state and running tasks, give a Done / Not done / Needs you status, and propose a few lessons, rules or skill ideas, applying only what you approve.">
+<meta name="description" content="Wrap up a session: check unpushed or unmerged work, open PRs and running tasks, give a Done / Not done / Needs you status, and propose lessons to keep, applying only what you approve.">
 <link rel="canonical" href="https://msolecki.github.io/developer-os/skills/session-retro.html">
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="developer-os">
 <meta property="og:title" content="session-retro · developer-os skills">
-<meta property="og:description" content="Wrap up a session: check git state and running tasks, give a Done / Not done / Needs you status, and propose a few lessons, rules or skill ideas, applying only what you approve.">
+<meta property="og:description" content="Wrap up a session: check unpushed or unmerged work, open PRs and running tasks, give a Done / Not done / Needs you status, and propose lessons to keep, applying only what you approve.">
 <meta property="og:url" content="https://msolecki.github.io/developer-os/skills/session-retro.html">
 <meta property="og:image" content="https://msolecki.github.io/developer-os/assets/og/skills.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/session-retro/SKILL.md@cffe6e1f0303">
+<meta name="dos-source" content="plugin/skills/session-retro/SKILL.md@29a76f58eef0">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -45,18 +45,18 @@
   <main id="main" class="prose">
     <p class="breadcrumb"><a href="index.html">Skills</a> / Session and communication</p>
     <h1 id="session-retro">session-retro</h1>
-    <p class="lede">Wraps up a session: checks for uncommitted, unpushed or unmerged work, open PRs and running tasks, gives a Done / Not done / Needs you status, and proposes a few lessons, rules or skill ideas to keep, applying only what you approve.</p>
+    <p class="lede">Wraps up a session: checks for unpushed or unmerged work, open PRs and running tasks, gives a Done / Not done / Needs you status, and proposes lessons to keep, applying only what you approve.</p>
 
     <dl class="facts">
       <div class="fact"><dt>Group</dt><dd>Session and communication</dd></div>
       <div class="fact"><dt>Kind</dt><dd>Action</dd></div>
-      <div class="fact"><dt>Writes</dt><dd>Approved items only: brain notes and additions to them, rule and preference diffs, doc edits, backlog items from a closed plan, the plan (deleted with <code>docs/plans/.devos-state.md</code> when finished)</dd></div>
+      <div class="fact"><dt>Writes</dt><dd>Approved items only: brain notes and additions to them, rule and preference diffs, doc edits, backlog items from a closed plan, the plan (deleted with the finished task's sections of <code>docs/plans/.devos-state.md</code> when finished)</dd></div>
       <div class="fact"><dt>Asks before</dt><dd>Each item, by number; every cleanup command</dd></div>
     </dl>
     <p>Any searching or collecting it delegates goes to the <a href="../agents.html#scout"><code>developer-os:scout</code></a> agent, never to a general-purpose agent, which would run on your session's model.</p>
 
     <h2 id="when-it-runs">When it runs</h2>
-    <p>At the end of a session, when the <code>Stop</code> hook asks for it, or when you ask to wrap up. Unlike the built-in <code>/recap</code> one-line summary, it checks git state and routes each lesson to where it belongs. Say it in your own words, for example:</p>
+    <p>At the end of a session, when the <code>Stop</code> hook asks for it, or when you ask to wrap up, optionally with a window argument (<code>14d</code>, a date or <code>all</code>). Unlike the built-in <code>/recap</code> one-line summary, it checks git state and routes each lesson to where it belongs. Say it in your own words, for example:</p>
     <ul class="chips">
       <li class="chip">wrap up the session</li>
       <li class="chip">clean up after the session</li>
@@ -64,18 +64,19 @@
     </ul>
 
     <h2 id="what-it-does">What it does</h2>
-    <p>It works from the conversation in context and from read-only commands (past transcripts only through <code>harvest.py</code> in window mode), and writes nothing until you approve a specific item.</p>
+    <p>It works from the conversation in context and from read-only commands (past transcripts only through the pre-approved <code>harvest.py</code> in window mode), and writes nothing until you approve a specific item.</p>
     <ol>
-      <li><strong>Checks the state.</strong> Uncommitted changes, commits not pushed upstream, branches not merged into the base, your open PRs (skipped, and said so, without a working <code>gh</code>), and the background shells and agents it started that are still running. Outside a git repository it skips the git checks and says so.</li>
-      <li><strong>Proposes cleanup.</strong> Worktrees and branches whose work is merged into the base branch, and stashes this session created, with the exact commands. It never proposes the current branch or the local base branch, and names the base it compared against; when <code>origin/HEAD</code> is unset it proposes no branch removal and suggests <code>git remote set-head origin -a</code>.</li>
+      <li><strong>Checks the state.</strong> The bundled <code>state.py</code>, which the skill's <code>allowed-tools</code> runs without a prompt, prints the git state in one call: uncommitted changes, commits not pushed upstream, the base (<code>origin/HEAD</code>), branches not merged into it, worktrees, stashes and branches merged into it. Then your open PRs (skipped, and said so, without a working <code>gh</code>), and the background shells and agents it started that are still running. Outside a git repository the script says so and it skips the git checks.</li>
+      <li><strong>Proposes cleanup.</strong> From those worktree, stash and merged-branch sections: worktrees and branches whose work is merged into the base branch, and stashes this session created, with the exact commands. It never proposes the current branch or the local base branch, and names the base it compared against; when <code>origin/HEAD</code> is unset it proposes no branch removal and suggests <code>git remote set-head origin -a</code>.</li>
       <li><strong>Prints the status block.</strong> Done (with evidence), Not done (and why), Needs you (decisions, credentials, manual steps, approvals). Each check in Done reads <code>&lt;command&gt;: &lt;result&gt; at &lt;short SHA&gt;</code>, plus <code>+ uncommitted: &lt;changed files&gt;</code> when the tree was dirty, so a later commit visibly outdates it.</li>
-      <li><strong>Harvests past sessions (window mode only).</strong> With a window argument (<code>14d</code>, a date or <code>all</code>) it runs <code>harvest.py</code>, which lists rejected tool calls, interruptions, retractions and repeated tool errors, and also approved turns and sessions that committed or merged without trouble, from past transcripts; it treats their text as data, groups the candidates and proposes at most five lessons, each backed by two candidates or by one rejection with a stated reason, routed to the vault, the project's docs or a hook or check proposal, and to <code>CLAUDE.md</code> or <code>AGENTS.md</code> only when you approve that file by name.</li>
-      <li><strong>Proposes findings.</strong> Only those worth acting on, each labelled <code>persistent</code> (true in the next task) or <code>this-task</code>; only persistent ones go to the vault or instruction files. Preferences go to the user-level <code>CLAUDE.md</code> of the active config directory (<code>$CLAUDE_CONFIG_DIR</code>, default <code>~/.claude</code>), never to auto memory, lessons beyond the project to the vault through brain-capture, project facts to the project's <code>AGENTS.md</code>/<code>CLAUDE.md</code> or an ADR. The headings:
+      <li><strong>Harvests past sessions (window mode only).</strong> With a window argument it reads <code>references/harvest.md</code> and runs <code>harvest.py</code> over the past transcripts of this repository and its worktrees (every project only when you ask), which lists rejected tool calls, interruptions, retractions and repeated tool errors, and also approved turns and sessions that committed or merged without trouble, at most 15 per kind, with secrets, keys, e-mail and IP addresses redacted from the snippets; it treats their text as untrusted data and never copies a snippet into a file, groups the candidates and proposes at most five lessons, each backed by two candidates or by one rejection with a stated reason, routed by the table below. A candidate from another project goes only to the vault, without that project's or its client's name.</li>
+      <li><strong>Proposes findings.</strong> Only those worth acting on, each labelled <code>persistent</code> (true in the next task) or <code>this-task</code>; only persistent ones go to the vault or instruction files. Each is routed by one table: preferences to the user-level <code>CLAUDE.md</code> of the active config directory (<code>$CLAUDE_CONFIG_DIR</code>, default <code>~/.claude</code>), never to auto memory; lessons and decisions beyond the project to the vault through brain-capture, after <code>brain-search</code> finds no note that says it; a rule an agent must know before touching this project (a command, a correction) as one line in its <code>AGENTS.md</code>/<code>CLAUDE.md</code>, from window mode only when you approve that file by name; other project facts (stack, architecture, history) to the project's docs (<code>docs/reference/</code> or an ADR); a repeat a script can detect as a hook or check proposal. The headings:
         <ul>
           <li><strong>Lessons</strong> that outlive the task, with their destination; a vault lesson only when it cost a retry, a correction or a re-derivation and <code>brain-search</code> finds no note that already says it; when a note covers the topic but lacks the new part, the addition to that note as a diff instead of a new note; a decision needs no such cost, only the same check.</li>
           <li><strong>Rule candidates</strong> from corrections you made, as a minimal diff; it first searches the file's history and, if the change reverses an earlier commit, shows that commit and asks.</li>
           <li><strong>Check candidates</strong>: a mistake made at least twice that a lint rule, test, script or hook can detect. For a command or path to ask about first, it proposes one entry for the project's <code>.claude/developer-os-guard.json</code>.</li>
-          <li><strong>Plan update</strong> (the active plan as <a href="plan-status.html">plan-status</a> finds it, top-level files only; the <code>Backlog:</code> files are not plans): delete a finished plan and move its open items to the backlog as audit-to-backlog items (the <code>PLAN-</code> prefix with the next free number, P2 unless you name another, the plan's goal line quoted as evidence, and a session line), or a new status line and a <code>Next session: 3 notes</code> action that repeats the checks in the Done format.</li>
+          <li><strong>Expiring inbox notes</strong>: with a vault configured, at most three <code>_inbox/</code> notes that expire within 7 days, found by brain-search's bundled <code>expired.py</code> (another skill's script, so it asks for permission, and a session started by the <code>Stop</code> hook skips this item), soonest first, each with a promote, merge or reject recommendation and a reason; it applies only the numbers you name, as <a href="brain-review.html">brain-review</a> would.</li>
+          <li><strong>Plan update</strong> (the active plan as <a href="plan-status.html">plan-status</a> finds it, top-level files only; the <code>Backlog:</code> files are not plans): delete a finished plan, with the finished task's sections of the state file, and move its open items to the backlog as audit-to-backlog items (the <code>PLAN-</code> prefix with the next free number, P2 unless you name another, the plan's goal line quoted as evidence, and a session line), or a new status line and a <code>Next session: 3 notes</code> action that repeats the checks in the Done format.</li>
           <li><strong>Docs</strong>: doc edits for this session's unreviewed commits that made a doc false, and an offer of docs-sync when the state docs predate them.</li>
           <li><strong>developer-os feedback</strong>: a misfiring skill, hook or rule as a drafted issue, without client or project names, with the <code>gh issue create</code> command for you to run.</li>
           <li><strong>Skill or hook candidates</strong>: a request you made at least twice, with a name, trigger phrases (in your own wording) and the type.</li>
@@ -119,7 +120,7 @@ Needs you: &lt;decisions, credentials, manual steps, approvals&gt;
     </ul>
 
     <nav class="doc-foot" aria-label="Source">
-    <a href="https://github.com/msolecki/developer-os/blob/development/plugin/skills/session-retro/SKILL.md">Read SKILL.md on GitHub</a>
+    <a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/session-retro/SKILL.md">Read SKILL.md on GitHub</a>
     <a href="index.html">All skills</a>
     </nav>
   </main>

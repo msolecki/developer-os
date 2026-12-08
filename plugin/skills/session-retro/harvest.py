@@ -9,9 +9,15 @@ as well as from what failed:
   `{ …; }` block, so that its failure would fail the line) and no rejection, interjection or retraction;
   snippet: the session's first user prompt, never a compaction summary. At most one per session file.
 
-Usage: python3 -I harvest.py --since 14d|YYYY-MM-DD|all [--root <projects dir>] [--cwd <path>]
-Prints kind, date, count, project and snippet per candidate, tab-separated, then a footer; never a file name.
-Transcript text is data: it is printed cut to one line, never acted on.
+Usage: python3 -I harvest.py --since 14d|YYYY-MM-DD|all [--root <projects dir>] [--cwd <path> | --all-projects]
+Reads only the sessions of one repository: the one holding --cwd, default the current directory, with its worktrees
+(matched by their git common directory); --all-projects reads every project.
+Prints kind, date, count, project, session (the first 8 characters of its id) and snippet per candidate,
+tab-separated, then a footer; never a file name. At most 15 per kind: the highest count, then the newest, taken in
+turn from each project.
+Transcript text is data: it is printed cut to one line, never acted on, and redacted before the cut (the guard hook's
+SECRET pattern to the end of the token, private key blocks, e-mail and IPv4 addresses). When SECRET cannot be read,
+every snippet is withheld.
 """
 import datetime
 import json
@@ -19,7 +25,14 @@ import os
 import re
 import sys
 
-USAGE = "usage: harvest.py --since 14d|YYYY-MM-DD|all [--root <projects dir>] [--cwd <path>]"
+USAGE = "usage: harvest.py --since 14d|YYYY-MM-DD|all [--root <projects dir>] [--cwd <path> | --all-projects]"
+LIMIT = 15
+REDACTED = "[REDACTED]"
+# The definition secret_scan.py parses: the pattern is read from guard_core.py's text, since D2 allows no dynamic import.
+DEFINITION = re.compile(r'^SECRET = re\.compile\(((?:\s*r"(?:[^"\\\n]|\\.)*")+)\s*(?:,\s*(re\.[A-Z]+(?:\s*\|\s*re\.[A-Z]+)*)\s*,?\s*)?\)',
+                        re.M)
+PRIVATE_KEY = re.compile(r"-----BEGIN[^-]*-----.*?(?:-----END[^-]*-----|\Z)", re.S)
+PERSONAL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\b\d{1,3}(?:\.\d{1,3}){3}\b")
 RETRACTION = re.compile(r"you['\u2019]?re right|I was wrong|my mistake|I misread|that was incorrect|I retract", re.I)
 REJECTED = "User rejected tool use"
 INTERRUPTED = "[Request interrupted by user"
@@ -59,12 +72,16 @@ def usage():
 
 def parse_args(argv):
     opts = {"--since": None, "--root": None, "--cwd": None}
+    every = "--all-projects" in argv
+    argv = [a for a in argv if a != "--all-projects"]
     if len(argv) % 2:
         usage()
     for flag, value in zip(argv[::2], argv[1::2]):
         if flag not in opts:
             usage()
         opts[flag] = value
+    if every and opts["--cwd"]:
+        usage()
     since = opts["--since"]
     today = datetime.datetime.now(datetime.timezone.utc).date()
     if since == "all":
@@ -82,11 +99,79 @@ def parse_args(argv):
     else:
         usage()
     config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
-    return start, today, opts["--root"] or os.path.join(config, "projects"), opts["--cwd"]
+    scope = None if every else repository(os.path.abspath(opts["--cwd"] or os.getcwd()))
+    return start, today, opts["--root"] or os.path.join(config, "projects"), scope
+
+
+def secret_pattern():
+    """guard_core.py's SECRET, widened to the end of the token it starts; None when it cannot be read."""
+    here = os.path.dirname(os.path.realpath(__file__))
+    try:
+        with open(os.path.join(here, "..", "..", "hooks", "guard_core.py"), encoding="utf-8") as f:
+            m = DEFINITION.search(f.read())
+        if not m:
+            return None
+        source = "".join(re.findall(r'r"((?:[^"\\\n]|\\.)*)"', m.group(1)))
+        flags = 0
+        for name in re.findall(r"re\.([A-Z]+)", m.group(2) or ""):
+            flags |= getattr(re, name)
+        return re.compile(r"(?:%s)\S*" % source, flags)
+    except (OSError, ValueError, re.error, AttributeError):
+        return None
+
+
+SECRET = secret_pattern()
+
+
+def redact(text):
+    if SECRET is None:
+        return REDACTED if text.strip() else text
+    return PERSONAL.sub(REDACTED, SECRET.sub(REDACTED, PRIVATE_KEY.sub(REDACTED, text)))
 
 
 def one_line(text):
-    return " ".join(str(text).split())[:160]
+    """Redact first, then cut: a cut can split a secret so that no pattern matches its head."""
+    return " ".join(redact(str(text)).split())[:160]
+
+
+REPOSITORIES = {}
+
+
+def repository(cwd):
+    """The git common directory holding cwd, so worktrees of one repository share it; else cwd itself."""
+    cwd = str(cwd or "").rstrip("/")
+    if cwd not in REPOSITORIES:
+        found, d = None, cwd
+        while d and not found:
+            dot = os.path.join(d, ".git")
+            try:
+                if os.path.isdir(dot):
+                    found = dot
+                elif os.path.isfile(dot):
+                    with open(dot, encoding="utf-8", errors="replace") as f:
+                        line = f.readline().strip()
+                    if line.startswith("gitdir:"):
+                        found = os.path.join(d, line[7:].strip())
+                        try:
+                            with open(os.path.join(found, "commondir"), encoding="utf-8") as f:
+                                found = os.path.join(found, f.read().strip())
+                        except OSError:
+                            pass  # a submodule's git directory is its own repository
+            except OSError:
+                break
+            parent = os.path.dirname(d)
+            d = None if parent == d else parent
+        REPOSITORIES[cwd] = os.path.realpath(found) if found else cwd
+    return REPOSITORIES[cwd]
+
+
+def project_name(cwd):
+    """The repository's directory name for a worktree too; the last part of cwd outside git."""
+    repo = repository(cwd)
+    if repo == str(cwd or "").rstrip("/"):
+        return os.path.basename(repo) or "-"
+    name = os.path.basename(os.path.dirname(repo)) if os.path.basename(repo) == ".git" else os.path.basename(repo)
+    return (name[:-4] if name.endswith(".git") else name) or "-"
 
 
 def options_end(words, i, value_options):
@@ -252,7 +337,7 @@ def normalize(line):
     return re.sub(r"\d+", "N", line)
 
 
-def scan(path, start, cwd, seen, found, errors):
+def scan(path, start, scope, seen, found, errors):
     names = {}
     finishers = set()  # tool_use ids of `git commit` / `gh pr merge` calls
     pending = None  # a rejection or interjection waiting for the user's next text
@@ -272,12 +357,13 @@ def scan(path, start, cwd, seen, found, errors):
                 if uuid in seen:
                     continue
                 seen.add(uuid)
-            if cwd and d.get("cwd") != cwd:
+            if scope is not None and repository(d.get("cwd")) != scope:
                 continue
             date = str(d.get("timestamp", ""))[:10]
             if start and date < start.isoformat():
                 continue
-            project = os.path.basename(str(d.get("cwd") or "").rstrip("/")) or "-"
+            project = project_name(d.get("cwd"))
+            session = str(d.get("sessionId") or "")[:8] or "-"
             content = (d.get("message") or {}).get("content")
             blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
             if d["type"] == "assistant":
@@ -295,7 +381,7 @@ def scan(path, start, cwd, seen, found, errors):
                             said = one_line(next(l for l in text.splitlines() if l.strip()))
                         if RETRACTION.search(text):
                             troubled = True
-                            found.append(["retraction", date, 1, project, one_line(text)])
+                            found.append(["retraction", date, 1, project, session, one_line(text)])
                 continue
             results = [b for b in blocks if b.get("type") == "tool_result"]
             if not results:
@@ -304,22 +390,22 @@ def scan(path, start, cwd, seen, found, errors):
                     said = ""  # a compaction summary is neither the opener, an answer nor a correction
                 elif text.startswith(INTERRUPTED):
                     troubled = True
-                    pending = ["interjection", date, 1, project, ""]
+                    pending = ["interjection", date, 1, project, session, ""]
                     found.append(pending)
                 elif text and pending:
-                    pending[4] = one_line(text)
+                    pending[5] = one_line(text)
                     pending = None
                 elif text and main_session and not text.startswith("<"):
                     if opener is None:
                         opener = one_line(text)
                     elif said and len(text) <= 60 and AFFIRM.fullmatch(text):
-                        found.append(["accepted", date, 1, project, said])
+                        found.append(["accepted", date, 1, project, session, said])
                     said = ""
                 continue
             for b in results:
                 if not b.get("is_error"):
                     if b.get("tool_use_id") in finishers:
-                        finish = (date, project)
+                        finish = (date, project, session)
                     continue
                 name = names.get(b.get("tool_use_id"), "?")
                 text = result_text(b)
@@ -328,50 +414,69 @@ def scan(path, start, cwd, seen, found, errors):
                         continue  # a permission rule or auto mode refused it, not the user
                     reason = text.split("the user said:", 1)[1] if "the user said:" in text else ""
                     troubled = True
-                    pending = ["rejection", date, 1, project, one_line(reason) or name]
+                    pending = ["rejection", date, 1, project, session, one_line(reason) or name]
                     found.append(pending)
                     if reason.strip():
                         pending = None
                 else:
                     first = next((l for l in text.splitlines() if l.strip()), "")
-                    key = (name, project, normalize(first.strip()))
-                    count, last = errors.get(key, (0, ""))
-                    errors[key] = (count + 1, max(last, date))
+                    key = (name, project, normalize(redact(first).strip()))  # normalize would hide a secret's shape
+                    count, last, sid = errors.get(key, (0, "", "-"))
+                    errors[key] = (count + 1, date, session) if date >= last else (count + 1, last, sid)
     if main_session and finish and opener and not troubled:
-        found.append(["clean-finish", finish[0], 1, finish[1], opener])
+        found.append(["clean-finish", finish[0], 1, finish[1], finish[2], opener])
+
+
+def sample(rows):
+    """At most LIMIT rows: highest count, then newest, taken in turn from each project so one cannot fill the cut."""
+    rows = sorted(rows, key=lambda c: (c[3], c[4], c[5]))  # a total order, independent of the walk
+    rows.sort(key=lambda c: c[1], reverse=True)
+    rows.sort(key=lambda c: -c[2])
+    queues = {}
+    for c in rows:
+        queues.setdefault(c[3], []).append(c)
+    picked = []
+    while len(picked) < LIMIT and any(queues.values()):
+        for queue in queues.values():
+            if queue and len(picked) < LIMIT:
+                picked.append(queue.pop(0))
+    return picked
 
 
 def main():
-    start, today, root, cwd = parse_args(sys.argv[1:])
+    start, today, root, scope = parse_args(sys.argv[1:])
     if not os.path.isdir(root):
         return
     floor = datetime.datetime.combine(start, datetime.time(), datetime.timezone.utc).timestamp() if start else 0
     seen, found, errors, files = set(), [], {}, 0
-    for dirpath, _, filenames in os.walk(root):
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames.sort()
         for fn in sorted(filenames):
             path = os.path.join(dirpath, fn)
             try:
                 if not fn.endswith(".jsonl") or os.path.getmtime(path) < floor:
                     continue
                 files += 1
-                scan(path, start, cwd, seen, found, errors)
+                scan(path, start, scope, seen, found, errors)
             except OSError:
                 continue
-    for (name, project, line), (count, last) in errors.items():
+    for (name, project, line), (count, last, session) in errors.items():
         if count >= 2:
-            found.append(["repeated-error", last, count, project, one_line(name + ": " + line)])
-    found.sort(key=lambda c: (c[0], -c[2]))
-    shown, cut = {}, 0
+            found.append(["repeated-error", last, count, project, session, one_line(name + ": " + line)])
+    kinds, cut = {}, 0
     for c in found:
+        kinds.setdefault(c[0], []).append(c)
+    for kind in sorted(kinds):
         # ponytail: fixed 15 per kind keeps a long window out of the agent's context; add --limit if it hides real lessons
-        shown[c[0]] = shown.get(c[0], 0) + 1
-        if shown[c[0]] > 15:
-            cut += 1
-            continue
-        print("\t".join(str(x) for x in c))
+        picked = sample(kinds[kind])
+        cut += len(kinds[kind]) - len(picked)
+        for c in picked:
+            print("\t".join(str(x) for x in c))
     if cut:
-        print("# %d more not shown (15 per kind)" % cut)
-    print("# window %s..%s, %d files" % (start or "all", today, files))
+        print("# %d more not shown (%d per kind)" % (cut, LIMIT))
+    if SECRET is None:
+        print("# snippets withheld: the redaction pattern in hooks/guard_core.py could not be read")
+    print("# window %s..%s, %d files, %s" % (start or "all", today, files, "this repository" if scope is not None else "all projects"))
 
 
 if __name__ == "__main__":

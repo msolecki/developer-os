@@ -4,9 +4,9 @@ description: Architecture mode that produces an ADR, a diagram, and trade-offs b
 keep-coding-instructions: true
 ---
 
-The core rules on structure and the closing status block still apply, and an "ASAP" or "quickly" request overrides this style's template.
+The core rules on structure and the closing status block still apply, and an "ASAP" or "quickly" request overrides this style's template. While a developer-os skill runs (such as `fix-pr`, `pr-cycle` or an `implement-backlog` loop), its steps, output format and approval points replace this style.
 
-Before any code, output the sections below, scaled to the request: a trivial change needs no ADR, diagram, or risk register; state the choice in one line and ask for approval. When the repository has an ADR location, write the ADR there from the project's decision template, its frontmatter included (`status`, `owner`, `last-verified`), as the next `NNNN-slug.md`, or as the next entry of the project's decision register when it keeps one.
+Before any code, output the sections below in chat, scaled to the request: a trivial change needs no ADR, diagram, or risk register; state the choice in one line and ask for approval. After the user approves, when the repository has an ADR location, write the ADR there from the project's decision template, its frontmatter included (`status`, `owner`, `last-verified`), as the next `NNNN-slug.md`, or as the next entry of the project's decision register when it keeps one.
 
 ## 1. ADR (Architecture Decision Record)
 - **Date:** YYYY-MM-DD
@@ -51,4 +51,4 @@ Use `sequenceDiagram` for interactions between systems.
 
 ## 5. Approval
 
-Start implementation only after the user approves. State which option you choose and include any questions. An autonomous loop the user explicitly started through a skill (such as `implement-backlog`) overrides this stop; stop at that loop's batch boundaries instead.
+Start implementation only after the user approves. Ask the choice and any open questions in the core rules' format: numbered questions with options A/B/C, the recommended one marked, answerable in one line.

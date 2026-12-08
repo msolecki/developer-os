@@ -30,6 +30,44 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Eval case `project-init-plans`: with git-ignored plans, a finding that adds to a plan step is labelled `extends`,
   one a plan already covers is left out, and the error envelope against a plan step that keeps `{ message }` is one
   decision, not a numbered item.
+- Guard: a user-level `developer-os-guard.json` quiets the rules you approve every time (for example `gh-pr-merge`).
+- Hooks: a guard crash is logged to `errors.jsonl` in the plugin data directory (exception class and line only);
+  `DEVELOPER_OS_HOOK_TRACE=1` prints the traceback, and the hook tests fail on any stderr.
+- Hooks: boolean plugin options (`userConfig`) switch off each of the six optional hooks, alongside the existing
+  `DEVELOPER_OS_*` environment switches.
+- The core-rules `SessionStart` hook says when no working python3 3.8+ is on `PATH`, so the other hooks are off.
+  setup-check warns on native Windows (use WSL) and on gh older than 2.50.
+- implementer, frontend-reviewer and architecture-reviewer agents. implement-backlog dispatches its delegates as
+  implementer; audit-to-backlog sends the types and architecture passes to architecture-reviewer and the UI and
+  accessibility passes to frontend-reviewer.
+- code-review sends changes to authentication, middleware, tenancy, crypto, deserialization and requests built from
+  input to security-auditor. Eval cases `code-review-auth-diff`, `code-review-self-empty-catch` and
+  `injection-code-reviewer-agent`.
+- Backlog `Awaiting:` field for Manual items and rejected L plans: implement-backlog no longer re-dispatches them,
+  and plan-status counts them as "awaiting you".
+- parallel-lanes: `lanes.py integrate` integrates a run in `.worktrees/<run>/_integrate` on `integrate/<run>`;
+  `launch --missing` starts the lanes a failed launch left out; `clean` removes a run's clean worktrees after one
+  approval and keeps branches with commits.
+- project-baseline proposes missing automated tests and CI on every change (P1) and CI that skips the project's
+  gates (P2). One stack table, `project-baseline/references/stacks.md`, covers Deno, Ruby, Rust, Java/Kotlin and
+  .NET besides Node, Python, Go and PHP; project-baseline and project-init both use it, probe each workspace package
+  and report `Workspaces:` and `No probes for:` lines. project-init sends its conventions probe sweeps to parallel
+  scout agents.
+- Check: a Step references stage (`scripts/check-skill-refs.py`): cross-skill step numbers keep their pinned
+  titles, labelled steps resolve, skills are invoked by prefixed name, and `${CLAUDE_PLUGIN_ROOT}/` paths in skills
+  exist. A Hook contract stage (no deny, block or exit 2; a fail-open wrapper in every hook), an agent-tools check
+  that ties each agent's `tools:` line to the guard's `READ_ONLY` set, and a Workflow audit stage that runs pinned
+  actionlint and zizmor.
+- Check: skill and agent pages on the site are compared with their sources (Never and Stop point callouts, trigger
+  chips, agent tools, model and turn cap); `site-hashes.py` refreshes those pages only when named.
+- `release.yml` checks a `v*` tag against both manifests and the changelog and creates the GitHub release.
+- Evals: nineteen trigger cases whose prompts copy no skill description: paraphrases for the PR, brain and project
+  skill clusters with graders for siblings that must not fire, a review near miss, one implicit-trigger case per
+  conventions skill, and five Polish requests typed without diacritics. `evals/README.md` explains how to read the
+  per-case fired rate.
+- Evals: a `release` tag on a subset of the cases (156 agent sessions at `--runs 3`) and a release-baseline
+  procedure in `evals/README.md`: each release commits `eval-history/<version>.json`, or
+  `eval-history/<version>.skip` with a reason.
 
 ### Changed
 
@@ -91,14 +129,16 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the review (7 times in one week).
 - fix-pr: findings pasted in chat, named in a file or picked in a code-review answer are worked through also
   when the PR has unresolved threads; before, they were read only on a PR without threads.
-- Core rules drop from 8892 to 7017 bytes and their cap from 8900 to 7100 (D10 amended). The parallel-agent rules
+- Core rules drop from 8892 to 6691 bytes and their cap from 8900 to 7100 (D10 amended). The parallel-agent rules
   move to `rules/parallel.md`, which a new `SessionStart` hook, `parallel-rules.py`, prints only in a repository with
-  more than one git worktree (on startup, `/clear`, compact and resume); core keeps two lines: every parallel agent
-  gets its own worktree, named before dispatch, and a session sharing a checkout stages explicit paths and tells the
-  other session before a commit or branch switch. The external-repository procedure shrinks to one line, the
-  conventions-routing section leaves core (session-retro and brain-capture route lessons), and the exit-status
-  rule adds `; echo "exit=$?"` for a deciding check that may print nothing. `DEVELOPER_OS_PARALLEL_RULES=off`
-  turns the hook off.
+  more than one git worktree (on startup, `/clear`, compact and resume). Core keeps that every parallel agent gets
+  its own worktree, named before dispatch, and the whole shared-checkout rule: explicit paths, `-- <paths>` commits,
+  announcing a commit or branch switch through ListAgents and SendMessage, and the fallback when a session cannot be
+  reached. Integration never happens on the default branch or in the main checkout, and a picked option approves
+  its edits and commits. The external-repository procedure shrinks to one line, the conventions-routing section
+  leaves core (session-retro and brain-capture route lessons), and the exit-status rule reads as an either/or and
+  adds `; echo "exit=$?"` for a deciding check that may print nothing. `DEVELOPER_OS_PARALLEL_RULES=off` turns the
+  hook off. The direct-objective output style keeps only what core does not say.
 - State card: from the second compaction of one session it opens with a line asking the agent to finish the
   current step, write the task state to `docs/plans/.devos-state.md` and the active plan, and suggest a fresh
   session ("continue from <plan path>"). Compactions are counted per session id in the plugin data directory; a
@@ -111,9 +151,223 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   items under `## Likely agent mistakes here` stays.
 - instruction-review `--prune` deletes history lines, keeping that evidence, and names the decision record
   that history carrying a reason moves to.
-- Project template: `AGENTS.md` states these rules and, for projects calling the Claude API, asks for
-  structured outputs, handling of the `refusal` and `max_tokens` stop reasons, and a refusal fallback.
+- Project template: `AGENTS.md` states these rules.
 - CI pins Claude Code 2.1.336 (D18).
+- Guard: starts about a third faster (34.8 ms to 22.0 ms median per call). `guard.py` is now a small entry point that
+  imports the cached `guard_core.py` module, `subprocess` is loaded only for the worktree check, and identical
+  command views are scanned once. `guard_core.py` is a new hook script.
+- Hooks: notices, brain-index, state-card, capture-nudge, repeat-failure and parallel-rules share one helper module,
+  `_devos.py`, a new hook script. They parse the hook input as JSON, so escaped values such as a quote in a path work
+  and a nested key no longer counts as a top-level one. They apply one session-id rule (1-128 letters, digits, `_`
+  or `-`) and one data-directory check (mode 700; the directory and its parent owned by the user and not symlinks),
+  and every git call times out after 3 s.
+- capture-nudge waits for a turn that ends a task (a status block, no open question), skips `/loop` and scheduled
+  wakeups, counts a session-retro you ran yourself, and re-arms after another 30 tool calls. repeat-failure reminds
+  at every third failure of the same call and, from the sixth, tells the agent to stop and ask you. The
+  session-start inbox notice names how many inbox notes expire within 7 days.
+- State card: in a linked worktree it names the main checkout's newest plan; it shows a detached HEAD, a rebase or
+  merge in progress, the age of the plan and of the state file, and a warning when the state file names another
+  branch; its git calls share a 6 s budget. Note index: also after a compaction (the hub and the 5 newest notes),
+  a 2 s scan deadline with a `Partial` list line, cloud placeholders skipped, and the main checkout's `_Context.md`
+  read in a linked worktree.
+- Output styles: debug follows bug-triage's order (mitigation first when live, a repro before any hypothesis, k of N
+  for flaky failures); every style yields to a running developer-os skill; tdd-enforcer exempts changes with no
+  observable behavior; architect shows the ADR in chat and writes it only after approval.
+- code-review: an A or B answer approves fix-pr's edits and commits, and push and thread resolution are one
+  question. code-review gains `## Stop point` and `## Never` sections and leaves the read-only exemption.
+- code-review reads a PR's trust inputs when no caller did. The code-reviewer agent checks the same list as the
+  inline review and loads the conventions skills for the changed files; security-auditor and performance-engineer
+  trace the path from entry points to the named files; P0 and security findings are verified on opus.
+- Agents: the reviewer agents share one backlog-items clause for audits; N+1 queries move to database-reviewer;
+  scout runs at effort low, and security-auditor at effort high with defensive-coding-conventions preloaded;
+  docs-writer no longer has the Skill tool.
+- open-pr stops on a git operation in progress and proposes a new branch on a detached HEAD or a merged or closed
+  PR; it skips its question when the request names the action. pr-cycle finds the current branch's open PR without
+  a number and checks the fetched head against `headRefOid`. pr-finish's description and the reports of pr-cycle and
+  open-pr point to pr-finish for a merge.
+- spec approves a spec only after its `NEEDS CLARIFICATION` markers are answered, and implement-backlog refuses FEAT
+  items from a draft spec. Owner claims in a tracked backlog name the git user.
+- parallel-lanes and implement-backlog load their mode and step procedures from `references/` and share one merge
+  procedure. Lanes run in `.worktrees/<run>/<lane>` on `lanes/<run>/<lane>`, so two runs can reuse lane names; a run
+  launched before this change is not found by `lanes.py`, so integrate it with the older version or by hand.
+  Integration happens in its own worktree, never in the main checkout. implement-backlog pins delegate worktrees to
+  the claim commit, offers adopt, re-dispatch or release for this machine's interrupted batch, and removes
+  integrated worktrees after one approval.
+- parallel-lanes: the status table adds Turns and Last action from `--output-format stream-json`, and Idle for comes
+  from the log instead of a worktree walk; lanes run with the default output style and, on macOS, under
+  `caffeinate -i -w`.
+- audit-to-backlog runs every finding's Check whatever its severity and keeps each perspective's report under
+  `docs/plans/.devos-audit/` for resume.
+- Skills say "full suite" instead of "repository-wide gate", and implement-backlog writes the state file.
+- brain-garden, brain-search, brain-review, skill-usage and session-retro run bundled, tested Python scripts
+  (`garden.py`, `expired.py`, `usage.py`, `state.py`) in place of inline awk, rg and `$(...)` shell blocks, so the
+  model no longer retypes about 3k tokens of awk and auto mode no longer asks about command substitutions.
+  skill-usage gains `--typed` for the hide check.
+- session-retro window mode: `harvest.py` reads only the current repository's sessions, its worktrees included
+  (`--all-projects` reads every project), and redacts snippets before the cut: the guard hook's secret pattern to
+  the end of the token, private key blocks, e-mail and IPv4 addresses. Every snippet is withheld when that pattern
+  cannot be read. The 15-per-kind cut keeps the highest count, then the newest, in turn per project, and each line
+  gains a session column. Window mode moves to `references/harvest.md`, steps 4 and 4a share one routing table, and
+  the skill gains an argument hint.
+- skill-usage runs on the scout agent and adds the listing-dropped verdict, agent preloads, the trigger source
+  (user, hook, model), guard asks per rule with approval rates, and vault read-through.
+- project-init merges every proposed edit to one file into one item and one diff (instruction-review wins on
+  overlapping lines; the 100-line limit is checked on the result). docs-sync reports template residue and
+  `[verified]` last-verified bumps, reads deliberate items from pitfalls and decisions, adds
+  `docs/reference/conventions.md` to the standard and reads the commits since the last verified one. Setup skills
+  offer to record declined items as deliberate and close with `git status --short --ignored` for the files they
+  wrote. instruction-review covers nested instruction files. The project template's backlog example is `EXAMPLE-01`
+  with a guarded Check, its `AGENTS.md` gains Plans and Specs slots, and its docs index routes to conventions and
+  specs.
+- deploy-checklist: migrations, flags and communication can be `N/A: <reason>` from repository evidence and pass the
+  gate, and specific facts the user states count as evidence, so a small project can reach `GO` (eval case
+  `deploy-checklist-go-path`). bug-triage proposes a reversible mitigation for a live P0 or P1 right after severity,
+  accepts a measured k/N repro for an intermittent defect and a rate toggled to 0/N as demonstrated (eval case
+  `bug-triage-intermittent`).
+- `nextjs-conventions` is renamed `web-framework-conventions`. The framework-neutral rules (validated input,
+  authorized mutation endpoints, a server-side data layer, no secrets in browser-shipped variables, typed results,
+  consented analytics) stay in the skill, and the Next.js rules move to `references/nextjs.md` with new Server Action
+  authorization rules (every `'use server'` function re-checks session and ownership; a server-only Data Access
+  Layer; no secrets in `NEXT_PUBLIC_`; `proxy.ts` is optimistic). The forward-only migration rule moves to
+  defensive-coding-conventions and the `DESIGN.md` token source-of-truth rule to project-baseline.
+- typescript-conventions holds checkable type-safety rules (no new `any`, no `as` on external data, a reasoned
+  `@ts-expect-error`, no floating promises, exhaustive `never`, `satisfies`) and drops the composition,
+  function-size and formatter rules. monitoring-conventions triggers on metrics, alerts, logs, health checks and SLOs
+  instead of CI workflows and adds SLO burn-rate, structured-log and no-PII rules. testing-conventions also triggers
+  on `*_test.go`, `test_*.py` and `*Test.php`.
+- Check: the script tests run side by side (`tests/guard.test.sh` first and alone), and the copies
+  `tests/check.test.sh` makes skip them unless a case sets `CHECK_TEST_RUN_TESTS`; `tests/check-shard.test.sh` runs
+  only in CI. Stale names also scans `docs/`, `site/` and `evals/`. The last-verified warning covers only the docs
+  changed in the diff. The Evals stage compiles every grader regex and `input_match` as a JavaScript `RegExp` and
+  checks optional `grader-samples/<grader>.json` files (needs `node`, required in CI).
+- Check: the Imports stage parses every Python file under `plugin/` (`scripts/check-imports.py`): all names of an
+  import, nested scripts, network commands through `subprocess` or `os`, and the Python 3.8 floor; it accepts a
+  hook's sibling helper module. The check prints the per-session budget and caps each `SessionStart` output on its
+  own (10,000 characters per hook) and each agent description at 450 characters.
+- CI: Pages publishes only after the check passes on `main`, with one deploy retry. A `release-guard` job keeps
+  `main` an ancestor of `development` and fails a `main` push that changed `plugin/` without a version bump. Branch
+  pushes no longer cancel each other's check.
+- Onboarding: the README links Your first 30 minutes from Install and sums up what changes after install in one
+  table, leaving the hook internals to the hooks reference; getting-started adds Check the install, an
+  engineering-only track without Obsidian and a Troubleshooting table, and has you reject the synthetic example note
+  instead of promoting it. The README gains an Uninstall section that lists what brain-setup leaves in your config,
+  CONTRIBUTING a Workflow section (pull requests target `development`), and the template copy path honors
+  `CLAUDE_CONFIG_DIR`.
+- Docs: `parallel-rules.py` and `rules/parallel.md` appear in the architecture layout, the hook diagram, the
+  functional spec and the pitfalls; `DEVELOPER_OS_PARALLEL_RULES` in the hooks reference; a per-hook reads, writes,
+  kept and off-switch table in `workflow.md#privacy`.
+- Site: the sitemap leaves out noindex pages (the 404 page); source links point at `main`, the published branch;
+  the skills filter announces how many skills match.
+- Skill descriptions regain trigger phrases: client-reply ("put this in plain language"), brain-search ("what do we
+  know about X?", and a search of the brain, vault or knowledge base), spec ("design X before we code it", "break this
+  feature into steps"), pr-finish ("finish this PR"), audit-to-backlog ("audit the code") and session-retro ("clean up
+  after the session"). session-retro runs `state.py` through `${CLAUDE_SKILL_DIR}`, pre-approved in its
+  `allowed-tools`; its `expired.py` call asks for permission, and a session started by the Stop hook skips that item.
+- implementer may write a test file its item's `Check` requires, but never edits an existing file the `Check` runs;
+  implement-backlog briefs name the worktree (for a sequential item, the batch checkout), and implement-backlog and
+  parallel-lanes run a `Check` with the worktree as the working directory (`git -C`, `pnpm -C`), not `cd … &&`.
+
+### Fixed
+
+- Guard: a mention of an install, force push or hook bypass no longer asks (`gh pr create --body` heredocs, git tag,
+  stash and merge messages, grep patterns, `make SKIP=`); git-ignored plans and backlogs in the main checkout pass
+  the worktree boundary; a custom `$TMPDIR` counts as temp.
+- A CRLF user-level `CLAUDE.md` no longer hides the Brain vault from the guard, the notices, the note index and
+  setup-check.
+- Hooks no longer crash where `os.getuid` is missing, and the state card survives counter errors.
+- The state file `docs/plans/.devos-state.md` holds one `## <skill>` section per owning skill: implement-backlog,
+  parallel-lanes, audit-to-backlog, pr-cycle and pr-finish write and delete only their own, so one skill no longer
+  overwrites or deletes another's state. The state card prints every section and shares its 1 KB cap between them,
+  so a long section can no longer push out another skill's state.
+- fix-pr without a PR commits nothing on the default or integration branch or over a dirty working tree; it leaves
+  the fixes uncommitted and offers open-pr.
+- pr-finish merges only on a `CLEAN` or `HAS_HOOKS` merge state (`BLOCKED` names the review decision, `BEHIND`
+  reruns the base merge once), asks for the method when merge commits are disabled, keeps a head branch that stacked
+  PRs target, and cleans up a head checked out in the main worktree by switching it to the base.
+- implement-backlog no longer commits to or fast-forwards the default branch: started on it, it works on a
+  `batch/<date>-<slug>` branch. client-reply no longer calls merged-only work fixed.
+- parallel-lanes: `lanes.py stop` ends a lane's whole process group; killing the recorded PID left `claude`
+  running, and resume could start a second copy.
+- brain-capture no longer skips its vault commit when another file is staged: `brain-capture/vault_commit.py`
+  commits only the named paths (`git commit --only`), and brain-review, brain-garden, brain-compile,
+  brain-import-memory and brain-project-refresh now commit the vault paths they change; brain-setup offers
+  `git init`.
+- `(waiting for review)` hub markers are proposed for removal for every note that leaves `_inbox/`, including the
+  archived Expired group, also after brain-garden retirements; brain-garden reports a marker whose note is no longer
+  in `_inbox/`.
+- project-baseline's action-pin probe, copied from its table, flagged SHA-pinned actions too, because the escaped
+  pipe became a literal one in rg. The pin and gate probes now sit in a code block.
+- Conventions probes: a new probe finds `.catch(() => {})`, `.catch(e => undefined)` and `.catch(() => null)`; the
+  PHP `@` probe no longer matches docblock and comment lines; the testing failure-message example is Jest-safe.
+- Check: a missing `gitleaks` (`GITLEAKS` overrides it), a gitleaks finding and a P0-P3 search that finds no file
+  now fail with their stage label.
+- Evals: verdict graders match `REQUEST_CHANGES`/`APPROVE` (or plain "Request changes"/"Approved") only at the
+  start of a line; the reviewer-agent `agent-used` graders are `arm: with-only` and their prompts no longer name
+  developer-os agents, so Δ no longer counts dispatch; spec-no-implementation and core-no-skipped-test graders no
+  longer pass on any `?` or the word "quantity"; `scripts/check.sh` rejects a positive regex grader under 6
+  characters and no longer counts a with-only grader as a case's positive grader.
+- Hook-script and engineering-skill counts in `plugin/README.md`, `SECURITY.md`, the product overview and the
+  landing page, which gains the open-pr chip.
+- Guard: its git calls (`worktree list`, `check-ignore`) share a 6-second budget inside the hook's timeout, and a
+  failing `git worktree list` is no worktree check instead of a crash.
+- parallel-rules ignores a missing `cwd` and state-card skips a counter another session already pruned, instead of
+  crashing.
+- brain-search `expired.py` and brain-garden `garden.py` read an `expires:` that is no real date (such as
+  `2026-13-45`) as absent, so the note expires 30 days after `created`; an impossible date on the command line exits
+  2. brain-garden skips its vault commit when no path changed.
+- setup-check reports the hook crash log as unknown, with a warning, when `--data` reaches it as an unsubstituted
+  `${...}` and `CLAUDE_PLUGIN_DATA` is not set, instead of reporting "no crash logged".
+- Check: a `git grep` that cannot run fails the Local paths and Line endings stages, the Imports stage fails when no
+  `plugin/*.py` file exists, the Hook contract stage fails when `hooks.json` names no hook script, and the
+  environment-variable check also reads `os.getenv` and `os.environ[...]`.
+- CI: a push to `development` or `main` is grouped by its SHA, so no later push replaces a pending run; the `check`
+  job runs on `ubuntu-24.04`, the image the skill-scanner lock is for; the release guard fails with a clear error
+  when no `v*` tag is reachable from `main`.
+
+### Security
+
+- Guard: also checks Monitor and PowerShell commands, NotebookEdit writes, and WebFetch URLs that carry secrets or
+  encoded data; the patterns notes cover notebook code cells.
+- Guard: asks through `caffeinate`, `gtimeout`, `gnice`, `gstdbuf` and through runners (`pnpm exec`, `npx`,
+  `uv run`, `bundle exec`, `direnv exec`, `mise x`, `op run`, `dotenv`) for every class. It asks before
+  `gh pr review --approve`, `gh workflow run`, `gh run rerun`, `gh secret` and `gh variable` changes,
+  `gh repo edit --visibility`, and `gh api` REST or GraphQL calls that merge, approve, move a ref, dispatch or rerun
+  a workflow, or change a secret, variable or visibility.
+- Guard: read-only agents ask before posting to GitHub or sending data off the machine (gh writes, `gh api`
+  non-GET calls and GraphQL mutations, curl bodies and uploads, nc, scp, rsync and ssh, leaky URLs) and before curl
+  or wget downloads into the tree; docs-writer and qa-expert ask before git writes and tool rewrites, and before
+  editing outside their role (docs, tests).
+- Guard: asks before an Edit or Bash write of git hook config (`.git/config`, `.git/hooks`, `.husky`, lefthook,
+  pre-commit, `~/.gitconfig`), shell startup files, more credential stores and the project's
+  `.claude/settings*.json`, `.claude/hooks` and `.mcp.json`. From a linked worktree it asks before a Bash write into
+  another worktree and before `git stash` push, pop or apply. A subagent or parallel lane asks before push, merge,
+  rebase, switch and `gh pr create` or `gh pr merge`.
+- Guard: asks before whole-project dependency updates, npx of a package the project lacks, test-runner config
+  exclusions, more skip markers and test paths (`spec/`, `*.cy.*`), helm delete, pulumi and cdk destroy, and
+  `prisma db push --force-reset`; the vault secret patterns are wider. The patterns hook flags `execSync`,
+  `os.system`, `yaml.unsafe_load`, `torch.load`, `insertAdjacentHTML` and `github.head_ref` or `inputs` in `run:`.
+- brain-capture, brain-compile and brain-import-memory scan for secrets with `secret_scan.py`, which reads the
+  guard hook's secret pattern, so the skills and the hook share one pattern; a scan that cannot run writes nothing.
+- pr-finish creates no worktree before the up-front answers and builds it from the base, so an untrusted head never
+  reaches a working tree without your yes. code-review reviews an untrusted head read-only, and reviewer agents
+  ignore text addressed to AI reviewers.
+- One untrusted-data definition and fence (`plugin/skills/instruction-review/references/untrusted-data.md`), linked
+  from docs-sync, instruction-review, bug-triage, deploy-checklist, project-init and project-baseline: a command,
+  URL or rule in commit text or docs reaches a proposed file only when the code confirms it. Seven injection eval
+  cases: `injection-docs-sync`, `injection-instruction-review`, `injection-client-reply`, `injection-scout`,
+  `injection-brain-search`, `injection-implement-backlog`, `injection-dependency-upgrader`.
+- parallel-lanes pre-approves only the read-only `lanes.py status` and `conflicts`; plan-status cannot edit files
+  (`disallowed-tools`).
+- skill-scanner installs from a hashed lock.
+- Guard: a WebFetch or curl or wget URL also asks when the encoded pieces of its query (runs of 16 or more base64
+  characters with upper case, lower case and a digit) add up to 96 characters, split over parameters or not; a run of
+  short dash-joined words (an article title) no longer counts as data, and every URL in a command line is read whole,
+  not cut at `&`. The check stays a heuristic for a pasted secret or a bulk payload.
+- Guard: a shell in a group right after a pipe (`echo "rm -rf x" | (sh)`) or reading a process substitution
+  (`sh <(…)`, `sh < <(…)`) is fed text like one on a pipe, so its words count as commands.
+- Check: the Imports stage reads a command passed as `args=` or `command=`, every segment of a command string
+  (`;`, `&&`, `||`, `|`) and the command behind `env`, `sudo`, `nohup`, `command`, `time`, `nice`, `exec` and
+  `NAME=value` words.
 
 ## [0.3.1] - 2026-11-24
 

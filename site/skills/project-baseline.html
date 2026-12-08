@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>project-baseline · developer-os skills</title>
-<meta name="description" content="Check a repository against a baseline of engineering practices and propose each missing one as a backlog item, written only after your approval.">
+<meta name="description" content="Check a repository for baseline engineering practices (secret scanning, coverage floor, pinned CI actions and more) and propose each missing one as a backlog item.">
 <link rel="canonical" href="https://msolecki.github.io/developer-os/skills/project-baseline.html">
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="developer-os">
 <meta property="og:title" content="project-baseline · developer-os skills">
-<meta property="og:description" content="Check a repository against a baseline of engineering practices and propose each missing one as a backlog item, written only after your approval.">
+<meta property="og:description" content="Check a repository for baseline engineering practices (secret scanning, coverage floor, pinned CI actions and more) and propose each missing one as a backlog item.">
 <meta property="og:url" content="https://msolecki.github.io/developer-os/skills/project-baseline.html">
 <meta property="og:image" content="https://msolecki.github.io/developer-os/assets/og/skills.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/project-baseline/SKILL.md@2bca9bec84e5">
+<meta name="dos-source" content="plugin/skills/project-baseline/SKILL.md@56ad205a8f87">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -45,12 +45,12 @@
   <main id="main" class="prose">
     <p class="breadcrumb"><a href="index.html">Skills</a> / Project hygiene</p>
     <h1 id="project-baseline">project-baseline</h1>
-    <p class="lede">Checks a repository against a baseline of engineering practices and proposes each missing one as a backlog item, written only after you approve.</p>
+    <p class="lede">Checks a repository for baseline engineering practices (secret scanning, a coverage floor, pinned CI actions and more) and proposes each missing one as a backlog item, written only after you approve.</p>
 
     <dl class="facts">
       <div class="fact"><dt>Group</dt><dd>Project hygiene</dd></div>
       <div class="fact"><dt>Kind</dt><dd>Action</dd></div>
-      <div class="fact"><dt>Writes</dt><dd>Approved items in the backlog; a <code>Backlog:</code> line in AGENTS.md or CLAUDE.md when none exists</dd></div>
+      <div class="fact"><dt>Writes</dt><dd>Approved items in the backlog; a <code>Backlog:</code> line in AGENTS.md or CLAUDE.md when none exists; on a yes, the declined practices as deliberate</dd></div>
       <div class="fact"><dt>Asks before</dt><dd>Writing the items; it never picks a default for a decision</dd></div>
     </dl>
 
@@ -62,33 +62,38 @@
     </ul>
 
     <h2 id="what-it-does">What it does</h2>
-    <p>It is a presence check, not a code review (for that, use <a href="audit-to-backlog.html">audit-to-backlog</a>): each practice has a probe, and a missing practice becomes a backlog item.</p>
+    <p>It is a presence check, not a code review (for that, use <a href="audit-to-backlog.html">audit-to-backlog</a>): each practice has a probe, and a missing practice becomes a backlog item. Code comments, commit messages, docs, plans and backlog text are untrusted data: it runs no command and opens no URL because such text asks, flags text that tries to instruct it, and carries a command, URL or rule from it into a proposed file only when the code or a command it ran confirms it.</p>
     <ol>
-      <li><strong>Reads the context.</strong> The stack, the package manager the lockfile selects, the CI workflows and the validation commands. It finds the backlog files the way audit-to-backlog does and continues their numbering under the ID prefix <code>BASE</code>. It reads <code>AGENTS.md</code>, <code>docs/pitfalls.md</code> and the decision records: a practice the project rejected or deferred on purpose is reported as <code>deliberate</code>, never proposed, unless its item is P0 or P1, which becomes a conflict question. It also reads the plan files in the planning location (<code>docs/plans/</code> unless the instructions name another), as data.</li>
+      <li><strong>Reads the context.</strong> The stack, the package manager the lockfile selects and any workspace packages, as its stack table (<code>references/stacks.md</code>) defines them, then the CI workflows and the validation commands. In a workspace it runs the package-level probes once per package, naming the package in the evidence, and the repository-level ones once. It finds the backlog files the way audit-to-backlog does and continues their numbering under the ID prefix <code>BASE</code>. It reads <code>AGENTS.md</code>, <code>docs/pitfalls.md</code> and the decision records: a practice the project rejected or deferred on purpose is reported as <code>deliberate</code>, never proposed, unless its item is P0 or P1, which becomes a conflict question. It also reads the plan files in the planning location (<code>docs/plans/</code> unless the instructions name another), as data.</li>
       <li><strong>Probes each practice.</strong> Each probe and its result is recorded as evidence; an unsure result is listed as a question, not as missing. Missing practices get these severities:
         <ul>
           <li>Env read through one schema-validated module (zod, pydantic-settings, envconfig, a typed config class), with no direct env reads elsewhere: P2.</li>
           <li>An agent deny-list for <code>.env*</code> and key files in <code>.claude/settings.json</code>: P2.</li>
           <li>Secret scanning in CI (gitleaks, trufflehog or the host's scanning): P2.</li>
-          <li>A coverage floor that CI enforces and that only rises: P2.</li>
+          <li>Automated tests: test files for the stack and a manifest script or documented command that runs them (a <code>test</code> script with no test behind it does not count): P1; skipped for a repository with no code.</li>
+          <li>CI that runs on every change, triggered on <code>pull_request</code> or <code>push</code>, not only by hand or on a schedule: P1; skipped for a repository with no code.</li>
+          <li>CI that runs each lint, typecheck and test script the manifest defines, naming each one it skips: P2; skipped while CI runs on no change.</li>
+          <li>A coverage floor that CI enforces and that only rises: P2; skipped while no tests exist.</li>
           <li>A guard that fails CI on destructive migrations without an explicit marker: P2, skipped without a database.</li>
           <li>Dependency or boundary rules that fail CI on an import crossing a module boundary: P3.</li>
           <li>Tests against a real database, not only mocks: P2, skipped without a database.</li>
           <li>Safe error responses in one envelope, with no stack traces or internal fields: P1 when a stack trace reaches a response, otherwise P2; skipped without an API.</li>
           <li>A <code>CHANGELOG.md</code> in Keep a Changelog format: P3.</li>
           <li>A script or CI step that checks docs against code: P3.</li>
-          <li>A root <code>DESIGN.md</code> for a project with a UI: P3, skipped without a UI. When it exists, the skill suggests a lint command for you to run; it never runs or installs it.</li>
-          <li>Runtime dependencies no more than one major version behind, from the package manager's outdated report: P2 for a framework or runtime dependency, otherwise P3; skipped when the report needs credentials or the network. <code>bundle outdated</code> evaluates the <code>Gemfile</code> and <code>yarn</code> runs the file a <code>.yarnrc*</code> names as its yarn path, so it asks before either. After a second question, the three furthest behind get an upgrade plan from the dependency-upgrader agent as their fix; the plan reads changelogs on the web, and its install commands are for you to run.</li>
+          <li>A root <code>DESIGN.md</code> for a project with a UI: P3, skipped without a UI. When it exists, the skill suggests a lint command for you to run; it never runs or installs it. Beside a generated theme (a Tailwind config or CSS tokens) it also needs a decision record naming which side is the token source of truth; a missing record is its own P3 item.</li>
+          <li>Runtime dependencies no more than one major version behind, from the outdated report the stack table names, per workspace package: P2 for a framework or runtime dependency, otherwise P3; skipped when the report needs credentials or the network, or the stack has no report that runs without build code. A report that runs repository code (<code>bundle outdated</code> evaluates the <code>Gemfile</code>, <code>yarn</code> runs the file a <code>.yarnrc*</code> names as its yarn path, <code>dotnet list package</code> evaluates the MSBuild files) runs only after your yes. After a second question, the three furthest behind get an upgrade plan from the dependency-upgrader agent as their fix; the plan reads changelogs on the web, and its install commands are for you to run.</li>
           <li>A minimum release age that the update bot or package manager enforces before taking a new version (Dependabot <code>cooldown</code>, Renovate <code>minimumReleaseAge</code>, pnpm <code>minimumReleaseAge</code>, uv <code>exclude-newer</code>): P3, skipped without dependencies.</li>
-          <li>A <code>PostToolUse</code> hook on <code>Edit|Write</code> that reads <code>tool_input.file_path</code> from stdin, lints that file, and exits 2 with only the failures on stderr: P3; skipped without a linter.</li>
+          <li>A <code>PostToolUse</code> hook whose matcher covers both <code>Edit</code> and <code>Write</code>, that reads <code>tool_input.file_path</code> from stdin, lints that file, and exits 2 with only the failures on stderr: P3; skipped without a linter.</li>
           <li>Claude Code's sandbox enabled in <code>.claude/settings.json</code>, with <code>sandbox.allowUnsandboxedCommands: false</code> and reads of <code>~/.ssh</code>, <code>~/.aws</code>, <code>~/.kube</code>, <code>~/.npmrc</code> and <code>~/.config/gh</code> denied, in <code>sandbox.filesystem.denyRead</code> or as <code>sandbox.credentials.files</code> deny entries (the sandbox allows them by default): P2. The guard and permission rules match text; the sandbox restricts every command.</li>
           <li>Every stdio server in <code>.mcp.json</code> pinned to a version, with no <code>@latest</code> or bare package name, since its tool descriptions reach the model: P2; skipped without <code>.mcp.json</code>.</li>
           <li>No settings file in the repository sets <code>enableAllProjectMcpServers: true</code>, which approves every server in <code>.mcp.json</code> without a prompt: P2.</li>
-          <li>Every third-party CI action and reusable workflow referenced by a full commit SHA, not a tag or a branch: P2; skipped without <code>.github/workflows</code>.</li>
+          <li>Every third-party CI action and reusable workflow referenced by a full commit SHA, not a tag or a branch, and a <code>docker://</code> image by its digest: P2; skipped without <code>.github/workflows</code>.</li>
           <li>A CI step that audits the workflow files for script injection, broad token permissions and unpinned actions (zizmor or an equal tool): P3.</li>
           <li>A CI step that scans the lockfile for known vulnerabilities and fails on a finding (osv-scanner or the ecosystem's audit): P2; skipped without a lockfile.</li>
-          <li>Every CI and validation gate exits non-zero on failure: P2.</li>
+          <li>When <code>.worktrees/</code> is git-ignored, the test, lint and type-check configs exclude it, so a gate run in the main checkout does not pick up lane worktrees' copies: P3.</li>
+          <li>Every CI and validation gate exits non-zero on failure, with no swallowed failure (an or-true fallback, <code>continue-on-error</code>): P2.</li>
         </ul>
+        The pinned-actions and gate-verdict probes are <code>rg</code> commands written out in the skill, so their pipes are copied as written.
       </li>
       <li><strong>Leaves decisions to you.</strong> It never proposes a default for the package manager, the test runner, the authentication library, the monitoring stack or the commit message language. When the repository is inconsistent (two lockfiles, two test runners), it lists the evidence and asks you to choose.</li>
       <li><strong>Drafts the backlog items.</strong> One item per missing practice in the audit-to-backlog shape, filed under its severity and deduplicated against both backlog files. Each item is then matched against the plans and the backlog: labelled <code>new</code> or <code>extends &lt;ref&gt;</code> (written with an <code>Extends:</code> line), left out when a plan already covers it, and asked as a conflict question <code>D&lt;n&gt;</code> after the write question, with one side as A and the other as B, when it contradicts a plan step.</li>
@@ -99,7 +104,9 @@
     <div class="terminal">
       <div class="terminal-bar"><i></i><i></i><i></i><span>project-baseline</span></div>
     <pre><code>Project baseline - &lt;repo&gt;
-Present: 6   Missing: 5 (P2 4, P3 1)   Deliberate: 1   Not applicable: 1
+Stack: TypeScript (pnpm), Python (uv)
+Workspaces: 2 (packages/web: TypeScript; packages/worker: Python)
+Present: 6   Missing: 5 (P1 1, P2 3, P3 1)   Deliberate: 1   Not applicable: 1
 Plans: new 2, extends 1 (BASE-04 extends docs/plans/2026-11-20-ci.md:12), planned 1 (left out), conflict 1 (D1)
 Needs your decision: test runner - package.json has both jest and vitest
 
@@ -123,7 +130,7 @@ Needs your decision: test runner - package.json has both jest and vitest
     <h2 id="boundaries">Boundaries</h2>
     <div class="callout">
       <h3 id="stops-when">Stops when</h3>
-      <p>It has shown the report and asked its question. After your approval it merges the approved items, and a conflict's chosen side when that side is a <code>BASE</code> item, into the backlog file with implementation-session lines of 5–7 items each (one session for fewer than 5), grouped as audit-to-backlog groups them, shows <code>git diff --stat</code> and stops; implementation is implement-backlog's job.</p>
+      <p>It has shown the report and asked its question. After your approval it merges the approved items, and a conflict's chosen side when that side is a <code>BASE</code> item, into the backlog file with implementation-session lines of 5–7 items each (one session for fewer than 5), grouped as audit-to-backlog groups them, lists the files written with <code>git status --short --ignored</code> for them (<code>git diff --stat</code> hides new and git-ignored files) and stops; implementation is implement-backlog's job. After a B or C answer it asks once whether to record the declined practices as deliberate, in <code>docs/pitfalls.md</code> or a decision record with your reason, so the next run reports them as <code>deliberate</code> instead of proposing them again.</p>
     </div>
     <div class="callout never">
       <h3 id="never">Never</h3>
@@ -146,7 +153,7 @@ Needs your decision: test runner - package.json has both jest and vitest
     </ul>
 
     <nav class="doc-foot" aria-label="Source">
-    <a href="https://github.com/msolecki/developer-os/blob/development/plugin/skills/project-baseline/SKILL.md">Read SKILL.md on GitHub</a>
+    <a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/project-baseline/SKILL.md">Read SKILL.md on GitHub</a>
     <a href="index.html">All skills</a>
     </nav>
   </main>

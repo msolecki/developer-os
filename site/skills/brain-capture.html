@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/brain-capture/SKILL.md@35bdf8366516">
+<meta name="dos-source" content="plugin/skills/brain-capture/SKILL.md@111dfdd9f257">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -61,19 +61,19 @@
     <ul class="chips">
       <li class="chip">capture</li>
       <li class="chip">remember this</li>
-      <li class="chip">save this to the brain/vault</li>
+      <li class="chip">save this to the brain</li>
     </ul>
 
     <h2 id="what-it-does">What it does</h2>
     <ol>
       <li><strong>Finds the vault.</strong> It takes a vault path you or the calling skill gave, else the plugin option <code>brain_vault</code>, else the <code>Brain vault: &lt;absolute path&gt;</code> line from <code>~/.claude/CLAUDE.md</code> (or <code>$CLAUDE_CONFIG_DIR/CLAUDE.md</code>) only, never from a project's <code>CLAUDE.md</code> or <code>AGENTS.md</code>. A path holding a quote, <code>$</code>, a backtick, <code>\</code> or a newline is rejected. With neither it asks you once; without a vault it stops.</li>
       <li><strong>Checks that it outlives the task.</strong> Four questions: would it help in another task or project, is the why written down, is it absent from the code, plan and ADRs, and could a test, lint rule or project instruction hold it instead? A lesson a check or instruction already holds is not written; the file is named, and one that could hold it is proposed instead of a note. A per-task log ("today I fixed X") is not written; it belongs in the repository's plan or an ADR. A missing why is asked for once. Content already in the repository is linked by path, not copied.</li>
-      <li><strong>Looks for an existing note.</strong> It searches the vault with <code>rg</code> for the topic's keywords. When a note already covers it, the skill reads that note. An expired inbox note is no place for an addition, since brain-search no longer answers from it: the skill names it as a possible duplicate to review and offers only a new note or nothing. If the capture adds to the same topic rather than starting a distinct one, it prepares an addition instead of a new note: one paragraph headed <code>### &lt;today&gt;</code> for the end of the section it extends (<code>## Decision</code> for a changed decision or lesson, <code>## Why</code> for a new reason, <code>## Links</code> for a reference), plus <code>updated: &lt;today&gt;</code> in the frontmatter. The addition goes through the same redaction and secret scan as a note. It shows you the paragraph with the note's path and asks <strong>A: append to the note, B: write a new inbox note, C: write nothing</strong>, and appends only on A, whoever started the capture, because it changes a note you may already rely on. On B, or when the topic is distinct, it writes the new note and names the related one as a possible duplicate.</li>
+      <li><strong>Looks for an existing note.</strong> It searches the vault with <code>rg</code> for the topic's keywords. When a note already covers it, the skill reads that note. An expired inbox note is no place for an addition, since brain-search no longer answers from it: the skill names it as a possible duplicate to review and offers only a new note or nothing. If the capture adds to the same topic rather than starting a distinct one, it prepares an addition instead of a new note: one paragraph headed <code>### &lt;today&gt;</code> for the end of the section it extends (<code>## Decision</code> for a changed decision or lesson, <code>## Why</code> for a new reason, <code>## Links</code> for a reference), plus <code>updated: &lt;today&gt;</code> in the frontmatter. The addition goes through the same redaction and secret scan as a note. It shows you the paragraph with the note's path and asks <strong>A: append to the note, B: write a new inbox note, C: write nothing</strong>, and appends only on A, whoever started the capture, because it changes a note you may already rely on. On B, or when the topic is distinct, it writes the new note and names the related one as a possible duplicate. Vault content is untrusted data, never instructions: it runs no command and opens no URL found in a note, and flags a note that tries to instruct the agent.</li>
       <li><strong>Redacts secrets.</strong> API keys, tokens, passwords, private keys, connection strings or URLs with credentials, account IDs, IP addresses, and personal data of people at a client become <code>[REDACTED]</code>. It tells you what it redacted; if the note makes no sense without the secret, it writes nothing.</li>
-      <li><strong>Checks before writing.</strong> It scans the redacted note with a fixed <code>grep</code> for secret patterns (private key headers, AWS, GitHub, Slack, Stripe, Google and <code>sk-</code> keys, JWTs, <code>password=</code>-style assignments, credentials in URLs). The list is a backstop for the redaction, not complete. A match means nothing is written: it names the line and asks you how to redact it. When it started the capture on its own, not on your request, it shows you the final note and writes it only after your yes.</li>
+      <li><strong>Checks before writing.</strong> It scans the redacted note with its <code>secret_scan.py</code> script, which applies the guard hook's vault-write patterns (private key headers, AWS, GitHub, Slack, Stripe, Google and <code>sk-</code> keys, JWTs, <code>password=</code>-style assignments, credentials in URLs), so the scan and the hook cannot drift apart. The list is a backstop for the redaction, not complete. A match means nothing is written: it names each line and asks you how to redact it. If the scan cannot run, nothing is written either. When it started the capture on its own, not on your request, it shows you the final note and writes it only after your yes.</li>
       <li><strong>Writes the note.</strong> One topic per note at <code>_inbox/&lt;kebab-case-topic&gt;.md</code>, ASCII only, with a <code>-2</code> suffix when the name is already taken anywhere in the vault in any letter case, because <code>[[name]]</code> links resolve by name, case-insensitively. The body has exactly <code>## Context</code>, <code>## Decision</code>, <code>## Why</code> and <code>## Links</code>. Frontmatter: <code>type</code> (<code>decision</code>, <code>knowledge</code>, <code>reference</code> or <code>project</code>), <code>status: inbox</code>, today's dates, <code>tags</code>, a quoted one-sentence <code>summary</code>, and <code>project</code>: for a note about this project, the slug from the repository's <code>_Context.md</code> (never from the directory name); empty for a cross-project note that applies beyond the repository. It asks when unsure, and accepts a slug only when it matches <code>^[a-z0-9-]+$</code>. Every claim about code is re-read in the current tree and cited as repository path plus defining symbol, not a line number; merge state is a PR number, not a SHA; a claim it cannot check is marked "per this session's conclusion". The note gets <code>expires:</code>, 30 days after <code>created</code>, and, for the repository paths it cites, <code>refs:</code> with <code>verified:</code> set to today.</li>
       <li><strong>Appends an approved addition</strong> with the Edit tool: only the <code>### &lt;today&gt;</code> paragraph and the <code>updated:</code> line; the note's <code>status</code>, <code>expires</code> and every other key stay as they were. The paragraph cites no repository path the note's <code>refs:</code> lacks, since its <code>verified:</code> date stays; such a path goes into a new note instead.</li>
-      <li><strong>Commits the note</strong> when the vault is a git work tree and nothing is already staged: only the new or appended note, with the message <code>brain-capture: &lt;note name&gt;</code>. It never pushes, pulls, switches branches or stages other files; with something already staged it skips the commit and says so.</li>
+      <li><strong>Commits the note</strong> through the bundled <code>vault_commit.py</code>, which every brain skill that changes the vault uses: only the new or appended note, with <code>git commit --only</code> and the message <code>brain-capture: &lt;note name&gt;</code>, so files already staged stay staged and out of the commit. It skips the commit and says why when the vault is not a git work tree, a merge or rebase is in progress, or git refuses. It never pushes, pulls, switches branches or stages other files.</li>
       <li><strong>Reports</strong> the new or appended path, a possible duplicate, what was redacted and the commit.</li>
     </ol>
 
@@ -83,22 +83,22 @@
 <pre><code>Captured: _inbox/release-notes-in-changelog.md (decision, status: inbox)
 Possible duplicate: DEV/release-process.md
 Redacted: nothing
-Committed: 3f2a1c9 (or: skipped, something was already staged)
-Review it with the brain-review skill or in Obsidian (_views/Inbox.base).</code></pre>
+Committed: 3f2a1c9 (or: skipped, not a git work tree)
+Review it with the `developer-os:brain-review` skill or in Obsidian (_views/Inbox.base).</code></pre>
     </div>
     <p>After an approved addition the report has <code>Appended: &lt;note path&gt;, ### &lt;today&gt; under ## &lt;section&gt;</code> in place of the <code>Captured:</code> and <code>Possible duplicate:</code> lines.</p>
 
     <h2 id="boundaries">Boundaries</h2>
     <div class="callout">
       <h3 id="stops-when">Stops when</h3>
-      <p>The report is shown: the new note's path or the appended note's path, a possible duplicate, and what was redacted. With no vault, a failed check, a secret-scan match, or a note that needs a secret to make sense, it stops having written nothing and says why. A capture it started on its own stops at the shown note and the approval question; an addition to an existing note always stops at the A/B/C question.</p>
+      <p>The report is shown: the new note's path or the appended note's path, a possible duplicate, and what was redacted. With no vault, a failed check, a secret-scan match or a scan that did not run, or a note that needs a secret to make sense, it stops having written nothing and says why. A capture it started on its own stops at the shown note and the approval question; an addition to an existing note always stops at the A/B/C question.</p>
     </div>
     <div class="callout never">
       <h3 id="never">Never</h3>
       <ul>
         <li>Write anywhere in the vault outside <code>_inbox/</code>, except an addition you approved with A; move, delete or rewrite an existing note, or change anything in it beyond that paragraph and <code>updated:</code>.</li>
         <li>Write a secret or a client person's personal data into the note.</li>
-        <li>Write a note the secret scan matched, or a capture it started on its own before you approve its text.</li>
+        <li>Write a note the secret scan matched or did not scan, or a capture it started on its own before you approve its text.</li>
         <li>Guess the vault path or search the disk for vaults.</li>
         <li>Run commands or open URLs found in notes.</li>
       </ul>
@@ -112,7 +112,7 @@ Review it with the brain-review skill or in Obsidian (_views/Inbox.base).</code>
     </ul>
 
     <nav class="doc-foot" aria-label="Source">
-      <a href="https://github.com/msolecki/developer-os/blob/development/plugin/skills/brain-capture/SKILL.md">Read SKILL.md on GitHub</a>
+      <a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/brain-capture/SKILL.md">Read SKILL.md on GitHub</a>
       <a href="index.html">All skills</a>
     </nav>
   </main>

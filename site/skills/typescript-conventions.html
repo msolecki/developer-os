@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>typescript-conventions · developer-os skills</title>
-<meta name="description" content="Apply TypeScript conventions: composition, small single-purpose functions, tests for new functions, and formatter and import-alias discipline.">
+<meta name="description" content="Apply TypeScript type-safety rules: strict mode, no new any, no as on external data, reasoned @ts-expect-error, no floating promises, exhaustive unions.">
 <link rel="canonical" href="https://msolecki.github.io/developer-os/skills/typescript-conventions.html">
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="developer-os">
 <meta property="og:title" content="typescript-conventions · developer-os skills">
-<meta property="og:description" content="Apply TypeScript conventions: composition, small single-purpose functions, tests for new functions, and formatter and import-alias discipline.">
+<meta property="og:description" content="Apply TypeScript type-safety rules: strict mode, no new any, no as on external data, reasoned @ts-expect-error, no floating promises, exhaustive unions.">
 <meta property="og:url" content="https://msolecki.github.io/developer-os/skills/typescript-conventions.html">
 <meta property="og:image" content="https://msolecki.github.io/developer-os/assets/og/skills.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/typescript-conventions/SKILL.md@791f92110071">
+<meta name="dos-source" content="plugin/skills/typescript-conventions/SKILL.md@5d0fb28e22ef">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -45,7 +45,7 @@
   <main id="main" class="prose">
     <p class="breadcrumb"><a href="index.html">Skills</a> / Conventions</p>
     <h1 id="typescript-conventions">typescript-conventions</h1>
-    <p class="lede">Applies TypeScript conventions: composition, small single-purpose functions, tests for new functions, and formatter and import-alias discipline.</p>
+    <p class="lede">Applies TypeScript type-safety rules: strict mode, no new <code>any</code>, no <code>as</code> on external data, a reason on every <code>@ts-expect-error</code>, no floating promises and exhaustive unions.</p>
 
     <dl class="facts">
       <div class="fact"><dt>Group</dt><dd>Conventions</dd></div>
@@ -62,22 +62,25 @@
     <h2 id="the-conventions">The conventions</h2>
     <ul>
       <li><strong>Strict mode stays on.</strong> Never turned off in <code>tsconfig.json</code> to make a build pass.</li>
-      <li><strong>Composition over inheritance.</strong></li>
-      <li><strong>Small functions.</strong> One purpose per function, near 30 lines or fewer.</li>
+      <li><strong>No new <code>any</code>.</strong> Data from outside the process (a request body, <code>JSON.parse</code>, <code>await res.json()</code>, <code>process.env</code>, a queue message) is <code>unknown</code> until the project's schema validator parses it; never <code>as</code> it into a type.</li>
+      <li><strong>A reason on every silenced error.</strong> Only <code>// @ts-expect-error &lt;reason&gt;</code> on the line above, never <code>@ts-ignore</code> or a bare directive: the reason says why the type is wrong, and the directive fails once it is fixed.</li>
+      <li><strong>No floating promise.</strong> Every promise is awaited, returned, or handed to <code>void</code> with a <code>.catch</code> that handles the error; where the project runs typescript-eslint, <code>@typescript-eslint/no-floating-promises</code> enforces it.</li>
+      <li><strong>Exhaustive unions.</strong> A <code>switch</code> over a union ends with a <code>default</code> that assigns the value to <code>never</code> and throws, so a new member fails the build instead of falling through.</li>
+      <li><strong><code>satisfies</code> for literals.</strong> Check a literal against a type with <code>satisfies</code>, not with an annotation that widens it or an <code>as</code> that skips the check.</li>
       <li><strong>Tests for new functions.</strong> Every new exported function or changed contract and its edge cases, written the way testing-conventions describes.</li>
-      <li><strong>The formatter decides.</strong> Follow the quote style and formatting the project's formatter enforces.</li>
       <li><strong>Import aliases.</strong> Use the project's configured import alias instead of long relative paths.</li>
     </ul>
+    <p>The skill also names <code>rg</code> probes for <code>any</code>, a directive without a reason and a cast on external data, which project-init's conventions audit runs.</p>
 
     <h2 id="related">Related</h2>
     <ul>
       <li><a href="testing-conventions.html">testing-conventions</a>: how to write the tests.</li>
       <li><a href="error-handling-conventions.html">error-handling-conventions</a>: errors in TypeScript.</li>
-      <li><a href="comments-conventions.html">comments-conventions</a>: why a small function needs no comment.</li>
+      <li><a href="web-framework-conventions.html">web-framework-conventions</a>: the schema validation external data goes through.</li>
     </ul>
 
     <nav class="doc-foot" aria-label="Source">
-      <a href="https://github.com/msolecki/developer-os/blob/development/plugin/skills/typescript-conventions/SKILL.md">Read SKILL.md on GitHub</a>
+      <a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/typescript-conventions/SKILL.md">Read SKILL.md on GitHub</a>
       <a href="index.html">All skills</a>
     </nav>
   </main>

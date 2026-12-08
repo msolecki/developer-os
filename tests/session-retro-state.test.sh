@@ -1,0 +1,68 @@
+#!/bin/sh
+# Tests plugin/skills/session-retro/state.py against throwaway git repositories.
+T=$(mktemp -d) || exit 1
+trap 'rm -rf "$T"' EXIT
+T=$(cd "$T" && pwd -P)   # git prints resolved paths (/private/var on macOS)
+R=$(cd "$(dirname "$0")/.." && pwd)
+S=$R/plugin/skills/session-retro/state.py
+failed=0
+expect() {
+  if [ "$3" = "$2" ]; then echo "ok   session-retro-state: $1"; else printf 'FAIL session-retro-state: %s: expected\n%s\ngot\n%s\n' "$1" "$2" "$3" >&2; failed=1; fi
+}
+clean() { sed -e "s|$T|T|g" -e 's/^[0-9a-f]\{7,\} /SHA /' -e 's/  *[0-9a-f]\{7,\} / SHA /'; }
+gg() { r=$1; shift; git -C "$r" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false "$@" >/dev/null 2>&1; }
+
+git init -q --bare -b main "$T/origin.git"
+git clone -q "$T/origin.git" "$T/repo" 2>/dev/null
+W=$T/repo
+gg "$W" checkout -q -b main
+gg "$W" commit -q --allow-empty -m root
+gg "$W" push -q -u origin main
+gg "$W" remote set-head origin main
+gg "$W" branch merged-one
+gg "$W" checkout -q -b open-work
+gg "$W" commit -q --allow-empty -m wip
+gg "$W" checkout -q main
+gg "$W" commit -q --allow-empty -m local-only
+printf 'x\n' > "$W/tracked.txt"
+gg "$W" add tracked.txt
+gg "$W" stash push -q -m parked
+printf 'y\n' > "$W/new.txt"
+gg "$W" worktree add -q "$T/wt" merged-one
+
+want="# status
+?? new.txt
+# unpushed
+SHA local-only
+# base: origin/main
+# not merged into origin/main
+* main
+  open-work
+# worktrees
+T/repo SHA [main]
+T/wt SHA [merged-one]
+# stashes
+stash@{0}: On main: parked
+# merged into origin/main
++ merged-one"
+expect "every section of a repository with a base" "$want" "$(python3 -I "$S" "$W" | clean)"
+
+mkdir "$T/plain"
+gg "$T/plain" init -q -b main
+gg "$T/plain" commit -q --allow-empty -m root
+expect "no upstream and no base" "# status
+clean
+# unpushed
+no upstream
+# base: unset
+# worktrees
+T/plain SHA [main]
+# stashes
+none" "$(python3 -I "$S" "$T/plain" | clean)"
+
+mkdir "$T/none"
+expect "outside a git repository" "not a git repository" "$(GIT_CEILING_DIRECTORIES=$T python3 -I "$S" "$T/none")"
+out=$(python3 -I "$S" "$T/missing" 2>&1)
+expect "a missing directory is a usage error" "2 usage: state.py [<repo dir>]" "$? $out"
+
+exit "$failed"

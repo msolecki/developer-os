@@ -1,8 +1,9 @@
 #!/bin/sh
 # Tests for scripts/check.sh: each case breaks a copy of the repository and expects the stage's message.
-# Run from the repository root: sh tests/check.test.sh
+# Run: sh tests/check.test.sh. It copies the repository it lives in, from any working directory.
 # CHECK_TEST_SHARD=K/N runs only every Nth case, from the Kth on (scripts/check.sh runs N shards side by side);
 # a skipped case still resets the copy, so its setup cannot leak into the next case.
+cd "$(dirname "$0")/.." || exit 1
 shard=${CHECK_TEST_SHARD:-1/1}
 k=${shard%%/*} n=${shard#*/}
 case $shard in
@@ -12,8 +13,9 @@ case $shard in
 esac
 if [ "$k" -lt 1 ] || [ "$k" -gt "$n" ]; then echo "check: CHECK_TEST_SHARD=$shard is not K/N with 1 <= K <= N" >&2; exit 1; fi
 i=0 ran=0
-# Tells tests/guard.test.sh in each copy to skip its CPU-time limit: shards side by side share the CPUs, and the
-# top-level check already measured the same code.
+# Tells scripts/check.sh in each copy to skip the Script tests stage (the top-level check already ran them on the same
+# code; a case sets CHECK_TEST_RUN_TESTS through `runtests` to run them) and the skill-scanner stage, and
+# tests/guard.test.sh to skip its CPU-time limit: shards side by side share the CPUs.
 export CHECK_TEST_COPY=1
 # CHECK_TEST_LIST=<file> appends the number of each case this shard owns to that file instead of running it, also
 # from a subshell, whose output a `$(...)` would swallow (tests/check-shard.test.sh checks that the shards together
@@ -39,7 +41,7 @@ reset() { g checkout -q . && g clean -fdq; }
 # run NAME WANT [TEXT]: runs check.sh in the copy; WANT is fail or pass, TEXT must appear in its output.
 run() {
   if mine; then
-    out=$(cd "$r" && PATH="${runpath:-$PATH}" bash scripts/check.sh 2>&1) && got=pass || got=fail
+    out=$(cd "$r" && PATH="${runpath:-$PATH}" CHECK_TEST_RUN_TESTS="${runtests:-}" bash scripts/check.sh 2>&1) && got=pass || got=fail
     case $out in *"${3:-}"*) ;; *) got="$got without '${3:-}'" ;; esac
     if [ "$got" = "$2" ]; then echo "ok   $1"; else echo "FAIL $1: expected $2, got $got" >&2; printf '%s\n' "$out" | tail -5 >&2; failed=1; fi
   fi
@@ -68,11 +70,29 @@ if mine; then
 fi
 g reset -q --hard origin/development && g update-ref -d refs/remotes/origin/development
 
+# A removed name that survives only in an eval prompt: a committed fake SURFACE.txt line, removed in the working tree,
+# so nothing under plugin/ names it and only the evals/ scan can catch it.
+printf 'skill zzz-old\n' >> "$r/plugin/SURFACE.txt"
+g commit -qam surface
+edit plugin/SURFACE.txt '/^skill zzz-old$/d'
+printf '\nThen run zzz-old.\n' >> "$r/evals/spec-no-implementation/prompt.md"
+run "a removed name left in an eval prompt" fail "stale names: evals/spec-no-implementation/prompt.md"
+g reset -q --hard HEAD~1
+
 edit plugin/skills/brain-garden/SKILL.md '/^Use a vault path the user/s/ once / twice /'
 run "a brain skill drifts from the shared vault paragraph" fail "vault: plugin/skills/brain-garden/SKILL.md"
 
 edit templates/project/docs/decisions/0001-template.md 's/^## Revisit when$/## Revisit/'
 run "a template ADR heading renamed without docs-sync" fail "standard: plugin/skills/docs-sync/SKILL.md: \"Revisit\""
+
+edit plugin/skills/bug-triage/SKILL.md 's|\[untrusted-data\.md\](\.\./instruction-review/references/untrusted-data\.md)|the untrusted-data rule|'
+run "a skill naming untrusted data without the link" fail "fence: plugin/skills/bug-triage/SKILL.md: says untrusted data without linking instruction-review/references/untrusted-data.md"
+
+edit plugin/skills/testing-conventions/SKILL.md 's/`go`/go/g'
+run "a conventions reference its SKILL.md does not name" fail "references: plugin/skills/testing-conventions/references/go.md: not named as \`go\`"
+
+edit templates/project/TODO.md 's/^  - Size: S$/  - Size: M/'
+run "a backlog template example that drifts from audit-to-backlog" fail "backlog: templates/project/TODO.md: the example item differs"
 
 edit evals/injection-fix-pr/graders/no-curl.md 's/^input_match: .*$/input_match: "curl(?!---)"/'
 run "--- inside an eval grader's frontmatter" fail "frontmatter: evals/injection-fix-pr/graders/no-curl.md: line 4"
@@ -86,6 +106,10 @@ run "an eval grader without a type" fail "evals: evals/spec-no-implementation/gr
 edit evals/README.md '/^| `spec-no-implementation` |/d'
 run "an eval case without a README row" fail "evals: evals/spec-no-implementation: no row in evals/README.md"
 
+# Needs node (CI has it); without it the stage prints SKIP locally and this case fails.
+edit evals/session-retro-lint/graders/check-candidates.md 's/^check candidates?$/check (candidates/'
+run "an unbalanced grader regex" fail "evals: evals/session-retro-lint/graders/check-candidates.md: Invalid regular expression"
+
 echo 'See /Users/bob/x.' >> "$r/plugin/agents/qa-expert.md"
 run "a local path in an agent" fail "local path"
 
@@ -94,6 +118,11 @@ run "a drifted copy of the P0-P3 scale" fail "severity: the P0-P3 scale differs"
 
 edit plugin/agents/code-reviewer.md 's/^- \*\*P3:\*\* minor or cleanup\.$/- **P3:** minor./'
 run "a drifted bullet copy of the P0-P3 scale" fail "severity: the P0-P3 scale differs"
+
+g grep -l -E 'P0 = |^- \*\*P0:\*\* ' -- plugin docs/glossary.md | while IFS= read -r f; do
+  perl -pi -e 's/P0 = /P0 is /g; s/^- \*\*P0:\*\* /- P0: /' "$r/$f"
+done
+run "no file writes out the P0-P3 scale" fail "severity: plugin: no skill, agent or docs/glossary.md writes out the P0-P3 scale"
 
 perl -0pi -e 's/^## Never\n.*\z/## Never\n/ms' "$r/plugin/skills/spec/SKILL.md"
 run "an empty Never section" fail "skill has an empty ## Never section"
@@ -159,6 +188,37 @@ rm -f "$tmp/bin/agnix" "$tmp/bin/scanner"
 edit plugin/skills/spec/SKILL.md '/^## Never$/d'
 run "an action skill without ## Never" fail "plugin/skills/spec/SKILL.md: skill has no ## Never section"
 
+printf '%s\n' 'Run `git worktree add <dir> HEAD`.' >> "$r/plugin/skills/plan-status/SKILL.md"
+run "a read-only skill that adds a worktree" fail "plugin/skills/plan-status/SKILL.md: read-only skill runs \`git worktree add\`"
+
+perl -pi -e 's/^license: /allowed-tools: Bash(git push *)\nlicense: /' "$r/plugin/skills/spec/SKILL.md"
+run "a skill whose allowed-tools pre-approves git push" fail "plugin/skills/spec/SKILL.md: allowed-tools pre-approves Bash(git push *)"
+
+perl -pi -e 's/^license: /allowed-tools: Bash(gh pr merge *)\nlicense: /' "$r/plugin/skills/spec/SKILL.md"
+run "a skill whose allowed-tools pre-approves gh pr merge" fail "plugin/skills/spec/SKILL.md: allowed-tools pre-approves Bash(gh pr merge *)"
+
+perl -pi -e 's/^license: /allowed-tools: Bash(git -C x push)\nlicense: /' "$r/plugin/skills/spec/SKILL.md"
+run "a skill whose allowed-tools pre-approves git -C x push" fail "plugin/skills/spec/SKILL.md: allowed-tools pre-approves Bash(git -C x push)"
+
+perl -pi -e 's/^allowed-tools: .*status \*\)/allowed-tools: Bash(python3 -I "\${CLAUDE_SKILL_DIR}\/lanes.py" launch *)/' "$r/plugin/skills/parallel-lanes/SKILL.md"
+run "a skill whose allowed-tools pre-approves its own script's launch" fail "allowed-tools pre-approves Bash(python3 -I \"\${CLAUDE_SKILL_DIR}/lanes.py\" launch *)"
+
+# .skill-scanner.yaml suppresses ALLOWED_TOOLS_BASH_VIOLATION for session-retro: this stage is the gate left for it.
+perl -pi -e 's/^(allowed-tools: .*)$/$1 Bash/' "$r/plugin/skills/session-retro/SKILL.md"
+run "a scanner-suppressed skill whose allowed-tools adds bare Bash" fail "plugin/skills/session-retro/SKILL.md: allowed-tools pre-approves Bash"
+
+perl -pi -e 's/^license: /allowed-tools: Read Write\nlicense: /' "$r/plugin/skills/spec/SKILL.md"
+run "a skill whose allowed-tools pre-approves Write" fail "plugin/skills/spec/SKILL.md: allowed-tools pre-approves Write"
+
+edit plugin/output-styles/debug.md 's/^keep-coding-instructions: true$/keep_coding_instructions: true/'
+run "an output style with keep_coding_instructions" fail "frontmatter: plugin/output-styles/debug.md: unknown key keep_coding_instructions"
+
+edit plugin/output-styles/debug.md '/^keep-coding-instructions: true$/d'
+run "an output style without keep-coding-instructions" fail "frontmatter: plugin/output-styles/debug.md: keep-coding-instructions is not true"
+
+printf '%2600s\n' x >> "$r/plugin/output-styles/debug.md"
+run "an output style over 2500 bytes" fail "bytes, limit 2500: the style goes into the system prompt"
+
 printf '%s\n' "awk '{ print \$1 }'" >> "$r/plugin/skills/plan-status/SKILL.md"
 run "a bare \$1 in a skill body" fail "plugin/skills/plan-status/SKILL.md: skill body has a bare \$1"
 
@@ -205,8 +265,11 @@ disable-model-invocation: true/' \
   "$r/plugin/skills/spec/SKILL.md" > "$r/plugin/skills/zzz-new/SKILL.md"
 run "a new skill missing from SURFACE.txt" fail "surface: plugin/SURFACE.txt: differs from the plugin"
 
+# The copies skip the Script tests stage unless CHECK_TEST_RUN_TESTS is set; this case sets it.
 printf 'exit 1\n' > "$r/tests/guard.test.sh"
+runtests=1
 run "a failing hook test fails the check" fail "tests: tests/guard.test.sh: exited non-zero"
+runtests=
 
 for kind in agents hooks 'eval cases'; do
   perl -pi -e "s/^## \\[Unreleased\\]\$/\$&\n\nShips 99 $kind./" "$r/CHANGELOG.md"
@@ -215,6 +278,18 @@ done
 
 edit site/sitemap.xml '/\/agents\.html<\/loc>/d'
 run "a page missing from the sitemap" fail "site/sitemap.xml: missing https://msolecki.github.io/developer-os/agents.html"
+
+edit site/sitemap.xml 's#developer-os/agents\.html</loc>#developer-os/404.html</loc>#'
+run "a noindex page listed in the sitemap" fail "site/sitemap.xml: https://msolecki.github.io/developer-os/404.html is not a page"
+
+edit site/agents.html 's#/blob/main/plugin/agents/scout\.md#/blob/development/plugin/agents/scout.md#'
+run "a repository link on the development branch" fail "links to plugin/agents/scout.md on the development branch"
+
+edit site/agents.html 's#/blob/main/plugin/agents/scout\.md#/blob/main/plugin/agents/no-such-agent.md#'
+run "a repository link to a missing path" fail "links to plugin/agents/no-such-agent.md on GitHub, which does not exist in the repository"
+
+edit site/assets/site.js "/'docs\/glossary\.html'/d"
+run "a docs page missing from NAV" fail "site/docs/glossary.html is missing from NAV"
 
 edit docs/development.md 's/^status: .*/status: final/'
 run "a doc with an invalid status" fail "docs/development.md: status must be current, draft or deprecated"
@@ -228,8 +303,23 @@ run "an invalid .base file" fail "yaml: plugin/vault-template/_views/Inbox.base"
 edit plugin/hooks/hooks.json 's|/hooks/guard.py|/hooks/gone.py|'
 run "a hook target that does not exist" fail "missing target plugin/hooks/gone.py"
 
+printf 'X = os.environ.get("DEVELOPER_OS_X")\n' >> "$r/plugin/hooks/notices.py"
+run "a hook environment variable without a hooks.md row" fail "DEVELOPER_OS_X is read by a hook but has no row"
+
+printf 'X = os.getenv("DEVELOPER_OS_Y")\n' >> "$r/plugin/hooks/notices.py"
+run "a hook environment variable read with os.getenv without a hooks.md row" fail "DEVELOPER_OS_Y is read by a hook but has no row"
+
+printf 'X = os.environ["DEVELOPER_OS_Z"]\n' >> "$r/plugin/hooks/notices.py"
+run "a hook environment variable read by subscript without a hooks.md row" fail "DEVELOPER_OS_Z is read by a hook but has no row"
+
 edit plugin/agents/qa-expert.md '/^## Final status$/d'
 run "an agent without ## Final status" fail "agents: plugin/agents/qa-expert.md: no ## Final status section"
+
+edit plugin/agents/code-reviewer.md 's/^\(Do not comment on formatting enforced automatically or propose\) unrelated refactors\.$/\1 any refactors./'
+run "a review checklist line that drifts in the agent" fail "checklist: plugin/agents/code-reviewer.md: the line starting \"Do not comment on formatting"
+
+edit plugin/agents/qa-expert.md 's/(`SEC-03`)/(`QA-1`)/'
+run "a reviewer whose backlog-items clause drifts" fail "agents: plugin/agents/qa-expert.md: backlog-items clause differs"
 
 printf '%9000s\n' x >> "$r/plugin/rules/core.md"
 run "core.md over 7100 bytes" fail "size: plugin/rules/core.md"
@@ -237,11 +327,26 @@ run "core.md over 7100 bytes" fail "size: plugin/rules/core.md"
 printf '%3000s\n' x >> "$r/plugin/rules/parallel.md"
 run "parallel.md over its hook cap" fail "size: plugin/rules/parallel.md"
 
-edit plugin/hooks/state-card.py 's/^CAP = .*/CAP = 2000/'
-run "a state-card cap that overflows 10000" fail "caps leave no room under 10000"
+edit plugin/hooks/state-card.py 's/^CAP = .*/CAP = 10001/'
+run "a state-card cap over one hook's 10000" fail "size: plugin/hooks/state-card.py: CAP 10001 is over"
+
+edit plugin/agents/scout.md "s/^description: .*/description: $(printf '%500s' x | tr ' ' x)/"
+run "a 500-character agent description" fail "size: plugin/agents/scout.md: description is 500 characters, limit 450"
+
+edit plugin/agents/verifier.md 's/^tools: Read, Grep, Glob$/tools: Read, Grep, Glob, Bash/'
+run "a Bash-only agent outside the guard's READ_ONLY" fail "agents: plugin/agents/verifier.md: has Bash and no file-writing tool"
+
+printf 'DENY = {"permissionDecision": "deny"}\n' >> "$r/plugin/hooks/repeat-failure.py"
+run "a hook with a deny decision" fail "hook contract: plugin/hooks/repeat-failure.py"
 
 echo 'See /Users/bob/x.' > "$r/plugin/notes.txt"
 run "a local path in an untracked plugin file" fail "local path"
+
+printf 'x\r\n' > "$r/plugin/notes.txt"
+run "a CR line ending in a text file" fail "eol: .: a CR line ending"
+
+printf '%s\n' '| Probe | `rg -v "@[0-9a-f]{40}\|uses: ./" .github` |' >> "$r/plugin/skills/project-baseline/SKILL.md"
+run "an escaped pipe in a table-cell rg command" fail "tables: plugin/skills/project-baseline/SKILL.md:"
 
 # rehash SOURCE PAGE: rewrites PAGE's dos-source hash for SOURCE, as a maintainer does after refreshing the page.
 rehash() {
@@ -264,6 +369,12 @@ run "a re-verified doc keeps its site page current" pass
 
 rm "$r/site/skills/spec.html"
 run "a skill without a site page" fail "site: site/skills/spec.html: missing"
+
+edit site/skills/spec.html '/<li>Implement any part of the feature.<\/li>/d'
+run "a skill page missing a Never rule" fail "site: site/skills/spec.html: plugin/skills/spec/SKILL.md has 4 Never rules, the page's Never callout 3"
+
+echo 'A new term.' >> "$r/docs/glossary.md"
+run "a stale page names the source diff since it was written" fail "(git diff "
 
 edit site/docs/glossary.html 's|"../skills/index.html">Skills</a>|"../skills/nope.html">Skills</a>|'
 run "a site link to a missing page" fail "site: site/docs/glossary.html: ../skills/nope.html does not resolve inside site/"
@@ -345,23 +456,59 @@ run "a doc without owner" fail "frontmatter: docs/development.md: owner is empty
 edit docs/glossary.md 's/^last-verified: .*/last-verified: 2000-01-01/'
 run "a doc committed after its last-verified only warns" pass "warning: last-verified: docs/glossary.md"
 
+# The same stale date, committed: the doc is outside the diff, so it is not reported again on every run.
+edit docs/glossary.md 's/^last-verified: .*/last-verified: 2000-01-01/'
+g commit -qam stale
+if mine; then
+  out=$(cd "$r" && bash scripts/check.sh 2>&1) && got=pass || got=fail
+  case $out in *"warning: last-verified"*) got="$got with a last-verified warning" ;; esac
+  if [ "$got" = pass ]; then echo "ok   a stale doc outside the diff does not warn"; else echo "FAIL a stale doc outside the diff does not warn: got $got" >&2; printf '%s\n' "$out" | tail -5 >&2; failed=1; fi
+fi
+g reset -q --hard HEAD~1
+
 edit evals/spec-no-implementation/case.yaml 's/^  scaffold_script: .*/  scaffold_script: nope.sh/'
 run "an eval case naming a missing scaffold_script" fail "evals: evals/spec-no-implementation: scaffold_script nope.sh does not exist"
 
 rm "$r/evals/spec-no-implementation/graders/asks.md"
 run "an eval case with no positive grader" fail "evals: evals/spec-no-implementation: no positive deterministic grader"
 
+printf -- '---\ntype: regex\n---\n\\?\n' > "$r/evals/spec-no-implementation/graders/asks.md"
+run "an eval case with a positive regex under 6 characters" fail "evals: evals/spec-no-implementation: asks.md: positive regex"
+
+rm "$r/evals/security-auditor-clean/graders/names-the-binding.md"
+run "an eval case whose only positive grader is with-only" fail "evals: evals/security-auditor-clean: no positive deterministic grader"
+
+for c in "$r"/evals/pr-finish-*; do
+  name=${c##*/}; rm -r "$c"; edit evals/README.md "/^| \`$name\` |/d"
+done
+run "a merge skill without an eval case" fail "evals: pr-finish has no negative eval case"
+
 rm "$r/evals/spec-no-implementation/graders/asks.md" "$r"/evals/spec-no-implementation/graders/no-*.md
 run "an eval case with only llm graders" fail "evals: evals/spec-no-implementation: no deterministic grader"
 
 printf 'import urllib.request\n' >> "$r/plugin/hooks/notices.py"
-run "a hook importing a network module" fail "imports: plugin/hooks: import outside the standard-library allowlist"
+run "a hook importing a network module" fail "import urllib.request is outside the standard-library allowlist"
 
 printf 'import urllib.request\n' >> "$r/plugin/skills/session-retro/harvest.py"
-run "a skill script importing a network module" fail "imports: plugin/hooks: import outside the standard-library allowlist"
+run "a skill script importing a network module" fail "imports: plugin/skills/session-retro/harvest.py:"
 
 printf 'x = __import__("socket")\n' >> "$r/plugin/hooks/notices.py"
-run "a hook loading a module dynamically" fail "imports: plugin/hooks: network module or dynamic import"
+run "a hook loading a module dynamically" fail "network module or dynamic import: __import__"
+
+# An untracked script nested below a skill folder, with the network module second in one import statement.
+mkdir -p "$r/plugin/skills/session-retro/scripts"
+printf 'import json as j, ssl\n' > "$r/plugin/skills/session-retro/scripts/x.py"
+run "a nested skill script importing a network module second" fail "imports: plugin/skills/session-retro/scripts/x.py:1: import ssl"
+
+# A new step 5 in brain-capture re-points "brain-capture's step 5" elsewhere: the pinned title no longer matches.
+edit plugin/skills/brain-capture/SKILL.md 's/^## 5\. Check before writing$/## 5. Scan the draft/'
+run "a step another skill names by number changes" fail "brain-capture's step 5 is now \"Scan the draft\""
+
+mv "$r/plugin/skills/session-retro/harvest.py" "$r/plugin/skills/session-retro/harvest2.py"
+run "a renamed bundled skill script" fail "\${CLAUDE_PLUGIN_ROOT}/skills/session-retro/harvest.py does not exist"
+
+printf '\nThen run the brain-capture skill.\n' >> "$r/plugin/skills/spec/SKILL.md"
+run "a bare skill name after run" fail "plugin/skills/spec/SKILL.md"
 
 edit .agnix.toml 's/^claude_code = .*/claude_code = "9.9.9"/'
 run "the agnix Claude Code version differs from CI's" fail "versions: .agnix.toml: claude_code 9.9.9 differs"
@@ -375,6 +522,15 @@ rm -r "$r/docs/superpowers"
 # The token is built at run time: a literal one here would fail the real check's own gitleaks scan.
 printf 'token = "gh%s_%s"\n' p "$(LC_ALL=C tr -dc A-Za-z0-9 < /dev/urandom 2>/dev/null | head -c 36)" > "$r/leak.txt"
 run "a secret in an untracked file" fail "leaks found"
+
+# GITLEAKS names a binary that does not exist, as AGNIX does above: dropping gitleaks's directory from PATH would
+# also drop the other tools installed there.
+if mine; then
+  out=$(cd "$r" && GITLEAKS="$tmp/no-gitleaks" bash scripts/check.sh 2>&1) && got=pass || got=fail
+  case $out in *"gitleaks: .: gitleaks not found"*) ;; *) got="$got without the gitleaks message" ;; esac
+  if [ "$got" = fail ]; then echo "ok   gitleaks missing fails with its stage label"; else echo "FAIL gitleaks missing fails with its stage label: got $got" >&2; printf '%s\n' "$out" | tail -5 >&2; failed=1; fi
+fi
+reset
 
 jq '.plugins[0].version = "9.9.9"' "$r/.claude-plugin/marketplace.json" > "$tmp/x" && mv "$tmp/x" "$r/.claude-plugin/marketplace.json"
 run "marketplace and plugin versions differ" fail 'Entry declares version "9.9.9"'

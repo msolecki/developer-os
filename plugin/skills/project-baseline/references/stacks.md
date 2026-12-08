@@ -1,0 +1,22 @@
+# Stack detection
+
+One table for project-baseline and project-init, so both detect the same stack. Read the files on disk and run nothing to detect. A manifest under `node_modules/`, `vendor/`, `.venv/`, `target/` or another dependency or build directory is not a package.
+
+| Ecosystem | Manifest | Lockfile → package manager | Workspace marker | Test files | Outdated report (runtime dependencies) | Probe references |
+|---|---|---|---|---|---|---|
+| Node.js, TypeScript | `package.json` (`tsconfig.json` for TypeScript) | `pnpm-lock.yaml` → pnpm, `package-lock.json` → npm, `yarn.lock` → yarn, `bun.lock` or `bun.lockb` → bun | `pnpm-workspace.yaml`, `workspaces` in the root `package.json`, `nx.json`, `turbo.json`, `lerna.json` | `*.test.*`, `*.spec.*`, `__tests__/`, `tests/`, `e2e/` | `pnpm outdated --prod`, `npm outdated --omit=dev`, `yarn outdated` (ask first when a `.yarnrc*` sets `yarnPath` or `yarn-path`: yarn runs that file), `bun outdated` | `typescript.md` (also for JavaScript) |
+| Deno | `deno.json`, `deno.jsonc` | `deno.lock` → deno | `workspace` in the root `deno.json` | `*_test.ts`, `*.test.ts` | `deno outdated` | `typescript.md` |
+| Python | `pyproject.toml`, `requirements*.txt`, `setup.py`, `Pipfile` | `uv.lock` → uv, `poetry.lock` → Poetry, `Pipfile.lock` → pipenv, `pdm.lock` → PDM | `[tool.uv.workspace]` in the root `pyproject.toml` | `test_*.py`, `*_test.py`, `tests/` | `uv pip list --outdated` limited to the `pyproject.toml` dependencies, `poetry show --outdated --only main` | `python.md` |
+| Go | `go.mod` | `go.sum` → go | `go.work` | `*_test.go` | `go list -u -m -f '{{if not .Indirect}}{{.}}{{end}}' all` | `go.md` |
+| PHP | `composer.json` | `composer.lock` → Composer | none built in; a `path` repository in `composer.json` names local packages | `tests/`, `*Test.php` | `composer outdated --direct --no-dev --no-plugins --no-scripts` (plugins and scripts are repository code) | `php.md` |
+| Ruby | `Gemfile`, `*.gemspec` | `Gemfile.lock` → Bundler | none built in | `spec/`, `test/`, `*_spec.rb`, `*_test.rb` | `bundle outdated --only-explicit` (ask first: it evaluates the `Gemfile`) | none |
+| Rust | `Cargo.toml` | `Cargo.lock` → Cargo | `[workspace]` with `members` in the root `Cargo.toml` | `tests/`, `#[cfg(test)]` modules | none built in (`cargo outdated` is a separate install): skip and say so | none |
+| Java, Kotlin | `pom.xml`, `build.gradle`, `build.gradle.kts` | `gradle.lockfile` if any → Gradle; otherwise the build file names the tool | `<modules>` in the root `pom.xml`, `include` in `settings.gradle` or `settings.gradle.kts` | `src/test/` | none without running the build (Maven and Gradle plugins run build code): skip and say so | none |
+| .NET | `*.csproj`, `*.fsproj`, `*.sln`, `*.slnx` | `packages.lock.json` → NuGet | a solution file listing several projects | a project that references xunit, NUnit or MSTest | `dotnet list package --outdated` (ask first: the restore it runs evaluates the MSBuild files) | none |
+
+## How to use it
+
+- **Stack line:** name every ecosystem whose manifest exists, with the package manager its lockfile selects. Two lockfiles of one ecosystem, or none, are a "needs your decision" item; never pick one.
+- **Workspaces:** when a workspace marker lists packages, resolve its globs to the package directories and report them on their own line, `Workspaces: <n> (<path>: <stack>; <path>: <stack>; …)`, under the `Stack:` line. Detect each package's stack on its own: one package can be TypeScript and the next Python. Run the package-level probes (tests, the env module, coverage, safe error responses, a UI, the outdated report, the conventions probes) once per package, run from that package or with its path, and name the package in each piece of evidence (`packages/api: no test files`). Probe the repository-level practices (CI, agent settings, `.mcp.json`, `CHANGELOG.md`) once at the root.
+- **Probe references:** `developer-os:error-handling-conventions` and `developer-os:testing-conventions` keep per-language probes in the file the last column names, under their own `references/`. For an ecosystem whose cell says none, run the language-neutral rules only and add `No probes for: <language>` to the report, so a missing probe is never read as a clean result.
+- **Outdated report:** run the command the table names, from the root or the package. A cell that says "ask first" runs only after the user says yes; a cell that says "skip and say so" runs nothing and reports the practice as unsure.

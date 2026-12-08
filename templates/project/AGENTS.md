@@ -21,6 +21,11 @@ UI work: read `DESIGN.md` first; take every value from its tokens.
      Without this line they use TODO.md and TODO-done.md; TODO.md in this template shows the item format.
      e.g. Backlog: docs/backlog/TODO.md, docs/backlog/TODO-done.md -->
 
+<!-- Optional: the planning and spec locations the skills read when the instructions name them.
+     Without these lines plans go to docs/plans/ (git-ignored), and the spec skill proposes docs/specs/ and asks.
+     e.g. Plans: docs/plans/
+     e.g. Specs: docs/specs/ -->
+
 ## Project purpose
 
 <!-- Two to four sentences: what it does, who it serves, UI language, and domain. -->
@@ -54,10 +59,7 @@ Full suite (before push/PR): <the whole test suite and build>
 
 <!-- Naming, API patterns, and validation rules that DIFFER from the user-level rules.
      API projects should be concrete: pagination default and maximum, cursor or offset,
-     the deprecation signal at sunset, the date format, and the error envelope.
-     Projects calling the Claude API: JSON through output_config.format (structured outputs), not a
-     shape described in the prompt; handle stop_reason "refusal" and "max_tokens"; on a refusal, fall back to
-     another model with the API's server-side fallbacks parameter, or the SDK's refusal-fallback middleware. -->
+     the deprecation signal at sunset, the date format, and the error envelope. -->
 
 ## Dependency policy
 
@@ -78,5 +80,6 @@ Full suite (before push/PR): <the whole test suite and build>
 ## Documentation
 
 <!-- Docs map: docs/index.md routes a task to its doc; docs/CURRENT-STATE.md (verified at a
-     commit), docs/pitfalls.md, docs/decisions/, docs/runbooks/. -->
+     commit), docs/pitfalls.md, docs/decisions/, docs/runbooks/, docs/reference/conventions.md,
+     docs/specs/. -->
 Behavior change = docs update in the same commit; the docs-sync skill reports drift.

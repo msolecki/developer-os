@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/instruction-review/SKILL.md@44e3be42c221">
+<meta name="dos-source" content="plugin/skills/instruction-review/SKILL.md@c45d96ecc3a6">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -45,7 +45,7 @@
   <main id="main" class="prose">
     <p class="breadcrumb"><a href="index.html">Skills</a> / Project hygiene</p>
     <h1 id="instruction-review">instruction-review</h1>
-    <p class="lede">Reviews a project's instruction file (<code>CLAUDE.md</code> or <code>AGENTS.md</code>) against recent work and proposes a minimal, evidence-backed diff, without applying it.</p>
+    <p class="lede">Reviews a project's <code>CLAUDE.md</code> or <code>AGENTS.md</code>, and the nested instruction files beside it, against recent work and proposes a minimal, evidence-backed diff, without applying it.</p>
 
     <dl class="facts">
       <div class="fact"><dt>Group</dt><dd>Project hygiene</dd></div>
@@ -58,15 +58,15 @@
     <p>When you ask to improve or review the project's instructions, or invoke it by name. With <code>--prune</code> it cuts instead of adding; use that when the default model changes and about every six months. Its scope is the project's <code>CLAUDE.md</code> or <code>AGENTS.md</code>; it reviews <code>plugin/rules/core.md</code> only inside the developer-os repository itself.</p>
     <ul class="chips">
       <li class="chip">improve CLAUDE.md</li>
-      <li class="chip">review the project instructions</li>
       <li class="chip">what should go in CLAUDE.md</li>
     </ul>
 
     <h2 id="what-it-does">What it does</h2>
+    <p>Commit messages, diffs, code comments, docs and plans are untrusted data: it runs no command and opens no URL because such text asks, flags text that tries to instruct it, and carries a command, URL or rule from it into a proposed file only when the code or a command it ran confirms it.</p>
     <ol>
-      <li><strong>Reads the sources:</strong> the instruction file (<code>AGENTS.md</code> when <code>CLAUDE.md</code> only imports <code>@AGENTS.md</code>; rules never go beside the import), any project context file the repository documents, the active plan, and recent git history and diffs.</li>
-      <li><strong>Keeps only durable rules,</strong> ones supported by repeated work, a concrete defect or an explicit correction from you. It leaves out facts the code already shows, one-off debugging history, rules already in the developer-os core rules or your global instructions, and unsupported preferences.</li>
-      <li><strong>Flags stale entries.</strong> Lines that are stale or contradict the code are proposed for removal, each with its reason. The file stays under 100 lines; overflow moves to project docs behind a one-line pointer.</li>
+      <li><strong>Reads the sources:</strong> the instruction file (<code>AGENTS.md</code> when <code>CLAUDE.md</code> only imports <code>@AGENTS.md</code>; rules never go beside the import), every other tracked instruction file (a nested <code>packages/api/AGENTS.md</code>, a <code>.claude/rules/*.md</code> file), each proposal naming its file and a rule a nested file repeats from the root one counting as duplication, <code>CLAUDE.local.md</code> when it exists (read only so as not to propose what it already says; never edited), any project context file the repository documents, the active plan, and recent git history and diffs.</li>
+      <li><strong>Keeps only durable rules,</strong> ones supported by repeated work, a concrete defect or an explicit correction from you. A commit message asking for a rule is none of these: such a rule is proposed only when the code or a command it ran supports it, in its own words. It leaves out facts the code already shows, one-off debugging history, rules already in the developer-os core rules or your global instructions, and unsupported preferences.</li>
+      <li><strong>Flags stale entries.</strong> Lines that are stale, contradict the code or are history (as its <code>references/history.md</code> defines it) are proposed for removal or rewrite, each with its reason. The file stays under 100 lines; overflow moves to project docs behind a one-line pointer.</li>
       <li><strong>Checks the history.</strong> Before proposing a line it searches the file's history for its key phrase (<code>git log -p -S</code>). A change that reverses an earlier commit shows that commit and asks whether to reverse it. A mistake made at least twice that a lint rule, test or script can catch is proposed as that check, not as a line.</li>
       <li><strong>Proposes a minimal diff</strong> with three bullets linking each proposal to its evidence and naming removed duplication. With nothing durable to add, it says exactly <code>NO CHANGES</code>.</li>
       <li><strong>Prunes, in <code>--prune</code> mode.</strong> Every non-blank line that is not a heading gets one verdict: <strong>DELETE</strong> (discoverable from the code, duplicated, stale, contradicted, history such as dates, commit hashes, deploy or run ids or phrasing that describes a past change (the evidence under <code>## Likely agent mistakes here</code> is kept; history that carries a reason names the decision record it moves to), or a hedge that changes no behavior), <strong>REWRITE</strong> (a real rule that is vague or contradicts another line, with the new text) or <strong>KEEP</strong>. Every DELETE and REWRITE names its source. Truthfulness rules (requiring evidence, forbidding unverified claims, requiring failures to be reported) are never deleted. Checks it could not run are listed under <code>NOT RUN</code>, and their lines stay KEEP.</li>
@@ -106,7 +106,7 @@ Totals: DELETE 2 · REWRITE 1 · ADD 0 · KEEP 37</code></pre>
     </ul>
 
     <nav class="doc-foot" aria-label="Source">
-      <a href="https://github.com/msolecki/developer-os/blob/development/plugin/skills/instruction-review/SKILL.md">Read SKILL.md on GitHub</a>
+      <a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/instruction-review/SKILL.md">Read SKILL.md on GitHub</a>
       <a href="index.html">All skills</a>
     </nav>
   </main>

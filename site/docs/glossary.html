@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/glossary.md@1bc793e41a5e">
+<meta name="dos-source" content="docs/glossary.md@e164eca57fca">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -44,13 +44,13 @@
 
   <main id="main" class="prose">
     <h1 id="glossary">Glossary</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/development/docs/glossary.md">docs/glossary.md</a></span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/glossary.md">docs/glossary.md</a></span></p>
     <div class="table-wrap">
       <table>
         <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
         <tbody>
           <tr><td>Action skill</td><td>Any skill that is not read-only. It must end with <code>## Stop point</code> and <code>## Never</code>, even when, like bug-triage, deploy-checklist and client-reply, it writes nothing itself.</td></tr>
-          <tr><td>Read-only skill</td><td>A skill exempt from the <code>## Stop point</code>/<code>## Never</code> check (<code>read_only</code> in <code>scripts/check.sh</code>): brain-search, code-review, plan-status, setup-check, skill-usage and the <code>*-conventions</code> skills. It changes nothing and proposes no action.</td></tr>
+          <tr><td>Read-only skill</td><td>A skill exempt from the <code>## Stop point</code>/<code>## Never</code> check (<code>read_only</code> in <code>scripts/check.sh</code>): brain-search, plan-status, setup-check, skill-usage and the <code>*-conventions</code> skills. It writes nothing in the repository, changes no git state and runs no <code>git worktree add</code>, <code>commit</code>, <code>push</code> or <code>merge</code>; the check fails one that does.</td></tr>
           <tr><td>Conventions skill</td><td>A <code>*-conventions</code> skill with stack- or file-specific rules, loaded only when its description matches the work.</td></tr>
           <tr><td>Core rules</td><td><code>plugin/rules/core.md</code>, printed into every session by the <code>SessionStart</code> hook.</td></tr>
           <tr><td>Brain, vault</td><td>The user's Obsidian vault of Markdown notes, the agent's long-term memory.</td></tr>
@@ -69,24 +69,31 @@
           <tr><td>Fresh verifier</td><td>An agent that did not produce a P0/P1 finding or one of up to five P2 correctness findings and sees only the claim, asked to disprove it: the read-only <code>verifier</code> agent.</td></tr>
           <tr><td>Disputed</td><td>A finding the verifier refuted; listed with evidence, does not block the verdict or enter the backlog.</td></tr>
           <tr><td>Fast check</td><td>Lint, types and tests of the changed area, run before every commit.</td></tr>
-          <tr><td>Full suite</td><td>The project's complete validation, run before a push or PR, or when a skill's gate requires it; never mid-task on your own.</td></tr>
+          <tr><td>Full suite</td><td>The project's complete validation, run before a push or PR, or when a skill's gate requires it; never mid-task on your own. The one term for what skills also call the gates, full validation or the repository-wide gate.</td></tr>
           <tr><td>Status block</td><td>The closing <strong>Done / Not done / Needs you</strong> block the core rules require.</td></tr>
           <tr><td>Backlog</td><td>The todo and done files named by the <code>Backlog:</code> line (default <code>TODO.md</code>, <code>TODO-done.md</code>), with P0–P3 sections and implementation sessions.</td></tr>
           <tr><td><code>BASE-NN</code></td><td>A backlog item ID created by project-baseline.</td></tr>
           <tr><td>Item ID</td><td>A backlog item's category prefix and number (<code>SEC-03</code>), unique across the todo and done files.</td></tr>
           <tr><td>Done when</td><td>A backlog item's acceptance criterion; never edited, only amended by an appended dated line.</td></tr>
           <tr><td>Check</td><td>A backlog item's command that fails while its <code>Done when</code> does not hold.</td></tr>
-          <tr><td>Owner</td><td>The worktree an item was dispatched to, with the date; written only by implement-backlog.</td></tr>
-          <tr><td>Ready / waiting / claimed / orphaned</td><td>An open backlog item's one bucket, checked orphaned, waiting, claimed, ready: no open blocker and no owner / an open <code>Blocked by</code> / an owner of 7 days or less / an owner older than 7 days.</td></tr>
+          <tr><td>Owner</td><td>The worktree an item was dispatched to, with the date (in a tracked backlog, also the <code>git config user.name</code>); written only by implement-backlog.</td></tr>
+          <tr><td>Awaiting</td><td>A backlog item's <code>Awaiting:</code> line: the item waits on the user (a manual check to confirm, a plan decision) and is not dispatched; written only by implement-backlog.</td></tr>
+          <tr><td>Ready / waiting / awaiting you / claimed / orphaned</td><td>An open backlog item's one bucket, checked orphaned, waiting, awaiting you, claimed, ready: no open blocker, no <code>Awaiting</code> line and no owner / an open <code>Blocked by</code> / an <code>Awaiting</code> line / an owner of 7 days or less / an owner older than 7 days.</td></tr>
           <tr><td>Final status</td><td>The first line of every agent report: <code>DONE</code>, <code>REVIEW</code>, <code>BLOCKED</code> (with an unblock owner) or <code>CONTINUING</code>.</td></tr>
           <tr><td>Evidence checked</td><td>The files read and commands run that a reviewer lists under an <code>APPROVE</code> with no P0–P2.</td></tr>
-          <tr><td>State card</td><td>The task state the <code>SessionStart</code> hook prints after a compaction, resume or fork, from <code>docs/plans/.devos-state.md</code> and git.</td></tr>
+          <tr><td>State card</td><td>The task state the <code>SessionStart</code> hook prints after a compaction, resume or fork, from the state file and git.</td></tr>
+          <tr><td>State file</td><td><code>docs/plans/.devos-state.md</code>, git-ignored, one <code>## &lt;skill&gt;</code> section per running skill; the source of the state card.</td></tr>
           <tr><td>Surface</td><td>The public names in <code>plugin/SURFACE.txt</code>: skills, agents, output styles, hook events and scripts.</td></tr>
           <tr><td>Active plan</td><td>The most recently updated plan in the planning location whose task is not done.</td></tr>
-          <tr><td>Nudge</td><td>The <code>Stop</code> hook's one-time request to run session-retro after 30 tool calls.</td></tr>
+          <tr><td>Nudge</td><td>The <code>Stop</code> hook's request to run session-retro after 30 tool calls since the start or the last retro, at a turn that ends a task.</td></tr>
           <tr><td>Routine</td><td>A Claude Code cloud session on a schedule or API trigger; used optionally for phone capture and a weekly vault brief.</td></tr>
           <tr><td>Eval, Δ</td><td>A <code>claude plugin eval</code> case; Δ is the with-plugin score minus the baseline score.</td></tr>
-          <tr><td>Lane</td><td>One task run by parallel-lanes as a headless Claude Code session in its own git worktree and branch; only the orchestrator touches the base branch.</td></tr>
+          <tr><td>Lane</td><td>One task run in its own git worktree and branch: a parallel-lanes headless session or an implement-backlog delegate; only the orchestrator touches the base branch.</td></tr>
+          <tr><td>Orchestrator</td><td>The session that dispatches delegates or lanes, integrates their commits and alone touches the base branch; it implements no item while a delegate runs.</td></tr>
+          <tr><td>Delegate</td><td>A subagent implement-backlog dispatches for one backlog item, in its own worktree and branch, reporting a final status.</td></tr>
+          <tr><td>Unblock owner</td><td>Who must act on a <code>BLOCKED</code> report: <code>user</code>, <code>orchestrator</code> or the ID of the item it waits on.</td></tr>
+          <tr><td>Docs finding</td><td>A review finding that the change makes a doc false; fixed in the same batch.</td></tr>
+          <tr><td>Integration branch</td><td>The local branch the parallel branches merge into, in its own worktree (<code>integrate/&lt;run&gt;</code>, <code>batch-&lt;batch&gt;/integrate</code>), never in the main checkout.</td></tr>
           <tr><td>Hub note</td><td>A project's note in the vault, <code>PROJECTS/&lt;slug&gt;.md</code>, found by its <code>Vault project slug:</code>; it keeps what outlives the repository, and brain-project-refresh updates it.</td></tr>
           <tr><td>Untrusted head</td><td>A pull-request head from a fork or an author who is not <code>OWNER</code>, <code>MEMBER</code> or <code>COLLABORATOR</code> (or when either read fails); never checked out before the user says yes, and reviewed read-only.</td></tr>
           <tr><td><code>stale:</code> item</td><td>A backlog item implement-backlog's triage dropped (its <code>Where</code> is gone, its <code>Check</code> already passes, an open PR touches it, or a decision contradicts it), reported as <code>stale: &lt;ID&gt; · &lt;point&gt; · &lt;evidence&gt;</code>.</td></tr>

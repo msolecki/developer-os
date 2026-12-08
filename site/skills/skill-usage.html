@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>skill-usage · developer-os skills</title>
-<meta name="description" content="Report how often each developer-os skill fired in your local Claude Code history, with a keep, merge, rewrite-description or remove verdict per skill. Read-only.">
+<meta name="description" content="Report how often each skill fired in your local Claude Code history over the last 30 days, with a keep, merge, rewrite-description or remove verdict; developer-os skills by default, every installed skill with a health check on request. Read-only.">
 <link rel="canonical" href="https://msolecki.github.io/developer-os/skills/skill-usage.html">
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="developer-os">
 <meta property="og:title" content="skill-usage · developer-os skills">
-<meta property="og:description" content="Report how often each developer-os skill fired in your local Claude Code history, with a keep, merge, rewrite-description or remove verdict per skill. Read-only.">
+<meta property="og:description" content="Report how often each skill fired in your local Claude Code history over the last 30 days, with a keep, merge, rewrite-description or remove verdict; developer-os skills by default, every installed skill with a health check on request. Read-only.">
 <meta property="og:url" content="https://msolecki.github.io/developer-os/skills/skill-usage.html">
 <meta property="og:image" content="https://msolecki.github.io/developer-os/assets/og/skills.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/skill-usage/SKILL.md@60868ddc9ace">
+<meta name="dos-source" content="plugin/skills/skill-usage/SKILL.md@6153c808f6e3">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -50,8 +50,8 @@
     <dl class="facts">
       <div class="fact"><dt>Group</dt><dd>Session and communication</dd></div>
       <div class="fact"><dt>Kind</dt><dd>Read-only</dd></div>
-      <div class="fact"><dt>Runs in</dt><dd>A forked subagent; only its report returns</dd></div>
-      <div class="fact"><dt>Writes</dt><dd>Nothing</dd></div>
+      <div class="fact"><dt>Runs in</dt><dd>A forked <a href="../agents.html#scout">scout</a> subagent, on that agent's smaller model; only its report returns</dd></div>
+      <div class="fact"><dt>Writes</dt><dd>Nothing; its Edit and Write tools are disallowed</dd></div>
       <div class="fact"><dt>Asks before</dt><dd>Nothing; if transcript access is denied, it asks you to grant it</dd></div>
     </dl>
 
@@ -67,16 +67,17 @@
     <h2 id="what-it-does">What it does</h2>
     <ol>
       <li><strong>Lists the skills.</strong> From the plugin's own <code>skills/</code> directory, so a skill with zero calls still appears.</li>
-      <li><strong>Counts calls.</strong> It searches the <code>*.jsonl</code> transcripts under your Claude config directory's <code>projects</code> folder (subagent transcripts included, plus the <code>projects</code> folder of any extra config directory you name) for model-invoked <code>developer-os:&lt;name&gt;</code> Skill calls and typed <code>/developer-os:&lt;name&gt;</code> commands. It counts calls in the last 30 days and ever, with the last date, drops lines a resumed or forked transcript repeats, and never prints file names, which encode local paths. If reading the transcripts is denied, it asks you to grant access or to run the command and paste the output.</li>
-      <li><strong>Reports with a verdict.</strong> One row per skill, fewest calls first. The verdicts are suggestions, not actions: <code>keep</code> (called in the last 30 days), <code>rewrite-description</code> (not called in 30 days; the description likely misses how you ask), <code>merge</code> (two skills cover the same request, named as a pair), <code>remove</code> (never called, and another skill does the job) and <code>hide</code> (only ever typed as <code>/developer-os:&lt;name&gt;</code>: set <code>disable-model-invocation: true</code>, so its description leaves the skill listing that every installed plugin shares, and the typed command keeps working). Below the table it lists names found that are no longer skills and the date range covered.</li>
+      <li><strong>Counts calls.</strong> The bundled <code>usage.py</code> counts the <code>*.jsonl</code> transcripts under your Claude config directory's <code>projects</code> folder (subagent transcripts included, plus the <code>projects</code> folder of any extra config directory you name) for model-invoked <code>developer-os:&lt;name&gt;</code> Skill calls and typed <code>/developer-os:&lt;name&gt;</code> commands. It counts calls in the last 30 days (UTC) and ever, with the last date, counts a line a resumed or forked transcript repeats once, and never prints transcript content or file names, which encode local paths. It also counts, for the last 30 days, how many skill listings named a skill without its description because the listing's shared budget ran out, and which plugin agents preload a skill and how often they were dispatched, since a preloaded skill runs without a Skill call. If reading the transcripts is denied, it asks you to grant access or to run the script and paste the output.</li>
+      <li><strong>Reports with a verdict.</strong> One row per skill, fewest calls first, with a listing and a preloaded-by column. The verdicts are rules applied to the counts, suggestions rather than actions, first match wins: <code>hide</code> (only ever typed as <code>/developer-os:&lt;name&gt;</code>, which the check confirms by rerunning the script with <code>--typed</code>: set <code>disable-model-invocation: true</code>, so its description leaves the skill listing and the typed command keeps working; for a plugin skill, report it upstream rather than edit the installed copy), <code>keep</code> (called in the last 30 days, or preloaded by an agent dispatched in that time; a preloaded skill never gets <code>remove</code>), <code>listing-dropped</code> (the listing dropped its description most of the time, so a rewrite cannot help: free the listing's budget instead), <code>merge</code> (two skills cover the same request, named as a pair), <code>remove</code> (never called, not preloaded, and another skill does the job) and <code>rewrite-description</code> (not called in 30 days although the model saw its description, which likely misses how you ask). Below the table it lists names found that are no longer skills and the date range covered.</li>
+      <li><strong>Reports health.</strong> Three more runs of the script: where calls came from (typed by you, after a hook's context named the skill, or on the model's own), with each hook-requested skill's follow-through; the guard hook's asks per rule over 30 days and ever, with how many ran after your answer; and, with a vault configured at the user level, vault reads, brain-search calls this month and last, and the inbox count beside the capture-to-review ratio. Each measure names the decision it feeds (D6, D7, D10, D30).</li>
       <li><strong>On request, all skills.</strong> Asked about all skills, it also lists your personal skills, the repository's <code>.claude/skills</code> and the skills of every enabled plugin (disabled plugins are named once, without counts), counts their calls the same way, and adds a second table with a <code>source</code> column, the health problems (a broken symlink, a skill directory without <code>SKILL.md</code>, a missing or mismatched <code>name</code> or <code>description</code>, one name provided twice) and the pairs of skills that answer the same request.</li>
     </ol>
 
     <h2 id="example-output">Example output</h2>
     <div class="terminal">
       <div class="terminal-bar"><i></i><i></i><i></i><span>skill-usage</span></div>
-    <pre><code>skill | calls 30d | calls ever | last used | verdict
-spec  | 0         | 0          | never     | rewrite-description
+    <pre><code>skill | calls 30d | calls ever | last used | listing   | preloaded by | verdict
+spec  | 0         | 0          | never     | 5264/5265 | -            | listing-dropped
 
 <span class="t-acc">Nothing was changed.</span></code></pre>
     </div>
@@ -99,7 +100,7 @@ spec  | 0         | 0          | never     | rewrite-description
     </ul>
 
     <nav class="doc-foot" aria-label="Source">
-    <a href="https://github.com/msolecki/developer-os/blob/development/plugin/skills/skill-usage/SKILL.md">Read SKILL.md on GitHub</a>
+    <a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/skill-usage/SKILL.md">Read SKILL.md on GitHub</a>
     <a href="index.html">All skills</a>
     </nav>
   </main>

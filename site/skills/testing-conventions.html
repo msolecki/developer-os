@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>testing-conventions · developer-os skills</title>
-<meta name="description" content="Pin the contract in tests with absolute-instant fixtures and partial module mocks.">
+<meta name="description" content="Pin the contract in tests with absolute-instant fixtures and partial mocks.">
 <link rel="canonical" href="https://msolecki.github.io/developer-os/skills/testing-conventions.html">
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="developer-os">
 <meta property="og:title" content="testing-conventions · developer-os skills">
-<meta property="og:description" content="Pin the contract in tests with absolute-instant fixtures and partial module mocks.">
+<meta property="og:description" content="Pin the contract in tests with absolute-instant fixtures and partial mocks.">
 <meta property="og:url" content="https://msolecki.github.io/developer-os/skills/testing-conventions.html">
 <meta property="og:image" content="https://msolecki.github.io/developer-os/assets/og/skills.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/testing-conventions/SKILL.md@0f656091b8ec">
+<meta name="dos-source" content="plugin/skills/testing-conventions/SKILL.md@8b405b346507">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -45,19 +45,22 @@
   <main id="main" class="prose">
     <p class="breadcrumb"><a href="index.html">Skills</a> / Conventions</p>
     <h1 id="testing-conventions">testing-conventions</h1>
-    <p class="lede">Pins the contract in tests with absolute-instant fixtures and partial module mocks.</p>
+    <p class="lede">Pins the contract in tests with absolute-instant fixtures and partial mocks.</p>
 
     <dl class="facts">
       <div class="fact"><dt>Group</dt><dd>Conventions</dd></div>
       <div class="fact"><dt>Kind</dt><dd>Read-only</dd></div>
-      <div class="fact"><dt>Loads when</dt><dd>Writing or reviewing test files</dd></div>
+      <div class="fact"><dt>Loads when</dt><dd>Writing or reviewing tests</dd></div>
     </dl>
 
     <h2 id="when-it-runs">When it runs</h2>
-    <p>When test files are being written or reviewed. Claude loads it on its own when the description matches the file or the task; it never writes anything itself. It matches:</p>
+    <p>When tests are being written or reviewed. Claude loads it on its own when the description matches the file or the task; it never writes anything itself. It matches:</p>
     <ul class="chips">
       <li class="chip">*.test.*</li>
       <li class="chip">*.spec.*</li>
+      <li class="chip">*_test.go</li>
+      <li class="chip">test_*.py</li>
+      <li class="chip">*Test.php</li>
       <li class="chip">tests/</li>
       <li class="chip">e2e/</li>
     </ul>
@@ -84,7 +87,7 @@
     </ul>
 
     <nav class="doc-foot" aria-label="Source">
-      <a href="https://github.com/msolecki/developer-os/blob/development/plugin/skills/testing-conventions/SKILL.md">Read SKILL.md on GitHub</a>
+      <a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/testing-conventions/SKILL.md">Read SKILL.md on GitHub</a>
       <a href="index.html">All skills</a>
     </nav>
   </main>

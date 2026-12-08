@@ -1,6 +1,6 @@
 ---
 name: testing-conventions
-description: Pin the contract in tests with absolute-instant fixtures and partial module mocks. Use when writing or reviewing test files (*.test.*, *.spec.*, tests/, e2e/).
+description: Pin the contract in tests with absolute-instant fixtures and partial mocks. Use when writing or reviewing tests (*.test.*, *.spec.*, *_test.go, test_*.py, *Test.php, tests/, e2e/).
 license: MIT
 compatibility: "Claude Code"
 ---

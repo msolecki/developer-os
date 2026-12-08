@@ -8,14 +8,18 @@ on:
 permissions:
   contents: read
 
-# A new push cancels the older run of the same ref.
+# A new push to a pull request cancels its older run. A push to development or main never does: its group is its
+# own SHA, so no later push replaces a pending run, every SHA there keeps its verdict, and a running Pages deploy is
+# not cut off.
 concurrency:
-  group: check-${{ github.ref }}
-  cancel-in-progress: true
+  group: check-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # Pinned, not ubuntu-latest: the skill-scanner lock is for this image's Python 3.12, and the tool binaries below
+    # were chosen for it.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,11 +35,13 @@ jobs:
           path: ~/.cache/dos-tools
           key: check-tools-${{ runner.os }}-${{ hashFiles('.github/workflows/check.yml') }}
       # agnix: static lint of skills, hooks and plugin manifests, run by scripts/check.sh; settings and suppressions in .agnix.toml.
-      # ripgrep: tests/skill-usage.test.sh fails without it in CI. Each binary is pinned by its own hash, not by a
+      # ripgrep: tests/conventions-probes.test.sh and tests/project-baseline-probes.test.sh run the skills' rg probes
+      # (tests/setup-check.test.sh stubs it). Each binary is pinned by its own hash, not by a
       # checksum file from the same release. curl retries transient errors (408, 429, 5xx, refused connections) with
       # exponential backoff: GitHub's release host has answered 504 for minutes at a time. A try lasts at most 60 s and
-      # no try starts after 240 s, so one tarball takes at most about 5 minutes; the step's own timeout caps all three.
-      - name: Set up agnix, gitleaks and ripgrep
+      # no try starts after 240 s, so one tarball takes at most about 5 minutes; the step's own timeout caps them all.
+      # actionlint and zizmor: the Workflow audit stage of scripts/check.sh over .github/workflows.
+      - name: Set up agnix, gitleaks, ripgrep, actionlint and zizmor
         timeout-minutes: 15
         run: |
           cache=~/.cache/dos-tools bin="$RUNNER_TEMP/dos-tools"
@@ -55,6 +61,10 @@ jobs:
             551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb gitleaks 0
           fetch ripgrep-15.1.0 https://github.com/BurntSushi/ripgrep/releases/download/15.1.0/ripgrep-15.1.0-x86_64-unknown-linux-musl.tar.gz \
             1c9297be4a084eea7ecaedf93eb03d058d6faae29bbc57ecdaf5063921491599 ripgrep-15.1.0-x86_64-unknown-linux-musl/rg 1
+          fetch actionlint-1.7.12 https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
+            8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 actionlint 0
+          fetch zizmor-1.33.1 https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-x86_64-unknown-linux-gnu.tar.gz \
+            3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43 zizmor 0
           echo "$bin" >> "$GITHUB_PATH"
       # Saved as soon as the downloads are verified, so a later failing step still leaves the cache for the next run.
       - if: steps.tools-cache.outputs.cache-hit != 'true'
@@ -70,10 +80,15 @@ jobs:
           node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"
           claude --version
       # skill-scanner: static security scan of the skills, run by scripts/check.sh (D32); policy in .skill-scanner.yaml.
-      # pipx installs the pinned release into its own environment; its dependencies resolve from PyPI at that time.
+      # The release and every dependency come from scripts/skill-scanner-requirements.txt, each pinned by hash and
+      # installed only as a wheel, into a virtual environment of its own; only its entry point goes on PATH, so
+      # python3 stays the runner's. The lock is for ubuntu-24.04's Python 3.12; its header names the command that remakes it.
       - name: Install skill-scanner
         run: |
-          pipx install --pip-args=--retries=5 cisco-ai-skill-scanner==2.3.2
+          venv="$RUNNER_TEMP/skill-scanner"
+          python3 -m venv "$venv"
+          "$venv/bin/pip" install --retries=5 --require-hashes --only-binary :all: --no-deps -r scripts/skill-scanner-requirements.txt
+          ln -s "$venv/bin/skill-scanner" "$RUNNER_TEMP/dos-tools/skill-scanner"
           skill-scanner --version
       - name: gitleaks over the pull request's commits
         if: github.event_name == 'pull_request'
@@ -96,3 +111,43 @@ jobs:
           gitleaks git --no-banner --redact --log-opts="$BASE..$HEAD" .
       # tests/check.test.sh, inside it, runs one shard per CPU side by side.
       - run: scripts/check.sh
+
+  # D20: main moves only by a release fast-forward from development. A job of its own, so a diverged main does not
+  # hide the check's own verdict. On development: main is an ancestor, so the next release can fast-forward. On main:
+  # the push came from development, and a plugin/ change since the latest v* tag bumped the version, since Claude
+  # Code caches an install by it.
+  release-guard:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: main is an ancestor of development
+        if: github.ref == 'refs/heads/development'
+        run: |
+          git merge-base --is-ancestor origin/main HEAD && exit 0
+          echo "::error::main has commits development lacks, so the next release cannot fast-forward main:"
+          git log --oneline HEAD..origin/main
+          echo "Merge main into development once (docs/development.md, Branches and releases)."
+          exit 1
+      - name: main came from development, with a version bump
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git merge-base --is-ancestor HEAD origin/development \
+            || { echo "::error::main has commits development lacks; main moves only by a fast-forward from development (D20)"; exit 1; }
+          tag=$(git describe --tags --abbrev=0 --match 'v*' HEAD) \
+            || { echo "::error::no v* tag is reachable from main, so the version bump cannot be checked"; exit 1; }
+          python3 scripts/check-release.py bump "$tag"
+
+  # Pages publishes only a main that passed the check, so a red main never reaches the site.
+  pages:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

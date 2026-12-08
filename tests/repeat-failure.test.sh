@@ -1,16 +1,19 @@
 #!/bin/sh
 # Tests for plugin/hooks/repeat-failure.py with synthetic PostToolUseFailure input.
-# Run from the repository root: sh tests/repeat-failure.test.sh
-hook="$(pwd)/plugin/hooks/repeat-failure.py"
+# Run from anywhere: sh tests/repeat-failure.test.sh
+hook="$(cd "$(dirname "$0")/.." && pwd)/plugin/hooks/repeat-failure.py"
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
 failed=0
 
+# Every run appends its stderr to $tmp/stderr, which must stay empty: DEVELOPER_OS_HOOK_TRACE=1 makes a crash print its
+# traceback (T18), so a silent case cannot pass on a crash. run is called in $(...), so it cannot set $failed itself.
 # run JSON [ENV=VALUE...]: prints "fire" for PostToolUseFailure additionalContext, "silent" for no output.
 run() {
   json=$1
   shift
-  out=$(printf '%s' "$json" | env -i PATH="$PATH" CLAUDE_PLUGIN_DATA="$tmp/data" "$@" python3 "$hook" 2>/dev/null)
+  out=$(printf '%s' "$json" | env -i PATH="$PATH" HOME="$tmp/home" CLAUDE_PLUGIN_DATA="$tmp/data" CLAUDE_CONFIG_DIR="$tmp/config" \
+    DEVELOPER_OS_HOOK_TRACE=1 "$@" python3 "$hook" 2>>"$tmp/stderr")
   code=$?
   if [ "$code" -ne 0 ]; then echo "exit $code"
   elif [ -z "$out" ]; then echo silent
@@ -31,6 +34,21 @@ check "1st failure" "$(run "$(bash_fail s1 'npm test')")" silent
 check "2nd failure, other description" "$(run "$(bash_fail s1 'npm test' 'run tests')")" silent
 check "3rd failure fires" "$(run "$(bash_fail s1 'npm test')")" fire
 check "4th failure silent" "$(run "$(bash_fail s1 'npm test')")" silent
+check "5th failure silent" "$(run "$(bash_fail s1 'npm test')")" silent
+check "6th failure fires" "$(run "$(bash_fail s1 'npm test')")" fire
+check "7th failure silent" "$(run "$(bash_fail s1 'npm test')")" silent
+text() { printf '%s' "$1" | env -i PATH="$PATH" HOME="$tmp/home" CLAUDE_PLUGIN_DATA="$tmp/data" CLAUDE_CONFIG_DIR="$tmp/config" \
+  DEVELOPER_OS_HOOK_TRACE=1 python3 "$hook" 2>>"$tmp/stderr"; }
+run "$(bash_fail s1x 'tsc')" >/dev/null; run "$(bash_fail s1x 'tsc')" >/dev/null
+case $(text "$(bash_fail s1x 'tsc')") in *"stop and ask the user"*) r=yes ;; *) r=no ;; esac
+check "3rd failure does not escalate" "$r" no
+run "$(bash_fail s1x 'tsc')" >/dev/null; run "$(bash_fail s1x 'tsc')" >/dev/null
+case $(text "$(bash_fail s1x 'tsc')") in *"failed 6 times"*"stop and ask the user"*) r=yes ;; *) r=no ;; esac
+check "6th failure escalates to asking the user" "$r" yes
+# An entry past the window is dropped on the next write, so the state file does not grow without bound.
+python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["stale"]=[2, 0]; json.dump(d, open(p, "w"))' "$tmp/data/repeat-failure/s1x"
+run "$(bash_fail s1x 'other')" >/dev/null
+check "entries older than the window are pruned" "$(grep -c stale "$tmp/data/repeat-failure/s1x")" 0
 check "other command" "$(run "$(bash_fail s1 'npm run lint')")" silent
 check "other session" "$(run "$(bash_fail s2 'npm test')")" silent
 run "$(bash_fail s3 'make')" >/dev/null; run "$(bash_fail s3 'make')" >/dev/null
@@ -41,6 +59,10 @@ run "$edit" >/dev/null; run "$edit" >/dev/null
 check "Edit 3rd fires" "$(run "$edit")" fire
 run "$(bash_fail s5 'ls')" >/dev/null; run "$(bash_fail s5 'ls')" >/dev/null
 check "off switch" "$(run "$(bash_fail s5 'ls')" DEVELOPER_OS_REPEAT_FAILURE=off)" silent
+# The user-level repeat_failure option set to false turns it off too.
+mkdir -p "$tmp/off"
+printf '{"pluginConfigs":{"developer-os@x":{"options":{"repeat_failure":false}}}}' > "$tmp/off/settings.json"
+check "repeat_failure option false" "$(run "$(bash_fail s5 'ls')" CLAUDE_CONFIG_DIR="$tmp/off")" silent
 check "bad JSON" "$(run 'not json')" silent
 mkdir -p "$tmp/data/repeat-failure" && printf '[]' > "$tmp/data/repeat-failure/s7"
 run "$(bash_fail s7 'make')" >/dev/null; run "$(bash_fail s7 'make')" >/dev/null
@@ -58,8 +80,10 @@ check "3rd of the new run fires" "$(run "$(bash_fail s9 'npm test')")" fire
 check "bad session id" "$(run "$(bash_fail '../x' 'ls')")" silent
 mkdir -p "$tmp/link-data" && ln -s "$tmp/elsewhere" "$tmp/link-data/repeat-failure"
 mkdir -p "$tmp/elsewhere"
-check "symlinked state dir" "$(printf '%s' "$(bash_fail s6 ls)" | env -i PATH="$PATH" CLAUDE_PLUGIN_DATA="$tmp/link-data" python3 "$hook"; echo "rc=$?")" "rc=0"
+check "symlinked state dir" "$(printf '%s' "$(bash_fail s6 ls)" | env -i PATH="$PATH" HOME="$tmp/home" CLAUDE_PLUGIN_DATA="$tmp/link-data" \
+  CLAUDE_CONFIG_DIR="$tmp/config" DEVELOPER_OS_HOOK_TRACE=1 python3 "$hook" 2>>"$tmp/stderr"; echo "rc=$?")" "rc=0"
 check "nothing written through the link" "$(ls "$tmp/elsewhere")" ""
+check "no run printed to stderr (no crash)" "$(cat "$tmp/stderr")" ""
 
 [ "$failed" -eq 0 ] && echo "repeat-failure: all passed"
 exit "$failed"

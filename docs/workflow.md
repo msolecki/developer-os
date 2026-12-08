@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-11-25
+last-verified: 2026-12-07
 ---
 
 # How to work: brain + code
@@ -57,8 +57,9 @@ and `_Context.md`. `CLAUDE.md` is one line, `@AGENTS.md`, so both agents read th
 the project has no UI. `TODO.md` shows the backlog item format with one example item to replace.
 `.gitignore` keeps `docs/plans/` out of git; merge it into an existing one.
 The marketplace install keeps the templates on disk:
-`cp -Rn ~/.claude/plugins/marketplaces/developer-os/templates/project/. /path/to/project/` copies
-them and, with `-n`, skips every file the project already has. Without the copy, project-init and
+`cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/templates/project/." /path/to/project/` copies
+them and, with `-n`, skips every file the project already has. Then run the docs-sync skill: it reports what the
+copy left unfilled (placeholders, the `EXAMPLE-01` backlog item) as residue. Without the copy, project-init and
 docs-sync propose the missing files one by one; the setup-check skill reports what the machine itself
 lacks (`python3`, `rg`, `jq`, `gh`, the vault path).
 `docs/` holds the index (task → doc routing), `CURRENT-STATE.md` (verified at a commit),
@@ -106,7 +107,8 @@ Each project repository: `AGENTS.md` with the project's commands and rules, `CLA
 | Off regardless of settings | `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in the environment; it wins over the setting |
 | Check what loads | `/memory` lists the instruction files and shows the auto-memory toggle; `/context` shows what loaded |
 | Move existing auto memory into the vault | `brain-import-memory`, once per project; the files stay where they are |
-| Fewer reminders | `DEVELOPER_OS_NOTICES=off`, `DEVELOPER_OS_CAPTURE_NUDGE=off` ([hooks](reference/hooks.md#environment-variables)) |
+| Fewer reminders | `DEVELOPER_OS_NOTICES=off`, `DEVELOPER_OS_CAPTURE_NUDGE=off`, or the plugin options `notices` and `capture_nudge` set to `false` in `/plugin` ([hooks](reference/hooks.md#environment-variables)) |
+| Approve a guard rule without the question every time | Its rule name in the `quiet` list of `${CLAUDE_CONFIG_DIR:-~/.claude}/developer-os-guard.json` ([hooks](reference/hooks.md#user-level-quiet-file---developer-os-guardjson)) |
 | No vault note list at session start | `DEVELOPER_OS_BRAIN_INDEX=off` ([hooks](reference/hooks.md#sessionstart-on-startup-and-clear---brain-indexpy)) |
 | Skill descriptions that are not cut | Claude Code drops the descriptions of the least-used skills when the listing exceeds 1% of the context window; raise it with `"skillListingBudgetFraction": 0.02` in `~/.claude/settings.json`, or disable plugins you do not use |
 | Room for this plugin's descriptions | Set your own rarely used skills to `"name-only"` in `skillOverrides`; the setting does not apply to plugin skills, so developer-os skills keep their descriptions |
@@ -114,6 +116,24 @@ Each project repository: `AGENTS.md` with the project's commands and rules, `CLA
 
 Turning auto memory off does not delete anything: the files stay in
 `~/.claude/projects/<project>/memory/` until you remove them.
+
+## Using developer-os in a team
+
+- Commit a project `.claude/settings.json` that names the marketplace and enables the plugin, so a teammate who
+  clones the repository is asked to install it:
+
+  ```json
+  {
+    "extraKnownMarketplaces": {
+      "developer-os": { "source": { "source": "github", "repo": "msolecki/developer-os" } }
+    },
+    "enabledPlugins": { "developer-os@developer-os": true }
+  }
+  ```
+
+- In a tracked backlog, implement-backlog's claims read `Owner: <worktree> (<git user.name>, <date>)`, so the
+  backlog shows who holds an item.
+- A git-ignored backlog keeps its claims local to one checkout: teammates do not see them.
 
 ## Vault layout
 
@@ -169,7 +189,7 @@ headings.
 
 Nothing in this loop runs on its own: you start every skill below. Vault upkeep (step 5 weekly, step 6
 monthly) is yours to schedule. The plugin only reminds you: at the start of a new session, when inbox
-notes are older than 7 days (at most once a week) or brain-garden has not run for 30 days (at most
+notes are older than 7 days or expire within 7 days (at most once a week) or brain-garden has not run for 30 days (at most
 once a month), a one-line notice suggests the skill. After an install or update, the same hook shows the
 version and a link to the [changelog](https://msolecki.github.io/developer-os/docs/changelog.html).
 Turn the notices off with `DEVELOPER_OS_NOTICES=off`; details in
@@ -445,6 +465,26 @@ Link from the vault to the repository by path or URL; do not copy repository con
   manager, entry X"), never to its value.
 - Anything you paste into a note can come back in a later session. Write as if the agent will quote it.
 
+What the hooks read and write on their own, without a skill being called (details in the
+[hooks reference](reference/hooks.md); the plugin data directory is
+`${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}`):
+
+| Hook | Reads | Writes | Kept | Off switch |
+|---|---|---|---|---|
+| core rules (`cat`) | `plugin/rules/core.md` | - | - | Disable the plugin |
+| parallel-rules | `git worktree list`, `plugin/rules/parallel.md` | - | - | `DEVELOPER_OS_PARALLEL_RULES=off` |
+| state-card | git state, the newest plan, `docs/plans/.devos-state.md` | A compaction counter per session | 7 days | Disable the plugin |
+| notices | `plugin.json`, the vault path from user-level config, the first 2 KB of `_inbox/` notes, the end of `_reports/garden-log.md` | Version and date markers | Until uninstall | `DEVELOPER_OS_NOTICES=off` |
+| brain-index | `_Context.md` at the git root (or the main checkout's), the vault path from user-level config, the first 4 KB of each vault note | - | - | `DEVELOPER_OS_BRAIN_INDEX=off` |
+| subagent-rules | The subagent's `agent_type`, its agent file's `tools:` line, `plugin/rules/delegate.md` | - | - | `DEVELOPER_OS_DELEGATE_RULES=off` |
+| guard | The tool call, a project's `.claude/developer-os-guard.json`, the user-level quiet file, `git worktree list`, `git check-ignore`, the vault path | An ask log: time, reason, rule, tool and hashed session and call ids, never the command, plus a `ran` line when an asked call ran; a crash log: time, hook, exception class and line | At most 2 MiB and 128 KiB, until uninstall | `DEVELOPER_OS_GUARD_LOG=off` stops both logs only |
+| patterns | The text an edit adds, the file path | Hashes of the notes shown per session | 8 days | `DEVELOPER_OS_PATTERNS=off` |
+| repeat-failure | The failed tool call | Hashes and counts of failed calls per session, never their text | 8 days | `DEVELOPER_OS_REPEAT_FAILURE=off` |
+| capture-nudge | Tool-call counts and background-task and Monitor ids, paths and times from the session transcript; the last message only for the status-block labels and a trailing question mark; never prints content | A marker per session: transcript offset and call counts | 8 days | `DEVELOPER_OS_CAPTURE_NUDGE=off` |
+
+Everything the hooks write stays in the plugin data directory, which `claude plugin uninstall` removes unless
+you add `--keep-data`. None of them makes a network call.
+
 ## What else the plugin ships
 
 The full list of skills, agents and output styles is in the
@@ -468,7 +508,10 @@ Claude Code ships commands that overlap with some developer-os skills. The names
 | Built-in | What it does | developer-os | Use developer-os when |
 |---|---|---|---|
 | `/code-review` (`/review`) | Reviews the current diff, a PR, branch or path for correctness | code-review, pr-cycle | The project's conventions, the P0–P3 scale, an independent reviewer for your own code, or a merge-ready PR cycle matter |
-| `/security-review` | Reviews the branch's changes against `origin` for vulnerabilities | `security-auditor` agent (through audit-to-backlog) | You want findings with attack paths merged into a backlog |
+| `/security-review` | Reviews the branch's changes against `origin` for vulnerabilities | `security-auditor` agent (through audit-to-backlog, and code-review for security-relevant diffs) | You want findings with attack paths merged into a backlog |
+| `/ship`, `/commit-push-pr` | Commit, push and open a PR (`/ship` also watches it) | open-pr | You want the fast check before the commit, unrelated files left out and one question at most |
+| `/steward` | Watches a PR's CI and comments until merged or closed | pr-finish | You want a review, approved fixes and a merge pinned to the reviewed head; use `/steward` for a long CI wait without a merge |
+| `/code-review --fix`, `/simplify` | Applies built-in review or cleanup fixes to the working tree | code-review + fix-pr | You want P0–P3 findings and an approval before each edit |
 | `/recap` | One-line summary of the session | session-retro | You want git state, cleanup, the status block, and lessons routed to the vault or the instructions |
 | `/insights` | HTML report on recent sessions | skill-usage | You want call counts for developer-os skills and keep/merge/remove suggestions |
 | `/goal` | Keeps working across turns until a condition holds | implement-backlog | The work is a backlog of evidence-backed items with per-item checks, worktrees and review |

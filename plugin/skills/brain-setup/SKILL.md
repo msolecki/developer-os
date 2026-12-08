@@ -45,6 +45,10 @@ fi
 
 `.obsidian/types.json`: add only the keys from the template's file that are absent; never change an existing value. If the file is missing, copy the template's. Show the change and apply it after approval, written back with `cat new > file` as in step 3 (set `TPL` and `V` in the same Bash call; existing values win: `jq -s '.[0] * {types: (.[1].types + .[0].types)}' "$V/.obsidian/types.json" "$TPL/.obsidian/types.json"`); ask the user to close Obsidian first, because it rewrites the file while open. Without `jq`, tell the user to set the property types in Obsidian's properties panel.
 
+## 2c. Offer git history
+
+When the vault is not inside a git work tree (`git -C "$V" rev-parse --is-inside-work-tree 2>/dev/null` does not print `true`), ask once, as a yes/no in the same message as step 3's diff: "Keep the vault's history in git? The brain skills then commit each change they make, so an archived or merged note stays recoverable." Act on the answer with step 3's approval. On a no, change nothing: the skills skip their commits. On a yes, run `git init -q "$V"`; in a new vault, commit it: `git -C "$V" add -A && git -C "$V" commit -q -m 'brain-setup: new vault'`. In a connected vault, run step 2b's `.gitignore` lines again (the `if` block, which now applies) and commit nothing: the user's existing notes are theirs to commit.
+
 ## 3. Point Claude Code at the vault
 
 Show the edits as a diff and apply them only after the user approves:
@@ -75,14 +79,15 @@ If `jq` is missing or `settings.json` is not valid JSON, remove `$S.brain-setup`
 
 ## 4. Smoke test
 
-Run the `developer-os:brain-search` skill and give it the vault path `<V>` explicitly (the line just written is not in this session's context): in a new vault search for "webhooks" (it must find `_inbox/process-webhooks-once-per-event-id.md`); in a connected vault search for the topic of one existing note. Then tell the user to open the vault in Obsidian and enable the **Bases** and **Templates** core plugins, with `templates` as the Templates folder. If `"$C"/projects/*/memory/` (or a configured `autoMemoryDirectory`) holds `.md` files, give the count per project and offer the `developer-os:brain-import-memory` skill to move them into the vault; turning auto memory off does not delete them. Tell them too that vault upkeep does not run on its own: they run brain-review weekly and brain-garden monthly, and a one-line notice at the start of a new session reminds them when either is due (`DEVELOPER_OS_NOTICES=off` turns it off).
+Run the `developer-os:brain-search` skill and give it the vault path `<V>` explicitly (the line just written is not in this session's context): in a new vault search for "webhooks" (it must find `_inbox/process-webhooks-once-per-event-id.md`); in a connected vault search for the topic of one existing note. Then tell the user to open the vault in Obsidian and enable the **Bases** and **Templates** core plugins, with `templates` as the Templates folder. If `"$C"/projects/*/memory/` (or a configured `autoMemoryDirectory`) holds `.md` files, give the count per project and offer the `developer-os:brain-import-memory` skill to move them into the vault; turning auto memory off does not delete them. Tell them too that vault upkeep does not run on its own: they run `developer-os:brain-review` weekly and `developer-os:brain-garden` monthly, and a one-line notice at the start of a new session reminds them when either is due (`DEVELOPER_OS_NOTICES=off` turns it off).
 
 ## Stop point
 
-Stop after the smoke test. Report the mode, the vault path, what was created or appended, which config edits were applied or declined (auto memory on or off), the old vault path still in `permissions.additionalDirectories` (if the path changed; the user removes it by hand), the smoke-test result, and the upkeep cadence.
+Stop after the smoke test. Report the mode, the vault path, whether git was initialized, what was created or appended, which config edits were applied or declined (auto memory on or off), the old vault path still in `permissions.additionalDirectories` (if the path changed; the user removes it by hand), the smoke-test result, and the upkeep cadence.
 
 ## Never
 
 - Copy into a non-empty directory in new-vault mode, or overwrite any existing file in the vault (`.obsidian/`, notes, `.gitignore`, `.base` views).
 - Edit `CLAUDE.md` or `settings.json` before the user approves the diff, rewrite `settings.json` by hand, or replace either file with `mv`.
 - Search the disk for vaults or read notes beyond the smoke test.
+- Run `git init` in the vault without a yes, commit an existing vault's notes, or push.

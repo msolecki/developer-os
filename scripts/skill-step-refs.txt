@@ -1,0 +1,11 @@
+# Steps of one skill that another plugin file names by number ("brain-capture's step 5"), read by
+# scripts/check-skill-refs.py: <skill> <step> <title>. The title is the step's heading, its bold label or its first
+# four words. When a step is inserted, removed or renamed, the check fails until the references and this pin agree.
+brain-capture 4 Redact secrets
+brain-capture 5 Check before writing
+brain-capture 6 Write the note
+pr-cycle 1 Trust check
+pr-cycle 5 Open with the merge
+pr-cycle 6 Fix the approved findings
+pr-cycle 9 Always ask before pushing
+pr-cycle 12 Give the merge verdict

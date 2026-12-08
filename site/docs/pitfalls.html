@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/pitfalls.md@dc9ed206feb3">
+<meta name="dos-source" content="docs/pitfalls.md@48cab2c2ec87">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -44,20 +44,20 @@
 
   <main id="main" class="prose">
     <h1 id="pitfalls">Pitfalls</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/development/docs/pitfalls.md">docs/pitfalls.md</a></span><span>Verified 2026-11-12</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/pitfalls.md">docs/pitfalls.md</a></span><span>Verified 2026-11-12</span></p>
     <p>Deliberate settings in this repository that look like defects. Changing one breaks the plugin or a
     promise it makes.</p>
     <h2 id="hooks-fail-open">Hooks fail open</h2>
     <ul>
-      <li><strong>Where:</strong> <code>plugin/hooks/guard.py</code>, <code>plugin/hooks/capture-nudge.py</code>, <code>plugin/hooks/state-card.py</code>, <code>plugin/hooks/notices.py</code>, <code>plugin/hooks/brain-index.py</code>, <code>plugin/hooks/repeat-failure.py</code>, <code>plugin/hooks/patterns.py</code></li>
+      <li><strong>Where:</strong> <code>plugin/hooks/guard.py</code>, <code>plugin/hooks/guard_core.py</code>, <code>plugin/hooks/capture-nudge.py</code>, <code>plugin/hooks/state-card.py</code>, <code>plugin/hooks/parallel-rules.py</code>, <code>plugin/hooks/notices.py</code>, <code>plugin/hooks/brain-index.py</code>, <code>plugin/hooks/subagent-rules.py</code>, <code>plugin/hooks/repeat-failure.py</code>, <code>plugin/hooks/patterns.py</code></li>
       <li><strong>Looks like:</strong> a guard that silently lets through anything it cannot parse.</li>
       <li><strong>Why it is deliberate:</strong> the hooks run in every session of every user; a parse bug must never block work. The guard is a reminder, not a security boundary (<a href="product/decisions.html#d6-hooks-ask-never-deny-and-fail-open">decisions D6</a>).</li>
       <li><strong>Breaks if changed:</strong> a malformed hook input or an unexpected exception blocks every Bash call.</li>
     </ul>
     <h2 id="the-guard-strips-quotes-before-matching">The guard strips quotes before matching</h2>
     <ul>
-      <li><strong>Where:</strong> <code>plugin/hooks/guard.py</code>, the <code>view</code> step</li>
-      <li><strong>Looks like:</strong> a false positive when a commit message mentions <code>pnpm add</code>.</li>
+      <li><strong>Where:</strong> <code>plugin/hooks/guard_core.py</code>, the <code>view</code> step</li>
+      <li><strong>Looks like:</strong> a false positive when a line that hands text to a shell mentions <code>pnpm add</code>.</li>
       <li><strong>Why it is deliberate:</strong> without it, <code>sh -c "pnpm add zod"</code> would pass. An extra prompt costs one click; a missed install rewrites the lockfile.</li>
       <li><strong>Breaks if changed:</strong> installs wrapped in <code>sh -c</code> or <code>bash -lc</code> slip through.</li>
     </ul>
@@ -67,6 +67,13 @@
       <li><strong>Looks like:</strong> an arbitrary limit blocking a useful rule.</li>
       <li><strong>Why it is deliberate:</strong> the file loads into every session; the cap keeps the fixed cost bounded and, with the state card, under the 10,000-character hook output limit.</li>
       <li><strong>Breaks if changed:</strong> raising the cap without a matching cut grows every session's context.</li>
+    </ul>
+    <h2 id="the-parallel-rules-print-nothing-in-a-repository-with-one-worktree">The parallel rules print nothing in a repository with one worktree</h2>
+    <ul>
+      <li><strong>Where:</strong> <code>plugin/hooks/parallel-rules.py</code>, <code>plugin/rules/parallel.md</code> (1800-byte <code>CAP</code>, enforced by <code>scripts/check.sh</code>)</li>
+      <li><strong>Looks like:</strong> rules for parallel agents missing from a session that shares one checkout with another session, or from a session started before the second worktree existed.</li>
+      <li><strong>Why it is deliberate:</strong> most sessions run in a single worktree, so the rules load only where they apply; the core rules keep the two lines a shared checkout needs. A <code>parallel.md</code> over the cap prints nothing rather than a cut rule.</li>
+      <li><strong>Breaks if changed:</strong> moving <code>parallel.md</code> into <code>core.md</code> pushes it past its cap; printing it in every repository grows every session's context.</li>
     </ul>
     <h2 id="templates-and-evals-are-outside-plugin">Templates and evals are outside <code>plugin/</code></h2>
     <ul>
@@ -114,7 +121,7 @@
     <ul>
       <li><strong>Where:</strong> <code>plugin/skills/skill-usage/SKILL.md</code>, <code>plugin/skills/session-retro/SKILL.md</code></li>
       <li><strong>Looks like:</strong> a contradiction between two skills.</li>
-      <li><strong>Why it is deliberate:</strong> skill-usage is invoked by the user, counts one fixed pattern with <code>--no-filename</code>, and prints no content. session-retro runs on a hook nudge and works from the conversation in context.</li>
+      <li><strong>Why it is deliberate:</strong> skill-usage is invoked by the user, counts fixed patterns with <code>usage.py</code> (Skill calls, skill listings, hook contexts that name a skill, agent dispatches, Reads under the vault) and prints counts only, never content, names of files or paths. session-retro runs on a hook nudge and works from the conversation in context; only with a window argument does its <code>harvest.py</code> read past transcripts, of this repository unless asked, redacted and without file names.</li>
       <li><strong>Breaks if changed:</strong> session-retro reading transcripts would pull other projects' content into the session unasked.</li>
     </ul>
     <nav class="doc-foot" aria-label="Pagination">

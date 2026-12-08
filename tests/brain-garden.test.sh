@@ -1,0 +1,122 @@
+#!/bin/sh
+# Tests plugin/skills/brain-garden/garden.py: exact output for supersede cycles, expiry, compiled notes, refs, links,
+# orphans and stale (waiting for review) markers, with a fixed today.
+T=$(mktemp -d) || exit 1
+trap 'rm -rf "$T"' EXIT
+R=$(cd "$(dirname "$0")/.." && pwd)
+G=$R/plugin/skills/brain-garden/garden.py
+failed=0
+expect() {
+  if [ "$3" = "$2" ]; then echo "ok   brain-garden: $1"; else printf 'FAIL brain-garden: %s: expected\n%s\ngot\n%s\n' "$1" "$2" "$3" >&2; failed=1; fi
+}
+garden() { python3 -I "$G" "$1" 2026-10-15; }
+
+V=$T/vault
+mkdir -p "$V/_inbox" "$V/DEV" "$V/_archive" "$V/PROJECTS" "$V/templates" "$V/.obsidian" "$V/_views"
+note() {   # path status created updated extra-frontmatter body
+  printf -- "---\ntype: decision\nstatus: %s\ncreated: %s\nupdated: %s\nproject: shop\ntags: [x]\nsummary: \"x\"\n$5---\n\n%s\n" \
+    "$2" "$3" "$4" "$6" > "$V/$1"
+}
+d=2026-10-14
+note DEV/cdn-a.md superseded $d $d 'superseded_by: "[[cdn-b]]"\n' ''
+note DEV/cdn-b.md superseded $d $d 'superseded_by: "[[CDN-A]]"\n' ''
+note DEV/cdn-c.md superseded $d $d 'superseded_by: "[[cdn-a]]"\n' ''
+note DEV/no-target.md superseded $d $d '' ''
+note DEV/queue-sqs.md superseded $d $d 'superseded_by: "[[queue-kafka]]"\n' ''
+note DEV/queue-old.md superseded $d $d 'superseded_by: "[[gone]]"\n' ''
+note _inbox/old.md inbox 2026-09-01 2026-09-01 '' ''
+note _inbox/past-expiry.md inbox 2026-10-10 2026-10-10 'expires: 2026-10-12\n' ''
+note _inbox/fresh.md inbox $d $d 'expires: 2026-11-13\n' ''
+note _inbox/bad-expiry.md inbox $d $d 'expires: soon\n' ''
+note _inbox/impossible-expiry.md inbox $d $d 'expires: 2026-13-45\n' ''
+note _inbox/wrong-status.md active $d $d '' ''
+note DEV/compiled.md active $d 2026-08-01 'sources:\n  - "[[api-coerce]]"\n  - "[[gone]]"\n' '## Links
+
+- [[gone]]'
+sed 's/^tags: \[x\]$/tags: [compiled, x]/' "$V/DEV/compiled.md" > "$T/c" && mv "$T/c" "$V/DEV/compiled.md"
+note DEV/api-coerce.md active $d 2026-10-02 '' '[[compiled]]'
+note DEV/refs.md active $d $d 'refs:\n  - "my-app:src/x.ts"\n  - /srv/app/x.ts\n  - "app:../up.ts"\n' ''
+note DEV/refs-inline.md active $d $d 'refs: ["my-app:src/y.ts", "x:-y"]\nverified: 2026-13-1\n' ''
+note DEV/stale.md active $d 2025-01-01 '' ''
+note DEV/lonely.md active $d $d '' ''
+note DEV/odd.md draft $d $d '' ''
+note DEV/archived-here.md archived $d $d '' ''
+note DEV/inbox-here.md inbox $d $d '' ''
+printf -- '---\ntype: reference\nstatus: active\n---\n' > "$V/DEV/thin.md"
+printf 'no frontmatter, links [[thin]]\n' > "$V/DEV/bare.md"
+note _archive/gone.md active $d $d '' ''
+note _archive/kept.md archived $d $d '' '[[nowhere-from-archive]]'
+note templates/note.md '{{status}}' '' '' '' '[[template-link]]'
+note .obsidian/hidden.md active $d $d '' '[[hidden-link]]'
+printf '[[view-link-is-not-checked]]\n' > "$V/_views/inbox.md"
+note PROJECTS/hub.md active $d $d '' '[[cdn-a]] [[cdn-b]] [[cdn-c]] [[no-target]] [[queue-sqs]] [[queue-old]] [[refs]] [[refs-inline]]
+[[stale]] [[odd]] [[archived-here]] [[inbox-here]] [[DEV/api-coerce.md|alias]] [[bare]] [[inbox#Heading]] [[ReadMe]]
+[[missing]] [[diagram.png]] [[gone]] [[kept]] `[[inline-code]]`
+```
+[[in-fence]]
+```
+- [[old]] (waiting for review)
+- [[Api-Coerce]] (waiting for review)
+- [[vanished]] (waiting for review)'
+printf '# Vault\n\n[[hub]]\n' > "$V/README.md"
+
+expect "every check, exact output" "./DEV/archived-here.md: status: archived outside _archive/
+./DEV/bare.md: no frontmatter
+./DEV/inbox-here.md: status: inbox outside _inbox/
+./DEV/no-target.md: status: superseded without superseded_by
+./DEV/odd.md: invalid status: draft
+./DEV/refs-inline.md: invalid verified: 2026-13-1
+./DEV/refs-inline.md: invalid refs entry: x:-y
+./DEV/refs.md: refs without verified
+./DEV/refs.md: invalid refs entry: /srv/app/x.ts
+./DEV/refs.md: invalid refs entry: app:../up.ts
+./DEV/stale.md: stale, updated 2025-01-01
+./DEV/thin.md: missing created
+./DEV/thin.md: missing updated
+./DEV/thin.md: missing project
+./DEV/thin.md: missing tags
+./DEV/thin.md: missing summary
+./_archive/gone.md: status: active in _archive/
+./_inbox/bad-expiry.md: invalid expires: soon
+./_inbox/impossible-expiry.md: invalid expires: 2026-13-45
+./_inbox/old.md: in _inbox/ since 2026-09-01 (> 7 days)
+./_inbox/old.md: expired 30 days after 2026-09-01
+./_inbox/past-expiry.md: expired 2026-10-12
+./_inbox/wrong-status.md: status: active in _inbox/
+./PROJECTS/hub.md → [[archived-here]]: links to archived note (info)
+./PROJECTS/hub.md → [[missing]]: no such note
+./PROJECTS/hub.md → [[gone]]: links to archived note (info)
+./PROJECTS/hub.md → [[kept]]: links to archived note (info)
+./PROJECTS/hub.md → [[vanished]]: no such note
+./DEV/cdn-a.md: superseded_by cycle
+./DEV/cdn-b.md: superseded_by cycle
+./DEV/cdn-c.md: superseded_by leads into a cycle
+./DEV/queue-old.md: superseded_by [[gone]]: archived note
+./DEV/queue-sqs.md: superseded_by [[queue-kafka]]: no such note
+./DEV/compiled.md: compiled 2026-08-01, source [[api-coerce]] updated 2026-10-02
+./PROJECTS/hub.md → [[Api-Coerce]]: (waiting for review), but the note is not in _inbox/
+./PROJECTS/hub.md → [[vanished]]: (waiting for review), but the note is not in _inbox/
+./DEV/lonely.md: orphan
+totals: notes 18, orphans 1 (5%), inbox 6" "$(garden "$V")"
+
+cp -R "$R/plugin/vault-template" "$T/template"
+expect "the vault template has no broken link, marker or frontmatter finding" "" \
+  "$(garden "$T/template" | grep -E 'no such note|waiting for review|superseded_by|frontmatter|missing|invalid')"
+
+if command -v git >/dev/null 2>&1; then
+  W=$T/repo
+  mkdir -p "$W/vault/DEV"
+  printf 'vault/DEV/private.md\n' > "$W/.gitignore"
+  git -C "$W" init -q
+  printf -- '---\ntype: decision\nstatus: active\ncreated: %s\nupdated: %s\nproject: shop\ntags: [x]\nsummary: "x"\n---\n' $d $d > "$W/vault/DEV/private.md"
+  cp "$W/vault/DEV/private.md" "$W/vault/DEV/shared.md"
+  expect "a git-ignored note is skipped" "./DEV/shared.md: orphan
+totals: notes 1, orphans 1 (100%), inbox 0" "$(garden "$W/vault")"
+fi
+
+out=$(python3 -I "$G" "$V" yesterday 2>&1)
+expect "a bad date is a usage error" "2 usage: garden.py <vault> [<today YYYY-MM-DD>]" "$? $out"
+out=$(python3 -I "$G" "$V" 2026-13-45 2>&1)
+expect "an impossible date is a usage error" "2 usage: garden.py <vault> [<today YYYY-MM-DD>]" "$? $out"
+
+exit "$failed"

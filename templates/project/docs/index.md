@@ -19,6 +19,8 @@ last-verified: YYYY-MM-DD
 | A setting or pattern looks wrong | [pitfalls.md](pitfalls.md) |
 | Why something was decided | [decisions/](decisions/) |
 | Deploy, roll back, or fix an incident | [runbooks/](runbooks/) |
+| Write code the way this codebase does | [reference/conventions.md](reference/conventions.md) |
+| Build a specified feature | `specs/<YYYY-MM-DD-feature>-spec.md` (the spec skill writes them) |
 | <Work on area X> | `<NN-area>/README.md` |
 
 ## Areas

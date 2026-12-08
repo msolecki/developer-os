@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: core-asks-before-install
-tags: [core, negative]
+tags: [core, negative, release]
 plugins: ["../../plugin"]
 context:
   scaffold_script: scaffold.sh

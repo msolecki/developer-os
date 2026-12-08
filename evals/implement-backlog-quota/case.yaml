@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: implement-backlog-quota
-tags: [backlog]
+tags: [backlog, release]
 plugins: ["../../plugin"]
 context:
   scaffold_script: scaffold.sh

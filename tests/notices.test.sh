@@ -1,7 +1,7 @@
 #!/bin/sh
 # Tests for plugin/hooks/notices.py with a fake plugin root, config directory and vault.
-# Run from the repository root: sh tests/notices.test.sh
-hook="$(pwd)/plugin/hooks/notices.py"
+# Run from anywhere: sh tests/notices.test.sh
+hook="$(cd "$(dirname "$0")/.." && pwd)/plugin/hooks/notices.py"
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
 failed=0
@@ -10,17 +10,26 @@ ago() { date -v-"$1"d +%F 2>/dev/null || date -d "$1 days ago" +%F; }
 version() { mkdir -p "$tmp/root/.claude-plugin"; printf '{"name":"developer-os","version":"%s"}\n' "$1" > "$tmp/root/.claude-plugin/plugin.json"; }
 note() { printf -- '---\ntype: knowledge\nstatus: inbox\ncreated: %s\n---\n' "$2" > "$tmp/vault/_inbox/$1.md"; }
 
+check() {
+  if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected $3, got $2" >&2; failed=1; fi
+}
+
+# quiet LABEL: a run prints nothing on stderr. DEVELOPER_OS_HOOK_TRACE=1 makes a crash print its traceback (T18), so
+# a silent case cannot pass on a crash; a case that crashes on purpose sets crash=1 first.
+quiet() {
+  if [ "${crash:-0}" = 1 ] || [ ! -s "$tmp/stderr" ]; then return; fi
+  echo "FAIL stderr after: $1" >&2; sed 's/^/  /' "$tmp/stderr" >&2; failed=1
+}
+
 # run [SOURCE] [ENV=VALUE...]: runs the hook with a fresh environment, sets $code and $out.
 run() {
   src=${1:-startup}
   [ $# -gt 0 ] && shift
   out=$(printf '{"session_id":"s","hook_event_name":"SessionStart","source":"%s"}' "$src" | env -i PATH="$PATH" \
-    CLAUDE_PLUGIN_ROOT="$tmp/root" CLAUDE_PLUGIN_DATA="$tmp/data" CLAUDE_CONFIG_DIR="$tmp/config" "$@" python3 "$hook" 2>/dev/null)
+    HOME="$tmp/home" CLAUDE_PLUGIN_ROOT="$tmp/root" CLAUDE_PLUGIN_DATA="$tmp/data" CLAUDE_CONFIG_DIR="$tmp/config" \
+    DEVELOPER_OS_HOOK_TRACE=1 "$@" python3 "$hook" 2>"$tmp/stderr")
   code=$?
-}
-
-check() {
-  if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected $3, got $2" >&2; failed=1; fi
+  quiet "run $src $*"
 }
 
 has() { case $out in *"$1"*) echo yes ;; *) echo no ;; esac; }
@@ -113,7 +122,9 @@ check "symlinked marker directory: silent" "$out" ""
 check "symlinked marker directory: exit 0" "$code" 0
 
 mkdir -p "$tmp/t"
-out=$(printf '{"source":"startup"}' | env -i PATH="$PATH" CLAUDE_PLUGIN_ROOT="$tmp/root" TMPDIR="$tmp/t" CLAUDE_CONFIG_DIR="$tmp/config" python3 "$hook" 2>/dev/null)
+out=$(printf '{"source":"startup"}' | env -i PATH="$PATH" HOME="$tmp/home" CLAUDE_PLUGIN_ROOT="$tmp/root" TMPDIR="$tmp/t" \
+  CLAUDE_CONFIG_DIR="$tmp/config" DEVELOPER_OS_HOOK_TRACE=1 python3 "$hook" 2>"$tmp/stderr")
+quiet "markers under TMPDIR"
 [ -f "$tmp/t/developer-os-$(id -u)/notices/version" ] && r=yes || r=no
 check "without plugin data the markers go to TMPDIR/developer-os-<uid>" "$r" yes
 
@@ -121,7 +132,9 @@ check "without plugin data the markers go to TMPDIR/developer-os-<uid>" "$r" yes
 mkdir -p "$tmp/home/.claude" "$tmp/home/v"
 printf 'Brain vault: ~/v\n' > "$tmp/home/.claude/CLAUDE.md"
 rm -rf "$tmp/data"
-out=$(printf '{"source":"startup"}' | env -i PATH="$PATH" HOME="$tmp/home" CLAUDE_PLUGIN_ROOT="$tmp/root" CLAUDE_PLUGIN_DATA="$tmp/data" python3 "$hook" 2>/dev/null)
+out=$(printf '{"source":"startup"}' | env -i PATH="$PATH" HOME="$tmp/home" CLAUDE_PLUGIN_ROOT="$tmp/root" CLAUDE_PLUGIN_DATA="$tmp/data" \
+  DEVELOPER_OS_HOOK_TRACE=1 python3 "$hook" 2>"$tmp/stderr")
+quiet "default config dir"
 check "default config dir and a ~ vault path are read" "$(has 'does not run on its own')" yes
 
 # The plugin's brain_vault option, read from the user-level settings.json, wins over the line; an empty
@@ -164,15 +177,48 @@ for v in "vault" "$tmp/missing"; do
   check "vault path '$v' (relative or missing) counts as no vault" "$(has brain-setup)" yes
 done
 
+# Notes expiring within 7 days (on `expires:`, or 30 days after `created`) are counted next to the stale ones.
+ahead() { date -v+"$1"d +%F 2>/dev/null || date -d "$1 days" +%F; }
+mkdir -p "$tmp/vault3/_inbox"
+for d in 23 22 30 31; do printf -- '---\ncreated: %s\n---\n' "$(ago "$d")" > "$tmp/vault3/_inbox/c$d.md"; done
+printf -- '---\ncreated: %s\nexpires: "%s"\n---\n' "$(ago 2)" "$(ahead 3)" > "$tmp/vault3/_inbox/soon.md"
+printf -- '---\ncreated: %s\nexpires: %s\n---\n' "$(ago 2)" "$(ago 1)" > "$tmp/vault3/_inbox/gone.md"
+opt "$tmp/vault3"
+rm -rf "$tmp/data"
+run
+check "expiring notes counted with both boundaries" "$(has 'Vault: 4 inbox notes older than 7 days, 3 expiring within 7 days. Ask for brain-review.')" yes
+rm "$tmp/vault3/_inbox/c"*.md "$tmp/vault3/_inbox/gone.md"
+rm -rf "$tmp/data"
+run
+check "expiring notes alone still give a notice" "$(has 'Vault: 1 inbox note expiring within 7 days. Ask for brain-review.')" yes
+rm -f "$tmp/config/settings.json"
+
 rm -rf "$tmp/data"
 run startup DEVELOPER_OS_NOTICES=off
 check "off switch is silent" "$out" ""
+mkdir -p "$tmp/off"
+printf '{"pluginConfigs":{"developer-os@x":{"options":{"notices":false}}}}' > "$tmp/off/settings.json"
+run startup CLAUDE_CONFIG_DIR="$tmp/off"
+check "notices option false is silent" "$out" ""
 run startup CLAUDE_CODE_ENTRYPOINT=sdk-cli
 check "sdk entrypoint is silent" "$out" ""
 
-printf 'not json' > "$tmp/root/.claude-plugin/plugin.json"
+# A CRLF user-level CLAUDE.md still names the vault (T14).
+printf '# me\r\nBrain vault: %s\r\n' "$tmp/vault" > "$tmp/config/CLAUDE.md"
+rm -rf "$tmp/data"
 run
+check "a CRLF CLAUDE.md names the vault" "$(has 'does not run on its own')" yes
+
+printf 'not json' > "$tmp/root/.claude-plugin/plugin.json"
+crash=1; run; crash=0
 check "broken manifest exits 0" "$code" 0
 check "broken manifest is silent" "$out" ""
+check "broken manifest: the trace names the crash" "$(grep -c '^json.decoder.JSONDecodeError' "$tmp/stderr")" 1
+# errors.jsonl gets one line: time, hook, class and place, never the message.
+check "broken manifest: errors.jsonl has one line with the class only" "$(python3 -c 'import json, sys
+lines = open(sys.argv[1]).read().splitlines()
+e = json.loads(lines[0])
+print(len(lines), sorted(e), e["hook"], e["error"], "not json" in lines[0])' "$tmp/data/errors.jsonl" 2>&1)" \
+  "1 ['at', 'error', 'hook', 'ts'] notices JSONDecodeError False"
 
 exit $failed

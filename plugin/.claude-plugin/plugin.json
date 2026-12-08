@@ -23,6 +23,48 @@
       "type": "directory",
       "title": "Brain vault",
       "description": "Absolute path of your Obsidian knowledge vault. Optional: without it the brain skills and notices read the Brain vault: line in ~/.claude/CLAUDE.md."
+    },
+    "notices": {
+      "type": "boolean",
+      "title": "Session notices",
+      "description": "Show the version and vault upkeep notices at session start. Off: the same as DEVELOPER_OS_NOTICES=off.",
+      "required": false,
+      "default": true
+    },
+    "brain_index": {
+      "type": "boolean",
+      "title": "Project note index",
+      "description": "List the vault notes of the current project at session start. Off: the same as DEVELOPER_OS_BRAIN_INDEX=off.",
+      "required": false,
+      "default": true
+    },
+    "parallel_rules": {
+      "type": "boolean",
+      "title": "Parallel-work rules",
+      "description": "Add the parallel-work rules when the repository has more than one worktree. Off: the same as DEVELOPER_OS_PARALLEL_RULES=off.",
+      "required": false,
+      "default": true
+    },
+    "delegate_rules": {
+      "type": "boolean",
+      "title": "Subagent rules",
+      "description": "Give the delegate rules to every subagent that can edit files. Off: the same as DEVELOPER_OS_DELEGATE_RULES=off.",
+      "required": false,
+      "default": true
+    },
+    "repeat_failure": {
+      "type": "boolean",
+      "title": "Repeated-failure reminder",
+      "description": "Remind the agent to stop at the third identical failing call. Off: the same as DEVELOPER_OS_REPEAT_FAILURE=off.",
+      "required": false,
+      "default": true
+    },
+    "capture_nudge": {
+      "type": "boolean",
+      "title": "Capture nudge",
+      "description": "Suggest saving lessons to the vault at the end of a long task. Off: the same as DEVELOPER_OS_CAPTURE_NUDGE=off.",
+      "required": false,
+      "default": true
     }
   }
 }
