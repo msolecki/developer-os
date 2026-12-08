@@ -74,11 +74,9 @@ command still asks. The asks for protected, rules and hooks files (the quiet fil
 quieted; a malformed file or a symlink quiets nothing.
 
 Every ask is appended to `${CLAUDE_PLUGIN_DATA}/guard/asks.jsonl` (log()): time, reason key, rule name, tool, and
-hashes of the session and tool_use ids, never the command or the path. The ask is printed first; a log that cannot be
-written changes nothing. When an asked call then runs (approved), guard.py's PostToolUse and PostToolUseFailure
-handler appends a `{"ts", "ran"}` line with the same id hash (ran()). A crash is logged by guard.py's crashed() to
-`${CLAUDE_PLUGIN_DATA}/errors.jsonl` (exception class and file:line only), and DEVELOPER_OS_HOOK_TRACE=1 prints the
-traceback.
+a hash of the session id, never the command or the path. The ask is printed first; a log that cannot be written
+changes nothing. A crash is logged by _devos.crashed() to `${CLAUDE_PLUGIN_DATA}/errors.jsonl` (exception class and
+file:line only), and DEVELOPER_OS_HOOK_TRACE=1 prints the traceback.
 
 Inside the read-only agents (code-reviewer, database-reviewer, dependency-upgrader, infra-reviewer,
 performance-engineer, scout, security-auditor; `agent_type` is `developer-os:<name>`) a Bash call also asks when it writes: a
@@ -2171,32 +2169,34 @@ SCAN_COST = 1500000  # command-position words times words in one view: about a q
 WRITTEN_MAX = 2000  # distinct written paths a Bash line may name: each is resolved on disk, about 0.1 s per 2000
 
 
-# The hook input: guard.py hands over the bytes it read (it reads stdin first to route PostToolUse), and main() keeps
-# the decoded text here for ask_ids().
+# The hook input as main() decoded it, for ask_ids() and mode().
 RAW = []
 
 
 def ask_ids():
-    """{"session": ..., "id": ...}: 16-hex-digit sha256 prefixes of the input's session_id and tool_use_id, each only
-    when the input has it, so the ask log can join an ask to guard.py's `ran` line without holding either id."""
+    """{"session": ...}: the 16-hex-digit sha256 prefix of the input's session_id, only when the input has it, so
+    the ask log can count asks per session without holding the id."""
     import hashlib  # here, not at the top: only an ask pays for it
     data = json.loads(RAW[-1]) if RAW else None
-    out = {}
-    for key, name in (("session", "session_id"), ("id", "tool_use_id")):
-        v = data.get(name) if isinstance(data, dict) else None
-        if isinstance(v, str) and v:
-            out[key] = hashlib.sha256(v.encode("utf-8", "replace")).hexdigest()[:16]
-    return out
+    v = data.get("session_id") if isinstance(data, dict) else None
+    return {"session": hashlib.sha256(v.encode("utf-8", "replace")).hexdigest()[:16]} if isinstance(v, str) and v else {}
+
+
+def devos():
+    """The shared helpers, imported on the paths that need them (a hit, a log line): the module imports subprocess,
+    which every tool call would pay for."""
+    import _devos  # guard.py put the hook directory on sys.path
+    return _devos
 
 
 def log(reason, rule, tool):
-    """Append one line to the ask log: time, REASONS key, rule name, tool and the id hashes (ask_ids()), never the
-    command, the path or a raw id. The directory is created with mode 700 and must be the user's own, with no
+    """Append one line to the ask log: time, REASONS key, rule name, tool and the session hash (ask_ids()), never
+    the command, the path or a raw id. The directory is created with mode 700 and must be the user's own, with no
     symlink; at LOG_BYTES the file moves to `asks.jsonl.1`. DEVELOPER_OS_GUARD_LOG=off disables it."""
-    getuid = getattr(os, "getuid", None)  # _devos.uid() inline: no user id (native Windows), no ask log
-    if os.environ.get("DEVELOPER_OS_GUARD_LOG") == "off" or not getuid:
+    d_ = devos()
+    if os.environ.get("DEVELOPER_OS_GUARD_LOG") == "off" or d_.uid() is None:  # no user id (native Windows): no log
         return
-    base = os.environ.get("CLAUDE_PLUGIN_DATA") or "%s/developer-os-%d" % (os.environ.get("TMPDIR") or "/tmp", getuid())
+    base = d_.data_base()
     d = base + "/guard"
     old = os.umask(0o077)
     try:
@@ -2204,7 +2204,7 @@ def log(reason, rule, tool):
             return
         os.makedirs(d, exist_ok=True)
         for p in (d, base):
-            if os.path.islink(p) or os.lstat(p).st_uid != getuid():
+            if os.path.islink(p) or os.lstat(p).st_uid != d_.uid():
                 return
         path = d + "/asks.jsonl"
         if os.path.lexists(path) and os.lstat(path).st_size >= LOG_BYTES:
@@ -2344,8 +2344,10 @@ def encoded(run):
 
 def leaks(url):
     """A WebFetch URL that holds a SECRET match, a query longer than QUERY_MAX, a long base64 or hex run, or a query
-    whose encoded pieces, counted between slashes, add up to ENCODED_MAX, after percent-decoding: a fetch sends it to the host, so a read file
-    or key would leave the machine. A heuristic: it catches a pasted secret or a bulk payload, not a patient leak."""
+    whose encoded pieces add up to ENCODED_MAX, after percent-decoding: a fetch sends it to the host, so a read file
+    or key would leave the machine. A piece counts between its slashes: a segment under 16 characters adds nothing
+    to the volume, however encoded it looks. A heuristic: it catches a pasted secret or a bulk payload, not a
+    patient leak."""
     if not isinstance(url, str):
         return False
     from urllib.parse import unquote  # here, not at the top: only a WebFetch pays for it

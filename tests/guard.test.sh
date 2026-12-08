@@ -741,15 +741,6 @@ tools = set().union(*(set(h.get("matcher", "").split("|")) for h in hooks if any
 need = set(sys.argv[2:])
 sys.exit(0 if need <= tools else "FAIL: the guard matcher lacks " + " ".join(sorted(need - tools)))' \
   "$(dirname "$0")/../plugin/hooks/hooks.json" Bash Monitor PowerShell Edit Write MultiEdit NotebookEdit WebFetch || fail=1
-# T83: the same tools reach guard.py on PostToolUse and PostToolUseFailure, where it marks an asked call as run.
-for ev in PostToolUse PostToolUseFailure; do
-  python3 -c 'import json, sys
-hooks = json.load(open(sys.argv[1]))["hooks"].get(sys.argv[2], [])
-tools = set().union(*(set(h.get("matcher", "").split("|")) for h in hooks if any("guard.py" in c.get("command", "") for c in h["hooks"])))
-need = set(sys.argv[3:])
-sys.exit(0 if need <= tools else "FAIL: the guard " + sys.argv[2] + " matcher lacks " + " ".join(sorted(need - tools)))' \
-    "$(dirname "$0")/../plugin/hooks/hooks.json" "$ev" Bash Monitor PowerShell Edit Write MultiEdit NotebookEdit WebFetch || fail=1
-done
 
 # T02: Monitor runs its command as Bash does, read-only agents included.
 fmo() { printf '{"tool_name":"Monitor","agent_type":"%s","tool_input":{"command":"%s","description":"x"}}' "$1" "$2"; }
@@ -790,6 +781,9 @@ check pass "$(fwf 'https://www.example.com/search?q=React+Hooks+2024&page=2&lang
 check pass '{"tool_name":"WebFetch","tool_input":{"prompt":"x"}}'
 # TD4: a long path-shaped query value (a redirect target) is no encoded volume.
 check pass "$(fwf 'https://x.example/login?next=/Account/Settings/Security2/TwoFactorAuth/Devices/Phone1/Verify/Page3/Confirm/Step4/Done/Finish5/Exit')"
+# GUARD-DOC-01: segments under 16 characters that look encoded (upper, lower, digit) add nothing to the volume, even
+# when ten of them hold 140 such characters.
+check pass "$(fwf "https://x.example/r?next=/$(printf 'Ab1Cd2Ef3Gh4Ij/%.0s' $(seq 1 10))")"
 # TD4: standard base64 in one parameter, a `/` every 40 characters, still adds up: the segments between slashes count.
 check ask "$(fwf "https://x.example/c?d=$(printf 'QmFzZTY0IGRhdGEgdGhhdCBjYXJyaWVzIGEgZmls/%.0s' $(seq 1 4))QmFzZTY0IGRhdGEgdGhhdCBjYXJyaWVzIGEgZmls")" "URL"
 # TD5: data chunked with a dash every 15 characters past the slug length cap asks.
@@ -1206,37 +1200,20 @@ mkdir -p "$ld/d2/guard" && ln -s "$ld/real/target" "$ld/d2/guard/asks.jsonl"
 export CLAUDE_PLUGIN_DATA="$ld/d2"
 check ask "$(fx 'pnpm add zod')" 'Dependency install'
 [ ! -e "$ld/real/target" ] || { fail=1; echo "FAIL: ask log written through a symlinked log file"; }
-# T83: an ask line carries 16-hex-digit hashes of the session and tool_use ids, never the ids; a PostToolUse or
-# PostToolUseFailure of an asked id appends one {"ts","ran"} line, any other id writes nothing, and both print nothing.
+# T83: an ask line carries a 16-hex-digit hash of the session id, never the id, and no tool_use id: nothing joins an
+# ask to its call since the guard left PostToolUse.
 export CLAUDE_PLUGIN_DATA="$ld/ids"; lf="$ld/ids/guard/asks.jsonl"
 check ask "$(printf '{"session_id":"sess-raw-1","tool_use_id":"toolu_raw_1","tool_name":"Bash","tool_input":{"command":"pnpm add zod"}}')"
-check ask "$(printf '{"session_id":"sess-raw-1","tool_use_id":"toolu_raw_2","tool_name":"Bash","tool_input":{"command":"npm i x"}}')"
 check ask "$(fx 'pnpm add zod')"
-post() { printf '{"session_id":"sess-raw-1","hook_event_name":"%s","tool_use_id":"%s","tool_name":"Bash","tool_input":{"command":"pnpm add zod"}}' "$1" "$2"; }
-check pass "$(post PostToolUse toolu_raw_1)"
-check pass "$(post PostToolUseFailure toolu_raw_2)"
-check pass "$(post PostToolUse toolu_never_asked)"
 python3 -c 'import hashlib, json, sys
 h = lambda s: hashlib.sha256(s.encode()).hexdigest()[:16]
 text = open(sys.argv[1]).read()
 e = [json.loads(l) for l in text.splitlines()]
-want = [{"reason", "rule", "tool", "session", "id"}, {"reason", "rule", "tool", "session", "id"}, {"reason", "rule", "tool"},
-        {"ran"}, {"ran"}]
-ok = (len(e) == 5 and [set(x) - {"ts"} for x in e] == want and e[0]["session"] == h("sess-raw-1")
-      and e[0]["id"] == h("toolu_raw_1") and e[1]["id"] == h("toolu_raw_2") and e[3]["ran"] == h("toolu_raw_1")
-      and e[4]["ran"] == h("toolu_raw_2") and "raw" not in text)
-sys.exit(not ok)' "$lf" || { fail=1; echo "FAIL: ask ids and ran lines: $(cat "$lf")"; }
-# A ran marker that cannot write (log off, a data directory that is a file) prints nothing and exits 0 (fail open).
-export DEVELOPER_OS_GUARD_LOG=off
-check pass "$(post PostToolUse toolu_raw_1)"
-unset DEVELOPER_OS_GUARD_LOG
-[ "$(wc -l < "$lf" | tr -d ' ')" = 5 ] || { fail=1; echo "FAIL: DEVELOPER_OS_GUARD_LOG=off still wrote a ran line"; }
-export CLAUDE_PLUGIN_DATA=/dev/null/x
-check pass "$(post PostToolUse toolu_raw_1)"
-export CLAUDE_PLUGIN_DATA="$ld/link"
-check pass "$(post PostToolUse toolu_raw_1)"
-# T93: without os.getuid (native Windows) the ask still shows, the ask log and the ran marker are off, and nothing
-# crashes, with or without CLAUDE_PLUGIN_DATA.
+want = [{"reason", "rule", "tool", "session"}, {"reason", "rule", "tool"}]
+ok = (len(e) == 2 and [set(x) - {"ts"} for x in e] == want and e[0]["session"] == h("sess-raw-1") and "raw" not in text)
+sys.exit(not ok)' "$lf" || { fail=1; echo "FAIL: ask log ids: $(cat "$lf")"; }
+# T93: without os.getuid (native Windows) the ask still shows, the ask log is off, and nothing crashes, with or
+# without CLAUDE_PLUGIN_DATA.
 nouid() { # expected (ask|pass), stdin
   out=$(printf '%s' "$2" | python3 -c 'import os, runpy, sys
 del os.getuid
@@ -1251,13 +1228,11 @@ runpy.run_path(sys.argv[0], run_name="__main__")' "$guard" 2>"$gerr"); code=$?
 }
 export CLAUDE_PLUGIN_DATA="$ld/nouid"
 nouid ask "$(fx 'pnpm add zod')"
-nouid pass "$(post PostToolUse toolu_raw_1)"
+nouid pass "$(fx 'ls')"
 [ ! -e "$ld/nouid/guard" ] || { fail=1; echo "FAIL: ask log written without os.getuid"; }
 unset CLAUDE_PLUGIN_DATA
 nouid ask "$(fx 'pnpm add zod')"
-nouid pass "$(post PostToolUse toolu_raw_1)"
-export CLAUDE_PLUGIN_DATA="$ld/link"
-# A command that only mentions the event name is still checked as a PreToolUse call, also in input that is no JSON.
+# A command that mentions an event name is checked like any other, also in input that is no JSON.
 check ask "$(fx 'pnpm add zod # \"PostToolUse\"')"
 check ask '{"tool_name":"Bash","tool_input":{"command":"pnpm add zod # \"PostToolUse\""} BROKEN'
 unset CLAUDE_PLUGIN_DATA; export DEVELOPER_OS_GUARD_LOG=off
@@ -1356,7 +1331,7 @@ printf '%s\n' "$imports" | grep -q '| *subprocess$' && { fail=1; echo "FAIL: an 
 # The shim finds guard_core under `python3 -I`, and without it fails open.
 out=$(fx 'pnpm add zod' | python3 -I "$guard")
 printf '%s' "$out" | grep -q '"permissionDecision":"ask"' || { fail=1; echo "FAIL: python3 -I guard.py does not ask"; }
-sd=$(mktemp -d) && cp "$guard" "$sd/guard.py"
+sd=$(mktemp -d) && cp "$guard" "$sd/guard.py" && cp "$(dirname "$guard")/_devos.py" "$sd/_devos.py"
 out=$(fx 'pnpm add zod' | python3 "$sd/guard.py" 2>"$sd/err"); code=$?
 { [ -z "$out" ] && [ $code -eq 0 ]; } || { fail=1; echo "FAIL: guard.py without guard_core does not fail open (exit $code)"; }
 grep -q '^ModuleNotFoundError' "$sd/err" || { fail=1; echo "FAIL: DEVELOPER_OS_HOOK_TRACE=1 does not print the import error"; }

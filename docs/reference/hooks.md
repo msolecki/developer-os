@@ -7,12 +7,13 @@ last-verified: 2026-12-08
 # Hooks reference
 
 Defined in `plugin/hooks/hooks.json`. Commands run with `${CLAUDE_PLUGIN_ROOT}` set to the installed
-`plugin/` directory; each has a 10-second timeout. There are 12 hooks: one `cat` and eleven runs of nine
-Python 3 scripts as `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/<script>.py"` (`guard.py` runs on `PreToolUse`, and again on
-`PostToolUse` and `PostToolUseFailure` for its ask log). The scripts use the
+`plugin/` directory; each has a 10-second timeout. There are 10 hooks: one `cat` and nine runs of nine
+Python 3 scripts as `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/<script>.py"` (`guard.py` runs on `PreToolUse` only). The scripts use the
 standard library only, need `python3` 3.8 or later on `PATH`, make no network call, and fail open.
-The hooks other than `guard.py` and `patterns.py` share `plugin/hooks/_devos.py` (input parsing, the data
-directory, session ids, bounded reads, the vault path, the on/off options, git with a 3 s timeout).
+The hooks share `plugin/hooks/_devos.py` (input parsing, the data directory, the user id, session ids, bounded reads,
+the vault path, the on/off switches, git with a 3 s timeout, the crash trace); `guard.py` and `patterns.py`, which
+run on nearly every call, import it only on the path that needs it. `_devos.uid()` is the only place a hook reads
+the user id: `scripts/check-hooks.py` fails on `os.getuid` in any other hook file.
 Without `python3` the core rules still load; the state card, parallel rules, notices, note index, subagent rules, guard, patterns, repeat-failure and nudge fail with a
 non-blocking hook error and the session goes on as if they were absent. The core-rules command then appends one line,
 "developer-os: no working python3 3.8 or later on PATH, so the guard and every other developer-os hook are off. Tell
@@ -395,18 +396,15 @@ the file asks, as a protected file under any config directory.
 Every ask appends one line to `${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}/guard/asks.jsonl`:
 
 ```json
-{"ts":"2026-11-12T09:41:07Z","reason":"publish","rule":"npm-publish","tool":"Bash","session":"<16 hex>","id":"<16 hex>"}
+{"ts":"2026-11-12T09:41:07Z","reason":"publish","rule":"npm-publish","tool":"Bash","session":"<16 hex>"}
 ```
 
 `ts` is UTC; `reason` is the category key; `rule` names the table entry that fired; `tool` is `Bash`, `Monitor`,
-`PowerShell`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit` or `WebFetch`; `session` and `id` are the first 16 hex digits
-of the SHA-256 of the input's `session_id` and `tool_use_id`, each only when the input has it. The command, the file
-path, the URL, the project's rule text and the raw ids are never written.
-
-The same `guard.py` also runs on `PostToolUse` and `PostToolUseFailure` for the same tools. When the call's hashed
-`tool_use_id` is the `id` of an ask in the last 64 KiB of the log, it appends `{"ts":"…","ran":"<id>"}`: the ask was
-approved and the tool ran (a failure counts too, since the user approved the call before it failed). It prints nothing
-there and checks nothing else.
+`PowerShell`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit` or `WebFetch`; `session` is the first 16 hex digits
+of the SHA-256 of the input's `session_id`, only when the input has it. The command, the file
+path, the URL, the project's rule text and the raw ids are never written. The log records asks only: the guard has
+no hook after the call, so whether an ask was approved is not recorded (lines from older releases may still carry
+an `id` and `ran` lines).
 
 | `reason` | `rule` values |
 |---|---|
@@ -434,14 +432,13 @@ Asks per rule, most frequent first:
 jq -r .rule "${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-$(id -u)}/guard/asks.jsonl" | sort | uniq -c | sort -rn
 ```
 
-The skill-usage skill reports the same counts per rule, with approval rates, through `usage.py --asks`.
+The skill-usage skill reports the same counts per rule through `usage.py --asks`.
 
 `CLAUDE_PLUGIN_DATA` is set only inside Claude Code; in your own shell use the plugin's data directory
 (`~/.claude/plugins/data/<plugin id>/`). The directory is created with mode 700 and the file with mode
 600; nothing is written when the directory or its parent is a symlink or owned by another user, or when
 the file is a symlink. At 1 MiB the file is renamed to `asks.jsonl.1`, replacing the previous one, and a new
-file starts, so the log holds at most 2 MiB. A `ran` line marks an ask whose tool then ran, so the approval rate
-per rule is ran/asked; an ask with no `ran` line was refused, or its call never reported back. `DEVELOPER_OS_GUARD_LOG=off` disables it, and the crash log `errors.jsonl` ([above](#pretooluse-on-bash-monitor-powershell-edit-write-multiedit-notebookedit-and-webfetch---guardpy)) too. The ask is printed before the log is touched, and
+file starts, so the log holds at most 2 MiB. `DEVELOPER_OS_GUARD_LOG=off` disables it, and the crash log `errors.jsonl` ([above](#pretooluse-on-bash-monitor-powershell-edit-write-multiedit-notebookedit-and-webfetch---guardpy)) too. The ask is printed before the log is touched, and
 every log error is ignored: the log never changes a decision.
 
 **Failure:** any exception exits 0; input without `{…}` or without a `command` string produces no

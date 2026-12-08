@@ -71,6 +71,20 @@ expect "the word deny inside prose passes" pass "" '"""Answers ask, never "deny"
 import sys
 def main():
     return 0'"$wrapper"
+# The user id comes from _devos.uid() alone, so every hook handles a platform without one the same way.
+expect "os.getuid in a hook fails" fail "x.py:3: os.getuid outside _devos.py" 'import os, sys
+def main():
+    return os.getuid()'"$wrapper"
+expect "getattr(os, getuid) in a hook fails" fail "x.py:3: os.getuid outside _devos.py" 'import os, sys
+def main():
+    return getattr(os, "getuid", None)'"$wrapper"
+expect "os.getuid in _devos.py passes" pass "" 'import os
+def uid():
+    return os.getuid()' _devos.py
+expect "the word getuid inside prose passes" pass "" '"""Never calls os.getuid directly."""
+import sys
+def main():
+    return 0'"$wrapper"
 
 # A hooks.json whose commands name no hooks/*.py: the wrapper check would otherwise run on nothing and pass.
 cp "$T/hooks.json" "$T/hooks.json.keep"

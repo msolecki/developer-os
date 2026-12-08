@@ -85,12 +85,6 @@ TEST_PATH = re.compile(r"(^|/)(tests?|__tests__|specs?)(/|$)|\.(test|spec|cy)\.[
 WORKFLOW = re.compile(r"(^|/)\.github/workflows/[^/]+$")
 
 
-def owned_dir(path):
-    st = os.lstat(path)
-    getuid = getattr(os, "getuid", None)  # _devos.uid() inline: no user id (native Windows) owns no directory
-    return bool(getuid) and not os.path.islink(path) and st.st_uid == getuid()
-
-
 def texts(tool, args):
     """(added, replaced) text of the call; missing or malformed parts count as empty."""
     def s(v):
@@ -154,18 +148,19 @@ def main():
         return 0
 
     # Same per-user base as the other hooks, so a shared root-owned /tmp cannot host the state; without a user id
-    # (native Windows) the state is off and nothing is shown.
-    getuid = getattr(os, "getuid", None)
-    if not getuid:
+    # (native Windows) the state is off and nothing is shown. _devos is imported only here: most edits add nothing.
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import _devos
+    if _devos.uid() is None:
         return 0
-    base = os.environ.get("CLAUDE_PLUGIN_DATA") or "%s/developer-os-%d" % (os.environ.get("TMPDIR") or "/tmp", getuid())
-    state_dir = base + "/patterns"
+    state_dir = _devos.data_base() + "/patterns"
     old = os.umask(0o077)
     try:
         os.makedirs(state_dir, exist_ok=True)
     finally:
         os.umask(old)
-    if not (owned_dir(state_dir) and owned_dir(os.path.dirname(state_dir))):
+    # owned_dir() reads lstat, so a symlinked directory is no directory of ours.
+    if not (_devos.owned_dir(state_dir) and _devos.owned_dir(os.path.dirname(state_dir))):
         return 0
     state = state_dir + "/" + sid
     if os.path.islink(state):

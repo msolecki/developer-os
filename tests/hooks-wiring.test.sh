@@ -15,8 +15,6 @@ def tools(event, script):
 fails = 0
 for event, script, need in (
         ("PreToolUse", "guard.py", {"Bash", "Monitor", "PowerShell", "Edit", "Write", "MultiEdit", "NotebookEdit", "WebFetch"}),
-        ("PostToolUse", "guard.py", {"Bash", "Monitor", "PowerShell", "Edit", "Write", "MultiEdit", "NotebookEdit", "WebFetch"}),
-        ("PostToolUseFailure", "guard.py", {"Bash", "Monitor", "PowerShell", "Edit", "Write", "MultiEdit", "NotebookEdit", "WebFetch"}),
         ("PostToolUse", "patterns.py", {"Edit", "Write", "MultiEdit", "NotebookEdit"}),
         ("SubagentStart", "subagent-rules.py", {"*"})):
     missing = need - tools(event, script)
@@ -25,6 +23,11 @@ for event, script, need in (
         print("FAIL %s %s lacks %s" % (event, script, " ".join(sorted(missing))))
     else:
         print("ok   %s %s matches %s" % (event, script, " ".join(sorted(need))))
+# The guard decides before a call only: it has no entry on an event after the call.
+for event in hooks:
+    if event != "PreToolUse" and tools(event, "guard.py"):
+        fails += 1
+        print("FAIL %s runs guard.py" % event)
 # Every hook switch read with _devos.off is a boolean userConfig option in plugin.json, on by default, and
 # every boolean option is read by a hook.
 import glob, os, re

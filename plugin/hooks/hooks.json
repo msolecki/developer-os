@@ -84,29 +84,9 @@
             "timeout": 10
           }
         ]
-      },
-      {
-        "matcher": "Bash|Monitor|PowerShell|Edit|Write|MultiEdit|NotebookEdit|WebFetch",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.py\"",
-            "timeout": 10
-          }
-        ]
       }
     ],
     "PostToolUseFailure": [
-      {
-        "matcher": "Bash|Monitor|PowerShell|Edit|Write|MultiEdit|NotebookEdit|WebFetch",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.py\"",
-            "timeout": 10
-          }
-        ]
-      },
       {
         "hooks": [
           {
