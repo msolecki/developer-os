@@ -774,7 +774,9 @@ def drops_tests(words, pos=None):
 
 # Facts about the Bash line that a view no longer shows, set by main() before the scan: the hook's cwd, whether the
 # command names `$TMPDIR` (a view drops `$`, so `$TMPDIR/x` reads `TMPDIR/x`) and whether it changes directory.
-LINE = {"cwd": None, "tmpdir": False, "cd": True}
+LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True}
+# Commands that hand an `rm` after them operands the line does not show (stdin, `:::` lists, find's matches).
+FEEDERS = {"xargs", "parallel", "-exec", "-execdir"}
 # Dependency and build directories a tool regenerates: `rm -rf` of one inside the working directory passes.
 REGEN = {"node_modules", ".venv", "dist", "build", ".next", "target", "__pycache__"}
 REDIRECT_WORD = re.compile(r"\d*(?:>>?|<<?|>\||<>)&?|&>>?")
@@ -796,8 +798,9 @@ def disposable(op):
     """An `rm -rf` operand that may go without a question: strictly inside a temp root (temp_roots()), or a REGEN
     directory inside the working directory. Never with a glob, `..` or `~`, never the working directory or one that
     holds it; symlinks are resolved, so a link that leads out of a temp root or the project asks. A relative operand
-    needs the hook's cwd and a line without `cd`."""
-    if not op or re.search(r"[*?\[\]~]|(^|/)\.\.(/|$)", op):
+    needs the hook's cwd and a line without `cd`. A line with any other expansion (`$X`, `${X}`, `$(…)`, a backquote)
+    passes nothing: the views drop `$`, so `/tmp/$X` would read `/tmp/X` while X may be empty or `../..`."""
+    if not op or LINE["vars"] or re.search(r"[*?\[\]~]|(^|/)\.\.(/|$)", op):
         return False
     cwd = LINE["cwd"]
     here = os.path.realpath(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd) else None
@@ -812,11 +815,11 @@ def disposable(op):
         p = os.path.join(here, op)
     else:
         return False
-    real = os.path.realpath(p)
-    if here and (here + "/").startswith(real.rstrip("/") + "/"):  # the working directory or a directory above it
+    real, roots = os.path.realpath(p), temp_roots()
+    if real in roots or (here and (here + "/").startswith(real.rstrip("/") + "/")):  # a root, cwd or above it
         return False
     inside = bool(here) and real.startswith(here + "/")
-    if not inside and any(real.startswith(r + "/") for r in temp_roots()):
+    if not inside and any(real.startswith(r + "/") for r in roots):
         return True
     return inside and os.path.basename(os.path.normpath(p)) in REGEN
 
@@ -824,7 +827,8 @@ def disposable(op):
 def removes(words, at, fed):
     """`rm` in command position (any word, with text fed to a shell) with a recursive and a force flag, unless every
     operand is disposable(); a bare `rm -rf` (`xargs rm -rf`) asks. The operands run to the next `rm` or the segment's
-    end, past redirects (`2>/dev/null`); after `--` every word is an operand, so `rm -- -rf` is no force."""
+    end, past redirects (`2>/dev/null`); after `--` every word is an operand, so `rm -- -rf` is no force. After a
+    FEEDERS word (`xargs rm -rf /tmp/x`) the operands are unknown, so it asks."""
     found = [i for i, x in enumerate(words) if (i in at or fed) and re.search(r"(^|/)rm$", x)]
     for n, i in enumerate(found):
         rec = rmf = ended = skip = False
@@ -841,7 +845,8 @@ def removes(words, at, fed):
                 rmf = rmf or long(x, "--force") or re.fullmatch(r"-[a-zA-Z]*f[a-zA-Z]*", x) is not None
             else:
                 ops.append(x)
-        if rec and rmf and not (ops and all(safe(disposable, o) for o in ops)):
+        fed_ops = any(w.rsplit("/", 1)[-1] in FEEDERS for w in words[:i])
+        if rec and rmf and (fed_ops or not (ops and all(safe(disposable, o) for o in ops))):
             return True
     return False
 
@@ -979,6 +984,7 @@ def scan(line):
     for words, first, pos in segs:
         pm = sub = upd = git = push = force = skip = False
         pmops = 0  # operands after the package manager word, past option values
+        bypassed = False
         at = set(pos)
         ran = at - set(first)  # a command a runner runs (`npm exec -- rm`) is no install alias
         # The positions the per-category checks read: with text fed to a shell, every word that is not an option.
@@ -1000,7 +1006,7 @@ def scan(line):
         for i, x in enumerate(words):
             bypass = re.fullmatch(r"--no-veri(f|fy)?", x) or x in ("HUSKY=0", "LEFTHOOK=0") or x.startswith("SKIP=")
             if (bypass and (i in at or loose or hooked)) or re.search(r"core\.hookspath(=|$)", x.lower()):
-                yield "noverify"
+                bypassed = True
             if re.search(r"(^|/)git$", x) and (i in at or loose):
                 git = True
             if skip:
@@ -1029,6 +1035,8 @@ def scan(line):
                 push = True
             elif push and (x in ("--force", "--mirror") or re.fullmatch(r"-[a-zA-Z]*f[a-zA-Z]*", x) or x.startswith("+")):
                 force = True
+        if bypassed:  # a push that skips its pre-push hook leaves the machine: no SOFT rule
+            yield "noverify", "noverify-push" if push else "noverify"
         if sub and upd:  # `pnpm up`, `npm update --save`: no package followed, so every dependency moves
             yield "install", "install-update"
         if any(sub == "commit" and any(re.fullmatch(r"-[a-zA-Z]*n[a-zA-Z]*", x) for x in rest)
@@ -2623,9 +2631,10 @@ def main():
     cmd = command(raw)
     if not cmd:
         return
-    # What the views lose: `$TMPDIR` (they drop `$`) and the cwd a relative rm operand starts from.
+    # What the views lose: `$TMPDIR` and any other expansion (they drop `$`), and the cwd a relative rm operand
+    # starts from. `cd` is read from the views below, where `\n` and quotes no longer hide it.
     LINE.update(cwd=safe(hook_cwd, raw), tmpdir=re.search(r"\$\{?TMPDIR\b", cmd) is not None,
-                cd=re.search(r"(?:^|[\s;&|()`])(?:cd|pushd|popd)(?:[\s;&|()`]|$)", cmd) is not None)
+                vars=re.search(r"\$(?!\{?TMPDIR\b)[{(A-Za-z_0-9@*#?!]|`", cmd) is not None)
     cmd = messages(cmd)
     # Each way runs with a newline as `;` and as a space, and the shell's own `\n` as a break: seven views,
     # and a hit in any asks. A plain command reads the same in most views, so each distinct one is checked once.
@@ -2636,6 +2645,7 @@ def main():
     views = list(dict.fromkeys([
         view(cmd, ";"), view(cmd, " "), view(cmd, ";", True), view(cmd, " ", True), view(cmd, " ", join_commas=True),
         view(cmd, ";", shell_ws=True), view(cmd, ";", True, shell_ws=True), view(one, ";")]))
+    LINE["cd"] = any(re.search(r"(?:^|[\s;&|()`])(?:cd|pushd|popd)(?:[\s;&|()`]|$)", v) for v in views)
     began = time.monotonic()
     for v in views:
         # The scan is quadratic in command-position words; past the hook timeout Claude Code would run the

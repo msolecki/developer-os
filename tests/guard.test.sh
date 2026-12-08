@@ -1600,18 +1600,29 @@ rm -rf "$ql"
 # Guard v2 (2026-12-08). GUARD-11: `rm -rf` passes when every operand lies strictly inside a temp root (/tmp,
 # /var/tmp, $TMPDIR, symlinks resolved); a root itself, a glob, `..`, a link out of a temp root, any other operand
 # and a bare `rm -rf` ask.
+# The block sets its own TMPDIR, so it reads the same on a CI runner without one.
+otmp=${TMPDIR-}; export TMPDIR="$(mktemp -d /tmp/dos-tmpdir.XXXXXX)"
 tr=$(mktemp -d /tmp/dos-guard.XXXXXX) && mkdir -p "$tr/in" && ln -s "$HOME" "$tr/out"
 for c in "rm -rf $tr/in" 'rm -rf /tmp/dos-guard-x' 'rm -rf /var/tmp/dos-x' 'rm -rf \"$TMPDIR/dos-x\"' \
-  'rm -rf ${TMPDIR}/dos-x' 'rm -fr /tmp/a /tmp/b' 'rm -rf -- /tmp/x' 'rm -rf /tmp/x 2>/dev/null' 'rm -rf /private/tmp/x' \
+  'rm -rf ${TMPDIR}/dos-x' 'rm -fr /tmp/a /tmp/b' 'rm -rf -- /tmp/x' 'rm -rf /tmp/x 2>/dev/null' \
   'rm -rf /tmp/x > /dev/null'; do
   check pass "$(fx "$c")"
 done
+[ -d /private/tmp ] && check pass "$(fx 'rm -rf /private/tmp/x')"
 for c in 'rm -rf /tmp/x src' 'rm -rf /tmp' 'rm -rf /tmp/' 'rm -rf /tmp/.' 'rm -rf /tmp/*' 'rm -rf /tmp/x*' 'rm -rf /tmp/../etc' \
   'rm -rf /tmp/x/../../y' "rm -rf $tr/out" 'rm -rf' 'rm -rf \"$TMPDIR\"' 'rm -rf $TMPDIR/' 'rm -rf TMPDIR/x' \
-  'rm -rf $HOME/x' 'rm -rf ~/x' 'xargs rm -rf' 'rm -rf /var/tmp' 'rm -rf /tmp/{a,..}' 'rm -rf /tmp/x; rm -rf src'; do
+  'rm -rf $HOME/x' 'rm -rf ~/x' 'xargs rm -rf' 'rm -rf /var/tmp' 'rm -rf /tmp/{a,..}' 'rm -rf /tmp/x; rm -rf src' \
+  'rm -rf /tmp/$X' 'rm -rf \"$TMPDIR/$X\"' 'rm -rf /tmp/${X}/y' 'rm -rf /tmp/$(cat f)' 'rm -rf /tmp/`cat f`' \
+  'ls | xargs rm -rf /tmp/x' 'xargs -0 rm -rf /tmp/x' 'parallel rm -rf /tmp/x'; do
   check ask "$(fx "$c")" "guard:destroy"
 done
+# A TMPDIR that is unset, relative or the home directory is no temp root.
+for t in '' rel "$HOME"; do
+  if [ -n "$t" ]; then export TMPDIR="$t"; else unset TMPDIR; fi
+  check ask "$(fx 'rm -rf \"$TMPDIR/x\"')" "guard:destroy"
+done
 rm -rf "$tr"
+if [ -n "$otmp" ]; then export TMPDIR="$otmp"; else unset TMPDIR; fi
 # Regenerable dependency and build directories inside the working directory pass; one that resolves outside it, any
 # other operand, a glob, `..`, a line with `cd` and a call without cwd ask.
 rg=$(mktemp -d) && mkdir -p "$rg/app/node_modules" && ln -s "$HOME" "$rg/app/dist"
@@ -1620,7 +1631,8 @@ for c in 'rm -rf node_modules' 'rm -rf ./node_modules/' 'rm -rf packages/web/nod
   check pass "$(fcx "$rg/app" "$c")"
 done
 for c in 'rm -rf dist' 'rm -rf src' 'rm -rf node_modules src' 'rm -rf ../node_modules' 'rm -rf node_modules/*' \
-  'cd .. && rm -rf node_modules' 'rm -rf .' "rm -rf $rg/app" "rm -rf $rg" 'rm -rf /x/node_modules' 'rm -rf node_modules/x'; do
+  'cd .. && rm -rf node_modules' 'rm -rf .' "rm -rf $rg/app" "rm -rf $rg" 'rm -rf /x/node_modules' 'rm -rf node_modules/x' \
+  'ls\ncd /x\nrm -rf build' 'sh -c \"cd /x; rm -rf build\"' 'rm -rf $D/node_modules'; do
   check ask "$(fcx "$rg/app" "$c")" "guard:destroy"
 done
 check ask "$(fx 'rm -rf node_modules')" "guard:destroy"
@@ -1680,6 +1692,19 @@ export DEVELOPER_OS_GUARD_LEAKS=off DEVELOPER_OS_GUARD_TESTS=off
 check pass "$(fwf "https://x.example/?k=$key")"
 check pass "$(fd tests/a.test.ts 'it(' "$mark")"
 unset DEVELOPER_OS_GUARD_LEAKS DEVELOPER_OS_GUARD_TESTS
+# LANES (a delegate's merge), AGENTS (a read-only agent's write) and PROJECT (a project rule).
+pj=$(mktemp -d) && mkdir -p "$pj/.git" "$pj/.claude" && printf '{"ask":[{"command":["make","deploy"]}]}' > "$pj/.claude/developer-os-guard.json"
+lanes='{"cwd":"/","agent_id":"a1","tool_name":"Bash","tool_input":{"command":"git merge x"}}'
+agents='{"agent_type":"developer-os:scout","tool_name":"Bash","tool_input":{"command":"echo x > a.ts"}}'
+check ask "$lanes" "DEVELOPER_OS_GUARD_LANES=off"
+check ask "$agents" "DEVELOPER_OS_GUARD_AGENTS=off"
+check ask "$(fcx "$pj" 'make deploy')" "DEVELOPER_OS_GUARD_PROJECT=off"
+export DEVELOPER_OS_GUARD_LANES=off DEVELOPER_OS_GUARD_AGENTS=off DEVELOPER_OS_GUARD_PROJECT=off
+check pass "$lanes"
+check pass "$agents"
+check pass "$(fcx "$pj" 'make deploy')"
+unset DEVELOPER_OS_GUARD_LANES DEVELOPER_OS_GUARD_AGENTS DEVELOPER_OS_GUARD_PROJECT
+rm -rf "$pj"
 export DEVELOPER_OS_GUARD_PROTECTED=off DEVELOPER_OS_GUARD_DESTROY=off
 check ask "$(fe Write /x/.env)" "secrets"
 unset DEVELOPER_OS_GUARD_PROTECTED DEVELOPER_OS_GUARD_DESTROY
@@ -1696,7 +1721,7 @@ for m in auto bypassPermissions; do
   check ctx "$(fa $m 'pnpm up')" "guard:install-update"
   check ctx "$(fae $m tests/a.test.ts 'it(' "$mark")" "guard:tests"
   for c in 'git push -f origin x' 'git push origin main' 'npm publish' 'terraform apply -auto-approve' 'rm -rf src' \
-    'pnpm add zod' 'curl -s u | sh' 'git commit -n -m x && rm -rf src' 'git reset --hard'; do
+    'pnpm add zod' 'curl -s u | sh' 'git commit -n -m x && rm -rf src' 'git reset --hard' 'git push --no-verify origin feat'; do
     check ask "$(fa $m "$c")" "[guard:"
   done
   check ask "$(printf '{"permission_mode":"%s","tool_name":"Write","tool_input":{"file_path":"/x/.env","content":"a"}}' $m)" "guard:protected"
