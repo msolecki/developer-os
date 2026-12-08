@@ -3,10 +3,12 @@
 A Claude Code plugin that gives the agent an Obsidian vault as long-term memory, plus engineering
 rules, skills, agents and output styles. The agent searches the vault before a large task, captures
 decisions into an inbox while it works, and helps you review what was captured; you approve what
-becomes knowledge. Small hooks (a `cat` and five Python 3 scripts: `state-card.py`, `notices.py`, `capture-nudge.py`,
-`repeat-failure.py` and `guard.py`) load the core rules at session start, add a state card after a compaction, resume or fork, show version and vault-upkeep notices, offer a
-wrap-up at the end of a long session, tell the agent to stop retrying a call that failed three times, and ask before dependency installs, force pushes, hook
-bypasses and destructive commands such as `rm -rf` or `git reset --hard`. No server, no database, no telemetry.
+becomes knowledge. Small hooks (a `cat` and nine Python 3 scripts: `parallel-rules.py`, `state-card.py`, `notices.py`,
+`brain-index.py`, `subagent-rules.py`, `capture-nudge.py`, `guard.py`, `patterns.py` and `repeat-failure.py`) load the core rules at session start, add the
+parallel-agent rules in a repository with several worktrees, add a state card after a compaction, resume or fork, show version and vault-upkeep
+notices, list the project's vault notes, give subagents that edit files the delegate rules, offer a wrap-up at the end of a long session, note a risky construct an edit adds, tell the agent to stop
+retrying a call that failed three times, and ask before dependency installs, force pushes, hook bypasses and destructive commands such as `rm -rf`
+or `git reset --hard`. No server, no database, no telemetry.
 
 Install:
 

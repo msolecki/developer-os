@@ -9,4 +9,4 @@
 | No silent swallow | `catch (CacheMiss $e) { /* fall through to the database */ }` | an empty `catch (\Throwable $e) {}`, or the `@` operator |
 | Not control flow | `$repo->find($id)` returns `?Order` and the caller branches | `try { $repo->get($id); } catch (NotFound $e) { ... }` around the happy path of an expected miss |
 
-Probes: `rg -n -U 'catch\s*\([^)]*\)\s*\{\s*\}'` for an empty catch; `rg -n 'getTraceAsString|getTrace\(\)'` in response code; `rg -n '@\$|@\w+\('` for suppressed errors.
+Probes: `rg -n -U 'catch\s*\([^)]*\)\s*\{\s*\}'` for an empty catch; `rg -n 'getTraceAsString|getTrace\(\)'` in response code; `rg -n '^\s*(([^\s*/#]|/[^/*]).*)?(@\$|@[a-z_]\w*\()'` for suppressed errors in code lines (docblock tags such as `@param` or `@Route(` do not match).

@@ -1,0 +1,41 @@
+name: release
+
+# On a pushed v* tag: the tag, both manifests and the first released CHANGELOG.md section name one version, the
+# tagged commit is on main (D20), and the GitHub release is created from that CHANGELOG.md section unless it exists.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: The tag matches the release
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 scripts/check-release.py versions --tag "$TAG"
+          git merge-base --is-ancestor "$TAG^{commit}" origin/main \
+            || { echo "::error::$TAG is not on main; tag the release commit on origin/main (D20)"; exit 1; }
+      - name: Create the GitHub release
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release $TAG exists; left as it is"
+            exit 0
+          fi
+          python3 scripts/check-release.py notes "${TAG#v}" > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

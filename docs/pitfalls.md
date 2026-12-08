@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-11-25
+last-verified: 2026-12-07
 ---
 
 # Pitfalls
@@ -11,7 +11,7 @@ promise it makes.
 
 ## Hooks fail open
 
-- **Where:** `plugin/hooks/guard.py`, `plugin/hooks/capture-nudge.py`, `plugin/hooks/state-card.py`, `plugin/hooks/notices.py`, `plugin/hooks/brain-index.py`, `plugin/hooks/repeat-failure.py`, `plugin/hooks/patterns.py`
+- **Where:** `plugin/hooks/guard.py`, `plugin/hooks/guard_core.py`, `plugin/hooks/capture-nudge.py`, `plugin/hooks/state-card.py`, `plugin/hooks/parallel-rules.py`, `plugin/hooks/notices.py`, `plugin/hooks/brain-index.py`, `plugin/hooks/subagent-rules.py`, `plugin/hooks/repeat-failure.py`, `plugin/hooks/patterns.py`
 - **Looks like:** a guard that silently lets through anything it cannot parse.
 - **Why it is deliberate:** the hooks run in every session of every user; a parse bug must never
   block work. The guard is a reminder, not a security boundary ([decisions D6](product/decisions.md#d6-hooks-ask-never-deny-and-fail-open)).
@@ -19,8 +19,8 @@ promise it makes.
 
 ## The guard strips quotes before matching
 
-- **Where:** `plugin/hooks/guard.py`, the `view` step
-- **Looks like:** a false positive when a commit message mentions `pnpm add`.
+- **Where:** `plugin/hooks/guard_core.py`, the `view` step
+- **Looks like:** a false positive when a line that hands text to a shell mentions `pnpm add`.
 - **Why it is deliberate:** without it, `sh -c "pnpm add zod"` would pass. An extra prompt costs one
   click; a missed install rewrites the lockfile.
 - **Breaks if changed:** installs wrapped in `sh -c` or `bash -lc` slip through.
@@ -32,6 +32,17 @@ promise it makes.
 - **Why it is deliberate:** the file loads into every session; the cap keeps the fixed cost bounded
   and, with the state card, under the 10,000-character hook output limit.
 - **Breaks if changed:** raising the cap without a matching cut grows every session's context.
+
+## The parallel rules print nothing in a repository with one worktree
+
+- **Where:** `plugin/hooks/parallel-rules.py`, `plugin/rules/parallel.md` (1800-byte `CAP`, enforced by `scripts/check.sh`)
+- **Looks like:** rules for parallel agents missing from a session that shares one checkout with another
+  session, or from a session started before the second worktree existed.
+- **Why it is deliberate:** most sessions run in a single worktree, so the rules load only where they apply;
+  the core rules keep the two lines a shared checkout needs. A `parallel.md` over the cap prints nothing
+  rather than a cut rule.
+- **Breaks if changed:** moving `parallel.md` into `core.md` pushes it past its cap; printing it in every
+  repository grows every session's context.
 
 ## Templates and evals are outside `plugin/`
 
@@ -88,8 +99,10 @@ promise it makes.
 
 - **Where:** `plugin/skills/skill-usage/SKILL.md`, `plugin/skills/session-retro/SKILL.md`
 - **Looks like:** a contradiction between two skills.
-- **Why it is deliberate:** skill-usage is invoked by the user, counts one fixed pattern with
-  `--no-filename`, and prints no content. session-retro runs on a hook nudge and works from the
-  conversation in context.
+- **Why it is deliberate:** skill-usage is invoked by the user, counts fixed patterns with `usage.py` (Skill
+  calls, skill listings, hook contexts that name a skill, agent dispatches, Reads under the vault) and prints counts
+  only, never content, names of files or paths. session-retro runs on a hook nudge and works from the
+  conversation in context; only with a window argument does its `harvest.py` read past transcripts, of this
+  repository unless asked, redacted and without file names.
 - **Breaks if changed:** session-retro reading transcripts would pull other projects' content into
   the session unasked.

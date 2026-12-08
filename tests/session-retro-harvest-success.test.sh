@@ -55,12 +55,12 @@ mkdir -p "$T/p/demo/s3/subagents"
   a s7-4 '[{"type":"text","text":"You are right, I misread the diff; the fix is incomplete."}]'
 } > "$T/p/demo/s7.jsonl"
 
-out=$(python3 -I "$H" --since 14d --root "$T/p" | grep -v '^#')
+out=$(python3 -I "$H" --since 14d --root "$T/p" --cwd /work/demo | grep -v '^#')
 expect "accepted: only the turns the user approved" \
-  "$(printf 'accepted\t%s\t1\tdemo\tRetry fixed with backoff; tests green at abc1234.\naccepted\t%s\t1\tdemo\tParser split into two modules.' "$d" "$d")" \
+  "$(printf 'accepted\t%s\t1\tdemo\t-\tParser split into two modules.\naccepted\t%s\t1\tdemo\t-\tRetry fixed with backoff; tests green at abc1234.' "$d" "$d")" \
   "$(printf '%s\n' "$out" | grep '^accepted')"
 expect "clean-finish: only the sessions with a real finish and without trouble" \
-  "$(printf 'clean-finish\t%s\t1\tdemo\tFix the retry in checkout\nclean-finish\t%s\t1\tdemo\tShip the release notes' "$d" "$d")" \
+  "$(printf 'clean-finish\t%s\t1\tdemo\t-\tFix the retry in checkout\nclean-finish\t%s\t1\tdemo\t-\tShip the release notes' "$d" "$d")" \
   "$(printf '%s\n' "$out" | grep '^clean-finish')"
 expect "failure kinds still reported" 1 "$(printf '%s\n' "$out" | grep -c '^rejection')"
 expect "the retraction is reported" 1 "$(printf '%s\n' "$out" | grep -c '^retraction')"
@@ -131,7 +131,9 @@ for line, want in F:
 for line, want in A:
     if bool(h.AFFIRM.fullmatch(line)) != want:
         print("A", repr(line), "expected", want)
+print("DONE")
 PY
 )
-expect "finishes and approvals: every table case" "" "$wrong"
+# The script ends with DONE, so a crash (a renamed `finishes`) fails here instead of reading as no wrong case.
+expect "finishes and approvals: every table case" "DONE" "$wrong"
 exit $failed

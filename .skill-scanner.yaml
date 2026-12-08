@@ -10,3 +10,6 @@ suppressions:
   - rule_id: PATH_TRAVERSAL_OPEN
     skills: [parallel-lanes]
     reason: "lanes.py joins .worktrees/<name> only after validate() matched the name against [a-z0-9][a-z0-9-]* (reviewed 2026-11-23)."
+  - rule_id: ALLOWED_TOOLS_BASH_VIOLATION
+    skills: [parallel-lanes, session-retro, setup-check]
+    reason: "allowed-tools holds one scoped rule per bundled script (Bash(python3 -I \"${CLAUDE_SKILL_DIR}/<script>\" ...)); the scanner splits it on spaces and accepts only a bare Bash, which would pre-approve every command. In Claude Code allowed-tools pre-approves rather than restricts, and the Skill fields stage of scripts/check.sh rejects any wider rule, a bare Bash included (tests/check.test.sh pins it; reviewed 2026-12-07)."

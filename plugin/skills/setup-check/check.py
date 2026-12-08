@@ -2,25 +2,34 @@
 """Prints one line per thing developer-os needs on this machine: `<status> <name>: <detail>`, where the
 status is ok, missing or warn. Run by the setup-check skill.
 
-Checks: python3 (3.8 or later; the hooks run `python3` from PATH), rg, jq, gh and its login, git (2.38 or
-later, for `git merge-tree --write-tree`), the brain vault, `autoMemoryEnabled`, and the Claude Code CLI.
+Checks: the platform (a warn line on native Windows only; macOS, Linux and WSL are supported), python3 (3.8
+or later; the hooks run `python3` from PATH), rg, jq, gh (2.50 or later, for `gh pr checks --json`) and its
+login, git (2.38 or later, for `git merge-tree --write-tree`), the brain vault, `autoMemoryEnabled`, the
+Claude Code CLI, and the hook crashes of the last 7 days (`--data <plugin data directory>`, else
+CLAUDE_PLUGIN_DATA, else the per-user directory under TMPDIR the hooks fall back to; a `--data` left as a literal
+`${...}` falls back to CLAUDE_PLUGIN_DATA only, and without it the crash log is reported unknown, as a warn line).
 
 The vault path is resolved as hooks/notices.py resolves it: the plugin's brain_vault option in the
 user-level settings.json (pluginConfigs), else the `Brain vault:` line of the user-level CLAUDE.md. A
 project file and the option's environment variable are never read (D5): a cloned repository must not
 name the vault.
 
-Read-only: it runs each tool's version command and `gh auth status`, reads two files and writes nothing.
+Read-only: it runs each tool's version command and `gh auth status`, reads two user-level files and the hook
+error log, and writes nothing.
 It always exits 0; the lines carry the result.
 """
+import calendar
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
+import time
 
 PYTHON_MIN = (3, 8)
 GIT_MIN = (2, 38)
+GH_MIN = (2, 50)  # the first gh with `gh pr checks --json` (cli/cli#9079)
 
 
 def head(path, size):
@@ -49,8 +58,8 @@ def tool(name, minimum=None, why=""):
     if code != 0:
         return "missing", "not found on PATH" if code is None else "`%s --version` failed" % name
     v = version(first)
-    if minimum and v and tuple(int(x) for x in v.split(".")[:2]) < minimum:
-        return "warn", "%s, older than %d.%d%s" % (v, minimum[0], minimum[1], why)
+    if minimum and v and tuple(int(x) for x in v.split(".")[:len(minimum)]) < minimum:
+        return "warn", "%s, older than %s%s" % (v, ".".join(str(x) for x in minimum), why)
     return "ok", v or first or "found"
 
 
@@ -82,7 +91,7 @@ def vault(config):
     if not v:
         source = "Brain vault: line in CLAUDE.md"
         try:
-            m = re.search(r"^Brain vault:[ \t]*(\S.*?)[ \t]*$", head(os.path.join(config, "CLAUDE.md"), 65536), re.M)
+            m = re.search(r"^Brain vault:[ \t]*(\S.*?)[ \t\r]*$", head(os.path.join(config, "CLAUDE.md"), 65536), re.M)
         except OSError:
             m = None
         v = m.group(1) if m else ""
@@ -93,6 +102,44 @@ def vault(config):
     if os.path.isabs(v) and os.path.isdir(v) and os.access(v, os.R_OK | os.X_OK):
         return "ok", "%s (%s)" % (shown, source)
     return "missing", "%s is not a readable directory (%s)" % (shown, source)
+
+
+def hook_errors(data, now):
+    """The hook crashes of the last 7 days from errors.jsonl and errors.jsonl.1, which hooks/_devos.py crashed()
+    writes under the plugin data directory (CLAUDE_PLUGIN_DATA, or the --data argument, else the per-user
+    directory under TMPDIR): one count per hook, exception class and file:line."""
+    uid = os.getuid() if hasattr(os, "getuid") else None
+    if not data:
+        data = "%s/developer-os-%s" % (os.environ.get("TMPDIR") or "/tmp", "nouid" if uid is None else uid)
+    try:
+        # As the hooks write it: a directory of this user's own, not a symlink, so a shared /tmp cannot plant a log.
+        st = os.lstat(data)
+        if not stat.S_ISDIR(st.st_mode) or (uid is not None and st.st_uid != uid):
+            return "ok", "no crash log"
+    except OSError:
+        return "ok", "no crash log"
+    counts = {}
+    for name in ("errors.jsonl.1", "errors.jsonl"):
+        path = os.path.join(data, name)
+        try:
+            if not stat.S_ISREG(os.lstat(path).st_mode):
+                continue
+            text = head(path, 1 << 17)
+        except OSError:
+            continue
+        for raw in text.splitlines():
+            try:
+                e = json.loads(raw)
+                age = now - calendar.timegm(time.strptime(e["ts"], "%Y-%m-%dT%H:%M:%SZ"))
+            except (ValueError, KeyError, TypeError, OverflowError):
+                continue
+            if 0 <= age <= 7 * 86400:
+                key = tuple(re.sub(r"[^A-Za-z0-9_.:-]", "?", str(e.get(k, "?")))[:60] for k in ("hook", "error", "at"))
+                counts[key] = counts.get(key, 0) + 1
+    if not counts:
+        return "ok", "no crash logged in the last 7 days"
+    shown = "; ".join("%s %s at %s x%d" % (k + (n,)) for k, n in sorted(counts.items(), key=lambda i: -i[1])[:5])
+    return "warn", re.sub(r"[^\x20-\x7e]", "?", shown)[:300]
 
 
 def auto_memory(config):
@@ -108,10 +155,14 @@ def auto_memory(config):
 
 def main():
     config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
-    out = [("python3",) + tool("python3", PYTHON_MIN, "; the hooks fail open and do nothing"),
-           ("rg",) + tool("rg"),
-           ("jq",) + tool("jq")]
-    gh = tool("gh")
+    out = []
+    if sys.platform == "win32":
+        out.append(("platform", "warn", "native Windows is not supported (the hooks need a POSIX shell and a user id); "
+                                        "run Claude Code in WSL"))
+    out += [("python3",) + tool("python3", PYTHON_MIN, "; the hooks other than the core rules do not run"),
+            ("rg",) + tool("rg"),
+            ("jq",) + tool("jq")]
+    gh = tool("gh", GH_MIN, "; pr-finish reads `gh pr checks --json`")
     out.append(("gh",) + gh)
     if gh[0] == "ok":
         code, first = run(["gh", "auth", "status"], timeout=10)
@@ -120,6 +171,16 @@ def main():
     out.append(("vault",) + vault(config))
     out.append(("autoMemoryEnabled",) + auto_memory(config))
     out.append(("claude",) + tool("claude"))
+    args = sys.argv[1:]
+    data = args[args.index("--data") + 1] if "--data" in args[:-1] else ""
+    literal = data.startswith("${")  # the skill's ${CLAUDE_PLUGIN_DATA} was not substituted: it names no directory
+    data = os.environ.get("CLAUDE_PLUGIN_DATA", "") if literal or not data else data
+    if literal and (not data or data.startswith("${")):
+        # The TMPDIR fallback would read a directory the hooks do not log to and report "no crash log" falsely.
+        out.append(("hook errors", "warn", "unknown: --data reads as a literal ${...} and CLAUDE_PLUGIN_DATA is not "
+                                           "set, so the plugin data directory and its crash log are unknown"))
+    else:
+        out.append(("hook errors",) + hook_errors(data, time.time()))
     for name, status, detail in out:
         print("%s %s: %s" % (status, name, detail))
     return 0

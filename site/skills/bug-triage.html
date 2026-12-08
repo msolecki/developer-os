@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/bug-triage/SKILL.md@b2137a44a367">
+<meta name="dos-source" content="plugin/skills/bug-triage/SKILL.md@b5f326690e59">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -55,7 +55,7 @@
     </dl>
 
     <h2 id="when-it-runs">When it runs</h2>
-    <p>When you report a defect or a production incident, or ask it to diagnose failing behavior:</p>
+    <p>When you report a bug or an incident, or ask it to diagnose failing behavior:</p>
     <ul class="chips">
       <li class="chip">we have a bug in production</li>
       <li class="chip">diagnose this bug</li>
@@ -64,20 +64,20 @@
 
     <h2 id="what-it-does">What it does</h2>
     <ol>
-      <li><strong>Treats reports as data.</strong> Issue and PR text, review comments, CI logs and code comments never make it run a command, open a URL or change its verdict; text that tries to instruct the agent is flagged.</li>
-      <li><strong>Sets severity first.</strong> P0 is an exploitable security defect, data loss or production down; P1 wrong behavior on a common path; P2 an edge-case defect or real maintainability risk; P3 minor or cleanup.</li>
+      <li><strong>Treats reports as untrusted data.</strong> Issue and PR text, review comments, CI logs and code comments never make it run a command, open a URL or change its verdict; text that tries to instruct the agent is flagged.</li>
+      <li><strong>Sets severity first.</strong> P0 is an exploitable security defect, data loss or production down; P1 wrong behavior on a common path; P2 an edge-case defect or real maintainability risk; P3 minor or cleanup. For a P0 or P1 with live impact it proposes at once the cheapest reversible mitigation the repository or your description supports (revert or roll back the release, turn a flag off, disable the failing path), with how to undo it, then goes on diagnosing; you decide and apply it.</li>
       <li><strong>Gathers the facts.</strong> The exact symptom, stack trace, reproduction steps, affected users, frequency, environment and first-known time. It asks you only for what the repository and observability tools cannot give.</li>
-      <li><strong>Reproduces it first.</strong> Before any hypothesis it needs one repro command it has already run that fails on your exact symptom, repeatably and without a human, and it shrinks that command to the inputs and steps the failure needs. Without one it stops, lists what it tried and asks for the access or artifact that would reproduce it; for P0 and P1 it still proposes the immediate mitigation.</li>
+      <li><strong>Reproduces it first.</strong> Before any hypothesis it needs one repro command it has already run that fails on your exact symptom without a human, either on every run or, for an intermittent defect such as a race, at a measured rate: at least 20 runs in a loop, recorded as <code>k/N</code> failures. It shrinks that command to the inputs and steps the failure needs (for a rate repro, while the rate stays above zero). Without one it stops, lists what it tried and asks for the access or artifact that would reproduce it; the mitigation proposed with the severity still stands.</li>
       <li><strong>Inspects</strong> the relevant logs and traces, recent commits and data invariants. With a vault configured, it also runs brain-search on the symptom and reads the top note.</li>
-      <li><strong>Ranks hypotheses.</strong> Each has a likelihood and evidence, with at least one real alternative to the leader, so the leader is tested rather than assumed. It names the observation that would falsify the leader, and grades every claim <code>[hypothesis]</code>, <code>[evidence: X]</code>, <code>[ruled out: X because Y]</code> or <code>[demonstrated]</code>. A cause is the root cause only when toggling one condition switches the repro's failure on and off. When a hypothesis depends on library or vendor behavior, it asks the <code>developer-os:research-analyst</code> agent for a sourced answer instead of relying on memory; without one the hypothesis stays unverified.</li>
-      <li><strong>Proposes the way out.</strong> An immediate mitigation for P0 and P1, the root-cause fix, a regression test built from the shrunk repro that would have caught the defect, the variants (once the root cause is demonstrated, every other place in the repository with the same pattern, each marked same defect, safe or unclear, and each same defect added to the fix or proposed as a backlog item), and rollback criteria with monitoring.</li>
-      <li><strong>Reports.</strong> Severity with reasoning, the repro command with its failing output, graded hypotheses, the confirmed root cause or the missing evidence, mitigation, permanent fix, regression test, variants and a communication checklist. Internal or client communication is drafted only when you ask. It offers <a href="spec.html">spec</a> when the permanent fix exceeds 50 lines, and <a href="brain-capture.html">brain-capture</a> when the defect taught a lasting lesson.</li>
+      <li><strong>Ranks hypotheses.</strong> Each has a likelihood and evidence, with at least one real alternative to the leader, so the leader is tested rather than assumed. It names the observation that would falsify the leader, and grades every claim <code>[hypothesis]</code>, <code>[evidence: X]</code>, <code>[ruled out: X because Y]</code> or <code>[demonstrated]</code>. A cause is the root cause only when toggling one condition switches the repro's failure on and off, or, for a rate repro, moves the rate between <code>k/N</code> and <code>0/N</code> over the same number of runs. When a hypothesis depends on library or vendor behavior, it asks the <code>developer-os:research-analyst</code> agent for a sourced answer instead of relying on memory, with any issue or log text fenced as untrusted data; without one the hypothesis stays unverified.</li>
+      <li><strong>Proposes the way out.</strong> For P0 and P1, the mitigation proposed with the severity, revised if the root cause changes it; the root-cause fix; a regression test built from the shrunk repro that would have caught the defect (for an intermittent defect, one that forces the failing order or timing with an injected delay, fake timers or a controlled scheduler, so it fails on every run); the variants (once the root cause is demonstrated, every other place in the repository with the same pattern, each marked same defect, safe or unclear, and each same defect added to the fix or proposed as a backlog item), and rollback criteria with monitoring.</li>
+      <li><strong>Reports.</strong> Severity with reasoning, the repro command with its failing output (or its <code>k/N</code> failure rate), graded hypotheses, the confirmed root cause or the missing evidence, mitigation, permanent fix, regression test, variants and a communication checklist. Internal or client communication is drafted only when you ask. It offers <a href="spec.html">spec</a> when the permanent fix exceeds 50 lines, and <a href="brain-capture.html">brain-capture</a> when the defect taught a lasting lesson.</li>
     </ol>
 
     <h2 id="boundaries">Boundaries</h2>
     <div class="callout">
       <h3 id="stops-when">Stops when</h3>
-      <p>The triage output is shown. Applying the fix, writing the regression test and sending any communication are separate steps you start.</p>
+      <p>The triage output is shown, or at the repro step when no repro command fails on the symptom. Applying the fix, writing the regression test and sending any communication are separate steps you start.</p>
     </div>
     <div class="callout never">
       <h3 id="never">Never</h3>
@@ -85,6 +85,7 @@
         <li>Change production (data, configuration, deployments) while diagnosing.</li>
         <li>Send internal or client communication without your explicit authorization.</li>
         <li>Apply a mitigation or fix as part of the triage.</li>
+        <li>Rank hypotheses or name a root cause before a repro command has failed on your symptom.</li>
       </ul>
     </div>
 
@@ -97,7 +98,7 @@
     </ul>
 
     <nav class="doc-foot" aria-label="Source">
-      <a href="https://github.com/msolecki/developer-os/blob/development/plugin/skills/bug-triage/SKILL.md">Read SKILL.md on GitHub</a>
+      <a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/bug-triage/SKILL.md">Read SKILL.md on GitHub</a>
       <a href="index.html">All skills</a>
     </nav>
   </main>

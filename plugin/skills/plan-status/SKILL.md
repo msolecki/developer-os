@@ -1,8 +1,9 @@
 ---
 name: plan-status
-description: Report measured open, done, and blocked counts from the project's active plan and backlog, then list the open decisions as numbered A/B/C questions with a recommended option, answerable in one line. Read-only. Use when the user asks where the work stands or what is left, for example "what is the status", "what is left", "show the plan status", "where do we stand".
+description: Report measured open, done and blocked counts from the active plan and backlog, and list open decisions as numbered A/B/C questions. Read-only. Use when the user asks where the work stands, for example "what is the status", "what is left", "where do we stand".
 license: MIT
 compatibility: "Claude Code"
+disallowed-tools: Edit, Write, NotebookEdit
 ---
 
 # Plan status
@@ -25,7 +26,7 @@ Count, do not estimate. State the rule you used in the output.
 - A plan line that only links a backlog ID (`- FEAT-03: …`) is counted in the backlog, not again in the plan.
 - A backlog bullet that links or names a plan, outside the audit-to-backlog item format (a plan-backed item of `developer-os:implement-backlog`, open also as a plain `- ` bullet) counts as one open backlog item, under the `P0`–`P3` section it sits in, else a priority it names, else `P2`; its plan's steps count in the plan. Other plain bullets and indented lines are not items.
 - A plan without checkboxes: count its steps (`### Step …` or numbered step headings) and classify each from the plan's own status text; a step with no status is open.
-- Backlog: open items per `P0`–`P3` section in the todo file; items in the done file. Count each open item in exactly one bucket, first match wins: **orphaned** (an `Owner` dated more than 7 days ago), **waiting** (a `Blocked by` ID still open), **claimed** (any other `Owner`), **ready** (the rest). The four add up to the open count. Name each orphaned item with its owner.
+- Backlog: open items per `P0`–`P3` section in the todo file; items in the done file. Count each open item in exactly one bucket, first match wins: **orphaned** (an `Owner` dated more than 7 days ago), **waiting** (a `Blocked by` ID still open), **awaiting you** (an `Awaiting` line: a manual check or a plan decision the user owes), **claimed** (any other `Owner`), **ready** (the rest). The five add up to the open count. Name each orphaned item with its owner, and each awaiting item with its `Awaiting` line; for an orphaned item whose `Owner` path `git worktree list` still shows, add `worktree present: implement-backlog resumes it`; list the awaiting items among the decisions (section 3).
 
 ## 3. Decisions
 
@@ -37,8 +38,9 @@ Collect the questions the plan leaves open (an open-questions section, `Q`/`D` i
 Plan: docs/plans/2026-10-14-search-index.md (rule: checkboxes)
 Done 3 · Open 2 · Blocked 1
 Blocked: "Deploy to staging" - waits on database credentials
-Backlog: TODO.md - P0 0 · P1 2 · P2 4 · P3 1; done 9 · ready 4 · waiting 2 · claimed 0 · orphaned 1
-Orphaned: SEC-04 - Owner .worktrees/sec-04 (2026-10-02)
+Backlog: TODO.md - P0 0 · P1 2 · P2 4 · P3 1; done 9 · ready 3 · waiting 2 · awaiting you 1 · claimed 0 · orphaned 1
+Orphaned: SEC-04 - Owner .worktrees/batch-2026-10-01-sec/sec-04 (2026-10-02)
+Awaiting you: UX-02 - Awaiting: user confirmation since a1b2c3d (2026-10-10)
 Next: "Add the reindex command"
 
 1. Index storage? A) SQLite (recommended: no new service) B) Postgres C) in memory

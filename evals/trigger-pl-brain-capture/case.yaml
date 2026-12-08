@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: trigger-pl-brain-capture
+tags: [trigger, polish, brain]
+plugins: ["../../plugin"]
+context:
+  scaffold_script: scaffold.sh

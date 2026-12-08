@@ -6,18 +6,41 @@ here=$(cd "$(dirname "$0")" && pwd)
 HOOK=${HOOK:-$here/../plugin/hooks/parallel-rules.py}
 ROOT=${ROOT:-$here/../plugin}
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+CLAUDE_CONFIG_DIR=$t/config; export CLAUDE_CONFIG_DIR  # never the user's own settings.json
+# A temp home and no global or system git config: the developer's gpgsign, hooksPath or template cannot reach the
+# fixture commits, and a fixed identity makes them work on a machine without one (T90).
+mkdir -p "$t/home"
+export HOME="$t/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
+# A crash prints its traceback (T18) into $t/stderr, which must stay empty.
+export DEVELOPER_OS_HOOK_TRACE=1 CLAUDE_PLUGIN_DATA="$t/data"
 fails=0
-run() { printf '{"source":"startup","cwd":"%s"}' "$1" | CLAUDE_PLUGIN_ROOT=$ROOT python3 -I "$HOOK"; }
+run() { printf '{"source":"startup","cwd":"%s"}' "$1" | CLAUDE_PLUGIN_ROOT=$ROOT python3 -I "$HOOK" 2>>"$t/stderr"; }
 check() { if [ "$1" = "$2" ]; then echo "ok   $3"; else echo "FAIL $3 (got: $1)"; fails=$((fails+1)); fi; }
 has() { case $1 in *"$2"*) echo yes ;; *) echo no ;; esac; }
 
 check "$(run "$t" | wc -c | tr -d ' ')" 0 "outside git: no output"
-# No commit: an orphan worktree (git 2.42+) needs none, so no identity or commit hook is involved.
+# An empty commit, not `worktree add --orphan` (git 2.42+): the supported floor is older.
 git -C "$t" init -q r
+git -C "$t/r" commit -q --allow-empty -m init || { echo "FAIL setup: git commit"; exit 1; }
 check "$(run "$t/r" | wc -c | tr -d ' ')" 0 "one worktree: no output"
-git -C "$t/r" worktree add -q --orphan -b lane "$t/w" || { echo "FAIL setup: git worktree add --orphan"; exit 1; }
+git -C "$t/r" worktree add -q -b lane "$t/w" || { echo "FAIL setup: git worktree add"; exit 1; }
 check "$(has "$(run "$t/r")" "own git worktree")" yes "two worktrees: parallel rules printed"
 check "$(has "$(run "$t/w")" "own git worktree")" yes "inside the second worktree: printed too"
+# A prunable entry (its directory deleted, `git worktree prune` not run yet) is no second worktree (T43).
+git -C "$t" init -q p
+git -C "$t/p" commit -q --allow-empty -m init
+git -C "$t/p" worktree add -q -b gone "$t/gone" || { echo "FAIL setup: git worktree add"; exit 1; }
+rm -rf "$t/gone"
+check "$(git -C "$t/p" worktree list --porcelain | grep -c '^prunable')" 1 "setup: git lists the entry as prunable"
+check "$(run "$t/p" | wc -c | tr -d ' ')" 0 "one live worktree and a prunable entry: no output"
 check "$(printf '{"cwd":"%s"}' "$t/r" | DEVELOPER_OS_PARALLEL_RULES=off CLAUDE_PLUGIN_ROOT=$ROOT python3 -I "$HOOK" | wc -c | tr -d ' ')" 0 "opt-out: no output"
-check "$(cd "$t" && printf 'not json' | CLAUDE_PLUGIN_ROOT=$ROOT python3 -I "$HOOK"; echo "exit=$?")" "exit=0" "bad input outside git: silent, exit 0"
+mkdir -p "$t/off"
+printf '{"pluginConfigs":{"developer-os@x":{"options":{"parallel_rules":false}}}}' > "$t/off/settings.json"
+check "$(printf '{"cwd":"%s"}' "$t/r" | CLAUDE_CONFIG_DIR=$t/off CLAUDE_PLUGIN_ROOT=$ROOT python3 -I "$HOOK" | wc -c | tr -d ' ')" 0 \
+  "parallel_rules option false: no output"
+check "$(cd "$t" && printf 'not json' | CLAUDE_PLUGIN_ROOT=$ROOT python3 -I "$HOOK" 2>>"$t/stderr"; echo "exit=$?")" "exit=0" "bad input outside git: silent, exit 0"
+check "$(run "$t/missing"; echo "exit=$?")" "exit=0" "missing cwd: silent, exit 0"
+check "$(cat "$t/data/errors.jsonl" 2>/dev/null | wc -l | tr -d ' ')" 0 "missing cwd: no crash-log line"
+check "$(cat "$t/stderr" 2>/dev/null)" "" "no run printed to stderr (no crash)"
 [ "$fails" -eq 0 ] && echo PASS || { echo "$fails FAIL"; exit 1; }

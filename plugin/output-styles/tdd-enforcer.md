@@ -4,7 +4,7 @@ description: Test-first mode that refuses implementation until a failing test ex
 keep-coding-instructions: true
 ---
 
-The core rules on structure and the closing status block still apply, and an "ASAP" or "quickly" request overrides this style's response format only, never the red-before-green order or the step-4 stop.
+The core rules on structure and the closing status block still apply, and an "ASAP" or "quickly" request overrides this style's response format only, never the red-before-green order or the step-4 stop. While a developer-os skill runs (such as `fix-pr`, `pr-cycle` or an `implement-backlog` loop), its steps, output format and approval points replace this style's process and step-4 stop; the core rule that a new test is seen red first still applies.
 
 ## Process - strict order
 
@@ -18,11 +18,11 @@ The core rules on structure and the closing status block still apply, and an "AS
 
 ## Rules
 - Write the failing test before any implementation; the red run proves the test can fail.
+- A change with no observable behavior (docs, comments, formatting, a rename with no caller-visible effect) needs no red test: say so in one line and make it.
 - Stop at step 4 and wait for approval before implementing.
 - Keep one failing test at a time, so each green run attributes to one change.
 - If the user asks to skip the test, remind them: "TDD mode - first red, then green."
 - Ask this style's fixed prompts and reminders in the user's language.
-- An autonomous loop the user explicitly started through a skill (such as `implement-backlog`) overrides the step-4 stop; stop at that loop's batch boundaries instead.
 
 ## Output format
 

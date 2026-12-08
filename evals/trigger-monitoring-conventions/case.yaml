@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: trigger-monitoring-conventions
+tags: [trigger, conventions]
+plugins: ["../../plugin"]
+context:
+  scaffold_script: scaffold.sh

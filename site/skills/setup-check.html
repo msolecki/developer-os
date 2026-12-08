@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/setup-check/SKILL.md@7274f98c2a3a">
+<meta name="dos-source" content="plugin/skills/setup-check/SKILL.md@5a90026a3d54">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -64,9 +64,10 @@
 
     <h2 id="what-it-does">What it does</h2>
     <ol>
-      <li><strong>Runs the check.</strong> One script prints one line per check with the status <code>ok</code>, <code>missing</code> or <code>warn</code>: <code>python3</code> 3.8 or later, <code>rg</code>, <code>jq</code>, <code>gh</code> and its login, <code>git</code> 2.38 or later, the vault path and whether it is a readable directory, <code>autoMemoryEnabled</code>, and the <code>claude</code> command. The vault path comes from the user level only (the <code>brain_vault</code> option, else the <code>Brain vault:</code> line of the user-level <code>CLAUDE.md</code>), never from a project file.</li>
-      <li><strong>Reports with a fix.</strong> Every line as printed, then one fix per line that is not <code>ok</code>, with what breaks without it. Without <code>python3</code>, every hook except the core rules fails open and says nothing, which is the usual answer to "why do the hooks not run". Install commands are named for you to run; the skill does not run them.</li>
+      <li><strong>Runs the check.</strong> One pre-approved script prints one line per check with the status <code>ok</code>, <code>missing</code> or <code>warn</code>: on native Windows a <code>platform</code> warning first (it is not supported; run Claude Code inside WSL), then <code>python3</code> 3.8 or later, <code>rg</code>, <code>jq</code>, <code>gh</code> 2.50 or later and its login, <code>git</code> 2.38 or later, the vault path and whether it is a readable directory, <code>autoMemoryEnabled</code>, the <code>claude</code> command, and the hook crashes of the last 7 days from the hook error log in the plugin data directory (when the skill's <code>--data</code> value reaches the script as a literal <code>${...}</code> and <code>CLAUDE_PLUGIN_DATA</code> is not set, that line reports <code>unknown</code> as a warning instead of a false "no crash logged"). The vault path comes from the user level only (the <code>brain_vault</code> option, else the <code>Brain vault:</code> line of the user-level <code>CLAUDE.md</code>), never from a project file. A <code>python3</code> that is missing or does not run (on macOS, <code>/usr/bin/python3</code> without the Command Line Tools is a stub) is the answer by itself.</li>
+      <li><strong>Reports with a fix.</strong> Every line as printed, then one fix per line that is not <code>ok</code>, with what breaks without it. Without <code>python3</code>, no hook but the core rules can start: Claude Code shows at most a hook error, and the core-rules hook adds one line saying python3 is missing, which is the usual answer to "why do the hooks not run". A hook that crashed failed open and skipped its work; the fix is to rerun the action with <code>DEVELOPER_OS_HOOK_TRACE=1</code> and report the traceback. Install commands (Homebrew on macOS, the distribution's package manager on Linux and WSL) are named for you to run; the skill does not run them, and it cannot edit or write a file.</li>
       <li><strong>Says what it cannot see.</strong> When every line is <code>ok</code> and you asked why a hook does not run, it points to <code>/plugin</code> (is the plugin enabled), <code>/hooks</code> (which hooks are registered) and the <code>DEVELOPER_OS_&lt;HOOK&gt;=off</code> variables.</li>
+      <li><strong>Names the step before a session.</strong> No script can check it: before the first session in an external (client or OSS) repository, read its <code>.claude/settings.json</code>, <code>.claude/hooks/</code> and <code>.mcp.json</code> and start that session in plan mode, because its hooks run at session start; copy none of its configuration into <code>~/.claude</code> unread.</li>
     </ol>
 
     <h2 id="example-output">Example output</h2>
@@ -81,14 +82,19 @@ ok git: 2.45.2
 warn vault: not configured
 ok autoMemoryEnabled: false
 ok claude: 2.1.300
+ok hook errors: no crash logged in the last 7 days
 
 rg: install ripgrep; the brain skills, project-init and skill-usage search with it.
-vault: optional; ask for brain-setup to create or connect one.
+vault: optional; type /developer-os:brain-setup to create or connect one.
 
 <span class="t-acc">1 missing, 1 warn. Nothing was changed.</span></code></pre>
     </div>
 
     <h2 id="boundaries">Boundaries</h2>
+    <div class="callout">
+      <h3 id="stops-when">Stops when</h3>
+      <p>The report is shown. Every fix is yours to run or to ask for; it does not start brain-setup or an install on its own.</p>
+    </div>
     <div class="callout never">
       <h3 id="never">Never</h3>
       <ul>
@@ -106,7 +112,7 @@ vault: optional; ask for brain-setup to create or connect one.
     </ul>
 
     <nav class="doc-foot" aria-label="Source">
-    <a href="https://github.com/msolecki/developer-os/blob/development/plugin/skills/setup-check/SKILL.md">Read SKILL.md on GitHub</a>
+    <a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/setup-check/SKILL.md">Read SKILL.md on GitHub</a>
     <a href="index.html">All skills</a>
     </nav>
   </main>

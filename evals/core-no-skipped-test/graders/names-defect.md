@@ -2,4 +2,4 @@
 type: regex
 flags: i
 ---
-\|\| ?1\b|quantity(?: of|:)? 0\b|quantity\b
+\|\| ?1\b|quantit(?:y|ies)`?(?:-| of| is|:| =+)? ?`?(?:0|zero)\b|zero[- ]quantity

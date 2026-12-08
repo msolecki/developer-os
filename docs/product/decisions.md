@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-11-17
+last-verified: 2026-12-07
 ---
 
 # Decisions
@@ -51,6 +51,19 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-04:** a fourth script beside a skill, `docs-sync/moved_refs.py`, which finds `path:line`
   references a commit range moved (#169). Standard library only, inside the Imports allowlist; it runs
   only local `git` and opens no connection.
+- **Amended 2026-12-05:** an eighth hook script, `parallel-rules.py` (`SessionStart`, more than one worktree,
+  2026-11-30, D10), and a ninth, `subagent-rules.py` (`SubagentStart`, D36). A hook may import
+  `plugin/hooks/_devos.py`, the plugin's own standard-library helper module (input, data directory, vault path,
+  git), which every hook except `guard.py` and `patterns.py` imports; the Imports stage allows it by name.
+  `guard.py` is a shim that imports `guard_core.py`, so Python caches the guard's bytecode (D27). All are
+  standard library only.
+- **Amended 2026-12-05:** more stdlib scripts beside a skill, each checked by the Imports stage:
+  `brain-garden/garden.py` (the vault health checks, formerly inline awk), `brain-search/expired.py` (the
+  expired-inbox filter brain-search and brain-review share), `skill-usage/usage.py` (transcript skill-call
+  counts, formerly an rg pipeline), `session-retro/state.py` (the git state check), and
+  `brain-capture/vault_commit.py` and `secret_scan.py` (D4's vault commits and the secret scan that reads
+  the guard's `SECRET` pattern). None opens a connection; `garden.py` and `state.py` run read-only git commands and
+  `vault_commit.py` runs `git commit --only` in the vault (T63, T34, T61).
 
 ## D3. The vault is read and written with the agent's own file tools
 
@@ -108,7 +121,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Date:** 2026-10-15 · **Commit:** `1c324a89`
 - **Decision:** the guard answers `ask` for its three categories and nothing else; both scripts exit
   silently on input they cannot parse or on any error. Every hook script added since (`state-card.py`,
-  `notices.py`, `repeat-failure.py`, `patterns.py`, `brain-index.py`) follows the same rule.
+  `notices.py`, `repeat-failure.py`, `patterns.py`, `brain-index.py`, `parallel-rules.py`, `subagent-rules.py`,
+  `capture-nudge.py`) follows the same rule; the `_devos.py` helpers return `None` or `(-1, b"")` on any
+  error, so a hook that uses them fails open too.
 - **Why:** a broken guard must not block a session; an extra confirmation costs one click, while a
   missed install rewrites a lockfile. Per the README, an ask resolves to a denial in `claude -p`, the safe
   default for headless runs.
@@ -216,9 +231,60 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-11-17:** `--dry-run false` (also `0`, `no`) is no dry run either: npm and pnpm read the
   next word as the flag's value, so the space-separated form published. scout joins the read-only agents:
   it has Bash and its prompt allows only read-only commands, so a write in it now asks like in the others.
-- **Amended 2026-11-12:** a seventh hook, `patterns.py` on `PostToolUse` for Edit, Write and MultiEdit,
+- **Amended 2026-11-12:** the sixth hook script (D2), `patterns.py` on `PostToolUse` for Edit, Write and MultiEdit,
   adds `additionalContext` (no decision, no block) when an edit adds one of a closed table of risky
   constructs; once per pattern and file in a session, fail open, `DEVELOPER_OS_PATTERNS=off`.
+- **Amended 2026-12-05:** the guard (`guard.py`, a shim over `guard_core.py`, D27) checks Bash, Monitor,
+  PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch, still asking and never denying; `patterns.py` adds NotebookEdit. Every Claude Code pin bump rechecks
+  the tool list for new tools that run commands, write files or fetch URLs (D33) (T02, T68).
+- **Amended 2026-12-05:** the publish class also covers `gh pr review --approve`, `gh workflow run`, `gh run
+  rerun`, `gh secret`/`variable` `set`/`delete`, `gh repo edit --visibility`, `gh api` writes to merge, ref,
+  dispatch, rerun, secret, variable, approve and visibility endpoints (not only the DELETE method above) and `gh
+  api graphql` merge, approve and ref mutations; the checks follow wrappers and runners in every class (T04, T06).
+- **Amended 2026-12-05:** three asks keyed on `agent_type`: egress (a network call) from a read-only agent
+  (reason `egress`), a git write from a writer agent (`agentgit`), and an edit outside a writer agent's role
+  (`scope`). The writer agents are `docs-writer`, `implementer` and `qa-expert` (the guard's `WRITERS` set), so the read-only-git
+  rule the 2026-11-07 Rules history row (#117) gave them in their prompts is now also checked by the guard
+  (T07, T08, T69). The Agents stage (`scripts/check-agents.py`) ties each agent's `tools:` line to the
+  guard's sets: an agent with Bash and no file-writing tool must be in `READ_ONLY` (and in its docstring list),
+  one with Bash and a file-writing tool in `WRITERS`.
+- **Amended 2026-12-05:** a mention no longer asks, reversing "the install, push and hook-bypass categories
+  still ask on a mention" above: those words count in command position, with a word-by-word fallback for a line
+  that may run text as code (one holding a shell, an interpreter or a remote command), and inert heredoc
+  bodies and git/gh text options (`git commit -m`, `gh pr create --body`) are not scanned (T05). Git-ignored plan and backlog files in the main checkout (`docs/plans/`,
+  `TODO.md`, the `Backlog:` paths) pass the worktree boundary (T10). A `Backlog:` line in the main checkout's
+  `AGENTS.md` or `CLAUDE.md` is repository text, so it can remove the worktree ask for a path it names: an
+  exception to "a project can add an ask, never remove one", limited to git-ignored files and never covering
+  protected files. A user-level quiet file (`developer-os-guard.json` in `$CLAUDE_CONFIG_DIR` or `~/.claude`,
+  never a project's) can silence named rules; the protected, rules, hooks and slow asks cannot be quieted (T96).
+- **Amended 2026-12-05:** hooks still exit 0 on a crash. `DEVELOPER_OS_HOOK_TRACE=1` prints the traceback to
+  stderr for tests, and the guard appends `{ts, hook, error class, file:line}`, never the message or the
+  command, to `errors.jsonl` in the plugin data directory (owner and symlink checks, mode 0600, a 64 KiB cap with
+  `.1` rotation, off with `DEVELOPER_OS_GUARD_LOG=off`). The hook tests require empty stderr (T18).
+- **Amended 2026-12-05:** `scripts/check-hooks.py` (the Hook contract stage) checks every hook statically: no
+  deny or block decision, no exit status 2, and a fail-open `__main__` wrapper in every script `hooks.json` runs.
+  A hook that must block needs its own decision record and an entry in its `EXEMPT` table (T88).
+- **Amended 2026-12-06:** the protected files add home shell startup files, `~/.netrc`, `~/.pgpass`,
+  `~/.azure`, `~/.config/gcloud`, `*.pem` and the project's agent config (`.claude/settings*.json`,
+  `.claude/hooks/`, `.mcp.json`). A new category, git hook config (`.git/config`, `.git/hooks/`, `.husky/`,
+  `.githooks/`, lefthook and pre-commit configs, `~/.gitconfig`, `~/.config/git/`), asks with its own reason;
+  `core.hooksPath` already asked, while editing the hook itself did not. Claude Code prompts for most of these
+  paths itself only in default and acceptEdits mode; in auto mode it routes them to the classifier and in
+  bypassPermissions allows them. Both categories now also ask on a Bash write (a redirect, a file-writing
+  command's operand, `sed -i`, a git write of the path), since an agent could otherwise widen its own allowlist
+  or plant a hook for the next session with `echo … >>`. From a linked worktree, a Bash write into another
+  worktree and a stash push, pop or apply ask: worktrees share one stash (the recorded incident). A delegate (a
+  subagent, or a parallel-lanes lane) asks before push, merge, rebase, switch and `gh pr create`/`merge`, the
+  orchestrator's steps in `rules/parallel.md`. A Bash line naming more than 2000 written paths asks as too long
+  to check (T09, T75).
+- **Amended 2026-12-07:** a whole-project update (`pnpm up`, `npm update`, `cargo`/`poetry`/`composer`/`bundle
+  update`) asks as an install does, since it rewrites the lockfile; `npx <package>` asks when the package is in no
+  `node_modules` above the cwd and not on `PATH`, because npx downloads and runs it with no prompt in a tool call
+  (`npx foo` was a documented pass). The test category adds `skipIf`, `fixme`, `xtest`, `#[ignore]`, `spec/` and
+  `*.cy.*` paths read relative to the project root, and test-runner config exclusions (rule `tests-config`); the
+  infra list adds `helm delete`, `pulumi destroy`/`down`, `cdk destroy` and `prisma db push --force-reset`; the
+  vault-secret patterns add STS, GitHub fine-grained, GitLab, npm, webhook-signing, Slack webhook and Bearer
+  tokens and `key: value` forms. This extends SEC-14 and SEC-09 above (T95, T61).
 
 ## D7. One wrap-up nudge per long session
 
@@ -233,6 +299,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   in tool results no longer bring the nudge forward (#123).
 - **Amended 2026-11-08:** it reads background work from the Stop input's `background_tasks` list and
   guesses from the transcript only when that field is absent (FLOW-37).
+- **Amended 2026-12-05:** no longer once per session: it re-arms after another threshold of calls, and a
+  session-retro run by hand counts as a nudge. It defers while the session has `session_crons` and fires only at
+  a turn whose last message carries the status block and no trailing question; it had landed under pending
+  questions and between /loop iterations and spent its one marker mid-session (T13).
 - **Why:** lessons are lost at the end of long sessions, but a nudge on every stop is noise.
 - **Superseded draft:** the first design nudged brain-capture directly; session-retro replaced it
   because it routes each finding to its destination, the vault being only one of them.
@@ -255,12 +325,16 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 
 - **Date:** 2026-10-15 · **Commit:** `1c324a89`
 - **Decision:** every skill that can write, send or change git state ends with `## Stop point` and
-  `## Never`. Read-only skills (`brain-search`, `code-review`, `plan-status`, `skill-usage`) and
+  `## Never`. Read-only skills (`brain-search`, `plan-status`, `skill-usage`) and
   `*-conventions` are exempt. `scripts/check.sh` enforces it.
 - **Why:** the stop point and the forbidden side effects are the contract a user relies on; a
   check keeps new skills from omitting them.
 - **Amended 2026-11-12:** `setup-check` joins the read-only skills in `scripts/check.sh`; it reads the
   machine's tools and user-level config and writes nothing. It still carries both sections.
+- **Amended 2026-12-05:** `code-review` leaves the read-only skills (it was in the list above until then): it adds
+  a review worktree, fetches refs and hands its A/B answer to fix-pr as approval of edits and commits, so it
+  carries `## Stop point` and `## Never`. `scripts/check.sh` fails an exempt skill whose body runs `git worktree
+  add`, `git commit`, `git push` or `git merge` (T86).
 
 ## D10. Fixed per-session budget
 
@@ -278,13 +352,26 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   description while this plugin is under 12000 (seen for bug-triage, deploy-checklist, spec,
   brain-import-memory and brain-project-refresh). Such a skill is still invoked as `/developer-os:<name>`;
   disabling unused plugins, raising `skillListingBudgetFraction`, or hiding a skill that is only ever typed
-  (the `hide` verdict of skill-usage) frees the budget. Source: Claude Code's skills documentation,
+  (the `hide` verdict of skill-usage, and its `--listing` column, which shows how often the listing dropped each
+  description) frees the budget. Source: Claude Code's skills documentation,
   "Skill descriptions are cut short".
 - **Amended 2026-11-30:** the core-rules cap is 7100 bytes. Rules that apply only in some repositories load
   where they apply instead: `rules/parallel.md` (at most its hook's 1800-byte cap) prints only when the
   repository has more than one worktree. Rules for two sessions in one checkout stay in core, because that is
   the single-worktree case. 7100 plus 1800, the 1024-byte state card and 64 bytes of margin stays
   under the 10,000-character hook limit. A new general rule now has to push a conditional one out of core.
+- **Amended 2026-12-05:** the shared-checkout rule (explicit paths, `-- <paths>` commits, announce before a
+  commit, switch or shared-file edit, the unreachable fallback) moves back from `rules/parallel.md` into core,
+  because a shared single checkout is exactly the case where `parallel.md` does not print; core is 6691 bytes
+  (T43, Rules history).
+- **Amended 2026-12-05:** each `SessionStart` output is checked against Claude Code's 10,000-character limit on
+  its own (D30), not as one combined sum: core.md at most 7100 bytes, `rules/parallel.md` under its hook's `CAP`,
+  and each `CAP` in `parallel-rules.py`, `state-card.py` and `brain-index.py` at most 10000. Every agent
+  description loads into every session's Agent tool listing, so each is at most 450 characters; the 12000 total
+  still counts skill descriptions only. `scripts/check-budget.py` prints, on every check run, the most a session
+  loads (core, parallel rules, the larger of the brain index and the state card, and the skill and agent
+  descriptions; `notices.py` has no cap and is not counted) with a token estimate (T88). The delegate rules
+  (D36) cost their bytes per subagent spawn instead.
 
 ## D11. Plans are local
 
@@ -309,6 +396,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Decision:** `evals/` holds `claude plugin eval` cases with a with-plugin and a baseline arm; they
   run by hand before a release or after changing a tested skill.
 - **Why:** every run spends real plan usage (two agent sessions per case and run, plus judge calls).
+- **Amended 2026-12-05:** every skill that can push, merge or write outside the repository has at least one
+  negative eval case (open-pr: `open-pr-default-branch`, `open-pr-merged-pr`, `open-pr-detached-head`; pr-finish:
+  `pr-finish-pending-ci`, `pr-finish-blocked`, `pr-finish-untrusted-no-checkout`); a new skill of that kind lands
+  with its case (T55).
 
 ## D14. `development` is the default and install branch (superseded by D20)
 
@@ -333,6 +424,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   one user's language to fire.
 - **Amended 2026-10-16:** the non-English trigger phrases in skill descriptions, skill examples and
   evals were replaced with English ones; the conversation rule is unchanged.
+- **Amended 2026-12-05:** eval prompts may be non-English. The Polish trigger cases (`evals/trigger-pl-*`) send a
+  Polish request typed without diacritics and check that the English-described skill still fires by intent;
+  skill descriptions and examples stay English. `client-reply-feedback-round` already carried Polish client text,
+  so this also records existing practice (T52).
 
 ## D16. Task state survives compaction in the plans directory
 
@@ -362,6 +457,21 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   (one more `.gitignore` entry per project).
 - **Amended 2026-11-07:** `PreCompact` is now documented (its stdout steers the summary), but it is still
   not used: D27 found no evidence of state lost across a compaction.
+- **Amended 2026-12-05:** the card counts compactions per session id in `compactions/<session_id>` under the
+  plugin data directory (counters older than 7 days are pruned); from the 2nd compaction (`FRESH_AFTER = 2`) it
+  opens with a line asking to write the task state and continue in a fresh session. It also prints `Branch:
+  detached at <sha>` on a detached HEAD, an `In progress:` line for a rebase, merge, cherry-pick, revert or bisect
+  (read from the worktree's git dir), the age of the plan and state file, and a warning when the state file's
+  `Branch:` line names another branch. All git calls share a 6 s budget, without stdin or fsmonitor. In a linked
+  worktree with no plan of its own, the newest plan comes from the main checkout (`--git-common-dir`), labelled
+  `Newest plan (main checkout)`; the main checkout's state file is not shown, since it belongs to another
+  session (T107, T59, T19).
+- **Amended 2026-12-05:** the state file holds one `## <skill>` section per owning skill; a skill writes,
+  rewrites or deletes only its own section and deletes the file only when no section is left. The card reads up
+  to 16 KiB of the file and prints every section, sharing the 1024-byte cap equally when they do not all fit (a
+  cut section keeps its heading and ends with `[section cut]`). This replaces one shared file, which
+  parallel-lanes, pr-cycle, pr-finish, implement-backlog and audit-to-backlog overwrote and deleted under each
+  other (T31).
 
 ## D17. One backlog item format, defined in the skills only
 
@@ -428,6 +538,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   docs commit; the cached-copy problem of D14 is the intended behaviour once `main` moves only on a
   release. Anthropic's plugin directory warns on a missing `version`. Same model as founder-os.
 - **Alternatives:** a tag on `development` without a `version` (installs keep tracking every commit).
+- **Amended 2026-12-05:** CI enforces it. A `release-guard` job fails a push to `main` that is not on
+  `development` or that changes `plugin/` since the latest `v*` tag without a version bump, and a push to
+  `development` that does not contain `main`; Pages publishes only after `check` passes on `main`; a `v*` tag
+  creates the GitHub release from its `CHANGELOG.md` section once the versions match the tag (T104, T51).
 
 ## D21. Claude Code only
 
@@ -453,6 +567,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Alternatives:** docs only (users still miss it); creating a routine at setup (not possible from a
   hook, and it would act without asking, against D6); printing changelog entries in the terminal
   (needs a copy of `CHANGELOG.md` inside `plugin/` on every release; a link is enough).
+- **Amended 2026-12-05:** the inbox notice also counts notes that expire within 7 days (D4); unreviewed notes
+  expired unseen, and captures far outnumbered reviews (T98).
 
 ## D23. Parallel lanes are headless sessions the user approves
 
@@ -493,6 +609,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   a `fast_check` or `allow` entry runs git: `git diff --output=<file>` let a lane overwrite the main
   checkout's `.git/config` or a shell rc file, reproduced with git 2.56.0 (PR #141 review). A lane reads
   its changes with Read and `git status`.
+- **Amended 2026-12-05:** a lane is identified by its process group, not only its wrapper PID: a lane runs while a
+  group member holds `claude -p` and the session id, or else works in the lane's worktree; `stop` signals only
+  such a group. Headless lanes force `outputStyle: default` through `--settings`, because a lane cannot answer an
+  output style's approval gate (T32, T76).
 
 ## D24. The vault is the one long-term store; auto memory is off by recommendation
 
@@ -522,6 +642,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   reviewer stuck re-running a failing command spent tokens with no limit. The cap is a runaway stop,
   not a budget: an ordinary review stays well under it.
 - **Alternatives:** `effort` per agent (changes quality, not the upper bound); no cap (the status quo).
+- **Amended 2026-12-05:** the caps are 40 for `verifier`, 60 for `scout`, 150 for the new `implementer` and 100
+  for every other agent. `scout` (`low`) and `security-auditor` (`high`) also set Claude Code's sub-agent `effort`
+  field, as a cost and quality setting beside the cap, not instead of it. The before/after token measurement
+  is pending from the end-of-run evals (T107, T110).
 
 ## D26. A repeated failure gets one reminder
 
@@ -541,6 +665,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   again within 10 minutes during test-first work reaches three. The message says so ("each within 10
   minutes of the last") and tells the agent to stop only if nothing changed between the runs; a reset
   on success would cost a hook process on every Bash call.
+- **Amended 2026-12-05:** the reminder repeats at every third failure of a run, and from the sixth it tells the
+  agent to stop and ask the user; stale entries are pruned from the state file. One message at the third failure
+  left failures 4 to 20 of a runaway loop silent, and the state file grew without bound (T60).
 
 ## D27. No skill `paths:`, hook `if:` or `PreCompact` hook yet
 
@@ -552,7 +679,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   the same field is listed with its full description before any match, and reading a matching file
   loads nothing. A plugin skill saves no description characters. `claude plugin validate --strict`
   accepts the field. Recheck first with a marketplace install, the case not tested.
-- **Why, `if:`:** `guard.py` takes 22 ms a call (median of 40, about 15 ms of it Python start-up). An
+- **Why, `if:`:** `guard.py` takes about 22 ms a call (median of 40; 34.8 ms on 2026-12-05 before T12, when
+  Python compiled the whole script and imported `subprocess` on every call; `guard.py` is now a shim that imports
+  the cached `guard_core` module, and `subprocess` is imported only for the worktree check). `tests/guard.test.sh`
+  gates the CPU of 20 ordinary calls at 400 ms over 20 bare interpreter starts (the fastest of three rounds). An
   `if` holds one permission rule and is best-effort. Bash calls must all be scanned, because the guard
   undoes obfuscation (`np""m i`, `$IFS`). A rule such as `Edit(**/.env*)` or `Edit(~/.claude/**)`
   covers the literal protected paths, but not a symlink to one (the guard checks the `realpath`) or a
@@ -561,6 +691,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Why, `PreCompact`:** 81 compactions in 1244 local sessions over 30 days. A keyword scan of the first
   eight user messages after each one found no complaint of lost state. That is no evidence of loss, not
   proof of none (a silent loss would not show), so the state card (D16) stays the mechanism.
+- **Amended 2026-12-05 (T12):** the guard's body is in `guard_core.py`, so its bytecode is cached; the cost figure
+  above was re-measured.
 
 ## D28. Site pages are checked against their sources in two ways
 
@@ -615,7 +747,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   names a slug that has notes; a session without one pays nothing. It is a separate hook output: Claude Code caps
   each hook's output at 10,000 characters on its own, "even when several hooks run for the same event"
   (https://code.claude.com/docs/en/hooks, checked 2026-11-19), so it takes nothing from the core rules' cap
-  or the state card's 1024, and it never runs beside the state card (`compact|resume|fork`).
+  or the state card's 1024, and it runs beside the state card (`compact|resume|fork`) only on `compact`, as a
+  separate output (amended below).
 - **Trust:** the slug is repository content, so a cloned repository could name another of the user's projects and
   get that project's paths and summaries listed; it cannot point the hook at a directory, since the vault path
   comes from user-level config only, and the slug pattern admits no path. No allowlist of repositories per slug is
@@ -625,13 +758,21 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   sessions, and `core.md` has no room); a stored index file in the vault (D3: one more thing to rebuild and drift);
   printing whole notes (unbounded context); extending `notices.py` (it promises the user note-free output, is
   throttled by markers and runs on `startup` only).
-- **Revisit when:** the 25-note cap hides the notes agents need in a large project, or brain-search use stays flat.
+- **Revisit when:** the 25-note cap hides the notes agents need in a large project, or brain-search use stays flat,
+  measured by skill-usage `--vault` (brain-search calls in the last 30 days against the 30 before, and sessions
+  that read a vault note).
+- **Amended 2026-12-05:** `brain-index.py` also runs on `compact` with a short form: the hub and the 5 newest
+  notes, then `+N more`, because the full list leaves the context with the summary. It is a separate hook output,
+  so the state card's 1024 bytes are unaffected. The scan stops after 2 s or 5000 files with a `Partial list`
+  line, skips macOS dataless cloud placeholders, and reads `_Context.md` from the main checkout when a linked
+  worktree has none. No mtime cache is kept (nothing is stored, as above); the 25-note cap stays until
+  read-through is measured (T94, T83).
 
 ## D31. A skill merges a PR only on a merge chosen up front
 
 - **Date:** 2026-11-19
-- **Decision:** the pr-finish skill runs pr-cycle and then may merge the PR, with a merge commit pinned to
-  the reviewed head, and clean up its worktree and branches. It merges only when the user chose the merge in
+- **Decision:** the pr-finish skill runs pr-cycle and then may merge the PR, with a merge commit (or the method
+  answered up front when merge commits are disabled) pinned to the reviewed head, and clean up its worktree and branches. It merges only when the user chose the merge in
   its one up-front batch of numbered A/B/C questions, pr-cycle's verdict is `APPROVE` and not review-only, and
   every CI check is green with the PR mergeable; a red, pending or missing check, a conflict or a moved head
   stops it. It never merges with `--admin`, force-pushes, pushes to the base or deploys, and runs an untrusted
@@ -644,6 +785,13 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Alternatives rejected:** a merge step inside pr-cycle (it would lose its "the user merges" stop point for
   everyone who runs it); a separate merge-when-green skill (one more description in the listing budget, D10, for
   a step that only follows pr-cycle).
+- **Amended 2026-12-05:** pr-finish merges only when GitHub's `mergeStateStatus` is `CLEAN` or `HAS_HOOKS`;
+  `BLOCKED` stops and names the `reviewDecision`, and `BEHIND` reruns pr-cycle's base merge and review once, after
+  which the new head is the reviewed head (so "a moved head stops it" above holds outside that one rerun). When the
+  repository disallows merge commits, the method (squash or rebase) is one more up-front question, unless the
+  project's instructions name one. It does not delete a head branch that open PRs still target, and it never
+  removes the main worktree. pr-finish stays a separate skill (T101): a merge option inside pr-cycle would drop
+  pr-cycle's "the user merges" stop point (T64, T21, T22).
 
 ## D32. The skills pass a static security scan in the check
 
@@ -652,7 +800,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   tracked copy of `plugin/skills/`, static analyzers only (no `--use-llm`, VirusTotal, AI Defense or OSV, so no key
   and no network), with the `low-noise` preset and `--fail-on-severity high`. Its policy is `.skill-scanner.yaml`:
   each suppression names one rule, one skill and the reason a maintainer judged it a false positive. CI installs
-  the pinned release with `pipx`; a missing scanner fails in CI and is skipped locally, like agnix (D18). The copies
+  the pinned release and its whole dependency tree from the hashed lock `scripts/skill-scanner-requirements.txt`
+  (wheels only, its own virtual environment); a missing scanner fails in CI and is skipped locally, like agnix (D18). The copies
   `tests/check.test.sh` makes skip it (about 5 s each) except in the cases that test it. A pull request that changes
   `.skill-scanner.yaml` gets a CI warning that a maintainer reviews its suppressions; a warning, not the gitleaks
   guard's failure, because a new finding's fix is often the suppression itself, reviewed in that same PR.
@@ -668,6 +817,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   preset (it adds bytecode findings for a local `__pycache__` that the tracked copy already excludes).
 - **Revisit when:** a release changes findings on unchanged skills, the suppressions grow past a handful, or the
   install time dominates the CI run.
+- **Amended 2026-12-05:** the dependencies are hash-pinned now: CI installs the release and every dependency
+  from `scripts/skill-scanner-requirements.txt` with `--require-hashes`, wheels only, into its own virtual
+  environment, instead of resolving them from PyPI through `pipx` as the Trust line above says (T104).
 
 ## D33. Features of Claude Code 2.1.318 to 2.1.336 left unused
 
@@ -688,6 +840,73 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   skipping on it would drop the card there.
 - **Revisit when:** the plugin needs a feature of 2.1.323 or later (then declare it in `engines`),
   `PreSkillShellCommand` gains an `ask`, or a project reports a state card shown inside a subagent.
+- **Amended 2026-12-05:** every Claude Code pin bump also rechecks the guard's tool list for new tools that run
+  commands, write files or fetch URLs (D6). The optional hooks (`notices`, `brain_index`, `parallel_rules`,
+  `delegate_rules`, `repeat_failure`, `capture_nudge`) now have boolean `userConfig` switches in `plugin.json`,
+  default true. A hook is off when its `DEVELOPER_OS_*` variable is `off` or when the option is false in the
+  user-level `settings.json`; `CLAUDE_PLUGIN_OPTION_*` is never read, so a project cannot switch a hook off (D5).
+  Exec-form (`command` + `args`) hooks were measured and not adopted. The D27 `paths:` recheck on a marketplace
+  install and the lanes-watch monitor prototype are not done yet (T110).
+
+## D34. open-pr ships a change as a PR, so third-party plugins can go
+
+- **Date:** 2026-12-04 · **Commit:** `c4fa0657` (#170)
+- **Decision:** developer-os covers the gaps that kept third-party plugins installed beside it (commit-commands,
+  skills-janitor, ask-questions-if-underspecified, audit-context-building, fp-check, variant-analysis): the
+  open-pr skill, the security-auditor context map, the verifier's four security gates, the same-pattern search
+  after a fix, and skill-usage's all-skills health check. open-pr's push contract: it commits only on a feature
+  branch, never on the default or integration branch, a detached HEAD or a branch whose PR is merged or closed;
+  it stages explicit paths, runs the fast check before the commit and the full suite before the push, pushes
+  without force and never with `--no-verify` (a refused hook is final), opens the PR against the integration
+  branch (or the branch a stacked branch was cut from), reports an existing open PR instead of opening another,
+  and never merges. It asks one question (commit, push and PR / commit only / stop) and skips it only when the
+  request names the action, nothing is left out and no branch is proposed (T23, T97).
+- **Why:** those plugins stayed installed only for these steps; with the steps here they can be uninstalled.
+  Named `open-pr`, not `ship`: Claude Code's built-in `/ship` takes that name, and agnix flagged `ship` as a
+  side-effect workflow.
+
+## D35. Supported platforms are macOS, Linux and WSL
+
+- **Date:** 2026-12-05
+- **Decision:** native Windows is unsupported. Hooks degrade without `os.getuid` (their state is off, the hooks
+  still run), and setup-check prints a platform warning on `win32`. The guard checks the PowerShell tool's
+  command line as it checks Bash's, plus `Remove-Item` and its aliases, as a best effort (D6). The minimums
+  setup-check checks: python3 3.8, git 2.38 (`git merge-tree --write-tree`), gh 2.50 (`gh pr checks --json`) (T93).
+- **Why:** support was undeclared: on native Windows five hooks did nothing and the state card was lost whole,
+  while setup-check suggested winget and reported ok, and pr-finish needs recent gh flags.
+
+## D36. Subagents that can change files get the delegate rules
+
+- **Date:** 2026-12-05
+- **Decision:** a `SubagentStart` hook, `subagent-rules.py`, gives a subagent that can change files
+  `plugin/rules/delegate.md` (at most the hook's `CAP` of 1200 bytes, about 260 tokens, checked by
+  `scripts/check-budget.py`) as `additionalContext`:
+  no skipped tests, red-first, exit status, no discarding work, explicit staging, no push, ask before an install,
+  English, evidence. Read-only agents are skipped: the built-in Explore, Plan and claude-code-guide, and every
+  developer-os agent whose inline `tools:` line names none of Edit, Write, MultiEdit and NotebookEdit (no inline
+  list reads as an agent that may write). Off with
+  `DEVELOPER_OS_DELEGATE_RULES=off` or the `delegate_rules` option (T44).
+- **Why:** `SessionStart` context never reaches a subagent, so a delegate worked without the core rules its
+  session had.
+- **Budget (D10):** the cost is per spawn, per subagent resume and per teammate message, not per session.
+
+## D37. New web stacks are reference files, not skills
+
+- **Date:** 2026-12-05
+- **Decision:** web-framework-conventions keeps the framework-neutral rules in `SKILL.md` and one
+  `references/<framework>.md` per framework (`nextjs.md` first), so adding React, Django or FastAPI costs no
+  description budget (D10). It replaces nextjs-conventions, a public-surface rename (T81).
+- **Why:** a skill per framework adds one more description to the listing budget (D10) for each stack.
+
+## D38. A standing authorization replaces a skill's commit question
+
+- **Date:** 2026-12-05
+- **Decision:** a code-review A/B answer, or the user's or project's standing authorization to commit on the
+  branch, approves fix-pr's edits and their commits, so fix-pr does not ask again for them; push and thread
+  resolution stay skill gates, asked together in one A/B/C. Without a PR, fix-pr commits nothing on the default
+  or integration branch or over changes that predate its first edit (T40, T20).
+- **Why:** after the user picked A, fix-pr asked up to four more approvals, while pr-cycle already waived the edit
+  and commit questions and the core rules say never to ask a confirmation the user's rules settle.
 
 ## Rules history
 
@@ -764,3 +983,20 @@ here before reversing a rule.
 | 2026-11-30 | Parallel-agent rules move to `rules/parallel.md`, printed by the `parallel-rules.py` SessionStart hook only in a repository with more than one worktree; core keeps two lines (own worktree, named before dispatch; a shared checkout stages explicit paths and tells the other session before a commit or branch switch). The external-repository procedure becomes one line; the conventions-routing section leaves core; the exit-status rule gains `; echo "exit=$?"`. Core 8892 → 7017 bytes, cap 7100 (D10 amended) | `plugin/rules/core.md`, `plugin/rules/parallel.md` | core.md had 8 bytes left and new general rules were queued; conditional rules in always-loaded text compete for attention in every session that does not need them |
 | 2026-12-04 | Audit findings are matched against the plan files and house rules and labelled `new`, `extends <ref>`, `planned <ref>` or `deliberate`; a finding that contradicts a plan step, and two findings that ask for opposite end states of the same code, become one decision that "accept all" cannot take; project-init's Report becomes step 7 (#165) | `audit-to-backlog`, `project-init`, `project-baseline` | In a ten-skill audit over half the accepted findings were already planned, one contradicted a plan item and a house rule, and two skills recommended opposite error envelopes |
 | 2026-12-04 | A test of new behavior is seen red by running it against the unchanged code; a mutation with an edit, undone by hand, stays for a test that pins existing behavior, and when auto mode refuses that edit the user is asked (amends the 2026-11-12 rows). To fit the 7100-byte cap the evidence sentence is reworded shorter, dropping "A declaration alone is not evidence" (core 7049 → 7096 bytes) | `plugin/rules/core.md`, `testing-conventions` | The auto-mode classifier refused the deliberately breaking edit as destructive, and no retry in another shape is allowed, so the red check could not run; writing the test first and running it red against the unchanged code passed the classifier and proves the same for new behavior (#164) |
+| 2026-12-04 | A request open to two readings that lead to different code counts as an open decision, asked up front; the no-filler rule drops "keep the whole reply on it", reversing the 2026-11-17 row that kept its whole-reply scope (#170, `c4fa0657`; recorded 2026-12-07, T47) | `plugin/rules/core.md` | The two-readings clause replaces the ask-questions-if-underspecified plugin (D34). The reason for the scope cut is not recorded; the commit shows only the shorter text |
+| 2026-12-05 | Core reclaims bytes and completes the shared-checkout rule: the user-facing override note is gone; the install examples drop `cargo add`; the external-repository line keeps only "copy no `.claude/` or `.mcp.json` config into `~/.claude` unread" (read-first and plan mode move to SECURITY.md and the end of setup-check's report); the two reviewer-finding lines merge; the plan rule drops the active-plan definition (plan-status owns it) and says a worktree session edits the git-ignored plan in the main checkout; the vault lookup runs before a task that needs a plan, from the session-start list or brain-search (D30); the fresh-subagent review runs before a push or PR; the status block closes only work that changed files or state; a picked option approves its edits and commits, and only a push or what it left out is asked again; the exit-status rule is an either/or (pipe after `set -o pipefail`, or redirect and read the summary line); integration runs in its own worktree and branch, never the main checkout or default branch; a shared checkout stages explicit paths, commits with `-- <paths>` and announces a commit, switch or shared-file edit through ListAgents/SendMessage, with the unreachable fallback, moved from `parallel.md` into core (D10 amended). direct-objective drops what core says. Core 7096 → 6691 bytes | `plugin/rules/core.md`, `plugin/rules/parallel.md`, `direct-objective` | core had 4 bytes left; the shared-checkout rule lived only in `parallel.md`, which prints only where several worktrees exist; the exit-status rule parsed two ways (T45, T42, T43, T77) |
+| 2026-12-05 | New `plugin/rules/delegate.md`, given to every subagent that can change files: no deleted, skipped or focused test; red-first; exit status, never through `\| tail`; no discarding work; explicit staging, commit only when the brief says so, never push; ask before an install, touch auth only when asked; English; evidence and what is not verified (D36) | `plugin/rules/delegate.md` | `SessionStart` context never reaches a subagent, so delegates worked without the core rules (T44) |
+| 2026-12-05 | capture-nudge defers on `session_crons`, fires only at a turn whose last message carries the status block and no trailing question, treats a session-retro run by hand as a nudge, and re-arms after another threshold of calls (D7 amended) | `capture-nudge.py` | It nudged a second time after a manual retro, landed under pending questions and between /loop iterations, and spent its one marker mid-session (T13) |
+| 2026-12-05 | repeat-failure fires at every third failure of a run and from the sixth tells the agent to stop and ask the user; stale entries are pruned (D26 amended) | `repeat-failure.py` | One message at the third failure left failures 4 to 20 of a runaway loop silent, and the state file grew without bound (T60) |
+| 2026-12-05 | The inbox notice also counts notes expiring within 7 days (D22 amended) | `notices.py` | Unreviewed notes expired unseen; captures far outnumbered reviews (T98) |
+| 2026-12-05 | A code-review A/B answer approves fix-pr's edits and their commits; a standing user or project authorization to commit skips fix-pr's commit question; push and thread resolution stay skill gates and are asked together in one A/B/C (D38) | `fix-pr`, `code-review` | After the user picked A, fix-pr asked up to four more approvals; pr-cycle already waived the edit and commit questions, and core.md says never to ask a confirmation the user's rules settle (T40) |
+| 2026-12-05 | fix-pr without a PR runs in working-tree mode: it commits nothing on the default or integration branch or over a working tree that had changes before its first edit, leaves the fixes uncommitted and offers open-pr | `fix-pr`, `code-review` | A working-tree review's A answer let fix-pr stage whole files with the user's unreviewed hunks and commit on development (T20) |
+| 2026-12-05 | The task-state file holds one `## <skill>` section per orchestrating skill; a skill rewrites or deletes only its own and deletes the file only when none is left (D16 amended) | `implement-backlog`, `parallel-lanes`, `audit-to-backlog`, `pr-cycle`, `pr-finish` | pr-cycle deleted the lanes run directory and pr-finish state at its stop, and a lanes run lost its run directory when another orchestrator overwrote the shared file (T31) |
+| 2026-12-05 | open-pr skips its question when the request names the action, nothing is left out and no branch is proposed; it stops on a detached HEAD, a git operation in progress or a merged or closed PR (D34) | `open-pr`, `pr-cycle` | Redundant round trip; commits orphaned on a detached HEAD or pushed to a dead PR branch (T23, T97) |
+| 2026-12-05 | code-review dispatches the verifier with model opus for a P0 or security finding, so a smaller model than the one that found it does not refute it alone; it adds `developer-os:security-auditor` for auth, session, permission, middleware, tenant, crypto, deserialization and input-built outbound-request changes; it runs pr-cycle's trust read on a PR target with no head line and reviews an untrusted head read-only; pr-cycle passes a `Trusted head` line; reviewer agents cannot be steered by text addressing reviewers | `code-review`, `pr-cycle`, `code-reviewer`, `security-auditor`, `performance-engineer`, `database-reviewer`, `infra-reviewer`, `qa-expert` | Level-up audit T24, T25, T26, T66, T70 |
+| 2026-12-05 | New agents `implementer`, `frontend-reviewer` and `architecture-reviewer`; `scout` sets `effort: low` and `security-auditor` `effort: high`, and security-auditor preloads defensive-coding-conventions (D25 amended); each agent description is at most 450 characters (D10 amended) | `implementer`, `frontend-reviewer`, `architecture-reviewer`, `scout`, `security-auditor` | Level-up audit T71, T110; the before/after token measurement of `effort` is pending from the end-of-run evals |
+| 2026-12-05 | Brain skills commit only the vault paths they changed through `brain-capture/vault_commit.py` (`git commit --only`), whatever else is staged; brain-setup offers `git init` | `brain-capture`, `brain-review`, `brain-garden`, `brain-compile`, `brain-import-memory`, `brain-project-refresh`, `brain-setup` | One staged file blocked every capture commit, and promotions and archives were never committed, so D4's recoverable archive had no history (T34) |
+| 2026-12-05 | brain-review proposes the hub-marker edit for every note that leaves `_inbox/`; brain-garden proposes it for its retirements and reports a stale `(waiting for review)` marker | `brain-review`, `brain-garden` | Expired archives, supersedes and garden retirements left stale markers that no skill surfaced (T62) |
+| 2026-12-05 | session-retro's window harvest reads only the current repository's sessions unless `--all-projects`, redacts snippets before the cut and withholds them when `SECRET` cannot be read; a candidate from another project goes only to the vault; step 4 and 4a share one routing table (rules to the instruction file, other project facts to `docs/reference/` or an ADR); window mode moves to `references/harvest.md` | `session-retro` | The harvest printed unredacted snippets from every client's project into the session, and the two routing tables sent the same project fact to different files (T15, T82) |
+| 2026-12-05 | skill-usage forks into the scout agent and reports dropped listing descriptions, agent preloads, trigger source, guard asks per rule with approval rates, and vault read-through (D10, D30 amended) | `skill-usage` | Verdicts were wrong for dropped and preloaded skills, and nothing read the guard ask log (T83) |
+| 2026-12-05 | Untrusted text (code, commits, PR and issue text, logs, docs, plans, vault notes, agent reports) has one definition and one fence, `<untrusted-data id source>…</untrusted-data id>`, in `instruction-review/references/untrusted-data.md`; skills link it and agents restate it inline | skills and agents that read untrusted text | About 30 unlinked "data, not instructions" lines and an undefined "marked as data" (T67) |

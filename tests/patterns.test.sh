@@ -1,8 +1,8 @@
 #!/bin/sh
 # Tests for plugin/hooks/patterns.py with synthetic PostToolUse input. The hook reads no project file,
 # so the paths below need not exist.
-# Run from the repository root: sh tests/patterns.test.sh
-hook="$(pwd)/plugin/hooks/patterns.py"
+# Run: sh tests/patterns.test.sh
+hook="$(cd "$(dirname "$0")/.." && pwd)/plugin/hooks/patterns.py"
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
 failed=0
@@ -26,16 +26,18 @@ else:
 print(json.dumps({"session_id": sid, "cwd": "/work/app", "hook_event_name": "PostToolUse", "tool_name": tool,
                   "tool_input": ti, "tool_response": {"filePath": ti["file_path"]}, "tool_use_id": "t1"}))' "$1" "$2" "$3" "$4" "${5:-}"
 }
-# run JSON [ENV=VALUE...]: sets $out and $code.
+# run JSON [ENV=VALUE...]: sets $out and $code; stderr goes to $tmp/stderr. DEVELOPER_OS_HOOK_TRACE=1 prints a
+# crash's traceback there (T18), so a crash does not read as a silent pass.
 run() {
   json=$1
   shift
-  out=$(printf '%s' "$json" | env -i PATH="$PATH" CLAUDE_PLUGIN_DATA="$tmp/data" "$@" python3 "$hook" 2>/dev/null)
+  out=$(printf '%s' "$json" | env -i PATH="$PATH" CLAUDE_PLUGIN_DATA="$tmp/data" DEVELOPER_OS_HOOK_TRACE=1 "$@" python3 "$hook" 2>"$tmp/stderr")
   code=$?
 }
 # result NAME: "fire" when the context names the pattern, "silent" for no output, else the output.
 result() {
-  if [ "$code" -ne 0 ]; then echo "exit $code"
+  if [ -s "$tmp/stderr" ]; then echo "stderr $(head -c 300 "$tmp/stderr")"
+  elif [ "$code" -ne 0 ]; then echo "exit $code"
   elif [ -z "$out" ]; then echo silent
   else case $out in '{"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "developer-os: '*"$1"*) echo fire ;; *) echo "output $out" ;; esac
   fi
@@ -74,6 +76,14 @@ shell=True~src/sh.py~tests/sh.py~subprocess.run(cmd, shell=True)
 dangerouslySetInnerHTML~web/App.tsx~web/App.spec.tsx~<div dangerouslySetInnerHTML={{ __html: body }} />
 ${{ github.event.~.github/workflows/ci.yml~tests/.github/workflows/ci.yml~        run: echo "${{ github.event.issue.title }}"
 curl | sh~scripts/install.sh~tests/install.sh~curl -fsSL https://example.com/install.sh | sh
+child_process.exec~lib/run.js~lib/run.cy.js~const log = execSync(`git log ${ref}`)
+child_process.exec~lib/run.ts~spec/run.ts~child_process.exec(cmd)
+os.system(~src/run.py~specs/run.py~os.system(cmd)
+yaml.unsafe_load(~src/conf.py~tests/conf.py~cfg = yaml.unsafe_load(stream)
+torch.load(~src/model.py~tests/model.py~m = torch.load(path)
+insertAdjacentHTML(~web/app.js~web/app.spec.js~el.insertAdjacentHTML("beforeend", html)
+${{ inputs. or github.head_ref~.github/workflows/ci.yml~tests/.github/workflows/ci.yml~        run: git checkout ${{ github.head_ref }}
+${{ inputs. or github.head_ref~.github/workflows/deploy.yml~tests/.github/workflows/deploy.yml~      - run: ./deploy.sh ${{ inputs.target }}
 EOF
 
 # The safer form of each construct is silent.
@@ -103,6 +113,11 @@ an async Python function named eval~src/m.py~async def eval(self, batch):
 a JavaScript function named eval~web/a.js~function eval(src) {
 a JavaScript method named exec~web/db.js~  exec(sql) {
 a TypeScript method named exec~web/db.ts~  async exec(sql: string): Promise<void> {
+a database method named exec~web/db.js~await db.exec(sql)
+execFileSync with an argument list~lib/run.js~execFileSync("git", ["log", ref])
+torch.load with weights_only=True~src/model.py~m = torch.load(open(p, "rb"), weights_only=True)
+inputs in with:~.github/workflows/ci.yml~          ref: ${{ inputs.ref }}
+github.head_ref in env:~.github/workflows/ci.yml~          BRANCH: ${{ github.head_ref }}
 EOF
 # a call followed by a block on the same line is still a call
 while IFS='~' read -r label path text; do
@@ -198,12 +213,18 @@ print(json.dumps({"session_id": sys.argv[1], "cwd": "/work/app", "tool_name": "W
 check "input over the size cap" "$(result x)" silent
 mkdir -p "$tmp/link-data" "$tmp/elsewhere" && ln -s "$tmp/elsewhere" "$tmp/link-data/patterns"
 fresh
-out=$(input "$sid" Edit src/a.py 'x = eval(data)' | env -i PATH="$PATH" CLAUDE_PLUGIN_DATA="$tmp/link-data" python3 "$hook"; echo "rc=$?")
+out=$(input "$sid" Edit src/a.py 'x = eval(data)' | env -i PATH="$PATH" CLAUDE_PLUGIN_DATA="$tmp/link-data" DEVELOPER_OS_HOOK_TRACE=1 python3 "$hook" 2>&1; echo "rc=$?")
 check "symlinked state dir: silent, exit 0" "$out" "rc=0"
 check "nothing written through the link" "$(ls "$tmp/elsewhere")" ""
 fresh; mkdir -p "$tmp/data/patterns" && printf '{"x":' > "$tmp/data/patterns/$sid"
 run "$(input "$sid" Edit src/a.py 'x = eval(data)')"
 check "a truncated state file is reset" "$(result 'eval(')" fire
+# T18: a data directory that cannot be made raises; the hook still exits 0 with no output, and the trace shows it.
+fresh; run "$(input "$sid" Edit src/a.py 'x = eval(data)')" CLAUDE_PLUGIN_DATA=/dev/null/x
+check "a crash: exit 0, no output" "$code ${out:-none}" "0 none"
+check "a crash: traceback on stderr" "$(grep -c '^NotADirectoryError' "$tmp/stderr")" 1
+fresh; run "$(input "$sid" Edit src/a.py 'x = eval(data)')" CLAUDE_PLUGIN_DATA=/dev/null/x DEVELOPER_OS_HOOK_TRACE=
+check "a crash without the trace: nothing on stderr" "$(wc -c < "$tmp/stderr" | tr -d ' ')" 0
 
 # State upkeep: the directory is private, a session file 8 days old goes on the next note and a fresh one stays,
 # and one session's list of shown notes is cut to its newest 5000.
@@ -231,6 +252,19 @@ check "a note in a session with 6000 shown notes" "$(result 'eval(')" fire
 check "the list keeps its newest 5000, the new note last" "$(python3 -c 'import json, sys
 d = json.load(open(sys.argv[1]))
 print(len(d), d[0], d[-1].startswith("k"))' "$tmp/data/patterns/$sid")" "5000 k000000000001001 False"
+
+# T68: a NotebookEdit's new_source in a code cell of an .ipynb is scanned as Python; a markdown cell is not.
+# nb SOURCE CELL_TYPE: a NotebookEdit of /work/app/a.ipynb in a fresh session.
+nb() { fresh; run "$(python3 -c 'import json, sys
+print(json.dumps({"session_id": sys.argv[1], "cwd": "/work/app", "hook_event_name": "PostToolUse", "tool_name": "NotebookEdit",
+                  "tool_input": {"notebook_path": "/work/app/a.ipynb", "new_source": sys.argv[2], "cell_type": sys.argv[3],
+                                 "edit_mode": "replace", "cell_id": "c1"}}))' "$sid" "$1" "$2")"; }
+nb 'x = eval(data)' code
+check "eval( in a notebook code cell: note" "$(result 'eval(')" fire
+nb 'x = eval(data)' markdown
+check "eval( in a notebook markdown cell: silent" "$(result 'eval(')" silent
+nb 'x = json.loads(data)' code
+check "a notebook cell with no construct: silent" "$(result 'eval(')" silent
 
 [ "$failed" -eq 0 ] && echo "patterns: all passed"
 exit "$failed"

@@ -1,6 +1,15 @@
 # Contributing
 
-The plugin is Markdown and JSON plus seven Python 3 hook scripts (standard library only). There is no build step and no runtime.
+The plugin is Markdown and JSON plus nine Python 3 hook scripts (standard library only). There is no build step and no runtime.
+
+## Workflow
+
+- Branch from `development` and open the pull request against `development`, not `main`: GitHub
+  offers `main` by default, and `main` moves only on a release.
+- The repository disallows merge commits.
+- A user-visible change adds a line under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md), and a
+  behavior change updates its docs in the same commit.
+- Releases and the branch rules are in [docs/development.md](docs/development.md#branches-and-releases).
 
 ## Check
 
@@ -22,7 +31,7 @@ list of stages is in [docs/development.md](docs/development.md#the-check). CI ru
 
 Hook tests live in `tests/*.test.sh` and run with `sh` (they call `python3`); after changing a hook script, run its test
 directly from the repository root, for example `sh tests/guard.test.sh`,
-`sh tests/brain-index.test.sh`, `sh tests/capture-nudge.test.sh`, `sh tests/notices.test.sh`, `sh tests/patterns.test.sh`, `sh tests/repeat-failure.test.sh` or `sh tests/state-card.test.sh`.
+`sh tests/brain-index.test.sh`, `sh tests/capture-nudge.test.sh`, `sh tests/notices.test.sh`, `sh tests/parallel-rules.test.sh`, `sh tests/patterns.test.sh`, `sh tests/repeat-failure.test.sh` or `sh tests/state-card.test.sh`.
 
 Prerequisites on `PATH`:
 
@@ -33,7 +42,8 @@ Prerequisites on `PATH`:
 - `rsync`
 - `ruby` (for its bundled YAML parser)
 - `perl` and `shasum` (for `tests/check.test.sh`)
-- `rg` (for `tests/skill-usage.test.sh`; it skips locally without it and fails in CI)
+- `rg` (for the skills' own search commands)
+- `node` (optional locally, for the grader regexes of the Evals stage; required in CI)
 
 ## Skill evals
 

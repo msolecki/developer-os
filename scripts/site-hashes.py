@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
-"""Rewrite every dos-source hash under site/ to its source's current hash.
+"""Rewrite dos-source hashes under site/ to their sources' current hashes.
 
 Run from the repository root. The hash is the one docs/development.md "The site" describes:
 the first 12 hex digits of the source's SHA-256 with any "last-verified:" line removed.
-It refreshes hashes only; a site/docs/ page still fails the Site stage until its words match.
+
+site-hashes.py              refreshes the pages under site/docs/ only; the Site stage still fails each of them
+                            until its words match its source. A stale skill, agent or output-style page (a summary,
+                            not a copy) is listed as skipped: carry its source's change into it, then name it.
+site-hashes.py PAGE|SOURCE  refreshes every hash on a page named, and a named source's hash on the pages that name
+                            it (site/agents.html names every agent: naming one agent leaves the others stale).
 """
 import hashlib
 import pathlib
 import re
+import sys
 
 META = re.compile(r'(<meta name="dos-source" content="([^"@]+)@)([^"]*)(">)')
 
@@ -17,16 +23,39 @@ def digest(src):
     return hashlib.sha256(text).hexdigest()[:12]
 
 
-def refresh(match):
-    src = match.group(2)
-    if not pathlib.Path(src).is_file():
-        return match.group(0)
-    return match.group(1) + digest(src) + match.group(4)
+def refresher(only=None):
+    """A META substitution that refreshes every source's hash, or only those in ONLY."""
+    def refresh(match):
+        src = match.group(2)
+        if not pathlib.Path(src).is_file() or (only is not None and src not in only):
+            return match.group(0)
+        return match.group(1) + digest(src) + match.group(4)
+    return refresh
 
 
-for page in sorted(pathlib.Path("site").rglob("*.html")):
-    old = page.read_text(encoding="utf-8")
-    new = META.sub(refresh, old)
-    if new != old:
-        page.write_text(new, encoding="utf-8")
-        print(f"updated {page}")
+def main(names):
+    pages = sorted(pathlib.Path("site").rglob("*.html"))
+    sources = {p.as_posix(): {m.group(2) for m in META.finditer(p.read_text(encoding="utf-8"))} for p in pages}
+    unknown = [n for n in names if n not in sources and not any(n in s for s in sources.values())]
+    if unknown:
+        print("site-hashes: %s names no page under site/ and no dos-source" % ", ".join(unknown), file=sys.stderr)
+        return 1
+    for page in pages:
+        key = page.as_posix()
+        only = None if not names or key in names else sources[key] & set(names)
+        chosen = (only is None or bool(only)) if names else key.startswith("site/docs/")
+        old = page.read_text(encoding="utf-8")
+        new = META.sub(refresher(only), old)
+        if new == old:
+            continue
+        if chosen:
+            page.write_text(new, encoding="utf-8")
+            print(f"updated {page}")
+        elif not names:
+            print(f"skipped {page}: its source changed; carry the change into the page, then run "
+                  f"python3 scripts/site-hashes.py {page}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

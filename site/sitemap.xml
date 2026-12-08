@@ -4,7 +4,6 @@
   <url><loc>https://msolecki.github.io/developer-os/agents.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/output-styles.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/workflow.html</loc></url>
-  <url><loc>https://msolecki.github.io/developer-os/404.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/docs/</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/docs/changelog.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/docs/contributing.html</loc></url>
@@ -38,7 +37,6 @@
   <url><loc>https://msolecki.github.io/developer-os/skills/implement-backlog.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/instruction-review.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/monitoring-conventions.html</loc></url>
-  <url><loc>https://msolecki.github.io/developer-os/skills/nextjs-conventions.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/open-pr.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/plan-status.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/pr-cycle.html</loc></url>
@@ -51,6 +49,7 @@
   <url><loc>https://msolecki.github.io/developer-os/skills/spec.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/testing-conventions.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/typescript-conventions.html</loc></url>
+  <url><loc>https://msolecki.github.io/developer-os/skills/web-framework-conventions.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/docs/architecture/overview.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/docs/product/decisions.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/docs/product/functional-spec.html</loc></url>

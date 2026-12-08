@@ -84,7 +84,7 @@
           <a class="btn btn-ghost" href="#problem">What it fixes</a>
           <a class="btn btn-ghost" href="#video">Watch the 4-min video</a>
         </div>
-        <div class="install-line" aria-label="Install command">
+        <div class="install-line" role="group" aria-label="Install command">
           <code id="hero-install">/plugin marketplace add msolecki/developer-os</code>
         </div>
         <div class="hero-meta">
@@ -225,8 +225,8 @@
       <ul class="ship-facts">
         <li><span>Skills, all groups</span><span>35</span></li>
         <li><span>Brain skills</span><span>8</span></li>
-        <li><span>Agents, output styles</span><span>11, 4</span></li>
-        <li><span>Hooks</span><span>9</span></li>
+        <li><span>Agents, output styles</span><span>14, 4</span></li>
+        <li><span>Hooks</span><span>12</span></li>
       </ul>
       <details class="ships-all">
         <summary>Every skill and agent by name</summary>
@@ -237,7 +237,7 @@
         </div>
         <div>
           <h3>Engineering</h3>
-          <p class="wf-chips"><a href="skills/spec.html">spec</a><a href="skills/code-review.html">code-review</a><a href="skills/audit-to-backlog.html">audit-to-backlog</a><a href="skills/implement-backlog.html">implement-backlog</a><a href="skills/parallel-lanes.html">parallel-lanes</a><a href="skills/pr-cycle.html">pr-cycle</a><a href="skills/pr-finish.html">pr-finish</a><a href="skills/fix-pr.html">fix-pr</a><a href="skills/bug-triage.html">bug-triage</a><a href="skills/deploy-checklist.html">deploy-checklist</a></p>
+          <p class="wf-chips"><a href="skills/spec.html">spec</a><a href="skills/code-review.html">code-review</a><a href="skills/audit-to-backlog.html">audit-to-backlog</a><a href="skills/implement-backlog.html">implement-backlog</a><a href="skills/parallel-lanes.html">parallel-lanes</a><a href="skills/open-pr.html">open-pr</a><a href="skills/pr-cycle.html">pr-cycle</a><a href="skills/pr-finish.html">pr-finish</a><a href="skills/fix-pr.html">fix-pr</a><a href="skills/bug-triage.html">bug-triage</a><a href="skills/deploy-checklist.html">deploy-checklist</a></p>
         </div>
         <div>
           <h3>Project hygiene and sessions</h3>
@@ -245,12 +245,12 @@
         </div>
         <div>
           <h3>Agents for independent passes</h3>
-          <p class="wf-chips"><a href="agents.html#code-reviewer">code-reviewer</a><a href="agents.html#security-auditor">security-auditor</a><a href="agents.html#database-reviewer">database-reviewer</a><a href="agents.html#infra-reviewer">infra-reviewer</a><a href="agents.html#performance-engineer">performance-engineer</a><a href="agents.html#qa-expert">qa-expert</a><a href="agents.html#verifier">verifier</a><a href="agents.html#research-analyst">research-analyst</a><a href="agents.html#scout">scout</a><a href="agents.html#dependency-upgrader">dependency-upgrader</a><a href="agents.html#docs-writer">docs-writer</a></p>
-          <p class="small">Agents that did not write the code review it. Every report opens with DONE, REVIEW, BLOCKED or CONTINUING; the verifier answers CONFIRMED, REFUTED or UNDECIDED with file and line evidence.</p>
+          <p class="wf-chips"><a href="agents.html#code-reviewer">code-reviewer</a><a href="agents.html#security-auditor">security-auditor</a><a href="agents.html#database-reviewer">database-reviewer</a><a href="agents.html#infra-reviewer">infra-reviewer</a><a href="agents.html#architecture-reviewer">architecture-reviewer</a><a href="agents.html#frontend-reviewer">frontend-reviewer</a><a href="agents.html#performance-engineer">performance-engineer</a><a href="agents.html#qa-expert">qa-expert</a><a href="agents.html#verifier">verifier</a><a href="agents.html#implementer">implementer</a><a href="agents.html#research-analyst">research-analyst</a><a href="agents.html#scout">scout</a><a href="agents.html#dependency-upgrader">dependency-upgrader</a><a href="agents.html#docs-writer">docs-writer</a></p>
+          <p class="small">Agents that did not write the code review it; implementer writes the code a skill delegates, in its own worktree. Every report opens with DONE, REVIEW, BLOCKED or CONTINUING; the verifier answers CONFIRMED, REFUTED or UNDECIDED with file and line evidence.</p>
         </div>
       </div>
       </details>
-      <p>Plus conventions skills for TypeScript, Next.js, tests, error handling, monitoring, comments and defensive coding, which load only when the work matches, and four <a href="output-styles.html">output styles</a>. <a href="skills/index.html">Browse all skills</a> · <a href="agents.html">All agents</a></p>
+      <p>Plus conventions skills for TypeScript, web frameworks (Next.js), tests, error handling, monitoring, comments and defensive coding, which load only when the work matches, and four <a href="output-styles.html">output styles</a>. <a href="skills/index.html">Browse all skills</a> · <a href="agents.html">All agents</a></p>
     </div>
   </section>
 
@@ -294,7 +294,7 @@
               <tr><td><code>jq</code></td><td>brain-setup edits <code>settings.json</code> with it; without it, it shows the key to add by hand.</td></tr>
               <tr><td>GitHub CLI (<code>gh</code>)</td><td>For fix-pr, pr-cycle, pr-finish and the open-PR check in session-retro.</td></tr>
               <tr><td>macOS or Linux</td><td>The core rules load with <code>cat</code>.</td></tr>
-              <tr><td>Python 3.8+ (<code>python3</code>)</td><td>The hooks (state card, notices, project note index, guard, risky-construct note, repeat-failure reminder and wrap-up nudge) are Python scripts; without it they do not run, and the core rules still load.</td></tr>
+              <tr><td>Python 3.8+ (<code>python3</code>)</td><td>The hooks (parallel-agent rules, delegate rules for subagents, state card, notices, project note index, guard, risky-construct note, repeat-failure reminder and wrap-up nudge) are Python scripts; without it they do not run, and the core rules still load.</td></tr>
             </tbody>
           </table>
         </div>

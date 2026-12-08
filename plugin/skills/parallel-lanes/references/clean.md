@@ -1,0 +1,17 @@
+# Parallel lanes: Clean
+
+For a run the user is done with: integrated, or abandoned with lanes left in Needs you, failed or stopped. Print the plan, which changes nothing:
+
+```bash
+python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/parallel-lanes/lanes.py" clean "$R"
+```
+
+It prints one line per lane worktree under `.worktrees/<run>/`. A `keep` line names its reason: a running lane (stop it first), uncommitted changes, or a `.git` file that is not the one `git worktree add` wrote. A `remove` line says whether the lane's branch is deleted (it has no commit past the base commit) or kept (it has commits past the base, which stay on the branch), and whether the lane could still be resumed. The integration worktree is never removed here; remove it as [merge.md](merge.md) says.
+
+Show the plan, then ask once: **Remove these N worktrees? A: yes  C: no.** Name the lanes that could still be resumed, because removing their worktrees ends them. Run only after A:
+
+```bash
+python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/parallel-lanes/lanes.py" clean "$R" --apply
+```
+
+It works out the plan again and acts on that result. Before it removes a worktree, it copies the lane's report into the run directory as `REPORT-<lane>.md`. It removes with `git worktree remove`, never `--force`, so a worktree that changed since the plan stays. It deletes only the empty branches. The run directory stays. A line on stderr and exit 1 name what it could not remove; list those under Needs you.

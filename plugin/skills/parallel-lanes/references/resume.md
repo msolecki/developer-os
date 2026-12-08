@@ -1,0 +1,11 @@
+# Parallel lanes: Resume
+
+For a lane cut off by a usage limit, a crash, `--max-turns`, its budget or **Stop**: its process has finished and its report is missing or starts with `CONTINUING`, whatever its `EXIT` line says. A `DONE`, `REVIEW` or `BLOCKED` report is final and is not resumed.
+
+Show the lane's Status row, its ⚠ line and the command below, then ask: **Resume <lane>? A: yes  C: no.** The question says that the resumed run is started with the lane's `budget_usd` again, so it may spend up to that on top of what the Cost column shows. Run only after A:
+
+```bash
+python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/parallel-lanes/lanes.py" resume "$R" <lane>
+```
+
+It refuses when `LANES.md`, `lanes.json` or a prompt changed since launch, when `pids.txt` holds no session id for the lane (a line counts only with a lane name, a numeric PID and a UUID), when the lane is still running (a `claude` left in its process group after a killed wrapper counts: end it with **Stop**), when its report is final, when the lane has no worktree at `.worktrees/<run>/<lane>`, and when the worktree's `.git` file changed. Otherwise the lane continues its own session in its worktree with the permission mode, tools, deny list and budget of the unchanged `lanes.json`; Status reads the new PID, the last `pids.txt` line for the lane. A lane the script refuses to resume for a missing session id or a changed file goes to Needs you.

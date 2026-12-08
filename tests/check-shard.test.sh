@@ -3,6 +3,9 @@
 # Run from the repository root: sh tests/check-shard.test.sh
 # tests/check.test.sh leaves itself out of the copy it checks, so there this test has nothing to run.
 [ -e tests/check.test.sh ] || { echo "SKIP check-shard: no tests/check.test.sh"; exit 0; }
+# Each listing builds a copy of the repository (about 30 s in all), and tests/check.test.sh itself runs only in CI, so
+# this test runs only in CI too; run it by hand with CI=1 after changing the shard logic.
+[ -n "${CI:-}" ] || { echo "SKIP check-shard: runs only in CI, as tests/check.test.sh does"; exit 0; }
 failed=0
 
 # A leading zero (1/08) would reach shell arithmetic, which reads it as octal and dies with another message.

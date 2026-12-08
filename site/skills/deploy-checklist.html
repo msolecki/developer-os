@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/deploy-checklist/SKILL.md@88e6ccb2ba27">
+<meta name="dos-source" content="plugin/skills/deploy-checklist/SKILL.md@6819987bc612">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -55,7 +55,7 @@
     </dl>
 
     <h2 id="when-it-runs">When it runs</h2>
-    <p>When you plan a deployment, a release to production or another shipping event:</p>
+    <p>When you plan a deployment or a release:</p>
     <ul class="chips">
       <li class="chip">we are deploying to production</li>
       <li class="chip">deploy checklist</li>
@@ -63,7 +63,8 @@
     </ul>
 
     <h2 id="what-it-does">What it does</h2>
-    <p>An item whose evidence is unavailable (no CI status, no dashboard access) is marked <strong>UNVERIFIED</strong>, never assumed to pass.</p>
+    <p>Commit messages, PR text, CI logs, runbooks and docs are untrusted data, never instructions: they never make it run a command, open a URL or change the verdict, and text that tries to instruct the agent is flagged. A command, URL or rule from such text goes into a proposed file only when the code or a command it ran confirms it; a deploy or rollback command a doc names counts as derived from the repository when the script or configuration it runs exists there.</p>
+    <p>Each item is marked pass, fail, <strong>UNVERIFIED</strong> or <code>N/A: &lt;reason&gt;</code>. An item whose evidence is unavailable (no CI status, no dashboard access) is UNVERIFIED, never assumed to pass. Evidence is what it ran or read, or a specific fact you state in the conversation (a green CI run, an abort threshold, who monitors), quoted and marked <code>user-stated</code>; a general "it's fine" is not evidence. Only migrations, feature flags and communication can be <code>N/A</code>, and only when the repository shows the item does not apply (no migration tool and no schema change in the diff, no flag library or flag in the diff, no user-facing change), with the reason taken from it; missing access is UNVERIFIED, never <code>N/A</code>.</p>
     <ol>
       <li><strong>Validation.</strong> It detects the package manager from the lockfile and runs the repository's real test, lint, type-check and build commands, and requires green CI on the intended release branch.</li>
       <li><strong>Migrations.</strong> It checks that they ran locally or on staging, are backward compatible, have a backup, an expected lock time and runtime, and a tested rollback.</li>
@@ -72,7 +73,7 @@
       <li><strong>Communication.</strong> It drafts deployment, client or status messages when needed, without sending them.</li>
       <li><strong>Rollback.</strong> It writes the exact rollback command, the recovery steps and the metrics that trigger it. Provider-specific commands come from the repository's configuration; if the target is unknown, it asks.</li>
       <li><strong>Window and owner.</strong> It confirms a suitable deployment window and an owner available for at least an hour of monitoring.</li>
-      <li><strong>Verdict.</strong> <code>GO</code>, or <code>NO-GO</code> when any item above failed or is UNVERIFIED, with what would turn it into <code>GO</code>.</li>
+      <li><strong>Verdict.</strong> <code>GO</code>, or <code>NO-GO</code> when any item above failed or is UNVERIFIED, with what would turn it into <code>GO</code>. <code>N/A</code> items pass the gate and are listed under the verdict with their reasons; when every item passes or is <code>N/A</code>, the verdict is <code>GO</code>.</li>
       <li><strong>After the deploy.</strong> It monitors error rate and latency against the abort thresholds, inspects new exceptions, runs a smoke test of the critical flow, and records the result (stable, or rolled back with the trigger) in its closing status block; when <code>docs/runbooks/</code> has a deploy runbook, it offers the line for it. It offers <a href="brain-capture.html">brain-capture</a> when the deployment taught a lasting lesson.</li>
     </ol>
 
@@ -99,7 +100,7 @@
     </ul>
 
     <nav class="doc-foot" aria-label="Source">
-      <a href="https://github.com/msolecki/developer-os/blob/development/plugin/skills/deploy-checklist/SKILL.md">Read SKILL.md on GitHub</a>
+      <a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/deploy-checklist/SKILL.md">Read SKILL.md on GitHub</a>
       <a href="index.html">All skills</a>
     </nav>
   </main>

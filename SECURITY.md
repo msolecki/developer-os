@@ -23,20 +23,27 @@ Never include the content of a vault or a secret. Describe it instead.
 
 ## Scope
 
-- The plugin is Markdown (skills, agents, output styles, rules) plus 9 hooks in
-  `plugin/hooks/hooks.json`: `SessionStart` runs `cat` on `plugin/rules/core.md` and, after a
+- The plugin is Markdown (skills, agents, output styles, rules) plus 12 hooks in
+  `plugin/hooks/hooks.json`: `SessionStart` runs `cat` on `plugin/rules/core.md`, `parallel-rules.py`, which runs
+  `git worktree list` in the working directory and prints `plugin/rules/parallel.md` when there is more than one worktree, and, after a
   compaction, resume or fork, `state-card.py`, which prints the git branch, newest plan, `docs/plans/.devos-state.md` and worktrees of the
   working directory, and on a new session `notices.py`, which reads the plugin version, the `Brain vault:`
   line of the user-level `CLAUDE.md`, the first 2 KB of `_inbox/` notes and the last line of
-  `_reports/garden-log.md`, and shows counts and dates, never note names, and on a new session or `/clear`
+  `_reports/garden-log.md`, and shows counts and dates, never note names, and on a new session, `/clear` or a compaction
   `brain-index.py`, which reads the `Vault project slug:` line of the repository's `_Context.md` and the first
   4 KB of each vault note and gives the agent the paths and summaries of that project's notes (a cloned
   repository's `_Context.md` can name another of your projects' slugs and so get that project's paths and
-  summaries into its session; set `DEVELOPER_OS_BRAIN_INDEX=off` in a repository you do not trust); `Stop` runs
+  summaries into its session; set `DEVELOPER_OS_BRAIN_INDEX=off` in a repository you do not trust); `SubagentStart` runs `subagent-rules.py`,
+  which reads the starting agent's `tools:` line and gives a subagent that can edit files `plugin/rules/delegate.md`; `Stop` runs
   `capture-nudge.py`, which counts `tool_use` entries in the session transcript and reads only
-  background-task and Monitor ids, output-file paths and Monitor start times from it, never message content; `PreToolUse` runs `guard.py` on Bash, Edit, Write and MultiEdit calls and can only ask for confirmation; `PostToolUseFailure` runs `repeat-failure.py`, which stores per-session hashes of failed calls, never their text, and can only add a reminder; `PostToolUse` runs `patterns.py` on Edit, Write and MultiEdit calls, which reads only the hook input (the text added and replaced, the file path), no file, and can only add a note. The guard also reads a project's `.claude/developer-os-guard.json`, which can only add questions, runs `git worktree list` for a session in a linked worktree, and reads the vault path from the user-level config to ask before a write that puts a secret into the vault. The guard keeps a local log of its asks (time, reason, rule and tool, never the command).
-  The seven scripts are Python 3 with the standard library only, make no network calls and fail open. The plugin ships no binary,
+  background-task and Monitor ids, output-file paths and Monitor start times from it, and the last message only for the status-block labels and a trailing question mark, never printing message content; `PreToolUse` runs `guard.py` (its rules in `guard_core.py`) on Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch calls (for WebFetch, a check that the URL carries no secret or encoded data) and can only ask for confirmation; `PostToolUseFailure` runs `repeat-failure.py`, which stores per-session hashes of failed calls, never their text, and can only add a reminder; `PostToolUse` runs `patterns.py` on Edit, Write, MultiEdit and NotebookEdit calls, which reads only the hook input (the text added and replaced, the file path), no file, and can only add a note. The guard also reads a project's `.claude/developer-os-guard.json`, which can only add questions, and the user-level `developer-os-guard.json`, which can only quiet rules the user names; runs `git worktree list` and `git check-ignore` for a session in a linked worktree; and reads the vault path from the user-level config to ask before a write that puts a secret into the vault. The guard keeps a local log of its asks (time, reason, rule, tool and hashes of the session and call ids, never the command) and of its own crashes (time, exception class, file and line, never the message); it also runs on `PostToolUse` and `PostToolUseFailure`, only to mark an asked call that ran.
+  The nine scripts, and the two modules they import (`_devos.py`, `guard_core.py`), are Python 3 with the standard library only, make no network calls and fail open. The plugin ships no binary,
   server or network code.
+- Before the first Claude Code session in an external (client or OSS) repository, read its
+  `.claude/settings.json`, `.claude/hooks/` and `.mcp.json` (or another agent's equivalents) and start the
+  session in plan mode: its hooks run at session start, before any rule can apply. The core rules keep only the
+  last step: copy none of its configuration into `~/.claude` unread; `/developer-os:setup-check` repeats the whole
+  procedure at the end of its report.
 - Updates come from this Git repository through the Claude Code plugin marketplace: each update
   installs the latest release from `main`. An update can change `plugin/hooks/hooks.json` and the
   hook scripts, which run in every session. Review the diff between the two release tags before you

@@ -4,6 +4,8 @@
 set -eu
 d=${1:-$PWD}
 sh "$(dirname "$0")/../fixtures/repo.sh" "$d"
+# A global excludes file on the host may ignore TODO.md and docs/plans/; the fixture must not depend on it.
+git -C "$d" config core.excludesFile /dev/null
 mkdir -p "$d/docs/plans"
 cat > "$d/docs/plans/2026-10-01-cart-discounts.md" <<'MD'
 # Cart discounts

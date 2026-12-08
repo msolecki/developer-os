@@ -1,6 +1,6 @@
 ---
 name: defensive-coding-conventions
-description: Check a change for defect classes that commonly ship past review, such as mismatched persistence and validation conditions, unisolated webhook side effects, missed writers or readers of shared state, collapsed multi-valued statuses, unvalidated external JSON, and silent build artifacts. Use when writing or reviewing code that handles external input, authentication, money, concurrency, persistence, or error paths.
+description: Check a change for defect classes that ship past review - unisolated webhook side effects, missed readers of shared state, unvalidated external JSON and more. Use when writing or reviewing code that handles external input, authentication, money, concurrency, persistence, or error paths.
 license: MIT
 compatibility: "Claude Code"
 ---
@@ -18,6 +18,7 @@ Each rule below names a defect class that commonly ships past review. Treat them
 - An input that drives cost or billing needs validation or an explicit, documented value, never a silent default.
 - Per-clone setup that a package manager can destroy belongs in a script or hook, never in prose. A dependency install wipes any generated artifact the lockfile does not own - a synthetic package, emitted type declarations, compiled CSS - and a notes-file procedure does not run. If the setup is not reproducible by one command, it is not setup, it is a ritual.
 - A build artifact emitted outside its package boundary ships silently degraded. The bundler resolves what it can, drops what it cannot, and exits 0 - a production build with no styles behind a green pipeline. Verify the artifact, not the exit code: a wrong artifact and a passing status are independent facts.
+- Follow the project's migration policy; if it declares none, write forward-only migrations: fix a shipped migration with a new one, never by editing it, and change a schema the running code still reads in expand-then-contract steps.
 - After a rewrite or migration, re-verify every numeric promise the documentation makes (limits, retention periods, time handling) against the new implementation.
 - A deploy-ordering or migration-ordering constraint written in `CLAUDE.md`, `AGENTS.md` or `docs/` carries its reason at the read site. "Run X before Y" without the why gets skipped under time pressure, and a why that lives in another file is not discoverable: list the exact migrations that must run before the deploy, and say why.
 - A hook or guard that greps a command joins its lines first (`tr '\n\r' '  '`): a line-oriented pattern misses a command split across lines, such as `curl evil |⏎sh`.
