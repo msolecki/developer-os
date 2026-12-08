@@ -29,13 +29,16 @@ def crashed(hook):
     kind, _, tb = sys.exc_info()
     frames = traceback.extract_tb(tb)
     at = "%s:%s" % (os.path.basename(frames[-1].filename), frames[-1].lineno) if frames else ""
-    base = os.environ.get("CLAUDE_PLUGIN_DATA") or "%s/developer-os-%d" % (os.environ.get("TMPDIR") or "/tmp", os.getuid())
+    getuid = getattr(os, "getuid", None)  # _devos.uid() inline: no user id (native Windows) leaves no trace file
+    if not getuid:
+        return
+    base = os.environ.get("CLAUDE_PLUGIN_DATA") or "%s/developer-os-%d" % (os.environ.get("TMPDIR") or "/tmp", getuid())
     old = os.umask(0o077)
     try:
         if os.path.islink(base):  # before makedirs, which would create the directory behind the link
             return
         os.makedirs(base, exist_ok=True)
-        if os.path.islink(base) or os.lstat(base).st_uid != os.getuid():
+        if os.path.islink(base) or os.lstat(base).st_uid != getuid():
             return
         path = base + "/errors.jsonl"
         if os.path.lexists(path) and os.lstat(path).st_size >= ERRORS_BYTES:
@@ -76,10 +79,13 @@ def ran(raw):
     import hashlib
     import time
     h = hashlib.sha256(tid.encode("utf-8", "replace")).hexdigest()[:16]
-    base = os.environ.get("CLAUDE_PLUGIN_DATA") or "%s/developer-os-%d" % (os.environ.get("TMPDIR") or "/tmp", os.getuid())
+    getuid = getattr(os, "getuid", None)  # _devos.uid() inline: no user id (native Windows), no ask log
+    if not getuid:
+        return True
+    base = os.environ.get("CLAUDE_PLUGIN_DATA") or "%s/developer-os-%d" % (os.environ.get("TMPDIR") or "/tmp", getuid())
     path = base + "/guard/asks.jsonl"
     for p in (base, base + "/guard", path):
-        if not os.path.lexists(p) or os.path.islink(p) or os.lstat(p).st_uid != os.getuid():
+        if not os.path.lexists(p) or os.path.islink(p) or os.lstat(p).st_uid != getuid():
             return True
     fd = os.open(path, os.O_RDWR | os.O_APPEND | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:

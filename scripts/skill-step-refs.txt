@@ -5,7 +5,7 @@ brain-capture 4 Redact secrets
 brain-capture 5 Check before writing
 brain-capture 6 Write the note
 pr-cycle 1 Trust check
-pr-cycle 5 Open with the merge
-pr-cycle 6 Fix the approved findings
-pr-cycle 9 Always ask before pushing
-pr-cycle 12 Give the merge verdict
+pr-cycle 5 Show the findings
+pr-cycle 6 Fix the findings
+pr-cycle 9 Push
+pr-cycle 12 Verdict

@@ -18,19 +18,19 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os agents and output styles">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/agents/code-reviewer.md@0d2bbd8faefa">
-<meta name="dos-source" content="plugin/agents/performance-engineer.md@b17aae08c835">
+<meta name="dos-source" content="plugin/agents/code-reviewer.md@13c35e569c39">
+<meta name="dos-source" content="plugin/agents/performance-engineer.md@cf344b65feb0">
 <meta name="dos-source" content="plugin/agents/qa-expert.md@36855c3d1b0f">
 <meta name="dos-source" content="plugin/agents/research-analyst.md@203762afd81a">
 <meta name="dos-source" content="plugin/agents/scout.md@6667ee67c7ea">
-<meta name="dos-source" content="plugin/agents/verifier.md@d70545b563af">
-<meta name="dos-source" content="plugin/agents/security-auditor.md@affb64968b2b">
-<meta name="dos-source" content="plugin/agents/database-reviewer.md@fee8f7ef5298">
+<meta name="dos-source" content="plugin/agents/verifier.md@6322eac052b9">
+<meta name="dos-source" content="plugin/agents/security-auditor.md@7b9cbdfeda04">
+<meta name="dos-source" content="plugin/agents/database-reviewer.md@fc78942eb32e">
 <meta name="dos-source" content="plugin/agents/dependency-upgrader.md@768e27029cc1">
-<meta name="dos-source" content="plugin/agents/infra-reviewer.md@6b2b60c6676c">
+<meta name="dos-source" content="plugin/agents/infra-reviewer.md@e35ea2de8602">
 <meta name="dos-source" content="plugin/agents/docs-writer.md@a7c6a1948cad">
-<meta name="dos-source" content="plugin/agents/architecture-reviewer.md@dd472a6a6ab8">
-<meta name="dos-source" content="plugin/agents/frontend-reviewer.md@71c92a60be16">
+<meta name="dos-source" content="plugin/agents/architecture-reviewer.md@98cb9d9fe3b1">
+<meta name="dos-source" content="plugin/agents/frontend-reviewer.md@5a7c2f66e412">
 <meta name="dos-source" content="plugin/agents/implementer.md@789b7bdc8c41">
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css">
@@ -72,7 +72,7 @@
     <p>When the prompt asks for backlog items (an audit), each reviewer (code-reviewer, architecture-reviewer, database-reviewer, frontend-reviewer, infra-reviewer, performance-engineer, qa-expert and security-auditor) also gives every finding a unique category ID (<code>SEC-03</code>), <code>Where</code> (<code>file:line</code>), <code>Problem</code>, <code>Evidence</code> (the current code), <code>Fix</code>, <code>Size</code> (S, M or L), <code>Done when</code>, and a <code>Check</code> command that exits non-zero while <code>Done when</code> does not hold (<code>Manual:</code> steps only when no command can).</p>
 
     <h2 id="architecture-reviewer">architecture-reviewer</h2>
-    <p>Reviews a named scope for architecture and type-safety defects: layering and dependency-direction breaks, import cycles, duplicated domain logic, leaked boundaries, dead code with zero references, <code>any</code> and unchecked casts, external input used without a validated type, and types that drift from the schema, rated P0–P3. Use it for the arch and types passes of an audit.</p>
+    <p>Dispatched by code-review or audit-to-backlog for the arch and types passes. Reviews a named scope for architecture and type-safety defects: layering and dependency-direction breaks, import cycles, duplicated domain logic, leaked boundaries, dead code with zero references, <code>any</code> and unchecked casts, external input used without a validated type, and types that drift from the schema, rated P0–P3. Use it directly for the same review.</p>
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
       <div class="fact"><dt>Turn cap</dt><dd>100</dd></div>
@@ -99,7 +99,7 @@
     <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/agents/architecture-reviewer.md">Read architecture-reviewer.md on GitHub</a></p>
 
     <h2 id="code-reviewer">code-reviewer</h2>
-    <p>Reviews named files as an independent reader who did not write them, rating correctness, security, data-safety and maintainability findings P0–P3 with a merge verdict. Use it when code written in this session needs a reviewer other than its author, or for the correctness pass of an audit.</p>
+    <p>Dispatched by code-review or audit-to-backlog for the correctness pass. Reviews named files as an independent reader who did not write them, rating correctness, security, data-safety and maintainability findings P0–P3 with a merge verdict. Use it directly when code written in this session needs a reviewer other than its author.</p>
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
       <div class="fact"><dt>Turn cap</dt><dd>100</dd></div>
@@ -132,7 +132,7 @@
     <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/agents/code-reviewer.md">Read code-reviewer.md on GitHub</a></p>
 
     <h2 id="database-reviewer">database-reviewer</h2>
-    <p>Reviews schema migrations, queries and data-access code for data-safety defects: unsafe or irreversible migrations, table locks, missing indexes and constraints, N+1 queries, transaction gaps and data loss. Use it when a change touches a migration, a schema or a query, or for the data pass of an audit.</p>
+    <p>Dispatched by code-review or audit-to-backlog for the data pass. Reviews schema migrations, queries and data-access code for data-safety defects: unsafe or irreversible migrations, table locks, missing indexes and constraints, N+1 queries, transaction gaps and data loss. Use it directly when a change touches a migration, a schema or a query.</p>
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
       <div class="fact"><dt>Turn cap</dt><dd>100</dd></div>
@@ -210,7 +210,7 @@
     <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/agents/docs-writer.md">Read docs-writer.md on GitHub</a></p>
 
     <h2 id="frontend-reviewer">frontend-reviewer</h2>
-    <p>Reviews UI code for user-facing defects: missing loading, empty and error states, accessibility (labels, focus, keyboard, contrast), hydration and layout breaks, rated P0–P3. Use it for the ui and a11y passes of an audit.</p>
+    <p>Dispatched by code-review or audit-to-backlog for the ui and a11y passes. Reviews UI code for user-facing defects: missing loading, empty and error states, accessibility (labels, focus, keyboard, contrast), hydration and layout breaks, rated P0–P3. Use it directly for the same review.</p>
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
       <div class="fact"><dt>Turn cap</dt><dd>100</dd></div>
@@ -267,7 +267,7 @@
     <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/agents/implementer.md">Read implementer.md on GitHub</a></p>
 
     <h2 id="infra-reviewer">infra-reviewer</h2>
-    <p>Reviews infrastructure-as-code and CI configuration (Terraform, CDK, CloudFormation, serverless and Kubernetes manifests, CI workflows) for over-broad access, public exposure, secrets in config, destructive replacements of stateful resources, an unpinned supply chain and missing alerts. Use it when a change touches infrastructure or CI, or for the infra pass of an audit.</p>
+    <p>Dispatched by code-review or audit-to-backlog for the infra pass. Reviews infrastructure-as-code and CI configuration (Terraform, CDK, CloudFormation, serverless and Kubernetes manifests, CI workflows) for over-broad access, public exposure, secrets in config, destructive replacements of stateful resources, an unpinned supply chain and missing alerts. Use it directly when a change touches infrastructure or CI.</p>
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
       <div class="fact"><dt>Turn cap</dt><dd>100</dd></div>
@@ -294,7 +294,7 @@
     <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/agents/infra-reviewer.md">Read infra-reviewer.md on GitHub</a></p>
 
     <h2 id="performance-engineer">performance-engineer</h2>
-    <p>Finds evidence-backed performance defects (blocking I/O, serial awaits, unbounded work, bundle bloat, render thrash) in a named scope. Use it for the performance pass of an audit, when something is slow, or before a performance-sensitive release.</p>
+    <p>Dispatched by code-review or audit-to-backlog for the performance pass. Finds evidence-backed performance defects (blocking I/O, serial awaits, unbounded work, bundle bloat, render thrash) in a named scope. Use it directly when something is slow or before a performance-sensitive release.</p>
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
       <div class="fact"><dt>Turn cap</dt><dd>100</dd></div>
@@ -395,7 +395,7 @@
     <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/agents/scout.md">Read scout.md on GitHub</a></p>
 
     <h2 id="security-auditor">security-auditor</h2>
-    <p>Audits a codebase or diff for exploitable security defects: authentication and authorization, injection, secret exposure, unsafe deserialization, SSRF and insecure defaults. Use it for the security pass of code-review or audit-to-backlog, which verify its findings, or when the work needs one.</p>
+    <p>Audits a codebase or diff for exploitable security defects: authentication and authorization, injection, secret exposure, unsafe deserialization, SSRF and insecure defaults. Dispatched by code-review or audit-to-backlog for the security pass, and they verify its findings. Use it directly when the work needs a security pass.</p>
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>opus</dd></div>
       <div class="fact"><dt>Effort</dt><dd>high</dd></div>
@@ -428,6 +428,7 @@
     <p>Tries to disprove one review finding by reading the code, and answers CONFIRMED, REFUTED or UNDECIDED with <code>file:line</code> evidence, with read-only tools only. Use it as the fresh verifier for a P0, P1 or P2 correctness finding, and always for a pull request from an untrusted head.</p>
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
+      <div class="fact"><dt>Effort</dt><dd>high</dd></div>
       <div class="fact"><dt>Turn cap</dt><dd>40</dd></div>
       <div class="fact"><dt>Tools</dt><dd>Read, Grep, Glob</dd></div>
       <div class="fact"><dt>Edits files</dt><dd>No</dd></div>

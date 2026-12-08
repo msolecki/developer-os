@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@90561a981e4d">
+<meta name="dos-source" content="docs/reference/hooks.md@04bb38c00f05">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -57,7 +57,7 @@ non-blocking hook error and the session goes on as if they were absent. The core
 "developer-os: no working python3 3.8 or later on PATH, so the guard and every other developer-os hook are off. Tell
 the user and suggest the setup-check skill.", also when <code>python3</code> is older than 3.8 or fails to run. On a platform
 without <code>os.getuid</code> (native Windows) the hook state (the compaction counter, the notices markers, the capture-nudge
-marker) is off and the hooks still run. Why Python and not <code>sh</code>:
+marker, the guard's ask log and error trace, the patterns notes) is off and the hooks still run. Why Python and not <code>sh</code>:
 <a href="../product/decisions.html#d2-no-runtime-small-hook-scripts-without-dependencies">decisions D2</a>.
 Tests: <code>tests/session-start.test.sh</code>, <code>tests/state-card.test.sh</code>, <code>tests/state-card-compactions.test.sh</code>, <code>tests/parallel-rules.test.sh</code>, <code>tests/notices.test.sh</code>, <code>tests/brain-index.test.sh</code>, <code>tests/subagent-rules.test.sh</code>, <code>tests/guard.test.sh</code>, <code>tests/patterns.test.sh</code>, <code>tests/repeat-failure.test.sh</code>, <code>tests/capture-nudge.test.sh</code>, <code>tests/hook-helpers.test.sh</code>.</p>
     <p><strong>On/off options:</strong> besides its <code>DEVELOPER_OS_*</code> switch (<a href="#environment-variables">below</a>), each of six hooks has a
@@ -234,8 +234,10 @@ asks with its own reason, <code>exfil</code> (rule <code>webfetch-url</code>), w
 query is longer than 512 characters, it holds a base64 run of 64 or more characters (with upper case, lower case
 and a digit) or a hex run of 80 or more, or the pieces of its query that look like encoded data (runs of 16 or more
 base64 characters with upper case, lower case and a digit) add up to 96 characters, split over parameters or not, since
-the fetch sends the URL to its host. A run of short dash-joined words (four or more words of at most 15 characters, as
-in an article title) is a slug, not data, and counts for neither rule. This is a heuristic: it catches a pasted secret
+the fetch sends the URL to its host. A piece counts between its slashes: each segment of 16 or more characters that
+looks like encoded data adds to the 96, so the short words of a path (a <code>?next=/Account/Settings/…</code> redirect) add
+nothing, while standard base64, which holds <code>/</code>, still adds up. A run of short dash-joined words (four or more words of at most 15 characters, as
+in an article title) of at most 120 characters is a slug, not data, and counts for neither rule; a longer one counts. This is a heuristic: it catches a pasted secret
 or a bulk payload, not a patient leak in small pieces.</p>
     <p><strong>Input:</strong> the hook JSON on stdin; <code>tool_input.command</code> for Bash, Monitor and PowerShell, <code>tool_name</code> and <code>tool_input.file_path</code> for Edit, Write and MultiEdit (<code>notebook_path</code> and <code>new_source</code> for NotebookEdit, <code>url</code> for WebFetch), <code>old_string</code>/<code>new_string</code> for Edit, <code>edits</code> for MultiEdit and <code>content</code> for Write (for a test file, also the first MiB of the file on disk); <code>agent_type</code>, present when a subagent makes the call; <code>agent_id</code>, present inside a subagent or in-process teammate (the delegate check); <code>cwd</code>, the session's working directory when the hook runs (Claude Code's hooks reference lists it among the fields every event receives; it follows a <code>cd</code> and is the worktree root after the session enters a worktree), used for the worktree boundary and the project rules. Without <code>cwd</code> those two checks are skipped. Claude Code's tools reference no longer lists a MultiEdit tool (checked on 2026-11-23 against 2.1.330); the matchers and checks keep it, at no cost, for older versions that still send it.</p>
     <p><strong>Decision:</strong> prints one line and exits 0:</p>
@@ -301,8 +303,8 @@ destructive and read-only-agent categories match only a command in command posit
 mention in an argument, such as <code>grep -rn "rm -rf" plugin</code>, <code>git commit -m "… git reset --hard"</code> or
 <code>grep -rn "git add" docs</code>, passes; <code>sh -c "git reset --hard"</code>, <code>su -c "…"</code>, <code>eval "…"</code> and <code>bash -lc '…'</code> still ask,
 because the word after a shell's <code>-c</code> is in command position. Text piped or here-stringed into a shell in command
-position (<code>echo "rm -rf x" | sh</code>, <code>printf … | bash -s</code>, <code>bash &lt;&lt;&lt; "git reset --hard"</code>), including a shell in a group
-opened right after the pipe (<code>echo "rm -rf x" | (sh)</code>) and a shell reading a process substitution (<code>sh &lt;(echo "rm -rf x")</code>,
+position (<code>echo "rm -rf x" | sh</code>, <code>printf … | bash -s</code>, <code>bash &lt;&lt;&lt; "git reset --hard"</code>), including a shell anywhere in a
+group opened right after the pipe, up to its closing <code>)</code> (<code>echo "rm -rf x" | (sh)</code>, <code>echo "rm -rf x" | (cd /; sh)</code>), and a shell reading a process substitution (<code>sh &lt;(echo "rm -rf x")</code>,
 <code>sh &lt; &lt;(…)</code>), is scanned word by word for every category: each word that is not an option counts as a command. A command run on another host or in a
 container (<code>ssh host rm -rf x</code>, <code>docker exec c rm -rf /</code>, <code>kubectl exec p -- rm -rf /</code>) is out of scope:
 it cannot destroy local uncommitted work.</p>

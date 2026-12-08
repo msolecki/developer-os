@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "9.9.1",
+  "startedAt": "2030-02-02T10:00:00.000Z",
+  "durationSeconds": 40,
+  "costUsd": 0.5,
+  "partial": false,
+  "suite": {
+    "root": "/work/demo",
+    "ablation": "none",
+    "modelOverride": "agent-model-a",
+    "judgeModel": "judge-model-a",
+    "caseFilter": "",
+    "threshold": 0.8,
+    "concurrency": 1,
+    "plugins": [{ "name": "developer-os", "version": "9.4.0", "path": "/work/demo/plugin" }]
+  },
+  "cases": [
+    {
+      "name": "trig",
+      "arms": {
+        "with": [
+          { "score": 1, "passed": true, "error": null, "graders": [{ "name": "skill-fired", "passed": true, "scored": false }, { "name": "not-other", "passed": true, "scored": false }, { "name": "out", "passed": true, "scored": true }] },
+          { "score": 1, "passed": true, "error": null, "graders": [{ "name": "skill-fired", "passed": false, "scored": false }, { "name": "not-other", "passed": true, "scored": false }, { "name": "out", "passed": true, "scored": true }] },
+          { "score": 1, "passed": true, "error": null, "graders": [{ "name": "skill-fired", "passed": true, "scored": false }, { "name": "not-other", "passed": false, "scored": false }, { "name": "out", "passed": true, "scored": true }] }
+        ]
+      },
+      "aggregates": { "score": 1, "passRate": 1 }
+    },
+    {
+      "name": "single",
+      "arms": {
+        "with": [
+          { "score": 0.85, "passed": false, "error": null, "graders": [{ "name": "g1", "passed": false, "scored": true }] }
+        ]
+      },
+      "aggregates": { "score": 0.85, "passRate": 0 }
+    },
+    {
+      "name": "three",
+      "arms": {
+        "with": [
+          { "score": 0.75, "passed": false, "error": null, "graders": [{ "name": "g1", "passed": true, "scored": true }, { "name": "g2", "passed": true, "scored": true }] },
+          { "score": 0.75, "passed": false, "error": null, "graders": [{ "name": "g1", "passed": false, "scored": true }, { "name": "g2", "passed": true, "scored": true }] },
+          { "score": 0.75, "passed": false, "error": null, "graders": [{ "name": "g1", "passed": true, "scored": true }, { "name": "g2", "passed": true, "scored": true }] }
+        ]
+      },
+      "aggregates": { "score": 0.75, "passRate": 0 }
+    },
+    {
+      "name": "loose",
+      "arms": {
+        "with": [
+          { "score": 0.8, "passed": true, "error": null, "graders": [{ "name": "g1", "passed": true, "scored": true }, { "name": "g2", "passed": false, "scored": true }] },
+          { "score": 0.8, "passed": true, "error": null, "graders": [{ "name": "g1", "passed": true, "scored": true }, { "name": "g2", "passed": false, "scored": true }] },
+          { "score": 0.8, "passed": true, "error": null, "graders": [{ "name": "g1", "passed": true, "scored": true }, { "name": "g2", "passed": true, "scored": true }] }
+        ]
+      },
+      "aggregates": { "score": 0.8, "passRate": 1 }
+    }
+  ],
+  "aggregates": { "casesTotal": 4 }
+}

@@ -30,6 +30,8 @@ Skip a question the request already answers ("fix everything" = 1B, "and merge" 
 
 ## 3. Run `developer-os:pr-cycle` with those answers
 
+Read `${CLAUDE_PLUGIN_ROOT}/rules/parallel.md` (`../../rules/parallel.md` from this skill's base directory when that reads as a literal `${...}`) before the first worktree: it prints only in sessions that started with several worktrees.
+
 For a PR recorded to run in a worktree, create it now from the base, never from the head: `git fetch origin <base>`, then `git worktree add --detach .worktrees/pr-<n> origin/<base>`, and run `developer-os:pr-cycle` inside it. pr-cycle checks the head out there itself, and only for a trusted head or after 3B; with 3A it reviews `pr/<n>` without a checkout, so no head file reaches either working tree, and the worktree, which holds only the base, is removed with `git worktree remove` once the verdict is in.
 
 Run `developer-os:pr-cycle` for the PR. Answer 1 is its step-5 question; answer 2 A or B is yes to its step-9 push question, C is no; answer 3 is its step-1 untrusted-head question, so 3A keeps the head out of the working tree and gives a review-only verdict. Every other stop in pr-cycle still stops: an unclear conflict, a red fast check after the base merge, a new P0 or P1 after the fix review, a blocked reviewer, the PR body approval. Ask those as they come, one batch at a time.

@@ -6,7 +6,9 @@ Fails, with file:line, on
   module in ALLOWED_SUBMODULES and is not a .py file next to the importing one;
 - a dynamic import: __import__ or importlib, however it is reached;
 - a direct subprocess or os call whose literal command (positional or args=) is a network tool, or git with a network
-  verb, in any segment of a command string (`;`, `&&`, `||`, `|`) and behind env, sudo, nohup and NAME=value words;
+  verb, in any segment of a command string (`;`, `&&`, `||`, `|`, a newline, a backtick), behind env, sudo, nohup,
+  nice, timeout, xargs and NAME=value words (with their options' values), and inside `sh -c` or `bash -lc`;
+  `command -v` and `command -V` only look a name up;
 - syntax newer than Python 3.8 (the floor README.md promises), and the 3.9+ calls in NEWER_CALLS, which are
   valid 3.8 syntax and fail only when run there;
 - a file that does not parse.
@@ -43,26 +45,37 @@ NEWER_CALLS = {"removeprefix": "3.9", "removesuffix": "3.9", "is_relative_to": "
                "pairwise": "3.10", "bit_count": "3.10"}
 PEP585 = {"list", "dict", "tuple", "set", "frozenset", "type"}
 # Commands that run the command after their own options and NAME=value words.
-WRAPPERS = {"env", "sudo", "nohup", "command", "time", "nice", "exec"}
+WRAPPERS = {"env", "sudo", "nohup", "command", "time", "nice", "exec", "timeout", "xargs"}
+# A wrapper's options that take the next word as their value.
+WRAPPER_VALUE_OPTS = {"sudo": {"-u", "-g", "-C", "-h", "-p", "-r", "-t", "-U"}, "nice": {"-n"}, "env": {"-u", "-C"},
+                      "timeout": {"-s", "-k", "--signal", "--kill-after"},
+                      "xargs": {"-I", "-L", "-n", "-P", "-s", "-d", "-E", "-a"}}
 ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 SHELLS = ("sh", "bash", "/bin/sh", "/bin/bash")
+# A shell option cluster that holds -c (`-c`, `-lc`, `-ec`): the next word is a command string.
+SHELL_C = re.compile(r"-[A-Za-z]*c[A-Za-z]*$")
+SEPARATORS = set(";&|()\n`")
 
 
 def split_command(text):
-    """A shell command string as words, with each run of `;&|()` a word of its own; None when it does not parse."""
+    """A shell command string as words, with each run of `;&|()`, newlines and backticks a word of its own; None
+    when it does not parse."""
     try:
-        lex = shlex.shlex(text, posix=True, punctuation_chars=True)
+        lex = shlex.shlex(text, posix=True, punctuation_chars="();<>|&\n`")
+        lex.whitespace = " \t\r"
         lex.whitespace_split = True
+        # shlex's comment handling swallows the newline that ends it, hiding the next command; a `#` word stays.
+        lex.commenters = ""
         return list(lex)
     except ValueError:
         return None
 
 
 def segments(argv):
-    """argv cut at its separator words (`;`, `&&`, `||`, `|`, parentheses)."""
+    """argv cut at its separator words (`;`, `&&`, `||`, `|`, parentheses, newlines, backticks)."""
     seg = []
     for w in argv:
-        if w is not None and w and set(w) <= set(";&|()"):
+        if w is not None and w and set(w) <= SEPARATORS:
             yield seg
             seg = []
         else:
@@ -77,8 +90,15 @@ def unwrap(argv):
         if ASSIGNMENT.match(argv[0]):
             argv.pop(0)
         elif argv[0].rsplit("/", 1)[-1] in WRAPPERS:
-            argv.pop(0)
+            wrapper = argv.pop(0).rsplit("/", 1)[-1]
+            # `command -v curl` and `command -V curl` only look the name up.
+            if wrapper == "command" and argv and argv[0] in ("-v", "-V"):
+                return []
             while argv and argv[0] is not None and argv[0].startswith("-"):
+                if argv.pop(0) in WRAPPER_VALUE_OPTS.get(wrapper, ()) and argv:
+                    argv.pop(0)
+            # timeout's first word after its options is the duration.
+            if wrapper == "timeout" and argv:
                 argv.pop(0)
         else:
             break
@@ -98,10 +118,11 @@ def words(node):
 
 
 def network(argv):
-    """The reason a segment of argv opens a network connection, or None; `sh -c` and `bash -c` are followed."""
+    """The reason a segment of argv opens a network connection, or None; `sh -c`, `bash -lc` and the like are
+    followed."""
     for seg in segments(argv or []):
         seg = unwrap(seg)
-        if seg and seg[0] in SHELLS and len(seg) > 2 and seg[1] == "-c" and seg[2]:
+        if seg and seg[0] in SHELLS and len(seg) > 2 and seg[1] is not None and SHELL_C.match(seg[1]) and seg[2]:
             why = network(split_command(seg[2]))
         else:
             why = tool_network(seg)

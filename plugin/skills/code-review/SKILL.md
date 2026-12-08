@@ -22,6 +22,7 @@ Edit no file in the repository and commit nothing, on every path: the only write
 ## Establish context
 
 - Before reading code, `git fetch` and record `git rev-parse HEAD`, the reviewed head and `origin/<base>`. When HEAD is not the reviewed head, or another session is known to work in the checkout, and there is no `Untrusted head` line: fetch the head into a named ref (`git fetch origin +pull/<n>/head:refs/remotes/pr/<n>` for a PR, `git fetch origin +<branch>:refs/remotes/origin/<branch>` for a branch; a commit needs no fetch), `git worktree add --detach <scratchpad>/review-<n> <that ref or sha>`, check that its `git rev-parse HEAD` is the reviewed head, read code there, never at the base alone, and `git worktree remove` it after the output. With an `Untrusted head` line, read only with `git show refs/remotes/pr/<n>:<path>` and the diff file. A working-tree review stays in the checkout and records `git status`. Cite findings with the commit read.
+- Read `${CLAUDE_PLUGIN_ROOT}/rules/parallel.md` (`../../rules/parallel.md` from this skill's base directory when that reads as a literal `${...}`) before the first worktree: it prints only in sessions that started with several worktrees.
 - Read the request/PR description, diff, tests, and affected architecture.
 - Flag changes to auth, middleware, migrations, tenant boundaries, or destructive data paths.
 - For every contract the change touches (an API handler and its client, a schema and its type, a route and its links, a state map and its transitions), read both sides; a mismatch is P1.

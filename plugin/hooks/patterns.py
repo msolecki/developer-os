@@ -87,7 +87,8 @@ WORKFLOW = re.compile(r"(^|/)\.github/workflows/[^/]+$")
 
 def owned_dir(path):
     st = os.lstat(path)
-    return not os.path.islink(path) and st.st_uid == os.getuid()
+    getuid = getattr(os, "getuid", None)  # _devos.uid() inline: no user id (native Windows) owns no directory
+    return bool(getuid) and not os.path.islink(path) and st.st_uid == getuid()
 
 
 def texts(tool, args):
@@ -152,8 +153,12 @@ def main():
     if not hits:
         return 0
 
-    # Same per-user base as the other hooks, so a shared root-owned /tmp cannot host the state.
-    base = os.environ.get("CLAUDE_PLUGIN_DATA") or "%s/developer-os-%d" % (os.environ.get("TMPDIR") or "/tmp", os.getuid())
+    # Same per-user base as the other hooks, so a shared root-owned /tmp cannot host the state; without a user id
+    # (native Windows) the state is off and nothing is shown.
+    getuid = getattr(os, "getuid", None)
+    if not getuid:
+        return 0
+    base = os.environ.get("CLAUDE_PLUGIN_DATA") or "%s/developer-os-%d" % (os.environ.get("TMPDIR") or "/tmp", getuid())
     state_dir = base + "/patterns"
     old = os.umask(0o077)
     try:

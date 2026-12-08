@@ -58,5 +58,7 @@ run it by hand before a release or after changing a tested skill, never in CI.
 - Every skill ends with `## Stop point` (where it stops, what it returns) and `## Never` (forbidden
   side effects), except the read-only ones in the `read_only` list in `scripts/check.sh` and the
   `*-conventions` skills; `scripts/check.sh` fails otherwise.
+- An action skill lays its steps out as `## N. Title` headings (`## 4. Redact secrets` in brain-capture), with
+  a short title; `scripts/skill-step-refs.txt` pins the steps other files name by number.
 - This repository keeps its plans local: `docs/plans/` is gitignored.
 - Test a changed skill by running it: `claude --plugin-dir plugin`, then invoke it on a scratch vault.

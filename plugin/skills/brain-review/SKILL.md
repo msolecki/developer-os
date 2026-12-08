@@ -21,7 +21,7 @@ ls "$V/_inbox"
 ls -d "$V"/*/ # topic folders: every top-level folder not starting with "_", except templates/
 ```
 
-An inbox note is expired when today is after its `expires:` date, or more than 30 days after `created` when it has no such key; brain-search no longer answers from it. brain-search's script prints the expired ones (`../brain-search/expired.py` relative to this skill's base directory when `${CLAUDE_PLUGIN_ROOT}` reads as a literal `${...}`):
+An inbox note is expired when today is after its `expires:` date, or more than 30 days after `created` when it has no such key or the key is not a real date (`never`, `2026-13-45`); brain-search no longer answers from it. brain-search's script prints the expired ones (`../brain-search/expired.py` relative to this skill's base directory when `${CLAUDE_PLUGIN_ROOT}` reads as a literal `${...}`):
 
 ```bash
 python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/brain-search/expired.py" '/path/to/vault' _inbox
@@ -81,6 +81,16 @@ A number or range covers only the page shown last, the `Expired` group shown wit
 
 ## 4. Promote only approved notes
 
+Scan the text of every promotion before anything moves, and the merged text of every merge before it is written, with brain-capture's script (`../brain-capture/secret_scan.py` relative to this skill's base directory when `${CLAUDE_PLUGIN_ROOT}` reads as a literal `${...}`), one note per Bash call; the text is the note as it will exist after the edit:
+
+```bash
+python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/brain-capture/secret_scan.py" <<'END_OF_NOTE_7f3a'
+<the full note text>
+END_OF_NOTE_7f3a
+```
+
+Exit 0 with `no match` means no hit; the scan backs up the redaction check of step 3 and does not replace it. Exit 1 means a secret is in the text: change nothing for that note, name each line it printed (`line <n>: <first characters>...`) and ask the user how to redact it. Any other result means the scan did not run: change nothing and tell the user.
+
 For each note the user explicitly approved, in this order:
 
 1. Check the note name matches `^[a-z0-9-]+$`. If not, ask the user for a name; do not move it.
@@ -92,7 +102,7 @@ For each note the user explicitly approved, in this order:
 
 Only for notes the user explicitly named. Never delete a note.
 
-- **Merge**: fold the new content and its links into the surviving note first (show the merged text, set its `updated`), then archive the inbox note.
+- **Merge**: fold the new content and its links into the surviving note first (show the merged text, scan it as step 4 describes, set its `updated`), then archive the inbox note.
 - **Reject**: archive the note.
 - **Archive the expired ones**: this names the `Expired` group you showed in this run, and nothing else: archive each note listed in it. A note that expired without being shown in the group, or any note outside it, is not covered.
 - **Supersede N by M** ("supersede DEV/queue-sqs.md by queue-kafka"): N must be an `active` note that is not M and has no `superseded_by` yet, and M must be an `active` note (when M is an inbox note, promote it first as in step 4). If any of this fails, ask the user and change nothing. Then edit N in place: `status: superseded`, add `superseded_by: "[[M]]"`, `updated:` to today. N stays in its folder as history; brain-search answers from M.
