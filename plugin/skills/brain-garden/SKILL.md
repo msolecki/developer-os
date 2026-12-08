@@ -28,7 +28,7 @@ For shared rules, group the `summary` lines of active notes by the rule they sta
 For secrets, scan every note in scope with brain-capture's script (`../brain-capture/secret_scan.py` relative to this skill's base directory when `${CLAUDE_PLUGIN_ROOT}` reads as a literal `${...}`), one note per call, with the note on stdin:
 
 ```bash
-for f in '/path/to/vault/DEV/note.md' '/path/to/vault/TOOLS/other.md'; do python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/brain-capture/secret_scan.py" < "$f" | grep -v '^no match$' | sed "s|^|$f: |"; done
+for f in '/path/to/vault/DEV/note.md' '/path/to/vault/TOOLS/other.md'; do python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/brain-capture/secret_scan.py" < "$f" | grep -v '^no match$' | while IFS= read -r l; do printf '%s: %s\n' "$f" "$l"; done; done
 ```
 
 List the files the loop prints, one `line <n>: <first characters>...` per hit, in the `Secrets` section of the report as proposed `[REDACTED]` fixes. Exit 2 (printed to stderr) means the scan did not run: say so in the section instead of reporting no hits. A listed hit changes nothing until the user names it.

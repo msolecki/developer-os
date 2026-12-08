@@ -70,7 +70,7 @@ Route each item, here and in step 4a, by this table:
 
 ## 4a. Window harvest
 
-Only with a window argument: follow `references/harvest.md` beside this skill. It runs `harvest.py` (`${CLAUDE_SKILL_DIR}/harvest.py`; when that reads as a literal `${...}`, `harvest.py` in this skill's base directory, an absolute path in double quotes) over the past transcripts of this repository (every project only when the user asks), proposes at most 5 lessons routed by the step 4 table, and its proposals join the step 4 findings.
+Only with a window argument: follow `references/harvest.md` beside this skill. It runs `harvest.py` (`${CLAUDE_SKILL_DIR}/harvest.py`; when that reads as a literal `${...}`, `harvest.py` in this skill's base directory, an absolute path in double quotes) over the past transcripts of this repository (every project only when the user asks), proposes at most 5 lessons routed by the step 4 table, and its proposals join the step 4 findings. It detects approvals in English, Polish, German, Spanish, French and Portuguese only: a session held in another language yields no `accepted` candidates, so say so when it was.
 
 ## 5. Apply
 

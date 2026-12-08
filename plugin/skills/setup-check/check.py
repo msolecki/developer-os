@@ -4,8 +4,8 @@ status is ok, missing or warn. Run by the setup-check skill.
 
 Checks: the platform (a warn line on native Windows only; macOS, Linux and WSL are supported), python3 (3.8
 or later; the hooks run `python3` from PATH), rg, jq, gh (2.50 or later, for `gh pr checks --json`) and its
-login, git (2.38 or later, for `git merge-tree --write-tree`), the brain vault, `autoMemoryEnabled`, the
-Claude Code CLI, and the hook crashes of the last 7 days (`--data <plugin data directory>`, else
+login, git (2.38 or later, for `git merge-tree --write-tree`), the brain vault, `autoMemoryEnabled` (only with a
+configured vault: the vault is optional, and without one auto memory is no second store), the Claude Code CLI, and the hook crashes of the last 7 days (`--data <plugin data directory>`, else
 CLAUDE_PLUGIN_DATA, else the per-user directory under TMPDIR the hooks fall back to; a `--data` left as a literal
 `${...}` falls back to CLAUDE_PLUGIN_DATA only, and without it the crash log is reported unknown, as a warn line).
 
@@ -31,6 +31,7 @@ PYTHON_MIN = (3, 8)
 GIT_MIN = (2, 38)
 GH_MIN = (2, 50)  # the first gh with `gh pr checks --json` (cli/cli#9079)
 CLAUDE_MIN = (2, 1, 336)  # the Claude Code release CI installs (.github/workflows/check.yml; the Tool versions stage)
+NO_VAULT = ("warn", "not configured")
 
 
 def head(path, size):
@@ -97,7 +98,7 @@ def vault(config):
             m = None
         v = m.group(1) if m else ""
     if not v:
-        return "warn", "not configured"
+        return NO_VAULT
     v = os.path.expanduser(v)
     shown = re.sub(r"[^\x20-\x7e]", "?", v)[:200]
     if os.path.isabs(v) and os.path.isdir(v) and os.access(v, os.R_OK | os.X_OK):
@@ -109,7 +110,8 @@ def hook_errors(data, now):
     """The hook crashes of the last 7 days from errors.jsonl and errors.jsonl.1, which hooks/_devos.py crashed()
     writes under the plugin data directory (CLAUDE_PLUGIN_DATA, or the --data argument, else the per-user
     directory under TMPDIR): one count per hook, exception class and file:line."""
-    uid = os.getuid() if hasattr(os, "getuid") else None
+    getuid = getattr(os, "getuid", None)  # _devos.uid() inline: none on native Windows, where no owner is checked
+    uid = getuid() if getuid else None
     if not data:
         data = "%s/developer-os-%s" % (os.environ.get("TMPDIR") or "/tmp", "nouid" if uid is None else uid)
     try:
@@ -143,7 +145,10 @@ def hook_errors(data, now):
     return "warn", re.sub(r"[^\x20-\x7e]", "?", shown)[:300]
 
 
-def auto_memory(config):
+def auto_memory(config, vault_configured):
+    # The vault is optional: without one, auto memory is no second store beside it, so nothing to warn about.
+    if not vault_configured:
+        return "ok", "not checked, no vault configured"
     if os.environ.get("CLAUDE_CODE_DISABLE_AUTO_MEMORY") == "1":
         return "ok", "off (CLAUDE_CODE_DISABLE_AUTO_MEMORY=1)"
     data = settings(config)
@@ -169,8 +174,9 @@ def main():
         code, first = run(["gh", "auth", "status"], timeout=10)
         out.append(("gh auth", "ok", "logged in") if code == 0 else ("gh auth", "warn", first or "not logged in"))
     out.append(("git",) + tool("git", GIT_MIN, "; a conflict preview needs `git merge-tree --write-tree`"))
-    out.append(("vault",) + vault(config))
-    out.append(("autoMemoryEnabled",) + auto_memory(config))
+    v = vault(config)
+    out.append(("vault",) + v)
+    out.append(("autoMemoryEnabled",) + auto_memory(config, v != NO_VAULT))
     out.append(("claude",) + tool("claude", CLAUDE_MIN, "; CI tests developer-os on that release"))
     args = sys.argv[1:]
     data = args[args.index("--data") + 1] if "--data" in args[:-1] else ""

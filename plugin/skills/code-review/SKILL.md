@@ -37,7 +37,7 @@ Edit no file in the repository and commit nothing, on every path: the only write
 - **P2:** edge-case defect or meaningful maintainability risk.
 - **P3:** minor or cleanup.
 
-Check tenant scoping, soft-delete filters, query ownership, breaking API changes, missing tests for new behavior, incomplete error handling, Server Component defaults, loading/error states, accessibility, and project language requirements when relevant.
+Check tenant scoping, soft-delete filters, query ownership, breaking API changes, missing tests for new behavior, incomplete error handling, accessibility, and project language requirements when relevant; framework-specific checks come from the conventions skills below. A diff that removes or weakens an authorization or ownership check is at least P1 until the review cites, as `file:line`, the remaining check that still enforces it on that path.
 
 Load with the Skill tool each conventions skill the changed files call for: `developer-os:error-handling-conventions` for server or library code, `developer-os:testing-conventions` for test files, `developer-os:typescript-conventions` for TypeScript files, `developer-os:web-framework-conventions` for Next.js or other web app code, `developer-os:monitoring-conventions` for infrastructure code, CI workflows or alerts, and `developer-os:defensive-coding-conventions` for code that handles external input, authentication, money, concurrency, persistence or error paths. A finding against one of their rules cites the skill and is rated on this scale.
 
