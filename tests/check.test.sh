@@ -1,8 +1,9 @@
 #!/bin/sh
 # Tests for scripts/check.sh: each case breaks a copy of the repository and expects the stage's message.
-# Run from the repository root: sh tests/check.test.sh
+# Run: sh tests/check.test.sh. It copies the repository it lives in, from any working directory.
 # CHECK_TEST_SHARD=K/N runs only every Nth case, from the Kth on (scripts/check.sh runs N shards side by side);
 # a skipped case still resets the copy, so its setup cannot leak into the next case.
+cd "$(dirname "$0")/.." || exit 1
 shard=${CHECK_TEST_SHARD:-1/1}
 k=${shard%%/*} n=${shard#*/}
 case $shard in

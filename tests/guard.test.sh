@@ -1358,7 +1358,8 @@ rm -rf "$sd"
 # The cost of a typical call, above the interpreter's own start: the CPU time of 20 ordinary commands within 6 times,
 # and a 300-line --body within 4.5 times, a fixed pure-Python workload (regex splits and string scans) measured the
 # same way on the same machine. A cap in milliseconds failed on a slower CI runner with the guard unchanged; the
-# ratios equal the former 400 and 300 ms caps where the workload takes about 66 ms. Three interleaved rounds, each
+# ratios equal the former 400 and 300 ms caps where the workload takes about 66 ms. The unit has a 50 ms floor, and a
+# workload that exits non-zero fails as a broken calibration rather than as a guard over budget. Three interleaved rounds, each
 # side's fastest kept, so one slow round on either side does not decide. Inside tests/check.test.sh's copies
 # (CHECK_TEST_COPY) the shards share the CPUs and inflate it; the top-level run measures.
 if [ -n "${CHECK_TEST_COPY:-}" ]; then
@@ -1384,11 +1385,16 @@ calib = ("import re\np = re.compile(r\"[;&|()`]\")\n"
 call = lambda c: ([sys.executable, sys.argv[1]], json.dumps({"tool_name": "Bash", "tool_input": {"command": c}}).encode())
 bare = ([sys.executable, "-c", "pass"], b"")
 cal = ([sys.executable, "-c", calib], b"")
+if subprocess.run(cal[0], capture_output=True).returncode:
+    print("FAIL: the calibration workload exits non-zero: it is broken")
+    sys.exit(1)
 rounds = [(cpu([bare] * 20), cpu([call(c) for c in cmds]), cpu([bare]), cpu([call(big)]), cpu([cal]))
           for _ in range(3)]
 ordinary = min(r[1] for r in rounds) - min(r[0] for r in rounds)
 large = min(r[3] for r in rounds) - min(r[2] for r in rounds)
 unit = min(r[4] for r in rounds) - min(r[2] for r in rounds)
+# The guard has fixed costs (imports, bytecode load) that a much faster CPU shrinks less than pure compute.
+unit = max(unit, 0.05)
 if ordinary > 6 * unit:
     print("FAIL: 20 ordinary calls took %d ms of CPU over the interpreter start, budget %d (6 x the %d ms workload)"
           % (ordinary * 1000, 6 * unit * 1000, unit * 1000))
