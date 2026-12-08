@@ -486,7 +486,7 @@ edit site/agents.html 's/content="The developer-os subagents:/content="The twent
 run "a wrong compound number word before developer-os" fail "says 28 agents"
 
 edit README.md 's/nine small Python 3 hook$/seven Python 3 hook/'
-run "a wrong number word before Python 3 hook scripts" fail "counts: README.md:20: says 7 hook scripts"
+run "a wrong number word before Python 3 hook scripts" fail "counts: README.md:21: says 7 hook scripts"
 
 edit site/index.html 's|<a href="skills/spec.html">spec</a>||'
 run "a skill without its landing-page chip" fail "chips: site/index.html: skill spec has no chip"
