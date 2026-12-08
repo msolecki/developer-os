@@ -106,6 +106,12 @@ expect "--asks counts asks per rule" "$(printf 'rm-rf 0 2 n/a\ntests 1 1 n/a')" 
 } >> "$G/asks.jsonl"
 expect "--asks prints the approval rate of tracked asks" "$(printf 'rm-rf 0 2 n/a\ntests 3 3 1/2')" \
   "$(CLAUDE_CONFIG_DIR=$T/ask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp python3 -I "$U" --asks)"
+# T93: without os.getuid (native Windows) --asks reads the plugin data logs and skips the per-user /tmp one.
+expect "--asks without os.getuid" "$(printf 'rm-rf 0 2 n/a\ntests 3 3 1/2')" \
+  "$(CLAUDE_CONFIG_DIR=$T/ask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp python3 -I -c 'import os, runpy, sys
+del os.getuid
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")' "$U" --asks 2>&1)"
 
 # --vault: Reads of vault notes and the sessions that made them, the brain-search trend and the inbox size.
 mkdir -p "$T/vault/_inbox" "$T/vault/DEV" "$T/vlt/projects/p"

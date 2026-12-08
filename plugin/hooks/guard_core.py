@@ -797,24 +797,30 @@ def feeds(names):
 
 def shell_fed(line):
     """A shell in command position that reads its script from a pipe (`echo "rm -rf x" | sh`, `|&`, also inside a
-    group: `| (sh)`), a here-string (`bash <<< "rm -rf x"`) or a process substitution (`sh <(…)`, `sh < <(…)`).
-    `||` is no pipe. Every word of such a line counts as a command for every category."""
+    group: `| (sh)`, `| (cd /; sh)`), a here-string (`bash <<< "rm -rf x"`) or a process substitution (`sh <(…)`,
+    `sh < <(…)`). `||` is no pipe. Every word of such a line counts as a command for every category."""
     parts = re.split(r"([;&|()`])", line.replace("&&", ";").replace("||", ";").replace("|&", "|"))
     piped = False
+    # One entry per open `(`: whether a pipe feeds the group, so every command in it, up to its `)`, reads the pipe.
+    groups = []
     for k in range(0, len(parts), 2):
         sep = parts[k - 1] if k else ""
-        # A pipe feeds the next command, also through `(` opened right after it.
         if sep == "|":
             piped = True
-        elif not (sep == "(" and piped):
+        elif sep == "(":
+            groups.append(piped or bool(groups and groups[-1]))
+        else:
+            if sep == ")" and groups:
+                groups.pop()
             piped = False
         words = [w for w in re.split(r"[ \t\n]+", parts[k]) if w]
         if not words:
             continue
         pos = exec_positions(words)
         substituted = parts[k].rstrip().endswith("<") and parts[k + 1:k + 2] == ["("]
+        fed = piped or bool(groups and groups[-1])
         if any(RUN_SHELL.fullmatch(words[i].rsplit("/", 1)[-1]) for i in pos) and (
-                piped or substituted or any(w.startswith("<<<") for w in words)):
+                fed or substituted or any(w.startswith("<<<") for w in words)):
             return True
         piped = False
     return False
@@ -2187,9 +2193,10 @@ def log(reason, rule, tool):
     """Append one line to the ask log: time, REASONS key, rule name, tool and the id hashes (ask_ids()), never the
     command, the path or a raw id. The directory is created with mode 700 and must be the user's own, with no
     symlink; at LOG_BYTES the file moves to `asks.jsonl.1`. DEVELOPER_OS_GUARD_LOG=off disables it."""
-    if os.environ.get("DEVELOPER_OS_GUARD_LOG") == "off":
+    getuid = getattr(os, "getuid", None)  # _devos.uid() inline: no user id (native Windows), no ask log
+    if os.environ.get("DEVELOPER_OS_GUARD_LOG") == "off" or not getuid:
         return
-    base = os.environ.get("CLAUDE_PLUGIN_DATA") or "%s/developer-os-%d" % (os.environ.get("TMPDIR") or "/tmp", os.getuid())
+    base = os.environ.get("CLAUDE_PLUGIN_DATA") or "%s/developer-os-%d" % (os.environ.get("TMPDIR") or "/tmp", getuid())
     d = base + "/guard"
     old = os.umask(0o077)
     try:
@@ -2197,7 +2204,7 @@ def log(reason, rule, tool):
             return
         os.makedirs(d, exist_ok=True)
         for p in (d, base):
-            if os.path.islink(p) or os.lstat(p).st_uid != os.getuid():
+            if os.path.islink(p) or os.lstat(p).st_uid != getuid():
                 return
         path = d + "/asks.jsonl"
         if os.path.lexists(path) and os.lstat(path).st_size >= LOG_BYTES:
@@ -2314,10 +2321,12 @@ def ps_removes(line):
 
 # A URL that carries data out: a run this long of base64 letters with upper case, lower case and a digit, or of hex;
 # or a query whose such pieces of ENCODED_PIECE letters or more add up to ENCODED_MAX, split over parameters or not.
-# A run of short dash-joined words is a slug (an article title), not data.
+# A run of short dash-joined words, SLUG_MAX letters at most, is a slug (an article title), not data. A query piece
+# with a `/` is a path (a `?next=/Account/...` redirect), not part of the volume.
 B64_RUN = re.compile(r"[A-Za-z0-9+=_-]{64,}")
 B64_PIECE = re.compile(r"[A-Za-z0-9+/=_-]{16,}")
 SLUG = re.compile(r"[A-Za-z0-9]{1,15}(?:-[A-Za-z0-9]{1,15}){3,}")
+SLUG_MAX = 120
 HEX_RUN = re.compile(r"[0-9a-fA-F]{80,}")
 QUERY_MAX = 512
 ENCODED_MAX = 96
@@ -2326,14 +2335,15 @@ LINE_URL = re.compile(r"https?://[^\s'\"`;|()<>]+")
 
 
 def encoded(run):
-    """Whether a run of base64 letters looks like data: upper case, lower case and a digit, and not a slug."""
+    """Whether a run of base64 letters looks like data: upper case, lower case and a digit, and not a slug of
+    SLUG_MAX letters or fewer."""
     return bool(re.search("[A-Z]", run) and re.search("[a-z]", run) and re.search("[0-9]", run)
-                and not SLUG.fullmatch(run))
+                and not (len(run) <= SLUG_MAX and SLUG.fullmatch(run)))
 
 
 def leaks(url):
     """A WebFetch URL that holds a SECRET match, a query longer than QUERY_MAX, a long base64 or hex run, or a query
-    whose encoded pieces add up to ENCODED_MAX, after percent-decoding: a fetch sends it to the host, so a read file
+    whose encoded pieces without a `/` add up to ENCODED_MAX, after percent-decoding: a fetch sends it to the host, so a read file
     or key would leave the machine. A heuristic: it catches a pasted secret or a bulk payload, not a patient leak."""
     if not isinstance(url, str):
         return False
@@ -2341,7 +2351,7 @@ def leaks(url):
     u = unquote(unquote(url))
     query = u.split("#", 1)[0].partition("?")[2]
     runs = any(encoded(r) for r in B64_RUN.findall(u))
-    volume = sum(len(p) for p in B64_PIECE.findall(query) if encoded(p))
+    volume = sum(len(p) for p in B64_PIECE.findall(query) if "/" not in p and encoded(p))
     return (bool(SECRET.search(u)) or len(query) > QUERY_MAX or runs or volume >= ENCODED_MAX
             or bool(HEX_RUN.search(u)))
 
