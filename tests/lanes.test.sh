@@ -775,7 +775,12 @@ has "the refusal says it is still running" "a is still running" "$err"
 has "clean keeps a running lane" "keep .worktrees/run/a: the lane is running" "$(l clean "$R")"
 # The native claude shows a bare `claude` command line: with the stub gone too, only its child, in the lane's group and
 # worktree, is left, and it still counts.
-stub=$(ps -ww -A -o pid= -o command= | awk -v s="bin/claude -p --session-id $ida" 'index($0, s) && $2 != "awk" { print $1 }')
+# Only a process in lane a's own group, with a non-empty session id: an empty $ida once matched every real
+# `claude -p` on the machine and killed the sessions running this test.
+case $ida in '' | *[!0-9a-f-]*) bad "lane a has no session id in pids.txt: '$ida'"; exit 1 ;; esac
+stub=$(ps -ww -A -o pid= -o pgid= -o command= |
+  awk -v s="$T/bin/claude -p --session-id $ida" -v g="$wa" '$2 == g && index($0, s) && $3 != "awk" { print $1 }')
+[ -n "$stub" ] || { bad "no stub of lane a in group $wa"; exit 1; }
 kill $stub
 # Wait on the killed PIDs themselves: a `ps | grep` for the stub's command line would also match the grep.
 within 120 "the stub of lane a did not end within 120 s" gone $stub
