@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/architecture/overview.md@eb3eb6383ad6">
+<meta name="dos-source" content="docs/architecture/overview.md@41aeba4de514">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="architecture-overview">Architecture overview</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/architecture/overview.md">docs/architecture/overview.md</a></span><span>Verified 2026-12-07</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/architecture/overview.md">docs/architecture/overview.md</a></span><span>Verified 2026-12-08</span></p>
     <p>developer-os has no process of its own. Its architecture is what Claude Code loads, when, and what
     the agent then reads and writes on the user's behalf.</p>
     <h2 id="1-repository-layout">1. Repository layout</h2>
@@ -341,7 +341,7 @@ brain-capture hand any searching or collecting they delegate to scout. The backl
           <tr><td>Notices hook</td><td><code>plugin.json</code>, the user-level <code>settings.json</code> and <code>CLAUDE.md</code> (for the vault path), <code>_inbox/*.md</code> (first 2 KB), <code>_reports/garden-log.md</code> (last 4 KB)</td><td>Markers in the plugin data directory</td><td>Counts and dates only, to the user and as context</td></tr>
           <tr><td>Setup</td><td><code>vault-template/</code>, <code>~/.claude/CLAUDE.md</code>, <code>~/.claude/settings.json</code></td><td>Vault files; the two config edits</td><td>No</td></tr>
           <tr><td>Skill usage</td><td><code>~/.claude/projects/**/*.jsonl</code> and the guard's ask log, through <code>usage.py</code> (counts only)</td><td>-</td><td>Counts only, as context</td></tr>
-          <tr><td>Session retro</td><td><code>git</code>, <code>gh pr list</code> (read-only)</td><td>Approved items only</td><td><code>gh</code> queries GitHub</td></tr>
+          <tr><td>Session retro</td><td><code>git</code>, <code>gh pr list</code> (read-only); with a window, this repository's past transcripts through <code>harvest.py</code> (redacted one-line snippets)</td><td>Approved items only</td><td><code>gh</code> queries GitHub; snippets only as context</td></tr>
           <tr><td>PR skills</td><td><code>git</code>, <code>gh</code></td><td>Commits, pushes, PR body, thread replies after approval</td><td>Yes, to GitHub, after approval</td></tr>
           <tr><td>Verifier</td><td>The claim and the repository path</td><td>-</td><td>No</td></tr>
           <tr><td>Routines (optional, user-built)</td><td>The vault repository in Anthropic's cloud</td><td><code>_inbox/</code> notes, an issue comment</td><td>Yes; see <a href="../workflow.html#away-from-the-desk-optional">workflow.md</a></td></tr>
@@ -364,7 +364,7 @@ brain-capture hand any searching or collecting they delegate to scout. The backl
           <tr><td>Plugin updates</td><td>A new commit's hooks and rules</td><td><code>SECURITY.md</code>: review the diff from the installed commit before updating; auto-update is off by default</td></tr>
           <tr><td>Project instructions</td><td>A cloned repository's <code>CLAUDE.md</code> naming a vault</td><td>The brain skills and the notices hook read the <code>brain_vault</code> option from the user-level <code>settings.json</code>, else the <code>Brain vault:</code> line from the user-level <code>CLAUDE.md</code>, never a project file (D5, D22); the hook prints counts, never note names</td></tr>
           <tr><td>Project vault slug</td><td>The <code>Vault project slug:</code> line of a cloned repository's <code>_Context.md</code></td><td>The brain-index hook accepts only <code>^[a-z0-9-]+$</code> and takes the vault path from user-level config, so the slug cannot name a directory; it can name another of your projects and get that project's note paths and summaries into the session, so set <code>DEVELOPER_OS_BRAIN_INDEX=off</code> in a repository you do not trust (<a href="../reference/hooks.html">reference/hooks.md</a>)</td></tr>
-          <tr><td>Session transcripts</td><td>Past conversations</td><td>skill-usage reads them (and the guard ask log) and reports only counts; the capture-nudge hook reads the current session's transcript for its tool-call count and background-task and Monitor state, never printing its content; session-retro and docs-sync never open them</td></tr>
+          <tr><td>Session transcripts</td><td>Past conversations in the local Claude Code transcripts (<code>*.jsonl</code> under <code>${CLAUDE_CONFIG_DIR:-~/.claude}/projects</code>)</td><td>Two skill scripts read them, only when you run that skill, and send nothing anywhere themselves. skill-usage's <code>usage.py</code> reads every transcript (and the guard ask log) and prints counts only: Skill calls and typed commands per skill, listings, trigger sources, vault reads, never content, file names or paths. session-retro's <code>harvest.py</code> runs only when you give session-retro a window (<code>14d</code>, a date or <code>all</code>); it reads the transcripts of the current repository and its worktrees (every project only with <code>--all-projects</code>) and prints one-line snippets of rejections, interruptions, retractions, repeated errors, accepted replies and clean finishes, redacted before the cut and never a file name; the snippets and counts become session context like any other text the agent reads. The capture-nudge hook reads the current session's transcript for its tool-call count and background-task and Monitor state, never printing its content; session-retro without a window and docs-sync never open them</td></tr>
         </tbody>
       </table>
     </div>

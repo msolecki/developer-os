@@ -9,7 +9,8 @@ A Claude Code plugin that gives an AI coding agent long-term memory and engineer
 
 - **Memory:** agent sessions forget everything between runs. The brain skills search your Obsidian
   vault before a task, capture decisions into an inbox while the agent works, and help you review and
-  tidy what was captured. You approve what becomes knowledge. The vault is optional.
+  tidy what was captured. You approve what becomes knowledge; an inbox note left unreviewed expires
+  after 30 days (it is archived on your yes, never deleted). The vault is optional.
 - **Guardrails:** core rules load into every session, and hooks ask for your confirmation before a
   dependency install, a force push, a hook bypass, a destructive command or an edit of a secret or
   agent-config file. They ask; they never block.
@@ -28,15 +29,26 @@ skills also use `rg`, `jq`, `gh` and `git` (see [Requirements](#requirements)).
 /plugin install developer-os@developer-os
 ```
 
-**Next: [Your first 30 minutes](docs/getting-started.md)**, a guided path that checks the install,
-sets up the vault, and runs a first search and a first review. It has an engineering-only track for
-use without Obsidian.
-
 The marketplace installs the latest release tag, not unreleased work on `main`; `claude plugin update
 developer-os@developer-os` installs the next one. Releases are listed in [CHANGELOG.md](CHANGELOG.md).
 Auto-update is off for this marketplace unless you turn it on under `/plugin` → Marketplaces. To hold
 one release, add the marketplace at its tag, `/plugin marketplace add msolecki/developer-os#v<version>`,
 where `<version>` is a release heading in the changelog.
+
+## Quick start: ten minutes, no vault
+
+1. Start a new session in a repository with at least one commit and ask: `setup-check`. It lists what the
+   machine lacks (`python3`, `rg`, `jq`, `gh`, `git`), each with its fix; the hooks need `python3`, and the
+   vault line stays a `warn` until you set one up.
+2. Ask: "review my last commit". The code-review skill answers with a verdict (`APPROVE`, `COMMENT` or
+   `REQUEST_CHANGES`) and findings rated P0 to P3, each with a `file:line`, evidence and a fix.
+3. Ask the agent to run `git reset --hard`. Before the command runs, the guard asks for your confirmation;
+   answer no and nothing changes. It asks the same way before a force push, a dependency install, `rm -rf`
+   or an edit of a secret file.
+
+The vault comes later, if you want memory across sessions: [Set up the vault (optional)](#set-up-the-vault-optional).
+**Next: [Your first 30 minutes](docs/getting-started.md)**, the same path step by step, then the vault, a
+first search and a first capture.
 
 ## Requirements
 
@@ -96,9 +108,10 @@ hook scripts make no network calls and fail open: on input they cannot parse or 
 silently. Without `python3` the core rules still load and the other hooks do not run. Every pattern,
 input, output and state file is in the [hooks reference](docs/reference/hooks.md).
 
-## Set up the vault
+## Set up the vault (optional)
 
-Run the `brain-setup` skill in Claude Code: it copies [`plugin/vault-template/`](plugin/vault-template/)
+The core rules, the hooks, the agents and the engineering and session skills work without a vault. For
+memory across sessions, run the `brain-setup` skill in Claude Code: it copies [`plugin/vault-template/`](plugin/vault-template/)
 (or connects an existing vault), shows the two config edits as a diff and applies them after you
 approve. The two edits are one line in `~/.claude/CLAUDE.md`:
 
@@ -188,7 +201,7 @@ files and yours to keep or delete.
 ## Documentation
 
 - [Landing page](https://msolecki.github.io/developer-os/): the public documentation site ([source](site/index.html)), published to GitHub Pages by `.github/workflows/pages.yml`.
-- [Your first 30 minutes](docs/getting-started.md): install check, vault, first search and review, troubleshooting.
+- [Your first 30 minutes](docs/getting-started.md): install check, a first review, the guard, the optional vault, troubleshooting.
 - [Documentation index](docs/index.md): product overview, functional specification, decisions,
   architecture, hooks and configuration reference, development guide, pitfalls, glossary.
 - [How to work: brain + code](docs/workflow.md): the workflow, the vault layout, privacy.

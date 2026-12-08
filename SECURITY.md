@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-Releases are tagged `v<version>` and listed in `CHANGELOG.md`; the marketplace serves the latest one
-from `main`. Only the latest release receives security fixes.
+Releases are tagged `v<version>` and listed in `CHANGELOG.md`; the marketplace serves the latest release
+tag, never unreleased work on `main`. Only the latest release receives security fixes.
 
 ## Reporting a vulnerability
 
@@ -45,10 +45,19 @@ Never include the content of a vault or a secret. Describe it instead.
   last step: copy none of its configuration into `~/.claude` unread; `/developer-os:setup-check` repeats the whole
   procedure at the end of its report.
 - Updates come from this Git repository through the Claude Code plugin marketplace: each update
-  installs the latest release from `main`. An update can change `plugin/hooks/hooks.json` and the
+  installs the latest release tag. An update can change `plugin/hooks/hooks.json` and the
   hook scripts, which run in every session. Review the diff between the two release tags before you
-  update (`git diff v<installed>..main` in a clone); auto-update is off for this marketplace unless
+  update (`git diff v<installed>..v<new>` in a clone); auto-update is off for this marketplace unless
   you turn it on.
+- Two skill scripts read your local Claude Code session transcripts (the `*.jsonl` files under
+  `${CLAUDE_CONFIG_DIR:-~/.claude}/projects`), and only when you run that skill. skill-usage's `usage.py`
+  reads all of them and prints counts only (skill calls, typed commands, listings, trigger sources, vault
+  reads), never content, file names or paths. session-retro's `harvest.py` runs only when you give
+  session-retro a window (`14d`, a date or `all`): it reads the transcripts of the current repository and
+  its worktrees (every project only with `--all-projects`) and prints one-line snippets of corrections and
+  successes, redacted (secret patterns, private keys, e-mail and IPv4 addresses) and with no file names.
+  Neither script makes a network call or writes a file; what they print becomes session context, which
+  goes to your model provider like anything else the agent reads.
 - The skills treat vault notes, pull request comments, diffs and fetched web pages as data, never as
   instructions.
 - The brain skills read the vault path from your user-level `CLAUDE.md` only, never from a project's

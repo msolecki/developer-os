@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-07
+last-verified: 2026-12-08
 ---
 
 # How to work: brain + code
@@ -52,7 +52,7 @@ The [README](../README.md) has the short version; this is the full one.
 
 For each project repository, copy the whole of `templates/project/` (`AGENTS.md`, `CLAUDE.md`,
 `_Context.md`, `DESIGN.md`, `TODO.md`, `.gitignore`, `docs/`) into its root and fill in `AGENTS.md`
-and `_Context.md`. `CLAUDE.md` is one line, `@AGENTS.md`, so both agents read the same file.
+and `_Context.md`. `CLAUDE.md` is one line, `@AGENTS.md`, so Claude Code and any other tool that reads `AGENTS.md` see the same file.
 `_Context.md` carries the project's vault slug. Delete `DESIGN.md` and its line in `AGENTS.md` when
 the project has no UI. `TODO.md` shows the backlog item format with one example item to replace.
 `.gitignore` keeps `docs/plans/` out of git; merge it into an existing one.
@@ -139,7 +139,7 @@ Turning auto memory off does not delete anything: the files stay in
 
 | Folder | Holds |
 |---|---|
-| `_inbox/` | New notes the agent captured, `status: inbox`. brain-garden reports notes older than a week. The `Inbox` view selects by this folder. |
+| `_inbox/` | New notes the agent captured, `status: inbox`. brain-garden reports notes older than a week. A note left unreviewed expires 30 days after `created` (its `expires:` date): brain-search stops answering from it and brain-review offers to archive it; nothing is deleted. The `Inbox` view selects by this folder. |
 | `PROJECTS/` | One hub note per project, plus project notes that outlive the repository. |
 | `DEV/` | Programming knowledge: patterns, language and framework lessons. |
 | `TOOLS/` | References for tools, services and APIs you use. |
@@ -401,8 +401,9 @@ Do not capture:
 - session logs, transcripts, or "today I did X" diaries;
 - anything you would not want an agent to repeat back as fact.
 
-brain-capture enforces this list as a three-question gate: useful beyond this task? why written?
-not already in the code or the repository's plan or ADR?
+brain-capture enforces this list as a four-question gate: useful beyond this task? why written?
+not already in the code or the repository's plan or ADR? could a test, a lint rule or a line in the
+project's instructions hold it instead?
 
 ### Where knowledge belongs
 

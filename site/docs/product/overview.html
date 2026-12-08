@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/overview.md@2d0613bea7a9">
+<meta name="dos-source" content="docs/product/overview.md@25cdfee60d42">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
 <h1 id="product-overview">Product overview</h1>
-<p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/product/overview.md">docs/product/overview.md</a></span><span>Verified 2026-11-12</span></p>
+<p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/product/overview.md">docs/product/overview.md</a></span><span>Verified 2026-12-08</span></p>
 <h2 id="the-problem">The problem</h2>
 <p>An AI coding agent starts every session from zero. Decisions made last week, the reason one library was rejected, the bug that took an afternoon: none of it survives the session unless someone writes it down where the next session will look. At the same time, the agent's defaults are not the habits of a careful engineer: it commits without running the right checks, claims "fixed" without evidence, reviews its own code, installs dependencies unasked and forgets the user's language after compaction.</p>
 <h2 id="what-developer-os-is">What developer-os is</h2>
@@ -119,6 +119,7 @@ release changed.</p>
 <tr><td>An update changes the hooks, which run in every session</td><td>Unreviewed code runs in the user's shell</td><td>Hooks are short Python 3 scripts, standard library only, with tests; <code>SECURITY.md</code> asks users to review each update's diff</td></tr>
 <tr><td>An unreviewed agent note is treated as fact</td><td>Wrong knowledge spreads</td><td><code>status: inbox</code> until approved; brain-search marks inbox claims as unreviewed</td></tr>
 <tr><td>Vault content reaches the model provider</td><td>Client context leaves the disk</td><td>Redaction in brain-capture; privacy rules in <a href="../workflow.html#privacy">workflow.md</a></td></tr>
+<tr><td>Past session transcripts are read</td><td>Text from earlier conversations enters a session</td><td>Only two skill scripts read the local transcripts under <code>~/.claude/projects</code>, and only when you run them: skill-usage's <code>usage.py</code> prints counts only; session-retro's <code>harvest.py</code>, only with a window argument, prints redacted one-line snippets from the current repository's sessions. Neither makes a network call; the output reaches the model provider only as session context (<a href="../security.html#scope">SECURITY.md</a>)</td></tr>
 </tbody>
 </table>
 </div>
