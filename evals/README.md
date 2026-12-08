@@ -42,8 +42,9 @@ claude plugin eval . --eval-dir evals --scaffold --allow-tools Write Edit Bash \
   (`graders`, out of `runsPerCase`) and, for a trigger case (one with a `skill-fired` grader), `fired`: the share
   of with-plugin runs where `skill-fired` and every `not-<skill>` grader passed (an errored run did not fire).
   `python3 scripts/eval-summary.py --diff eval-history/<old>.json eval-history/<new>.json` exits 1 and names
-  each case whose with-plugin score or `fired` rate fell by more than the threshold or that is missing from the
-  new summary, and under it the graders whose pass count fell; it refuses summaries made with different models.
+  each case whose with-plugin score or `fired` rate fell by more than the threshold, that is missing from the
+  new summary or whose new with-plugin score is not a number (a null score is skipped), and under it the graders
+  whose pass count fell; it refuses summaries made with different models.
   The threshold is `0.1 × sqrt(1.5 × (1/n1 + 1/n2))`, n1 and n2 being the runs per case in the old and the new
   summary (3 when a summary predates `runsPerCase`): 0.1 at 3 runs each, 0.141 at 1 and 3, 0.173 at 1 and 1, 0.087
   at 4 and 4, since the mean of fewer runs is noisier. A fall of exactly the threshold is allowed.

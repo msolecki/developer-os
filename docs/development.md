@@ -303,7 +303,8 @@ each line, that a vault path in a project's `CLAUDE.md` is ignored, that `CLAUDE
 counts as auto memory off, and that a hanging `gh auth status` is cut off with a warning while the later
 checks still print (this case takes about 10 seconds);
 `tests/eval-summary.test.sh` runs `scripts/eval-summary.py` on result fixtures and expects exit 1 with the
-case name for a seeded regression or a case missing from the new summary, exit 2 for summaries or runs of
+case name for a seeded regression, a case missing from the new summary or a new with-plugin score that is not a
+number, exit 0 when the new score is null, exit 2 for summaries or runs of
 different agent or judge models, for a version that is a path and for a wrong number of `--diff` arguments,
 and a warning on stderr for a partial run.
 After changing a hook, run its test from the repository root, for example `sh tests/guard.test.sh`,
