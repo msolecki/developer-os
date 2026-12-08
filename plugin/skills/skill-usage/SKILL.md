@@ -64,7 +64,7 @@ python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/skill-usage/usage.py" --vault "<vault>"
 - **Guard asks** (`--asks`: rule, asks 30d, asks ever, approved/tracked): the guard hook's ask log, one row per rule, most asks first. Approved/tracked counts the asks that ran after the user's answer, out of the asks the log can follow; `n/a` means the log does not record that yet.
 - **Vault** (`--vault`: `vault-reads` reads 30d, reads ever, sessions 30d, sessions ever; `brain-search` calls in the last 30 days and the 30 before; `inbox` notes waiting in `_inbox/`): report the read-through (sessions that read a vault note) and the capture-to-review ratio, brain-capture calls to brain-review calls in the last 30 days from step 2, with the inbox count.
 
-Name the decision each measure feeds (`docs/product/decisions.md` in the developer-os repository): the guard asks and approval rates feed D6 (a rule approved almost every time is a candidate to narrow), the session-retro follow-through feeds D7, the listing column feeds D10, and the brain-search trend and vault read-through feed D30's "brain-search use stays flat". End with: "Nothing was changed."
+Name the decision each measure feeds (`docs/product/decisions.md` in the developer-os repository): the guard asks per rule feed D6 (a rule that asks often is a candidate to narrow or to quiet), the session-retro follow-through feeds D7, the listing column feeds D10, and the brain-search trend and vault read-through feed D30's "brain-search use stays flat". End with: "Nothing was changed."
 
 ## 5. All skills (on request)
 

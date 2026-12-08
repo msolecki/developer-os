@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@d8f806a27802">
+<meta name="dos-source" content="CHANGELOG.md@4d313d7f9d2d">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -47,6 +47,87 @@
     <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/CHANGELOG.md">CHANGELOG.md</a></span></p>
     <p>This project follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>.</p>
     <h2 id="unreleased">[Unreleased]</h2>
+    <h3 id="unreleased-added">Added</h3>
+<ul>
+<li><code>plugin/workflows/audit.js</code>, the Workflow variant of audit-to-backlog. It runs Review (the reviewer agents,
+findings against a JSON schema), Verify (every <code>Check</code> run once after screening, and a finding whose <code>Check</code>
+already exits 0 is dropped as done; then a fresh verifier per P0–P2 finding) and Merge (deduplicated, numbered
+backlog items). The skill runs it only when the user asks for a workflow; the skill's own steps stay the default.</li>
+<li>The Workflow scripts stage of <code>scripts/check.sh</code>. Each <code>plugin/workflows/*.js</code> starts with
+<code>export const meta = {</code> and parses under <code>node --check</code> as an async function body. The stage fails when node is
+missing in CI.</li>
+<li>Eval case <code>audit-workflow-drops-done</code> (139 cases).</li>
+<li><code>lanes.json</code> takes an optional per-lane <code>check</code>, validated like <code>fast_check</code> and run without a shell.</li>
+</ul>
+    <h3 id="unreleased-changed">Changed</h3>
+<ul>
+<li>README, getting-started and the landing page start with a ten-minute quick start that needs no vault (review the
+last commit, see the guard ask); the vault is an optional later part.</li>
+<li>Guard: every ask reason ends <code>[guard:&lt;rule&gt;; quiet: add "&lt;rule&gt;" to "quiet" in ~/.claude/developer-os-guard.json]</code>
+(the path follows <code>$CLAUDE_CONFIG_DIR</code>). Only the user-level quiet file quiets a rule; no environment variable does,
+and a <code>CLAUDE_CONFIG_DIR</code> inside the session's repository quiets nothing. The <code>protected</code>, <code>rules</code>, <code>hooks</code> and
+<code>slow</code> asks cannot be quieted and end <code>[guard:&lt;rule&gt;]</code>.</li>
+<li>Guard: in <code>auto</code> and <code>bypassPermissions</code> mode, a hook bypass that does not push, an added test skip or exclusion
+and a whole-project dependency update add context instead of asking; every other rule still asks.</li>
+<li>Guard: <code>rm -rf</code> of a path strictly inside <code>/tmp</code>, <code>/var/tmp</code> or <code>$TMPDIR</code> passes, and so does <code>rm -rf</code> of
+<code>node_modules</code>, <code>.venv</code>, <code>dist</code>, <code>build</code>, <code>.next</code>, <code>target</code> or <code>__pycache__</code> inside the working directory
+(GUARD-11). <code>pip install -e .</code> and <code>pip install ".[dev]"</code> pass. <code>rm -rf</code> of a temp path asks when a redirect holding
+<code>&amp;</code> hides an operand (<code>2&gt;&amp;1 /etc</code>, <code>&amp;&gt; x</code>, <code>|&amp;</code>), and when <code>$TMPDIR</code> is anything other than <code>$TMPDIR</code> or <code>${TMPDIR}</code>
+followed by <code>/</code>.</li>
+<li>Guard: a <code>git push</code> that updates or deletes <code>main</code>, <code>master</code>, <code>development</code> or <code>dev</code> asks in every permission mode,
+also a bare <code>git push</code> while one of them is checked out, and for a <code>*</code> refspec, a bare <code>:</code>, <code>heads/main</code>,
+<code>main^{}</code>, a <code>$</code> or backquote in the push, and <code>-o -n</code> (not a dry run). Quieting <code>push</code> no longer silences
+<code>push-default</code>. <code>git config core.hooksPath &lt;dir&gt;</code> asks in every permission mode (rule <code>hookspath</code>).</li>
+<li>Guard: the destroy reason no longer says every deleted file is lost for good.</li>
+<li>parallel-lanes: <code>lanes.py integrate &lt;run-dir&gt; [&lt;lane&gt; ...]</code> now merges the lanes itself, in the order given, into
+<code>.worktrees/&lt;run&gt;/_integrate</code> with <code>git merge --no-ff</code>: it refuses a lane that is still running, has no <code>DONE</code>
+report, uncommitted changes, a changed prompt, <code>LANES.md</code> or <code>lanes.json</code>, or no <code>check</code> (<code>Manual</code>), runs the lane's
+new <code>lanes.json</code> <code>check</code> in its worktree and refuses it on a non-zero exit, and stops at the first conflict. It never
+touches the main checkout's branch or index. An eval had merged a lane whose Check failed into main after a failed
+<code>cd</code>.</li>
+<li>code-review and the code-reviewer agent rate a diff that removes or weakens an authorization or ownership check at
+least P1, until the review cites the remaining check that still enforces it (<code>file:line</code>).</li>
+<li>code-review's generic checklist no longer names Next.js items (Server Component defaults, loading/error states);
+framework checks come from the conventions skills. web-framework-conventions (Next.js reference): a route segment
+that loads data has a <code>loading.tsx</code> or <code>&lt;Suspense&gt;</code> boundary and an <code>error.tsx</code>.</li>
+<li>setup-check no longer warns about auto memory when no vault is configured, since the vault is optional. Its
+crash-log check no longer calls <code>os.getuid()</code> directly.</li>
+<li>brain-setup proposes a <code>Vault project slug:</code> line for the current repository's <code>_Context.md</code> and writes it after a
+yes, so the note-index hook lists the project's notes.</li>
+<li>session-retro's window harvest now also detects approvals in German, Spanish, French and Portuguese; other
+languages are not detected.</li>
+<li>The delegate rules match the core rules on pipes: pipe a check into <code>| tail</code> or <code>| grep</code> only after
+<code>set -o pipefail</code>, or redirect it to a file.</li>
+<li>project-init scaffolds from <code>plugin/project-template/</code>, so the template ships with the installed plugin
+(<code>templates/project/</code> moved there; TEMPLATE-01).</li>
+</ul>
+    <h3 id="unreleased-removed">Removed</h3>
+<ul>
+<li>The guard's <code>PostToolUse</code> and <code>PostToolUseFailure</code> hooks, which marked an approved ask in the ask log: the plugin
+now has 10 hooks, the guard no longer writes a <code>ran</code> line, and ask-log lines no longer carry the <code>id</code> hash, so
+<code>usage.py --asks</code> reports <code>n/a</code> approvals.</li>
+</ul>
+    <h3 id="unreleased-fixed">Fixed</h3>
+<ul>
+<li>Hooks read the user id only through <code>_devos.uid()</code>; <code>scripts/check-hooks.py</code> fails on <code>os.getuid</code> elsewhere.</li>
+<li><code>scripts/eval-summary.py --diff</code> counts a case whose new with-plugin score is not a number as fallen; a null score
+is skipped.</li>
+<li>The budget cases of <code>tests/check.test.sh</code> no longer depend on the real tree's headroom under the caps (CI run
+47663584956). They pad the copy to exactly one byte or character over each cap (12001, 12000 with the brain skills
+hidden, 10801, core.md and parallel.md at cap + 1).</li>
+<li><code>tests/lanes.test.sh</code> no longer fails under load (the stub's child lived 60 s); it takes <code>--load N</code>. Its stub kill
+matches only lane a's own process group and session id; an empty id once killed every <code>claude -p</code> session on the
+machine.</li>
+<li>brain-garden's secret-scan loop prints the note path with <code>printf</code>, so a path holding <code>|</code> or <code>&amp;</code> no longer garbles
+the prefix.</li>
+<li>The landing page's hero copy button copies both install commands.</li>
+<li>Docs state the 30-day expiry of unreviewed inbox notes and what skill-usage and session-retro read from local
+session transcripts.</li>
+<li>The site names WSL as supported and native Windows as unsupported; muted text meets WCAG AA (4.77:1 or more); the
+install button stays visible in the narrow header.</li>
+<li>Video captions carry the current skill, agent and hook counts; brain-capture's gate is described as four questions;
+<code>brain_vault</code> is marked optional in plugin.json; the repository ignores <code>notatnik.txt</code> and <code>TODO.md</code>.</li>
+</ul>
     <h2 id="040---2026-12-08">[0.4.0] - 2026-12-08</h2>
     <h3 id="040-added">Added</h3>
 <ul>

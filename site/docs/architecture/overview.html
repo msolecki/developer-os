@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/architecture/overview.md@19c8a675dc0e">
+<meta name="dos-source" content="docs/architecture/overview.md@1f0f7657540e">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -55,7 +55,7 @@ plugin/                           the installed payload
   rules/parallel.md               parallel-agent rules, printed by parallel-rules.py
   rules/delegate.md               delegate rules for subagents, printed by subagent-rules.py
   SURFACE.txt                     public names, checked against the disk
-  hooks/hooks.json                12 hooks, 10-second timeouts
+  hooks/hooks.json                10 hooks, 10-second timeouts
   hooks/_devos.py                 helpers shared by the hooks other than guard.py and patterns.py
   hooks/parallel-rules.py         SessionStart: parallel.md in a repository with several worktrees
   hooks/state-card.py             SessionStart: state card after compaction, resume or fork
@@ -72,6 +72,7 @@ plugin/                           the installed payload
   output-styles/&lt;name&gt;.md         4 output styles
   vault-template/                 copied by brain-setup
   project-template/               project template, copied by project-init
+  workflows/audit.js              audit-to-backlog's Workflow variant
 evals/                            claude plugin eval cases (not installed)
 eval-history/                     eval scores per release; scripts/eval-summary.py creates it on its first run
 tests/*.test.sh                   script tests: hooks, skill scripts, check.sh, skill-usage block
@@ -116,34 +117,34 @@ site/                             public documentation site, published by .githu
       .arch-svg .head { fill: currentColor; }
       .arch-svg .sm { font-size: 12px; }
     </style>
-<div class="table-wrap wide-fig"><svg class="arch-svg" role="img" aria-labelledby="arch-seq-title" viewBox="0 0 1355 970" style="display:block;width:100%;min-width:1000px;height:auto">
+<div class="table-wrap wide-fig"><svg class="arch-svg" role="img" aria-labelledby="arch-seq-title" viewBox="0 0 1355 850" style="display:block;width:100%;min-width:1000px;height:auto">
 <title id="arch-seq-title">Hook pipeline: Claude Code runs cat core.md, parallel-rules.py in a repository with more than one worktree, after compact, resume or fork state-card.py, on startup notices.py and on startup, clear or compact brain-index.py on SessionStart, subagent-rules.py on SubagentStart, guard.py on PreToolUse for every Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch call, patterns.py on PostToolUse after every Edit, Write, MultiEdit and NotebookEdit call, repeat-failure.py on PostToolUseFailure, and capture-nudge.py on Stop</title>
 <defs><marker id="arch-seq-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="head" d="M0 0L10 5L0 10z"/></marker></defs>
-<line class="life" x1="80" y1="64" x2="80" y2="960"/>
+<line class="life" x1="80" y1="64" x2="80" y2="840"/>
 <rect class="box" x="5" y="14" width="150" height="50" rx="6"/>
 <text x="80" y="44" text-anchor="middle">Claude Code</text>
-<line class="life" x1="285" y1="64" x2="285" y2="960"/>
+<line class="life" x1="285" y1="64" x2="285" y2="840"/>
 <rect class="box" x="185" y="14" width="200" height="50" rx="6"/>
 <text x="285" y="31" text-anchor="middle">SessionStart:</text>
 <text class="sm" x="285" y="46" text-anchor="middle">core.md, parallel-rules, state-card,</text>
 <text class="sm" x="285" y="60" text-anchor="middle">notices, brain-index</text>
-<line class="life" x1="490" y1="64" x2="490" y2="960"/>
+<line class="life" x1="490" y1="64" x2="490" y2="840"/>
 <rect class="box" x="405" y="14" width="170" height="50" rx="6"/>
 <text x="490" y="35" text-anchor="middle">SubagentStart:</text>
 <text class="sm" x="490" y="53" text-anchor="middle">subagent-rules.py</text>
-<line class="life" x1="685" y1="64" x2="685" y2="960"/>
+<line class="life" x1="685" y1="64" x2="685" y2="840"/>
 <rect class="box" x="600" y="14" width="170" height="50" rx="6"/>
 <text x="685" y="35" text-anchor="middle">PreToolUse:</text>
 <text class="sm" x="685" y="53" text-anchor="middle">guard.py</text>
-<line class="life" x1="875" y1="64" x2="875" y2="960"/>
+<line class="life" x1="875" y1="64" x2="875" y2="840"/>
 <rect class="box" x="790" y="14" width="170" height="50" rx="6"/>
 <text x="875" y="35" text-anchor="middle">PostToolUse:</text>
 <text class="sm" x="875" y="53" text-anchor="middle">patterns.py</text>
-<line class="life" x1="1070" y1="64" x2="1070" y2="960"/>
+<line class="life" x1="1070" y1="64" x2="1070" y2="840"/>
 <rect class="box" x="975" y="14" width="190" height="50" rx="6"/>
 <text x="1070" y="35" text-anchor="middle">PostToolUseFailure:</text>
 <text class="sm" x="1070" y="53" text-anchor="middle">repeat-failure.py</text>
-<line class="life" x1="1265" y1="64" x2="1265" y2="960"/>
+<line class="life" x1="1265" y1="64" x2="1265" y2="840"/>
 <rect class="box" x="1180" y="14" width="170" height="50" rx="6"/>
 <text x="1265" y="35" text-anchor="middle">Stop:</text>
 <text class="sm" x="1265" y="53" text-anchor="middle">capture-nudge.py</text>
@@ -164,25 +165,21 @@ site/                             public documentation site, published by .githu
 <text class="sm" x="382" y="417" text-anchor="middle">additionalContext (fast-check reminder) on git commit</text>
 <text class="sm" x="382" y="401" text-anchor="middle">{"permissionDecision":"ask", reason} or</text>
 <text class="sm" x="382" y="385" text-anchor="middle">nothing (allow normal flow),</text>
-<line class="edge" x1="80" y1="485" x2="681" y2="485" marker-end="url(#arch-seq-arrow)"/>
-<text class="sm" x="382" y="477" text-anchor="middle">after the same calls (PostToolUse, PostToolUseFailure), JSON on stdin</text>
-<line class="edge dash" x1="685" y1="545" x2="84" y2="545" marker-end="url(#arch-seq-arrow)"/>
-<text class="sm" x="382" y="537" text-anchor="middle">nothing; marks an asked call that ran in the ask log</text>
-<line class="edge" x1="80" y1="605" x2="871" y2="605" marker-end="url(#arch-seq-arrow)"/>
-<text class="sm" x="477" y="597" text-anchor="middle">after every Edit, Write, MultiEdit and NotebookEdit call, JSON on stdin</text>
-<line class="edge dash" x1="875" y1="665" x2="84" y2="665" marker-end="url(#arch-seq-arrow)"/>
-<text class="sm" x="477" y="657" text-anchor="middle">naming a risky construct the edit added</text>
-<text class="sm" x="477" y="641" text-anchor="middle">nothing, or additionalContext</text>
-<line class="edge" x1="80" y1="725" x2="1066" y2="725" marker-end="url(#arch-seq-arrow)"/>
-<text class="sm" x="575" y="717" text-anchor="middle">a tool call failed, JSON on stdin</text>
-<line class="edge dash" x1="1070" y1="785" x2="84" y2="785" marker-end="url(#arch-seq-arrow)"/>
-<text class="sm" x="575" y="777" text-anchor="middle">"stop retrying" at every third identical failure</text>
-<text class="sm" x="575" y="761" text-anchor="middle">nothing, or additionalContext</text>
-<line class="edge" x1="80" y1="845" x2="1261" y2="845" marker-end="url(#arch-seq-arrow)"/>
-<text class="sm" x="672" y="837" text-anchor="middle">agent finishes a turn, JSON on stdin</text>
-<line class="edge dash" x1="1265" y1="905" x2="84" y2="905" marker-end="url(#arch-seq-arrow)"/>
-<text class="sm" x="672" y="897" text-anchor="middle">"Run the developer-os:session-retro skill..."</text>
-<text class="sm" x="672" y="881" text-anchor="middle">exit 0, nothing or additionalContext</text>
+<line class="edge" x1="80" y1="485" x2="871" y2="485" marker-end="url(#arch-seq-arrow)"/>
+<text class="sm" x="477" y="477" text-anchor="middle">after every Edit, Write, MultiEdit and NotebookEdit call, JSON on stdin</text>
+<line class="edge dash" x1="875" y1="545" x2="84" y2="545" marker-end="url(#arch-seq-arrow)"/>
+<text class="sm" x="477" y="537" text-anchor="middle">naming a risky construct the edit added</text>
+<text class="sm" x="477" y="521" text-anchor="middle">nothing, or additionalContext</text>
+<line class="edge" x1="80" y1="605" x2="1066" y2="605" marker-end="url(#arch-seq-arrow)"/>
+<text class="sm" x="575" y="597" text-anchor="middle">a tool call failed, JSON on stdin</text>
+<line class="edge dash" x1="1070" y1="665" x2="84" y2="665" marker-end="url(#arch-seq-arrow)"/>
+<text class="sm" x="575" y="657" text-anchor="middle">"stop retrying" at every third identical failure</text>
+<text class="sm" x="575" y="641" text-anchor="middle">nothing, or additionalContext</text>
+<line class="edge" x1="80" y1="725" x2="1261" y2="725" marker-end="url(#arch-seq-arrow)"/>
+<text class="sm" x="672" y="717" text-anchor="middle">agent finishes a turn, JSON on stdin</text>
+<line class="edge dash" x1="1265" y1="785" x2="84" y2="785" marker-end="url(#arch-seq-arrow)"/>
+<text class="sm" x="672" y="777" text-anchor="middle">"Run the developer-os:session-retro skill..."</text>
+<text class="sm" x="672" y="761" text-anchor="middle">exit 0, nothing or additionalContext</text>
 </svg></div>
     <ul>
       <li>A <code>cat</code> hook prints <code>core.md</code> on every source, without Python. <code>state-card.py</code>, for <code>source</code> <code>compact</code>, <code>resume</code> or <code>fork</code> inside a git repository, prints the branch, the newest plan, <code>docs/plans/.devos-state.md</code> (every <code>## &lt;skill&gt;</code> section; skipped when older than 7 days) and the worktrees, cut to whole lines within 1024 bytes.</li>
@@ -190,7 +187,7 @@ site/                             public documentation site, published by .githu
       <li><code>notices.py</code>, for <code>source</code> <code>startup</code>, compares the plugin version with a marker in <code>${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-&lt;uid&gt;}/notices/</code> (Claude Code has no install or update hook) and, when a vault is configured (the <code>brain_vault</code> option in the user-level <code>settings.json</code>, else the <code>Brain vault:</code> line of the user-level <code>CLAUDE.md</code>), counts <code>_inbox/</code> notes older than 7 days and reads the last line of <code>_reports/garden-log.md</code>. It shows due notices to the user as a <code>systemMessage</code>, each throttled by its own marker.</li>
       <li><code>brain-index.py</code>, for <code>source</code> <code>startup</code>, <code>clear</code> or <code>compact</code> (short form: the hub and the 5 newest), reads the <code>Vault project slug:</code> line of <code>_Context.md</code> at the git root of <code>cwd</code> (or the main checkout's, in a linked worktree without one) and the vault path the way <code>notices.py</code> does, reads the frontmatter of every vault note outside <code>_archive/</code>, <code>templates/</code>, <code>_views/</code> and <code>_reports/</code> (the first 4 KB of each regular file), and prints the notes of that project, the hub first, then newest <code>updated</code> first, within 25 lines and 3000 bytes. It writes nothing.</li>
       <li><code>subagent-rules.py</code>, when a subagent starts, gives it <code>rules/delegate.md</code> as <code>additionalContext</code>, unless the agent is read-only (a built-in Explore, Plan or claude-code-guide, or a developer-os agent without Edit or Write). It writes nothing.</li>
-      <li><code>guard_core.py</code> (run by <code>guard.py</code>) extracts <code>tool_input.command</code> with a regular expression, unescapes JSON, joins line continuations, drops quotes, splits on semicolons, newlines, ampersands, pipes, parentheses and backticks, and scans the words of each segment. Install, push and hook-bypass words count in command position, so a mention such as <code>echo "pnpm add zod"</code> passes unless the line hands text to a shell or interpreter; a quoted commit message (<code>-m "..."</code>, or a quoted-delimiter heredoc inside <code>$(…)</code>) is read as one word. Any parse failure prints nothing. Monitor and PowerShell commands go through the same checks. For Edit, Write, MultiEdit and NotebookEdit it reads <code>tool_input.file_path</code> (and an Edit's <code>old_string</code>/<code>new_string</code>, a MultiEdit's <code>edits</code>, a Write's <code>content</code>, a NotebookEdit's <code>notebook_path</code> and <code>new_source</code>) instead and asks when the path is a secret file, part of the user-level Claude or shell config, or the project's agent config (also under <code>CLAUDE_CONFIG_DIR</code>), compared without case and through up to 8 symlink hops, when it sets git hooks, or when an Edit, MultiEdit or Write adds a skip or focus marker to a test file (a Write against the file on disk; vendored <code>node_modules/</code>, <code>vendor/</code> and <code>.venv/</code> paths are not test files), or when the path is inside the knowledge vault and the new text matches brain-capture's secret patterns. A Bash write of the same files asks too. A WebFetch asks when its URL carries what looks like a secret or encoded data. A Bash call from one of the read-only review agents, named by <code>agent_type</code>, also asks when it writes or sends data off the machine; docs-writer, implementer and qa-expert ask before git writes (implementer may stage explicit paths and commit) and edits outside their role. A <code>git commit</code> that hits no category gets an <code>additionalContext</code> reminder to run the fast check, with no decision.</li>
+      <li><code>guard_core.py</code> (run by <code>guard.py</code>) extracts <code>tool_input.command</code> with a regular expression, unescapes JSON, joins line continuations, drops quotes, splits on semicolons, newlines, ampersands, pipes, parentheses and backticks, and scans the words of each segment. Install, push and hook-bypass words count in command position, so a mention such as <code>echo "pnpm add zod"</code> passes unless the line hands text to a shell or interpreter; a quoted commit message (<code>-m "..."</code>, or a quoted-delimiter heredoc inside <code>$(…)</code>) is read as one word. Any parse failure prints nothing. Monitor and PowerShell commands go through the same checks. For Edit, Write, MultiEdit and NotebookEdit it reads <code>tool_input.file_path</code> (and an Edit's <code>old_string</code>/<code>new_string</code>, a MultiEdit's <code>edits</code>, a Write's <code>content</code>, a NotebookEdit's <code>notebook_path</code> and <code>new_source</code>) instead and asks when the path is a secret file, part of the user-level Claude or shell config, or the project's agent config (also under <code>CLAUDE_CONFIG_DIR</code>), compared without case and through up to 8 symlink hops, when it sets git hooks, or when an Edit, MultiEdit or Write adds a skip or focus marker to a test file (a Write against the file on disk; vendored <code>node_modules/</code>, <code>vendor/</code> and <code>.venv/</code> paths are not test files), or when the path is inside the knowledge vault and the new text matches brain-capture's secret patterns. A Bash write of the same files asks too. A WebFetch asks when its URL carries what looks like a secret or encoded data. A Bash call from one of the read-only review agents, named by <code>agent_type</code>, also asks when it writes or sends data off the machine; docs-writer, implementer and qa-expert ask before git writes (implementer may stage explicit paths and commit) and edits outside their role. A <code>git commit</code> that hits no category gets an <code>additionalContext</code> reminder to run the fast check, with no decision. Every ask reason ends with its rule id and, unless the ask guards a config file or the scan bound, the entry that quiets it in the user-level <code>developer-os-guard.json</code>. In <code>auto</code> and <code>bypassPermissions</code> mode a hook bypass that does not push, an added test skip or exclusion and a whole-project dependency update add context instead of asking; a push that updates or deletes <code>main</code>, <code>master</code>, <code>development</code> or <code>dev</code> asks in every mode. The guard runs before the call only: it has no <code>PostToolUse</code> or <code>PostToolUseFailure</code> hook.</li>
 <li><code>patterns.py</code>, after an Edit, Write, MultiEdit or NotebookEdit, scans only the text the edit adds against a closed
 table of risky constructs keyed by file extension and adds a note as <code>additionalContext</code>, once per
 pattern and file in a session; it never decides or blocks.</li>
@@ -333,7 +330,7 @@ brain-capture hand any searching or collecting they delegate to scout. The backl
         <tbody>
           <tr><td>Session start</td><td><code>rules/core.md</code>; <code>git worktree list</code> and, with more than one worktree, <code>rules/parallel.md</code>; after compaction, resume or fork, <code>git</code> state and <code>docs/plans/.devos-state.md</code> of the repository root</td><td>After a compaction, a per-session compaction counter in the plugin data directory</td><td>As context to the model provider</td></tr>
           <tr><td>Project note index (brain-index hook)</td><td><code>_Context.md</code> at the git root, the vault path from the user-level config, the first 4 KB of each vault note</td><td>-</td><td>Paths and summaries of the project's notes, as context to the model provider</td></tr>
-          <tr><td>Hook state</td><td>The hook input</td><td>In the plugin data directory (<code>${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-&lt;uid&gt;}</code>): the guard's ask log (time, reason, rule, tool, hashed session and call ids, and a <code>ran</code> line for an asked call that ran; never the command; at most 2 MiB; skill-usage <code>--asks</code> reads it) and crash log <code>errors.jsonl</code> (time, hook, exception class, file and line), hashes of failed calls, pattern and nudge markers and compaction counters (removed after 7 or 8 days), notice markers (a version and two dates, kept); all of it goes when the plugin is uninstalled without <code>--keep-data</code></td><td>No</td></tr>
+          <tr><td>Hook state</td><td>The hook input</td><td>In the plugin data directory (<code>${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-&lt;uid&gt;}</code>): the guard's ask log (time, reason, rule, tool and a hashed session id; never the command; at most 2 MiB; skill-usage <code>--asks</code> reads it) and crash log <code>errors.jsonl</code> (time, hook, exception class, file and line), hashes of failed calls, pattern and nudge markers and compaction counters (removed after 7 or 8 days), notice markers (a version and two dates, kept); all of it goes when the plugin is uninstalled without <code>--keep-data</code></td><td>No</td></tr>
           <tr><td>Task state</td><td>-</td><td><code>docs/plans/.devos-state.md</code> (one <code>## &lt;skill&gt;</code> section each: implement-backlog, pr-cycle, pr-finish, audit-to-backlog, parallel-lanes; a skill rewrites or deletes only its section, and deletes the file only when no section is left)</td><td>No</td></tr>
           <tr><td>Brain search</td><td>Vault Markdown (<code>rg</code>), skipping <code>_archive/</code>, <code>templates/</code>, <code>_views/</code></td><td>-</td><td>Notes read go to the model provider</td></tr>
           <tr><td>Capture / compile</td><td>Session context; vault for duplicates</td><td>One file in <code>_inbox/</code></td><td>Only as context</td></tr>

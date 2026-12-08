@@ -211,7 +211,8 @@ runs brain-search on the audited area first and reads the top note.
   or a value format is rated against the project's canonical helper, schema or business doc.
 - **What it checks:** auth, middleware, migrations, tenant boundaries and destructive paths; tenant
   scoping, soft-delete filters, query ownership, breaking API changes, missing tests, error
-  handling, Server Component defaults, loading and error states, accessibility; a weakened
+  handling, accessibility (framework checks come from the conventions skills); a removed or weakened
+  authorization or ownership check is at least P1 until the review cites the remaining check; a weakened
   `Done when` without an `Amended` line (P1); a doc, or a site page restating a doc or skill, the
   diff makes false (P2, no verdict change), including a `path:line` reference the diff moved, which
   docs-sync's `moved_refs.py` finds.
@@ -437,7 +438,7 @@ lockfile belong to no lane), a budget in USD you name for each lane (there is no
 git-ignored run directory and `.worktrees/`. The skill writes `lanes.json` (the root, the base commit,
 the turn cap and, per lane, its budget, optional model, fast check and extra tools) and shows it with one command;
 a lane that only searches, collects or verifies gets `"model": "sonnet"`, passed as `--model`;
-`lanes.py`, a standard-library script beside the skill, launches, reports, stops, resumes and cleans up the lanes. Each
+`lanes.py`, a standard-library script beside the skill, launches, reports, stops, resumes, integrates and cleans up the lanes. Each
 lane is a detached `claude -p` in its own worktree `.worktrees/<run>/<lane>` on `lanes/<run>/<lane>` (`<run>` is the
 run directory's name: letters, digits, `-` and `_`) and its own session, so it outlives the turn; the worktree
 starts from the base commit recorded in `lanes.json`, which the launch checks. Each lane runs with a
@@ -449,7 +450,7 @@ answer), and
 it and a `.git` in a subdirectory: a lane that rewrote its worktree's `.git` file, or planted a repository in a
 subdirectory, could point git at a config of its own. `lanes.py`
 refuses a `lanes.json` with an unknown key, a budget or turn cap that is not a finite number, a `model`
-that is not an alias or model id, a `fast_check` holding a parenthesis, a comma or a control character, a `fast_check` or `allow` entry that runs git or
+that is not an alias or model id, a `fast_check` or `check` holding a parenthesis, a comma or a control character, a `fast_check` or `allow` entry that runs git or
 opens any command (a bare `Bash`, a shell, a wrapper or an interpreter with no script after it), an `allow` entry that
 is not one tool rule, or a file rule with an absolute, `~` or `..` path; its prompt allows only the lane's
 paths and commits in the worktree, and its report starts with a final status and lists what is not
@@ -475,15 +476,16 @@ the run directory and leaves `_integrate` alone. On macOS each lane runs under `
 stop, integrate and clean go through your permission settings. Its procedures are in `references/` beside
 `SKILL.md`, one per mode, with the merge procedure in `references/merge.md` shared with implement-backlog. Each lane has a runnable `Check` next to its `Done when`; the
 lane has no access to the run directory and writes its report to a git-ignored file in its own
-worktree. Integration takes only finished `DONE` lanes whose fast check and `Check` pass when the
-orchestrator re-runs them, with no uncommitted change and no file changed outside the owned paths; any
-other lane goes to Needs you. Before the first merge it previews conflicts between the `DONE` lanes
+worktree. `lanes.py integrate <run-dir> <lane>...` takes the lanes in the planned order and merges, with
+`git merge --no-ff` in `.worktrees/<run>/_integrate` on `integrate/<run>` only, each lane that has finished,
+reports `DONE`, is clean at its branch tip, has an unchanged prompt, `LANES.md` and `lanes.json`, and whose
+`lanes.json` `check` exits 0 in its worktree; a lane without `check` is Manual. It stops at the first conflict,
+mid-merge. A lane with a file outside its owned paths goes to Needs you. Before the first merge it previews conflicts between the `DONE` lanes
 (`lanes.py conflicts`, git 2.38 or later; it moves no ref and changes no working-tree file, though git stores the trial merge's tree objects) and puts them on a `Conflicts:` line of the merge
 plan. A conflict only in derived lines takes either side; after the last lane merge it runs the project's
 regeneration command for derived files once (in developer-os, `scripts/site-hashes.py`). Integration creates
-`.worktrees/<run>/_integrate` on `integrate/<run>` at the base commit with `lanes.py integrate`, merges there, never in
-the main checkout, then runs every merged lane's `Check` and the
-full suite on `integrate/<run>` in its own worktree, and stops on a `REQUEST_CHANGES` review.
+`.worktrees/<run>/_integrate` on `integrate/<run>` at the base commit, never merging in the main checkout, then runs
+the full suite on `integrate/<run>` in its own worktree, and stops on a `REQUEST_CHANGES` review.
 
 ## Communication
 
@@ -533,7 +535,7 @@ with a keep / listing-dropped / rewrite-description / merge / remove / hide sugg
 skill listings dropped each description (`--listing`) and which agents preload a skill (`--preloaded`): a dropped
 skill gets `listing-dropped` instead of `rewrite-description`, and a preloaded one is never `remove`. For a plugin
 skill, `hide` is reported upstream, never by editing the plugin cache. A health section reports trigger source
-(user, hook or model, `--source`), guard asks per rule with approval rates (`--asks`), and vault read-through, the
+(user, hook or model, `--source`), guard asks per rule (`--asks`; the guard no longer records approvals, so the approved column reads `n/a` for new asks), and vault read-through, the
 brain-search trend and inbox size (`--vault`), and names the decision each measure feeds (D6, D7, D10, D30). It prints no transcript
 content. It runs in a forked `developer-os:scout` subagent (`context: fork`, `agent: developer-os:scout`, on the
 scout's smaller model), so only its report reaches the conversation;
@@ -549,7 +551,7 @@ mismatched frontmatter, one name provided twice) and the pairs that answer the s
 line per check, `ok`, `missing` or `warn`: `python3` 3.8 or later, `rg`, `jq`, `gh` and its login
 (`gh auth status`, the one call that reaches GitHub), `git` 2.38 or later, the vault path resolved as
 the notices hook resolves it (the `brain_vault` option, else the user-level `Brain vault:` line, never
-a project file) and whether it is a readable directory, `autoMemoryEnabled`, and the Claude Code
+a project file) and whether it is a readable directory, `autoMemoryEnabled` (only with a configured vault; without one the line is `ok`, not checked), and the Claude Code
 version. It then gives the fix for each line that is not `ok`, and last the external-repository step no
 script can check (read `.claude/settings.json`, `.claude/hooks/` and `.mcp.json` before the first session there,
 and start it in plan mode). Read-only: it installs nothing and edits no setting.
@@ -563,7 +565,7 @@ or not (connect, only after you agree); in connect mode adds only missing folder
 template, `.gitignore` lines and `types.json` keys, never overwriting a file. Shows the
 `Brain vault:` line, the `additionalDirectories` change and, after a separate yes,
 `"autoMemoryEnabled": false` as one diff, and says the optional `brain_vault` plugin option wins over the line; merges absent `.obsidian/types.json` keys after approval;
-then smoke-tests with brain-search, passing it the vault path. When the vault is not in a git work tree it offers
+then smoke-tests with brain-search, passing it the vault path. Inside a git repository it proposes a `Vault project slug:` line for `_Context.md` at the git root (the main checkout's in a worktree) and writes it after a yes; without it the note-index hook stays silent there. When the vault is not in a git work tree it offers
 `git init` as a yes/no with the config diff; a new vault gets an initial commit, a connected vault only the
 `.gitignore` lines.
 

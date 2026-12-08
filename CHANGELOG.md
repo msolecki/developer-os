@@ -4,6 +4,87 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `plugin/workflows/audit.js`, the Workflow variant of audit-to-backlog. It runs Review (the reviewer agents,
+  findings against a JSON schema), Verify (every `Check` run once after screening, and a finding whose `Check`
+  already exits 0 is dropped as done; then a fresh verifier per P0–P2 finding) and Merge (deduplicated, numbered
+  backlog items). The skill runs it only when the user asks for a workflow; the skill's own steps stay the default.
+- The Workflow scripts stage of `scripts/check.sh`. Each `plugin/workflows/*.js` starts with
+  `export const meta = {` and parses under `node --check` as an async function body. The stage fails when node is
+  missing in CI.
+- Eval case `audit-workflow-drops-done` (139 cases).
+- `lanes.json` takes an optional per-lane `check`, validated like `fast_check` and run without a shell.
+
+### Changed
+
+- README, getting-started and the landing page start with a ten-minute quick start that needs no vault (review the
+  last commit, see the guard ask); the vault is an optional later part.
+- Guard: every ask reason ends `[guard:<rule>; quiet: add "<rule>" to "quiet" in ~/.claude/developer-os-guard.json]`
+  (the path follows `$CLAUDE_CONFIG_DIR`). Only the user-level quiet file quiets a rule; no environment variable does,
+  and a `CLAUDE_CONFIG_DIR` inside the session's repository quiets nothing. The `protected`, `rules`, `hooks` and
+  `slow` asks cannot be quieted and end `[guard:<rule>]`.
+- Guard: in `auto` and `bypassPermissions` mode, a hook bypass that does not push, an added test skip or exclusion
+  and a whole-project dependency update add context instead of asking; every other rule still asks.
+- Guard: `rm -rf` of a path strictly inside `/tmp`, `/var/tmp` or `$TMPDIR` passes, and so does `rm -rf` of
+  `node_modules`, `.venv`, `dist`, `build`, `.next`, `target` or `__pycache__` inside the working directory
+  (GUARD-11). `pip install -e .` and `pip install ".[dev]"` pass. `rm -rf` of a temp path asks when a redirect holding
+  `&` hides an operand (`2>&1 /etc`, `&> x`, `|&`), and when `$TMPDIR` is anything other than `$TMPDIR` or `${TMPDIR}`
+  followed by `/`.
+- Guard: a `git push` that updates or deletes `main`, `master`, `development` or `dev` asks in every permission mode,
+  also a bare `git push` while one of them is checked out, and for a `*` refspec, a bare `:`, `heads/main`,
+  `main^{}`, a `$` or backquote in the push, and `-o -n` (not a dry run). Quieting `push` no longer silences
+  `push-default`. `git config core.hooksPath <dir>` asks in every permission mode (rule `hookspath`).
+- Guard: the destroy reason no longer says every deleted file is lost for good.
+- parallel-lanes: `lanes.py integrate <run-dir> [<lane> ...]` now merges the lanes itself, in the order given, into
+  `.worktrees/<run>/_integrate` with `git merge --no-ff`: it refuses a lane that is still running, has no `DONE`
+  report, uncommitted changes, a changed prompt, `LANES.md` or `lanes.json`, or no `check` (`Manual`), runs the lane's
+  new `lanes.json` `check` in its worktree and refuses it on a non-zero exit, and stops at the first conflict. It never
+  touches the main checkout's branch or index. An eval had merged a lane whose Check failed into main after a failed
+  `cd`.
+- code-review and the code-reviewer agent rate a diff that removes or weakens an authorization or ownership check at
+  least P1, until the review cites the remaining check that still enforces it (`file:line`).
+- code-review's generic checklist no longer names Next.js items (Server Component defaults, loading/error states);
+  framework checks come from the conventions skills. web-framework-conventions (Next.js reference): a route segment
+  that loads data has a `loading.tsx` or `<Suspense>` boundary and an `error.tsx`.
+- setup-check no longer warns about auto memory when no vault is configured, since the vault is optional. Its
+  crash-log check no longer calls `os.getuid()` directly.
+- brain-setup proposes a `Vault project slug:` line for the current repository's `_Context.md` and writes it after a
+  yes, so the note-index hook lists the project's notes.
+- session-retro's window harvest now also detects approvals in German, Spanish, French and Portuguese; other
+  languages are not detected.
+- The delegate rules match the core rules on pipes: pipe a check into `| tail` or `| grep` only after
+  `set -o pipefail`, or redirect it to a file.
+- project-init scaffolds from `plugin/project-template/`, so the template ships with the installed plugin
+  (`templates/project/` moved there; TEMPLATE-01).
+
+### Removed
+
+- The guard's `PostToolUse` and `PostToolUseFailure` hooks, which marked an approved ask in the ask log: the plugin
+  now has 10 hooks, the guard no longer writes a `ran` line, and ask-log lines no longer carry the `id` hash, so
+  `usage.py --asks` reports `n/a` approvals.
+
+### Fixed
+
+- Hooks read the user id only through `_devos.uid()`; `scripts/check-hooks.py` fails on `os.getuid` elsewhere.
+- `scripts/eval-summary.py --diff` counts a case whose new with-plugin score is not a number as fallen; a null score
+  is skipped.
+- The budget cases of `tests/check.test.sh` no longer depend on the real tree's headroom under the caps (CI run
+  47663584956). They pad the copy to exactly one byte or character over each cap (12001, 12000 with the brain skills
+  hidden, 10801, core.md and parallel.md at cap + 1).
+- `tests/lanes.test.sh` no longer fails under load (the stub's child lived 60 s); it takes `--load N`. Its stub kill
+  matches only lane a's own process group and session id; an empty id once killed every `claude -p` session on the
+  machine.
+- brain-garden's secret-scan loop prints the note path with `printf`, so a path holding `|` or `&` no longer garbles
+  the prefix.
+- The landing page's hero copy button copies both install commands.
+- Docs state the 30-day expiry of unreviewed inbox notes and what skill-usage and session-retro read from local
+  session transcripts.
+- The site names WSL as supported and native Windows as unsupported; muted text meets WCAG AA (4.77:1 or more); the
+  install button stays visible in the narrow header.
+- Video captions carry the current skill, agent and hook counts; brain-capture's gate is described as four questions;
+  `brain_vault` is marked optional in plugin.json; the repository ignores `notatnik.txt` and `TODO.md`.
+
 ## [0.4.0] - 2026-12-08
 
 ### Added

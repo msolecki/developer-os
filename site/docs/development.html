@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@f7a455c2d03f">
+<meta name="dos-source" content="docs/development.md@59d6fb6484a9">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -276,7 +276,7 @@ vault reads inside and beside the vault);
 <code>tests/brain-garden.test.sh</code> runs brain-garden's <code>garden.py</code> with a fixed today on a fixture vault and expects the exact
 report (supersede cycles and chains, expiry, compiled notes, refs, archived and broken links, <code>(waiting for review)</code>
 hub markers whose note left <code>_inbox/</code>, orphans, skipped folders, git-ignored notes), and that the vault template has
-no such marker; <code>tests/brain-expired.test.sh</code> runs <code>brain-search/expired.py</code> on the whole vault and on <code>_inbox</code>;
+no such marker, and runs the skill's secret-scan loop on a note named <code>a|b&amp;c.md</code>; <code>tests/brain-expired.test.sh</code> runs <code>brain-search/expired.py</code> on the whole vault and on <code>_inbox</code>;
 <code>tests/brain-vault-commit.test.sh</code> runs <code>plugin/skills/brain-capture/vault_commit.py</code> in a temporary repository whose
 vault is a subdirectory and checks that only the named paths are committed while an unrelated staged file stays
 staged, both sides of a move (also when the move is already staged), a never-tracked move source and an ignored path
@@ -297,7 +297,7 @@ token, a Slack token, a JWT, a private key block, a credential URL, an e-mail an
 interjection, a retraction, a repeated error and an opener print as <code>[REDACTED]</code>, and every snippet is withheld when
 <code>hooks/guard_core.py</code> is missing;
 <code>tests/session-retro-harvest-success.test.sh</code> runs <code>harvest.py</code> on transcripts it writes and expects
-<code>accepted</code> only for replies made of approval words (also without Polish diacritics) right after a turn
+<code>accepted</code> only for replies made of approval words in English, Polish, German, Spanish, French or Portuguese (also without diacritics) right after a turn
 that ended in text, not for a correction that opens with "ok" or a reply after a tool call, and
 <code>clean-finish</code> only for a session with a real commit (also after <code>git -c</code>, and after a compaction summary,
 which is not the opener), not for a dry run, an <code>echo</code>, a <code>--help</code> call, a failed commit, a rejection, a
@@ -319,7 +319,11 @@ result reports zero), the resume refusals (a forged <code>pids.txt</code> line n
 preview (a lane still running is left out; a failing <code>git merge-tree</code> exits 1), stop (a lane whose wrapper alone was
 killed still runs and resume refuses it; stop ends the group and its child), <code>launch --missing</code> after a failed spawn,
 <code>clean</code> (plan, then <code>--apply</code>: dirty worktree kept, empty branch deleted, report copied), the stream-json turns and
-last action, the default output style argument, and caffeinate on macOS through a stub; it locates <code>lanes.py</code> from its
+last action, the default output style argument, and caffeinate on macOS through a stub; integrate (two <code>DONE</code> lanes
+merged in order with <code>--no-ff</code>; a red check, a report that is not <code>DONE</code>, uncommitted changes and a changed prompt
+refused; a conflict stops mid-merge; the main checkout's HEAD and index unchanged); the stub's child lives while its
+marker file exists and the cases poll process state against a deadline, so they hold under load;
+<code>sh tests/lanes.test.sh --load N</code> runs N busy loops beside it; it locates <code>lanes.py</code> from its
 own path, so it runs from any directory;
 <code>tests/docs-sync-moved-refs.test.sh</code> runs docs-sync's <code>moved_refs.py</code> in a temporary repository. It expects a
 finding for a cited line that moved, was removed or was rewritten (one line printed as <code>path:N</code>), and none for a
@@ -331,7 +335,7 @@ mode 600, a session file 9 days old removed while newer ones stay, and the list 
 newest 5000;
 <code>tests/setup-check.test.sh</code> runs setup-check's <code>check.py</code> with a fake <code>PATH</code> and config directory and checks
 each line, that a vault path in a project's <code>CLAUDE.md</code> is ignored, that <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY=1</code>
-counts as auto memory off, and that a hanging <code>gh auth status</code> is cut off with a warning while the later
+counts as auto memory off, that without a configured vault the auto-memory line is ok while a configured but missing vault still warns, that the script runs without <code>os.getuid</code>, and that a hanging <code>gh auth status</code> is cut off with a warning while the later
 checks still print (this case takes about 10 seconds);
 <code>tests/eval-summary.test.sh</code> runs <code>scripts/eval-summary.py</code> on result fixtures and expects exit 1 with the
 case name for a seeded regression, a case missing from the new summary or a new with-plugin score that is not a

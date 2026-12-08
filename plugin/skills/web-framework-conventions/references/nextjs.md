@@ -7,6 +7,7 @@
 - `NEXT_PUBLIC_` variables are inlined into the client bundle: never put a secret in one.
 - A bracket segment (`[id]`, `[slug]`) is user input: parse `params` and `searchParams` with the schema like any other input.
 - An action's `data` holds only what the UI needs; its return value is serialized to the client.
+- A route segment that loads data has a `loading.tsx` or a `<Suspense>` boundary and an `error.tsx`, so a slow or failed fetch shows a state instead of a blank page.
 
 Sources: https://nextjs.org/docs/app/guides/data-security, https://nextjs.org/docs/app/guides/authentication, https://nextjs.org/docs/app/api-reference/file-conventions/proxy
 

@@ -72,7 +72,7 @@ In scope for the first release:
 | Conventions skills | 7 (`*-conventions`) | `plugin/skills/` |
 | Agents | 14 | `plugin/agents/` |
 | Output styles | 4 | `plugin/output-styles/` |
-| Hooks | 12 (five on `SessionStart`, one on `SubagentStart`, one on `Stop`, one on `PreToolUse`, two on `PostToolUse`, two on `PostToolUseFailure`; the guard runs on `PreToolUse`, `PostToolUse` and `PostToolUseFailure`) | `plugin/hooks/hooks.json` |
+| Hooks | 10 (five on `SessionStart`, one on `SubagentStart`, one on `Stop`, one on `PreToolUse` (the guard), one on `PostToolUse`, one on `PostToolUseFailure`) | `plugin/hooks/hooks.json` |
 | Core rules | 1 file | `plugin/rules/core.md` |
 | Vault template | 1 | `plugin/vault-template/` |
 | Project template | 1 | `plugin/project-template/` |

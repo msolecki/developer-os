@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/configuration.md@541696f5d716">
+<meta name="dos-source" content="docs/reference/configuration.md@572286c5d556">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -86,7 +86,7 @@ file and a project one optional file of guard rules. This page lists every one o
           <tr><td>Planning location</td><td>Project <code>AGENTS.md</code> or <code>CLAUDE.md</code></td><td>Core rules, plan-status, spec, session-retro, parallel-lanes</td><td><code>docs/plans/&lt;YYYY-MM-DD-task&gt;.md</code>, git-ignored</td></tr>
           <tr><td>Specification location</td><td>Project <code>AGENTS.md</code> or <code>CLAUDE.md</code></td><td>spec</td><td>spec proposes <code>docs/specs/</code> and asks</td></tr>
           <tr><td>Fast check and full suite commands</td><td>Project <code>AGENTS.md</code> or <code>CLAUDE.md</code></td><td>Core rules, pr-cycle, fix-pr, implement-backlog, deploy-checklist, parallel-lanes</td><td>Derived from the package manifest, README, CONTRIBUTING or Makefile; otherwise the agent asks before committing</td></tr>
-          <tr><td><code>Vault project slug:</code></td><td><code>_Context.md</code></td><td>brain-search, brain-capture, brain-project-refresh and brain-import-memory, which read <code>_Context.md</code> at the repository root when the line is not in context; the note-index hook on startup, <code>/clear</code> and compaction; docs-sync, which scaffolds the line in <code>_Context.md</code></td><td>Empty <code>project:</code>; brain-project-refresh asks for the slug once, brain-import-memory proposes notes with an empty <code>project:</code> and asks</td></tr>
+          <tr><td><code>Vault project slug:</code></td><td><code>_Context.md</code></td><td>brain-search, brain-capture, brain-project-refresh and brain-import-memory, which read <code>_Context.md</code> at the repository root when the line is not in context; the note-index hook on startup, <code>/clear</code> and compaction; docs-sync, which scaffolds the line in <code>_Context.md</code>; brain-setup, which proposes it and writes it after a yes</td><td>Empty <code>project:</code>; brain-project-refresh asks for the slug once, brain-import-memory proposes notes with an empty <code>project:</code> and asks</td></tr>
           <tr><td>Docs root</td><td><code>AGENTS.md</code></td><td>docs-sync</td><td><code>docs/</code></td></tr>
           <tr><td>Task state</td><td><code>docs/plans/.devos-state.md</code> (fixed, even when the planning location is overridden)</td><td>The <code>SessionStart</code> hook after compaction, resume and fork</td><td>One <code>## &lt;skill&gt;</code> section each, written by implement-backlog, pr-cycle, pr-finish, audit-to-backlog and parallel-lanes; a skill rewrites or deletes only its section, and deletes the file only when no section is left; none</td></tr>
           <tr><td><code>TODO.md</code> item format</td><td>The backlog todo file</td><td>audit-to-backlog, project-baseline, implement-backlog, plan-status, spec (<code>FEAT-</code> items), project-init (<code>CONV-</code> items), session-retro (open items of a finished plan)</td><td><code>plugin/project-template/TODO.md</code> shows it</td></tr>

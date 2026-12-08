@@ -246,7 +246,7 @@ vault reads inside and beside the vault);
 `tests/brain-garden.test.sh` runs brain-garden's `garden.py` with a fixed today on a fixture vault and expects the exact
 report (supersede cycles and chains, expiry, compiled notes, refs, archived and broken links, `(waiting for review)`
 hub markers whose note left `_inbox/`, orphans, skipped folders, git-ignored notes), and that the vault template has
-no such marker; `tests/brain-expired.test.sh` runs `brain-search/expired.py` on the whole vault and on `_inbox`;
+no such marker, and runs the skill's secret-scan loop on a note named `a|b&c.md`; `tests/brain-expired.test.sh` runs `brain-search/expired.py` on the whole vault and on `_inbox`;
 `tests/brain-vault-commit.test.sh` runs `plugin/skills/brain-capture/vault_commit.py` in a temporary repository whose
 vault is a subdirectory and checks that only the named paths are committed while an unrelated staged file stays
 staged, both sides of a move (also when the move is already staged), a never-tracked move source and an ignored path
@@ -267,7 +267,7 @@ token, a Slack token, a JWT, a private key block, a credential URL, an e-mail an
 interjection, a retraction, a repeated error and an opener print as `[REDACTED]`, and every snippet is withheld when
 `hooks/guard_core.py` is missing;
 `tests/session-retro-harvest-success.test.sh` runs `harvest.py` on transcripts it writes and expects
-`accepted` only for replies made of approval words (also without Polish diacritics) right after a turn
+`accepted` only for replies made of approval words in English, Polish, German, Spanish, French or Portuguese (also without diacritics) right after a turn
 that ended in text, not for a correction that opens with "ok" or a reply after a tool call, and
 `clean-finish` only for a session with a real commit (also after `git -c`, and after a compaction summary,
 which is not the opener), not for a dry run, an `echo`, a `--help` call, a failed commit, a rejection, a
@@ -289,7 +289,11 @@ result reports zero), the resume refusals (a forged `pids.txt` line never reache
 preview (a lane still running is left out; a failing `git merge-tree` exits 1), stop (a lane whose wrapper alone was
 killed still runs and resume refuses it; stop ends the group and its child), `launch --missing` after a failed spawn,
 `clean` (plan, then `--apply`: dirty worktree kept, empty branch deleted, report copied), the stream-json turns and
-last action, the default output style argument, and caffeinate on macOS through a stub; it locates `lanes.py` from its
+last action, the default output style argument, and caffeinate on macOS through a stub; integrate (two `DONE` lanes
+merged in order with `--no-ff`; a red check, a report that is not `DONE`, uncommitted changes and a changed prompt
+refused; a conflict stops mid-merge; the main checkout's HEAD and index unchanged); the stub's child lives while its
+marker file exists and the cases poll process state against a deadline, so they hold under load;
+`sh tests/lanes.test.sh --load N` runs N busy loops beside it; it locates `lanes.py` from its
 own path, so it runs from any directory;
 `tests/docs-sync-moved-refs.test.sh` runs docs-sync's `moved_refs.py` in a temporary repository. It expects a
 finding for a cited line that moved, was removed or was rewritten (one line printed as `path:N`), and none for a
@@ -301,7 +305,7 @@ mode 600, a session file 9 days old removed while newer ones stay, and the list 
 newest 5000;
 `tests/setup-check.test.sh` runs setup-check's `check.py` with a fake `PATH` and config directory and checks
 each line, that a vault path in a project's `CLAUDE.md` is ignored, that `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`
-counts as auto memory off, and that a hanging `gh auth status` is cut off with a warning while the later
+counts as auto memory off, that without a configured vault the auto-memory line is ok while a configured but missing vault still warns, that the script runs without `os.getuid`, and that a hanging `gh auth status` is cut off with a warning while the later
 checks still print (this case takes about 10 seconds);
 `tests/eval-summary.test.sh` runs `scripts/eval-summary.py` on result fixtures and expects exit 1 with the
 case name for a seeded regression, a case missing from the new summary or a new with-plugin score that is not a
