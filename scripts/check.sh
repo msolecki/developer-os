@@ -116,8 +116,9 @@ files 'plugin/*.md' 'templates/*.md' 'evals/*.md' 'docs/*.md' | ruby -e '
 # The diff the Last-verified and Stale names stages read: the uncommitted one, and in a pull request (GITHUB_BASE_REF)
 # everything since the merge base, so committed changes are caught too.
 base=HEAD
+have_base=1
 [ -z "${GITHUB_BASE_REF:-}" ] || base=$(git merge-base "origin/$GITHUB_BASE_REF" HEAD 2>/dev/null) ||
-  { echo "warning: no merge base with origin/$GITHUB_BASE_REF; Last-verified and Stale names check only the uncommitted diff" >&2; base=HEAD; }
+  { echo "warning: no merge base with origin/$GITHUB_BASE_REF; Last-verified and Stale names check only the uncommitted diff" >&2; base=HEAD; have_base=; }
 
 # A doc changed in that diff after its last-verified date was likely edited without being re-checked against the code.
 # The change date is today for an uncommitted or untracked doc, its last commit's date otherwise. A doc outside the
@@ -481,7 +482,8 @@ while read -r kind name; do
     agent) chip="<a href=\"agents.html#$name\">$name</a>" ;;
     *) continue ;;
   esac
-  printf '%s\n' "$chips" | grep -qxF -e "$chip" || fail chips site/index.html "$kind $name has no chip in the wf-chips lists; add $chip to its group"
+  # A here-string, not a pipe: under pipefail an early `grep -q` exit can SIGPIPE the writer and fail a match.
+  grep -qxF -e "$chip" <<<"$chips" || fail chips site/index.html "$kind $name has no chip in the wf-chips lists; add $chip to its group"
 done < plugin/SURFACE.txt
 
 # A skill that adds a worktree names the parallel rules, which print at session start only when the session began with
@@ -493,9 +495,12 @@ done
 
 # In a pull request (see base above), a change to the rules (plugin/rules/*.md) also changes docs/product/decisions.md:
 # a Rules history row or a D10 amendment records each one. The uncommitted diff is not read: a local run has no PR.
-if [ -n "${GITHUB_BASE_REF:-}" ]; then
+# Without a merge base (a shallow clone, an unfetched base) the PR's changes cannot be read, so the stage fails.
+if [ -n "${GITHUB_BASE_REF:-}" ] && [ -z "$have_base" ]; then
+  fail decisions docs/product/decisions.md "no merge base with origin/$GITHUB_BASE_REF, so the pull request's rules changes cannot be read; fetch the base branch (checkout fetch-depth: 0)"
+elif [ -n "${GITHUB_BASE_REF:-}" ]; then
   changed=$(git diff --name-only "$base" HEAD --)
-  if printf '%s\n' "$changed" | grep -q '^plugin/rules/[^/]*\.md$' && ! printf '%s\n' "$changed" | grep -qx 'docs/product/decisions.md'; then
+  if grep -q '^plugin/rules/[^/]*\.md$' <<<"$changed" && ! grep -qx 'docs/product/decisions.md' <<<"$changed"; then
     fail decisions docs/product/decisions.md "the pull request changes plugin/rules/ without a Rules history row or decision amendment here"
   fi
 fi

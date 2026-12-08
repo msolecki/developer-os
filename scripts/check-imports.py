@@ -64,6 +64,8 @@ def split_command(text):
         lex = shlex.shlex(text, posix=True, punctuation_chars="();<>|&\n`")
         lex.whitespace = " \t\r"
         lex.whitespace_split = True
+        # shlex's comment handling swallows the newline that ends it, hiding the next command; a `#` word stays.
+        lex.commenters = ""
         return list(lex)
     except ValueError:
         return None

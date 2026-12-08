@@ -88,6 +88,14 @@ if mine; then
 fi
 g reset -q --hard origin/development && g update-ref -d refs/remotes/origin/development
 
+# A pull request whose base cannot be found (a shallow clone, an unfetched ref): the rules stage cannot read the PR's
+# changes, so it fails instead of passing unread.
+if mine; then
+  out=$(cd "$r" && GITHUB_BASE_REF=no-such-base bash scripts/check.sh 2>&1) && got=pass || got=fail
+  case $out in *"decisions: docs/product/decisions.md: no merge base with origin/no-such-base"*) ;; *) got="$got without the merge-base message" ;; esac
+  if [ "$got" = fail ]; then echo "ok   a pull request without a merge base fails"; else echo "FAIL a pull request without a merge base fails: got $got" >&2; printf '%s\n' "$out" | tail -5 >&2; failed=1; fi
+fi
+
 # A removed name that survives only in an eval prompt: a committed fake SURFACE.txt line, removed in the working tree,
 # so nothing under plugin/ names it and only the evals/ scan can catch it.
 printf 'skill zzz-old\n' >> "$r/plugin/SURFACE.txt"

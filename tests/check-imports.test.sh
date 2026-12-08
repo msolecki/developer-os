@@ -63,6 +63,8 @@ expect "a local command after ; passes" pass "" 'import os
 os.system("true; git log --oneline")'
 expect "curl after a newline in an os.system string fails" fail "os.system runs curl" 'import os
 os.system("echo hi\ncurl http://x")'
+expect "curl after a comment and a newline in an os.system string fails" fail "os.system runs curl" 'import os
+os.system("echo hi #x\ncurl http://x")'
 expect "curl behind sudo -u root fails" fail "runs curl" 'import os
 os.system("sudo -u root curl x")'
 expect "curl behind sudo -g wheel fails" fail "runs curl" 'import subprocess
