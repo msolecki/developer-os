@@ -335,7 +335,7 @@ Every added line must replace or shorten another, unless a D10 amendment raises 
 - `main` is the only branch (D39). Work lands there through pull requests; the repository disallows
   merge commits. `main` runs ahead of the release: users install the tag, not `main`.
 - `plugin/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` carry the same `version`;
-  the Plugin validation stage fails when they differ. Claude Code caches an install by that version, so an
+  the Release stage fails when they differ. Claude Code caches an install by that version, so an
   update reaches users only when it changes.
 - The marketplace entry is a `git-subdir` source of this repository with `path: plugin` and `ref: v<version>`,
   so `/plugin marketplace add msolecki/developer-os` installs the released tag; the Release stage fails when the

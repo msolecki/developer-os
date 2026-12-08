@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@bd130b091615">
+<meta name="dos-source" content="docs/development.md@ab21ae998758">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -370,7 +370,7 @@ Every added line must replace or shorten another, unless a D10 amendment raises 
 merge commits. <code>main</code> runs ahead of the release: users install the tag, not <code>main</code>.
 </li>
 <li><code>plugin/.claude-plugin/plugin.json</code> and <code>.claude-plugin/marketplace.json</code> carry the same <code>version</code>;
-the Plugin validation stage fails when they differ. Claude Code caches an install by that version, so an
+the Release stage fails when they differ. Claude Code caches an install by that version, so an
 update reaches users only when it changes.
 </li>
 <li>The marketplace entry is a <code>git-subdir</code> source of this repository with <code>path: plugin</code> and <code>ref: v&lt;version&gt;</code>,
