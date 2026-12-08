@@ -854,8 +854,11 @@ def conflicts(run):
 
 def own_tree(tree, root):
     """The directory is a worktree of this repository rooted at itself, with the .git file `git worktree add` wrote."""
+    # The .git file first: git must not run in a worktree whose .git a lane rewrote.
+    if not own_gitdir(tree, root):
+        return False
     code, top = git(tree, "rev-parse", "--show-toplevel")
-    return code == 0 and os.path.realpath(top.strip()) == os.path.realpath(tree) and own_gitdir(tree, root)
+    return code == 0 and os.path.realpath(top.strip()) == os.path.realpath(tree)
 
 
 def integration_tree(cfg, root, name):

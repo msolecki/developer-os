@@ -705,6 +705,20 @@ printf 'dirty\n' > "$repo/.worktrees/run/b/g.txt"
 out=$(l integrate "$R" b 2>&1)
 has "a lane with uncommitted changes is refused" "refused b: uncommitted changes" "$out"
 printf 'from b\n' > "$repo/.worktrees/run/b/g.txt"
+python3 -c 'import time; time.sleep(3600)' claude -p &
+live=$!
+busy="$busy $live"
+echo "a $live" >> "$R/pids.txt"
+out=$(l integrate "$R" a 2>&1)
+has "a lane that is still running is refused" "refused a: still running" "$out"
+kill "$live" 2>/dev/null
+wait "$live" 2>/dev/null
+cp "$repo/.worktrees/run/a/.git" "$R/a.git"
+printf 'gitdir: fk\n' > "$repo/.worktrees/run/a/.git"
+printf 'DONE\n' > "$repo/.worktrees/run/a/docs/plans/lanes/run/REPORT-a.md"
+out=$(l integrate "$R" a 2>&1)
+has "a lane whose .git file changed is refused" "refused a: worktree .git file changed" "$out"
+cp "$R/a.git" "$repo/.worktrees/run/a/.git"
 printf 'one more task\n' >> "$R/prompt-b.md"
 out=$(l integrate "$R" b 2>&1)
 has "a lane whose prompt changed since launch is refused" "refused b: prompt-b.md changed since launch" "$out"
