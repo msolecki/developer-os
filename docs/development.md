@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-07
+last-verified: 2026-12-08
 ---
 
 # Development guide
@@ -33,7 +33,7 @@ and point a `Brain vault:` line in that directory's `CLAUDE.md` at it.
 | JSON | Any `*.json` does not parse (`jq empty`) |
 | Frontmatter | Frontmatter in `plugin/`, `templates/`, `evals/` or `docs/` Markdown does not parse (an unquoted `description` that contains a colon and a space, such as `isolation: worktree`, is a YAML mapping error: reword it or quote the value); a `docs/*.md` lacks `status` (`current`, `draft`, `deprecated`), `owner` or a `last-verified` date; a skill, agent or output style lacks `name`/`description` or its `name` differs from the folder or file name; a line inside the frontmatter of an `evals/` file contains `---` (the eval loader ends frontmatter there) |
 | Skill fields | A skill lacks `license` or `compatibility`, or its name does not match `^[a-z0-9-]{1,64}$`; its `allowed-tools` pre-approves Edit, Write, MultiEdit, NotebookEdit or unscoped Bash, or a Bash rule other than a run of the skill's own script (`python3 -I "${CLAUDE_SKILL_DIR}/<file>.py" ...`, no shell operator or redirect) or one that launches, resumes, stops, integrates, cleans or applies |
-| Skill descriptions | A description is outside 80–1024 characters, or the descriptions of skills without `disable-model-invocation: true` together exceed 12000 |
+| Skill descriptions | A description is outside 80–1024 characters, or the descriptions of skills without `disable-model-invocation: true` together exceed 12000; every run prints that total, and above 90% of 12000 (10800) a warning that leaves the exit status unchanged (D10) |
 | Skill sections | An action skill lacks `## Stop point` or `## Never`, or one is empty (a `## Never` needs at least one `- ` rule) (exempt, as read-only: `brain-search`, `plan-status`, `setup-check`, `skill-usage`, `*-conventions`; an exempt skill whose body runs `git worktree add`, `git commit`, `git push` or `git merge` fails); any skill body holds a bare `$<digits>`, which Claude Code replaces with the skill's argument (write `$(N)` in awk, `${N}` in sh) |
 | Last-verified (warning) | A `docs/*.md` changed in the diff (uncommitted or untracked, or in a pull request since the merge base with `origin/$GITHUB_BASE_REF`) after its `last-verified` date prints a warning; the change date is today for an uncommitted or untracked doc and its last commit's date otherwise; a doc outside the diff is not reported; the exit status does not change |
 | Vault paragraph | The first paragraph under `## 1. Locate the vault` in `brain-capture`, `brain-compile`, `brain-garden`, `brain-import-memory`, `brain-project-refresh` or `brain-review` differs from `brain-search`'s |
@@ -54,7 +54,12 @@ and point a `Brain vault:` line in that directory's `CLAUDE.md` at it.
 | Agents | An agent lacks `## Final status` or one of `DONE`, `REVIEW`, `BLOCKED`, `CONTINUING`; a line of the shared review checklist in the code-review skill is not in the code-reviewer agent word for word; a reviewer agent lacks the shared backlog-items clause; an agent with Bash and no Edit, Write, MultiEdit or NotebookEdit is not in the guard's `READ_ONLY`, a `READ_ONLY` agent has a file-writing tool, a name in `READ_ONLY` (or `WRITERS`, once defined) has no agent file, an agent with Bash and a file-writing tool is outside a defined `WRITERS`, or the guard docstring's read-only agents list differs from `READ_ONLY` (`scripts/check-agents.py`) |
 | Surface | `plugin/SURFACE.txt` differs from the skills, agents, output styles, hook events and hook scripts on disk |
 | Stale names | A skill, agent or output-style name removed from `plugin/SURFACE.txt` in the uncommitted diff (in a pull request, since the merge base with `origin/$GITHUB_BASE_REF`) still appears as a bare word (the prefixed form fails in References) in `plugin/`, `templates/`, `README.md`, `docs/`, `site/` or `evals/`, except `docs/product/decisions.md`, `site/docs/product/decisions.html` and `site/docs/changelog.html`, which keep old names as history; the check runs before the rename is committed |
-| Counts | A count written as digits in the README, `docs/`, `evals/README.md`, the `[Unreleased]` section of `CHANGELOG.md` or `site/docs/changelog.html` (both are read only up to the first released section), `CONTRIBUTING.md`, `SECURITY.md` or a page under `site/` ("N skills", "N eval cases"; not "N cases of"), a fact row on the landing page (brain skills, skills, agents and output styles, hooks), a scope-table row (a Brain skills, Agents, Output styles or Hooks cell followed by its count, in Markdown or HTML) or a total in words before "developer-os" ("the N developer-os subagents", N a word from zero to twenty) differs from the disk; the landing page names no release, or one other than `plugin.json`'s `version` |
+| Counts | A count written as digits in the README, `plugin/README.md`, `docs/`, `evals/README.md`, the `[Unreleased]` section of `CHANGELOG.md` or `site/docs/changelog.html` (both are read only up to the first released section), `CONTRIBUTING.md`, `SECURITY.md` or a page under `site/` ("N skills", "N eval cases", "N hook scripts"; not "N cases of"), a fact row on the landing page (brain skills, skills, agents and output styles, hooks), a scope-table row (a Brain skills, Agents, Output styles or Hooks cell followed by its count, in Markdown or HTML) or a number word (zero to ninety-nine, compounds such as "thirty-five" included) directly before skills, agents, subagents, hooks, hook scripts or output styles, with "developer-os", "small" or "Python 3" allowed in between ("the fourteen developer-os subagents", "nine small Python 3 hook scripts"), differs from the disk; hook scripts are the `plugin/hooks/*.py` files `hooks.json` runs, not the helper modules they import; number words in `docs/product/decisions.md` and its page are history and are not read, and a number word that counts a subset in prose ("between two skills") is listed in the stage's prose list; the landing page names no release, or one other than `plugin.json`'s `version` |
+| Chips | A skill or agent in `plugin/SURFACE.txt` has no chip (`<a href="skills/<name>.html">` or `<a href="agents.html#<name>">`) in a `wf-chips` list on the landing page |
+| Parallel rules | A `plugin/skills/*/SKILL.md` that runs `git worktree add` does not name `rules/parallel.md`, which prints only in sessions that started with several worktrees (D10) |
+| Rules decisions | In a pull request only (`GITHUB_BASE_REF` set), the diff from the merge base to `HEAD` changes a `plugin/rules/*.md` file but not `docs/product/decisions.md` (a Rules history row or an amendment, D10) |
+| Test docs | A `tests/*.test.sh` is not named, in backticks, in `docs/development.md` |
+| Eval history | `plugin.json`'s `version` is released (`CHANGELOG.md` has a `## [<version>]` section) and there is neither `eval-history/<version>.json` nor a non-empty `eval-history/<version>.skip` (D13) |
 | Session budget | `plugin/rules/core.md` exceeds 7100 bytes, `plugin/rules/parallel.md` exceeds `CAP` in `parallel-rules.py` or `plugin/rules/delegate.md` `CAP` in `subagent-rules.py`, a `CAP` in `parallel-rules.py`, `state-card.py`, `brain-index.py` or `subagent-rules.py` exceeds the 10,000-character limit on one hook's output, an agent description exceeds 450 characters, or a skill or agent description is not on one line; every run prints the most a session loads and about a quarter of it in tokens (`scripts/check-budget.py`, D10) |
 | References | A `developer-os:<name>` string in `plugin/` (Markdown and hook scripts), `docs/`, `templates/`, `evals/`, `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md` or `SECURITY.md` names no skill, agent or output style |
 | Step references | A `<skill>'s step N` (also `steps N and M`, `step-N`, or `its step N` after a `developer-os:<skill>`) names a step the skill lacks, or one whose title differs from its pin in `scripts/skill-step-refs.txt` (a step was inserted, removed or renamed; re-point the references, then the pin); a pin names no reference; a `**Label** step of developer-os:<skill>` names no such labelled step; a skill or agent names a skill bare after run, offer, via, through, suggest, invoke or use, or before "skill"; a `${CLAUDE_PLUGIN_ROOT}/…` path in plugin Markdown does not exist (`scripts/check-skill-refs.py`) |
@@ -76,7 +81,8 @@ committed.
 `.github/workflows/check.yml` runs `scripts/check.sh` on pushes to `development` and `main` and on
 every pull request. A newer push to a pull request cancels its older run (a pull request's runs share a group by ref); a push to `development` or `main` never does:
 its group is its own SHA, so every SHA there keeps a verdict. The `check` job runs on `ubuntu-24.04`, pinned rather than
-`ubuntu-latest` because the skill-scanner lock is for that image's Python 3.12, and times out after 25 minutes.
+`ubuntu-latest` because the skill-scanner lock is for that image's Python 3.12, and times out after 25 minutes; the
+`release-guard` job and the jobs of `pages.yml` and `release.yml` are pinned to the same image.
 Before the check it puts agnix on `PATH` for the agnix stage (`agent-sh/agnix` v0.61.0, `--strict`, target `claude-code`),
 a static lint of skills, hooks and manifests configured in `.agnix.toml`; every rule disabled there carries its reason.
 It puts gitleaks (v8.30.1), ripgrep (15.1.0; `tests/conventions-probes.test.sh` and `tests/project-baseline-probes.test.sh` run it), actionlint (1.7.12) and zizmor (1.33.1, both for the Workflow audit stage) there too. Each of the five is a release
@@ -328,7 +334,7 @@ is dropped as stale by implement-backlog's triage, so its case never claims or d
    `## 1. Locate the vault` across the seven brain skills that have it, so change all seven together.
 6. Add an eval case when the skill has a behavior worth protecting (a gate, a refusal, a trigger).
 7. Add the name to `plugin/SURFACE.txt` (the check prints the line), and update the README component list,
-   `CHANGELOG.md`, and [product/functional-spec.md](product/functional-spec.md). Counts written as digits are
+   the skill's chip on the landing page (the Chips stage), `CHANGELOG.md`, and [product/functional-spec.md](product/functional-spec.md). Counts written as digits are
    checked; fix any the check reports.
 
 Changing `plugin/rules/core.md`: keep it under the 7100-byte cap (`wc -c < plugin/rules/core.md`).
@@ -349,12 +355,14 @@ Release, by hand:
 
 1. On a branch from `development`: bump `version` in both manifests, rename `[Unreleased]` in
    `CHANGELOG.md` to `[<version>] - <date>` under a new empty `[Unreleased]`, refresh the site pages
-   the Site stage names, run `bash scripts/check.sh`, and merge the pull request. On the release commit, run
-   the release eval subset (`--tag release --runs 3`, the models of the previous summary) and keep its scores:
-   `python3 scripts/eval-summary.py evals/results/<run>/aggregate-result.json` writes
+   the Site stage names, run `bash scripts/check.sh`, and merge the pull request. Before the merge, on that
+   branch, run the release eval subset (`--tag release --runs 3`, the models of the previous summary) and keep its
+   scores: `python3 scripts/eval-summary.py evals/results/<run>/aggregate-result.json` writes
    `eval-history/<version>.json` (tracked; an existing one is replaced only with `--force`), and
    `--diff eval-history/<previous>.json eval-history/<version>.json` exits 1 when a
-   case's with-plugin score fell by more than 0.1 or the case is missing from the new summary. See
+   case's with-plugin score fell by more than 0.1 or the case is missing from the new summary. Commit it with the
+   release, or, when no run is made, `eval-history/<version>.skip` with one line giving the reason: once
+   `CHANGELOG.md` has the `[<version>]` section, the Eval history stage fails without one of them. See
    [evals/README.md](../evals/README.md#release-baseline). In
    `site/docs/changelog.html`, add the version's `<h2>` under `[Unreleased]` and rename that section's
    `unreleased-*` heading ids to `<version>-*` (e.g. `025-added`); the Site stage compares the words, not
@@ -363,8 +371,9 @@ Release, by hand:
 2. When `check` is green on `development` (its `release-guard` job included: `main` is an ancestor of
    `development`): `git push origin origin/development:main`. Only a fast-forward
    is accepted; the `main` ruleset lets the repository admin push without a pull request (bypass mode "Always"), so `main`
-   keeps the same SHAs as `development`. Before it, `git merge-base --is-ancestor origin/main origin/development`
-   must exit 0. When it exits 1, `main` holds a commit `development` lacks (0.3.1 reached `main` as the merge
+   keeps the same SHAs as `development`. Before it, run `git fetch origin`, then
+   `git merge-base --is-ancestor origin/main origin/development`, which must exit 0; without the fetch it compares
+   stale refs, and exit 128 means a ref is missing, not a pass. When it exits 1, `main` holds a commit `development` lacks (0.3.1 reached `main` as the merge
    commit 8c00cfd6), and no pull request can carry it back, because the repository disallows merge commits.
    Then the admin merges `origin/main` into an up-to-date local `development` and pushes that merge, a
    fast-forward of `development`, which the `baseline` ruleset accepts only from a bypass actor: add the admin as
