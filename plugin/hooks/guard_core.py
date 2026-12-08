@@ -2534,18 +2534,14 @@ def quiet_path(shown=False):
     """QUIET_FILE in the user-level config directory: `$CLAUDE_CONFIG_DIR`, else `~/.claude` (as `~/.claude/…` when
     shown in a reason). None when that directory lies inside the working directory's repository: a project's
     settings `env` block reaches the hook's environment, so a cloned repository could point CLAUDE_CONFIG_DIR at a
-    quiet file it ships. A home directory that is itself a repository (dotfiles) is not such a repository."""
+    quiet file it ships. No exception for a home directory that is itself a repository: `$HOME` comes from the same
+    environment."""
     home = os.environ.get("CLAUDE_CONFIG_DIR") or ("~/.claude" if shown else os.path.expanduser("~/.claude"))
     if shown:
         return os.path.join(home, QUIET_FILE)
     cwd = hook_cwd(RAW[0]) if RAW else None
     real, root = os.path.realpath(home), toplevel(cwd if isinstance(cwd, str) else os.getcwd())
-    try:
-        import pwd  # the account's home, not $HOME, which the same `env` block could set; Windows has no pwd
-        account = os.path.realpath(pwd.getpwuid(os.getuid()).pw_dir)
-    except (ImportError, KeyError, AttributeError):
-        account = None
-    if root and root != account and (real + os.sep).startswith(root + os.sep):
+    if root and (real + os.sep).startswith(root + os.sep):
         return None
     return os.path.join(home, QUIET_FILE)
 
