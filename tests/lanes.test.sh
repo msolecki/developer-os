@@ -1,13 +1,23 @@
 #!/bin/sh
 # Tests plugin/skills/parallel-lanes/lanes.py in scratch repositories, with a stub `claude` first on PATH.
-# Run from anywhere: sh tests/lanes.test.sh
+# Run from anywhere: sh tests/lanes.test.sh [--load N]
+# --load N runs N busy loops beside the tests, to show what a loaded machine (the full check) does to their timing.
+load=0
+case $1 in
+  '') ;;
+  --load) case $2 in '' | *[!0-9]*) echo "usage: sh tests/lanes.test.sh [--load N]" >&2; exit 2 ;; esac; load=$2 ;;
+  *) echo "usage: sh tests/lanes.test.sh [--load N]" >&2; exit 2 ;;
+esac
 lanes="$(cd "$(dirname "$0")/.." && pwd -P)/plugin/skills/parallel-lanes/lanes.py"
 T=$(mktemp -d) || exit 1
 T=$(cd "$T" && pwd -P)
+# PIDs the test starts in the background (load loops, stand-in processes), killed at exit.
+busy=
 # Each recorded PID leads its own session, so its negative kills the wrapper, the stub and the stub's sleep; `stop`
 # also ends a lane whose wrapper alone was killed.
 cleanup() {
-  rm -f "$STUB"/hold-*
+  for p in $busy; do kill "$p" 2>/dev/null; done
+  rm -f "$STUB"/hold-* "$STUB"/child-*
   for f in "$T"/*/docs/plans/lanes/*/pids.txt; do
     [ -f "$f" ] || continue
     while read -r l pid rest; do
@@ -19,6 +29,14 @@ cleanup() {
   rm -rf "$T"
 }
 trap cleanup EXIT
+trap 'exit 130' INT TERM
+i=0
+while [ $i -lt "$load" ]; do
+  # Each loop ends with the test's shell, also when a SIGKILL skips the trap.
+  sh -c 'while kill -0 "$1" 2>/dev/null; do :; done' load $$ &
+  busy="$busy $!"
+  i=$((i + 1))
+done
 failed=0
 ok() { echo "ok   lanes: $1"; }
 bad() { echo "FAIL lanes: $1" >&2; failed=1; }
@@ -54,8 +72,9 @@ n=$((n + 1))
 echo "$n" > "$STUB/runs-$lane"
 printf '{"type":"system","subtype":"init","session_id":"%s"}\n' "$sid"
 printf '{"type":"assistant","message":{"id":"msg_%s","content":[{"type":"tool_use","name":"Edit","input":{"file_path":"f.txt"}}]}}\n' "$n"
-# A child that, like the native claude, shows no `claude -p` on its command line.
-if [ -e "$STUB/child-$lane" ]; then sleep 60 & fi
+# A child that, like the native claude, shows no `claude -p` on its command line. It lives while child-<lane> exists,
+# not for a fixed time: on a loaded machine the test may need it for minutes.
+if [ -e "$STUB/child-$lane" ]; then sh -c 'while [ -e "$1" ]; do sleep 0.1; done' child "$STUB/child-$lane" & fi
 while [ -e "$STUB/hold-$lane" ]; do sleep 0.1; done
 if [ -f "$STUB/result-$lane" ]; then
   cat "$STUB/result-$lane"
@@ -113,21 +132,29 @@ addrun() {
 JSON
 }
 
-# settle: waits until no lane process of $R is alive (bounded at 10 s).
-settle() {
-  i=0
-  while [ $i -lt 100 ]; do
-    alive=0
-    while read -r l pid rest; do
-      case $pid in '' | *[!0-9]*) continue ;; esac
-      if kill -0 "$pid" 2>/dev/null; then alive=1; fi
-    done < "$R/pids.txt"
-    [ $alive = 1 ] || return 0
+# within SECONDS WHAT COMMAND...: polls COMMAND until it succeeds; after SECONDS of wall time, a FAIL names WHAT. The
+# deadline is in seconds, not polls, so a loaded machine gets the same time; a pass returns at once.
+within() {
+  deadline=$(($(date +%s) + $1))
+  what=$2
+  shift 2
+  until "$@"; do
+    [ "$(date +%s)" -lt "$deadline" ] || { bad "$what"; return 1; }
     sleep 0.1
-    i=$((i + 1))
   done
-  bad "lanes in $R did not finish within 10 s"
 }
+# gone PID...: none of the PIDs is alive.
+gone() {
+  for p in "$@"; do ! kill -0 "$p" 2>/dev/null || return 1; done
+}
+lanes_gone() {
+  while read -r l pid rest; do
+    case $pid in '' | *[!0-9]*) continue ;; esac
+    ! kill -0 "$pid" 2>/dev/null || return 1
+  done < "$R/pids.txt"
+}
+# settle: waits until no lane process of $R is alive.
+settle() { within 120 "lanes in $R did not finish within 120 s" lanes_gone; }
 commit() { git -C "$1" add -A && git -C "$1" commit -q -m "$2"; }
 
 # --- launch refusals
@@ -392,8 +419,9 @@ has "a zero-cost crash result keeps the session's highest total" '$0.25' "$row"
 hasnt "the zero of the latest result does not replace the total" '$0.00' "$row"
 rm -f "$STUB/result-a" "$STUB/exit-a"
 # The lane's process is gone and another program got a PID: only a `claude -p` command line counts as running.
-sleep 30 &
+sleep 3600 &
 reused=$!
+busy="$busy $reused"
 echo "b $reused $idy" >> "$R/pids.txt"
 out=$(l status "$R")
 has "a reused PID is not a running lane" "| finished " "$(printf '%s\n' "$out" | grep '^| ⚠ b |')"
@@ -431,8 +459,9 @@ has "status works without lanes.json" "| DONE |" "$(l status "$R" | grep '^| ⚠
 printf 'DONE\n' > "$repo/.worktrees/run/b/docs/plans/lanes/run/REPORT-b.md"
 expect "with b finished again, the a b conflict is back" "a b: f.txt" "$(l conflicts "$R" 2>&1)"
 # One process whose command line holds `claude -p`, so killing it leaves no child behind.
-python3 -c 'import time; time.sleep(30)' claude -p &
+python3 -c 'import time; time.sleep(3600)' claude -p &
 live=$!
+busy="$busy $live"
 echo "b $live" >> "$R/pids.txt"
 has "the stand-in reads as a running lane" "| running " "$(l status "$R" | grep '^| b |')"
 expect "conflicts leaves out a lane that is still running" "" "$(l conflicts "$R" 2>&1)"
@@ -458,8 +487,9 @@ has "old git skips the preview" "preview skipped" "$out"
 
 has "status warns when hashes.txt is missing" "no hashes.txt in" "$(l status "$R")"
 # A PID whose command line holds `claude -p` but another session id is not this lane.
-python3 -c 'import time; time.sleep(30)' claude -p &
+python3 -c 'import time; time.sleep(3600)' claude -p &
 other=$!
+busy="$busy $other"
 echo "b $other 00000000-0000-4000-8000-000000000000" >> "$R/pids.txt"
 has "a claude -p process of another session is not this lane" "| finished" "$(l status "$R" | grep -E '^\| (⚠ )?b \|')"
 kill "$other" 2>/dev/null
@@ -627,18 +657,13 @@ mkrepo stopped
 l launch "$R" > /dev/null 2>&1
 wa=$(awk '$(1) == "a" { print $(2) }' "$R/pids.txt")
 ida=$(awk '$(1) == "a" { print $(3) }' "$R/pids.txt")
-# launch returns once the wrapper is spawned, before the stub reads child-a: keep the file until the stub's child
-# runs in the lane's group.
-i=0
-until ps -A -o pgid= -o command= | awk -v g="$wa" '$1 == g && $2 == "sleep" && $3 == "60" { f = 1 } END { exit !f }'; do
-  i=$((i + 1))
-  [ $i -lt 100 ] || { bad "the stub of lane a did not start its child within 10 s"; break; }
-  sleep 0.1
-done
-rm -f "$STUB/child-a"
+# child_of_a: the PID of the stub's child in the lane's group; it lives while child-a exists.
+child_of_a() { ps -ww -A -o pid= -o pgid= -o command= | awk -v g="$wa" '$2 == g && index($0, "/child-a") { print $1 }'; }
+child_up() { [ -n "$(child_of_a)" ]; }
+# launch returns once the wrapper is spawned, before the stub starts its child: wait until it runs in the lane's group.
+within 120 "the stub of lane a did not start its child within 120 s" child_up
 kill "$wa"
-i=0
-while kill -0 "$wa" 2>/dev/null && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+within 120 "the wrapper of lane a did not end within 120 s" gone "$wa"
 out=$(l status "$R")
 row=$(printf '%s\n' "$out" | grep -E '^\| (⚠ )?a \|')
 has "a lane whose wrapper alone was killed still runs" "| running " "$row"
@@ -650,17 +675,15 @@ has "the refusal says it is still running" "a is still running" "$err"
 has "clean keeps a running lane" "keep .worktrees/run/a: the lane is running" "$(l clean "$R")"
 # The native claude shows a bare `claude` command line: with the stub gone too, only its child, in the lane's group and
 # worktree, is left, and it still counts.
-kill $(ps -ww -A -o pid= -o command= | awk -v s="bin/claude -p --session-id $ida" 'index($0, s) && $2 != "awk" { print $1 }')
-i=0
-while ps -ww -A -o command= | grep -F "bin/claude -p --session-id $ida" > /dev/null && [ $i -lt 50 ]; do
-  sleep 0.1
-  i=$((i + 1))
-done
+stub=$(ps -ww -A -o pid= -o command= | awk -v s="bin/claude -p --session-id $ida" 'index($0, s) && $2 != "awk" { print $1 }')
+kill $stub
+# Wait on the killed PIDs themselves: a `ps | grep` for the stub's command line would also match the grep.
+within 120 "the stub of lane a did not end within 120 s" gone $stub
 has "a lane whose processes show no claude -p still runs in its group and worktree" "| running " \
   "$(l status "$R" | grep -E '^\| (⚠ )?a \|')"
 err=$(l resume "$R" a 2>&1)
 expect "resume refuses a lane with a process left in its group" 1 $?
-child=$(ps -A -o pid= -o pgid= -o command= | awk -v g="$wa" '$2 == g && $3 == "sleep" { print $1 }')
+child=$(child_of_a)
 [ -n "$child" ] && ok "the lane's child runs in its group" || bad "no child of lane a in group $wa"
 l stop "$R" a > /dev/null 2>&1
 expect "stop exits 0" 0 $?
@@ -674,7 +697,7 @@ has "the log marks the stop" "--- stopped " "$(cat "$R/log-a.txt")"
 err=$(l stop "$R" a 2>&1)
 expect "stop refuses a lane that is not running" 1 $?
 has "the refusal says it is not running" "a is not running" "$err"
-rm -f "$STUB/hold-a"
+rm -f "$STUB/hold-a" "$STUB/child-a"
 settle
 
 # --- launch --missing: a launch that stopped at a lane that could not start, then the rest
