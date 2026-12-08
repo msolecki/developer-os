@@ -283,8 +283,8 @@
         </ol>
         <h3>Later, optional: the vault</h3>
         <p>For memory across sessions, ask Claude Code to run <code>brain-setup</code>. After you approve the diff it adds a <code>Brain vault: /path/to/vault</code> line to <code>~/.claude/CLAUDE.md</code> and the vault path to <code>permissions.additionalDirectories</code>, and asks separately whether to turn Claude Code's auto memory off (<code>"autoMemoryEnabled": false</code>, recommended). Open the folder in Obsidian 1.9.10 or later with the <strong>Bases</strong> and <strong>Templates</strong> core plugins, then ask <code>brain-search webhooks</code>: it finds the example note in the inbox. An inbox note nobody reviews expires 30 days after it was captured: brain-search stops answering from it and brain-review offers to archive it.</p>
-        <p>For each project, copy <a href="https://github.com/msolecki/developer-os/tree/main/templates/project">templates/project/</a> into its root; the install keeps a copy on disk, and <code>-n</code> skips files the project already has:</p>
-<pre><code>cp -Rn ~/.claude/plugins/marketplaces/developer-os/templates/project/. /path/to/project/</code></pre>
+        <p>For each project, project-init offers to copy the files of <a href="https://github.com/msolecki/developer-os/tree/main/plugin/project-template">the project template</a> that the project lacks, after your approval. To copy them yourself (<code>-n</code> skips files the project already has):</p>
+<pre><code>cp -Rn ~/.claude/plugins/marketplaces/developer-os/plugin/project-template/. /path/to/project/</code></pre>
         <p><a href="docs/getting-started.html">Your first 30 minutes</a>: a guided path from install to your first review. <a href="docs/workflow.html#setup-in-5-minutes">Full setup guide</a></p>
       </div>
       <div>

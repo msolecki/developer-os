@@ -129,16 +129,16 @@ touched. The full recommended configuration is in
 vault") and enable the **Bases** and **Templates** core plugins, with `templates` as the Templates
 folder.
 
-For project repositories, start from the files in [`templates/project/`](templates/project/). The
-marketplace install keeps a copy on disk; `-n` skips files the project already has, so merge those
-by hand:
+For project repositories, start from the files in [`plugin/project-template/`](plugin/project-template/). The
+plugin ships them, and project-init offers to copy the ones a project lacks, after your approval. To copy them
+yourself from the installed plugin (`-n` skips files the project already has, so merge those by hand):
 
 ```sh
-cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/templates/project/." /path/to/project/
+cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/
 ```
 
 Then run the docs-sync skill: it reports what the copy left unfilled (placeholders, the `EXAMPLE-01` backlog
-item) as residue. Without the copy, project-init and docs-sync propose the missing files one by one.
+item) as residue. Without the copy, docs-sync proposes the missing files one by one.
 
 They include a `docs/` skeleton; run the docs-sync skill to fill and check it. The
 full setup, with Obsidian settings and a first test, is in [docs/workflow.md](docs/workflow.md#setup-in-5-minutes).
@@ -194,7 +194,7 @@ no longer want them:
   memory is on again.
 
 If you set the plugin's `brain_vault` option yourself, check `pluginConfigs` in `settings.json` and
-remove it if it is still there. Your vault, the files copied from `templates/project/`, a project's
+remove it if it is still there. Your vault, the files copied from the project template, a project's
 `.claude/developer-os-guard.json` and `docs/plans/.devos-state.md` stay where they are; they are plain
 files and yours to keep or delete.
 

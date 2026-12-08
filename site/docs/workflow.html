@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/workflow.md@068c52d0aec7">
+<meta name="dos-source" content="docs/workflow.md@9b41db8f2744">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -86,17 +86,17 @@ maintained on its own (see <a href="#the-daily-loop">The daily loop</a>).</li>
 <li>If you used Claude Code before, run <code>brain-import-memory</code> in each project that has auto memory:
 it moves what is worth keeping into the vault and leaves the memory files untouched.</li>
 </ol>
-    <p>For each project repository, copy the whole of <code>templates/project/</code> (<code>AGENTS.md</code>, <code>CLAUDE.md</code>,
+    <p>For each project repository, copy the whole of <code>plugin/project-template/</code> (<code>AGENTS.md</code>, <code>CLAUDE.md</code>,
 <code>_Context.md</code>, <code>DESIGN.md</code>, <code>TODO.md</code>, <code>.gitignore</code>, <code>docs/</code>) into its root and fill in <code>AGENTS.md</code>
 and <code>_Context.md</code>. <code>CLAUDE.md</code> is one line, <code>@AGENTS.md</code>, so Claude Code and any other tool that reads <code>AGENTS.md</code> see the same file.
 <code>_Context.md</code> carries the project's vault slug. Delete <code>DESIGN.md</code> and its line in <code>AGENTS.md</code> when
 the project has no UI. <code>TODO.md</code> shows the backlog item format with one example item to replace.
 <code>.gitignore</code> keeps <code>docs/plans/</code> out of git; merge it into an existing one.
-The marketplace install keeps the templates on disk:
-<code>cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/templates/project/." /path/to/project/</code> copies
-them and, with <code>-n</code>, skips every file the project already has. Then run the docs-sync skill: it reports what the
-copy left unfilled (placeholders, the <code>EXAMPLE-01</code> backlog item) as residue. Without the copy, project-init and
-docs-sync propose the missing files one by one; the setup-check skill reports what the machine itself
+The plugin ships the template, and project-init offers to copy the files a project lacks, after approval:
+<code>cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/</code> copies
+them by hand and, with <code>-n</code>, skips every file the project already has. Then run the docs-sync skill: it reports what the
+copy left unfilled (placeholders, the <code>EXAMPLE-01</code> backlog item) as residue. Without the copy,
+docs-sync proposes the missing files one by one; the setup-check skill reports what the machine itself
 lacks (<code>python3</code>, <code>rg</code>, <code>jq</code>, <code>gh</code>, the vault path).
 <code>docs/</code> holds the index (task → doc routing), <code>CURRENT-STATE.md</code> (verified at a commit),
 <code>pitfalls.md</code>, <code>decisions/</code> and <code>runbooks/</code>. The docs-sync skill scaffolds missing pieces, refreshes
@@ -123,7 +123,7 @@ next to <code>CLAUDE.md</code>), or import a file with <code>@~/path/to/file.md<
 because every imported line loads into every session.</p>
     <p>Each project repository: <code>AGENTS.md</code> with the project's commands and rules, <code>CLAUDE.md</code> containing only
 <code>@AGENTS.md</code>, and <code>_Context.md</code> with the <code>Vault project slug:</code> line (from
-<a href="https://github.com/msolecki/developer-os/tree/main/templates/project"><code>templates/project/</code></a>).</p>
+<a href="https://github.com/msolecki/developer-os/tree/main/plugin/project-template"><code>plugin/project-template/</code></a>).</p>
     <div class="table-wrap">
 <table>
 <thead><tr><th scope="col">Want</th><th scope="col">How</th></tr></thead>

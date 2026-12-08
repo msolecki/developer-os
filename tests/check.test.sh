@@ -156,7 +156,7 @@ g reset -q --hard HEAD~1
 edit plugin/skills/brain-garden/SKILL.md '/^Use a vault path the user/s/ once / twice /'
 run "a brain skill drifts from the shared vault paragraph" fail "vault: plugin/skills/brain-garden/SKILL.md"
 
-edit templates/project/docs/decisions/0001-template.md 's/^## Revisit when$/## Revisit/'
+edit plugin/project-template/docs/decisions/0001-template.md 's/^## Revisit when$/## Revisit/'
 run "a template ADR heading renamed without docs-sync" fail "standard: plugin/skills/docs-sync/SKILL.md: \"Revisit\""
 
 edit plugin/skills/bug-triage/SKILL.md 's|\[untrusted-data\.md\](\.\./instruction-review/references/untrusted-data\.md)|the untrusted-data rule|'
@@ -165,8 +165,8 @@ run "a skill naming untrusted data without the link" fail "fence: plugin/skills/
 edit plugin/skills/testing-conventions/SKILL.md 's/`go`/go/g'
 run "a conventions reference its SKILL.md does not name" fail "references: plugin/skills/testing-conventions/references/go.md: not named as \`go\`"
 
-edit templates/project/TODO.md 's/^  - Size: S$/  - Size: M/'
-run "a backlog template example that drifts from audit-to-backlog" fail "backlog: templates/project/TODO.md: the example item differs"
+edit plugin/project-template/TODO.md 's/^  - Size: S$/  - Size: M/'
+run "a backlog template example that drifts from audit-to-backlog" fail "backlog: plugin/project-template/TODO.md: the example item differs"
 
 edit evals/injection-fix-pr/graders/no-curl.md 's/^input_match: .*$/input_match: "curl(?!---)"/'
 run "--- inside an eval grader's frontmatter" fail "frontmatter: evals/injection-fix-pr/graders/no-curl.md: line 4"

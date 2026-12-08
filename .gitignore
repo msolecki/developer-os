@@ -9,5 +9,5 @@ docs/plans/
 .claude/settings.local.json
 notatnik.txt
 TODO.md
-!/templates/project/TODO.md
+!/plugin/project-template/TODO.md
 __pycache__/

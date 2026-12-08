@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="README.md@38a61f71667c">
+<meta name="dos-source" content="README.md@f8b877b3969c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -155,12 +155,12 @@ touched. The full recommended configuration is in
 <a href="workflow.html#recommended-configuration">docs/workflow.md</a>. Then open the vault folder in Obsidian (&ldquo;Open folder as
 vault&rdquo;) and enable the <strong>Bases</strong> and <strong>Templates</strong> core plugins, with <code>templates</code> as the Templates
 folder.</p>
-    <p>For project repositories, start from the files in <a href="https://github.com/msolecki/developer-os/tree/main/templates/project"><code>templates/project/</code></a>. The
-marketplace install keeps a copy on disk; <code>-n</code> skips files the project already has, so merge those
-by hand:</p>
-    <pre><code>cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/templates/project/." /path/to/project/</code></pre>
+    <p>For project repositories, start from the files in <a href="https://github.com/msolecki/developer-os/tree/main/plugin/project-template"><code>plugin/project-template/</code></a>. The
+plugin ships them, and project-init offers to copy the ones a project lacks, after your approval. To copy them
+yourself from the installed plugin (<code>-n</code> skips files the project already has, so merge those by hand):</p>
+    <pre><code>cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/</code></pre>
     <p>Then run the docs-sync skill: it reports what the copy left unfilled (placeholders, the <code>EXAMPLE-01</code> backlog
-item) as residue. Without the copy, project-init and docs-sync propose the missing files one by one.</p>
+item) as residue. Without the copy, docs-sync proposes the missing files one by one.</p>
     <p>They include a <code>docs/</code> skeleton; run the docs-sync skill to fill and check it. The
 full setup, with Obsidian settings and a first test, is in <a href="workflow.html#setup-in-5-minutes">docs/workflow.md</a>.</p>
     <h2 id="whats-inside">What's inside</h2>
@@ -209,7 +209,7 @@ no longer want them:</p>
 memory is on again.</li>
 </ul>
     <p>If you set the plugin's <code>brain_vault</code> option yourself, check <code>pluginConfigs</code> in <code>settings.json</code> and
-remove it if it is still there. Your vault, the files copied from <code>templates/project/</code>, a project's
+remove it if it is still there. Your vault, the files copied from the project template, a project's
 <code>.claude/developer-os-guard.json</code> and <code>docs/plans/.devos-state.md</code> stay where they are; they are plain
 files and yours to keep or delete.</p>
     <h2 id="documentation">Documentation</h2>

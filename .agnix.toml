@@ -3,8 +3,8 @@
 target = "ClaudeCode"
 exclude = [
   ".git/**",
-  # Templates are placeholders (<Project name>, <path>) meant to be filled in a project.
-  "templates/**",
+  # The project template is placeholders (<Project name>, <path>) meant to be filled in a project.
+  "plugin/project-template/**",
   # Synthetic fixtures for claude plugin eval, not plugin content.
   "evals/**",
 ]

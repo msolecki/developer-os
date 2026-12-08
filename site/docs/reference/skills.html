@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@7dc4b2e9038a">
+<meta name="dos-source" content="docs/reference/skills.md@b9d5cc9b4754">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -90,6 +90,10 @@ more conventions skills or several packages, the probe sweeps go to parallel <co
 return <code>file:line</code> matches; the session judges and rates.</li>
 <li><strong>Backlog paths:</strong> without a <code>Backlog:</code> line and default files, the paths are a decision for
 you, and the <code>Backlog:</code> line is a numbered item like the rest.</li>
+<li><strong>Scaffold:</strong> the files of the plugin's project template (<code>plugin/project-template/</code>) that the
+repository lacks become one <code>[scaffold]</code> item naming each file. After approval it copies them one
+at a time, never overwriting a file that exists; a file another item creates is left to that item,
+and <code>TODO.md</code>, the template decision record and, without a UI, <code>DESIGN.md</code> are left out.</li>
 <li><strong>Deliberate choices:</strong> a practice the project's <code>AGENTS.md</code>, <code>docs/pitfalls.md</code> or decision
 records reject on purpose is reported as <code>deliberate</code>, never proposed; a P0 or P1 finding against
 one is asked as a conflict question instead.</li>
@@ -152,7 +156,8 @@ standard.</p>
 state file (<code>git check-ignore -q docs/plans/.devos-state.md</code>) and <code>.worktrees/</code>
 (<code>git check-ignore -q .worktrees/x</code>), frontmatter on every tracked doc (<code>git ls-files docs</code>),
 <code>docs/index.md</code>, <code>docs/CURRENT-STATE.md</code>, <code>docs/pitfalls.md</code>, decision records, runbooks. It
-proposes only pieces that would carry real content now.</li>
+proposes only pieces that would carry real content now, scaffolded from the plugin's copy in
+<code>plugin/project-template/</code>.</li>
 <li><strong>Drift:</strong> commands in <code>AGENTS.md</code>/<code>CLAUDE.md</code>/README that are not in the manifest or <code>Makefile</code>;
 paths and <code>path:line</code> references that no longer exist (<code>git ls-files</code>, <code>rg</code>), also in project
 agents, skills and <code>*.md.disabled</code> agents (a disabled agent is proposed for deletion, with a warning when it is untracked);

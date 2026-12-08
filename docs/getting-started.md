@@ -55,12 +55,12 @@ git hook, `rm -rf` or an edit of a secret or agent-config file. It asks and neve
 In a terminal, copy the project template into your repository:
 
 ```
-cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/templates/project/." /path/to/project/
+cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/
 ```
 
 `-n` keeps any file that already exists. Then run the docs-sync skill: it reports what the copy left unfilled
-(placeholders, the `EXAMPLE-01` backlog item) as residue. Without the copy, project-init and docs-sync propose the
-missing files one by one, and `setup-check` reports what the machine itself lacks (`python3`, `rg`, `jq`,
+(placeholders, the `EXAMPLE-01` backlog item) as residue. Without the copy, project-init offers to copy the
+missing files and docs-sync proposes them one by one, and `setup-check` reports what the machine itself lacks (`python3`, `rg`, `jq`,
 `gh`, the vault path). Then ask Claude Code to run `project-init` in that
 repository. It detects the stack, runs project-baseline, docs-sync and instruction-review, audits
 the code against the conventions that apply, and gives one numbered report. It writes nothing until

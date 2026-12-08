@@ -55,6 +55,10 @@ and audit skills below in one pass.
   return `file:line` matches; the session judges and rates.
 - **Backlog paths:** without a `Backlog:` line and default files, the paths are a decision for
   you, and the `Backlog:` line is a numbered item like the rest.
+- **Scaffold:** the files of the plugin's project template (`plugin/project-template/`) that the
+  repository lacks become one `[scaffold]` item naming each file. After approval it copies them one
+  at a time, never overwriting a file that exists; a file another item creates is left to that item,
+  and `TODO.md`, the template decision record and, without a UI, `DESIGN.md` are left out.
 - **Deliberate choices:** a practice the project's `AGENTS.md`, `docs/pitfalls.md` or decision
   records reject on purpose is reported as `deliberate`, never proposed; a P0 or P1 finding against
   one is asked as a conflict question instead.
@@ -117,7 +121,8 @@ standard.
   state file (`git check-ignore -q docs/plans/.devos-state.md`) and `.worktrees/`
   (`git check-ignore -q .worktrees/x`), frontmatter on every tracked doc (`git ls-files docs`),
   `docs/index.md`, `docs/CURRENT-STATE.md`, `docs/pitfalls.md`, decision records, runbooks. It
-  proposes only pieces that would carry real content now.
+  proposes only pieces that would carry real content now, scaffolded from the plugin's copy in
+  `plugin/project-template/`.
 - **Drift:** commands in `AGENTS.md`/`CLAUDE.md`/README that are not in the manifest or `Makefile`;
   paths and `path:line` references that no longer exist (`git ls-files`, `rg`), also in project
   agents, skills and `*.md.disabled` agents (a disabled agent is proposed for deletion, with a warning when it is untracked);

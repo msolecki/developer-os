@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/architecture/overview.md@41aeba4de514">
+<meta name="dos-source" content="docs/architecture/overview.md@19c8a675dc0e">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -71,7 +71,7 @@ plugin/                           the installed payload
   agents/&lt;name&gt;.md                14 agents
   output-styles/&lt;name&gt;.md         4 output styles
   vault-template/                 copied by brain-setup
-templates/project/                project template (not installed)
+  project-template/               project template, copied by project-init
 evals/                            claude plugin eval cases (not installed)
 eval-history/                     eval scores per release; scripts/eval-summary.py creates it on its first run
 tests/*.test.sh                   script tests: hooks, skill scripts, check.sh, skill-usage block
@@ -79,8 +79,8 @@ tests/*.test.sh                   script tests: hooks, skill scripts, check.sh, 
 scripts/check.sh                  the repository suite, also run by CI
 docs/                             this documentation; docs/plans/ is git-ignored
 site/                             public documentation site, published by .github/workflows/pages.yml</code></pre>
-    <p>Only <code>plugin/</code> reaches a user's machine through the marketplace. <code>templates/</code> and <code>evals/</code> stay in
-    the repository; skills that mention them say so.</p>
+    <p>Only <code>plugin/</code> reaches a user's machine through the marketplace. <code>evals/</code> stays in
+    the repository.</p>
     <h2 id="2-load-model">2. Load model</h2>
     <p>What occupies the context of a session, and when:</p>
     <div class="table-wrap">

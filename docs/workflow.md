@@ -50,17 +50,17 @@ The [README](../README.md) has the short version; this is the full one.
 6. If you used Claude Code before, run `brain-import-memory` in each project that has auto memory:
    it moves what is worth keeping into the vault and leaves the memory files untouched.
 
-For each project repository, copy the whole of `templates/project/` (`AGENTS.md`, `CLAUDE.md`,
+For each project repository, copy the whole of `plugin/project-template/` (`AGENTS.md`, `CLAUDE.md`,
 `_Context.md`, `DESIGN.md`, `TODO.md`, `.gitignore`, `docs/`) into its root and fill in `AGENTS.md`
 and `_Context.md`. `CLAUDE.md` is one line, `@AGENTS.md`, so Claude Code and any other tool that reads `AGENTS.md` see the same file.
 `_Context.md` carries the project's vault slug. Delete `DESIGN.md` and its line in `AGENTS.md` when
 the project has no UI. `TODO.md` shows the backlog item format with one example item to replace.
 `.gitignore` keeps `docs/plans/` out of git; merge it into an existing one.
-The marketplace install keeps the templates on disk:
-`cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/templates/project/." /path/to/project/` copies
-them and, with `-n`, skips every file the project already has. Then run the docs-sync skill: it reports what the
-copy left unfilled (placeholders, the `EXAMPLE-01` backlog item) as residue. Without the copy, project-init and
-docs-sync propose the missing files one by one; the setup-check skill reports what the machine itself
+The plugin ships the template, and project-init offers to copy the files a project lacks, after approval:
+`cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/` copies
+them by hand and, with `-n`, skips every file the project already has. Then run the docs-sync skill: it reports what the
+copy left unfilled (placeholders, the `EXAMPLE-01` backlog item) as residue. Without the copy,
+docs-sync proposes the missing files one by one; the setup-check skill reports what the machine itself
 lacks (`python3`, `rg`, `jq`, `gh`, the vault path).
 `docs/` holds the index (task → doc routing), `CURRENT-STATE.md` (verified at a commit),
 `pitfalls.md`, `decisions/` and `runbooks/`. The docs-sync skill scaffolds missing pieces, refreshes
@@ -99,7 +99,7 @@ because every imported line loads into every session.
 
 Each project repository: `AGENTS.md` with the project's commands and rules, `CLAUDE.md` containing only
 `@AGENTS.md`, and `_Context.md` with the `Vault project slug:` line (from
-[`templates/project/`](../templates/project/)).
+[`plugin/project-template/`](../plugin/project-template/)).
 
 | Want | How |
 |---|---|

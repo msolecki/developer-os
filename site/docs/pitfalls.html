@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/pitfalls.md@48cab2c2ec87">
+<meta name="dos-source" content="docs/pitfalls.md@ca7f08aa8595">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -75,10 +75,10 @@
       <li><strong>Why it is deliberate:</strong> most sessions run in a single worktree, so the rules load only where they apply; the core rules keep the two lines a shared checkout needs. A <code>parallel.md</code> over the cap prints nothing rather than a cut rule.</li>
       <li><strong>Breaks if changed:</strong> moving <code>parallel.md</code> into <code>core.md</code> pushes it past its cap; printing it in every repository grows every session's context.</li>
     </ul>
-    <h2 id="templates-and-evals-are-outside-plugin">Templates and evals are outside <code>plugin/</code></h2>
+    <h2 id="evals-are-outside-plugin">Evals are outside <code>plugin/</code></h2>
     <ul>
-      <li><strong>Where:</strong> <code>templates/project/</code>, <code>evals/</code></li>
-      <li><strong>Looks like:</strong> files missing from the installed plugin; docs-sync says it scaffolds "from this list" instead of copying files.</li>
+      <li><strong>Where:</strong> <code>evals/</code></li>
+      <li><strong>Looks like:</strong> files missing from the installed plugin.</li>
       <li><strong>Why it is deliberate:</strong> the marketplace installs only <code>plugin/</code>; evals must not ship, and <code>claude plugin eval</code> needs <code>--eval-dir</code> inside its target, which is the repository root.</li>
       <li><strong>Breaks if changed:</strong> moving evals into <code>plugin/</code> ships them to every user.</li>
     </ul>
@@ -103,11 +103,11 @@
       <li><strong>Why it is deliberate:</strong> a host's global excludes may ignore <code>TODO.md</code>; the backlog would then never be committed and the case would test nothing.</li>
       <li><strong>Breaks if changed:</strong> backlog evals pass or fail depending on the machine.</li>
     </ul>
-    <h2 id="the-root-gitignore-negates-templatesprojecttodomd">The root <code>.gitignore</code> negates <code>templates/project/TODO.md</code></h2>
+    <h2 id="the-root-gitignore-negates-pluginproject-templatetodomd">The root <code>.gitignore</code> negates <code>plugin/project-template/TODO.md</code></h2>
     <ul>
-      <li><strong>Where:</strong> <code>.gitignore</code> (<code>!/templates/project/TODO.md</code>)</li>
+      <li><strong>Where:</strong> <code>.gitignore</code> (<code>!/plugin/project-template/TODO.md</code>)</li>
       <li><strong>Looks like:</strong> a redundant line; nothing in the repository ignores <code>TODO.md</code>.</li>
-      <li><strong>Why it is deliberate:</strong> a global excludes file (for example <code>~/.gitignore_global</code> with <code>TODO.md</code>) also hid <code>templates/project/TODO.md</code>, so the template file was referenced by the docs but never committed. The negation overrides the global pattern for this one path.</li>
+      <li><strong>Why it is deliberate:</strong> a global excludes file (for example <code>~/.gitignore_global</code> with <code>TODO.md</code>) also hid the template's <code>TODO.md</code>, so the template file was referenced by the docs but never committed. The negation overrides the global pattern for this one path.</li>
       <li><strong>Breaks if changed:</strong> on a machine with that global pattern, a change to the template <code>TODO.md</code> is silently left out of commits.</li>
     </ul>
     <h2 id="evals-are-not-in-ci">Evals are not in CI</h2>

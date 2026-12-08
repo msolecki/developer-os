@@ -75,7 +75,7 @@ In scope for the first release:
 | Hooks | 12 (five on `SessionStart`, one on `SubagentStart`, one on `Stop`, one on `PreToolUse`, two on `PostToolUse`, two on `PostToolUseFailure`; the guard runs on `PreToolUse`, `PostToolUse` and `PostToolUseFailure`) | `plugin/hooks/hooks.json` |
 | Core rules | 1 file | `plugin/rules/core.md` |
 | Vault template | 1 | `plugin/vault-template/` |
-| Project template | 1 | `templates/project/` (in the repository, not in the installed plugin) |
+| Project template | 1 | `plugin/project-template/` |
 | Eval cases | one directory per case | `evals/` (in the repository, not in the installed plugin) |
 
 The README lists every component by name ([What's inside](../../README.md#whats-inside)); the

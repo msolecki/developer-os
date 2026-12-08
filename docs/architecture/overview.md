@@ -35,7 +35,7 @@ plugin/                           the installed payload
   agents/<name>.md                14 agents
   output-styles/<name>.md         4 output styles
   vault-template/                 copied by brain-setup
-templates/project/                project template (not installed)
+  project-template/               project template, copied by project-init
 evals/                            claude plugin eval cases (not installed)
 eval-history/                     eval scores per release; scripts/eval-summary.py creates it on its first run
 tests/*.test.sh                   script tests: hooks, skill scripts, check.sh, skill-usage block
@@ -45,8 +45,8 @@ docs/                             this documentation; docs/plans/ is git-ignored
 site/                             public documentation site, published by .github/workflows/pages.yml
 ```
 
-Only `plugin/` reaches a user's machine through the marketplace. `templates/` and `evals/` stay in
-the repository; skills that mention them say so.
+Only `plugin/` reaches a user's machine through the marketplace. `evals/` stays in
+the repository.
 
 ## 2. Load model
 

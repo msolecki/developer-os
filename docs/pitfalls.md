@@ -44,11 +44,10 @@ promise it makes.
 - **Breaks if changed:** moving `parallel.md` into `core.md` pushes it past its cap; printing it in every
   repository grows every session's context.
 
-## Templates and evals are outside `plugin/`
+## Evals are outside `plugin/`
 
-- **Where:** `templates/project/`, `evals/`
-- **Looks like:** files missing from the installed plugin; docs-sync says it scaffolds "from this
-  list" instead of copying files.
+- **Where:** `evals/`
+- **Looks like:** files missing from the installed plugin.
 - **Why it is deliberate:** the marketplace installs only `plugin/`; evals must not ship, and
   `claude plugin eval` needs `--eval-dir` inside its target, which is the repository root.
 - **Breaks if changed:** moving evals into `plugin/` ships them to every user.
@@ -77,12 +76,12 @@ promise it makes.
   be committed and the case would test nothing.
 - **Breaks if changed:** backlog evals pass or fail depending on the machine.
 
-## The root `.gitignore` negates `templates/project/TODO.md`
+## The root `.gitignore` negates `plugin/project-template/TODO.md`
 
-- **Where:** `.gitignore` (`!/templates/project/TODO.md`)
+- **Where:** `.gitignore` (`!/plugin/project-template/TODO.md`)
 - **Looks like:** a redundant line; nothing in the repository ignores `TODO.md`.
 - **Why it is deliberate:** a global excludes file (for example `~/.gitignore_global` with `TODO.md`)
-  also hid `templates/project/TODO.md`, so the template file was referenced by the docs but never
+  also hid the template's `TODO.md`, so the template file was referenced by the docs but never
   committed. The negation overrides the global pattern for this one path.
 - **Breaks if changed:** on a machine with that global pattern, a change to the template `TODO.md`
   is silently left out of commits.
