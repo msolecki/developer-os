@@ -1,18 +1,19 @@
 """Starts, watches, stops, resumes and cleans up the lanes of the parallel-lanes skill, driven by <run-dir>/lanes.json.
 
 Usage: python3 -I lanes.py launch <run-dir> [--missing]
-       python3 -I lanes.py status|conflicts|integrate <run-dir>
+       python3 -I lanes.py status|conflicts <run-dir>
+       python3 -I lanes.py integrate <run-dir> [<lane> ...]
        python3 -I lanes.py resume|stop <run-dir> <lane>
        python3 -I lanes.py clean <run-dir> [--apply]
 
 lanes.json: {"root": "/abs/repo", "base": "<commit>", "max_turns": 200, "manifests": ["package.json"],
              "lanes": [{"name": "api-retry", "budget_usd": 5, "model": "sonnet", "fast_check": "pnpm lint",
-                        "allow": ["Bash(pnpm test:*)"], "drop_deny": [".claude/**"]}]}
+                        "check": "pnpm test retry", "allow": ["Bash(pnpm test:*)"], "drop_deny": [".claude/**"]}]}
 A lane runs `claude -p` in <root>/.worktrees/<run>/<name> on branch lanes/<run>/<name>, where <run> is the run
 directory's name, in its own session, so it outlives the caller; two runs never share a worktree or a branch.
-`integrate` adds <root>/.worktrees/<run>/_integrate on branch integrate/<run> at the base commit, where the lanes are
-merged and the full suite runs, away from the main checkout. Logs and reports are data: status prints them cut to one line
-and never acts on them.
+`integrate` merges the lanes whose `check` passes into <root>/.worktrees/<run>/_integrate on branch integrate/<run>,
+added at the base commit, where the full suite then runs, away from the main checkout. Logs and reports are data:
+status prints them cut to one line and never acts on them.
 """
 import json
 import os
@@ -21,7 +22,7 @@ import subprocess
 import sys
 import time
 
-USAGE = ("usage: lanes.py launch <run-dir> [--missing] | status|conflicts|integrate <run-dir>"
+USAGE = ("usage: lanes.py launch <run-dir> [--missing] | status|conflicts <run-dir> | integrate <run-dir> [<lane> ...]"
          " | resume|stop <run-dir> <lane> | clean <run-dir> [--apply]")
 # A headless lane cannot answer a question: a user-level output style that adds approval gates (tdd-enforcer,
 # architect) would stop it at "waiting for approval" with no report.
@@ -151,6 +152,19 @@ def rule_problem(rule):
     return None
 
 
+def command_problems(name, key, command):
+    """The reasons a lane's fast_check or check cannot be used: fast_check becomes a Bash rule, where a bracket or a
+    comma would close the rule and open another; check runs without a shell, so only its first word picks the program."""
+    if not (isinstance(command, str) and command.strip() and not re.search(r"[\x00-\x1f\x7f(),]", command)):
+        return ["%s: %s is not a one-line command without ( ) , or control characters" % (name, key)]
+    if GIT_RULE.search(command):
+        return ["%s: %s runs git; a lane gets only git status, add and commit" % (name, key)]
+    if opens_any_command(command):
+        return ["%s: %s starts with a shell, wrapper, interpreter or package runner that can run any command%s"
+                % (name, key, REMEDY)]
+    return []
+
+
 def validate(cfg):
     """Returns the reasons lanes.json cannot be launched; an empty list when it can."""
     if not isinstance(cfg, dict):
@@ -178,20 +192,15 @@ def validate(cfg):
             errors.append("%s: named twice" % name)
         seen.add(name)
         errors += ["%s: unknown key %s" % (name, k)
-                   for k in sorted(set(lane) - {"name", "budget_usd", "model", "fast_check", "allow", "drop_deny"})]
+                   for k in sorted(set(lane) - {"name", "budget_usd", "model", "fast_check", "check", "allow",
+                                                "drop_deny"})]
         if not (number(lane.get("budget_usd")) and lane["budget_usd"] > 0):
             errors.append("%s: budget_usd is required: a positive number of US dollars, there is no default" % name)
         if "model" in lane and not (isinstance(lane["model"], str) and re.fullmatch(MODEL, lane["model"])):
             errors.append("%s: model is not a model alias or id such as sonnet or claude-sonnet-5-5" % name)
-        check = lane.get("fast_check")
-        # Claude Code splits tool rules on commas and spaces: a bracket or comma would close this rule and open another.
-        if not (isinstance(check, str) and check.strip() and not re.search(r"[\x00-\x1f\x7f(),]", check)):
-            errors.append("%s: fast_check is not a one-line command without ( ) , or control characters" % name)
-        elif GIT_RULE.search(check):
-            errors.append("%s: fast_check runs git; a lane gets only git status, add and commit" % name)
-        elif opens_any_command(check):
-            errors.append("%s: fast_check starts with a shell, wrapper, interpreter or package runner that can run any "
-                          "command%s" % (name, REMEDY))
+        errors += command_problems(name, "fast_check", lane.get("fast_check"))
+        if "check" in lane:
+            errors += command_problems(name, "check", lane["check"])
         allow = lane.get("allow", [])
         if not strings(allow) or any(re.search(r"[\x00-\x1f\x7f]", x) for x in allow):
             errors.append("%s: allow is not a list of single tool rules such as Bash(node check.mjs:*)" % name)
@@ -843,25 +852,154 @@ def conflicts(run):
         sys.exit(1)
 
 
-def integrate(run):
-    """Adds the integration worktree .worktrees/<run>/_integrate on branch integrate/<run> at the base commit and
-    prints its path. Merges, conflict resolution, regeneration and the full suite run there: the main checkout is
-    never switched or left mid-merge, and the lane worktrees are outside its tree, so the full suite does not pick
-    them up."""
-    cfg, root, _ = load(run)
-    name = run_name(run)
+def own_tree(tree, root):
+    """The directory is a worktree of this repository rooted at itself, with the .git file `git worktree add` wrote."""
+    # The .git file first: git must not run in a worktree whose .git a lane rewrote.
+    if not own_gitdir(tree, root):
+        return False
+    code, top = git(tree, "rev-parse", "--show-toplevel")
+    return code == 0 and os.path.realpath(top.strip()) == os.path.realpath(tree)
+
+
+def integration_tree(cfg, root, name):
+    """Returns .worktrees/<run>/_integrate on integrate/<run>: added at the base commit, or reused when it is this
+    repository's worktree on that branch, clean, with no merge in progress, and descends from the base."""
     tree = os.path.join(root, ".worktrees", name, INTEGRATE)
     branch = "integrate/" + name
     if os.path.lexists(tree):
-        fail("%s already exists: integrate there, or remove it with git worktree remove" % tree)
+        if not own_tree(tree, root):
+            fail("%s is not a worktree of this repository, or its .git file changed; inspect it" % tree)
+        if git(tree, "symbolic-ref", "-q", "HEAD")[1].strip() != "refs/heads/" + branch:
+            fail("%s is not on branch %s" % (tree, branch))
+        if git(tree, "rev-parse", "-q", "--verify", "MERGE_HEAD")[0] == 0:
+            fail("%s: a merge is in progress: resolve it as merge.md says and commit, or abort it" % tree)
+        code, out = git(tree, "status", "--porcelain")
+        if code != 0 or out.strip():
+            fail("%s has uncommitted changes" % tree)
+        if git(tree, "merge-base", "--is-ancestor", cfg["base"], "HEAD")[0] != 0:
+            fail("%s does not descend from the base commit %s" % (tree, cfg["base"]))
+        return tree
     if git(root, "rev-parse", "--verify", "-q", "refs/heads/" + branch)[0] == 0:
         fail("branch %s already exists" % branch)
     if git(root, "worktree", "add", "-q", tree, "-b", branch, cfg["base"])[0] != 0:
         fail("git worktree add %s -b %s %s failed" % (tree, branch, cfg["base"]))
     code, head = git(tree, "rev-parse", "HEAD")
-    if code != 0 or head.strip() != cfg["base"]:
+    if code != 0 or head.strip() != cfg["base"] or not own_tree(tree, root):
         fail("%s: HEAD is not the base commit %s" % (tree, cfg["base"]))
+    return tree
+
+
+def lane_state(root, run, lane):
+    """(tip commit of the lane's branch, None) when its worktree is clean and at that tip; (None, why) otherwise."""
+    name = lane["name"]
+    tree = tree_of(root, run, name)
+    if not os.path.isdir(tree):
+        return None, "no worktree at %s" % os.path.relpath(tree, root)
+    if not own_tree(tree, root):
+        return None, "worktree .git file changed; inspect the worktree by reading files"
+    code, out = git(tree, "status", "--porcelain")
+    if code != 0 or out.strip():
+        return None, "uncommitted changes" if code == 0 else "git status failed"
+    code, tip = git(root, "rev-parse", "--verify", "-q", "refs/heads/%s^{commit}" % branch_of(run, name))
+    if code != 0:
+        return None, "no branch %s" % branch_of(run, name)
+    code, head = git(tree, "rev-parse", "HEAD")
+    if code != 0 or head.strip() != tip.strip():
+        return None, "worktree HEAD is not the tip of %s" % branch_of(run, name)
+    return tip.strip(), None
+
+
+def run_check(run, root, lane):
+    """Runs the lane's check without a shell in its worktree, output to <run>/check-<lane>.txt. Returns why it failed,
+    or None when it exited 0."""
+    name = lane["name"]
+    log = os.path.join(run, "check-%s.txt" % name)
+    try:
+        with open(log, "wb") as out:
+            code = subprocess.run(lane["check"].split(), cwd=tree_of(root, run, name), stdin=subprocess.DEVNULL,
+                                  stdout=out, stderr=subprocess.STDOUT, timeout=3600).returncode
+    except subprocess.TimeoutExpired:
+        return "check ran over an hour; output in %s" % os.path.relpath(log, root)
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        return "check cannot run: %s" % one_line(e, 200)
+    return None if code == 0 else "check exited %d; output in %s" % (code, os.path.relpath(log, root))
+
+
+def refusal(run, root, rel, lane, started, changed):
+    """Why the lane may not be merged before its check runs, or None."""
+    name = lane["name"]
+    if name not in started:
+        return "never launched: no pids.txt line"
+    if running(started[name][0], started[name][1], tree_of(root, run, name)):
+        return "still running"
+    if changed is None:
+        return "no hashes.txt in the run directory: the lanes were not launched from it"
+    moved = [os.path.basename(p) for p in changed
+             if os.path.basename(p) in ("LANES.md", "lanes.json", "prompt-%s.md" % name)]
+    if moved:
+        return "%s changed since launch" % ", ".join(moved)
+    if report_line(root, run, rel, name) != "DONE":
+        return "the report's first line is not DONE"
+    if "check" not in lane:
+        return "no check in lanes.json (Manual): it stays out of the merge"
+    return None
+
+
+def integrate(run, *names):
+    """Merges the named lanes (all of lanes.json when none is named), in that order, into the integration worktree
+    .worktrees/<run>/_integrate on branch integrate/<run>. A lane merges only when its process has finished, its
+    report's first line is DONE, its worktree is clean at its branch tip, nothing of the run changed since launch and
+    its lanes.json `check` exits 0 in its worktree; then `git merge --no-ff` of that tip, in the integration worktree
+    only, so the main checkout's branch and index are never touched. Stops at the first conflict, leaving the
+    integration worktree mid-merge. Prints the worktree's path and one line per lane; exits 1 unless every lane
+    merged."""
+    cfg, root, rel = load(run)
+    name = run_name(run)
+    lanes = {lane["name"]: lane for lane in cfg["lanes"]}
+    order = list(names) or [lane["name"] for lane in cfg["lanes"]]
+    unknown = [n for n in order if n not in lanes]
+    if unknown:
+        fail(*["%s: no such lane in lanes.json" % n for n in unknown])
+    if len(set(order)) != len(order):
+        fail("a lane is named twice")
+    tree = integration_tree(cfg, root, name)
     print(tree)
+    started, changed = pids(run), changed_files(run, root)
+    merged_all = True
+    for i, lane_name in enumerate(order):
+        lane = lanes[lane_name]
+        why = refusal(run, root, rel, lane, started, changed)
+        tip = None
+        if why is None:
+            tip, why = lane_state(root, run, lane)
+        if why is None and tip == cfg["base"]:
+            why = "no commit past the base"
+        if why is None and git(tree, "merge-base", "--is-ancestor", tip, "HEAD")[0] == 0:
+            print("merged %s (already)" % lane_name)
+            continue
+        if why is None:
+            why = run_check(run, root, lane)
+        if why is None:
+            # The check runs the lane's own scripts: what merges must be the commit it checked, in a clean tree.
+            after, why = lane_state(root, run, lane)
+            if why is None and after != tip:
+                why = "the branch moved while its check ran"
+        if why is not None:
+            print("refused %s: %s" % (lane_name, why))
+            merged_all = False
+            continue
+        code, _ = git(tree, "merge", "--no-ff", "--no-edit", "-m",
+                      "Merge lane %s (%s)" % (lane_name, branch_of(run, lane_name)), tip)
+        if code != 0:
+            _, out = git(tree, "diff", "--name-only", "--diff-filter=U")
+            files = ", ".join(out.split())
+            print("conflict %s: %s" % (lane_name, files or "git merge failed (exit %d)" % code))
+            for rest in order[i + 1:]:
+                print("not tried %s" % rest)
+            sys.exit(1)
+        print("merged %s" % lane_name)
+    if not merged_all:
+        sys.exit(1)
 
 
 def main():
@@ -873,6 +1011,8 @@ def main():
         ok = False
     elif argv[0] in ("resume", "stop"):
         ok = len(argv) == 3
+    elif argv[0] == "integrate":
+        ok = len(argv) >= 2 and all(re.fullmatch(LANE, a) for a in argv[2:])
     else:
         ok = len(argv) == 2 or len(argv) == 3 and argv[2] == flags.get(argv[0])
     if not ok:

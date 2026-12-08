@@ -1,13 +1,23 @@
 #!/bin/sh
 # Tests plugin/skills/parallel-lanes/lanes.py in scratch repositories, with a stub `claude` first on PATH.
-# Run from anywhere: sh tests/lanes.test.sh
+# Run from anywhere: sh tests/lanes.test.sh [--load N]
+# --load N runs N busy loops beside the tests, to show what a loaded machine (the full check) does to their timing.
+load=0
+case $1 in
+  '') ;;
+  --load) case $2 in '' | *[!0-9]*) echo "usage: sh tests/lanes.test.sh [--load N]" >&2; exit 2 ;; esac; load=$2 ;;
+  *) echo "usage: sh tests/lanes.test.sh [--load N]" >&2; exit 2 ;;
+esac
 lanes="$(cd "$(dirname "$0")/.." && pwd -P)/plugin/skills/parallel-lanes/lanes.py"
 T=$(mktemp -d) || exit 1
 T=$(cd "$T" && pwd -P)
+# PIDs the test starts in the background (load loops, stand-in processes), killed at exit.
+busy=
 # Each recorded PID leads its own session, so its negative kills the wrapper, the stub and the stub's sleep; `stop`
 # also ends a lane whose wrapper alone was killed.
 cleanup() {
-  rm -f "$STUB"/hold-*
+  for p in $busy; do kill "$p" 2>/dev/null; done
+  rm -f "$STUB"/hold-* "$STUB"/child-*
   for f in "$T"/*/docs/plans/lanes/*/pids.txt; do
     [ -f "$f" ] || continue
     while read -r l pid rest; do
@@ -19,6 +29,14 @@ cleanup() {
   rm -rf "$T"
 }
 trap cleanup EXIT
+trap 'exit 130' INT TERM
+i=0
+while [ $i -lt "$load" ]; do
+  # Each loop ends with the test's shell, also when a SIGKILL skips the trap.
+  sh -c 'while kill -0 "$1" 2>/dev/null; do :; done' load $$ &
+  busy="$busy $!"
+  i=$((i + 1))
+done
 failed=0
 ok() { echo "ok   lanes: $1"; }
 bad() { echo "FAIL lanes: $1" >&2; failed=1; }
@@ -54,8 +72,9 @@ n=$((n + 1))
 echo "$n" > "$STUB/runs-$lane"
 printf '{"type":"system","subtype":"init","session_id":"%s"}\n' "$sid"
 printf '{"type":"assistant","message":{"id":"msg_%s","content":[{"type":"tool_use","name":"Edit","input":{"file_path":"f.txt"}}]}}\n' "$n"
-# A child that, like the native claude, shows no `claude -p` on its command line.
-if [ -e "$STUB/child-$lane" ]; then sleep 60 & fi
+# A child that, like the native claude, shows no `claude -p` on its command line. It lives while child-<lane> exists,
+# not for a fixed time: on a loaded machine the test may need it for minutes.
+if [ -e "$STUB/child-$lane" ]; then sh -c 'while [ -e "$1" ]; do sleep 0.1; done' child "$STUB/child-$lane" & fi
 while [ -e "$STUB/hold-$lane" ]; do sleep 0.1; done
 if [ -f "$STUB/result-$lane" ]; then
   cat "$STUB/result-$lane"
@@ -113,21 +132,30 @@ addrun() {
 JSON
 }
 
-# settle: waits until no lane process of $R is alive (bounded at 10 s).
-settle() {
-  i=0
-  while [ $i -lt 100 ]; do
-    alive=0
-    while read -r l pid rest; do
-      case $pid in '' | *[!0-9]*) continue ;; esac
-      if kill -0 "$pid" 2>/dev/null; then alive=1; fi
-    done < "$R/pids.txt"
-    [ $alive = 1 ] || return 0
+# within SECONDS WHAT COMMAND...: polls COMMAND until it succeeds; after SECONDS of wall time, a FAIL names WHAT. The
+# deadline is in seconds, not polls, so a loaded machine gets the same time; a pass returns at once.
+within() {
+  deadline=$(($(date +%s) + $1))
+  what=$2
+  shift 2
+  until "$@"; do
+    [ "$(date +%s)" -lt "$deadline" ] || { bad "$what"; return 1; }
     sleep 0.1
-    i=$((i + 1))
   done
-  bad "lanes in $R did not finish within 10 s"
 }
+# gone PID...: none of the PIDs is alive.
+gone() {
+  for p in "$@"; do ! kill -0 "$p" 2>/dev/null || return 1; done
+}
+lanes_gone() {
+  [ -f "$R/pids.txt" ] || return 0
+  while read -r l pid rest; do
+    case $pid in '' | *[!0-9]*) continue ;; esac
+    ! kill -0 "$pid" 2>/dev/null || return 1
+  done < "$R/pids.txt"
+}
+# settle: waits until no lane process of $R is alive.
+settle() { within 120 "lanes in $R did not finish within 120 s" lanes_gone; }
 commit() { git -C "$1" add -A && git -C "$1" commit -q -m "$2"; }
 
 # --- launch refusals
@@ -392,8 +420,9 @@ has "a zero-cost crash result keeps the session's highest total" '$0.25' "$row"
 hasnt "the zero of the latest result does not replace the total" '$0.00' "$row"
 rm -f "$STUB/result-a" "$STUB/exit-a"
 # The lane's process is gone and another program got a PID: only a `claude -p` command line counts as running.
-sleep 30 &
+sleep 3600 &
 reused=$!
+busy="$busy $reused"
 echo "b $reused $idy" >> "$R/pids.txt"
 out=$(l status "$R")
 has "a reused PID is not a running lane" "| finished " "$(printf '%s\n' "$out" | grep '^| ⚠ b |')"
@@ -431,8 +460,9 @@ has "status works without lanes.json" "| DONE |" "$(l status "$R" | grep '^| ⚠
 printf 'DONE\n' > "$repo/.worktrees/run/b/docs/plans/lanes/run/REPORT-b.md"
 expect "with b finished again, the a b conflict is back" "a b: f.txt" "$(l conflicts "$R" 2>&1)"
 # One process whose command line holds `claude -p`, so killing it leaves no child behind.
-python3 -c 'import time; time.sleep(30)' claude -p &
+python3 -c 'import time; time.sleep(3600)' claude -p &
 live=$!
+busy="$busy $live"
 echo "b $live" >> "$R/pids.txt"
 has "the stand-in reads as a running lane" "| running " "$(l status "$R" | grep '^| b |')"
 expect "conflicts leaves out a lane that is still running" "" "$(l conflicts "$R" 2>&1)"
@@ -458,8 +488,9 @@ has "old git skips the preview" "preview skipped" "$out"
 
 has "status warns when hashes.txt is missing" "no hashes.txt in" "$(l status "$R")"
 # A PID whose command line holds `claude -p` but another session id is not this lane.
-python3 -c 'import time; time.sleep(30)' claude -p &
+python3 -c 'import time; time.sleep(3600)' claude -p &
 other=$!
+busy="$busy $other"
 echo "b $other 00000000-0000-4000-8000-000000000000" >> "$R/pids.txt"
 has "a claude -p process of another session is not this lane" "| finished" "$(l status "$R" | grep -E '^\| (⚠ )?b \|')"
 kill "$other" 2>/dev/null
@@ -594,24 +625,15 @@ expect "the first run's conflict is on its own branches" "a b: f.txt" "$(l confl
 
 # --- integrate: a worktree at the base commit; a conflicting merge there leaves the main checkout alone
 R=$R1
-main=$(git -C "$repo" symbolic-ref HEAD; git -C "$repo" rev-parse HEAD; git -C "$repo" status --porcelain)
-it=$(l integrate "$R")
-expect "integrate exits 0" 0 $?
-expect "integrate prints the run's integration worktree" "$repo/.worktrees/run/_integrate" "$it"
+out=$(l integrate "$R" 2>&1)
+expect "integrate of lanes without a check exits 1" 1 $?
+it=$(printf '%s\n' "$out" | sed -n 1p)
+expect "integrate prints the run's integration worktree first" "$repo/.worktrees/run/_integrate" "$it"
+has "a lane without a check is refused as Manual" "refused a: no check in lanes.json (Manual)" "$out"
 expect "the integration worktree starts at the base commit" "$base" "$(git -C "$it" rev-parse HEAD)"
 expect "the integration worktree is on integrate/<run>" "integrate/run" "$(git -C "$it" branch --show-current)"
-git -C "$it" merge -q --no-edit lanes/run/a > /dev/null 2>&1
-expect "the first lane merges in the integration worktree" 0 $?
-git -C "$it" merge -q --no-edit lanes/run/b > /dev/null 2>&1
-expect "the second lane conflicts in the integration worktree" 1 $?
-expect "a conflicting integration leaves the main checkout's branch, HEAD and tree unchanged" "$main" \
-  "$(git -C "$repo" symbolic-ref HEAD; git -C "$repo" rev-parse HEAD; git -C "$repo" status --porcelain)"
 [ ! -e "$it/.worktrees" ] && ok "the gate in the integration worktree sees no lane worktree" ||
   bad "the integration worktree holds a .worktrees directory"
-git -C "$it" merge --abort
-err=$(l integrate "$R" 2>&1)
-expect "a second integrate exits 1" 1 $?
-has "the refusal names the existing worktree" "_integrate already exists" "$err"
 
 # --- a run directory whose name cannot name a branch is refused before any worktree is used
 mkdir -p "$repo/docs/plans/lanes/x.y"
@@ -620,6 +642,114 @@ err=$(l launch "$repo/docs/plans/lanes/x.y" 2>&1)
 expect "a run directory named x.y is refused" 1 $?
 has "the refusal names the run directory's name" "x.y: a run directory's name must match" "$err"
 
+# --- integrate merges: each lane needs a finished process, a DONE report and a check that exits 0
+# mkinteg NAME: a run whose lanes a and b have `check: sh check.sh`, launched and finished.
+mkinteg() {
+  mkrepo "$1"
+  sed 's/"fast_check": "sh check.sh"/&, "check": "sh check.sh"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+  l launch "$R" > /dev/null 2>&1
+  settle
+}
+# work LANE FILE TEXT CHECK-EXIT REPORT: the lane commits FILE and a check.sh that exits CHECK-EXIT, and reports REPORT.
+work() {
+  w="$repo/.worktrees/run/$1"
+  printf '%s\n' "$3" > "$w/$2"
+  printf 'echo "check ran"\nexit %s\n' "$4" > "$w/check.sh"
+  commit "$w" "lane $1"
+  mkdir -p "$w/docs/plans/lanes/run"
+  printf '%s\n' "$5" > "$w/docs/plans/lanes/run/REPORT-$1.md"
+}
+# mainstate: the main checkout's branch, HEAD, tree and index.
+mainstate() {
+  git -C "$repo" symbolic-ref HEAD
+  git -C "$repo" rev-parse HEAD
+  git -C "$repo" status --porcelain
+  git -C "$repo" ls-files -s
+}
+
+mkinteg integok
+expect "the fixture gives each lane a check" 2 "$(grep -o '"check": "sh check.sh"' "$R/lanes.json" | grep -c .)"
+work a f.txt 'from a' 0 DONE
+work b g.txt 'from b' 0 DONE
+before=$(mainstate)
+# Run from inside the main checkout: the merges must still land in the integration worktree only.
+out=$(cd "$repo" && python3 -I "$lanes" integrate "$R" b a 2>&1)
+expect "integrate of two DONE lanes with green checks exits 0" 0 $?
+it="$repo/.worktrees/run/_integrate"
+has "integrate says lane b merged" "merged b" "$out"
+has "integrate says lane a merged" "merged a" "$out"
+expect "the lanes merge in the order given, each with its own merge commit" \
+  "Merge lane a (lanes/run/a)|Merge lane b (lanes/run/b)|base" \
+  "$(git -C "$repo" log --first-parent --format=%s integrate/run | tr '\n' '|' | sed 's/|$//')"
+expect "each lane is merged with --no-ff" 2 "$(git -C "$repo" rev-list --merges --count integrate/run)"
+expect "both lanes' files are on integrate/run" "from a from b" "$(cat "$it/f.txt" "$it/g.txt" | tr '\n' ' ' | sed 's/ $//')"
+expect "integrate leaves the main checkout's branch, HEAD, tree and index unchanged" "$before" "$(mainstate)"
+has "the check's output is kept in the run directory" "check ran" "$(cat "$R/check-a.txt" 2>/dev/null)"
+out=$(l integrate "$R" a 2>&1)
+expect "integrating a merged lane again exits 0" 0 $?
+has "a merged lane is not merged twice" "merged a (already)" "$out"
+
+mkinteg integno
+work a f.txt 'from a' 1 DONE
+work b g.txt 'from b' 0 REVIEW
+before=$(mainstate)
+out=$(l integrate "$R" 2>&1)
+expect "integrate with every lane refused exits 1" 1 $?
+has "a lane whose check exits non-zero is refused" "refused a: check exited 1" "$out"
+has "a lane without a DONE report is refused" "refused b: the report's first line is not DONE" "$out"
+hasnt "no refused lane is merged" "merged" "$out"
+expect "integrate/run stays at the base commit" "$base" "$(git -C "$repo" rev-parse integrate/run)"
+expect "a refusing integrate leaves the main checkout unchanged" "$before" "$(mainstate)"
+printf 'DONE\n' > "$repo/.worktrees/run/b/docs/plans/lanes/run/REPORT-b.md"
+printf 'dirty\n' > "$repo/.worktrees/run/b/g.txt"
+out=$(l integrate "$R" b 2>&1)
+has "a lane with uncommitted changes is refused" "refused b: uncommitted changes" "$out"
+printf 'from b\n' > "$repo/.worktrees/run/b/g.txt"
+python3 -c 'import time; time.sleep(3600)' claude -p &
+live=$!
+busy="$busy $live"
+echo "a $live" >> "$R/pids.txt"
+out=$(l integrate "$R" a 2>&1)
+has "a lane that is still running is refused" "refused a: still running" "$out"
+kill "$live" 2>/dev/null
+wait "$live" 2>/dev/null
+cp "$repo/.worktrees/run/a/.git" "$R/a.git"
+printf 'gitdir: fk\n' > "$repo/.worktrees/run/a/.git"
+printf 'DONE\n' > "$repo/.worktrees/run/a/docs/plans/lanes/run/REPORT-a.md"
+out=$(l integrate "$R" a 2>&1)
+has "a lane whose .git file changed is refused" "refused a: worktree .git file changed" "$out"
+cp "$R/a.git" "$repo/.worktrees/run/a/.git"
+printf 'one more task\n' >> "$R/prompt-b.md"
+out=$(l integrate "$R" b 2>&1)
+has "a lane whose prompt changed since launch is refused" "refused b: prompt-b.md changed since launch" "$out"
+
+mkinteg integconflict
+work a f.txt 'from a' 0 DONE
+work b f.txt 'from b' 0 DONE
+before=$(mainstate)
+out=$(l integrate "$R" a b 2>&1)
+expect "integrate that hits a conflict exits 1" 1 $?
+has "the first lane merges" "merged a" "$out"
+expect "integrate stops at the conflict and names its file" "conflict b: f.txt" "$(printf '%s\n' "$out" | grep '^conflict')"
+it="$repo/.worktrees/run/_integrate"
+git -C "$it" rev-parse -q --verify MERGE_HEAD > /dev/null
+expect "the integration worktree is left mid-merge" 0 $?
+expect "a conflict leaves the main checkout's branch, HEAD, tree and index unchanged" "$before" "$(mainstate)"
+err=$(l integrate "$R" b 2>&1)
+expect "integrate refuses an integration worktree with a merge in progress" 1 $?
+has "the refusal names the merge in progress" "a merge is in progress" "$err"
+
+mkrepo badcheck
+sed 's/"fast_check": "sh check.sh"/&, "check": "sh -c x"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+err=$(l launch "$R" 2>&1)
+expect "a check that opens any command is refused" 1 $?
+has "the refusal names check" "a: check starts with a shell" "$err"
+mkrepo gitcheck2
+sed 's/"fast_check": "sh check.sh"/&, "check": "git status"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+err=$(l launch "$R" 2>&1)
+expect "a check that runs git is refused" 1 $?
+has "the refusal names the git check" "a: check runs git" "$err"
+
 # --- stop: killing only the recorded wrapper PID leaves claude running in the lane's group; stop ends the group
 mkrepo stopped
 : > "$STUB/hold-a"
@@ -627,18 +757,13 @@ mkrepo stopped
 l launch "$R" > /dev/null 2>&1
 wa=$(awk '$(1) == "a" { print $(2) }' "$R/pids.txt")
 ida=$(awk '$(1) == "a" { print $(3) }' "$R/pids.txt")
-# launch returns once the wrapper is spawned, before the stub reads child-a: keep the file until the stub's child
-# runs in the lane's group.
-i=0
-until ps -A -o pgid= -o command= | awk -v g="$wa" '$1 == g && $2 == "sleep" && $3 == "60" { f = 1 } END { exit !f }'; do
-  i=$((i + 1))
-  [ $i -lt 100 ] || { bad "the stub of lane a did not start its child within 10 s"; break; }
-  sleep 0.1
-done
-rm -f "$STUB/child-a"
+# child_of_a: the PID of the stub's child in the lane's group; it lives while child-a exists.
+child_of_a() { ps -ww -A -o pid= -o pgid= -o command= | awk -v g="$wa" '$2 == g && index($0, "/child-a") { print $1 }'; }
+child_up() { [ -n "$(child_of_a)" ]; }
+# launch returns once the wrapper is spawned, before the stub starts its child: wait until it runs in the lane's group.
+within 120 "the stub of lane a did not start its child within 120 s" child_up
 kill "$wa"
-i=0
-while kill -0 "$wa" 2>/dev/null && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+within 120 "the wrapper of lane a did not end within 120 s" gone "$wa"
 out=$(l status "$R")
 row=$(printf '%s\n' "$out" | grep -E '^\| (⚠ )?a \|')
 has "a lane whose wrapper alone was killed still runs" "| running " "$row"
@@ -650,17 +775,15 @@ has "the refusal says it is still running" "a is still running" "$err"
 has "clean keeps a running lane" "keep .worktrees/run/a: the lane is running" "$(l clean "$R")"
 # The native claude shows a bare `claude` command line: with the stub gone too, only its child, in the lane's group and
 # worktree, is left, and it still counts.
-kill $(ps -ww -A -o pid= -o command= | awk -v s="bin/claude -p --session-id $ida" 'index($0, s) && $2 != "awk" { print $1 }')
-i=0
-while ps -ww -A -o command= | grep -F "bin/claude -p --session-id $ida" > /dev/null && [ $i -lt 50 ]; do
-  sleep 0.1
-  i=$((i + 1))
-done
+stub=$(ps -ww -A -o pid= -o command= | awk -v s="bin/claude -p --session-id $ida" 'index($0, s) && $2 != "awk" { print $1 }')
+kill $stub
+# Wait on the killed PIDs themselves: a `ps | grep` for the stub's command line would also match the grep.
+within 120 "the stub of lane a did not end within 120 s" gone $stub
 has "a lane whose processes show no claude -p still runs in its group and worktree" "| running " \
   "$(l status "$R" | grep -E '^\| (⚠ )?a \|')"
 err=$(l resume "$R" a 2>&1)
 expect "resume refuses a lane with a process left in its group" 1 $?
-child=$(ps -A -o pid= -o pgid= -o command= | awk -v g="$wa" '$2 == g && $3 == "sleep" { print $1 }')
+child=$(child_of_a)
 [ -n "$child" ] && ok "the lane's child runs in its group" || bad "no child of lane a in group $wa"
 l stop "$R" a > /dev/null 2>&1
 expect "stop exits 0" 0 $?
@@ -674,7 +797,7 @@ has "the log marks the stop" "--- stopped " "$(cat "$R/log-a.txt")"
 err=$(l stop "$R" a 2>&1)
 expect "stop refuses a lane that is not running" 1 $?
 has "the refusal says it is not running" "a is not running" "$err"
-rm -f "$STUB/hold-a"
+rm -f "$STUB/hold-a" "$STUB/child-a"
 settle
 
 # --- launch --missing: a launch that stopped at a lane that could not start, then the rest
