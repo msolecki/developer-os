@@ -774,7 +774,15 @@ def drops_tests(words, pos=None):
 
 # Facts about the Bash line that a view no longer shows, set by main() before the scan: the hook's cwd, whether the
 # command names `$TMPDIR` (a view drops `$`, so `$TMPDIR/x` reads `TMPDIR/x`) and whether it changes directory.
-LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True}
+LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True}
+# The only `$TMPDIR` forms that name the temp root: `$TMPDIR` or `${TMPDIR}` followed by `/` or the word's end (a
+# backslash is the JSON escape of a closing quote). `${TMPDIR/a/b}`, `${TMPDIR:-x}` or `$TMPDIR:h` count as any
+# other expansion.
+TMPDIR_REF = re.compile(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s\"'\\;&|()<>`]|$)")
+# A file-descriptor copy (`2>&1`, `>&2`, `<&0`, `2>&-`): one redirect word whose target is attached.
+FD_DUP = re.compile(r"(\d*[<>])&(\d+-?|-)(?=[\s;&|()`]|$)")
+# A redirect or pipe holding `&` left after FD_DUP (`&>`, `>& file`, `|&`): it splits an rm's words, so it asks.
+AMP_REDIRECT = re.compile(r"[<>]&|&>|\|&")
 # Commands that hand an `rm` after them operands the line does not show (stdin, `:::` lists, find's matches).
 FEEDERS = {"xargs", "parallel", "-exec", "-execdir"}
 # Dependency and build directories a tool regenerates: `rm -rf` of one inside the working directory passes.
@@ -824,11 +832,24 @@ def disposable(op):
     return inside and os.path.basename(os.path.normpath(p)) in REGEN
 
 
-def removes(words, at, fed):
+def removes_line(line, fed):
+    """removes() over a view, with each FD_DUP redirect kept as one word, so `rm -rf /tmp/x 2>&1 /etc` shows `/etc`
+    as an operand. A piece of the line (between `;`, `&&`, `||`, parentheses and backquotes) that still holds an
+    AMP_REDIRECT asks for any `rm -rf` in it: `rm -rf /tmp/x &> /dev/null /etc` splits at that `&`."""
+    for piece in re.split(r";|&&|\|\||[()`]", FD_DUP.sub(r"\1\2", line)):
+        closed = AMP_REDIRECT.search(piece) is not None
+        for seg in re.split(r"[&|]", piece):
+            words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+            if words and removes(words, set(exec_positions(words)), fed, closed):
+                return True
+    return False
+
+
+def removes(words, at, fed, closed=False):
     """`rm` in command position (any word, with text fed to a shell) with a recursive and a force flag, unless every
     operand is disposable(); a bare `rm -rf` (`xargs rm -rf`) asks. The operands run to the next `rm` or the segment's
     end, past redirects (`2>/dev/null`); after `--` every word is an operand, so `rm -- -rf` is no force. After a
-    FEEDERS word (`xargs rm -rf /tmp/x`) the operands are unknown, so it asks."""
+    FEEDERS word (`xargs rm -rf /tmp/x`) the operands are unknown, so it asks; closed (removes_line()) asks too."""
     found = [i for i, x in enumerate(words) if (i in at or fed) and re.search(r"(^|/)rm$", x)]
     for n, i in enumerate(found):
         rec = rmf = ended = skip = False
@@ -846,7 +867,7 @@ def removes(words, at, fed):
             else:
                 ops.append(x)
         fed_ops = any(w.rsplit("/", 1)[-1] in FEEDERS for w in words[:i])
-        if rec and rmf and (fed_ops or not (ops and all(safe(disposable, o) for o in ops))):
+        if rec and rmf and (closed or fed_ops or not (ops and all(safe(disposable, o) for o in ops))):
             return True
     return False
 
@@ -872,25 +893,27 @@ def current_branch():
 def pushes_default(rest):
     """`git push` (rest: the words after `push`) that updates or deletes a DEFAULT_BRANCHES branch: a refspec whose
     destination is one (`main`, `HEAD:main`, `feat:main`, `refs/heads/main`, `:main`, `--delete origin main`),
-    `--all`/`--branches`, or no refspec or `HEAD` while cwd has one checked out. A dry run (`-n`, `--dry-run`) and
-    a tags-only push pass."""
-    ops, k = [], 0
+    `--all`/`--branches`, or no refspec or `HEAD` while cwd has one checked out. A refspec the view cannot pin asks
+    too: one with `*`, a bare `:` (matching branches), and any push whose own command holds `$` or a backquote
+    (LINE["pushvar"]: the view dropped them). `heads/main` and `main^{}` read `main`. A dry run (`-n`,
+    `--dry-run`, not an option's value as in `-o -n`) and a tags-only push pass."""
+    ops, flags, k = [], [], 0
     while k < len(rest):
         x = rest[k]
         k += 2 if x in PUSH_VALUE else 1
-        if not x.startswith("-"):
-            ops.append(x)
-    flags = [x for x in rest if x.startswith("-")]
+        (flags if x.startswith("-") else ops).append(x)
     if any(long(x, "--dry-run") or short(x, "n") for x in flags):
         return False
-    if any(x in ("--all", "--branches") for x in flags):
+    if any(x in ("--all", "--branches") for x in flags) or LINE["pushvar"]:
         return True
     refs = ops[1:]
     if not refs and any(x == "--tags" for x in flags):
         return False
     for ref in refs or ["HEAD"]:
-        dst = ref.lstrip("+").rsplit(":", 1)[-1]
-        dst = dst[len("refs/heads/"):] if dst.startswith("refs/heads/") else dst
+        if "*" in ref or ref.lstrip("+") == ":":
+            return True
+        dst = re.sub(r"(\^\{?\}?)+$", "", ref.lstrip("+").rsplit(":", 1)[-1])
+        dst = re.sub(r"^(refs/)?heads/", "", dst)
         if dst == "HEAD":
             dst = safe(current_branch) or ""
         if dst in DEFAULT_BRANCHES:
@@ -981,6 +1004,8 @@ def scan(line):
     names = {words[i].rsplit("/", 1)[-1] for words, _, pos in segs for i in pos}
     loose = feeds(names) or ("git" in names and any(git_runs(words, pos) for words, _, pos in segs))
     hooked = bool(names & HOOK_RUNNERS)
+    if re.search(r"(^|/|[^\w-])rm\b", line) and removes_line(line, fed):
+        yield "destroy"
     for words, first, pos in segs:
         pm = sub = upd = git = push = force = skip = False
         pmops = 0  # operands after the package manager word, past option values
@@ -1001,12 +1026,13 @@ def scan(line):
         hit = classes(words, cmd)
         if hit:
             yield hit
-        if removes(words, at, fed):
-            yield "destroy"
+        hookspath = False
         for i, x in enumerate(words):
             bypass = re.fullmatch(r"--no-veri(f|fy)?", x) or x in ("HUSKY=0", "LEFTHOOK=0") or x.startswith("SKIP=")
-            if (bypass and (i in at or loose or hooked)) or re.search(r"core\.hookspath(=|$)", x.lower()):
+            if (bypass and (i in at or loose or hooked)) or re.search(r"core\.hookspath=", x.lower()):
                 bypassed = True
+            elif re.search(r"core\.hookspath$", x.lower()):  # `git config core.hooksPath x`: it outlives the command
+                hookspath = True
             if re.search(r"(^|/)git$", x) and (i in at or loose):
                 git = True
             if skip:
@@ -1035,6 +1061,8 @@ def scan(line):
                 push = True
             elif push and (x in ("--force", "--mirror") or re.fullmatch(r"-[a-zA-Z]*f[a-zA-Z]*", x) or x.startswith("+")):
                 force = True
+        if hookspath:  # a written hooks path skips every later hook: no SOFT rule
+            yield "noverify", "hookspath"
         if bypassed:  # a push that skips its pre-push hook leaves the machine: no SOFT rule
             yield "noverify", "noverify-push" if push else "noverify"
         if sub and upd:  # `pnpm up`, `npm update --save`: no package followed, so every dependency moves
@@ -1044,7 +1072,8 @@ def scan(line):
             yield "noverify"
         if force:
             yield "push"
-        elif push and any(sub == "push" and pushes_default(rest) for sub, rest in git_subs(words, None if loose else at)):
+        # Also after a force hit, so quieting `push` leaves the default-branch push asking.
+        if push and any(sub == "push" and pushes_default(rest) for sub, rest in git_subs(words, None if loose else at)):
             yield "pushdefault", "push-default"
     # Whole-line classes last, so a command the per-segment checks know keeps its own reason.
     if drops_data(line):
@@ -2498,15 +2527,21 @@ RULE_NAME = re.compile(r"[a-z0-9-]{1,64}")
 QUIET = []
 
 
+def quiet_path(shown=False):
+    """QUIET_FILE in the user-level config directory: `$CLAUDE_CONFIG_DIR`, else `~/.claude` (as `~/.claude/…` when
+    shown in a reason)."""
+    home = os.environ.get("CLAUDE_CONFIG_DIR") or ("~/.claude" if shown else os.path.expanduser("~/.claude"))
+    return os.path.join(home, QUIET_FILE)
+
+
 def quiet():
-    """The rule names and REASONS keys the user quieted: `{"quiet": ["gh-pr-merge", ...]}` in QUIET_FILE of the
-    user-level config directory (`$CLAUDE_CONFIG_DIR`, else `~/.claude`), never a project's file. It must be a regular
-    file (no symlink) of at most RULES_BYTES holding exactly that key with at most RULES_MAX names; anything else quiets
-    nothing. Read once per process, and only when a check hits."""
+    """The rule names and REASONS keys the user quieted: `{"quiet": ["gh-pr-merge", ...]}` in quiet_path(), never a
+    project's file. It must be a regular file (no symlink) of at most RULES_BYTES holding exactly that key with at most
+    RULES_MAX names; anything else quiets nothing. Read once per process, and only when a check hits."""
     if QUIET:
         return QUIET[0]
     QUIET.append(frozenset())
-    path = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), QUIET_FILE)
+    path = quiet_path()
     if os.path.islink(path) or not os.path.isfile(path) or os.path.getsize(path) > RULES_BYTES:
         return QUIET[0]
     with open(path, "rb") as f:
@@ -2517,20 +2552,8 @@ def quiet():
     return QUIET[0]
 
 
-# Rule families: `<variable>=off` in the environment turns every ask of the family off (loud()). A project's settings
-# `env` block can set them too, so the asks that guard config files and the scan bound (protected, rules, hooks,
-# slow) have none. tests/guard.test.sh requires a row in docs/reference/hooks.md for each variable.
-FAMILY = {"install": "DEVELOPER_OS_GUARD_INSTALL", "npx": "DEVELOPER_OS_GUARD_INSTALL",
-          "push": "DEVELOPER_OS_GUARD_PUSH", "pushdefault": "DEVELOPER_OS_GUARD_PUSH",
-          "noverify": "DEVELOPER_OS_GUARD_NOVERIFY", "destroy": "DEVELOPER_OS_GUARD_DESTROY",
-          "tests": "DEVELOPER_OS_GUARD_TESTS", "infra": "DEVELOPER_OS_GUARD_INFRA", "cloud": "DEVELOPER_OS_GUARD_INFRA",
-          "data": "DEVELOPER_OS_GUARD_INFRA", "containers": "DEVELOPER_OS_GUARD_INFRA",
-          "publish": "DEVELOPER_OS_GUARD_PUBLISH", "remote-code": "DEVELOPER_OS_GUARD_REMOTE_CODE",
-          "exfil": "DEVELOPER_OS_GUARD_LEAKS", "vault": "DEVELOPER_OS_GUARD_LEAKS",
-          "worktree": "DEVELOPER_OS_GUARD_LANES", "stash": "DEVELOPER_OS_GUARD_LANES",
-          "delegate": "DEVELOPER_OS_GUARD_LANES", "readonly": "DEVELOPER_OS_GUARD_AGENTS",
-          "egress": "DEVELOPER_OS_GUARD_AGENTS", "agentgit": "DEVELOPER_OS_GUARD_AGENTS",
-          "scope": "DEVELOPER_OS_GUARD_AGENTS", "project": "DEVELOPER_OS_GUARD_PROJECT"}
+# The asks that guard config files and the scan bound: they never call loud(), so no quiet entry silences them.
+UNQUIET = {"protected", "rules", "hooks", "slow"}
 # Permission modes in which Claude Code does not prompt by default, and the rules for a local, reversible action
 # that in those modes add context instead of asking; every other rule asks in every mode.
 AUTO_MODES = {"auto", "bypassPermissions"}
@@ -2546,14 +2569,12 @@ def mode():
 
 
 def loud(reason, rule=None):
-    """False when the user quieted this rule name or REASONS key (quiet()), turned its FAMILY off, or when the
-    permission mode is one of AUTO_MODES and the rule is SOFT (then it is kept in SOFT_HITS for context). The asks
-    that guard the quiet file itself (protected, rules, hooks) and the scan bound (slow) never call it, so they
-    cannot be quieted. A quieted or soft hit is skipped and the checks go on, so a later hit still asks."""
+    """False when the user quieted this rule name or REASONS key (quiet()), or when the permission mode is one of
+    AUTO_MODES and the rule is SOFT (then it is kept in SOFT_HITS for context). No environment variable quiets an
+    ask: a project's settings `env` block could set it. The UNQUIET asks never call it, so they cannot be quieted.
+    A quieted or soft hit is skipped and the checks go on, so a later hit still asks."""
     rule = rule or reason
     if {reason, rule} & (safe(quiet) or frozenset()):
-        return False
-    if reason in FAMILY and safe(lambda: devos().off(FAMILY[reason])):
         return False
     if rule in SOFT and safe(mode) in AUTO_MODES:
         SOFT_HITS.append((reason, rule))
@@ -2562,9 +2583,11 @@ def loud(reason, rule=None):
 
 
 def tag(reason, rule):
-    """The rule id and its switch, appended to every reason: ` [guard:<rule>; quiet: <variable>=off]`."""
-    env = FAMILY.get(reason)
-    return " [guard:%s; %s]" % (rule, "quiet: %s=off" % env if env else "no switch")
+    """The rule id, appended to every reason, with the quiet_path() entry that silences it unless it is UNQUIET:
+    ` [guard:<rule>; quiet: add "<rule>" to "quiet" in ~/.claude/developer-os-guard.json]`."""
+    if reason in UNQUIET:
+        return " [guard:%s]" % rule
+    return ' [guard:%s; quiet: add "%s" to "quiet" in %s]' % (rule, rule, quiet_path(True))
 
 
 def ask(reason, rule=None, tool="Bash"):
@@ -2633,8 +2656,9 @@ def main():
         return
     # What the views lose: `$TMPDIR` and any other expansion (they drop `$`), and the cwd a relative rm operand
     # starts from. `cd` is read from the views below, where `\n` and quotes no longer hide it.
-    LINE.update(cwd=safe(hook_cwd, raw), tmpdir=re.search(r"\$\{?TMPDIR\b", cmd) is not None,
-                vars=re.search(r"\$(?!\{?TMPDIR\b)[{(A-Za-z_0-9@*#?!]|`", cmd) is not None)
+    LINE.update(cwd=safe(hook_cwd, raw), tmpdir=TMPDIR_REF.search(cmd) is not None,
+                vars=re.search(r"\$[{(A-Za-z_0-9@*#?!]|`", TMPDIR_REF.sub("", cmd)) is not None,
+                pushvar=re.search(r"\bpush\b[^;&|\n]*[$`]", cmd) is not None)
     cmd = messages(cmd)
     # Each way runs with a newline as `;` and as a space, and the shell's own `\n` as a break: seven views,
     # and a hit in any asks. A plain command reads the same in most views, so each distinct one is checked once.
