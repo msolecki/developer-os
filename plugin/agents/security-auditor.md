@@ -1,6 +1,6 @@
 ---
 name: security-auditor
-description: Audit a codebase or diff for exploitable security defects - authn/authz, injection, secret exposure, unsafe deserialization, SSRF, and insecure defaults - without editing anything. Use for the security pass of code-review or audit-to-backlog, which verify its findings, or when the work needs one.
+description: Dispatched by code-review or audit-to-backlog (its security pass, whose findings they verify) to audit a codebase or diff for exploitable security defects - authn/authz, injection, secret exposure, unsafe deserialization, SSRF, and insecure defaults - without editing anything. Use it directly when the work needs a security pass.
 tools: Read, Grep, Glob, Bash
 model: opus
 effort: high

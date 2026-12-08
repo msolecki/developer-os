@@ -121,6 +121,7 @@ F = [
     ("git commit -m x && { a; } >& log", True), ("git commit -m x && while a; do b; done; c", False),
     ("if x; then git commit -m x; else if a; then b; fi; fi", True),
     ("if x; then git commit -m x; else if a; then b; fi; fi; c", False),
+    ("{ git commit -m x; fi", True), ("( if x; then git commit -m x; fi )", True),
 ]
 A = [("ok", True), ("OK!", True), ("dzieki, swietnie", True), ("dziękuję", True), ("tak, dobrze", True),
      ("ok, ale cofnij to", False), ("thanks, now fix the bug", False), ("tak jak mowilem, usun to", False),

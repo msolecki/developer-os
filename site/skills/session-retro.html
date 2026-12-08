@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/session-retro/SKILL.md@29a76f58eef0">
+<meta name="dos-source" content="plugin/skills/session-retro/SKILL.md@930abbfed46e">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -78,7 +78,7 @@
           <li><strong>Expiring inbox notes</strong>: with a vault configured, at most three <code>_inbox/</code> notes that expire within 7 days, found by brain-search's bundled <code>expired.py</code> (another skill's script, so it asks for permission, and a session started by the <code>Stop</code> hook skips this item), soonest first, each with a promote, merge or reject recommendation and a reason; it applies only the numbers you name, as <a href="brain-review.html">brain-review</a> would.</li>
           <li><strong>Plan update</strong> (the active plan as <a href="plan-status.html">plan-status</a> finds it, top-level files only; the <code>Backlog:</code> files are not plans): delete a finished plan, with the finished task's sections of the state file, and move its open items to the backlog as audit-to-backlog items (the <code>PLAN-</code> prefix with the next free number, P2 unless you name another, the plan's goal line quoted as evidence, and a session line), or a new status line and a <code>Next session: 3 notes</code> action that repeats the checks in the Done format.</li>
           <li><strong>Docs</strong>: doc edits for this session's unreviewed commits that made a doc false, and an offer of docs-sync when the state docs predate them.</li>
-          <li><strong>developer-os feedback</strong>: a misfiring skill, hook or rule as a drafted issue, without client or project names, with the <code>gh issue create</code> command for you to run.</li>
+          <li><strong>developer-os feedback</strong>: a misfiring skill, hook or rule as a drafted issue, without client or project names, with the <code>gh issue create</code> command for you to run. The repository comes from the plugin manifest's <code>repository</code> field (no field, no command), and the body is scanned for secrets first; a hit or a scan that did not run gives no command.</li>
           <li><strong>Skill or hook candidates</strong>: a request you made at least twice, with a name, trigger phrases (in your own wording) and the type.</li>
         </ul>
       </li>
