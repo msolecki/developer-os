@@ -134,7 +134,9 @@ A = [("ok", True), ("OK!", True), ("dzieki, swietnie", True), ("dziękuję", Tru
      ("oui, merci", True), ("d'accord", True), ("très bien", True), ("tres bien", True), ("ça marche", True),
      ("ca marche", True), ("génial", True), ("oui mais non", False),
      ("sim, obrigado", True), ("ótimo", True), ("otimo", True), ("tudo bem", True), ("perfeito, valeu", True),
-     ("funcionou", True), ("sim, mas refaz", False)]
+     ("funcionou", True), ("sim, mas refaz", False),
+     ("vielen dank", True), ("muchas gracias", True), ("merci beaucoup", True), ("muito obrigado", True),
+     ("muito obrigada!", True)]
 for line, want in F:
     if h.finishes(line) != want:
         print("F", repr(line), "expected", want)

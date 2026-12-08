@@ -40,6 +40,7 @@ INTERRUPTED = "[Request interrupted by user"
 # not detected.
 APPROVAL = (r"(?:yes|ok|okay|great|perfect|thanks|thank you|works|lgtm|good|nice|tak|okej|super|"
             r"[sś]wietnie|dzi[eę]ki|dzi[eę]kuj[eę]|dobrze|dzia[lł]a|dok[lł]adnie|o to chodzi[lł]o|"
+            r"vielen dank|muchas gracias|merci beaucoup|muito obrigad[oa]|"
             r"ja|danke|danke sch(?:ö|oe|o)n|gut|sehr gut|genau|perfekt|prima|passt|klasse|toll|funktioniert|stimmt|"
             r"s[ií]|gracias|vale|perfecto|genial|bien|muy bien|excelente|funciona|exacto|de acuerdo|listo|"
             r"oui|merci|parfait|g[ée]nial|tr[eè]s bien|d['’]accord|[cç]a marche|nickel|exactement|impeccable|"
