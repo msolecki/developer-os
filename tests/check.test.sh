@@ -184,6 +184,13 @@ run "an eval case without a README row" fail "evals: evals/spec-no-implementatio
 edit evals/session-retro-lint/graders/check-candidates.md 's/^check candidates?$/check (candidates/'
 run "an unbalanced grader regex" fail "evals: evals/session-retro-lint/graders/check-candidates.md: Invalid regular expression"
 
+# Needs node too. A stray brace in a Workflow script; then a script whose meta literal is not first.
+printf '}\n' >> "$r/plugin/workflows/audit.js"
+run "a Workflow script that does not parse" fail "workflow-scripts: plugin/workflows/audit.js: does not parse"
+
+edit plugin/workflows/audit.js '1s/^/\/\/ a comment first\n/'
+run "a Workflow script whose first line is not its meta" fail "workflow-scripts: plugin/workflows/audit.js: line 1 is not"
+
 echo 'See /Users/bob/x.' >> "$r/plugin/agents/qa-expert.md"
 run "a local path in an agent" fail "local path"
 
