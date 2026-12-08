@@ -775,10 +775,13 @@ def drops_tests(words, pos=None):
 # Facts about the Bash line that a view no longer shows, set by main() before the scan: the hook's cwd, whether the
 # command names `$TMPDIR` (a view drops `$`, so `$TMPDIR/x` reads `TMPDIR/x`) and whether it changes directory.
 LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True}
-# The only `$TMPDIR` forms that name the temp root: `$TMPDIR` or `${TMPDIR}` followed by `/` or the word's end (a
-# backslash is the JSON escape of a closing quote). `${TMPDIR/a/b}`, `${TMPDIR:-x}` or `$TMPDIR:h` count as any
-# other expansion.
-TMPDIR_REF = re.compile(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s\"'\\;&|()<>`]|$)")
+# The only `$TMPDIR` forms that name the temp root: `$TMPDIR` or `${TMPDIR}` followed by `/` or the word's end (in
+# the JSON-escaped command a closing quote or a break reads `\"`, `\n`, `\t`, `\r`). `${TMPDIR/a/b}`, `${TMPDIR:-x}`,
+# `$TMPDIR:h` or `${TMPDIR}\..` count as any other expansion.
+TMPDIR_REF = re.compile(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s'\";&|()<>`]|\\[\"ntr]|$)")
+# A push whose own command (up to `;`, `&`, `|` or a JSON `\n`; a `\`-newline continuation joins) holds `$` or a
+# backquote: the views drop `$`, so its refspec cannot be read.
+PUSH_VAR = re.compile(r"\bpush\b(?:[^;&|\\$`]|\\(?!n))*[$`]")
 # A file-descriptor copy (`2>&1`, `>&2`, `<&0`, `2>&-`): one redirect word whose target is attached.
 FD_DUP = re.compile(r"(\d*[<>])&(\d+-?|-)(?=[\s;&|()`]|$)")
 # A redirect or pipe holding `&` left after FD_DUP (`&>`, `>& file`, `|&`): it splits an rm's words, so it asks.
@@ -2658,7 +2661,7 @@ def main():
     # starts from. `cd` is read from the views below, where `\n` and quotes no longer hide it.
     LINE.update(cwd=safe(hook_cwd, raw), tmpdir=TMPDIR_REF.search(cmd) is not None,
                 vars=re.search(r"\$[{(A-Za-z_0-9@*#?!]|`", TMPDIR_REF.sub("", cmd)) is not None,
-                pushvar=re.search(r"\bpush\b[^;&|\n]*[$`]", cmd) is not None)
+                pushvar=PUSH_VAR.search(cmd.replace("\\\\\\n", " ")) is not None)
     cmd = messages(cmd)
     # Each way runs with a newline as `;` and as a space, and the shell's own `\n` as a break: seven views,
     # and a hit in any asks. A plain command reads the same in most views, so each distinct one is checked once.

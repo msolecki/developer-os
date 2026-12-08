@@ -1648,7 +1648,8 @@ for c in 'rm -rf node_modules' 'rm -rf ./node_modules/' 'rm -rf packages/web/nod
 done
 for c in 'rm -rf dist' 'rm -rf src' 'rm -rf node_modules src' 'rm -rf ../node_modules' 'rm -rf node_modules/*' \
   'cd .. && rm -rf node_modules' 'rm -rf .' "rm -rf $rg/app" "rm -rf $rg" 'rm -rf /x/node_modules' 'rm -rf node_modules/x' \
-  'ls\ncd /x\nrm -rf build' 'sh -c \"cd /x; rm -rf build\"' 'rm -rf $D/node_modules' 'rm -rf $TMPDIR:h/node_modules'; do
+  'ls\ncd /x\nrm -rf build' 'sh -c \"cd /x; rm -rf build\"' 'rm -rf $D/node_modules' 'rm -rf $TMPDIR:h/node_modules' \
+  'rm -rf ${TMPDIR}\\../node_modules'; do
   check ask "$(fcx "$rg/app" "$c")" "guard:destroy"
 done
 check ask "$(fx 'rm -rf node_modules')" "guard:destroy"
@@ -1671,11 +1672,12 @@ for c in 'git push origin main' 'git push origin master' 'git push origin develo
   'git push --force-with-lease=main:abc origin main' 'git -C x push origin HEAD:refs/heads/master' \
   "git push origin 'refs/heads/*:refs/heads/*'" 'git push origin :' 'git push origin heads/main' \
   "git push origin 'main^{}'" 'git push origin $B' 'git push origin \"$B\"' 'git push origin `echo main`' \
-  'git push -o -n origin main' 'git push --push-option -n origin main'; do
+  'git push -o -n origin main' 'git push --push-option -n origin main' 'git push origin \\\n$B'; do
   check ask "$(fx "$c")" "guard:push-default"
 done
-check pass "$(fx 'git push -o ci.skip -n origin main')"
-check pass "$(fx 'git push origin feat && echo $?')"
+for c in 'git push -o ci.skip -n origin main' 'git push origin feat && echo $?' 'git push origin feat\necho $HOME'; do
+  check pass "$(fx "$c")"
+done
 check ask "$(fx 'git push origin +main')" "guard:push;"
 for c in 'git push origin feat' 'git push origin main:feat' 'git push -u origin feature/main-fix' 'git push origin v1.0' \
   'git push --tags origin' 'git push -n origin main' 'git push --dry-run origin main' 'git push origin --delete feat' \

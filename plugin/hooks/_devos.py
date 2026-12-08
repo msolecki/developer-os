@@ -104,7 +104,7 @@ def _option(config, name="brain_vault"):
 def off(env, name=None):
     """True when the hook's environment switch is `off` or its boolean option in the user-level settings.json is
     false (JSON false or the string "false"); a missing, unreadable or other value leaves the hook on. Without a
-    name only the environment counts and settings.json is not read (the guard's per-family switches)."""
+    name only the environment counts and settings.json is not read."""
     if os.environ.get(env) == "off":
         return True
     if name is None:
