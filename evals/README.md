@@ -71,7 +71,7 @@ Every release keeps the scores of one run, so the next release has a baseline to
 
 - The summary is filed under the version in `plugin/.claude-plugin/plugin.json`, so run it on the release
   branch, after the version bump and before the merge, so no `[Unreleased]` change lands on top of it. For an earlier release, measure that release's
-  plugin with today's suite: in a scratch worktree of `development`, replace `plugin/` with the tag's
+  plugin with today's suite: in a scratch worktree of `main`, replace `plugin/` with the tag's
   (`git -C <scratch> checkout --no-overlay v<version> -- plugin`; without `--no-overlay` the files added
   since the tag stay), run the commands above there, copy
   `eval-history/<version>.json` back and remove the scratch worktree.

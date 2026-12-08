@@ -1,25 +1,24 @@
 #!/usr/bin/env python3
-"""Release consistency: one version in the manifests, the changelog and the tag, and no unbumped plugin change.
+"""Release consistency: one version in the manifests, the marketplace pin, the changelog and the tag.
 
 Run from the repository root (or pass --root DIR):
 - versions [--tag vX.Y.Z]: plugin/.claude-plugin/plugin.json, every developer-os entry in
   .claude-plugin/marketplace.json and the first released section of CHANGELOG.md ("## [X.Y.Z] - date", the
-  first after [Unreleased]) carry the same version; with --tag, the tag is "v" plus that version.
+  first after [Unreleased]) carry the same version; each entry installs the released tag (a git-subdir source
+  of this repository, path plugin, ref "v" plus that version), so main can move ahead of the release (D20);
+  with --tag, the tag is "v" plus that version.
 - notes X.Y.Z: prints that CHANGELOG.md section's body, the release notes .github/workflows/release.yml publishes.
-- bump BASE: fails when plugin/ differs between the git revision BASE and HEAD while plugin.json's version
-  does not. Claude Code caches an install by that version, so an unbumped change never reaches users. CI runs it
-  on a push to main with BASE the latest v* tag; on development an unreleased change is the normal state.
 Exit 0 when consistent, 1 with one message per problem otherwise.
 """
 import argparse
 import json
 import os
 import re
-import subprocess
 import sys
 
 PLUGIN = "plugin/.claude-plugin/plugin.json"
 MARKET = ".claude-plugin/marketplace.json"
+REPO_URL = "https://github.com/msolecki/developer-os.git"
 HEADING = re.compile(r"^## \[([^\]]+)\]")
 
 
@@ -55,6 +54,11 @@ def versions(root, tag):
     for p in entries:
         if p.get("version") != version:
             errs.append("%s: version %s, %s has %s" % (MARKET, p.get("version"), PLUGIN, version))
+        src = p.get("source")
+        want = {"source": "git-subdir", "url": REPO_URL, "path": "plugin", "ref": "v" + version}
+        if not isinstance(src, dict) or any(src.get(k) != v for k, v in want.items()):
+            errs.append("%s: source %s, want %s, so installs get the released tag"
+                        % (MARKET, json.dumps(src), json.dumps(want)))
     top = released(read(root, "CHANGELOG.md"))
     if top != version:
         errs.append("CHANGELOG.md: the first released section is [%s], %s has %s" % (top, PLUGIN, version))
@@ -72,24 +76,6 @@ def notes(root, version):
     return None, "CHANGELOG.md: no section [%s]" % version
 
 
-def git(root, *args):
-    return subprocess.run(["git", "-C", root] + list(args), capture_output=True, text=True)
-
-
-def bump(root, base):
-    if git(root, "rev-parse", "--verify", "--quiet", base + "^{commit}").returncode != 0:
-        return ["bump: %s is no commit" % base]
-    if git(root, "diff", "--quiet", base, "HEAD", "--", "plugin/").returncode == 0:
-        return []
-    old = git(root, "show", "%s:%s" % (base, PLUGIN))
-    old_version = json.loads(old.stdout).get("version") if old.returncode == 0 else None
-    new_version = json.loads(read(root, PLUGIN)).get("version")
-    if old_version == new_version:
-        return ["bump: plugin/ changed since %s but %s still has version %s; bump it in both manifests"
-                % (base, PLUGIN, new_version)]
-    return []
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", default=".")
@@ -98,8 +84,6 @@ def main():
     v.add_argument("--tag")
     n = sub.add_parser("notes")
     n.add_argument("version")
-    b = sub.add_parser("bump")
-    b.add_argument("base")
     a = ap.parse_args()
     if a.cmd == "notes":
         text, err = notes(a.root, a.version)
@@ -108,7 +92,7 @@ def main():
             return 1
         sys.stdout.write(text)
         return 0
-    errs = versions(a.root, a.tag) if a.cmd == "versions" else bump(a.root, a.base)
+    errs = versions(a.root, a.tag)
     for e in errs:
         print("release: " + e, file=sys.stderr)
     return 1 if errs else 0

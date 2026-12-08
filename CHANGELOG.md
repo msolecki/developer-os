@@ -4,6 +4,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-08
+
 ### Added
 
 - session-retro window mode learns from what worked too: `harvest.py` adds two success kinds, `accepted` (a reply of
@@ -88,6 +90,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Installs get the release tag (D39, supersedes D20): the marketplace entry is a `git-subdir` source pinned to
+  `v<version>`, so `/plugin marketplace add msolecki/developer-os` installs the release even while `main` moves
+  ahead; before, a fresh install got unreleased work under the last release's version string. `main` is the only
+  branch, `development` is retired, and a pushed `v*` tag creates the GitHub release and publishes the site from
+  the tag. The Release stage fails when the entry pins another ref; the `release-guard` job and
+  `check-release.py bump` are removed. The FAQ no longer says installs follow `main`.
 - The first session after an install suggests setup-check, and the README's Requirements name every tool the
   plugin calls (`rg`, `jq`, `gh` with a login, git 2.38+, `claude` on `PATH`), what breaks without each, and the
   Homebrew line. setup-check no longer lists pr-cycle under `jq`: it uses `gh --jq`.

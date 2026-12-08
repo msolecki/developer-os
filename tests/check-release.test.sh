@@ -1,6 +1,6 @@
 #!/bin/sh
-# Tests scripts/check-release.py: one version in plugin.json, the marketplace entry, the first released CHANGELOG
-# section and the tag; the release notes it prints; and the bump check CI runs on a push to main.
+# Tests scripts/check-release.py: one version in plugin.json, the marketplace entry and its tag pin, the first
+# released CHANGELOG section and the tag; and the release notes it prints.
 # Run from the repository root: sh tests/check-release.test.sh
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
@@ -9,12 +9,13 @@ script=$(cd "$(dirname "$0")/.." && pwd)/scripts/check-release.py
 r=$T/repo
 g() { git -C "$r" -c commit.gpgsign=false -c tag.gpgSign=false -c core.hooksPath=/dev/null "$@"; }
 
-# setup VERSION MARKET CHANGELOG-TOP: a fresh repository whose manifests and changelog carry these versions.
+# setup VERSION MARKET CHANGELOG-TOP [REF]: a fresh repository whose manifests and changelog carry these versions;
+# the marketplace entry pins REF (default v plus MARKET).
 setup() {
   rm -rf "$r"
   mkdir -p "$r/plugin/.claude-plugin" "$r/.claude-plugin"
   printf '{"name": "developer-os", "version": "%s"}\n' "$1" > "$r/plugin/.claude-plugin/plugin.json"
-  printf '{"plugins": [{"name": "developer-os", "source": "./plugin", "version": "%s"}]}\n' "$2" > "$r/.claude-plugin/marketplace.json"
+  printf '{"plugins": [{"name": "developer-os", "source": {"source": "git-subdir", "url": "https://github.com/msolecki/developer-os.git", "path": "plugin", "ref": "%s"}, "version": "%s"}]}\n' "${4:-v$2}" "$2" > "$r/.claude-plugin/marketplace.json"
   printf '# Changelog\n\n## [Unreleased]\n\n- Next.\n\n## [%s] - 2026-12-01\n\n### Added\n\n- A thing.\n\n## [0.0.1] - 2026-01-01\n\n- Old.\n' "$3" > "$r/CHANGELOG.md"
   printf 'x\n' > "$r/plugin/a.md"
   git init -q "$r"
@@ -48,23 +49,12 @@ expect "a marketplace version that differs fails" fail "marketplace.json: versio
 setup 1.2.0 1.2.0 1.1.0
 expect "a changelog not renamed for the release fails" fail "first released section is [1.1.0]" versions
 
-setup 1.2.0 1.2.0 1.2.0
-g tag base
-expect "no plugin change since the base passes" pass "" bump base
-printf 'y\n' > "$r/plugin/a.md"
-g -c user.name=t -c user.email=t@t commit -qam change
-expect "a plugin change without a bump fails" fail "plugin/ changed since base" bump base
-printf '{"name": "developer-os", "version": "1.3.0"}\n' > "$r/plugin/.claude-plugin/plugin.json"
-g -c user.name=t -c user.email=t@t commit -qam bump
-expect "a plugin change with a bump passes" pass "" bump base
-expect "a base that is no commit fails" fail "nope is no commit" bump nope
+setup 1.2.0 1.2.0 1.2.0 v1.1.0
+expect "a marketplace pin to another tag fails" fail '"ref": "v1.1.0"' versions
 
 setup 1.2.0 1.2.0 1.2.0
-g tag base
-printf 'y\n' > "$r/README.md"
-g add README.md
-g -c user.name=t -c user.email=t@t commit -qm docs
-expect "a change outside plugin/ needs no bump" pass "" bump base
+printf '{"plugins": [{"name": "developer-os", "source": "./plugin", "version": "1.2.0"}]}\n' > "$r/.claude-plugin/marketplace.json"
+expect "an unpinned relative source fails" fail "so installs get the released tag" versions
 
 [ "$failed" -eq 0 ] && echo "check-release: all passed"
 exit "$failed"

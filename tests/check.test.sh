@@ -593,7 +593,7 @@ fi
 reset
 
 jq '.plugins[0].version = "9.9.9"' "$r/.claude-plugin/marketplace.json" > "$tmp/x" && mv "$tmp/x" "$r/.claude-plugin/marketplace.json"
-run "marketplace and plugin versions differ" fail 'Entry declares version "9.9.9"'
+run "marketplace and plugin versions differ" fail 'marketplace.json: version 9.9.9'
 
 if [ -n "${CHECK_TEST_LIST:-}" ]; then echo "total $i"; exit 0; fi
 if [ "$ran" -eq 0 ]; then echo "check: shard $shard ran no case" >&2; exit 1; fi
