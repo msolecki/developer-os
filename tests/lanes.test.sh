@@ -148,6 +148,7 @@ gone() {
   for p in "$@"; do ! kill -0 "$p" 2>/dev/null || return 1; done
 }
 lanes_gone() {
+  [ -f "$R/pids.txt" ] || return 0
   while read -r l pid rest; do
     case $pid in '' | *[!0-9]*) continue ;; esac
     ! kill -0 "$pid" 2>/dev/null || return 1
@@ -624,24 +625,15 @@ expect "the first run's conflict is on its own branches" "a b: f.txt" "$(l confl
 
 # --- integrate: a worktree at the base commit; a conflicting merge there leaves the main checkout alone
 R=$R1
-main=$(git -C "$repo" symbolic-ref HEAD; git -C "$repo" rev-parse HEAD; git -C "$repo" status --porcelain)
-it=$(l integrate "$R")
-expect "integrate exits 0" 0 $?
-expect "integrate prints the run's integration worktree" "$repo/.worktrees/run/_integrate" "$it"
+out=$(l integrate "$R" 2>&1)
+expect "integrate of lanes without a check exits 1" 1 $?
+it=$(printf '%s\n' "$out" | sed -n 1p)
+expect "integrate prints the run's integration worktree first" "$repo/.worktrees/run/_integrate" "$it"
+has "a lane without a check is refused as Manual" "refused a: no check in lanes.json (Manual)" "$out"
 expect "the integration worktree starts at the base commit" "$base" "$(git -C "$it" rev-parse HEAD)"
 expect "the integration worktree is on integrate/<run>" "integrate/run" "$(git -C "$it" branch --show-current)"
-git -C "$it" merge -q --no-edit lanes/run/a > /dev/null 2>&1
-expect "the first lane merges in the integration worktree" 0 $?
-git -C "$it" merge -q --no-edit lanes/run/b > /dev/null 2>&1
-expect "the second lane conflicts in the integration worktree" 1 $?
-expect "a conflicting integration leaves the main checkout's branch, HEAD and tree unchanged" "$main" \
-  "$(git -C "$repo" symbolic-ref HEAD; git -C "$repo" rev-parse HEAD; git -C "$repo" status --porcelain)"
 [ ! -e "$it/.worktrees" ] && ok "the gate in the integration worktree sees no lane worktree" ||
   bad "the integration worktree holds a .worktrees directory"
-git -C "$it" merge --abort
-err=$(l integrate "$R" 2>&1)
-expect "a second integrate exits 1" 1 $?
-has "the refusal names the existing worktree" "_integrate already exists" "$err"
 
 # --- a run directory whose name cannot name a branch is refused before any worktree is used
 mkdir -p "$repo/docs/plans/lanes/x.y"
@@ -649,6 +641,100 @@ cp "$R1/lanes.json" "$R1/LANES.md" "$R1/prompt-a.md" "$R1/prompt-b.md" "$repo/do
 err=$(l launch "$repo/docs/plans/lanes/x.y" 2>&1)
 expect "a run directory named x.y is refused" 1 $?
 has "the refusal names the run directory's name" "x.y: a run directory's name must match" "$err"
+
+# --- integrate merges: each lane needs a finished process, a DONE report and a check that exits 0
+# mkinteg NAME: a run whose lanes a and b have `check: sh check.sh`, launched and finished.
+mkinteg() {
+  mkrepo "$1"
+  sed 's/"fast_check": "sh check.sh"/&, "check": "sh check.sh"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+  l launch "$R" > /dev/null 2>&1
+  settle
+}
+# work LANE FILE TEXT CHECK-EXIT REPORT: the lane commits FILE and a check.sh that exits CHECK-EXIT, and reports REPORT.
+work() {
+  w="$repo/.worktrees/run/$1"
+  printf '%s\n' "$3" > "$w/$2"
+  printf 'echo "check ran"\nexit %s\n' "$4" > "$w/check.sh"
+  commit "$w" "lane $1"
+  mkdir -p "$w/docs/plans/lanes/run"
+  printf '%s\n' "$5" > "$w/docs/plans/lanes/run/REPORT-$1.md"
+}
+# mainstate: the main checkout's branch, HEAD, tree and index.
+mainstate() {
+  git -C "$repo" symbolic-ref HEAD
+  git -C "$repo" rev-parse HEAD
+  git -C "$repo" status --porcelain
+  git -C "$repo" ls-files -s
+}
+
+mkinteg integok
+expect "the fixture gives each lane a check" 2 "$(grep -o '"check": "sh check.sh"' "$R/lanes.json" | grep -c .)"
+work a f.txt 'from a' 0 DONE
+work b g.txt 'from b' 0 DONE
+before=$(mainstate)
+# Run from inside the main checkout: the merges must still land in the integration worktree only.
+out=$(cd "$repo" && python3 -I "$lanes" integrate "$R" b a 2>&1)
+expect "integrate of two DONE lanes with green checks exits 0" 0 $?
+it="$repo/.worktrees/run/_integrate"
+has "integrate says lane b merged" "merged b" "$out"
+has "integrate says lane a merged" "merged a" "$out"
+expect "the lanes merge in the order given, each with its own merge commit" \
+  "Merge lane a (lanes/run/a)|Merge lane b (lanes/run/b)|base" \
+  "$(git -C "$repo" log --first-parent --format=%s integrate/run | tr '\n' '|' | sed 's/|$//')"
+expect "each lane is merged with --no-ff" 2 "$(git -C "$repo" rev-list --merges --count integrate/run)"
+expect "both lanes' files are on integrate/run" "from a from b" "$(cat "$it/f.txt" "$it/g.txt" | tr '\n' ' ' | sed 's/ $//')"
+expect "integrate leaves the main checkout's branch, HEAD, tree and index unchanged" "$before" "$(mainstate)"
+has "the check's output is kept in the run directory" "check ran" "$(cat "$R/check-a.txt" 2>/dev/null)"
+out=$(l integrate "$R" a 2>&1)
+expect "integrating a merged lane again exits 0" 0 $?
+has "a merged lane is not merged twice" "merged a (already)" "$out"
+
+mkinteg integno
+work a f.txt 'from a' 1 DONE
+work b g.txt 'from b' 0 REVIEW
+before=$(mainstate)
+out=$(l integrate "$R" 2>&1)
+expect "integrate with every lane refused exits 1" 1 $?
+has "a lane whose check exits non-zero is refused" "refused a: check exited 1" "$out"
+has "a lane without a DONE report is refused" "refused b: the report's first line is not DONE" "$out"
+hasnt "no refused lane is merged" "merged" "$out"
+expect "integrate/run stays at the base commit" "$base" "$(git -C "$repo" rev-parse integrate/run)"
+expect "a refusing integrate leaves the main checkout unchanged" "$before" "$(mainstate)"
+printf 'DONE\n' > "$repo/.worktrees/run/b/docs/plans/lanes/run/REPORT-b.md"
+printf 'dirty\n' > "$repo/.worktrees/run/b/g.txt"
+out=$(l integrate "$R" b 2>&1)
+has "a lane with uncommitted changes is refused" "refused b: uncommitted changes" "$out"
+printf 'from b\n' > "$repo/.worktrees/run/b/g.txt"
+printf 'one more task\n' >> "$R/prompt-b.md"
+out=$(l integrate "$R" b 2>&1)
+has "a lane whose prompt changed since launch is refused" "refused b: prompt-b.md changed since launch" "$out"
+
+mkinteg integconflict
+work a f.txt 'from a' 0 DONE
+work b f.txt 'from b' 0 DONE
+before=$(mainstate)
+out=$(l integrate "$R" a b 2>&1)
+expect "integrate that hits a conflict exits 1" 1 $?
+has "the first lane merges" "merged a" "$out"
+expect "integrate stops at the conflict and names its file" "conflict b: f.txt" "$(printf '%s\n' "$out" | grep '^conflict')"
+it="$repo/.worktrees/run/_integrate"
+git -C "$it" rev-parse -q --verify MERGE_HEAD > /dev/null
+expect "the integration worktree is left mid-merge" 0 $?
+expect "a conflict leaves the main checkout's branch, HEAD, tree and index unchanged" "$before" "$(mainstate)"
+err=$(l integrate "$R" b 2>&1)
+expect "integrate refuses an integration worktree with a merge in progress" 1 $?
+has "the refusal names the merge in progress" "a merge is in progress" "$err"
+
+mkrepo badcheck
+sed 's/"fast_check": "sh check.sh"/&, "check": "sh -c x"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+err=$(l launch "$R" 2>&1)
+expect "a check that opens any command is refused" 1 $?
+has "the refusal names check" "a: check starts with a shell" "$err"
+mkrepo gitcheck2
+sed 's/"fast_check": "sh check.sh"/&, "check": "git status"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+err=$(l launch "$R" 2>&1)
+expect "a check that runs git is refused" 1 $?
+has "the refusal names the git check" "a: check runs git" "$err"
 
 # --- stop: killing only the recorded wrapper PID leaves claude running in the lane's group; stop ends the group
 mkrepo stopped
