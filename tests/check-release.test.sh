@@ -56,5 +56,22 @@ setup 1.2.0 1.2.0 1.2.0
 printf '{"plugins": [{"name": "developer-os", "source": "./plugin", "version": "1.2.0"}]}\n' > "$r/.claude-plugin/marketplace.json"
 expect "an unpinned relative source fails" fail "so installs get the released tag" versions
 
+# Hook changes: tag v1.1.0 on the first commit, a hook edited after it, the changelog already at 1.2.0.
+setup 1.2.0 1.2.0 1.2.0
+expect "no tag visible skips the Hook changes rule with a note" pass "Hook changes rule skipped" versions
+
+g tag -a v1.1.0 -m v1.1.0
+expect "a release newer than the tag with no hook change passes" pass "" versions
+mkdir -p "$r/plugin/hooks"
+printf 'x\n' > "$r/plugin/hooks/guard.py"
+g add -A
+g -c user.name=t -c user.email=t@t commit -qm hook
+expect "a hook change since the tag without a Hook changes line fails" fail 'has no "Hook changes" line' versions
+printf '# Changelog\n\n## [Unreleased]\n\n## [1.2.0] - 2026-12-01\n\n### Changed\n\n- Hook changes: guard asks on one more verb.\n\n## [0.0.1] - 2026-01-01\n\n- Old.\n' > "$r/CHANGELOG.md"
+expect "a Hook changes line in the section passes" pass "" versions
+g tag -a v1.2.0 -m v1.2.0
+printf '# Changelog\n\n## [Unreleased]\n\n## [1.2.0] - 2026-12-01\n\n- A thing.\n' > "$r/CHANGELOG.md"
+expect "a section already tagged needs no Hook changes line" pass "" versions
+
 [ "$failed" -eq 0 ] && echo "check-release: all passed"
 exit "$failed"

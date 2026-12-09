@@ -1,0 +1,2 @@
+# Hooks run on every user's machine: changes to them are reviewed by the maintainer.
+/plugin/hooks/** @msolecki

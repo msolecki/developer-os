@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@e6fefd346d4b">
+<meta name="dos-source" content="docs/product/decisions.md@067ec5e43eb7">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -702,6 +702,11 @@ v0.3.1 tree.</li>
 <li><strong>Alternatives:</strong> keep both branches with <code>release-guard</code> as a warning; one branch with the relative
 <code>./plugin</code> source (rejected: a fresh install would get unreleased <code>main</code> under the last release's version
 string, the 0.3.1 defect).</li>
+<li><strong>Amended 2026-12-09:</strong> hooks run on strangers' machines, so a release is reviewed where they change. A
+<code>CODEOWNERS</code> entry owns <code>plugin/hooks/**</code>; once the first released changelog section is newer than the last <code>v*</code>
+tag, the Release stage requires a "Hook changes" line in it when <code>plugin/hooks/</code> changed since that tag (skipped with
+a note when no tag is visible); the release procedure tags with <code>git tag -s</code> and verifies it with <code>git tag -v</code>, and
+<code>release.yml</code> requires an annotated tag but cannot verify the signature, since the runner holds no key.</li>
 </ul>
 <h2 id="d40-audit-to-backlog-has-an-opt-in-workflow-variant">D40. audit-to-backlog has an opt-in Workflow variant</h2>
 <ul>

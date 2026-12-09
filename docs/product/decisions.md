@@ -1003,6 +1003,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Alternatives:** keep both branches with `release-guard` as a warning; one branch with the relative
   `./plugin` source (rejected: a fresh install would get unreleased `main` under the last release's version
   string, the 0.3.1 defect).
+- **Amended 2026-12-09:** hooks run on strangers' machines, so a release is reviewed where they change. A
+  `CODEOWNERS` entry owns `plugin/hooks/**`; once the first released changelog section is newer than the last `v*`
+  tag, the Release stage requires a "Hook changes" line in it when `plugin/hooks/` changed since that tag (skipped with
+  a note when no tag is visible); the release procedure tags with `git tag -s` and verifies it with `git tag -v`, and
+  `release.yml` requires an annotated tag but cannot verify the signature, since the runner holds no key.
 
 ## D40. audit-to-backlog has an opt-in Workflow variant
 
