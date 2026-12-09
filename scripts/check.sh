@@ -73,6 +73,11 @@ files 'plugin/*.md' 'evals/*.md' 'docs/*.md' | ruby -e '
     next unless f.start_with?("plugin/skills/")
     bad.("name must match ^[a-z0-9-]{1,64}$") unless want.match?(/\A[a-z0-9-]{1,64}\z/)
     %w[license compatibility].each { |k| bad.("#{k} is empty") if y[k].to_s.strip.empty? }
+    # A conventions skill loads by path: `paths` is a non-empty list of glob strings (a comma string is rejected, so the list stays checkable).
+    if want.end_with?("-conventions")
+      p = y["paths"]
+      bad.("a *-conventions skill needs paths: a non-empty YAML list of globs") unless p.is_a?(Array) && !p.empty? && p.all? { |g| g.is_a?(String) && !g.strip.empty? }
+    end
     # allowed-tools runs its tools without a prompt while the skill is active, so it holds only read-only commands: a
     # Bash rule must run one of the scripts of the skill itself (`python3 -I "${CLAUDE_SKILL_DIR}/<file>.py" ...`), with no
     # shell operator, redirect or substitution and no subcommand that writes, launches or cleans.

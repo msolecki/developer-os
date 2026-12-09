@@ -667,6 +667,17 @@ numbered item, re-checked after it is written.
 The model loads these when the file or task matches; they write nothing. Each rule is what the
 agent follows when it writes code and what project-init probes for when it audits a repository.
 
+Each conventions skill carries a `paths:` frontmatter key, a YAML list of globs (Claude Code documents it as the
+globs that activate a skill, relative to the primary working directory, as a comma string or a YAML list). A skill
+loads by the files in play, not by its description alone, so the trigger no longer depends on the model matching
+the wording. The check requires a non-empty list of strings on every `*-conventions` skill (a comma string is
+rejected so the list stays checkable). The globs follow each skill's "Use when" scope: `typescript` is `**/*.ts` and
+`**/*.tsx`; `testing` the test file patterns; `monitoring` IaC and CI files plus alert and monitor files;
+`web-framework` `next.config.*` and the `app/`, `pages/` and `middleware.ts` files; `comments`, `error-handling`
+and `defensive-coding` the source files of their languages. The skills are stack-specific by that scope:
+TypeScript and Next.js first, other stacks on demand. `paths` is not part of the Agent Skills spec, so a
+conventions skill uploaded to claude.ai or the Skills API is rejected; the plugin is not packaged that way.
+
 ### typescript-conventions
 
 [Source](../../plugin/skills/typescript-conventions/SKILL.md). Loads for TypeScript files.

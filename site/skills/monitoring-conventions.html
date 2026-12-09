@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/monitoring-conventions/SKILL.md@dddaef70a67c">
+<meta name="dos-source" content="plugin/skills/monitoring-conventions/SKILL.md@9b43908aa521">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -54,7 +54,7 @@
     </dl>
 
     <h2 id="when-it-runs">When it runs</h2>
-    <p>When metrics, alerts, logs, health checks or SLOs change, or the infrastructure code that declares them. Claude loads it on its own when the description matches the file or the task; it never writes anything itself. It matches:</p>
+    <p>When metrics, alerts, logs, health checks or SLOs change, or the infrastructure code that declares them. Claude loads it on its own when a file matching the skill's <code>paths</code> globs is in play or the description matches the task; it never writes anything itself. It matches:</p>
     <ul class="chips">
       <li class="chip">metrics</li>
       <li class="chip">alerts</li>

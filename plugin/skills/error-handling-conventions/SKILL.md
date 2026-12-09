@@ -3,6 +3,14 @@ name: error-handling-conventions
 description: Handle errors with cause chains, typed results, one API error envelope, no log-and-throw, and no empty catch. Use when writing or reviewing error handling in server and library code.
 license: MIT
 compatibility: "Claude Code"
+paths:
+  - "**/*.ts"
+  - "**/*.tsx"
+  - "**/*.js"
+  - "**/*.jsx"
+  - "**/*.py"
+  - "**/*.go"
+  - "**/*.php"
 ---
 
 # Error-handling rules
