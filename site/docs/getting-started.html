@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/getting-started.md@544ddb16028c">
+<meta name="dos-source" content="docs/getting-started.md@f767e004581e">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -142,7 +142,7 @@ it, and a session-start notice counts the notes that expire within 7 days. A pro
 <tr><td>brain-search no longer finds a note you captured</td><td>The note stayed in <code>_inbox/</code> past its <code>expires:</code> date</td><td>Ask for <code>brain-review</code> and promote it, or ask brain-search for expired notes</td></tr>
 <tr><td>A brain skill's search fails</td><td><code>rg</code> is missing</td><td>Install ripgrep</td></tr>
 <tr><td><code>brain-setup</code> shows a settings key to add by hand</td><td><code>jq</code> is missing</td><td>Install jq, or add the key yourself</td></tr>
-<tr><td><code>fix-pr</code>, <code>pr-cycle</code> or <code>pr-finish</code> cannot reach the pull request</td><td><code>gh</code> is missing or not logged in</td><td>Install the GitHub CLI and run <code>gh auth login</code> in your terminal</td></tr>
+<tr><td><code>fix-pr</code>, <code>pr-cycle</code> or <code>merge-when-green</code> cannot reach the pull request</td><td><code>gh</code> is missing or not logged in</td><td>Install the GitHub CLI and run <code>gh auth login</code> in your terminal</td></tr>
 <tr><td>An output style does not apply</td><td><code>"outputStyle"</code> names it without the plugin prefix</td><td>Use <code>"developer-os:architect"</code>, not <code>"architect"</code></td></tr>
 <tr><td>A new release does not arrive</td><td>Auto-update is off for this marketplace</td><td><code>claude plugin update developer-os@developer-os</code>, then restart Claude Code</td></tr>
 <tr><td>The template <code>cp</code> finds no such directory</td><td>Your config lives under <code>CLAUDE_CONFIG_DIR</code>, not <code>~/.claude</code></td><td>Use the command exactly as shown above, with <code>${CLAUDE_CONFIG_DIR:-$HOME/.claude}</code></td></tr>

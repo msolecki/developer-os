@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-08
+last-verified: 2026-12-09
 ---
 
 # Hooks reference
@@ -86,7 +86,7 @@ the last 7 days (an older file is left over from a finished run). A cloned repos
 cannot plant instructions or a link to a local secret there. Control characters are stripped.
 
 `docs/plans/.devos-state.md` holds one `## <skill>` section per running skill, written by implement-backlog,
-pr-cycle, pr-finish, audit-to-backlog and parallel-lanes at every
+pr-cycle, audit-to-backlog and parallel-lanes at every
 stage change (plan, current item, agents and their worktrees, a clean, watch or blocked status, what is
 not started, what is not verified, If-X-then-Y contingencies, next step) and is
 git-ignored with the plans. A skill writes, rewrites or deletes only its own section and deletes the file only when

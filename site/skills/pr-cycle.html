@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/pr-cycle/SKILL.md@f27c106a9eb7">
+<meta name="dos-source" content="plugin/skills/pr-cycle/SKILL.md@e1e15d6c7fc4">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -55,7 +55,7 @@
     </dl>
 
     <h2 id="when-it-runs">When it runs</h2>
-    <p>When you want a pull request made ready to merge, optionally with the PR number as the argument; to have it merged as well, use <a href="pr-finish.html">pr-finish</a>. Say it in your own words, for example:</p>
+    <p>When you want a pull request made ready to merge, optionally with the PR number as the argument; to have it merged after green CI, use <a href="merge-when-green.html">merge-when-green</a>. Say it in your own words, for example:</p>
     <ul class="chips">
       <li class="chip">merge fresh dev in</li>
       <li class="chip">get the PR ready to merge</li>
@@ -82,7 +82,7 @@
     <h2 id="boundaries">Boundaries</h2>
     <div class="callout">
       <h3 id="stops-when">Stops when</h3>
-      <p>It has given the verdict with the merge commit, any <code>-s ours</code> commit, fix commits, gate results and push state. You merge the PR, or run <a href="pr-finish.html">pr-finish</a> to have it merged after green CI.</p>
+      <p>It has given the verdict with the merge commit, any <code>-s ours</code> commit, fix commits, gate results and push state. You merge the PR, or run <a href="merge-when-green.html">merge-when-green</a> to have it merged after green CI.</p>
     </div>
     <div class="callout never">
       <h3 id="never">Never</h3>

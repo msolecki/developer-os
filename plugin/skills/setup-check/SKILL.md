@@ -32,7 +32,7 @@ Show every line as printed, then one fix per line that is not `ok`. Name the ins
 | `rg` missing | The skills that search with ripgrep: skill-usage, project-baseline, project-init and the brain skills. | Install ripgrep. |
 | `jq` missing | brain-setup and brain-import-memory, which edit `settings.json` through `jq`. | Install jq. |
 | `gh` missing | The pull-request skills (pr-cycle, fix-pr) and the open-PR check in session-retro. | Install the GitHub CLI. |
-| `gh` older than 2.50 | pr-finish, which reads `gh pr checks --json`. | Upgrade the GitHub CLI. |
+| `gh` older than 2.50 | merge-when-green, which reads `gh pr checks --json`. | Upgrade the GitHub CLI. |
 | `gh auth` warn | The same skills: `gh` is there but has no working login. | The user runs `gh auth login` in their own terminal. |
 | `git` older than 2.38 | A conflict preview with `git merge-tree --write-tree`, which older git lacks. | Upgrade git. |
 | `vault` warn, not configured | The brain skills and the upkeep notices have no vault. | Type `/developer-os:brain-setup`. Optional: the rest of the plugin works without a vault. |

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="README.md@d8df7ab67e55">
+<meta name="dos-source" content="README.md@80a1923ecc7c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -56,8 +56,8 @@ after 30 days (it is archived on your yes, never deleted). The vault is optional
 dependency install, a force push, a hook bypass, a destructive command or an edit of a secret or
 agent-config file. They ask; they never block.</li>
 <li><strong>Review and PR flows:</strong> code-review with an independent reviewer agent, audit-to-backlog and
-implement-backlog for an evidence-backed backlog, fix-pr, pr-cycle and pr-finish to take a pull
-request to a merge verdict, and parallel-lanes for independent tasks in their own worktrees.</li>
+implement-backlog for an evidence-backed backlog, fix-pr, pr-cycle and merge-when-green to take a pull
+request to a merge verdict and merge it, and parallel-lanes for independent tasks in their own worktrees.</li>
 </ul>
     <p>The plugin is Markdown (skills, agents, output styles and rules) plus nine small Python 3 hook
 scripts (standard library only), with no server and no database. The hooks need only <code>python3</code>; some
@@ -93,8 +93,8 @@ rules add one line that says so.</li>
 <li>ripgrep (<code>rg</code>): the brain skills, project-baseline, project-init and skill-usage search with it.</li>
 <li><code>jq</code>: brain-setup and brain-import-memory edit <code>settings.json</code> with it; without it, they show the key
 to add by hand.</li>
-<li>GitHub CLI (<code>gh</code>), logged in with <code>gh auth login</code>: for fix-pr, pr-cycle, pr-finish and the open-PR
-check in session-retro; pr-finish needs gh 2.50 or later (<code>gh pr checks --json</code>).</li>
+<li>GitHub CLI (<code>gh</code>), logged in with <code>gh auth login</code>: for fix-pr, pr-cycle, merge-when-green and the open-PR
+check in session-retro; merge-when-green needs gh 2.50 or later (<code>gh pr checks --json</code>).</li>
 <li>git 2.38 or later: the conflict preview uses <code>git merge-tree --write-tree</code>.</li>
 <li>The <code>claude</code> command on <code>PATH</code>, 2.1.336 or later (the release CI tests the plugin on): parallel-lanes starts
 each lane with it.</li>
@@ -169,7 +169,7 @@ full setup, with Obsidian settings and a first test, is in <a href="workflow.htm
 brain-compile, brain-project-refresh (bring the repository's project hub note up to date),
 brain-import-memory (move a project's Claude Code auto memory into the vault, item by item). They read and write the vault with the agent's own file tools.</li>
 <li><strong>Engineering skills:</strong> code-review, spec, audit-to-backlog, implement-backlog, fix-pr, open-pr (commit, push and open a PR after the fast check and one question), pr-cycle,
-pr-finish (pr-cycle, then green CI, merge and clean-up, with every decision asked up front), bug-triage, deploy-checklist, instruction-review (add <code>--prune</code> for a periodic cut), plan-status,
+merge-when-green (wait for green CI, merge, delete the branches and worktree), cleanup (remove merged local branches and worktrees after one confirmation), bug-triage, deploy-checklist, instruction-review (add <code>--prune</code> for a periodic cut), plan-status,
 client-reply, docs-sync, project-baseline, project-init (adopt developer-os in a repository in one
 pass), parallel-lanes (independent tasks as headless lanes, one worktree each, integrated locally).</li>
 <li><strong>Session skills:</strong> session-retro (end-of-session wrap-up: state check, cleanup proposals,

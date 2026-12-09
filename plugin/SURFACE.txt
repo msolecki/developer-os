@@ -43,6 +43,7 @@ skill brain-review
 skill brain-search
 skill brain-setup
 skill bug-triage
+skill cleanup
 skill client-reply
 skill code-review
 skill comments-conventions
@@ -53,12 +54,12 @@ skill error-handling-conventions
 skill fix-pr
 skill implement-backlog
 skill instruction-review
+skill merge-when-green
 skill monitoring-conventions
 skill open-pr
 skill parallel-lanes
 skill plan-status
 skill pr-cycle
-skill pr-finish
 skill project-baseline
 skill project-init
 skill session-retro

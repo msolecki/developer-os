@@ -15,8 +15,8 @@ A Claude Code plugin that gives an AI coding agent long-term memory and engineer
   dependency install, a force push, a hook bypass, a destructive command or an edit of a secret or
   agent-config file. They ask; they never block.
 - **Review and PR flows:** code-review with an independent reviewer agent, audit-to-backlog and
-  implement-backlog for an evidence-backed backlog, fix-pr, pr-cycle and pr-finish to take a pull
-  request to a merge verdict, and parallel-lanes for independent tasks in their own worktrees.
+  implement-backlog for an evidence-backed backlog, fix-pr, pr-cycle and merge-when-green to take a pull
+  request to a merge verdict and merge it, and parallel-lanes for independent tasks in their own worktrees.
 
 The plugin is Markdown (skills, agents, output styles and rules) plus nine small Python 3 hook
 scripts (standard library only), with no server and no database. The hooks need only `python3`; some
@@ -59,8 +59,8 @@ first search and a first capture.
 - ripgrep (`rg`): the brain skills, project-baseline, project-init and skill-usage search with it.
 - `jq`: brain-setup and brain-import-memory edit `settings.json` with it; without it, they show the key
   to add by hand.
-- GitHub CLI (`gh`), logged in with `gh auth login`: for fix-pr, pr-cycle, pr-finish and the open-PR
-  check in session-retro; pr-finish needs gh 2.50 or later (`gh pr checks --json`).
+- GitHub CLI (`gh`), logged in with `gh auth login`: for fix-pr, pr-cycle, merge-when-green and the open-PR
+  check in session-retro; merge-when-green needs gh 2.50 or later (`gh pr checks --json`).
 - git 2.38 or later: the conflict preview uses `git merge-tree --write-tree`.
 - The `claude` command on `PATH`, 2.1.336 or later (the release CI tests the plugin on): parallel-lanes starts
   each lane with it.
@@ -149,7 +149,7 @@ full setup, with Obsidian settings and a first test, is in [docs/workflow.md](do
   brain-compile, brain-project-refresh (bring the repository's project hub note up to date),
   brain-import-memory (move a project's Claude Code auto memory into the vault, item by item). They read and write the vault with the agent's own file tools.
 - **Engineering skills:** code-review, spec, audit-to-backlog, implement-backlog, fix-pr, open-pr (commit, push and open a PR after the fast check and one question), pr-cycle,
-  pr-finish (pr-cycle, then green CI, merge and clean-up, with every decision asked up front), bug-triage, deploy-checklist, instruction-review (add `--prune` for a periodic cut), plan-status,
+  merge-when-green (wait for green CI, merge, delete the branches and worktree), cleanup (remove merged local branches and worktrees after one confirmation), bug-triage, deploy-checklist, instruction-review (add `--prune` for a periodic cut), plan-status,
   client-reply, docs-sync, project-baseline, project-init (adopt developer-os in a repository in one
   pass), parallel-lanes (independent tasks as headless lanes, one worktree each, integrated locally).
 - **Session skills:** session-retro (end-of-session wrap-up: state check, cleanup proposals,
