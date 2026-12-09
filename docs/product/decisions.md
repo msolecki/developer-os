@@ -90,6 +90,12 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   paragraph for it and appends it only on the user's A answer, which names that note; otherwise it writes
   the inbox note as before. It used to write the capture anyway and leave the duplicate for a manual
   merge: 2 of 12 inbox notes in the 2026-11-08 triage were merges (BRAIN-01).
+- **Amended 2026-12-09:** a capture the user approved is active. brain-capture shows the final note text
+  and asks yes / inbox / no; a yes writes the note with `status: active`, `verified:` today and no `expires:`,
+  still only inside `_inbox/`, the one folder this decision allows (brain-review files it later); the answer
+  `inbox` writes `status: inbox` as before. brain-index and brain-search treat an active note in `_inbox/` as
+  reviewed, so the index shows its summary. An approved capture used to stay "unreviewed" until a separate
+  brain-review run, so recall ignored what the user had just approved (STRAT-MEM-01, decision 8A).
 
 ## D5. Find the vault through a `Brain vault:` line
 
@@ -695,6 +701,13 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   both); pointing `autoMemoryDirectory` at the vault (one shared folder for every project, written
   without review, outside the vault's note format); copying all memory files into `_inbox/` in one go
   (skips brain-capture's gate and floods the inbox).
+- **Amended 2026-12-09:** the advice to turn auto memory off waits for the vault to hold knowledge.
+  brain-setup asks the yes/no, and setup-check warns, only once a promoted note exists: an active note outside
+  `_inbox/` that the vault template did not ship. Until then auto memory is the only store that holds anything, so
+  the advice cost a user their recall. brain-index also lists up to 3 active notes of other projects, or of none,
+  tagged with the project's stack (marker files at the git root: `package.json`, `tsconfig.json`, `next.config.*`,
+  `pyproject.toml`, `Cargo.toml`, `go.mod`), and marks a note changed after its `verified:` date, so the vault
+  replaces what auto memory gave across projects, with the staleness stated (STRAT-MEM-01, decision 8A).
 
 ## D25. Every agent has a turn cap
 
@@ -1143,3 +1156,4 @@ here before reversing a rule.
 | 2026-12-08 | The delegate rules allow a check piped into `\| tail` or `\| grep` after `set -o pipefail`, or redirected to a file, as core.md does | `plugin/rules/delegate.md` | delegate.md said never and core.md allowed it with pipefail: the two rule sets disagreed (lane skills, item 6) |
 | 2026-12-08 | code-review and code-reviewer rate a removed or weakened authorization or ownership check at least P1 until the review cites the remaining check; framework-specific items leave the generic checklist | `code-review`, `code-reviewer` | Eval code-review-auth-diff rated a removed ownership check (IDOR) P2 (roadmap rank 5b) |
 | 2026-12-08 | `lanes.py integrate` runs each lane's `check` and merges only lanes that pass, in the integration worktree only (D23 amended) | `parallel-lanes` | An eval merged a lane whose Check failed into main, in the main checkout, after a failed `cd` |
+| 2026-12-09 | A capture the user approves is written `status: active` with `verified:` (still in `_inbox/`); the auto-memory-off advice waits for a promoted note; brain-index adds stack-matched notes of other projects and a "changed since verified" flag (D4 and D24 amended) | `brain-capture`, `brain-setup`, `setup-check`, `brain-index.py`, `brain-search` | An approved capture stayed unreviewed, the advice cost recall before the vault held anything, and the index had no cross-project notes or staleness flag (STRAT-MEM-01, decision 8A) |

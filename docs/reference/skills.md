@@ -552,7 +552,7 @@ mismatched frontmatter, one name provided twice) and the pairs that answer the s
 line per check, `ok`, `missing` or `warn`: `python3` 3.8 or later, `rg`, `jq`, `gh` and its login
 (`gh auth status`, the one call that reaches GitHub), `git` 2.38 or later, the vault path resolved as
 the notices hook resolves it (the `brain_vault` option, else the user-level `Brain vault:` line, never
-a project file) and whether it is a readable directory, `autoMemoryEnabled` (only with a configured vault; without one the line is `ok`, not checked), and the Claude Code
+a project file) and whether it is a readable directory, `autoMemoryEnabled` (advised only once the configured vault holds a promoted note, an active note outside `_inbox/` that the vault template did not ship; without a vault the line is `ok`, not checked, and with a vault that holds none it is `ok`, advice held back), and the Claude Code
 version. It then gives the fix for each line that is not `ok`, and last the external-repository step no
 script can check (read `.claude/settings.json`, `.claude/hooks/` and `.mcp.json` before the first session there,
 and start it in plan mode). Read-only: it installs nothing and edits no setting.
@@ -565,7 +565,7 @@ and start it in plan mode). Read-only: it installs nothing and edits no setting.
 or not (connect, only after you agree); in connect mode adds only missing folders, views, the note
 template, `.gitignore` lines and `types.json` keys, never overwriting a file. Shows the
 `Brain vault:` line, the `additionalDirectories` change and, after a separate yes,
-`"autoMemoryEnabled": false` as one diff, and says the optional `brain_vault` plugin option wins over the line; merges absent `.obsidian/types.json` keys after approval;
+`"autoMemoryEnabled": false` as one diff, only once the vault holds a promoted note (D24 amended 2026-12-09), and says the optional `brain_vault` plugin option wins over the line; merges absent `.obsidian/types.json` keys after approval;
 then smoke-tests with brain-search, passing it the vault path. Inside a git repository it proposes a `Vault project slug:` line for `_Context.md` at the git root (the main checkout's in a worktree) and writes it after a yes; without it the note-index hook stays silent there. When the vault is not in a git work tree it offers
 `git init` as a yes/no with the config diff; a new vault gets an initial commit, a connected vault only the
 `.gitignore` lines.
@@ -588,8 +588,10 @@ this task, the why written down, not already in the code or the repository's pla
 a test, lint rule or project instruction (it names or proposes that instead). Then a duplicate
 search, redaction of secrets and client personal data, and a unique ASCII note name. Every claim about
 code is re-read in the current tree and cited as repository path plus defining symbol; merge state is
-a PR number, not a SHA. The note gets `expires:` (30 days after `created`) and, for the paths it
-cites, `refs: ["<project slug>:<path>"]` with `verified:` today. When a note already covers the topic,
+a PR number, not a SHA. It shows the final note and asks yes, inbox or no: a yes writes it
+`status: active` with `verified:` today (D4 amended 2026-12-09; it stays in `_inbox/` until brain-review
+files it), the answer inbox writes `status: inbox` with `expires:` (30 days after `created`). A note that cites
+repository paths gets `refs: ["<project slug>:<path>"]`. When a note already covers the topic,
 it shows a dated paragraph for that note and asks A (append), B (new inbox note) or C (nothing); it
 appends only on A, whoever started the capture. An expired inbox note is no candidate for an append:
 it is named as a possible duplicate and only B or C is offered for it. When the vault is a git work tree it commits

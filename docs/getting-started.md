@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-08
+last-verified: 2026-12-09
 ---
 
 # Your first 30 minutes
@@ -85,8 +85,9 @@ say so, and only missing folders, views and the note template are added; no file
 
 Then it shows a diff and changes nothing until you approve: a `Brain vault: <path>` line in
 `~/.claude/CLAUDE.md` and the vault path in `permissions.additionalDirectories` in
-`~/.claude/settings.json`. It asks separately whether to set `"autoMemoryEnabled": false`, which
-stops Claude Code's auto memory from keeping a second, unreviewed store.
+`~/.claude/settings.json`. Once the vault holds a promoted note (an active note outside `_inbox/`; a new vault
+holds none yet), it asks separately whether to set `"autoMemoryEnabled": false`, which stops Claude Code's auto
+memory from keeping a second, unreviewed store. Before that, `setup-check` stays quiet about auto memory.
 
 It ends with a smoke test: a search for "webhooks" in a new vault. If auto memory files already
 exist, it gives a count per project and offers `brain-import-memory`, which moves what is worth
@@ -120,11 +121,12 @@ brain-review moves it to `_archive/` and sets `status: archived`; it never delet
 Ask: "capture the decision about X", with a real decision of yours. brain-capture checks that the
 note outlives the task and has a written reason, redacts secrets, and writes one new file,
 `_inbox/<kebab-case-topic>.md`, with the headings Context, Decision, Why and Links. It tells you what it redacted.
-The note stays an unreviewed draft until you review it: ask for `brain-review` again and answer
-`promote 1` for your note. brain-review moves the file from `_inbox/` to its topic folder, then sets
-`status: active` and today's `updated`.
+It shows you the note first and asks yes, inbox or no. A yes writes it as `status: active` with a `verified:` date,
+so the note is a reviewed fact at once and the session-start index shows its summary; ask for `brain-review` later
+and answer `promote 1` to move the file from `_inbox/` to its topic folder. The answer inbox keeps the note an
+unreviewed draft until that review, with `status: inbox`.
 
-An inbox note expires 30 days after it was captured (its `expires:` date) if nobody reviews it. Nothing is
+An inbox note (`status: inbox`) expires 30 days after it was captured (its `expires:` date) if nobody reviews it. Nothing is
 deleted: brain-search stops answering from it, brain-review lists it under `Expired` and offers to archive
 it, and a session-start notice counts the notes that expire within 7 days. A promoted note never expires.
 

@@ -10,7 +10,11 @@ never from the project, as in notices.py. Notes whose frontmatter has `project: 
 superseded, archived or rejected are listed one per line, the hub `PROJECTS/<slug>.md` first, then newest
 `updated` first; inbox notes and `origin: external` notes are unreviewed, so they are listed by path only, without
 their summary, and expired inbox notes are skipped, as brain-search does. The block is
-cut to MAX_NOTES lines and CAP bytes with a "+N more" line. A scan cut by MAX_FILES or SCAN_SECONDS says so in a
+cut to MAX_NOTES lines and CAP bytes with a "+N more" line. A note changed after its `verified:` date (its `updated`
+is later) ends with "[changed since verified <date>]". After the project's notes, when all of them are listed (not
+after a compaction), up to CROSS_MAX active notes of other projects, or of none, tagged with the project's stack
+(named by marker files in the git root: package.json, tsconfig.json, next.config.*, pyproject.toml, Cargo.toml,
+go.mod) follow under a "Same stack, other projects" line; inbox-folder, inbox, external and retired notes never. A scan cut by MAX_FILES or SCAN_SECONDS says so in a
 "Partial list" line. Nothing is stored between runs.
 
 Fails open: every unexpected state exits 0 with no output. Reads a bounded prefix of each file and skips cloud
@@ -30,6 +34,14 @@ except ImportError:
     sys.exit(0)
 
 CAP, MAX_NOTES, SUMMARY, HEAD, MAX_FILES = 3000, 25, 140, 4096, 5000
+CROSS_MAX = 3  # notes of other projects tagged with this project's stack
+# (stack name, marker files at the git root, the other tags that name it); a marker ending in * is a name prefix.
+STACKS = [("node", ("package.json",), {"nodejs", "javascript", "js"}),
+          ("typescript", ("tsconfig.json",), {"ts"}),
+          ("nextjs", ("next.config.*",), {"next"}),
+          ("python", ("pyproject.toml", "requirements.txt", "setup.py"), set()),
+          ("rust", ("Cargo.toml",), set()),
+          ("go", ("go.mod",), {"golang"})]
 COMPACT_NOTES = 6  # after a compaction: the hub and the 5 newest notes
 SCAN_SECONDS = 2.0  # a vault on a cloud or network mount stops the scan here, inside the hook's 10 s timeout
 SF_DATALESS = 0x40000000  # macOS st_flags bit of a file whose content is still in the cloud
@@ -39,10 +51,10 @@ INBOX_DAYS = 30
 CTRL = re.compile(r"[\x00-\x1f\x7f]")
 
 
-def project_slug(cwd):
-    """The slug from _Context.md at the git root. _Context.md is git-ignored, so a linked worktree (a lane, a
-    per-PR worktree) has none: when the root has no _Context.md at all, the main checkout's is read instead."""
-    dirs = _devos.git_dirs(cwd)
+def project_slug(dirs):
+    """The slug from _Context.md at the git root (dirs is _devos.git_dirs of the cwd). _Context.md is git-ignored, so
+    a linked worktree (a lane, a per-PR worktree) has none: when the root has no _Context.md at all, the main
+    checkout's is read instead."""
     if not dirs:
         return None
     top, _, common = dirs
@@ -95,6 +107,29 @@ def projects(value):
     return {unquote(v)}
 
 
+def stack(top):
+    """(the canonical names of the stack the marker files in the git root show, their tag aliases). A listing of the
+    root only: no file is read."""
+    try:
+        names = set(os.listdir(top))
+    except OSError:
+        return [], set()
+    found, tags = [], set()
+    for name, markers, aliases in STACKS:
+        if any(m in names or (m.endswith("*") and any(n.startswith(m[:-1]) for n in names)) for m in markers):
+            found.append(name)
+            tags |= aliases | {name}
+    return found, tags
+
+
+def tagset(value):
+    """The lower-case tags of a `tags:` value, inline or a block list kept in the inline form."""
+    v = (value or "").strip()
+    if v.startswith("[") and v.endswith("]"):
+        v = v[1:-1]
+    return {unquote(t).lstrip("#").lower() for t in v.split(",") if unquote(t)}
+
+
 def day(text):
     try:
         return datetime.date.fromisoformat(unquote(text or "")[:10])
@@ -110,9 +145,12 @@ def expired(meta, today):
     return bool(start) and (today - start).days > INBOX_DAYS
 
 
-def note(path, rel, is_hub, slug, today):
-    """(is_hub, updated, path, status, summary, origin) when the note is listed, else None. A note whose frontmatter
-    does not close within the first HEAD bytes has no frontmatter here and is not listed."""
+def note(path, rel, is_hub, slug, today, tags=()):
+    """(is_hub, updated, path, status, summary, origin, verified, cross) when the note is listed, else None. A note
+    of another project or of none is listed (cross) only when it is active, outside _inbox/, not `origin: external`
+    and tagged with one of tags, the stack's names. verified is the note's `verified:` date when the note changed
+    after it, else "". A note whose frontmatter does not close within the first HEAD bytes has no frontmatter here
+    and is not listed."""
     try:
         if getattr(os.lstat(path), "st_flags", 0) & SF_DATALESS:
             return None  # a cloud placeholder (iCloud, Dropbox, OneDrive on macOS): opening it starts a download
@@ -122,17 +160,23 @@ def note(path, rel, is_hub, slug, today):
     if meta is None:
         return None
     status = unquote(meta.get("status", "")).lower()
-    if status in DROP or (not is_hub and slug not in projects(meta.get("project", ""))):
+    if status in DROP:
+        return None
+    cross = not is_hub and slug not in projects(meta.get("project", ""))
+    origin = unquote(meta.get("origin", "")).lower()
+    if cross and not (tags and status == "active" and origin != "external" and not rel.startswith("_inbox/")
+                      and tagset(meta.get("tags")) & set(tags)):
         return None
     if status == "inbox" and expired(meta, today):
         return None
     summary = unquote(meta.get("summary", "")) or unquote(meta.get("title", ""))
     when = day(meta.get("updated")) or day(meta.get("created")) or datetime.date.min
-    origin = unquote(meta.get("origin", "")).lower()
-    return (is_hub, when, rel, status, summary, origin)
+    verified, changed = day(meta.get("verified")), day(meta.get("updated"))
+    stale = verified.isoformat() if verified and changed and changed > verified else ""
+    return (is_hub, when, rel, status, summary, origin, stale, cross)
 
 
-def notes(vault, slug):
+def notes(vault, slug, tags=()):
     """(every listed note, unsorted; whether the scan stopped early). The hub is read by its path first, so the
     MAX_FILES cut or the SCAN_SECONDS deadline never drops it."""
     hub = "PROJECTS/%s.md" % slug
@@ -157,22 +201,23 @@ def notes(vault, slug):
             rel = os.path.relpath(path, vault).replace(os.sep, "/")
             if rel in ("README.md", hub):
                 continue
-            n = note(path, rel, False, slug, today)
+            n = note(path, rel, False, slug, today, tags)
             if n:
                 found.append(n)
     return found, False
 
 
-def line(rel, status, summary, origin):
+def line(rel, status, summary, origin, stale=""):
     """One listed note. An inbox note or an `origin: external` one is unreviewed text, so only its path is shown:
-    its summary never reaches the session context."""
+    its summary never reaches the session context. A note changed after its `verified:` date carries that date."""
     if status == "inbox" or origin == "external":
         mark = " (inbox)" if status == "inbox" else " (external)"
         return "%s%s — unreviewed, summary not shown" % (CTRL.sub("", rel), mark)
     summary = " ".join(CTRL.sub(" ", summary).split())
     if len(summary) > SUMMARY:
         summary = summary[:SUMMARY - 1].rstrip() + "…"
-    return "%s — %s" % (CTRL.sub("", rel), summary or "no summary")
+    flag = " [changed since verified %s]" % stale if stale else ""
+    return "%s — %s%s" % (CTRL.sub("", rel), summary or "no summary", flag)
 
 
 def main():
@@ -182,14 +227,19 @@ def main():
     source = _devos.field(data, "source")
     if source not in ("", "startup", "clear", "compact"):
         return
-    slug = project_slug(_devos.field(data, "cwd") or os.getcwd())
+    dirs = _devos.git_dirs(_devos.field(data, "cwd") or os.getcwd())
+    slug = project_slug(dirs)
     vault = _devos.vault_path() if slug else None
     if not vault:
         return
-    found, partial = notes(vault, slug)
-    if not found:
+    # After a compaction only the project's own notes come back; the stack's notes of other projects need no re-read.
+    names, tags = stack(dirs[0]) if source != "compact" else ([], set())
+    found, partial = notes(vault, slug, tags)
+    own = sorted((n for n in found if not n[7]), key=lambda n: (not n[0], -n[1].toordinal(), n[2]))
+    cross = sorted((n for n in found if n[7]), key=lambda n: (-n[1].toordinal(), n[2]))[:CROSS_MAX]
+    if not own and not cross:
         return
-    found.sort(key=lambda n: (not n[0], -n[1].toordinal(), n[2]))
+    found = own
     # After a compaction the full list left the context with the summary: the hub and the newest few come back.
     limit = COMPACT_NOTES if source == "compact" else MAX_NOTES
     out = ("## Project knowledge in the vault (%s)%s\n"
@@ -204,8 +254,8 @@ def main():
     if len(out.encode()) + len(("+%d more: use brain-search\n" % len(found)).encode()) > CAP:
         return
     shown = 0
-    for i, (_, _, rel, status, summary, origin) in enumerate(found):
-        entry = line(rel, status, summary, origin) + "\n"
+    for i, (_, _, rel, status, summary, origin, stale, _) in enumerate(found):
+        entry = line(rel, status, summary, origin, stale) + "\n"
         rest = len(found) - i - 1
         reserve = len(("+%d more: use brain-search\n" % len(found)).encode()) if rest else 0
         if shown >= limit or len((out + entry).encode()) + reserve > CAP:
@@ -214,6 +264,17 @@ def main():
         shown += 1
     if shown < len(found):
         out += "+%d more: use brain-search\n" % (len(found) - shown)
+    elif cross:
+        # Room is left only when every note of the project is listed; the same caps (note lines, bytes) still hold.
+        section, extra = "Same stack, other projects (%s):\n" % ", ".join(names), 0
+        for _, _, rel, status, summary, origin, stale, _ in cross:
+            entry = line(rel, status, summary, origin, stale) + "\n"
+            if shown + extra >= limit or len((out + section + entry).encode()) > CAP:
+                break
+            section += entry
+            extra += 1
+        if extra:
+            out += section
     sys.stdout.buffer.write(out.encode())
 
 

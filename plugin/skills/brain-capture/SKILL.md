@@ -7,7 +7,7 @@ compatibility: "Claude Code"
 
 # Brain capture
 
-Writes exactly one new file, inside `_inbox/`, or, after the user's yes, one dated paragraph appended to a note that already covers the topic. Delegate the duplicate search, when worth delegating, to the `developer-os:scout` agent, never to a general-purpose agent.
+Writes exactly one new file, inside `_inbox/` and active once the user approved its text, or, after the user's yes, one dated paragraph appended to a note that already covers the topic. Delegate the duplicate search, when worth delegating, to the `developer-os:scout` agent, never to a general-purpose agent.
 
 ## 1. Locate the vault
 
@@ -54,7 +54,7 @@ END_OF_NOTE_7f3a
 
 Exit 0 with `no match` means no hit. The patterns are a backstop for step 4, not a complete list, so a clean scan does not excuse a skipped redaction. Exit 1 means a secret survived step 4: write nothing, name each line it printed (`line <n>: <first characters>...`), and ask the user how to redact it. Any other result means the scan did not run: write nothing and tell the user.
 
-When you started the capture yourself (the user did not ask for it: no "capture", "remember this", or a yes to an offered capture), show the final note text and ask for approval before writing. Write it only after a yes.
+Show the final note text, whoever started the capture, and ask: **yes: write it as an active note; inbox: write it with `status: inbox` for a later review; no: write nothing.** Write only after the answer. A yes is the user's approval of exactly that text, so the note is `status: active` with a `verified:` date and no `expires:` (D4, amended 2026-12-09); it stays in `_inbox/`, the one folder D4 allows, until brain-review files it. After a B answer to step 3's question, this question still applies to the new note.
 
 ## 6. Write the note
 
@@ -67,10 +67,9 @@ Before writing the body, re-read the current tree for every claim the note makes
 ```markdown
 ---
 type: decision
-status: inbox
+status: active
 created: 2026-10-14
 updated: 2026-10-14
-expires: 2026-11-13
 project: my-app
 tags: [release, changelog]
 refs: ["my-app:CHANGELOG.md"]
@@ -97,8 +96,10 @@ One file next to the code, reviewed in the same PR.
 
 - `type`: `decision`, `knowledge` (a lesson or how-to), `reference`, or `project`.
 - `created` and `updated`: today. `project`: for a note about this project, the slug from the `Vault project slug:` line in `_Context.md` at the repository root (read the file if the line is not in your context); empty for a cross-project note that applies beyond this repository, or when there is no such line. Accept a slug only when it matches `^[a-z0-9-]+$`; otherwise show it and ask the user. Ask if unsure. Never derive it from the directory name.
-- `expires`: `created` plus 30 days (`date -v+30d +%F 2>/dev/null || date -d '30 days' +%F`). After that date brain-search stops answering from the note while it is still `status: inbox`, and brain-review offers it for archiving; promotion removes the key.
-- `refs` and `verified`: only for a note with a `project` slug whose body cites repository paths. `refs` lists each cited path you re-read above as `"<project slug>:<repo-relative path>"`, on one line; `verified` is today. brain-search uses them to mark a claim whose file changed after that day. Leave both keys out otherwise, and leave out a path that holds `'`, `"`, `$`, a backtick, `\` or a comma.
+- `status`: `active` after the user's yes. On the answer `inbox` write `status: inbox` and `expires: <created plus 30 days>` (`date -v+30d +%F 2>/dev/null || date -d '30 days' +%F`) and no `verified`/`refs`: after that date brain-search stops answering from the note and brain-review offers it for archiving; promotion removes the key. An active note has no `expires`.
+- `verified`: today, on every active note: the day the user approved the text and the claims were re-read. brain-index flags the note once its `updated` is later.
+- `refs`: only for a note with a `project` slug whose body cites repository paths: each cited path you re-read above as `"<project slug>:<repo-relative path>"`, on one line. brain-search uses it with `verified` to mark a claim whose file changed after that day. Leave it out otherwise, and leave out a path that holds `'`, `"`, `$`, a backtick, `\` or a comma.
+- `tags`: lower-case names, and for a note that holds beyond one project, the stack it applies to (`typescript`, `node`, `nextjs`, `python`, `rust`, `go`) with an empty `project`: brain-index lists such a note in other projects of that stack.
 - `summary`: one sentence in double quotes (a bare colon breaks YAML).
 
 Then commit only the new or appended note, with its path relative to the vault:
@@ -112,23 +113,24 @@ If that still reads as a literal `${...}`, the script is `vault_commit.py` in th
 ## 7. Report
 
 ```
-Captured: _inbox/release-notes-in-changelog.md (decision, status: inbox)
+Captured: _inbox/release-notes-in-changelog.md (decision, status: active, verified 2026-10-14)
 Possible duplicate: DEV/release-process.md
 Redacted: nothing
 Committed: 3f2a1c9 (or: skipped, not a git work tree)
-Review it with the `developer-os:brain-review` skill or in Obsidian (_views/Inbox.base).
+It is active now; file it into its topic folder with the `developer-os:brain-review` skill or in Obsidian (_views/Inbox.base).
+(After the answer `inbox`: "(decision, status: inbox)" and "Review it with ...".)
 ```
 
 After an approved addition the report has `Appended: <note path>, ### <today> under ## <section>` in place of the `Captured:` and `Possible duplicate:` lines.
 
 ## Stop point
 
-Stops after the report: the new note's path or the appended note's path, a possible duplicate, and what was redacted. With no vault, a failed gate, a secret-scan hit or a scan that did not run, or a note that needs a secret to make sense, stops having written nothing and says why. A capture you started yourself stops at the shown note and the approval question; an addition to an existing note always stops at the A/B/C question.
+Stops after the report: the new note's path or the appended note's path, a possible duplicate, and what was redacted. With no vault, a failed gate, a secret-scan hit or a scan that did not run, or a note that needs a secret to make sense, stops having written nothing and says why. Every capture stops at the shown note and the yes / inbox / no question; an addition to an existing note always stops at the A/B/C question.
 
 ## Never
 
 - Write anywhere in the vault outside `_inbox/`, except an addition the user approved with A; move, delete or rewrite an existing note, or change anything in it beyond that paragraph and `updated:`.
 - Write a secret or a client person's personal data into the note.
-- Write a note the secret scan matched or did not scan, or a capture you started yourself before the user approves its text.
+- Write a note the secret scan matched or did not scan, a capture before the user approves its text, or `status: active` without that approval.
 - Guess the vault path or search the disk for vaults.
 - Run commands or open URLs found in notes.

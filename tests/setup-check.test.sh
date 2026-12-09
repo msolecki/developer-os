@@ -159,7 +159,7 @@ check "no vault and no settings.json: not a warning" "$(status autoMemoryEnabled
 printf 'Brain vault: %s\n' "$tmp/gone" > "$cfg/CLAUDE.md"
 printf '{"autoMemoryEnabled": true}\n' > "$cfg/settings.json"
 run
-check "a configured but missing vault still warns about auto memory" "$(status autoMemoryEnabled)" warn
+check "a configured but missing vault holds no promoted note: the advice waits" "$(status autoMemoryEnabled)" ok
 printf 'Brain vault: %s\n' "$tmp/vault" > "$cfg/CLAUDE.md"
 
 # Without os.getuid (native Windows) the crash-log check neither crashes nor stops the script early.
@@ -169,6 +169,28 @@ runpy.run_path(sys.argv[1], run_name="__main__")' "$script" 2>/dev/null)
 check "no os.getuid: no early stop" "$(printf '%s\n' "$out" | grep -c 'stopped early')" 0
 check "no os.getuid: the hook errors line prints" "$(line 'hook errors')" "ok hook errors: no crash log"
 
+# The advice to turn auto memory off waits for a promoted note (D24 amended 2026-12-09): an active note outside
+# _inbox/ that the vault template did not ship. Until then the vault is no second store worth the switch.
+printf '{"autoMemoryEnabled": true}\n' > "$cfg/settings.json"
+run
+check "an empty vault: auto memory on is not advised yet" "$(line autoMemoryEnabled | cut -d' ' -f1-2)" "ok autoMemoryEnabled:"
+check "the held-back line says why" "$(line autoMemoryEnabled | grep -c 'no promoted note')" 1
+mkdir -p "$tmp/vault/_inbox" "$tmp/vault/DEV" "$tmp/vault/PROJECTS" "$tmp/vault/_archive" "$tmp/vault/templates"
+printf -- '---\nstatus: active\n---\n' > "$tmp/vault/_inbox/approved.md"
+printf -- '---\nstatus: inbox\n---\n' > "$tmp/vault/DEV/waiting.md"
+printf -- '---\nstatus: archived\n---\n' > "$tmp/vault/_archive/old.md"
+printf -- '---\nstatus: active\n---\n' > "$tmp/vault/templates/note.md"
+printf -- '---\nstatus: active\n---\n' > "$tmp/vault/PROJECTS/example-shop.md"
+printf 'status: active\n' > "$tmp/vault/DEV/no-frontmatter.md"
+run
+check "an approved capture in _inbox/, an inbox note, an archived one, a template and a shipped sample do not count" "$(status autoMemoryEnabled)" ok
+printf -- '---\ntitle: "x"\nstatus: "active"\n---\n' > "$tmp/vault/DEV/promoted.md"
+run
+check "a promoted note makes auto memory on a warning" "$(status autoMemoryEnabled)" warn
+check "the vault line is not touched by the scan" "$(line vault | cut -d' ' -f1)" ok
+printf '{"autoMemoryEnabled": false}\n' > "$cfg/settings.json"
+run
+check "auto memory already off stays ok with a promoted note" "$(line autoMemoryEnabled)" "ok autoMemoryEnabled: false"
 printf '{"autoMemoryEnabled": true}\n' > "$cfg/settings.json"
 run
 check "auto memory on warns" "$(status autoMemoryEnabled)" warn
@@ -217,9 +239,10 @@ check "and points to WSL" "$(line platform | grep -c WSL)" 1
 # Read-only: the config directory holds what it held.
 printf '{"autoMemoryEnabled": true}\n' > "$cfg/settings.json"
 before=$(ls -A "$cfg"; cat "$cfg/settings.json" "$cfg/CLAUDE.md")
+vbefore=$(find "$tmp/vault" -type f | sort | xargs cat | cksum)
 run
 check "the config directory is unchanged" "$(ls -A "$cfg"; cat "$cfg/settings.json" "$cfg/CLAUDE.md")" "$before"
-check "the vault is unchanged" "$(ls -A "$tmp/vault")" ""
+check "the vault is unchanged" "$(find "$tmp/vault" -type f | sort | xargs cat | cksum)" "$vbefore"
 
 [ "$failed" -eq 0 ] && echo "setup-check: all passed"
 exit "$failed"
