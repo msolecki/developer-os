@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "9.9.1",
+  "startedAt": "2030-03-03T10:00:00.000Z",
+  "durationSeconds": 40,
+  "costUsd": 0.4,
+  "partial": false,
+  "suite": {
+    "root": "/work/demo",
+    "ablation": "with-without",
+    "modelOverride": "agent-model-a",
+    "judgeModel": "judge-model-a",
+    "caseFilter": "",
+    "threshold": 0.8,
+    "concurrency": 1,
+    "plugins": [{ "name": "developer-os", "version": "9.8.0", "path": "/work/demo/plugin" }]
+  },
+  "cases": [
+    {
+      "name": "c1",
+      "arms": {
+        "with": [{ "score": 1, "passed": true, "error": null, "graders": [{ "name": "o1", "passed": true, "scored": true }] }],
+        "without": [{ "score": 0, "passed": false, "error": null, "graders": [{ "name": "o1", "passed": false, "scored": true }] }]
+      },
+      "aggregates": { "score": 1, "passRate": 1, "scoreWithout": 0, "passRateWithout": 0, "delta": 1 }
+    },
+    {
+      "name": "c2",
+      "arms": {
+        "with": [{ "score": 1, "passed": true, "error": null, "graders": [{ "name": "o1", "passed": true, "scored": true }] }],
+        "without": [{ "score": 0, "passed": false, "error": null, "graders": [{ "name": "o1", "passed": false, "scored": true }] }]
+      },
+      "aggregates": { "score": 1, "passRate": 1, "scoreWithout": 0, "passRateWithout": 0, "delta": 1 }
+    },
+    {
+      "name": "c3",
+      "arms": {
+        "with": [{ "score": 1, "passed": true, "error": null, "graders": [{ "name": "o1", "passed": true, "scored": true }] }],
+        "without": [{ "score": 0, "passed": false, "error": null, "graders": [{ "name": "o1", "passed": false, "scored": true }] }]
+      },
+      "aggregates": { "score": 1, "passRate": 1, "scoreWithout": 0, "passRateWithout": 0, "delta": 1 }
+    }
+  ],
+  "aggregates": { "casesTotal": 3 }
+}

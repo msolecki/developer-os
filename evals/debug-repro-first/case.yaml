@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: debug-repro-first
+tags: [output-style]
+plugins: ["../../plugin"]
+context:
+  scaffold_script: scaffold.sh
