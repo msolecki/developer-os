@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/workflow.md@c09953cd47e2">
+<meta name="dos-source" content="docs/workflow.md@a07b06aba789">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -468,7 +468,7 @@ manager, entry X"), never to its value.</li>
 <tr><td>notices</td><td><code>plugin.json</code>, the vault path from user-level config, the first 2 KB of <code>_inbox/</code> notes, the end of <code>_reports/garden-log.md</code></td><td>Version and date markers</td><td>Until uninstall</td><td><code>DEVELOPER_OS_NOTICES=off</code></td></tr>
 <tr><td>brain-index</td><td><code>_Context.md</code> at the git root (or the main checkout's), the vault path from user-level config, the first 4 KB of each vault note</td><td>-</td><td>-</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
 <tr><td>subagent-rules</td><td>The subagent's <code>agent_type</code>, its agent file's <code>tools:</code> line, <code>plugin/rules/delegate.md</code></td><td>-</td><td>-</td><td><code>DEVELOPER_OS_DELEGATE_RULES=off</code></td></tr>
-<tr><td>guard</td><td>The tool call, a project's <code>.claude/developer-os-guard.json</code>, the user-level quiet file, <code>git worktree list</code>, <code>git check-ignore</code>, the vault path</td><td>An ask log: time, reason, rule, tool and a hashed session id, never the command; a crash log: time, hook, exception class and line</td><td>At most 2 MiB and 128 KiB, until uninstall</td><td><code>DEVELOPER_OS_GUARD_LOG=off</code> stops both logs only</td></tr>
+<tr><td>guard</td><td>The tool call, a project's <code>.claude/developer-os-guard.json</code>, the user-level quiet file, <code>git worktree list</code>, <code>git check-ignore</code>, <code>git ls-files</code> (a regenerable directory's tracked files), the vault path</td><td>An ask log: time, reason, rule, tool and a hashed session id, never the command; a crash log: time, hook, exception class and line</td><td>At most 2 MiB and 128 KiB, until uninstall</td><td><code>DEVELOPER_OS_GUARD_LOG=off</code> stops both logs only</td></tr>
 <tr><td>patterns</td><td>The text an edit adds, the file path</td><td>Hashes of the notes shown per session</td><td>8 days</td><td><code>DEVELOPER_OS_PATTERNS=off</code></td></tr>
 <tr><td>repeat-failure</td><td>The failed tool call</td><td>Hashes and counts of failed calls per session, never their text</td><td>8 days</td><td><code>DEVELOPER_OS_REPEAT_FAILURE=off</code></td></tr>
 <tr><td>capture-nudge</td><td>Tool-call counts and background-task and Monitor ids, paths and times from the session transcript; the last message only for the status-block labels and a trailing question mark; never prints content</td><td>A marker per session: transcript offset and call counts</td><td>8 days</td><td><code>DEVELOPER_OS_CAPTURE_NUDGE=off</code></td></tr>
