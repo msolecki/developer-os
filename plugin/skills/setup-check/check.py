@@ -1,24 +1,5 @@
 #!/usr/bin/env python3
-"""Prints one line per thing developer-os needs on this machine: `<status> <name>: <detail>`, where the
-status is ok, missing or warn. Run by the setup-check skill.
-
-Checks: the platform (a warn line on native Windows only; macOS, Linux and WSL are supported), python3 (3.8
-or later; the hooks run `python3` from PATH), rg, jq, gh (2.50 or later, for `gh pr checks --json`) and its
-login, git (2.38 or later, for `git merge-tree --write-tree`), the brain vault, `autoMemoryEnabled` (advised only
-once the configured vault holds a promoted note, an active note outside `_inbox/` that the vault template did not
-ship: the vault is optional, and until it holds knowledge auto memory is no second store), the Claude Code CLI, and the hook crashes of the last 7 days (`--data <plugin data directory>`, else
-CLAUDE_PLUGIN_DATA, else the per-user directory under TMPDIR the hooks fall back to; a `--data` left as a literal
-`${...}` falls back to CLAUDE_PLUGIN_DATA only, and without it the crash log is reported unknown, as a warn line).
-
-The vault path is resolved as hooks/notices.py resolves it: the plugin's brain_vault option in the
-user-level settings.json (pluginConfigs), else the `Brain vault:` line of the user-level CLAUDE.md. A
-project file and the option's environment variable are never read (D5): a cloned repository must not
-name the vault.
-
-Read-only: it runs each tool's version command and `gh auth status`, reads two user-level files and the hook
-error log, and writes nothing.
-It always exits 0; the lines carry the result.
-"""
+"""Prints `<ok|missing|warn> <name>: <detail>` per thing developer-os needs; read-only, always exits 0."""
 import calendar
 import json
 import os
@@ -83,8 +64,7 @@ def settings(config):
 
 
 def option(config):
-    # As in hooks/notices.py: the brain_vault option from the user-level settings.json only;
-    # CLAUDE_PLUGIN_OPTION_BRAIN_VAULT is not read, because a project's settings `env` block could set it.
+    # D5, as in hooks/notices.py: not CLAUDE_PLUGIN_OPTION_BRAIN_VAULT, which a project's `env` block could set.
     try:
         configs = json.loads(head(os.path.join(config, "settings.json"), 1 << 20)).get("pluginConfigs") or {}
         for key, entry in configs.items():
@@ -120,9 +100,7 @@ def vault(config):
 
 
 def hook_errors(data, now):
-    """The hook crashes of the last 7 days from errors.jsonl and errors.jsonl.1, which hooks/_devos.py crashed()
-    writes under the plugin data directory (CLAUDE_PLUGIN_DATA, or the --data argument, else the per-user
-    directory under TMPDIR): one count per hook, exception class and file:line."""
+    """Hook crashes of the last 7 days from _devos.crashed()'s errors.jsonl; one count per hook, class and file:line."""
     uid = _uid.uid()  # none on native Windows, where no owner is checked
     if not data:
         data = "%s/developer-os-%s" % (os.environ.get("TMPDIR") or "/tmp", "nouid" if uid is None else uid)
@@ -164,9 +142,7 @@ def shipped():
 
 
 def promoted(path):
-    """Whether the vault holds a promoted note: an active note outside _inbox/ (and _archive/, templates/, _views/,
-    _reports/, dot directories) that the vault template did not ship, by its frontmatter's first 4 KB. Bounded to
-    MAX_SCAN files and SCAN_SECONDS, so a huge or cloud-mounted vault cannot stall the check; a cut scan says no."""
+    """An active note outside _inbox/ that the template did not ship; bounded, so a cloud vault cannot stall it."""
     samples, end, seen = shipped(), time.monotonic() + SCAN_SECONDS, 0
     for root, dirs, files in os.walk(path):
         dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))

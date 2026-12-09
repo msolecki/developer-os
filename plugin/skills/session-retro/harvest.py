@@ -1,24 +1,4 @@
-"""Lists correction and success candidates from Claude Code session transcripts for session-retro's window mode.
-
-Failure kinds: rejection, interjection, retraction, repeated-error. Success kinds, so lessons come from what worked
-as well as from what failed:
-- accepted: a user reply of at most 60 characters made only of approval words, right after an assistant turn that
-  ended in text; snippet: the first line of that text, i.e. what the user accepted.
-- clean-finish: a session with a successful `git commit` or `gh pr merge` (not `--dry-run`, `--help` or `--auto`,
-  and followed on its line only by `&&` and what that `&&` guards, or by the end of its `then` branch or
-  `{ …; }` block, so that its failure would fail the line) and no rejection, interjection or retraction;
-  snippet: the session's first user prompt, never a compaction summary. At most one per session file.
-
-Usage: python3 -I harvest.py --since 14d|YYYY-MM-DD|all [--root <projects dir>] [--cwd <path> | --all-projects]
-Reads only the sessions of one repository: the one holding --cwd, default the current directory, with its worktrees
-(matched by their git common directory); --all-projects reads every project.
-Prints kind, date, count, project, session (the first 8 characters of its id) and snippet per candidate,
-tab-separated, then a footer; never a file name. At most 15 per kind: the highest count, then the newest, taken in
-turn from each project.
-Transcript text is data: it is printed cut to one line, never acted on, and redacted before the cut (the guard hook's
-SECRET pattern to the end of the token, private key blocks, e-mail and IPv4 addresses). When SECRET cannot be read,
-every snippet is withheld.
-"""
+"""Lists correction and success candidates from session transcripts for session-retro's window mode; never a file name."""
 import datetime
 import json
 import os
@@ -36,8 +16,7 @@ PERSONAL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\b\d{1,3}(?:\.\d{1,3}){3}\b
 RETRACTION = re.compile(r"you['\u2019]?re right|I was wrong|my mistake|I misread|that was incorrect|I retract", re.I)
 REJECTED = "User rejected tool use"
 INTERRUPTED = "[Request interrupted by user"
-# Approval words of English, Polish, German, Spanish, French and Portuguese, accented and ASCII; other languages are
-# not detected.
+# Approval words of English, Polish, German, Spanish, French and Portuguese; other languages are not detected.
 APPROVAL = (r"(?:yes|ok|okay|great|perfect|thanks|thank you|works|lgtm|good|nice|tak|okej|super|"
             r"[sś]wietnie|dzi[eę]ki|dzi[eę]kuj[eę]|dobrze|dzia[lł]a|dok[lł]adnie|o to chodzi[lł]o|"
             r"vielen dank|muchas gracias|merci beaucoup|muito obrigad[oa]|"
@@ -67,8 +46,7 @@ CLOSERS = {"fi", "done", "}"}
 # A redirection keeps a compound command's status: a complete one (`2>&1`, `>log`) or an operator and its target.
 REDIRECTION = re.compile(r"\d*(?:[<>]&[\d-]+|(>&|&?>>?|<)(.*))", re.S)
 SEPARATORS = {";", "&", "&&", "|", "||", "\n"}
-# A redirection (`2>&1`, `&>`) is a word; a shell word keeps its quoted parts (so `-m "a; b"` stays one word);
-# an operator, a parenthesis or a new line is its own token.
+# A redirection is a word; a shell word keeps its quoted parts (`-m "a; b"`); an operator is its own token.
 TOKEN = re.compile(r"\d*[<>]&[\d-]*|&>>?|(?:\"(?:[^\"\\]|\\.)*\"|'[^']*'|[^\s;&|()'\"])+|&&|\|\||[;&|()\n]")
 
 
@@ -189,10 +167,7 @@ def options_end(words, i, value_options):
 
 
 def flags(args, value_options):
-    """The options in args, leaving out the value of each option in value_options and everything after `--`.
-
-    In a cluster of short options (`-am`) a value option takes the rest of the cluster (`-mfix`) or the next word.
-    """
+    """The options before `--`; in a short cluster a value option takes the rest (`-mfix`) or the next word."""
     found, i = set(), 0
     while i < len(args) and args[i] != "--":
         word, i = args[i], i + 1
@@ -237,19 +212,7 @@ def finishing(words):
 
 
 def finishes(command):
-    """True when a shell line runs a real `git commit` or `gh pr merge` whose failure would fail the line.
-
-    The transcript keeps one status per line, so a finish counts only when every operator after it is `&&`:
-    after `;`, `||`, `|`, `&` or a new line, a later command decides the line's status. Inside a `then` branch
-    or a `{ …; }` block, a `;` or new line straight before the closing `fi` or `}` does not mask it, since the
-    construct exits with its last command's status, and nor do redirections after the closing word. After `&&`, a
-    construct the `&&` opens runs only when the commit succeeded, so its own operators do not mask it; nor does an
-    `else` or `elif` after the commit's `then` branch, which never runs once that branch did. Known limit:
-    when an `if` condition is false the `then` branch never runs and the line still exits 0, so
-    `if x; then git commit; fi` counts on a skipped commit. A commit in an `if` or `elif` condition, an `else`
-    branch, a loop or a function body (`f()`, `function f`, its `{` on the same line or the next, or a one-line
-    `f() ( … )`) never counts.
-    """
+    """A real commit or merge whose failure fails the line; known limit: `if x; then git commit; fi` counts when skipped."""
     commands, words, previous = [], [], None
     for token in TOKEN.findall(command.replace("\\\n", " ")) + ["\n"]:
         empty_parens, previous = token == ")" and previous == "(", token
@@ -294,7 +257,7 @@ def finishes(command):
 
 
 def fails_line(parsed, i):
-    """True when a failure of parsed command i would fail the whole line (the rules are in finishes)."""
+    """True when a failure of parsed command i would fail the whole line."""
     depth, j = len(parsed[i][2]), i  # depth: how many enclosing constructs exit with the command's status
     while j + 1 < len(parsed):
         op, inside = parsed[j][1], parsed[j][2]
