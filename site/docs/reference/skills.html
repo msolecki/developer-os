@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@74b22bcf8d7f">
+<meta name="dos-source" content="docs/reference/skills.md@a0e8751ad727">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -94,6 +94,8 @@ you, and the <code>Backlog:</code> line is a numbered item like the rest.</li>
 repository lacks become one <code>[scaffold]</code> item naming each file. After approval it copies them one
 at a time, never overwriting a file that exists; a file another item creates is left to that item,
 and <code>TODO.md</code>, the template decision record and, without a UI, <code>DESIGN.md</code> are left out.</li>
+<li><strong>Local plans:</strong> when <code>git check-ignore -q docs/plans/x</code> fails, a <code>[local]</code> item appends <code>docs/plans/</code>
+to the repository's untracked <code>.git/info/exclude</code> after approval, so plans never reach a commit.</li>
 <li><strong>Deliberate choices:</strong> a practice the project's <code>AGENTS.md</code>, <code>docs/pitfalls.md</code> or decision
 records reject on purpose is reported as <code>deliberate</code>, never proposed; a P0 or P1 finding against
 one is asked as a conflict question instead.</li>

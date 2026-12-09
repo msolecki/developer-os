@@ -59,6 +59,8 @@ and audit skills below in one pass.
   repository lacks become one `[scaffold]` item naming each file. After approval it copies them one
   at a time, never overwriting a file that exists; a file another item creates is left to that item,
   and `TODO.md`, the template decision record and, without a UI, `DESIGN.md` are left out.
+- **Local plans:** when `git check-ignore -q docs/plans/x` fails, a `[local]` item appends `docs/plans/`
+  to the repository's untracked `.git/info/exclude` after approval, so plans never reach a commit.
 - **Deliberate choices:** a practice the project's `AGENTS.md`, `docs/pitfalls.md` or decision
   records reject on purpose is reported as `deliberate`, never proposed; a P0 or P1 finding against
   one is asked as a conflict question instead.
