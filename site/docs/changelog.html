@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@920f3eb7f709">
+<meta name="dos-source" content="CHANGELOG.md@4f850a009e4f">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -58,6 +58,16 @@ tests with coverage.py (ubuntu, Python 3.13) against a <code>fail_under</code> f
 CI-only and pinned like skill-scanner (<code>scripts/pip-audit-requirements.in</code> and <code>scripts/coverage-requirements.in</code>).</li>
 <li><code>DESIGN.md</code>, the site's design tokens (colours, type, spacing, radii) taken from <code>site/assets/site.css</code>, with the
 rules for using them.</li>
+</ul>
+    <h3 id="unreleased-changed">Changed</h3>
+<ul>
+<li>The landing page leads with the guard and the second-agent review and keeps memory optional throughout: four
+problem cards, each with its fix; a "Try the guard" demo that prints the guard's own reasons; the session replay
+starts at the guard's question and gains a review chapter; the hero map plays one session once (at rest with
+reduced motion). The commit policy, vault setup, template copy and full requirements moved to the docs they
+already lived in, behind one-line links; the FAQ gains "Why a guard?", "Will it commit or push on its own?" and
+"How do I turn it off or remove it?"; the video moved to the end.</li>
+<li>The glossary defines skill, agent, hook and guard.</li>
 </ul>
     <h2 id="040---2026-12-09">[0.4.0] - 2026-12-09</h2>
     <h3 id="040-added">Added</h3>

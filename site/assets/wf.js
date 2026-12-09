@@ -1,5 +1,5 @@
-/* developer-os site: the terminal session on the landing page, and the daily loop, the life of a note and the
-   hook timeline on workflow.html. Each block starts only when all of its elements are on the page, so each
+/* developer-os site: on the landing page the hero map that plays once, the guard demo and the terminal session;
+   on workflow.html the daily loop, the life of a note and the hook timeline. Each block starts only when all of its elements are on the page, so each
    diagram lives on one page; with reduced motion everything renders at rest. */
 (function () {
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -156,37 +156,38 @@
 
   /* One session in a terminal: the hook and skill lines are the plugin's own wording; the task is an example. */
   var SESSION = [
-    { ch: 'Session starts', lines: [
+    { ch: 'Session starts', lane: 0, lines: [
       ['cmd', '$ claude'],
       ['hook', 'SessionStart · Vault: 3 inbox notes older than 7 days. Ask for brain-review.']
     ] },
-    { ch: 'Searches first', lines: [
-      ['you', '> What did we decide about webhook retries?'],
-      ['dim', '  brain-search webhook retries'],
-      ['out', 'Process each webhook once per event id; retries reuse the stored result.'],
-      ['dim', '  - DEV/process-webhooks-once-per-event-id.md (active, updated 2026-10-02)'],
-      ['out', 'The retry budget is three attempts with backoff.'],
-      ['dim', '  - _inbox/retry-budget.md (inbox, unreviewed)']
-    ] },
-    { ch: 'Asks before risk', lines: [
+    { ch: 'Asks before risk', lane: 1, lines: [
+      ['you', '> Add retries with backoff to the webhook handler'],
       ['cmd', '$ pnpm add p-retry'],
       ['ask', 'guard asks · Dependency install, update or removal rewrites dependencies and the lockfile.'],
       ['you', '  Allow? yes']
     ] },
-    { ch: 'Stops a retry loop', lines: [
+    { ch: 'Stops a retry loop', lane: 2, lines: [
       ['cmd', '$ pnpm test webhooks   ✗ failed (third time)'],
       ['hook', 'PostToolUseFailure · developer-os: this exact Bash call has failed 3 times, each within 10 minutes of the last. If nothing changed between the runs, do not run it again unchanged: read the error, find the cause, then change the approach or ask the user.']
     ] },
-    { ch: 'Captures a decision', lines: [
+    { ch: 'A second agent reviews', lane: 2, lines: [
+      ['you', '> review my changes'],
+      ['dim', '  code-review · developer-os:code-reviewer, an agent that did not write this code'],
+      ['out', 'Verdict: REQUEST_CHANGES'],
+      ['ask', 'P1 src/webhooks/retry.ts:42  a retried event skips the stored result and is processed twice'],
+      ['out', 'P3 src/webhooks/retry.ts:18  name the 16000 ms ceiling'],
+      ['ok', 'Fixed both; pnpm test webhooks: 18 passed']
+    ] },
+    { ch: 'Commits with a check', lane: 3, lines: [
+      ['cmd', '$ git commit -m "fix: back off webhook retries"'],
+      ['hook', 'PreToolUse · Before this commit, run the project\'s fast check (lint, types, tests of the changed area) if you have not.']
+    ] },
+    { ch: 'Keeps a decision (vault)', lane: 4, lines: [
       ['you', '> capture the decision: retries back off at 1, 4 and 16 seconds'],
       ['out', 'Wrote _inbox/retry-backoff-schedule.md'],
       ['dim', '  type: decision · status: inbox · summary: "Webhook retries back off at 1, 4 and 16 seconds."']
     ] },
-    { ch: 'Commits with a check', lines: [
-      ['cmd', '$ git commit -m "fix: back off webhook retries"'],
-      ['hook', 'PreToolUse · Before this commit, run the project\'s fast check (lint, types, tests of the changed area) if you have not.']
-    ] },
-    { ch: 'You decide what stays', lines: [
+    { ch: 'You decide what stays', lane: 5, lines: [
       ['hook', 'Stop · developer-os: this session made 34 tool calls. Run the developer-os:session-retro skill: propose the wrap-up to the user and apply only what they approve. If nothing qualifies, end your turn with no output.'],
       ['ok', 'Done: retry backoff; fast check green (lint, types, 18 tests)'],
       ['ask', 'Not done: the e2e retry test, blocked on a staging key'],
@@ -206,7 +207,12 @@
       if (follow) out.scrollTop = out.scrollHeight;
       return d;
     }
-    function mark(i) { chipEls.forEach(function (c, j) { c.setAttribute('aria-current', j === i ? 'step' : 'false'); }); }
+    var lanes = document.querySelectorAll('#sysmap .lane');
+    // The hero map's lane for the playing chapter carries .cur, so the two read as one session.
+    function mark(i) {
+      chipEls.forEach(function (c, j) { c.setAttribute('aria-current', j === i ? 'step' : 'false'); });
+      Array.prototype.forEach.call(lanes, function (l) { l.classList.toggle('cur', started && +l.getAttribute('data-ch') === SESSION[i].lane); });
+    }
     function renderUpTo(n) { out.textContent = ''; for (var i = 0; i < n; i++) SESSION[i].lines.forEach(function (l) { line(l[0], l[1]); }); }
     function label(t) { if (btn) btn.textContent = t; }
     // One queue and one timer, so pause, resume and jump never leave a stray timeout behind.
@@ -252,5 +258,66 @@
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(function (es, o) { if (es[0].isIntersecting) { begin(); o.disconnect(); } }, { threshold: 0.3 }).observe(out);
     } else begin();
+  })();
+
+  /* The hero map plays one session once, when it is in view: each lane lights in turn, the guard's lane asks and
+     is answered, and the map comes to rest. With reduced motion it stays at rest. */
+  (function sysmap() {
+    var map = $('sysmap');
+    if (!map || reduce) return;
+    var lanes = map.querySelectorAll('.lane'), prompt = map.querySelector('.lane-prompt'), i = -1;
+    function step() {
+      if (i >= 0) lanes[i].classList.remove('lit');
+      i++;
+      if (i >= lanes.length) { map.classList.remove('playing'); if (prompt) prompt.textContent = ''; return; }
+      lanes[i].classList.add('lit');
+      if (prompt && lanes[i].contains(prompt)) {
+        prompt.textContent = 'Allow?';
+        setTimeout(function () { prompt.textContent = 'Allow? yes'; }, 700);
+        return setTimeout(step, 1700);
+      }
+      setTimeout(step, 650);
+    }
+    function play() { map.classList.add('playing'); setTimeout(step, 300); }
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (es, o) { if (es[0].isIntersecting) { play(); o.disconnect(); } }, { threshold: 0.6 }).observe(map);
+    } else play();
+  })();
+
+  /* Try the guard: each reason is the guard's own text (REASONS in plugin/hooks/guard_core.py) with the suffix it
+     adds; a command on no list gets no question. */
+  (function tryGuard() {
+    var out = $('try-out'), box = $('try-guard');
+    if (!out || !box) return;
+    var REASONS = {
+      push: 'Force push can overwrite others\' commits; use --force-with-lease alone.',
+      destroy: 'This deletes files outside a temp directory or discards uncommitted work; git cannot bring back uncommitted changes or untracked files.',
+      install: 'Dependency install, update or removal rewrites dependencies and the lockfile.',
+      infra: 'This destroys infrastructure or data, or deploys to production; git cannot bring it back.'
+    };
+    var btns = box.querySelectorAll('button[data-cmd]'), timer = null;
+    function line(kind, text) { var d = document.createElement('div'); d.className = 'tl-' + kind; d.textContent = text; out.appendChild(d); return d; }
+    function rest(rule) {
+      if (rule) {
+        line('ask', 'guard asks · ' + REASONS[rule] + ' [guard:' + rule + '; quiet: add "' + rule + '" to "quiet" in ~/.claude/developer-os-guard.json]');
+        line('you', '  Allow? yes / no');
+      } else {
+        line('dim', '  No question: the command is on none of the guard\'s lists, so Claude Code\'s own permission rules decide.');
+      }
+    }
+    function run(b) {
+      clearTimeout(timer); out.textContent = '';
+      Array.prototype.forEach.call(btns, function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      var cmd = '$ ' + b.getAttribute('data-cmd'), rule = b.getAttribute('data-rule');
+      if (reduce) { line('cmd', cmd); return rest(rule); }
+      // The live region stays busy while the command types, so a screen reader announces the whole result once.
+      var el = line('cmd', ''), k = 0;
+      out.setAttribute('aria-busy', 'true');
+      (function type() {
+        el.textContent = cmd.slice(0, ++k);
+        timer = setTimeout(k < cmd.length ? type : function () { rest(rule); out.setAttribute('aria-busy', 'false'); }, k < cmd.length ? 22 : 350);
+      })();
+    }
+    Array.prototype.forEach.call(btns, function (b) { b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', function () { run(b); }); });
   })();
 })();

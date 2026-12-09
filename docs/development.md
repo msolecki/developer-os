@@ -132,8 +132,10 @@ tagged commit is on `main`. `.github/CODEOWNERS` makes the maintainer the owner 
 
 `site/` is the public documentation site, hand-written HTML with no build:
 
-- `index.html`, the landing page: the hero, one session in a terminal, what ships (every skill and agent
-  name, no counters) and the install steps with the questions asked before an install;
+- `index.html`, the landing page, which answers what it is, for whom, which problems it solves and where to go
+  next, and leaves the details to the docs: the hero with its session map, the problems with a guard demo, one
+  session in a terminal, what you can say (every skill and agent name, no counters), who it fits, the install
+  steps with the questions asked before an install, and the video;
 - `docs/`, one page per `docs/*.md` at the same path, plus `readme.html`, `changelog.html`,
   `contributing.html` and `security.html` for the root documents;
 - `skills/`, an index and one page per skill; `agents.html` and `output-styles.html`;
@@ -145,8 +147,10 @@ tagged commit is on `main`. `.github/CODEOWNERS` makes the maintainer the owner 
   left out of `sitemap.xml`;
 - `assets/site.css` and `assets/site.js` (the sidebar order in `NAV`, on-page contents, copy buttons, the
   full-size control for wide diagrams, and the skill filter, which also reads `?q=` from the address), and
-  `assets/wf.js`, the terminal session on the landing page and the animated diagrams on `workflow.html`; each
-  diagram's element ids exist on one page only;
+  `assets/wf.js`, on the landing page the session map that plays once, the guard demo (its reasons copy
+  `REASONS` in `plugin/hooks/guard_core.py`: update them together) and the terminal session, and the animated
+  diagrams on `workflow.html`; each diagram's element ids exist on one page only, and with reduced motion every
+  one renders at rest;
 - `assets/fonts/`, IBM Plex Sans (one variable file for the weights 400 to 600) and IBM Plex Mono (400 and 500)
   as Latin-subset woff2 files, with their license in `OFL.txt`; `site.css` declares them with `font-display: swap`
   and every page preloads the sans file, so a page loads nothing from another host;

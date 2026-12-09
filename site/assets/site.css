@@ -245,6 +245,16 @@ html.fig-lock { overflow: hidden; }
 .lane.is-ask { border-color: color-mix(in srgb, var(--ask) 35%, var(--rule)); }
 .lane.is-ok { border-color: color-mix(in srgb, var(--ok) 40%, var(--rule)); background: var(--ok-soft); }
 @media (max-width: 520px) { .lane { grid-template-columns: minmax(0, 1fr) auto; } .lane .when { grid-column: 1 / -1; } .lane + .lane::before { left: 1.5rem; } }
+/* wf.js plays the map once (.playing, then .lit per lane) and marks the terminal's chapter with .cur. */
+.lane { transition: opacity 0.35s, border-color 0.35s, box-shadow 0.35s, transform 0.35s; }
+.sysmap.playing .lane { opacity: 0.42; }
+.sysmap.playing .lane.lit { opacity: 1; border-color: var(--pine); box-shadow: 0 10px 24px -16px rgba(15, 23, 42, 0.45); transform: translateX(4px); }
+.sysmap.playing .lane.is-ask.lit { border-color: var(--ask); }
+.lane.lit::before { border-left-style: solid; border-left-color: var(--pine); }
+.lane.cur { border-color: var(--pine); box-shadow: inset 3px 0 0 var(--pine); }
+.lane-prompt { display: block; font: 500 0.78rem "IBM Plex Mono", monospace; color: var(--ask); min-height: 0; }
+.lane-prompt:empty { display: none; }
+.hero-note { margin-top: 0.75rem !important; }
 
 /* Three layers */
 .layers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
@@ -313,7 +323,18 @@ html.fig-lock { overflow: hidden; }
 .hook { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; padding: 1.15rem 1.2rem; }
 .hook .event { font: 500 0.8rem "IBM Plex Mono", monospace; color: var(--ink); display: flex; justify-content: space-between; gap: 0.5rem; align-items: center; margin-bottom: 0.55rem; }
 .hook p { font-size: 0.9rem; line-height: 1.55; margin: 0; color: var(--ink-2); }
-@media (max-width: 860px) { .hooks { grid-template-columns: minmax(0, 1fr); } }
+.hooks.hooks-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 860px) { .hooks, .hooks.hooks-4 { grid-template-columns: minmax(0, 1fr); } }
+
+/* Try the guard (wf.js tryGuard) */
+.try-guard { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 1.5rem; align-items: start; margin-top: 2.5rem; padding: 1.5rem; border: 1px solid color-mix(in srgb, var(--ask) 35%, var(--rule)); border-radius: 14px; background: var(--sheet); }
+.try-guard .terminal { margin: 0; }
+.try-cmds { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0.9rem 0 1rem; }
+.try-cmds button { font: 500 0.82rem "IBM Plex Mono", monospace; color: var(--ink); background: var(--paper); border: 1px solid var(--rule-strong); border-radius: 8px; padding: 0.45rem 0.7rem; cursor: pointer; }
+.try-cmds button:hover { border-color: var(--ask); }
+.try-cmds button[aria-pressed="true"] { border-color: var(--ask); background: var(--ask-soft); }
+.wf-term.try-out { height: 11rem; }
+@media (max-width: 860px) { .try-guard { grid-template-columns: minmax(0, 1fr); padding: 1.1rem; } }
 
 .install-cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 3rem; align-items: start; }
 @media (max-width: 860px) { .install-cols { grid-template-columns: minmax(0, 1fr); } }
