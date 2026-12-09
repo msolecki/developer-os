@@ -23,8 +23,8 @@ FONTS = ROOT / "site" / "assets" / "fonts"
 CARDS = {
     "home": (
         "claude-code plugin",
-        "Claude Code that remembers your projects and asks before risky moves.",
-        "Long-term memory in your Obsidian vault, the habits of a careful engineer, and a guard that asks before risky commands.",
+        "Claude Code that works like a careful engineer and asks before risky moves.",
+        "A command guard, independent code review and evidence-backed backlogs. Long-term memory in an Obsidian vault is optional.",
         59, 65, 378, 221, 26,
     ),
     "docs": (

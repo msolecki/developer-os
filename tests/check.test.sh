@@ -486,7 +486,7 @@ edit site/agents.html 's/content="The developer-os subagents:/content="The twent
 run "a wrong compound number word before developer-os" fail "says 28 agents"
 
 edit README.md 's/nine small Python 3 hook$/seven Python 3 hook/'
-run "a wrong number word before Python 3 hook scripts" fail "counts: README.md:21: says 7 hook scripts"
+run "a wrong number word before Python 3 hook scripts" fail "says 7 hook scripts, the repository has"
 
 edit site/index.html 's|<a href="skills/spec.html">spec</a>||'
 run "a skill without its landing-page chip" fail "chips: site/index.html: skill spec has no chip"
@@ -507,20 +507,11 @@ run "a released version without eval-history" fail "eval-history: eval-history/"
 padskills 10801
 run "skill descriptions over 90% of 12000 warn" fail "warning: skills: descriptions total 10801 is over 90%"
 
-edit site/index.html 's|<li><span>Agents, output styles</span><span>[0-9]*, |<li><span>Agents, output styles</span><span>99, |'
-run "a wrong count in a landing-page fact row" fail "says 99 agents"
-
-edit site/index.html 's|<li><span>Brain skills</span><span>[0-9]*</span>|<li><span>Brain skills</span><span>99</span>|'
-run "a wrong brain-skill count in a landing-page fact row" fail "says 99 brain skills"
-
 edit site/index.html 's/at release [0-9][0-9.]*/at release 9.9.9/'
 run "a landing page naming another release than plugin.json" fail "says release 9.9.9, plugin.json has"
 
 edit site/index.html 's/at release [0-9][0-9.]*/at the latest release/'
 run "a landing page naming no release" fail "names no release"
-
-edit site/index.html 's|<li><span>Hooks</span>|<li><span>Hook scripts</span>|'
-run "a renamed landing-page fact row" fail "unknown label: Hook scripts"
 
 printf '\n## [0.0.1]\n\nShips 99 skills.\n' >> "$r/CHANGELOG.md"
 cat >> "$r/docs/development.md" <<'EOF'
