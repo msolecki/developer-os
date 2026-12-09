@@ -126,6 +126,8 @@ mkrepo() {
   printf 'docs/plans/\n.worktrees/\n' > "$repo/.gitignore"
   printf 'one\n' > "$repo/f.txt"
   printf 'one\n' > "$repo/g.txt"
+  # withcheck: the base holds the check script; its exit code is the lane's code.txt (a file the check does not name).
+  [ -z "$withcheck" ] || printf 'echo "check ran"\nexit $(cat code.txt 2>/dev/null || echo 0)\n' > "$repo/check.sh"
   git -C "$repo" add -A
   git -C "$repo" commit -q -m base
   base=$(git -C "$repo" rev-parse HEAD)
@@ -680,16 +682,18 @@ has "the refusal names the run directory's name" "x.y: a run directory's name mu
 # --- integrate merges: each lane needs a finished process, a DONE report and a check that exits 0
 # mkinteg NAME: a run whose lanes a and b have `check: sh check.sh`, launched and finished.
 mkinteg() {
+  withcheck=1
   mkrepo "$1"
+  withcheck=
   sed 's/"fast_check": "sh check.sh"/&, "check": "sh check.sh"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
   l launch "$R" > /dev/null 2>&1
   settle
 }
-# work LANE FILE TEXT CHECK-EXIT REPORT: the lane commits FILE and a check.sh that exits CHECK-EXIT, and reports REPORT.
+# work LANE FILE TEXT CHECK-EXIT REPORT: the lane commits FILE and a code.txt that makes check.sh exit CHECK-EXIT, and reports REPORT.
 work() {
   w="$repo/.worktrees/run/$1"
   printf '%s\n' "$3" > "$w/$2"
-  printf 'echo "check ran"\nexit %s\n' "$4" > "$w/check.sh"
+  printf '%s\n' "$4" > "$w/code.txt"
   commit "$w" "lane $1"
   mkdir -p "$w/docs/plans/lanes/run"
   printf '%s\n' "$5" > "$w/docs/plans/lanes/run/REPORT-$1.md"
@@ -773,6 +777,48 @@ expect "a conflict leaves the main checkout's branch, HEAD, tree and index uncha
 err=$(l integrate "$R" b 2>&1)
 expect "integrate refuses an integration worktree with a merge in progress" 1 $?
 has "the refusal names the merge in progress" "a merge is in progress" "$err"
+
+# --- a lane whose diff touches a file its check names is refused before the check runs
+mkinteg touched
+work a f.txt 'from a' 0 DONE
+printf 'exit 0\n' > "$repo/.worktrees/run/a/check.sh"
+commit "$repo/.worktrees/run/a" "lane a weakens its check"
+work b g.txt 'from b' 0 DONE
+out=$(l integrate "$R" a b 2>&1)
+expect "integrate with a lane that changed its check script exits 1" 1 $?
+has "a lane that changed a file its check names is refused" "refused a: its diff changes check.sh, a file its check runs" "$out"
+has "the lane with an untouched check still merges" "merged b" "$out"
+expect "the refused lane's check did not run" "" "$(cat "$R/check-a.txt" 2>/dev/null)"
+withcheck=1
+mkrepo touchdir
+withcheck=
+sed 's/"fast_check": "sh check.sh"/&, "check": "sh check.sh sub"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+l launch "$R" > /dev/null 2>&1
+settle
+mkdir -p "$repo/.worktrees/run/a/sub"
+work a sub/t.txt 'test' 0 DONE
+out=$(l integrate "$R" a 2>&1)
+has "a lane that changed a file under a directory its check names is refused" "refused a: its diff changes sub/t.txt, a file its check runs" "$out"
+
+mkrepo badquote
+sed 's/"fast_check": "sh check.sh"/&, "check": "sh check.sh \\"x"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+err=$(l launch "$R" 2>&1)
+expect "a check with an unbalanced quote is refused" 1 $?
+has "the refusal names the quote" "a: check is not a valid command line" "$err"
+
+# --- a hooks path a lane added does not run during the merge
+mkinteg hooked
+work a f.txt 'from a' 0 DONE
+work b g.txt 'from b' 0 DONE
+mkdir -p "$repo/.worktrees/run/a/hooks"
+printf '#!/bin/sh\ntouch "%s"\n' "$T/hook-ran" > "$repo/.worktrees/run/a/hooks/post-merge"
+chmod +x "$repo/.worktrees/run/a/hooks/post-merge"
+commit "$repo/.worktrees/run/a" "lane a plants a hook"
+git -C "$repo" config core.hooksPath hooks
+out=$(l integrate "$R" a b 2>&1)
+expect "integrate of a lane that planted a hook exits 0" 0 $?
+[ ! -e "$T/hook-ran" ] && ok "a hook a lane planted does not run during the merge" || bad "the planted post-merge hook ran"
+git -C "$repo" config core.hooksPath /dev/null
 
 mkrepo badcheck
 sed 's/"fast_check": "sh check.sh"/&, "check": "sh -c x"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
