@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/bug-triage/SKILL.md@b5f326690e59">
+<meta name="dos-source" content="plugin/skills/bug-triage/SKILL.md@cf7bf1e06405">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -71,7 +71,7 @@
       <li><strong>Inspects</strong> the relevant logs and traces, recent commits and data invariants. With a vault configured, it also runs brain-search on the symptom and reads the top note.</li>
       <li><strong>Ranks hypotheses.</strong> Each has a likelihood and evidence, with at least one real alternative to the leader, so the leader is tested rather than assumed. It names the observation that would falsify the leader, and grades every claim <code>[hypothesis]</code>, <code>[evidence: X]</code>, <code>[ruled out: X because Y]</code> or <code>[demonstrated]</code>. A cause is the root cause only when toggling one condition switches the repro's failure on and off, or, for a rate repro, moves the rate between <code>k/N</code> and <code>0/N</code> over the same number of runs. When a hypothesis depends on library or vendor behavior, it asks the <code>developer-os:research-analyst</code> agent for a sourced answer instead of relying on memory, with any issue or log text fenced as untrusted data; without one the hypothesis stays unverified.</li>
       <li><strong>Proposes the way out.</strong> For P0 and P1, the mitigation proposed with the severity, revised if the root cause changes it; the root-cause fix; a regression test built from the shrunk repro that would have caught the defect (for an intermittent defect, one that forces the failing order or timing with an injected delay, fake timers or a controlled scheduler, so it fails on every run); the variants (once the root cause is demonstrated, every other place in the repository with the same pattern, each marked same defect, safe or unclear, and each same defect added to the fix or proposed as a backlog item), and rollback criteria with monitoring.</li>
-      <li><strong>Reports.</strong> Severity with reasoning, the repro command with its failing output (or its <code>k/N</code> failure rate), graded hypotheses, the confirmed root cause or the missing evidence, mitigation, permanent fix, regression test, variants and a communication checklist. Internal or client communication is drafted only when you ask. It offers <a href="spec.html">spec</a> when the permanent fix exceeds 50 lines, and <a href="brain-capture.html">brain-capture</a> when the defect taught a lasting lesson.</li>
+      <li><strong>Reports.</strong> Severity with reasoning, the repro command with its failing output (or its <code>k/N</code> failure rate), graded hypotheses, the confirmed root cause or the missing evidence, mitigation, permanent fix, regression test, variants and a communication checklist. Internal or client communication is drafted only when you ask. It offers <a href="spec.html">spec</a> when the permanent fix exceeds 50 lines, and <a href="brain-capture.html">brain-capture</a> when the defect taught a lasting lesson. For a resolved production incident, it optionally offers <a href="incident-postmortem.html">incident-postmortem</a> as the follow-up.</li>
     </ol>
 
     <h2 id="boundaries">Boundaries</h2>
