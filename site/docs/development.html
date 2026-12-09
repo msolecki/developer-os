@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@313d8a34fcb1">
+<meta name="dos-source" content="docs/development.md@4ab00214a7ab">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -151,8 +151,10 @@ tagged commit is on <code>main</code>. <code>.github/CODEOWNERS</code> makes the
     <h2 id="the-site">The site</h2>
     <p><code>site/</code> is the public documentation site, hand-written HTML with no build:</p>
     <ul>
-<li><code>index.html</code>, the landing page: the hero, one session in a terminal, what ships (every skill and agent
-name, no counters) and the install steps with the questions asked before an install;
+<li><code>index.html</code>, the landing page, which answers what it is, for whom, which problems it solves and where to go
+next, and leaves the details to the docs: the hero with its session map, the problems with a guard demo, one
+session in a terminal, what you can say (every skill and agent name, no counters), who it fits, the install
+steps with the questions asked before an install, and the video;
 </li>
 <li><code>docs/</code>, one page per <code>docs/*.md</code> at the same path, plus <code>readme.html</code>, <code>changelog.html</code>,
 <code>contributing.html</code> and <code>security.html</code> for the root documents;
@@ -169,8 +171,10 @@ left out of <code>sitemap.xml</code>;
 </li>
 <li><code>assets/site.css</code> and <code>assets/site.js</code> (the sidebar order in <code>NAV</code>, on-page contents, copy buttons, the
 full-size control for wide diagrams, and the skill filter, which also reads <code>?q=</code> from the address), and
-<code>assets/wf.js</code>, the terminal session on the landing page and the animated diagrams on <code>workflow.html</code>; each
-diagram's element ids exist on one page only;
+<code>assets/wf.js</code>, on the landing page the session map that plays once, the guard demo (its reasons copy
+<code>REASONS</code> in <code>plugin/hooks/guard_core.py</code>: update them together) and the terminal session, and the animated
+diagrams on <code>workflow.html</code>; each diagram's element ids exist on one page only, and with reduced motion every
+one renders at rest;
 </li>
 <li><code>assets/fonts/</code>, IBM Plex Sans (one variable file for the weights 400 to 600) and IBM Plex Mono (400 and 500)
 as Latin-subset woff2 files, with their license in <code>OFL.txt</code>; <code>site.css</code> declares them with <code>font-display: swap</code>
