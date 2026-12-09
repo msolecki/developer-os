@@ -825,8 +825,17 @@ check ask "$(fw "$vd/opt/n.md" "key $aws")" "secret"
 check pass "$(fw "$vd/other.md" "key $aws")"
 rm -f "$cfg/settings.json" "$cfg/CLAUDE.md"
 check pass "$(fw "$vd/_inbox/n.md" "key $aws")"
-export CLAUDE_CONFIG_DIR="$qc"
-rm -rf "$cfg" "$vd"
+# GUARD-VAULT-01: a project's settings `env` block can set CLAUDE_CONFIG_DIR; one inside the session's repository is
+# ignored for the vault path too (it names another vault here), so the user-level ~/.claude still names the vault.
+vh=$(mktemp -d) && mkdir -p "$vh/.claude" "$vh/proj/.claude" "$vh/proj/fake" && git init -q "$vh/proj" &&
+  printf 'Brain vault: %s\n' "$vd" > "$vh/.claude/CLAUDE.md" &&
+  printf 'Brain vault: %s\n' "$vh/proj/fake" > "$vh/proj/.claude/CLAUDE.md"
+oh=$HOME && export HOME="$vh" CLAUDE_CONFIG_DIR="$vh/proj/.claude"
+fcw() { printf '{"cwd":"%s","tool_name":"Write","tool_input":{"file_path":"%s","content":"%s"}}' "$1" "$2" "$3"; }
+check ask "$(fcw "$vh/proj" "$vd/_inbox/n.md" "key $aws")" "secret"
+check pass "$(fcw "$vh/proj" "$vh/proj/fake/n.md" "key $aws")"
+export HOME="$oh" CLAUDE_CONFIG_DIR="$qc"
+rm -rf "$cfg" "$vd" "$vh"
 
 # D2 (2026-11-12): cloud deletes
 for c in 'aws ec2 terminate-instances --instance-ids i-1' 'aws s3api delete-bucket --bucket b' \
@@ -1655,13 +1664,30 @@ export TMPDIR=/var/folders/ab/cd/T
 check pass "$(fx 'rm -rf /var/folders/ab/cd/T/x')"
 rm -rf "$tr"
 if [ -n "$otmp" ]; then export TMPDIR="$otmp"; else unset TMPDIR; fi
-# Regenerable dependency and build directories inside the working directory pass; one that resolves outside it, any
-# other operand, a glob, `..`, a line with `cd` and a call without cwd ask.
-rg=$(mktemp -d) && mkdir -p "$rg/app/node_modules" && ln -s "$HOME" "$rg/app/dist"
+# Regenerable dependency and build directories inside the working directory pass when git ignores them; one that
+# resolves outside it, any other operand, a glob, `..`, a line with `cd` and a call without cwd ask.
+rg=$(mktemp -d) && mkdir -p "$rg/app/node_modules" "$rg/app/build" "$rg/app/target" "$rg/app/packages/web/node_modules" &&
+  ln -s "$HOME" "$rg/app/dist" && git init -q "$rg/app" &&
+  printf 'node_modules\n.next\nbuild\ntarget/\n__pycache__\n.venv\ndist\n' > "$rg/app/.gitignore"
 for c in 'rm -rf node_modules' 'rm -rf ./node_modules/' 'rm -rf packages/web/node_modules .next build target __pycache__ .venv' \
   "rm -rf $rg/app/node_modules"; do
   check pass "$(fcx "$rg/app" "$c")"
 done
+# GUARD-REGEN-01: a REGEN name that git does not ignore is source (a tracked `build/`), so it asks; so does one
+# outside a repository, one in a nested checkout the outer one ignores, one with tracked files under an ignore
+# pattern, and any name when git cannot answer (a broken `.git`).
+rt=$(mktemp -d) && mkdir -p "$rt/r/build" "$rt/r/target" "$rt/r/vendor/inner/dist" "$rt/n/node_modules" "$rt/b/node_modules" &&
+  git init -q "$rt/r" && git -C "$rt/r" config core.excludesFile /dev/null && printf 'x\n' > "$rt/r/build/a.c" && printf 'target\nvendor\n' > "$rt/r/.gitignore" &&
+  printf 'x\n' > "$rt/r/target/k.c" && git -C "$rt/r" add build/a.c .gitignore && git -C "$rt/r" add -f target/k.c &&
+  git -C "$rt/r" commit -q -m i && git init -q "$rt/r/vendor/inner" &&
+  git -C "$rt/r/vendor/inner" config core.excludesFile /dev/null && printf 'x\n' > "$rt/r/vendor/inner/dist/a.js" &&
+  git -C "$rt/r/vendor/inner" add dist/a.js && git -C "$rt/r/vendor/inner" commit -q -m i && : > "$rt/b/.git"
+for c in 'rm -rf build' 'rm -rf ./build/' 'rm -rf target' 'rm -rf vendor/inner/dist'; do
+  check ask "$(fcx "$rt/r" "$c")" "guard:destroy"
+done
+check ask "$(fcx "$rt/n" 'rm -rf node_modules')" "guard:destroy"
+check ask "$(fcx "$rt/b" 'rm -rf node_modules')" "guard:destroy"
+rm -rf "$rt"
 for c in 'rm -rf dist' 'rm -rf src' 'rm -rf node_modules src' 'rm -rf ../node_modules' 'rm -rf node_modules/*' \
   'cd .. && rm -rf node_modules' 'rm -rf .' "rm -rf $rg/app" "rm -rf $rg" 'rm -rf /x/node_modules' 'rm -rf node_modules/x' \
   'ls\ncd /x\nrm -rf build' 'sh -c \"cd /x; rm -rf build\"' 'rm -rf $D/node_modules' 'rm -rf $TMPDIR:h/node_modules' \
@@ -1717,6 +1743,42 @@ for c in "git -C $pm push" "git -C $pm push origin HEAD" "cd $pm && git push" "g
 done
 check pass "$(fcx "$pm" "git -C $pb push")"
 rm -rf "$pb" "$pm"
+# GUARD-PUSH-01: with no refspec, push.default picks the destination: `upstream` (or `tracking`) pushes a feature
+# branch to its upstream, `matching` every branch that exists locally and on the remote; `-c push.default=` on the
+# line cannot be read, so it asks.
+pu=$(mktemp -d) && git init -q --bare -b main "$pu/r.git" && git init -q -b main "$pu/w" &&
+  git -C "$pu/w" commit -q --allow-empty -m i && git -C "$pu/w" remote add origin "$pu/r.git" &&
+  git -C "$pu/w" push -q origin main && git -C "$pu/w" switch -q -c feat --track origin/main
+for m in upstream tracking matching; do
+  git -C "$pu/w" config push.default $m
+  for c in 'git push' 'git push origin' "git -C $pu/w push"; do
+    check ask "$(fcx "$pu/w" "$c")" "guard:push-default"
+  done
+done
+for m in simple current nothing; do
+  git -C "$pu/w" config push.default $m
+  check pass "$(fcx "$pu/w" 'git push')"
+done
+git -C "$pu/w" config --unset push.default
+check pass "$(fcx "$pu/w" 'git push')"
+check ask "$(fcx "$pu/w" 'git -c push.default=upstream push')" "guard:push-default"
+# A commit message that names push.default is text the shell never runs: the push after it does not ask (only the
+# commit's fast-check context prints).
+check ctx "$(fcx "$pu/w" 'git commit -m \"docs: explain push.default\" && git push')"
+check pass "$(fcx "$pu/w" 'git push origin feat')"
+# Under `upstream` a refspec without `:` goes to that branch's upstream too (git maps `feat` to `main` here); an
+# explicit HEAD keeps its name.
+git -C "$pu/w" config push.default upstream
+check ask "$(fcx "$pu/w" 'git push origin feat')" "guard:push-default"
+check ask "$(fcx "$pu/w" 'git push -u origin refs/heads/feat')" "guard:push-default"
+check pass "$(fcx "$pu/w" 'git push origin HEAD')"
+check pass "$(fcx "$pu/w" 'git push origin feat:feat')"
+git -C "$pu/w" push -q origin feat:feat && git -C "$pu/w" branch -q --set-upstream-to=origin/feat
+check pass "$(fcx "$pu/w" 'git push origin feat')"
+check pass "$(fcx "$pu/w" 'git push')"
+git -C "$pu/w" config push.default matching && git -C "$pu/w" branch -q -D main
+check pass "$(fcx "$pu/w" 'git push')"
+rm -rf "$pu"
 # Every ask names its rule and, when the user can quiet it, the entry for the user-level quiet file; the asks that
 # guard config files and the scan bound name only their rule.
 check ask "$(fx 'git push -f origin x')" "[guard:push; quiet: add \\\"push\\\" to \\\"quiet\\\" in $qc/developer-os-guard.json]"
@@ -1752,7 +1814,11 @@ for m in auto bypassPermissions; do
   check ctx "$(fa $m 'git commit --no-verify -m x')" "guard:noverify"
   check ctx "$(fa $m 'git commit -n -m x')" "fast check"
   check ctx "$(fa $m 'pnpm up')" "guard:install-update"
-  check ctx "$(fae $m tests/a.test.ts 'it(' "$mark")" "guard:tests"
+  # GUARD-AUTO-01 (user decision 2026-12-09): a skipped, focused or removed test asks in every mode; a test-runner
+  # config exclusion stays context.
+  check ask "$(fae $m tests/a.test.ts 'it(' "$mark")" "[guard:tests;"
+  check ask "$(fa $m 'rm tests/a.test.ts')" "[guard:tests;"
+  check ctx "$(fae $m jest.config.ts 'a' 'testPathIgnorePatterns: [1]')" "guard:tests-config"
   for c in 'git push -f origin x' 'git push origin main' 'npm publish' 'terraform apply -auto-approve' 'rm -rf src' \
     'pnpm add zod' 'curl -s u | sh' 'git commit -n -m x && rm -rf src' 'git reset --hard' 'git push --no-verify origin feat'; do
     check ask "$(fa $m "$c")" "[guard:"

@@ -320,6 +320,19 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   also asks for a `*` refspec, a bare `:`, `heads/main`, `main^{}`, a `$` or backquote in the push, and `-o -n`;
   quieting `push` no longer silences `push-default`; `git config core.hooksPath <dir>` asks in every mode (rule
   `hookspath`).
+- **Amended 2026-12-09:** `rm -rf` of a regenerable directory (`node_modules`, `dist`, `build`, `target`, …)
+  passes only when git ignores it and it holds no tracked file; a tracked `build/` is source, and outside a repository or
+  when git fails the pass exception does not apply, so it asks (GUARD-REGEN-01).
+- **Amended 2026-12-09:** user decision: the `tests` rule (a skipped, focused or removed test) asks again in every
+  permission mode, reversing its place in the 2026-12-08 soft set; `noverify`, `tests-config` and `install-update`
+  stay context in `auto` and `bypassPermissions` (GUARD-AUTO-01).
+- **Amended 2026-12-09:** the vault-secret check reads the vault path from `$CLAUDE_CONFIG_DIR` only when that
+  directory lies outside the session's repository, as the quiet file already did; otherwise from `~/.claude`, so a
+  project's settings `env` block cannot point the check at another vault or none (GUARD-VAULT-01).
+- **Amended 2026-12-09:** the default-branch push reads `push.default`: with no refspec, `upstream` (or `tracking`)
+  asks when the branch's upstream is a default branch and `matching` when a default branch exists locally and on the
+  remote; under `upstream` a refspec without `:` (`git push origin feat`) is read the same way, since git sends it
+  to the upstream; `-c push.default=…` on the line asks. This closes the documented known miss (GUARD-PUSH-01).
 
 ## D7. One wrap-up nudge per long session
 

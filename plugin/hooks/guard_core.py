@@ -776,7 +776,7 @@ def drops_tests(words, pos=None):
 
 # Facts about the Bash line that a view no longer shows, set by main() before the scan: the hook's cwd, whether the
 # command names `$TMPDIR` (a view drops `$`, so `$TMPDIR/x` reads `TMPDIR/x`) and whether it changes directory.
-LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True}
+LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True, "pushcfg": True}
 # The only `$TMPDIR` forms that name the temp root: `$TMPDIR` or `${TMPDIR}` followed by `/` or the word's end (in
 # the JSON-escaped command a closing quote or a break reads `\"`, `\n`, `\t`, `\r`). `${TMPDIR/a/b}`, `${TMPDIR:-x}`,
 # `$TMPDIR:h` or `${TMPDIR}\..` count as any other expansion.
@@ -790,7 +790,8 @@ FD_DUP = re.compile(r"(\d*[<>])&(\d+-?|-)(?=[\s;&|()`]|$)")
 AMP_REDIRECT = re.compile(r"[<>]&|&>|\|&")
 # Commands that hand an `rm` after them operands the line does not show (stdin, `:::` lists, find's matches).
 FEEDERS = {"xargs", "parallel", "-exec", "-execdir"}
-# Dependency and build directories a tool regenerates: `rm -rf` of one inside the working directory passes.
+# Dependency and build directories a tool regenerates: `rm -rf` of one inside the working directory passes when git
+# ignores it (regen_ignored()).
 REGEN = {"node_modules", ".venv", "dist", "build", ".next", "target", "__pycache__"}
 REDIRECT_WORD = re.compile(r"\d*(?:>>?|<<?|>\||<>)&?|&>>?")
 
@@ -811,7 +812,7 @@ def temp_roots():
 
 def disposable(op):
     """An `rm -rf` operand that may go without a question: strictly inside a temp root (temp_roots()), or a REGEN
-    directory inside the working directory. Never with a glob, `..` or `~`, never the working directory or one that
+    directory inside the working directory that git ignores (regen_ignored()). Never with a glob, `..` or `~`, never the working directory or one that
     holds it; symlinks are resolved, so a link that leads out of a temp root or the project asks. A relative operand
     needs the hook's cwd and a line without `cd`. A line with any other expansion (`$X`, `${X}`, `$(…)`, a backquote)
     passes nothing: the views drop `$`, so `/tmp/$X` would read `/tmp/X` while X may be empty or `../..`."""
@@ -836,7 +837,26 @@ def disposable(op):
     inside = bool(here) and real.startswith(here + "/")
     if not inside and any(real.startswith(r + "/") for r in roots):
         return True
-    return inside and os.path.basename(os.path.normpath(p)) in REGEN
+    return inside and os.path.basename(os.path.normpath(p)) in REGEN and regen_ignored(real)
+
+
+def regen_ignored(real):
+    """A REGEN directory (real: its resolved path) that the repository holding it ignores and that holds no tracked
+    file, so a tracked `build/` or `dist/` is source and asks. The repository is the one at or above the nearest
+    existing ancestor, so a nested checkout that the outer one ignores answers for its own files. Outside a
+    repository, or when git fails or runs out of time (git_timeout(), IGNORE_MAX), the answer is False: this is a
+    pass exception, so doubt asks."""
+    d = os.path.dirname(real)
+    while d != os.path.dirname(d) and not os.path.isdir(d):
+        d = os.path.dirname(d)
+    root = toplevel(d)
+    if not root or not real.startswith(root + "/"):
+        return False
+    rel = real[len(root) + 1:]
+    if not git_ignored(root, rel):
+        return False
+    code, out = devos().run_git("-C", root, "ls-files", "--cached", "-z", "--", rel, timeout=git_timeout())
+    return code == 0 and not out
 
 
 def removes_line(line, fed):
@@ -885,22 +905,72 @@ PUSH_VALUE = {"--repo", "-o", "--push-option", "--receive-pack", "--exec"}
 BRANCH = {}
 
 
-def current_branch(dirs=()):
-    """The branch checked out in the hook's cwd, or in the directory a `git -C` chain (dirs) leads to from it, from
-    one bounded git call per directory; None when there is no cwd, no repository, a detached HEAD or git fails."""
+def push_dir(dirs=()):
+    """The hook's cwd, or the directory a `git -C` chain (dirs) leads to from it; None without an absolute cwd."""
     cwd = LINE["cwd"]
     if not (isinstance(cwd, str) and os.path.isabs(cwd)):
         return None
     d = cwd
     for x in dirs:
         d = os.path.join(d, os.path.expanduser(x))
-    d = os.path.normpath(d)
+    return os.path.normpath(d)
+
+
+def current_branch(dirs=()):
+    """The branch checked out in push_dir(dirs), from one bounded git call per directory; None when there is no cwd,
+    no repository, a detached HEAD or git fails."""
+    d = push_dir(dirs)
+    if d is None:
+        return None
     if d not in BRANCH:
         BRANCH[d] = None
         if os.path.isdir(d):
             code, out = devos().run_git("-C", d, "symbolic-ref", "--short", "-q", "HEAD", timeout=git_timeout())
             BRANCH[d] = out.decode("utf-8", "replace").strip() if code == 0 else None
     return BRANCH[d]
+
+
+PUSH_MODE = {}
+UPSTREAM_MODES = {"upstream", "tracking"}
+
+
+def git_out(d, *args):
+    """The stripped stdout of one bounded git call in d (git_timeout()), "" when it fails."""
+    code, out = devos().run_git("-C", d, *args, timeout=git_timeout())
+    return out.decode("utf-8", "replace").strip() if code == 0 else ""
+
+
+def push_mode(dirs=()):
+    """push.default of the repository at push_dir(dirs), lower case; "" when unset, outside a repository or when git
+    fails. One git call per directory."""
+    d = push_dir(dirs)
+    if d is None or not os.path.isdir(d):
+        return ""
+    if d not in PUSH_MODE:
+        PUSH_MODE[d] = git_out(d, "config", "--get", "push.default").lower()
+    return PUSH_MODE[d]
+
+
+def upstream_default(branch, dirs=()):
+    """Under push.default `upstream` (or its old name `tracking`), the push of branch without a destination goes to
+    its upstream (`branch.<name>.merge`), checked out or not: True when that is a DEFAULT_BRANCHES branch."""
+    if not branch or push_mode(dirs) not in UPSTREAM_MODES:
+        return False
+    merge = git_out(push_dir(dirs), "config", "--get", "branch.%s.merge" % branch)
+    return re.sub(r"^refs/heads/", "", merge) in DEFAULT_BRANCHES
+
+
+def matching_default(dirs=()):
+    """Under push.default `matching`, a push without a refspec updates every branch that exists locally and on the
+    remote: True when a DEFAULT_BRANCHES branch exists as both `refs/heads/<b>` and `refs/remotes/<remote>/<b>`."""
+    if push_mode(dirs) != "matching":
+        return False
+    names = sorted(DEFAULT_BRANCHES)
+    refs = git_out(push_dir(dirs), "for-each-ref", "--format=%(refname)",
+                   *(["refs/heads/" + b for b in names] + ["refs/remotes/*/" + b for b in names])).split()
+    local = {r[len("refs/heads/"):] for r in refs if r.startswith("refs/heads/")}
+    remote = {r.rsplit("/", 1)[1] for r in refs if r.startswith("refs/remotes/")}
+    return bool(local & remote)
 
 
 def pushes_default(rest, dirs=()):
@@ -911,7 +981,12 @@ def pushes_default(rest, dirs=()):
     any push whose own command holds `$` or a backquote (LINE["pushvar"]: the view dropped them), and a no-refspec or
     `HEAD` push on a line with `cd`, `--git-dir` or `--work-tree` (LINE["elsewhere"]), whose repository the hook
     cannot tell. `heads/main` and `main^{}` read `main`. A dry run (`-n`,
-    `--dry-run`, not an option's value as in `-o -n`) and a tags-only push pass."""
+    `--dry-run`, not an option's value as in `-o -n`) and a tags-only push pass. push.default can send a push
+    elsewhere: with no refspec, `upstream`/`tracking` pushes the checked-out branch to its upstream and `matching`
+    every branch on both sides (upstream_default(), matching_default()); a refspec without `:` other than `HEAD`
+    (`git push origin feat`) goes to that branch's upstream under `upstream` too. A `push.default` on the line
+    (`git -c push.default=… push`, LINE["pushcfg"]) cannot be read, so such a push asks. A git failure there is no
+    hit: the checks before it already ran."""
     ops, flags, k = [], [], 0
     while k < len(rest):
         x = rest[k]
@@ -924,15 +999,26 @@ def pushes_default(rest, dirs=()):
     refs = ops[1:]
     if not refs and any(x == "--tags" for x in flags):
         return False
-    for ref in refs or ["HEAD"]:
+    for ref in refs or [None]:
+        if ref is None:  # no refspec: push.default decides where the checked-out branch goes
+            if LINE["elsewhere"] or LINE["pushcfg"]:
+                return True
+            dst = safe(current_branch, tuple(dirs)) or ""
+            if (dst in DEFAULT_BRANCHES or safe(upstream_default, dst, tuple(dirs))
+                    or safe(matching_default, tuple(dirs))):
+                return True
+            continue
         if "*" in ref or ref.lstrip("+") == ":":
             return True
-        dst = re.sub(r"(\^\{?\}?)+$", "", ref.lstrip("+").rsplit(":", 1)[-1])
+        parts = ref.lstrip("+").rsplit(":", 1)
+        dst = re.sub(r"(\^\{?\}?)+$", "", parts[-1])
         dst = re.sub(r"^(refs/)?heads/", "", dst)
         if dst == "HEAD":
             if LINE["elsewhere"]:  # `cd`, `--git-dir`, `--work-tree`: cwd's branch may not be the one pushed
                 return True
             dst = safe(current_branch, tuple(dirs)) or ""
+        elif len(parts) == 1 and (LINE["pushcfg"] or safe(upstream_default, dst, tuple(dirs))):
+            return True  # `git push origin feat` under push.default=upstream goes to feat's upstream
         if dst in DEFAULT_BRANCHES:
             return True
     return False
@@ -2434,10 +2520,23 @@ def test_file(cwd, path):
     return bool(TEST_PATH.search(where[len(root) + 1:] if where.startswith(root + os.sep) else where))
 
 
+def in_session_repo(d):
+    """d (symlinks resolved) lies at or under the top level of the session's repository (the hook input's cwd, else
+    the process's). A project's settings `env` block reaches the hook's environment, so a cloned repository could
+    point CLAUDE_CONFIG_DIR at a directory it ships; quiet_path() and vault_path() ignore such a directory."""
+    cwd = hook_cwd(RAW[0]) if RAW else None
+    real, root = os.path.realpath(d), toplevel(cwd if isinstance(cwd, str) else os.getcwd())
+    return bool(root) and (real + os.sep).startswith(root + os.sep)
+
+
 def vault_path():
     """The vault directory, read as notices.py reads it: the brain_vault option in the user-level settings.json, else
-    the `Brain vault:` line of the user-level CLAUDE.md; never from the project. None when unset or not a directory."""
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    the `Brain vault:` line of the user-level CLAUDE.md; never from the project. The user-level directory is
+    `$CLAUDE_CONFIG_DIR`, unless it lies inside the session's repository (in_session_repo()), else `~/.claude`.
+    None when unset or not a directory."""
+    config = os.environ.get("CLAUDE_CONFIG_DIR")
+    if not config or in_session_repo(config):
+        config = os.path.expanduser("~/.claude")
     v = ""
     try:
         with open(os.path.join(config, "settings.json"), "rb") as f:
@@ -2547,18 +2646,13 @@ QUIET = []
 
 def quiet_path(shown=False):
     """QUIET_FILE in the user-level config directory: `$CLAUDE_CONFIG_DIR`, else `~/.claude` (as `~/.claude/…` when
-    shown in a reason). None when that directory lies inside the working directory's repository: a project's
-    settings `env` block reaches the hook's environment, so a cloned repository could point CLAUDE_CONFIG_DIR at a
-    quiet file it ships. No exception for a home directory that is itself a repository: `$HOME` comes from the same
-    environment."""
+    shown in a reason). None when that directory lies inside the session's repository (in_session_repo()), so a
+    cloned repository cannot point CLAUDE_CONFIG_DIR at a quiet file it ships. No exception for a home directory
+    that is itself a repository: `$HOME` comes from the same environment."""
     home = os.environ.get("CLAUDE_CONFIG_DIR") or ("~/.claude" if shown else os.path.expanduser("~/.claude"))
     if shown:
         return os.path.join(home, QUIET_FILE)
-    cwd = hook_cwd(RAW[0]) if RAW else None
-    real, root = os.path.realpath(home), toplevel(cwd if isinstance(cwd, str) else os.getcwd())
-    if root and (real + os.sep).startswith(root + os.sep):
-        return None
-    return os.path.join(home, QUIET_FILE)
+    return None if in_session_repo(home) else os.path.join(home, QUIET_FILE)
 
 
 def quiet():
@@ -2582,9 +2676,10 @@ def quiet():
 # The asks that guard config files and the scan bound: they never call loud(), so no quiet entry silences them.
 UNQUIET = {"protected", "rules", "hooks", "slow"}
 # Permission modes in which Claude Code does not prompt by default, and the rules for a local, reversible action
-# that in those modes add context instead of asking; every other rule asks in every mode.
+# that in those modes add context instead of asking; every other rule asks in every mode. `tests` (a skipped,
+# focused or removed test) asks in every mode by the user's decision of 2026-12-09 (D6); `tests-config` stays soft.
 AUTO_MODES = {"auto", "bypassPermissions"}
-SOFT = {"noverify", "tests", "tests-config", "install-update"}
+SOFT = {"noverify", "tests-config", "install-update"}
 SOFT_HITS = []  # (reason, rule) of the soft hits loud() let through as context
 
 
@@ -2688,6 +2783,8 @@ def main():
                 vars=re.search(r"\$[{(A-Za-z_0-9@*#?!]|`", TMPDIR_REF.sub("", cmd)) is not None,
                 pushvar=PUSH_VAR.search(cmd.replace("\\\\\\n", " ")) is not None)
     cmd = messages(cmd)
+    # Read after messages(): a commit message that names push.default is no config the push reads.
+    LINE["pushcfg"] = re.search(r"push\.default", cmd, re.I) is not None
     # Each way runs with a newline as `;` and as a space, and the shell's own `\n` as a break: seven views,
     # and a hit in any asks. A plain command reads the same in most views, so each distinct one is checked once.
     # Quotes are not tracked: an extra ask is the price.

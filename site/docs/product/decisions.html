@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@ab95a95ebb2d">
+<meta name="dos-source" content="docs/product/decisions.md@16d17568996a">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -245,6 +245,19 @@ only the local logs, never an ask. The same review closed gaps: <code>rm -rf</co
 also asks for a <code>*</code> refspec, a bare <code>:</code>, <code>heads/main</code>, <code>main^{}</code>, a <code>$</code> or backquote in the push, and <code>-o -n</code>;
 quieting <code>push</code> no longer silences <code>push-default</code>; <code>git config core.hooksPath &lt;dir&gt;</code> asks in every mode (rule
 <code>hookspath</code>).</li>
+<li><strong>Amended 2026-12-09:</strong> <code>rm -rf</code> of a regenerable directory (<code>node_modules</code>, <code>dist</code>, <code>build</code>, <code>target</code>, …)
+passes only when git ignores it and it holds no tracked file; a tracked <code>build/</code> is source, and outside a repository or
+when git fails the pass exception does not apply, so it asks (GUARD-REGEN-01).</li>
+<li><strong>Amended 2026-12-09:</strong> user decision: the <code>tests</code> rule (a skipped, focused or removed test) asks again in every
+permission mode, reversing its place in the 2026-12-08 soft set; <code>noverify</code>, <code>tests-config</code> and <code>install-update</code>
+stay context in <code>auto</code> and <code>bypassPermissions</code> (GUARD-AUTO-01).</li>
+<li><strong>Amended 2026-12-09:</strong> the vault-secret check reads the vault path from <code>$CLAUDE_CONFIG_DIR</code> only when that
+directory lies outside the session's repository, as the quiet file already did; otherwise from <code>~/.claude</code>, so a
+project's settings <code>env</code> block cannot point the check at another vault or none (GUARD-VAULT-01).</li>
+<li><strong>Amended 2026-12-09:</strong> the default-branch push reads <code>push.default</code>: with no refspec, <code>upstream</code> (or <code>tracking</code>)
+asks when the branch's upstream is a default branch and <code>matching</code> when a default branch exists locally and on the
+remote; under <code>upstream</code> a refspec without <code>:</code> (<code>git push origin feat</code>) is read the same way, since git sends it
+to the upstream; <code>-c push.default=…</code> on the line asks. This closes the documented known miss (GUARD-PUSH-01).</li>
 </ul>
 <h2 id="d7-one-wrap-up-nudge-per-long-session">D7. One wrap-up nudge per long session</h2>
 <ul>
