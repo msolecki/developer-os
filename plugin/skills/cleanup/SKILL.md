@@ -18,7 +18,7 @@ Read `git rev-parse --show-toplevel`, `git branch --show-current`, `git status -
 The first match decides the class:
 
 1. **merged**: `git merge-base --is-ancestor <branch> origin/<base>` exits 0.
-2. **squash-merged**: `git cherry origin/<base> <branch>` prints no `+` line, or `gh pr list --head <branch> --state merged --json number,mergedAt` is not empty.
+2. **squash-merged**: `git cherry origin/<base> <branch>` prints no `+` line, or a merged PR of this repository has this head (`gh pr list --head <branch> --state merged --json number,headRefOid,isCrossRepository`) whose `headRefOid` equals `git rev-parse <branch>` and whose `isCrossRepository` is false. A name match alone is not enough: a reused branch name or later commits on the branch keep it **active**.
 3. **gone**: its upstream was deleted (`git for-each-ref --format='%(refname:short) %(upstream:track)' refs/heads` shows `[gone]`) and checks 1 and 2 did not match. List it under Needs you; never delete it.
 4. **active**: everything else. Keep it.
 
@@ -32,7 +32,7 @@ Show one table: branch, worktree, class, dirty, last commit. Ask once for the wh
 - A branch held by another live session is skipped.
 - When the main checkout is on a branch in the set, switch it to the base first (step 4).
 - Fast-forward the local base before deleting, when the main checkout is clean: `git branch -d` checks against the local base, not `origin/<base>`.
-- `git worktree remove <path>` (no `--force`), then `git branch -d <branch>`; `-D` only for a squash-merged branch that passed check 2. Delete a remote branch only when the user asked.
+- `git worktree remove <path>` (no `--force`), then `git branch -d <branch>`; `-D` only for a squash-merged branch that passed check 2, re-reading `git rev-parse <branch>` right before the delete and skipping it when the tip moved. Delete a remote branch only when the user asked.
 - `git worktree prune` for the stale entries step 1 found.
 
 ## 4. Fresh base

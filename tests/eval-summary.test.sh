@@ -190,15 +190,19 @@ expect "an unknown class exits 2" 2 $?
 s --classes "$T/none.json" --out-dir "$T/x" "$F/v5-classes/aggregate-result.json" >/dev/null 2>&1
 expect "a missing classes file exits 2" 2 $?
 # Every eval grader has a class (evals/grader-classes.json): a new grader without one would drop out of the headline.
-expect "every eval grader has a class" "" "$(python3 -I -c '
+# The script prints "checked" only after it read the file and found graders, so a wrong working directory or a
+# missing file fails instead of passing on empty output.
+expect "every eval grader has a class" "checked" "$(python3 -I -c '
 import glob, json, os
 d = json.load(open("evals/grader-classes.json"))
 names = {n: c for c, l in d["names"].items() for n in l}
-for p in sorted(glob.glob("evals/*/graders/*.md")):
+found = sorted(glob.glob("evals/*/graders/*.md"))
+for p in found:
     case, g = p.split("/")[1], os.path.basename(p)[:-3]
     if d.get("graders", {}).get(case + "/" + g) is None and g not in names:
         print(case + "/" + g)
-')"
+print("checked" if found else "no graders found")
+' 2>&1)"
 expect "eval-history/ in the repository is as it was" "$tracked" "$(ls eval-history 2>/dev/null)"
 
 exit $failed

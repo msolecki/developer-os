@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@38b381cf954f">
+<meta name="dos-source" content="CHANGELOG.md@10e96ca187ae">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -81,6 +81,8 @@ code-reviewer and verifier agents and retry once with the agent's own model when
 <li><code>.github/CODEOWNERS</code> owns <code>plugin/hooks/**</code>. The Release stage requires a "Hook changes" line in a new changelog
 section when <code>plugin/hooks/</code> changed since the last <code>v*</code> tag. CI runs the hook and skill-script tests on ubuntu and
 macOS with Python 3.8 and 3.13 (job <code>hooks</code>).</li>
+<li>The Release stage fails when <code>plugin.json</code>, the marketplace entry or the landing page's meta description differs
+from the README promise line, the first line under its title.</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
@@ -144,6 +146,10 @@ single-run with/baseline deltas.</li>
 shared line stay separate.</li>
 <li>The release procedure signs the tag (<code>git tag -s</code>, checked with <code>git tag -v</code>), and <code>release.yml</code> rejects a
 lightweight tag.</li>
+<li>README, plugin README, both manifest descriptions, the landing page and its Open Graph card lead with engineering
+discipline, with memory optional and second; the README gains a "Versus the built-in commands" table. README and
+the landing hero state when the agent commits (D38) and the always-on cost (characters loaded per session, hook
+processes per call), and that native Windows will never be supported (D35; use WSL).</li>
 </ul>
     <h3 id="unreleased-removed">Removed</h3>
 <ul>
@@ -152,6 +158,7 @@ now has 10 hooks, the guard no longer writes a <code>ran</code> line, and ask-lo
 <code>usage.py --asks</code> reports <code>n/a</code> approvals.</li>
 <li>The <code>pr-finish</code> skill and its four eval cases, replaced by <code>merge-when-green</code> and <code>cleanup</code> (D31 amended: superseded
 by decision 5A).</li>
+<li>The landing page's skill, agent and hook counters, and the Counts stage's check of them.</li>
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>

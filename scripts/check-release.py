@@ -107,14 +107,23 @@ def git(root, *args):
 def hook_changes(root, version):
     """Once the top released section is newer than the last v* tag, a change under plugin/hooks/ since that tag
     needs a "Hook changes" line in that section (hooks reach strangers: reviewers read that line first)."""
-    last = git(root, "describe", "--tags", "--abbrev=0", "--match", "v*", "HEAD")
-    last = last.strip() if last else ""
-    if not last:
+    # The highest v* tag by version, not `git describe`: a release tag that sits on another branch (a merge commit
+    # on main) is not reachable from HEAD, and describe would fall back to an older release.
+    tags = []
+    for t in (git(root, "tag", "--list", "v*") or "").split():
+        m = re.match(r"v(\d+)\.(\d+)\.(\d+)\Z", t)
+        if m:
+            tags.append((tuple(int(x) for x in m.groups()), t))
+    want = re.match(r"(\d+)\.(\d+)\.(\d+)\Z", version)
+    cur = tuple(int(x) for x in want.groups()) if want else None
+    older = sorted(v for v in tags if cur is None or v[0] <= cur)
+    if not older:
         print("release: no v* tag visible (shallow clone?); Hook changes rule skipped", file=sys.stderr)
         return []
+    last = older[-1][1]
     if last == "v" + version:
         return []
-    changed = git(root, "diff", "--name-only", last + "..HEAD", "--", "plugin/hooks/")
+    changed = git(root, "diff", "--name-only", last, "HEAD", "--", "plugin/hooks/")
     if not changed or not changed.strip():
         return []
     body = next((b for n, b in sections(read(root, "CHANGELOG.md")) if n == version), "")

@@ -38,7 +38,7 @@ For each merged PR, announcing a branch switch or pull first to any session shar
 1. Leave the head branch. Find the checkout that holds it in `git worktree list --porcelain` (the first entry is the main worktree). In the main worktree, when `git status --porcelain` is empty, `git switch <base>`; with uncommitted changes, or when git refuses, stop and report it. In another linked worktree, `git worktree remove <path>`; with uncommitted changes, stop and show them. Never `--force`, and never remove the main worktree.
 2. `git fetch --prune origin`; when the main checkout is on `<base>` and clean, `git pull --ff-only`.
 3. `git branch -d <head>`; use `-D` only after `git merge-base --is-ancestor <head> origin/<base>` shows its work is in the base. After a squash or rebase merge that check fails: keep the branch and report it.
-4. Delete the remote head branch if it still exists and belongs to this repository, never a fork's: first `gh pr list --base <head> --state open --json number,url`; when PRs still target it, keep it and list them under Needs you. Otherwise `git push origin --delete <head>`.
+4. Delete the remote head branch if it still exists and belongs to this repository (`isCrossRepository` from step 1 is false), never a fork's: first `gh pr list --base <head> --state open --json number,url`; when PRs still target it, keep it and list them under Needs you. Otherwise `git push origin --delete <head>`.
 
 ## 5. Report
 

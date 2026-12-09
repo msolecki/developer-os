@@ -91,5 +91,20 @@ g tag -a v1.2.0 -m v1.2.0
 printf '# Changelog\n\n## [Unreleased]\n\n## [1.2.0] - 2026-12-01\n\n- A thing.\n' > "$r/CHANGELOG.md"
 expect "a section already tagged needs no Hook changes line" pass "" versions
 
+# The previous release's tag sits on another branch (a merge commit on main), not reachable from HEAD: it still is
+# the last tag, so a hook change made before it needs no line in the next section.
+setup 1.3.0 1.3.0 1.3.0
+g tag -a v1.1.0 -m v1.1.0
+mkdir -p "$r/plugin/hooks"
+printf 'x\n' > "$r/plugin/hooks/guard.py"
+g add -A
+g -c user.name=t -c user.email=t@t commit -qm hook
+g switch -q -c side
+g -c user.name=t -c user.email=t@t commit -q --allow-empty -m release
+g tag -a v1.2.0 -m v1.2.0
+g switch -q -
+g -c user.name=t -c user.email=t@t commit -q --allow-empty -m next
+expect "a release tag not reachable from HEAD is still the last tag" pass "" versions
+
 [ "$failed" -eq 0 ] && echo "check-release: all passed"
 exit "$failed"

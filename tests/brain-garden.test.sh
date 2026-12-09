@@ -29,7 +29,9 @@ note _inbox/past-expiry.md inbox 2026-10-10 2026-10-10 'expires: 2026-10-12\n' '
 note _inbox/fresh.md inbox $d $d 'expires: 2026-11-13\n' ''
 note _inbox/bad-expiry.md inbox $d $d 'expires: soon\n' ''
 note _inbox/impossible-expiry.md inbox $d $d 'expires: 2026-13-45\n' ''
-note _inbox/wrong-status.md active $d $d '' ''
+note _inbox/wrong-status.md archived $d $d '' ''
+note _inbox/approved.md active $d $d 'verified: 2026-10-14\n' ''
+note _inbox/approved-old.md active 2026-09-01 2026-09-01 'verified: 2026-09-01\n' ''
 note DEV/compiled.md active $d 2026-08-01 'sources:\n  - "[[api-coerce]]"\n  - "[[gone]]"\n' '## Links
 
 - [[gone]]'
@@ -77,12 +79,13 @@ expect "every check, exact output" "./DEV/archived-here.md: status: archived out
 ./DEV/thin.md: missing tags
 ./DEV/thin.md: missing summary
 ./_archive/gone.md: status: active in _archive/
+./_inbox/approved-old.md: approved capture in _inbox/ since 2026-09-01 (> 7 days): file it with brain-review
 ./_inbox/bad-expiry.md: invalid expires: soon
 ./_inbox/impossible-expiry.md: invalid expires: 2026-13-45
 ./_inbox/old.md: in _inbox/ since 2026-09-01 (> 7 days)
 ./_inbox/old.md: expired 30 days after 2026-09-01
 ./_inbox/past-expiry.md: expired 2026-10-12
-./_inbox/wrong-status.md: status: active in _inbox/
+./_inbox/wrong-status.md: status: archived in _inbox/
 ./PROJECTS/hub.md → [[archived-here]]: links to archived note (info)
 ./PROJECTS/hub.md → [[missing]]: no such note
 ./PROJECTS/hub.md → [[gone]]: links to archived note (info)
@@ -97,7 +100,7 @@ expect "every check, exact output" "./DEV/archived-here.md: status: archived out
 ./PROJECTS/hub.md → [[Api-Coerce]]: (waiting for review), but the note is not in _inbox/
 ./PROJECTS/hub.md → [[vanished]]: (waiting for review), but the note is not in _inbox/
 ./DEV/lonely.md: orphan
-totals: notes 18, orphans 1 (5%), inbox 6" "$(garden "$V")"
+totals: notes 18, orphans 1 (5%), inbox 8" "$(garden "$V")"
 
 cp -R "$R/plugin/vault-template" "$T/template"
 expect "the vault template has no broken link, marker or frontmatter finding" "" \

@@ -38,6 +38,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `.github/CODEOWNERS` owns `plugin/hooks/**`. The Release stage requires a "Hook changes" line in a new changelog
   section when `plugin/hooks/` changed since the last `v*` tag. CI runs the hook and skill-script tests on ubuntu and
   macOS with Python 3.8 and 3.13 (job `hooks`).
+- The Release stage fails when `plugin.json`, the marketplace entry or the landing page's meta description differs
+  from the README promise line, the first line under its title.
 
 ### Changed
 
@@ -101,6 +103,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   shared line stay separate.
 - The release procedure signs the tag (`git tag -s`, checked with `git tag -v`), and `release.yml` rejects a
   lightweight tag.
+- README, plugin README, both manifest descriptions, the landing page and its Open Graph card lead with engineering
+  discipline, with memory optional and second; the README gains a "Versus the built-in commands" table. README and
+  the landing hero state when the agent commits (D38) and the always-on cost (characters loaded per session, hook
+  processes per call), and that native Windows will never be supported (D35; use WSL).
 
 ### Removed
 
@@ -109,6 +115,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `usage.py --asks` reports `n/a` approvals.
 - The `pr-finish` skill and its four eval cases, replaced by `merge-when-green` and `cleanup` (D31 amended: superseded
   by decision 5A).
+- The landing page's skill, agent and hook counters, and the Counts stage's check of them.
 
 ### Fixed
 
