@@ -20,6 +20,7 @@
       ['docs/reference/hooks.html', 'Hooks reference'],
       ['docs/reference/configuration.html', 'Configuration reference'],
       ['docs/reference/skills.html', 'Skills reference'],
+      ['docs/reference/conventions.html', 'Conventions'],
       ['docs/glossary.html', 'Glossary'],
     ]],
     ['Components', [

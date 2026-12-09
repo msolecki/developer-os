@@ -23,6 +23,7 @@ document and the source disagree, the source wins and the document is a defect.
 | Know what each skill checks and how, or where to start in a new repository | [reference/skills.md](reference/skills.md) |
 | Look up a hook's input, output, exit code or environment variable | [reference/hooks.md](reference/hooks.md) |
 | Look up a setting, a line the skills read, or a path they write | [reference/configuration.md](reference/configuration.md) |
+| Write a test or a hook the way the rest of the repository does | [reference/conventions.md](reference/conventions.md) |
 | Install and use it day to day with an Obsidian vault | [workflow.md](workflow.md) (the README has the short install) |
 | Change the plugin, run the checks, run the evals, release | [development.md](development.md) |
 | A setting or pattern in this repository looks wrong | [pitfalls.md](pitfalls.md) |

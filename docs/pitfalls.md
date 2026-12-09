@@ -17,6 +17,25 @@ promise it makes.
   block work. The guard is a reminder, not a security boundary ([decisions D6](product/decisions.md#d6-hooks-ask-never-deny-and-fail-open)).
 - **Breaks if changed:** a malformed hook input or an unexpected exception blocks every Bash call.
 
+## Skill scripts drop the error of a source they fall back from
+
+- **Where:** `plugin/skills/parallel-lanes/lanes.py`, `plugin/skills/setup-check/check.py`, `plugin/skills/brain-search/expired.py`
+- **Looks like:** a silent `except OSError: pass`.
+- **Why it is deliberate:** each one tries a source (`/proc`, the kernel process table, `ps`, a settings file) and
+  falls back to the next or to a default its docstring names; the failed source is the expected case on some
+  platforms and in a sandbox ([decisions D41](product/decisions.md#d41-lanespy-reads-the-kernels-process-table-where-ps-cannot-run)).
+- **Breaks if changed:** raising there stops `lanes.py status` or setup-check on a machine without `/proc` or `ps`.
+
+## Hooks read the environment directly
+
+- **Where:** `plugin/hooks/*.py`, `plugin/hooks/_devos.py`
+- **Looks like:** no single validated module for environment variables.
+- **Why it is deliberate:** each hook is a standalone standard-library script (D2) that reads Claude Code's
+  variables; the Hook targets stage of `scripts/check.sh` instead fails when a variable a hook reads has no row in
+  the hooks reference's [Environment variables](reference/hooks.md#environment-variables) table.
+- **Breaks if changed:** a shared module that raises on a bad value crashes every hook that imports it, where they must
+  fail open (D6).
+
 ## The guard strips quotes before matching
 
 - **Where:** `plugin/hooks/guard_core.py`, the `view` step
