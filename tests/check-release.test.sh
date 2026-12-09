@@ -7,7 +7,8 @@ trap 'rm -rf "$T"' EXIT
 failed=0
 script=$(cd "$(dirname "$0")/.." && pwd)/scripts/check-release.py
 r=$T/repo
-g() { git -C "$r" -c commit.gpgsign=false -c tag.gpgSign=false -c core.hooksPath=/dev/null "$@"; }
+# An identity of its own: `git tag -a` needs one, and a CI runner has none.
+g() { git -C "$r" -c user.name=t -c user.email=t@t -c commit.gpgsign=false -c tag.gpgSign=false -c core.hooksPath=/dev/null "$@"; }
 
 # setup VERSION MARKET CHANGELOG-TOP [REF]: a fresh repository whose manifests and changelog carry these versions;
 # the marketplace entry pins REF (default v plus MARKET).
