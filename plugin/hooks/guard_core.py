@@ -299,17 +299,19 @@ def long(x, name):
     return len(x) >= 4 and name.startswith(x)
 
 
-def git_subs(words, pos=None):
+def git_subs(words, pos=None, where=False):
     """(subcommand, the words after it) for each `git` in a segment, past its global options; with pos,
-    only a `git` at one of those indices."""
+    only a `git` at one of those indices. With where, (subcommand, words, the `-C` directories in order)."""
     for i, w in enumerate(words):
         if (pos is not None and i not in pos) or not re.search(r"(^|/)git$", w):
             continue
-        j = i + 1  # by index: slicing per option is quadratic on `git -c a=b -c a=b ...`
+        j, dirs = i + 1, []  # by index: slicing per option is quadratic on `git -c a=b -c a=b ...`
         while j < len(words) and words[j].startswith("-"):
+            if words[j] == "-C" and j + 1 < len(words):
+                dirs.append(words[j + 1])
             j += 2 if words[j] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace") else 1
         if j < len(words):
-            yield words[j], words[j + 1:]
+            yield (words[j], words[j + 1:], dirs) if where else (words[j], words[j + 1:])
 
 
 def destroys(words, pos=None):
@@ -774,7 +776,7 @@ def drops_tests(words, pos=None):
 
 # Facts about the Bash line that a view no longer shows, set by main() before the scan: the hook's cwd, whether the
 # command names `$TMPDIR` (a view drops `$`, so `$TMPDIR/x` reads `TMPDIR/x`) and whether it changes directory.
-LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True}
+LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True}
 # The only `$TMPDIR` forms that name the temp root: `$TMPDIR` or `${TMPDIR}` followed by `/` or the word's end (in
 # the JSON-escaped command a closing quote or a break reads `\"`, `\n`, `\t`, `\r`). `${TMPDIR/a/b}`, `${TMPDIR:-x}`,
 # `$TMPDIR:h` or `${TMPDIR}\..` count as any other expansion.
@@ -794,13 +796,15 @@ REDIRECT_WORD = re.compile(r"\d*(?:>>?|<<?|>\||<>)&?|&>>?")
 
 
 def temp_roots():
-    """Realpaths of the temp roots: /tmp, /var/tmp, and $TMPDIR when it is absolute and holds neither `/` nor the
-    home directory (a TMPDIR of `$HOME` would make every path scratch)."""
+    """Realpaths of the temp roots: /tmp, /var/tmp, and $TMPDIR when its realpath lies strictly inside one of those or
+    inside macOS's per-user `/var/folders`. A project's settings `env` block reaches the hook's environment, so a
+    TMPDIR anywhere else (a project's parent, `~/Documents`, `$HOME`) would make the paths under it scratch."""
     roots = {os.path.realpath(r) for r in ("/tmp", "/var/tmp")}
     t = os.environ.get("TMPDIR") or ""
     if os.path.isabs(t):
-        r = os.path.realpath(t)
-        if r != "/" and not (os.path.realpath(os.path.expanduser("~")) + "/").startswith(r.rstrip("/") + "/"):
+        r = os.path.realpath(t).rstrip("/")
+        trusted = roots | {os.path.realpath("/var/folders")}
+        if any(r.startswith(b.rstrip("/") + "/") for b in trusted):
             roots.add(r)
     return roots - {"/"}
 
@@ -878,27 +882,35 @@ def removes(words, at, fed, closed=False):
 DEFAULT_BRANCHES = {"main", "master", "development", "dev"}
 # `git push` options whose value is the next word, so it is neither the remote nor a refspec.
 PUSH_VALUE = {"--repo", "-o", "--push-option", "--receive-pack", "--exec"}
-BRANCH = []
+BRANCH = {}
 
 
-def current_branch():
-    """The branch checked out in the hook's cwd, from one bounded git call (once per process); None when there is
-    no cwd, no repository, a detached HEAD or git fails."""
-    if not BRANCH:
-        BRANCH.append(None)
-        cwd = LINE["cwd"]
-        if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd):
-            code, out = devos().run_git("-C", cwd, "symbolic-ref", "--short", "-q", "HEAD", timeout=git_timeout())
-            BRANCH[0] = out.decode("utf-8", "replace").strip() if code == 0 else None
-    return BRANCH[0]
+def current_branch(dirs=()):
+    """The branch checked out in the hook's cwd, or in the directory a `git -C` chain (dirs) leads to from it, from
+    one bounded git call per directory; None when there is no cwd, no repository, a detached HEAD or git fails."""
+    cwd = LINE["cwd"]
+    if not (isinstance(cwd, str) and os.path.isabs(cwd)):
+        return None
+    d = cwd
+    for x in dirs:
+        d = os.path.join(d, os.path.expanduser(x))
+    d = os.path.normpath(d)
+    if d not in BRANCH:
+        BRANCH[d] = None
+        if os.path.isdir(d):
+            code, out = devos().run_git("-C", d, "symbolic-ref", "--short", "-q", "HEAD", timeout=git_timeout())
+            BRANCH[d] = out.decode("utf-8", "replace").strip() if code == 0 else None
+    return BRANCH[d]
 
 
-def pushes_default(rest):
+def pushes_default(rest, dirs=()):
     """`git push` (rest: the words after `push`) that updates or deletes a DEFAULT_BRANCHES branch: a refspec whose
     destination is one (`main`, `HEAD:main`, `feat:main`, `refs/heads/main`, `:main`, `--delete origin main`),
-    `--all`/`--branches`, or no refspec or `HEAD` while cwd has one checked out. A refspec the view cannot pin asks
-    too: one with `*`, a bare `:` (matching branches), and any push whose own command holds `$` or a backquote
-    (LINE["pushvar"]: the view dropped them). `heads/main` and `main^{}` read `main`. A dry run (`-n`,
+    `--all`/`--branches`, or no refspec or `HEAD` while the pushed repository (cwd, or where its `git -C` dirs
+    lead) has one checked out. A refspec the view cannot pin asks too: one with `*`, a bare `:` (matching branches),
+    any push whose own command holds `$` or a backquote (LINE["pushvar"]: the view dropped them), and a no-refspec or
+    `HEAD` push on a line with `cd`, `--git-dir` or `--work-tree` (LINE["elsewhere"]), whose repository the hook
+    cannot tell. `heads/main` and `main^{}` read `main`. A dry run (`-n`,
     `--dry-run`, not an option's value as in `-o -n`) and a tags-only push pass."""
     ops, flags, k = [], [], 0
     while k < len(rest):
@@ -918,7 +930,9 @@ def pushes_default(rest):
         dst = re.sub(r"(\^\{?\}?)+$", "", ref.lstrip("+").rsplit(":", 1)[-1])
         dst = re.sub(r"^(refs/)?heads/", "", dst)
         if dst == "HEAD":
-            dst = safe(current_branch) or ""
+            if LINE["elsewhere"]:  # `cd`, `--git-dir`, `--work-tree`: cwd's branch may not be the one pushed
+                return True
+            dst = safe(current_branch, tuple(dirs)) or ""
         if dst in DEFAULT_BRANCHES:
             return True
     return False
@@ -1076,7 +1090,8 @@ def scan(line):
         if force:
             yield "push"
         # Also after a force hit, so quieting `push` leaves the default-branch push asking.
-        if push and any(sub == "push" and pushes_default(rest) for sub, rest in git_subs(words, None if loose else at)):
+        if push and any(sub == "push" and pushes_default(rest, dirs)
+                        for sub, rest, dirs in git_subs(words, None if loose else at, where=True)):
             yield "pushdefault", "push-default"
     # Whole-line classes last, so a command the per-segment checks know keeps its own reason.
     if drops_data(line):
@@ -2596,8 +2611,9 @@ def loud(reason, rule=None):
 
 def tag(reason, rule):
     """The rule id, appended to every reason, with the quiet_path() entry that silences it unless it is UNQUIET:
-    ` [guard:<rule>; quiet: add "<rule>" to "quiet" in ~/.claude/developer-os-guard.json]`."""
-    if reason in UNQUIET:
+    ` [guard:<rule>; quiet: add "<rule>" to "quiet" in ~/.claude/developer-os-guard.json]`; no quiet hint when that
+    file would be ignored here (its directory lies inside the session's repository)."""
+    if reason in UNQUIET or safe(quiet_path) is None:
         return " [guard:%s]" % rule
     return ' [guard:%s; quiet: add "%s" to "quiet" in %s]' % (rule, rule, quiet_path(True))
 
@@ -2682,6 +2698,8 @@ def main():
         view(cmd, ";"), view(cmd, " "), view(cmd, ";", True), view(cmd, " ", True), view(cmd, " ", join_commas=True),
         view(cmd, ";", shell_ws=True), view(cmd, ";", True, shell_ws=True), view(one, ";")]))
     LINE["cd"] = any(re.search(r"(?:^|[\s;&|()`])(?:cd|pushd|popd)(?:[\s;&|()`]|$)", v) for v in views)
+    LINE["elsewhere"] = LINE["cd"] or any(re.search(r"(?:^|[\s/])git\s(?:\S+\s)*?(?:--git-dir|--work-tree)(?:[\s=]|$)", v)
+                                          for v in views)
     began = time.monotonic()
     for v in views:
         # The scan is quadratic in command-position words; past the hook timeout Claude Code would run the

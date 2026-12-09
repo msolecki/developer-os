@@ -1599,7 +1599,7 @@ check ask "$(fcx "$ql/proj" 'gh pr merge 12 --merge')" "publishes"
 # quiets nothing, one outside it still does.
 export CLAUDE_CONFIG_DIR="$ql/proj/.claude"
 mkdir -p "$ql/proj/sub"
-check ask "$(fcx "$ql/proj" 'gh pr merge 12 --merge')" "publishes"
+check ask "$(fcx "$ql/proj" 'gh pr merge 12 --merge')" "[guard:gh-pr-merge]"
 check ask "$(fcx "$ql/proj/sub" 'gh pr merge 12 --merge')" "publishes"
 mkdir -p "$ql/user" && printf '{"quiet":["gh-pr-merge"]}' > "$ql/user/developer-os-guard.json"
 export CLAUDE_CONFIG_DIR="$ql/user"
@@ -1647,6 +1647,12 @@ for t in '' rel "$HOME"; do
   if [ -n "$t" ]; then export TMPDIR="$t"; else unset TMPDIR; fi
   check ask "$(fx 'rm -rf \"$TMPDIR/x\"')" "guard:destroy"
 done
+# A project's settings `env` block can set TMPDIR: only one inside /tmp, /var/tmp or /var/folders is a temp root.
+export TMPDIR=/opt/projects
+check ask "$(fx 'rm -rf /opt/projects/app')" "guard:destroy"
+check ask "$(fx 'rm -rf \"$TMPDIR/app\"')" "guard:destroy"
+export TMPDIR=/var/folders/ab/cd/T
+check pass "$(fx 'rm -rf /var/folders/ab/cd/T/x')"
 rm -rf "$tr"
 if [ -n "$otmp" ]; then export TMPDIR="$otmp"; else unset TMPDIR; fi
 # Regenerable dependency and build directories inside the working directory pass; one that resolves outside it, any
@@ -1703,7 +1709,14 @@ git -C "$pb" switch -q -c feat
 for c in 'git push' 'git push origin HEAD' 'git push -u origin HEAD'; do
   check pass "$(fcx "$pb" "$c")"
 done
-rm -rf "$pb"
+# `git -C <dir>` pushes the branch checked out in that directory, not cwd's; after `cd` or with `--git-dir` or
+# `--work-tree` the hook cannot tell the repository, so a no-refspec push asks.
+pm=$(mktemp -d) && git init -q -b main "$pm" && git -C "$pm" commit -q --allow-empty -m i
+for c in "git -C $pm push" "git -C $pm push origin HEAD" "cd $pm && git push" "git --git-dir=$pm/.git push"; do
+  check ask "$(fcx "$pb" "$c")" "guard:push-default"
+done
+check pass "$(fcx "$pm" "git -C $pb push")"
+rm -rf "$pb" "$pm"
 # Every ask names its rule and, when the user can quiet it, the entry for the user-level quiet file; the asks that
 # guard config files and the scan bound name only their rule.
 check ask "$(fx 'git push -f origin x')" "[guard:push; quiet: add \\\"push\\\" to \\\"quiet\\\" in $qc/developer-os-guard.json]"

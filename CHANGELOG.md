@@ -84,6 +84,13 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   install button stays visible in the narrow header.
 - Video captions carry the current skill, agent and hook counts; brain-capture's gate is described as four questions;
   `brain_vault` is marked optional in plugin.json; the repository ignores `notatnik.txt` and `TODO.md`.
+- Guard: `$TMPDIR` counts as a temp root for `rm -rf` only inside `/tmp`, `/var/tmp` or `/var/folders`; a project's
+  settings `env` block could set it to a project's parent and make `rm -rf` of a sibling pass. A no-refspec push reads
+  the branch where `git -C <dir>` leads, and asks after `cd`, `--git-dir` or `--work-tree`. A reason omits the quiet
+  hint when the quiet file would be ignored.
+- audit-to-backlog's Workflow variant screens each Check in the script before an agent runs it (a pipe into a shell,
+  a command substitution, a network, install, git-write or file-writing command is never run), and marks a Check that
+  timed out or reported no exit code unverified.
 
 ## [0.4.0] - 2026-12-08
 

@@ -142,6 +142,18 @@ function reviewBrief(g) {
   return lines.join('\n')
 }
 
+// A Check that pipes into a shell, evaluates text, substitutes a command, reaches the network, installs, changes git
+// state or writes a file is never run: its finding stays, marked unverified. Conservative on purpose (a `>` to
+// /dev/null is refused too): a blocked Check costs a note, a run one could cost the machine.
+const UNSAFE = new RegExp([
+  '\\|\\s*(?:sh|bash|zsh|dash|python3?|node|perl|ruby)\\b', '(?:^|[\\s;&|(])(?:eval|source|exec|xargs)\\s', '(?:^|[\\s;&|(])\\.\\s',
+  '\\$\\(', '`', '\\b(?:curl|wget|nc|ncat|ssh|scp|rsync|sudo|npx)\\b',
+  '\\bgit\\s+(?:fetch|pull|push|clone|commit|reset|checkout|stash|switch|restore|rebase|merge|clean|rm|mv|tag|branch|config|worktree|apply|am)\\b',
+  '(?:^|[\\s;&|(])(?:rm|mv|cp|dd|chmod|chown|tee|truncate|touch|mkdir|ln|install)\\s',
+  '\\b(?:npm|pnpm|yarn|bun|pip3?|uv|poetry|cargo|gem|go|brew|composer|bundle)\\s+(?:i|in|install|add|get|update|up|upgrade|remove|rm|uninstall|publish)\\b',
+  '(?:^|[^0-9&])>', '>>', '\\b(?:sed|perl)\\s+(?:-\\S+\\s+)*-\\w*i',
+].join('|'))
+
 function checkBrief(f, i) {
   return [
     'Run one backlog Check command in the repository in the current directory and report its exit code.',
@@ -216,6 +228,10 @@ const records = await pipeline(findings,
   async (f, _orig, i) => {
     const cmd = unquote(f.Check)
     if (/^Manual:/i.test(cmd)) return { f, check: { outcome: 'manual' } }
+    // The command comes from a reviewer that read untrusted code, so the script screens it before any agent sees it;
+    // the brief's screen is a second layer, not the only one.
+    const unsafe = UNSAFE.exec(cmd)
+    if (unsafe) return { f, check: { outcome: 'blocked', reason: 'the script screened out "' + unsafe[0].trim() + '"' } }
     const run = await agent(checkBrief(f, i), {
       label: 'check:' + f.id, phase: 'Verify', agentType: 'developer-os:scout', model: 'sonnet', effort: 'low', schema: CHECK_RUN,
     })
@@ -232,6 +248,8 @@ const records = await pipeline(findings,
     let broken = null
     if (c.outcome === 'manual') unverified = 'Manual check'
     else if (c.outcome !== 'ran') unverified = 'Check not run (' + oneLine(c.reason || 'screened out') + ')'
+    else if (!Number.isInteger(c.exitCode)) unverified = 'Check ran without an exit code'
+    else if (c.exitCode === 124) unverified = 'Check timed out'
     else if (c.exitCode === 126 || c.exitCode === 127 || (c.exitCode === 2 && /(^|[\s|;&(])grep\s/.test(cmd))) {
       broken = 'exit ' + c.exitCode
       unverified = 'Check broken (' + broken + ')'
@@ -299,7 +317,7 @@ const items = kept.map(r => {
     '  - Fix: ' + oneLine(f.fix),
     '  - Size: ' + oneLine(f.size),
     '  - Done when: ' + oneLine(f['Done when']),
-    '  - Check: ' + (/^Manual:/i.test(cmd) ? cmd : '`' + cmd + '`'),
+    '  - Check: ' + (/^Manual:/i.test(cmd) ? cmd : cmd.includes('`') ? '`` ' + cmd + ' ``' :'`' + cmd + '`'),
   ]
   if (r.unverified) lines.push('  - Unverified: ' + oneLine(r.unverified))
   return { id, was: f.id, severity: f.severity, file: f.file, line: f.line, perspective: f.perspective, broken: r.broken || null, markdown: lines.join('\n') }

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@4d313d7f9d2d">
+<meta name="dos-source" content="CHANGELOG.md@5ce537a4ccdb">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -127,6 +127,13 @@ session transcripts.</li>
 install button stays visible in the narrow header.</li>
 <li>Video captions carry the current skill, agent and hook counts; brain-capture's gate is described as four questions;
 <code>brain_vault</code> is marked optional in plugin.json; the repository ignores <code>notatnik.txt</code> and <code>TODO.md</code>.</li>
+<li>Guard: <code>$TMPDIR</code> counts as a temp root for <code>rm -rf</code> only inside <code>/tmp</code>, <code>/var/tmp</code> or <code>/var/folders</code>; a project's
+settings <code>env</code> block could set it to a project's parent and make <code>rm -rf</code> of a sibling pass. A no-refspec push reads
+the branch where <code>git -C &lt;dir&gt;</code> leads, and asks after <code>cd</code>, <code>--git-dir</code> or <code>--work-tree</code>. A reason omits the quiet
+hint when the quiet file would be ignored.</li>
+<li>audit-to-backlog's Workflow variant screens each Check in the script before an agent runs it (a pipe into a shell,
+a command substitution, a network, install, git-write or file-writing command is never run), and marks a Check that
+timed out or reported no exit code unverified.</li>
 </ul>
     <h2 id="040---2026-12-08">[0.4.0] - 2026-12-08</h2>
     <h3 id="040-added">Added</h3>
