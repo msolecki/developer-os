@@ -1610,9 +1610,12 @@ rm -rf "$ql"
 # Guard v2 (2026-12-08). GUARD-11: `rm -rf` passes when every operand lies strictly inside a temp root (/tmp,
 # /var/tmp, $TMPDIR, symlinks resolved); a root itself, a glob, `..`, a link out of a temp root, any other operand
 # and a bare `rm -rf` ask.
-# The block sets its own TMPDIR, so it reads the same on a CI runner without one.
-otmp=${TMPDIR-}; export TMPDIR="$(mktemp -d /tmp/dos-tmpdir.XXXXXX)"
-tr=$(mktemp -d /tmp/dos-guard.XXXXXX) && mkdir -p "$tr/in" && ln -s "$HOME" "$tr/out"
+# The block sets its own TMPDIR, so it reads the same on a CI runner without one. Both folders are made below the
+# session's temp directory, not /tmp: a sandbox may let a command write only its own TMPDIR (srt), where a failed
+# mktemp left them empty and turned the first case into `rm -rf /in`.
+otmp=${TMPDIR-}; own=$(mktemp -d "${otmp:-/tmp}/dos-tmpdir.XXXXXX") || exit 1
+export TMPDIR="$own"
+tr=$(mktemp -d "$own/dos-guard.XXXXXX") && mkdir -p "$tr/in" && ln -s "$HOME" "$tr/out" || exit 1
 for c in "rm -rf $tr/in" 'rm -rf /tmp/dos-guard-x' 'rm -rf /var/tmp/dos-x' 'rm -rf \"$TMPDIR/dos-x\"' \
   'rm -rf ${TMPDIR}/dos-x' 'rm -fr /tmp/a /tmp/b' 'rm -rf -- /tmp/x' 'rm -rf /tmp/x 2>/dev/null' \
   'rm -rf /tmp/x > /dev/null'; do
@@ -1653,7 +1656,7 @@ check ask "$(fx 'rm -rf /opt/projects/app')" "guard:destroy"
 check ask "$(fx 'rm -rf \"$TMPDIR/app\"')" "guard:destroy"
 export TMPDIR=/var/folders/ab/cd/T
 check pass "$(fx 'rm -rf /var/folders/ab/cd/T/x')"
-rm -rf "$tr"
+rm -rf "$own"
 if [ -n "$otmp" ]; then export TMPDIR="$otmp"; else unset TMPDIR; fi
 # Regenerable dependency and build directories inside the working directory pass; one that resolves outside it, any
 # other operand, a glob, `..`, a line with `cd` and a call without cwd ask.
