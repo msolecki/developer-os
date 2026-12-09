@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@a0e8751ad727">
+<meta name="dos-source" content="docs/reference/skills.md@c81865586232">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -532,8 +532,10 @@ Every check result names the commit it ran on (<code>&lt;command&gt;: &lt;result
 With a window argument (<code>14d</code>, a date or <code>all</code>) it follows <code>references/harvest.md</code> and runs <code>harvest.py</code> beside the
 skill. The script reads the past session transcripts of the current repository, its worktrees included (every
 project only with <code>--all-projects</code>). It uses the Python 3 standard library only and prints no file names. It lists
-rejected tool calls, user interruptions, agent retractions, tool errors repeated at least twice, accepted replies and
-clean finishes, with a session column. At most 15 per kind: the highest count, then the newest, in turn per project.
+rejected tool calls, user interruptions, agent retractions, tool errors repeated at least twice, accepted replies
+(approval words of English, Polish, German, Spanish, French and Portuguese only: a session held in another language
+yields none, and the transcript carries no language-independent signal of approval) and clean finishes, with a
+session column. At most 15 per kind: the highest count, then the newest, in turn per project.
 Snippets are redacted before the cut (the guard's secret patterns, private keys, e-mail and IPv4 addresses), and all
 are withheld when those patterns cannot be read. From them it proposes at most five lessons routed by the step 4
 table, behind the same question. A candidate from another project goes only to the vault, and nothing goes to

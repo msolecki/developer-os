@@ -521,8 +521,10 @@ Every check result names the commit it ran on (`<command>: <result> at <short SH
 With a window argument (`14d`, a date or `all`) it follows `references/harvest.md` and runs `harvest.py` beside the
 skill. The script reads the past session transcripts of the current repository, its worktrees included (every
 project only with `--all-projects`). It uses the Python 3 standard library only and prints no file names. It lists
-rejected tool calls, user interruptions, agent retractions, tool errors repeated at least twice, accepted replies and
-clean finishes, with a session column. At most 15 per kind: the highest count, then the newest, in turn per project.
+rejected tool calls, user interruptions, agent retractions, tool errors repeated at least twice, accepted replies
+(approval words of English, Polish, German, Spanish, French and Portuguese only: a session held in another language
+yields none, and the transcript carries no language-independent signal of approval) and clean finishes, with a
+session column. At most 15 per kind: the highest count, then the newest, in turn per project.
 Snippets are redacted before the cut (the guard's secret patterns, private keys, e-mail and IPv4 addresses), and all
 are withheld when those patterns cannot be read. From them it proposes at most five lessons routed by the step 4
 table, behind the same question. A candidate from another project goes only to the vault, and nothing goes to
