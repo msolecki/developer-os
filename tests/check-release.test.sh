@@ -13,9 +13,11 @@ g() { git -C "$r" -c commit.gpgsign=false -c tag.gpgSign=false -c core.hooksPath
 # the marketplace entry pins REF (default v plus MARKET).
 setup() {
   rm -rf "$r"
-  mkdir -p "$r/plugin/.claude-plugin" "$r/.claude-plugin"
-  printf '{"name": "developer-os", "version": "%s"}\n' "$1" > "$r/plugin/.claude-plugin/plugin.json"
-  printf '{"plugins": [{"name": "developer-os", "source": {"source": "git-subdir", "url": "https://github.com/msolecki/developer-os.git", "path": "plugin", "ref": "%s"}, "version": "%s"}]}\n' "${4:-v$2}" "$2" > "$r/.claude-plugin/marketplace.json"
+  mkdir -p "$r/plugin/.claude-plugin" "$r/.claude-plugin" "$r/site"
+  printf '# developer-os\n\nEngineering first: a promise, then more.\n\n<a href="x"><img alt="badge"></a>\n' > "$r/README.md"
+  printf '<meta name="description" content="Engineering first: a promise, then more.">\n' > "$r/site/index.html"
+  printf '{"name": "developer-os", "version": "%s", "description": "Engineering first: a promise, then more."}\n' "$1" > "$r/plugin/.claude-plugin/plugin.json"
+  printf '{"plugins": [{"name": "developer-os", "description": "Engineering first: a promise, then more.", "source": {"source": "git-subdir", "url": "https://github.com/msolecki/developer-os.git", "path": "plugin", "ref": "%s"}, "version": "%s"}]}\n' "${4:-v$2}" "$2" > "$r/.claude-plugin/marketplace.json"
   printf '# Changelog\n\n## [Unreleased]\n\n- Next.\n\n## [%s] - 2026-12-01\n\n### Added\n\n- A thing.\n\n## [0.0.1] - 2026-01-01\n\n- Old.\n' "$3" > "$r/CHANGELOG.md"
   printf 'x\n' > "$r/plugin/a.md"
   git init -q "$r"
@@ -55,6 +57,22 @@ expect "a marketplace pin to another tag fails" fail '"ref": "v1.1.0"' versions
 setup 1.2.0 1.2.0 1.2.0
 printf '{"plugins": [{"name": "developer-os", "source": "./plugin", "version": "1.2.0"}]}\n' > "$r/.claude-plugin/marketplace.json"
 expect "an unpinned relative source fails" fail "so installs get the released tag" versions
+
+setup 1.2.0 1.2.0 1.2.0
+printf '{"name": "developer-os", "version": "1.2.0", "description": "Memory first."}\n' > "$r/plugin/.claude-plugin/plugin.json"
+expect "a plugin.json description that differs from the README promise line fails" fail "plugin/.claude-plugin/plugin.json: description is \"Memory first.\"" versions
+
+setup 1.2.0 1.2.0 1.2.0
+printf '{"plugins": [{"name": "developer-os", "description": "Memory first.", "source": {"source": "git-subdir", "url": "https://github.com/msolecki/developer-os.git", "path": "plugin", "ref": "v1.2.0"}, "version": "1.2.0"}]}\n' > "$r/.claude-plugin/marketplace.json"
+expect "a marketplace description that differs from the README promise line fails" fail ".claude-plugin/marketplace.json: description is \"Memory first.\"" versions
+
+setup 1.2.0 1.2.0 1.2.0
+printf '<meta name="description" content="Memory first.">\n' > "$r/site/index.html"
+expect "a landing meta description that differs from the README promise line fails" fail "site/index.html: meta description differs" versions
+
+setup 1.2.0 1.2.0 1.2.0
+printf '# developer-os\n\n<a href="x">badge</a>\n\nEngineering first: a promise, then more.\n' > "$r/README.md"
+expect "a README whose first line after the title is not plain text fails" fail "not the promise line" versions
 
 # Hook changes: tag v1.1.0 on the first commit, a hook edited after it, the changelog already at 1.2.0.
 setup 1.2.0 1.2.0 1.2.0

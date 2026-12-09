@@ -438,8 +438,8 @@ git diff "$base" -- plugin/SURFACE.txt |
   end'
 
 # Counts written as digits in the README and docs ("28 skills", "13 eval cases") must match the disk;
-# "3 cases of" and "2 hooks of" are prose, not counts. The landing page's fact rows, scope-table rows and
-# totals in words count too: a number word, compounds such as "thirty-five" included, directly before skills,
+# "3 cases of" and "2 hooks of" are prose, not counts. Scope-table rows and
+# totals in words count too (the landing page keeps no counters): a number word, compounds such as "thirty-five" included, directly before skills,
 # agents, subagents, hooks, hook scripts or output styles, with "developer-os", "small" or "Python 3" allowed in
 # between ("nine small Python 3 hook scripts"). Hook scripts are the plugin/hooks/*.py files hooks.json runs (9);
 # the helper modules they import (_devos.py, guard_core.py) are not hook scripts (D2). The decision records keep old
@@ -479,15 +479,6 @@ files README.md plugin/README.md 'docs/*.md' evals/README.md CHANGELOG.md CONTRI
       l.scan(/^\| (Brain skills|Agents|Output styles|Hooks) \| ([0-9]+)\b|<td>(Brain skills|Agents|Output styles|Hooks)<\/td><td>([0-9]+)\b/) do |a, n, b, m|
         puts "#{f}:#{i}:#{n || m} #{(a || b).downcase}"
       end
-      # The landing page states counts as fact rows: <li><span>Label</span><span>N</span></li>.
-      if f == "site/index.html"
-        l.scan(%r{<li><span>([^<]+)</span><span>([0-9]+)(?:, ([0-9]+))?</span></li>}) do |label, n, m|
-          kinds = { "Brain skills" => ["brain skills"], "Skills, all groups" => ["skills"],
-                    "Agents, output styles" => ["agents", "output styles"], "Hooks" => ["hooks"] }[label]
-          (puts "#{f}:#{i}:#{n} fact row #{label}"; next) unless kinds
-          [n, m].compact.zip(kinds).each { |c, k| puts "#{f}:#{i}:#{c} #{k}" }
-        end
-      end
     end
   end' |
   while IFS= read -r hit; do
@@ -495,7 +486,6 @@ files README.md plugin/README.md 'docs/*.md' evals/README.md CHANGELOG.md CONTRI
     case $kind in
       skills) want=$skills ;; "brain skills") want=$brain ;; agents) want=$agents ;; "output styles") want=$styles ;;
       hooks) want=$hooks ;; "hook scripts") want=$hookscripts ;; *cases) want=$cases ;;
-      "fact row "*) fail counts "${hit%:*}" "a fact row with a count has an unknown label: ${kind#fact row }" ;;
     esac
     [ "$n" = "$want" ] || fail counts "${hit%:*}" "says $n $kind, the repository has $want"
   done
