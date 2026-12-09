@@ -36,7 +36,7 @@
   "duration": "PT4M11S"
  },
  "applicationCategory": "DeveloperApplication",
- "operatingSystem": "macOS, Linux, Windows (WSL only)",
+ "operatingSystem": "macOS, Linux, Windows (WSL only; native Windows is a non-goal)",
  "license": "https://opensource.org/licenses/MIT",
  "isAccessibleForFree": true,
  "offers": {
@@ -206,7 +206,7 @@
           <li>Memory is not automatic. The agent drafts notes; you decide what stays.</li>
           <li>It does not replace your tests, your CI or a review by a person.</li>
           <li>It adds some text the model reads at the start of every session (the core rules and the skill descriptions), capped so it stays small.</li>
-          <li>It runs on macOS, Linux and WSL; native Windows is not supported. It has no team sync.</li>
+          <li>It runs on macOS, Linux and WSL; native Windows will never be supported (a non-goal): use WSL. It has no team sync.</li>
         </ul>
       </div>
     </div>
@@ -292,7 +292,7 @@
               <tr><td>ripgrep (<code>rg</code>)</td><td>The brain skills search the vault with it.</td></tr>
               <tr><td><code>jq</code></td><td>brain-setup edits <code>settings.json</code> with it; without it, it shows the key to add by hand.</td></tr>
               <tr><td>GitHub CLI (<code>gh</code>)</td><td>For fix-pr, pr-cycle, merge-when-green and the open-PR check in session-retro.</td></tr>
-              <tr><td>macOS, Linux or WSL</td><td>The core rules load with <code>cat</code> and the hooks need a POSIX shell. Native Windows is not supported; run Claude Code inside WSL.</td></tr>
+              <tr><td>macOS, Linux or WSL</td><td>The core rules load with <code>cat</code> and the hooks need a POSIX shell. Native Windows will never be supported (a non-goal); run Claude Code inside WSL.</td></tr>
               <tr><td>Python 3.8+ (<code>python3</code>)</td><td>The hooks (parallel-agent rules, delegate rules for subagents, state card, notices, project note index, guard, risky-construct note, repeat-failure reminder and wrap-up nudge) are Python scripts; without it they do not run, and the core rules still load.</td></tr>
             </tbody>
           </table>

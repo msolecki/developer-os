@@ -65,8 +65,8 @@ first search and a first capture.
 
 ## Requirements
 
-- Claude Code on macOS, Linux or WSL, with Python 3.8+ on `PATH` for the hooks. Native Windows is not
-  supported: the hooks need a POSIX shell and a user id, and the guard does not cover the PowerShell tool there;
+- Claude Code on macOS, Linux or WSL, with Python 3.8+ on `PATH` for the hooks. Native Windows will never be
+  supported (a non-goal, D35): use WSL. The hooks need a POSIX shell and a user id, and the guard does not cover the PowerShell tool there;
   setup-check warns. Without `python3` every hook except the core rules stays silent: they fail open, and the core
   rules add one line that says so.
 - ripgrep (`rg`): the brain skills, project-baseline, project-init and skill-usage search with it.

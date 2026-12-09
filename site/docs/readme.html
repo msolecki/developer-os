@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="README.md@83cee0596da5">
+<meta name="dos-source" content="README.md@d3f6d0fd69ea">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -96,8 +96,8 @@ or an edit of a secret file.</li>
 first search and a first capture.</p>
     <h2 id="requirements">Requirements</h2>
     <ul>
-<li>Claude Code on macOS, Linux or WSL, with Python 3.8+ on <code>PATH</code> for the hooks. Native Windows is not
-supported: the hooks need a POSIX shell and a user id, and the guard does not cover the PowerShell tool there;
+<li>Claude Code on macOS, Linux or WSL, with Python 3.8+ on <code>PATH</code> for the hooks. Native Windows will never be
+supported (a non-goal, D35): use WSL. The hooks need a POSIX shell and a user id, and the guard does not cover the PowerShell tool there;
 setup-check warns. Without <code>python3</code> every hook except the core rules stays silent: they fail open, and the core
 rules add one line that says so.</li>
 <li>ripgrep (<code>rg</code>): the brain skills, project-baseline, project-init and skill-usage search with it.</li>
