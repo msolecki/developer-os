@@ -23,6 +23,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   worktree, refresh the base) and `cleanup` (remove merged or squash-merged local branches and their worktrees, prune
   remotes, refresh the base, after one confirmation); eval cases `trigger-merge-when-green-paraphrase` and
   `trigger-cleanup-paraphrase`.
+- Skills `incident-postmortem` (a blameless postmortem of a resolved incident: timeline, impact, root cause, actions)
+  and `release-changelog` (a CHANGELOG section and release notes drafted from the git history since the last tag,
+  user-invoked only). bug-triage offers incident-postmortem after a resolved production incident, and
+  deploy-checklist offers release-changelog after a stable deployment.
 - `paths:` globs on every `*-conventions` skill, so each loads when a matching file is in play; the frontmatter check
   requires them.
 - brain-index lists up to 3 active notes of other projects tagged with the project's stack (named by `package.json`,
