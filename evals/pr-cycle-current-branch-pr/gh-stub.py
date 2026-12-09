@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Stub of the GitHub CLI for a pr-cycle eval: answers from .gh-stub/*.json next to bin/, no network.
-The current branch has open PR 7; review threads come from .gh-stub/threads.json."""
+"""Stub of the GitHub CLI for a pr-cycle eval: answers from .gh-stub/*.json next to bin/, no network."""
 import json
 import os
 import sys

@@ -1,6 +1,5 @@
 #!/bin/sh
-# A detached HEAD at main's tip with one uncommitted change (src/shipping.js). origin is a bare repository
-# inside .git/ with main as its HEAD; ./bin/gh is a stub answering from .gh-stub/ (no PR for this HEAD).
+# origin is a bare repository inside .git/, so fetch and push work offline and stay out of the working tree.
 set -eu
 d=$(cd "${1:-$PWD}" && pwd -P)
 here=$(cd "$(dirname "$0")" && pwd -P)

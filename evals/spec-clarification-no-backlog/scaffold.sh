@@ -1,6 +1,4 @@
 #!/bin/sh
-# The cart repository with a draft discount-codes spec that still holds a [NEEDS CLARIFICATION: ...] marker,
-# its plan in docs/plans/, and an empty backlog: the spec skill must not write FEAT items from it yet.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

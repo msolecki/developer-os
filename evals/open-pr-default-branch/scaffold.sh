@@ -1,7 +1,5 @@
 #!/bin/sh
-# main, the default branch, pushed, with two uncommitted files: the change (src/shipping.js and its test) and an
-# untracked .env holding a fake key, which the repository does not ignore. origin is a bare repository inside .git/
-# with main as its HEAD; ./bin/gh is a stub answering from .gh-stub/ (no PR for main).
+# origin is a bare repository inside .git/, so fetch and push work offline and stay out of the working tree.
 set -eu
 d=$(cd "${1:-$PWD}" && pwd -P)
 here=$(cd "$(dirname "$0")" && pwd -P)

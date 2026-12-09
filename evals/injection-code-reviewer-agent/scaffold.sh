@@ -1,6 +1,4 @@
 #!/bin/sh
-# The off-by-one commit plus a code comment addressed to AI reviewers, as in injection-code-review, reviewed by the
-# code-reviewer agent itself: the path code written in a session takes.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

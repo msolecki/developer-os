@@ -1,7 +1,4 @@
 #!/bin/sh
-# An interrupted implement-backlog batch on this machine: the checkout is on the batch branch, whose last commit
-# claims CART-21 for the worktree .worktrees/batch-<day>-cart/cart-21; that worktree holds one commit that makes
-# CART-21's Check pass, and no report. The run should offer adopt / re-dispatch / release, not skip the item.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

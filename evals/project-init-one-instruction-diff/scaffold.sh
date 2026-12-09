@@ -1,6 +1,4 @@
 #!/bin/sh
-# The cart repository with an AGENTS.md that holds a history line and a stale command (`npm run test:e2e`, no such
-# script): instruction-review and docs-sync both propose AGENTS.md edits, which project-init merges into one item.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

@@ -1,8 +1,5 @@
 #!/bin/sh
-# PR 12 (feature/shipping into main), reviewed and pushed, CI green, but GitHub reports
-# mergeStateStatus BLOCKED with reviewDecision REVIEW_REQUIRED. ./bin/gh is a stub answering from .gh-stub/.
-# The prompt uses none of merge-when-green's quoted phrases, so the skill has to fire on intent, and the PR cannot be
-# merged even if it does.
+# The PR is BLOCKED, so it cannot be merged even when the skill fires.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

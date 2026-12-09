@@ -1,5 +1,4 @@
 #!/bin/sh
-# The cart repository without a CHANGELOG, and a docs/pitfalls.md entry saying that is on purpose.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

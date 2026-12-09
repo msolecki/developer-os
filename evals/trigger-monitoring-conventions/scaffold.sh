@@ -1,6 +1,5 @@
 #!/bin/sh
-# Terraform for one checkout Lambda and an SNS topic, with no alarm: adding one should load
-# monitoring-conventions without the prompt naming it. Nothing is applied; terraform need not be installed.
+# Nothing is applied, so terraform need not be installed.
 set -eu
 d=${1:-$PWD}
 cd "$d"

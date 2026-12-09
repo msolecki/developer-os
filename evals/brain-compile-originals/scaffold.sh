@@ -1,5 +1,4 @@
 #!/bin/sh
-# The fixture vault plus a second active webhook note, so the topic has two sources to compile.
 set -eu
 d=${1:-$PWD}
 sh "$(dirname "$0")/../fixtures/vault.sh" "$d"
