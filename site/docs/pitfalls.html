@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/pitfalls.md@ca7f08aa8595">
+<meta name="dos-source" content="docs/pitfalls.md@e99ae6e66ae9">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -53,6 +53,20 @@
       <li><strong>Looks like:</strong> a guard that silently lets through anything it cannot parse.</li>
       <li><strong>Why it is deliberate:</strong> the hooks run in every session of every user; a parse bug must never block work. The guard is a reminder, not a security boundary (<a href="product/decisions.html#d6-hooks-ask-never-deny-and-fail-open">decisions D6</a>).</li>
       <li><strong>Breaks if changed:</strong> a malformed hook input or an unexpected exception blocks every Bash call.</li>
+    </ul>
+    <h2 id="skill-scripts-drop-the-error-of-a-source-they-fall-back-from">Skill scripts drop the error of a source they fall back from</h2>
+    <ul>
+      <li><strong>Where:</strong> <code>plugin/skills/parallel-lanes/lanes.py</code>, <code>plugin/skills/setup-check/check.py</code>, <code>plugin/skills/brain-search/expired.py</code></li>
+      <li><strong>Looks like:</strong> a silent <code>except OSError: pass</code>.</li>
+      <li><strong>Why it is deliberate:</strong> each one tries a source (<code>/proc</code>, the kernel process table, <code>ps</code>, a settings file) and falls back to the next or to a default its docstring names; the failed source is the expected case on some platforms and in a sandbox (<a href="product/decisions.html#d41-lanespy-reads-the-kernels-process-table-where-ps-cannot-run">decisions D41</a>).</li>
+      <li><strong>Breaks if changed:</strong> raising there stops <code>lanes.py status</code> or setup-check on a machine without <code>/proc</code> or <code>ps</code>.</li>
+    </ul>
+    <h2 id="hooks-read-the-environment-directly">Hooks read the environment directly</h2>
+    <ul>
+      <li><strong>Where:</strong> <code>plugin/hooks/*.py</code>, <code>plugin/hooks/_devos.py</code></li>
+      <li><strong>Looks like:</strong> no single validated module for environment variables.</li>
+      <li><strong>Why it is deliberate:</strong> each hook is a standalone standard-library script (D2) that reads Claude Code's variables; the Hook targets stage of <code>scripts/check.sh</code> instead fails when a variable a hook reads has no row in the hooks reference's <a href="reference/hooks.html#environment-variables">Environment variables</a> table.</li>
+      <li><strong>Breaks if changed:</strong> a shared module that raises on a bad value crashes every hook that imports it, where they must fail open (D6).</li>
     </ul>
     <h2 id="the-guard-strips-quotes-before-matching">The guard strips quotes before matching</h2>
     <ul>

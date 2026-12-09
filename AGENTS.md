@@ -1,7 +1,7 @@
 # developer-os
 
 This repository is a Markdown-only Claude Code plugin: core rules, skills, agents and Python 3 hooks under `plugin/`,
-copyable project templates under `templates/`. No runtime and no build; see [README.md](README.md).
+copyable project templates under `plugin/project-template/`. No runtime and no build; see [README.md](README.md).
 `CLAUDE.md` only imports this file, so this file is the authoritative source for every agent.
 
 ## Commands
@@ -16,6 +16,8 @@ copyable project templates under `templates/`. No runtime and no build; see [REA
 - Lengthening skill descriptions past 12000 characters in total. Evidence: D10, the Skill descriptions stage.
 - Making a hook deny instead of ask. Evidence: D6, `tests/guard.test.sh`.
 - Refreshing a site page's `dos-source` hash without carrying the source change into its text. Evidence: commit 8456bc06 left "Codex installer" in `site/docs/architecture/overview.html`.
+- Adding a skill without its rows in `docs/product/functional-spec.md`, `docs/reference/skills.md` and `CHANGELOG.md`:
+  add all three in the commit that adds the skill. Evidence: commit 1f37b4be, CHANGELOG fixed only in 07e0b291.
 
 ## Invariants
 

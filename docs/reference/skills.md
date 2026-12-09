@@ -418,6 +418,19 @@ variants (the same pattern searched across the repository once the root cause is
 rollback criteria; applies none of them. With a vault configured it runs brain-search on the
 symptom, after the repro and before the hypotheses, and reads the top note; without one it skips that silently.
 
+### incident-postmortem
+
+[Source](../../plugin/skills/incident-postmortem/SKILL.md). Only for an incident that is resolved or mitigated; a
+live one goes to bug-triage. It takes severity and root cause from the user or a finished triage and does not
+re-diagnose. From the repository and the sources the user names (commits, PRs, deploy and CI history, logs, alerts,
+a chat export) it builds a UTC timeline with the key moments (introduced, first impact, detected, mitigated,
+resolved), marking a time `[inferred]` or `[reported]`; states the impact with a source per number or `unknown`;
+writes the root cause as a chain (trigger, defect, why checks, tests, review or alerts did not stop it), naming
+systems and changes, never people, each claim graded `[demonstrated]`, `[evidence: X]` or `[hypothesis]`; and lists
+ranked `prevent`, `detect` or `mitigate` actions with an owner role, a P0–P3 priority and a verifiable done
+condition. It never queries or changes production. It stops after the postmortem text; backlog items, tickets and
+publishing are separate steps the user starts.
+
 ### deploy-checklist
 
 [Source](../../plugin/skills/deploy-checklist/SKILL.md). Run before a release, not at setup.
@@ -433,6 +446,17 @@ symptom, after the repro and before the hypotheses, and reads the top note; with
 - **Post-deploy:** error rate and latency against the thresholds, new exceptions, a critical-flow
   smoke test, the result recorded in the closing status block (and offered as a line for a deploy
   runbook in `docs/runbooks/`).
+
+### release-changelog
+
+[Source](../../plugin/skills/release-changelog/SKILL.md). Started by the user only
+(`disable-model-invocation: true`). From the last tag (`git describe --tags --abbrev=0`, or the whole history when
+there is none) it reads the commits to `HEAD`, first-parent when the history holds merges, and the merged PRs when
+`gh` is available; a commit it could not read is listed as UNVERIFIED. It copies the existing `CHANGELOG.md`
+conventions, or uses Keep a Changelog headings and says so, groups the changes by type with breaking changes first,
+and lists the merge, formatting, CI-only and release-bookkeeping commits it dropped. It asks for the target version
+when the repository does not state it. After approval it writes only the new `CHANGELOG.md` section; it never tags,
+bumps a version, pushes, publishes or rewrites a released section.
 
 ### parallel-lanes
 
