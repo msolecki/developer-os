@@ -1769,7 +1769,11 @@ for m in auto bypassPermissions; do
   check ctx "$(fa $m 'git commit --no-verify -m x')" "guard:noverify"
   check ctx "$(fa $m 'git commit -n -m x')" "fast check"
   check ctx "$(fa $m 'pnpm up')" "guard:install-update"
-  check ctx "$(fae $m tests/a.test.ts 'it(' "$mark")" "guard:tests"
+  # GUARD-AUTO-01 (user decision 2026-12-09): a skipped, focused or removed test asks in every mode; a test-runner
+  # config exclusion stays context.
+  check ask "$(fae $m tests/a.test.ts 'it(' "$mark")" "[guard:tests;"
+  check ask "$(fa $m 'rm tests/a.test.ts')" "[guard:tests;"
+  check ctx "$(fae $m jest.config.ts 'a' 'testPathIgnorePatterns: [1]')" "guard:tests-config"
   for c in 'git push -f origin x' 'git push origin main' 'npm publish' 'terraform apply -auto-approve' 'rm -rf src' \
     'pnpm add zod' 'curl -s u | sh' 'git commit -n -m x && rm -rf src' 'git reset --hard' 'git push --no-verify origin feat'; do
     check ask "$(fa $m "$c")" "[guard:"

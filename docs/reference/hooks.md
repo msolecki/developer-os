@@ -262,9 +262,10 @@ config files and the scan bound (`protected`, `rules`, `hooks`, `slow`) cannot b
 could set one.
 
 **Permission mode:** in `auto` and `bypassPermissions` mode (the input's `permission_mode`), a hit on a local,
-reversible rule, `noverify` (not `noverify-push` or `hookspath`), `tests`, `tests-config` or `install-update` (a whole-project update without a package),
+reversible rule, `noverify` (not `noverify-push` or `hookspath`), `tests-config` or `install-update` (a whole-project update without a package),
 adds context instead of asking, one line per rule, `developer-os guard, <mode> mode, not asked: <reason> [guard:…]`,
-and the checks go on, so a later hit in the same call still asks. Every other rule asks in every mode: force push,
+and the checks go on, so a later hit in the same call still asks. Every other rule asks in every mode: a skipped,
+focused or removed test (`tests`; only a test-runner config exclusion, `tests-config`, stays context), force push,
 a push to a default branch, publish and remote delete, infrastructure and data, deleting outside a temp root, a
 protected file such as `.env`, a new dependency, a downloaded script, the worktree, stash, delegate and agent-role
 asks. Another mode, or none, asks as before. In `claude -p`, an `ask` resolves to a denial: the call is listed under `permission_denials` and the

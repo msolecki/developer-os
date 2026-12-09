@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@3dab26696cd1">
+<meta name="dos-source" content="docs/reference/hooks.md@a4adf073a316">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -251,9 +251,10 @@ config files and the scan bound (<code>protected</code>, <code>rules</code>, <co
 <code>[guard:&lt;rule&gt;]</code>. No environment variable quiets an ask: a cloned repository's <code>.claude/settings.json</code> <code>env</code> block
 could set one.</p>
     <p><strong>Permission mode:</strong> in <code>auto</code> and <code>bypassPermissions</code> mode (the input's <code>permission_mode</code>), a hit on a local,
-reversible rule, <code>noverify</code> (not <code>noverify-push</code> or <code>hookspath</code>), <code>tests</code>, <code>tests-config</code> or <code>install-update</code> (a whole-project update without a package),
+reversible rule, <code>noverify</code> (not <code>noverify-push</code> or <code>hookspath</code>), <code>tests-config</code> or <code>install-update</code> (a whole-project update without a package),
 adds context instead of asking, one line per rule, <code>developer-os guard, &lt;mode&gt; mode, not asked: &lt;reason&gt; [guard:…]</code>,
-and the checks go on, so a later hit in the same call still asks. Every other rule asks in every mode: force push,
+and the checks go on, so a later hit in the same call still asks. Every other rule asks in every mode: a skipped,
+focused or removed test (<code>tests</code>; only a test-runner config exclusion, <code>tests-config</code>, stays context), force push,
 a push to a default branch, publish and remote delete, infrastructure and data, deleting outside a temp root, a
 protected file such as <code>.env</code>, a new dependency, a downloaded script, the worktree, stash, delegate and agent-role
 asks. Another mode, or none, asks as before.</p>

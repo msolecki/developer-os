@@ -2602,9 +2602,10 @@ def quiet():
 # The asks that guard config files and the scan bound: they never call loud(), so no quiet entry silences them.
 UNQUIET = {"protected", "rules", "hooks", "slow"}
 # Permission modes in which Claude Code does not prompt by default, and the rules for a local, reversible action
-# that in those modes add context instead of asking; every other rule asks in every mode.
+# that in those modes add context instead of asking; every other rule asks in every mode. `tests` (a skipped,
+# focused or removed test) asks in every mode by the user's decision of 2026-12-09 (D6); `tests-config` stays soft.
 AUTO_MODES = {"auto", "bypassPermissions"}
-SOFT = {"noverify", "tests", "tests-config", "install-update"}
+SOFT = {"noverify", "tests-config", "install-update"}
 SOFT_HITS = []  # (reason, rule) of the soft hits loud() let through as context
 
 
