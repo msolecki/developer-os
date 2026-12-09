@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@5ce537a4ccdb">
+<meta name="dos-source" content="CHANGELOG.md@c30ba8be355a">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -134,6 +134,10 @@ hint when the quiet file would be ignored.</li>
 <li>audit-to-backlog's Workflow variant screens each Check in the script before an agent runs it (a pipe into a shell,
 a command substitution, a network, install, git-write or file-writing command is never run), and marks a Check that
 timed out or reported no exit code unverified.</li>
+<li>parallel-lanes: inside a sandbox that denies the exec of <code>ps</code> (srt), <code>lanes.py</code> read every lane as not running, so
+<code>resume</code> could start a second <code>claude</code> on a running session. It now reads the kernel's process table there (D41),
+and <code>tests/lanes.test.sh</code> finds its stub's processes without <code>ps</code> and covers a <code>PATH</code> whose <code>ps</code> and <code>lsof</code> answer
+nothing.</li>
 </ul>
     <h2 id="040---2026-12-08">[0.4.0] - 2026-12-08</h2>
     <h3 id="040-added">Added</h3>

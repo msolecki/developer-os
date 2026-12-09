@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-07
+last-verified: 2026-12-09
 ---
 
 # Skills reference
@@ -467,7 +467,8 @@ can be resumed: `lanes.py resume` continues its session with `claude -p --resume
 `--max-budget-usd` after the user's yes, and refuses a lane with a changed `LANES.md`, `lanes.json`,
 prompt or worktree `.git` file. A lane counts as running while its wrapper PID, or a process in the group that PID
 leads, holds `claude -p` and the session id, or failing that, while a process of that group works in the lane's
-worktree. `lanes.py stop` ends the whole group (SIGTERM, SIGKILL after 10 s) and logs `--- stopped`; killing the
+worktree. Where `ps` cannot run (a sandbox such as srt denies it), `lanes.py` reads the same facts from the kernel's
+process table (D41). `lanes.py stop` ends the whole group (SIGTERM, SIGKILL after 10 s) and logs `--- stopped`; killing the
 recorded PID alone would leave `claude` running. `launch --missing` starts the lanes a launch that stopped part-way
 did not start, and refuses after a changed hashed file. `clean` prints which lane worktrees go and which stay;
 `clean --apply` removes them without `--force`, keeps any branch with commits past the base, copies each report into

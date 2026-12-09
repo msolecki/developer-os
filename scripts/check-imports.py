@@ -3,7 +3,8 @@
 
 Fails, with file:line, on
 - an import (every name of every import statement) whose top-level module is outside ALLOWED, is not exactly a
-  module in ALLOWED_SUBMODULES and is not a .py file next to the importing one;
+  module in ALLOWED_SUBMODULES or in the importing file's ALLOWED_IN entry, and is not a .py file next to the
+  importing one;
 - a dynamic import: __import__ or importlib, however it is reached;
 - a direct subprocess or os call whose literal command (positional or args=) is a network tool, or git with a network
   verb, in any segment of a command string (`;`, `&&`, `||`, `|`, a newline, a backtick), behind env, sudo, nohup,
@@ -26,11 +27,16 @@ ALLOWED = {"__future__", "calendar", "datetime", "glob", "hashlib", "itertools",
 # Allowed dotted modules whose package is not in ALLOWED: urllib.parse holds pure string functions, while urllib and
 # its other submodules (urllib.request) reach the network.
 ALLOWED_SUBMODULES = {"urllib.parse"}
+# Modules allowed in one file only, named by its path from the repository root. lanes.py reads the kernel's process
+# table through ctypes where a sandbox denies the exec of `ps` (D41); no hook may load ctypes.
+ALLOWED_IN = {"plugin/skills/parallel-lanes/lanes.py": {"ctypes"}}
 
 
-def allowed(name):
-    """Whether importing the module named name is allowed: its top-level package, or the exact allowed submodule."""
-    return name.split(".")[0] in ALLOWED or name in ALLOWED_SUBMODULES
+def allowed(name, path=""):
+    """Whether importing the module named name is allowed: its top-level package, the exact allowed submodule, or a
+    module allowed in the file at path."""
+    return (name.split(".")[0] in ALLOWED or name in ALLOWED_SUBMODULES
+            or name in ALLOWED_IN.get(os.path.normpath(path).replace(os.sep, "/"), ()))
 NETWORK_TOOLS = {"curl", "wget", "ssh", "scp", "sftp", "rsync", "nc", "ncat", "telnet", "ftp", "gh", "http", "https",
                  "pip", "pip3", "npm", "npx", "pnpm", "yarn", "brew", "apt", "apt-get", "claude"}
 GIT_NETWORK = {"fetch", "pull", "push", "clone", "ls-remote"}
@@ -172,7 +178,7 @@ def check(path, source):
         if isinstance(node, ast.Import):
             for a in node.names:
                 top = a.name.split(".")[0]
-                if not allowed(a.name) and top not in siblings:
+                if not allowed(a.name, path) and top not in siblings:
                     bad(node, "import %s is outside the standard-library allowlist in scripts/check-imports.py" % a.name)
                 if top == "importlib":
                     bad(node, "network module or dynamic import: %s" % a.name)
@@ -180,7 +186,7 @@ def check(path, source):
                     modules[a.asname or a.name] = a.name
         elif isinstance(node, ast.ImportFrom):
             top = (node.module or "").split(".")[0]
-            if node.level == 0 and not allowed(node.module or "") and top not in siblings:
+            if node.level == 0 and not allowed(node.module or "", path) and top not in siblings:
                 bad(node, "import from %s is outside the standard-library allowlist in scripts/check-imports.py"
                     % node.module)
             for a in node.names:

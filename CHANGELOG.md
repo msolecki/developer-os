@@ -91,6 +91,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - audit-to-backlog's Workflow variant screens each Check in the script before an agent runs it (a pipe into a shell,
   a command substitution, a network, install, git-write or file-writing command is never run), and marks a Check that
   timed out or reported no exit code unverified.
+- parallel-lanes: inside a sandbox that denies the exec of `ps` (srt), `lanes.py` read every lane as not running, so
+  `resume` could start a second `claude` on a running session. It now reads the kernel's process table there (D41),
+  and `tests/lanes.test.sh` finds its stub's processes without `ps` and covers a `PATH` whose `ps` and `lsof` answer
+  nothing.
 
 ## [0.4.0] - 2026-12-08
 

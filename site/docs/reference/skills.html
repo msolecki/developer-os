@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@9defb423d602">
+<meta name="dos-source" content="docs/reference/skills.md@74b22bcf8d7f">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -484,7 +484,8 @@ can be resumed: <code>lanes.py resume</code> continues its session with <code>cl
 <code>--max-budget-usd</code> after the user's yes, and refuses a lane with a changed <code>LANES.md</code>, <code>lanes.json</code>,
 prompt or worktree <code>.git</code> file. A lane counts as running while its wrapper PID, or a process in the group that PID
 leads, holds <code>claude -p</code> and the session id, or failing that, while a process of that group works in the lane's
-worktree. <code>lanes.py stop</code> ends the whole group (SIGTERM, SIGKILL after 10 s) and logs <code>--- stopped</code>; killing the
+worktree. Where <code>ps</code> cannot run (a sandbox such as srt denies it), <code>lanes.py</code> reads the same facts from the kernel's
+process table (D41). <code>lanes.py stop</code> ends the whole group (SIGTERM, SIGKILL after 10 s) and logs <code>--- stopped</code>; killing the
 recorded PID alone would leave <code>claude</code> running. <code>launch --missing</code> starts the lanes a launch that stopped part-way
 did not start, and refuses after a changed hashed file. <code>clean</code> prints which lane worktrees go and which stay;
 <code>clean --apply</code> removes them without <code>--force</code>, keeps any branch with commits past the base, copies each report into
