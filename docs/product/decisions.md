@@ -314,6 +314,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   also asks for a `*` refspec, a bare `:`, `heads/main`, `main^{}`, a `$` or backquote in the push, and `-o -n`;
   quieting `push` no longer silences `push-default`; `git config core.hooksPath <dir>` asks in every mode (rule
   `hookspath`).
+- **Amended 2026-12-09:** `rm -rf` of a regenerable directory (`node_modules`, `dist`, `build`, `target`, …)
+  passes only when git ignores it and it holds no tracked file; a tracked `build/` is source, and outside a repository or
+  when git fails the pass exception does not apply, so it asks (GUARD-REGEN-01).
 
 ## D7. One wrap-up nudge per long session
 

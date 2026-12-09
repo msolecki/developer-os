@@ -790,7 +790,8 @@ FD_DUP = re.compile(r"(\d*[<>])&(\d+-?|-)(?=[\s;&|()`]|$)")
 AMP_REDIRECT = re.compile(r"[<>]&|&>|\|&")
 # Commands that hand an `rm` after them operands the line does not show (stdin, `:::` lists, find's matches).
 FEEDERS = {"xargs", "parallel", "-exec", "-execdir"}
-# Dependency and build directories a tool regenerates: `rm -rf` of one inside the working directory passes.
+# Dependency and build directories a tool regenerates: `rm -rf` of one inside the working directory passes when git
+# ignores it (regen_ignored()).
 REGEN = {"node_modules", ".venv", "dist", "build", ".next", "target", "__pycache__"}
 REDIRECT_WORD = re.compile(r"\d*(?:>>?|<<?|>\||<>)&?|&>>?")
 
@@ -811,7 +812,7 @@ def temp_roots():
 
 def disposable(op):
     """An `rm -rf` operand that may go without a question: strictly inside a temp root (temp_roots()), or a REGEN
-    directory inside the working directory. Never with a glob, `..` or `~`, never the working directory or one that
+    directory inside the working directory that git ignores (regen_ignored()). Never with a glob, `..` or `~`, never the working directory or one that
     holds it; symlinks are resolved, so a link that leads out of a temp root or the project asks. A relative operand
     needs the hook's cwd and a line without `cd`. A line with any other expansion (`$X`, `${X}`, `$(…)`, a backquote)
     passes nothing: the views drop `$`, so `/tmp/$X` would read `/tmp/X` while X may be empty or `../..`."""
@@ -836,7 +837,26 @@ def disposable(op):
     inside = bool(here) and real.startswith(here + "/")
     if not inside and any(real.startswith(r + "/") for r in roots):
         return True
-    return inside and os.path.basename(os.path.normpath(p)) in REGEN
+    return inside and os.path.basename(os.path.normpath(p)) in REGEN and regen_ignored(real)
+
+
+def regen_ignored(real):
+    """A REGEN directory (real: its resolved path) that the repository holding it ignores and that holds no tracked
+    file, so a tracked `build/` or `dist/` is source and asks. The repository is the one at or above the nearest
+    existing ancestor, so a nested checkout that the outer one ignores answers for its own files. Outside a
+    repository, or when git fails or runs out of time (git_timeout(), IGNORE_MAX), the answer is False: this is a
+    pass exception, so doubt asks."""
+    d = os.path.dirname(real)
+    while d != os.path.dirname(d) and not os.path.isdir(d):
+        d = os.path.dirname(d)
+    root = toplevel(d)
+    if not root or not real.startswith(root + "/"):
+        return False
+    rel = real[len(root) + 1:]
+    if not git_ignored(root, rel):
+        return False
+    code, out = devos().run_git("-C", root, "ls-files", "--cached", "-z", "--", rel, timeout=git_timeout())
+    return code == 0 and not out
 
 
 def removes_line(line, fed):

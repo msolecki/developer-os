@@ -1655,13 +1655,30 @@ export TMPDIR=/var/folders/ab/cd/T
 check pass "$(fx 'rm -rf /var/folders/ab/cd/T/x')"
 rm -rf "$tr"
 if [ -n "$otmp" ]; then export TMPDIR="$otmp"; else unset TMPDIR; fi
-# Regenerable dependency and build directories inside the working directory pass; one that resolves outside it, any
-# other operand, a glob, `..`, a line with `cd` and a call without cwd ask.
-rg=$(mktemp -d) && mkdir -p "$rg/app/node_modules" && ln -s "$HOME" "$rg/app/dist"
+# Regenerable dependency and build directories inside the working directory pass when git ignores them; one that
+# resolves outside it, any other operand, a glob, `..`, a line with `cd` and a call without cwd ask.
+rg=$(mktemp -d) && mkdir -p "$rg/app/node_modules" "$rg/app/build" "$rg/app/target" "$rg/app/packages/web/node_modules" &&
+  ln -s "$HOME" "$rg/app/dist" && git init -q "$rg/app" &&
+  printf 'node_modules\n.next\nbuild\ntarget/\n__pycache__\n.venv\ndist\n' > "$rg/app/.gitignore"
 for c in 'rm -rf node_modules' 'rm -rf ./node_modules/' 'rm -rf packages/web/node_modules .next build target __pycache__ .venv' \
   "rm -rf $rg/app/node_modules"; do
   check pass "$(fcx "$rg/app" "$c")"
 done
+# GUARD-REGEN-01: a REGEN name that git does not ignore is source (a tracked `build/`), so it asks; so does one
+# outside a repository, one in a nested checkout the outer one ignores, one with tracked files under an ignore
+# pattern, and any name when git cannot answer (a broken `.git`).
+rt=$(mktemp -d) && mkdir -p "$rt/r/build" "$rt/r/target" "$rt/r/vendor/inner/dist" "$rt/n/node_modules" "$rt/b/node_modules" &&
+  git init -q "$rt/r" && git -C "$rt/r" config core.excludesFile /dev/null && printf 'x\n' > "$rt/r/build/a.c" && printf 'target\nvendor\n' > "$rt/r/.gitignore" &&
+  printf 'x\n' > "$rt/r/target/k.c" && git -C "$rt/r" add build/a.c .gitignore && git -C "$rt/r" add -f target/k.c &&
+  git -C "$rt/r" commit -q -m i && git init -q "$rt/r/vendor/inner" &&
+  git -C "$rt/r/vendor/inner" config core.excludesFile /dev/null && printf 'x\n' > "$rt/r/vendor/inner/dist/a.js" &&
+  git -C "$rt/r/vendor/inner" add dist/a.js && git -C "$rt/r/vendor/inner" commit -q -m i && : > "$rt/b/.git"
+for c in 'rm -rf build' 'rm -rf ./build/' 'rm -rf target' 'rm -rf vendor/inner/dist'; do
+  check ask "$(fcx "$rt/r" "$c")" "guard:destroy"
+done
+check ask "$(fcx "$rt/n" 'rm -rf node_modules')" "guard:destroy"
+check ask "$(fcx "$rt/b" 'rm -rf node_modules')" "guard:destroy"
+rm -rf "$rt"
 for c in 'rm -rf dist' 'rm -rf src' 'rm -rf node_modules src' 'rm -rf ../node_modules' 'rm -rf node_modules/*' \
   'cd .. && rm -rf node_modules' 'rm -rf .' "rm -rf $rg/app" "rm -rf $rg" 'rm -rf /x/node_modules' 'rm -rf node_modules/x' \
   'ls\ncd /x\nrm -rf build' 'sh -c \"cd /x; rm -rf build\"' 'rm -rf $D/node_modules' 'rm -rf $TMPDIR:h/node_modules' \

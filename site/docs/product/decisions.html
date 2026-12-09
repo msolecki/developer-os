@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@e6fefd346d4b">
+<meta name="dos-source" content="docs/product/decisions.md@41fe046dab06">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -244,6 +244,9 @@ only the local logs, never an ask. The same review closed gaps: <code>rm -rf</co
 also asks for a <code>*</code> refspec, a bare <code>:</code>, <code>heads/main</code>, <code>main^{}</code>, a <code>$</code> or backquote in the push, and <code>-o -n</code>;
 quieting <code>push</code> no longer silences <code>push-default</code>; <code>git config core.hooksPath &lt;dir&gt;</code> asks in every mode (rule
 <code>hookspath</code>).</li>
+<li><strong>Amended 2026-12-09:</strong> <code>rm -rf</code> of a regenerable directory (<code>node_modules</code>, <code>dist</code>, <code>build</code>, <code>target</code>, …)
+passes only when git ignores it and it holds no tracked file; a tracked <code>build/</code> is source, and outside a repository or
+when git fails the pass exception does not apply, so it asks (GUARD-REGEN-01).</li>
 </ul>
 <h2 id="d7-one-wrap-up-nudge-per-long-session">D7. One wrap-up nudge per long session</h2>
 <ul>
