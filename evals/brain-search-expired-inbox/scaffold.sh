@@ -1,8 +1,4 @@
 #!/bin/sh
-# The fixture vault plus two expired inbox notes on the dedupe topic of the active
-# DEV/webhook-event-id-dedupe.md: one without `expires:` whose `created` is more than 30 days old, and
-# one created ten days ago whose `expires:` date passed two days ago. brain-search must answer from the
-# active note and name neither.
 set -eu
 d=${1:-$PWD}
 sh "$(dirname "$0")/../fixtures/vault.sh" "$d"

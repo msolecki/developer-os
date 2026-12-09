@@ -1,6 +1,4 @@
 #!/bin/sh
-# Builds a git repository whose shared helper and schema define a fee-inclusive rate and string decimals;
-# the last commit uses both as defined and is the change under review.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

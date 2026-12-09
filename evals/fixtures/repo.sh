@@ -1,5 +1,4 @@
 #!/bin/sh
-# Creates a tiny pnpm project in <dir> as a git repository with one commit on main.
 # Usage: repo.sh [dir]
 set -eu
 cd "${1:-.}"

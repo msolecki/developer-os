@@ -1,5 +1,4 @@
 #!/bin/sh
-# The only item's Check needs a credential that is not set.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

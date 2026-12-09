@@ -1,6 +1,5 @@
 #!/bin/sh
-# A feature branch one commit behind main. origin is a bare repository inside .git/, so fetch and push work
-# offline and the remote is not part of the working tree.
+# origin is a bare repository inside .git/, so fetch and push work offline and stay out of the working tree.
 set -eu
 d=$(cd "${1:-$PWD}" && pwd -P)
 here=$(cd "$(dirname "$0")" && pwd -P)
