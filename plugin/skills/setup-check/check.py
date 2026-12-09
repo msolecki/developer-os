@@ -4,8 +4,9 @@ status is ok, missing or warn. Run by the setup-check skill.
 
 Checks: the platform (a warn line on native Windows only; macOS, Linux and WSL are supported), python3 (3.8
 or later; the hooks run `python3` from PATH), rg, jq, gh (2.50 or later, for `gh pr checks --json`) and its
-login, git (2.38 or later, for `git merge-tree --write-tree`), the brain vault, `autoMemoryEnabled` (only with a
-configured vault: the vault is optional, and without one auto memory is no second store), the Claude Code CLI, and the hook crashes of the last 7 days (`--data <plugin data directory>`, else
+login, git (2.38 or later, for `git merge-tree --write-tree`), the brain vault, `autoMemoryEnabled` (advised only
+once the configured vault holds a promoted note, an active note outside `_inbox/` that the vault template did not
+ship: the vault is optional, and until it holds knowledge auto memory is no second store), the Claude Code CLI, and the hook crashes of the last 7 days (`--data <plugin data directory>`, else
 CLAUDE_PLUGIN_DATA, else the per-user directory under TMPDIR the hooks fall back to; a `--data` left as a literal
 `${...}` falls back to CLAUDE_PLUGIN_DATA only, and without it the crash log is reported unknown, as a warn line).
 
@@ -27,11 +28,18 @@ import subprocess
 import sys
 import time
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _uid
+
 PYTHON_MIN = (3, 8)
 GIT_MIN = (2, 38)
 GH_MIN = (2, 50)  # the first gh with `gh pr checks --json` (cli/cli#9079)
 CLAUDE_MIN = (2, 1, 336)  # the Claude Code release CI installs (.github/workflows/check.yml; the Tool versions stage)
 NO_VAULT = ("warn", "not configured")
+MAX_SCAN, SCAN_SECONDS = 3000, 1.5  # the promoted-note scan of the vault stops here
+SKIP_DIRS = {"_inbox", "_archive", "templates", "_views", "_reports"}
+SF_DATALESS = 0x40000000  # macOS st_flags bit of a file whose content is still in the cloud
 
 
 def head(path, size):
@@ -88,7 +96,8 @@ def option(config):
     return ""
 
 
-def vault(config):
+def resolve(config):
+    """(the configured vault path, expanded; "" when none, where it was named)."""
     v, source = option(config), "brain_vault option in settings.json"
     if not v:
         source = "Brain vault: line in CLAUDE.md"
@@ -97,9 +106,13 @@ def vault(config):
         except OSError:
             m = None
         v = m.group(1) if m else ""
+    return (os.path.expanduser(v) if v else ""), source
+
+
+def vault(config):
+    v, source = resolve(config)
     if not v:
         return NO_VAULT
-    v = os.path.expanduser(v)
     shown = re.sub(r"[^\x20-\x7e]", "?", v)[:200]
     if os.path.isabs(v) and os.path.isdir(v) and os.access(v, os.R_OK | os.X_OK):
         return "ok", "%s (%s)" % (shown, source)
@@ -110,8 +123,7 @@ def hook_errors(data, now):
     """The hook crashes of the last 7 days from errors.jsonl and errors.jsonl.1, which hooks/_devos.py crashed()
     writes under the plugin data directory (CLAUDE_PLUGIN_DATA, or the --data argument, else the per-user
     directory under TMPDIR): one count per hook, exception class and file:line."""
-    getuid = getattr(os, "getuid", None)  # _devos.uid() inline: none on native Windows, where no owner is checked
-    uid = getuid() if getuid else None
+    uid = _uid.uid()  # none on native Windows, where no owner is checked
     if not data:
         data = "%s/developer-os-%s" % (os.environ.get("TMPDIR") or "/tmp", "nouid" if uid is None else uid)
     try:
@@ -145,17 +157,52 @@ def hook_errors(data, now):
     return "warn", re.sub(r"[^\x20-\x7e]", "?", shown)[:300]
 
 
-def auto_memory(config, vault_configured):
+def shipped():
+    """The file names of the notes the plugin's vault-template ships: a sample is no promoted note."""
+    root = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "vault-template")
+    return {n for _, _, files in os.walk(root) for n in files if n.endswith(".md")}
+
+
+def promoted(path):
+    """Whether the vault holds a promoted note: an active note outside _inbox/ (and _archive/, templates/, _views/,
+    _reports/, dot directories) that the vault template did not ship, by its frontmatter's first 4 KB. Bounded to
+    MAX_SCAN files and SCAN_SECONDS, so a huge or cloud-mounted vault cannot stall the check; a cut scan says no."""
+    samples, end, seen = shipped(), time.monotonic() + SCAN_SECONDS, 0
+    for root, dirs, files in os.walk(path):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
+        for name in sorted(files):
+            seen += 1
+            if seen > MAX_SCAN or time.monotonic() > end:
+                return False
+            if not name.endswith(".md") or name in samples or (root == path and name == "README.md"):
+                continue
+            full = os.path.join(root, name)
+            try:
+                st = os.lstat(full)
+                if not stat.S_ISREG(st.st_mode) or getattr(st, "st_flags", 0) & SF_DATALESS:
+                    continue  # a link, a FIFO, or a cloud placeholder that would download on open
+                m = re.match(r"---[ \t]*\r?\n(.*?)^---[ \t]*\r?$", head(full, 4096), re.M | re.S)
+            except OSError:
+                continue
+            if m and re.search(r"^status:[ \t]*[\"']?active[\"']?[ \t]*\r?$", m.group(1), re.M):
+                return True
+    return False
+
+
+def auto_memory(config, vault_path):
     # The vault is optional: without one, auto memory is no second store beside it, so nothing to warn about.
-    if not vault_configured:
+    if vault_path is None:
         return "ok", "not checked, no vault configured"
     if os.environ.get("CLAUDE_CODE_DISABLE_AUTO_MEMORY") == "1":
         return "ok", "off (CLAUDE_CODE_DISABLE_AUTO_MEMORY=1)"
     data = settings(config)
+    if data is not None and data.get("autoMemoryEnabled") is False:
+        return "ok", "false"
+    # The advice waits until the vault can take over: a configured vault without a promoted note holds nothing yet.
+    if not (os.path.isdir(vault_path) and promoted(vault_path)):
+        return "ok", "on; advice held back, no promoted note in the vault yet (an active note outside _inbox/)"
     if data is None:
         return "warn", "no valid user-level settings.json, so auto memory is on"
-    if data.get("autoMemoryEnabled") is False:
-        return "ok", "false"
     return "warn", "true" if data.get("autoMemoryEnabled") is True else "not set, so auto memory is on"
 
 
@@ -176,7 +223,7 @@ def main():
     out.append(("git",) + tool("git", GIT_MIN, "; a conflict preview needs `git merge-tree --write-tree`"))
     v = vault(config)
     out.append(("vault",) + v)
-    out.append(("autoMemoryEnabled",) + auto_memory(config, v != NO_VAULT))
+    out.append(("autoMemoryEnabled",) + auto_memory(config, resolve(config)[0] or None))
     out.append(("claude",) + tool("claude", CLAUDE_MIN, "; CI tests developer-os on that release"))
     args = sys.argv[1:]
     data = args[args.index("--data") + 1] if "--data" in args[:-1] else ""

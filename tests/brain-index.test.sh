@@ -14,9 +14,9 @@ ahead() { date -v+"$1"d +%F 2>/dev/null || date -d "$1 days" +%F; }
 
 # note PATH PROJECT STATUS UPDATED SUMMARY [EXTRA]: writes a vault note with frontmatter.
 note() {
-  mkdir -p "$(dirname "$tmp/vault/$1")"
+  mkdir -p "$(dirname "${vault:-$tmp/vault}/$1")"
   printf -- '---\ntitle: "%s"\ntype: knowledge\nstatus: %s\ncreated: %s\nupdated: %s\nsummary: "%s"\nproject: %s\n%b---\n\n# Body\n' \
-    "$1" "$3" "$4" "$4" "$5" "$2" "${6:-}" > "$tmp/vault/$1"
+    "$1" "$3" "$4" "$4" "$5" "$2" "${6:-}" > "${vault:-$tmp/vault}/$1"
 }
 
 # run [SOURCE] [CWD] [ENV=VALUE...]: runs the hook with a fresh environment, sets $code and $out. stderr goes into $out,
@@ -264,6 +264,75 @@ out=$(printf 'not json' | env -i PATH="$PATH" HOME="$tmp/home" CLAUDE_CONFIG_DIR
   DEVELOPER_OS_HOOK_TRACE=1 python3 "$hook" 2>&1)
 check "malformed input exits 0" "$?" 0
 check "malformed input: silent, no crash" "$out" ""
+
+# An approved capture is active (D4 amended 2026-12-09): brain-capture writes it into _inbox/ with status: active, so
+# the index shows its summary instead of "unreviewed". Its verified date is flagged once the note changed after it.
+vault=$tmp/vault3
+mkdir -p "$tmp/cfg3" "$vault"
+printf '{"pluginConfigs":{"developer-os@developer-os":{"options":{"brain_vault":"%s"}}}}\n' "$vault" > "$tmp/cfg3/settings.json"
+cfg3() { run "${1:-startup}" "${2:-$tmp/repo}" CLAUDE_CONFIG_DIR="$tmp/cfg3"; }
+note _inbox/approved.md demo-app active "$(ago 2)" "Approved capture, now active." "verified: $(ago 2)\n"
+note _inbox/waiting.md demo-app inbox "$(ago 2)" "Still waiting."
+note DEV/fresh-claim.md demo-app active "$(ago 3)" "Verified the day it was written." "verified: $(ago 3)\n"
+note DEV/stale-claim.md demo-app active "$(ago 1)" "Appended to after its check." "verified: $(ago 9)\n"
+note DEV/quoted-verified.md demo-app active "$(ago 1)" "Quoted verified date." "verified: \"$(ago 9)\"\n"
+note DEV/no-verified.md demo-app active "$(ago 1)" "Never had a verified date."
+cfg3
+check "approved capture: summary shown, not unreviewed" "$(printf '%s\n' "$out" | grep -c '^_inbox/approved.md — Approved capture, now active.')" 1
+check "inbox note still unreviewed" "$(has '_inbox/waiting.md (inbox) — unreviewed, summary not shown')" yes
+check "verified on the update day: no flag" "$(printf '%s\n' "$out" | grep 'fresh-claim' | grep -c 'changed since verified')" 0
+check "updated after verified: flagged with the date" "$(printf '%s\n' "$out" | grep -c "^DEV/stale-claim.md — Appended to after its check. \[changed since verified $(ago 9)\]$")" 1
+check "a quoted verified date counts" "$(printf '%s\n' "$out" | grep -c "^DEV/quoted-verified.md .*\[changed since verified $(ago 9)\]$")" 1
+check "no verified date: no flag" "$(printf '%s\n' "$out" | grep 'no-verified' | grep -c 'changed since verified')" 0
+check "no stack marker: no cross-project section" "$(has 'Same stack')" no
+
+# Stack-matched notes of other projects: a small bounded set, found from the marker files at the git root.
+mkdir -p "$tmp/repo2"
+git -C "$tmp/repo2" init -q
+printf '# Demo\n\nVault project slug: demo-app\n' > "$tmp/repo2/_Context.md"
+printf '{}\n' > "$tmp/repo2/package.json"
+printf '{}\n' > "$tmp/repo2/tsconfig.json"
+mkdir -p "$tmp/repo2/web"
+note DEV/ts-strict.md other-app active "$(ago 4)" "Strict null checks in other-app." "tags: [typescript, lint]\n"
+note DEV/node-cache.md '' active "$(ago 3)" "Cross-project note, no project." "tags: [Node]\n"
+note DEV/py-venv.md other-app active "$(ago 1)" "Python only." "tags: [python]\n"
+note DEV/ts-block.md other-app active "$(ago 5)" "Block list tags." "tags:\n  - typescript\n"
+note DEV/ts-superseded.md other-app superseded "$(ago 1)" "Replaced." "tags: [typescript]\n"
+note DEV/ts-external.md other-app active "$(ago 1)" "Imported." "tags: [typescript]\norigin: external\n"
+note _inbox/ts-draft.md other-app active "$(ago 1)" "Draft in the inbox folder." "tags: [typescript]\n"
+note DEV/ts-waiting.md other-app inbox "$(ago 1)" "Inbox status." "tags: [typescript]\n"
+note DEV/ts-own.md demo-app active "$(ago 6)" "Own note, tagged." "tags: [typescript]\n"
+cfg3 startup "$tmp/repo2/web"
+check "cross-project: header line" "$(has 'Same stack, other projects (node, typescript):')" yes
+check "cross-project: tag match listed with its summary" "$(printf '%s\n' "$out" | grep -c '^DEV/ts-strict.md — Strict null checks in other-app.$')" 1
+check "cross-project: a note with no project listed" "$(has 'DEV/node-cache.md — Cross-project note, no project.')" yes
+check "cross-project: block-list tags match" "$(has 'DEV/ts-block.md')" yes
+check "cross-project: another stack skipped" "$(has 'py-venv')" no
+check "cross-project: superseded, external, inbox folder and inbox status skipped" "$(has 'ts-superseded')$(has 'ts-external')$(has 'ts-draft')$(has 'ts-waiting')" nononono
+check "cross-project: own note listed once, in the project block" "$(lines 'DEV/ts-own.md')" 1
+check "cross-project: own notes come before the section" "$([ "$(printf '%s\n' "$out" | grep -n 'ts-own.md' | cut -d: -f1)" -lt "$(printf '%s\n' "$out" | grep -n 'Same stack' | cut -d: -f1)" ] && echo yes || echo no)" yes
+check "cross-project: newest first" "$(printf '%s\n' "$out" | grep -A1 'Same stack' | tail -n 1 | cut -c1-17)" "DEV/node-cache.md"
+note DEV/ts-a.md other-app active "$(ago 1)" "Extra a." "tags: [typescript]\n"
+note DEV/ts-b.md other-app active "$(ago 1)" "Extra b." "tags: [typescript]\n"
+note DEV/ts-c.md other-app active "$(ago 1)" "Extra c." "tags: [typescript]\n"
+cfg3 startup "$tmp/repo2"
+check "cross-project: at most 3 notes" "$(printf '%s\n' "$out" | sed -n '/^Same stack/,$p' | grep -c ' — ')" 3
+check "cross-project: within the byte cap" "$([ "$(printf '%s\n' "$out" | wc -c | tr -d ' ')" -le 3000 ] && echo yes || echo no)" yes
+cfg3 compact "$tmp/repo2"
+check "cross-project: none after a compaction" "$(has 'Same stack')" no
+rm -f "$tmp/repo2/tsconfig.json"
+printf '[package]\n' > "$tmp/repo2/Cargo.toml"
+note DEV/rust-tip.md other-app active "$(ago 1)" "Rust tip." "tags: [rust]\n"
+cfg3 startup "$tmp/repo2"
+check "stack follows the markers: Cargo.toml names rust, package.json node" "$(has 'Same stack, other projects (node, rust):')$(has 'rust-tip')$(has 'node-cache')$(has 'ts-strict')" yesyesyesno
+# No own note at all: the section still prints under the project header; with neither, nothing prints.
+rm -f "$vault"/DEV/ts-own.md "$vault"/_inbox/*.md "$vault"/DEV/fresh-claim.md "$vault"/DEV/stale-claim.md "$vault"/DEV/quoted-verified.md "$vault"/DEV/no-verified.md
+cfg3 startup "$tmp/repo2"
+check "cross-project only: header and section" "$(has '## Project knowledge in the vault (demo-app)')$(has 'Same stack')" yesyes
+rm -f "$vault"/DEV/*.md
+cfg3 startup "$tmp/repo2"
+check "nothing for the project and the stack: silent" "$out" ""
+unset vault
 
 # A CRLF user-level CLAUDE.md still names the vault (T14).
 rm -f "$tmp/vault/DEV/fifo.md"

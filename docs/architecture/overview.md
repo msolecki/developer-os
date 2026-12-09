@@ -121,8 +121,9 @@ sequenceDiagram
 - `brain-index.py`, for `source` `startup`, `clear` or `compact` (short form: the hub and the 5 newest), reads the `Vault project slug:` line of `_Context.md`
   at the git root of `cwd` (or the main checkout's, in a linked worktree without one) and the vault path the way `notices.py` does, reads the frontmatter of every vault
   note outside `_archive/`, `templates/`, `_views/` and `_reports/` (the first 4 KB of each regular file), and
-  prints the notes of that project, the hub first, then newest `updated` first, within 25 lines and 3000 bytes.
-  It writes nothing.
+  prints the notes of that project, the hub first, then newest `updated` first, within 25 lines and 3000 bytes,
+  a note changed after its `verified:` date flagged, then up to 3 active notes of other projects tagged with the
+  stack the git root's marker file names show (a directory listing, no file read). It writes nothing.
 - `subagent-rules.py`, when a subagent starts, gives it `rules/delegate.md` as `additionalContext`, unless the agent is
   read-only (a built-in Explore, Plan or claude-code-guide, or a developer-os agent without Edit or Write). It writes nothing.
 - `guard_core.py` (run by `guard.py`) extracts `tool_input.command` with a regular expression, unescapes JSON, joins line continuations,
@@ -205,7 +206,7 @@ implement-backlog is the `Backlog: <todo path>, <done path>` line, defaulting to
 | Flow | Reads | Writes | Leaves the machine? |
 |---|---|---|---|
 | Session start | `rules/core.md`; `git worktree list` and, with more than one worktree, `rules/parallel.md`; after compaction, resume or fork, `git` state and `docs/plans/.devos-state.md` of the repository root | After a compaction, a per-session compaction counter in the plugin data directory | As context to the model provider |
-| Project note index (brain-index hook) | `_Context.md` at the git root, the vault path from the user-level config, the first 4 KB of each vault note | - | Paths and summaries of the project's notes, as context to the model provider |
+| Project note index (brain-index hook) | `_Context.md` at the git root, the vault path from the user-level config, the first 4 KB of each vault note | - | Paths and summaries of the project's notes, and of up to 3 stack-tagged notes of other projects, as context to the model provider |
 | Hook state | The hook input | In the plugin data directory (`${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}`): the guard's ask log (time, reason, rule, tool and a hashed session id; never the command; at most 2 MiB; skill-usage `--asks` reads it) and crash log `errors.jsonl` (time, hook, exception class, file and line), hashes of failed calls, pattern and nudge markers and compaction counters (removed after 7 or 8 days), notice markers (a version and two dates, kept); all of it goes when the plugin is uninstalled without `--keep-data` | No |
 | Task state | - | `docs/plans/.devos-state.md` (one `## <skill>` section each: implement-backlog, pr-cycle, audit-to-backlog, parallel-lanes; a skill rewrites or deletes only its section, and deletes the file only when no section is left) | No |
 | Brain search | Vault Markdown (`rg`), skipping `_archive/`, `templates/`, `_views/` | - | Notes read go to the model provider |

@@ -350,7 +350,7 @@ files 'plugin/*.py' | xargs -0 python3 scripts/check-imports.py ||
 # D6, statically for every hook: no deny or block decision, no exit status 2, and each script hooks.json runs keeps
 # its fail-open __main__ wrapper. tests/guard.test.sh checks the guard's decisions at run time. Details in
 # scripts/check-hooks.py.
-python3 scripts/check-hooks.py plugin/hooks || fail hooks plugin/hooks "a hook that can block, or without its fail-open wrapper, above"
+python3 scripts/check-hooks.py plugin/hooks plugin/skills || fail hooks plugin/hooks "a hook that can block, or without its fail-open wrapper, above"
 
 targets=$(grep -o '\${CLAUDE_PLUGIN_ROOT}/[^"\\[:space:]]*' plugin/hooks/hooks.json | sed 's|^\${CLAUDE_PLUGIN_ROOT}/||') || true
 [ -n "$targets" ] || fail hooks plugin/hooks/hooks.json "no \${CLAUDE_PLUGIN_ROOT} target"
