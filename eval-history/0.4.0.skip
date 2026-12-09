@@ -1,1 +1,1 @@
-No release eval run: the paid --tag release subset was not run for 0.4.0; the next release makes the first baseline.
+No release eval run: on 2026-12-09 `claude plugin eval` refused every Bash-granting case on the release machine (a credentials file in the environment could not be excluded from the sandbox), at $0 spent; the next release makes the first baseline.
