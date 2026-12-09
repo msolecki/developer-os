@@ -1,0 +1,5 @@
+# The coverage.py release the hooks job installs on Python 3.13 (.github/workflows/check.yml) to measure the hook
+# and skill-script tests; locked, with hashes, in coverage-requirements.txt (the tool has no required dependency). To
+# bump: change the version here, then run the command at the top of that file with --exclude-newer a week before
+# today, so the locked release is at least 7 days old.
+coverage==7.10.7

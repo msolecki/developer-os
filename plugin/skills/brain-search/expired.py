@@ -39,7 +39,7 @@ def frontmatter(path):
                 m = re.match(r"([A-Za-z_]+):[ \t]*(\S*)", line.replace('"', "").replace("'", ""))
                 if m and m.group(1) not in keys:
                     keys[m.group(1)] = m.group(2)
-    except OSError:
+    except OSError:  # unreadable note: report the keys read so far, here none, so it counts as having no frontmatter
         pass
     return keys
 

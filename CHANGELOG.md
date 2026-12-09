@@ -4,6 +4,18 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `.claude/settings.json`, the tracked project settings for agents that run in this repository: `permissions.deny`
+  for `Read(**/.env*)`, `Read(**/*.pem)` and `Read(**/*.key)`, and a sandbox (`sandbox.enabled`,
+  `allowUnsandboxedCommands: false`, `sandbox.filesystem.denyRead` for `~/.ssh`, `~/.aws`, `~/.kube`, `~/.npmrc`
+  and `~/.config/gh`).
+- CI audits the hash-pinned locks in `scripts/` with pip-audit, and the `hooks` job measures the hook and skill-script
+  tests with coverage.py (ubuntu, Python 3.13) against a `fail_under` floor in `scripts/coveragerc`. Both tools are
+  CI-only and pinned like skill-scanner (`scripts/pip-audit-requirements.in` and `scripts/coverage-requirements.in`).
+- `DESIGN.md`, the site's design tokens (colours, type, spacing, radii) taken from `site/assets/site.css`, with the
+  rules for using them.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

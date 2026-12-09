@@ -91,7 +91,7 @@ def option(config):
             if key.split("@")[0] == "developer-os":
                 v = (entry.get("options") or {}).get("brain_vault")
                 return v.strip() if isinstance(v, str) else ""
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError):  # settings.json missing, not JSON or oddly shaped: no option set
         pass
     return ""
 

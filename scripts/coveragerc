@@ -1,0 +1,17 @@
+# coverage.py settings for the hooks job (.github/workflows/check.yml): the Python hooks and skill scripts, which the
+# shell tests run as `python3 <script>` subprocesses. Each subprocess starts measuring through a .pth file the job
+# writes into the interpreter's site-packages (COVERAGE_PROCESS_START), so no file under plugin/ changes.
+# `source`, not `include`: a script no test runs then counts as 0% instead of dropping out of the total. DOS_ROOT is
+# the checkout, set by the .pth (a test may run a hook under `env -i`) and by the report step.
+[run]
+parallel = True
+branch = True
+source =
+    ${DOS_ROOT}/plugin/hooks
+    ${DOS_ROOT}/plugin/skills
+
+[report]
+# The floor only rises: the owner sets it to the total of the first CI run, and raises it with each gain.
+fail_under = 0
+show_missing = True
+skip_empty = True
