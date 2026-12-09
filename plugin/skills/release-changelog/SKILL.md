@@ -1,6 +1,7 @@
 ---
 name: release-changelog
 description: Draft a CHANGELOG section and release notes from the git history since the last tag, grouped by change type. Use when the user prepares a release, for example "release notes", "write the changelog", "what changed since the last tag".
+disable-model-invocation: true
 license: MIT
 compatibility: "Claude Code"
 ---
