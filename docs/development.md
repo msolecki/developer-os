@@ -68,7 +68,7 @@ and point a `Brain vault:` line in that directory's `CLAUDE.md` at it.
 | Site | A doc, root document, skill, agent or output style has no page under `site/` that names it in a `dos-source` meta; a page's hash differs from its source's; a relative `href` or `src` in `site/`, or a page in `NAV` in `site/assets/site.js`, does not resolve to a file inside `site/` (in exact case) or names no `id` in the target page; a page names a source that belongs to another page; a page under `site/docs/` whose words differ from its source's (D28); a page lacks its canonical URL or an `og:image` that exists under `site/`; `site/sitemap.xml` does not list exactly the canonical URLs of the pages without `noindex`; a link to this repository on GitHub names a branch other than `main` or a path that does not exist on disk; a page under `site/docs/` is missing from `NAV`. It reports every failure at once. Git-ignored docs (for example `docs/superpowers/`) need no page. Then `scripts/check-site.py` fails when a skill page's Never callout has another number of items than the skill's `## Never` rules, a skill with a `## Stop point` has no "Stops when" callout on its page, a phrase quoted in a skill's description is not a trigger chip on its page, or `site/agents.html` lacks an agent's section or states another Tools, Model or Turn cap; a skill, agent or output-style page whose diff changes only its `dos-source` hash is a warning |
 | Script tests | Any `tests/*.test.sh` exits non-zero; `tests/guard.test.sh` runs first and alone (it limits the guard's CPU time), then the others side by side, at most one per CPU, each one's output printed in order once all end; the copies `tests/check.test.sh` makes skip this stage unless a case sets `CHECK_TEST_RUN_TESTS`; `tests/check.test.sh` runs only when `CI` is set, as one shard per CPU side by side (`CHECK_TEST_SHARDS` sets the number) |
 | Plugin validation | `claude plugin validate . --strict` or `claude plugin validate plugin --strict` fails when `--strict` exits non-zero, that is on any error or warning (such as an unknown manifest key) |
-| Release | The first released section of `CHANGELOG.md` names another version than `plugin.json` or the marketplace entry, or the entry is not a `git-subdir` source of this repository with `path: plugin` and `ref: v<version>` (`scripts/check-release.py versions`, D39) |
+| Release | The first released section of `CHANGELOG.md` names another version than `plugin.json` or the marketplace entry, or the entry is not a `git-subdir` source of this repository with `path: plugin` and `ref: v<version>`, or that section is newer than the last `v*` tag, `plugin/hooks/` changed since that tag (`git diff --name-only <tag>..HEAD -- plugin/hooks/`) and the section has no "Hook changes" line; with no tag visible (a shallow clone) the second rule is skipped with a printed note (`scripts/check-release.py versions`, D39) |
 | agnix | `agnix --target claude-code --strict --config .agnix.toml .` reports an error or warning; the stage runs when `agnix` is on `PATH`, prints `SKIP agnix` otherwise, and fails when it is missing in CI; `AGNIX` overrides the command |
 | Secrets | `gitleaks` is not on `PATH` (`GITLEAKS` overrides the command), or `gitleaks dir` finds a secret in tracked or untracked-not-ignored files |
 | Skill scan | `skill-scanner scan-all` over the tracked `plugin/skills/`, static analyzers only, with `.skill-scanner.yaml`, reports a high or critical finding or cannot run; the stage runs when `skill-scanner` is on `PATH`, prints `SKIP skill-scanner` otherwise, and fails when it is missing in CI; `SKILL_SCANNER` overrides the command, and the copies `tests/check.test.sh` makes skip the stage unless a case sets it (D32) |
@@ -84,6 +84,10 @@ every pull request. A newer push to a pull request cancels its older run (a pull
 its group is its own SHA, so every SHA there keeps a verdict. The `check` job runs on `ubuntu-24.04`, pinned rather than
 `ubuntu-latest` because the skill-scanner lock is for that image's Python 3.12, and times out after 25 minutes; the
 `release-guard` job and the jobs of `pages.yml` and `release.yml` are pinned to the same image.
+A separate `hooks` job (D29) runs the hook and skill-script tests (those that need only `python3`, `git` and `sh`: the
+list is in the job) on `ubuntu-24.04` with Python 3.8 and 3.13, `macos-15-intel` with 3.8 and `macos-15` with 3.13 through
+`actions/setup-python`; 3.8 has no arm64 macOS build, hence the Intel image. It never replaces `check`, whose name the
+ruleset requires.
 Before the check it puts agnix on `PATH` for the agnix stage (`agent-sh/agnix` v0.61.0, `--strict`, target `claude-code`),
 a static lint of skills, hooks and manifests configured in `.agnix.toml`; every rule disabled there carries its reason.
 It puts gitleaks (v8.30.1), ripgrep (15.1.0; `tests/conventions-probes.test.sh` and `tests/project-baseline-probes.test.sh` run it), actionlint (1.7.12) and zizmor (1.33.1, both for the Workflow audit stage) there too. Each of the five is a release
@@ -109,8 +113,9 @@ the skill-scanner lock: bump them by hand (a tarball together with its SHA-256),
 the claude-code one together with `claude_code` in `.agnix.toml` (the Tool versions stage).
 
 `.github/workflows/release.yml` runs on a pushed `v*` tag. It checks that the tag, both manifests, the marketplace
-entry's pinned `ref` and the first released `CHANGELOG.md` section name one version, and that the tagged commit is
-on `main`. It then creates the GitHub release from that changelog section, unless the release exists, and calls
+entry's pinned `ref` and the first released `CHANGELOG.md` section name one version, that the tag is an annotated
+one (the signature is not verified there, the runner has no key: run `git tag -v v<version>` by hand) and that the
+tagged commit is on `main`. `.github/CODEOWNERS` makes the maintainer the owner of `plugin/hooks/**`. It then creates the GitHub release from that changelog section, unless the release exists, and calls
 `pages.yml` to publish `site/` from the tag (D39).
 
 ## The site
@@ -384,8 +389,10 @@ Release, by hand:
    with `plugin.json`.
 2. The pull request merges only with a green `check` (the `main` ruleset requires it), so the release commit
    passed the check. Right after the merge, before anything else lands on `main`: `git fetch origin`, then
-   `git tag -a v<version> -m v<version> origin/main && git push origin v<version>` (a fetch prunes an unpushed
-   tag; a lightweight `git tag` stops with "no tag message?" where `tag.gpgSign` is set). Until the tag is pushed,
+   `git tag -s v<version> -m v<version> origin/main && git tag -v v<version> && git push origin v<version>` (a signed
+   tag is annotated; a fetch prunes an unpushed tag; a lightweight `git tag` stops with "no tag message?" where
+   `tag.gpgSign` is set). When `plugin/hooks/` changed since the last tag, the `[<version>]` section of
+   `CHANGELOG.md` needs a "Hook changes" line naming what changed (the Release stage fails without it). Until the tag is pushed,
    the entry on `main` names a tag that does not exist and a fresh install fails, so do not leave this step for
    later. The `release-tags` ruleset forbids moving or deleting a `v*` tag.
 3. `release.yml` checks the tag against the manifests, the entry's `ref` and `CHANGELOG.md`, creates the GitHub

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@e6fefd346d4b">
+<meta name="dos-source" content="docs/product/decisions.md@bc235b2be27f">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -554,6 +554,12 @@ by name; the Chips stage fails a missing one. The seven conventions skills had n
 <li><strong>Amended 2026-12-08 (TD7, T91):</strong> every job of <code>check.yml</code>, <code>pages.yml</code> and <code>release.yml</code> runs on <code>ubuntu-24.04</code>,
 as the <code>check</code> job already did, so a new runner image reaches none of them unannounced. Every <code>tests/*.test.sh</code> is
 named in <code>docs/development.md</code>, which says what it checks; the Test docs stage fails one that is not.</li>
+<li><strong>Amended 2026-12-09:</strong> a second job, <code>hooks</code>, runs the tests that need only <code>python3</code>, <code>git</code> and <code>sh</code> (the hook and
+skill-script tests) on a matrix of <code>ubuntu-24.04</code> with Python 3.8 and 3.13, <code>macos-15-intel</code> with 3.8 and <code>macos-15</code>
+with 3.13 (D2: the hooks run on users' machines, 3.8 and up). The <code>actions/python-versions</code> manifest has no 3.8 build
+for arm64 macOS, hence the Intel image for 3.8. The <code>check</code> job keeps its name and image, so the ruleset still
+requires only it; <code>hooks</code> is the exception to the previous amendment, because the point is other images. Its
+actions are pinned by commit SHA like the others.</li>
 </ul>
 <h2 id="d30-the-projects-vault-notes-load-at-session-start">D30. The project's vault notes load at session start</h2>
 <ul>
@@ -702,6 +708,11 @@ v0.3.1 tree.</li>
 <li><strong>Alternatives:</strong> keep both branches with <code>release-guard</code> as a warning; one branch with the relative
 <code>./plugin</code> source (rejected: a fresh install would get unreleased <code>main</code> under the last release's version
 string, the 0.3.1 defect).</li>
+<li><strong>Amended 2026-12-09:</strong> hooks run on strangers' machines, so a release is reviewed where they change. A
+<code>CODEOWNERS</code> entry owns <code>plugin/hooks/**</code>; once the first released changelog section is newer than the last <code>v*</code>
+tag, the Release stage requires a "Hook changes" line in it when <code>plugin/hooks/</code> changed since that tag (skipped with
+a note when no tag is visible); the release procedure tags with <code>git tag -s</code> and verifies it with <code>git tag -v</code>, and
+<code>release.yml</code> requires an annotated tag but cannot verify the signature, since the runner holds no key.</li>
 </ul>
 <h2 id="d40-audit-to-backlog-has-an-opt-in-workflow-variant">D40. audit-to-backlog has an opt-in Workflow variant</h2>
 <ul>

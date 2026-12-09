@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@4a0f7422bbe6">
+<meta name="dos-source" content="docs/development.md@94ee1d6f1a47">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -99,7 +99,7 @@ and point a <code>Brain vault:</code> line in that directory's <code>CLAUDE.md</
 <tr><td>Site</td><td>A doc, root document, skill, agent or output style has no page under <code>site/</code> that names it in a <code>dos-source</code> meta; a page's hash differs from its source's; a relative <code>href</code> or <code>src</code> in <code>site/</code>, or a page in <code>NAV</code> in <code>site/assets/site.js</code>, does not resolve to a file inside <code>site/</code> (in exact case) or names no <code>id</code> in the target page; a page names a source that belongs to another page; a page under <code>site/docs/</code> whose words differ from its source's (D28); a page lacks its canonical URL or an <code>og:image</code> that exists under <code>site/</code>; <code>site/sitemap.xml</code> does not list exactly the canonical URLs of the pages without <code>noindex</code>; a link to this repository on GitHub names a branch other than <code>main</code> or a path that does not exist on disk; a page under <code>site/docs/</code> is missing from <code>NAV</code>. It reports every failure at once. Git-ignored docs (for example <code>docs/superpowers/</code>) need no page. Then <code>scripts/check-site.py</code> fails when a skill page's Never callout has another number of items than the skill's <code>## Never</code> rules, a skill with a <code>## Stop point</code> has no "Stops when" callout on its page, a phrase quoted in a skill's description is not a trigger chip on its page, or <code>site/agents.html</code> lacks an agent's section or states another Tools, Model or Turn cap; a skill, agent or output-style page whose diff changes only its <code>dos-source</code> hash is a warning</td></tr>
 <tr><td>Script tests</td><td>Any <code>tests/*.test.sh</code> exits non-zero; <code>tests/guard.test.sh</code> runs first and alone (it limits the guard's CPU time), then the others side by side, at most one per CPU, each one's output printed in order once all end; the copies <code>tests/check.test.sh</code> makes skip this stage unless a case sets <code>CHECK_TEST_RUN_TESTS</code>; <code>tests/check.test.sh</code> runs only when <code>CI</code> is set, as one shard per CPU side by side (<code>CHECK_TEST_SHARDS</code> sets the number)</td></tr>
 <tr><td>Plugin validation</td><td><code>claude plugin validate . --strict</code> or <code>claude plugin validate plugin --strict</code> fails when <code>--strict</code> exits non-zero, that is on any error or warning (such as an unknown manifest key)</td></tr>
-<tr><td>Release</td><td>The first released section of <code>CHANGELOG.md</code> names another version than <code>plugin.json</code> or the marketplace entry, or the entry is not a <code>git-subdir</code> source of this repository with <code>path: plugin</code> and <code>ref: v&lt;version&gt;</code> (<code>scripts/check-release.py versions</code>, D39)</td></tr>
+<tr><td>Release</td><td>The first released section of <code>CHANGELOG.md</code> names another version than <code>plugin.json</code> or the marketplace entry, or the entry is not a <code>git-subdir</code> source of this repository with <code>path: plugin</code> and <code>ref: v&lt;version&gt;</code>, or that section is newer than the last <code>v*</code> tag, <code>plugin/hooks/</code> changed since that tag (<code>git diff --name-only &lt;tag&gt;..HEAD -- plugin/hooks/</code>) and the section has no "Hook changes" line; with no tag visible (a shallow clone) the second rule is skipped with a printed note (<code>scripts/check-release.py versions</code>, D39)</td></tr>
 <tr><td>agnix</td><td><code>agnix --target claude-code --strict --config .agnix.toml .</code> reports an error or warning; the stage runs when <code>agnix</code> is on <code>PATH</code>, prints <code>SKIP agnix</code> otherwise, and fails when it is missing in CI; <code>AGNIX</code> overrides the command</td></tr>
 <tr><td>Secrets</td><td><code>gitleaks</code> is not on <code>PATH</code> (<code>GITLEAKS</code> overrides the command), or <code>gitleaks dir</code> finds a secret in tracked or untracked-not-ignored files</td></tr>
 <tr><td>Skill scan</td><td><code>skill-scanner scan-all</code> over the tracked <code>plugin/skills/</code>, static analyzers only, with <code>.skill-scanner.yaml</code>, reports a high or critical finding or cannot run; the stage runs when <code>skill-scanner</code> is on <code>PATH</code>, prints <code>SKIP skill-scanner</code> otherwise, and fails when it is missing in CI; <code>SKILL_SCANNER</code> overrides the command, and the copies <code>tests/check.test.sh</code> makes skip the stage unless a case sets it (D32)</td></tr>
@@ -115,6 +115,10 @@ every pull request. A newer push to a pull request cancels its older run (a pull
 its group is its own SHA, so every SHA there keeps a verdict. The <code>check</code> job runs on <code>ubuntu-24.04</code>, pinned rather than
 <code>ubuntu-latest</code> because the skill-scanner lock is for that image's Python 3.12, and times out after 25 minutes; the
 <code>release-guard</code> job and the jobs of <code>pages.yml</code> and <code>release.yml</code> are pinned to the same image.
+A separate <code>hooks</code> job (D29) runs the hook and skill-script tests (those that need only <code>python3</code>, <code>git</code> and <code>sh</code>: the
+list is in the job) on <code>ubuntu-24.04</code> with Python 3.8 and 3.13, <code>macos-15-intel</code> with 3.8 and <code>macos-15</code> with 3.13 through
+<code>actions/setup-python</code>; 3.8 has no arm64 macOS build, hence the Intel image. It never replaces <code>check</code>, whose name the
+ruleset requires.
 Before the check it puts agnix on <code>PATH</code> for the agnix stage (<code>agent-sh/agnix</code> v0.61.0, <code>--strict</code>, target <code>claude-code</code>),
 a static lint of skills, hooks and manifests configured in <code>.agnix.toml</code>; every rule disabled there carries its reason.
 It puts gitleaks (v8.30.1), ripgrep (15.1.0; <code>tests/conventions-probes.test.sh</code> and <code>tests/project-baseline-probes.test.sh</code> run it), actionlint (1.7.12) and zizmor (1.33.1, both for the Workflow audit stage) there too. Each of the five is a release
@@ -139,8 +143,9 @@ Dependabot does not read the agnix, gitleaks, ripgrep, actionlint, zizmor and cl
 the skill-scanner lock: bump them by hand (a tarball together with its SHA-256), and
 the claude-code one together with <code>claude_code</code> in <code>.agnix.toml</code> (the Tool versions stage).</p>
     <p><code>.github/workflows/release.yml</code> runs on a pushed <code>v*</code> tag. It checks that the tag, both manifests, the marketplace
-entry's pinned <code>ref</code> and the first released <code>CHANGELOG.md</code> section name one version, and that the tagged commit is
-on <code>main</code>. It then creates the GitHub release from that changelog section, unless the release exists, and calls
+entry's pinned <code>ref</code> and the first released <code>CHANGELOG.md</code> section name one version, that the tag is an annotated
+one (the signature is not verified there, the runner has no key: run <code>git tag -v v&lt;version&gt;</code> by hand) and that the
+tagged commit is on <code>main</code>. <code>.github/CODEOWNERS</code> makes the maintainer the owner of <code>plugin/hooks/**</code>. It then creates the GitHub release from that changelog section, unless the release exists, and calls
 <code>pages.yml</code> to publish <code>site/</code> from the tag (D39).</p>
     <h2 id="the-site">The site</h2>
     <p><code>site/</code> is the public documentation site, hand-written HTML with no build:</p>
@@ -422,8 +427,10 @@ with <code>plugin.json</code>.
 </li>
 <li>The pull request merges only with a green <code>check</code> (the <code>main</code> ruleset requires it), so the release commit
 passed the check. Right after the merge, before anything else lands on <code>main</code>: <code>git fetch origin</code>, then
-<code>git tag -a v&lt;version&gt; -m v&lt;version&gt; origin/main &amp;&amp; git push origin v&lt;version&gt;</code> (a fetch prunes an unpushed
-tag; a lightweight <code>git tag</code> stops with "no tag message?" where <code>tag.gpgSign</code> is set). Until the tag is pushed,
+<code>git tag -s v&lt;version&gt; -m v&lt;version&gt; origin/main &amp;&amp; git tag -v v&lt;version&gt; &amp;&amp; git push origin v&lt;version&gt;</code> (a signed
+tag is annotated; a fetch prunes an unpushed tag; a lightweight <code>git tag</code> stops with "no tag message?" where
+<code>tag.gpgSign</code> is set). When <code>plugin/hooks/</code> changed since the last tag, the <code>[&lt;version&gt;]</code> section of
+<code>CHANGELOG.md</code> needs a "Hook changes" line naming what changed (the Release stage fails without it). Until the tag is pushed,
 the entry on <code>main</code> names a tag that does not exist and a fresh install fails, so do not leave this step for
 later. The <code>release-tags</code> ruleset forbids moving or deleting a <code>v*</code> tag.
 </li>

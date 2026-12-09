@@ -6,7 +6,8 @@ Run from the repository root (or pass --root DIR):
   .claude-plugin/marketplace.json and the first released section of CHANGELOG.md ("## [X.Y.Z] - date", the
   first after [Unreleased]) carry the same version; each entry installs the released tag (a git-subdir source
   of this repository, path plugin, ref "v" plus that version), so main can move ahead of the release (D20);
-  with --tag, the tag is "v" plus that version.
+  with --tag, the tag is "v" plus that version; when that section is newer than the last v* tag and plugin/hooks/
+  changed since that tag, the section has a "Hook changes" line (skipped with a note when no tag is visible).
 - notes X.Y.Z: prints that CHANGELOG.md section's body, the release notes .github/workflows/release.yml publishes.
 Exit 0 when consistent, 1 with one message per problem otherwise.
 """
@@ -14,6 +15,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 
 PLUGIN = "plugin/.claude-plugin/plugin.json"
@@ -64,7 +66,37 @@ def versions(root, tag):
         errs.append("CHANGELOG.md: the first released section is [%s], %s has %s" % (top, PLUGIN, version))
     if tag is not None and tag != "v" + version:
         errs.append("tag %s: %s has %s, so the tag must be v%s" % (tag, PLUGIN, version, version))
+    errs.extend(hook_changes(root, version))
     return errs
+
+
+def git(root, *args):
+    """Stdout of a git command in root, or None when git cannot run or the command fails."""
+    try:
+        r = subprocess.run(["git", "-C", root] + list(args), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                           universal_newlines=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def hook_changes(root, version):
+    """Once the top released section is newer than the last v* tag, a change under plugin/hooks/ since that tag
+    needs a "Hook changes" line in that section (hooks reach strangers: reviewers read that line first)."""
+    last = git(root, "describe", "--tags", "--abbrev=0", "--match", "v*", "HEAD")
+    last = last.strip() if last else ""
+    if not last:
+        print("release: no v* tag visible (shallow clone?); Hook changes rule skipped", file=sys.stderr)
+        return []
+    if last == "v" + version:
+        return []
+    changed = git(root, "diff", "--name-only", last + "..HEAD", "--", "plugin/hooks/")
+    if not changed or not changed.strip():
+        return []
+    body = next((b for n, b in sections(read(root, "CHANGELOG.md")) if n == version), "")
+    if "hook changes" in body.lower():
+        return []
+    return ["CHANGELOG.md: [%s] has no \"Hook changes\" line, but plugin/hooks/ changed since %s" % (version, last)]
 
 
 def notes(root, version):
