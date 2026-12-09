@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@7dc4b2e9038a">
+<meta name="dos-source" content="docs/reference/skills.md@9defb423d602">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -90,6 +90,10 @@ more conventions skills or several packages, the probe sweeps go to parallel <co
 return <code>file:line</code> matches; the session judges and rates.</li>
 <li><strong>Backlog paths:</strong> without a <code>Backlog:</code> line and default files, the paths are a decision for
 you, and the <code>Backlog:</code> line is a numbered item like the rest.</li>
+<li><strong>Scaffold:</strong> the files of the plugin's project template (<code>plugin/project-template/</code>) that the
+repository lacks become one <code>[scaffold]</code> item naming each file. After approval it copies them one
+at a time, never overwriting a file that exists; a file another item creates is left to that item,
+and <code>TODO.md</code>, the template decision record and, without a UI, <code>DESIGN.md</code> are left out.</li>
 <li><strong>Deliberate choices:</strong> a practice the project's <code>AGENTS.md</code>, <code>docs/pitfalls.md</code> or decision
 records reject on purpose is reported as <code>deliberate</code>, never proposed; a P0 or P1 finding against
 one is asked as a conflict question instead.</li>
@@ -152,7 +156,8 @@ standard.</p>
 state file (<code>git check-ignore -q docs/plans/.devos-state.md</code>) and <code>.worktrees/</code>
 (<code>git check-ignore -q .worktrees/x</code>), frontmatter on every tracked doc (<code>git ls-files docs</code>),
 <code>docs/index.md</code>, <code>docs/CURRENT-STATE.md</code>, <code>docs/pitfalls.md</code>, decision records, runbooks. It
-proposes only pieces that would carry real content now.</li>
+proposes only pieces that would carry real content now, scaffolded from the plugin's copy in
+<code>plugin/project-template/</code>.</li>
 <li><strong>Drift:</strong> commands in <code>AGENTS.md</code>/<code>CLAUDE.md</code>/README that are not in the manifest or <code>Makefile</code>;
 paths and <code>path:line</code> references that no longer exist (<code>git ls-files</code>, <code>rg</code>), also in project
 agents, skills and <code>*.md.disabled</code> agents (a disabled agent is proposed for deletion, with a warning when it is untracked);
@@ -236,7 +241,8 @@ and type, route and links, state map and transitions); a mismatch is P1. A domai
 or a value format is rated against the project's canonical helper, schema or business doc.</li>
 <li><strong>What it checks:</strong> auth, middleware, migrations, tenant boundaries and destructive paths; tenant
 scoping, soft-delete filters, query ownership, breaking API changes, missing tests, error
-handling, Server Component defaults, loading and error states, accessibility; a weakened
+handling, accessibility (framework checks come from the conventions skills); a removed or weakened
+authorization or ownership check is at least P1 until the review cites the remaining check; a weakened
 <code>Done when</code> without an <code>Amended</code> line (P1); a doc, or a site page restating a doc or skill, the
 diff makes false (P2, no verdict change), including a <code>path:line</code> reference the diff moved, which
 docs-sync's <code>moved_refs.py</code> finds.</li>
@@ -449,7 +455,7 @@ lockfile belong to no lane), a budget in USD you name for each lane (there is no
 git-ignored run directory and <code>.worktrees/</code>. The skill writes <code>lanes.json</code> (the root, the base commit,
 the turn cap and, per lane, its budget, optional model, fast check and extra tools) and shows it with one command;
 a lane that only searches, collects or verifies gets <code>"model": "sonnet"</code>, passed as <code>--model</code>;
-<code>lanes.py</code>, a standard-library script beside the skill, launches, reports, stops, resumes and cleans up the lanes. Each
+<code>lanes.py</code>, a standard-library script beside the skill, launches, reports, stops, resumes, integrates and cleans up the lanes. Each
 lane is a detached <code>claude -p</code> in its own worktree <code>.worktrees/&lt;run&gt;/&lt;lane&gt;</code> on <code>lanes/&lt;run&gt;/&lt;lane&gt;</code> (<code>&lt;run&gt;</code> is the
 run directory's name: letters, digits, <code>-</code> and <code>_</code>) and its own session, so it outlives the turn; the worktree
 starts from the base commit recorded in <code>lanes.json</code>, which the launch checks. Each lane runs with a
@@ -461,7 +467,7 @@ answer), and
 it and a <code>.git</code> in a subdirectory: a lane that rewrote its worktree's <code>.git</code> file, or planted a repository in a
 subdirectory, could point git at a config of its own. <code>lanes.py</code>
 refuses a <code>lanes.json</code> with an unknown key, a budget or turn cap that is not a finite number, a <code>model</code>
-that is not an alias or model id, a <code>fast_check</code> holding a parenthesis, a comma or a control character, a <code>fast_check</code> or <code>allow</code> entry that runs git or
+that is not an alias or model id, a <code>fast_check</code> or <code>check</code> holding a parenthesis, a comma or a control character, a <code>fast_check</code> or <code>allow</code> entry that runs git or
 opens any command (a bare <code>Bash</code>, a shell, a wrapper or an interpreter with no script after it), an <code>allow</code> entry that
 is not one tool rule, or a file rule with an absolute, <code>~</code> or <code>..</code> path; its prompt allows only the lane's
 paths and commits in the worktree, and its report starts with a final status and lists what is not
@@ -487,15 +493,16 @@ the run directory and leaves <code>_integrate</code> alone. On macOS each lane r
 stop, integrate and clean go through your permission settings. Its procedures are in <code>references/</code> beside
 <code>SKILL.md</code>, one per mode, with the merge procedure in <code>references/merge.md</code> shared with implement-backlog. Each lane has a runnable <code>Check</code> next to its <code>Done when</code>; the
 lane has no access to the run directory and writes its report to a git-ignored file in its own
-worktree. Integration takes only finished <code>DONE</code> lanes whose fast check and <code>Check</code> pass when the
-orchestrator re-runs them, with no uncommitted change and no file changed outside the owned paths; any
-other lane goes to Needs you. Before the first merge it previews conflicts between the <code>DONE</code> lanes
+worktree. <code>lanes.py integrate &lt;run-dir&gt; &lt;lane&gt;...</code> takes the lanes in the planned order and merges, with
+<code>git merge --no-ff</code> in <code>.worktrees/&lt;run&gt;/_integrate</code> on <code>integrate/&lt;run&gt;</code> only, each lane that has finished,
+reports <code>DONE</code>, is clean at its branch tip, has an unchanged prompt, <code>LANES.md</code> and <code>lanes.json</code>, and whose
+<code>lanes.json</code> <code>check</code> exits 0 in its worktree; a lane without <code>check</code> is Manual. It stops at the first conflict,
+mid-merge. A lane with a file outside its owned paths goes to Needs you. Before the first merge it previews conflicts between the <code>DONE</code> lanes
 (<code>lanes.py conflicts</code>, git 2.38 or later; it moves no ref and changes no working-tree file, though git stores the trial merge's tree objects) and puts them on a <code>Conflicts:</code> line of the merge
 plan. A conflict only in derived lines takes either side; after the last lane merge it runs the project's
 regeneration command for derived files once (in developer-os, <code>scripts/site-hashes.py</code>). Integration creates
-<code>.worktrees/&lt;run&gt;/_integrate</code> on <code>integrate/&lt;run&gt;</code> at the base commit with <code>lanes.py integrate</code>, merges there, never in
-the main checkout, then runs every merged lane's <code>Check</code> and the
-full suite on <code>integrate/&lt;run&gt;</code> in its own worktree, and stops on a <code>REQUEST_CHANGES</code> review.</p>
+<code>.worktrees/&lt;run&gt;/_integrate</code> on <code>integrate/&lt;run&gt;</code> at the base commit, never merging in the main checkout, then runs
+the full suite on <code>integrate/&lt;run&gt;</code> in its own worktree, and stops on a <code>REQUEST_CHANGES</code> review.</p>
     <h2 id="communication">Communication</h2>
     <h3 id="client-reply">client-reply</h3>
     <p><a href="../../skills/client-reply.html">Source</a>. Lists every technical term in the input (code
@@ -537,7 +544,7 @@ with a keep / listing-dropped / rewrite-description / merge / remove / hide sugg
 skill listings dropped each description (<code>--listing</code>) and which agents preload a skill (<code>--preloaded</code>): a dropped
 skill gets <code>listing-dropped</code> instead of <code>rewrite-description</code>, and a preloaded one is never <code>remove</code>. For a plugin
 skill, <code>hide</code> is reported upstream, never by editing the plugin cache. A health section reports trigger source
-(user, hook or model, <code>--source</code>), guard asks per rule with approval rates (<code>--asks</code>), and vault read-through, the
+(user, hook or model, <code>--source</code>), guard asks per rule (<code>--asks</code>; the guard no longer records approvals, so the approved column reads <code>n/a</code> for new asks), and vault read-through, the
 brain-search trend and inbox size (<code>--vault</code>), and names the decision each measure feeds (D6, D7, D10, D30). It prints no transcript
 content. It runs in a forked <code>developer-os:scout</code> subagent (<code>context: fork</code>, <code>agent: developer-os:scout</code>, on the
 scout's smaller model), so only its report reaches the conversation;
@@ -551,7 +558,7 @@ mismatched frontmatter, one name provided twice) and the pairs that answer the s
 line per check, <code>ok</code>, <code>missing</code> or <code>warn</code>: <code>python3</code> 3.8 or later, <code>rg</code>, <code>jq</code>, <code>gh</code> and its login
 (<code>gh auth status</code>, the one call that reaches GitHub), <code>git</code> 2.38 or later, the vault path resolved as
 the notices hook resolves it (the <code>brain_vault</code> option, else the user-level <code>Brain vault:</code> line, never
-a project file) and whether it is a readable directory, <code>autoMemoryEnabled</code>, and the Claude Code
+a project file) and whether it is a readable directory, <code>autoMemoryEnabled</code> (only with a configured vault; without one the line is <code>ok</code>, not checked), and the Claude Code
 version. It then gives the fix for each line that is not <code>ok</code>, and last the external-repository step no
 script can check (read <code>.claude/settings.json</code>, <code>.claude/hooks/</code> and <code>.mcp.json</code> before the first session there,
 and start it in plan mode). Read-only: it installs nothing and edits no setting.</p>
@@ -562,7 +569,7 @@ or not (connect, only after you agree); in connect mode adds only missing folder
 template, <code>.gitignore</code> lines and <code>types.json</code> keys, never overwriting a file. Shows the
 <code>Brain vault:</code> line, the <code>additionalDirectories</code> change and, after a separate yes,
 <code>"autoMemoryEnabled": false</code> as one diff, and says the optional <code>brain_vault</code> plugin option wins over the line; merges absent <code>.obsidian/types.json</code> keys after approval;
-then smoke-tests with brain-search, passing it the vault path. When the vault is not in a git work tree it offers
+then smoke-tests with brain-search, passing it the vault path. Inside a git repository it proposes a <code>Vault project slug:</code> line for <code>_Context.md</code> at the git root (the main checkout's in a worktree) and writes it after a yes; without it the note-index hook stays silent there. When the vault is not in a git work tree it offers
 <code>git init</code> as a yes/no with the config diff; a new vault gets an initial commit, a connected vault only the
 <code>.gitignore</code> lines.</p>
     <h3 id="brain-search">brain-search</h3>

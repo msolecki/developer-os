@@ -1,8 +1,11 @@
-"""Helpers shared by the developer-os hooks (not guard.py or patterns.py): hook input, the per-user data
-directory, session ids, bounded reads, the vault path, git and the crash trace. Standard library only, no network.
+"""Helpers shared by the developer-os hooks: hook input, the per-user data directory, session ids, bounded reads, the
+vault path, git and the crash trace. Standard library only, no network. uid() is the one place a hook reads the user
+id (scripts/check-hooks.py fails on os.getuid anywhere else).
 
 A hook loads it with `sys.path.insert(0, <its own directory>)` before `import _devos`, because `python3 -I`
 leaves the script's directory off sys.path, and exits 0 when the import fails, so the hooks still fail open.
+guard and patterns import it only on the path that needs it (an ask, a log line, a note), since they run on nearly
+every tool call and this module imports subprocess.
 """
 import json
 import os
@@ -98,11 +101,14 @@ def _option(config, name="brain_vault"):
     return None
 
 
-def off(env, name):
+def off(env, name=None):
     """True when the hook's environment switch is `off` or its boolean option in the user-level settings.json is
-    false (JSON false or the string "false"); a missing, unreadable or other value leaves the hook on."""
+    false (JSON false or the string "false"); a missing, unreadable or other value leaves the hook on. Without a
+    name only the environment counts and settings.json is not read."""
     if os.environ.get(env) == "off":
         return True
+    if name is None:
+        return False
     v = _option(_config_dir(), name)
     return v is False or (isinstance(v, str) and v.strip().lower() == "false")
 

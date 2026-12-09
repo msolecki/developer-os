@@ -85,6 +85,15 @@ expect "a fired-rate drop alone exits 1" 1 $?
 printf '{"version":"1.0.0","agentModel":"agent-model-a","judgeModel":"judge-model-a","runs":[],"cases":{"trig":{"with":1,"baseline":null,"delta":null}}}\n' > "$T/old-format.json"
 s --diff "$T/old-format.json" "$v4a" >/dev/null 2>&1
 expect "a summary from before fired and graders still diffs" 0 $?
+# A null `with` in the new summary has no score to compare: it is skipped, not counted as fallen. A non-numeric one
+# (a string) is a broken summary and counts as fallen; only a missing case counts as gone.
+printf '{"version":"1.1.0","agentModel":"agent-model-a","judgeModel":"judge-model-a","runs":[],"cases":{"trig":{"with":null,"baseline":null,"delta":null}}}\n' > "$T/null-with.json"
+s --diff "$T/old-format.json" "$T/null-with.json" >/dev/null 2>&1
+expect "a null with-plugin score in the new summary is skipped" 0 $?
+printf '{"version":"1.1.0","agentModel":"agent-model-a","judgeModel":"judge-model-a","runs":[],"cases":{"trig":{"with":"0.9","baseline":null,"delta":null}}}\n' > "$T/string-with.json"
+out=$(s --diff "$T/old-format.json" "$T/string-with.json")
+expect "a non-numeric with-plugin score in the new summary exits 1" 1 $?
+expect "and names the case" 1 "$(printf '%s\n' "$out" | grep -c '^trig: with-plugin score "0.9" is not a number')"
 
 s --out-dir "$T/h" "$F/v3-other-model/aggregate-result.json" >/dev/null 2>&1
 s --diff "$v1" "$T/h/9.2.0.json" >/dev/null 2>"$T/err"

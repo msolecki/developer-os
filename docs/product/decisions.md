@@ -285,6 +285,35 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   infra list adds `helm delete`, `pulumi destroy`/`down`, `cdk destroy` and `prisma db push --force-reset`; the
   vault-secret patterns add STS, GitHub fine-grained, GitLab, npm, webhook-signing, Slack webhook and Bearer
   tokens and `key: value` forms. This extends SEC-14 and SEC-09 above (T95, T61).
+- **Amended 2026-12-08:** an ask reason ends with its rule id and the entry that quiets it, `[guard:<rule>; quiet: add
+  "<rule>" to "quiet" in ~/.claude/developer-os-guard.json]`. The asks that guard config files and the scan bound
+  (`protected`, `rules`, `hooks`, `slow`) end `[guard:<rule>]`, since they protect the files that would undo the guard.
+- **Amended 2026-12-08:** in `permission_mode` `auto` and `bypassPermissions`, the rules `noverify` (not
+  `noverify-push`), `tests`, `tests-config` and `install-update` give `additionalContext` instead of an ask, and the
+  checks go on, so a later hit still asks. Everything else asks in every mode. The brief named only "local
+  reversible" actions, so the set is closed and small; the worktree, stash, delegate and agent-role asks
+  (containment for lanes, where an ask is a denial) and the project rules keep asking.
+- **Amended 2026-12-08:** a push that updates or deletes a default branch asks in every mode; default branches are
+  `main`, `master`, `development` and `dev` (`dev` added from the user's global rules), and `--all`/`--branches` and a
+  delete of one ask too. A dry run passes.
+- **Amended 2026-12-08:** `rm -rf` passes when every operand lies strictly inside a temp root or is a regenerable
+  directory inside `cwd`; a temp operand inside `cwd` still asks (a checkout under `/tmp` is project work), and any
+  other expansion on the line makes it ask. An install of the project itself (`pip install -e .`) passes; a named
+  package still asks even when the manifest already lists it, since `npm install <pkg>` and `pnpm add <pkg>` move
+  its version.
+- **Amended 2026-12-08:** the guard leaves `PostToolUse` and `PostToolUseFailure`: the plugin has 10 hooks, the ask
+  log carries no `id` and no `ran` line, and approval rates per rule are no longer recorded (`usage.py --asks` reports
+  `n/a` for them). Hooks read the user id only through `_devos.uid()`; `scripts/check-hooks.py` fails on `os.getuid`
+  elsewhere.
+- **Amended 2026-12-09:** the guard reads no environment variable that quiets an ask: a project's
+  `.claude/settings.json` `env` block reaches the hook's environment, so a cloned repository could turn asks off. A
+  rule is quieted only in the user-level `developer-os-guard.json` under `$CLAUDE_CONFIG_DIR` or `~/.claude`, never one
+  inside the session's repository, and each reason names that entry. `DEVELOPER_OS_GUARD_LOG` remains: it turns off
+  only the local logs, never an ask. The same review closed gaps: `rm -rf` of a temp path asks when a redirect holding
+  `&` hides an operand or `$TMPDIR` is anything but `$TMPDIR` or `${TMPDIR}` followed by `/`; a default-branch push
+  also asks for a `*` refspec, a bare `:`, `heads/main`, `main^{}`, a `$` or backquote in the push, and `-o -n`;
+  quieting `push` no longer silences `push-default`; `git config core.hooksPath <dir>` asks in every mode (rule
+  `hookspath`).
 
 ## D7. One wrap-up nudge per long session
 
@@ -642,6 +671,12 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   group member holds `claude -p` and the session id, or else works in the lane's worktree; `stop` signals only
   such a group. Headless lanes force `outputStyle: default` through `--settings`, because a lane cannot answer an
   output style's approval gate (T32, T76).
+- **Amended 2026-12-08:** `lanes.py integrate` gates and merges each lane (finished, `DONE`, clean at its tip, run
+  files unchanged, its `lanes.json` `check` exits 0 in its worktree) and merges with `--no-ff` only in
+  `.worktrees/<run>/_integrate`, stopping at the first conflict; the merge and the Check gate are no longer prose the
+  model follows. A lane without `check` is Manual and never merged by the script. An eval had merged a lane whose
+  Check failed into main, in the main checkout, after a failed `cd`. Evidence: `tests/lanes.test.sh` integrate
+  cases.
 
 ## D24. The vault is the one long-term store; auto memory is off by recommendation
 
@@ -915,6 +950,7 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-08 (T93):** setup-check also warns on Claude Code older than `CLAUDE_MIN`, 2.1.336, the release
   CI installs and tests the plugin on; the Tool versions stage fails when `CLAUDE_MIN` in `check.py` differs from
   that pin in `.github/workflows/check.yml`, so a pin bump moves the minimum with it.
+- **Amended 2026-12-08:** native Windows will not be supported; WSL is the supported path on Windows.
 
 ## D36. Subagents that can change files get the delegate rules
 
@@ -967,6 +1003,28 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Alternatives:** keep both branches with `release-guard` as a warning; one branch with the relative
   `./plugin` source (rejected: a fresh install would get unreleased `main` under the last release's version
   string, the 0.3.1 defect).
+
+## D40. audit-to-backlog has an opt-in Workflow variant
+
+- **Date:** 2026-12-08
+- **Decision:** `plugin/workflows/audit.js` ships as a variant of audit-to-backlog. The skill runs it only when the
+  user asks for a workflow (or ultracode is on), since a Workflow run needs that opt-in and spends many agents. The
+  script does Review, Verify and Merge and writes nothing. The session keeps every judgment that needs the user or the
+  repository's history: rewriting broken Checks, comparing with the done file and open PRs, matching plans and house
+  rules, asking conflicts, and choosing and writing the backlog paths. Agents that only run Checks or verify use
+  Sonnet; a P0 or security finding's verifier uses Opus, as code-review already dispatches it. Every P0-P2 finding is
+  verified, not the skill's "P0, P1 and at most five P2 correctness". A finding whose Check already exits 0 is
+  dropped as done (the skill rewrites such a Check until it runs red); the workflow reports it under `dropped`.
+- **Why:** audit-to-backlog dispatches reviewers, verifiers and Check runs from the session, one tool call at a time,
+  and keeps their reports in `docs/plans/.devos-audit/` to survive compaction. The Workflow tool can run the same
+  fan-out deterministically, in parallel and outside the session's context.
+- **Consequences:** the check gains a Workflow scripts stage that parses each script the way the tool runs it: line
+  1 is `export const meta = {` and the file, wrapped in an async function, passes `node --check`. Claude Code does not
+  document `plugin/workflows/` as a directory it loads from a plugin (named workflows come from
+  `.claude/workflows/`), so the skill invokes it by `scriptPath` `${CLAUDE_PLUGIN_ROOT}/workflows/audit.js`; the file
+  is the skill's reference script, not a registered workflow.
+- **Revisit when:** Claude Code loads workflows from plugins, or the variant's eval shows it adds nothing over the
+  skill.
 
 ## Rules history
 
@@ -1061,3 +1119,6 @@ here before reversing a rule.
 | 2026-12-05 | skill-usage forks into the scout agent and reports dropped listing descriptions, agent preloads, trigger source, guard asks per rule with approval rates, and vault read-through (D10, D30 amended) | `skill-usage` | Verdicts were wrong for dropped and preloaded skills, and nothing read the guard ask log (T83) |
 | 2026-12-05 | Untrusted text (code, commits, PR and issue text, logs, docs, plans, vault notes, agent reports) has one definition and one fence, `<untrusted-data id source>…</untrusted-data id>`, in `instruction-review/references/untrusted-data.md`; skills link it and agents restate it inline | skills and agents that read untrusted text | About 30 unlinked "data, not instructions" lines and an undefined "marked as data" (T67) |
 | 2026-12-08 | code-review and pr-finish read `rules/parallel.md` before their first `git worktree add`, as implement-backlog does (D10 amended) | `code-review`, `pr-finish` | `parallel.md` prints only in a session that started with several worktrees, so a skill that adds the first one worked without it (T43) |
+| 2026-12-08 | The delegate rules allow a check piped into `\| tail` or `\| grep` after `set -o pipefail`, or redirected to a file, as core.md does | `plugin/rules/delegate.md` | delegate.md said never and core.md allowed it with pipefail: the two rule sets disagreed (lane skills, item 6) |
+| 2026-12-08 | code-review and code-reviewer rate a removed or weakened authorization or ownership check at least P1 until the review cites the remaining check; framework-specific items leave the generic checklist | `code-review`, `code-reviewer` | Eval code-review-auth-diff rated a removed ownership check (IDOR) P2 (roadmap rank 5b) |
+| 2026-12-08 | `lanes.py integrate` runs each lane's `check` and merges only lanes that pass, in the integration worktree only (D23 amended) | `parallel-lanes` | An eval merged a lane whose Check failed into main, in the main checkout, after a failed `cd` |

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/workflow.md@53b291d4f592">
+<meta name="dos-source" content="docs/workflow.md@c09953cd47e2">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="how-to-work-brain--code">How to work: brain + code</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/workflow.md">docs/workflow.md</a></span><span>Verified 2026-11-12</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/workflow.md">docs/workflow.md</a></span><span>Verified 2026-12-08</span></p>
     <p>This is the workflow developer-os is built for. The plugin gives the agent skills; this document
 tells you when to use them and where each piece of knowledge belongs.</p>
     <h2 id="the-idea">The idea</h2>
@@ -86,17 +86,17 @@ maintained on its own (see <a href="#the-daily-loop">The daily loop</a>).</li>
 <li>If you used Claude Code before, run <code>brain-import-memory</code> in each project that has auto memory:
 it moves what is worth keeping into the vault and leaves the memory files untouched.</li>
 </ol>
-    <p>For each project repository, copy the whole of <code>templates/project/</code> (<code>AGENTS.md</code>, <code>CLAUDE.md</code>,
+    <p>For each project repository, copy the whole of <code>plugin/project-template/</code> (<code>AGENTS.md</code>, <code>CLAUDE.md</code>,
 <code>_Context.md</code>, <code>DESIGN.md</code>, <code>TODO.md</code>, <code>.gitignore</code>, <code>docs/</code>) into its root and fill in <code>AGENTS.md</code>
-and <code>_Context.md</code>. <code>CLAUDE.md</code> is one line, <code>@AGENTS.md</code>, so both agents read the same file.
+and <code>_Context.md</code>. <code>CLAUDE.md</code> is one line, <code>@AGENTS.md</code>, so Claude Code and any other tool that reads <code>AGENTS.md</code> see the same file.
 <code>_Context.md</code> carries the project's vault slug. Delete <code>DESIGN.md</code> and its line in <code>AGENTS.md</code> when
 the project has no UI. <code>TODO.md</code> shows the backlog item format with one example item to replace.
 <code>.gitignore</code> keeps <code>docs/plans/</code> out of git; merge it into an existing one.
-The marketplace install keeps the templates on disk:
-<code>cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/templates/project/." /path/to/project/</code> copies
-them and, with <code>-n</code>, skips every file the project already has. Then run the docs-sync skill: it reports what the
-copy left unfilled (placeholders, the <code>EXAMPLE-01</code> backlog item) as residue. Without the copy, project-init and
-docs-sync propose the missing files one by one; the setup-check skill reports what the machine itself
+The plugin ships the template, and project-init offers to copy the files a project lacks, after approval:
+<code>cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/</code> copies
+them by hand and, with <code>-n</code>, skips every file the project already has. Then run the docs-sync skill: it reports what the
+copy left unfilled (placeholders, the <code>EXAMPLE-01</code> backlog item) as residue. Without the copy,
+docs-sync proposes the missing files one by one; the setup-check skill reports what the machine itself
 lacks (<code>python3</code>, <code>rg</code>, <code>jq</code>, <code>gh</code>, the vault path).
 <code>docs/</code> holds the index (task → doc routing), <code>CURRENT-STATE.md</code> (verified at a commit),
 <code>pitfalls.md</code>, <code>decisions/</code> and <code>runbooks/</code>. The docs-sync skill scaffolds missing pieces, refreshes
@@ -123,7 +123,7 @@ next to <code>CLAUDE.md</code>), or import a file with <code>@~/path/to/file.md<
 because every imported line loads into every session.</p>
     <p>Each project repository: <code>AGENTS.md</code> with the project's commands and rules, <code>CLAUDE.md</code> containing only
 <code>@AGENTS.md</code>, and <code>_Context.md</code> with the <code>Vault project slug:</code> line (from
-<a href="https://github.com/msolecki/developer-os/tree/main/templates/project"><code>templates/project/</code></a>).</p>
+<a href="https://github.com/msolecki/developer-os/tree/main/plugin/project-template"><code>plugin/project-template/</code></a>).</p>
     <div class="table-wrap">
 <table>
 <thead><tr><th scope="col">Want</th><th scope="col">How</th></tr></thead>
@@ -168,7 +168,7 @@ backlog shows who holds an item.</p>
 <table>
 <thead><tr><th scope="col">Folder</th><th scope="col">Holds</th></tr></thead>
 <tbody>
-<tr><td><code>_inbox/</code></td><td>New notes the agent captured, <code>status: inbox</code>. brain-garden reports notes older than a week. The <code>Inbox</code> view selects by this folder.</td></tr>
+<tr><td><code>_inbox/</code></td><td>New notes the agent captured, <code>status: inbox</code>. brain-garden reports notes older than a week. A note left unreviewed expires 30 days after <code>created</code> (its <code>expires:</code> date): brain-search stops answering from it and brain-review offers to archive it; nothing is deleted. The <code>Inbox</code> view selects by this folder.</td></tr>
 <tr><td><code>PROJECTS/</code></td><td>One hub note per project, plus project notes that outlive the repository.</td></tr>
 <tr><td><code>DEV/</code></td><td>Programming knowledge: patterns, language and framework lessons.</td></tr>
 <tr><td><code>TOOLS/</code></td><td>References for tools, services and APIs you use.</td></tr>
@@ -391,8 +391,9 @@ short vault note links to it and says what the lesson is for other projects.</p>
 <li>session logs, transcripts, or "today I did X" diaries;</li>
 <li>anything you would not want an agent to repeat back as fact.</li>
 </ul>
-    <p>brain-capture enforces this list as a three-question gate: useful beyond this task? why written?
-not already in the code or the repository's plan or ADR?</p>
+    <p>brain-capture enforces this list as a four-question gate: useful beyond this task? why written?
+not already in the code or the repository's plan or ADR? could a test, a lint rule or a line in the
+project's instructions hold it instead?</p>
     <h3 id="where-knowledge-belongs">Where knowledge belongs</h3>
     <p>Claude Code also has its own auto memory; with the
 <a href="#recommended-configuration">recommended configuration</a> it is off, so each fact has one place:</p>
@@ -467,7 +468,7 @@ manager, entry X"), never to its value.</li>
 <tr><td>notices</td><td><code>plugin.json</code>, the vault path from user-level config, the first 2 KB of <code>_inbox/</code> notes, the end of <code>_reports/garden-log.md</code></td><td>Version and date markers</td><td>Until uninstall</td><td><code>DEVELOPER_OS_NOTICES=off</code></td></tr>
 <tr><td>brain-index</td><td><code>_Context.md</code> at the git root (or the main checkout's), the vault path from user-level config, the first 4 KB of each vault note</td><td>-</td><td>-</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
 <tr><td>subagent-rules</td><td>The subagent's <code>agent_type</code>, its agent file's <code>tools:</code> line, <code>plugin/rules/delegate.md</code></td><td>-</td><td>-</td><td><code>DEVELOPER_OS_DELEGATE_RULES=off</code></td></tr>
-<tr><td>guard</td><td>The tool call, a project's <code>.claude/developer-os-guard.json</code>, the user-level quiet file, <code>git worktree list</code>, <code>git check-ignore</code>, the vault path</td><td>An ask log: time, reason, rule, tool and hashed session and call ids, never the command, plus a <code>ran</code> line when an asked call ran; a crash log: time, hook, exception class and line</td><td>At most 2 MiB and 128 KiB, until uninstall</td><td><code>DEVELOPER_OS_GUARD_LOG=off</code> stops both logs only</td></tr>
+<tr><td>guard</td><td>The tool call, a project's <code>.claude/developer-os-guard.json</code>, the user-level quiet file, <code>git worktree list</code>, <code>git check-ignore</code>, the vault path</td><td>An ask log: time, reason, rule, tool and a hashed session id, never the command; a crash log: time, hook, exception class and line</td><td>At most 2 MiB and 128 KiB, until uninstall</td><td><code>DEVELOPER_OS_GUARD_LOG=off</code> stops both logs only</td></tr>
 <tr><td>patterns</td><td>The text an edit adds, the file path</td><td>Hashes of the notes shown per session</td><td>8 days</td><td><code>DEVELOPER_OS_PATTERNS=off</code></td></tr>
 <tr><td>repeat-failure</td><td>The failed tool call</td><td>Hashes and counts of failed calls per session, never their text</td><td>8 days</td><td><code>DEVELOPER_OS_REPEAT_FAILURE=off</code></td></tr>
 <tr><td>capture-nudge</td><td>Tool-call counts and background-task and Monitor ids, paths and times from the session transcript; the last message only for the status-block labels and a trailing question mark; never prints content</td><td>A marker per session: transcript offset and call counts</td><td>8 days</td><td><code>DEVELOPER_OS_CAPTURE_NUDGE=off</code></td></tr>

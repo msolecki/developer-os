@@ -29,6 +29,7 @@ Start stops after the launch with the lane table and the run directory, or at th
 - Run a dependency install, in a lane or integration worktree, without the user's yes.
 - Push, open a PR, or move the base branch; integration goes to a local `integrate/<run>` branch in its own worktree.
 - Switch the main checkout's branch, or merge or run the integration's full suite in it.
+- Merge a lane with `git merge` yourself instead of `lanes.py integrate`, or merge one it refused.
 - Stop, restart or edit a running lane unless the user asks for that lane.
 - `kill` a lane's recorded PID: it is only the wrapper, and `claude` keeps running; stop a lane with `lanes.py stop`.
 - Remove a worktree that holds uncommitted work, or delete a lane branch with commits that were not integrated.

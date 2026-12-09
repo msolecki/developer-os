@@ -125,7 +125,18 @@ F = [
 ]
 A = [("ok", True), ("OK!", True), ("dzieki, swietnie", True), ("dziękuję", True), ("tak, dobrze", True),
      ("ok, ale cofnij to", False), ("thanks, now fix the bug", False), ("tak jak mowilem, usun to", False),
-     ("okok", False), ("ok\n\nnow do X", False)]
+     ("okok", False), ("ok\n\nnow do X", False),
+     # German, Spanish, French and Portuguese, accented and ASCII; an approval that opens a correction is none.
+     ("danke, passt", True), ("ja, genau", True), ("danke schön", True), ("danke schoen", True), ("sehr gut", True),
+     ("funktioniert!", True), ("ja, aber nicht so", False),
+     ("sí, gracias", True), ("si, gracias", True), ("vale, perfecto", True), ("de acuerdo", True), ("muy bien", True),
+     ("sí, pero cambia esto", False),
+     ("oui, merci", True), ("d'accord", True), ("très bien", True), ("tres bien", True), ("ça marche", True),
+     ("ca marche", True), ("génial", True), ("oui mais non", False),
+     ("sim, obrigado", True), ("ótimo", True), ("otimo", True), ("tudo bem", True), ("perfeito, valeu", True),
+     ("funcionou", True), ("sim, mas refaz", False),
+     ("vielen dank", True), ("muchas gracias", True), ("merci beaucoup", True), ("muito obrigado", True),
+     ("muito obrigada!", True)]
 for line, want in F:
     if h.finishes(line) != want:
         print("F", repr(line), "expected", want)

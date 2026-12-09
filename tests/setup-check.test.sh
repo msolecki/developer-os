@@ -146,6 +146,29 @@ run
 check "a CRLF CLAUDE.md line resolves the vault" "$(line vault)" "ok vault: $tmp/vault (Brain vault: line in CLAUDE.md)"
 printf 'Brain vault: %s\n' "$tmp/vault" > "$cfg/CLAUDE.md"
 
+# The vault is optional (roadmap rank 4): without one, auto memory is no second store to warn about.
+rm "$cfg/CLAUDE.md"
+printf '{"autoMemoryEnabled": true}\n' > "$cfg/settings.json"
+run
+check "no vault: auto memory on is not a warning" "$(line autoMemoryEnabled)" "ok autoMemoryEnabled: not checked, no vault configured"
+check "no vault: the only warn line is the vault" "$(count warn)" 1
+rm "$cfg/settings.json"
+run
+check "no vault and no settings.json: not a warning" "$(status autoMemoryEnabled)" ok
+# A configured vault that is not a readable directory is still configured: today's warning stays.
+printf 'Brain vault: %s\n' "$tmp/gone" > "$cfg/CLAUDE.md"
+printf '{"autoMemoryEnabled": true}\n' > "$cfg/settings.json"
+run
+check "a configured but missing vault still warns about auto memory" "$(status autoMemoryEnabled)" warn
+printf 'Brain vault: %s\n' "$tmp/vault" > "$cfg/CLAUDE.md"
+
+# Without os.getuid (native Windows) the crash-log check neither crashes nor stops the script early.
+out=$(env -i PATH="$bin" HOME="$tmp/home" CLAUDE_CONFIG_DIR="$cfg" CLAUDE_PLUGIN_DATA="$tmp/nouid-data" "$py" -I -c 'import os, runpy, sys
+del os.getuid
+runpy.run_path(sys.argv[1], run_name="__main__")' "$script" 2>/dev/null)
+check "no os.getuid: no early stop" "$(printf '%s\n' "$out" | grep -c 'stopped early')" 0
+check "no os.getuid: the hook errors line prints" "$(line 'hook errors')" "ok hook errors: no crash log"
+
 printf '{"autoMemoryEnabled": true}\n' > "$cfg/settings.json"
 run
 check "auto memory on warns" "$(status autoMemoryEnabled)" warn

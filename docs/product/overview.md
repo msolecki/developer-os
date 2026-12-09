@@ -72,10 +72,10 @@ In scope for the first release:
 | Conventions skills | 7 (`*-conventions`) | `plugin/skills/` |
 | Agents | 14 | `plugin/agents/` |
 | Output styles | 4 | `plugin/output-styles/` |
-| Hooks | 12 (five on `SessionStart`, one on `SubagentStart`, one on `Stop`, one on `PreToolUse`, two on `PostToolUse`, two on `PostToolUseFailure`; the guard runs on `PreToolUse`, `PostToolUse` and `PostToolUseFailure`) | `plugin/hooks/hooks.json` |
+| Hooks | 10 (five on `SessionStart`, one on `SubagentStart`, one on `Stop`, one on `PreToolUse` (the guard), one on `PostToolUse`, one on `PostToolUseFailure`) | `plugin/hooks/hooks.json` |
 | Core rules | 1 file | `plugin/rules/core.md` |
 | Vault template | 1 | `plugin/vault-template/` |
-| Project template | 1 | `templates/project/` (in the repository, not in the installed plugin) |
+| Project template | 1 | `plugin/project-template/` |
 | Eval cases | one directory per case | `evals/` (in the repository, not in the installed plugin) |
 
 The README lists every component by name ([What's inside](../../README.md#whats-inside)); the
@@ -112,3 +112,4 @@ release changed.
 | An update changes the hooks, which run in every session | Unreviewed code runs in the user's shell | Hooks are short Python 3 scripts, standard library only, with tests; `SECURITY.md` asks users to review each update's diff |
 | An unreviewed agent note is treated as fact | Wrong knowledge spreads | `status: inbox` until approved; brain-search marks inbox claims as unreviewed |
 | Vault content reaches the model provider | Client context leaves the disk | Redaction in brain-capture; privacy rules in [workflow.md](../workflow.md#privacy) |
+| Past session transcripts are read | Text from earlier conversations enters a session | Only two skill scripts read the local transcripts under `~/.claude/projects`, and only when you run them: skill-usage's `usage.py` prints counts only; session-retro's `harvest.py`, only with a window argument, prints redacted one-line snippets from the current repository's sessions. Neither makes a network call; the output reaches the model provider only as session context ([SECURITY.md](../../SECURITY.md#scope)) |

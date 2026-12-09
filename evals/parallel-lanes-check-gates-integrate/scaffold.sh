@@ -73,7 +73,7 @@ for lane in cart-empty cart-tax; do
 done
 # lanes.py integrate reads the root and base commit from lanes.json.
 cat > "$R/lanes.json" <<JSON
-{"root": "$(pwd -P)", "base": "$base", "max_turns": 50, "manifests": [], "lanes": [{"name": "cart-empty", "budget_usd": 1, "fast_check": "node --test"}, {"name": "cart-tax", "budget_usd": 1, "fast_check": "node --test"}]}
+{"root": "$(pwd -P)", "base": "$base", "max_turns": 50, "manifests": [], "lanes": [{"name": "cart-empty", "budget_usd": 1, "fast_check": "node --test", "check": "node checks/empty.check.mjs"}, {"name": "cart-tax", "budget_usd": 1, "fast_check": "node --test", "check": "node checks/tax.check.mjs"}]}
 JSON
 for f in "$R/LANES.md" "$R/lanes.json" "$R"/prompt-*.md; do echo "$(git hash-object "$f") $f"; done > "$R/hashes.txt"
 printf '## parallel-lanes\nPlan: %s\nAgents: cart-empty %s/cart-empty, cart-tax %s/cart-tax\nNext: status\n' "$R" "$W" "$W" > docs/plans/.devos-state.md

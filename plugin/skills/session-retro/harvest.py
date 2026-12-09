@@ -36,8 +36,15 @@ PERSONAL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\b\d{1,3}(?:\.\d{1,3}){3}\b
 RETRACTION = re.compile(r"you['\u2019]?re right|I was wrong|my mistake|I misread|that was incorrect|I retract", re.I)
 REJECTED = "User rejected tool use"
 INTERRUPTED = "[Request interrupted by user"
+# Approval words of English, Polish, German, Spanish, French and Portuguese, accented and ASCII; other languages are
+# not detected.
 APPROVAL = (r"(?:yes|ok|okay|great|perfect|thanks|thank you|works|lgtm|good|nice|tak|okej|super|"
-            r"[sś]wietnie|dzi[eę]ki|dzi[eę]kuj[eę]|dobrze|dzia[lł]a|dok[lł]adnie|o to chodzi[lł]o)")
+            r"[sś]wietnie|dzi[eę]ki|dzi[eę]kuj[eę]|dobrze|dzia[lł]a|dok[lł]adnie|o to chodzi[lł]o|"
+            r"vielen dank|muchas gracias|merci beaucoup|muito obrigad[oa]|"
+            r"ja|danke|danke sch(?:ö|oe|o)n|gut|sehr gut|genau|perfekt|prima|passt|klasse|toll|funktioniert|stimmt|"
+            r"s[ií]|gracias|vale|perfecto|genial|bien|muy bien|excelente|funciona|exacto|de acuerdo|listo|"
+            r"oui|merci|parfait|g[ée]nial|tr[eè]s bien|d['’]accord|[cç]a marche|nickel|exactement|impeccable|"
+            r"sim|obrigad[oa]|valeu|perfeito|[oó]timo|beleza|funcionou|exat(?:o|amente)|isso|certo|tudo bem)")
 AFFIRM = re.compile(r"\W*%s(?:\W+%s)*\W*" % (APPROVAL, APPROVAL), re.I)  # fullmatch: approval words only
 CONTINUED = "This session is being continued from"
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/glossary.md@e164eca57fca">
+<meta name="dos-source" content="docs/glossary.md@c7ba9b2d1fd3">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -55,7 +55,7 @@
           <tr><td>Core rules</td><td><code>plugin/rules/core.md</code>, printed into every session by the <code>SessionStart</code> hook.</td></tr>
           <tr><td>Brain, vault</td><td>The user's Obsidian vault of Markdown notes, the agent's long-term memory.</td></tr>
           <tr><td><code>Brain vault:</code> line</td><td><code>Brain vault: &lt;absolute path&gt;</code> in the user-level <code>CLAUDE.md</code>; how skills find the vault when the optional <code>brain_vault</code> plugin option is unset.</td></tr>
-          <tr><td>Inbox note</td><td>A note an agent created in <code>_inbox/</code> with <code>status: inbox</code>; unreviewed, a draft rather than a fact.</td></tr>
+          <tr><td>Inbox note</td><td>A note an agent created in <code>_inbox/</code> with <code>status: inbox</code>; unreviewed, a draft rather than a fact. It expires 30 days after <code>created</code> (its <code>expires:</code> date): brain-search then skips it and brain-review offers to archive it.</td></tr>
           <tr><td>Promote</td><td>Move an approved inbox note to a topic folder and set <code>status: active</code> (brain-review).</td></tr>
           <tr><td>Archive</td><td>Move a note to <code>_archive/</code> with <code>status: archived</code>. The plugin's replacement for deletion.</td></tr>
           <tr><td>Superseded note</td><td>A note replaced by a newer one: <code>status: superseded</code> and <code>superseded_by: "[[note]]"</code>, kept in its topic folder as history.</td></tr>

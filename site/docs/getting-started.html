@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Your first 30 minutes · developer-os</title>
-<meta name="description" content="A guided first session: install and check it, vault, first search, review and capture, a project and a code review, an engineering-only track and troubleshooting.">
+<meta name="description" content="A guided first session: install and check it, review your last commit, see the guard ask, bring a project in, then the optional vault with a first search, review and capture, and troubleshooting.">
 <link rel="canonical" href="https://msolecki.github.io/developer-os/docs/getting-started.html">
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="developer-os">
 <meta property="og:title" content="Your first 30 minutes · developer-os">
-<meta property="og:description" content="A guided first session: install and check it, vault, first search, review and capture, a project and a code review, an engineering-only track and troubleshooting.">
+<meta property="og:description" content="A guided first session: install and check it, review your last commit, see the guard ask, bring a project in, then the optional vault with a first search, review and capture, and troubleshooting.">
 <meta property="og:url" content="https://msolecki.github.io/developer-os/docs/getting-started.html">
 <meta property="og:image" content="https://msolecki.github.io/developer-os/assets/og/docs.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/getting-started.md@780432759558">
+<meta name="dos-source" content="docs/getting-started.md@544ddb16028c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -44,14 +44,16 @@
 
   <main id="main" class="prose">
     <h1 id="your-first-30-minutes">Your first 30 minutes</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/getting-started.md">docs/getting-started.md</a></span><span>Verified 2026-12-07</span></p>
-    <p>A guided path from an empty install to a first review. Each step says what to type and what you
-should see. Examples of output are marked as examples; your text will differ.</p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/getting-started.md">docs/getting-started.md</a></span><span>Verified 2026-12-08</span></p>
+    <p>A guided path from an empty install to a first review. The first ten minutes need no vault: install, a
+review of your last commit, and the guard asking before an irreversible command. The Obsidian vault is an
+optional later part. Each step says what to type and what you should see. Examples of output are marked as
+examples; your text will differ.</p>
     <h2 id="install">Install</h2>
     <p>In Claude Code, type:</p>
 <pre><code>/plugin marketplace add msolecki/developer-os
 /plugin install developer-os@developer-os</code></pre>
-    <p>An install takes the latest release, from <code>main</code>. Later releases arrive with
+    <p>An install takes the latest release tag, never unreleased work on <code>main</code>. Later releases arrive with
 <code>claude plugin update developer-os@developer-os</code>; auto-update is off unless you turn it on under <code>/plugin</code>.</p>
     <h2 id="check-the-install">Check the install</h2>
     <p>Start a new session, then:</p>
@@ -61,12 +63,37 @@ should see. Examples of output are marked as examples; your text will differ.</p
 <code>PostToolUseFailure</code> and <code>Stop</code>.</li>
 <li>Ask: <code>setup-check</code>. It prints one line per check (<code>python3</code>, <code>rg</code>, <code>jq</code>, <code>gh</code>, <code>git</code>, the vault
 path, auto memory, the <code>claude</code> command) with <code>ok</code>, <code>missing</code> or <code>warn</code>, and the fix for each gap.
-It changes nothing. Before you set up the vault, the vault line is a <code>warn</code>; that is expected.</li>
+It changes nothing. Without a vault, the vault line is a <code>warn</code>; that is expected.</li>
 </ul>
     <p>If something is off, see <a href="#troubleshooting">Troubleshooting</a>.</p>
-    <p>Without Obsidian, or if you want the engineering half first, follow
-<a href="#engineering-only-without-obsidian">Engineering only</a> and come back to the vault later.</p>
-    <h2 id="set-up-the-vault">Set up the vault</h2>
+    <h2 id="review-your-last-commit">Review your last commit</h2>
+    <p>In a repository with at least one commit, ask: "review my last commit". The code-review skill reviews
+it; if the agent wrote the change in this session, an independent reviewer agent does. The report starts
+with a verdict, <code>APPROVE</code>, <code>COMMENT</code> or <code>REQUEST_CHANGES</code>, then lists findings under P0, P1, P2 and P3.
+Each finding has a <code>file:line</code>, evidence, impact and a fix.</p>
+    <h2 id="see-the-guard-ask">See the guard ask</h2>
+    <p>Ask the agent to run <code>git reset --hard</code>. Before the command runs, the guard asks for your confirmation;
+answer no and nothing changes. It asks the same way before a dependency install, a force push, a skipped
+git hook, <code>rm -rf</code> or an edit of a secret or agent-config file. It asks and never blocks on its own; in
+<code>claude -p</code>, where nobody can answer, an ask resolves to a denial.</p>
+    <h2 id="bring-a-project-in">Bring a project in</h2>
+    <p>In a terminal, copy the project template into your repository:</p>
+<pre><code>cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/</code></pre>
+    <p><code>-n</code> keeps any file that already exists. Then run the docs-sync skill: it reports what the copy left unfilled
+(placeholders, the <code>EXAMPLE-01</code> backlog item) as residue. Without the copy, project-init offers to copy the
+missing files and docs-sync proposes them one by one, and <code>setup-check</code> reports what the machine itself lacks (<code>python3</code>, <code>rg</code>, <code>jq</code>,
+<code>gh</code>, the vault path). Then ask Claude Code to run <code>project-init</code> in that
+repository. It detects the stack, runs project-baseline, docs-sync and instruction-review, audits
+the code against the conventions that apply, and gives one numbered report. It writes nothing until
+you approve items from that one report.</p>
+    <h2 id="wrap-up">Wrap up</h2>
+    <p>Ask for <code>session-retro</code> when you finish. It checks for uncommitted, unpushed and unmerged work,
+proposes cleanup, and gives a Done, Not done and Needs you status. After 30 tool calls, at a turn that ends a
+task, the <code>Stop</code> hook offers it, and again after each further 30 calls.</p>
+    <h2 id="optional-the-vault">Optional: the vault</h2>
+    <p>Everything above works without a vault; the brain skills and the vault-upkeep notices have nothing to work
+on until you add one. The steps below give the agent memory across sessions.</p>
+    <h3 id="set-up-the-vault">Set up the vault</h3>
     <p>Ask Claude Code to run <code>brain-setup</code>. It asks for the vault's absolute path. An empty or missing
 directory becomes a new vault copied from the template. A non-empty one is connected only after you
 say so, and only missing folders, views and the note template are added; no file is overwritten.</p>
@@ -77,57 +104,30 @@ stops Claude Code's auto memory from keeping a second, unreviewed store.</p>
     <p>It ends with a smoke test: a search for "webhooks" in a new vault. If auto memory files already
 exist, it gives a count per project and offers <code>brain-import-memory</code>, which moves what is worth
 keeping into the vault.</p>
-    <h2 id="open-the-vault-in-obsidian">Open the vault in Obsidian</h2>
+    <h3 id="open-the-vault-in-obsidian">Open the vault in Obsidian</h3>
     <p>Open the vault folder with "Open folder as vault"; Bases needs Obsidian 1.9.10 or later. In
 Settings, Core plugins, enable <strong>Bases</strong> and <strong>Templates</strong>, and set the Templates folder to <code>templates</code>.</p>
-    <h2 id="search">Search</h2>
+    <h3 id="search">Search</h3>
     <p>Ask: <code>brain-search webhooks</code>. In a new vault it finds the template's example note,
 <code>_inbox/process-webhooks-once-per-event-id.md</code>. The answer cites the note's path and marks it as
 unreviewed, because it is in <code>_inbox/</code> and nobody has checked it. Example:</p>
 <pre><code>Payment webhooks are processed once per event ID.
   - _inbox/process-webhooks-once-per-event-id.md (inbox, unreviewed)</code></pre>
-    <h2 id="review">Review</h2>
+    <h3 id="review">Review</h3>
     <p>Ask: <code>brain-review</code>. It lists each inbox note with its summary, the topic folder that fits and any
 likely duplicate, then asks which to approve. The example note is synthetic, so answer <code>reject 1</code>:
 brain-review moves it to <code>_archive/</code> and sets <code>status: archived</code>; it never deletes a note. Silence or
 "looks good" is not approval.</p>
-    <h2 id="capture">Capture</h2>
+    <h3 id="capture">Capture</h3>
     <p>Ask: "capture the decision about X", with a real decision of yours. brain-capture checks that the
 note outlives the task and has a written reason, redacts secrets, and writes one new file,
 <code>_inbox/&lt;kebab-case-topic&gt;.md</code>, with the headings Context, Decision, Why and Links. It tells you what it redacted.
 The note stays an unreviewed draft until you review it: ask for <code>brain-review</code> again and answer
 <code>promote 1</code> for your note. brain-review moves the file from <code>_inbox/</code> to its topic folder, then sets
 <code>status: active</code> and today's <code>updated</code>.</p>
-    <h2 id="bring-a-project-in">Bring a project in</h2>
-    <p>In a terminal, copy the project template into your repository:</p>
-<pre><code>cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/templates/project/." /path/to/project/</code></pre>
-    <p><code>-n</code> keeps any file that already exists. Then run the docs-sync skill: it reports what the copy left unfilled
-(placeholders, the <code>EXAMPLE-01</code> backlog item) as residue. Without the copy, project-init and docs-sync propose the
-missing files one by one, and <code>setup-check</code> reports what the machine itself lacks (<code>python3</code>, <code>rg</code>, <code>jq</code>,
-<code>gh</code>, the vault path). Then ask Claude Code to run <code>project-init</code> in that
-repository. It detects the stack, runs project-baseline, docs-sync and instruction-review, audits
-the code against the conventions that apply, and gives one numbered report. It writes nothing until
-you approve items from that one report.</p>
-    <h2 id="review-a-change">Review a change</h2>
-    <p>Make a small change, then ask for <code>code-review</code> on it. If the agent wrote the change in this
-session, an independent reviewer agent reviews it. The report starts with a verdict, <code>APPROVE</code>, <code>COMMENT</code>
-or <code>REQUEST_CHANGES</code>, then lists findings under P0, P1, P2 and P3. Each finding has a
-<code>file:line</code>, evidence, impact and a fix.</p>
-    <h2 id="wrap-up">Wrap up</h2>
-    <p>Ask for <code>session-retro</code> when you finish. It checks for uncommitted, unpushed and unmerged work,
-proposes cleanup, and gives a Done, Not done and Needs you status. After 30 tool calls, at a turn that ends a
-task, the <code>Stop</code> hook offers it, and again after each further 30 calls.</p>
-    <h2 id="engineering-only-without-obsidian">Engineering only, without Obsidian</h2>
-    <p>The vault is optional. Without one, the core rules, the hooks and the engineering skills work as
-described; the brain skills and the vault-upkeep notices have nothing to work on, and <code>setup-check</code>
-reports the vault line as a <code>warn</code>. The path:</p>
-    <ol>
-<li><a href="#install">Install</a> and <a href="#check-the-install">check the install</a>.</li>
-<li><a href="#bring-a-project-in">Bring a project in</a>: copy the project template, then run <code>project-init</code>.</li>
-<li><a href="#review-a-change">Review a change</a> with <code>code-review</code>.</li>
-<li><a href="#wrap-up">Wrap up</a> with <code>session-retro</code>.</li>
-</ol>
-    <p>To add the vault later, start at <a href="#set-up-the-vault">Set up the vault</a>.</p>
+    <p>An inbox note expires 30 days after it was captured (its <code>expires:</code> date) if nobody reviews it. Nothing is
+deleted: brain-search stops answering from it, brain-review lists it under <code>Expired</code> and offers to archive
+it, and a session-start notice counts the notes that expire within 7 days. A promoted note never expires.</p>
     <h2 id="troubleshooting">Troubleshooting</h2>
     <div class="table-wrap">
 <table>
@@ -139,6 +139,7 @@ reports the vault line as a <code>warn</code>. The path:</p>
 <tr><td>In a sandbox or a headless run the core rules never load</td><td>Claude Code could not create the plugin's data directory, so it skipped the hooks</td><td>See <a href="reference/hooks.html#sandboxed-and-headless-runs">Sandboxed and headless runs</a></td></tr>
 <tr><td>In <code>claude -p</code> a guarded command is refused</td><td>A guard ask resolves to a denial when nobody can answer</td><td>Run the step interactively, or let your permission rules decide it</td></tr>
 <tr><td>A brain skill says no vault is configured, or finds nothing</td><td>No <code>Brain vault:</code> line or <code>brain_vault</code> option, or the path moved</td><td><code>setup-check</code> reports whether a vault is configured and readable; run <code>brain-setup</code> again to set or correct it</td></tr>
+<tr><td>brain-search no longer finds a note you captured</td><td>The note stayed in <code>_inbox/</code> past its <code>expires:</code> date</td><td>Ask for <code>brain-review</code> and promote it, or ask brain-search for expired notes</td></tr>
 <tr><td>A brain skill's search fails</td><td><code>rg</code> is missing</td><td>Install ripgrep</td></tr>
 <tr><td><code>brain-setup</code> shows a settings key to add by hand</td><td><code>jq</code> is missing</td><td>Install jq, or add the key yourself</td></tr>
 <tr><td><code>fix-pr</code>, <code>pr-cycle</code> or <code>pr-finish</code> cannot reach the pull request</td><td><code>gh</code> is missing or not logged in</td><td>Install the GitHub CLI and run <code>gh auth login</code> in your terminal</td></tr>

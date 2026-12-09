@@ -9,7 +9,8 @@ A Claude Code plugin that gives an AI coding agent long-term memory and engineer
 
 - **Memory:** agent sessions forget everything between runs. The brain skills search your Obsidian
   vault before a task, capture decisions into an inbox while the agent works, and help you review and
-  tidy what was captured. You approve what becomes knowledge. The vault is optional.
+  tidy what was captured. You approve what becomes knowledge; an inbox note left unreviewed expires
+  after 30 days (it is archived on your yes, never deleted). The vault is optional.
 - **Guardrails:** core rules load into every session, and hooks ask for your confirmation before a
   dependency install, a force push, a hook bypass, a destructive command or an edit of a secret or
   agent-config file. They ask; they never block.
@@ -28,15 +29,26 @@ skills also use `rg`, `jq`, `gh` and `git` (see [Requirements](#requirements)).
 /plugin install developer-os@developer-os
 ```
 
-**Next: [Your first 30 minutes](docs/getting-started.md)**, a guided path that checks the install,
-sets up the vault, and runs a first search and a first review. It has an engineering-only track for
-use without Obsidian.
-
 The marketplace installs the latest release tag, not unreleased work on `main`; `claude plugin update
 developer-os@developer-os` installs the next one. Releases are listed in [CHANGELOG.md](CHANGELOG.md).
 Auto-update is off for this marketplace unless you turn it on under `/plugin` → Marketplaces. To hold
 one release, add the marketplace at its tag, `/plugin marketplace add msolecki/developer-os#v<version>`,
 where `<version>` is a release heading in the changelog.
+
+## Quick start: ten minutes, no vault
+
+1. Start a new session in a repository with at least one commit and ask: `setup-check`. It lists what the
+   machine lacks (`python3`, `rg`, `jq`, `gh`, `git`), each with its fix; the hooks need `python3`, and the
+   vault line stays a `warn` until you set one up.
+2. Ask: "review my last commit". The code-review skill answers with a verdict (`APPROVE`, `COMMENT` or
+   `REQUEST_CHANGES`) and findings rated P0 to P3, each with a `file:line`, evidence and a fix.
+3. Ask the agent to run `git reset --hard`. Before the command runs, the guard asks for your confirmation;
+   answer no and nothing changes. It asks the same way before a force push, a dependency install, `rm -rf`
+   or an edit of a secret file.
+
+The vault comes later, if you want memory across sessions: [Set up the vault (optional)](#set-up-the-vault-optional).
+**Next: [Your first 30 minutes](docs/getting-started.md)**, the same path step by step, then the vault, a
+first search and a first capture.
 
 ## Requirements
 
@@ -62,7 +74,7 @@ first session after an install suggests it.
 ## What changes after install
 
 Installing the plugin changes how the agent behaves in every project, not only when you call a skill.
-The plugin has 12 hooks (the guard runs on three events):
+The plugin has 10 hooks:
 
 | When | What happens | Turn it off |
 |---|---|---|
@@ -72,7 +84,7 @@ The plugin has 12 hooks (the guard runs on three events):
 | A subagent that can edit files starts | [`plugin/rules/delegate.md`](plugin/rules/delegate.md), the delegate rules, loads into it | `DEVELOPER_OS_DELEGATE_RULES=off` |
 | A new session | Up to four one-line notices: the version after an install or update, and vault upkeep reminders | `DEVELOPER_OS_NOTICES=off` |
 | A new session, `/clear` or a compaction in a repository whose `_Context.md` names a vault project | One line per project note from the vault, at most 25 (after a compaction the hub and the 5 newest) | `DEVELOPER_OS_BRAIN_INDEX=off` |
-| Before a risky Bash, Monitor or PowerShell call, Edit, Write, NotebookEdit or WebFetch | The guard asks for your confirmation; in `claude -p` an ask resolves to a denial. After the call, it records in its local ask log whether an asked call ran | Disable the plugin; quiet one rule in your user-level `developer-os-guard.json`; `DEVELOPER_OS_GUARD_LOG=off` stops only its local logs |
+| Before a risky Bash, Monitor or PowerShell call, Edit, Write, NotebookEdit or WebFetch | The guard asks for your confirmation; in `claude -p` an ask resolves to a denial. It records each ask in its local ask log | Disable the plugin; quiet one rule in your user-level `developer-os-guard.json`; `DEVELOPER_OS_GUARD_LOG=off` stops only its local logs |
 | After an edit adds a risky construct (`eval(`, `shell=True`, `.innerHTML =` and the like) | A note to the agent with the safer form | `DEVELOPER_OS_PATTERNS=off` |
 | The same call fails for the third time within 10 minutes (and every third time after) | The agent is told to diagnose instead of retrying; from the sixth failure, to stop and ask you | `DEVELOPER_OS_REPEAT_FAILURE=off` |
 | After 30 tool calls (and again after each further 30 since the last nudge or session-retro), at a turn that ends with the status block and no open question, not while `/loop` or another scheduled wakeup is pending | The agent is asked to offer the session-retro wrap-up | `DEVELOPER_OS_CAPTURE_NUDGE=off` |
@@ -96,9 +108,10 @@ hook scripts make no network calls and fail open: on input they cannot parse or 
 silently. Without `python3` the core rules still load and the other hooks do not run. Every pattern,
 input, output and state file is in the [hooks reference](docs/reference/hooks.md).
 
-## Set up the vault
+## Set up the vault (optional)
 
-Run the `brain-setup` skill in Claude Code: it copies [`plugin/vault-template/`](plugin/vault-template/)
+The core rules, the hooks, the agents and the engineering and session skills work without a vault. For
+memory across sessions, run the `brain-setup` skill in Claude Code: it copies [`plugin/vault-template/`](plugin/vault-template/)
 (or connects an existing vault), shows the two config edits as a diff and applies them after you
 approve. The two edits are one line in `~/.claude/CLAUDE.md`:
 
@@ -116,16 +129,16 @@ touched. The full recommended configuration is in
 vault") and enable the **Bases** and **Templates** core plugins, with `templates` as the Templates
 folder.
 
-For project repositories, start from the files in [`templates/project/`](templates/project/). The
-marketplace install keeps a copy on disk; `-n` skips files the project already has, so merge those
-by hand:
+For project repositories, start from the files in [`plugin/project-template/`](plugin/project-template/). The
+plugin ships them, and project-init offers to copy the ones a project lacks, after your approval. To copy them
+yourself from the installed plugin (`-n` skips files the project already has, so merge those by hand):
 
 ```sh
-cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/templates/project/." /path/to/project/
+cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/
 ```
 
 Then run the docs-sync skill: it reports what the copy left unfilled (placeholders, the `EXAMPLE-01` backlog
-item) as residue. Without the copy, project-init and docs-sync propose the missing files one by one.
+item) as residue. Without the copy, docs-sync proposes the missing files one by one.
 
 They include a `docs/` skeleton; run the docs-sync skill to fill and check it. The
 full setup, with Obsidian settings and a first test, is in [docs/workflow.md](docs/workflow.md#setup-in-5-minutes).
@@ -154,7 +167,7 @@ full setup, with Obsidian settings and a first test, is in [docs/workflow.md](do
   security-auditor, verifier.
 - **Output styles:** architect, debug, direct-objective, tdd-enforcer. Select one with
   `/output-style`, or set `"outputStyle": "developer-os:architect"` in settings (the plugin prefix is required).
-- **Twelve hooks on six events:** `SessionStart` loads `plugin/rules/core.md` (plus a state card after compaction, resume or fork, the parallel rules in a repository with worktrees, version and vault-upkeep notices on a new session, and the project's vault notes on a new session, `/clear` or a compaction), `SubagentStart` gives a subagent that can edit files the delegate rules, `Stop` suggests a session wrap-up
+- **Ten hooks on six events:** `SessionStart` loads `plugin/rules/core.md` (plus a state card after compaction, resume or fork, the parallel rules in a repository with worktrees, version and vault-upkeep notices on a new session, and the project's vault notes on a new session, `/clear` or a compaction), `SubagentStart` gives a subagent that can edit files the delegate rules, `Stop` suggests a session wrap-up
   after a long stretch of work, `PreToolUse` asks before installs, force pushes, hook bypasses, destructive commands and edits of secret or agent-config files, `PostToolUse` notes a risky construct an edit adds, and `PostToolUseFailure`
   tells the agent to stop retrying a call that failed three times (see [What changes after install](#what-changes-after-install)).
 - **Evals:** behavior checks for the brain skills, the review, backlog, PR, lanes and session skills, the
@@ -181,14 +194,14 @@ no longer want them:
   memory is on again.
 
 If you set the plugin's `brain_vault` option yourself, check `pluginConfigs` in `settings.json` and
-remove it if it is still there. Your vault, the files copied from `templates/project/`, a project's
+remove it if it is still there. Your vault, the files copied from the project template, a project's
 `.claude/developer-os-guard.json` and `docs/plans/.devos-state.md` stay where they are; they are plain
 files and yours to keep or delete.
 
 ## Documentation
 
 - [Landing page](https://msolecki.github.io/developer-os/): the public documentation site ([source](site/index.html)), published to GitHub Pages by `.github/workflows/pages.yml`.
-- [Your first 30 minutes](docs/getting-started.md): install check, vault, first search and review, troubleshooting.
+- [Your first 30 minutes](docs/getting-started.md): install check, a first review, the guard, the optional vault, troubleshooting.
 - [Documentation index](docs/index.md): product overview, functional specification, decisions,
   architecture, hooks and configuration reference, development guide, pitfalls, glossary.
 - [How to work: brain + code](docs/workflow.md): the workflow, the vault layout, privacy.

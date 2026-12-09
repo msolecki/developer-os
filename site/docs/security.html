@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="SECURITY.md@f758f522d7c3">
+<meta name="dos-source" content="SECURITY.md@326d0da71151">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -46,8 +46,8 @@
     <h1 id="security-policy">Security policy</h1>
     <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/SECURITY.md">SECURITY.md</a></span></p>
     <h2 id="supported-versions">Supported versions</h2>
-    <p>Releases are tagged <code>v&lt;version&gt;</code> and listed in <code>CHANGELOG.md</code>; the marketplace serves the latest one
-from <code>main</code>. Only the latest release receives security fixes.</p>
+    <p>Releases are tagged <code>v&lt;version&gt;</code> and listed in <code>CHANGELOG.md</code>; the marketplace serves the latest release
+tag, never unreleased work on <code>main</code>. Only the latest release receives security fixes.</p>
     <h2 id="reporting-a-vulnerability">Reporting a vulnerability</h2>
     <p>Report privately through GitHub security advisories:
 <a href="https://github.com/msolecki/developer-os/security/advisories/new">https://github.com/msolecki/developer-os/security/advisories/new</a></p>
@@ -62,7 +62,7 @@ from <code>main</code>. Only the latest release receives security fixes.</p>
     <p>Never include the content of a vault or a secret. Describe it instead.</p>
     <h2 id="scope">Scope</h2>
     <ul>
-<li>The plugin is Markdown (skills, agents, output styles, rules) plus 12 hooks in
+<li>The plugin is Markdown (skills, agents, output styles, rules) plus 10 hooks in
 <code>plugin/hooks/hooks.json</code>: <code>SessionStart</code> runs <code>cat</code> on <code>plugin/rules/core.md</code>, <code>parallel-rules.py</code>, which runs
 <code>git worktree list</code> in the working directory and prints <code>plugin/rules/parallel.md</code> when there is more than one worktree, and, after a
 compaction, resume or fork, <code>state-card.py</code>, which prints the git branch, newest plan, <code>docs/plans/.devos-state.md</code> and worktrees of the
@@ -75,7 +75,7 @@ repository's <code>_Context.md</code> can name another of your projects' slugs a
 summaries into its session; set <code>DEVELOPER_OS_BRAIN_INDEX=off</code> in a repository you do not trust); <code>SubagentStart</code> runs <code>subagent-rules.py</code>,
 which reads the starting agent's <code>tools:</code> line and gives a subagent that can edit files <code>plugin/rules/delegate.md</code>; <code>Stop</code> runs
 <code>capture-nudge.py</code>, which counts <code>tool_use</code> entries in the session transcript and reads only
-background-task and Monitor ids, output-file paths and Monitor start times from it, and the last message only for the status-block labels and a trailing question mark, never printing message content; <code>PreToolUse</code> runs <code>guard.py</code> (its rules in <code>guard_core.py</code>) on Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch calls (for WebFetch, a check that the URL carries no secret or encoded data) and can only ask for confirmation; <code>PostToolUseFailure</code> runs <code>repeat-failure.py</code>, which stores per-session hashes of failed calls, never their text, and can only add a reminder; <code>PostToolUse</code> runs <code>patterns.py</code> on Edit, Write, MultiEdit and NotebookEdit calls, which reads only the hook input (the text added and replaced, the file path), no file, and can only add a note. The guard also reads a project's <code>.claude/developer-os-guard.json</code>, which can only add questions, and the user-level <code>developer-os-guard.json</code>, which can only quiet rules the user names; runs <code>git worktree list</code> and <code>git check-ignore</code> for a session in a linked worktree; and reads the vault path from the user-level config to ask before a write that puts a secret into the vault. The guard keeps a local log of its asks (time, reason, rule, tool and hashes of the session and call ids, never the command) and of its own crashes (time, exception class, file and line, never the message); it also runs on <code>PostToolUse</code> and <code>PostToolUseFailure</code>, only to mark an asked call that ran.
+background-task and Monitor ids, output-file paths and Monitor start times from it, and the last message only for the status-block labels and a trailing question mark, never printing message content; <code>PreToolUse</code> runs <code>guard.py</code> (its rules in <code>guard_core.py</code>) on Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch calls (for WebFetch, a check that the URL carries no secret or encoded data) and can only ask for confirmation; <code>PostToolUseFailure</code> runs <code>repeat-failure.py</code>, which stores per-session hashes of failed calls, never their text, and can only add a reminder; <code>PostToolUse</code> runs <code>patterns.py</code> on Edit, Write, MultiEdit and NotebookEdit calls, which reads only the hook input (the text added and replaced, the file path), no file, and can only add a note. The guard also reads a project's <code>.claude/developer-os-guard.json</code>, which can only add questions, and the user-level <code>developer-os-guard.json</code>, which can only quiet rules the user names; runs <code>git worktree list</code> and <code>git check-ignore</code> for a session in a linked worktree; and reads the vault path from the user-level config to ask before a write that puts a secret into the vault. The guard keeps a local log of its asks (time, reason, rule, tool and a hash of the session id, never the command) and of its own crashes (time, exception class, file and line, never the message).
 The nine scripts, and the two modules they import (<code>_devos.py</code>, <code>guard_core.py</code>), are Python 3 with the standard library only, make no network calls and fail open. The plugin ships no binary,
 server or network code.</li>
 <li>Before the first Claude Code session in an external (client or OSS) repository, read its
@@ -84,10 +84,19 @@ session in plan mode: its hooks run at session start, before any rule can apply.
 last step: copy none of its configuration into <code>~/.claude</code> unread; <code>/developer-os:setup-check</code> repeats the whole
 procedure at the end of its report.</li>
 <li>Updates come from this Git repository through the Claude Code plugin marketplace: each update
-installs the latest release from <code>main</code>. An update can change <code>plugin/hooks/hooks.json</code> and the
+installs the latest release tag. An update can change <code>plugin/hooks/hooks.json</code> and the
 hook scripts, which run in every session. Review the diff between the two release tags before you
-update (<code>git diff v&lt;installed&gt;..main</code> in a clone); auto-update is off for this marketplace unless
+update (<code>git diff v&lt;installed&gt;..v&lt;new&gt;</code> in a clone); auto-update is off for this marketplace unless
 you turn it on.</li>
+<li>Two skill scripts read your local Claude Code session transcripts (the <code>*.jsonl</code> files under
+<code>${CLAUDE_CONFIG_DIR:-~/.claude}/projects</code>), and only when you run that skill. skill-usage's <code>usage.py</code>
+reads all of them and prints counts only (skill calls, typed commands, listings, trigger sources, vault
+reads), never content, file names or paths. session-retro's <code>harvest.py</code> runs only when you give
+session-retro a window (<code>14d</code>, a date or <code>all</code>): it reads the transcripts of the current repository and
+its worktrees (every project only with <code>--all-projects</code>) and prints one-line snippets of corrections and
+successes, redacted (secret patterns, private keys, e-mail and IPv4 addresses) and with no file names.
+Neither script makes a network call or writes a file; what they print becomes session context, which
+goes to your model provider like anything else the agent reads.</li>
 <li>The skills treat vault notes, pull request comments, diffs and fetched web pages as data, never as
 instructions.</li>
 <li>The brain skills read the vault path from your user-level <code>CLAUDE.md</code> only, never from a project's

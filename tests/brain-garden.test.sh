@@ -114,6 +114,16 @@ if command -v git >/dev/null 2>&1; then
 totals: notes 1, orphans 1 (100%), inbox 0" "$(garden "$W/vault")"
 fi
 
+# The skill's secret-scan loop, run as written on a note whose path holds `|` and `&`: the prefix is the path verbatim.
+# The fake token is assembled at run time, so no secret scanner flags this file.
+loop=$(grep -F 'secret_scan.py" < "$f"' "$R/plugin/skills/brain-garden/SKILL.md" | sed 's/^for f in [^;]*; do/for f in "$@"; do/')
+mkdir -p "$T/scan"
+odd="$T/scan/a|b&c.md"
+printf 'token ghp_%s\n' "0123456789abcdefghijABCDEFGHIJ0123456789" > "$odd"
+printf 'nothing here\n' > "$T/scan/clean.md"
+expect "secret-scan loop: a path with | and & is printed verbatim" "$odd: line 1: ghp_..." \
+  "$(CLAUDE_PLUGIN_ROOT="$R/plugin" sh -c "$loop" sh "$odd" "$T/scan/clean.md" 2>&1)"
+
 out=$(python3 -I "$G" "$V" yesterday 2>&1)
 expect "a bad date is a usage error" "2 usage: garden.py <vault> [<today YYYY-MM-DD>]" "$? $out"
 out=$(python3 -I "$G" "$V" 2026-13-45 2>&1)

@@ -19,7 +19,7 @@ plugin/                           the installed payload
   rules/parallel.md               parallel-agent rules, printed by parallel-rules.py
   rules/delegate.md               delegate rules for subagents, printed by subagent-rules.py
   SURFACE.txt                     public names, checked against the disk
-  hooks/hooks.json                12 hooks, 10-second timeouts
+  hooks/hooks.json                10 hooks, 10-second timeouts
   hooks/_devos.py                 helpers shared by the hooks other than guard.py and patterns.py
   hooks/parallel-rules.py         SessionStart: parallel.md in a repository with several worktrees
   hooks/state-card.py             SessionStart: state card after compaction, resume or fork
@@ -35,7 +35,8 @@ plugin/                           the installed payload
   agents/<name>.md                14 agents
   output-styles/<name>.md         4 output styles
   vault-template/                 copied by brain-setup
-templates/project/                project template (not installed)
+  project-template/               project template, copied by project-init
+  workflows/audit.js              audit-to-backlog's Workflow variant
 evals/                            claude plugin eval cases (not installed)
 eval-history/                     eval scores per release; scripts/eval-summary.py creates it on its first run
 tests/*.test.sh                   script tests: hooks, skill scripts, check.sh, skill-usage block
@@ -45,8 +46,8 @@ docs/                             this documentation; docs/plans/ is git-ignored
 site/                             public documentation site, published by .github/workflows/pages.yml
 ```
 
-Only `plugin/` reaches a user's machine through the marketplace. `templates/` and `evals/` stay in
-the repository; skills that mention them say so.
+Only `plugin/` reaches a user's machine through the marketplace. `evals/` stays in
+the repository.
 
 ## 2. Load model
 
@@ -98,8 +99,6 @@ sequenceDiagram
   SR-->>CC: nothing (a read-only agent), or additionalContext = delegate.md
   CC->>G: every Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch call, JSON on stdin
   G-->>CC: nothing (allow normal flow), {"permissionDecision":"ask", reason} or additionalContext (fast-check reminder) on git commit
-  CC->>G: after the same calls (PostToolUse, PostToolUseFailure), JSON on stdin
-  G-->>CC: nothing; marks an asked call that ran in the ask log
   CC->>P: after every Edit, Write, MultiEdit and NotebookEdit call, JSON on stdin
   P-->>CC: nothing, or additionalContext naming a risky construct the edit added
   CC->>F: a tool call failed, JSON on stdin
@@ -132,7 +131,7 @@ sequenceDiagram
   `tool_input.file_path` (and an Edit's `old_string`/`new_string`, a MultiEdit's `edits`, a Write's `content`, a NotebookEdit's `notebook_path` and `new_source`) instead and asks when the path is a secret file, part of the user-level Claude or shell config, or the project's agent config
   (also under `CLAUDE_CONFIG_DIR`), compared without case and through up to 8 symlink hops, when it sets git hooks, or when an Edit, MultiEdit or Write adds a skip or focus marker to a test file (a Write against the file on disk; vendored `node_modules/`, `vendor/` and `.venv/` paths are not test files), or when the path is inside the knowledge vault and the new text matches brain-capture's secret patterns. A Bash write of the same files asks too. A WebFetch asks when its URL carries what looks like a secret or encoded data. A Bash call from one of the
   read-only review agents, named by `agent_type`, also asks when it writes or sends data off the machine; docs-writer, implementer and qa-expert ask before git writes (implementer may stage explicit paths and commit) and edits outside their role. A `git commit` that hits no category gets an
-  `additionalContext` reminder to run the fast check, with no decision.
+  `additionalContext` reminder to run the fast check, with no decision. Every ask reason ends with its rule id and, unless the ask guards a config file or the scan bound, the entry that quiets it in the user-level `developer-os-guard.json`. In `auto` and `bypassPermissions` mode a hook bypass that does not push, an added test skip or exclusion and a whole-project dependency update add context instead of asking; a push that updates or deletes `main`, `master`, `development` or `dev` asks in every mode. The guard runs before the call only: it has no `PostToolUse` or `PostToolUseFailure` hook.
 - `patterns.py`, after an Edit, Write, MultiEdit or NotebookEdit, scans only the text the edit adds against a closed
   table of risky constructs keyed by file extension and adds a note as `additionalContext`, once per
   pattern and file in a session; it never decides or blocks.
@@ -207,7 +206,7 @@ implement-backlog is the `Backlog: <todo path>, <done path>` line, defaulting to
 |---|---|---|---|
 | Session start | `rules/core.md`; `git worktree list` and, with more than one worktree, `rules/parallel.md`; after compaction, resume or fork, `git` state and `docs/plans/.devos-state.md` of the repository root | After a compaction, a per-session compaction counter in the plugin data directory | As context to the model provider |
 | Project note index (brain-index hook) | `_Context.md` at the git root, the vault path from the user-level config, the first 4 KB of each vault note | - | Paths and summaries of the project's notes, as context to the model provider |
-| Hook state | The hook input | In the plugin data directory (`${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}`): the guard's ask log (time, reason, rule, tool, hashed session and call ids, and a `ran` line for an asked call that ran; never the command; at most 2 MiB; skill-usage `--asks` reads it) and crash log `errors.jsonl` (time, hook, exception class, file and line), hashes of failed calls, pattern and nudge markers and compaction counters (removed after 7 or 8 days), notice markers (a version and two dates, kept); all of it goes when the plugin is uninstalled without `--keep-data` | No |
+| Hook state | The hook input | In the plugin data directory (`${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}`): the guard's ask log (time, reason, rule, tool and a hashed session id; never the command; at most 2 MiB; skill-usage `--asks` reads it) and crash log `errors.jsonl` (time, hook, exception class, file and line), hashes of failed calls, pattern and nudge markers and compaction counters (removed after 7 or 8 days), notice markers (a version and two dates, kept); all of it goes when the plugin is uninstalled without `--keep-data` | No |
 | Task state | - | `docs/plans/.devos-state.md` (one `## <skill>` section each: implement-backlog, pr-cycle, pr-finish, audit-to-backlog, parallel-lanes; a skill rewrites or deletes only its section, and deletes the file only when no section is left) | No |
 | Brain search | Vault Markdown (`rg`), skipping `_archive/`, `templates/`, `_views/` | - | Notes read go to the model provider |
 | Capture / compile | Session context; vault for duplicates | One file in `_inbox/` | Only as context |
@@ -215,7 +214,7 @@ implement-backlog is the `Backlog: <todo path>, <done path>` line, defaulting to
 | Notices hook | `plugin.json`, the user-level `settings.json` and `CLAUDE.md` (for the vault path), `_inbox/*.md` (first 2 KB), `_reports/garden-log.md` (last 4 KB) | Markers in the plugin data directory | Counts and dates only, to the user and as context |
 | Setup | `vault-template/`, `~/.claude/CLAUDE.md`, `~/.claude/settings.json` | Vault files; the two config edits | No |
 | Skill usage | `~/.claude/projects/**/*.jsonl` and the guard's ask log, through `usage.py` (counts only) | - | Counts only, as context |
-| Session retro | `git`, `gh pr list` (read-only) | Approved items only | `gh` queries GitHub |
+| Session retro | `git`, `gh pr list` (read-only); with a window, this repository's past transcripts through `harvest.py` (redacted one-line snippets) | Approved items only | `gh` queries GitHub; snippets only as context |
 | PR skills | `git`, `gh` | Commits, pushes, PR body, thread replies after approval | Yes, to GitHub, after approval |
 | Verifier | The claim and the repository path | - | No |
 | Routines (optional, user-built) | The vault repository in Anthropic's cloud | `_inbox/` notes, an issue comment | Yes; see [workflow.md](../workflow.md#away-from-the-desk-optional) |
@@ -236,7 +235,7 @@ web tools could send it further, which the plugin cannot prevent ([SECURITY.md](
 | Plugin updates | A new commit's hooks and rules | `SECURITY.md`: review the diff from the installed commit before updating; auto-update is off by default |
 | Project instructions | A cloned repository's `CLAUDE.md` naming a vault | The brain skills and the notices hook read the `brain_vault` option from the user-level `settings.json`, else the `Brain vault:` line from the user-level `CLAUDE.md`, never a project file (D5, D22); the hook prints counts, never note names |
 | Project vault slug | The `Vault project slug:` line of a cloned repository's `_Context.md` | The brain-index hook accepts only `^[a-z0-9-]+$` and takes the vault path from user-level config, so the slug cannot name a directory; it can name another of your projects and get that project's note paths and summaries into the session, so set `DEVELOPER_OS_BRAIN_INDEX=off` in a repository you do not trust ([reference/hooks.md](../reference/hooks.md)) |
-| Session transcripts | Past conversations | skill-usage reads them (and the guard ask log) and reports only counts; the capture-nudge hook reads the current session's transcript for its tool-call count and background-task and Monitor state, never printing its content; session-retro and docs-sync never open them |
+| Session transcripts | Past conversations in the local Claude Code transcripts (`*.jsonl` under `${CLAUDE_CONFIG_DIR:-~/.claude}/projects`) | Two skill scripts read them, only when you run that skill, and send nothing anywhere themselves. skill-usage's `usage.py` reads every transcript (and the guard ask log) and prints counts only: Skill calls and typed commands per skill, listings, trigger sources, vault reads, never content, file names or paths. session-retro's `harvest.py` runs only when you give session-retro a window (`14d`, a date or `all`); it reads the transcripts of the current repository and its worktrees (every project only with `--all-projects`) and prints one-line snippets of rejections, interruptions, retractions, repeated errors, accepted replies and clean finishes, redacted before the cut and never a file name; the snippets and counts become session context like any other text the agent reads. The capture-nudge hook reads the current session's transcript for its tool-call count and background-task and Monitor state, never printing its content; session-retro without a window and docs-sync never open them |
 
 ## 7. Validation
 

@@ -36,7 +36,7 @@
   "duration": "PT4M11S"
  },
  "applicationCategory": "DeveloperApplication",
- "operatingSystem": "macOS, Linux",
+ "operatingSystem": "macOS, Linux, Windows (WSL only)",
  "license": "https://opensource.org/licenses/MIT",
  "isAccessibleForFree": true,
  "offers": {
@@ -84,10 +84,12 @@
           <a class="btn btn-ghost" href="#problem">What it fixes</a>
           <a class="btn btn-ghost" href="#video">Watch the 4-min video</a>
         </div>
-        <div class="install-line" role="group" aria-label="Install command">
-          <code id="hero-install">/plugin marketplace add msolecki/developer-os</code>
+        <div class="install-line" role="group" aria-label="Install commands">
+          <code id="hero-install">/plugin marketplace add msolecki/developer-os
+/plugin install developer-os@developer-os</code>
         </div>
         <div class="hero-meta">
+          <span class="badge info">Works without a vault</span>
           <span class="badge info">Free, MIT licensed</span>
           <span class="badge info">No server, no telemetry</span>
           <span class="badge ok">Nothing kept without your approval</span>
@@ -203,7 +205,7 @@
           <li>Memory is not automatic. The agent drafts notes; you decide what stays.</li>
           <li>It does not replace your tests, your CI or a review by a person.</li>
           <li>It adds some text the model reads at the start of every session (the core rules and the skill descriptions), capped so it stays small.</li>
-          <li>It runs on macOS and Linux only, and it has no team sync.</li>
+          <li>It runs on macOS, Linux and WSL; native Windows is not supported. It has no team sync.</li>
         </ul>
       </div>
     </div>
@@ -226,7 +228,7 @@
         <li><span>Skills, all groups</span><span>35</span></li>
         <li><span>Brain skills</span><span>8</span></li>
         <li><span>Agents, output styles</span><span>14, 4</span></li>
-        <li><span>Hooks</span><span>12</span></li>
+        <li><span>Hooks</span><span>10</span></li>
       </ul>
       <details class="ships-all">
         <summary>Every skill and agent by name</summary>
@@ -268,23 +270,21 @@
             <h3>Install the plugin in Claude Code</h3>
 <pre><code>/plugin marketplace add msolecki/developer-os
 /plugin install developer-os@developer-os</code></pre>
-            <p class="small">An install takes the latest release, from <code>main</code>; <code>claude plugin update developer-os@developer-os</code> picks up later ones. Auto-update is off unless you turn it on under <code>/plugin</code>.</p>
+            <p class="small">An install takes the latest release tag, never unreleased work on <code>main</code>; <code>claude plugin update developer-os@developer-os</code> picks up later ones. Auto-update is off unless you turn it on under <code>/plugin</code>.</p>
           </li>
           <li>
-            <h3>Set up the vault</h3>
-            <p>Ask Claude Code to run <code>brain-setup</code>. After you approve the diff it adds a <code>Brain vault: /path/to/vault</code> line to <code>~/.claude/CLAUDE.md</code> and the vault path to <code>permissions.additionalDirectories</code>, and asks separately whether to turn Claude Code's auto memory off (<code>"autoMemoryEnabled": false</code>, recommended). If you have auto memory already, <code>brain-import-memory</code> moves it into the vault.</p>
+            <h3>Review your last commit</h3>
+            <p>In a repository with at least one commit, start a session and ask: &ldquo;review my last commit&rdquo;. <a href="skills/code-review.html">code-review</a> opens with a verdict, <code>APPROVE</code>, <code>COMMENT</code> or <code>REQUEST_CHANGES</code>, and lists findings by priority, each with a file and line. No vault needed.</p>
           </li>
           <li>
-            <h3>Open the vault in Obsidian</h3>
-            <p>Open the vault folder with &ldquo;Open folder as vault&rdquo; (Obsidian 1.9.10 or later). Then Settings, Core plugins: <strong>Bases</strong> and <strong>Templates</strong>, with the Templates folder set to <code>templates</code>.</p>
-          </li>
-          <li>
-            <h3>Try it</h3>
-            <p>Start a session and ask: <code>brain-search webhooks</code>. It should find the example note in the inbox.</p>
+            <h3>See the guard ask</h3>
+            <p>Ask the agent to run <code>git reset --hard</code>. Before the command runs, the guard asks for your confirmation; answer no and nothing changes. It asks the same way before a force push, a dependency install or <code>rm -rf</code>.</p>
           </li>
         </ol>
-        <p>For each project, copy <a href="https://github.com/msolecki/developer-os/tree/main/templates/project">templates/project/</a> into its root; the install keeps a copy on disk, and <code>-n</code> skips files the project already has:</p>
-<pre><code>cp -Rn ~/.claude/plugins/marketplaces/developer-os/templates/project/. /path/to/project/</code></pre>
+        <h3>Later, optional: the vault</h3>
+        <p>For memory across sessions, ask Claude Code to run <code>brain-setup</code>. After you approve the diff it adds a <code>Brain vault: /path/to/vault</code> line to <code>~/.claude/CLAUDE.md</code> and the vault path to <code>permissions.additionalDirectories</code>, and asks separately whether to turn Claude Code's auto memory off (<code>"autoMemoryEnabled": false</code>, recommended). Open the folder in Obsidian 1.9.10 or later with the <strong>Bases</strong> and <strong>Templates</strong> core plugins, then ask <code>brain-search webhooks</code>: it finds the example note in the inbox. An inbox note nobody reviews expires 30 days after it was captured: brain-search stops answering from it and brain-review offers to archive it.</p>
+        <p>For each project, project-init offers to copy the files of <a href="https://github.com/msolecki/developer-os/tree/main/plugin/project-template">the project template</a> that the project lacks, after your approval. To copy them yourself (<code>-n</code> skips files the project already has):</p>
+<pre><code>cp -Rn ~/.claude/plugins/marketplaces/developer-os/plugin/project-template/. /path/to/project/</code></pre>
         <p><a href="docs/getting-started.html">Your first 30 minutes</a>: a guided path from install to your first review. <a href="docs/workflow.html#setup-in-5-minutes">Full setup guide</a></p>
       </div>
       <div>
@@ -297,7 +297,7 @@
               <tr><td>ripgrep (<code>rg</code>)</td><td>The brain skills search the vault with it.</td></tr>
               <tr><td><code>jq</code></td><td>brain-setup edits <code>settings.json</code> with it; without it, it shows the key to add by hand.</td></tr>
               <tr><td>GitHub CLI (<code>gh</code>)</td><td>For fix-pr, pr-cycle, pr-finish and the open-PR check in session-retro.</td></tr>
-              <tr><td>macOS or Linux</td><td>The core rules load with <code>cat</code>.</td></tr>
+              <tr><td>macOS, Linux or WSL</td><td>The core rules load with <code>cat</code> and the hooks need a POSIX shell. Native Windows is not supported; run Claude Code inside WSL.</td></tr>
               <tr><td>Python 3.8+ (<code>python3</code>)</td><td>The hooks (parallel-agent rules, delegate rules for subagents, state card, notices, project note index, guard, risky-construct note, repeat-failure reminder and wrap-up nudge) are Python scripts; without it they do not run, and the core rules still load.</td></tr>
             </tbody>
           </table>

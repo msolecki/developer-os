@@ -18,7 +18,7 @@ files '*.json' | while IFS= read -r -d '' f; do
   jq empty "$f" || fail json "$f" "invalid JSON"
 done
 
-# Frontmatter (plugin, templates, evals, docs) must parse. Skills, agents and output styles need name (matching the folder or file) and description;
+# Frontmatter (plugin, the project template inside it, evals, docs) must parse. Skills, agents and output styles need name (matching the folder or file) and description;
 # docs/*.md need status (current, draft or deprecated), owner and a last-verified date; other files only need parseable frontmatter.
 # Output styles have only name, description and keep-coding-instructions: true, and are at most 2500 bytes.
 # Skills also carry the portable Agent Skills fields license and compatibility, and a name matching ^[a-z0-9-]{1,64}$.
@@ -32,7 +32,7 @@ done
 # brain-search, plan-status, setup-check and skill-usage (they write nothing inside the repository, send nothing and change no git state);
 # an exempt skill whose body runs `git worktree add`, `git commit`, `git push` or `git merge` fails.
 # No skill body holds a bare $<digit>: Claude Code substitutes it with the skill's argument.
-files 'plugin/*.md' 'templates/*.md' 'evals/*.md' 'docs/*.md' | ruby -e '
+files 'plugin/*.md' 'evals/*.md' 'docs/*.md' | ruby -e '
   require "date"; require "yaml"
   read_only = %w[brain-search plan-status setup-check skill-usage]
   total = 0
@@ -147,11 +147,12 @@ for s in brain-capture brain-compile brain-garden brain-import-memory brain-proj
 done
 [ -n "$(para plugin/skills/brain-search/SKILL.md)" ] || fail vault plugin/skills/brain-search/SKILL.md "no \"## 1. Locate the vault\" paragraph"
 
-# The plugin does not ship templates/project/, so docs-sync restates its standard. Each ADR heading and field, pitfalls
-# field and CURRENT-STATE heading of the template must appear, whole, on that file's line under docs-sync's
-# "## The standard". The AGENTS.md sections are paraphrased there, so they are not compared.
+# docs-sync states the standard as one line per piece, and plugin/project-template/ holds the files it scaffolds
+# from. Each ADR heading and field, pitfalls field and CURRENT-STATE heading of the template must appear, whole, on
+# that file's line under docs-sync's "## The standard", so the list and the files cannot drift. The AGENTS.md
+# sections are paraphrased there, so they are not compared.
 std=$(awk '/^## The standard$/ { f = 1; next } f && /^## / { exit } f' plugin/skills/docs-sync/SKILL.md)
-t=templates/project/docs
+t=plugin/project-template/docs
 # names DOC: each name on stdin appears, as a fixed string after a space or ` and before , . ( or `, on the "- `docs/DOC" line.
 names() {
   # A here-string: under pipefail `grep -m 1` stopping early could SIGPIPE a printf writer and fail a found line.
@@ -161,22 +162,22 @@ names() {
     for b in ' ' '`'; do for a in ',' '.' ' (' '`'; do
       case $line in *"$b$h$a"*) continue 3 ;; esac
     done; done
-    fail standard plugin/skills/docs-sync/SKILL.md "\"$h\" from templates/project/ is missing from the docs/$1 line of \"## The standard\""
+    fail standard plugin/skills/docs-sync/SKILL.md "\"$h\" from plugin/project-template/ is missing from the docs/$1 line of \"## The standard\""
   done
 }
 sed -nE 's/^## (.*)/\1/p; s/^\*\*([^*:]+):\*\*.*/\1/p' "$t/decisions/0001-template.md" | names decisions/
 sed -nE 's/^- \*\*([^*:]+):\*\*.*/\1/p' "$t/pitfalls.md" | names pitfalls.md
 sed -nE 's/^(## .*)/\1/p' "$t/CURRENT-STATE.md" | names CURRENT-STATE.md
 
-# The example item of templates/project/TODO.md shows the format audit-to-backlog writes: its sub-bullets, Where to
+# The example item of plugin/project-template/TODO.md shows the format audit-to-backlog writes: its sub-bullets, Where to
 # Check, match the item in the "## Merge the backlog" fence of that skill. The ID line and Blocked by are not compared.
 subs() { awk '/^  - Where:/ { f = 1 } f && /^  - / { print } /^  - Check:/ { exit }'; }
 ab=plugin/skills/audit-to-backlog/SKILL.md
 if ! awk '/^## Merge the backlog$/ { s = 1; next } s && /^## / { exit } s && /^```markdown$/ { f = 1; next } f && /^```$/ { exit } f' "$ab" |
-    subs | diff -u - <(subs < templates/project/TODO.md) >&2; then
-  fail backlog templates/project/TODO.md "the example item differs from the one under \"## Merge the backlog\" in $ab above"
+    subs | diff -u - <(subs < plugin/project-template/TODO.md) >&2; then
+  fail backlog plugin/project-template/TODO.md "the example item differs from the one under \"## Merge the backlog\" in $ab above"
 fi
-[ -n "$(subs < templates/project/TODO.md)" ] || fail backlog templates/project/TODO.md "no example item with Where to Check lines"
+[ -n "$(subs < plugin/project-template/TODO.md)" ] || fail backlog plugin/project-template/TODO.md "no example item with Where to Check lines"
 
 # Every conventions reference is named as `<name>` in its SKILL.md, so the model knows to read it.
 for f in plugin/skills/*-conventions/references/*.md; do
@@ -231,7 +232,7 @@ esac
 
 # A Markdown table cell escapes a pipe as \|, which rg reads as a literal pipe, so a probe copied from the cell drops
 # nothing it should. An rg or grep command with an alternation goes in a fenced block instead.
-files 'plugin/*.md' 'templates/*.md' | ruby -e '
+files 'plugin/*.md' | ruby -e '
   $stdin.read.split("\0").each do |f|
     File.foreach(f).with_index(1) do |l, i|
       next unless l.start_with?("|")
@@ -308,6 +309,29 @@ elif [ -n "${CI:-}" ]; then
   fail evals . "node not found; CI must set it up"
 else
   echo "SKIP grader regexes: node not found; CI runs them" >&2
+fi
+
+# Every Workflow script (plugin/workflows/*.js) begins with its `export const meta = {` literal, as the Workflow tool
+# requires, and parses under `node --check` as the body of an async function, which is how the tool runs it: a plain
+# module rejects the top-level `return` that hands back the result. CI has node; locally it runs when on PATH.
+wf=()
+while IFS= read -r -d '' f; do wf+=("$f"); done < <(files 'plugin/workflows/*.js')
+if [ ${#wf[@]} -gt 0 ]; then
+  if command -v node >/dev/null 2>&1; then
+    wtmp=$(mktemp -d)
+    for f in "${wf[@]}"; do
+      [ "$(head -n 1 "$f")" = 'export const meta = {' ] ||
+        { rm -rf "$wtmp"; fail workflow-scripts "$f" "line 1 is not \`export const meta = {\`; the Workflow tool reads the meta literal first"; }
+      { echo 'async function workflow() {'; sed '1s/^export const meta/const meta/' "$f"; echo '}'; } > "$wtmp/workflow.js"
+      node --check "$wtmp/workflow.js" >&2 ||
+        { rm -rf "$wtmp"; fail workflow-scripts "$f" "does not parse as a Workflow script above (node --check; line numbers are one more than the file's)"; }
+    done
+    rm -rf "$wtmp"
+  elif [ -n "${CI:-}" ]; then
+    fail workflow-scripts . "node not found; CI must set it up"
+  else
+    echo "SKIP workflow scripts: node not found; CI runs them" >&2
+  fi
 fi
 
 # D2: every Python file under plugin/, at any depth, uses the standard library only (the allowlist in
@@ -395,7 +419,7 @@ fi
 # as history.
 git diff "$base" -- plugin/SURFACE.txt |
   sed -nE 's/^-(skill|agent|output-style) //p' | LC_ALL=C sort -u |
-  { files 'plugin' README.md 'templates/*.md' 'docs/*.md' 'site/*.html' 'evals/*' \
+  { files 'plugin' README.md 'docs/*.md' 'site/*.html' 'evals/*' \
       ':(exclude)docs/product/decisions.md' ':(exclude)site/docs/product/decisions.html' ':(exclude)site/docs/changelog.html'
     printf '\n'; cat; } | ruby -e '
   files, gone = $stdin.read.split("\n", 2)
@@ -525,7 +549,7 @@ fi
 # description at most 450 characters; prints what a session loads at most. Details in scripts/check-budget.py.
 python3 scripts/check-budget.py || fail size plugin "a SessionStart output or an agent description is over its cap above"
 
-files 'plugin/*.md' 'plugin/*.py' 'docs/*.md' README.md 'templates/*.md' 'evals/*' CHANGELOG.md CONTRIBUTING.md SECURITY.md | ruby -e '
+files 'plugin/*.md' 'plugin/*.py' 'docs/*.md' README.md 'evals/*' CHANGELOG.md CONTRIBUTING.md SECURITY.md | ruby -e '
   $stdin.read.split("\0").each do |f|
     File.read(f).scan(/developer-os:([A-Za-z0-9_-]+)/).flatten.uniq.each do |n|
       next if ["plugin/skills/#{n}/SKILL.md", "plugin/agents/#{n}.md", "plugin/output-styles/#{n}.md"].any? { |p| File.exist?(p) }

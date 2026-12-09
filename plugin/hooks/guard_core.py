@@ -74,11 +74,9 @@ command still asks. The asks for protected, rules and hooks files (the quiet fil
 quieted; a malformed file or a symlink quiets nothing.
 
 Every ask is appended to `${CLAUDE_PLUGIN_DATA}/guard/asks.jsonl` (log()): time, reason key, rule name, tool, and
-hashes of the session and tool_use ids, never the command or the path. The ask is printed first; a log that cannot be
-written changes nothing. When an asked call then runs (approved), guard.py's PostToolUse and PostToolUseFailure
-handler appends a `{"ts", "ran"}` line with the same id hash (ran()). A crash is logged by guard.py's crashed() to
-`${CLAUDE_PLUGIN_DATA}/errors.jsonl` (exception class and file:line only), and DEVELOPER_OS_HOOK_TRACE=1 prints the
-traceback.
+a hash of the session id, never the command or the path. The ask is printed first; a log that cannot be written
+changes nothing. A crash is logged by _devos.crashed() to `${CLAUDE_PLUGIN_DATA}/errors.jsonl` (exception class and
+file:line only), and DEVELOPER_OS_HOOK_TRACE=1 prints the traceback.
 
 Inside the read-only agents (code-reviewer, database-reviewer, dependency-upgrader, infra-reviewer,
 performance-engineer, scout, security-auditor; `agent_type` is `developer-os:<name>`) a Bash call also asks when it writes: a
@@ -133,7 +131,8 @@ REASONS = {
     "slow": "This command is too long for the guard to check in time; read it before running it.",
     "install": "Dependency install, update or removal rewrites dependencies and the lockfile.",
     "push": "Force push can overwrite others' commits; use --force-with-lease alone.",
-    "destroy": "This deletes files or discards uncommitted work that git cannot bring back.",
+    "pushdefault": "This pushes to a default branch (main, master, development, dev), which others build on and deploy from; push a feature branch and open a pull request.",
+    "destroy": "This deletes files outside a temp directory or discards uncommitted work; git cannot bring back uncommitted changes or untracked files.",
     "protected": "This file holds secrets, your user-level agent or shell config, or the project's agent config; edit it only on your request.",
     "hooks": "This file sets which git hooks run or what they do (git config, a hook script, husky, lefthook, pre-commit); change it only on your request.",
     "stash": "Every worktree of this repository shares one stash, so its top entry may be another session's; commit on your branch, or compare with git show HEAD:<path>.",
@@ -300,17 +299,19 @@ def long(x, name):
     return len(x) >= 4 and name.startswith(x)
 
 
-def git_subs(words, pos=None):
+def git_subs(words, pos=None, where=False):
     """(subcommand, the words after it) for each `git` in a segment, past its global options; with pos,
-    only a `git` at one of those indices."""
+    only a `git` at one of those indices. With where, (subcommand, words, the `-C` directories in order)."""
     for i, w in enumerate(words):
         if (pos is not None and i not in pos) or not re.search(r"(^|/)git$", w):
             continue
-        j = i + 1  # by index: slicing per option is quadratic on `git -c a=b -c a=b ...`
+        j, dirs = i + 1, []  # by index: slicing per option is quadratic on `git -c a=b -c a=b ...`
         while j < len(words) and words[j].startswith("-"):
+            if words[j] == "-C" and j + 1 < len(words):
+                dirs.append(words[j + 1])
             j += 2 if words[j] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace") else 1
         if j < len(words):
-            yield words[j], words[j + 1:]
+            yield (words[j], words[j + 1:], dirs) if where else (words[j], words[j + 1:])
 
 
 def destroys(words, pos=None):
@@ -356,18 +357,29 @@ UPDATE_ALL = {"poetry", "cargo", "composer", "bundle"}
 PM_UPDATE = {"update", "up", "upgrade"}
 
 
+def project_only(pkgs):
+    """Every operand is the project itself (`.`, `./`, `.[dev]`): pip installs what its own manifest lists."""
+    return all(LOCAL_PROJECT.fullmatch(p) for p in pkgs)
+
+
+# The project directory as a pip operand, with extras: `pip install -e .`, `pip install ".[dev]"`.
+LOCAL_PROJECT = re.compile(r"\.(\[[\w,.-]*\])?/?")
+
+
 def installs(words, pos=None):
-    """A PKG manager with its subcommand and a package, an UPDATE_ALL manager's `update`, or `npx -y`/`--yes` with a
-    package, in command position."""
+    """The ask-log rule for a PKG manager with its subcommand and a package (`install`; the project itself, `pip
+    install -e .`, is none), an UPDATE_ALL manager's `update` (`install-update`), or `npx -y`/`--yes` with a package
+    (`install`), in command position; None otherwise."""
     for i in starts(words) if pos is None else pos:
         name, rest = words[i].rsplit("/", 1)[-1], words[i + 1:]
         ops = [x for k, x in enumerate(rest) if not x.startswith("-") and (k == 0 or rest[k - 1] not in PKG_VALUE)]
         if name == "npx" and ops and any(x in ("-y", "--yes") for x in rest):
-            return True
+            return "install"
         if name in UPDATE_ALL and ops[:1] == ["update"]:
-            return True
-        if any(name == m and tuple(ops[:len(s)]) == s and len(ops) > len(s) for m, s in PKG):
-            return True
+            return "install-update"
+        if any(name == m and tuple(ops[:len(s)]) == s and len(ops) > len(s) and not project_only(ops[len(s):])
+               for m, s in PKG):
+            return "install"
         if re.fullmatch(r"python[\d.]*", name):
             # Interpreter options before -m, up to `--`. In a short-option cluster the first m, X or W decides:
             # m takes the rest as its module (`-Im pip`, `-mpip`), X and W take it as their value, or the next word.
@@ -381,9 +393,9 @@ def installs(words, pos=None):
             if mod:
                 sub = ([mod.group(2)] if mod.group(2) else []) + rest[j + 1:]
                 ops = [x for k, x in enumerate(sub) if not x.startswith("-") and (k == 0 or sub[k - 1] not in PKG_VALUE)]
-                if ops[:1] in (["pip"], ["pip3"]) and ops[1:2] == ["install"] and len(ops) > 2:
-                    return True
-    return False
+                if ops[:1] in (["pip"], ["pip3"]) and ops[1:2] == ["install"] and len(ops) > 2 and not project_only(ops[2:]):
+                    return "install"
+    return None
 
 
 # (command, subcommand words in a row among its non-dash words, flags of which one must be present or None).
@@ -762,6 +774,170 @@ def drops_tests(words, pos=None):
                for sub, rest in git_subs(words, pos))
 
 
+# Facts about the Bash line that a view no longer shows, set by main() before the scan: the hook's cwd, whether the
+# command names `$TMPDIR` (a view drops `$`, so `$TMPDIR/x` reads `TMPDIR/x`) and whether it changes directory.
+LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True}
+# The only `$TMPDIR` forms that name the temp root: `$TMPDIR` or `${TMPDIR}` followed by `/` or the word's end (in
+# the JSON-escaped command a closing quote or a break reads `\"`, `\n`, `\t`, `\r`). `${TMPDIR/a/b}`, `${TMPDIR:-x}`,
+# `$TMPDIR:h` or `${TMPDIR}\..` count as any other expansion.
+TMPDIR_REF = re.compile(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s'\";&|()<>`]|\\[\"ntr]|$)")
+# A push whose own command (up to `;`, `&`, `|` or a JSON `\n`; a `\`-newline continuation joins) holds `$` or a
+# backquote: the views drop `$`, so its refspec cannot be read.
+PUSH_VAR = re.compile(r"\bpush\b(?:[^;&|\\$`]|\\(?!n))*[$`]")
+# A file-descriptor copy (`2>&1`, `>&2`, `<&0`, `2>&-`): one redirect word whose target is attached.
+FD_DUP = re.compile(r"(\d*[<>])&(\d+-?|-)(?=[\s;&|()`]|$)")
+# A redirect or pipe holding `&` left after FD_DUP (`&>`, `>& file`, `|&`): it splits an rm's words, so it asks.
+AMP_REDIRECT = re.compile(r"[<>]&|&>|\|&")
+# Commands that hand an `rm` after them operands the line does not show (stdin, `:::` lists, find's matches).
+FEEDERS = {"xargs", "parallel", "-exec", "-execdir"}
+# Dependency and build directories a tool regenerates: `rm -rf` of one inside the working directory passes.
+REGEN = {"node_modules", ".venv", "dist", "build", ".next", "target", "__pycache__"}
+REDIRECT_WORD = re.compile(r"\d*(?:>>?|<<?|>\||<>)&?|&>>?")
+
+
+def temp_roots():
+    """Realpaths of the temp roots: /tmp, /var/tmp, and $TMPDIR when its realpath lies strictly inside one of those or
+    inside macOS's per-user `/var/folders`. A project's settings `env` block reaches the hook's environment, so a
+    TMPDIR anywhere else (a project's parent, `~/Documents`, `$HOME`) would make the paths under it scratch."""
+    roots = {os.path.realpath(r) for r in ("/tmp", "/var/tmp")}
+    t = os.environ.get("TMPDIR") or ""
+    if os.path.isabs(t):
+        r = os.path.realpath(t).rstrip("/")
+        trusted = roots | {os.path.realpath("/var/folders")}
+        if any(r.startswith(b.rstrip("/") + "/") for b in trusted):
+            roots.add(r)
+    return roots - {"/"}
+
+
+def disposable(op):
+    """An `rm -rf` operand that may go without a question: strictly inside a temp root (temp_roots()), or a REGEN
+    directory inside the working directory. Never with a glob, `..` or `~`, never the working directory or one that
+    holds it; symlinks are resolved, so a link that leads out of a temp root or the project asks. A relative operand
+    needs the hook's cwd and a line without `cd`. A line with any other expansion (`$X`, `${X}`, `$(…)`, a backquote)
+    passes nothing: the views drop `$`, so `/tmp/$X` would read `/tmp/X` while X may be empty or `../..`."""
+    if not op or LINE["vars"] or re.search(r"[*?\[\]~]|(^|/)\.\.(/|$)", op):
+        return False
+    cwd = LINE["cwd"]
+    here = os.path.realpath(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd) else None
+    if op == "TMPDIR" or op.startswith("TMPDIR/"):
+        t = os.environ.get("TMPDIR") or ""
+        if not (LINE["tmpdir"] and os.path.isabs(t)):
+            return False
+        p = t + op[len("TMPDIR"):]
+    elif os.path.isabs(op):
+        p = op
+    elif here and not LINE["cd"]:
+        p = os.path.join(here, op)
+    else:
+        return False
+    real, roots = os.path.realpath(p), temp_roots()
+    if real in roots or (here and (here + "/").startswith(real.rstrip("/") + "/")):  # a root, cwd or above it
+        return False
+    inside = bool(here) and real.startswith(here + "/")
+    if not inside and any(real.startswith(r + "/") for r in roots):
+        return True
+    return inside and os.path.basename(os.path.normpath(p)) in REGEN
+
+
+def removes_line(line, fed):
+    """removes() over a view, with each FD_DUP redirect kept as one word, so `rm -rf /tmp/x 2>&1 /etc` shows `/etc`
+    as an operand. A piece of the line (between `;`, `&&`, `||`, parentheses and backquotes) that still holds an
+    AMP_REDIRECT asks for any `rm -rf` in it: `rm -rf /tmp/x &> /dev/null /etc` splits at that `&`."""
+    for piece in re.split(r";|&&|\|\||[()`]", FD_DUP.sub(r"\1\2", line)):
+        closed = AMP_REDIRECT.search(piece) is not None
+        for seg in re.split(r"[&|]", piece):
+            words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+            if words and removes(words, set(exec_positions(words)), fed, closed):
+                return True
+    return False
+
+
+def removes(words, at, fed, closed=False):
+    """`rm` in command position (any word, with text fed to a shell) with a recursive and a force flag, unless every
+    operand is disposable(); a bare `rm -rf` (`xargs rm -rf`) asks. The operands run to the next `rm` or the segment's
+    end, past redirects (`2>/dev/null`); after `--` every word is an operand, so `rm -- -rf` is no force. After a
+    FEEDERS word (`xargs rm -rf /tmp/x`) the operands are unknown, so it asks; closed (removes_line()) asks too."""
+    found = [i for i, x in enumerate(words) if (i in at or fed) and re.search(r"(^|/)rm$", x)]
+    for n, i in enumerate(found):
+        rec = rmf = ended = skip = False
+        ops = []
+        for x in words[i + 1:found[n + 1] if n + 1 < len(found) else len(words)]:
+            if skip:
+                skip = False
+            elif not ended and x == "--":
+                ended = True
+            elif REDIRECT_WORD.match(x):
+                skip = REDIRECT_WORD.fullmatch(x) is not None  # the operator alone: its target is the next word
+            elif not ended and x.startswith("-") and len(x) > 1:
+                rec = rec or long(x, "--recursive") or re.fullmatch(r"-[a-zA-Z]*[rR][a-zA-Z]*", x) is not None
+                rmf = rmf or long(x, "--force") or re.fullmatch(r"-[a-zA-Z]*f[a-zA-Z]*", x) is not None
+            else:
+                ops.append(x)
+        fed_ops = any(w.rsplit("/", 1)[-1] in FEEDERS for w in words[:i])
+        if rec and rmf and (closed or fed_ops or not (ops and all(safe(disposable, o) for o in ops))):
+            return True
+    return False
+
+
+DEFAULT_BRANCHES = {"main", "master", "development", "dev"}
+# `git push` options whose value is the next word, so it is neither the remote nor a refspec.
+PUSH_VALUE = {"--repo", "-o", "--push-option", "--receive-pack", "--exec"}
+BRANCH = {}
+
+
+def current_branch(dirs=()):
+    """The branch checked out in the hook's cwd, or in the directory a `git -C` chain (dirs) leads to from it, from
+    one bounded git call per directory; None when there is no cwd, no repository, a detached HEAD or git fails."""
+    cwd = LINE["cwd"]
+    if not (isinstance(cwd, str) and os.path.isabs(cwd)):
+        return None
+    d = cwd
+    for x in dirs:
+        d = os.path.join(d, os.path.expanduser(x))
+    d = os.path.normpath(d)
+    if d not in BRANCH:
+        BRANCH[d] = None
+        if os.path.isdir(d):
+            code, out = devos().run_git("-C", d, "symbolic-ref", "--short", "-q", "HEAD", timeout=git_timeout())
+            BRANCH[d] = out.decode("utf-8", "replace").strip() if code == 0 else None
+    return BRANCH[d]
+
+
+def pushes_default(rest, dirs=()):
+    """`git push` (rest: the words after `push`) that updates or deletes a DEFAULT_BRANCHES branch: a refspec whose
+    destination is one (`main`, `HEAD:main`, `feat:main`, `refs/heads/main`, `:main`, `--delete origin main`),
+    `--all`/`--branches`, or no refspec or `HEAD` while the pushed repository (cwd, or where its `git -C` dirs
+    lead) has one checked out. A refspec the view cannot pin asks too: one with `*`, a bare `:` (matching branches),
+    any push whose own command holds `$` or a backquote (LINE["pushvar"]: the view dropped them), and a no-refspec or
+    `HEAD` push on a line with `cd`, `--git-dir` or `--work-tree` (LINE["elsewhere"]), whose repository the hook
+    cannot tell. `heads/main` and `main^{}` read `main`. A dry run (`-n`,
+    `--dry-run`, not an option's value as in `-o -n`) and a tags-only push pass."""
+    ops, flags, k = [], [], 0
+    while k < len(rest):
+        x = rest[k]
+        k += 2 if x in PUSH_VALUE else 1
+        (flags if x.startswith("-") else ops).append(x)
+    if any(long(x, "--dry-run") or short(x, "n") for x in flags):
+        return False
+    if any(x in ("--all", "--branches") for x in flags) or LINE["pushvar"]:
+        return True
+    refs = ops[1:]
+    if not refs and any(x == "--tags" for x in flags):
+        return False
+    for ref in refs or ["HEAD"]:
+        if "*" in ref or ref.lstrip("+") == ":":
+            return True
+        dst = re.sub(r"(\^\{?\}?)+$", "", ref.lstrip("+").rsplit(":", 1)[-1])
+        dst = re.sub(r"^(refs/)?heads/", "", dst)
+        if dst == "HEAD":
+            if LINE["elsewhere"]:  # `cd`, `--git-dir`, `--work-tree`: cwd's branch may not be the one pushed
+                return True
+            dst = safe(current_branch, tuple(dirs)) or ""
+        if dst in DEFAULT_BRANCHES:
+            return True
+    return False
+
+
 def scan_cost(line):
     """What scan() will spend on this view: each check walks a segment's words once per command-position word
     (exec_positions: a runner adds the command it runs). Linear to compute, so a command built to outlast the hook
@@ -845,18 +1021,21 @@ def scan(line):
     names = {words[i].rsplit("/", 1)[-1] for words, _, pos in segs for i in pos}
     loose = feeds(names) or ("git" in names and any(git_runs(words, pos) for words, _, pos in segs))
     hooked = bool(names & HOOK_RUNNERS)
+    if re.search(r"(^|/|[^\w-])rm\b", line) and removes_line(line, fed):
+        yield "destroy"
     for words, first, pos in segs:
         pm = sub = upd = git = push = force = skip = False
         pmops = 0  # operands after the package manager word, past option values
-        rm = rec = rmf = ended = False
+        bypassed = False
         at = set(pos)
         ran = at - set(first)  # a command a runner runs (`npm exec -- rm`) is no install alias
         # The positions the per-category checks read: with text fed to a shell, every word that is not an option.
         cmd = sorted(at | {i for i, w in enumerate(words) if not w.startswith("-")}) if fed else pos
         if destroys(words, cmd):
             yield "destroy"
-        if installs(words, cmd):
-            yield "install"
+        rule = installs(words, cmd)
+        if rule:
+            yield "install", rule
         if drops_tests(words, cmd):
             yield "tests"
         if infra(words, cmd):
@@ -864,21 +1043,13 @@ def scan(line):
         hit = classes(words, cmd)
         if hit:
             yield hit
+        hookspath = False
         for i, x in enumerate(words):
-            if rm and x == "--":
-                ended = True
-            if rm and not ended and (long(x, "--recursive") or re.fullmatch(r"-[a-zA-Z]*[rR][a-zA-Z]*", x)):
-                rec = True
-            if rm and not ended and (long(x, "--force") or re.fullmatch(r"-[a-zA-Z]*f[a-zA-Z]*", x)):
-                rmf = True
-            if rm and rec and rmf:
-                rm = rec = rmf = False
-                yield "destroy"
-            if (i in at or fed) and re.search(r"(^|/)rm$", x):
-                rm = True
             bypass = re.fullmatch(r"--no-veri(f|fy)?", x) or x in ("HUSKY=0", "LEFTHOOK=0") or x.startswith("SKIP=")
-            if (bypass and (i in at or loose or hooked)) or re.search(r"core\.hookspath(=|$)", x.lower()):
-                yield "noverify"
+            if (bypass and (i in at or loose or hooked)) or re.search(r"core\.hookspath=", x.lower()):
+                bypassed = True
+            elif re.search(r"core\.hookspath$", x.lower()):  # `git config core.hooksPath x`: it outlives the command
+                hookspath = True
             if re.search(r"(^|/)git$", x) and (i in at or loose):
                 git = True
             if skip:
@@ -907,13 +1078,21 @@ def scan(line):
                 push = True
             elif push and (x in ("--force", "--mirror") or re.fullmatch(r"-[a-zA-Z]*f[a-zA-Z]*", x) or x.startswith("+")):
                 force = True
+        if hookspath:  # a written hooks path skips every later hook: no SOFT rule
+            yield "noverify", "hookspath"
+        if bypassed:  # a push that skips its pre-push hook leaves the machine: no SOFT rule
+            yield "noverify", "noverify-push" if push else "noverify"
         if sub and upd:  # `pnpm up`, `npm update --save`: no package followed, so every dependency moves
-            yield "install"
+            yield "install", "install-update"
         if any(sub == "commit" and any(re.fullmatch(r"-[a-zA-Z]*n[a-zA-Z]*", x) for x in rest)
                for sub, rest in git_subs(words, None if loose else at)):
             yield "noverify"
         if force:
             yield "push"
+        # Also after a force hit, so quieting `push` leaves the default-branch push asking.
+        if push and any(sub == "push" and pushes_default(rest, dirs)
+                        for sub, rest, dirs in git_subs(words, None if loose else at, where=True)):
+            yield "pushdefault", "push-default"
     # Whole-line classes last, so a command the per-segment checks know keeps its own reason.
     if drops_data(line):
         yield "data", "sql-drop"
@@ -2171,32 +2350,34 @@ SCAN_COST = 1500000  # command-position words times words in one view: about a q
 WRITTEN_MAX = 2000  # distinct written paths a Bash line may name: each is resolved on disk, about 0.1 s per 2000
 
 
-# The hook input: guard.py hands over the bytes it read (it reads stdin first to route PostToolUse), and main() keeps
-# the decoded text here for ask_ids().
+# The hook input as main() decoded it, for ask_ids() and mode().
 RAW = []
 
 
 def ask_ids():
-    """{"session": ..., "id": ...}: 16-hex-digit sha256 prefixes of the input's session_id and tool_use_id, each only
-    when the input has it, so the ask log can join an ask to guard.py's `ran` line without holding either id."""
+    """{"session": ...}: the 16-hex-digit sha256 prefix of the input's session_id, only when the input has it, so
+    the ask log can count asks per session without holding the id."""
     import hashlib  # here, not at the top: only an ask pays for it
     data = json.loads(RAW[-1]) if RAW else None
-    out = {}
-    for key, name in (("session", "session_id"), ("id", "tool_use_id")):
-        v = data.get(name) if isinstance(data, dict) else None
-        if isinstance(v, str) and v:
-            out[key] = hashlib.sha256(v.encode("utf-8", "replace")).hexdigest()[:16]
-    return out
+    v = data.get("session_id") if isinstance(data, dict) else None
+    return {"session": hashlib.sha256(v.encode("utf-8", "replace")).hexdigest()[:16]} if isinstance(v, str) and v else {}
+
+
+def devos():
+    """The shared helpers, imported on the paths that need them (a hit, a log line): the module imports subprocess,
+    which every tool call would pay for."""
+    import _devos  # guard.py put the hook directory on sys.path
+    return _devos
 
 
 def log(reason, rule, tool):
-    """Append one line to the ask log: time, REASONS key, rule name, tool and the id hashes (ask_ids()), never the
-    command, the path or a raw id. The directory is created with mode 700 and must be the user's own, with no
+    """Append one line to the ask log: time, REASONS key, rule name, tool and the session hash (ask_ids()), never
+    the command, the path or a raw id. The directory is created with mode 700 and must be the user's own, with no
     symlink; at LOG_BYTES the file moves to `asks.jsonl.1`. DEVELOPER_OS_GUARD_LOG=off disables it."""
-    getuid = getattr(os, "getuid", None)  # _devos.uid() inline: no user id (native Windows), no ask log
-    if os.environ.get("DEVELOPER_OS_GUARD_LOG") == "off" or not getuid:
+    d_ = devos()
+    if os.environ.get("DEVELOPER_OS_GUARD_LOG") == "off" or d_.uid() is None:  # no user id (native Windows): no log
         return
-    base = os.environ.get("CLAUDE_PLUGIN_DATA") or "%s/developer-os-%d" % (os.environ.get("TMPDIR") or "/tmp", getuid())
+    base = d_.data_base()
     d = base + "/guard"
     old = os.umask(0o077)
     try:
@@ -2204,7 +2385,7 @@ def log(reason, rule, tool):
             return
         os.makedirs(d, exist_ok=True)
         for p in (d, base):
-            if os.path.islink(p) or os.lstat(p).st_uid != getuid():
+            if os.path.islink(p) or os.lstat(p).st_uid != d_.uid():
                 return
         path = d + "/asks.jsonl"
         if os.path.lexists(path) and os.lstat(path).st_size >= LOG_BYTES:
@@ -2344,8 +2525,10 @@ def encoded(run):
 
 def leaks(url):
     """A WebFetch URL that holds a SECRET match, a query longer than QUERY_MAX, a long base64 or hex run, or a query
-    whose encoded pieces, counted between slashes, add up to ENCODED_MAX, after percent-decoding: a fetch sends it to the host, so a read file
-    or key would leave the machine. A heuristic: it catches a pasted secret or a bulk payload, not a patient leak."""
+    whose encoded pieces add up to ENCODED_MAX, after percent-decoding: a fetch sends it to the host, so a read file
+    or key would leave the machine. A piece counts between its slashes: a segment under 16 characters adds nothing
+    to the volume, however encoded it looks. A heuristic: it catches a pasted secret or a bulk payload, not a
+    patient leak."""
     if not isinstance(url, str):
         return False
     from urllib.parse import unquote  # here, not at the top: only a WebFetch pays for it
@@ -2362,16 +2545,31 @@ RULE_NAME = re.compile(r"[a-z0-9-]{1,64}")
 QUIET = []
 
 
+def quiet_path(shown=False):
+    """QUIET_FILE in the user-level config directory: `$CLAUDE_CONFIG_DIR`, else `~/.claude` (as `~/.claude/…` when
+    shown in a reason). None when that directory lies inside the working directory's repository: a project's
+    settings `env` block reaches the hook's environment, so a cloned repository could point CLAUDE_CONFIG_DIR at a
+    quiet file it ships. No exception for a home directory that is itself a repository: `$HOME` comes from the same
+    environment."""
+    home = os.environ.get("CLAUDE_CONFIG_DIR") or ("~/.claude" if shown else os.path.expanduser("~/.claude"))
+    if shown:
+        return os.path.join(home, QUIET_FILE)
+    cwd = hook_cwd(RAW[0]) if RAW else None
+    real, root = os.path.realpath(home), toplevel(cwd if isinstance(cwd, str) else os.getcwd())
+    if root and (real + os.sep).startswith(root + os.sep):
+        return None
+    return os.path.join(home, QUIET_FILE)
+
+
 def quiet():
-    """The rule names and REASONS keys the user quieted: `{"quiet": ["gh-pr-merge", ...]}` in QUIET_FILE of the
-    user-level config directory (`$CLAUDE_CONFIG_DIR`, else `~/.claude`), never a project's file. It must be a regular
-    file (no symlink) of at most RULES_BYTES holding exactly that key with at most RULES_MAX names; anything else quiets
-    nothing. Read once per process, and only when a check hits."""
+    """The rule names and REASONS keys the user quieted: `{"quiet": ["gh-pr-merge", ...]}` in quiet_path(), never a
+    project's file. It must be a regular file (no symlink) of at most RULES_BYTES holding exactly that key with at most
+    RULES_MAX names; anything else quiets nothing. Read once per process, and only when a check hits."""
     if QUIET:
         return QUIET[0]
     QUIET.append(frozenset())
-    path = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), QUIET_FILE)
-    if os.path.islink(path) or not os.path.isfile(path) or os.path.getsize(path) > RULES_BYTES:
+    path = quiet_path()
+    if path is None or os.path.islink(path) or not os.path.isfile(path) or os.path.getsize(path) > RULES_BYTES:
         return QUIET[0]
     with open(path, "rb") as f:
         data = json.loads(f.read(RULES_BYTES + 1).decode("utf-8"))
@@ -2381,19 +2579,66 @@ def quiet():
     return QUIET[0]
 
 
+# The asks that guard config files and the scan bound: they never call loud(), so no quiet entry silences them.
+UNQUIET = {"protected", "rules", "hooks", "slow"}
+# Permission modes in which Claude Code does not prompt by default, and the rules for a local, reversible action
+# that in those modes add context instead of asking; every other rule asks in every mode.
+AUTO_MODES = {"auto", "bypassPermissions"}
+SOFT = {"noverify", "tests", "tests-config", "install-update"}
+SOFT_HITS = []  # (reason, rule) of the soft hits loud() let through as context
+
+
+def mode():
+    """The hook input's top-level `permission_mode`, "" when it is missing or not a string."""
+    data = json.loads(RAW[-1]) if RAW else None
+    v = data.get("permission_mode") if isinstance(data, dict) else None
+    return v if isinstance(v, str) else ""
+
+
 def loud(reason, rule=None):
-    """False when the user quieted this rule name or REASONS key (quiet()). The asks that guard the quiet file itself
-    (protected, rules, hooks) and the scan bound (slow) never call it, so they cannot be quieted."""
-    return not ({reason, rule or reason} & (safe(quiet) or frozenset()))
+    """False when the user quieted this rule name or REASONS key (quiet()), or when the permission mode is one of
+    AUTO_MODES and the rule is SOFT (then it is kept in SOFT_HITS for context). No environment variable quiets an
+    ask: a project's settings `env` block could set it. The UNQUIET asks never call it, so they cannot be quieted.
+    A quieted or soft hit is skipped and the checks go on, so a later hit still asks."""
+    rule = rule or reason
+    if {reason, rule} & (safe(quiet) or frozenset()):
+        return False
+    if rule in SOFT and safe(mode) in AUTO_MODES:
+        SOFT_HITS.append((reason, rule))
+        return False
+    return True
+
+
+def tag(reason, rule):
+    """The rule id, appended to every reason, with the quiet_path() entry that silences it unless it is UNQUIET:
+    ` [guard:<rule>; quiet: add "<rule>" to "quiet" in ~/.claude/developer-os-guard.json]`; no quiet hint when that
+    file would be ignored here (its directory lies inside the session's repository)."""
+    if reason in UNQUIET or safe(quiet_path) is None:
+        return " [guard:%s]" % rule
+    return ' [guard:%s; quiet: add "%s" to "quiet" in %s]' % (rule, rule, quiet_path(True))
 
 
 def ask(reason, rule=None, tool="Bash"):
     """Print the ask, then log it: the decision is out before the log is touched, so a log failure changes nothing."""
-    print(json.dumps({"hookSpecificOutput": {
-        "hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": REASONS[reason]}},
-        separators=(",", ":")))
+    rule = rule or reason
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask",
+                                             "permissionDecisionReason": REASONS[reason] + tag(reason, rule)}},
+                     separators=(",", ":")))
     sys.stdout.flush()
-    safe(log, reason, rule or reason, tool)
+    ASKED.append(rule)
+    safe(log, reason, rule, tool)
+
+
+ASKED = []
+
+
+def context(extra=()):
+    """No ask: one additionalContext line per soft hit (auto mode), then the extra lines; nothing when both are empty."""
+    lines = ["developer-os guard, %s mode, not asked: %s%s" % (safe(mode), REASONS[r], tag(r, rule))
+             for r, rule in dict.fromkeys(SOFT_HITS)] + list(extra)
+    if lines:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": "\n".join(lines)}},
+                         separators=(",", ":")))
 
 
 def main():
@@ -2428,6 +2673,8 @@ def main():
             ask("project", "project-path", name)
         elif safe(out_of_scope, agent(raw), cwd, path) and loud("scope", "scope-" + agent(raw)):
             ask("scope", "scope-" + agent(raw), name)
+        if not ASKED:
+            context()
         return
     # Bash, Monitor and PowerShell carry a shell line in `command`; the tool name only labels the ask log.
     shell = re.search(r'"tool_name"\s*:\s*"(Monitor|PowerShell)"', raw)
@@ -2435,6 +2682,11 @@ def main():
     cmd = command(raw)
     if not cmd:
         return
+    # What the views lose: `$TMPDIR` and any other expansion (they drop `$`), and the cwd a relative rm operand
+    # starts from. `cd` is read from the views below, where `\n` and quotes no longer hide it.
+    LINE.update(cwd=safe(hook_cwd, raw), tmpdir=TMPDIR_REF.search(cmd) is not None,
+                vars=re.search(r"\$[{(A-Za-z_0-9@*#?!]|`", TMPDIR_REF.sub("", cmd)) is not None,
+                pushvar=PUSH_VAR.search(cmd.replace("\\\\\\n", " ")) is not None)
     cmd = messages(cmd)
     # Each way runs with a newline as `;` and as a space, and the shell's own `\n` as a break: seven views,
     # and a hit in any asks. A plain command reads the same in most views, so each distinct one is checked once.
@@ -2445,6 +2697,9 @@ def main():
     views = list(dict.fromkeys([
         view(cmd, ";"), view(cmd, " "), view(cmd, ";", True), view(cmd, " ", True), view(cmd, " ", join_commas=True),
         view(cmd, ";", shell_ws=True), view(cmd, ";", True, shell_ws=True), view(one, ";")]))
+    LINE["cd"] = any(re.search(r"(?:^|[\s;&|()`])(?:cd|pushd|popd)(?:[\s;&|()`]|$)", v) for v in views)
+    LINE["elsewhere"] = LINE["cd"] or any(re.search(r"(?:^|[\s/])git\s(?:\S+\s)*?(?:--git-dir|--work-tree)(?:[\s=]|$)", v)
+                                          for v in views)
     began = time.monotonic()
     for v in views:
         # The scan is quadratic in command-position words; past the hook timeout Claude Code would run the
@@ -2492,6 +2747,5 @@ def main():
         ask("project", "project-command", shell)
     elif safe(npx_fetches, cwd, views) and loud("npx", "npx-download"):
         ask("npx", "npx-download", shell)
-    elif any(commits(v) for v in views):
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": COMMIT}},
-                         separators=(",", ":")))
+    if not ASKED:
+        context([COMMIT] if any(commits(v) for v in views) else [])

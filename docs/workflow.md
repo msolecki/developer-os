@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-07
+last-verified: 2026-12-08
 ---
 
 # How to work: brain + code
@@ -50,17 +50,17 @@ The [README](../README.md) has the short version; this is the full one.
 6. If you used Claude Code before, run `brain-import-memory` in each project that has auto memory:
    it moves what is worth keeping into the vault and leaves the memory files untouched.
 
-For each project repository, copy the whole of `templates/project/` (`AGENTS.md`, `CLAUDE.md`,
+For each project repository, copy the whole of `plugin/project-template/` (`AGENTS.md`, `CLAUDE.md`,
 `_Context.md`, `DESIGN.md`, `TODO.md`, `.gitignore`, `docs/`) into its root and fill in `AGENTS.md`
-and `_Context.md`. `CLAUDE.md` is one line, `@AGENTS.md`, so both agents read the same file.
+and `_Context.md`. `CLAUDE.md` is one line, `@AGENTS.md`, so Claude Code and any other tool that reads `AGENTS.md` see the same file.
 `_Context.md` carries the project's vault slug. Delete `DESIGN.md` and its line in `AGENTS.md` when
 the project has no UI. `TODO.md` shows the backlog item format with one example item to replace.
 `.gitignore` keeps `docs/plans/` out of git; merge it into an existing one.
-The marketplace install keeps the templates on disk:
-`cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/templates/project/." /path/to/project/` copies
-them and, with `-n`, skips every file the project already has. Then run the docs-sync skill: it reports what the
-copy left unfilled (placeholders, the `EXAMPLE-01` backlog item) as residue. Without the copy, project-init and
-docs-sync propose the missing files one by one; the setup-check skill reports what the machine itself
+The plugin ships the template, and project-init offers to copy the files a project lacks, after approval:
+`cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/` copies
+them by hand and, with `-n`, skips every file the project already has. Then run the docs-sync skill: it reports what the
+copy left unfilled (placeholders, the `EXAMPLE-01` backlog item) as residue. Without the copy,
+docs-sync proposes the missing files one by one; the setup-check skill reports what the machine itself
 lacks (`python3`, `rg`, `jq`, `gh`, the vault path).
 `docs/` holds the index (task → doc routing), `CURRENT-STATE.md` (verified at a commit),
 `pitfalls.md`, `decisions/` and `runbooks/`. The docs-sync skill scaffolds missing pieces, refreshes
@@ -99,7 +99,7 @@ because every imported line loads into every session.
 
 Each project repository: `AGENTS.md` with the project's commands and rules, `CLAUDE.md` containing only
 `@AGENTS.md`, and `_Context.md` with the `Vault project slug:` line (from
-[`templates/project/`](../templates/project/)).
+[`plugin/project-template/`](../plugin/project-template/)).
 
 | Want | How |
 |---|---|
@@ -139,7 +139,7 @@ Turning auto memory off does not delete anything: the files stay in
 
 | Folder | Holds |
 |---|---|
-| `_inbox/` | New notes the agent captured, `status: inbox`. brain-garden reports notes older than a week. The `Inbox` view selects by this folder. |
+| `_inbox/` | New notes the agent captured, `status: inbox`. brain-garden reports notes older than a week. A note left unreviewed expires 30 days after `created` (its `expires:` date): brain-search stops answering from it and brain-review offers to archive it; nothing is deleted. The `Inbox` view selects by this folder. |
 | `PROJECTS/` | One hub note per project, plus project notes that outlive the repository. |
 | `DEV/` | Programming knowledge: patterns, language and framework lessons. |
 | `TOOLS/` | References for tools, services and APIs you use. |
@@ -401,8 +401,9 @@ Do not capture:
 - session logs, transcripts, or "today I did X" diaries;
 - anything you would not want an agent to repeat back as fact.
 
-brain-capture enforces this list as a three-question gate: useful beyond this task? why written?
-not already in the code or the repository's plan or ADR?
+brain-capture enforces this list as a four-question gate: useful beyond this task? why written?
+not already in the code or the repository's plan or ADR? could a test, a lint rule or a line in the
+project's instructions hold it instead?
 
 ### Where knowledge belongs
 
@@ -477,7 +478,7 @@ What the hooks read and write on their own, without a skill being called (detail
 | notices | `plugin.json`, the vault path from user-level config, the first 2 KB of `_inbox/` notes, the end of `_reports/garden-log.md` | Version and date markers | Until uninstall | `DEVELOPER_OS_NOTICES=off` |
 | brain-index | `_Context.md` at the git root (or the main checkout's), the vault path from user-level config, the first 4 KB of each vault note | - | - | `DEVELOPER_OS_BRAIN_INDEX=off` |
 | subagent-rules | The subagent's `agent_type`, its agent file's `tools:` line, `plugin/rules/delegate.md` | - | - | `DEVELOPER_OS_DELEGATE_RULES=off` |
-| guard | The tool call, a project's `.claude/developer-os-guard.json`, the user-level quiet file, `git worktree list`, `git check-ignore`, the vault path | An ask log: time, reason, rule, tool and hashed session and call ids, never the command, plus a `ran` line when an asked call ran; a crash log: time, hook, exception class and line | At most 2 MiB and 128 KiB, until uninstall | `DEVELOPER_OS_GUARD_LOG=off` stops both logs only |
+| guard | The tool call, a project's `.claude/developer-os-guard.json`, the user-level quiet file, `git worktree list`, `git check-ignore`, the vault path | An ask log: time, reason, rule, tool and a hashed session id, never the command; a crash log: time, hook, exception class and line | At most 2 MiB and 128 KiB, until uninstall | `DEVELOPER_OS_GUARD_LOG=off` stops both logs only |
 | patterns | The text an edit adds, the file path | Hashes of the notes shown per session | 8 days | `DEVELOPER_OS_PATTERNS=off` |
 | repeat-failure | The failed tool call | Hashes and counts of failed calls per session, never their text | 8 days | `DEVELOPER_OS_REPEAT_FAILURE=off` |
 | capture-nudge | Tool-call counts and background-task and Monitor ids, paths and times from the session transcript; the last message only for the status-block labels and a trailing question mark; never prints content | A marker per session: transcript offset and call counts | 8 days | `DEVELOPER_OS_CAPTURE_NUDGE=off` |

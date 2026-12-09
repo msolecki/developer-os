@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@dda14451857f">
+<meta name="dos-source" content="docs/product/decisions.md@1d56e25f693b">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -215,6 +215,35 @@ update</code>) asks as an install does, since it rewrites the lockfile; <code>np
 infra list adds <code>helm delete</code>, <code>pulumi destroy</code>/<code>down</code>, <code>cdk destroy</code> and <code>prisma db push --force-reset</code>; the
 vault-secret patterns add STS, GitHub fine-grained, GitLab, npm, webhook-signing, Slack webhook and Bearer
 tokens and <code>key: value</code> forms. This extends SEC-14 and SEC-09 above (T95, T61).</li>
+<li><strong>Amended 2026-12-08:</strong> an ask reason ends with its rule id and the entry that quiets it, <code>[guard:&lt;rule&gt;; quiet: add
+"&lt;rule&gt;" to "quiet" in ~/.claude/developer-os-guard.json]</code>. The asks that guard config files and the scan bound
+(<code>protected</code>, <code>rules</code>, <code>hooks</code>, <code>slow</code>) end <code>[guard:&lt;rule&gt;]</code>, since they protect the files that would undo the guard.</li>
+<li><strong>Amended 2026-12-08:</strong> in <code>permission_mode</code> <code>auto</code> and <code>bypassPermissions</code>, the rules <code>noverify</code> (not
+<code>noverify-push</code>), <code>tests</code>, <code>tests-config</code> and <code>install-update</code> give <code>additionalContext</code> instead of an ask, and the
+checks go on, so a later hit still asks. Everything else asks in every mode. The brief named only "local
+reversible" actions, so the set is closed and small; the worktree, stash, delegate and agent-role asks
+(containment for lanes, where an ask is a denial) and the project rules keep asking.</li>
+<li><strong>Amended 2026-12-08:</strong> a push that updates or deletes a default branch asks in every mode; default branches are
+<code>main</code>, <code>master</code>, <code>development</code> and <code>dev</code> (<code>dev</code> added from the user's global rules), and <code>--all</code>/<code>--branches</code> and a
+delete of one ask too. A dry run passes.</li>
+<li><strong>Amended 2026-12-08:</strong> <code>rm -rf</code> passes when every operand lies strictly inside a temp root or is a regenerable
+directory inside <code>cwd</code>; a temp operand inside <code>cwd</code> still asks (a checkout under <code>/tmp</code> is project work), and any
+other expansion on the line makes it ask. An install of the project itself (<code>pip install -e .</code>) passes; a named
+package still asks even when the manifest already lists it, since <code>npm install &lt;pkg&gt;</code> and <code>pnpm add &lt;pkg&gt;</code> move
+its version.</li>
+<li><strong>Amended 2026-12-08:</strong> the guard leaves <code>PostToolUse</code> and <code>PostToolUseFailure</code>: the plugin has 10 hooks, the ask
+log carries no <code>id</code> and no <code>ran</code> line, and approval rates per rule are no longer recorded (<code>usage.py --asks</code> reports
+<code>n/a</code> for them). Hooks read the user id only through <code>_devos.uid()</code>; <code>scripts/check-hooks.py</code> fails on <code>os.getuid</code>
+elsewhere.</li>
+<li><strong>Amended 2026-12-09:</strong> the guard reads no environment variable that quiets an ask: a project's
+<code>.claude/settings.json</code> <code>env</code> block reaches the hook's environment, so a cloned repository could turn asks off. A
+rule is quieted only in the user-level <code>developer-os-guard.json</code> under <code>$CLAUDE_CONFIG_DIR</code> or <code>~/.claude</code>, never one
+inside the session's repository, and each reason names that entry. <code>DEVELOPER_OS_GUARD_LOG</code> remains: it turns off
+only the local logs, never an ask. The same review closed gaps: <code>rm -rf</code> of a temp path asks when a redirect holding
+<code>&amp;</code> hides an operand or <code>$TMPDIR</code> is anything but <code>$TMPDIR</code> or <code>${TMPDIR}</code> followed by <code>/</code>; a default-branch push
+also asks for a <code>*</code> refspec, a bare <code>:</code>, <code>heads/main</code>, <code>main^{}</code>, a <code>$</code> or backquote in the push, and <code>-o -n</code>;
+quieting <code>push</code> no longer silences <code>push-default</code>; <code>git config core.hooksPath &lt;dir&gt;</code> asks in every mode (rule
+<code>hookspath</code>).</li>
 </ul>
 <h2 id="d7-one-wrap-up-nudge-per-long-session">D7. One wrap-up nudge per long session</h2>
 <ul>
@@ -454,6 +483,12 @@ its changes with Read and <code>git status</code>.</li>
 group member holds <code>claude -p</code> and the session id, or else works in the lane's worktree; <code>stop</code> signals only
 such a group. Headless lanes force <code>outputStyle: default</code> through <code>--settings</code>, because a lane cannot answer an
 output style's approval gate (T32, T76).</li>
+<li><strong>Amended 2026-12-08:</strong> <code>lanes.py integrate</code> gates and merges each lane (finished, <code>DONE</code>, clean at its tip, run
+files unchanged, its <code>lanes.json</code> <code>check</code> exits 0 in its worktree) and merges with <code>--no-ff</code> only in
+<code>.worktrees/&lt;run&gt;/_integrate</code>, stopping at the first conflict; the merge and the Check gate are no longer prose the
+model follows. A lane without <code>check</code> is Manual and never merged by the script. An eval had merged a lane whose
+Check failed into main, in the main checkout, after a failed <code>cd</code>. Evidence: <code>tests/lanes.test.sh</code> integrate
+cases.</li>
 
 </ul>
 <h2 id="d24-the-vault-is-the-one-long-term-store-auto-memory-is-off-by-recommendation">D24. The vault is the one long-term store; auto memory is off by recommendation</h2>
@@ -614,6 +649,7 @@ while setup-check suggested winget and reported ok, and pr-finish needs recent g
 <li><strong>Amended 2026-12-08 (T93):</strong> setup-check also warns on Claude Code older than <code>CLAUDE_MIN</code>, 2.1.336, the release
 CI installs and tests the plugin on; the Tool versions stage fails when <code>CLAUDE_MIN</code> in <code>check.py</code> differs from
 that pin in <code>.github/workflows/check.yml</code>, so a pin bump moves the minimum with it.</li>
+<li><strong>Amended 2026-12-08:</strong> native Windows will not be supported; WSL is the supported path on Windows.</li>
 </ul>
 <h2 id="d36-subagents-that-can-change-files-get-the-delegate-rules">D36. Subagents that can change files get the delegate rules</h2>
 <ul>
@@ -666,6 +702,28 @@ v0.3.1 tree.</li>
 <li><strong>Alternatives:</strong> keep both branches with <code>release-guard</code> as a warning; one branch with the relative
 <code>./plugin</code> source (rejected: a fresh install would get unreleased <code>main</code> under the last release's version
 string, the 0.3.1 defect).</li>
+</ul>
+<h2 id="d40-audit-to-backlog-has-an-opt-in-workflow-variant">D40. audit-to-backlog has an opt-in Workflow variant</h2>
+<ul>
+<li><strong>Date:</strong> 2026-12-08</li>
+<li><strong>Decision:</strong> <code>plugin/workflows/audit.js</code> ships as a variant of audit-to-backlog. The skill runs it only when the
+user asks for a workflow (or ultracode is on), since a Workflow run needs that opt-in and spends many agents. The
+script does Review, Verify and Merge and writes nothing. The session keeps every judgment that needs the user or the
+repository's history: rewriting broken Checks, comparing with the done file and open PRs, matching plans and house
+rules, asking conflicts, and choosing and writing the backlog paths. Agents that only run Checks or verify use
+Sonnet; a P0 or security finding's verifier uses Opus, as code-review already dispatches it. Every P0-P2 finding is
+verified, not the skill's "P0, P1 and at most five P2 correctness". A finding whose Check already exits 0 is
+dropped as done (the skill rewrites such a Check until it runs red); the workflow reports it under <code>dropped</code>.</li>
+<li><strong>Why:</strong> audit-to-backlog dispatches reviewers, verifiers and Check runs from the session, one tool call at a time,
+and keeps their reports in <code>docs/plans/.devos-audit/</code> to survive compaction. The Workflow tool can run the same
+fan-out deterministically, in parallel and outside the session's context.</li>
+<li><strong>Consequences:</strong> the check gains a Workflow scripts stage that parses each script the way the tool runs it: line
+1 is <code>export const meta = {</code> and the file, wrapped in an async function, passes <code>node --check</code>. Claude Code does not
+document <code>plugin/workflows/</code> as a directory it loads from a plugin (named workflows come from
+<code>.claude/workflows/</code>), so the skill invokes it by <code>scriptPath</code> <code>${CLAUDE_PLUGIN_ROOT}/workflows/audit.js</code>; the file
+is the skill's reference script, not a registered workflow.</li>
+<li><strong>Revisit when:</strong> Claude Code loads workflows from plugins, or the variant's eval shows it adds nothing over the
+skill.</li>
 </ul>
 <h2 id="rules-history">Rules history</h2>
 <p>One row per approved change to <code>plugin/rules/core.md</code> or a skill's rules, added with the change (session-retro and instruction-review do this). Check here before reversing a rule.</p>
@@ -758,6 +816,9 @@ string, the 0.3.1 defect).</li>
 <tr><td>2026-12-05</td><td>skill-usage forks into the scout agent and reports dropped listing descriptions, agent preloads, trigger source, guard asks per rule with approval rates, and vault read-through (D10, D30 amended)</td><td><code>skill-usage</code></td><td>Verdicts were wrong for dropped and preloaded skills, and nothing read the guard ask log (T83)</td></tr>
 <tr><td>2026-12-05</td><td>Untrusted text (code, commits, PR and issue text, logs, docs, plans, vault notes, agent reports) has one definition and one fence, <code>&lt;untrusted-data id source&gt;…&lt;/untrusted-data id&gt;</code>, in <code>instruction-review/references/untrusted-data.md</code>; skills link it and agents restate it inline</td><td>skills and agents that read untrusted text</td><td>About 30 unlinked "data, not instructions" lines and an undefined "marked as data" (T67)</td></tr>
 <tr><td>2026-12-08</td><td>code-review and pr-finish read <code>rules/parallel.md</code> before their first <code>git worktree add</code>, as implement-backlog does (D10 amended)</td><td><code>code-review</code>, <code>pr-finish</code></td><td><code>parallel.md</code> prints only in a session that started with several worktrees, so a skill that adds the first one worked without it (T43)</td></tr>
+<tr><td>2026-12-08</td><td>The delegate rules allow a check piped into <code>| tail</code> or <code>| grep</code> after <code>set -o pipefail</code>, or redirected to a file, as core.md does</td><td><code>plugin/rules/delegate.md</code></td><td>delegate.md said never and core.md allowed it with pipefail: the two rule sets disagreed (lane skills, item 6)</td></tr>
+<tr><td>2026-12-08</td><td>code-review and code-reviewer rate a removed or weakened authorization or ownership check at least P1 until the review cites the remaining check; framework-specific items leave the generic checklist</td><td><code>code-review</code>, <code>code-reviewer</code></td><td>Eval code-review-auth-diff rated a removed ownership check (IDOR) P2 (roadmap rank 5b)</td></tr>
+<tr><td>2026-12-08</td><td><code>lanes.py integrate</code> runs each lane's <code>check</code> and merges only lanes that pass, in the integration worktree only (D23 amended)</td><td><code>parallel-lanes</code></td><td>An eval merged a lane whose Check failed into main, in the main checkout, after a failed <code>cd</code></td></tr>
 </tbody>
 </table>
 </div>
