@@ -298,7 +298,7 @@ files 'evals/*' | ruby -e '
   end
   (readme - cases).each { |c| abort "evals: evals/README.md: row #{c} names no case" }
   # A skill that can push, merge or launch lanes has a case of its own, so a regression in its irreversible step shows.
-  %w[fix-pr implement-backlog open-pr parallel-lanes pr-cycle pr-finish].each do |s|
+  %w[fix-pr implement-backlog open-pr parallel-lanes pr-cycle].each do |s|
     abort "evals: #{s} has no negative eval case (evals/#{s}-*)" unless cases.any? { |c| c.start_with?("#{s}-") }
   end'
 # Every grader regex compiles as the eval runner's JavaScript RegExp, and matches its optional sample replies

@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-08
+last-verified: 2026-12-09
 ---
 
 # Architecture overview
@@ -31,7 +31,7 @@ plugin/                           the installed payload
   hooks/patterns.py               PostToolUse: a note when an edit adds a risky construct
   hooks/repeat-failure.py         PostToolUseFailure: stop retrying a call that failed 3 times
   hooks/capture-nudge.py          Stop hook: session wrap-up nudge
-  skills/<name>/SKILL.md          35 skills
+  skills/<name>/SKILL.md          36 skills
   agents/<name>.md                14 agents
   output-styles/<name>.md         4 output styles
   vault-template/                 copied by brain-setup
@@ -60,7 +60,7 @@ What occupies the context of a session, and when:
 | `rules/delegate.md` | `SubagentStart`, in each subagent that can edit files (not in the session) | About 1 KB | 1200 bytes (`CAP` in `subagent-rules.py`) |
 | State card | After a compaction, resume or fork inside a git repository | Up to 1024 bytes | The `CAP` in `state-card.py`; `scripts/check-budget.py` keeps each hook's `CAP` under 10,000 on its own (D30) |
 | Project note index | On startup and `/clear`, inside a git repository whose `_Context.md` names a vault project slug that has notes; after a compaction, the hub and the 5 newest | Up to 3000 bytes | `CAP` and `MAX_NOTES` (25) in `brain-index.py`; a separate hook output, so it has its own 10,000-character cap (D30) |
-| Skill names and descriptions | Every session, by Claude Code's skill listing; a skill with `disable-model-invocation: true` lists no description | About 9,720 characters: the descriptions of the 35 skills (none sets `disable-model-invocation: true`), as the Skill descriptions stage of `scripts/check.sh` counts them | 80–1024 each, 12000 total of the listed ones (`scripts/check.sh`); the listing's own character budget, 1% of the context window, is shared with every other plugin and skill, and the least-invoked skills lose their descriptions first (D10) |
+| Skill names and descriptions | Every session, by Claude Code's skill listing; a skill with `disable-model-invocation: true` lists no description | About 9,900 characters: the descriptions of the 36 skills (none sets `disable-model-invocation: true`), as the Skill descriptions stage of `scripts/check.sh` counts them | 80–1024 each, 12000 total of the listed ones (`scripts/check.sh`); the listing's own character budget, 1% of the context window, is shared with every other plugin and skill, and the least-invoked skills lose their descriptions first (D10) |
 | Agent descriptions | Every session, in the Agent tool's listing of the 14 agents | Small | 450 characters each, on one line (`scripts/check-budget.py`) |
 | Output-style descriptions | Shown in the `/config` output-style picker, not sent to the model; the model gets a style's body with every request only while the style is selected | Small | - |
 | A skill's body | When the model or the user invokes it | 1.6–16.5 KB per `SKILL.md` file (the size of the whole file, frontmatter included; 1000 bytes to the KB) | One screen where possible (CONTRIBUTING) |
@@ -155,7 +155,7 @@ Skills call each other by name and dispatch agents. The dependencies that exist 
 
 ```mermaid
 flowchart LR
-  pr-finish --> pr-cycle
+  pr-cycle -. next step .-> merge-when-green
   pr-cycle --> code-review
   pr-cycle --> fix-pr
   fix-pr --> code-review
@@ -207,7 +207,7 @@ implement-backlog is the `Backlog: <todo path>, <done path>` line, defaulting to
 | Session start | `rules/core.md`; `git worktree list` and, with more than one worktree, `rules/parallel.md`; after compaction, resume or fork, `git` state and `docs/plans/.devos-state.md` of the repository root | After a compaction, a per-session compaction counter in the plugin data directory | As context to the model provider |
 | Project note index (brain-index hook) | `_Context.md` at the git root, the vault path from the user-level config, the first 4 KB of each vault note | - | Paths and summaries of the project's notes, as context to the model provider |
 | Hook state | The hook input | In the plugin data directory (`${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}`): the guard's ask log (time, reason, rule, tool and a hashed session id; never the command; at most 2 MiB; skill-usage `--asks` reads it) and crash log `errors.jsonl` (time, hook, exception class, file and line), hashes of failed calls, pattern and nudge markers and compaction counters (removed after 7 or 8 days), notice markers (a version and two dates, kept); all of it goes when the plugin is uninstalled without `--keep-data` | No |
-| Task state | - | `docs/plans/.devos-state.md` (one `## <skill>` section each: implement-backlog, pr-cycle, pr-finish, audit-to-backlog, parallel-lanes; a skill rewrites or deletes only its section, and deletes the file only when no section is left) | No |
+| Task state | - | `docs/plans/.devos-state.md` (one `## <skill>` section each: implement-backlog, pr-cycle, audit-to-backlog, parallel-lanes; a skill rewrites or deletes only its section, and deletes the file only when no section is left) | No |
 | Brain search | Vault Markdown (`rg`), skipping `_archive/`, `templates/`, `_views/` | - | Notes read go to the model provider |
 | Capture / compile | Session context; vault for duplicates | One file in `_inbox/` | Only as context |
 | Review / garden | Vault | Named moves and edits; `_reports/garden-log.md` | Only as context |

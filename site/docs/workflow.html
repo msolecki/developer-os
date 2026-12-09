@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/workflow.md@c09953cd47e2">
+<meta name="dos-source" content="docs/workflow.md@50acfddc5892">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -498,7 +498,7 @@ repository it also reviews <code>plugin/rules/core.md</code>.</p>
 <tr><td><code>/code-review</code> (<code>/review</code>)</td><td>Reviews the current diff, a PR, branch or path for correctness</td><td>code-review, pr-cycle</td><td>The project's conventions, the P0–P3 scale, an independent reviewer for your own code, or a merge-ready PR cycle matter</td></tr>
 <tr><td><code>/security-review</code></td><td>Reviews the branch's changes against <code>origin</code> for vulnerabilities</td><td><code>security-auditor</code> agent (through audit-to-backlog, and code-review for security-relevant diffs)</td><td>You want findings with attack paths merged into a backlog</td></tr>
 <tr><td><code>/ship</code>, <code>/commit-push-pr</code></td><td>Commit, push and open a PR (<code>/ship</code> also watches it)</td><td>open-pr</td><td>You want the fast check before the commit, unrelated files left out and one question at most</td></tr>
-<tr><td><code>/steward</code></td><td>Watches a PR's CI and comments until merged or closed</td><td>pr-finish</td><td>You want a review, approved fixes and a merge pinned to the reviewed head; use <code>/steward</code> for a long CI wait without a merge</td></tr>
+<tr><td><code>/steward</code></td><td>Watches a PR's CI and comments until merged or closed</td><td>merge-when-green</td><td>You want the merge, once the checks are green, pinned to the head you saw green, with the branches and worktree cleaned up; use <code>/steward</code> for a long CI wait without a merge</td></tr>
 <tr><td><code>/code-review --fix</code>, <code>/simplify</code></td><td>Applies built-in review or cleanup fixes to the working tree</td><td>code-review + fix-pr</td><td>You want P0–P3 findings and an approval before each edit</td></tr>
 <tr><td><code>/recap</code></td><td>One-line summary of the session</td><td>session-retro</td><td>You want git state, cleanup, the status block, and lessons routed to the vault or the instructions</td></tr>
 <tr><td><code>/insights</code></td><td>HTML report on recent sessions</td><td>skill-usage</td><td>You want call counts for developer-os skills and keep/merge/remove suggestions</td></tr>

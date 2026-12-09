@@ -251,28 +251,30 @@ runs brain-search on the audited area first and reads the top note.
   push.
 - **Gates:** the fast check before each fix commit, the full suite once before the push.
 
-### pr-finish
+### merge-when-green
 
-[Source](../../plugin/skills/pr-finish/SKILL.md). Takes a PR from review to merge: pr-cycle, then CI,
-merge and clean-up.
+[Source](../../plugin/skills/merge-when-green/SKILL.md). Waits for a PR's CI, merges it and cleans up.
 
-- **Questions:** one up-front batch of numbered A/B/C questions: which findings to fix, whether to
-  merge after an `APPROVE`, for an untrusted head whether to run its code, and, when the repository
-  disallows merge commits, which method to merge with; pr-cycle's own stops
-  (an unclear conflict, a red fast check, a new P0 or P1) still ask.
-- **Worktree:** with a dirty checkout, a PR runs in its own worktree, created after the up-front answers from the
-  base, never from the head.
-- **Merge gate:** only with the merge chosen up front, an `APPROVE` that is not review-only, the
-  reviewed head still on GitHub, and every CI check green and GitHub's `mergeStateStatus` `CLEAN` or
-  `HAS_HOOKS` (`BLOCKED` names the review decision; `BEHIND` reruns the base merge once); after a push it waits
-  on `gh run watch <id>` for every run of the pushed commit (`gh pr checks --watch` can
-  report the previous run), otherwise on `gh pr checks --watch`, both in the background, and merges with
-  a merge commit (or the up-front method) pinned to the reviewed head.
-- **Clean-up:** switches the main worktree or session checkout from the head to the base and fast-forwards it
-  (never removing the main worktree), removes any other clean linked worktree holding the head, deletes the local
-  branch (`-D` only when its work is in the base) and the remote branch in this repository unless open PRs target
-  it, then prunes.
-- **State:** keeps a `## pr-finish` section in the state file (queue, answers, reviewed head) until the report.
+- **Wait:** `gh pr checks --watch` in the background, never as the verdict: it then reads every check and
+  GitHub's `mergeStateStatus`. A failed or cancelled check stops it with the failing job's log tail (no re-run
+  until green); a pending check waits; `BLOCKED` names the review decision; `BEHIND`, `CONFLICTING`, `DIRTY`,
+  `DRAFT` and `UNKNOWN` stop it.
+- **Merge:** only with every check green and a `CLEAN` or `HAS_HOOKS` merge state, with a merge commit (or the
+  method the repository allows) pinned to the head it saw green, never `--admin`. It asks before the merge unless
+  the request already asked for it, and with no checks reported it asks whether to merge without CI.
+- **Clean-up:** leaves the head branch (switches the main worktree to the base, removes another clean linked
+  worktree), fetches with prune and fast-forwards the base, deletes the local branch (`-D` only when its work is
+  in the base) and the remote branch in this repository unless open PRs target it.
+- **Ends with Stop point and Never:** it does not review or fix the PR (that is pr-cycle) and deploys nothing.
+
+### cleanup
+
+[Source](../../plugin/skills/cleanup/SKILL.md). Cleans a repository's local state after merges. It fetches with
+prune, classifies each local branch (merged, squash-merged, gone, active) and shows one table with the
+worktree, whether it is dirty and the last commit. After one confirmation for the whole set it removes the
+merged and squash-merged branches and their clean worktrees (no `--force`), prunes stale worktree entries and
+leaves the base branch fast-forwarded. A dirty worktree, a `gone` branch and a branch another session holds are
+listed under Needs you and never deleted; remote branches are deleted only when you ask.
 
 ### fix-pr
 
@@ -309,7 +311,8 @@ never merges the PR.
 |---|---|
 | Commit a change and open a PR, with the fast check and unrelated files left out | developer-os:open-pr (over `/ship` and `/commit-push-pr`) |
 | Take an open PR to a merge verdict | developer-os:pr-cycle |
-| Review, fix and merge a PR end to end | developer-os:pr-finish |
+| Merge a PR once its CI is green and clean up | developer-os:merge-when-green |
+| Remove merged local branches and worktrees | developer-os:cleanup |
 | Watch a PR's CI and review comments for days | `/steward` (built-in) |
 | Clean up the current diff without hunting bugs | `/simplify` (built-in); `/code-review --fix` for a built-in review with fixes |
 

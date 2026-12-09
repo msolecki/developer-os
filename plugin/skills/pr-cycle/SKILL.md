@@ -53,7 +53,7 @@ Fix the findings inline in this checkout; dispatch no fix delegate. Every review
 
 ## Stop point
 
-The verdict, with the merge commit, any `-s ours` commit, fix commits, gate results, and push state. The user merges the PR, or runs `developer-os:pr-finish` to have it merged after green CI.
+The verdict, with the merge commit, any `-s ours` commit, fix commits, gate results, and push state. The user merges the PR, or runs `developer-os:merge-when-green` to have it merged after green CI.
 
 ## Never
 

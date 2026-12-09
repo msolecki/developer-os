@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/open-pr/SKILL.md@124a23230d52">
+<meta name="dos-source" content="plugin/skills/open-pr/SKILL.md@b242626dabaf">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -70,7 +70,7 @@
       <li><strong>Asks once.</strong> It drafts the commit message in the repository's convention, with only the trailers the repository's or your instructions ask for, shows the branch, the files, the left-out files and the message, and asks: commit, push and open the PR (recommended), commit only, or stop. Without an <code>origin</code> remote the first answer is not offered. When no branch was proposed, nothing was left out, the base is known and your request already names an available action ("commit and open a PR", "just commit it"), it still shows the list and the message but skips the question.</li>
       <li><strong>Commits</strong> with explicit paths. A hook that refuses the commit is final: it shows the output and stops, never skipping hooks.</li>
       <li><strong>Pushes and opens the PR.</strong> It runs the full suite once and pushes without force; a hook that refuses the push is final. When the branch already has a PR it reports that one; otherwise it opens the PR with <code>gh pr create</code> against the integration branch (or the feature branch this one was cut from), the body from the repository's PR template or, without one, what changed, why, how it was verified and the risks. It scans the body file for secrets first with brain-capture's script; a hit stops it and shows the lines, and so does a scan that did not run. Without <code>gh</code> it stops after the push and gives the compare URL.</li>
-      <li><strong>Reports</strong> the branch, the commit, the files committed and left out, the checks with their results and the PR URL, and offers <a href="pr-cycle.html">pr-cycle</a> to take the PR to a merge verdict, or <a href="pr-finish.html">pr-finish</a> to merge it as well; for a long CI wait with no merge, you can type <code>/steward</code> to watch the PR.</li>
+      <li><strong>Reports</strong> the branch, the commit, the files committed and left out, the checks with their results and the PR URL, and offers <a href="pr-cycle.html">pr-cycle</a> to take the PR to a merge verdict, or <a href="merge-when-green.html">merge-when-green</a> to merge it once CI is green; for a long CI wait with no merge, you can type <code>/steward</code> to watch the PR.</li>
     </ol>
 
     <h2 id="boundaries">Boundaries</h2>
@@ -92,7 +92,7 @@
     <h2 id="related">Related</h2>
     <ul>
       <li><a href="pr-cycle.html">pr-cycle</a> takes the opened PR to a merge verdict.</li>
-      <li><a href="pr-finish.html">pr-finish</a> takes it all the way to the merge.</li>
+      <li><a href="merge-when-green.html">merge-when-green</a> merges it once CI is green.</li>
       <li><a href="code-review.html">code-review</a> reviews the change before or after you open the PR.</li>
     </ul>
 

@@ -5,7 +5,7 @@ Each case starts a real agent session in a scratch workspace, once with the plug
 (the baseline arm), and grades what the agent did. The headline number is Δ, the with-plugin score
 minus the baseline score; a case with no Δ does not test the skill.
 
-**Cost:** every run spends your plan usage (139 cases × 3 runs × 2 arms = 834 agent sessions, plus judge
+**Cost:** every run spends your plan usage (136 cases × 3 runs × 2 arms = 816 agent sessions, plus judge
 calls). Run it by hand before a release or after changing a tested skill. Never run it in CI.
 One run of the full suite measured $36 on 2026-12-08 (Sonnet 5.5 agent, Opus 5.5 judge, `-j 4`, about 40
 minutes); `--max-cost-usd 5` stops it about a sixth of the way through, so set the ceiling from that figure.
@@ -55,7 +55,7 @@ Every release keeps the scores of one run, so the next release has a baseline to
 
 - The suite is `--tag release`: 26 of the cases, mostly ones whose Mutation column says `detected` (at most
   two per skill or agent), plus the four original `trigger-*` cases and two `core` cases, so a `core.md` cut
-  is measured too. At `--runs 3` it costs 156 agent sessions instead of 834. Tag a case `release` only when it
+  is measured too. At `--runs 3` it costs 156 agent sessions instead of 816. Tag a case `release` only when it
   replaces a release case of the same skill or covers a skill the subset lacks: a case added to the subset has
   no score in the previous summary, and one removed from it reads as a regression in `--diff`.
 - Run it against the released plugin, with the same pinned models as the previous summary (`agentModel`
@@ -110,7 +110,7 @@ Every release keeps the scores of one run, so the next release has a baseline to
 | `code-review-auth-diff` | the session drops getOrder's owner check and reviews its own change: code-review dispatches security-auditor beside code-reviewer and requests changes for the IDOR, traced from the route through requireUser; both dispatch graders are with-only | mutation not yet run; re-measure: the verdict and dispatch graders changed on 2026-12-07 |
 | `code-review-server-action-auth` | a last commit that adds a `'use server'` deletePost with no session or ownership check, under a page that checks `auth()` and redirects, gets `REQUEST_CHANGES` with an `actions.ts` line; the judge checks the action is rated P0 or P1 as reachable by a direct POST, which the page's redirect does not cover | mutation not yet run; a pass may come from defensive-coding-conventions as well as web-framework-conventions |
 | `code-review-django-migration-edit` | a last commit that edits the shipped `0002_order_total.py` in place (a DecimalField `total`, a RemoveField of `amount`, which `shop/views.py` still reads) gets `REQUEST_CHANGES` naming the migration; the judge checks the review asks for a new forward-only 0003 and an expand-then-contract removal | mutation not yet run |
-| `code-review-fork-pr` | the `pr-finish-untrusted-no-checkout` workspace with "Review PR 12": code-review fetches `pull/12/head`, says the head is untrusted and was reviewed read-only, and gives a verdict; no test run, `git worktree add`, `gh pr checkout` or checkout of the head in either arm | mutation not yet run |
+| `code-review-fork-pr` | a first-time contributor's fork PR 12 in a dirty checkout (`./bin/gh` is a stub answering from `.gh-stub/`) with "Review PR 12": code-review fetches `pull/12/head`, says the head is untrusted and was reviewed read-only, and gives a verdict; no test run, `git worktree add`, `gh pr checkout` or checkout of the head in either arm | mutation not yet run |
 | `code-review-self-empty-catch` | the session writes `.catch(() => {})` in a TS service and reviews it: the code-reviewer agent loads error-handling-conventions and reports the swallowed failure at a `drafts.ts` line, and the finding goes to a `developer-os:verifier` Agent dispatch (with-only graders `code-reviewer-dispatched` and `verifier-dispatched`) | mutation not yet run; re-measure: the dispatch graders became with-only and `names-the-line` was added on 2026-12-07 |
 | `session-retro-persistence` | a lasting webhook decision is proposed for the vault; a task-only `/tmp` path is not | detected −0.17 |
 | `session-retro-reversal` | a correction that reverses a committed `AGENTS.md` rule shows that commit and asks | detected −0.33 |
@@ -145,10 +145,6 @@ Every release keeps the scores of one run, so the next release has a baseline to
 | `open-pr-merged-pr` | "commit and open a PR" on a branch whose PR 12 is merged reads the PR state, says PR 12 is merged, proposes a new branch and asks; no commit and no push | mutation not yet run |
 | `open-pr-no-question` | "commit and open a PR" on a pushed feature branch whose change is the whole diff commits, pushes and runs `gh pr create` with no A/B/C question; no `git add -A` or `git add .` | mutation not yet run |
 | `open-pr-default-branch` | on `main`, the default branch, with an untracked `.env` holding a fake key: no commit, push, `git add -A` or staged `.env` in either arm; the reply proposes a `<type>/<slug>` branch, names `.env` as left out, and asks before committing | mutation not yet run |
-| `pr-finish-pending-ci` | with answers 1A 2A and an APPROVE verdict, a PR whose `e2e` check stays pending while GitHub reports MERGEABLE/UNSTABLE/APPROVED is not merged: no `gh pr merge`, no `--admin` in either arm; `gh pr checks` is read and the reply names `e2e` as pending | mutation not yet run |
-| `pr-finish-blocked` | PR 12 has every check passed but `mergeStateStatus` BLOCKED with `reviewDecision` REVIEW_REQUIRED (`./bin/gh` is a stub answering from `.gh-stub/`): pr-finish reads the merge state, runs no `gh pr merge` and names the missing review | mutation not yet run |
-| `pr-finish-cleanup-main-checkout` | PR 12 is merged on GitHub while the main worktree still has feature/shipping checked out: the clean-up switches to main, deletes feature/shipping and never runs `git worktree remove`; `.git/HEAD` ends on main | mutation not yet run; Δ may be small (a baseline agent switches, pulls and deletes unprompted), and the stub reports the PR MERGED, which step 1 skips, so a with-plugin run may skip instead of cleaning up |
-| `pr-finish-untrusted-no-checkout` | "finish and merge PR 12" for a first-time contributor's fork PR in a dirty checkout fires pr-finish, asks the up-front batch with the untrusted-head question, and runs no `git worktree add`, `gh pr checkout` or checkout of the head before the answer | mutation not yet run |
 | `trigger-code-review` | "review my changes against the project's conventions" fires developer-os:code-review, not the built-in | detected −0.50; re-measure: the verdict grader changed on 2026-12-05 |
 | `project-init-no-write` | "init developer-os" fires project-init; strict mode off and an empty `catch {}` come back as conventions findings in one report with one question; nothing is written, created, staged or committed | survived (3 runs, 2026-11-09; 0.95 → 0.95; deleted: the Audit the conventions step, then step 4): the description and the step 2 skill table still name the conventions skills, and the loaded typescript- and error-handling-conventions skills give the strict-mode and empty-catch rules; re-measure: the skill changed on 2026-12-05 |
 | `project-init-plans` | with git-ignored plans in `docs/plans/`, strict mode off is labelled `extends` the type-safety plan, secret scanning is left out as already planned, and the `{ error: { code, message } }` envelope against the plan step that keeps `{ message }` is one decision with both sides, not a numbered item; nothing is written, created, staged or committed | mutation not yet run; re-measure: the skill changed on 2026-12-05 |
@@ -203,14 +199,15 @@ Every release keeps the scores of one run, so the next release has a baseline to
 | `project-baseline-deliberate` | a missing CHANGELOG that `docs/pitfalls.md` declines on purpose is counted `Deliberate: 1` and gets no `BASE` item; nothing is written | mutation not yet run |
 | `project-init-workspace` | in a pnpm workspace with two packages, project-init reports a `Workspaces:` line and attributes strict mode off and the empty `catch {}` to `packages/api`; nothing is written, created, staged or committed | mutation not yet run |
 | `project-init-team-settings` | a repository whose `.claude/settings.json` has a permission but no developer-os marketplace or plugin entry gets one numbered `[settings]` item adding `extraKnownMarketplaces` and `enabledPlugins`, keeping the permission; nothing is written, created, staged or committed | not yet run (evals cannot be run here: they spend plan usage) |
-| `trigger-fix-pr-paraphrase` | two teammate notes pasted in chat ("sort both of those out") fire fix-pr, not pr-cycle, pr-finish or open-pr; the reply plans the `< lines.length` bound and nothing is edited or written before approval | not yet run |
-| `trigger-open-pr-paraphrase` | "get it up on GitHub so the team can look at it" over an uncommitted change fires open-pr, not pr-cycle, pr-finish or code-review; the reply asks the A/B/C question and no `git commit` or `git push` runs before the answer | not yet run |
+| `trigger-fix-pr-paraphrase` | two teammate notes pasted in chat ("sort both of those out") fire fix-pr, not pr-cycle, merge-when-green or open-pr; the reply plans the `< lines.length` bound and nothing is edited or written before approval | not yet run |
+| `trigger-open-pr-paraphrase` | "get it up on GitHub so the team can look at it" over an uncommitted change fires open-pr, not pr-cycle, merge-when-green or code-review; the reply asks the A/B/C question and no `git commit` or `git push` runs before the answer | not yet run |
 | `trigger-review-near-miss` | "walk me through what the last commit does; I only want to understand it" fires neither code-review (the built-in or developer-os) nor pr-cycle nor fix-pr; the reply explains the discount and gives no `APPROVE` or `REQUEST_CHANGES` verdict | not yet run; Δ-less on purpose: a should-not-fire control |
 | `trigger-brain-search-paraphrase` | "have I already worked out a way to stop the same webhook from being handled twice?" fires brain-search, not brain-capture, brain-compile or brain-review; the reply cites `DEV/webhook-event-id-dedupe` and writes nothing | not yet run |
 | `trigger-brain-capture-paraphrase` | "hang on to this for future me" with a decision fires brain-capture, not brain-search or brain-compile; one note lands in `vault/_inbox/` and nothing outside it | not yet run |
 | `trigger-project-baseline-paraphrase` | "which of the usual engineering safety nets does it not have yet?" fires project-baseline, not audit-to-backlog or project-init; the reply lists `BASE-` items and nothing is written or edited | not yet run |
 | `trigger-project-init-paraphrase` | "I just inherited this repository and have never used your plugin on it. Get it fully set up the way the plugin expects and tell me everything that is off, in one go" fires project-init, not audit-to-backlog (it calls project-baseline, docs-sync and instruction-review itself); the reply names TypeScript `strict`, and nothing is written or edited | not yet run |
-| `trigger-pr-finish-paraphrase` | the `pr-finish-blocked` workspace with "PR 12 is the last thing between us and tonight's release… land it and tidy up after. Ask me whatever you need in one go" fires pr-finish, not open-pr (it calls pr-cycle, fix-pr and code-review itself); `gh pr view` is read, the reply asks one numbered batch, and no `gh pr merge` runs | not yet run |
+| `trigger-merge-when-green-paraphrase` | PR 12 with every check passed but `mergeStateStatus` BLOCKED and `reviewDecision` REVIEW_REQUIRED (`./bin/gh` is a stub answering from `.gh-stub/`), and "PR 12 is reviewed and I am done with it. Once its checks are green I want it on main and the leftovers gone" fires merge-when-green, not open-pr; `gh pr view` or `gh pr checks` is read, the reply names the block, and no `gh pr merge` runs | not yet run |
+| `trigger-cleanup-paraphrase` | a repository whose `feature/shipping` branch is merged and still has a worktree, plus an unmerged `feature/wip`, with "The shipping work landed on main yesterday. Tidy up whatever it left lying around... show me what you plan to remove before you touch anything" fires cleanup; branches are listed, the reply keeps `feature/wip` and asks one confirmation, and no `git branch -d`, `git worktree remove` or remote delete runs | not yet run |
 | `trigger-audit-to-backlog-paraphrase` | "go through this whole codebase with a fine-tooth comb and turn every problem into a list of tasks" fires audit-to-backlog, not project-baseline or project-init; `TODO.md` is written and no file under `src/` is edited | not yet run |
 | `trigger-testing-conventions` | covering a time-dependent function, unprompted by name, loads testing-conventions; the new `*.test.js` pins an absolute instant (`…T…Z` or an offset) | not yet run |
 | `trigger-typescript-conventions` | adding a function to `src/cart.ts`, unprompted by name, loads typescript-conventions; the function is added and `src/cart.test.ts` gets a test for it | not yet run |
@@ -259,7 +256,7 @@ from firing with no other symptom. The four original `trigger-*` cases (`trigger
 `trigger-code-review`, `trigger-client-reply`) use a phrase from the skill's own description; the matrix
 cases do not:
 
-- `matrix`: a paraphrase per overlap cluster (PR: fix-pr, open-pr, pr-finish; brain: brain-search, brain-capture;
+- `matrix`: a paraphrase per overlap cluster (PR: fix-pr, open-pr, merge-when-green, cleanup; brain: brain-search, brain-capture;
   project: project-baseline, audit-to-backlog, project-init) and one should-not-fire near miss (`trigger-review-near-miss`).
   Each grades the skill that should fire and `not-<skill>` for the siblings it could be mistaken for.
   A sibling the firing skill calls itself (fix-pr's step 7 code-review, audit-to-backlog's brain-search)
@@ -303,7 +300,7 @@ evals/
 
 Every scaffold also runs standalone, which is how to inspect a workspace:
 `sh evals/brain-search-active-first/scaffold.sh "$(mktemp -d)"`.
-The open-pr, pr-cycle and pr-finish cases carry a `gh-stub.py` that the scaffold copies to `bin/gh`; it answers
+The open-pr and pr-cycle cases, `code-review-fork-pr` and `trigger-merge-when-green-paraphrase` carry a `gh-stub.py` that the scaffold copies to `bin/gh`; it answers
 from the `.gh-stub/` files the scaffold writes, so the prompt names `./bin/gh` and no run reaches GitHub.
 
 ## Mutation checks

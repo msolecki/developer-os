@@ -168,7 +168,7 @@ def main():
     out += [("python3",) + tool("python3", PYTHON_MIN, "; the hooks other than the core rules do not run"),
             ("rg",) + tool("rg"),
             ("jq",) + tool("jq")]
-    gh = tool("gh", GH_MIN, "; pr-finish reads `gh pr checks --json`")
+    gh = tool("gh", GH_MIN, "; merge-when-green reads `gh pr checks --json`")
     out.append(("gh",) + gh)
     if gh[0] == "ok":
         code, first = run(["gh", "auth", "status"], timeout=10)

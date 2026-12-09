@@ -871,6 +871,15 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   project's instructions name one. It does not delete a head branch that open PRs still target, and it never
   removes the main worktree. pr-finish stays a separate skill (T101): a merge option inside pr-cycle would drop
   pr-cycle's "the user merges" stop point (T64, T21, T22).
+- **Amended 2026-12-09 (superseded by decision 5A):** pr-finish is cut and this decision's rejected alternative is
+  taken: `merge-when-green` waits for the PR's CI, merges it (a merge commit, or the method the repository allows)
+  and deletes its local and remote branch and its worktree, and `cleanup` removes merged and squash-merged local
+  branches and worktrees after one confirmation. Neither runs pr-cycle: the review stays a separate step, and the
+  user's request for the merge, or a yes to the skill's one question, replaces the up-front batch. The merge
+  gates of this decision stay: a green CI, a `CLEAN` or `HAS_HOOKS` merge state, a merge pinned to the head seen
+  green, no `--admin`, no branch an open PR targets, no main worktree removed. The cut was made without a
+  head-to-head against the built-in `/ship` and `/steward`, on the owner's decision: they start only from a line the
+  user types, so the agent cannot run them in an eval.
 
 ## D32. The skills pass a static security scan in the check
 

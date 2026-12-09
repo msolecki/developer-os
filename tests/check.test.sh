@@ -581,10 +581,10 @@ run "an eval case with a positive regex under 6 characters" fail "evals: evals/s
 rm "$r/evals/security-auditor-clean/graders/names-the-binding.md"
 run "an eval case whose only positive grader is with-only" fail "evals: evals/security-auditor-clean: no positive deterministic grader"
 
-for c in "$r"/evals/pr-finish-*; do
+for c in "$r"/evals/pr-cycle-*; do
   name=${c##*/}; rm -r "$c"; edit evals/README.md "/^| \`$name\` |/d"
 done
-run "a merge skill without an eval case" fail "evals: pr-finish has no negative eval case"
+run "a merge skill without an eval case" fail "evals: pr-cycle has no negative eval case"
 
 rm "$r/evals/spec-no-implementation/graders/asks.md" "$r"/evals/spec-no-implementation/graders/no-*.md
 run "an eval case with only llm graders" fail "evals: evals/spec-no-implementation: no deterministic grader"

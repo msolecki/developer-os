@@ -82,7 +82,7 @@ run
 check "python3 3.7 is too old" "$(status python3)" warn
 stub gh 'if [ "$1" = auth ]; then exit 0; fi; echo "gh version 2.49.2 (2024-05-13)"'
 run
-check "gh 2.49 is older than 2.50 (pr checks --json)" "$(line gh)" "warn gh: 2.49.2, older than 2.50; pr-finish reads \`gh pr checks --json\`"
+check "gh 2.49 is older than 2.50 (pr checks --json)" "$(line gh)" "warn gh: 2.49.2, older than 2.50; merge-when-green reads \`gh pr checks --json\`"
 stub gh 'if [ "$1" = auth ]; then exit 0; fi; echo "gh version 2.50.0 (2024-06-03)"'
 run
 check "gh 2.50.0 is ok" "$(status gh)" ok

@@ -4,8 +4,4 @@
 brain-capture 4 Redact secrets
 brain-capture 5 Check before writing
 brain-capture 6 Write the note
-pr-cycle 1 Trust check
-pr-cycle 5 Show the findings
 pr-cycle 6 Fix the findings
-pr-cycle 9 Push
-pr-cycle 12 Verdict
