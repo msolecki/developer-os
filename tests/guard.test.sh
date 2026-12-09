@@ -1762,6 +1762,9 @@ done
 git -C "$pu/w" config --unset push.default
 check pass "$(fcx "$pu/w" 'git push')"
 check ask "$(fcx "$pu/w" 'git -c push.default=upstream push')" "guard:push-default"
+# A commit message that names push.default is text the shell never runs: the push after it does not ask (only the
+# commit's fast-check context prints).
+check ctx "$(fcx "$pu/w" 'git commit -m \"docs: explain push.default\" && git push')"
 check pass "$(fcx "$pu/w" 'git push origin feat')"
 # Under `upstream` a refspec without `:` goes to that branch's upstream too (git maps `feat` to `main` here); an
 # explicit HEAD keeps its name.

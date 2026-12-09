@@ -2781,9 +2781,10 @@ def main():
     # starts from. `cd` is read from the views below, where `\n` and quotes no longer hide it.
     LINE.update(cwd=safe(hook_cwd, raw), tmpdir=TMPDIR_REF.search(cmd) is not None,
                 vars=re.search(r"\$[{(A-Za-z_0-9@*#?!]|`", TMPDIR_REF.sub("", cmd)) is not None,
-                pushvar=PUSH_VAR.search(cmd.replace("\\\\\\n", " ")) is not None,
-                pushcfg=re.search(r"push\.default", cmd, re.I) is not None)
+                pushvar=PUSH_VAR.search(cmd.replace("\\\\\\n", " ")) is not None)
     cmd = messages(cmd)
+    # Read after messages(): a commit message that names push.default is no config the push reads.
+    LINE["pushcfg"] = re.search(r"push\.default", cmd, re.I) is not None
     # Each way runs with a newline as `;` and as a space, and the shell's own `\n` as a break: seven views,
     # and a hit in any asks. A plain command reads the same in most views, so each distinct one is checked once.
     # Quotes are not tracked: an extra ask is the price.
