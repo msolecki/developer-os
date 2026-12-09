@@ -1743,6 +1743,39 @@ for c in "git -C $pm push" "git -C $pm push origin HEAD" "cd $pm && git push" "g
 done
 check pass "$(fcx "$pm" "git -C $pb push")"
 rm -rf "$pb" "$pm"
+# GUARD-PUSH-01: with no refspec, push.default picks the destination: `upstream` (or `tracking`) pushes a feature
+# branch to its upstream, `matching` every branch that exists locally and on the remote; `-c push.default=` on the
+# line cannot be read, so it asks.
+pu=$(mktemp -d) && git init -q --bare -b main "$pu/r.git" && git init -q -b main "$pu/w" &&
+  git -C "$pu/w" commit -q --allow-empty -m i && git -C "$pu/w" remote add origin "$pu/r.git" &&
+  git -C "$pu/w" push -q origin main && git -C "$pu/w" switch -q -c feat --track origin/main
+for m in upstream tracking matching; do
+  git -C "$pu/w" config push.default $m
+  for c in 'git push' 'git push origin' "git -C $pu/w push"; do
+    check ask "$(fcx "$pu/w" "$c")" "guard:push-default"
+  done
+done
+for m in simple current nothing; do
+  git -C "$pu/w" config push.default $m
+  check pass "$(fcx "$pu/w" 'git push')"
+done
+git -C "$pu/w" config --unset push.default
+check pass "$(fcx "$pu/w" 'git push')"
+check ask "$(fcx "$pu/w" 'git -c push.default=upstream push')" "guard:push-default"
+check pass "$(fcx "$pu/w" 'git push origin feat')"
+# Under `upstream` a refspec without `:` goes to that branch's upstream too (git maps `feat` to `main` here); an
+# explicit HEAD keeps its name.
+git -C "$pu/w" config push.default upstream
+check ask "$(fcx "$pu/w" 'git push origin feat')" "guard:push-default"
+check ask "$(fcx "$pu/w" 'git push -u origin refs/heads/feat')" "guard:push-default"
+check pass "$(fcx "$pu/w" 'git push origin HEAD')"
+check pass "$(fcx "$pu/w" 'git push origin feat:feat')"
+git -C "$pu/w" push -q origin feat:feat && git -C "$pu/w" branch -q --set-upstream-to=origin/feat
+check pass "$(fcx "$pu/w" 'git push origin feat')"
+check pass "$(fcx "$pu/w" 'git push')"
+git -C "$pu/w" config push.default matching && git -C "$pu/w" branch -q -D main
+check pass "$(fcx "$pu/w" 'git push')"
+rm -rf "$pu"
 # Every ask names its rule and, when the user can quiet it, the entry for the user-level quiet file; the asks that
 # guard config files and the scan bound name only their rule.
 check ask "$(fx 'git push -f origin x')" "[guard:push; quiet: add \\\"push\\\" to \\\"quiet\\\" in $qc/developer-os-guard.json]"

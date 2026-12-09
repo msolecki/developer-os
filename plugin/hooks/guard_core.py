@@ -776,7 +776,7 @@ def drops_tests(words, pos=None):
 
 # Facts about the Bash line that a view no longer shows, set by main() before the scan: the hook's cwd, whether the
 # command names `$TMPDIR` (a view drops `$`, so `$TMPDIR/x` reads `TMPDIR/x`) and whether it changes directory.
-LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True}
+LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True, "pushcfg": True}
 # The only `$TMPDIR` forms that name the temp root: `$TMPDIR` or `${TMPDIR}` followed by `/` or the word's end (in
 # the JSON-escaped command a closing quote or a break reads `\"`, `\n`, `\t`, `\r`). `${TMPDIR/a/b}`, `${TMPDIR:-x}`,
 # `$TMPDIR:h` or `${TMPDIR}\..` count as any other expansion.
@@ -905,22 +905,72 @@ PUSH_VALUE = {"--repo", "-o", "--push-option", "--receive-pack", "--exec"}
 BRANCH = {}
 
 
-def current_branch(dirs=()):
-    """The branch checked out in the hook's cwd, or in the directory a `git -C` chain (dirs) leads to from it, from
-    one bounded git call per directory; None when there is no cwd, no repository, a detached HEAD or git fails."""
+def push_dir(dirs=()):
+    """The hook's cwd, or the directory a `git -C` chain (dirs) leads to from it; None without an absolute cwd."""
     cwd = LINE["cwd"]
     if not (isinstance(cwd, str) and os.path.isabs(cwd)):
         return None
     d = cwd
     for x in dirs:
         d = os.path.join(d, os.path.expanduser(x))
-    d = os.path.normpath(d)
+    return os.path.normpath(d)
+
+
+def current_branch(dirs=()):
+    """The branch checked out in push_dir(dirs), from one bounded git call per directory; None when there is no cwd,
+    no repository, a detached HEAD or git fails."""
+    d = push_dir(dirs)
+    if d is None:
+        return None
     if d not in BRANCH:
         BRANCH[d] = None
         if os.path.isdir(d):
             code, out = devos().run_git("-C", d, "symbolic-ref", "--short", "-q", "HEAD", timeout=git_timeout())
             BRANCH[d] = out.decode("utf-8", "replace").strip() if code == 0 else None
     return BRANCH[d]
+
+
+PUSH_MODE = {}
+UPSTREAM_MODES = {"upstream", "tracking"}
+
+
+def git_out(d, *args):
+    """The stripped stdout of one bounded git call in d (git_timeout()), "" when it fails."""
+    code, out = devos().run_git("-C", d, *args, timeout=git_timeout())
+    return out.decode("utf-8", "replace").strip() if code == 0 else ""
+
+
+def push_mode(dirs=()):
+    """push.default of the repository at push_dir(dirs), lower case; "" when unset, outside a repository or when git
+    fails. One git call per directory."""
+    d = push_dir(dirs)
+    if d is None or not os.path.isdir(d):
+        return ""
+    if d not in PUSH_MODE:
+        PUSH_MODE[d] = git_out(d, "config", "--get", "push.default").lower()
+    return PUSH_MODE[d]
+
+
+def upstream_default(branch, dirs=()):
+    """Under push.default `upstream` (or its old name `tracking`), the push of branch without a destination goes to
+    its upstream (`branch.<name>.merge`), checked out or not: True when that is a DEFAULT_BRANCHES branch."""
+    if not branch or push_mode(dirs) not in UPSTREAM_MODES:
+        return False
+    merge = git_out(push_dir(dirs), "config", "--get", "branch.%s.merge" % branch)
+    return re.sub(r"^refs/heads/", "", merge) in DEFAULT_BRANCHES
+
+
+def matching_default(dirs=()):
+    """Under push.default `matching`, a push without a refspec updates every branch that exists locally and on the
+    remote: True when a DEFAULT_BRANCHES branch exists as both `refs/heads/<b>` and `refs/remotes/<remote>/<b>`."""
+    if push_mode(dirs) != "matching":
+        return False
+    names = sorted(DEFAULT_BRANCHES)
+    refs = git_out(push_dir(dirs), "for-each-ref", "--format=%(refname)",
+                   *(["refs/heads/" + b for b in names] + ["refs/remotes/*/" + b for b in names])).split()
+    local = {r[len("refs/heads/"):] for r in refs if r.startswith("refs/heads/")}
+    remote = {r.rsplit("/", 1)[1] for r in refs if r.startswith("refs/remotes/")}
+    return bool(local & remote)
 
 
 def pushes_default(rest, dirs=()):
@@ -931,7 +981,12 @@ def pushes_default(rest, dirs=()):
     any push whose own command holds `$` or a backquote (LINE["pushvar"]: the view dropped them), and a no-refspec or
     `HEAD` push on a line with `cd`, `--git-dir` or `--work-tree` (LINE["elsewhere"]), whose repository the hook
     cannot tell. `heads/main` and `main^{}` read `main`. A dry run (`-n`,
-    `--dry-run`, not an option's value as in `-o -n`) and a tags-only push pass."""
+    `--dry-run`, not an option's value as in `-o -n`) and a tags-only push pass. push.default can send a push
+    elsewhere: with no refspec, `upstream`/`tracking` pushes the checked-out branch to its upstream and `matching`
+    every branch on both sides (upstream_default(), matching_default()); a refspec without `:` other than `HEAD`
+    (`git push origin feat`) goes to that branch's upstream under `upstream` too. A `push.default` on the line
+    (`git -c push.default=… push`, LINE["pushcfg"]) cannot be read, so such a push asks. A git failure there is no
+    hit: the checks before it already ran."""
     ops, flags, k = [], [], 0
     while k < len(rest):
         x = rest[k]
@@ -944,15 +999,26 @@ def pushes_default(rest, dirs=()):
     refs = ops[1:]
     if not refs and any(x == "--tags" for x in flags):
         return False
-    for ref in refs or ["HEAD"]:
+    for ref in refs or [None]:
+        if ref is None:  # no refspec: push.default decides where the checked-out branch goes
+            if LINE["elsewhere"] or LINE["pushcfg"]:
+                return True
+            dst = safe(current_branch, tuple(dirs)) or ""
+            if (dst in DEFAULT_BRANCHES or safe(upstream_default, dst, tuple(dirs))
+                    or safe(matching_default, tuple(dirs))):
+                return True
+            continue
         if "*" in ref or ref.lstrip("+") == ":":
             return True
-        dst = re.sub(r"(\^\{?\}?)+$", "", ref.lstrip("+").rsplit(":", 1)[-1])
+        parts = ref.lstrip("+").rsplit(":", 1)
+        dst = re.sub(r"(\^\{?\}?)+$", "", parts[-1])
         dst = re.sub(r"^(refs/)?heads/", "", dst)
         if dst == "HEAD":
             if LINE["elsewhere"]:  # `cd`, `--git-dir`, `--work-tree`: cwd's branch may not be the one pushed
                 return True
             dst = safe(current_branch, tuple(dirs)) or ""
+        elif len(parts) == 1 and (LINE["pushcfg"] or safe(upstream_default, dst, tuple(dirs))):
+            return True  # `git push origin feat` under push.default=upstream goes to feat's upstream
         if dst in DEFAULT_BRANCHES:
             return True
     return False
@@ -2715,7 +2781,8 @@ def main():
     # starts from. `cd` is read from the views below, where `\n` and quotes no longer hide it.
     LINE.update(cwd=safe(hook_cwd, raw), tmpdir=TMPDIR_REF.search(cmd) is not None,
                 vars=re.search(r"\$[{(A-Za-z_0-9@*#?!]|`", TMPDIR_REF.sub("", cmd)) is not None,
-                pushvar=PUSH_VAR.search(cmd.replace("\\\\\\n", " ")) is not None)
+                pushvar=PUSH_VAR.search(cmd.replace("\\\\\\n", " ")) is not None,
+                pushcfg=re.search(r"push\.default", cmd, re.I) is not None)
     cmd = messages(cmd)
     # Each way runs with a newline as `;` and as a space, and the shell's own `\n` as a break: seven views,
     # and a hit in any asks. A plain command reads the same in most views, so each distinct one is checked once.

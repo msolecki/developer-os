@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@323d9bda4b24">
+<meta name="dos-source" content="docs/product/decisions.md@16d17568996a">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -253,6 +253,10 @@ stay context in <code>auto</code> and <code>bypassPermissions</code> (GUARD-AUTO
 <li><strong>Amended 2026-12-09:</strong> the vault-secret check reads the vault path from <code>$CLAUDE_CONFIG_DIR</code> only when that
 directory lies outside the session's repository, as the quiet file already did; otherwise from <code>~/.claude</code>, so a
 project's settings <code>env</code> block cannot point the check at another vault or none (GUARD-VAULT-01).</li>
+<li><strong>Amended 2026-12-09:</strong> the default-branch push reads <code>push.default</code>: with no refspec, <code>upstream</code> (or <code>tracking</code>)
+asks when the branch's upstream is a default branch and <code>matching</code> when a default branch exists locally and on the
+remote; under <code>upstream</code> a refspec without <code>:</code> (<code>git push origin feat</code>) is read the same way, since git sends it
+to the upstream; <code>-c push.default=…</code> on the line asks. This closes the documented known miss (GUARD-PUSH-01).</li>
 </ul>
 <h2 id="d7-one-wrap-up-nudge-per-long-session">D7. One wrap-up nudge per long session</h2>
 <ul>

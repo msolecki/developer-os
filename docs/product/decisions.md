@@ -323,6 +323,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-09:** the vault-secret check reads the vault path from `$CLAUDE_CONFIG_DIR` only when that
   directory lies outside the session's repository, as the quiet file already did; otherwise from `~/.claude`, so a
   project's settings `env` block cannot point the check at another vault or none (GUARD-VAULT-01).
+- **Amended 2026-12-09:** the default-branch push reads `push.default`: with no refspec, `upstream` (or `tracking`)
+  asks when the branch's upstream is a default branch and `matching` when a default branch exists locally and on the
+  remote; under `upstream` a refspec without `:` (`git push origin feat`) is read the same way, since git sends it
+  to the upstream; `-c push.default=…` on the line asks. This closes the documented known miss (GUARD-PUSH-01).
 
 ## D7. One wrap-up nudge per long session
 
