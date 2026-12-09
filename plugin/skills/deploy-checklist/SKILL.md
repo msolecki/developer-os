@@ -31,7 +31,7 @@ Mark each item pass, fail, UNVERIFIED or `N/A: <reason>`. Mark it UNVERIFIED whe
 
 Never invent provider-specific commands. Derive them from repository configuration or ask for the missing deployment target.
 
-End by offering the `developer-os:brain-capture` skill when the deployment taught a lasting lesson.
+End by offering the `developer-os:brain-capture` skill when the deployment taught a lasting lesson. After a stable deployment, optionally offer `developer-os:release-changelog` for the release notes.
 
 ## Stop point
 

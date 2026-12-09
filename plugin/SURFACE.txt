@@ -53,6 +53,7 @@ skill docs-sync
 skill error-handling-conventions
 skill fix-pr
 skill implement-backlog
+skill incident-postmortem
 skill instruction-review
 skill merge-when-green
 skill monitoring-conventions
@@ -62,6 +63,7 @@ skill plan-status
 skill pr-cycle
 skill project-baseline
 skill project-init
+skill release-changelog
 skill session-retro
 skill setup-check
 skill skill-usage

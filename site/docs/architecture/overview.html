@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/architecture/overview.md@f625cd0f5174">
+<meta name="dos-source" content="docs/architecture/overview.md@71752371957b">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -67,7 +67,7 @@ plugin/                           the installed payload
   hooks/patterns.py              PostToolUse: a note when an edit adds a risky construct
   hooks/repeat-failure.py         PostToolUseFailure: stop retrying a call that failed 3 times
   hooks/capture-nudge.py          Stop hook: session wrap-up nudge
-  skills/&lt;name&gt;/SKILL.md          36 skills
+  skills/&lt;name&gt;/SKILL.md          38 skills
   agents/&lt;name&gt;.md                14 agents
   output-styles/&lt;name&gt;.md         4 output styles
   vault-template/                 copied by brain-setup
@@ -93,7 +93,7 @@ site/                             public documentation site, published by .githu
           <tr><td><code>rules/delegate.md</code></td><td><code>SubagentStart</code>, in each subagent that can edit files (not in the session)</td><td>About 1 KB</td><td>1200 bytes (<code>CAP</code> in <code>subagent-rules.py</code>)</td></tr>
           <tr><td>State card</td><td>After a compaction, resume or fork inside a git repository</td><td>Up to 1024 bytes</td><td>The <code>CAP</code> in <code>state-card.py</code>; <code>scripts/check-budget.py</code> keeps each hook's <code>CAP</code> under 10,000 on its own (D30)</td></tr>
           <tr><td>Project note index</td><td>On startup and <code>/clear</code>, inside a git repository whose <code>_Context.md</code> names a vault project slug that has notes; after a compaction, the hub and the 5 newest</td><td>Up to 3000 bytes</td><td><code>CAP</code> and <code>MAX_NOTES</code> (25) in <code>brain-index.py</code>; a separate hook output, so it has its own 10,000-character cap (D30)</td></tr>
-          <tr><td>Skill names and descriptions</td><td>Every session, by Claude Code's skill listing; a skill with <code>disable-model-invocation: true</code> lists no description</td><td>About 9,900 characters: the descriptions of the 36 skills (none sets <code>disable-model-invocation: true</code>), as the Skill descriptions stage of <code>scripts/check.sh</code> counts them</td><td>80–1024 each, 12000 total of the listed ones (<code>scripts/check.sh</code>); the listing's own character budget, 1% of the context window, is shared with every other plugin and skill, and the least-invoked skills lose their descriptions first (D10)</td></tr>
+          <tr><td>Skill names and descriptions</td><td>Every session, by Claude Code's skill listing; a skill with <code>disable-model-invocation: true</code> lists no description</td><td>About 10,330 characters: the descriptions of the 38 skills (none sets <code>disable-model-invocation: true</code>), as the Skill descriptions stage of <code>scripts/check.sh</code> counts them</td><td>80–1024 each, 12000 total of the listed ones (<code>scripts/check.sh</code>); the listing's own character budget, 1% of the context window, is shared with every other plugin and skill, and the least-invoked skills lose their descriptions first (D10)</td></tr>
           <tr><td>Agent descriptions</td><td>Every session, in the Agent tool's listing of the 14 agents</td><td>Small</td><td>450 characters each, on one line (<code>scripts/check-budget.py</code>)</td></tr>
           <tr><td>Output-style descriptions</td><td>Shown in the <code>/config</code> output-style picker, not sent to the model; the model gets a style's body with every request only while the style is selected</td><td>Small</td><td>-</td></tr>
           <tr><td>A skill's body</td><td>When the model or the user invokes it</td><td>1.6–16.5 KB per <code>SKILL.md</code> file (the size of the whole file, frontmatter included; 1000 bytes to the KB)</td><td>One screen where possible (CONTRIBUTING)</td></tr>
