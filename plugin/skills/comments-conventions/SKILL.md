@@ -3,6 +3,13 @@ name: comments-conventions
 description: Write no comment by default, and keep the few that earn their place current. Use when writing or reviewing code comments in TypeScript, JavaScript, Python, or shell files.
 license: MIT
 compatibility: "Claude Code"
+paths:
+  - "**/*.ts"
+  - "**/*.tsx"
+  - "**/*.js"
+  - "**/*.jsx"
+  - "**/*.py"
+  - "**/*.sh"
 ---
 
 # Comments - last resort only

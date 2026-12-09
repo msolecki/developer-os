@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@855e0e9ae05b">
+<meta name="dos-source" content="docs/reference/skills.md@d6fc344f2791">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -659,6 +659,16 @@ numbered item, re-checked after it is written.</p>
     <h2 id="conventions">Conventions</h2>
     <p>The model loads these when the file or task matches; they write nothing. Each rule is what the
 agent follows when it writes code and what project-init probes for when it audits a repository.</p>
+    <p>Each conventions skill carries a <code>paths:</code> frontmatter key, a YAML list of globs (Claude Code documents it as the
+globs that activate a skill, relative to the primary working directory, as a comma string or a YAML list). A skill
+loads by the files in play, not by its description alone, so the trigger no longer depends on the model matching
+the wording. The check requires a non-empty list of strings on every <code>*-conventions</code> skill (a comma string is
+rejected so the list stays checkable). The globs follow each skill's "Use when" scope: <code>typescript</code> is <code>**/*.ts</code> and
+<code>**/*.tsx</code>; <code>testing</code> the test file patterns; <code>monitoring</code> IaC and CI files plus alert and monitor files;
+<code>web-framework</code> <code>next.config.*</code> and the <code>app/</code>, <code>pages/</code> and <code>middleware.ts</code> files; <code>comments</code>, <code>error-handling</code>
+and <code>defensive-coding</code> the source files of their languages. The skills are stack-specific by that scope:
+TypeScript and Next.js first, other stacks on demand. <code>paths</code> is not part of the Agent Skills spec, so a
+conventions skill uploaded to claude.ai or the Skills API is rejected; the plugin is not packaged that way.</p>
     <h3 id="typescript-conventions">typescript-conventions</h3>
     <p><a href="../../skills/typescript-conventions.html">Source</a>. Loads for TypeScript files.
 <code>strict</code> stays on; no new <code>any</code>; external data (request body, <code>JSON.parse</code>, <code>res.json()</code>, env) is <code>unknown</code> until a
