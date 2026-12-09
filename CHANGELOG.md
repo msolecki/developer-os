@@ -182,6 +182,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Hook changes: `_devos.py`, `brain-index.py`, `capture-nudge.py`, `guard.py`, `guard_core.py`, `hooks.json`,
+  `notices.py`, `parallel-rules.py`, `patterns.py`, `repeat-failure.py`, `state-card.py` and `subagent-rules.py`
+  changed since 0.3.1; the Guard and Hooks entries in this section say how.
 - Installs get the release tag (D39, supersedes D20): the marketplace entry is a `git-subdir` source pinned to
   `v<version>`, so `/plugin marketplace add msolecki/developer-os` installs the release even while `main` moves
   ahead; before, a fresh install got unreleased work under the last release's version string. `main` is the only

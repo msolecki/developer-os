@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@c30ba8be355a">
+<meta name="dos-source" content="CHANGELOG.md@118140a40508">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -224,6 +224,9 @@ ties <code>CLAUDE_MIN</code> in <code>check.py</code> to that pin.</li>
 </ul>
     <h3 id="040-changed">Changed</h3>
 <ul>
+<li>Hook changes: <code>_devos.py</code>, <code>brain-index.py</code>, <code>capture-nudge.py</code>, <code>guard.py</code>, <code>guard_core.py</code>, <code>hooks.json</code>,
+<code>notices.py</code>, <code>parallel-rules.py</code>, <code>patterns.py</code>, <code>repeat-failure.py</code>, <code>state-card.py</code> and <code>subagent-rules.py</code>
+changed since 0.3.1; the Guard and Hooks entries in this section say how.</li>
 <li>Installs get the release tag (D39, supersedes D20): the marketplace entry is a <code>git-subdir</code> source pinned to
 <code>v&lt;version&gt;</code>, so <code>/plugin marketplace add msolecki/developer-os</code> installs the release even while <code>main</code> moves
 ahead; before, a fresh install got unreleased work under the last release's version string. <code>main</code> is the only
