@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@4a09b8606c1a">
+<meta name="dos-source" content="docs/reference/skills.md@d2edbfc96e81">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -435,6 +435,17 @@ one condition switches the failure on and off, or moves a measured rate to <code
 variants (the same pattern searched across the repository once the root cause is demonstrated) and
 rollback criteria; applies none of them. With a vault configured it runs brain-search on the
 symptom, after the repro and before the hypotheses, and reads the top note; without one it skips that silently.</p>
+    <h3 id="incident-postmortem">incident-postmortem</h3>
+    <p><a href="../../skills/incident-postmortem.html">Source</a>. Only for an incident that is resolved or mitigated; a
+live one goes to bug-triage. It takes severity and root cause from the user or a finished triage and does not
+re-diagnose. From the repository and the sources the user names (commits, PRs, deploy and CI history, logs, alerts,
+a chat export) it builds a UTC timeline with the key moments (introduced, first impact, detected, mitigated,
+resolved), marking a time <code>[inferred]</code> or <code>[reported]</code>; states the impact with a source per number or <code>unknown</code>;
+writes the root cause as a chain (trigger, defect, why checks, tests, review or alerts did not stop it), naming
+systems and changes, never people, each claim graded <code>[demonstrated]</code>, <code>[evidence: X]</code> or <code>[hypothesis]</code>; and lists
+ranked <code>prevent</code>, <code>detect</code> or <code>mitigate</code> actions with an owner role, a P0–P3 priority and a verifiable done
+condition. It never queries or changes production. It stops after the postmortem text; backlog items, tickets and
+publishing are separate steps the user starts.</p>
     <h3 id="deploy-checklist">deploy-checklist</h3>
     <p><a href="../../skills/deploy-checklist.html">Source</a>. Run before a release, not at setup.</p>
     <ul>
@@ -450,6 +461,15 @@ marked <code>user-stated</code>.</li>
 smoke test, the result recorded in the closing status block (and offered as a line for a deploy
 runbook in <code>docs/runbooks/</code>).</li>
     </ul>
+    <h3 id="release-changelog">release-changelog</h3>
+    <p><a href="../../skills/release-changelog.html">Source</a>. Started by the user only
+(<code>disable-model-invocation: true</code>). From the last tag (<code>git describe --tags --abbrev=0</code>, or the whole history when
+there is none) it reads the commits to <code>HEAD</code>, first-parent when the history holds merges, and the merged PRs when
+<code>gh</code> is available; a commit it could not read is listed as UNVERIFIED. It copies the existing <code>CHANGELOG.md</code>
+conventions, or uses Keep a Changelog headings and says so, groups the changes by type with breaking changes first,
+and lists the merge, formatting, CI-only and release-bookkeeping commits it dropped. It asks for the target version
+when the repository does not state it. After approval it writes only the new <code>CHANGELOG.md</code> section; it never tags,
+bumps a version, pushes, publishes or rewrites a released section.</p>
     <h3 id="parallel-lanes">parallel-lanes</h3>
     <p><a href="../../skills/parallel-lanes.html">Source</a>. For free-form tasks that can run at once;
 backlog items, and backlog bullets that link a plan, go to implement-backlog. Before a launch: a clean tree, <code>claude</code> and <code>python3</code> on

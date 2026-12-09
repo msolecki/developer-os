@@ -35,6 +35,7 @@
     ]],
     ['Status', [
       ['docs/changelog.html', 'Changelog'],
+      ['docs/CURRENT-STATE.html', 'Current state'],
     ]],
   ];
 

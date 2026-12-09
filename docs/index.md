@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-11-17
+last-verified: 2026-12-09
 ---
 
 # developer-os - documentation index
@@ -26,6 +26,7 @@ document and the source disagree, the source wins and the document is a defect.
 | Install and use it day to day with an Obsidian vault | [workflow.md](workflow.md) (the README has the short install) |
 | Change the plugin, run the checks, run the evals, release | [development.md](development.md) |
 | A setting or pattern in this repository looks wrong | [pitfalls.md](pitfalls.md) |
+| Know what works, what is in progress and what is broken at a given commit | [CURRENT-STATE.md](CURRENT-STATE.md) |
 | Decode a term such as "action skill", "fresh verifier" or "inbox note" | [glossary.md](glossary.md) |
 
 Outside `docs/`: [README](../README.md) (install, component list),
