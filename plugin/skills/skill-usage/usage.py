@@ -28,6 +28,10 @@ import os
 import re
 import sys
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _uid
+
 USAGE = ("usage: usage.py [--all] [--typed | --listing | --source | --preloaded | --asks | --vault <dir>]"
          " [<extra config dir> ...]")
 MODES = ("--typed", "--listing", "--source", "--preloaded", "--asks")
@@ -233,11 +237,11 @@ def ask_dirs(configs):
     for c in configs:
         dirs += sorted(glob.glob(os.path.join(c, "plugins", "data", "developer-os*", "guard")))
     data = os.environ.get("CLAUDE_PLUGIN_DATA")
-    getuid = getattr(os, "getuid", None)  # none on native Windows, where the guard keeps no per-user /tmp log
+    uid = _uid.uid()  # none on native Windows, where the guard keeps no per-user /tmp log
     if data:
         dirs.append(os.path.join(data, "guard"))
-    elif getuid:
-        dirs.append("%s/developer-os-%d/guard" % (os.environ.get("TMPDIR") or "/tmp", getuid()))
+    elif uid is not None:
+        dirs.append("%s/developer-os-%d/guard" % (os.environ.get("TMPDIR") or "/tmp", uid))
     seen, out = set(), []
     for d in dirs:
         r = os.path.realpath(d)

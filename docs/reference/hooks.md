@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-08
+last-verified: 2026-12-09
 ---
 
 # Hooks reference
@@ -13,7 +13,9 @@ standard library only, need `python3` 3.8 or later on `PATH`, make no network ca
 The hooks share `plugin/hooks/_devos.py` (input parsing, the data directory, the user id, session ids, bounded reads,
 the vault path, the on/off switches, git with a 3 s timeout, the crash trace); `guard.py` and `patterns.py`, which
 run on nearly every call, import it only on the path that needs it. `_devos.uid()` is the only place a hook reads
-the user id: `scripts/check-hooks.py` fails on `os.getuid` in any other hook file.
+the user id: `scripts/check-hooks.py` fails on `os.getuid` in any other hook file. The skill scripts under
+`plugin/skills/` read it through the `_uid.py` next to them (a copy of the same four lines, since a skill imports only
+a file beside it); the same rule fails on `os.getuid` in any other skill script.
 Without `python3` the core rules still load; the state card, parallel rules, notices, note index, subagent rules, guard, patterns, repeat-failure and nudge fail with a
 non-blocking hook error and the session goes on as if they were absent. The core-rules command then appends one line,
 "developer-os: no working python3 3.8 or later on PATH, so the guard and every other developer-os hook are off. Tell

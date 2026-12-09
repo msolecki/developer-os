@@ -86,6 +86,29 @@ import sys
 def main():
     return 0'"$wrapper"
 
+# Skill scripts (plugin/skills/**/*.py, the second argument) follow the same user-id rule and only that one: a skill
+# script may hold the word "block" and has no wrapper, but it reads the user id through its `_uid.py` helper alone.
+sexpect() {
+  rm -rf "$T/skills"; mkdir -p "$T/skills/s/sub"
+  printf '%s\n' "$4" > "$T/skills/s/${5:-sub/x.py}"
+  out=$(python3 "$script" "$T" "$T/skills" 2>&1) && got=pass || got=fail
+  case $out in *"$3"*) ;; *) got="$got without '$3'" ;; esac
+  if [ "$got" = "$2" ]; then echo "ok   check-hooks: $1"; else echo "FAIL check-hooks: $1: expected $2, got $got" >&2; printf '%s\n' "$out" >&2; failed=1; fi
+}
+printf 'import sys\ndef main():\n    return 0%s\n' "$wrapper" > "$T/x.py"
+sexpect "os.getuid in a skill script fails" fail "x.py:3: os.getuid outside _devos.py and _uid.py" 'import os
+def f():
+    return os.getuid()'
+sexpect "getattr(os, getuid) in a nested skill script fails" fail "os.getuid outside" 'import os
+def f():
+    return getattr(os, "getuid", None)'
+sexpect "os.getuid in a skill's _uid.py passes" pass "" 'import os
+def uid():
+    return getattr(os, "getuid", lambda: None)()' _uid.py
+sexpect "a skill script with the word block and no wrapper passes" pass "" 'def f():
+    return "block"'
+rm -rf "$T/skills" "$T/x.py"
+
 # A hooks.json whose commands name no hooks/*.py: the wrapper check would otherwise run on nothing and pass.
 cp "$T/hooks.json" "$T/hooks.json.keep"
 printf '{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python3 hooks/x.py"}]}]}}\n' > "$T/hooks.json"

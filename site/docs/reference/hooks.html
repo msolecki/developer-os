@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@9eedc14bb6b6">
+<meta name="dos-source" content="docs/reference/hooks.md@746344fae8e1">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -52,7 +52,9 @@ standard library only, need <code>python3</code> 3.8 or later on <code>PATH</cod
 The hooks share <code>plugin/hooks/_devos.py</code> (input parsing, the data directory, the user id, session ids, bounded reads,
 the vault path, the on/off switches, git with a 3 s timeout, the crash trace); <code>guard.py</code> and <code>patterns.py</code>, which
 run on nearly every call, import it only on the path that needs it. <code>_devos.uid()</code> is the only place a hook reads
-the user id: <code>scripts/check-hooks.py</code> fails on <code>os.getuid</code> in any other hook file.
+the user id: <code>scripts/check-hooks.py</code> fails on <code>os.getuid</code> in any other hook file. The skill scripts under
+<code>plugin/skills/</code> read it through the <code>_uid.py</code> next to them (a copy of the same four lines, since a skill imports only
+a file beside it); the same rule fails on <code>os.getuid</code> in any other skill script.
 Without <code>python3</code> the core rules still load; the state card, parallel rules, notices, note index, subagent rules, guard, patterns, repeat-failure and nudge fail with a
 non-blocking hook error and the session goes on as if they were absent. The core-rules command then appends one line,
 "developer-os: no working python3 3.8 or later on PATH, so the guard and every other developer-os hook are off. Tell

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """D6 for the plugin's hooks, statically: a hook asks or informs, never blocks, and fails open.
 
-Run with the hooks directory (plugin/hooks). Fails, with file:line, on
+Run with the hooks directory (plugin/hooks) and, optionally, the skills directory (plugin/skills): the user-id rule
+alone also covers every Python file under it, which may read the id only through its own `_uid.py`. Fails, with file:line, on
 - in any Python file there: a string that is a deny or block decision ("deny", "block", or JSON text such as
   '"permissionDecision": "deny"'), an exit with status 2 (sys.exit(2), exit(2), os._exit(2)), or `return 2` in main(),
   whose value the wrapper passes to sys.exit;
@@ -80,7 +81,30 @@ def check(path, source, entry):
     return errs
 
 
-def main(hooks):
+def skill_scripts(skills):
+    """The user-id rule alone, for every Python file under the skills directory: a skill script reads the user id
+    through its own `_uid.py` (a copy of `_devos.uid()`), and a skill script is no hook (no wrapper, no deny rule)."""
+    errs = []
+    for root, dirs, files in os.walk(skills):
+        dirs.sort()
+        for name in sorted(files):
+            if not name.endswith(".py") or name == "_uid.py":
+                continue
+            p = os.path.join(root, name)
+            with open(p, encoding="utf-8") as fh:
+                try:
+                    tree = ast.parse(fh.read(), p)
+                except SyntaxError:
+                    continue  # check-imports reports a file that does not parse
+            for node in ast.walk(tree):
+                if (isinstance(node, ast.Attribute) and node.attr == "getuid") or (
+                        isinstance(node, ast.Constant) and node.value == "getuid"):
+                    errs.append("hook contract: %s:%d: os.getuid outside _devos.py and _uid.py; import the skill's "
+                                "_uid.uid(), which is None without a user id" % (p, node.lineno))
+    return errs
+
+
+def main(hooks, skills=None):
     with open(os.path.join(hooks, "hooks.json"), encoding="utf-8") as fh:
         entries = set(re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/hooks/([^\"\\\s]+\.py)", fh.read()))
     if not entries:
@@ -94,10 +118,12 @@ def main(hooks):
         p = os.path.join(hooks, name)
         with open(p, encoding="utf-8") as fh:
             errs += check(p, fh.read(), name in entries)
+    if skills:
+        errs += skill_scripts(skills)
     for e in errs:
         print(e, file=sys.stderr)
     return 1 if errs else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "plugin/hooks"))
+    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "plugin/hooks", sys.argv[2] if len(sys.argv) > 2 else None))

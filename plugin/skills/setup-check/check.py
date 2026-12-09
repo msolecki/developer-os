@@ -27,6 +27,10 @@ import subprocess
 import sys
 import time
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _uid
+
 PYTHON_MIN = (3, 8)
 GIT_MIN = (2, 38)
 GH_MIN = (2, 50)  # the first gh with `gh pr checks --json` (cli/cli#9079)
@@ -110,8 +114,7 @@ def hook_errors(data, now):
     """The hook crashes of the last 7 days from errors.jsonl and errors.jsonl.1, which hooks/_devos.py crashed()
     writes under the plugin data directory (CLAUDE_PLUGIN_DATA, or the --data argument, else the per-user
     directory under TMPDIR): one count per hook, exception class and file:line."""
-    getuid = getattr(os, "getuid", None)  # _devos.uid() inline: none on native Windows, where no owner is checked
-    uid = getuid() if getuid else None
+    uid = _uid.uid()  # none on native Windows, where no owner is checked
     if not data:
         data = "%s/developer-os-%s" % (os.environ.get("TMPDIR") or "/tmp", "nouid" if uid is None else uid)
     try:
