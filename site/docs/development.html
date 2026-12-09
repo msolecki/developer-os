@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@3373d6ecc14e">
+<meta name="dos-source" content="docs/development.md@94ee1d6f1a47">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -115,6 +115,10 @@ every pull request. A newer push to a pull request cancels its older run (a pull
 its group is its own SHA, so every SHA there keeps a verdict. The <code>check</code> job runs on <code>ubuntu-24.04</code>, pinned rather than
 <code>ubuntu-latest</code> because the skill-scanner lock is for that image's Python 3.12, and times out after 25 minutes; the
 <code>release-guard</code> job and the jobs of <code>pages.yml</code> and <code>release.yml</code> are pinned to the same image.
+A separate <code>hooks</code> job (D29) runs the hook and skill-script tests (those that need only <code>python3</code>, <code>git</code> and <code>sh</code>: the
+list is in the job) on <code>ubuntu-24.04</code> with Python 3.8 and 3.13, <code>macos-15-intel</code> with 3.8 and <code>macos-15</code> with 3.13 through
+<code>actions/setup-python</code>; 3.8 has no arm64 macOS build, hence the Intel image. It never replaces <code>check</code>, whose name the
+ruleset requires.
 Before the check it puts agnix on <code>PATH</code> for the agnix stage (<code>agent-sh/agnix</code> v0.61.0, <code>--strict</code>, target <code>claude-code</code>),
 a static lint of skills, hooks and manifests configured in <code>.agnix.toml</code>; every rule disabled there carries its reason.
 It puts gitleaks (v8.30.1), ripgrep (15.1.0; <code>tests/conventions-probes.test.sh</code> and <code>tests/project-baseline-probes.test.sh</code> run it), actionlint (1.7.12) and zizmor (1.33.1, both for the Workflow audit stage) there too. Each of the five is a release

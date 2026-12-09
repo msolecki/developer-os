@@ -799,6 +799,12 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-08 (TD7, T91):** every job of `check.yml`, `pages.yml` and `release.yml` runs on `ubuntu-24.04`,
   as the `check` job already did, so a new runner image reaches none of them unannounced. Every `tests/*.test.sh` is
   named in `docs/development.md`, which says what it checks; the Test docs stage fails one that is not.
+- **Amended 2026-12-09:** a second job, `hooks`, runs the tests that need only `python3`, `git` and `sh` (the hook and
+  skill-script tests) on a matrix of `ubuntu-24.04` with Python 3.8 and 3.13, `macos-15-intel` with 3.8 and `macos-15`
+  with 3.13 (D2: the hooks run on users' machines, 3.8 and up). The `actions/python-versions` manifest has no 3.8 build
+  for arm64 macOS, hence the Intel image for 3.8. The `check` job keeps its name and image, so the ruleset still
+  requires only it; `hooks` is the exception to the previous amendment, because the point is other images. Its
+  actions are pinned by commit SHA like the others.
 
 ## D30. The project's vault notes load at session start
 
