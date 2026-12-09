@@ -91,16 +91,23 @@ jobs:
           skill-scanner --version
       # pip-audit: known-vulnerability scan of the hash-pinned locks in scripts/, which Dependabot does not read.
       # Installed like skill-scanner (own virtual environment, hashes, wheels only) from scripts/pip-audit-requirements.txt.
-      # --disable-pip audits the locked versions as listed, without installing them; it needs --require-hashes. A finding
-      # in any lock fails the job. The query goes to PyPI's advisory service, the only network use besides the installs.
+      # --disable-pip audits the locked versions as listed, without installing them; it needs --require-hashes. One run
+      # per lock: pip-audit refuses a package listed in two -r files (rich is in two locks). A finding in any lock fails
+      # the job, after every lock is audited. The query goes to PyPI's advisory service, the only network use besides
+      # the installs.
       - name: Audit the locks for known vulnerabilities
         run: |
           venv="$RUNNER_TEMP/pip-audit"
           python3 -m venv "$venv"
           "$venv/bin/pip" install --retries=5 --require-hashes --only-binary :all: --no-deps -r scripts/pip-audit-requirements.txt
           "$venv/bin/pip-audit" --version
-          "$venv/bin/pip-audit" --require-hashes --disable-pip \
-            -r scripts/skill-scanner-requirements.txt -r scripts/pip-audit-requirements.txt -r scripts/coverage-requirements.txt
+          failed=
+          for lock in scripts/skill-scanner-requirements.txt scripts/pip-audit-requirements.txt scripts/coverage-requirements.txt; do
+            echo "::group::$lock"
+            "$venv/bin/pip-audit" --require-hashes --disable-pip -r "$lock" || failed="$failed $lock"
+            echo "::endgroup::"
+          done
+          [ -z "$failed" ] || { echo "::error::pip-audit failed:$failed"; exit 1; }
       - name: gitleaks over the pull request's commits
         if: github.event_name == 'pull_request'
         env:

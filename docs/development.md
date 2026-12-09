@@ -108,14 +108,15 @@ virtual environment of its own (the lock's header names the `uv pip compile` com
 `--exclude-newer` a week back). On a pull request that changes `.skill-scanner.yaml` it prints a warning for a
 maintainer to review the suppressions by hand.
 A further step installs pip-audit the same way (`scripts/pip-audit-requirements.in` and its lock) and runs
-`pip-audit --require-hashes --disable-pip` over the skill-scanner, pip-audit and coverage locks, so a locked version with
+`pip-audit --require-hashes --disable-pip` over the skill-scanner, pip-audit and coverage locks, one run per lock (pip-audit
+refuses a package listed in two `-r` files), so a locked version with
 a known vulnerability fails the job. The `hooks` job, on `ubuntu-24.04` with Python 3.13 only, installs coverage.py from
 `scripts/coverage-requirements.txt` (hashes, wheel only; CI-only, so D2 does not apply) and a `.pth` file in the
 interpreter's site-packages that starts measuring in every `python3 <script>` subprocess the tests run, including
 those under `env -i`; nothing under `plugin/` changes. A final step combines the data and runs `coverage report`, which
 fails the job when the total is below `fail_under` in `scripts/coveragerc`; every script under `plugin/hooks/` and
-`plugin/skills/` counts, one that no test runs at 0%. The floor only rises: set it to the total of
-the run and raise it with each gain.
+`plugin/skills/` counts, one that no test runs at 0%. The floor only rises: it is 92, the first run's total
+(92.33%), rounded down; raise it with each gain.
 `.github/dependabot.yml` proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to `main`.
 Dependabot does not read the agnix, gitleaks, ripgrep, actionlint, zizmor and claude-code versions in the run steps, nor
 the skill-scanner, pip-audit and coverage locks: bump them by hand (a tarball together with its SHA-256), and

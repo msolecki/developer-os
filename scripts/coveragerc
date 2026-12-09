@@ -11,7 +11,7 @@ source =
     ${DOS_ROOT}/plugin/skills
 
 [report]
-# The floor only rises: the owner sets it to the total of the first CI run, and raises it with each gain.
-fail_under = 0
+# The floor only rises: the first CI run (2026-12-09, run 48405067864) measured 92.33%, so 92; raise it with each gain.
+fail_under = 92
 show_missing = True
 skip_empty = True
