@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="README.md@c7700c10476f">
+<meta name="dos-source" content="README.md@6350d5011ef7">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -65,11 +65,12 @@ brain-review files it later; a capture you answer "inbox" waits for review and e
     <p><strong>Commits.</strong> Before every commit the agent runs the project's fast check, and the skills never commit to the
 default branch. The commit question is skipped only when you pick an option that includes the commit or your
 user-level or project instructions authorize commits (D38). To turn that off, say in your user-level <code>CLAUDE.md</code>
-that the agent must ask before each commit: there is no plugin option for it. A push or merge always waits for
-your yes.</p>
+that the agent must ask before each commit: there is no plugin option for it. A push or merge waits for your yes
+unless your request already asked for it.</p>
     <p><strong>Always-on cost.</strong> A session loads at most 26,903 characters (about 6,725 tokens) of rules and skill and agent
-descriptions; <code>bash scripts/check.sh</code> prints the figure. The hooks start one Python process before each Bash, Edit
-or Write call, a second one after each Edit or Write, a third after a failed call, and one at the end of each turn.</p>
+descriptions; <code>bash scripts/check.sh</code> prints the figure. The hooks start one Python process before each shell, file-edit
+or WebFetch call, a second one after each file edit, a third after a failed call, one when a subagent starts, and
+one at the end of each turn.</p>
     <p>The plugin is Markdown (skills, agents, output styles and rules) plus nine small Python 3 hook
 scripts (standard library only), with no server and no database. The hooks need only <code>python3</code>; some
 skills also use <code>rg</code>, <code>jq</code>, <code>gh</code> and <code>git</code> (see <a href="#requirements">Requirements</a>).</p>
