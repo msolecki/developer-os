@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@f577f490d90f">
+<meta name="dos-source" content="CHANGELOG.md@38b381cf954f">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -90,11 +90,19 @@ last commit, see the guard ask); the vault is an optional later part.</li>
 (the path follows <code>$CLAUDE_CONFIG_DIR</code>). Only the user-level quiet file quiets a rule; no environment variable does,
 and a <code>CLAUDE_CONFIG_DIR</code> inside the session's repository quiets nothing. The <code>protected</code>, <code>rules</code>, <code>hooks</code> and
 <code>slow</code> asks cannot be quieted and end <code>[guard:&lt;rule&gt;]</code>.</li>
-<li>Guard: in <code>auto</code> and <code>bypassPermissions</code> mode, a hook bypass that does not push, an added test skip or exclusion
-and a whole-project dependency update add context instead of asking; every other rule still asks.</li>
+<li>Guard: in <code>auto</code> and <code>bypassPermissions</code> mode, a hook bypass that does not push, a test-runner config exclusion
+and a whole-project dependency update add context instead of asking; every other rule still asks, and a skipped,
+focused or removed test asks in every mode (D6 amended 2026-12-09).</li>
+<li>Guard: <code>rm -rf</code> of a regenerable directory (<code>node_modules</code>, <code>dist</code>, <code>build</code>, <code>target</code> and the rest) passes only when
+git ignores it and it holds no tracked file; a tracked <code>build/</code>, a directory outside a repository or a git failure
+asks.</li>
+<li>Guard: the vault-secret check ignores a <code>CLAUDE_CONFIG_DIR</code> inside the session's repository and reads <code>~/.claude</code>.</li>
+<li>Guard: a no-refspec push reads <code>push.default</code>: <code>upstream</code> or <code>tracking</code> asks when the branch's upstream is a default
+branch, <code>matching</code> when a default branch exists locally and on the remote; under <code>upstream</code>, <code>git push origin feat</code>
+is read the same way, and <code>-c push.default=…</code> asks.</li>
 <li>Guard: <code>rm -rf</code> of a path strictly inside <code>/tmp</code>, <code>/var/tmp</code> or <code>$TMPDIR</code> passes, and so does <code>rm -rf</code> of
-<code>node_modules</code>, <code>.venv</code>, <code>dist</code>, <code>build</code>, <code>.next</code>, <code>target</code> or <code>__pycache__</code> inside the working directory
-(GUARD-11). <code>pip install -e .</code> and <code>pip install ".[dev]"</code> pass. <code>rm -rf</code> of a temp path asks when a redirect holding
+<code>node_modules</code>, <code>.venv</code>, <code>dist</code>, <code>build</code>, <code>.next</code>, <code>target</code> or <code>__pycache__</code> inside the working directory when git
+ignores it (GUARD-11). <code>pip install -e .</code> and <code>pip install ".[dev]"</code> pass. <code>rm -rf</code> of a temp path asks when a redirect holding
 <code>&amp;</code> hides an operand (<code>2&gt;&amp;1 /etc</code>, <code>&amp;&gt; x</code>, <code>|&amp;</code>), and when <code>$TMPDIR</code> is anything other than <code>$TMPDIR</code> or <code>${TMPDIR}</code>
 followed by <code>/</code>.</li>
 <li>Guard: a <code>git push</code> that updates or deletes <code>main</code>, <code>master</code>, <code>development</code> or <code>dev</code> asks in every permission mode,

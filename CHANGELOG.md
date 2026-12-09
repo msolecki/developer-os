@@ -47,11 +47,19 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (the path follows `$CLAUDE_CONFIG_DIR`). Only the user-level quiet file quiets a rule; no environment variable does,
   and a `CLAUDE_CONFIG_DIR` inside the session's repository quiets nothing. The `protected`, `rules`, `hooks` and
   `slow` asks cannot be quieted and end `[guard:<rule>]`.
-- Guard: in `auto` and `bypassPermissions` mode, a hook bypass that does not push, an added test skip or exclusion
-  and a whole-project dependency update add context instead of asking; every other rule still asks.
+- Guard: in `auto` and `bypassPermissions` mode, a hook bypass that does not push, a test-runner config exclusion
+  and a whole-project dependency update add context instead of asking; every other rule still asks, and a skipped,
+  focused or removed test asks in every mode (D6 amended 2026-12-09).
+- Guard: `rm -rf` of a regenerable directory (`node_modules`, `dist`, `build`, `target` and the rest) passes only when
+  git ignores it and it holds no tracked file; a tracked `build/`, a directory outside a repository or a git failure
+  asks.
+- Guard: the vault-secret check ignores a `CLAUDE_CONFIG_DIR` inside the session's repository and reads `~/.claude`.
+- Guard: a no-refspec push reads `push.default`: `upstream` or `tracking` asks when the branch's upstream is a default
+  branch, `matching` when a default branch exists locally and on the remote; under `upstream`, `git push origin feat`
+  is read the same way, and `-c push.default=…` asks.
 - Guard: `rm -rf` of a path strictly inside `/tmp`, `/var/tmp` or `$TMPDIR` passes, and so does `rm -rf` of
-  `node_modules`, `.venv`, `dist`, `build`, `.next`, `target` or `__pycache__` inside the working directory
-  (GUARD-11). `pip install -e .` and `pip install ".[dev]"` pass. `rm -rf` of a temp path asks when a redirect holding
+  `node_modules`, `.venv`, `dist`, `build`, `.next`, `target` or `__pycache__` inside the working directory when git
+  ignores it (GUARD-11). `pip install -e .` and `pip install ".[dev]"` pass. `rm -rf` of a temp path asks when a redirect holding
   `&` hides an operand (`2>&1 /etc`, `&> x`, `|&`), and when `$TMPDIR` is anything other than `$TMPDIR` or `${TMPDIR}`
   followed by `/`.
 - Guard: a `git push` that updates or deletes `main`, `master`, `development` or `dev` asks in every permission mode,
