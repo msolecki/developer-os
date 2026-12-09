@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@627d4bbc85a3">
+<meta name="dos-source" content="docs/development.md@4a0f7422bbe6">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -325,7 +325,9 @@ refused; a conflict stops mid-merge; the main checkout's HEAD and index unchange
 marker file exists and the cases poll process state against a deadline, so they hold under load; the stub writes
 its own and its child's PID, so the test needs no <code>ps</code>, and the running, reused-PID, worktree and stop cases run
 again with a <code>ps</code> and an <code>lsof</code> first on <code>PATH</code> that answer nothing, so <code>lanes.py</code> reads the kernel's process table
-(D41);
+(D41); the running case runs once more where the only <code>ps</code> on <code>PATH</code> cannot be executed, so starting it raises
+<code>OSError</code> as in srt; and the macOS <code>KERN_PROCARGS2</code> parser is fed crafted answers (a truncated one, an argc larger
+than its arguments, an empty <code>argv[0]</code>, padding of another length);
 <code>sh tests/lanes.test.sh --load N</code> runs N busy loops beside it; it locates <code>lanes.py</code> from its
 own path, so it runs from any directory;
 <code>tests/docs-sync-moved-refs.test.sh</code> runs docs-sync's <code>moved_refs.py</code> in a temporary repository. It expects a

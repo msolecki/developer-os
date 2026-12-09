@@ -1031,12 +1031,13 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Date:** 2026-12-09
 - **Decision:** `lanes.py` lists processes with `ps` and, when `ps` cannot be started or lists nothing, reads the
   kernel instead: `/proc` on Linux; on macOS `sysctl` `KERN_PROC_ALL` for PID and process group, `KERN_PROCARGS2` for
-  the command line (the arguments only, not the environment after them), `proc_pidinfo` for the working directory and
+  the command line (the arguments only, not the environment after them, and only when exactly argc non-empty
+  arguments end where the 8-byte padding after the executable's path puts them), `proc_pidinfo` for the working directory and
   `KERN_PROC_PID` for the start time. On macOS this needs `ctypes`, which `scripts/check-imports.py` allows in
   `lanes.py` alone (`ALLOWED_IN`); no hook may import it. The identity rule is unchanged: a process whose command
   line the kernel will not give matches only the group-and-worktree rule, and a `kinfo_proc` listing in which
   `lanes.py` does not carry its own group is refused. When neither `ps` nor the kernel can list, `lanes.py` stops with
-  an error instead of reading every lane as not running.
+  an error that says to run it outside the sandbox, instead of reading every lane as not running.
 - **Why:** srt, the sandbox the factory orchestrator and sandboxed Claude Code agents run commands in, denies the
   exec of `ps` (`OSError` EPERM, measured with `factory preflight --run`) but allows these `sysctl` and
   `proc_pidinfo` reads and `lsof`. Every lane then read as not running: `resume` would start a second `claude` on a

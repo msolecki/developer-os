@@ -103,6 +103,14 @@ printf '#!/bin/sh\nexit 1\n' > "$T/nops/ps"
 printf '#!/bin/sh\nexit 1\n' > "$T/nops/lsof"
 chmod +x "$T/nops/ps" "$T/nops/lsof"
 nops() { PATH="$T/nops:$PATH" python3 -I "$lanes" "$@"; }
+# noexec: lanes.py where starting `ps` raises OSError, as in srt: the only `ps` on a PATH of the stubs and git is a
+# file without the execute bit (EACCES), and there is no `lsof`.
+mkdir -p "$T/noexec"
+ln -s "$(command -v git)" "$T/noexec/git"
+printf '#!/bin/sh\nexit 1\n' > "$T/noexec/ps"
+chmod -x "$T/noexec/ps"
+py=$(command -v python3)
+noexec() { PATH="$T/bin:$T/noexec" "$py" -I "$lanes" "$@"; }
 # pgid PID: the process group of PID, asked of the process, not of a `ps` listing.
 pgid() { python3 -I -c 'import os, sys; print(os.getpgid(int(sys.argv[1])))' "$1" 2>/dev/null; }
 # group_alive PGID: a process of the group still lives.
@@ -300,6 +308,10 @@ row=$(nops status "$R" | grep '^| a |')
 has "without ps, status shows a running lane" "| running " "$row"
 printf '%s\n' "$row" | grep -qE '\| running ([0-9]+-)?([0-9]{2}:)?[0-9]{2}:[0-9]{2} \|' &&
   ok "without ps, status shows how long the lane runs" || bad "without ps, no run time in: $row"
+err=$(noexec resume "$R" a 2>&1)
+expect "where ps cannot be started, resume refuses a running lane" 1 $?
+has "where ps cannot be started, the refusal says it is running" "a is still running" "$err"
+has "where ps cannot be started, status shows a running lane" "| running " "$(noexec status "$R" 2>&1 | grep '^| a |')"
 printf '{"type":"result","subtype":"error_max_budget_usd","is_error":true,"session_id":"%s","errors":["Reached maximum budget ($3)"],"total_cost_usd":3.4}\n' "$ida" > "$STUB/result-a"
 echo 1 > "$STUB/exit-a"
 rm -f "$STUB/hold-a"
@@ -901,5 +913,34 @@ expect "allowed-tools pre-approves exactly status and conflicts" \
   'allowed-tools: Bash(python3 -I "${CLAUDE_SKILL_DIR}/lanes.py" status *) Bash(python3 -I "${CLAUDE_SKILL_DIR}/lanes.py" conflicts *)' \
   "$allowed"
 for sub in launch resume stop integrate clean; do hasnt "allowed-tools leaves $sub to the user" "lanes.py\" $sub" "$allowed"; done
+
+# --- the macOS KERN_PROCARGS2 parser on crafted answers: argc, the path padded to 8 bytes, the arguments, then the
+# environment, which must never be read as an argument.
+out=$(python3 -I - "$(dirname "$lanes")" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import lanes
+def answer(argc, body):
+    return argc.to_bytes(4, sys.byteorder) + body
+path, env = b"/bin/sleep" + b"\0" * 6, b"HOME=/x\0"
+cases = [("normal", answer(2, path + b"sleep\0" + b"30\0" + env)),
+         ("truncated", answer(2, path + b"sleep\0" + b"3")),
+         ("argc-larger", answer(3, path + b"sleep\0" + b"30\0")),
+         ("empty-argv0", answer(2, path + b"\0" + b"30\0" + env)),
+         ("extra-padding", answer(2, path + b"\0" * 8 + b"sleep\0" + b"30\0" + env)),
+         ("short-padding", answer(1, b"/bin/sleep\0" + b"sleep\0" + env)),
+         ("no-argc", b"\0\0")]
+for name, raw in cases:
+    print("%s|%r" % (name, lanes.procargs(raw)))
+PY
+)
+row() { printf '%s\n' "$out" | grep "^$1|"; }
+expect "procargs reads the arguments" "normal|'sleep 30'" "$(row normal)"
+expect "procargs refuses a truncated answer" "truncated|None" "$(row truncated)"
+expect "procargs refuses an argc larger than the arguments" "argc-larger|None" "$(row argc-larger)"
+expect "procargs refuses an empty argv[0], which padding would hide" "empty-argv0|None" "$(row empty-argv0)"
+expect "procargs refuses padding longer than 8-byte alignment" "extra-padding|None" "$(row extra-padding)"
+expect "procargs refuses padding shorter than 8-byte alignment" "short-padding|None" "$(row short-padding)"
+expect "procargs refuses an answer without argc" "no-argc|None" "$(row no-argc)"
 
 exit $failed

@@ -374,6 +374,9 @@ def sysctl(mib, size=None):
     try:
         import ctypes
         libc = ctypes.CDLL(None, use_errno=True)
+        libc.sysctl.argtypes = [ctypes.POINTER(ctypes.c_int), ctypes.c_uint, ctypes.c_void_p,
+                                ctypes.POINTER(ctypes.c_size_t), ctypes.c_void_p, ctypes.c_size_t]
+        libc.sysctl.restype = ctypes.c_int
         name = (ctypes.c_int * len(mib))(*mib)
         if size is None:
             need = ctypes.c_size_t(0)
@@ -412,7 +415,7 @@ def kernel_processes():
             raw = sysctl([CTL_KERN, KERN_PROC, KERN_PROC_ALL])
             if raw is not None:
                 break
-        if raw is None:
+        if raw is None or len(raw) % stride:
             return None
         rows = [(int32(raw, o + KP_PID), int32(raw, o + KP_PGID)) for o in range(0, len(raw) - stride + 1, stride)]
     return rows if (os.getpid(), os.getpgrp()) in rows else None
@@ -430,17 +433,24 @@ def kernel_command(pid):
         pass
     argmax = sysctl([CTL_KERN, KERN_ARGMAX], 4)
     raw = sysctl([CTL_KERN, KERN_PROCARGS2, pid], int32(argmax, 0)) if argmax and len(argmax) == 4 else None
-    if not raw or len(raw) < 4:
+    return procargs(raw) if raw else None
+
+
+def procargs(raw):
+    """The arguments in a macOS KERN_PROCARGS2 answer, joined by spaces: argc, the executable's path padded with NULs
+    to a multiple of 8 bytes, then argc arguments, each ending in a NUL, then the environment. None unless exactly
+    argc non-empty arguments end before the environment where that layout puts them: an empty argument (one the
+    padding would hide) or padding of another length makes the boundary uncertain, and the environment must never
+    be read as an argument."""
+    if len(raw) < 4:
         return None
-    # argc, the executable's path, NUL padding, then argc arguments, each ending in a NUL.
     argc, rest = int32(raw, 0), raw[4:]
     end = rest.find(b"\0")
-    if argc < 1 or end < 0:
+    start = (end + 8) & ~7
+    if argc < 1 or end < 1 or len(rest) < start or rest[end:start].strip(b"\0"):
         return None
-    while end < len(rest) and rest[end:end + 1] == b"\0":
-        end += 1
-    args = rest[end:].split(b"\0", argc)
-    if len(args) <= argc:
+    args = rest[start:].split(b"\0", argc)
+    if len(args) != argc + 1 or not all(args[:argc]):
         return None
     return b" ".join(args[:argc]).decode("utf-8", "replace")
 
@@ -508,9 +518,11 @@ def kernel_cwd(pid):
     try:
         import ctypes
         libc = ctypes.CDLL(None, use_errno=True)
+        libc.proc_pidinfo.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_uint64, ctypes.c_void_p, ctypes.c_int]
+        libc.proc_pidinfo.restype = ctypes.c_int
         size = 2 * (VNODE_INFO_SIZE + MAXPATHLEN)
         buf = ctypes.create_string_buffer(size)
-        if libc.proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, ctypes.c_uint64(0), buf, size) != size:
+        if libc.proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, buf, size) != size:
             return None
     except (ImportError, OSError, AttributeError, ValueError):
         return None
@@ -551,7 +563,8 @@ def lane_processes(pid, sid="", tree=None):
         return []
     rows = processes(pid)
     if rows is None:
-        fail("cannot list processes: `ps` cannot be started and the kernel's process table cannot be read")
+        fail("cannot list processes: `ps` cannot be started and the kernel's process table cannot be read; "
+             "run lanes.py outside the sandbox, or where `ps` may run, to tell whether a lane is running")
     found, group = [], []
     for p, g, command in rows:
         if pid in (p, g) and command and "claude -p" in command and (not sid or sid in command):

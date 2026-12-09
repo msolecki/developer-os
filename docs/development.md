@@ -295,7 +295,9 @@ refused; a conflict stops mid-merge; the main checkout's HEAD and index unchange
 marker file exists and the cases poll process state against a deadline, so they hold under load; the stub writes
 its own and its child's PID, so the test needs no `ps`, and the running, reused-PID, worktree and stop cases run
 again with a `ps` and an `lsof` first on `PATH` that answer nothing, so `lanes.py` reads the kernel's process table
-(D41);
+(D41); the running case runs once more where the only `ps` on `PATH` cannot be executed, so starting it raises
+`OSError` as in srt; and the macOS `KERN_PROCARGS2` parser is fed crafted answers (a truncated one, an argc larger
+than its arguments, an empty `argv[0]`, padding of another length);
 `sh tests/lanes.test.sh --load N` runs N busy loops beside it; it locates `lanes.py` from its
 own path, so it runs from any directory;
 `tests/docs-sync-moved-refs.test.sh` runs docs-sync's `moved_refs.py` in a temporary repository. It expects a

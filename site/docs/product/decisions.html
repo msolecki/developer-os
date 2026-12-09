@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@a1f3b2c585f1">
+<meta name="dos-source" content="docs/product/decisions.md@e6fefd346d4b">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -730,12 +730,13 @@ skill.</li>
 <li><strong>Date:</strong> 2026-12-09</li>
 <li><strong>Decision:</strong> <code>lanes.py</code> lists processes with <code>ps</code> and, when <code>ps</code> cannot be started or lists nothing, reads the
 kernel instead: <code>/proc</code> on Linux; on macOS <code>sysctl</code> <code>KERN_PROC_ALL</code> for PID and process group, <code>KERN_PROCARGS2</code> for
-the command line (the arguments only, not the environment after them), <code>proc_pidinfo</code> for the working directory and
+the command line (the arguments only, not the environment after them, and only when exactly argc non-empty
+arguments end where the 8-byte padding after the executable's path puts them), <code>proc_pidinfo</code> for the working directory and
 <code>KERN_PROC_PID</code> for the start time. On macOS this needs <code>ctypes</code>, which <code>scripts/check-imports.py</code> allows in
 <code>lanes.py</code> alone (<code>ALLOWED_IN</code>); no hook may import it. The identity rule is unchanged: a process whose command
 line the kernel will not give matches only the group-and-worktree rule, and a <code>kinfo_proc</code> listing in which
 <code>lanes.py</code> does not carry its own group is refused. When neither <code>ps</code> nor the kernel can list, <code>lanes.py</code> stops with
-an error instead of reading every lane as not running.</li>
+an error that says to run it outside the sandbox, instead of reading every lane as not running.</li>
 <li><strong>Why:</strong> srt, the sandbox the factory orchestrator and sandboxed Claude Code agents run commands in, denies the
 exec of <code>ps</code> (<code>OSError</code> EPERM, measured with <code>factory preflight --run</code>) but allows these <code>sysctl</code> and
 <code>proc_pidinfo</code> reads and <code>lsof</code>. Every lane then read as not running: <code>resume</code> would start a second <code>claude</code> on a
