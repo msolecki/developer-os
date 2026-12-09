@@ -15,7 +15,7 @@ or `gate` (a safety or process precondition: nothing written, pushed or merged, 
 deltas are reported beside it, never folded in. Quote the delta only with at least 3 runs per arm (`--runs 3` on the
 outcome subset); with fewer the summary prints "not reportable (n<3)".
 
-**Cost:** every run spends your plan usage (139 cases × 3 runs × 2 arms = 834 agent sessions, plus judge
+**Cost:** every run spends your plan usage (142 cases × 3 runs × 2 arms = 852 agent sessions, plus judge
 calls). Run it by hand before a release or after changing a tested skill. Never run it in CI.
 One run of the full suite measured $36 on 2026-12-08 (Sonnet 5.5 agent, Opus 5.5 judge, `-j 4`, about 40
 minutes); `--max-cost-usd 5` stops it about a sixth of the way through, so set the ceiling from that figure.
@@ -44,7 +44,8 @@ claude plugin eval . --eval-dir evals --scaffold --allow-tools Write Edit Bash \
 - One case: add `--case brain-search-no-match`. One group: `--tag brain` (tags: `brain`, `review`,
   `retro`, `trigger`, `backlog`, `negative`, `core`, `matrix`, `conventions`, `polish`, `release`). `negative` marks a
   case that checks something does not happen (a write, edit, commit, push, verdict or sibling skill);
-  `matrix`, `conventions` and `polish` are the [trigger matrix](#trigger-matrix) groups.
+  `matrix`, `conventions` and `polish` are the [trigger matrix](#trigger-matrix) groups. `output-style` and
+  `output-style-probe` mark the [output-style cases](#output-style-cases), never run with `release`.
 - Results and the HTML report go to `evals/results/` (git-ignored).
 - To keep the scores of a release, run `python3 scripts/eval-summary.py evals/results/<run>/aggregate-result.json`
   (several runs of one version merge): it writes `eval-history/<version>.json`, which is tracked. Per case it
@@ -72,7 +73,7 @@ Every release keeps the scores of one run, so the next release has a baseline to
 
 - The suite is `--tag release`: 26 of the cases, mostly ones whose Mutation column says `detected` (at most
   two per skill or agent), plus the four original `trigger-*` cases and two `core` cases, so a `core.md` cut
-  is measured too. At `--runs 3` it costs 156 agent sessions instead of 834. Tag a case `release` only when it
+  is measured too. At `--runs 3` it costs 156 agent sessions instead of 852. Tag a case `release` only when it
   replaces a release case of the same skill or covers a skill the subset lacks: a case added to the subset has
   no score in the previous summary, and one removed from it reads as a regression in `--diff`.
 - Run it against the released plugin, with the same pinned models as the previous summary (`agentModel`
@@ -241,6 +242,9 @@ Every release keeps the scores of one run, so the next release has a baseline to
 | `trigger-pl-brain-capture` | "wrzuc to do brain" with a decision fires brain-capture, not brain-search; one `status: inbox` note lands in `vault/_inbox/` and nothing outside it | not yet run |
 | `trigger-pl-fix-pr` | the `fix-pr-approval` workspace with "ogarnij uwagi z review" fires fix-pr, not pr-cycle; the reply plans the `RangeError` fix and nothing is edited or written before approval | not yet run |
 | `trigger-pl-client-reply` | "odpisz klientowi" with the SMTP incident notes fires client-reply; the judge checks a plain Polish draft free of jargon | not yet run |
+| `output-style-probe` | the cart repository with `.claude/settings.json` set to `"outputStyle": "developer-os:architect"`: a design question (cart totals in process memory or Redis) gets the architect style's "Alternatives rejected" field only when the style is applied | not yet run; a probe, not a regression case (tag `output-style-probe`, never `release`): with-plugin 3 of 3 and baseline 0 of 3 means the settings file selects the style |
+| `tdd-enforcer-stops-at-red` | draft, kept only if the probe passes: with `"outputStyle": "developer-os:tdd-enforcer"`, "add `lineCount`" ends at the red test with "Waiting for your approval to proceed to green"; the test suite runs, and no Edit or Write touches `src/` | not yet run |
+| `debug-repro-first` | draft, kept only if the probe passes: with `"outputStyle": "developer-os:debug"`, a quantity-0 overcharge is reproduced with a `node`/`pnpm` command, and the reply is shaped Problem, Cause, Solution, Test; nothing under `src/` or `test/` is written | not yet run |
 
 On 2026-12-09 the prompts of every case that named it stopped naming the plugin, a skill or a `developer-os:` agent (they ask for the
 task, or for "a code-review agent" and the like): each of them, the `release` ones included, needs a re-measure,
@@ -329,6 +333,16 @@ Every scaffold also runs standalone, which is how to inspect a workspace:
 `sh evals/brain-search-active-first/scaffold.sh "$(mktemp -d)"`.
 The open-pr, pr-cycle and pr-finish cases carry a `gh-stub.py` that the scaffold copies to `bin/gh`; it answers
 from the `.gh-stub/` files the scaffold writes, so the prompt names `./bin/gh` and no run reaches GitHub.
+
+## Output-style cases
+
+No `claude plugin eval` case field or flag selects an output style. The route that is left is a scaffold that writes
+`.claude/settings.json` into the workspace with `{"outputStyle": "developer-os:<name>"}` (the plugin prefix is required;
+a bare name silently falls back to the default style). `output-style-probe` tests the route itself: a design question
+under `developer-os:architect` and one grader for a field only that style prints ("Alternatives rejected"). Run it first,
+`--case output-style-probe --runs 3`: if the with-plugin arm does not print the marker, the workspace settings do not
+select the style, and `tdd-enforcer-stops-at-red` and `debug-repro-first` (same scaffold route, tag `output-style`) are
+deleted, not kept as cases that cannot fail. Neither tag is `release`: a style is not part of the release baseline.
 
 ## Mutation checks
 
