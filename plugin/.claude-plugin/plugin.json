@@ -66,6 +66,18 @@
       "description": "Suggest saving lessons to the vault at the end of a long task. Off: the same as DEVELOPER_OS_CAPTURE_NUDGE=off.",
       "required": false,
       "default": true
+    },
+    "reviewer_model": {
+      "type": "string",
+      "title": "Reviewer model",
+      "description": "Model for the code-reviewer agent when a skill dispatches it, such as opus or a full model ID. Empty: the agent's own model (sonnet). If the model is unavailable, the skill retries once with the agent's own and tells you.",
+      "required": false
+    },
+    "verifier_model": {
+      "type": "string",
+      "title": "Verifier model",
+      "description": "Model for the verifier agent when a skill dispatches it (a P0 or security finding still uses opus). Empty: the agent's own model (sonnet). If the model is unavailable, the skill retries once with the agent's own and tells you.",
+      "required": false
     }
   }
 }

@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-08
+last-verified: 2026-12-09
 ---
 
 # Configuration reference
@@ -15,6 +15,7 @@ file and a project one optional file of guard rules. This page lists every one o
 | Setting | Where | Read by | Written by |
 |---|---|---|---|
 | Plugin option `brain_vault` (optional, a directory) | `pluginConfigs` in user or managed settings; Claude Code ignores project and local entries (D5) | All brain skills and the notices, note-index and guard hooks, before the `Brain vault:` line | The user, in the plugin's configuration dialog or `/config` |
+| Plugin options `reviewer_model`, `verifier_model` (optional, strings, default empty) | `pluginConfigs` in the user-level `settings.json`; never a project's | The skills that dispatch `developer-os:code-reviewer` and `developer-os:verifier` (code-review, audit-to-backlog, through `${user_config.KEY}` in the skill text); a model name is passed as the Agent call's `model`, empty keeps the agent's own (sonnet); when the model is unavailable the dispatch is retried once without it and the user is told; a P0 or security finding's verifier stays on opus | The user, in the plugin's configuration dialog or `/config` |
 | Plugin options `notices`, `brain_index`, `parallel_rules`, `delegate_rules`, `repeat_failure`, `capture_nudge` (optional, booleans, default on) | `pluginConfigs` in the user-level `settings.json`; never a project's | The hook of the same name; `false` turns it off like its `DEVELOPER_OS_*=off` switch ([hooks.md](hooks.md#environment-variables)) | The user, in the plugin's configuration dialog or `/config` |
 | Guard quiet file: `{"quiet": ["gh-pr-merge"]}` | `${CLAUDE_CONFIG_DIR:-~/.claude}/developer-os-guard.json`; never a project's | The `PreToolUse` guard, which skips a quieted rule and runs its later checks; `protected`, `rules`, `hooks` and `slow` cannot be quieted ([hooks.md](hooks.md#user-level-quiet-file---developer-os-guardjson)) | The user; editing it asks |
 | `Brain vault: <absolute path>` | `~/.claude/CLAUDE.md` only; a project's `CLAUDE.md`/`AGENTS.md` is never read for it (D5) | All brain skills, unless you or a calling skill name the path; the core rule that runs brain-search before large tasks; the notices, note-index and guard hooks | brain-setup, after approval |

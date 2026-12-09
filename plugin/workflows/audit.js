@@ -207,20 +207,29 @@ groups.forEach((g, i) => {
   }
 })
 
-// One finding per file:line before the paid verification, keeping the higher severity; root causes merge later.
+// One finding per file:line and problem text (lowercased, whitespace collapsed; the title when there is no problem)
+// before the paid verification, keeping the higher severity. Two problems on one line stay two findings; the Merge
+// phase joins them later when they share a root cause.
 const byPlace = new Map()
 const merged = []
+const sameText = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim()
+let sameLineKept = 0
 raw.forEach(f => {
-  const k = f.file + ':' + f.line
+  const place = f.file + ':' + f.line
+  const k = place + '|' + sameText(f.problem || f.title)
   const had = byPlace.get(k)
-  if (!had) { byPlace.set(k, f); return }
+  if (!had) {
+    if (Array.from(byPlace.values()).some(o => o.file + ':' + o.line === place)) sameLineKept++
+    byPlace.set(k, f)
+    return
+  }
   const keep = rank(f.severity) < rank(had.severity) ? f : had
   const drop = keep === f ? had : f
   byPlace.set(k, keep)
-  merged.push({ id: drop.id, into: keep.id, reason: 'same file:line ' + k })
+  merged.push({ id: drop.id, into: keep.id, reason: 'same file:line and problem ' + place })
 })
 const findings = Array.from(byPlace.values())
-log('Review: ' + raw.length + ' findings, ' + findings.length + ' after merging same file:line; not covered: ' + (notCovered.length ? notCovered.join('; ') : 'none'))
+log('Review: ' + raw.length + ' findings, ' + findings.length + ' after merging same file:line with the same problem text (' + sameLineKept + ' kept apart on a shared line); not covered: ' + (notCovered.length ? notCovered.join('; ') : 'none'))
 
 // ---------------------------------------------------------------- Verify
 phase('Verify')
