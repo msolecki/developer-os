@@ -183,7 +183,7 @@ in [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
   brain-compile, brain-project-refresh (bring the repository's project hub note up to date),
   brain-import-memory (move a project's Claude Code auto memory into the vault, item by item). They read and write the vault with the agent's own file tools.
 - **Engineering skills:** code-review, spec, audit-to-backlog, implement-backlog, fix-pr, open-pr (commit, push and open a PR after the fast check and one question), pr-cycle,
-  merge-when-green (wait for green CI, merge, delete the branches and worktree), cleanup (remove merged local branches and worktrees after one confirmation), bug-triage, deploy-checklist, instruction-review (add `--prune` for a periodic cut), plan-status,
+  merge-when-green (wait for green CI, merge, delete the branches and worktree), cleanup (remove merged local branches and worktrees after one confirmation), bug-triage, incident-postmortem (a blameless postmortem of a resolved incident), deploy-checklist, release-changelog (draft a CHANGELOG section from the git history since the last tag), instruction-review (add `--prune` for a periodic cut), plan-status,
   client-reply, docs-sync, project-baseline, project-init (adopt developer-os in a repository in one
   pass), parallel-lanes (independent tasks as headless lanes, one worktree each, integrated locally).
 - **Session skills:** session-retro (end-of-session wrap-up: state check, cleanup proposals,

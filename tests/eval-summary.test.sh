@@ -1,7 +1,9 @@
 #!/bin/sh
 # Tests scripts/eval-summary.py against synthetic aggregate-result.json files (tests/fixtures/eval-summary),
 # shaped like the ones `claude plugin eval` writes under evals/results/<run>/.
-# Run from the repository root: sh tests/eval-summary.test.sh
+# Runs from its own repository root, whatever the caller's working directory: every path below is relative, and
+# run from another checkout they would test that checkout's script and data.
+cd "$(dirname "$0")/.." || exit 1
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
 failed=0

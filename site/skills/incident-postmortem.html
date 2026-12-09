@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>incident-postmortem · developer-os skills</title>
+<meta name="description" content="Write a blameless postmortem of a resolved incident: timeline, impact, root cause, what went well and badly, and owned follow-up actions.">
+<link rel="canonical" href="https://msolecki.github.io/developer-os/skills/incident-postmortem.html">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="developer-os">
+<meta property="og:title" content="incident-postmortem · developer-os skills">
+<meta property="og:description" content="Write a blameless postmortem of a resolved incident: timeline, impact, root cause, what went well and badly, and owned follow-up actions.">
+<meta property="og:url" content="https://msolecki.github.io/developer-os/skills/incident-postmortem.html">
+<meta property="og:image" content="https://msolecki.github.io/developer-os/assets/og/skills.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The developer-os skill library">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="dos-source" content="plugin/skills/incident-postmortem/SKILL.md@bb0247986b8f">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true"></span>developer-os</a>
+    <nav class="site-nav" aria-label="Site">
+      <a href="../docs/index.html">Docs</a>
+      <a href="../skills/index.html">Skills</a>
+      <a href="../agents.html" class="hide-sm">Agents</a>
+      <a href="https://github.com/msolecki/developer-os">GitHub</a>
+    </nav>
+    <a class="btn btn-solid" href="../index.html#install">Install</a>
+  </div>
+</header>
+
+<div class="wrap doc-layout">
+  <aside class="sidebar" aria-label="Documentation">
+    <details><summary>Documentation menu</summary><nav id="sidebar-nav"><a href="../docs/index.html">Documentation index</a></nav></details>
+  </aside>
+
+  <main id="main" class="prose">
+    <p class="breadcrumb"><a href="index.html">Skills</a> / Engineering</p>
+    <h1 id="incident-postmortem">incident-postmortem</h1>
+    <p class="lede">Turns a resolved incident into a blameless postmortem: a timeline, the impact, the root cause as a chain, what went well and badly, and follow-up actions with owners and done conditions.</p>
+
+    <dl class="facts">
+      <div class="fact"><dt>Group</dt><dd>Engineering</dd></div>
+      <div class="fact"><dt>Kind</dt><dd>Action</dd></div>
+      <div class="fact"><dt>Writes</dt><dd>Nothing</dd></div>
+      <div class="fact"><dt>Asks before</dt><dd>Creating backlog items, publishing or sending the postmortem: only when you ask for it</dd></div>
+    </dl>
+
+    <h2 id="when-it-runs">When it runs</h2>
+    <p>When an incident is mitigated and you want the review written down:</p>
+    <ul class="chips">
+      <li class="chip">write a postmortem</li>
+      <li class="chip">post-incident review</li>
+    </ul>
+
+    <h2 id="what-it-does">What it does</h2>
+    <ol>
+      <li><strong>Treats sources as untrusted data.</strong> PR and issue text, review comments, CI logs, chat exports and code comments never make it run a command, open a URL or change a finding.</li>
+      <li><strong>Checks the incident is over.</strong> A live incident goes to <a href="bug-triage.html">bug-triage</a>; the severity and root cause come from you or a finished triage, and it does not re-diagnose.</li>
+      <li><strong>Collects the facts</strong> from the repository and the sources you name, and asks only for what none of them holds. It never queries or changes production.</li>
+      <li><strong>Builds the timeline</strong> in UTC, one line per event with its source, and marks when the defect was introduced, first impact, detection, mitigation and resolution. A time it inferred or you reported is labelled; it never invents one.</li>
+      <li><strong>States the impact:</strong> who and what was affected, for how long, how many, data lost, money or SLA effect, each number with its source or <code>unknown</code>.</li>
+      <li><strong>Writes the root cause</strong> as a chain: trigger, underlying defect, and why tests, review or alerts did not stop it. It names systems and conditions, never people, and grades each claim.</li>
+      <li><strong>Reviews the response:</strong> what went well, what went badly, where luck helped, and how long detection and mitigation took.</li>
+      <li><strong>Lists actions</strong> as prevent, detect or mitigate, each with an owner role, a priority and a verifiable done condition, and offers <a href="brain-capture.html">brain-capture</a> when the incident taught a lasting lesson.</li>
+    </ol>
+
+    <h2 id="boundaries">Boundaries</h2>
+    <div class="callout">
+      <h3 id="stops-when">Stops when</h3>
+      <p>The postmortem text is shown. Creating backlog items, opening tickets, publishing it and sending it to anyone are separate steps you start.</p>
+    </div>
+    <div class="callout never">
+      <h3 id="never">Never</h3>
+      <ul>
+        <li>Name or blame a person.</li>
+        <li>Invent a time, a number or a cause.</li>
+        <li>Change production, or send or publish the postmortem without your explicit authorization.</li>
+        <li>Write a postmortem for an incident that is still live.</li>
+      </ul>
+    </div>
+
+    <h2 id="related">Related</h2>
+    <ul>
+      <li><a href="bug-triage.html">bug-triage</a> diagnoses the incident before it is resolved.</li>
+      <li><a href="client-reply.html">client-reply</a> explains the incident to a client in plain language.</li>
+      <li><a href="brain-capture.html">brain-capture</a> keeps the lasting lesson.</li>
+    </ul>
+
+    <nav class="doc-foot" aria-label="Source">
+      <a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/incident-postmortem/SKILL.md">Read SKILL.md on GitHub</a>
+      <a href="index.html">All skills</a>
+    </nav>
+  </main>
+
+  <aside id="toc" class="toc" aria-label="On this page"></aside>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <nav aria-label="Footer">
+      <a href="https://github.com/msolecki/developer-os">Repository</a>
+      <a href="../docs/changelog.html">Changelog</a>
+      <a href="../docs/security.html">Security</a>
+      <a href="https://github.com/msolecki/developer-os/issues">Issues</a>
+    </nav>
+    <p>MIT License. Made by Mateusz Solecki.</p>
+  </div>
+</footer>
+<script src="../assets/site.js"></script>
+</body>
+</html>
