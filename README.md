@@ -21,6 +21,16 @@ want it, long-term memory:
   tidy what was captured. You approve what becomes knowledge; an inbox note left unreviewed expires
   after 30 days (it is archived on your yes, never deleted). Nothing else needs the vault.
 
+**Commits.** Before every commit the agent runs the project's fast check, and the skills never commit to the
+default branch. The commit question is skipped only when you pick an option that includes the commit or your
+user-level or project instructions authorize commits (D38). To turn that off, say in your user-level `CLAUDE.md`
+that the agent must ask before each commit: there is no plugin option for it. A push or merge always waits for
+your yes.
+
+**Always-on cost.** A session loads at most 26,903 characters (about 6,725 tokens) of rules and skill and agent
+descriptions; `bash scripts/check.sh` prints the figure. The hooks start one Python process before each Bash, Edit
+or Write call, a second one after each Edit or Write, a third after a failed call, and one at the end of each turn.
+
 The plugin is Markdown (skills, agents, output styles and rules) plus nine small Python 3 hook
 scripts (standard library only), with no server and no database. The hooks need only `python3`; some
 skills also use `rg`, `jq`, `gh` and `git` (see [Requirements](#requirements)).
