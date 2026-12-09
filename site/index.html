@@ -104,7 +104,7 @@
           <li class="lane"><span class="when">before a task</span><span class="what">Search the vault, read the plan<small>every answer names the note it came from</small></span><a class="badge info" href="skills/brain-search.html">skill</a></li>
           <li class="lane"><span class="when">during work</span><span class="what">Specs, reviews, audits, PR cycles<small>findings carry a file and line; an agent that did not write the code reviews it</small></span><a class="badge info" href="skills/index.html">skills</a></li>
           <li class="lane is-ask"><span class="when">risky command</span><span class="what">Installs, force pushes, skipped git hooks, <code>rm -rf</code><small>the guard asks; it never blocks on its own</small></span><span class="badge ask">asks you</span></li>
-          <li class="lane"><span class="when">a decision</span><span class="what">Captured as a draft<small>secrets redacted; it waits in the inbox for your review</small></span><a class="badge info" href="skills/brain-capture.html">skill</a></li>
+          <li class="lane"><span class="when">a decision</span><span class="what">Captured after you approve its text<small>secrets redacted; it is active at once and brain-review files it from the inbox</small></span><a class="badge info" href="skills/brain-capture.html">skill</a></li>
           <li class="lane is-ok"><span class="when">wrap-up</span><span class="what">You review what becomes knowledge<small>skills commit, push or move a note out of the inbox only after your explicit yes</small></span><span class="badge ok">you approve</span></li>
         </ol>
       </figure>
@@ -123,7 +123,7 @@
         </div>
         <div class="hook">
           <p class="event">It acts without asking <span class="badge ask">guard</span></p>
-          <p>Installing packages, force-pushing, skipping git hooks or tests, deleting work you have not committed, resetting a database, deploying to production: the guard knows the common commands for each and asks you before they run. It only asks; it never blocks on its own. Skills commit, push or move a note out of the inbox only after your yes; a note you ask for lands in the inbox as a draft.</p>
+          <p>Installing packages, force-pushing, skipping git hooks or tests, deleting work you have not committed, resetting a database, deploying to production: the guard knows the common commands for each and asks you before they run. It only asks; it never blocks on its own. Skills commit, push or move a note out of the inbox only after your yes; a note you ask for is written only after you approve its text.</p>
         </div>
         <div class="hook">
           <p class="event">It forgets, optionally fixed <a class="badge info" href="skills/brain-search.html">memory</a></p>
@@ -277,7 +277,7 @@
           </li>
         </ol>
         <h3>Later, optional: the vault</h3>
-        <p>For memory across sessions, ask Claude Code to run <code>brain-setup</code>. After you approve the diff it adds a <code>Brain vault: /path/to/vault</code> line to <code>~/.claude/CLAUDE.md</code> and the vault path to <code>permissions.additionalDirectories</code>, and asks separately whether to turn Claude Code's auto memory off (<code>"autoMemoryEnabled": false</code>, recommended). Open the folder in Obsidian 1.9.10 or later with the <strong>Bases</strong> and <strong>Templates</strong> core plugins, then ask <code>brain-search webhooks</code>: it finds the example note in the inbox. An inbox note nobody reviews expires 30 days after it was captured: brain-search stops answering from it and brain-review offers to archive it.</p>
+        <p>For memory across sessions, ask Claude Code to run <code>brain-setup</code>. After you approve the diff it adds a <code>Brain vault: /path/to/vault</code> line to <code>~/.claude/CLAUDE.md</code> and the vault path to <code>permissions.additionalDirectories</code>, and, once the vault holds a promoted note, asks separately whether to turn Claude Code's auto memory off (<code>"autoMemoryEnabled": false</code>, recommended). Open the folder in Obsidian 1.9.10 or later with the <strong>Bases</strong> and <strong>Templates</strong> core plugins, then ask <code>brain-search webhooks</code>: it finds the example note in the inbox. A capture you approve is active at once and brain-review files it; a note you answered "inbox" for and nobody reviews expires 30 days after it was captured: brain-search stops answering from it and brain-review offers to archive it.</p>
         <p>For each project, project-init offers to copy the files of <a href="https://github.com/msolecki/developer-os/tree/main/plugin/project-template">the project template</a> that the project lacks, after your approval. To copy them yourself (<code>-n</code> skips files the project already has):</p>
 <pre><code>cp -Rn ~/.claude/plugins/marketplaces/developer-os/plugin/project-template/. /path/to/project/</code></pre>
         <p><a href="docs/getting-started.html">Your first 30 minutes</a>: a guided path from install to your first review. <a href="docs/workflow.html#setup-in-5-minutes">Full setup guide</a></p>

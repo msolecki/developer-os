@@ -19,8 +19,9 @@ Install:
 ```
 
 Then, in a repository, ask "review my last commit" for a first code-review; no vault is needed. The vault is
-optional: when you want memory across sessions, run the `brain-setup` skill to create or connect one. An inbox
-note nobody reviews expires after 30 days; brain-review offers to archive it.
+optional: when you want memory across sessions, run the `brain-setup` skill to create or connect one. A capture
+you approve is active at once and brain-review files it; one you answer "inbox" for expires after 30 days if nobody
+reviews it, and brain-review offers to archive it.
 
 Documentation: <https://msolecki.github.io/developer-os/>. Source, changelog and security policy:
 <https://github.com/msolecki/developer-os>. License: MIT (see `LICENSE` in this folder).

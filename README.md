@@ -17,9 +17,10 @@ want it, long-term memory:
   implement-backlog for an evidence-backed backlog, fix-pr, pr-cycle and merge-when-green to take a pull
   request to a merge verdict and merge it, and parallel-lanes for independent tasks in their own worktrees.
 - **Memory (optional):** agent sessions forget everything between runs. The brain skills search your Obsidian
-  vault before a task, capture decisions into an inbox while the agent works, and help you review and
-  tidy what was captured. You approve what becomes knowledge; an inbox note left unreviewed expires
-  after 30 days (it is archived on your yes, never deleted). Nothing else needs the vault.
+  vault before a task, capture decisions into the inbox while the agent works, and help you review and
+  tidy what was captured. You approve the text of every note: an approved capture is active at once and
+  brain-review files it later; a capture you answer "inbox" waits for review and expires after 30 days
+  (it is archived on your yes, never deleted). Nothing else needs the vault.
 
 **Commits.** Before every commit the agent runs the project's fast check, and the skills never commit to the
 default branch. The commit question is skipped only when you pick an option that includes the commit or your
@@ -103,7 +104,9 @@ The plugin has 10 hooks:
 | After 30 tool calls (and again after each further 30 since the last nudge or session-retro), at a turn that ends with the status block and no open question, not while `/loop` or another scheduled wakeup is pending | The agent is asked to offer the session-retro wrap-up | `DEVELOPER_OS_CAPTURE_NUDGE=off` |
 
 Six of these switches are also plugin options under `/plugin` (`notices`, `brain_index`, `parallel_rules`,
-`delegate_rules`, `repeat_failure`, `capture_nudge`): set one to `false` to turn its hook off.
+`delegate_rules`, `repeat_failure`, `capture_nudge`): set one to `false` to turn its hook off. Two more options,
+`reviewer_model` and `verifier_model` (optional strings, empty by default), set the model for the code-reviewer and
+verifier agents.
 
 To override a core rule, say so in your user-level `CLAUDE.md` (for example, "Ignore the developer-os
 rule on plan files"); that file loads alongside the core rules in every session. Override the core rules'
@@ -133,9 +136,11 @@ Brain vault: /absolute/path/to/your/vault
 ```
 
 and the vault path in `permissions.additionalDirectories` in `~/.claude/settings.json`, so Claude Code
-may read and write it from any project (with `CLAUDE_CONFIG_DIR` set, both files are under it). It also asks, separately, whether to set
+may read and write it from any project (with `CLAUDE_CONFIG_DIR` set, both files are under it). Once the vault holds a promoted note (an active
+note outside `_inbox/` that the template did not ship), it also asks, separately, whether to set
 `"autoMemoryEnabled": false`: recommended, because Claude Code's auto memory is a second, unreviewed
-store per project that drifts from the vault. If you already have auto memory, run the
+store per project that drifts from the vault. Before that, auto memory stays on and setup-check advises turning
+it off after the first promotion. If you already have auto memory, run the
 `brain-import-memory` skill in each project to move it into the vault; the memory files are not
 touched. The full recommended configuration is in
 [docs/workflow.md](docs/workflow.md#recommended-configuration). Then open the vault folder in Obsidian ("Open folder as
@@ -185,9 +190,10 @@ in [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
   (read-only report of how often each developer-os skill fired locally, with
   keep/merge/rewrite-description/remove suggestions; on request every installed skill, with a health check), and setup-check (read-only report of what the
   machine lacks: `python3`, `rg`, `jq`, `gh`, `git`, the vault path).
-- **Conventions skills** (load only when relevant): comments-conventions,
+- **Conventions skills:** comments-conventions,
   error-handling-conventions, defensive-coding-conventions, monitoring-conventions,
-  testing-conventions, typescript-conventions, web-framework-conventions.
+  testing-conventions, typescript-conventions, web-framework-conventions. Conventions skills are stack-specific:
+  TS/Next.js; other stacks on demand. They load by file path (`paths:` globs).
 - **Built-in overlaps:** `/code-review`, `/security-review`, `/ship`, `/commit-push-pr`, `/steward`, `/simplify`,
   `/recap`, `/insights`, `/goal`, `/skill-doctor`, `/doctor` and `/init` cover similar ground; [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
 - **Agents:** architecture-reviewer, code-reviewer, database-reviewer, dependency-upgrader, docs-writer,
