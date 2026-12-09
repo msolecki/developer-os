@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@8878ac553f8b">
+<meta name="dos-source" content="CHANGELOG.md@9aa0f4823b4c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -65,6 +65,10 @@ the run's <code>lanes.json</code>, and names the files in the refusal.</li>
 worktree, refresh the base) and <code>cleanup</code> (remove merged or squash-merged local branches and their worktrees, prune
 remotes, refresh the base, after one confirmation); eval cases <code>trigger-merge-when-green-paraphrase</code> and
 <code>trigger-cleanup-paraphrase</code>.</li>
+<li>Skills <code>incident-postmortem</code> (a blameless postmortem of a resolved incident: timeline, impact, root cause, actions)
+and <code>release-changelog</code> (a CHANGELOG section and release notes drafted from the git history since the last tag,
+user-invoked only). bug-triage offers incident-postmortem after a resolved production incident, and
+deploy-checklist offers release-changelog after a stable deployment.</li>
 <li><code>paths:</code> globs on every <code>*-conventions</code> skill, so each loads when a matching file is in play; the frontmatter check
 requires them.</li>
 <li>brain-index lists up to 3 active notes of other projects tagged with the project's stack (named by <code>package.json</code>,
