@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@1d56e25f693b">
+<meta name="dos-source" content="docs/product/decisions.md@e6fefd346d4b">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -724,6 +724,27 @@ document <code>plugin/workflows/</code> as a directory it loads from a plugin (n
 is the skill's reference script, not a registered workflow.</li>
 <li><strong>Revisit when:</strong> Claude Code loads workflows from plugins, or the variant's eval shows it adds nothing over the
 skill.</li>
+</ul>
+<h2 id="d41-lanespy-reads-the-kernels-process-table-where-ps-cannot-run">D41. lanes.py reads the kernel's process table where <code>ps</code> cannot run</h2>
+<ul>
+<li><strong>Date:</strong> 2026-12-09</li>
+<li><strong>Decision:</strong> <code>lanes.py</code> lists processes with <code>ps</code> and, when <code>ps</code> cannot be started or lists nothing, reads the
+kernel instead: <code>/proc</code> on Linux; on macOS <code>sysctl</code> <code>KERN_PROC_ALL</code> for PID and process group, <code>KERN_PROCARGS2</code> for
+the command line (the arguments only, not the environment after them, and only when exactly argc non-empty
+arguments end where the 8-byte padding after the executable's path puts them), <code>proc_pidinfo</code> for the working directory and
+<code>KERN_PROC_PID</code> for the start time. On macOS this needs <code>ctypes</code>, which <code>scripts/check-imports.py</code> allows in
+<code>lanes.py</code> alone (<code>ALLOWED_IN</code>); no hook may import it. The identity rule is unchanged: a process whose command
+line the kernel will not give matches only the group-and-worktree rule, and a <code>kinfo_proc</code> listing in which
+<code>lanes.py</code> does not carry its own group is refused. When neither <code>ps</code> nor the kernel can list, <code>lanes.py</code> stops with
+an error that says to run it outside the sandbox, instead of reading every lane as not running.</li>
+<li><strong>Why:</strong> srt, the sandbox the factory orchestrator and sandboxed Claude Code agents run commands in, denies the
+exec of <code>ps</code> (<code>OSError</code> EPERM, measured with <code>factory preflight --run</code>) but allows these <code>sysctl</code> and
+<code>proc_pidinfo</code> reads and <code>lsof</code>. Every lane then read as not running: <code>resume</code> would start a second <code>claude</code> on a
+running session, <code>status</code> and <code>conflicts</code> were wrong, and <code>tests/lanes.test.sh</code> failed six cases there.</li>
+<li><strong>Alternatives:</strong> skip the process tests inside a sandbox (rejected: it hides the defect from the users it hits);
+treat a failed listing as "running" (rejected: <code>stop</code> would then signal on a guess).</li>
+<li><strong>Revisit when:</strong> <code>ctypes</code> is needed by a second file, or a supported platform changes the <code>kinfo_proc</code> layout
+(the self-check then refuses the listing and <code>lanes.py</code> stops with the error above).</li>
 </ul>
 <h2 id="rules-history">Rules history</h2>
 <p>One row per approved change to <code>plugin/rules/core.md</code> or a skill's rules, added with the change (session-retro and instruction-review do this). Check here before reversing a rule.</p>

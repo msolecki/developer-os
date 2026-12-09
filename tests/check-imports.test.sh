@@ -97,5 +97,19 @@ expect "a helper module next to the file passes" pass "" 'import _helper
 from _helper import x'
 rm -f "$T/_helper.py"
 
+# atpath NAME WANT TEXT PATH SOURCE: like expect, with SOURCE at PATH under the scratch directory.
+atpath() {
+  mkdir -p "$T/$(dirname "$4")"
+  printf '%s\n' "$5" > "$T/$4"
+  out=$(cd "$T" && python3 "$script" "$4" 2>&1) && got=pass || got=fail
+  case $out in *"$3"*) ;; *) got="$got without '$3'" ;; esac
+  if [ "$got" = "$2" ]; then echo "ok   check-imports: $1"; else echo "FAIL check-imports: $1: expected $2, got $got" >&2; printf '%s\n' "$out" >&2; failed=1; fi
+}
+atpath "ctypes passes in lanes.py, which reads the process table without ps" pass "" \
+  plugin/skills/parallel-lanes/lanes.py 'import ctypes'
+atpath "ctypes fails in a hook" fail "import ctypes is outside" plugin/hooks/guard.py 'import ctypes'
+atpath "another module still fails in lanes.py" fail "import socket is outside" \
+  plugin/skills/parallel-lanes/lanes.py 'import ctypes, socket'
+
 [ "$failed" -eq 0 ] && echo "check-imports: all passed"
 exit "$failed"

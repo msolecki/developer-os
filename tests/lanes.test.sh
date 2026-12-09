@@ -13,8 +13,8 @@ T=$(mktemp -d) || exit 1
 T=$(cd "$T" && pwd -P)
 # PIDs the test starts in the background (load loops, stand-in processes), killed at exit.
 busy=
-# Each recorded PID leads its own session, so its negative kills the wrapper, the stub and the stub's sleep; `stop`
-# also ends a lane whose wrapper alone was killed.
+# Removing the hold and child files ends every stub; `stop` ends what is left of a lane, also one whose wrapper alone
+# was killed, without `ps`.
 cleanup() {
   for p in $busy; do kill "$p" 2>/dev/null; done
   rm -f "$STUB"/hold-* "$STUB"/child-*
@@ -22,7 +22,6 @@ cleanup() {
     [ -f "$f" ] || continue
     while read -r l pid rest; do
       case $pid in '' | *[!0-9]*) continue ;; esac
-      case $(ps -o command= -p "$pid" 2>/dev/null) in *'claude -p'*) kill -TERM -- "-$pid" 2>/dev/null ;; esac
       python3 -I "$lanes" stop "${f%/pids.txt}" "$l" > /dev/null 2>&1
     done < "$f"
   done
@@ -59,6 +58,8 @@ cat > "$T/bin/claude" <<'SH'
 #!/bin/sh
 lane=$(basename "$PWD")
 cat > /dev/null
+# Its own PID and its child's, so the test finds them without `ps`, which a sandbox may deny.
+echo "$$" > "$STUB/pid-$lane"
 printf '%s\n' "$@" > "$STUB/args-$lane"
 printf '%s\n' "$PWD" >> "$STUB/pwd-$lane"
 sid=
@@ -74,7 +75,10 @@ printf '{"type":"system","subtype":"init","session_id":"%s"}\n' "$sid"
 printf '{"type":"assistant","message":{"id":"msg_%s","content":[{"type":"tool_use","name":"Edit","input":{"file_path":"f.txt"}}]}}\n' "$n"
 # A child that, like the native claude, shows no `claude -p` on its command line. It lives while child-<lane> exists,
 # not for a fixed time: on a loaded machine the test may need it for minutes.
-if [ -e "$STUB/child-$lane" ]; then sh -c 'while [ -e "$1" ]; do sleep 0.1; done' child "$STUB/child-$lane" & fi
+if [ -e "$STUB/child-$lane" ]; then
+  sh -c 'while [ -e "$1" ]; do sleep 0.1; done' child "$STUB/child-$lane" &
+  echo "$!" > "$STUB/childpid-$lane"
+fi
 while [ -e "$STUB/hold-$lane" ]; do sleep 0.1; done
 if [ -f "$STUB/result-$lane" ]; then
   cat "$STUB/result-$lane"
@@ -92,6 +96,25 @@ PATH="$T/bin:$PATH"
 export PATH
 
 l() { python3 -I "$lanes" "$@"; }
+# nops: lanes.py where `ps` and `lsof` run but answer nothing, as in a sandbox that denies their exec (srt raises
+# EPERM there, which a stub on PATH cannot do), so the kernel's process table is read instead.
+mkdir -p "$T/nops"
+printf '#!/bin/sh\nexit 1\n' > "$T/nops/ps"
+printf '#!/bin/sh\nexit 1\n' > "$T/nops/lsof"
+chmod +x "$T/nops/ps" "$T/nops/lsof"
+nops() { PATH="$T/nops:$PATH" python3 -I "$lanes" "$@"; }
+# noexec: lanes.py where starting `ps` raises OSError, as in srt: the only `ps` on a PATH of the stubs and git is a
+# file without the execute bit (EACCES), and there is no `lsof`.
+mkdir -p "$T/noexec"
+ln -s "$(command -v git)" "$T/noexec/git"
+printf '#!/bin/sh\nexit 1\n' > "$T/noexec/ps"
+chmod -x "$T/noexec/ps"
+py=$(command -v python3)
+noexec() { PATH="$T/bin:$T/noexec" "$py" -I "$lanes" "$@"; }
+# pgid PID: the process group of PID, asked of the process, not of a `ps` listing.
+pgid() { python3 -I -c 'import os, sys; print(os.getpgid(int(sys.argv[1])))' "$1" 2>/dev/null; }
+# group_alive PGID: a process of the group still lives.
+group_alive() { python3 -I -c 'import os, sys; os.killpg(int(sys.argv[1]), 0)' "$1" 2>/dev/null; }
 
 # mkrepo NAME: a repository with f.txt and g.txt, and run `run` of it (addrun).
 mkrepo() {
@@ -279,6 +302,16 @@ err=$(l resume "$R" a 2>&1)
 expect "resume refuses a running lane" 1 $?
 has "the refusal says it is running" "a is still running" "$err"
 has "status shows a running lane" "| running " "$(l status "$R" | grep '^| a |')"
+nops resume "$R" a > /dev/null 2>&1
+expect "without ps, resume refuses a running lane" 1 $?
+row=$(nops status "$R" | grep '^| a |')
+has "without ps, status shows a running lane" "| running " "$row"
+printf '%s\n' "$row" | grep -qE '\| running ([0-9]+-)?([0-9]{2}:)?[0-9]{2}:[0-9]{2} \|' &&
+  ok "without ps, status shows how long the lane runs" || bad "without ps, no run time in: $row"
+err=$(noexec resume "$R" a 2>&1)
+expect "where ps cannot be started, resume refuses a running lane" 1 $?
+has "where ps cannot be started, the refusal says it is running" "a is still running" "$err"
+has "where ps cannot be started, status shows a running lane" "| running " "$(noexec status "$R" 2>&1 | grep '^| a |')"
 printf '{"type":"result","subtype":"error_max_budget_usd","is_error":true,"session_id":"%s","errors":["Reached maximum budget ($3)"],"total_cost_usd":3.4}\n' "$ida" > "$STUB/result-a"
 echo 1 > "$STUB/exit-a"
 rm -f "$STUB/hold-a"
@@ -427,6 +460,7 @@ echo "b $reused $idy" >> "$R/pids.txt"
 out=$(l status "$R")
 has "a reused PID is not a running lane" "| finished " "$(printf '%s\n' "$out" | grep '^| ⚠ b |')"
 has "status counts no lane as running on a reused PID" "0 running, 2 finished" "$out"
+has "without ps, a reused PID is not a running lane" "0 running, 2 finished" "$(nops status "$R")"
 kill "$reused" 2>/dev/null
 wait "$reused" 2>/dev/null
 
@@ -466,6 +500,7 @@ busy="$busy $live"
 echo "b $live" >> "$R/pids.txt"
 has "the stand-in reads as a running lane" "| running " "$(l status "$R" | grep '^| b |')"
 expect "conflicts leaves out a lane that is still running" "" "$(l conflicts "$R" 2>&1)"
+has "without ps, the stand-in reads as a running lane" "| running " "$(nops status "$R" | grep '^| b |')"
 kill "$live" 2>/dev/null
 wait "$live" 2>/dev/null
 expect "after it ends, the conflict is reported" "a b: f.txt" "$(l conflicts "$R" 2>&1)"
@@ -754,11 +789,18 @@ has "the refusal names the git check" "a: check runs git" "$err"
 mkrepo stopped
 : > "$STUB/hold-a"
 : > "$STUB/child-a"
+rm -f "$STUB/pid-a" "$STUB/childpid-a"
 l launch "$R" > /dev/null 2>&1
 wa=$(awk '$(1) == "a" { print $(2) }' "$R/pids.txt")
 ida=$(awk '$(1) == "a" { print $(3) }' "$R/pids.txt")
+# in_group FILE: the PID the stub wrote to FILE, when that process lives in the lane's group.
+in_group() {
+  p=$(cat "$1" 2>/dev/null)
+  case $p in '' | *[!0-9]*) return 1 ;; esac
+  [ "$(pgid "$p")" = "$wa" ] && echo "$p"
+}
 # child_of_a: the PID of the stub's child in the lane's group; it lives while child-a exists.
-child_of_a() { ps -ww -A -o pid= -o pgid= -o command= | awk -v g="$wa" '$2 == g && index($0, "/child-a") { print $1 }'; }
+child_of_a() { in_group "$STUB/childpid-a"; }
 child_up() { [ -n "$(child_of_a)" ]; }
 # launch returns once the wrapper is spawned, before the stub starts its child: wait until it runs in the lane's group.
 within 120 "the stub of lane a did not start its child within 120 s" child_up
@@ -778,21 +820,25 @@ has "clean keeps a running lane" "keep .worktrees/run/a: the lane is running" "$
 # Only a process in lane a's own group, with a non-empty session id: an empty $ida once matched every real
 # `claude -p` on the machine and killed the sessions running this test.
 case $ida in '' | *[!0-9a-f-]*) bad "lane a has no session id in pids.txt: '$ida'"; exit 1 ;; esac
-stub=$(ps -ww -A -o pid= -o pgid= -o command= |
-  awk -v s="$T/bin/claude -p --session-id $ida" -v g="$wa" '$2 == g && index($0, s) && $3 != "awk" { print $1 }')
+stub=$(in_group "$STUB/pid-a")
 [ -n "$stub" ] || { bad "no stub of lane a in group $wa"; exit 1; }
-kill $stub
-# Wait on the killed PIDs themselves: a `ps | grep` for the stub's command line would also match the grep.
-within 120 "the stub of lane a did not end within 120 s" gone $stub
+has "without ps, a lane whose wrapper alone was killed still runs" "| running " \
+  "$(nops status "$R" | grep -E '^\| (⚠ )?a \|')"
+kill "$stub"
+within 120 "the stub of lane a did not end within 120 s" gone "$stub"
 has "a lane whose processes show no claude -p still runs in its group and worktree" "| running " \
   "$(l status "$R" | grep -E '^\| (⚠ )?a \|')"
 err=$(l resume "$R" a 2>&1)
 expect "resume refuses a lane with a process left in its group" 1 $?
+has "without ps and lsof, the group and worktree rule still finds the lane" "| running " \
+  "$(nops status "$R" | grep -E '^\| (⚠ )?a \|')"
+nops resume "$R" a > /dev/null 2>&1
+expect "without ps and lsof, resume refuses a lane with a process left in its group" 1 $?
 child=$(child_of_a)
 [ -n "$child" ] && ok "the lane's child runs in its group" || bad "no child of lane a in group $wa"
-l stop "$R" a > /dev/null 2>&1
-expect "stop exits 0" 0 $?
-case $(ps -ww -A -o command=) in *"--session-id $ida"*) bad "stop left a process of lane a" ;; *) ok "stop ends every process of the lane" ;; esac
+nops stop "$R" a > /dev/null 2>&1
+expect "without ps, stop exits 0" 0 $?
+group_alive "$wa" && bad "stop left a process of lane a" || ok "stop ends every process of the lane"
 if [ -n "$child" ] && kill -0 "$child" 2>/dev/null; then bad "stop left the lane's child"; else ok "stop ends the lane's child"; fi
 out=$(l status "$R")
 has "status shows a stopped lane" "| stopped |" "$(printf '%s\n' "$out" | grep '^| ⚠ a |')"
@@ -867,5 +913,34 @@ expect "allowed-tools pre-approves exactly status and conflicts" \
   'allowed-tools: Bash(python3 -I "${CLAUDE_SKILL_DIR}/lanes.py" status *) Bash(python3 -I "${CLAUDE_SKILL_DIR}/lanes.py" conflicts *)' \
   "$allowed"
 for sub in launch resume stop integrate clean; do hasnt "allowed-tools leaves $sub to the user" "lanes.py\" $sub" "$allowed"; done
+
+# --- the macOS KERN_PROCARGS2 parser on crafted answers: argc, the path padded to 8 bytes, the arguments, then the
+# environment, which must never be read as an argument.
+out=$(python3 -I - "$(dirname "$lanes")" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import lanes
+def answer(argc, body):
+    return argc.to_bytes(4, sys.byteorder) + body
+path, env = b"/bin/sleep" + b"\0" * 6, b"HOME=/x\0"
+cases = [("normal", answer(2, path + b"sleep\0" + b"30\0" + env)),
+         ("truncated", answer(2, path + b"sleep\0" + b"3")),
+         ("argc-larger", answer(3, path + b"sleep\0" + b"30\0")),
+         ("empty-argv0", answer(2, path + b"\0" + b"30\0" + env)),
+         ("extra-padding", answer(2, path + b"\0" * 8 + b"sleep\0" + b"30\0" + env)),
+         ("short-padding", answer(1, b"/bin/sleep\0" + b"sleep\0" + env)),
+         ("no-argc", b"\0\0")]
+for name, raw in cases:
+    print("%s|%r" % (name, lanes.procargs(raw)))
+PY
+)
+row() { printf '%s\n' "$out" | grep "^$1|"; }
+expect "procargs reads the arguments" "normal|'sleep 30'" "$(row normal)"
+expect "procargs refuses a truncated answer" "truncated|None" "$(row truncated)"
+expect "procargs refuses an argc larger than the arguments" "argc-larger|None" "$(row argc-larger)"
+expect "procargs refuses an empty argv[0], which padding would hide" "empty-argv0|None" "$(row empty-argv0)"
+expect "procargs refuses padding longer than 8-byte alignment" "extra-padding|None" "$(row extra-padding)"
+expect "procargs refuses padding shorter than 8-byte alignment" "short-padding|None" "$(row short-padding)"
+expect "procargs refuses an answer without argc" "no-argc|None" "$(row no-argc)"
 
 exit $failed

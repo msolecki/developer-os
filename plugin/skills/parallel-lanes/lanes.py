@@ -353,21 +353,192 @@ def own_gitdir(tree, root):
     return os.path.dirname(target) == os.path.join(common, "worktrees")
 
 
-def ps(pid, field):
+# A sandbox such as srt denies the exec of `ps` (OSError EPERM) but lets a process read the kernel's process table;
+# without `ps` the kernel is asked instead (D41). macOS `struct kinfo_proc` (LP64): the start `timeval` at 0,
+# `kp_proc.p_pid` at 40, `kp_eproc.e_pgid` at 564; the record size is the kernel's answer for one process, and a
+# listing in which this process does not carry its own group is refused.
+KP_PID, KP_PGID = 40, 564
+CTL_KERN, KERN_ARGMAX, KERN_PROC, KERN_PROC_ALL, KERN_PROC_PID, KERN_PROCARGS2 = 1, 8, 14, 0, 1, 49
+PROC_PIDVNODEPATHINFO, VNODE_INFO_SIZE, MAXPATHLEN = 9, 152, 1024
+
+
+def int32(raw, at):
+    return int.from_bytes(raw[at:at + 4], sys.byteorder, signed=True)
+
+
+def sysctl(mib, size=None):
+    """The bytes macOS sysctl answers for mib, in a buffer of size bytes (by default the size it asks for, with room
+    for a table that grows); None when it fails or is not macOS."""
+    if sys.platform != "darwin":
+        return None
     try:
-        p = subprocess.run(["ps", "-o", field + "=", "-p", pid], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                           universal_newlines=True)
+        import ctypes
+        libc = ctypes.CDLL(None, use_errno=True)
+        libc.sysctl.argtypes = [ctypes.POINTER(ctypes.c_int), ctypes.c_uint, ctypes.c_void_p,
+                                ctypes.POINTER(ctypes.c_size_t), ctypes.c_void_p, ctypes.c_size_t]
+        libc.sysctl.restype = ctypes.c_int
+        name = (ctypes.c_int * len(mib))(*mib)
+        if size is None:
+            need = ctypes.c_size_t(0)
+            if libc.sysctl(name, len(mib), None, ctypes.byref(need), None, 0) != 0:
+                return None
+            size = need.value + need.value // 8 + 4096
+        buf = ctypes.create_string_buffer(size)
+        got = ctypes.c_size_t(size)
+        if libc.sysctl(name, len(mib), buf, ctypes.byref(got), None, 0) != 0:
+            return None
+        return buf.raw[:got.value]
+    except (ImportError, OSError, AttributeError, ValueError):
+        return None
+
+
+def kernel_processes():
+    """[(pid, pgid)] of every process from the kernel, without `ps`: /proc on Linux, sysctl KERN_PROC_ALL on macOS.
+    None when the kernel will not list, or lists this process outside its own group (an unknown record layout)."""
+    rows = []
+    if os.path.isdir("/proc/self"):
+        for name in os.listdir("/proc"):
+            if not name.isdigit():
+                continue
+            try:
+                with open("/proc/%s/stat" % name, "rb") as f:
+                    rows.append((int(name), int(f.read().rsplit(b")", 1)[1].split()[2])))
+            except (OSError, IndexError, ValueError):
+                continue
+    else:
+        one = sysctl([CTL_KERN, KERN_PROC, KERN_PROC_PID, os.getpid()], 4096)
+        if not one or len(one) < KP_PGID + 4:
+            return None
+        stride = len(one)
+        raw = None
+        for _ in range(3):  # the table may outgrow the room between the two calls
+            raw = sysctl([CTL_KERN, KERN_PROC, KERN_PROC_ALL])
+            if raw is not None:
+                break
+        if raw is None or len(raw) % stride:
+            return None
+        rows = [(int32(raw, o + KP_PID), int32(raw, o + KP_PGID)) for o in range(0, len(raw) - stride + 1, stride)]
+    return rows if (os.getpid(), os.getpgrp()) in rows else None
+
+
+def kernel_command(pid):
+    """A process's arguments joined by spaces, as `ps -o command` prints them, from /proc/<pid>/cmdline or macOS
+    KERN_PROCARGS2 (its arguments only, never the environment that follows them there). None when the kernel will
+    not say: the process is gone or belongs to another user."""
+    try:
+        with open("/proc/%d/cmdline" % pid, "rb") as f:
+            raw = f.read()
+        return raw.rstrip(b"\0").replace(b"\0", b" ").decode("utf-8", "replace") or None
     except OSError:
+        pass
+    argmax = sysctl([CTL_KERN, KERN_ARGMAX], 4)
+    raw = sysctl([CTL_KERN, KERN_PROCARGS2, pid], int32(argmax, 0)) if argmax and len(argmax) == 4 else None
+    return procargs(raw) if raw else None
+
+
+def procargs(raw):
+    """The arguments in a macOS KERN_PROCARGS2 answer, joined by spaces: argc, the executable's path padded with NULs
+    to a multiple of 8 bytes, then argc arguments, each ending in a NUL, then the environment. None unless exactly
+    argc non-empty arguments end before the environment where that layout puts them: an empty argument (one the
+    padding would hide) or padding of another length makes the boundary uncertain, and the environment must never
+    be read as an argument."""
+    if len(raw) < 4:
+        return None
+    argc, rest = int32(raw, 0), raw[4:]
+    end = rest.find(b"\0")
+    start = (end + 8) & ~7
+    if argc < 1 or end < 1 or len(rest) < start or rest[end:start].strip(b"\0"):
+        return None
+    args = rest[start:].split(b"\0", argc)
+    if len(args) != argc + 1 or not all(args[:argc]):
+        return None
+    return b" ".join(args[:argc]).decode("utf-8", "replace")
+
+
+def processes(target):
+    """[(pid, pgid, command)] of every process. `ps` first; the kernel when `ps` cannot be started or lists nothing,
+    and then the command line is read only for the processes whose PID or group is target (None where the kernel will
+    not say). None when neither can list."""
+    try:
+        p = subprocess.run(["ps", "-ww", "-A", "-o", "pid=", "-o", "pgid=", "-o", "command="], stdout=subprocess.PIPE,
+                           stderr=subprocess.DEVNULL, universal_newlines=True)
+        rows = []
+        for line in p.stdout.splitlines():
+            parts = line.split(None, 2)
+            if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
+                rows.append((int(parts[0]), int(parts[1]), parts[2]))
+        if rows:
+            return rows
+    except OSError:
+        pass
+    listed = kernel_processes()
+    if listed is None:
+        return None
+    return [(p, g, kernel_command(p) if target in (p, g) else None) for p, g in listed]
+
+
+def kernel_start(pid):
+    """When a process started, in seconds since the epoch, from /proc or macOS KERN_PROC_PID; None when it is gone."""
+    try:
+        with open("/proc/%d/stat" % pid, "rb") as f:
+            ticks = int(f.read().rsplit(b")", 1)[1].split()[19])
+        with open("/proc/uptime", "rb") as f:
+            uptime = float(f.read().split()[0])
+        return time.time() - uptime + ticks / os.sysconf("SC_CLK_TCK")
+    except (OSError, IndexError, ValueError):
+        pass
+    raw = sysctl([CTL_KERN, KERN_PROC, KERN_PROC_PID, pid], 4096)
+    if not raw or len(raw) < KP_PGID + 4 or int32(raw, KP_PID) != pid:
+        return None
+    return int.from_bytes(raw[:8], sys.byteorder, signed=True) + int32(raw, 8) / 1e6
+
+
+def age(pid):
+    """How long a process has run, as `ps -o etime` prints it ([[dd-]hh:]mm:ss); "" when it is gone."""
+    try:
+        out = subprocess.run(["ps", "-o", "etime=", "-p", str(pid)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             universal_newlines=True).stdout.strip()
+        if out:
+            return out
+    except OSError:
+        pass
+    start = kernel_start(pid)
+    if start is None:
         return ""
-    return p.stdout.strip()
+    minutes, seconds = divmod(max(0, int(time.time() - start)), 60)
+    hours, minutes = divmod(minutes, 60)
+    days, hours = divmod(hours, 24)
+    return ("%d-" % days if days else "") + ("%02d:" % hours if days or hours else "") + "%02d:%02d" % (minutes, seconds)
+
+
+def kernel_cwd(pid):
+    """The working directory of a process from macOS proc_pidinfo (PROC_PIDVNODEPATHINFO), or None."""
+    if sys.platform != "darwin":
+        return None
+    try:
+        import ctypes
+        libc = ctypes.CDLL(None, use_errno=True)
+        libc.proc_pidinfo.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_uint64, ctypes.c_void_p, ctypes.c_int]
+        libc.proc_pidinfo.restype = ctypes.c_int
+        size = 2 * (VNODE_INFO_SIZE + MAXPATHLEN)
+        buf = ctypes.create_string_buffer(size)
+        if libc.proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, buf, size) != size:
+            return None
+    except (ImportError, OSError, AttributeError, ValueError):
+        return None
+    path = buf.raw[VNODE_INFO_SIZE:VNODE_INFO_SIZE + MAXPATHLEN].split(b"\0")[0]
+    return os.path.realpath(os.fsdecode(path)) if path.startswith(b"/") else None
 
 
 def cwd_of(pid):
-    """The working directory of a process, or None when neither /proc nor lsof can tell."""
+    """The working directory of a process, or None when neither /proc, proc_pidinfo nor lsof can tell."""
     try:
         return os.path.realpath(os.readlink("/proc/%d/cwd" % pid))
     except OSError:
         pass
+    where = kernel_cwd(pid)
+    if where:
+        return where
     try:
         p = subprocess.run(["lsof", "-a", "-p", str(pid), "-d", "cwd", "-Fn"], stdout=subprocess.PIPE,
                            stderr=subprocess.DEVNULL, universal_newlines=True, timeout=10)
@@ -383,22 +554,23 @@ def lane_processes(pid, sid="", tree=None):
     PID and the group's processes whose command line holds `claude -p` and the session id (a reused PID holds
     neither; a pids.txt line from before session ids is matched on the script text alone). When none does (the native
     `claude` shows a bare `claude` there), a process of the group whose working directory is the lane's worktree: a
-    PID is never reused while a group of that id lives, and another group's process would have to sit in the worktree."""
+    PID is never reused while a group of that id lives, and another group's process would have to sit in the worktree.
+    Without `ps` the kernel gives the same three facts (D41); a process whose command line it will not give matches
+    only the working-directory rule. When nothing can list the processes, the script stops rather than guess."""
     try:
         pid = int(pid)
-        p = subprocess.run(["ps", "-ww", "-A", "-o", "pid=", "-o", "pgid=", "-o", "command="], stdout=subprocess.PIPE,
-                           stderr=subprocess.DEVNULL, universal_newlines=True)
-    except (OSError, ValueError):
+    except ValueError:
         return []
+    rows = processes(pid)
+    if rows is None:
+        fail("cannot list processes: `ps` cannot be started and the kernel's process table cannot be read; "
+             "run lanes.py outside the sandbox, or where `ps` may run, to tell whether a lane is running")
     found, group = [], []
-    for line in p.stdout.splitlines():
-        parts = line.split(None, 2)
-        if len(parts) < 3 or not (parts[0].isdigit() and parts[1].isdigit()):
-            continue
-        if pid in (int(parts[0]), int(parts[1])) and "claude -p" in parts[2] and (not sid or sid in parts[2]):
-            found.append((int(parts[0]), int(parts[1])))
-        elif int(parts[1]) == pid and int(parts[0]) != pid:
-            group.append((int(parts[0]), pid))
+    for p, g, command in rows:
+        if pid in (p, g) and command and "claude -p" in command and (not sid or sid in command):
+            found.append((p, g))
+        elif g == pid and p != pid:
+            group.append((p, pid))
     if found or not tree or pid <= 1:
         return found
     where = os.path.realpath(tree)
@@ -773,7 +945,7 @@ def status(run):
         if procs:
             live += 1
             # The wrapper may be gone while claude still runs in its group: show the age of what is left.
-            state = ("running %s" % ps(str(procs[0][0]), "etime")).strip()
+            state = ("running %s" % age(procs[0][0])).strip()
             if not any(p == int(pid) for p, _ in procs):
                 why.append("its wrapper PID was killed but claude still runs; end it with lanes.py stop")
         else:
