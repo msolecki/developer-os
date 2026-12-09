@@ -90,6 +90,12 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   paragraph for it and appends it only on the user's A answer, which names that note; otherwise it writes
   the inbox note as before. It used to write the capture anyway and leave the duplicate for a manual
   merge: 2 of 12 inbox notes in the 2026-11-08 triage were merges (BRAIN-01).
+- **Amended 2026-12-09:** a capture the user approved is active. brain-capture shows the final note text
+  and asks yes / inbox / no; a yes writes the note with `status: active`, `verified:` today and no `expires:`,
+  still only inside `_inbox/`, the one folder this decision allows (brain-review files it later); the answer
+  `inbox` writes `status: inbox` as before. brain-index and brain-search treat an active note in `_inbox/` as
+  reviewed, so the index shows its summary. An approved capture used to stay "unreviewed" until a separate
+  brain-review run, so recall ignored what the user had just approved (STRAT-MEM-01, decision 8A).
 
 ## D5. Find the vault through a `Brain vault:` line
 
@@ -314,6 +320,19 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   also asks for a `*` refspec, a bare `:`, `heads/main`, `main^{}`, a `$` or backquote in the push, and `-o -n`;
   quieting `push` no longer silences `push-default`; `git config core.hooksPath <dir>` asks in every mode (rule
   `hookspath`).
+- **Amended 2026-12-09:** `rm -rf` of a regenerable directory (`node_modules`, `dist`, `build`, `target`, …)
+  passes only when git ignores it and it holds no tracked file; a tracked `build/` is source, and outside a repository or
+  when git fails the pass exception does not apply, so it asks (GUARD-REGEN-01).
+- **Amended 2026-12-09:** user decision: the `tests` rule (a skipped, focused or removed test) asks again in every
+  permission mode, reversing its place in the 2026-12-08 soft set; `noverify`, `tests-config` and `install-update`
+  stay context in `auto` and `bypassPermissions` (GUARD-AUTO-01).
+- **Amended 2026-12-09:** the vault-secret check reads the vault path from `$CLAUDE_CONFIG_DIR` only when that
+  directory lies outside the session's repository, as the quiet file already did; otherwise from `~/.claude`, so a
+  project's settings `env` block cannot point the check at another vault or none (GUARD-VAULT-01).
+- **Amended 2026-12-09:** the default-branch push reads `push.default`: with no refspec, `upstream` (or `tracking`)
+  asks when the branch's upstream is a default branch and `matching` when a default branch exists locally and on the
+  remote; under `upstream` a refspec without `:` (`git push origin feat`) is read the same way, since git sends it
+  to the upstream; `-c push.default=…` on the line asks. This closes the documented known miss (GUARD-PUSH-01).
 
 ## D7. One wrap-up nudge per long session
 
@@ -695,6 +714,13 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   both); pointing `autoMemoryDirectory` at the vault (one shared folder for every project, written
   without review, outside the vault's note format); copying all memory files into `_inbox/` in one go
   (skips brain-capture's gate and floods the inbox).
+- **Amended 2026-12-09:** the advice to turn auto memory off waits for the vault to hold knowledge.
+  brain-setup asks the yes/no, and setup-check warns, only once a promoted note exists: an active note outside
+  `_inbox/` that the vault template did not ship. Until then auto memory is the only store that holds anything, so
+  the advice cost a user their recall. brain-index also lists up to 3 active notes of other projects, or of none,
+  tagged with the project's stack (marker files at the git root: `package.json`, `tsconfig.json`, `next.config.*`,
+  `pyproject.toml`, `Cargo.toml`, `go.mod`), and marks a note changed after its `verified:` date, so the vault
+  replaces what auto memory gave across projects, with the staleness stated (STRAT-MEM-01, decision 8A).
 
 ## D25. Every agent has a turn cap
 
@@ -799,6 +825,12 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-08 (TD7, T91):** every job of `check.yml`, `pages.yml` and `release.yml` runs on `ubuntu-24.04`,
   as the `check` job already did, so a new runner image reaches none of them unannounced. Every `tests/*.test.sh` is
   named in `docs/development.md`, which says what it checks; the Test docs stage fails one that is not.
+- **Amended 2026-12-09:** a second job, `hooks`, runs the tests that need only `python3`, `git` and `sh` (the hook and
+  skill-script tests) on a matrix of `ubuntu-24.04` with Python 3.8 and 3.13, `macos-15-intel` with 3.8 and `macos-15`
+  with 3.13 (D2: the hooks run on users' machines, 3.8 and up). The `actions/python-versions` manifest has no 3.8 build
+  for arm64 macOS, hence the Intel image for 3.8. The `check` job keeps its name and image, so the ruleset still
+  requires only it; `hooks` is the exception to the previous amendment, because the point is other images. Its
+  actions are pinned by commit SHA like the others.
 
 ## D30. The project's vault notes load at session start
 
@@ -865,6 +897,15 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   project's instructions name one. It does not delete a head branch that open PRs still target, and it never
   removes the main worktree. pr-finish stays a separate skill (T101): a merge option inside pr-cycle would drop
   pr-cycle's "the user merges" stop point (T64, T21, T22).
+- **Amended 2026-12-09 (superseded by decision 5A):** pr-finish is cut and this decision's rejected alternative is
+  taken: `merge-when-green` waits for the PR's CI, merges it (a merge commit, or the method the repository allows)
+  and deletes its local and remote branch and its worktree, and `cleanup` removes merged and squash-merged local
+  branches and worktrees after one confirmation. Neither runs pr-cycle: the review stays a separate step, and the
+  user's request for the merge, or a yes to the skill's one question, replaces the up-front batch. The merge
+  gates of this decision stay: a green CI, a `CLEAN` or `HAS_HOOKS` merge state, a merge pinned to the head seen
+  green, no `--admin`, no branch an open PR targets, no main worktree removed. The cut was made without a
+  head-to-head against the built-in `/ship` and `/steward`, on the owner's decision: they start only from a line the
+  user types, so the agent cannot run them in an eval.
 
 ## D32. The skills pass a static security scan in the check
 
@@ -1003,6 +1044,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Alternatives:** keep both branches with `release-guard` as a warning; one branch with the relative
   `./plugin` source (rejected: a fresh install would get unreleased `main` under the last release's version
   string, the 0.3.1 defect).
+- **Amended 2026-12-09:** hooks run on strangers' machines, so a release is reviewed where they change. A
+  `CODEOWNERS` entry owns `plugin/hooks/**`; once the first released changelog section is newer than the last `v*`
+  tag, the Release stage requires a "Hook changes" line in it when `plugin/hooks/` changed since that tag (skipped with
+  a note when no tag is visible); the release procedure tags with `git tag -s` and verifies it with `git tag -v`, and
+  `release.yml` requires an annotated tag but cannot verify the signature, since the runner holds no key.
 
 ## D40. audit-to-backlog has an opt-in Workflow variant
 
@@ -1143,3 +1189,4 @@ here before reversing a rule.
 | 2026-12-08 | The delegate rules allow a check piped into `\| tail` or `\| grep` after `set -o pipefail`, or redirected to a file, as core.md does | `plugin/rules/delegate.md` | delegate.md said never and core.md allowed it with pipefail: the two rule sets disagreed (lane skills, item 6) |
 | 2026-12-08 | code-review and code-reviewer rate a removed or weakened authorization or ownership check at least P1 until the review cites the remaining check; framework-specific items leave the generic checklist | `code-review`, `code-reviewer` | Eval code-review-auth-diff rated a removed ownership check (IDOR) P2 (roadmap rank 5b) |
 | 2026-12-08 | `lanes.py integrate` runs each lane's `check` and merges only lanes that pass, in the integration worktree only (D23 amended) | `parallel-lanes` | An eval merged a lane whose Check failed into main, in the main checkout, after a failed `cd` |
+| 2026-12-09 | A capture the user approves is written `status: active` with `verified:` (still in `_inbox/`); the auto-memory-off advice waits for a promoted note; brain-index adds stack-matched notes of other projects and a "changed since verified" flag (D4 and D24 amended) | `brain-capture`, `brain-setup`, `setup-check`, `brain-index.py`, `brain-search` | An approved capture stayed unreviewed, the advice cost recall before the vault held anything, and the index had no cross-project notes or staleness flag (STRAT-MEM-01, decision 8A) |

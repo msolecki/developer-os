@@ -25,6 +25,11 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
+          # checkout can leave an annotated tag as a lightweight ref to its commit: fetch the tag object itself, then
+          # require an annotated one. Its signature is checked by hand (git tag -v, docs/development.md): the runner has no key.
+          git fetch --force --no-tags origin "refs/tags/$TAG:refs/tags/$TAG"
+          [ "$(git cat-file -t "refs/tags/$TAG")" = tag ] \
+            || { echo "::error::$TAG is not an annotated tag; create it with git tag -s (docs/development.md)"; exit 1; }
           python3 scripts/check-release.py versions --tag "$TAG"
           git merge-base --is-ancestor "$TAG^{commit}" origin/main \
             || { echo "::error::$TAG is not on main; tag the release commit on origin/main (D39)"; exit 1; }

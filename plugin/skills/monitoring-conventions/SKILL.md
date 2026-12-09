@@ -3,6 +3,16 @@ name: monitoring-conventions
 description: Alert on symptoms and SLO burn, link runbooks, split health from readiness, log structured events without PII. Use when changing metrics, alerts, logs, health checks, SLOs or the infra code declaring them.
 license: MIT
 compatibility: "Claude Code"
+paths:
+  - "**/*.tf"
+  - "**/serverless.yml"
+  - "**/serverless.yaml"
+  - "**/cdk.json"
+  - "**/template.yaml"
+  - "**/template.yml"
+  - ".github/workflows/**"
+  - "**/*alert*"
+  - "**/*monitor*"
 ---
 
 # Monitoring and alerting rules

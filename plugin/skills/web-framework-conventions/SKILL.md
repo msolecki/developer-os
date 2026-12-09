@@ -3,6 +3,14 @@ name: web-framework-conventions
 description: Apply web app conventions - validated input, authorized mutations, minimal responses, typed results, consented analytics; framework rules in references/. Use when writing or reviewing Next.js or other web app code.
 license: MIT
 compatibility: "Claude Code"
+paths:
+  - "next.config.*"
+  - "**/next.config.*"
+  - "**/app/**/*.ts"
+  - "**/app/**/*.tsx"
+  - "**/pages/**/*.ts"
+  - "**/pages/**/*.tsx"
+  - "**/middleware.ts"
 ---
 
 # Web framework conventions

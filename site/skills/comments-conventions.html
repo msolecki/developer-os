@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/comments-conventions/SKILL.md@44f0bd9eec3c">
+<meta name="dos-source" content="plugin/skills/comments-conventions/SKILL.md@7b8c4acfbb0b">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -54,7 +54,7 @@
     </dl>
 
     <h2 id="when-it-runs">When it runs</h2>
-    <p>When code comments are being written or reviewed in TypeScript, JavaScript, Python or shell files. Claude loads it on its own when the description matches the file or the task; it never writes anything itself. It matches:</p>
+    <p>When code comments are being written or reviewed in TypeScript, JavaScript, Python or shell files. Claude loads it on its own when a file matching the skill's <code>paths</code> globs is in play or the description matches the task; it never writes anything itself. It matches:</p>
     <ul class="chips">
       <li class="chip">TypeScript</li>
       <li class="chip">JavaScript</li>

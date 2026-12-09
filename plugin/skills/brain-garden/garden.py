@@ -202,7 +202,10 @@ def garden(vault, today):
                 if e and (not re.match(r"[a-z0-9-]+:[^:/-][^:]*\Z", e) or re.search(r"\.\.|[\"'$`\\]", e)):
                     out.append(f + ": invalid refs entry: " + e)
         if rel.startswith("_inbox/"):
-            if st != "inbox":
+            if st == "active":   # a capture the user approved (D4, 2026-12-09): valid; brain-review files it
+                if cr != "" and cr < inbox_cut:
+                    out.append(f + ": approved capture in _inbox/ since " + cr + " (> 7 days): file it with brain-review")
+            elif st != "inbox":
                 out.append(f + ": status: " + st + " in _inbox/")
             else:
                 if cr != "" and cr < inbox_cut:

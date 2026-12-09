@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-08
+last-verified: 2026-12-09
 ---
 
 # How to work: brain + code
@@ -478,7 +478,7 @@ What the hooks read and write on their own, without a skill being called (detail
 | notices | `plugin.json`, the vault path from user-level config, the first 2 KB of `_inbox/` notes, the end of `_reports/garden-log.md` | Version and date markers | Until uninstall | `DEVELOPER_OS_NOTICES=off` |
 | brain-index | `_Context.md` at the git root (or the main checkout's), the vault path from user-level config, the first 4 KB of each vault note | - | - | `DEVELOPER_OS_BRAIN_INDEX=off` |
 | subagent-rules | The subagent's `agent_type`, its agent file's `tools:` line, `plugin/rules/delegate.md` | - | - | `DEVELOPER_OS_DELEGATE_RULES=off` |
-| guard | The tool call, a project's `.claude/developer-os-guard.json`, the user-level quiet file, `git worktree list`, `git check-ignore`, the vault path | An ask log: time, reason, rule, tool and a hashed session id, never the command; a crash log: time, hook, exception class and line | At most 2 MiB and 128 KiB, until uninstall | `DEVELOPER_OS_GUARD_LOG=off` stops both logs only |
+| guard | The tool call, a project's `.claude/developer-os-guard.json`, the user-level quiet file, `git worktree list`, `git check-ignore`, `git ls-files` (a regenerable directory's tracked files), `git config` and `git for-each-ref` (where a push without a refspec goes), the vault path | An ask log: time, reason, rule, tool and a hashed session id, never the command; a crash log: time, hook, exception class and line | At most 2 MiB and 128 KiB, until uninstall | `DEVELOPER_OS_GUARD_LOG=off` stops both logs only |
 | patterns | The text an edit adds, the file path | Hashes of the notes shown per session | 8 days | `DEVELOPER_OS_PATTERNS=off` |
 | repeat-failure | The failed tool call | Hashes and counts of failed calls per session, never their text | 8 days | `DEVELOPER_OS_REPEAT_FAILURE=off` |
 | capture-nudge | Tool-call counts and background-task and Monitor ids, paths and times from the session transcript; the last message only for the status-block labels and a trailing question mark; never prints content | A marker per session: transcript offset and call counts | 8 days | `DEVELOPER_OS_CAPTURE_NUDGE=off` |
@@ -511,7 +511,7 @@ Claude Code ships commands that overlap with some developer-os skills. The names
 | `/code-review` (`/review`) | Reviews the current diff, a PR, branch or path for correctness | code-review, pr-cycle | The project's conventions, the P0–P3 scale, an independent reviewer for your own code, or a merge-ready PR cycle matter |
 | `/security-review` | Reviews the branch's changes against `origin` for vulnerabilities | `security-auditor` agent (through audit-to-backlog, and code-review for security-relevant diffs) | You want findings with attack paths merged into a backlog |
 | `/ship`, `/commit-push-pr` | Commit, push and open a PR (`/ship` also watches it) | open-pr | You want the fast check before the commit, unrelated files left out and one question at most |
-| `/steward` | Watches a PR's CI and comments until merged or closed | pr-finish | You want a review, approved fixes and a merge pinned to the reviewed head; use `/steward` for a long CI wait without a merge |
+| `/steward` | Watches a PR's CI and comments until merged or closed | merge-when-green | You want the merge, once the checks are green, pinned to the head you saw green, with the branches and worktree cleaned up; use `/steward` for a long CI wait without a merge |
 | `/code-review --fix`, `/simplify` | Applies built-in review or cleanup fixes to the working tree | code-review + fix-pr | You want P0–P3 findings and an approval before each edit |
 | `/recap` | One-line summary of the session | session-retro | You want git state, cleanup, the status block, and lessons routed to the vault or the instructions |
 | `/insights` | HTML report on recent sessions | skill-usage | You want call counts for developer-os skills and keep/merge/remove suggestions |

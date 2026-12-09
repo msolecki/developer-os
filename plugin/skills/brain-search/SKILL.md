@@ -44,7 +44,7 @@ A note with `status: superseded` was replaced: follow its `superseded_by: "[[not
 
 ## 4. Read and answer
 
-Read the top notes in full. Answer the question, and attach the vault-relative path to every claim. Mark every claim drawn from an `_inbox/` note as unreviewed.
+Read the top notes in full. Answer the question, and attach the vault-relative path to every claim. Mark every claim drawn from an `_inbox/` note with `status: inbox` as unreviewed; an `_inbox/` note with `status: active` is an approved capture, answered from like any active note.
 
 Never cite or mention a note in `_archive/` or with `status: archived` unless the user asked for archived notes, and never answer from or name an expired inbox note unless the user asked for those. When expired notes matched the keywords, end the answer with their count and no names: "Skipped <N> expired inbox notes; brain-review can promote or archive them." Archived is not history: only notes reached through a `superseded_by` chain are named as history.
 

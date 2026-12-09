@@ -3,27 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>developer-os · Claude Code that remembers your projects and asks before risky moves</title>
-<meta name="description" content="Claude Code starts every session from zero. developer-os is a free plugin that gives it long-term memory in your Obsidian vault, the habits of a careful engineer, and a guard that asks before risky commands.">
+<title>developer-os · Engineering discipline for Claude Code</title>
+<meta name="description" content="Engineering discipline for Claude Code: a command guard, independent code review and evidence-backed backlogs. Long-term memory in an Obsidian vault is optional.">
 <link rel="canonical" href="https://msolecki.github.io/developer-os/">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="developer-os">
-<meta property="og:title" content="developer-os · Claude Code that remembers your projects and asks before risky moves">
-<meta property="og:description" content="Claude Code starts every session from zero. developer-os gives it long-term memory, the habits of a careful engineer and a guard on risky commands. You approve what changes.">
+<meta property="og:title" content="developer-os · Engineering discipline for Claude Code">
+<meta property="og:description" content="Engineering discipline for Claude Code: a command guard, independent code review and evidence-backed backlogs. Long-term memory in an Obsidian vault is optional.">
 <meta property="og:url" content="https://msolecki.github.io/developer-os/">
 <meta property="og:image" content="https://msolecki.github.io/developer-os/assets/og/home.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="developer-os: Claude Code that remembers your projects and asks before risky moves">
+<meta property="og:image:alt" content="developer-os: Claude Code that works like a careful engineer and asks before risky moves">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
  "@type": "SoftwareApplication",
  "name": "developer-os",
- "description": "Claude Code starts every session from zero. developer-os is a free plugin that gives it long-term memory in your Obsidian vault, the habits of a careful engineer, and a guard that asks before risky commands.",
+ "description": "Engineering discipline for Claude Code: a command guard, independent code review and evidence-backed backlogs. Long-term memory in an Obsidian vault is optional.",
  "url": "https://msolecki.github.io/developer-os/",
  "image": "https://msolecki.github.io/developer-os/assets/og/home.png",
  "video": {
@@ -36,7 +36,7 @@
   "duration": "PT4M11S"
  },
  "applicationCategory": "DeveloperApplication",
- "operatingSystem": "macOS, Linux, Windows (WSL only)",
+ "operatingSystem": "macOS, Linux, Windows (WSL only; native Windows is a non-goal)",
  "license": "https://opensource.org/licenses/MIT",
  "isAccessibleForFree": true,
  "offers": {
@@ -77,8 +77,8 @@
     <div class="wrap hero">
       <div>
         <span class="eyebrow">For developers who work in Claude Code every day</span>
-        <h1>Claude Code that remembers your projects <span>and asks before risky moves.</span></h1>
-        <p class="lede">Claude Code forgets your decisions between sessions and checks its own work. Once you let it run on its own, nothing stops a force push that overwrites shared history, or a deleted folder. developer-os is a free Claude Code plugin that adds long-term memory in your Obsidian vault, the habits of a careful engineer, and a guard that asks before risky commands. You approve what changes.</p>
+        <h1>Claude Code that works like a careful engineer <span>and asks before risky moves.</span></h1>
+        <p class="lede">Claude Code checks its own work, and once you let it run on its own, nothing stops a force push that overwrites shared history, or a deleted folder. developer-os is a free plugin that fixes that. Engineering discipline for Claude Code: a command guard, independent code review and evidence-backed backlogs. Long-term memory in an Obsidian vault is optional.</p>
         <div class="cta-row">
           <a class="btn btn-solid" href="#install">Get started</a>
           <a class="btn btn-ghost" href="#problem">What it fixes</a>
@@ -88,6 +88,7 @@
           <code id="hero-install">/plugin marketplace add msolecki/developer-os
 /plugin install developer-os@developer-os</code>
         </div>
+        <p class="small"><b>Commits:</b> the agent runs the project's fast check before every commit, and the skills never commit to the default branch; the commit question is skipped only when you pick an option that includes it or your user-level or project instructions authorize commits. To turn that off, say in your user-level <code>CLAUDE.md</code> that it must ask before each commit (there is no plugin option). A push or merge waits for your yes unless your request already asked for it. <b>Always-on cost:</b> a session loads at most 26,903 characters (about 6,725 tokens) of rules and skill and agent descriptions; the hooks start one Python process before each shell, file-edit or WebFetch call, a second after each file edit, a third after a failed call, one when a subagent starts, and one at the end of each turn.</p>
         <div class="hero-meta">
           <span class="badge info">Works without a vault</span>
           <span class="badge info">Free, MIT licensed</span>
@@ -103,7 +104,7 @@
           <li class="lane"><span class="when">before a task</span><span class="what">Search the vault, read the plan<small>every answer names the note it came from</small></span><a class="badge info" href="skills/brain-search.html">skill</a></li>
           <li class="lane"><span class="when">during work</span><span class="what">Specs, reviews, audits, PR cycles<small>findings carry a file and line; an agent that did not write the code reviews it</small></span><a class="badge info" href="skills/index.html">skills</a></li>
           <li class="lane is-ask"><span class="when">risky command</span><span class="what">Installs, force pushes, skipped git hooks, <code>rm -rf</code><small>the guard asks; it never blocks on its own</small></span><span class="badge ask">asks you</span></li>
-          <li class="lane"><span class="when">a decision</span><span class="what">Captured as a draft<small>secrets redacted; it waits in the inbox for your review</small></span><a class="badge info" href="skills/brain-capture.html">skill</a></li>
+          <li class="lane"><span class="when">a decision</span><span class="what">Captured after you approve its text<small>secrets redacted; it is active at once and brain-review files it from the inbox</small></span><a class="badge info" href="skills/brain-capture.html">skill</a></li>
           <li class="lane is-ok"><span class="when">wrap-up</span><span class="what">You review what becomes knowledge<small>skills commit, push or move a note out of the inbox only after your explicit yes</small></span><span class="badge ok">you approve</span></li>
         </ol>
       </figure>
@@ -114,19 +115,19 @@
     <div class="wrap">
       <p class="sec-label"><b>01</b>the problem</p>
       <h2><span>Claude Code is fast.</span> It is not yet a careful engineer.</h2>
-      <p class="section-copy">An AI coding agent starts every session from zero, and its defaults are not the habits of a senior developer. developer-os fixes three things you hit every week.</p>
+      <p class="section-copy">An AI coding agent's defaults are not the habits of a senior developer. developer-os fixes three things you hit every week.</p>
       <div class="hooks">
-        <div class="hook">
-          <p class="event">It forgets <a class="badge info" href="skills/brain-search.html">memory</a></p>
-          <p>The decision from last week, the library you rejected, the bug that took an afternoon: gone at the next session. With developer-os the agent searches your vault before a task, and what you choose to keep today is there tomorrow, in every project.</p>
-        </div>
         <div class="hook">
           <p class="event">It grades its own work <a class="badge info" href="agents.html">review</a></p>
           <p>The agent that wrote the code tells you it is fixed. Here a separate agent reviews it, every finding names a file and line, and &ldquo;works&rdquo; needs test output.</p>
         </div>
         <div class="hook">
           <p class="event">It acts without asking <span class="badge ask">guard</span></p>
-          <p>Installing packages, force-pushing, skipping git hooks or tests, deleting work you have not committed, resetting a database, deploying to production: the guard knows the common commands for each and asks you before they run. It only asks; it never blocks on its own. Skills commit, push or move a note out of the inbox only after your yes; a note you ask for lands in the inbox as a draft.</p>
+          <p>Installing packages, force-pushing, skipping git hooks or tests, deleting work you have not committed, resetting a database, deploying to production: the guard knows the common commands for each and asks you before they run. It only asks; it never blocks on its own. Skills commit, push or move a note out of the inbox only after your yes; a note you ask for is written only after you approve its text.</p>
+        </div>
+        <div class="hook">
+          <p class="event">It forgets, optionally fixed <a class="badge info" href="skills/brain-search.html">memory</a></p>
+          <p>The decision from last week, the library you rejected, the bug that took an afternoon: gone at the next session. If you set up a vault, the agent searches it before a task, and what you choose to keep today is there tomorrow, in every project. Without a vault, nothing else changes.</p>
         </div>
       </div>
       <p><a href="workflow.html">How it works, step by step</a>: the three layers, the approval model and the daily loop.</p>
@@ -205,7 +206,7 @@
           <li>Memory is not automatic. The agent drafts notes; you decide what stays.</li>
           <li>It does not replace your tests, your CI or a review by a person.</li>
           <li>It adds some text the model reads at the start of every session (the core rules and the skill descriptions), capped so it stays small.</li>
-          <li>It runs on macOS, Linux and WSL; native Windows is not supported. It has no team sync.</li>
+          <li>It runs on macOS, Linux and WSL; native Windows will never be supported (a non-goal): use WSL. It has no team sync.</li>
         </ul>
       </div>
     </div>
@@ -224,12 +225,6 @@
         <li><a href="skills/fix-pr.html"><q>Fix the review comments on the PR.</q><span class="skill">fix-pr</span></a></li>
         <li><a href="skills/session-retro.html"><q>Let's wrap up.</q><span class="skill">session-retro</span></a></li>
       </ul>
-      <ul class="ship-facts">
-        <li><span>Skills, all groups</span><span>35</span></li>
-        <li><span>Brain skills</span><span>8</span></li>
-        <li><span>Agents, output styles</span><span>14, 4</span></li>
-        <li><span>Hooks</span><span>10</span></li>
-      </ul>
       <details class="ships-all">
         <summary>Every skill and agent by name</summary>
       <div class="wf-ships">
@@ -239,7 +234,7 @@
         </div>
         <div>
           <h3>Engineering</h3>
-          <p class="wf-chips"><a href="skills/spec.html">spec</a><a href="skills/code-review.html">code-review</a><a href="skills/audit-to-backlog.html">audit-to-backlog</a><a href="skills/implement-backlog.html">implement-backlog</a><a href="skills/parallel-lanes.html">parallel-lanes</a><a href="skills/open-pr.html">open-pr</a><a href="skills/pr-cycle.html">pr-cycle</a><a href="skills/pr-finish.html">pr-finish</a><a href="skills/fix-pr.html">fix-pr</a><a href="skills/bug-triage.html">bug-triage</a><a href="skills/deploy-checklist.html">deploy-checklist</a></p>
+          <p class="wf-chips"><a href="skills/spec.html">spec</a><a href="skills/code-review.html">code-review</a><a href="skills/audit-to-backlog.html">audit-to-backlog</a><a href="skills/implement-backlog.html">implement-backlog</a><a href="skills/parallel-lanes.html">parallel-lanes</a><a href="skills/open-pr.html">open-pr</a><a href="skills/pr-cycle.html">pr-cycle</a><a href="skills/merge-when-green.html">merge-when-green</a><a href="skills/cleanup.html">cleanup</a><a href="skills/fix-pr.html">fix-pr</a><a href="skills/bug-triage.html">bug-triage</a><a href="skills/deploy-checklist.html">deploy-checklist</a></p>
         </div>
         <div>
           <h3>Project hygiene and sessions</h3>
@@ -282,7 +277,7 @@
           </li>
         </ol>
         <h3>Later, optional: the vault</h3>
-        <p>For memory across sessions, ask Claude Code to run <code>brain-setup</code>. After you approve the diff it adds a <code>Brain vault: /path/to/vault</code> line to <code>~/.claude/CLAUDE.md</code> and the vault path to <code>permissions.additionalDirectories</code>, and asks separately whether to turn Claude Code's auto memory off (<code>"autoMemoryEnabled": false</code>, recommended). Open the folder in Obsidian 1.9.10 or later with the <strong>Bases</strong> and <strong>Templates</strong> core plugins, then ask <code>brain-search webhooks</code>: it finds the example note in the inbox. An inbox note nobody reviews expires 30 days after it was captured: brain-search stops answering from it and brain-review offers to archive it.</p>
+        <p>For memory across sessions, ask Claude Code to run <code>brain-setup</code>. After you approve the diff it adds a <code>Brain vault: /path/to/vault</code> line to <code>~/.claude/CLAUDE.md</code> and the vault path to <code>permissions.additionalDirectories</code>, and, once the vault holds a promoted note, asks separately whether to turn Claude Code's auto memory off (<code>"autoMemoryEnabled": false</code>, recommended). Open the folder in Obsidian 1.9.10 or later with the <strong>Bases</strong> and <strong>Templates</strong> core plugins, then ask <code>brain-search webhooks</code>: it finds the example note in the inbox. A capture you approve is active at once and brain-review files it; a note you answered "inbox" for and nobody reviews expires 30 days after it was captured: brain-search stops answering from it and brain-review offers to archive it.</p>
         <p>For each project, project-init offers to copy the files of <a href="https://github.com/msolecki/developer-os/tree/main/plugin/project-template">the project template</a> that the project lacks, after your approval. To copy them yourself (<code>-n</code> skips files the project already has):</p>
 <pre><code>cp -Rn ~/.claude/plugins/marketplaces/developer-os/plugin/project-template/. /path/to/project/</code></pre>
         <p><a href="docs/getting-started.html">Your first 30 minutes</a>: a guided path from install to your first review. <a href="docs/workflow.html#setup-in-5-minutes">Full setup guide</a></p>
@@ -296,8 +291,8 @@
               <tr><td>An Obsidian vault</td><td>Plain Markdown on your disk; Obsidian 1.9.10 or later gives you the Bases views. The engineering skills work without one.</td></tr>
               <tr><td>ripgrep (<code>rg</code>)</td><td>The brain skills search the vault with it.</td></tr>
               <tr><td><code>jq</code></td><td>brain-setup edits <code>settings.json</code> with it; without it, it shows the key to add by hand.</td></tr>
-              <tr><td>GitHub CLI (<code>gh</code>)</td><td>For fix-pr, pr-cycle, pr-finish and the open-PR check in session-retro.</td></tr>
-              <tr><td>macOS, Linux or WSL</td><td>The core rules load with <code>cat</code> and the hooks need a POSIX shell. Native Windows is not supported; run Claude Code inside WSL.</td></tr>
+              <tr><td>GitHub CLI (<code>gh</code>)</td><td>For fix-pr, pr-cycle, merge-when-green and the open-PR check in session-retro.</td></tr>
+              <tr><td>macOS, Linux or WSL</td><td>The core rules load with <code>cat</code> and the hooks need a POSIX shell. Native Windows will never be supported (a non-goal); run Claude Code inside WSL.</td></tr>
               <tr><td>Python 3.8+ (<code>python3</code>)</td><td>The hooks (parallel-agent rules, delegate rules for subagents, state card, notices, project note index, guard, risky-construct note, repeat-failure reminder and wrap-up nudge) are Python scripts; without it they do not run, and the core rules still load.</td></tr>
             </tbody>
           </table>
@@ -322,7 +317,7 @@
           </details>
           <details>
             <summary>How much context does it cost per session?</summary>
-            <p>The core rules are capped at 7100 bytes and all skill descriptions at 12000 characters in total; <code>scripts/check.sh</code> fails a change that grows past either. Skill bodies load only when a skill runs.</p>
+            <p>At most 26,903 characters (about 6,725 tokens) of rules and skill and agent descriptions load per session. The core rules are capped at 7100 bytes and all skill descriptions at 12000 characters in total; <code>scripts/check.sh</code> fails a change that grows past either. Skill bodies load only when a skill runs.</p>
           </details>
           <details>
             <summary>Is it stable?</summary>

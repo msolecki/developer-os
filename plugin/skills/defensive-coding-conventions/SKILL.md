@@ -3,6 +3,14 @@ name: defensive-coding-conventions
 description: Check a change for defect classes that ship past review - unisolated webhook side effects, missed readers of shared state, unvalidated external JSON and more. Use when writing or reviewing code that handles external input, authentication, money, concurrency, persistence, or error paths.
 license: MIT
 compatibility: "Claude Code"
+paths:
+  - "**/*.ts"
+  - "**/*.tsx"
+  - "**/*.js"
+  - "**/*.jsx"
+  - "**/*.py"
+  - "**/*.go"
+  - "**/*.php"
 ---
 
 # Defensive coding - defect classes to check

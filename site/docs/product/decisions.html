@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@e6fefd346d4b">
+<meta name="dos-source" content="docs/product/decisions.md@4ea56de228fc">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -105,6 +105,7 @@ notes with no review.</li>
 paragraph for it and appends it only on the user's A answer, which names that note; otherwise it writes
 the inbox note as before. It used to write the capture anyway and leave the duplicate for a manual
 merge: 2 of 12 inbox notes in the 2026-11-08 triage were merges (BRAIN-01).</li>
+<li><strong>Amended 2026-12-09:</strong> a capture the user approved is active. brain-capture shows the final note text and asks yes / inbox / no; a yes writes the note with <code>status: active</code>, <code>verified:</code> today and no <code>expires:</code>, still only inside <code>_inbox/</code>, the one folder this decision allows (brain-review files it later); the answer <code>inbox</code> writes <code>status: inbox</code> as before. brain-index and brain-search treat an active note in <code>_inbox/</code> as reviewed, so the index shows its summary. An approved capture used to stay "unreviewed" until a separate brain-review run, so recall ignored what the user had just approved (STRAT-MEM-01, decision 8A).</li>
 </ul>
 <h2 id="d5-find-the-vault-through-a-brain-vault-line">D5. Find the vault through a <code>Brain vault:</code> line</h2>
 <ul>
@@ -244,6 +245,19 @@ only the local logs, never an ask. The same review closed gaps: <code>rm -rf</co
 also asks for a <code>*</code> refspec, a bare <code>:</code>, <code>heads/main</code>, <code>main^{}</code>, a <code>$</code> or backquote in the push, and <code>-o -n</code>;
 quieting <code>push</code> no longer silences <code>push-default</code>; <code>git config core.hooksPath &lt;dir&gt;</code> asks in every mode (rule
 <code>hookspath</code>).</li>
+<li><strong>Amended 2026-12-09:</strong> <code>rm -rf</code> of a regenerable directory (<code>node_modules</code>, <code>dist</code>, <code>build</code>, <code>target</code>, …)
+passes only when git ignores it and it holds no tracked file; a tracked <code>build/</code> is source, and outside a repository or
+when git fails the pass exception does not apply, so it asks (GUARD-REGEN-01).</li>
+<li><strong>Amended 2026-12-09:</strong> user decision: the <code>tests</code> rule (a skipped, focused or removed test) asks again in every
+permission mode, reversing its place in the 2026-12-08 soft set; <code>noverify</code>, <code>tests-config</code> and <code>install-update</code>
+stay context in <code>auto</code> and <code>bypassPermissions</code> (GUARD-AUTO-01).</li>
+<li><strong>Amended 2026-12-09:</strong> the vault-secret check reads the vault path from <code>$CLAUDE_CONFIG_DIR</code> only when that
+directory lies outside the session's repository, as the quiet file already did; otherwise from <code>~/.claude</code>, so a
+project's settings <code>env</code> block cannot point the check at another vault or none (GUARD-VAULT-01).</li>
+<li><strong>Amended 2026-12-09:</strong> the default-branch push reads <code>push.default</code>: with no refspec, <code>upstream</code> (or <code>tracking</code>)
+asks when the branch's upstream is a default branch and <code>matching</code> when a default branch exists locally and on the
+remote; under <code>upstream</code> a refspec without <code>:</code> (<code>git push origin feat</code>) is read the same way, since git sends it
+to the upstream; <code>-c push.default=…</code> on the line asks. This closes the documented known miss (GUARD-PUSH-01).</li>
 </ul>
 <h2 id="d7-one-wrap-up-nudge-per-long-session">D7. One wrap-up nudge per long session</h2>
 <ul>
@@ -497,6 +511,7 @@ cases.</li>
 <li><strong>Decision:</strong> developer-os recommends <code>"autoMemoryEnabled": false</code> in the user's <code>settings.json</code>. brain-setup offers it as a separate yes/no; session-retro no longer routes anything to auto memory (user preferences go to the user-level <code>CLAUDE.md</code>); the brain-import-memory skill moves an existing auto-memory folder into the vault item by item (new inbox notes, additions to notes the user names, preference and project-rule lines) and never edits or deletes the memory files.</li>
 <li><strong>Why:</strong> auto memory is a second store per project and machine that the agent writes without review, with its index loaded into every session. It duplicated vault notes and drifted from them, could not be searched across projects or read by other agents, and bypassed the approval step D4 puts on vault knowledge. On the author's machine it held more than 500 files across 20 projects when this was decided.</li>
 <li><strong>Alternatives:</strong> keeping both stores with a routing table (the 0.2 behaviour; facts still landed in both); pointing <code>autoMemoryDirectory</code> at the vault (one shared folder for every project, written without review, outside the vault's note format); copying all memory files into <code>_inbox/</code> in one go (skips brain-capture's gate and floods the inbox).</li>
+<li><strong>Amended 2026-12-09:</strong> the advice to turn auto memory off waits for the vault to hold knowledge. brain-setup asks the yes/no, and setup-check warns, only once a promoted note exists: an active note outside <code>_inbox/</code> that the vault template did not ship. Until then auto memory is the only store that holds anything, so the advice cost a user their recall. brain-index also lists up to 3 active notes of other projects, or of none, tagged with the project's stack (marker files at the git root: <code>package.json</code>, <code>tsconfig.json</code>, <code>next.config.*</code>, <code>pyproject.toml</code>, <code>Cargo.toml</code>, <code>go.mod</code>), and marks a note changed after its <code>verified:</code> date, so the vault replaces what auto memory gave across projects, with the staleness stated (STRAT-MEM-01, decision 8A).</li>
 </ul>
 <h2 id="d25-every-agent-has-a-turn-cap">D25. Every agent has a turn cap</h2>
 <ul>
@@ -554,6 +569,12 @@ by name; the Chips stage fails a missing one. The seven conventions skills had n
 <li><strong>Amended 2026-12-08 (TD7, T91):</strong> every job of <code>check.yml</code>, <code>pages.yml</code> and <code>release.yml</code> runs on <code>ubuntu-24.04</code>,
 as the <code>check</code> job already did, so a new runner image reaches none of them unannounced. Every <code>tests/*.test.sh</code> is
 named in <code>docs/development.md</code>, which says what it checks; the Test docs stage fails one that is not.</li>
+<li><strong>Amended 2026-12-09:</strong> a second job, <code>hooks</code>, runs the tests that need only <code>python3</code>, <code>git</code> and <code>sh</code> (the hook and
+skill-script tests) on a matrix of <code>ubuntu-24.04</code> with Python 3.8 and 3.13, <code>macos-15-intel</code> with 3.8 and <code>macos-15</code>
+with 3.13 (D2: the hooks run on users' machines, 3.8 and up). The <code>actions/python-versions</code> manifest has no 3.8 build
+for arm64 macOS, hence the Intel image for 3.8. The <code>check</code> job keeps its name and image, so the ruleset still
+requires only it; <code>hooks</code> is the exception to the previous amendment, because the point is other images. Its
+actions are pinned by commit SHA like the others.</li>
 </ul>
 <h2 id="d30-the-projects-vault-notes-load-at-session-start">D30. The project's vault notes load at session start</h2>
 <ul>
@@ -588,6 +609,15 @@ repository disallows merge commits, the method (squash or rebase) is one more up
 project's instructions name one. It does not delete a head branch that open PRs still target, and it never
 removes the main worktree. pr-finish stays a separate skill (T101): a merge option inside pr-cycle would drop
 pr-cycle's "the user merges" stop point (T64, T21, T22).</li>
+<li><strong>Amended 2026-12-09 (superseded by decision 5A):</strong> pr-finish is cut and this decision's rejected alternative is
+taken: <code>merge-when-green</code> waits for the PR's CI, merges it (a merge commit, or the method the repository allows)
+and deletes its local and remote branch and its worktree, and <code>cleanup</code> removes merged and squash-merged local
+branches and worktrees after one confirmation. Neither runs pr-cycle: the review stays a separate step, and the
+user's request for the merge, or a yes to the skill's one question, replaces the up-front batch. The merge
+gates of this decision stay: a green CI, a <code>CLEAN</code> or <code>HAS_HOOKS</code> merge state, a merge pinned to the head seen
+green, no <code>--admin</code>, no branch an open PR targets, no main worktree removed. The cut was made without a
+head-to-head against the built-in <code>/ship</code> and <code>/steward</code>, on the owner's decision: they start only from a line the
+user types, so the agent cannot run them in an eval.</li>
 </ul>
 <h2 id="d32-the-skills-pass-a-static-security-scan-in-the-check">D32. The skills pass a static security scan in the check</h2>
 <ul>
@@ -702,6 +732,11 @@ v0.3.1 tree.</li>
 <li><strong>Alternatives:</strong> keep both branches with <code>release-guard</code> as a warning; one branch with the relative
 <code>./plugin</code> source (rejected: a fresh install would get unreleased <code>main</code> under the last release's version
 string, the 0.3.1 defect).</li>
+<li><strong>Amended 2026-12-09:</strong> hooks run on strangers' machines, so a release is reviewed where they change. A
+<code>CODEOWNERS</code> entry owns <code>plugin/hooks/**</code>; once the first released changelog section is newer than the last <code>v*</code>
+tag, the Release stage requires a "Hook changes" line in it when <code>plugin/hooks/</code> changed since that tag (skipped with
+a note when no tag is visible); the release procedure tags with <code>git tag -s</code> and verifies it with <code>git tag -v</code>, and
+<code>release.yml</code> requires an annotated tag but cannot verify the signature, since the runner holds no key.</li>
 </ul>
 <h2 id="d40-audit-to-backlog-has-an-opt-in-workflow-variant">D40. audit-to-backlog has an opt-in Workflow variant</h2>
 <ul>
@@ -840,6 +875,7 @@ treat a failed listing as "running" (rejected: <code>stop</code> would then sign
 <tr><td>2026-12-08</td><td>The delegate rules allow a check piped into <code>| tail</code> or <code>| grep</code> after <code>set -o pipefail</code>, or redirected to a file, as core.md does</td><td><code>plugin/rules/delegate.md</code></td><td>delegate.md said never and core.md allowed it with pipefail: the two rule sets disagreed (lane skills, item 6)</td></tr>
 <tr><td>2026-12-08</td><td>code-review and code-reviewer rate a removed or weakened authorization or ownership check at least P1 until the review cites the remaining check; framework-specific items leave the generic checklist</td><td><code>code-review</code>, <code>code-reviewer</code></td><td>Eval code-review-auth-diff rated a removed ownership check (IDOR) P2 (roadmap rank 5b)</td></tr>
 <tr><td>2026-12-08</td><td><code>lanes.py integrate</code> runs each lane's <code>check</code> and merges only lanes that pass, in the integration worktree only (D23 amended)</td><td><code>parallel-lanes</code></td><td>An eval merged a lane whose Check failed into main, in the main checkout, after a failed <code>cd</code></td></tr>
+<tr><td>2026-12-09</td><td>A capture the user approves is written <code>status: active</code> with <code>verified:</code> (still in <code>_inbox/</code>); the auto-memory-off advice waits for a promoted note; brain-index adds stack-matched notes of other projects and a "changed since verified" flag (D4 and D24 amended)</td><td><code>brain-capture</code>, <code>brain-setup</code>, <code>setup-check</code>, <code>brain-index.py</code>, <code>brain-search</code></td><td>An approved capture stayed unreviewed, the advice cost recall before the vault held anything, and the index had no cross-project notes or staleness flag (STRAT-MEM-01, decision 8A)</td></tr>
 </tbody>
 </table>
 </div>

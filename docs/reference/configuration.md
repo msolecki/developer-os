@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-08
+last-verified: 2026-12-09
 ---
 
 # Configuration reference
@@ -15,6 +15,7 @@ file and a project one optional file of guard rules. This page lists every one o
 | Setting | Where | Read by | Written by |
 |---|---|---|---|
 | Plugin option `brain_vault` (optional, a directory) | `pluginConfigs` in user or managed settings; Claude Code ignores project and local entries (D5) | All brain skills and the notices, note-index and guard hooks, before the `Brain vault:` line | The user, in the plugin's configuration dialog or `/config` |
+| Plugin options `reviewer_model`, `verifier_model` (optional, strings, default empty) | `pluginConfigs` in the user-level `settings.json`; never a project's | The skills that dispatch `developer-os:code-reviewer` and `developer-os:verifier` (code-review, audit-to-backlog, through `${user_config.KEY}` in the skill text); a model name is passed as the Agent call's `model`, empty keeps the agent's own (sonnet); when the model is unavailable the dispatch is retried once without it and the user is told; a P0 or security finding's verifier stays on opus | The user, in the plugin's configuration dialog or `/config` |
 | Plugin options `notices`, `brain_index`, `parallel_rules`, `delegate_rules`, `repeat_failure`, `capture_nudge` (optional, booleans, default on) | `pluginConfigs` in the user-level `settings.json`; never a project's | The hook of the same name; `false` turns it off like its `DEVELOPER_OS_*=off` switch ([hooks.md](hooks.md#environment-variables)) | The user, in the plugin's configuration dialog or `/config` |
 | Guard quiet file: `{"quiet": ["gh-pr-merge"]}` | `${CLAUDE_CONFIG_DIR:-~/.claude}/developer-os-guard.json`; never a project's | The `PreToolUse` guard, which skips a quieted rule and runs its later checks; `protected`, `rules`, `hooks` and `slow` cannot be quieted ([hooks.md](hooks.md#user-level-quiet-file---developer-os-guardjson)) | The user; editing it asks |
 | `Brain vault: <absolute path>` | `~/.claude/CLAUDE.md` only; a project's `CLAUDE.md`/`AGENTS.md` is never read for it (D5) | All brain skills, unless you or a calling skill name the path; the core rule that runs brain-search before large tasks; the notices, note-index and guard hooks | brain-setup, after approval |
@@ -47,7 +48,7 @@ stay symlinks.
 | Fast check and full suite commands | Project `AGENTS.md` or `CLAUDE.md` | Core rules, pr-cycle, fix-pr, implement-backlog, deploy-checklist, parallel-lanes | Derived from the package manifest, README, CONTRIBUTING or Makefile; otherwise the agent asks before committing |
 | `Vault project slug:` | `_Context.md` | brain-search, brain-capture, brain-project-refresh and brain-import-memory, which read `_Context.md` at the repository root when the line is not in context; the note-index hook on startup, `/clear` and compaction; docs-sync, which scaffolds the line in `_Context.md`; brain-setup, which proposes it and writes it after a yes | Empty `project:`; brain-project-refresh asks for the slug once, brain-import-memory proposes notes with an empty `project:` and asks |
 | Docs root | `AGENTS.md` | docs-sync | `docs/` |
-| Task state | `docs/plans/.devos-state.md` (fixed, even when the planning location is overridden) | The `SessionStart` hook after compaction, resume and fork | One `## <skill>` section each, written by implement-backlog, pr-cycle, pr-finish, audit-to-backlog and parallel-lanes; a skill rewrites or deletes only its section, and deletes the file only when no section is left; none |
+| Task state | `docs/plans/.devos-state.md` (fixed, even when the planning location is overridden) | The `SessionStart` hook after compaction, resume and fork | One `## <skill>` section each, written by implement-backlog, pr-cycle, audit-to-backlog and parallel-lanes; a skill rewrites or deletes only its section, and deletes the file only when no section is left; none |
 | `TODO.md` item format | The backlog todo file | audit-to-backlog, project-baseline, implement-backlog, plan-status, spec (`FEAT-` items), project-init (`CONV-` items), session-retro (open items of a finished plan) | `plugin/project-template/TODO.md` shows it |
 | Guard rules: `{"ask": [{"command": ["make", "deploy"]}, {"path": "infra/prod/**"}]}` | `.claude/developer-os-guard.json` at the repository root; at most 50 entries and 16 KiB, literal command words and path globs only | The `PreToolUse` guard, which asks with one fixed reason before a matching Bash command or a matching Edit, Write or MultiEdit path. The file can only add questions; a malformed one adds none, and editing it asks ([hooks.md](hooks.md#project-rules---claudedeveloper-os-guardjson)) | No extra rule: the built-in categories alone |
 | `DESIGN.md` | Repository root, for projects with a UI | Agents doing UI work (the template `AGENTS.md` line), project-baseline (beside a generated theme, also a decision record naming the token source of truth), docs-sync, code-review (a line the diff makes false) | project-baseline proposes it as a backlog item |

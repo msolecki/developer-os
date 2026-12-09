@@ -157,6 +157,52 @@ s --diff "$v1" "$T/none.json" >/dev/null 2>&1
 expect "a missing summary exits 2" 2 $?
 s >/dev/null 2>&1
 expect "no argument exits 2" 2 $?
+# Grader classes, headline, cost, turns and time (v5: 3 with-plugin runs, 4 baseline runs of which one errored).
+C=$F/classes.json
+out=$(s --classes "$C" --out-dir "$T/h" "$F/v5-classes/aggregate-result.json" 2>"$T/err")
+expect "a classed run exits 0" 0 $?
+v5=$T/h/9.6.0.json
+expect "classes per arm, errored runs left out, with-only graders left out, per-grader override" "format 2/3 2/3 gate 3/3 2/3 outcome 2/3 1/3" "$(field "$v5" '" ".join("%s %d/%d %d/%d" % (k, v["with"][0], v["with"][1], v["baseline"][0], v["baseline"][1]) for k, v in sorted(d["cases"]["c1"]["classes"].items()))')"
+expect "usage: cost includes the judge, a field the results lack is absent, not zero" "0.36 15 60 0.4 16 absent" "$(field "$v5" '" ".join(str(x) for x in (lambda u, b: (u["cost"]["total"], u["turns"]["total"], u["seconds"]["total"], b["cost"]["total"], b["turns"]["total"], "seconds" in b and "present" or "absent"))(d["cases"]["c1"]["usage"]["with"], d["cases"]["c1"]["usage"]["baseline"]))')"
+expect "the outcome headline: delta with a 95% interval (Newcombe over Wilson)" "outcome: delta +0.33, 95% CI [-0.32, +0.72]: with 2/3, baseline 1/3 runs" "$(grep '^outcome' "$T/err")"
+expect "format and gate follow outcome" "format: delta +0.00, 95% CI [-0.53, +0.53]: with 2/3, baseline 2/3 runs
+gate: delta +0.33, 95% CI [-0.29, +0.79]: with 3/3, baseline 2/3 runs" "$(grep -e '^format' -e '^gate' "$T/err")"
+expect "the outcome line comes first" outcome "$(sed -n 1p "$T/err" | cut -d: -f1)"
+expect "cost, turns and time per arm, with what is absent named" "with arm, 3 runs: cost \$0.36, turns 15, seconds 60
+baseline arm, 4 runs: cost \$0.40, turns 16, seconds not in the results" "$(grep ' arm, ' "$T/err")"
+expect "the headline is stored in the summary" "True 3 3" "$(field "$v5" 'str(d["headline"]["classes"]["outcome"]["reportable"]) + " " + str(d["headline"]["classes"]["outcome"]["with"][1]) + " " + str(d["headline"]["classes"]["outcome"]["baseline"][1])')"
+expect "--report prints it again" "$(grep -v ' arm, ' "$T/err" | head -3)" "$(s --report "$v5" | head -3)"
+s --classes "$C" --out-dir "$T/h" "$F/v6-two-runs/aggregate-result.json" >/dev/null 2>"$T/err"
+expect "two runs per arm is not reportable" "outcome: not reportable (n<3): with 2/2, baseline 0/2 runs" "$(grep '^outcome' "$T/err")"
+s --classes "$C" --out-dir "$T/h" "$F/v7-three-cases-one-run/aggregate-result.json" >/dev/null 2>"$T/err"
+expect "three cases of one run each pool to 3 runs but are not reportable" "outcome: not reportable (n<3): with 3/3, baseline 0/3 runs" "$(grep '^outcome' "$T/err")"
+expect "and has no delta in the summary" "False no" "$(field "$T/h/9.7.0.json" 'str(d["headline"]["classes"]["outcome"]["reportable"]) + " " + ("delta" in d["headline"]["classes"]["outcome"] and "yes" or "no")')"
+printf '{"version":"1.0.0","agentModel":"agent-model-a","judgeModel":"judge-model-a","runs":[],"cases":{}}\n' > "$T/no-headline.json"
+expect "--report of a summary from before classes says so" 1 "$(s --report "$T/no-headline.json" | grep -c 'predates grader classes')"
+s --diff "$T/no-headline.json" "$v5" >/dev/null 2>&1
+expect "diff reads a summary with and one without the new fields" 0 $?
+printf '{"names": {"outcome": ["a"], "gate": ["a"]}}\n' > "$T/two-classes.json"
+s --classes "$T/two-classes.json" --out-dir "$T/x" "$F/v5-classes/aggregate-result.json" >/dev/null 2>"$T/err"
+expect "a grader name under two classes exits 2" 2 $?
+printf '{"names": {"nonsense": ["a"]}}\n' > "$T/bad-class.json"
+s --classes "$T/bad-class.json" --out-dir "$T/x" "$F/v5-classes/aggregate-result.json" >/dev/null 2>&1
+expect "an unknown class exits 2" 2 $?
+s --classes "$T/none.json" --out-dir "$T/x" "$F/v5-classes/aggregate-result.json" >/dev/null 2>&1
+expect "a missing classes file exits 2" 2 $?
+# Every eval grader has a class (evals/grader-classes.json): a new grader without one would drop out of the headline.
+# The script prints "checked" only after it read the file and found graders, so a wrong working directory or a
+# missing file fails instead of passing on empty output.
+expect "every eval grader has a class" "checked" "$(python3 -I -c '
+import glob, json, os
+d = json.load(open("evals/grader-classes.json"))
+names = {n: c for c, l in d["names"].items() for n in l}
+found = sorted(glob.glob("evals/*/graders/*.md"))
+for p in found:
+    case, g = p.split("/")[1], os.path.basename(p)[:-3]
+    if d.get("graders", {}).get(case + "/" + g) is None and g not in names:
+        print(case + "/" + g)
+print("checked" if found else "no graders found")
+' 2>&1)"
 expect "eval-history/ in the repository is as it was" "$tracked" "$(ls eval-history 2>/dev/null)"
 
 exit $failed

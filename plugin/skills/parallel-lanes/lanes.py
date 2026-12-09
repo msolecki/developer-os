@@ -18,6 +18,7 @@ status prints them cut to one line and never acts on them.
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -159,6 +160,11 @@ def command_problems(name, key, command):
         return ["%s: %s is not a one-line command without ( ) , or control characters" % (name, key)]
     if GIT_RULE.search(command):
         return ["%s: %s runs git; a lane gets only git status, add and commit" % (name, key)]
+    if key == "check":
+        try:
+            shlex.split(command)
+        except ValueError as e:
+            return ["%s: check is not a valid command line: %s" % (name, e)]
     if opens_any_command(command):
         return ["%s: %s starts with a shell, wrapper, interpreter or package runner that can run any command%s"
                 % (name, key, REMEDY)]
@@ -1088,13 +1094,37 @@ def run_check(run, root, lane):
     log = os.path.join(run, "check-%s.txt" % name)
     try:
         with open(log, "wb") as out:
-            code = subprocess.run(lane["check"].split(), cwd=tree_of(root, run, name), stdin=subprocess.DEVNULL,
+            code = subprocess.run(shlex.split(lane["check"]), cwd=tree_of(root, run, name), stdin=subprocess.DEVNULL,
                                   stdout=out, stderr=subprocess.STDOUT, timeout=3600).returncode
     except subprocess.TimeoutExpired:
         return "check ran over an hour; output in %s" % os.path.relpath(log, root)
     except (OSError, ValueError, subprocess.SubprocessError) as e:
         return "check cannot run: %s" % one_line(e, 200)
     return None if code == 0 else "check exited %d; output in %s" % (code, os.path.relpath(log, root))
+
+
+def touched_by_check(root, rel, cfg, lane, tip):
+    """Why the lane may not merge because its diff against the base changes a file its check runs, or None: a token of
+    `check` that names a path (or a directory holding changed files), and the run manifest lanes.json."""
+    code, out = git(root, "diff", "--name-only", "-z", cfg["base"], tip)
+    if code != 0:
+        return "cannot read the lane's diff against the base"
+    changed = [p for p in out.split("\0") if p]
+    try:
+        tokens = shlex.split(lane["check"])
+    except ValueError as e:
+        return "check is not a valid command line: %s" % e
+    named = set()
+    for token in tokens:
+        for part in ([token, token.split("=", 1)[1]] if "=" in token else [token]):
+            norm = os.path.normpath(part)
+            if part and not os.path.isabs(norm) and norm != "." and not norm.startswith(".."):
+                named.add(norm)
+    named.add(os.path.normpath(os.path.join(rel, "lanes.json")))
+    hits = [p for p in changed if any(p == n or p.startswith(n + "/") for n in named)]
+    if hits:
+        return "its diff changes %s, a file its check runs" % ", ".join(hits[:5])
+    return None
 
 
 def refusal(run, root, rel, lane, started, changed):
@@ -1149,6 +1179,8 @@ def integrate(run, *names):
         if why is None and git(tree, "merge-base", "--is-ancestor", tip, "HEAD")[0] == 0:
             print("merged %s (already)" % lane_name)
             continue
+        if why is None:
+            why = touched_by_check(root, rel, cfg, lane, tip)
         if why is None:
             why = run_check(run, root, lane)
         if why is None:

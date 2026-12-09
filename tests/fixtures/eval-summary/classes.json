@@ -1,0 +1,4 @@
+{
+  "names": { "outcome": ["o1", "odd"], "format": ["f1"], "gate": ["g1x", "skill-fired"] },
+  "graders": { "c1/odd": "gate" }
+}

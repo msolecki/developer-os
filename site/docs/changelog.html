@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@c30ba8be355a">
+<meta name="dos-source" content="CHANGELOG.md@10e96ca187ae">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -58,6 +58,31 @@ backlog items). The skill runs it only when the user asks for a workflow; the sk
 missing in CI.</li>
 <li>Eval case <code>audit-workflow-drops-done</code> (139 cases).</li>
 <li><code>lanes.json</code> takes an optional per-lane <code>check</code>, validated like <code>fast_check</code> and run without a shell.</li>
+<li><code>lanes.py integrate</code> refuses a lane whose diff against the base changes a file or directory its <code>check</code> names, or
+the run's <code>lanes.json</code>, and names the files in the refusal.</li>
+<li>Skills <code>merge-when-green</code> (wait for green CI, merge with the method the repository allows, delete the branches and
+worktree, refresh the base) and <code>cleanup</code> (remove merged or squash-merged local branches and their worktrees, prune
+remotes, refresh the base, after one confirmation); eval cases <code>trigger-merge-when-green-paraphrase</code> and
+<code>trigger-cleanup-paraphrase</code>.</li>
+<li><code>paths:</code> globs on every <code>*-conventions</code> skill, so each loads when a matching file is in play; the frontmatter check
+requires them.</li>
+<li>brain-index lists up to 3 active notes of other projects tagged with the project's stack (named by <code>package.json</code>,
+<code>tsconfig.json</code>, <code>next.config.*</code>, <code>pyproject.toml</code>, <code>Cargo.toml</code> or <code>go.mod</code> at the git root), under "Same stack,
+other projects", and flags a note changed after its <code>verified:</code> date with <code>[changed since verified &lt;date&gt;]</code>.</li>
+<li>Eval summary <code>headline</code>: the outcome, format and gate delta with a 95% confidence interval, "not reportable (n&lt;3)"
+below three runs per arm, and cost, turns and time per arm; <code>--report</code> and <code>--classes</code> flags;
+<code>evals/grader-classes.json</code> gives each grader a class.</li>
+<li>Eval cases <code>output-style-probe</code>, <code>tdd-enforcer-stops-at-red</code> and <code>debug-repro-first</code>, with the output-style scaffold
+route.</li>
+<li>project-init proposes a <code>[local]</code> item that adds <code>docs/plans/</code> to <code>.git/info/exclude</code> when plans are not git-ignored.</li>
+<li>Plugin options <code>reviewer_model</code> and <code>verifier_model</code>: code-review and audit-to-backlog pass a configured model to the
+code-reviewer and verifier agents and retry once with the agent's own model when it is unavailable.</li>
+<li>Issue form "The guard asked when it should not have".</li>
+<li><code>.github/CODEOWNERS</code> owns <code>plugin/hooks/**</code>. The Release stage requires a "Hook changes" line in a new changelog
+section when <code>plugin/hooks/</code> changed since the last <code>v*</code> tag. CI runs the hook and skill-script tests on ubuntu and
+macOS with Python 3.8 and 3.13 (job <code>hooks</code>).</li>
+<li>The Release stage fails when <code>plugin.json</code>, the marketplace entry or the landing page's meta description differs
+from the README promise line, the first line under its title.</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
@@ -67,11 +92,19 @@ last commit, see the guard ask); the vault is an optional later part.</li>
 (the path follows <code>$CLAUDE_CONFIG_DIR</code>). Only the user-level quiet file quiets a rule; no environment variable does,
 and a <code>CLAUDE_CONFIG_DIR</code> inside the session's repository quiets nothing. The <code>protected</code>, <code>rules</code>, <code>hooks</code> and
 <code>slow</code> asks cannot be quieted and end <code>[guard:&lt;rule&gt;]</code>.</li>
-<li>Guard: in <code>auto</code> and <code>bypassPermissions</code> mode, a hook bypass that does not push, an added test skip or exclusion
-and a whole-project dependency update add context instead of asking; every other rule still asks.</li>
+<li>Guard: in <code>auto</code> and <code>bypassPermissions</code> mode, a hook bypass that does not push, a test-runner config exclusion
+and a whole-project dependency update add context instead of asking; every other rule still asks, and a skipped,
+focused or removed test asks in every mode (D6 amended 2026-12-09).</li>
+<li>Guard: <code>rm -rf</code> of a regenerable directory (<code>node_modules</code>, <code>dist</code>, <code>build</code>, <code>target</code> and the rest) passes only when
+git ignores it and it holds no tracked file; a tracked <code>build/</code>, a directory outside a repository or a git failure
+asks.</li>
+<li>Guard: the vault-secret check ignores a <code>CLAUDE_CONFIG_DIR</code> inside the session's repository and reads <code>~/.claude</code>.</li>
+<li>Guard: a no-refspec push reads <code>push.default</code>: <code>upstream</code> or <code>tracking</code> asks when the branch's upstream is a default
+branch, <code>matching</code> when a default branch exists locally and on the remote; under <code>upstream</code>, <code>git push origin feat</code>
+is read the same way, and <code>-c push.default=…</code> asks.</li>
 <li>Guard: <code>rm -rf</code> of a path strictly inside <code>/tmp</code>, <code>/var/tmp</code> or <code>$TMPDIR</code> passes, and so does <code>rm -rf</code> of
-<code>node_modules</code>, <code>.venv</code>, <code>dist</code>, <code>build</code>, <code>.next</code>, <code>target</code> or <code>__pycache__</code> inside the working directory
-(GUARD-11). <code>pip install -e .</code> and <code>pip install ".[dev]"</code> pass. <code>rm -rf</code> of a temp path asks when a redirect holding
+<code>node_modules</code>, <code>.venv</code>, <code>dist</code>, <code>build</code>, <code>.next</code>, <code>target</code> or <code>__pycache__</code> inside the working directory when git
+ignores it (GUARD-11). <code>pip install -e .</code> and <code>pip install ".[dev]"</code> pass. <code>rm -rf</code> of a temp path asks when a redirect holding
 <code>&amp;</code> hides an operand (<code>2&gt;&amp;1 /etc</code>, <code>&amp;&gt; x</code>, <code>|&amp;</code>), and when <code>$TMPDIR</code> is anything other than <code>$TMPDIR</code> or <code>${TMPDIR}</code>
 followed by <code>/</code>.</li>
 <li>Guard: a <code>git push</code> that updates or deletes <code>main</code>, <code>master</code>, <code>development</code> or <code>dev</code> asks in every permission mode,
@@ -100,12 +133,32 @@ languages are not detected.</li>
 <code>set -o pipefail</code>, or redirect it to a file.</li>
 <li>project-init scaffolds from <code>plugin/project-template/</code>, so the template ships with the installed plugin
 (<code>templates/project/</code> moved there; TEMPLATE-01).</li>
+<li>A lane's <code>check</code> is tokenized with <code>shlex</code> in validation and at run time; an unbalanced quote is a validation
+problem. A test pins that a hook a lane plants does not run during the integration merge.</li>
+<li>brain-capture shows every note and asks yes / inbox / no; a yes writes it <code>status: active</code> with <code>verified:</code> and no
+<code>expires:</code> (D4 amended); brain-search treats an active note in <code>_inbox/</code> as reviewed. setup-check and brain-setup
+advise <code>"autoMemoryEnabled": false</code> only once the vault holds a promoted note (D24 amended).</li>
+<li>Skill scripts read the user id through a <code>_uid.py</code> helper; the Hook contract stage fails on <code>os.getuid</code> anywhere
+under <code>plugin/skills/</code> except <code>_uid.py</code>.</li>
+<li>Eval prompts no longer name the plugin, a skill or a <code>developer-os:</code> agent, and the eval README no longer lists
+single-run with/baseline deltas.</li>
+<li>The audit workflow merges findings on one file:line only when their problem text matches; different problems on a
+shared line stay separate.</li>
+<li>The release procedure signs the tag (<code>git tag -s</code>, checked with <code>git tag -v</code>), and <code>release.yml</code> rejects a
+lightweight tag.</li>
+<li>README, plugin README, both manifest descriptions, the landing page and its Open Graph card lead with engineering
+discipline, with memory optional and second; the README gains a "Versus the built-in commands" table. README and
+the landing hero state when the agent commits (D38) and the always-on cost (characters loaded per session, hook
+processes per call), and that native Windows will never be supported (D35; use WSL).</li>
 </ul>
     <h3 id="unreleased-removed">Removed</h3>
 <ul>
 <li>The guard's <code>PostToolUse</code> and <code>PostToolUseFailure</code> hooks, which marked an approved ask in the ask log: the plugin
 now has 10 hooks, the guard no longer writes a <code>ran</code> line, and ask-log lines no longer carry the <code>id</code> hash, so
 <code>usage.py --asks</code> reports <code>n/a</code> approvals.</li>
+<li>The <code>pr-finish</code> skill and its four eval cases, replaced by <code>merge-when-green</code> and <code>cleanup</code> (D31 amended: superseded
+by decision 5A).</li>
+<li>The landing page's skill, agent and hook counters, and the Counts stage's check of them.</li>
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
@@ -224,6 +277,9 @@ ties <code>CLAUDE_MIN</code> in <code>check.py</code> to that pin.</li>
 </ul>
     <h3 id="040-changed">Changed</h3>
 <ul>
+<li>Hook changes: <code>_devos.py</code>, <code>brain-index.py</code>, <code>capture-nudge.py</code>, <code>guard.py</code>, <code>guard_core.py</code>, <code>hooks.json</code>,
+<code>notices.py</code>, <code>parallel-rules.py</code>, <code>patterns.py</code>, <code>repeat-failure.py</code>, <code>state-card.py</code> and <code>subagent-rules.py</code>
+changed since 0.3.1; the Guard and Hooks entries in this section say how.</li>
 <li>Installs get the release tag (D39, supersedes D20): the marketplace entry is a <code>git-subdir</code> source pinned to
 <code>v&lt;version&gt;</code>, so <code>/plugin marketplace add msolecki/developer-os</code> installs the release even while <code>main</code> moves
 ahead; before, a fresh install got unreleased work under the last release's version string. <code>main</code> is the only

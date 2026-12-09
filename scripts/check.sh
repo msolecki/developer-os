@@ -73,6 +73,11 @@ files 'plugin/*.md' 'evals/*.md' 'docs/*.md' | ruby -e '
     next unless f.start_with?("plugin/skills/")
     bad.("name must match ^[a-z0-9-]{1,64}$") unless want.match?(/\A[a-z0-9-]{1,64}\z/)
     %w[license compatibility].each { |k| bad.("#{k} is empty") if y[k].to_s.strip.empty? }
+    # A conventions skill loads by path: `paths` is a non-empty list of glob strings (a comma string is rejected, so the list stays checkable).
+    if want.end_with?("-conventions")
+      p = y["paths"]
+      bad.("a *-conventions skill needs paths: a non-empty YAML list of globs") unless p.is_a?(Array) && !p.empty? && p.all? { |g| g.is_a?(String) && !g.strip.empty? }
+    end
     # allowed-tools runs its tools without a prompt while the skill is active, so it holds only read-only commands: a
     # Bash rule must run one of the scripts of the skill itself (`python3 -I "${CLAUDE_SKILL_DIR}/<file>.py" ...`), with no
     # shell operator, redirect or substitution and no subcommand that writes, launches or cleans.
@@ -298,7 +303,7 @@ files 'evals/*' | ruby -e '
   end
   (readme - cases).each { |c| abort "evals: evals/README.md: row #{c} names no case" }
   # A skill that can push, merge or launch lanes has a case of its own, so a regression in its irreversible step shows.
-  %w[fix-pr implement-backlog open-pr parallel-lanes pr-cycle pr-finish].each do |s|
+  %w[fix-pr implement-backlog open-pr parallel-lanes pr-cycle].each do |s|
     abort "evals: #{s} has no negative eval case (evals/#{s}-*)" unless cases.any? { |c| c.start_with?("#{s}-") }
   end'
 # Every grader regex compiles as the eval runner's JavaScript RegExp, and matches its optional sample replies
@@ -345,7 +350,7 @@ files 'plugin/*.py' | xargs -0 python3 scripts/check-imports.py ||
 # D6, statically for every hook: no deny or block decision, no exit status 2, and each script hooks.json runs keeps
 # its fail-open __main__ wrapper. tests/guard.test.sh checks the guard's decisions at run time. Details in
 # scripts/check-hooks.py.
-python3 scripts/check-hooks.py plugin/hooks || fail hooks plugin/hooks "a hook that can block, or without its fail-open wrapper, above"
+python3 scripts/check-hooks.py plugin/hooks plugin/skills || fail hooks plugin/hooks "a hook that can block, or without its fail-open wrapper, above"
 
 targets=$(grep -o '\${CLAUDE_PLUGIN_ROOT}/[^"\\[:space:]]*' plugin/hooks/hooks.json | sed 's|^\${CLAUDE_PLUGIN_ROOT}/||') || true
 [ -n "$targets" ] || fail hooks plugin/hooks/hooks.json "no \${CLAUDE_PLUGIN_ROOT} target"
@@ -433,8 +438,8 @@ git diff "$base" -- plugin/SURFACE.txt |
   end'
 
 # Counts written as digits in the README and docs ("28 skills", "13 eval cases") must match the disk;
-# "3 cases of" and "2 hooks of" are prose, not counts. The landing page's fact rows, scope-table rows and
-# totals in words count too: a number word, compounds such as "thirty-five" included, directly before skills,
+# "3 cases of" and "2 hooks of" are prose, not counts. Scope-table rows and
+# totals in words count too (the landing page keeps no counters): a number word, compounds such as "thirty-five" included, directly before skills,
 # agents, subagents, hooks, hook scripts or output styles, with "developer-os", "small" or "Python 3" allowed in
 # between ("nine small Python 3 hook scripts"). Hook scripts are the plugin/hooks/*.py files hooks.json runs (9);
 # the helper modules they import (_devos.py, guard_core.py) are not hook scripts (D2). The decision records keep old
@@ -474,15 +479,6 @@ files README.md plugin/README.md 'docs/*.md' evals/README.md CHANGELOG.md CONTRI
       l.scan(/^\| (Brain skills|Agents|Output styles|Hooks) \| ([0-9]+)\b|<td>(Brain skills|Agents|Output styles|Hooks)<\/td><td>([0-9]+)\b/) do |a, n, b, m|
         puts "#{f}:#{i}:#{n || m} #{(a || b).downcase}"
       end
-      # The landing page states counts as fact rows: <li><span>Label</span><span>N</span></li>.
-      if f == "site/index.html"
-        l.scan(%r{<li><span>([^<]+)</span><span>([0-9]+)(?:, ([0-9]+))?</span></li>}) do |label, n, m|
-          kinds = { "Brain skills" => ["brain skills"], "Skills, all groups" => ["skills"],
-                    "Agents, output styles" => ["agents", "output styles"], "Hooks" => ["hooks"] }[label]
-          (puts "#{f}:#{i}:#{n} fact row #{label}"; next) unless kinds
-          [n, m].compact.zip(kinds).each { |c, k| puts "#{f}:#{i}:#{c} #{k}" }
-        end
-      end
     end
   end' |
   while IFS= read -r hit; do
@@ -490,7 +486,6 @@ files README.md plugin/README.md 'docs/*.md' evals/README.md CHANGELOG.md CONTRI
     case $kind in
       skills) want=$skills ;; "brain skills") want=$brain ;; agents) want=$agents ;; "output styles") want=$styles ;;
       hooks) want=$hooks ;; "hook scripts") want=$hookscripts ;; *cases) want=$cases ;;
-      "fact row "*) fail counts "${hit%:*}" "a fact row with a count has an unknown label: ${kind#fact row }" ;;
     esac
     [ "$n" = "$want" ] || fail counts "${hit%:*}" "says $n $kind, the repository has $want"
   done

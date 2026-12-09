@@ -59,6 +59,8 @@ and audit skills below in one pass.
   repository lacks become one `[scaffold]` item naming each file. After approval it copies them one
   at a time, never overwriting a file that exists; a file another item creates is left to that item,
   and `TODO.md`, the template decision record and, without a UI, `DESIGN.md` are left out.
+- **Local plans:** when `git check-ignore -q docs/plans/x` fails, a `[local]` item appends `docs/plans/`
+  to the repository's untracked `.git/info/exclude` after approval, so plans never reach a commit.
 - **Deliberate choices:** a practice the project's `AGENTS.md`, `docs/pitfalls.md` or decision
   records reject on purpose is reported as `deliberate`, never proposed; a P0 or P1 finding against
   one is asked as a conflict question instead.
@@ -249,28 +251,30 @@ runs brain-search on the audited area first and reads the top note.
   push.
 - **Gates:** the fast check before each fix commit, the full suite once before the push.
 
-### pr-finish
+### merge-when-green
 
-[Source](../../plugin/skills/pr-finish/SKILL.md). Takes a PR from review to merge: pr-cycle, then CI,
-merge and clean-up.
+[Source](../../plugin/skills/merge-when-green/SKILL.md). Waits for a PR's CI, merges it and cleans up.
 
-- **Questions:** one up-front batch of numbered A/B/C questions: which findings to fix, whether to
-  merge after an `APPROVE`, for an untrusted head whether to run its code, and, when the repository
-  disallows merge commits, which method to merge with; pr-cycle's own stops
-  (an unclear conflict, a red fast check, a new P0 or P1) still ask.
-- **Worktree:** with a dirty checkout, a PR runs in its own worktree, created after the up-front answers from the
-  base, never from the head.
-- **Merge gate:** only with the merge chosen up front, an `APPROVE` that is not review-only, the
-  reviewed head still on GitHub, and every CI check green and GitHub's `mergeStateStatus` `CLEAN` or
-  `HAS_HOOKS` (`BLOCKED` names the review decision; `BEHIND` reruns the base merge once); after a push it waits
-  on `gh run watch <id>` for every run of the pushed commit (`gh pr checks --watch` can
-  report the previous run), otherwise on `gh pr checks --watch`, both in the background, and merges with
-  a merge commit (or the up-front method) pinned to the reviewed head.
-- **Clean-up:** switches the main worktree or session checkout from the head to the base and fast-forwards it
-  (never removing the main worktree), removes any other clean linked worktree holding the head, deletes the local
-  branch (`-D` only when its work is in the base) and the remote branch in this repository unless open PRs target
-  it, then prunes.
-- **State:** keeps a `## pr-finish` section in the state file (queue, answers, reviewed head) until the report.
+- **Wait:** `gh pr checks --watch` in the background, never as the verdict: it then reads every check and
+  GitHub's `mergeStateStatus`. A failed or cancelled check stops it with the failing job's log tail (no re-run
+  until green); a pending check waits; `BLOCKED` names the review decision; `BEHIND`, `CONFLICTING`, `DIRTY`,
+  `DRAFT` and `UNKNOWN` stop it.
+- **Merge:** only with every check green and a `CLEAN` or `HAS_HOOKS` merge state, with a merge commit (or the
+  method the repository allows) pinned to the head it saw green, never `--admin`. It asks before the merge unless
+  the request already asked for it, and with no checks reported it asks whether to merge without CI.
+- **Clean-up:** leaves the head branch (switches the main worktree to the base, removes another clean linked
+  worktree), fetches with prune and fast-forwards the base, deletes the local branch (`-D` only when its work is
+  in the base) and the remote branch in this repository unless open PRs target it.
+- **Ends with Stop point and Never:** it does not review or fix the PR (that is pr-cycle) and deploys nothing.
+
+### cleanup
+
+[Source](../../plugin/skills/cleanup/SKILL.md). Cleans a repository's local state after merges. It fetches with
+prune, classifies each local branch (merged, squash-merged, gone, active) and shows one table with the
+worktree, whether it is dirty and the last commit. After one confirmation for the whole set it removes the
+merged and squash-merged branches and their clean worktrees (no `--force`), prunes stale worktree entries and
+leaves the base branch fast-forwarded. A dirty worktree, a `gone` branch and a branch another session holds are
+listed under Needs you and never deleted; remote branches are deleted only when you ask.
 
 ### fix-pr
 
@@ -307,7 +311,8 @@ never merges the PR.
 |---|---|
 | Commit a change and open a PR, with the fast check and unrelated files left out | developer-os:open-pr (over `/ship` and `/commit-push-pr`) |
 | Take an open PR to a merge verdict | developer-os:pr-cycle |
-| Review, fix and merge a PR end to end | developer-os:pr-finish |
+| Merge a PR once its CI is green and clean up | developer-os:merge-when-green |
+| Remove merged local branches and worktrees | developer-os:cleanup |
 | Watch a PR's CI and review comments for days | `/steward` (built-in) |
 | Clean up the current diff without hunting bugs | `/simplify` (built-in); `/code-review --fix` for a built-in review with fixes |
 
@@ -519,8 +524,10 @@ Every check result names the commit it ran on (`<command>: <result> at <short SH
 With a window argument (`14d`, a date or `all`) it follows `references/harvest.md` and runs `harvest.py` beside the
 skill. The script reads the past session transcripts of the current repository, its worktrees included (every
 project only with `--all-projects`). It uses the Python 3 standard library only and prints no file names. It lists
-rejected tool calls, user interruptions, agent retractions, tool errors repeated at least twice, accepted replies and
-clean finishes, with a session column. At most 15 per kind: the highest count, then the newest, in turn per project.
+rejected tool calls, user interruptions, agent retractions, tool errors repeated at least twice, accepted replies
+(approval words of English, Polish, German, Spanish, French and Portuguese only: a session held in another language
+yields none, and the transcript carries no language-independent signal of approval) and clean finishes, with a
+session column. At most 15 per kind: the highest count, then the newest, in turn per project.
 Snippets are redacted before the cut (the guard's secret patterns, private keys, e-mail and IPv4 addresses), and all
 are withheld when those patterns cannot be read. From them it proposes at most five lessons routed by the step 4
 table, behind the same question. A candidate from another project goes only to the vault, and nothing goes to
@@ -552,7 +559,7 @@ mismatched frontmatter, one name provided twice) and the pairs that answer the s
 line per check, `ok`, `missing` or `warn`: `python3` 3.8 or later, `rg`, `jq`, `gh` and its login
 (`gh auth status`, the one call that reaches GitHub), `git` 2.38 or later, the vault path resolved as
 the notices hook resolves it (the `brain_vault` option, else the user-level `Brain vault:` line, never
-a project file) and whether it is a readable directory, `autoMemoryEnabled` (only with a configured vault; without one the line is `ok`, not checked), and the Claude Code
+a project file) and whether it is a readable directory, `autoMemoryEnabled` (advised only once the configured vault holds a promoted note, an active note outside `_inbox/` that the vault template did not ship; without a vault the line is `ok`, not checked, and with a vault that holds none it is `ok`, advice held back), and the Claude Code
 version. It then gives the fix for each line that is not `ok`, and last the external-repository step no
 script can check (read `.claude/settings.json`, `.claude/hooks/` and `.mcp.json` before the first session there,
 and start it in plan mode). Read-only: it installs nothing and edits no setting.
@@ -565,7 +572,7 @@ and start it in plan mode). Read-only: it installs nothing and edits no setting.
 or not (connect, only after you agree); in connect mode adds only missing folders, views, the note
 template, `.gitignore` lines and `types.json` keys, never overwriting a file. Shows the
 `Brain vault:` line, the `additionalDirectories` change and, after a separate yes,
-`"autoMemoryEnabled": false` as one diff, and says the optional `brain_vault` plugin option wins over the line; merges absent `.obsidian/types.json` keys after approval;
+`"autoMemoryEnabled": false` as one diff, only once the vault holds a promoted note (D24 amended 2026-12-09), and says the optional `brain_vault` plugin option wins over the line; merges absent `.obsidian/types.json` keys after approval;
 then smoke-tests with brain-search, passing it the vault path. Inside a git repository it proposes a `Vault project slug:` line for `_Context.md` at the git root (the main checkout's in a worktree) and writes it after a yes; without it the note-index hook stays silent there. When the vault is not in a git work tree it offers
 `git init` as a yes/no with the config diff; a new vault gets an initial commit, a connected vault only the
 `.gitignore` lines.
@@ -588,8 +595,10 @@ this task, the why written down, not already in the code or the repository's pla
 a test, lint rule or project instruction (it names or proposes that instead). Then a duplicate
 search, redaction of secrets and client personal data, and a unique ASCII note name. Every claim about
 code is re-read in the current tree and cited as repository path plus defining symbol; merge state is
-a PR number, not a SHA. The note gets `expires:` (30 days after `created`) and, for the paths it
-cites, `refs: ["<project slug>:<path>"]` with `verified:` today. When a note already covers the topic,
+a PR number, not a SHA. It shows the final note and asks yes, inbox or no: a yes writes it
+`status: active` with `verified:` today (D4 amended 2026-12-09; it stays in `_inbox/` until brain-review
+files it), the answer inbox writes `status: inbox` with `expires:` (30 days after `created`). A note that cites
+repository paths gets `refs: ["<project slug>:<path>"]`. When a note already covers the topic,
 it shows a dated paragraph for that note and asks A (append), B (new inbox note) or C (nothing); it
 appends only on A, whoever started the capture. An expired inbox note is no candidate for an append:
 it is named as a possible duplicate and only B or C is offered for it. When the vault is a git work tree it commits
@@ -666,6 +675,17 @@ numbered item, re-checked after it is written.
 
 The model loads these when the file or task matches; they write nothing. Each rule is what the
 agent follows when it writes code and what project-init probes for when it audits a repository.
+
+Each conventions skill carries a `paths:` frontmatter key, a YAML list of globs (Claude Code documents it as the
+globs that activate a skill, relative to the primary working directory, as a comma string or a YAML list). A skill
+loads by the files in play, not by its description alone, so the trigger no longer depends on the model matching
+the wording. The check requires a non-empty list of strings on every `*-conventions` skill (a comma string is
+rejected so the list stays checkable). The globs follow each skill's "Use when" scope: `typescript` is `**/*.ts` and
+`**/*.tsx`; `testing` the test file patterns; `monitoring` IaC and CI files plus alert and monitor files;
+`web-framework` `next.config.*` and the `app/`, `pages/` and `middleware.ts` files; `comments`, `error-handling`
+and `defensive-coding` the source files of their languages. The skills are stack-specific by that scope:
+TypeScript and Next.js first, other stacks on demand. `paths` is not part of the Agent Skills spec, so a
+conventions skill uploaded to claude.ai or the Skills API is rejected; the plugin is not packaged that way.
 
 ### typescript-conventions
 

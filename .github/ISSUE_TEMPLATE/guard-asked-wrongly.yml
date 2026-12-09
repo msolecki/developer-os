@@ -1,0 +1,57 @@
+name: The guard asked when it should not have
+description: The PreToolUse guard asked for approval of a command that was safe, or stayed quiet on one that was not
+title: "[guard] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is public. **Do not paste vault notes, client data or secrets.** Replace a path, host or
+        token in the command with a placeholder.
+  - type: textarea
+    id: command
+    attributes:
+      label: The command
+      description: The exact command or tool input the guard looked at, with secrets removed.
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: reason
+    attributes:
+      label: The ask reason line
+      description: >-
+        The reason the guard printed, with its rule id, or `none` when it stayed quiet.
+      placeholder: "the full line, ending in [guard:<rule>; quiet: ...]"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Permission mode
+      options:
+        - default
+        - acceptEdits
+        - plan
+        - auto
+        - bypassPermissions
+        - other
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: Which of ask or silence was right for this command, and why.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Plugin version
+      description: >-
+        `version` of `developer-os@developer-os` in `~/.claude/plugins/installed_plugins.json`,
+        and `claude --version`.
+      placeholder: "0.4.0, Claude Code 2.1.300"
+    validations:
+      required: true

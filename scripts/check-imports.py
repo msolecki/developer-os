@@ -22,7 +22,7 @@ import shlex
 import sys
 
 # Add a standard-library module here deliberately.
-ALLOWED = {"__future__", "calendar", "datetime", "glob", "hashlib", "itertools", "json", "os", "re", "stat",
+ALLOWED = {"__future__", "calendar", "datetime", "glob", "hashlib", "itertools", "json", "os", "re", "shlex", "stat",
            "subprocess", "sys", "time", "traceback"}
 # Allowed dotted modules whose package is not in ALLOWED: urllib.parse holds pure string functions, while urllib and
 # its other submodules (urllib.request) reach the network.

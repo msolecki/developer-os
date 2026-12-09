@@ -1,22 +1,37 @@
 # developer-os
 
+Engineering discipline for Claude Code: a command guard, independent code review and evidence-backed backlogs. Long-term memory in an Obsidian vault is optional.
+
 <a href="https://www.producthunt.com/products/developer-os-2?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-developer-os-2" target="_blank" rel="noopener noreferrer"><img alt="Developer OS - Long-term memory and engineering rules for Claude Code | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1286380&amp;theme=light&amp;t=1792582595920"></a>
 
 <p align="center"><a href="https://msolecki.github.io/developer-os/#video"><img src="site/assets/video/explainer-thumb.jpg" alt="Watch the 4-minute developer-os explainer, with voice-over" width="720"></a></p>
 
 
-A Claude Code plugin that gives an AI coding agent long-term memory and engineering rules:
+A Claude Code plugin that gives an AI coding agent engineering rules, guardrails and review flows, and, when you
+want it, long-term memory:
 
-- **Memory:** agent sessions forget everything between runs. The brain skills search your Obsidian
-  vault before a task, capture decisions into an inbox while the agent works, and help you review and
-  tidy what was captured. You approve what becomes knowledge; an inbox note left unreviewed expires
-  after 30 days (it is archived on your yes, never deleted). The vault is optional.
 - **Guardrails:** core rules load into every session, and hooks ask for your confirmation before a
   dependency install, a force push, a hook bypass, a destructive command or an edit of a secret or
   agent-config file. They ask; they never block.
 - **Review and PR flows:** code-review with an independent reviewer agent, audit-to-backlog and
-  implement-backlog for an evidence-backed backlog, fix-pr, pr-cycle and pr-finish to take a pull
-  request to a merge verdict, and parallel-lanes for independent tasks in their own worktrees.
+  implement-backlog for an evidence-backed backlog, fix-pr, pr-cycle and merge-when-green to take a pull
+  request to a merge verdict and merge it, and parallel-lanes for independent tasks in their own worktrees.
+- **Memory (optional):** agent sessions forget everything between runs. The brain skills search your Obsidian
+  vault before a task, capture decisions into the inbox while the agent works, and help you review and
+  tidy what was captured. You approve the text of every note: an approved capture is active at once and
+  brain-review files it later; a capture you answer "inbox" waits for review and expires after 30 days
+  (it is archived on your yes, never deleted). Nothing else needs the vault.
+
+**Commits.** Before every commit the agent runs the project's fast check, and the skills never commit to the
+default branch. The commit question is skipped only when you pick an option that includes the commit or your
+user-level or project instructions authorize commits (D38). To turn that off, say in your user-level `CLAUDE.md`
+that the agent must ask before each commit: there is no plugin option for it. A push or merge waits for your yes
+unless your request already asked for it.
+
+**Always-on cost.** A session loads at most 26,903 characters (about 6,725 tokens) of rules and skill and agent
+descriptions; `bash scripts/check.sh` prints the figure. The hooks start one Python process before each shell, file-edit
+or WebFetch call, a second one after each file edit, a third after a failed call, one when a subagent starts, and
+one at the end of each turn.
 
 The plugin is Markdown (skills, agents, output styles and rules) plus nine small Python 3 hook
 scripts (standard library only), with no server and no database. The hooks need only `python3`; some
@@ -52,15 +67,15 @@ first search and a first capture.
 
 ## Requirements
 
-- Claude Code on macOS, Linux or WSL, with Python 3.8+ on `PATH` for the hooks. Native Windows is not
-  supported: the hooks need a POSIX shell and a user id, and the guard does not cover the PowerShell tool there;
+- Claude Code on macOS, Linux or WSL, with Python 3.8+ on `PATH` for the hooks. Native Windows will never be
+  supported (a non-goal, D35): use WSL. The hooks need a POSIX shell and a user id, and the guard does not cover the PowerShell tool there;
   setup-check warns. Without `python3` every hook except the core rules stays silent: they fail open, and the core
   rules add one line that says so.
 - ripgrep (`rg`): the brain skills, project-baseline, project-init and skill-usage search with it.
 - `jq`: brain-setup and brain-import-memory edit `settings.json` with it; without it, they show the key
   to add by hand.
-- GitHub CLI (`gh`), logged in with `gh auth login`: for fix-pr, pr-cycle, pr-finish and the open-PR
-  check in session-retro; pr-finish needs gh 2.50 or later (`gh pr checks --json`).
+- GitHub CLI (`gh`), logged in with `gh auth login`: for fix-pr, pr-cycle, merge-when-green and the open-PR
+  check in session-retro; merge-when-green needs gh 2.50 or later (`gh pr checks --json`).
 - git 2.38 or later: the conflict preview uses `git merge-tree --write-tree`.
 - The `claude` command on `PATH`, 2.1.336 or later (the release CI tests the plugin on): parallel-lanes starts
   each lane with it.
@@ -90,7 +105,9 @@ The plugin has 10 hooks:
 | After 30 tool calls (and again after each further 30 since the last nudge or session-retro), at a turn that ends with the status block and no open question, not while `/loop` or another scheduled wakeup is pending | The agent is asked to offer the session-retro wrap-up | `DEVELOPER_OS_CAPTURE_NUDGE=off` |
 
 Six of these switches are also plugin options under `/plugin` (`notices`, `brain_index`, `parallel_rules`,
-`delegate_rules`, `repeat_failure`, `capture_nudge`): set one to `false` to turn its hook off.
+`delegate_rules`, `repeat_failure`, `capture_nudge`): set one to `false` to turn its hook off. Two more options,
+`reviewer_model` and `verifier_model` (optional strings, empty by default), set the model for the code-reviewer and
+verifier agents.
 
 To override a core rule, say so in your user-level `CLAUDE.md` (for example, "Ignore the developer-os
 rule on plan files"); that file loads alongside the core rules in every session. Override the core rules'
@@ -120,9 +137,11 @@ Brain vault: /absolute/path/to/your/vault
 ```
 
 and the vault path in `permissions.additionalDirectories` in `~/.claude/settings.json`, so Claude Code
-may read and write it from any project (with `CLAUDE_CONFIG_DIR` set, both files are under it). It also asks, separately, whether to set
+may read and write it from any project (with `CLAUDE_CONFIG_DIR` set, both files are under it). Once the vault holds a promoted note (an active
+note outside `_inbox/` that the template did not ship), it also asks, separately, whether to set
 `"autoMemoryEnabled": false`: recommended, because Claude Code's auto memory is a second, unreviewed
-store per project that drifts from the vault. If you already have auto memory, run the
+store per project that drifts from the vault. Before that, auto memory stays on and setup-check advises turning
+it off after the first promotion. If you already have auto memory, run the
 `brain-import-memory` skill in each project to move it into the vault; the memory files are not
 touched. The full recommended configuration is in
 [docs/workflow.md](docs/workflow.md#recommended-configuration). Then open the vault folder in Obsidian ("Open folder as
@@ -143,13 +162,28 @@ item) as residue. Without the copy, docs-sync proposes the missing files one by 
 They include a `docs/` skeleton; run the docs-sync skill to fill and check it. The
 full setup, with Obsidian settings and a first test, is in [docs/workflow.md](docs/workflow.md#setup-in-5-minutes).
 
+## Versus the built-in commands
+
+Claude Code ships commands and a memory of its own that overlap with some developer-os skills. The names never
+collide (plugin skills are invoked as `developer-os:<name>`); the table says which to reach for. The full list is
+in [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
+
+| Built-in | What it does | developer-os | Use developer-os when |
+|---|---|---|---|
+| `/code-review` | Reviews the current diff, a PR, branch or path for correctness | code-review, pr-cycle | The project's conventions, the P0–P3 scale, an independent reviewer for your own code, or a merge-ready PR cycle matter |
+| `/security-review` | Reviews the branch's changes against `origin` for vulnerabilities | `security-auditor` agent (through audit-to-backlog, and code-review for security-relevant diffs) | You want findings with attack paths merged into a backlog |
+| `/ship` | Commits, pushes and opens a PR, then watches it | open-pr | You want the fast check before the commit, unrelated files left out and one question at most |
+| `/steward` | Watches a PR's CI and comments until merged or closed | merge-when-green | You want the merge, once the checks are green, pinned to the head you saw green, with the branches and worktree cleaned up; use `/steward` for a long CI wait without a merge |
+| `/simplify` | Applies built-in cleanup fixes to the working tree | code-review + fix-pr | You want P0–P3 findings and an approval before each edit |
+| Built-in auto memory | Claude Code keeps notes per project on its own | The brain skills and an Obsidian vault | You want memory you review and approve; without a vault, auto memory stays as it is |
+
 ## What's inside
 
 - **Brain skills:** brain-setup, brain-search, brain-capture, brain-review, brain-garden,
   brain-compile, brain-project-refresh (bring the repository's project hub note up to date),
   brain-import-memory (move a project's Claude Code auto memory into the vault, item by item). They read and write the vault with the agent's own file tools.
 - **Engineering skills:** code-review, spec, audit-to-backlog, implement-backlog, fix-pr, open-pr (commit, push and open a PR after the fast check and one question), pr-cycle,
-  pr-finish (pr-cycle, then green CI, merge and clean-up, with every decision asked up front), bug-triage, deploy-checklist, instruction-review (add `--prune` for a periodic cut), plan-status,
+  merge-when-green (wait for green CI, merge, delete the branches and worktree), cleanup (remove merged local branches and worktrees after one confirmation), bug-triage, deploy-checklist, instruction-review (add `--prune` for a periodic cut), plan-status,
   client-reply, docs-sync, project-baseline, project-init (adopt developer-os in a repository in one
   pass), parallel-lanes (independent tasks as headless lanes, one worktree each, integrated locally).
 - **Session skills:** session-retro (end-of-session wrap-up: state check, cleanup proposals,
@@ -157,9 +191,10 @@ full setup, with Obsidian settings and a first test, is in [docs/workflow.md](do
   (read-only report of how often each developer-os skill fired locally, with
   keep/merge/rewrite-description/remove suggestions; on request every installed skill, with a health check), and setup-check (read-only report of what the
   machine lacks: `python3`, `rg`, `jq`, `gh`, `git`, the vault path).
-- **Conventions skills** (load only when relevant): comments-conventions,
+- **Conventions skills:** comments-conventions,
   error-handling-conventions, defensive-coding-conventions, monitoring-conventions,
-  testing-conventions, typescript-conventions, web-framework-conventions.
+  testing-conventions, typescript-conventions, web-framework-conventions. Conventions skills are stack-specific:
+  TS/Next.js; other stacks on demand. They load by file path (`paths:` globs).
 - **Built-in overlaps:** `/code-review`, `/security-review`, `/ship`, `/commit-push-pr`, `/steward`, `/simplify`,
   `/recap`, `/insights`, `/goal`, `/skill-doctor`, `/doctor` and `/init` cover similar ground; [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
 - **Agents:** architecture-reviewer, code-reviewer, database-reviewer, dependency-upgrader, docs-writer,

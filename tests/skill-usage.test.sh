@@ -79,6 +79,7 @@ expect "--source splits user, hook and model calls and counts the nudges" "sessi
 # --preloaded: skills the plugin's agents preload, with those agents' dispatches in the last 30 days.
 mkdir -p "$T/plug/skills/skill-usage" "$T/plug/agents" "$T/pre/projects/p"
 cp "$U" "$T/plug/skills/skill-usage/usage.py"
+cp "$(dirname "$U")/_uid.py" "$T/plug/skills/skill-usage/_uid.py"
 printf -- '---\nname: rev\nskills:\n  - developer-os:testing-conventions\n---\n\nBody.\n' > "$T/plug/agents/rev.md"
 printf -- '---\nname: qa\nskills: [developer-os:testing-conventions, developer-os:spec]\n---\n' > "$T/plug/agents/qa.md"
 {

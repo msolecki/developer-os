@@ -15,6 +15,31 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   missing in CI.
 - Eval case `audit-workflow-drops-done` (139 cases).
 - `lanes.json` takes an optional per-lane `check`, validated like `fast_check` and run without a shell.
+- `lanes.py integrate` refuses a lane whose diff against the base changes a file or directory its `check` names, or
+  the run's `lanes.json`, and names the files in the refusal.
+- Skills `merge-when-green` (wait for green CI, merge with the method the repository allows, delete the branches and
+  worktree, refresh the base) and `cleanup` (remove merged or squash-merged local branches and their worktrees, prune
+  remotes, refresh the base, after one confirmation); eval cases `trigger-merge-when-green-paraphrase` and
+  `trigger-cleanup-paraphrase`.
+- `paths:` globs on every `*-conventions` skill, so each loads when a matching file is in play; the frontmatter check
+  requires them.
+- brain-index lists up to 3 active notes of other projects tagged with the project's stack (named by `package.json`,
+  `tsconfig.json`, `next.config.*`, `pyproject.toml`, `Cargo.toml` or `go.mod` at the git root), under "Same stack,
+  other projects", and flags a note changed after its `verified:` date with `[changed since verified <date>]`.
+- Eval summary `headline`: the outcome, format and gate delta with a 95% confidence interval, "not reportable (n<3)"
+  below three runs per arm, and cost, turns and time per arm; `--report` and `--classes` flags;
+  `evals/grader-classes.json` gives each grader a class.
+- Eval cases `output-style-probe`, `tdd-enforcer-stops-at-red` and `debug-repro-first`, with the output-style scaffold
+  route.
+- project-init proposes a `[local]` item that adds `docs/plans/` to `.git/info/exclude` when plans are not git-ignored.
+- Plugin options `reviewer_model` and `verifier_model`: code-review and audit-to-backlog pass a configured model to the
+  code-reviewer and verifier agents and retry once with the agent's own model when it is unavailable.
+- Issue form "The guard asked when it should not have".
+- `.github/CODEOWNERS` owns `plugin/hooks/**`. The Release stage requires a "Hook changes" line in a new changelog
+  section when `plugin/hooks/` changed since the last `v*` tag. CI runs the hook and skill-script tests on ubuntu and
+  macOS with Python 3.8 and 3.13 (job `hooks`).
+- The Release stage fails when `plugin.json`, the marketplace entry or the landing page's meta description differs
+  from the README promise line, the first line under its title.
 
 ### Changed
 
@@ -24,11 +49,19 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (the path follows `$CLAUDE_CONFIG_DIR`). Only the user-level quiet file quiets a rule; no environment variable does,
   and a `CLAUDE_CONFIG_DIR` inside the session's repository quiets nothing. The `protected`, `rules`, `hooks` and
   `slow` asks cannot be quieted and end `[guard:<rule>]`.
-- Guard: in `auto` and `bypassPermissions` mode, a hook bypass that does not push, an added test skip or exclusion
-  and a whole-project dependency update add context instead of asking; every other rule still asks.
+- Guard: in `auto` and `bypassPermissions` mode, a hook bypass that does not push, a test-runner config exclusion
+  and a whole-project dependency update add context instead of asking; every other rule still asks, and a skipped,
+  focused or removed test asks in every mode (D6 amended 2026-12-09).
+- Guard: `rm -rf` of a regenerable directory (`node_modules`, `dist`, `build`, `target` and the rest) passes only when
+  git ignores it and it holds no tracked file; a tracked `build/`, a directory outside a repository or a git failure
+  asks.
+- Guard: the vault-secret check ignores a `CLAUDE_CONFIG_DIR` inside the session's repository and reads `~/.claude`.
+- Guard: a no-refspec push reads `push.default`: `upstream` or `tracking` asks when the branch's upstream is a default
+  branch, `matching` when a default branch exists locally and on the remote; under `upstream`, `git push origin feat`
+  is read the same way, and `-c push.default=…` asks.
 - Guard: `rm -rf` of a path strictly inside `/tmp`, `/var/tmp` or `$TMPDIR` passes, and so does `rm -rf` of
-  `node_modules`, `.venv`, `dist`, `build`, `.next`, `target` or `__pycache__` inside the working directory
-  (GUARD-11). `pip install -e .` and `pip install ".[dev]"` pass. `rm -rf` of a temp path asks when a redirect holding
+  `node_modules`, `.venv`, `dist`, `build`, `.next`, `target` or `__pycache__` inside the working directory when git
+  ignores it (GUARD-11). `pip install -e .` and `pip install ".[dev]"` pass. `rm -rf` of a temp path asks when a redirect holding
   `&` hides an operand (`2>&1 /etc`, `&> x`, `|&`), and when `$TMPDIR` is anything other than `$TMPDIR` or `${TMPDIR}`
   followed by `/`.
 - Guard: a `git push` that updates or deletes `main`, `master`, `development` or `dev` asks in every permission mode,
@@ -57,12 +90,32 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `set -o pipefail`, or redirect it to a file.
 - project-init scaffolds from `plugin/project-template/`, so the template ships with the installed plugin
   (`templates/project/` moved there; TEMPLATE-01).
+- A lane's `check` is tokenized with `shlex` in validation and at run time; an unbalanced quote is a validation
+  problem. A test pins that a hook a lane plants does not run during the integration merge.
+- brain-capture shows every note and asks yes / inbox / no; a yes writes it `status: active` with `verified:` and no
+  `expires:` (D4 amended); brain-search treats an active note in `_inbox/` as reviewed. setup-check and brain-setup
+  advise `"autoMemoryEnabled": false` only once the vault holds a promoted note (D24 amended).
+- Skill scripts read the user id through a `_uid.py` helper; the Hook contract stage fails on `os.getuid` anywhere
+  under `plugin/skills/` except `_uid.py`.
+- Eval prompts no longer name the plugin, a skill or a `developer-os:` agent, and the eval README no longer lists
+  single-run with/baseline deltas.
+- The audit workflow merges findings on one file:line only when their problem text matches; different problems on a
+  shared line stay separate.
+- The release procedure signs the tag (`git tag -s`, checked with `git tag -v`), and `release.yml` rejects a
+  lightweight tag.
+- README, plugin README, both manifest descriptions, the landing page and its Open Graph card lead with engineering
+  discipline, with memory optional and second; the README gains a "Versus the built-in commands" table. README and
+  the landing hero state when the agent commits (D38) and the always-on cost (characters loaded per session, hook
+  processes per call), and that native Windows will never be supported (D35; use WSL).
 
 ### Removed
 
 - The guard's `PostToolUse` and `PostToolUseFailure` hooks, which marked an approved ask in the ask log: the plugin
   now has 10 hooks, the guard no longer writes a `ran` line, and ask-log lines no longer carry the `id` hash, so
   `usage.py --asks` reports `n/a` approvals.
+- The `pr-finish` skill and its four eval cases, replaced by `merge-when-green` and `cleanup` (D31 amended: superseded
+  by decision 5A).
+- The landing page's skill, agent and hook counters, and the Counts stage's check of them.
 
 ### Fixed
 
@@ -182,6 +235,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Hook changes: `_devos.py`, `brain-index.py`, `capture-nudge.py`, `guard.py`, `guard_core.py`, `hooks.json`,
+  `notices.py`, `parallel-rules.py`, `patterns.py`, `repeat-failure.py`, `state-card.py` and `subagent-rules.py`
+  changed since 0.3.1; the Guard and Hooks entries in this section say how.
 - Installs get the release tag (D39, supersedes D20): the marketplace entry is a `git-subdir` source pinned to
   `v<version>`, so `/plugin marketplace add msolecki/developer-os` installs the release even while `main` moves
   ahead; before, a fresh install got unreleased work under the last release's version string. `main` is the only
