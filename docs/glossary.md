@@ -1,13 +1,17 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-08
+last-verified: 2026-12-09
 ---
 
 # Glossary
 
 | Term | Meaning |
 |---|---|
+| Skill | A set of instructions the agent loads when a request matches its description, such as code-review for "review my changes". |
+| Agent | A separate Claude session with one job and its own tools, such as code-reviewer; the one that reviews code did not write it. |
+| Hook | A script Claude Code runs at a fixed moment: a session start, before or after a tool call, at the end of a turn. |
+| Guard | The hook that reads each command or file edit before it runs and asks you about the risky ones; it never blocks on its own. |
 | Action skill | Any skill that is not read-only. It must end with `## Stop point` and `## Never`, even when, like bug-triage, deploy-checklist and client-reply, it writes nothing itself. |
 | Read-only skill | A skill exempt from the `## Stop point`/`## Never` check (`read_only` in `scripts/check.sh`): brain-search, plan-status, setup-check, skill-usage and the `*-conventions` skills. It writes nothing in the repository, changes no git state and runs no `git worktree add`, `commit`, `push` or `merge`; the check fails one that does. |
 | Conventions skill | A `*-conventions` skill with stack- or file-specific rules, loaded only when its description matches the work. |

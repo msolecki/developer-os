@@ -4,6 +4,16 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The landing page leads with the guard and the second-agent review and keeps memory optional throughout: four
+  problem cards, each with its fix; a "Try the guard" demo that prints the guard's own reasons; the session replay
+  starts at the guard's question and gains a review chapter; the hero map plays one session once (at rest with
+  reduced motion). The commit policy, vault setup, template copy and full requirements moved to the docs they
+  already lived in, behind one-line links; the FAQ gains "Why a guard?", "Will it commit or push on its own?" and
+  "How do I turn it off or remove it?"; the video moved to the end.
+- The glossary defines skill, agent, hook and guard.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added
