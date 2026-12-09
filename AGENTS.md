@@ -18,6 +18,8 @@ copyable project templates under `plugin/project-template/`. No runtime and no b
 - Refreshing a site page's `dos-source` hash without carrying the source change into its text. Evidence: commit 8456bc06 left "Codex installer" in `site/docs/architecture/overview.html`.
 - Adding a skill without its rows in `docs/product/functional-spec.md`, `docs/reference/skills.md` and `CHANGELOG.md`:
   add all three in the commit that adds the skill. Evidence: commit 1f37b4be, CHANGELOG fixed only in 07e0b291.
+- Opening a pull request against `development`: D39 retired it and PRs target `main`.
+  Evidence: #181–#190 merged into `development` after D39 landed in #180.
 
 ## Invariants
 
