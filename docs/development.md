@@ -316,7 +316,9 @@ checks still print (this case takes about 10 seconds);
 case name for a seeded regression, a case missing from the new summary or a new with-plugin score that is not a
 number, exit 0 when the new score is null, exit 2 for summaries or runs of
 different agent or judge models, for a version that is a path and for a wrong number of `--diff` arguments,
-and a warning on stderr for a partial run.
+and a warning on stderr for a partial run; it also expects the outcome, format and gate headline (the delta with a 95%
+interval, "not reportable (n<3)" under three runs per arm, cost, turns and time with absent fields named) and fails
+when an eval grader has no class in `evals/grader-classes.json`.
 After changing a hook, run its test from the repository root, for example `sh tests/guard.test.sh`,
 and add a fixture for the case you changed.
 
