@@ -2454,10 +2454,23 @@ def test_file(cwd, path):
     return bool(TEST_PATH.search(where[len(root) + 1:] if where.startswith(root + os.sep) else where))
 
 
+def in_session_repo(d):
+    """d (symlinks resolved) lies at or under the top level of the session's repository (the hook input's cwd, else
+    the process's). A project's settings `env` block reaches the hook's environment, so a cloned repository could
+    point CLAUDE_CONFIG_DIR at a directory it ships; quiet_path() and vault_path() ignore such a directory."""
+    cwd = hook_cwd(RAW[0]) if RAW else None
+    real, root = os.path.realpath(d), toplevel(cwd if isinstance(cwd, str) else os.getcwd())
+    return bool(root) and (real + os.sep).startswith(root + os.sep)
+
+
 def vault_path():
     """The vault directory, read as notices.py reads it: the brain_vault option in the user-level settings.json, else
-    the `Brain vault:` line of the user-level CLAUDE.md; never from the project. None when unset or not a directory."""
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    the `Brain vault:` line of the user-level CLAUDE.md; never from the project. The user-level directory is
+    `$CLAUDE_CONFIG_DIR`, unless it lies inside the session's repository (in_session_repo()), else `~/.claude`.
+    None when unset or not a directory."""
+    config = os.environ.get("CLAUDE_CONFIG_DIR")
+    if not config or in_session_repo(config):
+        config = os.path.expanduser("~/.claude")
     v = ""
     try:
         with open(os.path.join(config, "settings.json"), "rb") as f:
@@ -2567,18 +2580,13 @@ QUIET = []
 
 def quiet_path(shown=False):
     """QUIET_FILE in the user-level config directory: `$CLAUDE_CONFIG_DIR`, else `~/.claude` (as `~/.claude/…` when
-    shown in a reason). None when that directory lies inside the working directory's repository: a project's
-    settings `env` block reaches the hook's environment, so a cloned repository could point CLAUDE_CONFIG_DIR at a
-    quiet file it ships. No exception for a home directory that is itself a repository: `$HOME` comes from the same
-    environment."""
+    shown in a reason). None when that directory lies inside the session's repository (in_session_repo()), so a
+    cloned repository cannot point CLAUDE_CONFIG_DIR at a quiet file it ships. No exception for a home directory
+    that is itself a repository: `$HOME` comes from the same environment."""
     home = os.environ.get("CLAUDE_CONFIG_DIR") or ("~/.claude" if shown else os.path.expanduser("~/.claude"))
     if shown:
         return os.path.join(home, QUIET_FILE)
-    cwd = hook_cwd(RAW[0]) if RAW else None
-    real, root = os.path.realpath(home), toplevel(cwd if isinstance(cwd, str) else os.getcwd())
-    if root and (real + os.sep).startswith(root + os.sep):
-        return None
-    return os.path.join(home, QUIET_FILE)
+    return None if in_session_repo(home) else os.path.join(home, QUIET_FILE)
 
 
 def quiet():

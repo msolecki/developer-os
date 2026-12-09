@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@f583d3233ef5">
+<meta name="dos-source" content="docs/product/decisions.md@323d9bda4b24">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -250,6 +250,9 @@ when git fails the pass exception does not apply, so it asks (GUARD-REGEN-01).</
 <li><strong>Amended 2026-12-09:</strong> user decision: the <code>tests</code> rule (a skipped, focused or removed test) asks again in every
 permission mode, reversing its place in the 2026-12-08 soft set; <code>noverify</code>, <code>tests-config</code> and <code>install-update</code>
 stay context in <code>auto</code> and <code>bypassPermissions</code> (GUARD-AUTO-01).</li>
+<li><strong>Amended 2026-12-09:</strong> the vault-secret check reads the vault path from <code>$CLAUDE_CONFIG_DIR</code> only when that
+directory lies outside the session's repository, as the quiet file already did; otherwise from <code>~/.claude</code>, so a
+project's settings <code>env</code> block cannot point the check at another vault or none (GUARD-VAULT-01).</li>
 </ul>
 <h2 id="d7-one-wrap-up-nudge-per-long-session">D7. One wrap-up nudge per long session</h2>
 <ul>

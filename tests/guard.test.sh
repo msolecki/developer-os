@@ -825,8 +825,17 @@ check ask "$(fw "$vd/opt/n.md" "key $aws")" "secret"
 check pass "$(fw "$vd/other.md" "key $aws")"
 rm -f "$cfg/settings.json" "$cfg/CLAUDE.md"
 check pass "$(fw "$vd/_inbox/n.md" "key $aws")"
-export CLAUDE_CONFIG_DIR="$qc"
-rm -rf "$cfg" "$vd"
+# GUARD-VAULT-01: a project's settings `env` block can set CLAUDE_CONFIG_DIR; one inside the session's repository is
+# ignored for the vault path too (it names another vault here), so the user-level ~/.claude still names the vault.
+vh=$(mktemp -d) && mkdir -p "$vh/.claude" "$vh/proj/.claude" "$vh/proj/fake" && git init -q "$vh/proj" &&
+  printf 'Brain vault: %s\n' "$vd" > "$vh/.claude/CLAUDE.md" &&
+  printf 'Brain vault: %s\n' "$vh/proj/fake" > "$vh/proj/.claude/CLAUDE.md"
+oh=$HOME && export HOME="$vh" CLAUDE_CONFIG_DIR="$vh/proj/.claude"
+fcw() { printf '{"cwd":"%s","tool_name":"Write","tool_input":{"file_path":"%s","content":"%s"}}' "$1" "$2" "$3"; }
+check ask "$(fcw "$vh/proj" "$vd/_inbox/n.md" "key $aws")" "secret"
+check pass "$(fcw "$vh/proj" "$vh/proj/fake/n.md" "key $aws")"
+export HOME="$oh" CLAUDE_CONFIG_DIR="$qc"
+rm -rf "$cfg" "$vd" "$vh"
 
 # D2 (2026-11-12): cloud deletes
 for c in 'aws ec2 terminate-instances --instance-ids i-1' 'aws s3api delete-bucket --bucket b' \
