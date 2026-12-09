@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@118140a40508">
+<meta name="dos-source" content="CHANGELOG.md@f577f490d90f">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -58,6 +58,29 @@ backlog items). The skill runs it only when the user asks for a workflow; the sk
 missing in CI.</li>
 <li>Eval case <code>audit-workflow-drops-done</code> (139 cases).</li>
 <li><code>lanes.json</code> takes an optional per-lane <code>check</code>, validated like <code>fast_check</code> and run without a shell.</li>
+<li><code>lanes.py integrate</code> refuses a lane whose diff against the base changes a file or directory its <code>check</code> names, or
+the run's <code>lanes.json</code>, and names the files in the refusal.</li>
+<li>Skills <code>merge-when-green</code> (wait for green CI, merge with the method the repository allows, delete the branches and
+worktree, refresh the base) and <code>cleanup</code> (remove merged or squash-merged local branches and their worktrees, prune
+remotes, refresh the base, after one confirmation); eval cases <code>trigger-merge-when-green-paraphrase</code> and
+<code>trigger-cleanup-paraphrase</code>.</li>
+<li><code>paths:</code> globs on every <code>*-conventions</code> skill, so each loads when a matching file is in play; the frontmatter check
+requires them.</li>
+<li>brain-index lists up to 3 active notes of other projects tagged with the project's stack (named by <code>package.json</code>,
+<code>tsconfig.json</code>, <code>next.config.*</code>, <code>pyproject.toml</code>, <code>Cargo.toml</code> or <code>go.mod</code> at the git root), under "Same stack,
+other projects", and flags a note changed after its <code>verified:</code> date with <code>[changed since verified &lt;date&gt;]</code>.</li>
+<li>Eval summary <code>headline</code>: the outcome, format and gate delta with a 95% confidence interval, "not reportable (n&lt;3)"
+below three runs per arm, and cost, turns and time per arm; <code>--report</code> and <code>--classes</code> flags;
+<code>evals/grader-classes.json</code> gives each grader a class.</li>
+<li>Eval cases <code>output-style-probe</code>, <code>tdd-enforcer-stops-at-red</code> and <code>debug-repro-first</code>, with the output-style scaffold
+route.</li>
+<li>project-init proposes a <code>[local]</code> item that adds <code>docs/plans/</code> to <code>.git/info/exclude</code> when plans are not git-ignored.</li>
+<li>Plugin options <code>reviewer_model</code> and <code>verifier_model</code>: code-review and audit-to-backlog pass a configured model to the
+code-reviewer and verifier agents and retry once with the agent's own model when it is unavailable.</li>
+<li>Issue form "The guard asked when it should not have".</li>
+<li><code>.github/CODEOWNERS</code> owns <code>plugin/hooks/**</code>. The Release stage requires a "Hook changes" line in a new changelog
+section when <code>plugin/hooks/</code> changed since the last <code>v*</code> tag. CI runs the hook and skill-script tests on ubuntu and
+macOS with Python 3.8 and 3.13 (job <code>hooks</code>).</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
@@ -100,12 +123,27 @@ languages are not detected.</li>
 <code>set -o pipefail</code>, or redirect it to a file.</li>
 <li>project-init scaffolds from <code>plugin/project-template/</code>, so the template ships with the installed plugin
 (<code>templates/project/</code> moved there; TEMPLATE-01).</li>
+<li>A lane's <code>check</code> is tokenized with <code>shlex</code> in validation and at run time; an unbalanced quote is a validation
+problem. A test pins that a hook a lane plants does not run during the integration merge.</li>
+<li>brain-capture shows every note and asks yes / inbox / no; a yes writes it <code>status: active</code> with <code>verified:</code> and no
+<code>expires:</code> (D4 amended); brain-search treats an active note in <code>_inbox/</code> as reviewed. setup-check and brain-setup
+advise <code>"autoMemoryEnabled": false</code> only once the vault holds a promoted note (D24 amended).</li>
+<li>Skill scripts read the user id through a <code>_uid.py</code> helper; the Hook contract stage fails on <code>os.getuid</code> anywhere
+under <code>plugin/skills/</code> except <code>_uid.py</code>.</li>
+<li>Eval prompts no longer name the plugin, a skill or a <code>developer-os:</code> agent, and the eval README no longer lists
+single-run with/baseline deltas.</li>
+<li>The audit workflow merges findings on one file:line only when their problem text matches; different problems on a
+shared line stay separate.</li>
+<li>The release procedure signs the tag (<code>git tag -s</code>, checked with <code>git tag -v</code>), and <code>release.yml</code> rejects a
+lightweight tag.</li>
 </ul>
     <h3 id="unreleased-removed">Removed</h3>
 <ul>
 <li>The guard's <code>PostToolUse</code> and <code>PostToolUseFailure</code> hooks, which marked an approved ask in the ask log: the plugin
 now has 10 hooks, the guard no longer writes a <code>ran</code> line, and ask-log lines no longer carry the <code>id</code> hash, so
 <code>usage.py --asks</code> reports <code>n/a</code> approvals.</li>
+<li>The <code>pr-finish</code> skill and its four eval cases, replaced by <code>merge-when-green</code> and <code>cleanup</code> (D31 amended: superseded
+by decision 5A).</li>
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
