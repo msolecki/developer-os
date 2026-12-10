@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/pitfalls.md@1ea8ed736f25">
+<meta name="dos-source" content="docs/pitfalls.md@d95521f5161c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -44,148 +44,187 @@
 
   <main id="main" class="prose">
     <h1 id="pitfalls">Pitfalls</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/pitfalls.md">docs/pitfalls.md</a></span><span>Verified 2026-11-12</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/pitfalls.md">docs/pitfalls.md</a></span><span>Verified 2026-12-10</span></p>
     <p>Deliberate settings in this repository that look like defects. Changing one breaks the plugin or a
-    promise it makes.</p>
+promise it makes.</p>
     <h2 id="hooks-fail-open">Hooks fail open</h2>
     <ul>
-      <li><strong>Where:</strong> <code>plugin/hooks/guard.py</code>, <code>plugin/hooks/guard_core.py</code>, <code>plugin/hooks/capture-nudge.py</code>, <code>plugin/hooks/state-card.py</code>, <code>plugin/hooks/parallel-rules.py</code>, <code>plugin/hooks/notices.py</code>, <code>plugin/hooks/brain-index.py</code>, <code>plugin/hooks/subagent-rules.py</code>, <code>plugin/hooks/repeat-failure.py</code>, <code>plugin/hooks/patterns.py</code></li>
-      <li><strong>Looks like:</strong> a guard that silently lets through anything it cannot parse.</li>
-      <li><strong>Why it is deliberate:</strong> the hooks run in every session of every user; a parse bug must never block work. The guard is a reminder, not a security boundary (<a href="product/decisions.html#d6-hooks-ask-never-deny-and-fail-open">decisions D6</a>).</li>
-      <li><strong>Breaks if changed:</strong> a malformed hook input or an unexpected exception blocks every Bash call.</li>
+<li><strong>Where:</strong> <code>plugin/hooks/guard.py</code>, <code>plugin/hooks/guard_core.py</code>, <code>plugin/hooks/capture-nudge.py</code>, <code>plugin/hooks/state-card.py</code>, <code>plugin/hooks/parallel-rules.py</code>, <code>plugin/hooks/notices.py</code>, <code>plugin/hooks/brain-index.py</code>, <code>plugin/hooks/subagent-rules.py</code>, <code>plugin/hooks/repeat-failure.py</code>, <code>plugin/hooks/patterns.py</code></li>
+<li><strong>Looks like:</strong> a guard that silently lets through anything it cannot parse.</li>
+<li><strong>Why it is deliberate:</strong> the hooks run in every session of every user; a parse bug must never
+block work. The guard is a reminder, not a security boundary (<a href="product/decisions.html#d6-hooks-ask-never-deny-and-fail-open">decisions D6</a>).</li>
+<li><strong>Breaks if changed:</strong> a malformed hook input or an unexpected exception blocks every Bash call.</li>
     </ul>
     <h2 id="skill-scripts-drop-the-error-of-a-source-they-fall-back-from">Skill scripts drop the error of a source they fall back from</h2>
     <ul>
-      <li><strong>Where:</strong> <code>plugin/skills/parallel-lanes/lanes.py</code>, <code>plugin/skills/setup-check/check.py</code>, <code>plugin/skills/brain-search/expired.py</code></li>
-      <li><strong>Looks like:</strong> an <code>except OSError</code> that drops the error and goes on (<code>pass</code>, <code>continue</code>, or a default value).</li>
-      <li><strong>Why it is deliberate:</strong> each one tries a source (<code>/proc</code>, the kernel process table, <code>ps</code>, a settings file) and falls back to the next or to a default its docstring names; the failed source is the expected case on some platforms and in a sandbox (<a href="product/decisions.html#d41-lanespy-reads-the-kernels-process-table-where-ps-cannot-run">decisions D41</a>).</li>
-      <li><strong>Breaks if changed:</strong> raising there stops <code>lanes.py status</code> or setup-check on a machine without <code>/proc</code> or <code>ps</code>.</li>
+<li><strong>Where:</strong> <code>plugin/skills/parallel-lanes/lanes.py</code>, <code>plugin/skills/setup-check/check.py</code>, <code>plugin/skills/brain-search/expired.py</code></li>
+<li><strong>Looks like:</strong> an <code>except OSError</code> that drops the error and goes on (<code>pass</code>, <code>continue</code>, or a default value).</li>
+<li><strong>Why it is deliberate:</strong> each one tries a source (<code>/proc</code>, the kernel process table, <code>ps</code>, a settings file) and
+falls back to the next or to a default its docstring names; the failed source is the expected case on some
+platforms and in a sandbox (<a href="product/decisions.html#d41-lanespy-reads-the-kernels-process-table-where-ps-cannot-run">decisions D41</a>).</li>
+<li><strong>Breaks if changed:</strong> raising there stops <code>lanes.py status</code> or setup-check on a machine without <code>/proc</code> or <code>ps</code>.</li>
     </ul>
     <h2 id="hooks-read-the-environment-directly">Hooks read the environment directly</h2>
     <ul>
-      <li><strong>Where:</strong> <code>plugin/hooks/*.py</code>, <code>plugin/hooks/_devos.py</code></li>
-      <li><strong>Looks like:</strong> no single validated module for environment variables.</li>
-      <li><strong>Why it is deliberate:</strong> each hook is a standalone standard-library script (D2) that reads Claude Code's variables; the Hook targets stage of <code>scripts/check.sh</code> instead fails when a variable a hook reads has no row in the hooks reference's <a href="reference/hooks.html#environment-variables">Environment variables</a> table.</li>
-      <li><strong>Breaks if changed:</strong> a shared module that raises on a bad value crashes every hook that imports it, where they must fail open (D6).</li>
+<li><strong>Where:</strong> <code>plugin/hooks/*.py</code>, <code>plugin/hooks/_devos.py</code></li>
+<li><strong>Looks like:</strong> no single validated module for environment variables.</li>
+<li><strong>Why it is deliberate:</strong> each hook is a standalone standard-library script (D2) that reads Claude Code's
+variables; the Hook targets stage of <code>scripts/check.sh</code> instead fails when a variable a hook reads has no row in
+the hooks reference's <a href="reference/hooks.html#environment-variables">Environment variables</a> table.</li>
+<li><strong>Breaks if changed:</strong> a shared module that raises on a bad value crashes every hook that imports it, where they must
+fail open (D6).</li>
     </ul>
     <h2 id="the-guard-strips-quotes-before-matching">The guard strips quotes before matching</h2>
     <ul>
-      <li><strong>Where:</strong> <code>plugin/hooks/guard_core.py</code>, the <code>view</code> step</li>
-      <li><strong>Looks like:</strong> a false positive when a line that hands text to a shell mentions <code>pnpm add</code>.</li>
-      <li><strong>Why it is deliberate:</strong> without it, <code>sh -c "pnpm add zod"</code> would pass. An extra prompt costs one click; a missed install rewrites the lockfile.</li>
-      <li><strong>Breaks if changed:</strong> installs wrapped in <code>sh -c</code> or <code>bash -lc</code> slip through.</li>
+<li><strong>Where:</strong> <code>plugin/hooks/guard_core.py</code>, the <code>view</code> step</li>
+<li><strong>Looks like:</strong> a false positive when a line that hands text to a shell mentions <code>pnpm add</code>.</li>
+<li><strong>Why it is deliberate:</strong> without it, <code>sh -c "pnpm add zod"</code> would pass. An extra prompt costs one
+click; a missed install rewrites the lockfile.</li>
+<li><strong>Breaks if changed:</strong> installs wrapped in <code>sh -c</code> or <code>bash -lc</code> slip through.</li>
     </ul>
     <h2 id="coremd-has-a-size-cap"><code>core.md</code> has a size cap</h2>
     <ul>
-      <li><strong>Where:</strong> <code>plugin/rules/core.md</code> (under its 7100-byte cap, enforced by <code>scripts/check.sh</code>; rules for some repositories only go to a conditional file such as <code>rules/parallel.md</code>)</li>
-      <li><strong>Looks like:</strong> an arbitrary limit blocking a useful rule.</li>
-      <li><strong>Why it is deliberate:</strong> the file loads into every session; the cap keeps the fixed cost bounded and, with the state card, under the 10,000-character hook output limit.</li>
-      <li><strong>Breaks if changed:</strong> raising the cap without a matching cut grows every session's context.</li>
+<li><strong>Where:</strong> <code>plugin/rules/core.md</code> (under its 7100-byte cap, enforced by <code>scripts/check-budget.py</code> in the Session budget stage of <code>scripts/check.sh</code>; rules for some repositories only go to a conditional file such as <code>rules/parallel.md</code>)</li>
+<li><strong>Looks like:</strong> an arbitrary limit blocking a useful rule.</li>
+<li><strong>Why it is deliberate:</strong> the file loads into every session; the cap keeps the fixed cost bounded
+and, with the state card, under the 10,000-character hook output limit.</li>
+<li><strong>Breaks if changed:</strong> raising the cap without a matching cut grows every session's context.</li>
     </ul>
     <h2 id="the-parallel-rules-print-nothing-in-a-repository-with-one-worktree">The parallel rules print nothing in a repository with one worktree</h2>
     <ul>
-      <li><strong>Where:</strong> <code>plugin/hooks/parallel-rules.py</code>, <code>plugin/rules/parallel.md</code> (1800-byte <code>CAP</code>, enforced by <code>scripts/check.sh</code>)</li>
-      <li><strong>Looks like:</strong> rules for parallel agents missing from a session that shares one checkout with another session, or from a session started before the second worktree existed.</li>
-      <li><strong>Why it is deliberate:</strong> most sessions run in a single worktree, so the rules load only where they apply; the core rules keep the two lines a shared checkout needs. A <code>parallel.md</code> over the cap prints nothing rather than a cut rule.</li>
-      <li><strong>Breaks if changed:</strong> moving <code>parallel.md</code> into <code>core.md</code> pushes it past its cap; printing it in every repository grows every session's context.</li>
+<li><strong>Where:</strong> <code>plugin/hooks/parallel-rules.py</code>, <code>plugin/rules/parallel.md</code> (1800-byte <code>CAP</code>, enforced by <code>scripts/check-budget.py</code> in the Session budget stage of <code>scripts/check.sh</code>)</li>
+<li><strong>Looks like:</strong> rules for parallel agents missing from a session that shares one checkout with another
+session, or from a session started before the second worktree existed.</li>
+<li><strong>Why it is deliberate:</strong> most sessions run in a single worktree, so the rules load only where they apply;
+the core rules keep the two lines a shared checkout needs. A <code>parallel.md</code> over the cap prints nothing
+rather than a cut rule.</li>
+<li><strong>Breaks if changed:</strong> moving <code>parallel.md</code> into <code>core.md</code> pushes it past its cap; printing it in every
+repository grows every session's context.</li>
     </ul>
     <h2 id="evals-are-outside-plugin">Evals are outside <code>plugin/</code></h2>
     <ul>
-      <li><strong>Where:</strong> <code>evals/</code></li>
-      <li><strong>Looks like:</strong> files missing from the installed plugin.</li>
-      <li><strong>Why it is deliberate:</strong> the marketplace installs only <code>plugin/</code>; evals must not ship, and <code>claude plugin eval</code> needs <code>--eval-dir</code> inside its target, which is the repository root.</li>
-      <li><strong>Breaks if changed:</strong> moving evals into <code>plugin/</code> ships them to every user.</li>
+<li><strong>Where:</strong> <code>evals/</code></li>
+<li><strong>Looks like:</strong> files missing from the installed plugin.</li>
+<li><strong>Why it is deliberate:</strong> the marketplace installs only <code>plugin/</code>; evals must not ship, and
+<code>claude plugin eval</code> needs <code>--eval-dir</code> inside its target, which is the repository root.</li>
+<li><strong>Breaks if changed:</strong> moving evals into <code>plugin/</code> ships them to every user.</li>
     </ul>
     <h2 id="output-styles-need-the-plugin-prefix">Output styles need the plugin prefix</h2>
     <ul>
-      <li><strong>Where:</strong> Claude Code settings, <code>outputStyle</code></li>
-      <li><strong>Looks like:</strong> <code>"outputStyle": "architect"</code> should work.</li>
-      <li><strong>Why it is deliberate:</strong> plugin styles are namespaced; the bare name silently falls back to the default style.</li>
-      <li><strong>Breaks if changed:</strong> nothing in this repository; documentation that drops the prefix misleads.</li>
+<li><strong>Where:</strong> Claude Code settings, <code>outputStyle</code></li>
+<li><strong>Looks like:</strong> <code>"outputStyle": "architect"</code> should work.</li>
+<li><strong>Why it is deliberate:</strong> plugin styles are namespaced; the bare name silently falls back to the
+default style.</li>
+<li><strong>Breaks if changed:</strong> nothing in this repository; documentation that drops the prefix misleads.</li>
     </ul>
     <h2 id="brain-setup-resolves-the-template-path-itself">brain-setup resolves the template path itself</h2>
     <ul>
-      <li><strong>Where:</strong> <code>plugin/skills/brain-setup/SKILL.md</code>, the "Template" paragraph</li>
-      <li><strong>Looks like:</strong> a needless fallback to <code>../../vault-template</code>.</li>
-      <li><strong>Why it is deliberate:</strong> <code>${CLAUDE_PLUGIN_ROOT}</code> may be substituted in the skill text, but it is not set in the Bash environment, so commands must use an absolute path.</li>
-      <li><strong>Breaks if changed:</strong> <code>cp -R "$CLAUDE_PLUGIN_ROOT/vault-template/."</code> copies from <code>/vault-template</code>.</li>
+<li><strong>Where:</strong> <code>plugin/skills/brain-setup/SKILL.md</code>, the "Template" paragraph</li>
+<li><strong>Looks like:</strong> a needless fallback to <code>../../vault-template</code>.</li>
+<li><strong>Why it is deliberate:</strong> <code>${CLAUDE_PLUGIN_ROOT}</code> may be substituted in the skill text, but it is
+not set in the Bash environment, so commands must use an absolute path.</li>
+<li><strong>Breaks if changed:</strong> <code>cp -R "$CLAUDE_PLUGIN_ROOT/vault-template/."</code> copies from <code>/vault-template</code>.</li>
     </ul>
     <h2 id="eval-fixtures-switch-off-the-global-excludes-file">Eval fixtures switch off the global excludes file</h2>
     <ul>
-      <li><strong>Where:</strong> <code>evals/fixtures/backlog.sh</code></li>
-      <li><strong>Looks like:</strong> an unneeded <code>core.excludesFile /dev/null</code>.</li>
-      <li><strong>Why it is deliberate:</strong> a host's global excludes may ignore <code>TODO.md</code>; the backlog would then never be committed and the case would test nothing.</li>
-      <li><strong>Breaks if changed:</strong> backlog evals pass or fail depending on the machine.</li>
+<li><strong>Where:</strong> <code>evals/fixtures/backlog.sh</code></li>
+<li><strong>Looks like:</strong> an unneeded <code>core.excludesFile /dev/null</code>.</li>
+<li><strong>Why it is deliberate:</strong> a host's global excludes may ignore <code>TODO.md</code>; the backlog would then never
+be committed and the case would test nothing.</li>
+<li><strong>Breaks if changed:</strong> backlog evals pass or fail depending on the machine.</li>
     </ul>
     <h2 id="the-root-gitignore-negates-pluginproject-templatetodomd">The root <code>.gitignore</code> negates <code>plugin/project-template/TODO.md</code></h2>
     <ul>
-      <li><strong>Where:</strong> <code>.gitignore</code> (<code>!/plugin/project-template/TODO.md</code>)</li>
-      <li><strong>Looks like:</strong> a redundant line; nothing in the repository ignores <code>TODO.md</code>.</li>
-      <li><strong>Why it is deliberate:</strong> a global excludes file (for example <code>~/.gitignore_global</code> with <code>TODO.md</code>) also hid the template's <code>TODO.md</code>, so the template file was referenced by the docs but never committed. The negation overrides the global pattern for this one path.</li>
-      <li><strong>Breaks if changed:</strong> on a machine with that global pattern, a change to the template <code>TODO.md</code> is silently left out of commits.</li>
+<li><strong>Where:</strong> <code>.gitignore</code> (<code>!/plugin/project-template/TODO.md</code>)</li>
+<li><strong>Looks like:</strong> a redundant line; nothing in the repository ignores <code>TODO.md</code>.</li>
+<li><strong>Why it is deliberate:</strong> a global excludes file (for example <code>~/.gitignore_global</code> with <code>TODO.md</code>)
+also hid the template's <code>TODO.md</code>, so the template file was referenced by the docs but never
+committed. The negation overrides the global pattern for this one path.</li>
+<li><strong>Breaks if changed:</strong> on a machine with that global pattern, a change to the template <code>TODO.md</code>
+is silently left out of commits.</li>
     </ul>
     <h2 id="evals-are-not-in-ci">Evals are not in CI</h2>
     <ul>
-      <li><strong>Where:</strong> <code>.github/workflows/check.yml</code>, <code>evals/README.md</code></li>
-      <li><strong>Looks like:</strong> missing test coverage in CI.</li>
-      <li><strong>Why it is deliberate:</strong> every case runs two agent sessions (with and without the plugin) per run, all on real plan usage (<a href="product/decisions.html#d13-evals-run-by-hand-never-in-ci">decisions D13</a>).</li>
-      <li><strong>Breaks if changed:</strong> every push spends plan usage and CI needs credentials.</li>
+<li><strong>Where:</strong> <code>.github/workflows/check.yml</code>, <code>evals/README.md</code></li>
+<li><strong>Looks like:</strong> missing test coverage in CI.</li>
+<li><strong>Why it is deliberate:</strong> every case runs two agent sessions (with and without the plugin) per run, all on real plan usage
+(<a href="product/decisions.html#d13-evals-run-by-hand-never-in-ci">decisions D13</a>).</li>
+<li><strong>Breaks if changed:</strong> every push spends plan usage and CI needs credentials.</li>
     </ul>
     <h2 id="the-guards-secret-patterns-are-one-parsed-literal">The guard's secret patterns are one parsed literal</h2>
     <ul>
-      <li><strong>Where:</strong> <code>plugin/hooks/guard_core.py</code>, <code>SECRET = re.compile(</code></li>
-      <li><strong>Looks like:</strong> a regex that could be split into named parts or built from a list.</li>
-      <li><strong>Why it is deliberate:</strong> <code>plugin/skills/brain-capture/secret_scan.py</code> and <code>plugin/skills/session-retro/harvest.py</code> parse this definition from the file's text, so it stays one <code>re.compile(</code> of raw <code>r"..."</code> literals with optional <code>re.&lt;FLAG&gt;</code> flags. The scan prints the first 4 characters of a match, so each alternative starts with a fixed prefix (<code>Bearer</code>, <code>glpat-</code>), not with secret characters.</li>
-      <li><strong>Breaks if changed:</strong> the vault secret scan finds no patterns, or prints part of a secret (<code>tests/brain-secret-scan.test.sh</code>).</li>
+<li><strong>Where:</strong> <code>plugin/hooks/guard_core.py</code>, <code>SECRET = re.compile(</code></li>
+<li><strong>Looks like:</strong> a regex that could be split into named parts or built from a list.</li>
+<li><strong>Why it is deliberate:</strong> <code>plugin/skills/brain-capture/secret_scan.py</code> and <code>plugin/skills/session-retro/harvest.py</code>
+parse this definition from the file's text, so it stays one <code>re.compile(</code> of raw <code>r"..."</code> literals with optional
+<code>re.&lt;FLAG&gt;</code> flags. The scan prints the first 4 characters of a match, so each alternative starts with a fixed prefix
+(<code>Bearer</code>, <code>glpat-</code>), not with secret characters.</li>
+<li><strong>Breaks if changed:</strong> the vault secret scan finds no patterns, or prints part of a secret
+(<code>tests/brain-secret-scan.test.sh</code>).</li>
     </ul>
     <h2 id="hooks-import-_devos-by-path">Hooks import <code>_devos</code> by path</h2>
     <ul>
-      <li><strong>Where:</strong> <code>plugin/hooks/*.py</code>, <code>sys.path.insert(0, &lt;the hook's directory&gt;)</code> before <code>import _devos</code></li>
-      <li><strong>Looks like:</strong> an odd import that a plain top-of-file <code>import _devos</code> would replace.</li>
-      <li><strong>Why it is deliberate:</strong> <code>python3 -I</code> leaves the script's directory off <code>sys.path</code>, and a failed import exits 0 so the hook fails open (D6). guard and patterns import it only on the path that needs it, since they run on nearly every tool call and <code>_devos</code> imports <code>subprocess</code>.</li>
-      <li><strong>Breaks if changed:</strong> every hook crashes under <code>-I</code>, or every tool call pays for the import.</li>
+<li><strong>Where:</strong> <code>plugin/hooks/*.py</code>, <code>sys.path.insert(0, &lt;the hook's directory&gt;)</code> before <code>import _devos</code></li>
+<li><strong>Looks like:</strong> an odd import that a plain top-of-file <code>import _devos</code> would replace.</li>
+<li><strong>Why it is deliberate:</strong> <code>python3 -I</code> leaves the script's directory off <code>sys.path</code>, and a failed import exits 0 so
+the hook fails open (D6). guard and patterns import it only on the path that needs it, since they run on nearly
+every tool call and <code>_devos</code> imports <code>subprocess</code>.</li>
+<li><strong>Breaks if changed:</strong> every hook crashes under <code>-I</code>, or every tool call pays for the import.</li>
     </ul>
     <h2 id="a-comment-word-keeps-lanespy-past-the-skill-scanner">A comment word keeps lanes.py past the skill scanner</h2>
     <ul>
-      <li><strong>Where:</strong> <code>plugin/skills/parallel-lanes/lanes.py</code>, the comment that names <code>python3 -m pytest</code></li>
-      <li><strong>Looks like:</strong> a comment that could lose its example.</li>
-      <li><strong>Why it is deliberate:</strong> skill-scanner's YARA rule <code>system_manipulation_generic</code> flags <code>doas</code> in <code>WRAPPERS</code>, and drops the finding when the same file holds a testing word such as <code>pytest</code>. Until a reviewed suppression replaces it, that word is what keeps the file passing.</li>
-      <li><strong>Breaks if changed:</strong> removing the word turns the skill-scanner stage of <code>scripts/check.sh</code> red with no code change.</li>
+<li><strong>Where:</strong> <code>plugin/skills/parallel-lanes/lanes.py</code>, the comment that names <code>python3 -m pytest</code></li>
+<li><strong>Looks like:</strong> a comment that could lose its example.</li>
+<li><strong>Why it is deliberate:</strong> skill-scanner's YARA rule <code>system_manipulation_generic</code> flags <code>doas</code> in <code>WRAPPERS</code>, and
+drops the finding when the same file holds a testing word such as <code>pytest</code>. Until a reviewed suppression replaces it,
+that word is what keeps the file passing.</li>
+<li><strong>Breaks if changed:</strong> removing the word turns the skill-scanner stage of <code>scripts/check.sh</code> red with no code change.</li>
     </ul>
     <h2 id="checkshs-shard-trap-expands-an-empty-safe-array">check.sh's shard trap expands an empty-safe array</h2>
     <ul>
-      <li><strong>Where:</strong> <code>scripts/check.sh</code>, <code>${pids[@]+"${pids[@]}"}</code> in the SIGINT/SIGTERM trap</li>
-      <li><strong>Looks like:</strong> a needlessly convoluted <code>"${pids[@]}"</code>.</li>
-      <li><strong>Why it is deliberate:</strong> macOS bash 3.2 under <code>set -u</code> fails on an empty array, and the signal can land before the first shard starts.</li>
-      <li><strong>Breaks if changed:</strong> an interrupted run on macOS exits with "unbound variable" and leaves shards running.</li>
+<li><strong>Where:</strong> <code>scripts/check.sh</code>, <code>${pids[@]+"${pids[@]}"}</code> in the SIGINT/SIGTERM trap</li>
+<li><strong>Looks like:</strong> a needlessly convoluted <code>"${pids[@]}"</code>.</li>
+<li><strong>Why it is deliberate:</strong> macOS bash 3.2 under <code>set -u</code> fails on an empty array, and the signal can land before
+the first shard starts.</li>
+<li><strong>Breaks if changed:</strong> an interrupted run on macOS exits with "unbound variable" and leaves shards running.</li>
     </ul>
     <h2 id="check-releasepy-picks-the-highest-tag-not-git-describe">check-release.py picks the highest tag, not <code>git describe</code></h2>
     <ul>
-      <li><strong>Where:</strong> <code>scripts/check-release.py</code>, <code>hook_changes</code></li>
-      <li><strong>Looks like:</strong> a hand-rolled <code>git describe --tags</code>.</li>
-      <li><strong>Why it is deliberate:</strong> a release tag on another branch (a merge commit on <code>main</code>) is unreachable from HEAD, and <code>describe</code> would fall back to an older release.</li>
-      <li><strong>Breaks if changed:</strong> the Hook changes rule compares against the wrong release and misses hook changes.</li>
+<li><strong>Where:</strong> <code>scripts/check-release.py</code>, <code>hook_changes</code></li>
+<li><strong>Looks like:</strong> a hand-rolled <code>git describe --tags</code>.</li>
+<li><strong>Why it is deliberate:</strong> a release tag on another branch (a merge commit on <code>main</code>) is unreachable from HEAD, and
+<code>describe</code> would fall back to an older release.</li>
+<li><strong>Breaks if changed:</strong> the Hook changes rule compares against the wrong release and misses hook changes.</li>
     </ul>
     <h2 id="tests-bound-cpu-time-as-a-ratio-not-in-milliseconds">Tests bound CPU time as a ratio, not in milliseconds</h2>
     <ul>
-      <li><strong>Where:</strong> <code>tests/guard.test.sh</code>, the cost cases (<code>resource.getrusage(RUSAGE_CHILDREN)</code>)</li>
-      <li><strong>Looks like:</strong> an overbuilt timing test that a millisecond cap would replace.</li>
-      <li><strong>Why it is deliberate:</strong> a millisecond cap failed on a slower CI runner with the guard unchanged; the test compares the guard's CPU time with a fixed pure-Python workload on the same machine, keeps each side's fastest of three rounds, and skips the limit inside <code>tests/check.test.sh</code>'s shard copies (<code>CHECK_TEST_COPY</code>), where shards share the CPUs.</li>
-      <li><strong>Breaks if changed:</strong> the test fails on slow or loaded machines with no regression.</li>
+<li><strong>Where:</strong> <code>tests/guard.test.sh</code>, the cost cases (<code>resource.getrusage(RUSAGE_CHILDREN)</code>)</li>
+<li><strong>Looks like:</strong> an overbuilt timing test that a millisecond cap would replace.</li>
+<li><strong>Why it is deliberate:</strong> a millisecond cap failed on a slower CI runner with the guard unchanged; the test
+compares the guard's CPU time with a fixed pure-Python workload on the same machine, keeps each side's fastest of
+three rounds, and skips the limit inside <code>tests/check.test.sh</code>'s shard copies (<code>CHECK_TEST_COPY</code>), where shards
+share the CPUs.</li>
+<li><strong>Breaks if changed:</strong> the test fails on slow or loaded machines with no regression.</li>
     </ul>
     <h2 id="test-secrets-are-generated-with-secrets-not-devurandom">Test secrets are generated with <code>secrets</code>, not <code>/dev/urandom</code></h2>
     <ul>
-      <li><strong>Where:</strong> <code>tests/check.test.sh</code>, the gitleaks case</li>
-      <li><strong>Looks like:</strong> a long <code>python3 -c</code> where <code>tr &lt; /dev/urandom | head</code> would do.</li>
-      <li><strong>Why it is deliberate:</strong> a literal token would fail the real check's own gitleaks scan, and <code>tr &lt; /dev/urandom | head</code> never ends where SIGPIPE is ignored, as in an agent's shell.</li>
-      <li><strong>Breaks if changed:</strong> the check fails on its own test file, or the test hangs under an agent.</li>
+<li><strong>Where:</strong> <code>tests/check.test.sh</code>, the gitleaks case</li>
+<li><strong>Looks like:</strong> a long <code>python3 -c</code> where <code>tr &lt; /dev/urandom | head</code> would do.</li>
+<li><strong>Why it is deliberate:</strong> a literal token would fail the real check's own gitleaks scan, and <code>tr &lt; /dev/urandom |
+head</code> never ends where SIGPIPE is ignored, as in an agent's shell.</li>
+<li><strong>Breaks if changed:</strong> the check fails on its own test file, or the test hangs under an agent.</li>
     </ul>
     <h2 id="skill-usage-reads-transcripts-session-retro-must-not">skill-usage reads transcripts; session-retro must not</h2>
     <ul>
-      <li><strong>Where:</strong> <code>plugin/skills/skill-usage/SKILL.md</code>, <code>plugin/skills/session-retro/SKILL.md</code></li>
-      <li><strong>Looks like:</strong> a contradiction between two skills.</li>
-      <li><strong>Why it is deliberate:</strong> skill-usage is invoked by the user, counts fixed patterns with <code>usage.py</code> (Skill calls, skill listings, hook contexts that name a skill, agent dispatches, Reads under the vault) and prints counts only, never content, names of files or paths. session-retro runs on a hook nudge and works from the conversation in context; only with a window argument does its <code>harvest.py</code> read past transcripts, of this repository unless asked, redacted and without file names.</li>
-      <li><strong>Breaks if changed:</strong> session-retro reading transcripts would pull other projects' content into the session unasked.</li>
+<li><strong>Where:</strong> <code>plugin/skills/skill-usage/SKILL.md</code>, <code>plugin/skills/session-retro/SKILL.md</code></li>
+<li><strong>Looks like:</strong> a contradiction between two skills.</li>
+<li><strong>Why it is deliberate:</strong> skill-usage is invoked by the user, counts fixed patterns with <code>usage.py</code> (Skill
+calls, skill listings, hook contexts that name a skill, agent dispatches, Reads under the vault) and prints counts
+only, never content, names of files or paths. session-retro runs on a hook nudge and works from the
+conversation in context; only with a window argument does its <code>harvest.py</code> read past transcripts, of this
+repository unless asked, redacted and without file names.</li>
+<li><strong>Breaks if changed:</strong> session-retro reading transcripts would pull other projects' content into
+the session unasked.</li>
     </ul>
     <nav class="doc-foot" aria-label="Pagination">
       <a href="development.html">Development guide</a>

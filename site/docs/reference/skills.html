@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@072a15217899">
+<meta name="dos-source" content="docs/reference/skills.md@43b3bb275b2d">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -549,7 +549,8 @@ only where worth acting on, lessons (an addition to a note that already covers t
 proposed as a diff to it), rule candidates (with the commit they would reverse), check candidates (for a
 command or path to ask about first, one entry for the project's <code>.claude/developer-os-guard.json</code>), plan
 and docs updates (open items of a finished plan become <code>PLAN-</code> backlog items, P2 by default, with a
-session line), plugin feedback and skill candidates, each labeled <code>persistent</code> or <code>this-task</code>. It lists expiring
+session line), developer-os feedback (a misfired skill, hook or rule, as an issue draft and the command to file it) and
+skill or hook candidates, each labeled <code>persistent</code> or <code>this-task</code>. It lists expiring
 inbox notes with brain-search's <code>expired.py</code>, another skill's script, so that call asks for permission and a session
 started by the Stop hook skips the item.
 Every check result names the commit it ran on (<code>&lt;command&gt;: &lt;result&gt; at &lt;short SHA&gt;</code>, plus
@@ -754,9 +755,16 @@ default (rename or extract first); never restate the next line or explain the ch
 only for a past bug, a directive with its reason, the reason a swallowed error is correct, or a non-obvious platform fact, in one line; update or delete the
 comment with the code it describes. It governs only the comments the agent adds and leaves
 existing ones alone, so project-init does not audit it.</p>
+    <h2 id="related">Related</h2>
+    <ul>
+<li><a href="../product/functional-spec.html#2-skills">functional-spec.md, Skills</a>: what each skill does and never does without approval.</li>
+<li><a href="agents.html#who-dispatches-each-agent">agents.md</a>: which skill dispatches which agent.</li>
+<li><a href="configuration.html">configuration.md</a>: the lines and paths the skills read and write.</li>
+<li><a href="../development.html#adding-or-changing-a-skill">development.md, Adding or changing a skill</a>: the contributor steps.</li>
+    </ul>
     <nav class="doc-foot" aria-label="Pagination">
       <a href="configuration.html">Configuration reference</a>
-      <a href="../glossary.html">Glossary</a>
+      <a href="agents.html">Agents reference</a>
     </nav>
   </main>
 

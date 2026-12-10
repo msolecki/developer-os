@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-08
+last-verified: 2026-12-10
 ---
 
 # Product overview
@@ -39,8 +39,9 @@ the user approved.
 
 ## Product principles
 
-1. **The human approves what becomes knowledge.** The agent creates notes only in `_inbox/` with
-   `status: inbox`; it edits, moves or archives any other note only after the user names it.
+1. **The human approves what becomes knowledge.** The agent creates notes only in `_inbox/`, as
+   `status: active` only after the user approved the text and as `status: inbox` otherwise; it edits, moves or
+   archives any other note only after the user names it.
 2. **Archive, never delete.** Retired, merged and rejected notes move to `_archive/` with
    `status: archived`.
 3. **Propose, then act on a named yes.** Every skill that changes files, git state or anything
@@ -67,13 +68,13 @@ In scope for the first release:
 | Component | Count | Source |
 |---|---|---|
 | Brain skills | 8 | `plugin/skills/brain-*` |
-| Engineering skills | 17 | `plugin/skills/` |
+| Engineering skills | 20 | `plugin/skills/` |
 | Session skills | 3 (session-retro, skill-usage, setup-check) | `plugin/skills/` |
 | Conventions skills | 7 (`*-conventions`) | `plugin/skills/` |
 | Agents | 14 | `plugin/agents/` |
 | Output styles | 4 | `plugin/output-styles/` |
 | Hooks | 10 (five on `SessionStart`, one on `SubagentStart`, one on `Stop`, one on `PreToolUse` (the guard), one on `PostToolUse`, one on `PostToolUseFailure`) | `plugin/hooks/hooks.json` |
-| Core rules | 1 file | `plugin/rules/core.md` |
+| Rules | 3 files: core rules for every session, delegate and parallel rules ([rules reference](../reference/rules.md)) | `plugin/rules/` |
 | Vault template | 1 | `plugin/vault-template/` |
 | Project template | 1 | `plugin/project-template/` |
 | Eval cases | one directory per case | `evals/` (in the repository, not in the installed plugin) |
@@ -108,9 +109,9 @@ release changed.
 
 | Risk | Effect | Mitigation today |
 |---|---|---|
-| Rules and descriptions grow until they crowd the context | Every session pays for them | Byte and character caps in `scripts/check.sh` |
+| Rules and descriptions grow until they crowd the context | Every session pays for them | Byte and character caps in the Session budget and Skill descriptions stages of `scripts/check.sh` |
 | A skill's description does not match how the user asks | The skill never fires | Trigger phrases in descriptions, `trigger-*` evals, the `skill-usage` report |
 | An update changes the hooks, which run in every session | Unreviewed code runs in the user's shell | Hooks are short Python 3 scripts, standard library only, with tests; `SECURITY.md` asks users to review each update's diff |
-| An unreviewed agent note is treated as fact | Wrong knowledge spreads | `status: inbox` until approved; brain-search marks inbox claims as unreviewed |
+| An unreviewed agent note is treated as fact | Wrong knowledge spreads | `status: active` only after the user approves the note's text; brain-search marks inbox claims as unreviewed |
 | Vault content reaches the model provider | Client context leaves the disk | Redaction in brain-capture; privacy rules in [workflow.md](../workflow.md#privacy) |
 | Past session transcripts are read | Text from earlier conversations enters a session | Only two skill scripts read the local transcripts under `~/.claude/projects`, and only when you run them: skill-usage's `usage.py` prints counts only; session-retro's `harvest.py`, only with a window argument, prints redacted one-line snippets from the current repository's sessions. Neither makes a network call; the output reaches the model provider only as session context ([SECURITY.md](../../SECURITY.md#scope)) |

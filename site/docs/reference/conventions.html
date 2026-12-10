@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/conventions.md@bb880dba1a38">
+<meta name="dos-source" content="docs/reference/conventions.md@3a4860f5bf50">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,19 +44,24 @@
 
   <main id="main" class="prose">
     <h1 id="conventions">Conventions</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/conventions.md">docs/reference/conventions.md</a></span><span>Verified 2026-12-09</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/conventions.md">docs/reference/conventions.md</a></span><span>Verified 2026-12-10</span></p>
     <p>Rules the code in this repository follows consistently, each with the place it was read from. The standard-library
 and no-network rule for the plugin's Python is D2 in <a href="../product/decisions.html">decisions</a> and is not repeated here.</p>
     <h2 id="tests">Tests</h2>
     <ul>
-<li>One POSIX <code>sh</code> file per unit, <code>tests/&lt;unit&gt;.test.sh</code>, opening with a comment that names what it tests and the line
-<code>Run from anywhere: sh tests/&lt;name&gt;.test.sh</code> (tests/notices.test.sh:1-3).</li>
-<li>A test makes its temporary directory with <code>mktemp -d</code> and removes it with <code>trap ... EXIT</code> (tests/notices.test.sh:5-6).</li>
+<li>One POSIX <code>sh</code> file per unit, <code>tests/&lt;unit&gt;.test.sh</code>, opening with a comment that names what it tests
+(tests/notices.test.sh:1-2, tests/parallel-rules.test.sh:1-2).</li>
+<li>A hook test's second line names the hook it tests and its third line is <code>Run from anywhere: sh tests/&lt;name&gt;.test.sh</code>;
+the check and script tests do not carry that line (tests/notices.test.sh:2-3, tests/repeat-failure.test.sh:2-3,
+tests/capture-nudge.test.sh:2-3, tests/subagent-rules.test.sh:2-3).</li>
+<li>A test makes its temporary directory with <code>mktemp -d</code> and removes it with <code>trap ... EXIT</code> (tests/notices.test.sh:5-6,
+tests/repeat-failure.test.sh:5-7).</li>
 <li>A case reports through <code>check LABEL GOT EXPECTED</code>, which prints <code>ok   &lt;label&gt;</code> or <code>FAIL &lt;label&gt;: expected …, got …</code>
-and sets <code>failed</code>; the file ends with <code>exit $failed</code> (tests/notices.test.sh:13-15, tests/notices.test.sh:219).</li>
-<li>A hook runs under <code>env -i</code> with <code>PATH</code>, fake home, plugin root, data and config directories, the variables the case
-sets, and <code>DEVELOPER_OS_HOOK_TRACE=1</code>, so a crash prints its traceback and cannot pass as a silent case
-(tests/notices.test.sh:24-29).</li>
+and sets <code>failed</code>; the file ends with <code>exit $failed</code> (tests/notices.test.sh:13-15, tests/notices.test.sh:219,
+tests/repeat-failure.test.sh:85).</li>
+<li>A hook runs under <code>env -i</code> with <code>PATH</code>, fake home, data and config directories, the plugin root where the hook reads
+it, the variables the case sets, and <code>DEVELOPER_OS_HOOK_TRACE=1</code>, so a crash prints its traceback and cannot pass as
+a silent case (tests/notices.test.sh:24-29, tests/repeat-failure.test.sh:13-14).</li>
     </ul>
     <h2 id="python">Python</h2>
     <ul>
@@ -64,9 +69,135 @@ sets, and <code>DEVELOPER_OS_HOOK_TRACE=1</code>, so a crash prints its tracebac
 <code>_devos.crashed("&lt;hook&gt;")</code> and exits 0, so a defect never blocks the session (plugin/hooks/notices.py:161-170).</li>
 <li>A module opens with a docstring that states the event or command it serves, what it does and where it stops
 (plugin/hooks/repeat-failure.py:2).</li>
+<li>A check script under <code>scripts/</code> opens with a docstring whose first line names the rule it enforces, and ends with
+<code>sys.exit(main(...))</code>, printing its findings to stderr (scripts/check-hooks.py:2, scripts/check-hooks.py:116,
+scripts/check-hooks.py:121, scripts/check-agents.py:2, scripts/check-agents.py:98, scripts/check-agents.py:103).</li>
+    </ul>
+    <h2 id="hooks">Hooks</h2>
+    <ul>
+<li>A hook script starts by turning off bytecode caching, putting its own directory on <code>sys.path</code> and importing <code>_devos</code>,
+and exits 0 when that import fails (plugin/hooks/notices.py:11-16, plugin/hooks/repeat-failure.py:9-14,
+plugin/hooks/state-card.py:8-13).</li>
+<li>A hook reads its input with <code>_devos.read_input()</code>, which gives <code>{}</code> for anything that is not a JSON object, and reads
+a field with <code>_devos.field()</code>, which gives <code>""</code> for anything that is not a string (plugin/hooks/_devos.py:12-23,
+plugin/hooks/notices.py:91, plugin/hooks/parallel-rules.py:34).</li>
+<li>A session id is checked with <code>_devos.valid_sid()</code> before it is used as a file name (plugin/hooks/repeat-failure.py:29,
+plugin/hooks/state-card.py:28).</li>
+<li>A hook that keeps state gets its directory from <code>_devos.data_dir("&lt;name&gt;")</code> and returns 0 when that gives <code>None</code>
+(plugin/hooks/notices.py:102-104, plugin/hooks/repeat-failure.py:36-38).</li>
+<li>A hook that adds context to the session prints one JSON object whose <code>hookSpecificOutput</code> holds the
+<code>hookEventName</code> and the text as <code>additionalContext</code> (plugin/hooks/notices.py:151-152,
+plugin/hooks/repeat-failure.py:82, plugin/hooks/capture-nudge.py:189, plugin/hooks/subagent-rules.py:47).</li>
+<li>A hook the user can turn off begins <code>main()</code> with <code>_devos.off("DEVELOPER_OS_&lt;NAME&gt;", "&lt;option&gt;")</code> and returns when
+it is true; the switch is the environment variable set to <code>off</code> or the plugin option set to false
+(plugin/hooks/notices.py:87, plugin/hooks/repeat-failure.py:21, plugin/hooks/capture-nudge.py:73,
+plugin/hooks/brain-index.py:194, plugin/hooks/_devos.py:86-93).</li>
+<li>Each such option is a <code>boolean</code> in <code>userConfig</code> with <code>default: true</code>, and its description ends with the equivalent
+<code>DEVELOPER_OS_&lt;NAME&gt;=off</code> (plugin/.claude-plugin/plugin.json:28-34, plugin/.claude-plugin/plugin.json:56-62).</li>
+<li>The crash handler wraps <code>_devos.crashed()</code> in its own <code>try</code> and <code>except Exception</code>, with a comment saying the crash
+record is best effort (plugin/hooks/notices.py:166-169, plugin/hooks/repeat-failure.py:91-94).</li>
+<li>The module docstring of a hook ends with <code>fails open. See docs/reference/hooks.md.</code> (plugin/hooks/notices.py:2,
+plugin/hooks/repeat-failure.py:2, plugin/hooks/capture-nudge.py:2, plugin/hooks/brain-index.py:2).</li>
+<li><code>hooks.json</code> runs each script as <code>python3 "${CLAUDE_PLUGIN_ROOT}/hooks/&lt;name&gt;.py"</code> with <code>"timeout": 10</code>
+(plugin/hooks/hooks.json:18-19, plugin/hooks/hooks.json:28-29, plugin/hooks/hooks.json:38-39).</li>
+    </ul>
+    <h2 id="shell-scripts">Shell scripts</h2>
+    <ul>
+<li><code>scripts/check.sh</code> is Bash: it sets <code>set -euo pipefail</code> and changes to the repository root before any stage
+(scripts/check.sh:1-4).</li>
+<li>Every other shell script, tests included, is POSIX <code>sh</code> with a <code>#!/bin/sh</code> first line (scripts/eval-graders.sh:1,
+tests/repeat-failure.test.sh:1, tests/parallel-rules.test.sh:1).</li>
+<li>Stages get their file list from the <code>files()</code> helper, which prints existing tracked and untracked-but-not-ignored
+paths NUL-separated; the consumer reads NUL, with <code>read -d ''</code>, <code>xargs -0</code> or <code>split("\0")</code> in Ruby
+(scripts/check.sh:9-12, scripts/check.sh:15, scripts/check.sh:19, scripts/check.sh:308).</li>
+<li>A <code>git grep</code> whose exit status matters is run with <code>|| rc=$?</code> and a <code>case</code> on 0, 1 and anything else, so exit 2 is a
+failure and not "no match" (scripts/check.sh:193-199, scripts/check.sh:202-208).</li>
+<li>Multi-line checks are Ruby or Python run from the script: Ruby stages are <code>ruby -e '...'</code> reading the file list on
+stdin (scripts/check.sh:19, scripts/check.sh:181, scripts/check.sh:211), and the longer checks are
+<code>scripts/check-*.py</code>, given the list as <code>xargs -0</code> arguments or fixed directories (scripts/check.sh:308,
+scripts/check.sh:312, scripts/check.sh:316).</li>
+    </ul>
+    <h2 id="check-stages">Check stages</h2>
+    <ul>
+<li>A stage that fails prints <code>&lt;stage&gt;: &lt;file&gt;: &lt;message&gt;</code> to stderr and exits 1; shell stages do it through
+<code>fail STAGE FILE MESSAGE</code>, Ruby stages through <code>abort</code> with the same three parts
+(scripts/check.sh:13, scripts/check.sh:129, scripts/check.sh:166, scripts/check.sh:217, scripts/check.sh:392).</li>
+<li>A stage that warns without failing starts the line with <code>warning: </code> (scripts/check.sh:107, scripts/check.sh:121,
+scripts/check.sh:101, scripts/check-imports.py:154).</li>
+<li>A stage that needs an optional tool runs it when <code>command -v</code> finds it, fails with <code>&lt;tool&gt; not found; CI must set it
+up</code> when <code>CI</code> is set, and otherwise prints a <code>SKIP &lt;stage or tool&gt;: ...; CI runs it</code> line (<code>them</code> for the stages
+that need node) (scripts/check.sh:277-283,
+scripts/check.sh:299-303, scripts/check.sh:701-707, scripts/check.sh:718-728).</li>
+<li>A stage that scans a set of files fails when the set is empty, so it cannot pass on nothing (scripts/check.sh:178-180,
+scripts/check.sh:307, scripts/check.sh:639, scripts/check-swallow.py:48, scripts/check-hooks.py:103).</li>
+<li>A stage is preceded by a comment that says what it catches or why it exists (scripts/check.sh:109, scripts/check.sh:162,
+scripts/check.sh:232, scripts/check.sh:285).</li>
+    </ul>
+    <h2 id="skills">Skills</h2>
+    <ul>
+<li>The frontmatter of <code>plugin/skills/&lt;name&gt;/SKILL.md</code> sets <code>name</code> to the directory name, then <code>description</code>,
+<code>license: MIT</code> and <code>compatibility: "Claude Code"</code> (plugin/skills/fix-pr/SKILL.md:2-5,
+plugin/skills/pr-cycle/SKILL.md:2-5, plugin/skills/testing-conventions/SKILL.md:2-5).</li>
+<li>A skill that takes an argument sets <code>argument-hint</code> after <code>compatibility</code> (plugin/skills/fix-pr/SKILL.md:6,
+plugin/skills/pr-cycle/SKILL.md:6).</li>
+<li>A description says what the skill does and then gives a <code>Use when</code> sentence with example phrases in quotes
+(plugin/skills/fix-pr/SKILL.md:3, plugin/skills/pr-cycle/SKILL.md:3, plugin/skills/plan-status/SKILL.md:3).</li>
+<li>A <code>*-conventions</code> skill lists the files it applies to as a YAML list under <code>paths:</code> (plugin/skills/testing-conventions/SKILL.md:6,
+plugin/skills/typescript-conventions/SKILL.md:6, plugin/skills/comments-conventions/SKILL.md:6).</li>
+<li>A read-only skill sets <code>disallowed-tools: Edit, Write, NotebookEdit</code> (plugin/skills/brain-search/SKILL.md:6,
+plugin/skills/plan-status/SKILL.md:6, plugin/skills/setup-check/SKILL.md:7, plugin/skills/skill-usage/SKILL.md:9).</li>
+<li>An action skill with ordered steps names them <code>## &lt;N&gt;. &lt;Title&gt;</code>, then closes with <code>## Stop point</code> followed by
+<code>## Never</code> (plugin/skills/fix-pr/SKILL.md:11-43, plugin/skills/pr-cycle/SKILL.md:13-58).</li>
+<li>A skill with several procedures keeps them in <code>references/</code> beside its <code>SKILL.md</code> and links each by a relative path
+from the step that needs it (plugin/skills/implement-backlog/SKILL.md:13, plugin/skills/implement-backlog/SKILL.md:19,
+plugin/skills/parallel-lanes/SKILL.md:16).</li>
+<li>A skill that treats outside text as untrusted data links <code>instruction-review/references/untrusted-data.md</code> as the
+definition (plugin/skills/implement-backlog/SKILL.md:11, plugin/skills/parallel-lanes/SKILL.md:12).</li>
+    </ul>
+    <h2 id="agents">Agents</h2>
+    <ul>
+<li>The frontmatter of <code>plugin/agents/&lt;name&gt;.md</code> sets <code>name</code>, <code>description</code>, <code>tools</code>, <code>model</code> (<code>sonnet</code>, except
+security-auditor's <code>opus</code>), an optional <code>effort</code>, then <code>maxTurns</code>, then the optional <code>omitClaudeMd</code> or <code>skills</code>, in
+that order (plugin/agents/scout.md:2-7, plugin/agents/verifier.md:2-8, plugin/agents/implementer.md:2-8,
+plugin/agents/code-reviewer.md:2-6).</li>
+<li>A description names the task and ends with a <code>Use ...</code> sentence saying when to pick the agent
+(plugin/agents/scout.md:3, plugin/agents/verifier.md:3, plugin/agents/implementer.md:3,
+plugin/agents/code-reviewer.md:3).</li>
+<li>The body has <code>## Output contract</code>, <code>## Final status</code> and <code>## Self-check before finishing</code>, in that order
+(plugin/agents/scout.md:21-36, plugin/agents/qa-expert.md:19-44, plugin/agents/docs-writer.md:27-44,
+plugin/agents/security-auditor.md:24-72).</li>
+<li><code>## Final status</code> opens with "The first line of your report is exactly one of:" and lists <code>DONE</code>, <code>REVIEW</code>,
+<code>BLOCKED</code> and <code>CONTINUING</code> in that order, and the self-check's first item is that the first line is a final status
+(plugin/agents/scout.md:29-34, plugin/agents/scout.md:38, plugin/agents/qa-expert.md:46,
+plugin/agents/docs-writer.md:46).</li>
+    </ul>
+    <h2 id="site-pages">Site pages</h2>
+    <ul>
+<li>A page names its source with <code>&lt;meta name="dos-source" content="&lt;path&gt;@&lt;hash&gt;"&gt;</code>; an agents page carries one per
+agent (site/skills/fix-pr.html:21, site/docs/reference/hooks.html:21, site/agents.html:21-34).</li>
+<li>A page sets <code>&lt;link rel="canonical"&gt;</code> and <code>og:url</code> to its own address under <code>https://msolecki.github.io/developer-os/</code>
+(site/skills/fix-pr.html:8, site/skills/fix-pr.html:15, site/docs/reference/hooks.html:8,
+site/docs/reference/hooks.html:15).</li>
+<li>A page sets <code>og:image</code> to a picture under <code>assets/og/</code> on the same site (site/skills/fix-pr.html:16,
+site/docs/reference/hooks.html:16).</li>
+<li>A local path quoted in a page writes its slash as <code>&amp;#47;</code>, so the Local paths stage does not match it
+(site/docs/development.html:76, site/docs/contributing.html:66).</li>
+    </ul>
+    <h2 id="markdown-docs">Markdown docs</h2>
+    <ul>
+<li>A file under <code>docs/</code> opens with frontmatter holding <code>status</code>, <code>owner</code> and <code>last-verified</code> (docs/index.md:1-5,
+docs/reference/hooks.md:1-5, docs/product/decisions.md:1-5).</li>
+<li>A link to another doc is relative and may end in a heading fragment, which must match that heading's slug
+(docs/reference/hooks.md:25, docs/reference/agents.md:89).</li>
+    </ul>
+    <h2 id="related">Related</h2>
+    <ul>
+<li><a href="../development.html#the-check">development.md, The check</a>: the stages that enforce many of these conventions.</li>
+<li><a href="agents.html">agents.md</a> and <a href="hooks.html">hooks.md</a>: the contracts the agent and hook conventions serve.</li>
+<li><a href="../product/decisions.html">decisions.md</a>: why the standard-library, fail-open and ask-never-deny rules exist.</li>
     </ul>
     <nav class="doc-foot" aria-label="Pagination">
-      <a href="skills.html">Skills reference</a>
+      <a href="templates.html">Templates reference</a>
       <a href="../glossary.html">Glossary</a>
     </nav>
   </main>

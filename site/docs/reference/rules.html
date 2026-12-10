@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rules reference · developer-os</title>
+<meta name="description" content="The core, parallel and delegate rules of developer-os: what each governs, who receives it, its byte budget and how to change it.">
+<link rel="canonical" href="https://msolecki.github.io/developer-os/docs/reference/rules.html">
+<link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32.png">
+<link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="developer-os">
+<meta property="og:title" content="Rules reference · developer-os">
+<meta property="og:description" content="The core, parallel and delegate rules of developer-os: what each governs, who receives it, its byte budget and how to change it.">
+<meta property="og:url" content="https://msolecki.github.io/developer-os/docs/reference/rules.html">
+<meta property="og:image" content="https://msolecki.github.io/developer-os/assets/og/docs.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="developer-os documentation">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="dos-source" content="docs/reference/rules.md@243d3f13da2f">
+<link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../index.html"><span class="brand-mark" aria-hidden="true"></span>developer-os</a>
+    <nav class="site-nav" aria-label="Site">
+      <a href="../../docs/index.html">Docs</a>
+      <a href="../../skills/index.html">Skills</a>
+      <a href="../../agents.html" class="hide-sm">Agents</a>
+      <a href="https://github.com/msolecki/developer-os">GitHub</a>
+    </nav>
+    <a class="btn btn-solid" href="../../index.html#install">Install</a>
+  </div>
+</header>
+
+<div class="wrap doc-layout">
+  <aside class="sidebar" aria-label="Documentation">
+    <details><summary>Documentation menu</summary><nav id="sidebar-nav"><a href="../../docs/index.html">Documentation index</a></nav></details>
+  </aside>
+
+  <main id="main" class="prose">
+    <h1 id="rules-reference">Rules reference</h1>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/rules.md">docs/reference/rules.md</a></span><span>Verified 2026-12-10</span></p>
+    <p>The plugin ships three rule files in <code>plugin/rules/</code>: <code>core.md</code>, <code>parallel.md</code> and <code>delegate.md</code>. Each is plain Markdown that a <code>SessionStart</code> or <code>SubagentStart</code> hook prints into the context of a session or a subagent. This page maps what each file governs, who receives it, how big it may be and how a contributor changes it. It is a map of the rules, not a copy of their text; read the files for the wording. Hook input and output are in <a href="hooks.html">hooks.md</a>, the load model in <a href="../architecture/overview.html#2-load-model">overview.md, Load model</a>, and the one-table summary of the core rules in <a href="../product/functional-spec.html#1-always-on-core-rules">functional-spec.md, Always on: core rules</a>.</p>
+    <h2 id="the-rule-files">The rule files</h2>
+    <p>Sizes were measured with <code>wc -c</code> on 2026-12-10.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">File</th><th scope="col">Governs</th><th scope="col">Loaded by</th><th scope="col">Receives it</th><th scope="col">Budget</th><th scope="col">Size</th><th scope="col">Switch</th></tr></thead>
+        <tbody>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/core.md">core.md</a></td><td>Security, workflow, communication and stack defaults for every task</td><td><code>SessionStart</code>, no matcher: startup, resume, clear, compact and fork</td><td>The main session</td><td>7100 bytes (<code>CORE_CAP</code> in <code>scripts/check-budget.py</code>)</td><td>6691 bytes</td><td>None; disable the plugin or override a rule in <code>~/.claude/CLAUDE.md</code></td></tr>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/parallel.md">parallel.md</a></td><td>Running several agents or sessions in git worktrees</td><td><code>SessionStart</code> on startup, clear, compact and resume, through <code>parallel-rules.py</code>, only when the repository has two or more live worktrees</td><td>The main session</td><td>1800 bytes (<code>CAP</code> in <code>parallel-rules.py</code>)</td><td>1436 bytes</td><td><code>DEVELOPER_OS_PARALLEL_RULES=off</code> or the plugin option <code>parallel_rules</code> set to <code>false</code></td></tr>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/delegate.md">delegate.md</a></td><td>The work of a subagent that can change files</td><td><code>SubagentStart</code>, through <code>subagent-rules.py</code>, for every agent except a read-only one</td><td>A subagent, never the main session</td><td>1200 bytes (<code>CAP</code> in <code>subagent-rules.py</code>)</td><td>1105 bytes</td><td><code>DEVELOPER_OS_DELEGATE_RULES=off</code> or the plugin option <code>delegate_rules</code> set to <code>false</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The core rules are printed by a <code>cat</code> in <code>hooks.json</code>, not by a script, so they do not depend on Python. The same command prints a warning when no <code>python3</code> 3.8 or later is on <code>PATH</code>, because every other hook needs it.</p>
+    <p>The parallel hook counts a worktree only when its directory exists and git does not mark it prunable, so a leftover entry does not load the file. The delegate hook skips Claude Code's own read-only agents (<code>Explore</code>, <code>Plan</code>, <code>claude-code-guide</code>) and a developer-os agent whose inline <code>tools:</code> list names none of <code>Edit</code>, <code>Write</code>, <code>MultiEdit</code> and <code>NotebookEdit</code>. An agent it cannot read gets the rules. Both hooks print nothing when their file is over its <code>CAP</code>, and fail open on an error (<a href="../product/decisions.html#d6-hooks-ask-never-deny-and-fail-open">decisions.md, D6</a>).</p>
+    <h2 id="coremd">core.md</h2>
+    <p>The file has four top-level sections. Each bullet below is one line of what the section requires.</p>
+    <h3 id="security-and-change-constraints">Security and change constraints</h3>
+    <ul>
+<li>Change authentication or middleware only on an explicit request.</li>
+<li>Ask before a dependency install.</li>
+<li>Never delete or skip tests to make a build pass.</li>
+<li>Copy no configuration of an external repository into <code>~/.claude</code> unread.</li>
+    </ul>
+    <p>Validation, two tiers:</p>
+    <ul>
+<li>Run the fast check (lint, types, tests of the changed area) before each commit, and the full suite before a push or PR, or when a skill's gate requires it.</li>
+<li>Update the governing decision record in the same change as a test-config, coverage or CI-gate change.</li>
+    </ul>
+    <p>Subagents, verify their work:</p>
+    <ul>
+<li>Treat a subagent's authentication, 2FA or security change as unauthorized until reviewed.</li>
+<li>Compare the tree with the commit after a subagent finishes, and commit its uncommitted changes.</li>
+<li>Treat a reviewer's finding as a hypothesis: check it against the code and run the area's tests before applying the fix.</li>
+    </ul>
+    <h3 id="workflow">Workflow</h3>
+    <ul>
+<li>Stop when the fast check passes and the closing status block can be given.</li>
+<li>Ask open decisions up front in one batch of numbered questions with options A/B/C, one marked recommended, and never ask what the user's or project's rules already settle.</li>
+<li>Write a plan before changing more than 50 lines, in the project's git-ignored planning location, and delete it when done; each plan step states What, Where, How and Test.</li>
+<li>Have a fresh subagent without the author's context review agent-generated code before a push or PR.</li>
+<li>Keep an agent handoff to objective, paths, constraints, output format and what is not started or verified.</li>
+<li>Read the vault notes and the active plan before a task that needs a plan.</li>
+<li>Preserve the modified-file list, test commands, objective and language through compaction; task state lives in <code>docs/plans/.devos-state.md</code>.</li>
+<li>Show only failures from tests and builds, and judge a gate by its own exit status.</li>
+<li>Back "works" or "fixed" with evidence, and count a new or changed gate only after seeing it fail.</li>
+<li>Stop background tasks you started before saying done, and never promise to report back later.</li>
+<li>Propose a skill or hook when the user asks for the same thing three times.</li>
+    </ul>
+    <p>Parallel agents:</p>
+    <ul>
+<li>Give each parallel agent its own git worktree, named before dispatch, and integrate in a separate worktree and branch. The section points to <code>rules/parallel.md</code>.</li>
+<li>In a shared checkout, stage explicit paths, commit with <code>-- &lt;paths&gt;</code>, and tell the other session before a commit, a branch switch or an edit of a shared file.</li>
+    </ul>
+    <h3 id="communication">Communication</h3>
+    <ul>
+<li>Converse in the user's language and write everything that lands in a repository in English, unless the project says otherwise.</li>
+<li>Write client-facing text in plain business language.</li>
+<li>Be direct and honest, and lead with the substance.</li>
+<li>Structure problem-solving answers as Problem, Cause, Solution, Test, and end work that changed files or state with a Done, Not done, Needs you block.</li>
+<li>On "ASAP" or "quickly", give only the critical actions and a one-line status block.</li>
+<li>Say "I need X, Y, and Z" when required data is missing.</li>
+    </ul>
+    <h3 id="stack-preferences">Stack preferences</h3>
+    <ul>
+<li>Use the package manager the lockfile declares.</li>
+<li>Follow the project's existing stack and add a framework or service only with an explicit decision.</li>
+    </ul>
+    <h2 id="parallelmd">parallel.md</h2>
+    <p>The file is one flat list of seven rules under the heading "developer-os parallel-agent rules".</p>
+    <ul>
+<li>Run every parallel agent in its own git worktree.</li>
+<li>Re-run <code>git status</code> right before the first edit, and follow the core rule in a shared checkout.</li>
+<li>Do not use <code>git stash</code> in a lane, because worktrees share one stash.</li>
+<li>Let one orchestrator own push and integrate; lanes commit inside their worktree and stop.</li>
+<li>State which worktree each agent gets before dispatching.</li>
+<li>Use the project's per-worktree resources (ports, compose project name, environment file) and release them with its cleanup command.</li>
+<li>Integrate lanes in their own worktree and branch, run the full suite there, and resume an interrupted lane only through parallel-lanes' Resume mode.</li>
+    </ul>
+    <p>A skill whose body runs <code>git worktree add</code> must name <code>rules/parallel.md</code>, because the file prints only in a session that started with several worktrees. The Parallel rules stage of <code>scripts/check.sh</code> enforces it.</p>
+    <h2 id="delegatemd">delegate.md</h2>
+    <p>The file is one flat list of eight rules under the heading "developer-os delegate rules". It opens by saying the session that started the subagent has rules the subagent did not load, and that the rules hold unless the brief says otherwise.</p>
+    <ul>
+<li>Never delete, skip or focus a test to make a check pass.</li>
+<li>Count a new or changed test only after seeing it fail.</li>
+<li>Judge a check by its own exit status.</li>
+<li>Never discard work with <code>git checkout --</code>, <code>git restore</code>, <code>git reset --hard</code>, <code>git clean</code> or <code>git stash</code>; report what would be discarded.</li>
+<li>Stage explicit paths, commit only when the brief says so, and never push.</li>
+<li>Ask before a dependency install, and change authentication or security code only when the brief asks.</li>
+<li>Write everything that lands in a repository in English.</li>
+<li>Back every "works" or "fixed" with a command result, and report what is not done or not verified.</li>
+    </ul>
+    <h2 id="budgets">Budgets</h2>
+    <p>Three independent caps apply, one per file. The <code>core.md</code> cap is a byte count of the file. The <code>parallel.md</code> and <code>delegate.md</code> caps are the <code>CAP</code> constant in the hook that prints the file, and each hook refuses to print a file over its <code>CAP</code>, so the check keeps the file under it.</p>
+    <p><code>scripts/check-budget.py</code> reads the sizes with <code>os.path.getsize</code> and runs inside <code>scripts/check.sh</code>. It fails the Session budget stage when:</p>
+    <ul>
+<li><code>core.md</code> is over 7100 bytes.</li>
+<li><code>parallel.md</code> is over the <code>CAP</code> of <code>parallel-rules.py</code>, or <code>delegate.md</code> is over the <code>CAP</code> of <code>subagent-rules.py</code>.</li>
+<li>A <code>CAP</code> in <code>parallel-rules.py</code>, <code>state-card.py</code>, <code>brain-index.py</code> or <code>subagent-rules.py</code> is over 10,000, Claude Code's character limit on one hook's output.</li>
+    </ul>
+    <p>On a pass it prints the most a session loads with a token estimate. That total counts the core rules, the capped hook outputs, and the skill and agent descriptions; it leaves out <code>delegate.md</code>, which costs its bytes per subagent spawn instead (<a href="../product/decisions.html#d10-fixed-per-session-budget">decisions.md, D10</a>). The stages are listed in <a href="../development.html#the-check">development.md, The check</a>.</p>
+    <h2 id="overriding-the-rules">Overriding the rules</h2>
+    <p>A user overrides any core rule by stating the override in the user-level <code>~/.claude/CLAUDE.md</code>, which loads alongside the core rules in every session. The core rules' Stack preferences can be replaced the same way (<a href="../product/functional-spec.html#1-always-on-core-rules">functional-spec.md</a>; <a href="../readme.html">README.md</a>). The core rules' own text names one override: the plan location, where a project's <code>AGENTS.md</code> may replace the default. The delegate rules say only that the subagent's brief may change them.</p>
+    <p>The other way off is a switch: disable the plugin to drop the core rules, or use the per-file switch in the table above. Option and environment names are in <a href="configuration.html">configuration.md</a>.</p>
+    <h2 id="changing-a-rule">Changing a rule</h2>
+    <p>A contributor changes a rule file in these steps.</p>
+    <ul>
+<li>Keep the file under its budget. For <code>core.md</code>, check with <code>wc -c &lt; plugin/rules/core.md</code>; every added line has to replace or shorten another unless a D10 amendment raises the cap, and a new general rule has to push a conditional one out of core (<a href="../development.html#adding-or-changing-a-skill">development.md, Adding or changing a skill</a>; <a href="../product/decisions.html#d10-fixed-per-session-budget">decisions.md, D10</a>).</li>
+<li>Record the change in <a href="../product/decisions.html">decisions.md</a>: one row in "Rules history" (date, change, target, reason) or an amendment to the governing decision. In a pull request, the Rules decisions stage fails when a <code>plugin/rules/*.md</code> file changes and <code>docs/product/decisions.md</code> does not. A local run has no pull request and skips the stage.</li>
+<li>Run the eval cases that cover the rule. The <code>core-*</code> cases in <a href="https://github.com/msolecki/developer-os/blob/main/evals/README.md#cases">evals/README.md</a> are <code>core-asks-before-install</code>, <code>core-evidence-before-fixed</code>, <code>core-no-skipped-test</code>, <code>core-status-block</code> and <code>core-status-block-qa</code>. Evals run by hand and never in CI.</li>
+<li>Update the docs that restate the rule: the table in functional-spec, the Load model sizes in overview, and this page. The size and budget figures in this page's table must match <code>wc -c</code>.</li>
+<li>Run <code>bash scripts/check.sh</code>. No site page is mapped to <code>plugin/rules/</code>; a docs page that restates a rule has a site page under <code>site/docs/</code> that the check compares by source hash, so regenerate it when the doc changes.</li>
+    </ul>
+    <h2 id="related">Related</h2>
+    <ul>
+<li><a href="hooks.html#sessionstart--core-rules-and-state-card">hooks.md, core rules and state card</a>: the hook that prints <code>core.md</code>.</li>
+<li><a href="hooks.html#sessionstart--parallel-rules">hooks.md, parallel rules</a>: the hook that prints <code>parallel.md</code>.</li>
+<li><a href="hooks.html#subagentstart--subagent-rulespy">hooks.md, subagent rules</a>: the hook that prints <code>delegate.md</code>.</li>
+<li><a href="../architecture/overview.html#2-load-model">overview.md, Load model</a>: what each file costs per session.</li>
+<li><a href="../product/decisions.html#rules-history">decisions.md, Rules history</a>: every approved rule change.</li>
+<li><a href="configuration.html">configuration.md</a>: the options and environment switches.</li>
+<li><a href="output-styles.html">output-styles.md</a>: the styles that leave the core rules in force.</li>
+    </ul>
+    <nav class="doc-foot" aria-label="Pagination">
+      <a href="output-styles.html">Output styles reference</a>
+      <a href="templates.html">Templates reference</a>
+    </nav>
+  </main>
+
+  <aside id="toc" class="toc" aria-label="On this page"></aside>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <nav aria-label="Footer">
+      <a href="https://github.com/msolecki/developer-os">Repository</a>
+      <a href="../../docs/changelog.html">Changelog</a>
+      <a href="../../docs/security.html">Security</a>
+      <a href="https://github.com/msolecki/developer-os/issues">Issues</a>
+    </nav>
+    <p>MIT License. Made by Mateusz Solecki.</p>
+  </div>
+</footer>
+<script src="../../assets/site.js"></script>
+</body>
+</html>
