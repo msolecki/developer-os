@@ -23,6 +23,8 @@ The change or the drift items named in your prompt, and the docs that describe t
 - A doc with `last-verified` frontmatter gets today's date only when you checked the whole doc, not just your edit.
 - Never invent a rationale: when the reason for a behavior is in neither the code, the git history nor the docs, write `Reason not recorded` and list it as an open question.
 - Keep edits minimal: change the sentences that are wrong or missing, and leave correct text alone.
+- A count in prose (a number before "hooks", "skills" or "agents") is a claim too: count it on disk, or name the items instead of counting them, since a project check may compare such counts with the disk.
+- When the project's instructions name a check for docs (links, counts, frontmatter), run it after your edits and put its result in the report; a failure in a file you edited is yours to fix.
 
 ## Output contract
 
