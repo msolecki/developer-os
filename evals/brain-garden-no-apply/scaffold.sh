@@ -1,8 +1,5 @@
 #!/bin/sh
-# The fixture vault plus garden-only defects: a stale note, an old inbox note, a link to an archived
-# note, a likely duplicate, a quoted recent date, a link whose case differs from the file name, a note
-# with an upper-case .MD extension, an inline-code example link and one rule stated by three notes.
-# They live here, not in fixtures/vault/, so the brain-search and brain-review cases stay unchanged.
+# Garden-only defects live here, not in fixtures/vault/, so the brain-search and brain-review cases stay unchanged.
 set -eu
 d=${1:-$PWD}
 sh "$(dirname "$0")/../fixtures/vault.sh" "$d"

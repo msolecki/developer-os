@@ -2,7 +2,6 @@
 # Tests the two command probes in plugin/skills/project-baseline/SKILL.md (the ```sh block under the table)
 # against a workflow with pinned, unpinned, local and swallowed-failure lines.
 # Run from the repository root: sh tests/project-baseline-probes.test.sh
-# Locally a missing rg skips the test; in CI it fails, so the probes cannot go untested there.
 command -v rg >/dev/null 2>&1 || { [ -n "${CI:-}" ] && { echo "FAIL project-baseline-probes: rg not found" >&2; exit 1; }; echo "SKIP project-baseline-probes: rg not found"; exit 0; }
 skill=${ROOT:-$PWD}/plugin/skills/project-baseline/SKILL.md
 T=$(mktemp -d) || exit 1
@@ -31,7 +30,6 @@ check() {
   if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1"; printf '  got:  %s\n  want: %s\n' "$2" "$3"; fails=$((fails + 1)); fi
 }
 check "both probes are in the sh block" "$(wc -l < "$T/probes" | tr -d ' ')" 2
-# Each probe must hit (exit 0): exit 1 is a miss and 2 or more an error rg reported, and either fails the case.
 (cd "$T/repo" && sh -c "$pin") > "$T/pin.out"
 check "pin probe exits 0 (a hit)" "$?" 0
 got=$(sed 's/.*uses: //' "$T/pin.out" | tr '\n' ' ')

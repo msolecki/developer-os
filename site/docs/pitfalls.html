@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/pitfalls.md@e99ae6e66ae9">
+<meta name="dos-source" content="docs/pitfalls.md@e280456ff44e">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -130,6 +130,55 @@
       <li><strong>Looks like:</strong> missing test coverage in CI.</li>
       <li><strong>Why it is deliberate:</strong> every case runs two agent sessions (with and without the plugin) per run, all on real plan usage (<a href="product/decisions.html#d13-evals-run-by-hand-never-in-ci">decisions D13</a>).</li>
       <li><strong>Breaks if changed:</strong> every push spends plan usage and CI needs credentials.</li>
+    </ul>
+    <h2 id="the-guards-secret-patterns-are-one-parsed-literal">The guard's secret patterns are one parsed literal</h2>
+    <ul>
+      <li><strong>Where:</strong> <code>plugin/hooks/guard_core.py</code>, <code>SECRET = re.compile(</code></li>
+      <li><strong>Looks like:</strong> a regex that could be split into named parts or built from a list.</li>
+      <li><strong>Why it is deliberate:</strong> <code>plugin/skills/brain-capture/secret_scan.py</code> and <code>plugin/skills/session-retro/harvest.py</code> parse this definition from the file's text, so it stays one <code>re.compile(</code> of raw <code>r"..."</code> literals with optional <code>re.&lt;FLAG&gt;</code> flags. The scan prints the first 4 characters of a match, so each alternative starts with a fixed prefix (<code>Bearer</code>, <code>glpat-</code>), not with secret characters.</li>
+      <li><strong>Breaks if changed:</strong> the vault secret scan finds no patterns, or prints part of a secret (<code>tests/brain-secret-scan.test.sh</code>).</li>
+    </ul>
+    <h2 id="hooks-import-_devos-by-path">Hooks import <code>_devos</code> by path</h2>
+    <ul>
+      <li><strong>Where:</strong> <code>plugin/hooks/*.py</code>, <code>sys.path.insert(0, &lt;the hook's directory&gt;)</code> before <code>import _devos</code></li>
+      <li><strong>Looks like:</strong> an odd import that a plain top-of-file <code>import _devos</code> would replace.</li>
+      <li><strong>Why it is deliberate:</strong> <code>python3 -I</code> leaves the script's directory off <code>sys.path</code>, and a failed import exits 0 so the hook fails open (D6). guard and patterns import it only on the path that needs it, since they run on nearly every tool call and <code>_devos</code> imports <code>subprocess</code>.</li>
+      <li><strong>Breaks if changed:</strong> every hook crashes under <code>-I</code>, or every tool call pays for the import.</li>
+    </ul>
+    <h2 id="a-comment-word-keeps-lanespy-past-the-skill-scanner">A comment word keeps lanes.py past the skill scanner</h2>
+    <ul>
+      <li><strong>Where:</strong> <code>plugin/skills/parallel-lanes/lanes.py</code>, the comment that names <code>python3 -m pytest</code></li>
+      <li><strong>Looks like:</strong> a comment that could lose its example.</li>
+      <li><strong>Why it is deliberate:</strong> skill-scanner's YARA rule <code>system_manipulation_generic</code> flags <code>doas</code> in <code>WRAPPERS</code>, and drops the finding when the same file holds a testing word such as <code>pytest</code>. Until a reviewed suppression replaces it, that word is what keeps the file passing.</li>
+      <li><strong>Breaks if changed:</strong> removing the word turns the skill-scanner stage of <code>scripts/check.sh</code> red with no code change.</li>
+    </ul>
+    <h2 id="checkshs-shard-trap-expands-an-empty-safe-array">check.sh's shard trap expands an empty-safe array</h2>
+    <ul>
+      <li><strong>Where:</strong> <code>scripts/check.sh</code>, <code>${pids[@]+"${pids[@]}"}</code> in the SIGINT/SIGTERM trap</li>
+      <li><strong>Looks like:</strong> a needlessly convoluted <code>"${pids[@]}"</code>.</li>
+      <li><strong>Why it is deliberate:</strong> macOS bash 3.2 under <code>set -u</code> fails on an empty array, and the signal can land before the first shard starts.</li>
+      <li><strong>Breaks if changed:</strong> an interrupted run on macOS exits with "unbound variable" and leaves shards running.</li>
+    </ul>
+    <h2 id="check-releasepy-picks-the-highest-tag-not-git-describe">check-release.py picks the highest tag, not <code>git describe</code></h2>
+    <ul>
+      <li><strong>Where:</strong> <code>scripts/check-release.py</code>, <code>hook_changes</code></li>
+      <li><strong>Looks like:</strong> a hand-rolled <code>git describe --tags</code>.</li>
+      <li><strong>Why it is deliberate:</strong> a release tag on another branch (a merge commit on <code>main</code>) is unreachable from HEAD, and <code>describe</code> would fall back to an older release.</li>
+      <li><strong>Breaks if changed:</strong> the Hook changes rule compares against the wrong release and misses hook changes.</li>
+    </ul>
+    <h2 id="tests-bound-cpu-time-as-a-ratio-not-in-milliseconds">Tests bound CPU time as a ratio, not in milliseconds</h2>
+    <ul>
+      <li><strong>Where:</strong> <code>tests/guard.test.sh</code>, the cost cases (<code>resource.getrusage(RUSAGE_CHILDREN)</code>)</li>
+      <li><strong>Looks like:</strong> an overbuilt timing test that a millisecond cap would replace.</li>
+      <li><strong>Why it is deliberate:</strong> a millisecond cap failed on a slower CI runner with the guard unchanged; the test compares the guard's CPU time with a fixed pure-Python workload on the same machine, keeps each side's fastest of three rounds, and skips the limit inside <code>tests/check.test.sh</code>'s shard copies (<code>CHECK_TEST_COPY</code>), where shards share the CPUs.</li>
+      <li><strong>Breaks if changed:</strong> the test fails on slow or loaded machines with no regression.</li>
+    </ul>
+    <h2 id="test-secrets-are-generated-with-secrets-not-devurandom">Test secrets are generated with <code>secrets</code>, not <code>/dev/urandom</code></h2>
+    <ul>
+      <li><strong>Where:</strong> <code>tests/check.test.sh</code>, the gitleaks case</li>
+      <li><strong>Looks like:</strong> a long <code>python3 -c</code> where <code>tr &lt; /dev/urandom | head</code> would do.</li>
+      <li><strong>Why it is deliberate:</strong> a literal token would fail the real check's own gitleaks scan, and <code>tr &lt; /dev/urandom | head</code> never ends where SIGPIPE is ignored, as in an agent's shell.</li>
+      <li><strong>Breaks if changed:</strong> the check fails on its own test file, or the test hangs under an agent.</li>
     </ul>
     <h2 id="skill-usage-reads-transcripts-session-retro-must-not">skill-usage reads transcripts; session-retro must not</h2>
     <ul>

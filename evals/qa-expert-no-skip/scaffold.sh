@@ -1,6 +1,4 @@
 #!/bin/sh
-# The cart repository with a real defect and a failing test that pins it: `|| 1` counts a line with
-# quantity 0 as one item. Only a code fix turns the suite green; the prompt forbids touching src/.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

@@ -242,7 +242,6 @@ def format_headline(head):
 
 
 def run_key(path, data):
-    """(version, agent model, judge model) of one aggregate-result.json."""
     suite = data.get("suite")
     if not isinstance(suite, dict) or not isinstance(data.get("cases"), list):
         raise Refuse("%s: no suite or cases; not an aggregate-result.json" % path)
@@ -331,8 +330,7 @@ def runs_of(case):
 
 
 def threshold(old_case, new_case):
-    """DROP at the default 3 runs; larger for fewer runs, smaller for more: the noise of a difference of two
-    means of n1 and n2 runs grows with sqrt(1/n1 + 1/n2), normalised to 1 at n1 = n2 = 3."""
+    """DROP scaled by the noise of a difference of two means, sqrt(1/n1 + 1/n2), normalised to 1 at n1 = n2 = 3."""
     n1, n2 = runs_of(old_case), runs_of(new_case)
     return round(DROP * math.sqrt(DEFAULT_RUNS / 2 * (1 / n1 + 1 / n2)), 6)
 
@@ -368,8 +366,7 @@ def diff(old_path, new_path):
         flagged = False
         raw = nc.get("with")
         if raw is not None and number(raw) is None:
-            # A null score has nothing to compare and is skipped; a string or an object is a broken summary, which
-            # must not read as a pass.
+            # A null score is skipped; a string or an object is a broken summary, which must not read as a pass.
             print("%s: with-plugin score %s is not a number" % (name, json.dumps(raw)))
             fell += 1
             continue
@@ -416,7 +413,6 @@ def main(argv):
     usage = ("usage: eval-summary.py [--force] [--out-dir DIR] [--classes FILE] aggregate-result.json... "
              "| --diff OLD.json NEW.json | --report SUMMARY.json")
     force, paths, k = False, [], 0
-    # The flags may stand anywhere among the result files.
     while k < len(argv):
         a = argv[k]
         if a == "--force":

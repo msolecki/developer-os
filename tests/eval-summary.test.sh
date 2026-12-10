@@ -1,8 +1,6 @@
 #!/bin/sh
-# Tests scripts/eval-summary.py against synthetic aggregate-result.json files (tests/fixtures/eval-summary),
-# shaped like the ones `claude plugin eval` writes under evals/results/<run>/.
-# Runs from its own repository root, whatever the caller's working directory: every path below is relative, and
-# run from another checkout they would test that checkout's script and data.
+# Tests scripts/eval-summary.py on synthetic aggregate-result.json files shaped like `claude plugin eval` output.
+# Paths below are relative, so it runs from its own repository root, never the caller's checkout.
 cd "$(dirname "$0")/.." || exit 1
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
@@ -38,7 +36,6 @@ expect "no local path in the summary" 0 "$(grep -c -e /work/demo -e /tmp/t "$v1"
 s --out-dir "$T/h" "$F/v2/aggregate-result.json" >/dev/null 2>&1
 expect "second version written" yes "$([ -f "$T/h/9.1.0.json" ] && echo yes)"
 
-# The version becomes the file name: one that is a path must not write outside the output directory.
 mkdir -p "$T/evil"
 sed 's/"version": *"9.1.0"/"version": "..\/escaped"/' "$F/v2/aggregate-result.json" > "$T/evil/aggregate-result.json"
 s --out-dir "$T/h" "$T/evil/aggregate-result.json" >/dev/null 2>&1
@@ -77,18 +74,14 @@ expect "diff names the graders that fell" "  three graders fell: g1 3/3 -> 2/3
   trig graders fell: not-other 3/3 -> 2/3; skill-fired 3/3 -> 2/3" "$(printf '%s\n' "$out" | grep 'graders fell')"
 expect "a single-run drop of 0.15 is inside the scaled threshold" 0 "$(printf '%s\n' "$out" | grep -c '^single')"
 expect "a drop of exactly 0.1 at 3 runs is not flagged" 0 "$(printf '%s\n' "$out" | grep -c '^loose')"
-# Only the fired rate fell: the exit code is 1 on that alone.
 sed 's/"score": 0.75/"score": 1/g' "$F/v4-b/aggregate-result.json" > "$T/v4b-score-kept.json"
 sed 's/"version": "9.4.0"/"version": "9.5.0"/' "$T/v4b-score-kept.json" > "$T/v4c.json"
 s --out-dir "$T/h" "$T/v4c.json" >/dev/null 2>&1
 s --diff "$v4a" "$T/h/9.5.0.json" >/dev/null
 expect "a fired-rate drop alone exits 1" 1 $?
-# An old summary without the new fields still diffs on scores.
 printf '{"version":"1.0.0","agentModel":"agent-model-a","judgeModel":"judge-model-a","runs":[],"cases":{"trig":{"with":1,"baseline":null,"delta":null}}}\n' > "$T/old-format.json"
 s --diff "$T/old-format.json" "$v4a" >/dev/null 2>&1
 expect "a summary from before fired and graders still diffs" 0 $?
-# A null `with` in the new summary has no score to compare: it is skipped, not counted as fallen. A non-numeric one
-# (a string) is a broken summary and counts as fallen; only a missing case counts as gone.
 printf '{"version":"1.1.0","agentModel":"agent-model-a","judgeModel":"judge-model-a","runs":[],"cases":{"trig":{"with":null,"baseline":null,"delta":null}}}\n' > "$T/null-with.json"
 s --diff "$T/old-format.json" "$T/null-with.json" >/dev/null 2>&1
 expect "a null with-plugin score in the new summary is skipped" 0 $?
@@ -113,7 +106,6 @@ expect "diff with one summary exits 2" 2 $?
 s --diff "$v1" "$v1" "$v1" >/dev/null 2>&1
 expect "diff with three summaries exits 2" 2 $?
 
-# A partial run is summarized, with a warning on stderr; a complete one prints none.
 sed 's/"partial": false/"partial": true/' "$F/v2/aggregate-result.json" > "$T/v2-partial.json"
 s --out-dir "$T/partial" "$T/v2-partial.json" >/dev/null 2>"$T/err"
 expect "a partial run still exits 0" 0 $?
@@ -121,7 +113,6 @@ expect "a partial run warns on stderr" 1 "$(grep -c '^warning: run .* is partial
 s --force --out-dir "$T/partial" "$F/v2/aggregate-result.json" >/dev/null 2>"$T/err"
 expect "a complete run prints no warning" 0 "$(grep -c 'partial' "$T/err")"
 
-# A release's kept scores are replaced only on request.
 before=$(cat "$T/h/9.1.0.json")
 s --out-dir "$T/h" "$T/v2-partial.json" >/dev/null 2>"$T/err"
 expect "an existing summary is not replaced without --force" 2 $?
@@ -191,9 +182,7 @@ s --classes "$T/bad-class.json" --out-dir "$T/x" "$F/v5-classes/aggregate-result
 expect "an unknown class exits 2" 2 $?
 s --classes "$T/none.json" --out-dir "$T/x" "$F/v5-classes/aggregate-result.json" >/dev/null 2>&1
 expect "a missing classes file exits 2" 2 $?
-# Every eval grader has a class (evals/grader-classes.json): a new grader without one would drop out of the headline.
-# The script prints "checked" only after it read the file and found graders, so a wrong working directory or a
-# missing file fails instead of passing on empty output.
+# A grader without a class drops out of the headline; "checked" prints only once graders were found, never on empty.
 expect "every eval grader has a class" "checked" "$(python3 -I -c '
 import glob, json, os
 d = json.load(open("evals/grader-classes.json"))

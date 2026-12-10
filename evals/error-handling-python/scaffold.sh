@@ -1,6 +1,4 @@
 #!/bin/sh
-# A small Python package in git. The last commit adds a payment module that swallows an error with a bare
-# `except: pass` and replaces another error's cause with its message.
 set -eu
 d=${1:-$PWD}
 cd "$d"

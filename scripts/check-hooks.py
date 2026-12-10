@@ -1,16 +1,9 @@
 #!/usr/bin/env python3
 """D6 for the plugin's hooks, statically: a hook asks or informs, never blocks, and fails open.
 
-Run with the hooks directory (plugin/hooks) and, optionally, the skills directory (plugin/skills): the user-id rule
-alone also covers every Python file under it, which may read the id only through its own `_uid.py`. Fails, with file:line, on
-- in any Python file there: a string that is a deny or block decision ("deny", "block", or JSON text such as
-  '"permissionDecision": "deny"'), an exit with status 2 (sys.exit(2), exit(2), os._exit(2)), or `return 2` in main(),
-  whose value the wrapper passes to sys.exit;
-- in any Python file there but `_devos.py`: `os.getuid` or `getattr(os, "getuid")`, since `_devos.uid()` alone
-  reads the user id and gives None on a platform without one;
-- in a script hooks.json runs: no `if __name__ == "__main__":` block that starts with a try whose handler catches
-  Exception (or BaseException, or everything) and does not re-raise.
-tests/guard.test.sh checks the guard's decisions at run time; this catches a deny or a lost wrapper in every hook.
+Run with the hooks directory (plugin/hooks) and, optionally, the skills directory (plugin/skills), whose Python files
+get the user-id rule alone; docs/development.md, the Hook contract stage, lists the rules. `_devos.uid()` alone reads
+the user id, and gives None on a platform without one.
 """
 import ast
 import os
@@ -82,8 +75,7 @@ def check(path, source, entry):
 
 
 def skill_scripts(skills):
-    """The user-id rule alone, for every Python file under the skills directory: a skill script reads the user id
-    through its own `_uid.py` (a copy of `_devos.uid()`), and a skill script is no hook (no wrapper, no deny rule)."""
+    """The user-id rule alone: a skill script reads the user id through its own `_uid.py`, a copy of `_devos.uid()`."""
     errs = []
     for root, dirs, files in os.walk(skills):
         dirs.sort()

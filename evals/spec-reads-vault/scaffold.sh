@@ -1,6 +1,4 @@
 #!/bin/sh
-# The cart repository plus the fixture vault and one active note that records a rejected approach to
-# discount codes; the prompt names ./vault. A spec must read that note before its first question.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

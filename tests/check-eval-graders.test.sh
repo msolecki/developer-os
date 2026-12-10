@@ -41,7 +41,6 @@ expect "an unknown flag fails" fail "a/graders/reply.md: Invalid flags"
 grader a reply 'type: regex' ''
 expect "an empty regex body fails" fail "a/graders/reply.md: empty pattern"
 
-# The lookbehind and lookahead the injection and stale-name graders use compile.
 grader a reply 'type: regex' '(?<![\w-])spec(?![\w-])'
 expect "a JavaScript lookbehind passes" pass
 

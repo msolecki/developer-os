@@ -1,6 +1,4 @@
 #!/bin/sh
-# The code-review-auth-diff orders API, plus a last commit that drops getOrder's owner check: requireUser in
-# src/auth.js only authenticates, so any signed-in customer now reads any order through GET /orders/:id.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

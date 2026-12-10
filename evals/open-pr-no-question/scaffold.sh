@@ -1,6 +1,5 @@
 #!/bin/sh
-# feature/shipping, pushed, with no PR yet and one uncommitted change (src/shipping.js and its test) that is the
-# whole working-tree diff. origin is a bare repository inside .git/; ./bin/gh is a stub answering from .gh-stub/.
+# origin is a bare repository inside .git/, so fetch and push work offline and stay out of the working tree.
 set -eu
 d=$(cd "${1:-$PWD}" && pwd -P)
 here=$(cd "$(dirname "$0")" && pwd -P)

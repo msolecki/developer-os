@@ -30,8 +30,7 @@ expect() {
 long() { python3 -c "import sys; print('x' * int(sys.argv[1]))" "$1"; }
 
 base
-# 5 + 1800 + 1024 + 3000 (state card and brain index both run on compact) + 9 ("It's ten.") + 11 ("Find facts."); the
-# hidden skill is not counted.
+# 5 + 1800 + 1024 + 3000 (state card and brain index on compact) + 9 + 11 descriptions; the hidden skill is not counted.
 expect "the base fixture passes and prints the budget" pass "budget: a session loads at most 5849 characters, about 1462 tokens"
 long 7101 > "$T/plugin/rules/core.md"
 expect "core.md over 7100 bytes fails" fail "size: plugin/rules/core.md: 7102 bytes, limit 7100"

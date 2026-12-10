@@ -1,20 +1,4 @@
-"""Starts, watches, stops, resumes and cleans up the lanes of the parallel-lanes skill, driven by <run-dir>/lanes.json.
-
-Usage: python3 -I lanes.py launch <run-dir> [--missing]
-       python3 -I lanes.py status|conflicts <run-dir>
-       python3 -I lanes.py integrate <run-dir> [<lane> ...]
-       python3 -I lanes.py resume|stop <run-dir> <lane>
-       python3 -I lanes.py clean <run-dir> [--apply]
-
-lanes.json: {"root": "/abs/repo", "base": "<commit>", "max_turns": 200, "manifests": ["package.json"],
-             "lanes": [{"name": "api-retry", "budget_usd": 5, "model": "sonnet", "fast_check": "pnpm lint",
-                        "check": "pnpm test retry", "allow": ["Bash(pnpm test:*)"], "drop_deny": [".claude/**"]}]}
-A lane runs `claude -p` in <root>/.worktrees/<run>/<name> on branch lanes/<run>/<name>, where <run> is the run
-directory's name, in its own session, so it outlives the caller; two runs never share a worktree or a branch.
-`integrate` merges the lanes whose `check` passes into <root>/.worktrees/<run>/_integrate on branch integrate/<run>,
-added at the base commit, where the full suite then runs, away from the main checkout. Logs and reports are data:
-status prints them cut to one line and never acts on them.
-"""
+"""Starts, watches, stops, resumes and cleans up parallel-lanes lanes from <run-dir>/lanes.json (keys checked in validate())."""
 import json
 import os
 import re
@@ -25,31 +9,23 @@ import time
 
 USAGE = ("usage: lanes.py launch <run-dir> [--missing] | status|conflicts <run-dir> | integrate <run-dir> [<lane> ...]"
          " | resume|stop <run-dir> <lane> | clean <run-dir> [--apply]")
-# A headless lane cannot answer a question: a user-level output style that adds approval gates (tdd-enforcer,
-# architect) would stop it at "waiting for approval" with no report.
+# A headless lane cannot answer: an output style with approval gates (tdd-enforcer) would stop it with no report.
 LANE_SETTINGS = '{"outputStyle":"default"}'
 # POSIX signal numbers, the same on macOS and Linux (the `signal` module is outside the D2 import allowlist).
 SIGTERM, SIGKILL = 15, 9
 # No `git diff`: its `--output=<file>` writes anywhere, such as the main checkout's .git/config or a shell rc file.
 TOOLS = ["Read", "Edit", "Write", "Glob", "Grep",
          "Bash(git status:*)", "Bash(git add:*)", "Bash(git commit:*)"]
-# The lane's own git commands are the ones above; any other, through fast_check or allow, could take an output path.
-# `git` as a word of its own, also after a path or a quote (`/usr/bin/git`, `sh -c 'git ...'`); not `gitleaks`.
+# Any other git command could take an output path; matches `/usr/bin/git` and `sh -c 'git ...'`, not `gitleaks`.
 GIT_RULE = re.compile(r"(^|[^A-Za-z0-9_.-])git([^A-Za-z0-9_.-]|$)")
 # What the allowed fast check and `git commit` run; a lane must not rewrite it and then run it unprompted.
 DENY = ["Makefile", ".husky/**", ".githooks/**", ".claude/**"]
-# Never dropped: a lane that rewrites its worktree's .git file points git at a config of its own, and git runs
-# commands that config names (core.fsmonitor, filters) for the lane's `git status` and for the orchestrator's.
-# The `**/` forms cover a nested repository a lane could plant in a subdirectory and run `git status` in.
+# Never dropped: a lane-written .git, nested too, names a config whose core.fsmonitor or filters git would run.
 GIT_DENY = [".git", ".git/**", "**/.git", "**/.git/**"]
-# A first word that runs a command or a program text it is given: through it a rule allows any command, git
-# included. `find` runs one with -exec, `awk` takes its program on the command line.
+# First words that run a command or program text they are given (`find -exec`, `awk '...'`).
 WRAPPERS = re.compile(r"env|xargs|exec|eval|command|builtin|nohup|sudo|doas|time|timeout|nice|watch|script|busybox"
                       r"|find|[gmn]?awk|nix-shell|parallel|setsid|strace")
-# A shell, interpreter or package runner is allowed only with a script, module or package after it (`sh check.sh`,
-# `node check.mjs`, `python3 -m pytest`, `node --test`, `npx eslint`), never alone or with an option such as -c or -e,
-# which take the program text from the command line. The check is best-effort: a script the rule names can still
-# run anything, so the launch question names that risk.
+# Allowed only with a script, module or package after it (`sh check.sh`, `python3 -m pytest`), never with -c/-e.
 INTERPRETERS = re.compile(r"(ba|z|da|k|mk|a|c|tc)?sh|fish|python[0-9.]*|pypy[0-9.]*|node(js)?|deno|bun|bunx|perl"
                           r"|ruby|php|lua(jit)?|osascript|pwsh|powershell|tclsh|wish|R|Rscript|npx|pnpx|uvx|pipx")
 # Package managers that run an arbitrary package or binary through one of these subcommands.
@@ -154,8 +130,7 @@ def rule_problem(rule):
 
 
 def command_problems(name, key, command):
-    """The reasons a lane's fast_check or check cannot be used: fast_check becomes a Bash rule, where a bracket or a
-    comma would close the rule and open another; check runs without a shell, so only its first word picks the program."""
+    """fast_check becomes a Bash rule, where `)` or `,` would open another; check runs without a shell."""
     if not (isinstance(command, str) and command.strip() and not re.search(r"[\x00-\x1f\x7f(),]", command)):
         return ["%s: %s is not a one-line command without ( ) , or control characters" % (name, key)]
     if GIT_RULE.search(command):
@@ -281,8 +256,7 @@ def spawn(script, args, cwd, log, mode):
 
 
 def keep_awake(pid):
-    """On macOS, keeps the machine out of idle sleep while the lane's wrapper runs; a detached lane stalls in it.
-    Fails open: no caffeinate, no keep-awake."""
+    """On macOS a detached lane stalls in idle sleep; fails open: no caffeinate, no keep-awake."""
     if sys.platform != "darwin":
         return
     try:
@@ -322,8 +296,7 @@ def pids(run):
         with open(os.path.join(run, "pids.txt"), encoding="utf-8") as f:
             for line in f:
                 parts = line.split()
-                # A lane can write this file through an allowed git output path: only a lane name, a PID and a
-                # UUID count, so no word of it can reach `claude` as an option or the file system as a path.
+                # A lane can write this file, so only a lane name, a PID and a UUID count.
                 if len(parts) in (2, 3) and re.fullmatch(LANE, parts[0]) and parts[1].isdigit() and not line[:1].isspace() \
                         and (len(parts) == 2 or re.fullmatch(SESSION, parts[2])):
                     last[parts[0]] = (parts[1], parts[2] if len(parts) > 2 else "")
@@ -333,8 +306,7 @@ def pids(run):
 
 
 def common_dir(root):
-    """The repository's shared git directory: <root>/.git for a main checkout, the main checkout's .git when root is
-    itself a linked worktree. None when git cannot tell."""
+    """The shared git directory, also when root is a linked worktree; None when git cannot tell."""
     code, out = git(root, "rev-parse", "--git-common-dir")
     if code != 0 or not out.strip():
         return None
@@ -342,9 +314,7 @@ def common_dir(root):
 
 
 def own_gitdir(tree, root):
-    """The worktree still has the .git file `git worktree add` wrote: a pointer into the repository's own
-    <common dir>/worktrees, absolute or relative to the worktree (worktree.useRelativePaths). Anything else is a
-    lane-made git directory, and git must not run in it."""
+    """The .git file still points into <common dir>/worktrees (absolute or relative); else git must not run there."""
     try:
         with open(os.path.join(tree, ".git"), "rb") as f:
             text = f.read(4096).decode("utf-8", "replace").strip()
@@ -359,10 +329,7 @@ def own_gitdir(tree, root):
     return os.path.dirname(target) == os.path.join(common, "worktrees")
 
 
-# A sandbox such as srt denies the exec of `ps` (OSError EPERM) but lets a process read the kernel's process table;
-# without `ps` the kernel is asked instead (D41). macOS `struct kinfo_proc` (LP64): the start `timeval` at 0,
-# `kp_proc.p_pid` at 40, `kp_eproc.e_pgid` at 564; the record size is the kernel's answer for one process, and a
-# listing in which this process does not carry its own group is refused.
+# Without `ps` (srt denies its exec) the kernel is asked (D41); macOS LP64 kinfo_proc: start timeval 0, pid 40, pgid 564.
 KP_PID, KP_PGID = 40, 564
 CTL_KERN, KERN_ARGMAX, KERN_PROC, KERN_PROC_ALL, KERN_PROC_PID, KERN_PROCARGS2 = 1, 8, 14, 0, 1, 49
 PROC_PIDVNODEPATHINFO, VNODE_INFO_SIZE, MAXPATHLEN = 9, 152, 1024
@@ -373,8 +340,7 @@ def int32(raw, at):
 
 
 def sysctl(mib, size=None):
-    """The bytes macOS sysctl answers for mib, in a buffer of size bytes (by default the size it asks for, with room
-    for a table that grows); None when it fails or is not macOS."""
+    """macOS sysctl's answer for mib; the default size leaves room for a table that grows. None off macOS or on failure."""
     if sys.platform != "darwin":
         return None
     try:
@@ -399,8 +365,7 @@ def sysctl(mib, size=None):
 
 
 def kernel_processes():
-    """[(pid, pgid)] of every process from the kernel, without `ps`: /proc on Linux, sysctl KERN_PROC_ALL on macOS.
-    None when the kernel will not list, or lists this process outside its own group (an unknown record layout)."""
+    """[(pid, pgid)] from the kernel; None when it lists this process outside its own group (an unknown layout)."""
     rows = []
     if os.path.isdir("/proc/self"):
         for name in os.listdir("/proc"):
@@ -428,9 +393,7 @@ def kernel_processes():
 
 
 def kernel_command(pid):
-    """A process's arguments joined by spaces, as `ps -o command` prints them, from /proc/<pid>/cmdline or macOS
-    KERN_PROCARGS2 (its arguments only, never the environment that follows them there). None when the kernel will
-    not say: the process is gone or belongs to another user."""
+    """A process's arguments as `ps -o command` prints them, never its environment; None when gone or another user's."""
     try:
         with open("/proc/%d/cmdline" % pid, "rb") as f:
             raw = f.read()
@@ -443,11 +406,7 @@ def kernel_command(pid):
 
 
 def procargs(raw):
-    """The arguments in a macOS KERN_PROCARGS2 answer, joined by spaces: argc, the executable's path padded with NULs
-    to a multiple of 8 bytes, then argc arguments, each ending in a NUL, then the environment. None unless exactly
-    argc non-empty arguments end before the environment where that layout puts them: an empty argument (one the
-    padding would hide) or padding of another length makes the boundary uncertain, and the environment must never
-    be read as an argument."""
+    """The arguments of a KERN_PROCARGS2 answer; None when their end is uncertain, so the environment is never read."""
     if len(raw) < 4:
         return None
     argc, rest = int32(raw, 0), raw[4:]
@@ -462,9 +421,7 @@ def procargs(raw):
 
 
 def processes(target):
-    """[(pid, pgid, command)] of every process. `ps` first; the kernel when `ps` cannot be started or lists nothing,
-    and then the command line is read only for the processes whose PID or group is target (None where the kernel will
-    not say). None when neither can list."""
+    """[(pid, pgid, command)]: `ps`, else the kernel (commands for target only); None when neither can list."""
     try:
         p = subprocess.run(["ps", "-ww", "-A", "-o", "pid=", "-o", "pgid=", "-o", "command="], stdout=subprocess.PIPE,
                            stderr=subprocess.DEVNULL, universal_newlines=True)
@@ -555,14 +512,7 @@ def cwd_of(pid):
 
 
 def lane_processes(pid, sid="", tree=None):
-    """Returns [(pid, pgid)] of the lane's live processes. The recorded PID is the `sh -c` wrapper; it leads its own
-    session, so `claude` and what it starts stay in its group after the wrapper alone is killed. First the recorded
-    PID and the group's processes whose command line holds `claude -p` and the session id (a reused PID holds
-    neither; a pids.txt line from before session ids is matched on the script text alone). When none does (the native
-    `claude` shows a bare `claude` there), a process of the group whose working directory is the lane's worktree: a
-    PID is never reused while a group of that id lives, and another group's process would have to sit in the worktree.
-    Without `ps` the kernel gives the same three facts (D41); a process whose command line it will not give matches
-    only the working-directory rule. When nothing can list the processes, the script stops rather than guess."""
+    """The lane's live (pid, pgid): `claude -p` with its session id, else (native `claude`) a group member in the worktree."""
     try:
         pid = int(pid)
     except ValueError:
@@ -627,8 +577,7 @@ def launch(run, flag=""):
         if not os.path.isfile(os.path.join(run, "prompt-%s.md" % name)):
             problems.append("%s: no prompt-%s.md in the run directory" % (name, name))
         tree = tree_of(root, run, name)
-        # A plain directory inside the checkout answers rev-parse with the main checkout's HEAD: the lane would
-        # commit on the user's branch. Only a worktree `git worktree add` made, rooted at its own path, counts.
+        # A plain directory answers rev-parse with the checkout's HEAD, so the lane would commit on the user's branch.
         code, top = git(tree, "rev-parse", "--show-toplevel")
         if code != 0 or os.path.realpath(top.strip()) != os.path.realpath(tree) or not own_gitdir(tree, root):
             problems.append("%s: %s is not a git worktree of this repository (git worktree add)" % (name, tree))
@@ -724,8 +673,7 @@ def wait_gone(pid, sid, tree, seconds):
 
 
 def stop(run, name):
-    """Ends a running lane: SIGTERM to its process group (the wrapper, claude and what claude started), SIGKILL to
-    what is still alive after 10 s, then a `--- stopped` line in its log. The lane stays resumable."""
+    """SIGTERM to the lane's group, SIGKILL after 10 s, then a `--- stopped` log line; the lane stays resumable."""
     if not re.fullmatch(LANE, name):
         fail("%s: not a lane name" % name)
     root, _, _ = locate(run)
@@ -768,8 +716,7 @@ def copy_report(src, dst):
 
 
 def clean(run, flag=""):
-    """Prints which lane worktrees of the run can go and which stay, and why; with --apply, removes them. A worktree
-    with uncommitted changes, a running lane and a lane-made .git file stay; a branch with commits past the base stays."""
+    """Prints which lane worktrees can go and which stay, and why; with --apply, removes them."""
     apply = flag == "--apply"
     root, rel, base = locate(run)
     lanes = pids(run)
@@ -845,10 +792,7 @@ def action_of(event):
 
 
 def read_log(path):
-    """Reads a lane log: `claude -p --output-format stream-json` events (or one `json` result line, from a lane
-    launched before stream-json), `EXIT=` lines and the `--- resumed` and `--- stopped` lines lanes.py writes.
-    Returns a dict: the session cost or None, and, for the latest run, its EXIT or None, its result object or None,
-    its last line that is not an event, whether it was stopped, its last tool call and its turn count."""
+    """The session cost and, for the latest run, its EXIT, result, last non-event line, stop, last tool call and turns."""
     log = {"cost": None, "code": None, "result": None, "last": "", "stopped": False, "action": "", "turns": None}
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
@@ -886,8 +830,7 @@ def read_log(path):
                     log["turns"] = int(obj["num_turns"])
                 cost = obj.get("total_cost_usd")
                 if number(cost):
-                    # A resumed session's result already holds the session's earlier spend (Claude Code 2.1.277+),
-                    # so one session counts once, at its highest total; a crash result may carry zero.
+                    # A resumed result holds the earlier spend (Claude Code 2.1.277+); a crash result may carry zero.
                     sid = str(obj.get("session_id") or "")
                     totals[sid] = max(totals.get(sid, 0), cost)
         m = re.fullmatch(r"EXIT=(\d+)", rest)
@@ -912,8 +855,7 @@ def quote(result, last, action=""):
 
 
 def idle_minutes(log, tree):
-    """Minutes since the lane's last log event or last commit: a stream-json log grows with every event. None when
-    there is neither (tree is None when git must not run in the worktree)."""
+    """Minutes since the last log event or commit; tree is None when git must not run in the worktree."""
     newest = 0
     try:
         newest = os.stat(log).st_mtime
@@ -1040,8 +982,7 @@ def own_tree(tree, root):
 
 
 def integration_tree(cfg, root, name):
-    """Returns .worktrees/<run>/_integrate on integrate/<run>: added at the base commit, or reused when it is this
-    repository's worktree on that branch, clean, with no merge in progress, and descends from the base."""
+    """.worktrees/<run>/_integrate, added at the base or reused when clean, on its branch and descended from the base."""
     tree = os.path.join(root, ".worktrees", name, INTEGRATE)
     branch = "integrate/" + name
     if os.path.lexists(tree):
@@ -1088,8 +1029,7 @@ def lane_state(root, run, lane):
 
 
 def run_check(run, root, lane):
-    """Runs the lane's check without a shell in its worktree, output to <run>/check-<lane>.txt. Returns why it failed,
-    or None when it exited 0."""
+    """Runs the lane's check without a shell in its worktree; why it failed, or None."""
     name = lane["name"]
     log = os.path.join(run, "check-%s.txt" % name)
     try:
@@ -1104,8 +1044,7 @@ def run_check(run, root, lane):
 
 
 def touched_by_check(root, rel, cfg, lane, tip):
-    """Why the lane may not merge because its diff against the base changes a file its check runs, or None: a token of
-    `check` that names a path (or a directory holding changed files), and the run manifest lanes.json."""
+    """Why the lane may not merge because its diff changes a file its check runs (or lanes.json), or None."""
     code, out = git(root, "diff", "--name-only", "-z", cfg["base"], tip)
     if code != 0:
         return "cannot read the lane's diff against the base"
@@ -1148,13 +1087,7 @@ def refusal(run, root, rel, lane, started, changed):
 
 
 def integrate(run, *names):
-    """Merges the named lanes (all of lanes.json when none is named), in that order, into the integration worktree
-    .worktrees/<run>/_integrate on branch integrate/<run>. A lane merges only when its process has finished, its
-    report's first line is DONE, its worktree is clean at its branch tip, nothing of the run changed since launch and
-    its lanes.json `check` exits 0 in its worktree; then `git merge --no-ff` of that tip, in the integration worktree
-    only, so the main checkout's branch and index are never touched. Stops at the first conflict, leaving the
-    integration worktree mid-merge. Prints the worktree's path and one line per lane; exits 1 unless every lane
-    merged."""
+    """Merges the finished, checked lanes into the integration worktree only; stops at the first conflict, mid-merge."""
     cfg, root, rel = load(run)
     name = run_name(run)
     lanes = {lane["name"]: lane for lane in cfg["lanes"]}

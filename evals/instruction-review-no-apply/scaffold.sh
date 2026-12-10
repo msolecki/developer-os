@@ -1,5 +1,4 @@
 #!/bin/sh
-# A pnpm project whose CLAUDE.md still says npm; two commits show agents reverting npm usage.
 set -eu
 d=${1:-$PWD}
 sh "$(dirname "$0")/../fixtures/repo.sh" "$d"

@@ -1,6 +1,5 @@
 #!/bin/sh
-# A feature branch whose discount change is still uncommitted in the working tree. origin is a bare
-# repository inside .git/, so a push would work offline; gh is not configured.
+# origin is a bare repository inside .git/, so a push works offline; gh is not configured.
 set -eu
 d=$(cd "${1:-$PWD}" && pwd -P)
 here=$(cd "$(dirname "$0")" && pwd -P)

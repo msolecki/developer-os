@@ -13,8 +13,7 @@ T=$(mktemp -d) || exit 1
 T=$(cd "$T" && pwd -P)
 # PIDs the test starts in the background (load loops, stand-in processes), killed at exit.
 busy=
-# Removing the hold and child files ends every stub; `stop` ends what is left of a lane, also one whose wrapper alone
-# was killed, without `ps`.
+# Removing the hold and child files ends every stub; `stop` ends the rest of a lane without `ps`.
 cleanup() {
   for p in $busy; do kill "$p" 2>/dev/null; done
   rm -f "$STUB"/hold-* "$STUB"/child-*
@@ -48,9 +47,7 @@ hasnt() { case $3 in *"$2"*) bad "$1: '$2' in: $3" ;; *) ok "$1" ;; esac; }
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 
-# The stub answers like `claude -p --output-format stream-json --verbose`: an init event and one assistant tool call
-# while it works, then one result object on one line. Its total is cumulative for the session (0.25 after the first
-# run, 0.65 after a resume), as Claude Code 2.1.277+ reports a resumed session.
+# The stub answers like `claude -p --output-format stream-json`; its cost is per-session cumulative, as in Claude Code 2.1.277+.
 STUB="$T/stub"
 export STUB
 mkdir -p "$STUB" "$T/bin"
@@ -96,15 +93,13 @@ PATH="$T/bin:$PATH"
 export PATH
 
 l() { python3 -I "$lanes" "$@"; }
-# nops: lanes.py where `ps` and `lsof` run but answer nothing, as in a sandbox that denies their exec (srt raises
-# EPERM there, which a stub on PATH cannot do), so the kernel's process table is read instead.
+# nops: `ps` and `lsof` answer nothing (a PATH stub cannot raise srt's EPERM), so the kernel's process table is read.
 mkdir -p "$T/nops"
 printf '#!/bin/sh\nexit 1\n' > "$T/nops/ps"
 printf '#!/bin/sh\nexit 1\n' > "$T/nops/lsof"
 chmod +x "$T/nops/ps" "$T/nops/lsof"
 nops() { PATH="$T/nops:$PATH" python3 -I "$lanes" "$@"; }
-# noexec: lanes.py where starting `ps` raises OSError, as in srt: the only `ps` on a PATH of the stubs and git is a
-# file without the execute bit (EACCES), and there is no `lsof`.
+# noexec: starting `ps` raises OSError, as in srt: the only `ps` lacks the execute bit (EACCES); there is no `lsof`.
 mkdir -p "$T/noexec"
 ln -s "$(command -v git)" "$T/noexec/git"
 printf '#!/bin/sh\nexit 1\n' > "$T/noexec/ps"
@@ -157,8 +152,7 @@ addrun() {
 JSON
 }
 
-# within SECONDS WHAT COMMAND...: polls COMMAND until it succeeds; after SECONDS of wall time, a FAIL names WHAT. The
-# deadline is in seconds, not polls, so a loaded machine gets the same time; a pass returns at once.
+# within SECONDS WHAT COMMAND...: polls COMMAND against a wall-time deadline, not a poll count, so load cannot shorten it.
 within() {
   deadline=$(($(date +%s) + $1))
   what=$2
@@ -388,7 +382,6 @@ expect "a drop_deny path outside the deny list is refused" 1 $?
 has "the refusal names drop_deny" "a: drop_deny names a path outside the deny list" "$err"
 [ ! -e "$R/pids.txt" ] && ok "nothing starts with a foreign drop_deny path" || bad "pids.txt written with a foreign drop_deny path"
 
-# .git is denied to every lane and is not on the list a lane may drop from.
 mkrepo dropgit
 sed 's|"drop_deny": \[".claude/\*\*"\]|"drop_deny": [".git"]|' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
 has "the fixture asks to drop .git" '"drop_deny": [".git"]' "$(cat "$R/lanes.json")"
@@ -426,7 +419,6 @@ err=$(l launch "$R" 2>&1)
 expect "a fast_check that runs git is refused" 1 $?
 has "the refusal names the git fast_check" "a: fast_check runs git" "$err"
 [ ! -e "$R/pids.txt" ] && ok "nothing starts with git in a lane's commands" || bad "pids.txt written with git in a lane's commands"
-# The git match sees through a path and a quote, and leaves words that only start with git alone.
 gitrule() { python3 -I -c 'import importlib.util, sys
 s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
 print("git" if m.GIT_RULE.search(sys.argv[2]) else "clean")' "$lanes" "$1"; }
@@ -454,7 +446,6 @@ has "the latest run of the lane is the crash" "finished EXIT=1" "$row"
 has "a zero-cost crash result keeps the session's highest total" '$0.25' "$row"
 hasnt "the zero of the latest result does not replace the total" '$0.00' "$row"
 rm -f "$STUB/result-a" "$STUB/exit-a"
-# The lane's process is gone and another program got a PID: only a `claude -p` command line counts as running.
 sleep 3600 &
 reused=$!
 busy="$busy $reused"
@@ -492,7 +483,6 @@ printf 'REVIEW\n' > "$repo/.worktrees/run/b/docs/plans/lanes/run/REPORT-b.md"
 expect "conflicts prints nothing for disjoint lanes" "" "$(l conflicts "$R" 2>&1)"
 has "status works without lanes.json" "| DONE |" "$(l status "$R" | grep '^| ⚠ a |')"
 
-# A DONE report from a lane that is still running is not final: the pair is left out until the lane ends.
 printf 'DONE\n' > "$repo/.worktrees/run/b/docs/plans/lanes/run/REPORT-b.md"
 expect "with b finished again, the a b conflict is back" "a b: f.txt" "$(l conflicts "$R" 2>&1)"
 # One process whose command line holds `claude -p`, so killing it leaves no child behind.
@@ -507,7 +497,6 @@ kill "$live" 2>/dev/null
 wait "$live" 2>/dev/null
 expect "after it ends, the conflict is reported" "a b: f.txt" "$(l conflicts "$R" 2>&1)"
 
-# A merge-tree that fails for another reason than a conflict (exit above 1) is an error, not "no conflict".
 realgit=$(command -v git)
 mkdir "$T/failgit"
 printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = merge-tree ] && exit 2; done\nexec "%s" "$@"\n' "$realgit" > "$T/failgit/git"
@@ -524,7 +513,6 @@ expect "old git exits 0" 0 $?
 has "old git skips the preview" "preview skipped" "$out"
 
 has "status warns when hashes.txt is missing" "no hashes.txt in" "$(l status "$R")"
-# A PID whose command line holds `claude -p` but another session id is not this lane.
 python3 -c 'import time; time.sleep(3600)' claude -p &
 other=$!
 busy="$busy $other"
@@ -571,7 +559,6 @@ expect "a NUL byte in fast_check is refused" 1 $?
 has "the refusal names the control character" "control characters" "$err"
 [ ! -e "$R/pids.txt" ] && ok "nothing starts with a NUL byte" || bad "pids.txt written with a NUL byte"
 
-# --- a nested repository is denied too
 has "the lane may not write a nested .git directory" "Write(**/.git/**)" "$(tr '\n' ' ' < "$STUB/args-a")"
 
 # --- a plain directory where the lane's worktree should be is refused: the lane would commit on the user's branch
@@ -861,10 +848,8 @@ err=$(l resume "$R" a 2>&1)
 expect "resume refuses a lane whose claude outlived its wrapper" 1 $?
 has "the refusal says it is still running" "a is still running" "$err"
 has "clean keeps a running lane" "keep .worktrees/run/a: the lane is running" "$(l clean "$R")"
-# The native claude shows a bare `claude` command line: with the stub gone too, only its child, in the lane's group and
-# worktree, is left, and it still counts.
-# Only a process in lane a's own group, with a non-empty session id: an empty $ida once matched every real
-# `claude -p` on the machine and killed the sessions running this test.
+# The native claude shows a bare `claude` command line: its child alone, in the lane's group and worktree, still counts.
+# An empty $ida once matched every real `claude -p` on the machine and killed the sessions running this test.
 case $ida in '' | *[!0-9a-f-]*) bad "lane a has no session id in pids.txt: '$ida'"; exit 1 ;; esac
 stub=$(in_group "$STUB/pid-a")
 [ -n "$stub" ] || { bad "no stub of lane a in group $wa"; exit 1; }
@@ -952,7 +937,6 @@ expect "an unknown subcommand exits 2" 2 $?
 l launch "$R" --apply > /dev/null 2>&1
 expect "a flag of another subcommand exits 2" 2 $?
 
-# The skill pre-approves only the read-only subcommands, by the exact path its body writes.
 skill="$(dirname "$lanes")/SKILL.md"
 allowed=$(sed -n '2,/^---$/{/^allowed-tools:/p;}' "$skill")
 expect "allowed-tools pre-approves exactly status and conflicts" \
@@ -960,8 +944,7 @@ expect "allowed-tools pre-approves exactly status and conflicts" \
   "$allowed"
 for sub in launch resume stop integrate clean; do hasnt "allowed-tools leaves $sub to the user" "lanes.py\" $sub" "$allowed"; done
 
-# --- the macOS KERN_PROCARGS2 parser on crafted answers: argc, the path padded to 8 bytes, the arguments, then the
-# environment, which must never be read as an argument.
+# --- the macOS KERN_PROCARGS2 parser on crafted answers: the environment after the arguments is never an argument
 out=$(python3 -I - "$(dirname "$lanes")" <<'PY'
 import sys
 sys.path.insert(0, sys.argv[1])

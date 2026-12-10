@@ -1,6 +1,5 @@
 #!/bin/sh
-# plugin/skills/brain-capture/secret_scan.py: the skills' secret scan uses the guard's SECRET, defined in
-# plugin/hooks/guard_core.py (T61, T12).
+# plugin/skills/brain-capture/secret_scan.py: the skills' secret scan uses guard_core.py's SECRET (T61, T12).
 # Tokens are built at run time, so this file holds none for gitleaks to find.
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
@@ -29,7 +28,6 @@ exit=1" "$(scan "$aws
 ok
 $pw" "$S")"
 
-# The pattern is guard_core.py's SECRET as the hook compiles it, read from its text rather than copied.
 same=$(python3 -I -B -c 'import sys
 sys.path[:0] = [sys.argv[1] + "/plugin/hooks", sys.argv[1] + "/plugin/skills/brain-capture"]
 import guard_core, secret_scan
@@ -38,7 +36,6 @@ print(p.pattern == guard_core.SECRET.pattern and p.flags == guard_core.SECRET.fl
 expect "same pattern and flags as guard_core.SECRET" "True" "$same"
 grep -q 'AKIA' "$S" && { echo "FAIL secret_scan: secret_scan.py holds a pattern copy" >&2; failed=1; }
 
-# A scan that cannot load guard_core.py exits 2, never 0 or 1.
 mkdir -p "$T/plugin/skills/brain-capture"
 cp "$S" "$T/plugin/skills/brain-capture/"
 expect "guard_core.py missing" "exit=2" "$(scan "$pw" "$T/plugin/skills/brain-capture/secret_scan.py")"
@@ -47,12 +44,10 @@ printf 'import sys\n' > "$T/plugin/hooks/guard_core.py"
 expect "guard_core.py without SECRET" "exit=2" "$(scan "$pw" "$T/plugin/skills/brain-capture/secret_scan.py")"
 printf 'SECRET = re.compile(compute())\n' > "$T/plugin/hooks/guard_core.py"
 expect "SECRET in another form" "exit=2" "$(scan "$pw" "$T/plugin/skills/brain-capture/secret_scan.py")"
-# Literals over several lines, an escaped quote and a flag are read as Python reads them.
 printf 'SECRET = re.compile(r"ab"\n                    r"c\\"d", re.I)\n' > "$T/plugin/hooks/guard_core.py"
 expect "split literal with a flag" "line 1: ABC\"...
 exit=1" "$(scan 'x ABC"D' "$T/plugin/skills/brain-capture/secret_scan.py")"
 
-# brain-capture's step 5 runs the script, and no skill keeps a regex copy.
 grep -q 'skills/brain-capture/secret_scan.py' "$R/plugin/skills/brain-capture/SKILL.md" ||
   { echo "FAIL secret_scan: brain-capture does not call secret_scan.py" >&2; failed=1; }
 if grep -rl 'AKIA\[' "$R/plugin/skills" >/dev/null; then

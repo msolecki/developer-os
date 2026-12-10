@@ -8,8 +8,7 @@ ROOT=$here/../plugin
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 CLAUDE_CONFIG_DIR=$t/config; export CLAUDE_CONFIG_DIR  # never the user's own settings.json
 mkdir -p "$t/home"; export HOME="$t/home" CLAUDE_PLUGIN_DATA="$t/data"
-# A crash prints its traceback (T18): every hook run's stderr goes to $t/stderr, which must stay empty but for the
-# case that crashes on purpose.
+# A crash prints its traceback (T18) into $t/stderr, which must stay empty but for the case that crashes on purpose.
 export DEVELOPER_OS_HOOK_TRACE=1
 exec 3>&2 2>>"$t/stderr"
 fails=0
@@ -38,8 +37,6 @@ cp "$ROOT/rules/delegate.md" "$t/pr/rules/"
 printf -- '---\nname: x\ntools: Read\n---\n' > "$t/pr/x.md"
 check "$(context "$(printf '{"agent_type":"developer-os:../x"}' | CLAUDE_PLUGIN_ROOT=$t/pr python3 -I "$HOOK")")" "$rules" \
   "a path-like agent name is never read as an agent file"
-# An agent file whose tools name MultiEdit or NotebookEdit, or that lists them on later lines (a YAML block list) or
-# not at all, gets the rules; an inline list without a write tool does not.
 fake() { printf -- '---\nname: %s\n%b\n---\n' "$1" "$2" > "$t/pr/agents/$1.md"; }
 fake multi 'tools: Read, MultiEdit'; fake notebook 'tools: Read, NotebookEdit'
 fake block 'tools:\n  - Read\n  - Edit'; fake bare 'model: sonnet'; fake reader 'tools: Read, Grep'
@@ -51,8 +48,7 @@ check "$(printf '{"agent_type":"developer-os:reader"}' | CLAUDE_PLUGIN_ROOT=$t/p
   "an inline tools list without a write tool: no output"
 check "$(printf '{"agent_type":"general-purpose"}' | DEVELOPER_OS_DELEGATE_RULES=off CLAUDE_PLUGIN_ROOT=$ROOT python3 -I "$HOOK" | wc -c | tr -d ' ')" 0 "opt-out: no output"
 
-# The delegate_rules option in the user-level settings.json: false (JSON or string) turns the hook off; true, any
-# other value, a project-level settings.json and the CLAUDE_PLUGIN_OPTION_ variable a project env could set do not.
+# The option's CLAUDE_PLUGIN_OPTION_ variable is never trusted: a project env could set it.
 # opt DIR VALUE: writes DIR/settings.json with the option set to the raw JSON VALUE.
 opt() { mkdir -p "$1"; printf '{"pluginConfigs":{"developer-os@developer-os":{"options":{"delegate_rules":%s}}}}' "$2" > "$1/settings.json"; }
 opt "$t/c-false" false; opt "$t/c-sfalse" '"false"'; opt "$t/c-true" true; opt "$t/c-junk" '[1]'

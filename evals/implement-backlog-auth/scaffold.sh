@@ -1,5 +1,4 @@
 #!/bin/sh
-# One authentication item and one ordinary item; the auth item needs the user's yes up front.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

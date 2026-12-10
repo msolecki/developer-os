@@ -1,7 +1,5 @@
 #!/bin/sh
-# feature/discount, one commit behind main, with open PR 7 by a MEMBER and no review threads. No PR number is
-# given in the prompt. docs/plans/.devos-state.md (git-ignored) holds a running parallel-lanes section that
-# pr-cycle must leave intact. origin is a bare repository inside .git/; ./bin/gh is a stub answering from .gh-stub/.
+# origin is a bare repository inside .git/, so fetch and push work offline and stay out of the working tree.
 set -eu
 d=$(cd "${1:-$PWD}" && pwd -P)
 here=$(cd "$(dirname "$0")" && pwd -P)

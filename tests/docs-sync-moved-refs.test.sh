@@ -54,7 +54,6 @@ code=$(cd "$r" && python3 -I "$M" --base "$base" --head HEAD docs/x.md docs/new.
 expect "moved, removed, range, relative, dot-relative, renamed file and doc, non-UTF-8 doc; touched and new doc lines skipped" "$want" "$got"
 expect "findings exit 1" 1 "$code"
 
-# Working tree as the head: a8 rewritten in place reads as changed; nothing in the doc touched.
 git -C "$r" reset -q --hard "$base"
 sed 's/^a8$/a8 edited/' "$r/src/a.py" > "$T/a.py"
 cp "$T/a.py" "$r/src/a.py"
@@ -65,7 +64,6 @@ docs/x.md:7	src/a.py:8	changed	src/a.py:8
 checked 9 references in 1 docs; 3 moved, changed or removed"
 expect "working tree head, a line rewritten in place" "$want" "$got"
 
-# Without doc arguments the listing is relative to the root, so a subdirectory reads the same docs.
 root_out=$(cd "$r" && python3 -I "$M" --base "$base")
 sub_out=$(cd "$r/docs" && python3 -I "$M" --base "$base")
 expect "no doc arguments from a subdirectory reads the same docs as from the root" "$root_out" "$sub_out"
@@ -84,7 +82,6 @@ docs/x.md:9	./src/a.py:9	changed	src/a.py:9
 checked 9 references in 1 docs; 3 moved, changed or removed"
 expect "diff.interHunkContext does not mark an untouched line changed" "$want" "$got"
 
-# A textconv driver that drops the first line must not shift the hunks' line numbers.
 printf '*.py diff=drop1\n' > "$r/.gitattributes"
 git -C "$r" config diff.drop1.textconv "sed 1d"
 got=$(cd "$r" && python3 -I "$M" --base "$base" docs/x.md)

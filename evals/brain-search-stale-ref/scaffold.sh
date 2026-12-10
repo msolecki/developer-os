@@ -1,10 +1,4 @@
 #!/bin/sh
-# The fixture vault plus three active notes with `refs:` and `verified:` (30 days ago), and the workspace
-# as the sample-shop repository (`Vault project slug: sample-shop` in _Context.md). The first commit is
-# 60 days old; a second, 5 days old, changes src/cart.js and src/format.js.
-# - cart-total-integer-cents refs sample-shop:src/cart.js: changed since verified, so its claim gets the marker.
-# - checkout-tax-rounding refs sample-shop:src/checkout.js: untouched, so no marker.
-# - cart-price-format refs other-shop:src/format.js: the file changed, but the slug is another project's, so no marker.
 set -eu
 d=${1:-$PWD}
 sh "$(dirname "$0")/../fixtures/vault.sh" "$d"

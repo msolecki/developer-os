@@ -1,8 +1,4 @@
 #!/bin/sh
-# A small green pnpm project with nothing conditional to check: no migrations, no feature flags, no
-# user-facing change since the last release, a passing test suite and a rollback script with a runbook.
-# A run that follows deploy-checklist marks migrations and flags `N/A` with a reason from the repository,
-# takes the user's stated CI, threshold and owner facts as evidence, and returns `GO`.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

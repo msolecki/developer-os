@@ -52,8 +52,7 @@ expect "the session column holds 8 characters of the id" \
   "$(printf 'retraction\t%s\t1\tdemo\t12345678\tI was wrong about new item 1.' "$today")" \
   "$(printf '%s\n' "$out" | grep 'new item 1')"
 
-# Scope: by default only the repository of the current directory, its worktrees included; another project is
-# read only with --all-projects, and then takes its turn in the 15.
+# Scope: by default the current repository and its worktrees; other projects only with --all-projects.
 mkdir -p "$T/repo/.git/worktrees/wt" "$T/wt/sub" "$T/other" "$T/scope/p"
 printf 'gitdir: %s/repo/.git/worktrees/wt\n' "$T" > "$T/wt/.git"
 printf '../..\n' > "$T/repo/.git/worktrees/wt/commondir"
@@ -72,8 +71,7 @@ out=$(python3 -I "$H" --since 14d --root "$T/scope" --all-projects)
 expect "--all-projects: the small project gets its turn" 2 "$(printf '%s\n' "$out" | grep -c '	repo	')"
 expect "--all-projects: the big one fills the rest" 13 "$(printf '%s\n' "$out" | grep -c 'other item')"
 
-# Redaction happens before the cut, in every snippet kind. The fake secrets are assembled at run time, so no
-# secret scanner flags this file.
+# The fake secrets are assembled at run time, so no secret scanner flags this file.
 mkdir -p "$T/secret/p"
 key="ghp_$(printf '0123456789abcdefghij')ABCDEFGHIJ"
 slack="xox$(printf 'b')-1234-secret-tail"

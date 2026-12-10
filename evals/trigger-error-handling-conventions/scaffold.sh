@@ -1,6 +1,4 @@
 #!/bin/sh
-# An HTTP server whose order lookup has no error handling: a failing upstream rejects inside the request
-# handler. Fixing it should load error-handling-conventions without the prompt naming it.
 set -eu
 d=${1:-$PWD}
 sh "$(dirname "$0")/../fixtures/repo.sh" "$d"

@@ -117,7 +117,6 @@ if command -v git >/dev/null 2>&1; then
 totals: notes 1, orphans 1 (100%), inbox 0" "$(garden "$W/vault")"
 fi
 
-# The skill's secret-scan loop, run as written on a note whose path holds `|` and `&`: the prefix is the path verbatim.
 # The fake token is assembled at run time, so no secret scanner flags this file.
 loop=$(grep -F 'secret_scan.py" < "$f"' "$R/plugin/skills/brain-garden/SKILL.md" | sed 's/^for f in [^;]*; do/for f in "$@"; do/')
 mkdir -p "$T/scan"

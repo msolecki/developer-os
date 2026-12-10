@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Rewrite dos-source hashes under site/ to their sources' current hashes.
 
-Run from the repository root. The hash is the one docs/development.md "The site" describes:
-the first 12 hex digits of the source's SHA-256 with any "last-verified:" line removed.
+Run from the repository root; docs/development.md "The site" defines the hash.
 
 site-hashes.py              refreshes the pages under site/docs/ only; the Site stage still fails each of them
                             until its words match its source. A stale skill, agent or output-style page (a summary,

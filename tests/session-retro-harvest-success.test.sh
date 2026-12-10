@@ -32,8 +32,7 @@ mkdir -p "$T/p/demo/s3/subagents"
 { u s3-1 '"Brief: fix the lint"'; a s3-2 "$commit"; u s3-3 "$ok"
   a s3-4 '[{"type":"text","text":"Done."}]'; u s3-5 '"ok"'
 } > "$T/p/demo/s3/subagents/agent-x.jsonl"
-# Approvals without diacritics count; an approval word that opens a correction does not; an "ok" after a turn
-# that ended in a tool call does not; a dry run, an echo and a help call are not finishes.
+# Undiacritic approvals count; a correction, an "ok" after a tool call, a dry run, an echo and --help do not.
 { u s4-1 '"Refactor the parser"'
   a s4-2 '[{"type":"text","text":"Parser split into two modules."}]'; u s4-3 '"dzieki, swietnie!"'
   a s4-4 '[{"type":"text","text":"Renamed the helper."}]'; u s4-5 '"ok, ale cofnij to"'
