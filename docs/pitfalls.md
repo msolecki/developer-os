@@ -20,7 +20,7 @@ promise it makes.
 ## Skill scripts drop the error of a source they fall back from
 
 - **Where:** `plugin/skills/parallel-lanes/lanes.py`, `plugin/skills/setup-check/check.py`, `plugin/skills/brain-search/expired.py`
-- **Looks like:** a silent `except OSError: pass`.
+- **Looks like:** an `except OSError` that drops the error and goes on (`pass`, `continue`, or a default value).
 - **Why it is deliberate:** each one tries a source (`/proc`, the kernel process table, `ps`, a settings file) and
   falls back to the next or to a default its docstring names; the failed source is the expected case on some
   platforms and in a sandbox ([decisions D41](product/decisions.md#d41-lanespy-reads-the-kernels-process-table-where-ps-cannot-run)).

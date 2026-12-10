@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@4ea56de228fc">
+<meta name="dos-source" content="docs/product/decisions.md@6f87202c52e3">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -258,6 +258,9 @@ project's settings <code>env</code> block cannot point the check at another vaul
 asks when the branch's upstream is a default branch and <code>matching</code> when a default branch exists locally and on the
 remote; under <code>upstream</code> a refspec without <code>:</code> (<code>git push origin feat</code>) is read the same way, since git sends it
 to the upstream; <code>-c push.default=…</code> on the line asks. This closes the documented known miss (GUARD-PUSH-01).</li>
+<li><strong>Amended 2026-12-10:</strong> an <code>except</code> handler under <code>plugin/</code> that only passes carries a one-line comment saying
+why the error is safe to drop (error-handling-conventions); the Silent handlers stage (<code>scripts/check-swallow.py</code>)
+fails without one, so a deliberate fail-open swallow stays distinguishable from a lost error.</li>
 </ul>
 <h2 id="d7-one-wrap-up-nudge-per-long-session">D7. One wrap-up nudge per long session</h2>
 <ul>

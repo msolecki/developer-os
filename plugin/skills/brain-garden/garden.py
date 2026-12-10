@@ -47,7 +47,7 @@ def listed(vault):
         if p.returncode == 0:
             git = [x.decode("utf-8", "replace") for x in p.stdout.split(b"\0") if x]
     except (OSError, subprocess.SubprocessError):
-        pass
+        pass  # no git, or a hung one: the folder walk below lists the notes instead
     if not git:
         git = []
         for root, dirs, files in os.walk(vault):

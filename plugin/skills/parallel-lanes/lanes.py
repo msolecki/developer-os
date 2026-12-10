@@ -249,7 +249,7 @@ def locate(run):
         if isinstance(cfg.get("base"), str) and re.fullmatch(r"[0-9a-f]{7,64}", cfg["base"]):
             base = cfg["base"]
     except (OSError, ValueError, AttributeError):
-        pass
+        pass  # no lanes.json or a malformed one: the root comes from git below
     if not root:
         code, out = git(run, "rev-parse", "--show-toplevel")
         if code != 0 or not out.strip():
@@ -289,7 +289,7 @@ def keep_awake(pid):
         subprocess.Popen(["caffeinate", "-i", "-w", str(pid)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, start_new_session=True)
     except (OSError, ValueError):
-        pass
+        pass  # no caffeinate: the lane runs without keep-awake, as the docstring says
 
 
 def session_id():
@@ -328,7 +328,7 @@ def pids(run):
                         and (len(parts) == 2 or re.fullmatch(SESSION, parts[2])):
                     last[parts[0]] = (parts[1], parts[2] if len(parts) > 2 else "")
     except OSError:
-        pass
+        pass  # no pids.txt yet: no lane has started
     return last
 
 
@@ -436,7 +436,7 @@ def kernel_command(pid):
             raw = f.read()
         return raw.rstrip(b"\0").replace(b"\0", b" ").decode("utf-8", "replace") or None
     except OSError:
-        pass
+        pass  # no /proc (macOS) or the process is gone: ask sysctl next
     argmax = sysctl([CTL_KERN, KERN_ARGMAX], 4)
     raw = sysctl([CTL_KERN, KERN_PROCARGS2, pid], int32(argmax, 0)) if argmax and len(argmax) == 4 else None
     return procargs(raw) if raw else None
@@ -476,7 +476,7 @@ def processes(target):
         if rows:
             return rows
     except OSError:
-        pass
+        pass  # `ps` cannot start (a sandbox): the kernel lists the processes below
     listed = kernel_processes()
     if listed is None:
         return None
@@ -492,7 +492,7 @@ def kernel_start(pid):
             uptime = float(f.read().split()[0])
         return time.time() - uptime + ticks / os.sysconf("SC_CLK_TCK")
     except (OSError, IndexError, ValueError):
-        pass
+        pass  # no /proc (macOS) or the process is gone: ask sysctl next
     raw = sysctl([CTL_KERN, KERN_PROC, KERN_PROC_PID, pid], 4096)
     if not raw or len(raw) < KP_PGID + 4 or int32(raw, KP_PID) != pid:
         return None
@@ -507,7 +507,7 @@ def age(pid):
         if out:
             return out
     except OSError:
-        pass
+        pass  # `ps` cannot start (a sandbox): the kernel gives the start time below
     start = kernel_start(pid)
     if start is None:
         return ""
@@ -541,7 +541,7 @@ def cwd_of(pid):
     try:
         return os.path.realpath(os.readlink("/proc/%d/cwd" % pid))
     except OSError:
-        pass
+        pass  # no /proc (macOS) or the process is gone: proc_pidinfo, then lsof, next
     where = kernel_cwd(pid)
     if where:
         return where
@@ -706,13 +706,13 @@ def signal_lane(pid, procs, sig):
         try:
             os.killpg(pid, sig)
         except OSError:
-            pass
+            pass  # the group already ended between the listing and the signal
     for p, pgid in procs:
         if pgid != pid:
             try:
                 os.kill(p, sig)
             except OSError:
-                pass
+                pass  # the process already ended between the listing and the signal
 
 
 def wait_gone(pid, sid, tree, seconds):
@@ -918,7 +918,7 @@ def idle_minutes(log, tree):
     try:
         newest = os.stat(log).st_mtime
     except OSError:
-        pass
+        pass  # no log yet: the last commit alone dates the lane
     code, out = git(tree, "log", "-1", "--format=%ct") if tree else (-1, "")
     if code == 0 and out.strip().isdigit():
         newest = max(newest, int(out))

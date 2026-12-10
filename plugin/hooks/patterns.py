@@ -171,7 +171,7 @@ def main():
         with open(state, "rb") as f:
             seen = json.loads(f.read(MAX_STATE).decode("utf-8", "replace"))
     except (OSError, ValueError):
-        pass
+        pass  # no file or a corrupt one: nothing was shown yet
     if not (isinstance(seen, list) and all(isinstance(k, str) for k in seen)):
         seen = []
 
@@ -195,7 +195,7 @@ def main():
             if entry.is_file(follow_symlinks=False) and now - entry.stat(follow_symlinks=False).st_mtime >= 8 * 86400:
                 os.remove(entry.path)
         except OSError:
-            pass
+            pass  # a file another session removed or holds; the next run prunes it
 
     shown = re.sub(r"[^\w.@+-]", "?", name)[:80]
     lines = ["developer-os: %s adds `%s`, which %s. Safer: %s. Keep it only if the input is trusted."
@@ -210,7 +210,10 @@ if __name__ == "__main__":
         code = main()
     except Exception:
         code = 0
-        if os.environ.get("DEVELOPER_OS_HOOK_TRACE") == "1":  # a test tells a crash from a silent pass (T18)
-            import traceback
-            sys.stderr.write(traceback.format_exc())
+        try:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import _devos
+            _devos.crashed("patterns")
+        except Exception:
+            pass  # the crash record is best effort; the hook still fails open (D6)
     sys.exit(code)
