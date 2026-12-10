@@ -18,7 +18,11 @@ and no-network rule for the plugin's Python is D2 in [decisions](../product/deci
   and sets `failed`; the file ends with `exit $failed` (tests/notices.test.sh:13-15, tests/notices.test.sh:219).
 - A hook runs under `env -i` with `PATH`, fake home, plugin root, data and config directories, the variables the case
   sets, and `DEVELOPER_OS_HOOK_TRACE=1`, so a crash prints its traceback and cannot pass as a silent case
-  (tests/notices.test.sh:24-29).
+  (tests/notices.test.sh:24-29, tests/repeat-failure.test.sh:13-14).
+- A test file removes its temporary directory the same way and ends with an exit status taken from its `failed` flag
+  (tests/repeat-failure.test.sh:5-7, tests/repeat-failure.test.sh:85).
+- The second line of a test file names the script or hook it tests, and the third line is the `Run from anywhere:`
+  line (tests/repeat-failure.test.sh:2-3, tests/capture-nudge.test.sh:2-3, tests/subagent-rules.test.sh:2-3).
 
 ## Python
 
@@ -26,3 +30,126 @@ and no-network rule for the plugin's Python is D2 in [decisions](../product/deci
   `_devos.crashed("<hook>")` and exits 0, so a defect never blocks the session (plugin/hooks/notices.py:161-170).
 - A module opens with a docstring that states the event or command it serves, what it does and where it stops
   (plugin/hooks/repeat-failure.py:2).
+- A check script under `scripts/` opens with a docstring whose first line names the rule it enforces, and ends with
+  `sys.exit(main(...))`, printing its findings to stderr (scripts/check-hooks.py:2, scripts/check-hooks.py:116,
+  scripts/check-hooks.py:121, scripts/check-agents.py:2, scripts/check-agents.py:98, scripts/check-agents.py:103).
+
+## Hooks
+
+- A hook script starts by turning off bytecode caching, putting its own directory on `sys.path` and importing `_devos`,
+  and exits 0 when that import fails (plugin/hooks/notices.py:11-16, plugin/hooks/repeat-failure.py:9-14,
+  plugin/hooks/state-card.py:8-13).
+- A hook reads its input with `_devos.read_input()`, which gives `{}` for anything that is not a JSON object, and reads
+  a field with `_devos.field()`, which gives `""` for anything that is not a string (plugin/hooks/_devos.py:12-23,
+  plugin/hooks/notices.py:91, plugin/hooks/parallel-rules.py:34).
+- A session id is checked with `_devos.valid_sid()` before it is used as a file name (plugin/hooks/repeat-failure.py:29,
+  plugin/hooks/state-card.py:28).
+- A hook that keeps state gets its directory from `_devos.data_dir("<name>")` and returns 0 when that gives `None`
+  (plugin/hooks/notices.py:102-104, plugin/hooks/repeat-failure.py:36-38).
+- A hook that adds context to the session prints one JSON object whose `hookSpecificOutput` holds the
+  `hookEventName` and the text as `additionalContext` (plugin/hooks/notices.py:151-152,
+  plugin/hooks/repeat-failure.py:82, plugin/hooks/capture-nudge.py:189, plugin/hooks/subagent-rules.py:47).
+- A hook the user can turn off begins `main()` with `_devos.off("DEVELOPER_OS_<NAME>", "<option>")` and returns 0 when
+  it is true; the switch is the environment variable set to `off` or the plugin option set to false
+  (plugin/hooks/notices.py:87, plugin/hooks/repeat-failure.py:21, plugin/hooks/capture-nudge.py:73,
+  plugin/hooks/brain-index.py:194, plugin/hooks/_devos.py:86-93).
+- Each such option is a `boolean` in `userConfig` with `default: true`, and its description ends with the equivalent
+  `DEVELOPER_OS_<NAME>=off` (plugin/.claude-plugin/plugin.json:28-34, plugin/.claude-plugin/plugin.json:56-62).
+- The crash handler wraps `_devos.crashed()` in its own `try` and `except Exception`, with a comment saying the crash
+  record is best effort (plugin/hooks/notices.py:166-169, plugin/hooks/repeat-failure.py:91-94).
+- The module docstring of a hook ends with `fails open. See docs/reference/hooks.md.` (plugin/hooks/notices.py:2,
+  plugin/hooks/repeat-failure.py:2, plugin/hooks/capture-nudge.py:2, plugin/hooks/brain-index.py:2).
+- `hooks.json` runs each script as `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/<name>.py"` with `"timeout": 10`
+  (plugin/hooks/hooks.json:18-19, plugin/hooks/hooks.json:28-29, plugin/hooks/hooks.json:38-39).
+
+## Shell scripts
+
+- `scripts/check.sh` is Bash: it sets `set -euo pipefail` and changes to the repository root before any stage
+  (scripts/check.sh:1-4).
+- Every other shell script, tests included, is POSIX `sh` with a `#!/bin/sh` first line (scripts/eval-graders.sh:1,
+  tests/repeat-failure.test.sh:1, tests/parallel-rules.test.sh:1).
+- Stages get their file list from the `files()` helper, which prints existing tracked and untracked-but-not-ignored
+  paths NUL-separated; the consumer reads NUL, with `read -d ''`, `xargs -0` or `split("\0")` in Ruby
+  (scripts/check.sh:9-12, scripts/check.sh:15, scripts/check.sh:19, scripts/check.sh:308).
+- A `git grep` whose exit status matters is run with `|| rc=$?` and a `case` on 0, 1 and anything else, so exit 2 is a
+  failure and not "no match" (scripts/check.sh:193-199, scripts/check.sh:202-208).
+- Multi-line checks are Ruby or Python run from the script, fed the file list on stdin; Ruby stages are written as
+  `ruby -e '...'` (scripts/check.sh:19, scripts/check.sh:181, scripts/check.sh:211) and the longer checks are
+  `scripts/check-*.py` (scripts/check.sh:308, scripts/check.sh:312, scripts/check.sh:316).
+
+## Check stages
+
+- A stage that fails prints `<stage>: <file>: <message>` to stderr and exits 1; shell stages do it through
+  `fail STAGE FILE MESSAGE`, Ruby stages through `abort` with the same three parts
+  (scripts/check.sh:13, scripts/check.sh:129, scripts/check.sh:166, scripts/check.sh:217, scripts/check.sh:392).
+- A stage that warns without failing starts the line with `warning: ` (scripts/check.sh:107, scripts/check.sh:121,
+  scripts/check.sh:101, scripts/check-imports.py:154).
+- A stage that needs an optional tool runs it when `command -v` finds it, fails with `<tool> not found; CI must set it
+  up` when `CI` is set, and otherwise prints `SKIP <tool>: not found; CI runs it` (scripts/check.sh:277-283,
+  scripts/check.sh:299-303, scripts/check.sh:701-707, scripts/check.sh:718-728).
+- A stage that scans a set of files fails when the set is empty, so it cannot pass on nothing (scripts/check.sh:178-180,
+  scripts/check.sh:307, scripts/check.sh:639, scripts/check-swallow.py:48, scripts/check-hooks.py:103).
+- A stage is preceded by a comment that says what it catches or why it exists (scripts/check.sh:109, scripts/check.sh:162,
+  scripts/check.sh:232, scripts/check.sh:285).
+
+## Skills
+
+- The frontmatter of `plugin/skills/<name>/SKILL.md` sets `name` to the directory name, then `description`,
+  `license: MIT` and `compatibility: "Claude Code"` (plugin/skills/fix-pr/SKILL.md:2-5,
+  plugin/skills/pr-cycle/SKILL.md:2-5, plugin/skills/testing-conventions/SKILL.md:2-5).
+- A skill that takes an argument sets `argument-hint` after `compatibility` (plugin/skills/fix-pr/SKILL.md:6,
+  plugin/skills/pr-cycle/SKILL.md:6).
+- A description says what the skill does and then gives a `Use when` sentence with example phrases in quotes
+  (plugin/skills/fix-pr/SKILL.md:3, plugin/skills/pr-cycle/SKILL.md:3, plugin/skills/plan-status/SKILL.md:3).
+- A `*-conventions` skill lists the files it applies to as a YAML list under `paths:` (plugin/skills/testing-conventions/SKILL.md:6,
+  plugin/skills/typescript-conventions/SKILL.md:6, plugin/skills/comments-conventions/SKILL.md:6).
+- A read-only skill sets `disallowed-tools: Edit, Write, NotebookEdit` (plugin/skills/brain-search/SKILL.md:6,
+  plugin/skills/plan-status/SKILL.md:6, plugin/skills/setup-check/SKILL.md:7, plugin/skills/skill-usage/SKILL.md:9).
+- An action skill with ordered steps names them `## <N>. <Title>`, then closes with `## Stop point` followed by
+  `## Never` (plugin/skills/fix-pr/SKILL.md:11-43, plugin/skills/pr-cycle/SKILL.md:13-58).
+- A skill with several procedures keeps them in `references/` beside its `SKILL.md` and links each by a relative path
+  from the step that needs it (plugin/skills/implement-backlog/SKILL.md:13, plugin/skills/implement-backlog/SKILL.md:19,
+  plugin/skills/parallel-lanes/SKILL.md:16).
+- A skill that treats outside text as untrusted data links `instruction-review/references/untrusted-data.md` as the
+  definition (plugin/skills/implement-backlog/SKILL.md:11, plugin/skills/parallel-lanes/SKILL.md:12).
+
+## Agents
+
+- The frontmatter of `plugin/agents/<name>.md` sets `name`, `description`, `tools`, `model: sonnet` and `maxTurns`, in
+  that order (plugin/agents/scout.md:2-7, plugin/agents/verifier.md:2-7, plugin/agents/implementer.md:2-6,
+  plugin/agents/code-reviewer.md:2-6).
+- A description names the task and ends with a `Use ...` sentence saying when to pick the agent
+  (plugin/agents/scout.md:3, plugin/agents/verifier.md:3, plugin/agents/implementer.md:3,
+  plugin/agents/code-reviewer.md:3).
+- The body has `## Output contract`, `## Final status` and `## Self-check before finishing`, in that order
+  (plugin/agents/scout.md:21-36, plugin/agents/qa-expert.md:19-44, plugin/agents/docs-writer.md:27-44,
+  plugin/agents/security-auditor.md:24-72).
+- `## Final status` opens with "The first line of your report is exactly one of:" and lists `DONE`, `REVIEW`,
+  `BLOCKED` and `CONTINUING` in that order, and the self-check's first item is that the first line is a final status
+  (plugin/agents/scout.md:29-34, plugin/agents/scout.md:38, plugin/agents/qa-expert.md:46,
+  plugin/agents/docs-writer.md:46).
+
+## Site pages
+
+- A page names its source with `<meta name="dos-source" content="<path>@<hash>">`; an agents page carries one per
+  agent (site/skills/fix-pr.html:21, site/docs/reference/hooks.html:21, site/agents.html:21-34).
+- A page sets `<link rel="canonical">` and `og:url` to its own address under `https://msolecki.github.io/developer-os/`
+  (site/skills/fix-pr.html:8, site/skills/fix-pr.html:15, site/docs/reference/hooks.html:8,
+  site/docs/reference/hooks.html:15).
+- A page sets `og:image` to a picture under `assets/og/` on the same site (site/skills/fix-pr.html:16,
+  site/docs/reference/hooks.html:16).
+- A local path quoted in a page writes its slash as `&#47;`, so the Local paths stage does not match it
+  (site/docs/development.html:76, site/docs/contributing.html:66).
+
+## Markdown docs
+
+- A file under `docs/` opens with frontmatter holding `status`, `owner` and `last-verified` (docs/index.md:1-5,
+  docs/reference/hooks.md:1-5, docs/product/decisions.md:1-5).
+- A link to another doc is relative and may end in a heading fragment, which must match that heading's slug
+  (docs/reference/hooks.md:25, docs/reference/conventions.md:10).
+
+## Related
+
+- [development.md, The check](../development.md#the-check): the stages that enforce many of these conventions.
+- [agents.md](agents.md) and [hooks.md](hooks.md): the contracts the agent and hook conventions serve.
+- [decisions.md](../product/decisions.md): why the standard-library, fail-open and ask-never-deny rules exist.
