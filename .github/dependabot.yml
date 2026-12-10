@@ -1,6 +1,6 @@
 # Pull requests for the SHA-pinned actions in .github/workflows/. agnix, gitleaks, ripgrep, actionlint, zizmor and
-# claude-code are pinned inside run steps, and skill-scanner in scripts/skill-scanner-requirements.txt, which
-# Dependabot does not read: bump those by hand (docs/development.md, CI).
+# claude-code are pinned inside run steps, and skill-scanner, pip-audit and coverage.py in
+# scripts/*-requirements.txt, which Dependabot does not read: bump those by hand (docs/development.md, CI).
 version: 2
 updates:
   - package-ecosystem: github-actions

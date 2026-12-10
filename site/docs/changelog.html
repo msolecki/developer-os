@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@e92b091e851e">
+<meta name="dos-source" content="CHANGELOG.md@8b54d568231a">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -47,6 +47,18 @@
     <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/CHANGELOG.md">CHANGELOG.md</a></span></p>
     <p>This project follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>.</p>
     <h2 id="unreleased">[Unreleased]</h2>
+    <h3 id="unreleased-added">Added</h3>
+<ul>
+<li><code>.claude/settings.json</code>, the tracked project settings for agents that run in this repository: <code>permissions.deny</code>
+for <code>Read(**/.env*)</code>, <code>Read(**/*.pem)</code> and <code>Read(**/*.key)</code>, and a sandbox (<code>sandbox.enabled</code>,
+<code>allowUnsandboxedCommands: false</code>, <code>sandbox.filesystem.denyRead</code> for <code>~/.ssh</code>, <code>~/.aws</code>, <code>~/.kube</code>, <code>~/.npmrc</code>
+and <code>~/.config/gh</code>).</li>
+<li>CI audits the hash-pinned locks in <code>scripts/</code> with pip-audit, and the <code>hooks</code> job measures the hook and skill-script
+tests with coverage.py (ubuntu, Python 3.13) against a <code>fail_under</code> floor in <code>scripts/coveragerc</code>. Both tools are
+CI-only and pinned like skill-scanner (<code>scripts/pip-audit-requirements.in</code> and <code>scripts/coverage-requirements.in</code>).</li>
+<li><code>DESIGN.md</code>, the site's design tokens (colours, type, spacing, radii) taken from <code>site/assets/site.css</code>, with the
+rules for using them.</li>
+</ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
 <li>The landing page leads with the guard and the second-agent review and keeps memory optional throughout: four
