@@ -493,7 +493,7 @@ Matcher `Edit|Write|MultiEdit|NotebookEdit`, timeout 10. It scans only the text 
 
 Output is `hookSpecificOutput.additionalContext` only, one line per pattern naming the file, the construct and the safer form, at most 3 lines, once per pattern and file in a session; never a decision, never a block. Markers live in `${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}/patterns/<session_id>` (mode 700 directory, entries removed after 8 days).
 
-It reads no project file, at most 4 MiB of hook input and 256 KiB of added text. Every error exits 0 with no output. `DEVELOPER_OS_PATTERNS=off` disables it.
+It reads no project file, at most 4 MiB of hook input and 256 KiB of added text. Every error exits 0 with no output; a crash leaves one line in `errors.jsonl`, as in the other hooks. `DEVELOPER_OS_PATTERNS=off` disables it.
 
 ## PostToolUseFailure - `repeat-failure.py`
 

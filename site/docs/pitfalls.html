@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/pitfalls.md@e99ae6e66ae9">
+<meta name="dos-source" content="docs/pitfalls.md@0e2be9584da3">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -57,7 +57,7 @@
     <h2 id="skill-scripts-drop-the-error-of-a-source-they-fall-back-from">Skill scripts drop the error of a source they fall back from</h2>
     <ul>
       <li><strong>Where:</strong> <code>plugin/skills/parallel-lanes/lanes.py</code>, <code>plugin/skills/setup-check/check.py</code>, <code>plugin/skills/brain-search/expired.py</code></li>
-      <li><strong>Looks like:</strong> a silent <code>except OSError: pass</code>.</li>
+      <li><strong>Looks like:</strong> an <code>except OSError</code> that drops the error and goes on (<code>pass</code>, <code>continue</code>, or a default value).</li>
       <li><strong>Why it is deliberate:</strong> each one tries a source (<code>/proc</code>, the kernel process table, <code>ps</code>, a settings file) and falls back to the next or to a default its docstring names; the failed source is the expected case on some platforms and in a sandbox (<a href="product/decisions.html#d41-lanespy-reads-the-kernels-process-table-where-ps-cannot-run">decisions D41</a>).</li>
       <li><strong>Breaks if changed:</strong> raising there stops <code>lanes.py status</code> or setup-check on a machine without <code>/proc</code> or <code>ps</code>.</li>
     </ul>
