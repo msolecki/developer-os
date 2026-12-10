@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-09
+last-verified: 2026-12-10
 ---
 
 # Decisions
@@ -333,6 +333,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   asks when the branch's upstream is a default branch and `matching` when a default branch exists locally and on the
   remote; under `upstream` a refspec without `:` (`git push origin feat`) is read the same way, since git sends it
   to the upstream; `-c push.default=…` on the line asks. This closes the documented known miss (GUARD-PUSH-01).
+- **Amended 2026-12-10:** an `except` handler under `plugin/` that only passes carries a one-line comment saying
+  why the error is safe to drop (error-handling-conventions); the Silent handlers stage (`scripts/check-swallow.py`)
+  fails without one, so a deliberate fail-open swallow stays distinguishable from a lost error.
 
 ## D7. One wrap-up nudge per long session
 

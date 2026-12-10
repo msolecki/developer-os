@@ -40,7 +40,7 @@ def frontmatter(path):
                 if m and m.group(1) not in keys:
                     keys[m.group(1)] = m.group(2)
     except OSError:
-        pass
+        pass  # an unreadable note has no frontmatter, so it never reads as expired
     return keys
 
 

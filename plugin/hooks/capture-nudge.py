@@ -187,7 +187,7 @@ def main():
                 if now - os.stat(out).st_mtime < 1800:
                     return 0
             except OSError:
-                pass
+                pass  # the task output is gone, so it defers nothing
 
     # Also defers while a Monitor started in the last 30 minutes has no terminal notice. Event notices carry
     # only <task-id>; the terminal ones ("stream ended", "script failed") also carry <tool-use-id>, which is
@@ -208,7 +208,7 @@ def main():
             if entry.is_file(follow_symlinks=False) and now - entry.stat(follow_symlinks=False).st_mtime >= 8 * 86400:
                 os.remove(entry.path)
         except OSError:
-            pass
+            pass  # a file another session removed or holds; the next run prunes it
 
     # additionalContext, unlike exit 2 or decision "block", continues the turn without a hook error label.
     msg = ("developer-os: this session made %d tool calls. Run the developer-os:session-retro skill: "
@@ -226,5 +226,5 @@ if __name__ == "__main__":
         try:
             _devos.crashed("capture-nudge")
         except Exception:
-            pass
+            pass  # the crash record is best effort; the hook still fails open (D6)
     sys.exit(code)

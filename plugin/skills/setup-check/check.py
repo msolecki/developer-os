@@ -92,7 +92,7 @@ def option(config):
                 v = (entry.get("options") or {}).get("brain_vault")
                 return v.strip() if isinstance(v, str) else ""
     except (OSError, ValueError, AttributeError):
-        pass
+        pass  # a missing or malformed settings.json means the option is unset
     return ""
 
 
