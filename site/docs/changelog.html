@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@94531fc2a5fc">
+<meta name="dos-source" content="CHANGELOG.md@315aa99e0c35">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -64,6 +64,9 @@ without a link in the functional specification, fails the check.</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
+<li><code>development</code> is the integration branch again and <code>main</code> takes only release merges (D42, amends D39): pull
+requests target <code>development</code>, a release merges it into <code>main</code> with a merge commit, CI runs on pushes to both,
+and Dependabot targets <code>development</code>.</li>
 <li>The landing page leads with the guard and the second-agent review and keeps memory optional throughout: four
 problem cards, each with its fix; a "Try the guard" demo that prints the guard's own reasons; the session replay
 starts at the guard's question and gains a review chapter; the hero map plays one session once (at rest with

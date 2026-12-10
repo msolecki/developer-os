@@ -21,6 +21,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `development` is the integration branch again and `main` takes only release merges (D42, amends D39): pull
+  requests target `development`, a release merges it into `main` with a merge commit, CI runs on pushes to both,
+  and Dependabot targets `development`.
 - The landing page leads with the guard and the second-agent review and keeps memory optional throughout: four
   problem cards, each with its fix; a "Try the guard" demo that prints the guard's own reasons; the session replay
   starts at the guard's question and gains a review chapter; the hero map plays one session once (at rest with

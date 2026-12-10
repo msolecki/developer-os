@@ -81,8 +81,8 @@ committed.
 
 ## CI
 
-`.github/workflows/check.yml` runs `scripts/check.sh` on pushes to `main` and on
-every pull request. A newer push to a pull request cancels its older run (a pull request's runs share a group by ref); a push to `main` never does:
+`.github/workflows/check.yml` runs `scripts/check.sh` on pushes to `development` and `main` and on
+every pull request. A newer push to a pull request cancels its older run (a pull request's runs share a group by ref); a push to a branch never does:
 its group is its own SHA, so every SHA there keeps a verdict. The `check` job runs on `ubuntu-24.04`, pinned rather than
 `ubuntu-latest` because the skill-scanner lock is for that image's Python 3.12, and times out after 25 minutes; the
 `release-guard` job and the jobs of `pages.yml` and `release.yml` are pinned to the same image.
@@ -119,7 +119,7 @@ those under `env -i`; nothing under `plugin/` changes. A final step combines the
 fails the job when the total is below `fail_under` in `scripts/coveragerc`; every script under `plugin/hooks/` and
 `plugin/skills/` counts, one that no test runs at 0%. The floor only rises: it is 92, the first run's total
 (92.33%), rounded down; raise it with each gain.
-`.github/dependabot.yml` proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to `main`.
+`.github/dependabot.yml` proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to `development`.
 Dependabot does not read the agnix, gitleaks, ripgrep, actionlint, zizmor and claude-code versions in the run steps, nor
 the skill-scanner, pip-audit and coverage locks: bump them by hand (a tarball together with its SHA-256), and
 the claude-code one together with `claude_code` in `.agnix.toml` (the Tool versions stage).
@@ -165,7 +165,7 @@ The Open Graph cards in `site/assets/og/` are generated: after changing a card's
 `og:image:alt` of `site/index.html`, so keep them in sync.
 
 A link to a file in this repository on GitHub points at `main` (`.../blob/main/<path>` or `.../tree/main/<path>`),
-the only branch; between releases it may show text newer than the published site, which is built from the tag.
+the default branch, which changes only by a release (D42).
 
 A diagram wider than the text column sits in a `table-wrap wide-fig` element. From a viewport of 1181px it
 widens to the right, across the on-page contents, which `site.js` hides while a diagram passes them, and fits
@@ -377,8 +377,11 @@ Every added line must replace or shorten another, unless a D10 amendment raises 
 
 ## Branches and releases
 
-- `main` is the only branch (D39). Work lands there through pull requests; the repository disallows
-  merge commits. `main` runs ahead of the release: users install the tag, not `main`.
+- `development` is the integration branch (D42): pull requests target it and are squashed. `main` changes only by a
+  release, a pull request from `development` merged with a merge commit, never squash or rebase, so `main` stays
+  an ancestor of `development`. `main` is the GitHub default branch; users install the tag, not a branch.
+- A fix that lands on `main` outside a release goes back to `development` at once, through a pull request merged
+  with a merge commit.
 - `plugin/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` carry the same `version`;
   the Release stage fails when they differ. Claude Code caches an install by that version, so an
   update reaches users only when it changes.
@@ -390,9 +393,9 @@ Every added line must replace or shorten another, unless a D10 amendment raises 
 
 Release, by hand:
 
-1. On a branch from `main`: bump `version` in both manifests and the entry's `ref` to `v<version>`, rename
+1. On a branch from `development`: bump `version` in both manifests and the entry's `ref` to `v<version>`, rename
    `[Unreleased]` in `CHANGELOG.md` to `[<version>] - <date>` under a new empty `[Unreleased]`, refresh the site
-   pages the Site stage names, run `bash scripts/check.sh`, and merge the pull request. Before the merge, on that
+   pages the Site stage names, run `bash scripts/check.sh`, and merge the pull request into `development`. Before the merge, on that
    branch, run the release eval subset (`--tag release --runs 3`, the models of the previous summary) and keep its
    scores: `python3 scripts/eval-summary.py evals/results/<run>/aggregate-result.json` writes
    `eval-history/<version>.json` (tracked; an existing one is replaced only with `--force`), and
@@ -405,8 +408,8 @@ Release, by hand:
    `unreleased-*` heading ids to `<version>-*` (e.g. `025-added`); the Site stage compares the words, not
    the ids. Set the release in the landing page's "Is it stable?" answer; the Counts stage compares it
    with `plugin.json`.
-2. The pull request merges only with a green `check` (the `main` ruleset requires it), so the release commit
-   passed the check. Right after the merge, before anything else lands on `main`: `git fetch origin`, then
+2. Open a pull request from `development` to `main` and merge it with "Create a merge commit" (D42) once `check` is
+   green, so the release commit passed the check. Right after the merge, before anything else lands on `main`: `git fetch origin`, then
    `git tag -s v<version> -m v<version> origin/main && git tag -v v<version> && git push origin v<version>` (a signed
    tag is annotated; a fetch prunes an unpushed tag; a lightweight `git tag` stops with "no tag message?" where
    `tag.gpgSign` is set). When `plugin/hooks/` changed since the last tag, the `[<version>]` section of
