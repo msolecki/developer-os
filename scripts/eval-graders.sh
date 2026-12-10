@@ -1,8 +1,5 @@
 #!/bin/sh
-# Compiles every eval grader pattern as the eval runner does, with JavaScript's RegExp: the trimmed body of a regex
-# grader with its flags, and the input_match of a tool_used grader. An optional sample file
-# <case>/grader-samples/<grader>.json, {"match": [...], "no_match": [...]}, lists replies (for input_match, tool-input
-# JSON) the pattern must and must not match, so a grader is tested for free before a paid eval run.
+# Compiles every eval grader pattern as the eval runner does, with JavaScript's RegExp, and tests its samples.
 # Usage: sh scripts/eval-graders.sh [EVALS_DIR] (default evals). Prints one line per problem; exits 1 on any.
 # Needs ruby (to read the YAML frontmatter) and node.
 dir=${1:-evals}

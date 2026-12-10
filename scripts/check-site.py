@@ -4,14 +4,9 @@ page that lacks the change still fails. Pages under site/docs/ are compared word
 
 Run from the repository root.
 
-check-site.py [BASE] fails when
-- a skill's `## Never` section has N rules and its page's Never callout does not have N items;
-- a skill has a `## Stop point` section and its page has no "Stops when" callout (id="stops-when");
-- a phrase quoted in a skill's description, from its first "Use" sentence on, is not a trigger chip on its page;
-- an agent has no <h2 id="NAME"> section in site/agents.html, or that section's Tools, Model or Turn cap fact differs
-  from the agent's tools, model or maxTurns; a section with a Tools fact names no plugin/agents/NAME.md.
-With BASE it also warns, without changing the exit status, for each skill, agent or output-style page whose diff
-against BASE changes only dos-source lines: a refreshed hash with no text change is the likely mistake.
+check-site.py [BASE] fails on the rules docs/development.md lists under the Site stage, exit 1. With BASE it also
+warns, without changing the exit status, for each skill, agent or output-style page whose diff against BASE changes
+only dos-source lines: a refreshed hash with no text change is the likely mistake.
 
 check-site.py since SOURCE HASH prints the last of SOURCE's 200 latest commits whose content has that dos-source
 hash, nothing when none has, so the Site stage can show the source diff since the page was written.

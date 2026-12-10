@@ -1,18 +1,9 @@
 #!/usr/bin/env python3
 """D10, the per-session budget: what this plugin puts in every session's context, capped and printed.
 
-Run from the repository root (or name it). Claude Code caps each hook's output at 10,000 characters on its own, even
-when several hooks run for the same event (D30), so every SessionStart output is checked against that limit alone:
-core.md at most CORE_CAP bytes, rules/parallel.md at most parallel-rules.py's CAP, and the CAP of parallel-rules.py,
-state-card.py and brain-index.py each at most HOOK_LIMIT. The SubagentStart hook subagent-rules.py is checked the same
-way (rules/delegate.md at most its CAP, the CAP at most HOOK_LIMIT); it loads into subagents, so the session budget
-leaves it out. Each agent description is at most AGENT_CAP characters:
-all of them load into every session's Agent tool listing. The skill descriptions' own caps are in the Frontmatter
-stage of scripts/check.sh; their model-visible total is only counted here.
-
-Prints one budget line on stderr: the most a session loads (core, parallel rules, the brain index and the state card,
-which both run on compact, the skill and agent descriptions) and about a quarter of that in tokens.
-notices.py is not counted: it has no cap and prints a few lines.
+Run from the repository root (or name it); docs/development.md, the Session budget stage, lists the caps.
+Claude Code caps each hook's output at 10,000 characters on its own, even when several hooks run for one event (D30).
+subagent-rules.py loads into subagents and notices.py has no cap, so the printed session total leaves both out.
 """
 import ast
 import glob
@@ -25,7 +16,7 @@ AGENT_CAP = 450
 
 
 def cap(path):
-    """The module-level CAP constant of a hook, also from a tuple assignment (CAP, X = 3000, 25), or None."""
+    """The module-level CAP of a hook, also from a tuple assignment (CAP, X = 3000, 25), or None."""
     with open(path, encoding="utf-8") as fh:
         tree = ast.parse(fh.read(), path)
     for node in tree.body:
