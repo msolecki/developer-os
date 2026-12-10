@@ -1,0 +1,48 @@
+#!/bin/sh
+# A test must not depend on the caller's git repository variables, and must not hang the check: a sandboxed worker
+# (factory's implementer) runs the check with GIT_OBJECT_DIRECTORY and GIT_ALTERNATE_OBJECT_DIRECTORIES set, which sent
+# every fixture repository's objects to the caller's repository and failed tests/guard.test.sh and
+# tests/brain-index.test.sh. scripts/run-scrubbed.sh is what scripts/check.sh runs every test and shard through.
+# Run from anywhere: sh tests/git-env.test.sh
+here=$(cd "$(dirname "$0")" && pwd)
+run=$here/../scripts/run-scrubbed.sh
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+failed=0
+
+check() {
+  if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected $3, got $2" >&2; failed=1; fi
+}
+
+# The caller's variables; the keys of a GIT_CONFIG_COUNT go with it.
+set_git_env() {
+  export GIT_DIR=$tmp/d GIT_WORK_TREE=$tmp/w GIT_INDEX_FILE=$tmp/i GIT_OBJECT_DIRECTORY=$tmp/o \
+    GIT_ALTERNATE_OBJECT_DIRECTORIES=$tmp/a GIT_COMMON_DIR=$tmp/c GIT_NAMESPACE=n GIT_PREFIX=p GIT_CONFIG_COUNT=1 \
+    GIT_CONFIG_KEY_0=core.logAllRefUpdates GIT_CONFIG_VALUE_0=false GIT_CONFIG_PARAMETERS="'core.x=y'"
+}
+
+# 1. None of the scrubbed variables reaches the command; the rest of the environment does.
+printf '%s\n' 'env | grep "^GIT_" | sort; echo "keep=$KEEP_ME"' > "$tmp/env.test.sh"
+out=$(set_git_env; KEEP_ME=yes; export KEEP_ME; sh "$run" 30 sh "$tmp/env.test.sh" 2>&1)
+check "the command's exit status" "$?" 0
+leaked=$(printf '%s\n' "$out" | grep -E '^GIT_(DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|COMMON_DIR|NAMESPACE|PREFIX|CONFIG_COUNT|CONFIG_PARAMETERS)=')
+check "no repository-location git variable survives" "$leaked" ""
+check "another variable is kept" "$(printf '%s\n' "$out" | grep -c '^keep=yes$')" 1
+
+# 2. A command over the limit is killed with exit 142 and a message that names the limit; a failing one gets none.
+printf '%s\n' 'sleep 20' > "$tmp/slow.test.sh"
+out=$(sh "$run" 1 sh "$tmp/slow.test.sh" 2>&1)
+check "a command over its limit exits 142" "$?" 142
+check "the timeout message names the limit" "$(printf '%s\n' "$out" | grep -c 'killed after 1 s')" 1
+printf '%s\n' 'exit 3' > "$tmp/fail.test.sh"
+out=$(sh "$run" 30 sh "$tmp/fail.test.sh" 2>&1)
+check "a failing command keeps its exit status" "$?" 3
+check "a failing command gets no timeout message" "$(printf '%s\n' "$out" | grep -c 'killed after')" 0
+
+# 3. A real test passes under the caller's variables.
+out=$(set_git_env; sh "$run" 300 sh "$here/brain-index.test.sh" 2>&1)
+check "brain-index.test.sh passes under a caller's git variables" "$?" 0
+case $out in *FAIL*) printf '%s\n' "$out" | grep FAIL >&2 ;; esac
+
+[ "$failed" -eq 0 ] && echo "git-env: all passed"
+exit "$failed"

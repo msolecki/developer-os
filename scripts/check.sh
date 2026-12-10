@@ -639,7 +639,12 @@ if [ -z "${CHECK_TEST_COPY:-}" ] || [ -n "${CHECK_TEST_RUN_TESTS:-}" ]; then
   [ ${#tests[@]} -gt 0 ] || fail tests tests "no tests/*.test.sh"
   tlogs=$(mktemp -d)
   trap 'rm -rf "$tlogs"' EXIT
-  one='sh "$2" > "$1/${2##*/}.log" 2>&1 || : > "$1/${2##*/}.failed"'
+  # The tests build their own fixture repositories: a caller's repository-location git variables (a sandboxed worker
+  # sets GIT_OBJECT_DIRECTORY and GIT_ALTERNATE_OBJECT_DIRECTORIES) would send every fixture's objects to the caller's
+  # repository and break `git push` and `git rev-parse` there. A test run directly scrubs them itself (tests/guard.test.sh).
+  # No test runs longer than CHECK_TEST_TIMEOUT (default 400 s): a hung test fails with a message and the worker's
+  # Stop hook, which gives the whole check 850 s, never waits for it (scripts/run-scrubbed.sh, tests/git-env.test.sh).
+  one='sh scripts/run-scrubbed.sh "${CHECK_TEST_TIMEOUT:-400}" sh "$2" > "$1/${2##*/}.log" 2>&1 || : > "$1/${2##*/}.failed"'
   for t in "${tests[@]}"; do
     if [ "$t" = tests/guard.test.sh ]; then sh -c "$one" sh "$tlogs" "$t"; else rest+=("$t"); fi
   done
@@ -676,7 +681,7 @@ if [ -e tests/check.test.sh ] && [ -n "${CI:-}" ]; then
   trap 'interrupted 130' INT
   trap 'interrupted 143' TERM
   for ((i = 1; i <= n; i++)); do
-    CHECK_TEST_SHARD="$i/$n" sh tests/check.test.sh > "$logs/$i" 2>&1 &
+    CHECK_TEST_SHARD="$i/$n" sh scripts/run-scrubbed.sh "${CHECK_SHARD_TIMEOUT:-1800}" sh tests/check.test.sh > "$logs/$i" 2>&1 &
     pids+=($!)
   done
   bad=0
