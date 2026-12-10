@@ -83,6 +83,11 @@ check "cherry-pick --continue stopping on a new commit is not a repeat" "$(run "
 run "$(cont_fail s11 'git rebase --continue' aaa1111)" >/dev/null; run "$(cont_fail s11 'git rebase --continue' aaa1111)" >/dev/null
 check "rebase --continue failing on the same commit fires" "$(run "$(cont_fail s11 'git rebase --continue' aaa1111)")" fire
 run "$(cont_fail s12 'npm test' aaa1111)" >/dev/null; run "$(cont_fail s12 'npm test' bbb2222)" >/dev/null
+skip='git -C /r rebase --skip'
+run "$(cont_fail s13 "$skip" aaa1111)" >/dev/null; run "$(cont_fail s13 "$skip" bbb2222)" >/dev/null
+check "git -C ... rebase --skip on a new commit is not a repeat" "$(run "$(cont_fail s13 "$skip" ccc3333)")" silent
+run "$(cont_fail s14 'git rebase --abort' aaa1111)" >/dev/null; run "$(cont_fail s14 'git rebase --abort' bbb2222)" >/dev/null
+check "rebase --abort keeps the command-only key" "$(run "$(cont_fail s14 'git rebase --abort' ccc3333)")" fire
 check "other commands ignore the error text" "$(run "$(cont_fail s12 'npm test' ccc3333)")" fire
 check "bad session id" "$(run "$(bash_fail '../x' 'ls')")" silent
 mkdir -p "$tmp/link-data" && ln -s "$tmp/elsewhere" "$tmp/link-data/repeat-failure"

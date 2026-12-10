@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/conventions.md@3a4860f5bf50">
+<meta name="dos-source" content="docs/reference/conventions.md@492a02f40bbc">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -58,7 +58,7 @@ tests/capture-nudge.test.sh:2-3, tests/subagent-rules.test.sh:2-3).</li>
 tests/repeat-failure.test.sh:5-7).</li>
 <li>A case reports through <code>check LABEL GOT EXPECTED</code>, which prints <code>ok   &lt;label&gt;</code> or <code>FAIL &lt;label&gt;: expected …, got …</code>
 and sets <code>failed</code>; the file ends with <code>exit $failed</code> (tests/notices.test.sh:13-15, tests/notices.test.sh:219,
-tests/repeat-failure.test.sh:85).</li>
+tests/repeat-failure.test.sh:101).</li>
 <li>A hook runs under <code>env -i</code> with <code>PATH</code>, fake home, data and config directories, the plugin root where the hook reads
 it, the variables the case sets, and <code>DEVELOPER_OS_HOOK_TRACE=1</code>, so a crash prints its traceback and cannot pass as
 a silent case (tests/notices.test.sh:24-29, tests/repeat-failure.test.sh:13-14).</li>
@@ -76,26 +76,26 @@ scripts/check-hooks.py:121, scripts/check-agents.py:2, scripts/check-agents.py:9
     <h2 id="hooks">Hooks</h2>
     <ul>
 <li>A hook script starts by turning off bytecode caching, putting its own directory on <code>sys.path</code> and importing <code>_devos</code>,
-and exits 0 when that import fails (plugin/hooks/notices.py:11-16, plugin/hooks/repeat-failure.py:9-14,
+and exits 0 when that import fails (plugin/hooks/notices.py:11-16, plugin/hooks/repeat-failure.py:10-15,
 plugin/hooks/state-card.py:8-13).</li>
 <li>A hook reads its input with <code>_devos.read_input()</code>, which gives <code>{}</code> for anything that is not a JSON object, and reads
 a field with <code>_devos.field()</code>, which gives <code>""</code> for anything that is not a string (plugin/hooks/_devos.py:12-23,
 plugin/hooks/notices.py:91, plugin/hooks/parallel-rules.py:34).</li>
-<li>A session id is checked with <code>_devos.valid_sid()</code> before it is used as a file name (plugin/hooks/repeat-failure.py:29,
+<li>A session id is checked with <code>_devos.valid_sid()</code> before it is used as a file name (plugin/hooks/repeat-failure.py:32,
 plugin/hooks/state-card.py:28).</li>
 <li>A hook that keeps state gets its directory from <code>_devos.data_dir("&lt;name&gt;")</code> and returns 0 when that gives <code>None</code>
-(plugin/hooks/notices.py:102-104, plugin/hooks/repeat-failure.py:36-38).</li>
+(plugin/hooks/notices.py:102-104, plugin/hooks/repeat-failure.py:41-43).</li>
 <li>A hook that adds context to the session prints one JSON object whose <code>hookSpecificOutput</code> holds the
 <code>hookEventName</code> and the text as <code>additionalContext</code> (plugin/hooks/notices.py:151-152,
-plugin/hooks/repeat-failure.py:82, plugin/hooks/capture-nudge.py:189, plugin/hooks/subagent-rules.py:47).</li>
+plugin/hooks/repeat-failure.py:87, plugin/hooks/capture-nudge.py:189, plugin/hooks/subagent-rules.py:47).</li>
 <li>A hook the user can turn off begins <code>main()</code> with <code>_devos.off("DEVELOPER_OS_&lt;NAME&gt;", "&lt;option&gt;")</code> and returns when
 it is true; the switch is the environment variable set to <code>off</code> or the plugin option set to false
-(plugin/hooks/notices.py:87, plugin/hooks/repeat-failure.py:21, plugin/hooks/capture-nudge.py:73,
+(plugin/hooks/notices.py:87, plugin/hooks/repeat-failure.py:24, plugin/hooks/capture-nudge.py:73,
 plugin/hooks/brain-index.py:194, plugin/hooks/_devos.py:86-93).</li>
 <li>Each such option is a <code>boolean</code> in <code>userConfig</code> with <code>default: true</code>, and its description ends with the equivalent
 <code>DEVELOPER_OS_&lt;NAME&gt;=off</code> (plugin/.claude-plugin/plugin.json:28-34, plugin/.claude-plugin/plugin.json:56-62).</li>
 <li>The crash handler wraps <code>_devos.crashed()</code> in its own <code>try</code> and <code>except Exception</code>, with a comment saying the crash
-record is best effort (plugin/hooks/notices.py:166-169, plugin/hooks/repeat-failure.py:91-94).</li>
+record is best effort (plugin/hooks/notices.py:166-169, plugin/hooks/repeat-failure.py:96-99).</li>
 <li>The module docstring of a hook ends with <code>fails open. See docs/reference/hooks.md.</code> (plugin/hooks/notices.py:2,
 plugin/hooks/repeat-failure.py:2, plugin/hooks/capture-nudge.py:2, plugin/hooks/brain-index.py:2).</li>
 <li><code>hooks.json</code> runs each script as <code>python3 "${CLAUDE_PLUGIN_ROOT}/hooks/&lt;name&gt;.py"</code> with <code>"timeout": 10</code>

@@ -761,6 +761,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-05:** the reminder repeats at every third failure of a run, and from the sixth it tells the
   agent to stop and ask the user; stale entries are pruned from the state file. One message at the third failure
   left failures 4 to 20 of a runaway loop silent, and the state file grew without bound (T60).
+- **Amended 2026-12-10:** for a git `cherry-pick`, `rebase`, `revert`, `merge` or `am` step with `--continue` or
+  `--skip`, the hashed key also holds the error text. Each run of such a sequence that stops on the next commit's
+  conflict names another commit and was counted as one repeated failure (#204); the same commit failing again still
+  counts.
 
 ## D27. No skill `paths:`, hook `if:` or `PreCompact` hook yet
 
@@ -1228,3 +1232,4 @@ here before reversing a rule.
 | 2026-12-08 | code-review and code-reviewer rate a removed or weakened authorization or ownership check at least P1 until the review cites the remaining check; framework-specific items leave the generic checklist | `code-review`, `code-reviewer` | Eval code-review-auth-diff rated a removed ownership check (IDOR) P2 (roadmap rank 5b) |
 | 2026-12-08 | `lanes.py integrate` runs each lane's `check` and merges only lanes that pass, in the integration worktree only (D23 amended) | `parallel-lanes` | An eval merged a lane whose Check failed into main, in the main checkout, after a failed `cd` |
 | 2026-12-09 | A capture the user approves is written `status: active` with `verified:` (still in `_inbox/`); the auto-memory-off advice waits for a promoted note; brain-index adds stack-matched notes of other projects and a "changed since verified" flag (D4 and D24 amended) | `brain-capture`, `brain-setup`, `setup-check`, `brain-index.py`, `brain-search` | An approved capture stayed unreviewed, the advice cost recall before the vault held anything, and the index had no cross-project notes or staleness flag (STRAT-MEM-01, decision 8A) |
+| 2026-12-10 | repeat-failure adds the error text to the key of a git `cherry-pick`, `rebase`, `revert`, `merge` or `am` step with `--continue` or `--skip` (D26 amended) | `repeat-failure.py` | A cherry-pick sequence that stopped on a new commit's conflict at every run was counted as one repeated failure (#204) |
