@@ -46,7 +46,7 @@ def listed(vault):
                            capture_output=True, timeout=10)
         if p.returncode == 0:
             git = [x.decode("utf-8", "replace") for x in p.stdout.split(b"\0") if x]
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, subprocess.SubprocessError):  # no git or it timed out: git stays empty, the folder walk below runs
         pass
     if not git:
         git = []

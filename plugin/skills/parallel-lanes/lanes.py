@@ -248,7 +248,7 @@ def locate(run):
             root = os.path.realpath(cfg["root"])
         if isinstance(cfg.get("base"), str) and re.fullmatch(r"[0-9a-f]{7,64}", cfg["base"]):
             base = cfg["base"]
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError):  # no usable lanes.json: root stays unset, git below finds it
         pass
     if not root:
         code, out = git(run, "rev-parse", "--show-toplevel")
@@ -288,7 +288,7 @@ def keep_awake(pid):
     try:
         subprocess.Popen(["caffeinate", "-i", "-w", str(pid)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, start_new_session=True)
-    except (OSError, ValueError):
+    except (OSError, ValueError):  # caffeinate missing or not startable: keep-awake is best-effort, nothing to do
         pass
 
 
@@ -327,7 +327,7 @@ def pids(run):
                 if len(parts) in (2, 3) and re.fullmatch(LANE, parts[0]) and parts[1].isdigit() and not line[:1].isspace() \
                         and (len(parts) == 2 or re.fullmatch(SESSION, parts[2])):
                     last[parts[0]] = (parts[1], parts[2] if len(parts) > 2 else "")
-    except OSError:
+    except OSError:  # no pids.txt yet (nothing spawned) or unreadable: report no pids
         pass
     return last
 
@@ -435,7 +435,7 @@ def kernel_command(pid):
         with open("/proc/%d/cmdline" % pid, "rb") as f:
             raw = f.read()
         return raw.rstrip(b"\0").replace(b"\0", b" ").decode("utf-8", "replace") or None
-    except OSError:
+    except OSError:  # no /proc (macOS) or the process is gone: fall back to the KERN_PROCARGS2 sysctl
         pass
     argmax = sysctl([CTL_KERN, KERN_ARGMAX], 4)
     raw = sysctl([CTL_KERN, KERN_PROCARGS2, pid], int32(argmax, 0)) if argmax and len(argmax) == 4 else None
@@ -475,7 +475,7 @@ def processes(target):
                 rows.append((int(parts[0]), int(parts[1]), parts[2]))
         if rows:
             return rows
-    except OSError:
+    except OSError:  # `ps` cannot be started: fall back to the kernel's process table
         pass
     listed = kernel_processes()
     if listed is None:
@@ -491,7 +491,7 @@ def kernel_start(pid):
         with open("/proc/uptime", "rb") as f:
             uptime = float(f.read().split()[0])
         return time.time() - uptime + ticks / os.sysconf("SC_CLK_TCK")
-    except (OSError, IndexError, ValueError):
+    except (OSError, IndexError, ValueError):  # no /proc (macOS) or bad stat: fall back to the KERN_PROC_PID sysctl
         pass
     raw = sysctl([CTL_KERN, KERN_PROC, KERN_PROC_PID, pid], 4096)
     if not raw or len(raw) < KP_PGID + 4 or int32(raw, KP_PID) != pid:
@@ -506,7 +506,7 @@ def age(pid):
                              universal_newlines=True).stdout.strip()
         if out:
             return out
-    except OSError:
+    except OSError:  # `ps` cannot be started: compute the age from the kernel's start time instead
         pass
     start = kernel_start(pid)
     if start is None:
@@ -540,7 +540,7 @@ def cwd_of(pid):
     """The working directory of a process, or None when neither /proc, proc_pidinfo nor lsof can tell."""
     try:
         return os.path.realpath(os.readlink("/proc/%d/cwd" % pid))
-    except OSError:
+    except OSError:  # no /proc (macOS) or the process is gone: fall back to proc_pidinfo, then lsof
         pass
     where = kernel_cwd(pid)
     if where:
@@ -705,13 +705,13 @@ def signal_lane(pid, procs, sig):
     if any(pgid == pid for _, pgid in procs):
         try:
             os.killpg(pid, sig)
-        except OSError:
+        except OSError:  # the group is already gone: nothing left to signal
             pass
     for p, pgid in procs:
         if pgid != pid:
             try:
                 os.kill(p, sig)
-            except OSError:
+            except OSError:  # the process already exited: nothing left to signal
                 pass
 
 
@@ -917,7 +917,7 @@ def idle_minutes(log, tree):
     newest = 0
     try:
         newest = os.stat(log).st_mtime
-    except OSError:
+    except OSError:  # no log file yet: newest stays 0 and only the last commit's time counts
         pass
     code, out = git(tree, "log", "-1", "--format=%ct") if tree else (-1, "")
     if code == 0 and out.strip().isdigit():

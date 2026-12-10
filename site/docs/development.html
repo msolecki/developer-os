@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@0d2c90816476">
+<meta name="dos-source" content="docs/development.md@695fbf659202">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -138,9 +138,19 @@ in <code>scripts/skill-scanner-requirements.in</code> and its whole dependency t
 virtual environment of its own (the lock's header names the <code>uv pip compile</code> command that remakes it, with
 <code>--exclude-newer</code> a week back). On a pull request that changes <code>.skill-scanner.yaml</code> it prints a warning for a
 maintainer to review the suppressions by hand.
+A further step installs pip-audit the same way (<code>scripts/pip-audit-requirements.in</code> and its lock) and runs
+<code>pip-audit --require-hashes --disable-pip</code> over the skill-scanner, pip-audit and coverage locks, one run per lock (pip-audit
+refuses a package listed in two <code>-r</code> files), so a locked version with
+a known vulnerability fails the job. The <code>hooks</code> job, on <code>ubuntu-24.04</code> with Python 3.13 only, installs coverage.py from
+<code>scripts/coverage-requirements.txt</code> (hashes, wheel only; CI-only, so D2 does not apply) and a <code>.pth</code> file in the
+interpreter's site-packages that starts measuring in every <code>python3 &lt;script&gt;</code> subprocess the tests run, including
+those under <code>env -i</code>; nothing under <code>plugin/</code> changes. A final step combines the data and runs <code>coverage report</code>, which
+fails the job when the total is below <code>fail_under</code> in <code>scripts/coveragerc</code>; every script under <code>plugin/hooks/</code> and
+<code>plugin/skills/</code> counts, one that no test runs at 0%. The floor only rises: it is 92, the first run's total
+(92.33%), rounded down; raise it with each gain.
 <code>.github/dependabot.yml</code> proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to <code>main</code>.
 Dependabot does not read the agnix, gitleaks, ripgrep, actionlint, zizmor and claude-code versions in the run steps, nor
-the skill-scanner lock: bump them by hand (a tarball together with its SHA-256), and
+the skill-scanner, pip-audit and coverage locks: bump them by hand (a tarball together with its SHA-256), and
 the claude-code one together with <code>claude_code</code> in <code>.agnix.toml</code> (the Tool versions stage).</p>
     <p><code>.github/workflows/release.yml</code> runs on a pushed <code>v*</code> tag. It checks that the tag, both manifests, the marketplace
 entry's pinned <code>ref</code> and the first released <code>CHANGELOG.md</code> section name one version, that the tag is an annotated

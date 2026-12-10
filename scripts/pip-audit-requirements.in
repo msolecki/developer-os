@@ -1,0 +1,5 @@
+# The pip-audit release CI installs (.github/workflows/check.yml) to scan the hash-pinned locks in scripts/ for known
+# vulnerabilities; its full dependency tree, with hashes, is locked in pip-audit-requirements.txt. To bump: change the
+# version here, then run the command at the top of that file with --exclude-newer a week before today, so each locked
+# release is at least 7 days old.
+pip-audit==2.9.0
