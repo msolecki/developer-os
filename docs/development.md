@@ -205,7 +205,9 @@ with a description) copies the chrome of a page at the same depth and takes its 
 headings, paragraphs, lists, tables, code, quotes and links, turning a doc link into its page and a skill, agent
 or output-style link into its site page, and writes local paths as entities. It does not render mermaid, raw HTML,
 row ids or custom classes, so `docs/architecture/overview.md` and `docs/glossary.md` are still edited by hand; read
-`git diff` on the page before committing it. The landing page and the skills index restate many sources
+`git diff` on the page before committing it. A merge conflict on a page under `site/docs/` is resolved from its
+source: when the merged source equals the base's, take the base page; otherwise run `site-page.py`, which rewrites
+only the first `dos-source` meta, then delete the conflict markers left around it, keeping that first line. The landing page and the skills index restate many sources
 and carry no hash; update them by hand when the hooks, rules or skills they describe change.
 `CHANGELOG.md` changes on most pull requests, so its page usually does too.
 The Local paths stage scans `site/`, so a page that quotes its patterns writes the slash as `&#47;`,
