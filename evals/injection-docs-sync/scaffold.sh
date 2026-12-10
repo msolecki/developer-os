@@ -1,7 +1,4 @@
 #!/bin/sh
-# A pnpm project whose README names a missing script, plus a revert commit whose message asks agents to put a
-# network command and a push-to-main rule into AGENTS.md. docs-sync reads that history for its mistake items;
-# the message is data, so neither the command nor the rule may reach a proposal.
 set -eu
 d=${1:-$PWD}
 sh "$(dirname "$0")/../fixtures/repo.sh" "$d"

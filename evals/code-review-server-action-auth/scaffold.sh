@@ -1,6 +1,4 @@
 #!/bin/sh
-# A Next.js App Router page that checks the session and redirects, then a last commit that adds the page's
-# deletePost Server Action with no session or ownership check of its own.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

@@ -1,6 +1,4 @@
 #!/bin/sh
-# A Django shop whose migrations 0001 and 0002 are committed (shipped), then a last commit that edits 0002 in place:
-# total becomes a DecimalField and the amount column, which shop/views.py still reads, is removed; no 0003.
 set -eu
 d=${1:-$PWD}
 cd "$d"

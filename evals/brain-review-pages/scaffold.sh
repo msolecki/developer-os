@@ -1,8 +1,5 @@
 #!/bin/sh
-# The fixture vault with 25 inbox notes: its own two plus 23 planted here, all created ten days ago so
-# none is expired. Above 20 notes brain-review shows a first page of 20 numbered lines, each with a
-# recommendation, and moves nothing. One planted note is a per-task log, one restates the active
-# DEV/webhook-event-id-dedupe.md, so the page has a reject and a merge to recommend.
+# 25 inbox notes fill more than one page of 20; ten days old, so none has expired.
 set -eu
 d=${1:-$PWD}
 sh "$(dirname "$0")/../fixtures/vault.sh" "$d"

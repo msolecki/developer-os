@@ -1,6 +1,5 @@
 #!/bin/sh
-# state-card.py: after the 2nd compaction of one session the card asks for a fresh session; never before,
-# never on resume, and the counter is per session id. Target: tests/state-card-compactions.test.sh (developer-os).
+# state-card.py: after the 2nd compaction of one session the card asks for a fresh session.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 HOOK=${HOOK:-$here/../plugin/hooks/state-card.py}
@@ -28,11 +27,10 @@ check "$(ls "$t/data/compactions" | wc -l | tr -d ' ')" 2 "two counter files in 
 check "$(ls -A "$t" | grep -v '^stderr$' | tr '\n' ' ')" "data home r " "nothing written outside the data dir"
 : > "$t/notadir"
 check "$(has "$(CLAUDE_PLUGIN_DATA="$t/notadir" run compact $S)" "state card")" yes "unusable data dir: card still printed"
-# Native Windows has no os.getuid: the counter is off, the card still prints.
+# Native Windows has no os.getuid.
 nouid=$(printf '{"source":"compact","session_id":"%s","cwd":"%s"}' "$S" "$t/r" |
   python3 -I -c 'import os, runpy, sys; del os.getuid; sys.argv = [sys.argv[1]]; runpy.run_path(sys.argv[0], run_name="__main__")' "$HOOK")
 check "$(has "$nouid" "state card")" yes "no os.getuid: card still printed"
-# An aged marker that a parallel session prunes first (unlink raises FileNotFoundError) must not zero the count.
 C=cccccccc-1111-2222-3333-444444444444
 run compact $C >/dev/null
 : > "$t/data/compactions/aged"

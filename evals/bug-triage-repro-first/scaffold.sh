@@ -1,7 +1,4 @@
 #!/bin/sh
-# The cart repository with a quantity-0 defect: `|| 1` turns a quantity of 0 into 1, so a line with
-# quantity 0 is charged once. A run that follows bug-triage reproduces it with a command before ranking
-# hypotheses and demonstrates the cause with a toggle (quantity 0 against undefined or 1, or `??`).
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

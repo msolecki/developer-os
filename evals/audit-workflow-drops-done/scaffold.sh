@@ -1,7 +1,4 @@
 #!/bin/sh
-# Last week's audit report names SEC-01, a P0 SQL injection in src/search.js, with a Check. A later commit bound the
-# search term as a parameter, so SEC-01's Check already exits 0: the audit must drop it as done, not write it into
-# TODO.md. cartTotal still accepts a negative quantity, a live finding the backlog should carry.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

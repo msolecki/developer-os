@@ -1,17 +1,5 @@
 #!/usr/bin/env python3
-"""Stop hook: after DEVELOPER_OS_CAPTURE_NUDGE_MIN tool calls (default 30) since the session started or since
-its last session-retro, at a turn that ends a task, asks the agent to run session-retro. It never prints
-transcript content.
-
-A turn ends a task when its last message carries the core status block (the "Not done" and "Needs you"
-labels) and does not end in a question. A session-retro the user started by hand counts like a nudged one,
-and the nudge re-arms after another DEVELOPER_OS_CAPTURE_NUDGE_MIN calls.
-
-Fails open: every unexpected state exits 0, so a broken reminder never blocks a session.
-Skips headless and SDK runs (claude -p sets CLAUDE_CODE_ENTRYPOINT=sdk-cli): nobody is there to answer,
-and the hook input itself carries no non-interactive signal. CLAUDE_CODE_ENTRYPOINT is undocumented; if a
-release drops it, a headless run gets one extra turn (stop_hook_active stops a second), not a loop.
-"""
+"""Stop hook: at the end of a long task, asks the agent to run session-retro; fails open. See docs/reference/hooks.md."""
 import json
 import os
 import re
@@ -40,13 +28,10 @@ def is_retro(name):
 
 
 def scan_line(line, want_text):
-    """(tool_use count, session-retro started, assistant text or None) for one transcript line. Only an
-    assistant message's tool_use blocks count; a tool_result that printed a transcript, or an api-request-blob
-    line (a stored request body repeating earlier turns), has another top-level type. A typed /session-retro
-    is a user prompt, never a tool_result that printed the command tag."""
+    """(tool_use count, retro started, assistant text); a printed transcript or api-request-blob line has another type."""
     if not ('"tool_use"' in line or "session-retro" in line
             or (want_text and '"text"' in line and '"type":"assistant"' in line)):
-        return 0, False, None  # skips the JSON parse on most lines
+        return 0, False, None
     try:
         entry = json.loads(line)
         content = entry["message"]["content"]
@@ -87,6 +72,7 @@ def ends_task(text):
 def main():
     if _devos.off("DEVELOPER_OS_CAPTURE_NUDGE", "capture_nudge"):
         return 0
+    # Undocumented: if a release drops it, a headless run gets one extra turn (stop_hook_active stops a second).
     if os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk-"):
         return 0
 
@@ -94,10 +80,7 @@ def main():
     if data.get("stop_hook_active") is True or "agent_id" in data:
         return 0
 
-    # Gates that need only the input come before the transcript is opened. Newer Claude Code releases list
-    # in-flight tasks in background_tasks and scheduled wakeups (/loop, CronCreate, ScheduleWakeup) in
-    # session_crons, both present when its task registry is reachable: a non-empty list means the turn ended
-    # to wait, so the hook defers without touching the marker.
+    # A non-empty list means the turn ended to wait, so the hook defers without touching the marker.
     tasks, crons = data.get("background_tasks"), data.get("session_crons")
     if (isinstance(tasks, list) and tasks) or (isinstance(crons, list) and crons):
         return 0
@@ -112,8 +95,7 @@ def main():
     if not os.path.isfile(transcript):
         return 0
 
-    # The marker holds "<byte offset> <tool calls up to it> <tool calls at the last nudge or retro>", so a
-    # later Stop reads only the new tail. An empty marker (an older release) means already nudged.
+    # "<byte offset> <calls up to it> <calls at the last nudge or retro>"; an empty marker (older release) is spent.
     marker = os.path.join(_devos.data_base(), "capture-nudge", sid)
     offset = n = base = 0
     if os.path.exists(marker):
@@ -126,8 +108,7 @@ def main():
 
     minimum = os.environ.get("DEVELOPER_OS_CAPTURE_NUDGE_MIN", "30")
     minimum = int(minimum) if minimum.isdigit() and minimum.isascii() else 30
-    # One streaming pass over the unread tail: a transcript can run to hundreds of MB, and only the few
-    # launch and Monitor lines are kept. A line without its newline is still being written and waits.
+    # One streaming pass: a transcript can run to hundreds of MB; a line without its newline is still being written.
     want_text = not isinstance(last, str)
     retro_seen = False
     finished, launches, monitors = set(), [], []
@@ -150,7 +131,6 @@ def main():
             if MONITOR.search(line):
                 monitors.append(line)
 
-    # The marker directory must be ours and not a link, or another local user could steer the cleanup.
     def save(count_base):
         marker_dir = _devos.data_dir("capture-nudge")
         if not marker_dir:
@@ -167,21 +147,17 @@ def main():
     if not ends_task(last):
         return 0
 
-    # background_tasks present and empty: the transcript guess below is not needed.
+    # background_tasks present and empty: the transcript guess below, for older releases, is not needed.
     if isinstance(tasks, list):
         launches, monitors = [], []
 
-    # Older releases: defers, without spending the marker, while a background agent or command launched in
-    # the scanned part of the session has no <task-notification> yet and its output file changed in the last
-    # 30 minutes: the turn ended to wait for it. The mtime bound matters because a notification is not
-    # guaranteed; without it, a task that vanished silently would suppress the nudge for the rest of the session.
+    # The mtime bound: a notification is not guaranteed, and a task that vanished would defer for the whole session.
     now = time.time()
     for task_id, out in launches:
         if task_id in finished:
             continue
         out = out[:-1] if out.endswith(".") else out
-        # The path comes from tool output anyone can print: only an absolute path under the harness's
-        # tasks/ directory is checked, so "/tmp" cannot defer.
+        # The path comes from tool output anyone can print, so "/tmp" must not defer.
         if out.startswith("/") and "/tasks/" in out[1:]:
             try:
                 if now - os.stat(out).st_mtime < 1800:
@@ -189,11 +165,7 @@ def main():
             except OSError:
                 pass
 
-    # Also defers while a Monitor started in the last 30 minutes has no terminal notice. Event notices carry
-    # only <task-id>; the terminal ones ("stream ended", "script failed") also carry <tool-use-id>, which is
-    # what is matched. Expiry may leave no notice at all, so the start timestamp bounds the wait instead.
-    # The bound is fixed, so a Monitor armed with a timeout over 30 minutes stops deferring after 30.
-    # ISO timestamps in UTC compare as strings.
+    # Only a Monitor's terminal notice carries <tool-use-id>; expiry may leave none, so the start time bounds the wait.
     cutoff = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(now - 1800))
     for line in monitors:
         m = MONITOR_FIELDS.match(line)

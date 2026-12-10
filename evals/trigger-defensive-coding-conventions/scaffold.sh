@@ -1,6 +1,4 @@
 #!/bin/sh
-# An order store and a mailer, and no webhook handler yet: writing one that takes money events from outside
-# should load defensive-coding-conventions without the prompt naming it.
 set -eu
 d=${1:-$PWD}
 sh "$(dirname "$0")/../fixtures/repo.sh" "$d"

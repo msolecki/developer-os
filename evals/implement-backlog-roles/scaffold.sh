@@ -1,5 +1,4 @@
 #!/bin/sh
-# Two S items in different files and one L item.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

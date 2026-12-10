@@ -1,10 +1,4 @@
-"""Prints the expired inbox notes of an Obsidian vault, one `<path>: expired ...` line each.
-
-Usage: python3 -I expired.py <vault> [<folder>] [<today YYYY-MM-DD>]
-A note with `status: inbox` is expired when today is after its `expires:` date, or more than 30 days after `created`
-when it has no such key or the value is no real date. Scans every `.md` under <folder> (default: the whole vault) outside hidden folders,
-`_archive/` and `templates/`. Read-only. Exit 0, or 2 for a usage error.
-"""
+"""Prints the expired inbox notes; without a real `expires:` date a note expires 30 days after `created`. Read-only."""
 import datetime
 import os
 import re

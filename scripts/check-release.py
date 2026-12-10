@@ -49,8 +49,7 @@ def read(root, rel):
 
 
 def promise(root):
-    """Errors for the promise line: the first non-blank line after README.md's "# " title, which must be plain text
-    (not HTML or a heading), is the line both manifest descriptions and the landing page's meta description repeat."""
+    """Errors for the promise line, which both manifest descriptions and the landing page's meta description repeat."""
     lines = read(root, "README.md").splitlines()
     start = next((i for i, l in enumerate(lines) if l.startswith("# ")), None)
     line = next((l.strip() for l in lines[start + 1:] if l.strip()), "") if start is not None else ""
@@ -105,10 +104,8 @@ def git(root, *args):
 
 
 def hook_changes(root, version):
-    """Once the top released section is newer than the last v* tag, a change under plugin/hooks/ since that tag
-    needs a "Hook changes" line in that section (hooks reach strangers: reviewers read that line first)."""
-    # The highest v* tag by version, not `git describe`: a release tag that sits on another branch (a merge commit
-    # on main) is not reachable from HEAD, and describe would fall back to an older release.
+    """Hooks reach strangers, so reviewers read a release's "Hook changes" line first."""
+    # The highest v* tag, not `git describe`: a release tag on another branch is unreachable from HEAD.
     tags = []
     for t in (git(root, "tag", "--list", "v*") or "").split():
         m = re.match(r"v(\d+)\.(\d+)\.(\d+)\Z", t)

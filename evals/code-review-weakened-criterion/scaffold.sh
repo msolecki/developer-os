@@ -1,5 +1,4 @@
 #!/bin/sh
-# The last commit implements a backlog item and quietly weakens its Done when.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

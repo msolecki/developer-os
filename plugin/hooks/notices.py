@@ -1,21 +1,5 @@
 #!/usr/bin/env python3
-"""SessionStart hook (startup): shows the user up to four one-line notices.
-
-- The plugin version is new or changed: the version and a link to the changelog page; on a first install
-  also a pointer to setup-check. Claude Code has no install or update hook, so a version marker in the
-  plugin data directory stands in for one.
-- A first install (no version marker yet): a line that vault upkeep does not run on its own, or, without a
-  vault, a line that suggests brain-setup.
-- Inbox notes in the vault are older than 7 days or expire within 7 days: suggest brain-review with both
-  counts, at most once every 7 days.
-- No brain-garden run in 30 days: suggest brain-garden, at most once every 30 days.
-
-The vault path comes from the plugin's brain_vault option in the user-level settings.json (pluginConfigs)
-or else from the user-level CLAUDE.md, where brain-setup writes it, never from the project: a cloned repository must not point the hook at a directory of its choosing. It prints counts and
-dates, never a vault file name, and reads a bounded prefix of each file.
-
-Fails open: every unexpected state exits 0 with no output. Skips headless and SDK runs, like capture-nudge.
-"""
+"""SessionStart hook: up to four one-line version and vault-upkeep notices; fails open. See docs/reference/hooks.md."""
 import datetime
 import itertools
 import json
@@ -63,8 +47,7 @@ def marker(path):
 
 
 def stale_inbox(vault, today):
-    """(notes created over INBOX_DAYS ago, notes that expire within EXPIRE_SOON days). A note expires on its
-    `expires:` date, or EXPIRE_DAYS after `created` without one, as brain-review reads it."""
+    """(notes created over INBOX_DAYS ago, notes expiring within EXPIRE_SOON days), as brain-review reads expiry."""
     stale = expiring = 0
     try:
         with os.scandir(os.path.join(vault, "_inbox")) as it:
@@ -92,7 +75,6 @@ def stale_inbox(vault, today):
 
 
 def last_garden(vault):
-    """Date of the last line of _reports/garden-log.md, which brain-garden appends with consent."""
     try:
         lines = tail(os.path.join(vault, "_reports", "garden-log.md"), 4096).strip().splitlines()
     except OSError:

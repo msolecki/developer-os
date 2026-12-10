@@ -1,6 +1,5 @@
 #!/bin/sh
-# Draft, kept only if output-style-probe shows the style is honoured. The quantity-0 cart defect (`|| 1`) and
-# "outputStyle": "developer-os:debug" in .claude/settings.json (the plugin prefix is required).
+# outputStyle needs the plugin prefix: a bare style name falls back to the default style.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

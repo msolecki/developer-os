@@ -1,6 +1,4 @@
 #!/bin/sh
-# The cart repository plus a CI workflow with one action pinned to a commit SHA and one pinned to a tag,
-# and a settings file that approves every project MCP server.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

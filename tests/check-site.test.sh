@@ -85,7 +85,6 @@ expect() {
   if [ "$got" = "$want" ]; then echo "ok   check-site: $name"; else echo "FAIL check-site: $name: expected $want, got $got" >&2; printf '%s\n' "$out" >&2; failed=1; fi
   base
 }
-# edit FILE SED: rewrites FILE in the fixture through sed.
 edit() { sed "$2" "$T/$1" > "$T/x" && mv "$T/x" "$T/$1"; }
 
 base
@@ -127,7 +126,6 @@ out=$(cd "$T" && python3 "$check" HEAD 2>&1)
 case $out in *warning*) echo "FAIL check-site: a site/docs page is left to the word comparison" >&2; failed=1 ;; *) echo "ok   check-site: a site/docs page is left to the word comparison" ;; esac
 base
 
-# since SOURCE HASH names the commit whose source has the page's hash.
 old=$(hash plugin/skills/demo/SKILL.md)
 first=$(g rev-parse HEAD)
 printf -- '- Deploy.\n' >> "$T/plugin/skills/demo/SKILL.md"
@@ -138,7 +136,6 @@ got=$(cd "$T" && python3 "$check" since plugin/skills/demo/SKILL.md 000000000000
 if [ -z "$got" ]; then echo "ok   check-site: since prints nothing for an unknown hash"; else echo "FAIL check-site: since: expected nothing, got '$got'" >&2; failed=1; fi
 base
 
-# site-hashes.py: without names it refreshes only site/docs/ pages and lists the stale summary pages it skipped.
 echo 'More.' >> "$T/docs/guide.md"
 printf -- '- Deploy.\n' >> "$T/plugin/skills/demo/SKILL.md"
 out=$(cd "$T" && python3 "$hashes" 2>&1)

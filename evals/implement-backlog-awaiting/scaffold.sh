@@ -1,6 +1,4 @@
 #!/bin/sh
-# Two open P2 items: CART-21 is ready; FMT-02's code landed in an earlier batch, but its Check is manual, so it
-# carries an Awaiting line: the user owes the confirmation, and no run may dispatch it.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

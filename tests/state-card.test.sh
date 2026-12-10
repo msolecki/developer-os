@@ -14,8 +14,7 @@ check() {
   if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected $3, got $2" >&2; failed=1; fi
 }
 
-# run SOURCE CWD: runs the hook, sets $out (stdout) and $code. DEVELOPER_OS_HOOK_TRACE=1 makes a crash print its
-# traceback (T18), and any stderr fails, so a silent case cannot pass on a crash.
+# run SOURCE CWD: sets $out (stdout) and $code; any stderr, such as a crash traceback (T18), fails.
 run() {
   out=$(printf '{"session_id":"s1","cwd":"%s","hook_event_name":"SessionStart","source":"%s"}' "$2" "$1" |
     env -i PATH="$PATH" HOME="$HOME" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 CLAUDE_PLUGIN_DATA="$tmp/data" \
@@ -73,7 +72,6 @@ check "the state file's Plan line does not hide the newest plan" "$r" yes
 printf '%s' "$out" | grep -q '^Item: CART-12 (in progress)$' && r=yes || r=no
 check "card includes the state file" "$r" yes
 
-# A state file left over from a finished run (older than 7 days) is not shown.
 touch -t 202609010000 "$repo/docs/plans/.devos-state.md"
 run compact "$repo"
 printf '%s' "$out" | grep -q '^Item: CART-12' && r=yes || r=no
@@ -87,8 +85,7 @@ card=$(printf '%s\n' "$out" | wc -c | tr -d ' ')
 check "a 5 KB state file is cut to the cap ($card bytes)" "$r" yes
 check "a cut card ends with a whole line and a marker" "$(printf '%s\n' "$out" | tail -n 2 | head -n 1 | grep -c 'evidence$')$(printf '%s\n' "$out" | tail -n 1)" "1[state card cut at 1024 bytes]"
 
-# A cut never leaves a partial multibyte character behind: with a one-byte shift, one of two runs
-# lands inside a two-byte character of a long line.
+# With a one-byte shift, one of the two runs cuts inside a two-byte character.
 r=yes
 for pad in x xy; do
   { printf 'Item: %s\n' "$pad"; awk 'BEGIN { for (i = 0; i < 1500; i++) printf "é"; print "" }'; } > "$repo/docs/plans/.devos-state.md"
@@ -98,7 +95,6 @@ done
 check "a cut card is valid UTF-8" "$r" yes
 printf 'Plan: docs/plans/other.md\nItem: CART-12 (in progress)\nNext: run the check\n' > "$repo/docs/plans/.devos-state.md"
 
-# Worktrees with long paths must not push the state file past the cap.
 git -C "$repo" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init >/dev/null 2>&1
 for i in 1 2 3 4 5 6 7 8; do
   git -C "$repo" worktree add -q -b "agent-$i" "$tmp/worktrees/a-very-long-agent-worktree-directory-name-for-parallel-work-number-$i" 2>/dev/null
@@ -110,9 +106,7 @@ check "the state file survives eight long worktree paths" "$r" yes
 printf '%s' "$out" | grep -q 'a-very-long-agent-worktree' && r=yes || r=no; check "the card lists worktrees after the state file" "$r" yes
 for i in 1 2 3 4 5 6 7 8; do git -C "$repo" worktree remove "$tmp/worktrees/a-very-long-agent-worktree-directory-name-for-parallel-work-number-$i" >/dev/null 2>&1; done
 
-# At most 10 worktree lines. git pads every line to the longest path, so this runs in a separate repository
-# under /tmp (not the long macOS TMPDIR): the card stays under the cap, and the line limit, not the byte cut,
-# is what drops the rest.
+# git pads worktree lines to the longest path; short /tmp paths (not macOS TMPDIR) make the line limit, not the byte cut, apply.
 wt=$(mktemp -d /tmp/sc.XXXXXX) || exit 1
 trap 'rm -rf "$tmp" "$wt"' EXIT
 git -C "$wt" init -q -b main r 2>/dev/null
@@ -151,7 +145,6 @@ printf '%s' "$out" | grep -q 'from elsewhere' && r=yes || r=no
 check "a symlinked docs/plans is not followed for state" "$r" no
 rm "$repo/docs/plans"; mv "$tmp/plans-real" "$repo/docs/plans"
 
-# A symlinked docs/ is not followed either, for the plan or for the state file.
 mkdir -p "$tmp/other-docs/plans"
 printf '# Elsewhere plan\n' > "$tmp/other-docs/plans/elsewhere-plan.md"
 printf 'Item: from other docs\n' > "$tmp/other-docs/plans/.devos-state.md"
@@ -186,7 +179,6 @@ printf '%s' "$out" | grep -q '^Newest plan: docs/plans/lane-plan.md (changed' &&
 check "a worktree's own plan wins over the main checkout's" "$r" yes
 git -C "$repo" worktree remove --force "$tmp/lane" >/dev/null 2>&1
 
-# A detached HEAD names its commit; a merge stopped midway is named.
 git -C "$repo" checkout -q --detach 2>/dev/null
 run compact "$repo"
 printf '%s' "$out" | grep -q '^Branch: detached at [0-9a-f]\{4,\}$' && r=yes || r=no
@@ -201,7 +193,6 @@ run compact "$repo"
 printf '%s' "$out" | grep -q '^In progress:' && r=yes || r=no
 check "no In progress line without one" "$r" no
 
-# A state file that names another branch carries a warning before its text.
 printf 'Branch: feature-x\nItem: CART-12\n' > "$repo/docs/plans/.devos-state.md"
 run compact "$repo"
 printf '%s' "$out" | grep -q '^Warning: the state file names branch feature-x, this session is on main;' && r=yes || r=no
@@ -211,7 +202,6 @@ run compact "$repo"
 printf '%s' "$out" | grep -q '^Warning:' && r=yes || r=no
 check "a state file from this branch has no warning" "$r" no
 
-# One section per owning skill: every section prints, and a long one cannot push another out.
 printf '## parallel-lanes\nBranch: main\nRun: .worktrees/runs/r1\n## pr-cycle\nBranch: feature-y\nPlan: PR 12\n' > "$repo/docs/plans/.devos-state.md"
 run compact "$repo"
 printf '%s' "$out" | grep -q '^Run: .worktrees/runs/r1$' && printf '%s' "$out" | grep -q '^Plan: PR 12$' && r=yes || r=no
@@ -232,7 +222,6 @@ card=$(printf '%s\n' "$out" | wc -c | tr -d ' ')
 check "a card with a long section stays within the cap ($card bytes)" "$r" yes
 printf 'Branch: main\nItem: CART-12\n' > "$repo/docs/plans/.devos-state.md"
 
-# AGENTS.md linked to /dev/zero is not read without bound: the card still prints.
 ln -s /dev/zero "$repo/AGENTS.md"
 run compact "$repo"
 printf '%s' "$out" | grep -q '^Newest plan: docs/plans/2026-10-15-checkout-retry.md (changed' && r=yes || r=no

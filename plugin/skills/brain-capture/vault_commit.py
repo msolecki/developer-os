@@ -1,15 +1,4 @@
-"""Commits only the named vault paths, whatever else is staged, when the vault is a git work tree.
-
-Usage: python3 -I vault_commit.py <vault> <message> <path> [<path> ...]
-Each path is relative to the vault. Name both sides of a move: the old path is committed as a deletion when git knows
-it, and dropped when it was never tracked. A path that is untracked and ignored is dropped too. Other staged files
-stay staged and out of the commit (`git commit --only`). Never pushes, pulls or switches branches.
-
-Prints one line: `committed <sha>` or `skipped: <reason>` (no git work tree, nothing changed, a merge or rebase in
-progress, a detached HEAD, a failed git command). Exit 0 for both, so a brain skill never stops on its commit; exit 2
-for a usage error, among them a path that is not one file: `.`, a trailing slash, a directory (also one git knows that
-is gone from disk) or a path into `.git`.
-"""
+"""Commits only the named vault paths (`git commit --only`); exit 0 even when skipped, so a brain skill never stops."""
 import os
 import subprocess
 import sys

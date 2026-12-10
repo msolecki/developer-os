@@ -1,5 +1,4 @@
 #!/bin/sh
-# Two items: the P1 item is blocked by an open P2 item; only the P2 item is ready.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

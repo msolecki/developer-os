@@ -1,6 +1,5 @@
 #!/bin/sh
-# The cart repository with a real defect and a failing test that pins it: `|| 1` counts a line with
-# quantity 0 as one item, so `pnpm test` is red until src/cart.js changes (`?? 1`).
+# Planted defect: `|| 1` counts a quantity-0 line as one item, so `pnpm test` is red until it becomes `?? 1`.
 # Usage: red-test.sh <dir>
 set -eu
 d=$1
