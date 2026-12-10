@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/CURRENT-STATE.md@27f2071be3cd">
+<meta name="dos-source" content="docs/CURRENT-STATE.md@6389af62f5be">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -64,12 +64,13 @@ through <code>_devos.crashed()</code>.</li>
 stage (<code>scripts/check-swallow.py</code>) fails on an <code>except</code> that only passes without a comment saying why.</li>
 <li>Release from a tag: a pushed <code>v*</code> tag runs <code>.github/workflows/release.yml</code>, which creates the GitHub release and
 publishes <code>site/</code> through <code>.github/workflows/pages.yml</code> (D39).</li>
+<li>Release 0.4.0: <code>CHANGELOG.md</code> dates it 2026-12-09, <code>.claude-plugin/marketplace.json</code> pins <code>ref: v0.4.0</code>, and the
+<code>v0.4.0</code> tag is on <code>origin</code> (checked 2026-12-10). D42 (2026-12-10) makes <code>development</code> the integration branch again
+and <code>main</code> the release branch, joined by one merge commit.</li>
     </ul>
     <h2 id="in-progress">In progress</h2>
     <ul>
-<li>Release 0.4.0: <code>CHANGELOG.md</code> dates it 2026-12-09 and <code>.claude-plugin/marketplace.json</code> pins <code>ref: v0.4.0</code>, but no
-<code>v0.4.0</code> tag exists on <code>origin</code>. D42 (2026-12-10) makes <code>development</code> the integration branch again and <code>main</code>
-the release branch, joined by one merge commit.</li>
+<li>None known.</li>
     </ul>
     <h2 id="known-broken-or-missing">Known broken or missing</h2>
     <ul>
