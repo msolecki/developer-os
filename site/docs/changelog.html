@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@23753e38d19d">
+<meta name="dos-source" content="CHANGELOG.md@3f1476fbfa94">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -64,6 +64,11 @@ without a link in the functional specification, fails the check.</li>
 reference now covers hooks, shell scripts, check stages, skills, agents, site pages and Markdown docs.</li>
 <li><code>scripts/site-page.py</code>: renders a doc's page under <code>site/docs/</code> from its Markdown, with a fresh <code>dos-source</code> hash,
 keeping an existing page's chrome, description and pagination; <code>tests/site-page.test.sh</code> covers it.</li>
+<li>skill-usage <code>--vault</code> prints <code>vault-list</code>: sessions given the brain-index list in the last 30 days, those of them
+that read a vault note, and the notes read on the list and off it (D30 amended 2026-12-10).</li>
+<li>brain-index names the missing slug line: when <code>_Context.md</code> has no valid <code>Vault project slug:</code> line while the vault
+holds <code>PROJECTS/&lt;repository directory&gt;.md</code>, the session gets two lines naming the hub and the line to add instead of
+nothing. The project template's <code>_Context.md</code> says the hook reads that line.</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
@@ -71,6 +76,10 @@ keeping an existing page's chrome, description and pagination; <code>tests/site-
 another checkout no longer rewrites that tree; <code>--root DIR</code> names another tree.</li>
 <li>The docs-writer agent counts on disk any number it writes before "hooks", "skills" or "agents", and runs the
 project's docs check when the project's instructions name one.</li>
+<li>brain-index ranks the notes by the branch's work: after the hub, notes whose file name, tags or summary share words
+with the branch name and the files changed on the branch come before the newest, and the header says
+<code>notes matching this branch first</code>. On the default branch with a clean tree the order is unchanged (D30 amended
+2026-12-10).</li>
 <li><code>development</code> is the integration branch again and <code>main</code> takes only release merges (D42, amends D39): pull
 requests target <code>development</code>, a release merges it into <code>main</code> with a merge commit, CI runs on pushes to both,
 and Dependabot targets <code>development</code>.</li>

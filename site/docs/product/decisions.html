@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@4b14f3f8d9c1">
+<meta name="dos-source" content="docs/product/decisions.md@564f98cb40b4">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -602,6 +602,18 @@ so the state card's 1024 bytes are unaffected. The scan stops after 2 s or 5000 
 line, skips macOS dataless cloud placeholders, and reads <code>_Context.md</code> from the main checkout when a linked
 worktree has none. No mtime cache is kept (nothing is stored, as above); the 25-note cap stays until
 read-through is measured (T94, T83).</li>
+<li><strong>Amended 2026-12-10:</strong> read-through measured over 30 days of the author's transcripts: 271 of 695 working
+sessions got the list, 21% of those read a vault note, 90% of the lists were cut at <code>+N more</code>, and half the notes
+read were not on the list. The "Revisit when" holds for the cap, so the order changes, not the caps: after the hub,
+notes that match the branch's work (words of the branch name and of the files changed on it, matched against a
+note's file name, tags and summary) come before the newest, and the header says so. Git output only, no file content
+and no prompt text: prompts are often in another language than the notes. When the repository names no valid slug
+while the vault has <code>PROJECTS/&lt;directory name&gt;.md</code>, the hook prints two lines naming that hub and the line to add,
+and no note text: a cleanup commit in vavita-app deleted <code>_Context.md</code> as unreferenced, and 81 sessions over 8 days
+got no list without a sign. The project template says the hook reads the line. skill-usage <code>--vault</code> adds
+<code>vault-list</code> (listed sessions, those reading a note, notes read on and off the list) as the measure for the next
+revisit. Rejected: raising the caps (D10), a prompt-keyword hook (language mismatch), deriving the slug from the
+directory name (a directory name would select notes without the repository saying so; the warning asks instead).</li>
 </ul>
 <h2 id="d31-a-skill-merges-a-pr-only-on-a-merge-chosen-up-front">D31. A skill merges a PR only on a merge chosen up front</h2>
 <ul>
