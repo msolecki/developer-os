@@ -20,7 +20,8 @@ plugin/                           the installed payload
   rules/delegate.md               delegate rules for subagents, printed by subagent-rules.py
   SURFACE.txt                     public names, checked against the disk
   hooks/hooks.json                10 hooks, 10-second timeouts
-  hooks/_devos.py                 helpers shared by the hooks other than guard.py and patterns.py
+  hooks/_devos.py                 helpers shared by the hooks other than guard.py
+  hooks/_vault.py                 vault reading shared by brain-index.py and patterns.py
   hooks/parallel-rules.py         SessionStart: parallel.md in a repository with several worktrees
   hooks/state-card.py             SessionStart: state card after compaction, resume or fork
   hooks/notices.py                SessionStart: version and vault-upkeep notices on startup
@@ -28,7 +29,7 @@ plugin/                           the installed payload
   hooks/subagent-rules.py         SubagentStart: delegate.md for a subagent that can edit files
   hooks/guard.py                  PreToolUse guard for Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch
   hooks/guard_core.py             the guard's rules, imported by guard.py so its bytecode is cached
-  hooks/patterns.py               PostToolUse: a note when an edit adds a risky construct
+  hooks/patterns.py               PostToolUse: a note when an edit adds a risky construct or touches a vault note's area
   hooks/repeat-failure.py         PostToolUseFailure: stop retrying a call that failed 3 times
   hooks/capture-nudge.py          Stop hook: session wrap-up nudge
   skills/<name>/SKILL.md          38 skills
@@ -138,7 +139,9 @@ sequenceDiagram
   `additionalContext` reminder to run the fast check, with no decision. Every ask reason ends with its rule id and, unless the ask guards a config file or the scan bound, the entry that quiets it in the user-level `developer-os-guard.json`. In `auto` and `bypassPermissions` mode a hook bypass that does not push, an added test-runner exclusion and a whole-project dependency update add context instead of asking; a skipped, focused or removed test and a push that updates or deletes `main`, `master`, `development` or `dev` asks in every mode. The guard runs before the call only: it has no `PostToolUse` or `PostToolUseFailure` hook.
 - `patterns.py`, after an Edit, Write, MultiEdit or NotebookEdit, scans only the text the edit adds against a closed
   table of risky constructs keyed by file extension and adds a note as `additionalContext`, once per
-  pattern and file in a session; it never decides or blocks.
+  pattern and file in a session; at a file's first edit in the session it also names up to 2 of the project's vault
+  notes that match the file's path, once per note, from a per-session cache of the notes' words in its marker
+  directory. It never decides or blocks.
 - `capture-nudge.py` reads `session_id` and `transcript_path` from the input, counts the
   `tool_use` blocks of the transcript's assistant lines, nudges only at a turn that ends with the status block and no
   open question, defers while `session_crons` lists a scheduled wakeup, while a background task

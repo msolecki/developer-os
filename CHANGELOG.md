@@ -26,6 +26,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - brain-index names the missing slug line: when `_Context.md` has no valid `Vault project slug:` line while the vault
   holds `PROJECTS/<repository directory>.md`, the session gets two lines naming the hub and the line to add instead of
   nothing. The project template's `_Context.md` says the hook reads that line.
+- patterns names vault notes at the edit: at a file's first edit in a session, up to 2 of the project's notes whose
+  file name, tags, summary or `refs:` match the file's path, once per note per session, with an unreviewed note's path
+  only; `DEVELOPER_OS_BRAIN_INDEX=off` turns it off with the list (D30 amended 2026-12-10).
+- The briefs of implement-backlog, parallel-lanes and code-review carry a `Vault notes that bear on this item:` line,
+  so a subagent starts with the notes its dispatcher read.
+- `plugin/hooks/_vault.py`, the vault reading brain-index and patterns share (D2 amended 2026-12-10).
 
 ### Changed
 

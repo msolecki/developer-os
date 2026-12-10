@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@3f1476fbfa94">
+<meta name="dos-source" content="CHANGELOG.md@e6fd5127293e">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -69,6 +69,12 @@ that read a vault note, and the notes read on the list and off it (D30 amended 2
 <li>brain-index names the missing slug line: when <code>_Context.md</code> has no valid <code>Vault project slug:</code> line while the vault
 holds <code>PROJECTS/&lt;repository directory&gt;.md</code>, the session gets two lines naming the hub and the line to add instead of
 nothing. The project template's <code>_Context.md</code> says the hook reads that line.</li>
+<li>patterns names vault notes at the edit: at a file's first edit in a session, up to 2 of the project's notes whose
+file name, tags, summary or <code>refs:</code> match the file's path, once per note per session, with an unreviewed note's path
+only; <code>DEVELOPER_OS_BRAIN_INDEX=off</code> turns it off with the list (D30 amended 2026-12-10).</li>
+<li>The briefs of implement-backlog, parallel-lanes and code-review carry a <code>Vault notes that bear on this item:</code> line,
+so a subagent starts with the notes its dispatcher read.</li>
+<li><code>plugin/hooks/_vault.py</code>, the vault reading brain-index and patterns share (D2 amended 2026-12-10).</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
