@@ -138,20 +138,20 @@ base
 
 echo 'More.' >> "$T/docs/guide.md"
 printf -- '- Deploy.\n' >> "$T/plugin/skills/demo/SKILL.md"
-out=$(cd "$T" && python3 "$hashes" 2>&1)
+out=$(cd / && python3 "$hashes" --root "$T" 2>&1)
 if grep -q "@$(hash docs/guide.md)\"" "$T/site/docs/guide.html" && ! grep -q "@$(hash plugin/skills/demo/SKILL.md)\"" "$T/site/skills/demo.html" &&
   case $out in *"skipped site/skills/demo.html"*) true ;; *) false ;; esac; then
   echo "ok   site-hashes: refreshes site/docs pages and skips a stale skill page"
 else
   echo "FAIL site-hashes: refreshes site/docs pages and skips a stale skill page" >&2; printf '%s\n' "$out" >&2; failed=1
 fi
-(cd "$T" && python3 "$hashes" site/skills/demo.html >/dev/null)
+python3 "$hashes" --root "$T" site/skills/demo.html >/dev/null
 if grep -q "@$(hash plugin/skills/demo/SKILL.md)\"" "$T/site/skills/demo.html"; then echo "ok   site-hashes: refreshes a named page"; else echo "FAIL site-hashes: refreshes a named page" >&2; failed=1; fi
 base
 echo 'x' >> "$T/plugin/agents/scout.md"
-(cd "$T" && python3 "$hashes" plugin/agents/scout.md >/dev/null)
+python3 "$hashes" --root "$T" plugin/agents/scout.md >/dev/null
 if grep -q "@$(hash plugin/agents/scout.md)\"" "$T/site/agents.html"; then echo "ok   site-hashes: refreshes the page of a named source"; else echo "FAIL site-hashes: refreshes the page of a named source" >&2; failed=1; fi
-if (cd "$T" && python3 "$hashes" site/nope.html 2>/dev/null); then echo "FAIL site-hashes: an unknown name fails" >&2; failed=1; else echo "ok   site-hashes: an unknown name fails"; fi
+if python3 "$hashes" --root "$T" site/nope.html 2>/dev/null; then echo "FAIL site-hashes: an unknown name fails" >&2; failed=1; else echo "ok   site-hashes: an unknown name fails"; fi
 
 [ "$failed" -eq 0 ] && echo "check-site: all passed"
 exit "$failed"

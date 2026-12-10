@@ -28,7 +28,7 @@
 <meta name="dos-source" content="plugin/agents/database-reviewer.md@fc78942eb32e">
 <meta name="dos-source" content="plugin/agents/dependency-upgrader.md@768e27029cc1">
 <meta name="dos-source" content="plugin/agents/infra-reviewer.md@e35ea2de8602">
-<meta name="dos-source" content="plugin/agents/docs-writer.md@a7c6a1948cad">
+<meta name="dos-source" content="plugin/agents/docs-writer.md@08fe663e9b3b">
 <meta name="dos-source" content="plugin/agents/architecture-reviewer.md@98cb9d9fe3b1">
 <meta name="dos-source" content="plugin/agents/frontend-reviewer.md@5a7c2f66e412">
 <meta name="dos-source" content="plugin/agents/implementer.md@789b7bdc8c41">
@@ -196,6 +196,7 @@
     <ul>
       <li>Every claim it writes against the code: a command exists in the manifest, a path exists, a default matches.</li>
       <li>The project's docs layout and voice; it adds to an existing doc before creating one.</li>
+      <li>Counts in prose, counted on disk or replaced by the names, and the project's docs check, when its instructions name one, run after the edits.</li>
     </ul>
     <h3 id="docs-writer-report">docs-writer report</h3>
     <p>One line per changed file with the code evidence (<code>path:line</code>) for each new or corrected claim, the claims it could not verify and left unwritten, and the diff stat.</p>

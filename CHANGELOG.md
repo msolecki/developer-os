@@ -17,6 +17,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The Skill docs stage of `scripts/check.sh`: a skill without its `### <name>` section in the skills reference, or
   without a link in the functional specification, fails the check.
 - Eval case `implement-backlog-whole-gate-check` (140 cases).
+- `scripts/site-page.py`: renders a doc's page under `site/docs/` from its Markdown, with a fresh `dos-source` hash,
+  keeping an existing page's chrome, description and pagination; `tests/site-page.test.sh` covers it.
 - skill-usage `--vault` prints `vault-list`: sessions given the brain-index list in the last 30 days, those of them
   that read a vault note, and the notes read on the list and off it (D30 amended 2026-12-10).
 - brain-index names the missing slug line: when `_Context.md` has no valid `Vault project slug:` line while the vault
@@ -25,11 +27,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `scripts/site-hashes.py` works on the repository it lives in, whatever the current directory, so a run from
+  another checkout no longer rewrites that tree; `--root DIR` names another tree.
+- The docs-writer agent counts on disk any number it writes before "hooks", "skills" or "agents", and runs the
+  project's docs check when the project's instructions name one.
 - brain-index ranks the notes by the branch's work: after the hub, notes whose file name, tags or summary share words
   with the branch name and the files changed on the branch come before the newest, and the header says
   `notes matching this branch first`. On the default branch with a clean tree the order is unchanged (D30 amended
   2026-12-10).
-
 - `development` is the integration branch again and `main` takes only release merges (D42, amends D39): pull
   requests target `development`, a release merges it into `main` with a merge commit, CI runs on pushes to both,
   and Dependabot targets `development`.

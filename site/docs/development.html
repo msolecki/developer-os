@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@5032a82a5fcd">
+<meta name="dos-source" content="docs/development.md@21fa62fb5ee7">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -222,7 +222,8 @@ doc changes nothing. After you change a doc, a root document, a skill, an agent 
 the Site stage names the page to refresh: update its text, then its hash
 (<code>sed '/^last-verified: /d' &lt;source&gt; | shasum -a 256 | cut -c1-12</code>). The regeneration command for
 these derived hashes, which implement-backlog and parallel-lanes run once after the last lane merge, is
-<code>python3 scripts/site-hashes.py</code> from the repository root: by default it rewrites the <code>dos-source</code> hashes of the
+<code>python3 scripts/site-hashes.py</code>, which works on the repository it lives in whatever the current directory (<code>--root DIR</code>
+names another tree): by default it rewrites the <code>dos-source</code> hashes of the
 pages under <code>site/docs/</code> and lists a stale skill, agent or output-style page as skipped; named pages or sources
 (<code>python3 scripts/site-hashes.py site/skills/fix-pr.html</code>) get their hashes refreshed, and a named source refreshes
 only its own hash on a page shared with others (<code>site/agents.html</code>). It changes no page text. A page under <code>site/docs/</code> must
@@ -230,7 +231,14 @@ carry its source's words in order, so a new hash on an unedited page still fails
 output-style pages are summaries, which <code>scripts/check-site.py</code> checks in part (each Never rule as an item, the
 "Stops when" callout, the quoted triggers as chips, each agent's tools, model and turn cap) and code-review checks
 beyond that (D28). A summary page whose diff changes only its hash is a warning. A new doc or skill needs a new
-page, and a new doc an entry in <code>NAV</code>. The landing page and the skills index restate many sources
+page, and a new doc an entry in <code>NAV</code>.
+<code>python3 scripts/site-page.py docs/&lt;path&gt;.md ["&lt;description&gt;"]</code> writes the page of a doc from its Markdown, with a
+fresh hash: an existing page keeps its chrome, description and pagination, and a new one (listed in <code>NAV</code> first,
+with a description) copies the chrome of a page at the same depth and takes its pagination from <code>NAV</code>. It renders
+headings, paragraphs, lists, tables, code, quotes and links, turning a doc link into its page and a skill, agent
+or output-style link into its site page, and writes local paths as entities. It does not render mermaid, raw HTML,
+row ids or custom classes, so <code>docs/architecture/overview.md</code> and <code>docs/glossary.md</code> are still edited by hand; read
+<code>git diff</code> on the page before committing it. The landing page and the skills index restate many sources
 and carry no hash; update them by hand when the hooks, rules or skills they describe change.
 <code>CHANGELOG.md</code> changes on most pull requests, so its page usually does too.
 The Local paths stage scans <code>site/</code>, so a page that quotes its patterns writes the slash as <code>&amp;#47;</code>,
@@ -285,7 +293,11 @@ pattern, an unknown flag, an empty body, a sample its pattern misses or wrongly 
 sample file to fail, and expects valid graders and agreeing samples to pass; <code>tests/check-imports.test.sh</code>,
 <code>tests/check-hooks.test.sh</code>, <code>tests/check-swallow.test.sh</code>, <code>tests/check-agents.test.sh</code>, <code>tests/check-budget.test.sh</code>,
 <code>tests/check-skill-refs.test.sh</code>, <code>tests/check-site.test.sh</code> and <code>tests/check-release.test.sh</code> run the stage script of
-the same name on fixtures for the rules it enforces;
+the same name on fixtures for the rules it enforces (<code>tests/check-site.test.sh</code> also runs <code>scripts/site-hashes.py</code>,
+with <code>--root</code> from another directory); <code>tests/site-page.test.sh</code> renders a fixture doc with <code>scripts/site-page.py</code>
+and expects the hash, the chrome metas, the heading ids, the link targets, the entities for local paths, a kept
+description and pagination on an existing page, and failures for a new page without a description or <code>NAV</code> entry
+and for a link to a missing file;
 <code>tests/conventions-probes.test.sh</code> runs the <code>rg</code> probes on the <code>Probes:</code> lines of the conventions skills against
 positive and negative snippets, and <code>tests/project-baseline-probes.test.sh</code> runs the two <code>rg</code> probes of
 project-baseline against a fixture workflow; an <code>rg</code> error fails the case instead of reading as a miss, and without
