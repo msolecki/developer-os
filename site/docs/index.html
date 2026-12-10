@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/index.md@bf1a865a0cd1">
+<meta name="dos-source" content="docs/index.md@6dbca1079899">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -44,33 +44,37 @@
 
   <main id="main" class="prose">
     <h1 id="developer-os--documentation-index">developer-os - documentation index</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/index.md">docs/index.md</a></span><span>Verified 2026-10-15</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/index.md">docs/index.md</a></span><span>Verified 2026-12-09</span></p>
     <p>developer-os is a Markdown-only Claude Code plugin. These documents describe the plugin as it is in
 this repository.</p>
     <p>Each row routes a task to the one document to read first. Documents link to the source file that
 owns a behavior (a <code>SKILL.md</code>, a hook script, <code>scripts/check.sh</code>) instead of restating it; when a
 document and the source disagree, the source wins and the document is a defect.</p>
     <div class="table-wrap">
-<table>
-<thead><tr><th scope="col">Task</th><th scope="col">Read first</th></tr></thead>
-<tbody>
-<tr><td>Understand what developer-os is, for whom, and what it deliberately does not do</td><td><a href="product/overview.html">product/overview.md</a></td></tr>
-<tr><td>Try the plugin for the first time</td><td><a href="getting-started.html">getting-started.md</a></td></tr>
-<tr><td>Know what each skill, agent, hook and output style does, and what it never does without approval</td><td><a href="product/functional-spec.html">product/functional-spec.md</a></td></tr>
-<tr><td>Know why something is the way it is</td><td><a href="product/decisions.html">product/decisions.md</a></td></tr>
-<tr><td>Understand how the plugin loads into a session and where data flows</td><td><a href="architecture/overview.html">architecture/overview.md</a></td></tr>
-<tr><td>Know what each skill checks and how, or where to start in a new repository</td><td><a href="reference/skills.html">reference/skills.md</a></td></tr>
-<tr><td>Look up a hook's input, output, exit code or environment variable</td><td><a href="reference/hooks.html">reference/hooks.md</a></td></tr>
-<tr><td>Look up a setting, a line the skills read, or a path they write</td><td><a href="reference/configuration.html">reference/configuration.md</a></td></tr>
-<tr><td>Write a test or a hook the way the rest of the repository does</td><td><a href="reference/conventions.html">reference/conventions.md</a></td></tr>
-<tr><td>Install and use it day to day with an Obsidian vault</td><td><a href="workflow.html">workflow.md</a> (the README has the short install)</td></tr>
-<tr><td>Change the plugin, run the checks, run the evals, release</td><td><a href="development.html">development.md</a></td></tr>
-<tr><td>A setting or pattern in this repository looks wrong</td><td><a href="pitfalls.html">pitfalls.md</a></td></tr>
-<tr><td>Know what works, what is in progress and what is broken at a given commit</td><td><a href="CURRENT-STATE.html">CURRENT-STATE.md</a></td></tr>
-<tr><td>Decode a term such as "action skill", "fresh verifier" or "inbox note"</td><td><a href="glossary.html">glossary.md</a></td></tr>
-</tbody>
-</table>
-</div>
+      <table>
+        <thead><tr><th scope="col">Task</th><th scope="col">Read first</th></tr></thead>
+        <tbody>
+          <tr><td>Understand what developer-os is, for whom, and what it deliberately does not do</td><td><a href="product/overview.html">product/overview.md</a></td></tr>
+          <tr><td>Try the plugin for the first time</td><td><a href="getting-started.html">getting-started.md</a></td></tr>
+          <tr><td>Know what each skill, agent, hook and output style does, and what it never does without approval</td><td><a href="product/functional-spec.html">product/functional-spec.md</a></td></tr>
+          <tr><td>Know why something is the way it is</td><td><a href="product/decisions.html">product/decisions.md</a></td></tr>
+          <tr><td>Understand how the plugin loads into a session and where data flows</td><td><a href="architecture/overview.html">architecture/overview.md</a></td></tr>
+          <tr><td>Know what each skill checks and how, or where to start in a new repository</td><td><a href="reference/skills.html">reference/skills.md</a></td></tr>
+          <tr><td>Look up a hook's input, output, exit code or environment variable</td><td><a href="reference/hooks.html">reference/hooks.md</a></td></tr>
+          <tr><td>Look up a setting, a line the skills read, or a path they write</td><td><a href="reference/configuration.html">reference/configuration.md</a></td></tr>
+          <tr><td>Know an agent's model, tools and turn cap, which skill dispatches it, or how to add one</td><td><a href="reference/agents.html">reference/agents.md</a></td></tr>
+          <tr><td>Pick an output style, or know what each one imposes</td><td><a href="reference/output-styles.html">reference/output-styles.md</a></td></tr>
+          <tr><td>Know what the core, parallel and delegate rules require, who receives them, and how to change one</td><td><a href="reference/rules.html">reference/rules.md</a></td></tr>
+          <tr><td>Know what each file of the project and vault templates is for, and which skill copies it</td><td><a href="reference/templates.html">reference/templates.md</a></td></tr>
+          <tr><td>Write a test, a hook, a check stage, a skill or a site page the way the rest of the repository does</td><td><a href="reference/conventions.html">reference/conventions.md</a></td></tr>
+          <tr><td>Install and use it day to day with an Obsidian vault</td><td><a href="workflow.html">workflow.md</a> (the README has the short install)</td></tr>
+          <tr><td>Change the plugin, run the checks, run the evals, release</td><td><a href="development.html">development.md</a></td></tr>
+          <tr><td>A setting or pattern in this repository looks wrong</td><td><a href="pitfalls.html">pitfalls.md</a></td></tr>
+          <tr><td>Know what works, what is in progress and what is broken at a given commit</td><td><a href="CURRENT-STATE.html">CURRENT-STATE.md</a></td></tr>
+          <tr><td>Decode a term such as "action skill", "fresh verifier" or "inbox note"</td><td><a href="glossary.html">glossary.md</a></td></tr>
+        </tbody>
+      </table>
+    </div>
     <p>Outside <code>docs/</code>: <a href="readme.html">README</a> (install, component list),
 <a href="contributing.html">CONTRIBUTING</a>, <a href="security.html">SECURITY</a>, <a href="changelog.html">CHANGELOG</a>,
 <a href="https://github.com/msolecki/developer-os/blob/main/evals/README.md">evals/README.md</a>.</p>
@@ -79,11 +83,14 @@ document and the source disagree, the source wins and the document is a defect.<
 <li>Technical documentation is in English. Every document under <code>docs/</code> starts with the frontmatter
 above: <code>status</code> (<code>current</code>, <code>draft</code> or <code>deprecated</code>), <code>owner</code>, and <code>last-verified</code>, the day it was
 checked against the code.</li>
-<li>Cite files and section headings, not line numbers; line numbers move with every edit.</li>
+<li>Cite files and section headings, not line numbers; line numbers move with every edit. The one exception is
+<a href="reference/conventions.html">reference/conventions.md</a>, whose <code>file:line</code> format the docs standard requires and
+docs-sync checks for drift.</li>
+<li>A reference page adds what no other page says and links the rest; it ends with a <code>## Related</code> list.</li>
 <li>Plans live in <code>docs/plans/</code>, which is git-ignored, and are deleted when the task is done.</li>
 <li><code>scripts/check.sh</code> enforces this frontmatter, and checks every relative link in these files and every <code>developer-os:&lt;name&gt;</code>
 reference, so a renamed skill or moved file fails the check.</li>
-</ul>
+    </ul>
     <nav class="doc-foot" aria-label="Pagination">
       <a href="../index.html">Home</a>
       <a href="../docs/readme.html">README</a>

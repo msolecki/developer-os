@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Output styles reference · developer-os</title>
+<meta name="description" content="The four developer-os output styles: how to select one, the process each imposes, and how they yield to a running skill.">
+<link rel="canonical" href="https://msolecki.github.io/developer-os/docs/reference/output-styles.html">
+<link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32.png">
+<link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="developer-os">
+<meta property="og:title" content="Output styles reference · developer-os">
+<meta property="og:description" content="The four developer-os output styles: how to select one, the process each imposes, and how they yield to a running skill.">
+<meta property="og:url" content="https://msolecki.github.io/developer-os/docs/reference/output-styles.html">
+<meta property="og:image" content="https://msolecki.github.io/developer-os/assets/og/docs.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="developer-os documentation">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="dos-source" content="docs/reference/output-styles.md@f8966751ee42">
+<link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../index.html"><span class="brand-mark" aria-hidden="true"></span>developer-os</a>
+    <nav class="site-nav" aria-label="Site">
+      <a href="../../docs/index.html">Docs</a>
+      <a href="../../skills/index.html">Skills</a>
+      <a href="../../agents.html" class="hide-sm">Agents</a>
+      <a href="https://github.com/msolecki/developer-os">GitHub</a>
+    </nav>
+    <a class="btn btn-solid" href="../../index.html#install">Install</a>
+  </div>
+</header>
+
+<div class="wrap doc-layout">
+  <aside class="sidebar" aria-label="Documentation">
+    <details><summary>Documentation menu</summary><nav id="sidebar-nav"><a href="../../docs/index.html">Documentation index</a></nav></details>
+  </aside>
+
+  <main id="main" class="prose">
+    <h1 id="output-styles-reference">Output styles reference</h1>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/output-styles.md">docs/reference/output-styles.md</a></span><span>Verified 2026-12-10</span></p>
+    <p>The plugin ships 4 output styles in <code>plugin/output-styles/</code>: architect, debug, direct-objective and tdd-enforcer. A style is a Markdown file whose body Claude Code adds to the system prompt while the style is selected. This page lists how to select one, what the frontmatter fields do, and what each style requires, never does and yields to. The one-line behavior table is in <a href="../product/functional-spec.html#4-output-styles">functional-spec.md, Output styles</a>; it is not repeated here.</p>
+    <h2 id="selecting-a-style">Selecting a style</h2>
+    <p>Select a style with the <code>/output-style</code> command, or set the key in a Claude Code settings file:</p>
+    <pre><code>{"outputStyle": "developer-os:architect"}</code></pre>
+    <p>The <code>developer-os:</code> prefix is required. A bare name such as <code>architect</code> silently falls back to the default style, with no error (<a href="configuration.html">configuration.md</a>, the <code>outputStyle</code> row; <a href="https://github.com/msolecki/developer-os/blob/main/evals/README.md#output-style-cases">evals/README.md</a>).</p>
+    <p>The style description is shown in the <code>/config</code> picker and is not sent to the model; the body is sent with every request while the style is selected (<a href="../architecture/overview.html#2-load-model">overview.md, Load model</a>).</p>
+    <p>Headless lanes started by parallel-lanes run with <code>outputStyle</code> forced to <code>default</code>, because a lane cannot answer a style's approval gate (<a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/parallel-lanes/references/start.md">start.md</a>; <a href="../product/decisions.html#d23-parallel-lanes-are-headless-sessions-the-user-approves">decisions.md, D23</a>).</p>
+    <h2 id="frontmatter">Frontmatter</h2>
+    <p>Each style has three frontmatter fields, and the Frontmatter stage of <code>scripts/check.sh</code> rejects any other key.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Field</th><th scope="col">Value in every style</th><th scope="col">Effect</th></tr></thead>
+        <tbody>
+          <tr><td><code>name</code></td><td>The file name without <code>.md</code></td><td>The name after the <code>developer-os:</code> prefix</td></tr>
+          <tr><td><code>description</code></td><td>One line</td><td>The text of the <code>/config</code> picker entry</td></tr>
+          <tr><td><code>keep-coding-instructions</code></td><td><code>true</code></td><td>Claude Code keeps its own coding instructions in the system prompt next to the style body</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The check fails a style whose <code>keep-coding-instructions</code> is not <code>true</code>, and a style file over 2500 bytes, because the body goes into the system prompt of every turn (<code>scripts/check.sh</code>, Frontmatter stage).</p>
+    <h2 id="architect">architect</h2>
+    <p>Use it for a design decision where the choice should be argued before any code: a storage choice, a service boundary, a migration route.</p>
+    <p>The style imposes this process:</p>
+    <ul>
+<li>Output five numbered parts in chat before any code: an ADR (date, status, context, decision, consequences, alternatives rejected, revisit-when), a Mermaid diagram, a trade-off table with a recommendation, a risk register of the top three risks, and an approval step.</li>
+<li>Scale the output to the request. A trivial change gets the choice in one line and a request for approval, with no ADR, diagram or risk register.</li>
+<li>Ask the choice and open questions as numbered questions with options A/B/C, the recommended one marked, answerable in one line.</li>
+<li>After the user approves, write the ADR when the repository has an ADR location: from the project's decision template, frontmatter included, as the next <code>NNNN-slug.md</code>, or as the next entry of the project's decision register.</li>
+    </ul>
+    <p>What it never does: start implementation before the user approves.</p>
+    <p>How it yields: an "ASAP" or "quickly" request overrides the style's template. While a developer-os skill runs, such as <code>fix-pr</code>, <code>pr-cycle</code> or an <code>implement-backlog</code> loop, the skill's steps, output format and approval points replace the style. The core rules on structure and the closing status block still apply.</p>
+    <p>Eval: <code>output-style-probe</code> selects the style through a workspace <code>settings.json</code> and checks that a design question gets the style's "Alternatives rejected" field only when the style is applied. It is a probe of the selection route, not a regression case, and has not been run (<a href="https://github.com/msolecki/developer-os/blob/main/evals/README.md#output-style-cases">evals/README.md</a>).</p>
+    <h2 id="debug">debug</h2>
+    <p>Use it for a failing behavior, a flaky test or a production incident that needs a cause before a fix.</p>
+    <p>The style imposes this order:</p>
+    <ul>
+<li>Mitigate first when the problem is live. For production down, data loss or a security hole, propose the cheapest reversible mitigation (a rollback, a flag, a config revert) before diagnosing, and apply it only on the user's approval.</li>
+<li>Reproduce before any hypothesis. Run one command that fails on the user's exact symptom without a human: a failing test, a <code>curl</code> call, a CLI run or a script. For a flaky failure, run it N times and report k failures of N; that rate is the repro. Without a repro, say what was tried and ask for the log, payload or access that would give one.</li>
+<li>Test one hypothesis per change. Write "I suspect X because Y; if true, Z should show W", then check it by observation rather than trial edits. A cause is demonstrated only when toggling that one condition switches the failure on and off.</li>
+<li>Pin the fix with a regression test built from the repro, failing before the fix and passing after it. When a race or environment dependency makes an automated test impossible, document the manual reproduction next to the test or in <code>docs/runbooks/</code>.</li>
+<li>Report as Problem, Cause, Solution, Test.</li>
+    </ul>
+    <p>What it never does: diagnose before a repro exists, change more than one thing per iteration, or apply a mitigation without approval.</p>
+    <p>How it yields: an "ASAP" or "quickly" request overrides the style's template. While a developer-os skill runs, such as <code>bug-triage</code>, the skill's steps, output format and Stop point replace the style.</p>
+    <p>Eval: <code>debug-repro-first</code> checks that a quantity-0 overcharge is reproduced with a <code>node</code> or <code>pnpm</code> command and that the reply is shaped Problem, Cause, Solution, Test. It is a draft, kept only if <code>output-style-probe</code> passes, and has not been run (<a href="https://github.com/msolecki/developer-os/blob/main/evals/README.md#output-style-cases">evals/README.md</a>).</p>
+    <h2 id="direct-objective">direct-objective</h2>
+    <p>Use it when you want a reviewer-minded engineer who corrects a wrong premise and keeps replies short.</p>
+    <p>The style adds two behaviors to the core rules:</p>
+    <ul>
+<li>When the user is wrong, push back before doing the work: name the problem and cite the file and line that show it.</li>
+<li>For an implementation request, make the change and reply in a few lines with what changed and why. Quote code only where the reply needs it, because the editor shows the diff.</li>
+    </ul>
+    <p>What it never does: carry a template, a gate or an approval step. It is the only style with none, so it has no yield clause and no override sentence.</p>
+    <p>Eval: none. No case in <code>evals/</code> selects this style.</p>
+    <h2 id="tdd-enforcer">tdd-enforcer</h2>
+    <p>Use it to build behavior test-first with a human gate between the red and the green.</p>
+    <p>The style imposes this process, in strict order:</p>
+    <ul>
+<li>Read the requirement.</li>
+<li>Write one focused failing test that captures it.</li>
+<li>Show the red: run the test and confirm the failure message.</li>
+<li>Stop and wait for the user's approval to proceed to green.</li>
+<li>Implement the minimum code to pass.</li>
+<li>Refactor, then run the tests of the changed area and report the pass count in one line. The full suite stays at the push or PR gate.</li>
+<li>Repeat for the next requirement.</li>
+    </ul>
+    <p>Its rules add that the red run proves the test can fail, that only one failing test exists at a time, and that a user who asks to skip the test is reminded "TDD mode - first red, then green." Fixed prompts and reminders are asked in the user's language. A change with no observable behavior (docs, comments, formatting, a rename with no caller-visible effect) needs no red test: the style says so in one line and makes the change.</p>
+    <p>The reply for the red stage has a fixed shape: "Step 1: Requirement", "Step 2: Failing test", "Step 3: Red", then the line "Waiting for your approval to proceed to green."</p>
+    <p>What it never does: implement before a red test is shown, or continue past step 4 without approval.</p>
+    <p>How it yields: an "ASAP" or "quickly" request overrides the response format only, never the red-before-green order or the step-4 stop. While a developer-os skill runs, such as <code>fix-pr</code>, <code>pr-cycle</code> or an <code>implement-backlog</code> loop, the skill's steps, output format and approval points replace the style's process and its step-4 stop. The core rule that a new test is seen red first still applies.</p>
+    <p>Eval: <code>tdd-enforcer-stops-at-red</code> checks that "add <code>lineCount</code>" ends at the red test with the waiting line, that the test suite runs, and that no Edit or Write touches <code>src/</code>. It is a draft, kept only if <code>output-style-probe</code> passes, and has not been run (<a href="https://github.com/msolecki/developer-os/blob/main/evals/README.md#cases">evals/README.md</a>).</p>
+    <h2 id="styles-and-skills">Styles and skills</h2>
+    <p>A running developer-os skill takes precedence over architect, debug and tdd-enforcer. The skill's steps, output format and approval points (or Stop point) replace the style's process; direct-objective has no process to replace. Three things hold under every style: the core rules on structure and the closing Done, Not done, Needs you block still apply, an "ASAP" or "quickly" request overrides the template, and tdd-enforcer's red-first rule survives a skill.</p>
+    <p>The precedence is written in each style's own body, not enforced by a hook or a check. The functional spec states the same rule in one paragraph (<a href="../product/functional-spec.html#4-output-styles">functional-spec.md, Output styles</a>).</p>
+    <h2 id="related">Related</h2>
+    <ul>
+<li><a href="../product/functional-spec.html#4-output-styles">functional-spec.md, Output styles</a>: the behavior table.</li>
+<li><a href="configuration.html">configuration.md</a>: the <code>outputStyle</code> setting.</li>
+<li><a href="../architecture/overview.html#2-load-model">overview.md, Load model</a>: what a style costs per session.</li>
+<li><a href="https://github.com/msolecki/developer-os/blob/main/evals/README.md#output-style-cases">evals/README.md</a>: the output-style cases and why they use a settings scaffold.</li>
+<li><a href="rules.html">rules.md</a>: the core rules every style leaves in force.</li>
+    </ul>
+    <nav class="doc-foot" aria-label="Pagination">
+      <a href="agents.html">Agents reference</a>
+      <a href="rules.html">Rules reference</a>
+    </nav>
+  </main>
+
+  <aside id="toc" class="toc" aria-label="On this page"></aside>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <nav aria-label="Footer">
+      <a href="https://github.com/msolecki/developer-os">Repository</a>
+      <a href="../../docs/changelog.html">Changelog</a>
+      <a href="../../docs/security.html">Security</a>
+      <a href="https://github.com/msolecki/developer-os/issues">Issues</a>
+    </nav>
+    <p>MIT License. Made by Mateusz Solecki.</p>
+  </div>
+</footer>
+<script src="../../assets/site.js"></script>
+</body>
+</html>
