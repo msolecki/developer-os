@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-09
+last-verified: 2026-12-10
 ---
 
 # Architecture overview
@@ -241,6 +241,6 @@ web tools could send it further, which the plugin cannot prevent ([SECURITY.md](
 ## 7. Validation
 
 `scripts/check.sh` is the single local gate, run before every commit and by
-`.github/workflows/check.yml` (which sets up agnix, gitleaks, ripgrep, actionlint and zizmor first; the agnix lint runs inside the script) on pushes to `main` and on pull requests. Its stages
+`.github/workflows/check.yml` (which sets up agnix, gitleaks, ripgrep, actionlint and zizmor first; the agnix lint runs inside the script) on pushes to `development` and `main` and on pull requests. Its stages
 and prerequisites are in [development.md](../development.md#the-check). Behavior is checked
 separately by the evals, by hand ([evals/README.md](../../evals/README.md)).
