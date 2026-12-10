@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@d2edbfc96e81">
+<meta name="dos-source" content="docs/reference/skills.md@8229e9eda1a4">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -208,7 +208,7 @@ perspective's report is written to <code>docs/plans/.devos-audit/&lt;date&gt;/</
 only the missing ones. Every finding needs <code>file:line</code>, current-code
 evidence, a fix, a <code>Done when</code> and a runnable <code>Check</code> (a negated grep paired with <code>test -f</code>, no
 error swallowed into a default; not two commands joined by prose, a trailing <code>| head</code>, a test that
-already passes or a restatement of the current code); unsupported claims are rejected. Reviewers keep
+already passes, the project's whole gate alone or a restatement of the current code); unsupported claims are rejected. Reviewers keep
 findings with real impact and drop style, comments, refactor wishes and unmeasured performance (the
 KEEP/DROP rubric). Every finding's <code>Check</code>, whatever its severity, is run once and must exit non-zero before its
 item is written. The findings
@@ -379,7 +379,9 @@ writes outside the repository; reads any script a <code>Check</code> calls first
 exists (for a <code>FEAT-</code>, <code>BASE-</code> or <code>PLAN-</code> item, its parent directory), its <code>Check</code> fails
 now (exit 126 or 127, a grep exit 2 or a "no such file" or "no tests found" message is a broken
 <code>Check</code>, so the item is stale; a failure on authentication, quota or a missing secret blocks the
-item for you), no open pull request touches its files (skipped when <code>gh</code> is
+item for you; a <code>Check</code> that is the whole gate, such as <code>bash scripts/check.sh</code> or a bare <code>pnpm test</code>,
+proves nothing either way, so the item is triaged on its <code>Evidence</code> and is stale when a cited claim no
+longer holds), no open pull request touches its files (skipped when <code>gh</code> is
 unavailable), and no project decision record, doc or <code>active</code> vault note read at the start contradicts it (an inbox note is unreviewed: it is reported as context and the item stays). A failing item leaves the
 batch, is never claimed or dispatched, and is reported as <code>stale: &lt;ID&gt; · &lt;point&gt; · &lt;evidence&gt;</code>
 for you to close, amend or keep; the batch is topped up from the next ready items.</li>

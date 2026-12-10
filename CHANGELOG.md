@@ -4,6 +4,18 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- implement-backlog's triage no longer reads a green whole-gate `Check` (`bash scripts/check.sh`, a bare `pnpm test`,
+  any command that names none of the item's own tests) as done: it triages that item on its `Evidence` and reports
+  it `stale:` only when a cited claim no longer holds (#189).
+- audit-to-backlog, and the reviewer brief of `workflows/audit.js`, no longer accept the project's whole gate alone as
+  a `Check`: it names the test or stage that goes red before the fix (#189).
+
+### Added
+
+- Eval case `implement-backlog-whole-gate-check` (140 cases).
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

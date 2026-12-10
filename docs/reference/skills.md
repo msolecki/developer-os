@@ -175,7 +175,7 @@ perspective's report is written to `docs/plans/.devos-audit/<date>/` (never comm
 only the missing ones. Every finding needs `file:line`, current-code
 evidence, a fix, a `Done when` and a runnable `Check` (a negated grep paired with `test -f`, no
 error swallowed into a default; not two commands joined by prose, a trailing `| head`, a test that
-already passes or a restatement of the current code); unsupported claims are rejected. Reviewers keep
+already passes, the project's whole gate alone or a restatement of the current code); unsupported claims are rejected. Reviewers keep
 findings with real impact and drop style, comments, refactor wishes and unmeasured performance (the
 KEEP/DROP rubric). Every finding's `Check`, whatever its severity, is run once and must exit non-zero before its
 item is written. The findings
@@ -358,7 +358,9 @@ backlog items, in sessions of 5–7 (implement-backlog drops `FEAT-` items from 
   exists (for a `FEAT-`, `BASE-` or `PLAN-` item, its parent directory), its `Check` fails
   now (exit 126 or 127, a grep exit 2 or a "no such file" or "no tests found" message is a broken
   `Check`, so the item is stale; a failure on authentication, quota or a missing secret blocks the
-  item for you), no open pull request touches its files (skipped when `gh` is
+  item for you; a `Check` that is the whole gate, such as `bash scripts/check.sh` or a bare `pnpm test`,
+  proves nothing either way, so the item is triaged on its `Evidence` and is stale when a cited claim no
+  longer holds), no open pull request touches its files (skipped when `gh` is
   unavailable), and no project decision record, doc or `active` vault note read at the start contradicts it (an inbox note is unreviewed: it is reported as context and the item stays). A failing item leaves the
   batch, is never claimed or dispatched, and is reported as `stale: <ID> · <point> · <evidence>`
   for you to close, amend or keep; the batch is topped up from the next ready items.

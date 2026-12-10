@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@9aa0f4823b4c">
+<meta name="dos-source" content="CHANGELOG.md@0afff73cedc9">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -47,6 +47,18 @@
     <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/CHANGELOG.md">CHANGELOG.md</a></span></p>
     <p>This project follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>.</p>
     <h2 id="unreleased">[Unreleased]</h2>
+    <h3 id="unreleased-changed">Changed</h3>
+<ul>
+<li>implement-backlog's triage no longer reads a green whole-gate <code>Check</code> (<code>bash scripts/check.sh</code>, a bare <code>pnpm test</code>,
+any command that names none of the item's own tests) as done: it triages that item on its <code>Evidence</code> and reports
+it <code>stale:</code> only when a cited claim no longer holds (#189).</li>
+<li>audit-to-backlog, and the reviewer brief of <code>workflows/audit.js</code>, no longer accept the project's whole gate alone as
+a <code>Check</code>: it names the test or stage that goes red before the fix (#189).</li>
+</ul>
+    <h3 id="unreleased-added">Added</h3>
+<ul>
+<li>Eval case <code>implement-backlog-whole-gate-check</code> (140 cases).</li>
+</ul>
     <h2 id="040---2026-12-09">[0.4.0] - 2026-12-09</h2>
     <h3 id="040-added">Added</h3>
 <ul>
