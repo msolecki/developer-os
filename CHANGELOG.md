@@ -15,6 +15,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   CI-only and pinned like skill-scanner (`scripts/pip-audit-requirements.in` and `scripts/coverage-requirements.in`).
 - `DESIGN.md`, the site's design tokens (colours, type, spacing, radii) taken from `site/assets/site.css`, with the
   rules for using them.
+- The Skill docs stage of `scripts/check.sh`: a skill without its `### <name>` section in the skills reference, or
+  without a link in the functional specification, fails the check.
 
 ### Changed
 
