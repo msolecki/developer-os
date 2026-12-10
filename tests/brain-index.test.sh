@@ -8,6 +8,9 @@ failed=0
 # The fixture repository ignores the developer's git config and home (T90).
 mkdir -p "$tmp/home"
 export HOME="$tmp/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+# A caller's repository-location variables (a sandboxed worker sets GIT_OBJECT_DIRECTORY and
+# GIT_ALTERNATE_OBJECT_DIRECTORIES) would send the fixture repository's objects to the caller's repository.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX GIT_CONFIG_COUNT
 
 ago() { date -v-"$1"d +%F 2>/dev/null || date -d "$1 days ago" +%F; }
 ahead() { date -v+"$1"d +%F 2>/dev/null || date -d "$1 days" +%F; }

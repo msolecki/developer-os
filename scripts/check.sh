@@ -639,7 +639,12 @@ if [ -z "${CHECK_TEST_COPY:-}" ] || [ -n "${CHECK_TEST_RUN_TESTS:-}" ]; then
   [ ${#tests[@]} -gt 0 ] || fail tests tests "no tests/*.test.sh"
   tlogs=$(mktemp -d)
   trap 'rm -rf "$tlogs"' EXIT
-  one='sh "$2" > "$1/${2##*/}.log" 2>&1 || : > "$1/${2##*/}.failed"'
+  # The tests build their own fixture repositories: a caller's repository-location git variables (a sandboxed worker
+  # sets GIT_OBJECT_DIRECTORY and GIT_ALTERNATE_OBJECT_DIRECTORIES) would send every fixture's objects to the caller's
+  # repository and break `git push` and `git rev-parse` there. A test run directly scrubs them itself (tests/guard.test.sh).
+  # No test runs longer than 400 s (perl's alarm: macOS has no `timeout`): a hung test fails with a message and the
+  # worker's Stop hook, which gives the whole check 850 s, never waits for it.
+  one='env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES -u GIT_COMMON_DIR -u GIT_NAMESPACE -u GIT_PREFIX -u GIT_CONFIG_COUNT perl -e "alarm 400; exec @ARGV" sh "$2" > "$1/${2##*/}.log" 2>&1 || { echo "$2: exit $? (a test is killed after 400 s)" >> "$1/${2##*/}.log"; : > "$1/${2##*/}.failed"; }'
   for t in "${tests[@]}"; do
     if [ "$t" = tests/guard.test.sh ]; then sh -c "$one" sh "$tlogs" "$t"; else rest+=("$t"); fi
   done

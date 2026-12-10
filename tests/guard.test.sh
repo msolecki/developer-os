@@ -4,6 +4,9 @@ guard="$(dirname "$0")/../plugin/hooks/guard.py"
 fail=0
 # The ask log is off for every fixture but its own, so a test run never writes to the user's log.
 export DEVELOPER_OS_GUARD_LOG=off
+# The fixture repositories are this test's own: a caller's repository-location variables (a sandboxed worker sets
+# GIT_OBJECT_DIRECTORY and GIT_ALTERNATE_OBJECT_DIRECTORIES) would send their objects to the caller's repository.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX GIT_CONFIG_COUNT
 # An empty user-level config directory, so the developer's own quiet file (T96) cannot change a fixture.
 qc=$(mktemp -d)
 export CLAUDE_CONFIG_DIR="$qc"
