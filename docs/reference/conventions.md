@@ -20,7 +20,7 @@ and no-network rule for the plugin's Python is D2 in [decisions](../product/deci
   tests/repeat-failure.test.sh:5-7).
 - A case reports through `check LABEL GOT EXPECTED`, which prints `ok   <label>` or `FAIL <label>: expected …, got …`
   and sets `failed`; the file ends with `exit $failed` (tests/notices.test.sh:13-15, tests/notices.test.sh:219,
-  tests/repeat-failure.test.sh:85).
+  tests/repeat-failure.test.sh:101).
 - A hook runs under `env -i` with `PATH`, fake home, data and config directories, the plugin root where the hook reads
   it, the variables the case sets, and `DEVELOPER_OS_HOOK_TRACE=1`, so a crash prints its traceback and cannot pass as
   a silent case (tests/notices.test.sh:24-29, tests/repeat-failure.test.sh:13-14).
@@ -38,26 +38,26 @@ and no-network rule for the plugin's Python is D2 in [decisions](../product/deci
 ## Hooks
 
 - A hook script starts by turning off bytecode caching, putting its own directory on `sys.path` and importing `_devos`,
-  and exits 0 when that import fails (plugin/hooks/notices.py:11-16, plugin/hooks/repeat-failure.py:9-14,
+  and exits 0 when that import fails (plugin/hooks/notices.py:11-16, plugin/hooks/repeat-failure.py:10-15,
   plugin/hooks/state-card.py:8-13).
 - A hook reads its input with `_devos.read_input()`, which gives `{}` for anything that is not a JSON object, and reads
   a field with `_devos.field()`, which gives `""` for anything that is not a string (plugin/hooks/_devos.py:12-23,
   plugin/hooks/notices.py:91, plugin/hooks/parallel-rules.py:34).
-- A session id is checked with `_devos.valid_sid()` before it is used as a file name (plugin/hooks/repeat-failure.py:29,
+- A session id is checked with `_devos.valid_sid()` before it is used as a file name (plugin/hooks/repeat-failure.py:32,
   plugin/hooks/state-card.py:28).
 - A hook that keeps state gets its directory from `_devos.data_dir("<name>")` and returns 0 when that gives `None`
-  (plugin/hooks/notices.py:102-104, plugin/hooks/repeat-failure.py:36-38).
+  (plugin/hooks/notices.py:102-104, plugin/hooks/repeat-failure.py:41-43).
 - A hook that adds context to the session prints one JSON object whose `hookSpecificOutput` holds the
   `hookEventName` and the text as `additionalContext` (plugin/hooks/notices.py:151-152,
-  plugin/hooks/repeat-failure.py:82, plugin/hooks/capture-nudge.py:189, plugin/hooks/subagent-rules.py:47).
+  plugin/hooks/repeat-failure.py:87, plugin/hooks/capture-nudge.py:189, plugin/hooks/subagent-rules.py:47).
 - A hook the user can turn off begins `main()` with `_devos.off("DEVELOPER_OS_<NAME>", "<option>")` and returns when
   it is true; the switch is the environment variable set to `off` or the plugin option set to false
-  (plugin/hooks/notices.py:87, plugin/hooks/repeat-failure.py:21, plugin/hooks/capture-nudge.py:73,
+  (plugin/hooks/notices.py:87, plugin/hooks/repeat-failure.py:24, plugin/hooks/capture-nudge.py:73,
   plugin/hooks/brain-index.py:194, plugin/hooks/_devos.py:86-93).
 - Each such option is a `boolean` in `userConfig` with `default: true`, and its description ends with the equivalent
   `DEVELOPER_OS_<NAME>=off` (plugin/.claude-plugin/plugin.json:28-34, plugin/.claude-plugin/plugin.json:56-62).
 - The crash handler wraps `_devos.crashed()` in its own `try` and `except Exception`, with a comment saying the crash
-  record is best effort (plugin/hooks/notices.py:166-169, plugin/hooks/repeat-failure.py:91-94).
+  record is best effort (plugin/hooks/notices.py:166-169, plugin/hooks/repeat-failure.py:96-99).
 - The module docstring of a hook ends with `fails open. See docs/reference/hooks.md.` (plugin/hooks/notices.py:2,
   plugin/hooks/repeat-failure.py:2, plugin/hooks/capture-nudge.py:2, plugin/hooks/brain-index.py:2).
 - `hooks.json` runs each script as `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/<name>.py"` with `"timeout": 10`

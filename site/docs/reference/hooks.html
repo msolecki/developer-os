@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@10beffa55c04">
+<meta name="dos-source" content="docs/reference/hooks.md@ece066680213">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -501,10 +501,13 @@ The reminder and the pattern lines share the output; an error in the vault part 
     <p><strong>Matcher:</strong> none: every tool. Claude Code fires the event when a tool call fails, for Bash when the
 command exits non-zero; a call rejected before it runs (permission denial, invalid input) or cancelled
 does not fire it.</p>
-    <p><strong>Input:</strong> the hook JSON on stdin; uses <code>session_id</code>, <code>tool_name</code>, <code>tool_input</code>, <code>agent_id</code> and
+    <p><strong>Input:</strong> the hook JSON on stdin; uses <code>session_id</code>, <code>tool_name</code>, <code>tool_input</code>, <code>agent_id</code>, <code>error</code> and
 <code>is_interrupt</code>.</p>
     <p><strong>Counts</strong> one failure per call key: <code>agent_id</code>, <code>tool_name</code> and <code>tool_input</code> (for Bash only
-<code>tool_input.command</code>, since the description changes between otherwise identical retries), hashed. A
+<code>tool_input.command</code>, since the description changes between otherwise identical retries), hashed. For a git
+<code>cherry-pick</code>, <code>rebase</code>, <code>revert</code>, <code>merge</code> or <code>am</code> step with <code>--continue</code> or <code>--skip</code>, the key also holds <code>error</code>:
+each run that stops on the next commit's conflict names another commit, so a progressing sequence is not a repeat,
+while the same commit failing again still is. A
 failure more than 10 minutes after the previous one of the same key starts the count again at 1. A
 success does not reset it (that would need a hook on every call), so a test run that is red, green and
 red again within the window counts; the message tells the agent to stop only if nothing changed between

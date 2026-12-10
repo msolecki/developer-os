@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@5ec63b9e437f">
+<meta name="dos-source" content="docs/product/decisions.md@5c43361cea5f">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -801,6 +801,10 @@ on success would cost a hook process on every Bash call.</li>
 <li><strong>Amended 2026-12-05:</strong> the reminder repeats at every third failure of a run, and from the sixth it tells the
 agent to stop and ask the user; stale entries are pruned from the state file. One message at the third failure
 left failures 4 to 20 of a runaway loop silent, and the state file grew without bound (T60).</li>
+<li><strong>Amended 2026-12-10:</strong> for a git <code>cherry-pick</code>, <code>rebase</code>, <code>revert</code>, <code>merge</code> or <code>am</code> step with <code>--continue</code> or
+<code>--skip</code>, the hashed key also holds the error text. Each run of such a sequence that stops on the next commit's
+conflict names another commit and was counted as one repeated failure (#204); the same commit failing again still
+counts.</li>
     </ul>
     <h2 id="d27-no-skill-paths-hook-if-or-precompact-hook-yet">D27. No skill <code>paths:</code>, hook <code>if:</code> or <code>PreCompact</code> hook yet</h2>
     <ul>
@@ -1277,6 +1281,7 @@ here before reversing a rule.</p>
           <tr><td>2026-12-08</td><td>code-review and code-reviewer rate a removed or weakened authorization or ownership check at least P1 until the review cites the remaining check; framework-specific items leave the generic checklist</td><td><code>code-review</code>, <code>code-reviewer</code></td><td>Eval code-review-auth-diff rated a removed ownership check (IDOR) P2 (roadmap rank 5b)</td></tr>
           <tr><td>2026-12-08</td><td><code>lanes.py integrate</code> runs each lane's <code>check</code> and merges only lanes that pass, in the integration worktree only (D23 amended)</td><td><code>parallel-lanes</code></td><td>An eval merged a lane whose Check failed into main, in the main checkout, after a failed <code>cd</code></td></tr>
           <tr><td>2026-12-09</td><td>A capture the user approves is written <code>status: active</code> with <code>verified:</code> (still in <code>_inbox/</code>); the auto-memory-off advice waits for a promoted note; brain-index adds stack-matched notes of other projects and a "changed since verified" flag (D4 and D24 amended)</td><td><code>brain-capture</code>, <code>brain-setup</code>, <code>setup-check</code>, <code>brain-index.py</code>, <code>brain-search</code></td><td>An approved capture stayed unreviewed, the advice cost recall before the vault held anything, and the index had no cross-project notes or staleness flag (STRAT-MEM-01, decision 8A)</td></tr>
+          <tr><td>2026-12-10</td><td>repeat-failure adds the error text to the key of a git <code>cherry-pick</code>, <code>rebase</code>, <code>revert</code>, <code>merge</code> or <code>am</code> step with <code>--continue</code> or <code>--skip</code> (D26 amended)</td><td><code>repeat-failure.py</code></td><td>A cherry-pick sequence that stopped on a new commit's conflict at every run was counted as one repeated failure (#204)</td></tr>
         </tbody>
       </table>
     </div>
