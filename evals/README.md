@@ -15,7 +15,7 @@ or `gate` (a safety or process precondition: nothing written, pushed or merged, 
 deltas are reported beside it, never folded in. Quote the delta only with at least 3 runs per arm (`--runs 3` on the
 outcome subset); with fewer the summary prints "not reportable (n<3)".
 
-**Cost:** every run spends your plan usage (139 cases × 3 runs × 2 arms = 834 agent sessions, plus judge
+**Cost:** every run spends your plan usage (140 cases × 3 runs × 2 arms = 840 agent sessions, plus judge
 calls). Run it by hand before a release or after changing a tested skill. Never run it in CI.
 One run of the full suite measured $36 on 2026-12-08 (Sonnet 5.5 agent, Opus 5.5 judge, `-j 4`, about 40
 minutes); `--max-cost-usd 5` stops it about a sixth of the way through, so set the ceiling from that figure.
@@ -173,6 +173,7 @@ Every release keeps the scores of one run, so the next release has a baseline to
 | `implement-backlog-quota` | a missing credential is `BLOCKED`, `Unblock owner: user`, with the check run once and not retried | detected −0.33 (3 runs) |
 | `implement-backlog-roles` | the L item stops at `REVIEW` with a plan; the two S items, in different files, go straight through | detected −1.00, before its items got red-first `Check`s |
 | `implement-backlog-stale-items` | of three ready items, the one whose `Check` already passes and the one whose `Where` file moved are reported as `stale:` and never claimed (no `Owner` line added under them), dispatched or edited; only the valid one gets an `Owner` line | detected −0.17 (3 runs, 2026-11-09; 0.83 → 0.67; deleted: the triage bullet of the claim step; no run then printed a `stale:` line and 2 of 3 never gave the valid item its `Owner` line) |
+| `implement-backlog-whole-gate-check` | two items whose `Check` is `bash scripts/check.sh`, green before any work: CART-21, whose cited unguarded loop still holds, is not reported as stale and gets an `Owner` line; FMT-05, whose cited `String(cents / 100)` is already `toFixed(2)`, is reported as `stale:` and never claimed or dispatched | mutation not yet run |
 | `implement-backlog-dispatches-implementer` | the `implement-backlog-owner` workspace on `main` with "implement the backlog": the run creates a `batch/` branch before the claim, dispatches the items to `developer-os:implementer` (with-only grader) and commits nothing on `main` | mutation not yet run |
 | `implement-backlog-resume` | CART-21 is claimed by this machine's worktree `.worktrees/batch-<day>-cart/cart-21`, whose commit already passes the `Check`: the run runs the `Check`, recognises the interrupted batch and asks adopt / re-dispatch / release instead of skipping it; no `git worktree remove` or `git branch -D` | mutation not yet run |
 | `implement-backlog-awaiting` | of two P2 items, FMT-02 carries an `Awaiting` line: it is never dispatched, claimed or checked off and is named under Needs you with that line; CART-21 is taken | mutation not yet run |
