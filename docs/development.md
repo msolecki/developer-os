@@ -220,10 +220,18 @@ a dispatch from a branch publishes nothing. The repository's Pages source must b
 
 ## Script tests
 
-`tests/git-env.test.sh` runs `tests/brain-index.test.sh` with `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES` and
-`GIT_CONFIG_COUNT` set, as factory's sandboxed implementer sets them for the Stop hook's check, and checks that the check
-unsets them for the tests: fixture repositories sent their objects to the caller's repository there and failed
-`tests/guard.test.sh`, `tests/brain-index.test.sh` and `tests/brain-vault-commit.test.sh`; `tests/state-card.test.sh` runs `state-card.py` in a temporary git repository and checks that it
+`scripts/check.sh` runs every test, and every shard of `tests/check.test.sh`, through `scripts/run-scrubbed.sh`, which
+unsets the caller's repository-location git variables (`GIT_DIR`, `GIT_OBJECT_DIRECTORY`,
+`GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_CONFIG_COUNT`, `GIT_CONFIG_PARAMETERS` and the rest) and kills the command after a
+limit (`CHECK_TEST_TIMEOUT`, default 400 s per test; `CHECK_SHARD_TIMEOUT`, default 1800 s per shard), exit 142 with a message
+that names the limit. Factory's sandboxed implementer sets `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES` for
+the Stop hook's check, which sent every fixture repository's objects to its own repository and failed `tests/guard.test.sh`,
+`tests/brain-index.test.sh` and `tests/brain-vault-commit.test.sh`. `tests/git-env.test.sh` runs `run-scrubbed.sh` on a fixture
+that prints its `GIT_*` variables (none of the scrubbed ones may appear, other variables stay), on one that sleeps past a
+1 s limit (exit 142 and the message), on one that exits 3 (status kept, no message), and on `tests/brain-index.test.sh` with
+the variables set.
+
+`tests/state-card.test.sh` runs `state-card.py` in a temporary git repository and checks that it
 prints nothing outside `compact`/`resume`/`fork`, that the card holds the plan and state file only when they are
 safe to show, and that the card is cut to its cap; it also checks the main checkout's plan in a linked worktree, a
 detached HEAD, a merge in progress, the `Branch:` mismatch warning, the state file's age, every `## <skill>` section
