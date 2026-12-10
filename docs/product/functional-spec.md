@@ -27,7 +27,8 @@ with more than one worktree a third hook adds `rules/parallel.md`, the rules for
 | Communication | User's language in conversation, English in the repository; plain language for clients; Problem → Cause → Solution → Test; closing **Done / Not done / Needs you** block; ASAP mode; ask for missing data instead of guessing |
 | Stack preferences | Lockfile's package manager; existing stack. Override them with your own defaults in your user-level `CLAUDE.md` |
 
-A user overrides any rule by stating the override in `~/.claude/CLAUDE.md`, which loads alongside.
+A user overrides any rule by stating the override in `~/.claude/CLAUDE.md`, which loads alongside. Each rule
+file's receivers, budget and change procedure: [reference/rules.md](../reference/rules.md).
 
 ## 2. Skills
 
@@ -130,8 +131,8 @@ Where a developer-os skill overlaps a built-in Claude Code command, the choice i
 
 ### 2.6 Conventions skills
 
-Loaded when the work touches a file their `paths:` globs match, or when their description matches the
-task; never write anything themselves. [comments](../../plugin/skills/comments-conventions/SKILL.md),
+Loaded by the model when their description matches the file or task; their `paths:` globs name the files they
+apply to (D27); never write anything themselves. [comments](../../plugin/skills/comments-conventions/SKILL.md),
 [defensive-coding](../../plugin/skills/defensive-coding-conventions/SKILL.md),
 [error-handling](../../plugin/skills/error-handling-conventions/SKILL.md),
 [monitoring](../../plugin/skills/monitoring-conventions/SKILL.md),
@@ -156,10 +157,10 @@ Dispatched by skills or by the main agent. All treat code, diffs, PR text and fe
 | [frontend-reviewer](../../plugin/agents/frontend-reviewer.md) | sonnet | Read, Grep, Glob, Skill | No | audit-to-backlog (ui, a11y) |
 | [architecture-reviewer](../../plugin/agents/architecture-reviewer.md) | sonnet | Read, Grep, Glob, Skill | No | audit-to-backlog (types, arch, dead code) |
 | [research-analyst](../../plugin/agents/research-analyst.md) | sonnet | Read, Grep, Glob, WebFetch, WebSearch | No | bug-triage (library or vendor behaviour behind a hypothesis); on request |
-| [scout](../../plugin/agents/scout.md) | sonnet | Read, Grep, Glob, Bash | No | session-retro, docs-sync, brain-search and brain-capture (searching and collecting instead of a general-purpose agent); on request |
+| [scout](../../plugin/agents/scout.md) | sonnet | Read, Grep, Glob, Bash | No | session-retro, docs-sync, brain-search, brain-capture and project-init (searching and collecting instead of a general-purpose agent); skill-usage runs as a forked scout; on request |
 | [verifier](../../plugin/agents/verifier.md) | sonnet (opus for P0 and security findings from code-review) | Read, Grep, Glob | No | code-review, audit-to-backlog and project-init (P0, P1 and up to five P2 correctness findings; answers `CONFIRMED`, `REFUTED` or `UNDECIDED`, then a claim-by-claim ledger ending with `claims_checked: <n>`, judging only the input shape the claim names; the only agent on an untrusted head) |
 | [database-reviewer](../../plugin/agents/database-reviewer.md) | sonnet | Read, Bash, Glob, Grep | No | audit-to-backlog (data), code-review (migration, schema or query diffs); never connects to a database |
-| [dependency-upgrader](../../plugin/agents/dependency-upgrader.md) | sonnet | Read, Grep, Glob, Bash, WebFetch, WebSearch | No; installs nothing | project-baseline (the three dependencies furthest behind); on request |
+| [dependency-upgrader](../../plugin/agents/dependency-upgrader.md) | sonnet | Read, Grep, Glob, Bash, WebFetch, WebSearch | No; installs nothing | project-baseline and project-init (the three dependencies furthest behind); on request |
 | [docs-writer](../../plugin/agents/docs-writer.md) | sonnet | Read, Grep, Glob, Bash, Edit, Write | Documentation only; never commits, also under `isolation: worktree` (the caller copies its files out) | docs-sync (approved items spanning more than three docs); on request |
 | [infra-reviewer](../../plugin/agents/infra-reviewer.md) | sonnet | Read, Bash, Glob, Grep, Skill | No; calls no cloud API | audit-to-backlog (infra), code-review (IaC or CI diffs) |
 
@@ -171,7 +172,8 @@ lists Evidence checked under an `APPROVE` without P0–P2. qa-expert ends with
 `VERIFIED` or `UNVERIFIED: <what>`; performance-engineer labels each finding MEASURED or INFERRED;
 security-auditor drops any finding without an attack path or on its not-a-finding list, unless the finding names a concrete account-takeover or token-theft path with file:line; verifier ends a refutation with a `REFUTE_REASON`; database-reviewer ends with the deploy order
 the change needs; infra-reviewer ends with what to check in the plan before applying; dependency-upgrader cites a source for every breaking change; docs-writer cites the
-code behind every claim it writes.
+code behind every claim it writes. Each agent's frontmatter, dispatchers and hook treatment:
+[reference/agents.md](../reference/agents.md).
 
 ## 4. Output styles
 
@@ -187,7 +189,8 @@ required. All four set `keep-coding-instructions: true`, so Claude Code's coding
 
 While a developer-os skill runs, its steps, format and approval points replace the architect, debug and
 tdd-enforcer processes; tdd-enforcer exempts
-changes with no observable behavior from the red test.
+changes with no observable behavior from the red test. Each style's process and frontmatter:
+[reference/output-styles.md](../reference/output-styles.md).
 
 ## 5. Hooks
 
@@ -217,6 +220,8 @@ The scripts are Python 3 (standard library only) and need `python3` on `PATH`; w
   file the `SessionStart` card reads) out of git, and a `docs/` skeleton (index, `CURRENT-STATE.md`,
   `pitfalls.md`, `decisions/`, `runbooks/`, `reference/conventions.md`). Shipped inside the plugin: project-init copies the files a
   repository lacks after approval, never overwriting one, and docs-sync scaffolds from it.
+
+Both templates file by file: [reference/templates.md](../reference/templates.md).
 
 ## 7. Approval model
 

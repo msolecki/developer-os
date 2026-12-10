@@ -45,7 +45,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Hooks: a `patterns.py` crash is logged to `errors.jsonl` like the other hooks' crashes, so setup-check's
   `hook errors` line counts it; before, it left only the `DEVELOPER_OS_HOOK_TRACE` traceback.
 - Docs: statements that contradicted their sources, among them the status of an approved capture, the vault lookup
-  order, how conventions skills load, the engineering skill count, the tests audit perspective and the CI branches.
+  order, the conventions skills' `paths:` globs, the engineering skill count, the tests audit perspective and the CI branches.
 
 ## [0.4.0] - 2026-12-09
 

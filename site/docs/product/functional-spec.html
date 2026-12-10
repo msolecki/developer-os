@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/functional-spec.md@b33511b2ef0e">
+<meta name="dos-source" content="docs/product/functional-spec.md@de8bfd5b4578">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -67,7 +67,8 @@ with more than one worktree a third hook adds <code>rules/parallel.md</code>, th
         </tbody>
       </table>
     </div>
-    <p>A user overrides any rule by stating the override in <code>~/.claude/CLAUDE.md</code>, which loads alongside.</p>
+    <p>A user overrides any rule by stating the override in <code>~/.claude/CLAUDE.md</code>, which loads alongside. Each rule
+file's receivers, budget and change procedure: <a href="../reference/rules.html">reference/rules.md</a>.</p>
     <h2 id="2-skills">2. Skills</h2>
     <p>Legend: <strong>Writes</strong> is everything the skill may change. <strong>Gate</strong> is what needs the user's explicit
 answer first. Read-only skills (<a href="../glossary.html">glossary</a>) change nothing; a skill whose Writes is
@@ -162,8 +163,8 @@ bullet:</p>
     <p>Where a developer-os skill overlaps a built-in Claude Code command, the choice is mapped in
 <a href="../workflow.html#built-in-commands-with-similar-names">workflow.md</a>.</p>
     <h3 id="26-conventions-skills">2.6 Conventions skills</h3>
-    <p>Loaded when the work touches a file their <code>paths:</code> globs match, or when their description matches the
-task; never write anything themselves. <a href="../../skills/comments-conventions.html">comments</a>,
+    <p>Loaded by the model when their description matches the file or task; their <code>paths:</code> globs name the files they
+apply to (D27); never write anything themselves. <a href="../../skills/comments-conventions.html">comments</a>,
 <a href="../../skills/defensive-coding-conventions.html">defensive-coding</a>,
 <a href="../../skills/error-handling-conventions.html">error-handling</a>,
 <a href="../../skills/monitoring-conventions.html">monitoring</a>,
@@ -187,10 +188,10 @@ examples in <code>references/&lt;lang&gt;.md</code> beside the skill; web-framew
           <tr><td><a href="../../agents.html#frontend-reviewer">frontend-reviewer</a></td><td>sonnet</td><td>Read, Grep, Glob, Skill</td><td>No</td><td>audit-to-backlog (ui, a11y)</td></tr>
           <tr><td><a href="../../agents.html#architecture-reviewer">architecture-reviewer</a></td><td>sonnet</td><td>Read, Grep, Glob, Skill</td><td>No</td><td>audit-to-backlog (types, arch, dead code)</td></tr>
           <tr><td><a href="../../agents.html#research-analyst">research-analyst</a></td><td>sonnet</td><td>Read, Grep, Glob, WebFetch, WebSearch</td><td>No</td><td>bug-triage (library or vendor behaviour behind a hypothesis); on request</td></tr>
-          <tr><td><a href="../../agents.html#scout">scout</a></td><td>sonnet</td><td>Read, Grep, Glob, Bash</td><td>No</td><td>session-retro, docs-sync, brain-search and brain-capture (searching and collecting instead of a general-purpose agent); on request</td></tr>
+          <tr><td><a href="../../agents.html#scout">scout</a></td><td>sonnet</td><td>Read, Grep, Glob, Bash</td><td>No</td><td>session-retro, docs-sync, brain-search, brain-capture and project-init (searching and collecting instead of a general-purpose agent); skill-usage runs as a forked scout; on request</td></tr>
           <tr><td><a href="../../agents.html#verifier">verifier</a></td><td>sonnet (opus for P0 and security findings from code-review)</td><td>Read, Grep, Glob</td><td>No</td><td>code-review, audit-to-backlog and project-init (P0, P1 and up to five P2 correctness findings; answers <code>CONFIRMED</code>, <code>REFUTED</code> or <code>UNDECIDED</code>, then a claim-by-claim ledger ending with <code>claims_checked: &lt;n&gt;</code>, judging only the input shape the claim names; the only agent on an untrusted head)</td></tr>
           <tr><td><a href="../../agents.html#database-reviewer">database-reviewer</a></td><td>sonnet</td><td>Read, Bash, Glob, Grep</td><td>No</td><td>audit-to-backlog (data), code-review (migration, schema or query diffs); never connects to a database</td></tr>
-          <tr><td><a href="../../agents.html#dependency-upgrader">dependency-upgrader</a></td><td>sonnet</td><td>Read, Grep, Glob, Bash, WebFetch, WebSearch</td><td>No; installs nothing</td><td>project-baseline (the three dependencies furthest behind); on request</td></tr>
+          <tr><td><a href="../../agents.html#dependency-upgrader">dependency-upgrader</a></td><td>sonnet</td><td>Read, Grep, Glob, Bash, WebFetch, WebSearch</td><td>No; installs nothing</td><td>project-baseline and project-init (the three dependencies furthest behind); on request</td></tr>
           <tr><td><a href="../../agents.html#docs-writer">docs-writer</a></td><td>sonnet</td><td>Read, Grep, Glob, Bash, Edit, Write</td><td>Documentation only; never commits, also under <code>isolation: worktree</code> (the caller copies its files out)</td><td>docs-sync (approved items spanning more than three docs); on request</td></tr>
           <tr><td><a href="../../agents.html#infra-reviewer">infra-reviewer</a></td><td>sonnet</td><td>Read, Bash, Glob, Grep, Skill</td><td>No; calls no cloud API</td><td>audit-to-backlog (infra), code-review (IaC or CI diffs)</td></tr>
         </tbody>
@@ -204,7 +205,8 @@ lists Evidence checked under an <code>APPROVE</code> without P0–P2. qa-expert 
 <code>VERIFIED</code> or <code>UNVERIFIED: &lt;what&gt;</code>; performance-engineer labels each finding MEASURED or INFERRED;
 security-auditor drops any finding without an attack path or on its not-a-finding list, unless the finding names a concrete account-takeover or token-theft path with file:line; verifier ends a refutation with a <code>REFUTE_REASON</code>; database-reviewer ends with the deploy order
 the change needs; infra-reviewer ends with what to check in the plan before applying; dependency-upgrader cites a source for every breaking change; docs-writer cites the
-code behind every claim it writes.</p>
+code behind every claim it writes. Each agent's frontmatter, dispatchers and hook treatment:
+<a href="../reference/agents.html">reference/agents.md</a>.</p>
     <h2 id="4-output-styles">4. Output styles</h2>
     <p>Selected with <code>/output-style</code> or <code>"outputStyle": "developer-os:&lt;name&gt;"</code> in settings; the prefix is
 required. All four set <code>keep-coding-instructions: true</code>, so Claude Code's coding instructions stay.</p>
@@ -221,7 +223,8 @@ required. All four set <code>keep-coding-instructions: true</code>, so Claude Co
     </div>
     <p>While a developer-os skill runs, its steps, format and approval points replace the architect, debug and
 tdd-enforcer processes; tdd-enforcer exempts
-changes with no observable behavior from the red test.</p>
+changes with no observable behavior from the red test. Each style's process and frontmatter:
+<a href="../reference/output-styles.html">reference/output-styles.md</a>.</p>
     <h2 id="5-hooks">5. Hooks</h2>
     <div class="table-wrap">
       <table>
@@ -253,6 +256,7 @@ file the <code>SessionStart</code> card reads) out of git, and a <code>docs/</co
 <code>pitfalls.md</code>, <code>decisions/</code>, <code>runbooks/</code>, <code>reference/conventions.md</code>). Shipped inside the plugin: project-init copies the files a
 repository lacks after approval, never overwriting one, and docs-sync scaffolds from it.</li>
     </ul>
+    <p>Both templates file by file: <a href="../reference/templates.html">reference/templates.md</a>.</p>
     <h2 id="7-approval-model">7. Approval model</h2>
     <p>What the plugin never does without the user's explicit answer for that specific action:</p>
     <div class="table-wrap">

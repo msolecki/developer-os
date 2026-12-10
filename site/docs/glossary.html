@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/glossary.md@2541d4996dfb">
+<meta name="dos-source" content="docs/glossary.md@ac8533149d1f">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -58,7 +58,7 @@ reference page links there: agents in <a href="reference/agents.html">reference/
           <tr id="guard"><td>Guard</td><td>The hook that reads each command or file edit before it runs and asks you about the risky ones; it never blocks on its own.</td></tr>
           <tr><td>Action skill</td><td>Any skill that is not read-only. It must end with <code>## Stop point</code> and <code>## Never</code>, even when, like bug-triage, deploy-checklist and client-reply, it writes nothing itself.</td></tr>
           <tr><td>Read-only skill</td><td>A skill exempt from the <code>## Stop point</code>/<code>## Never</code> check (<code>read_only</code> in <code>scripts/check.sh</code>): brain-search, plan-status, setup-check, skill-usage and the <code>*-conventions</code> skills. It writes nothing in the repository, changes no git state and runs no <code>git worktree add</code>, <code>commit</code>, <code>push</code> or <code>merge</code>; the check fails one that does.</td></tr>
-          <tr><td>Conventions skill</td><td>A <code>*-conventions</code> skill with stack- or file-specific rules, loaded when the work touches a file its <code>paths:</code> globs match, or when its description matches the request.</td></tr>
+          <tr><td>Conventions skill</td><td>A <code>*-conventions</code> skill with stack- or file-specific rules, loaded when its description matches the work; its <code>paths:</code> globs name the files it applies to (D27).</td></tr>
           <tr id="stop-point"><td>Stop point</td><td>An action skill's <code>## Stop point</code> section: where the skill stops and waits for the user.</td></tr>
           <tr id="never-section"><td>Never section</td><td>An action skill's <code>## Never</code> section: what the skill must not do, whatever the request.</td></tr>
           <tr id="plugin-option"><td>Plugin option</td><td>A setting declared in the plugin's <code>plugin.json</code> (<code>brain_vault</code>, the hook switches, <code>reviewer_model</code>, <code>verifier_model</code>), set in <code>/config</code> or the plugin's configuration dialog and read only from user-level settings.</td></tr>
@@ -109,6 +109,11 @@ reference page links there: agents in <a href="reference/agents.html">reference/
           <tr><td><code>stale:</code> item</td><td>A backlog item implement-backlog's triage dropped (its <code>Where</code> is gone, its <code>Check</code> already passes, its <code>Evidence</code> no longer holds when the <code>Check</code> is the whole gate, an open PR touches it, or a decision contradicts it), reported as <code>stale: &lt;ID&gt; · &lt;point&gt; · &lt;evidence&gt;</code>.</td></tr>
           <tr><td><code>Manual:</code> Check</td><td>A <code>Check</code> with steps instead of a command, used only when no command can check the item; the item stays open until the user confirms.</td></tr>
           <tr><td><code>Not covered:</code></td><td>The list, at the top of an audit-to-backlog backlog and report, of perspectives whose reviewer ended <code>BLOCKED</code>, failed or returned partial output.</td></tr>
+          <tr id="trusted-head"><td>Trusted head</td><td>A pull-request head pr-cycle found trusted in both trust reads, or one the user approved running; passed to code-review as a <code>Trusted head</code> line.</td></tr>
+          <tr id="planning-location"><td>Planning location</td><td>Where plans live: default <code>docs/plans/&lt;YYYY-MM-DD-task&gt;.md</code>, git-ignored; a project's <code>AGENTS.md</code> may name another.</td></tr>
+          <tr id="plan-backed-item"><td>Plan-backed item</td><td>A backlog bullet that links or names one plan in the planning location whose open steps state <code>What</code>, <code>Where</code> and <code>Test</code>; implement-backlog takes it as one item named after the plan file.</td></tr>
+          <tr id="research-map"><td>Research map</td><td>spec's first reply: at most 15 lines naming the files the feature touches, the data flow, the existing tests and any vault note read, with the question whether it is right.</td></tr>
+          <tr id="residue"><td>Residue</td><td>What a copy of the project template left unfilled, such as placeholders and the <code>EXAMPLE-01</code> backlog item; docs-sync reports it.</td></tr>
         </tbody>
       </table>
     </div>
