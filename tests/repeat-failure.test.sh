@@ -73,6 +73,17 @@ python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); json.dump({k: 
 check "failure after 10 minutes starts a new run" "$(run "$(bash_fail s9 'npm test')")" silent
 run "$(bash_fail s9 'npm test')" >/dev/null
 check "3rd of the new run fires" "$(run "$(bash_fail s9 'npm test')")" fire
+# cont_fail SESSION COMMAND SHA: a git --continue step stopped on commit SHA's conflict.
+cont_fail() {
+  printf '{"session_id":"%s","tool_name":"Bash","tool_input":{"command":"%s"},"error":"Exit code 1\\nerror: could not apply %s... msg","is_interrupt":false}' "$1" "$2" "$3"
+}
+cp='git -c core.editor=true cherry-pick --continue'
+run "$(cont_fail s10 "$cp" aaa1111)" >/dev/null; run "$(cont_fail s10 "$cp" bbb2222)" >/dev/null
+check "cherry-pick --continue stopping on a new commit is not a repeat" "$(run "$(cont_fail s10 "$cp" ccc3333)")" silent
+run "$(cont_fail s11 'git rebase --continue' aaa1111)" >/dev/null; run "$(cont_fail s11 'git rebase --continue' aaa1111)" >/dev/null
+check "rebase --continue failing on the same commit fires" "$(run "$(cont_fail s11 'git rebase --continue' aaa1111)")" fire
+run "$(cont_fail s12 'npm test' aaa1111)" >/dev/null; run "$(cont_fail s12 'npm test' bbb2222)" >/dev/null
+check "other commands ignore the error text" "$(run "$(cont_fail s12 'npm test' ccc3333)")" fire
 check "bad session id" "$(run "$(bash_fail '../x' 'ls')")" silent
 mkdir -p "$tmp/link-data" && ln -s "$tmp/elsewhere" "$tmp/link-data/repeat-failure"
 mkdir -p "$tmp/elsewhere"
