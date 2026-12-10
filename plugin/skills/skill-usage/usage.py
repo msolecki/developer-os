@@ -18,6 +18,8 @@ AGENT = re.compile(r'"name":"(?:Agent|Task)","input":\{.*?"subagent_type":"([A-Z
 READ = re.compile(r'"name":"Read","input":\{"file_path":"((?:[^"\\]|\\.)*)"')
 SESSION = re.compile(r'"sessionId":"([^"]+)"')
 NUDGE = re.compile(r"developer-os:([a-z0-9-]+)")
+LIST_HEADER = "## Project knowledge in the vault ("
+LISTED = re.compile(r"^(\S[^\n]*?\.md)(?: \((?:inbox|external)\))? — ", re.M)
 SKILL_NAME = re.compile(r"[A-Za-z0-9:_.-]+")  # a listing line that is not a bare name is description text, never printed
 
 
@@ -57,6 +59,8 @@ class Scan:
         self.listings = {}   # uuid -> (date, {name: dropped})
         self.agents = {}     # uuid -> (agent, date)
         self.reads = {}      # uuid -> (date, session)
+        self.lists = {}      # session -> (date, vault-relative paths the brain-index list showed)
+        self.read_notes = {}  # session -> vault-relative paths read
 
     def name(self, full):
         if not SKILL_NAME.fullmatch(full):
@@ -95,6 +99,9 @@ class Scan:
                 if '"type":"attachment"' in line and ('"skill_listing"' in line or '"hook_additional_context"' in line):
                     self.attachment(line, pending)
                     continue
+                if self.vault and '"hook_success"' in line and LIST_HEADER in line:
+                    self.listing_of(line)
+                    continue
                 if pending and '"type":"user"' in line and '"tool_result"' not in line and '"isMeta":true' not in line:
                     pending.clear()
                 if '"subagent_type"' in line:
@@ -123,7 +130,21 @@ class Scan:
         except ValueError:
             return
         if target.startswith(self.vault):
-            self.reads.setdefault(t.group(1), (t.group(2), s.group(1) if s else t.group(1)))
+            session = s.group(1) if s else t.group(1)
+            self.reads.setdefault(t.group(1), (t.group(2), session))
+            self.read_notes.setdefault(session, set()).add(target[len(self.vault):].replace(os.sep, "/"))
+
+    def listing_of(self, line):
+        """The notes a brain-index SessionStart block showed; the first block of a session counts."""
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            return
+        att = rec.get("attachment") if isinstance(rec, dict) else None
+        body = att.get("content") if isinstance(att, dict) else None
+        session, stamp = rec.get("sessionId"), rec.get("timestamp")
+        if isinstance(body, str) and LIST_HEADER in body and isinstance(session, str) and isinstance(stamp, str):
+            self.lists.setdefault(session, (stamp[:10], set(LISTED.findall(body))))
 
     def run(self, roots):
         for root in roots:
@@ -268,8 +289,13 @@ def vault_report(scan, day, vault):
     for base, dirs, files in os.walk(os.path.join(vault, "_inbox")):
         dirs[:] = [d for d in dirs if not d.startswith(".")]
         inbox += sum(f.endswith(".md") for f in files)
+    listed = {s: shown for s, (d, shown) in scan.lists.items() if d >= since}
+    reading = [s for s in listed if scan.read_notes.get(s)]
+    on = sum(len(scan.read_notes[s] & listed[s]) for s in reading)
+    off = sum(len(scan.read_notes[s] - listed[s]) for s in reading)
     return ["vault-reads %d %d %d %d" % (len(recent), len(scan.reads), len(set(recent)),
                                          len({s for _, s in scan.reads.values()})),
+            "vault-list %d %d %d %d" % (len(listed), len(reading), on, off),
             "brain-search %d %d" % (sum(d >= since for d in search), sum(before <= d < since for d in search)),
             "inbox %d" % inbox]
 

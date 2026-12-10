@@ -7,7 +7,7 @@
 
 **Purpose:** <One or two sentences: what it does, for whom, stack, domain, and UI language when relevant.>
 
-**Vault project slug:** `<project-slug>` (the `project:` value of this project's notes in the Brain vault)
+**Vault project slug:** `<project-slug>` (the `project:` value of this project's notes in the Brain vault; the developer-os brain-index hook reads this line to list them at session start, so keep this file and the line)
 
 **Key code paths:**
 - <path to the core, glossary, or key module>

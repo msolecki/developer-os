@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-09
+last-verified: 2026-12-10
 ---
 
 # Architecture overview
@@ -59,7 +59,7 @@ What occupies the context of a session, and when:
 | `rules/parallel.md` | `SessionStart` (startup, resume, `/clear`, compaction) in a repository with more than one worktree | About 1.4 KB | 1800 bytes (`CAP` in `parallel-rules.py`) |
 | `rules/delegate.md` | `SubagentStart`, in each subagent that can edit files (not in the session) | About 1 KB | 1200 bytes (`CAP` in `subagent-rules.py`) |
 | State card | After a compaction, resume or fork inside a git repository | Up to 1024 bytes | The `CAP` in `state-card.py`; `scripts/check-budget.py` keeps each hook's `CAP` under 10,000 on its own (D30) |
-| Project note index | On startup and `/clear`, inside a git repository whose `_Context.md` names a vault project slug that has notes; after a compaction, the hub and the 5 newest | Up to 3000 bytes | `CAP` and `MAX_NOTES` (25) in `brain-index.py`; a separate hook output, so it has its own 10,000-character cap (D30) |
+| Project note index | On startup and `/clear`, inside a git repository whose `_Context.md` names a vault project slug that has notes; after a compaction, the hub and the next 5 | Up to 3000 bytes | `CAP` and `MAX_NOTES` (25) in `brain-index.py`; a separate hook output, so it has its own 10,000-character cap (D30) |
 | Skill names and descriptions | Every session, by Claude Code's skill listing; a skill with `disable-model-invocation: true` lists no description | About 10,100 characters: the descriptions of 37 of the 38 skills (release-changelog sets `disable-model-invocation: true`), as the Skill descriptions stage of `scripts/check.sh` counts them | 80–1024 each, 12000 total of the listed ones (`scripts/check.sh`); the listing's own character budget, 1% of the context window, is shared with every other plugin and skill, and the least-invoked skills lose their descriptions first (D10) |
 | Agent descriptions | Every session, in the Agent tool's listing of the 14 agents | Small | 450 characters each, on one line (`scripts/check-budget.py`) |
 | Output-style descriptions | Shown in the `/config` output-style picker, not sent to the model; the model gets a style's body with every request only while the style is selected | Small | - |
@@ -94,7 +94,7 @@ sequenceDiagram
   CC->>NO: new session (startup)
   NO-->>CC: nothing or systemMessage (user) + additionalContext (agent)
   CC->>BI: new session (startup), /clear or compaction
-  BI-->>CC: nothing, or stdout = the project's vault notes, one line each (after a compaction the hub and 5 newest)
+  BI-->>CC: nothing, or stdout = the project's vault notes, one line each (after a compaction the hub and the next 5)
   CC->>SR: a subagent starts, JSON on stdin
   SR-->>CC: nothing (a read-only agent), or additionalContext = delegate.md
   CC->>G: every Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch call, JSON on stdin
@@ -118,12 +118,15 @@ sequenceDiagram
   update hook) and, when a vault is configured (the `brain_vault` option in the user-level `settings.json`, else the `Brain vault:` line of the user-level `CLAUDE.md`), counts `_inbox/` notes older than 7
   days and reads the last line of `_reports/garden-log.md`. It shows due notices to the user as a
   `systemMessage`, each throttled by its own marker.
-- `brain-index.py`, for `source` `startup`, `clear` or `compact` (short form: the hub and the 5 newest), reads the `Vault project slug:` line of `_Context.md`
+- `brain-index.py`, for `source` `startup`, `clear` or `compact` (short form: the hub and the next 5), reads the `Vault project slug:` line of `_Context.md`
   at the git root of `cwd` (or the main checkout's, in a linked worktree without one) and the vault path the way `notices.py` does, reads the frontmatter of every vault
   note outside `_archive/`, `templates/`, `_views/` and `_reports/` (the first 4 KB of each regular file), and
-  prints the notes of that project, the hub first, then newest `updated` first, within 25 lines and 3000 bytes,
+  prints the notes of that project, the hub first, then the notes matching the branch's work (words of the branch
+  name and of the files changed on it, from git), then newest `updated` first, within 25 lines and 3000 bytes,
   a note changed after its `verified:` date flagged, then up to 3 active notes of other projects tagged with the
-  stack the git root's marker file names show (a directory listing, no file read). It writes nothing.
+  stack the git root's marker file names show (a directory listing, no file read). Without a valid slug, when the
+  vault has a hub named after the repository directory, it prints two lines naming that hub and the slug line to
+  add. It writes nothing.
 - `subagent-rules.py`, when a subagent starts, gives it `rules/delegate.md` as `additionalContext`, unless the agent is
   read-only (a built-in Explore, Plan or claude-code-guide, or a developer-os agent without Edit or Write). It writes nothing.
 - `guard_core.py` (run by `guard.py`) extracts `tool_input.command` with a regular expression, unescapes JSON, joins line continuations,

@@ -875,6 +875,18 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   line, skips macOS dataless cloud placeholders, and reads `_Context.md` from the main checkout when a linked
   worktree has none. No mtime cache is kept (nothing is stored, as above); the 25-note cap stays until
   read-through is measured (T94, T83).
+- **Amended 2026-12-10:** read-through measured over 30 days of the author's transcripts: 271 of 695 working
+  sessions got the list, 21% of those read a vault note, 90% of the lists were cut at `+N more`, and half the notes
+  read were not on the list. The "Revisit when" holds for the cap, so the order changes, not the caps: after the hub,
+  notes that match the branch's work (words of the branch name and of the files changed on it, matched against a
+  note's file name, tags and summary) come before the newest, and the header says so. Git output only, no file content
+  and no prompt text: prompts are often in another language than the notes. When the repository names no valid slug
+  while the vault has `PROJECTS/<directory name>.md`, the hook prints two lines naming that hub and the line to add,
+  and no note text: a cleanup commit in vavita-app deleted `_Context.md` as unreferenced, and 81 sessions over 8 days
+  got no list without a sign. The project template says the hook reads the line. skill-usage `--vault` adds
+  `vault-list` (listed sessions, those reading a note, notes read on and off the list) as the measure for the next
+  revisit. Rejected: raising the caps (D10), a prompt-keyword hook (language mismatch), deriving the slug from the
+  directory name (a directory name would select notes without the repository saying so; the warning asks instead).
 
 ## D31. A skill merges a PR only on a merge chosen up front
 
