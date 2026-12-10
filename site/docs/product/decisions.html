@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@1f47111e538b">
+<meta name="dos-source" content="docs/product/decisions.md@4b14f3f8d9c1">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -551,6 +551,11 @@ gates the CPU of 20 ordinary calls at 400 ms over 20 bare interpreter starts (th
 <li><strong>Amended 2026-12-05 (T12):</strong> the guard's body is in <code>guard_core.py</code>, so its bytecode is cached; the cost figure
 above was re-measured.</li>
 <li><strong>Amended 2026-12-08 (PR #178):</strong> the CPU limits are relative, not in milliseconds: 20 ordinary calls within 6 times, and a 300-line <code>--body</code> within 4.5 times, a fixed pure-Python workload measured in the same rounds on the same machine. The 300 ms cap failed on a CI runner at 439 ms with the guard unchanged and passed in the two runs before it; the ratios equal the former 400 and 300 ms caps where the workload takes about 66 ms.</li>
+<li><strong>Amended 2026-12-10:</strong> since PR #185 (2026-12-09) every <code>*-conventions</code> skill carries <code>paths:</code> globs, which the
+frontmatter check requires (CHANGELOG 0.4.0, Added), so the "no <code>paths:</code>" part no longer describes the code. The
+reason for adopting them is not recorded, and the marketplace recheck above is still open (D33), so whether the
+globs activate a plugin skill is unverified; the descriptions still carry the trigger. The <code>if:</code> and
+<code>PreCompact</code> parts stand.</li>
 </ul>
 <h2 id="d28-site-pages-are-checked-against-their-sources-in-two-ways">D28. Site pages are checked against their sources in two ways</h2>
 <ul>

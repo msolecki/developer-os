@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-09
+last-verified: 2026-12-10
 ---
 
 # Architecture overview
@@ -125,7 +125,7 @@ sequenceDiagram
   a note changed after its `verified:` date flagged, then up to 3 active notes of other projects tagged with the
   stack the git root's marker file names show (a directory listing, no file read). It writes nothing.
 - `subagent-rules.py`, when a subagent starts, gives it `rules/delegate.md` as `additionalContext`, unless the agent is
-  read-only (a built-in Explore, Plan or claude-code-guide, or a developer-os agent without Edit or Write). It writes nothing.
+  read-only (a built-in Explore, Plan or claude-code-guide, or a developer-os agent whose `tools:` line names none of Edit, Write, MultiEdit and NotebookEdit). It writes nothing.
 - `guard_core.py` (run by `guard.py`) extracts `tool_input.command` with a regular expression, unescapes JSON, joins line continuations,
   drops quotes, splits on semicolons, newlines, ampersands, pipes, parentheses and backticks, and scans the words of each segment. Install, push and hook-bypass words count
   in command position, so a mention such as `echo "pnpm add zod"` passes unless the line hands text to a shell or interpreter; a quoted commit message (`-m "..."`, or a quoted-delimiter heredoc inside `$(…)`) is read as one word. Any parse failure prints nothing. Monitor and PowerShell commands go through the same checks. For Edit, Write, MultiEdit and NotebookEdit it reads
@@ -166,7 +166,7 @@ flowchart LR
   code-review --> verifier[[fresh verifier agent]]
   audit-to-backlog --> security-auditor[[security-auditor]]
   audit-to-backlog --> performance-engineer[[performance-engineer]]
-  audit-to-backlog --> qa-expert[[qa-expert]]
+  qa-expert[[qa-expert]]
   audit-to-backlog --> code-reviewer
   audit-to-backlog --> verifier
   audit-to-backlog --> architecture-reviewer[[architecture-reviewer]]
@@ -241,6 +241,6 @@ web tools could send it further, which the plugin cannot prevent ([SECURITY.md](
 ## 7. Validation
 
 `scripts/check.sh` is the single local gate, run before every commit and by
-`.github/workflows/check.yml` (which sets up agnix, gitleaks, ripgrep, actionlint and zizmor first; the agnix lint runs inside the script) on pushes to `main` and on pull requests. Its stages
+`.github/workflows/check.yml` (which sets up agnix, gitleaks, ripgrep, actionlint and zizmor first; the agnix lint runs inside the script) on pushes to `development` and `main` and on pull requests. Its stages
 and prerequisites are in [development.md](../development.md#the-check). Behavior is checked
 separately by the evals, by hand ([evals/README.md](../../evals/README.md)).

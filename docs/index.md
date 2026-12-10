@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-09
+last-verified: 2026-12-10
 ---
 
 # developer-os - documentation index
@@ -23,7 +23,11 @@ document and the source disagree, the source wins and the document is a defect.
 | Know what each skill checks and how, or where to start in a new repository | [reference/skills.md](reference/skills.md) |
 | Look up a hook's input, output, exit code or environment variable | [reference/hooks.md](reference/hooks.md) |
 | Look up a setting, a line the skills read, or a path they write | [reference/configuration.md](reference/configuration.md) |
-| Write a test or a hook the way the rest of the repository does | [reference/conventions.md](reference/conventions.md) |
+| Know an agent's model, tools and turn cap, which skill dispatches it, or how to add one | [reference/agents.md](reference/agents.md) |
+| Pick an output style, or know what each one imposes | [reference/output-styles.md](reference/output-styles.md) |
+| Know what the core, parallel and delegate rules require, who receives them, and how to change one | [reference/rules.md](reference/rules.md) |
+| Know what each file of the project and vault templates is for, and which skill copies it | [reference/templates.md](reference/templates.md) |
+| Write a test, a hook, a check stage, a skill or a site page the way the rest of the repository does | [reference/conventions.md](reference/conventions.md) |
 | Install and use it day to day with an Obsidian vault | [workflow.md](workflow.md) (the README has the short install) |
 | Change the plugin, run the checks, run the evals, release | [development.md](development.md) |
 | A setting or pattern in this repository looks wrong | [pitfalls.md](pitfalls.md) |
@@ -39,7 +43,10 @@ Outside `docs/`: [README](../README.md) (install, component list),
 - Technical documentation is in English. Every document under `docs/` starts with the frontmatter
   above: `status` (`current`, `draft` or `deprecated`), `owner`, and `last-verified`, the day it was
   checked against the code.
-- Cite files and section headings, not line numbers; line numbers move with every edit.
+- Cite files and section headings, not line numbers; line numbers move with every edit. The one exception is
+  [reference/conventions.md](reference/conventions.md), whose `file:line` format the docs standard requires and
+  docs-sync checks for drift.
+- A reference page adds what no other page says and links the rest; it ends with a `## Related` list.
 - Plans live in `docs/plans/`, which is git-ignored, and are deleted when the task is done.
 - `scripts/check.sh` enforces this frontmatter, and checks every relative link in these files and every `developer-os:<name>`
   reference, so a renamed skill or moved file fails the check.

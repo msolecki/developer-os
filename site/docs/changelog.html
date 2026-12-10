@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@2c428d1636f4">
+<meta name="dos-source" content="CHANGELOG.md@23753e38d19d">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -60,6 +60,8 @@ rules for using them.</li>
 <li>The Skill docs stage of <code>scripts/check.sh</code>: a skill without its <code>### &lt;name&gt;</code> section in the skills reference, or
 without a link in the functional specification, fails the check.</li>
 <li>Eval case <code>implement-backlog-whole-gate-check</code> (140 cases).</li>
+<li>Docs: reference pages for agents, output styles, rules and templates, each with its site page; the conventions
+reference now covers hooks, shell scripts, check stages, skills, agents, site pages and Markdown docs.</li>
 <li><code>scripts/site-page.py</code>: renders a doc's page under <code>site/docs/</code> from its Markdown, with a fresh <code>dos-source</code> hash,
 keeping an existing page's chrome, description and pagination; <code>tests/site-page.test.sh</code> covers it.</li>
 </ul>
@@ -91,6 +93,8 @@ a <code>Check</code>: it names the test or stage that goes red before the fix (#
 <ul>
 <li>Hooks: a <code>patterns.py</code> crash is logged to <code>errors.jsonl</code> like the other hooks' crashes, so setup-check's
 <code>hook errors</code> line counts it; before, it left only the <code>DEVELOPER_OS_HOOK_TRACE</code> traceback.</li>
+<li>Docs: statements that contradicted their sources, among them the status of an approved capture, the vault lookup
+order, the conventions skills' <code>paths:</code> globs, the engineering skill count, the tests audit perspective and the CI branches.</li>
 </ul>
     <h2 id="040---2026-12-09">[0.4.0] - 2026-12-09</h2>
     <h3 id="040-added">Added</h3>

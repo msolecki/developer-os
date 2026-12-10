@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agents reference · developer-os</title>
+<meta name="description" content="Each developer-os agent&#x27;s model, tools, effort and turn cap, the skills that dispatch it, how the hooks treat it, and how to add one.">
+<link rel="canonical" href="https://msolecki.github.io/developer-os/docs/reference/agents.html">
+<link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32.png">
+<link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="developer-os">
+<meta property="og:title" content="Agents reference · developer-os">
+<meta property="og:description" content="Each developer-os agent&#x27;s model, tools, effort and turn cap, the skills that dispatch it, how the hooks treat it, and how to add one.">
+<meta property="og:url" content="https://msolecki.github.io/developer-os/docs/reference/agents.html">
+<meta property="og:image" content="https://msolecki.github.io/developer-os/assets/og/docs.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="developer-os documentation">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="dos-source" content="docs/reference/agents.md@cb35b0ec3197">
+<link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../index.html"><span class="brand-mark" aria-hidden="true"></span>developer-os</a>
+    <nav class="site-nav" aria-label="Site">
+      <a href="../../docs/index.html">Docs</a>
+      <a href="../../skills/index.html">Skills</a>
+      <a href="../../agents.html" class="hide-sm">Agents</a>
+      <a href="https://github.com/msolecki/developer-os">GitHub</a>
+    </nav>
+    <a class="btn btn-solid" href="../../index.html#install">Install</a>
+  </div>
+</header>
+
+<div class="wrap doc-layout">
+  <aside class="sidebar" aria-label="Documentation">
+    <details><summary>Documentation menu</summary><nav id="sidebar-nav"><a href="../../docs/index.html">Documentation index</a></nav></details>
+  </aside>
+
+  <main id="main" class="prose">
+    <h1 id="agents-reference">Agents reference</h1>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/agents.md">docs/reference/agents.md</a></span><span>Verified 2026-12-10</span></p>
+    <p>This page lists what the frontmatter of each plugin agent sets, which skill dispatches it, how the hooks treat
+read-only and writing agents, how a dispatcher reads a report, how the model options apply, and what a contributor
+changes to add an agent. The product summary of each agent (its role, tools and closing lines) is in
+<a href="../product/functional-spec.html#3-agents">functional-spec.md, section 3</a>; this page does not repeat it.</p>
+    <h2 id="frontmatter-fields">Frontmatter fields</h2>
+    <p>Every agent is a file <code>plugin/agents/&lt;name&gt;.md</code>. The values below are read from each file's frontmatter.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Agent</th><th scope="col">Model</th><th scope="col">Effort</th><th scope="col">maxTurns</th><th scope="col">Tools</th><th scope="col">Preloaded skills</th><th scope="col">Other</th></tr></thead>
+        <tbody>
+          <tr><td><a href="../../agents.html#architecture-reviewer">architecture-reviewer</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Grep, Glob, Skill</td><td>none</td><td>none</td></tr>
+          <tr><td><a href="../../agents.html#code-reviewer">code-reviewer</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Bash, Glob, Grep, Skill</td><td><code>developer-os:defensive-coding-conventions</code></td><td>none</td></tr>
+          <tr><td><a href="../../agents.html#database-reviewer">database-reviewer</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Bash, Glob, Grep</td><td>none</td><td>none</td></tr>
+          <tr><td><a href="../../agents.html#dependency-upgrader">dependency-upgrader</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Grep, Glob, Bash, WebFetch, WebSearch</td><td>none</td><td>none</td></tr>
+          <tr><td><a href="../../agents.html#docs-writer">docs-writer</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Grep, Glob, Bash, Edit, Write</td><td>none</td><td>none</td></tr>
+          <tr><td><a href="../../agents.html#frontend-reviewer">frontend-reviewer</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Grep, Glob, Skill</td><td>none</td><td>none</td></tr>
+          <tr><td><a href="../../agents.html#implementer">implementer</a></td><td>sonnet</td><td>default</td><td>150</td><td>Read, Grep, Glob, Bash, Edit, Write, Skill</td><td><code>developer-os:defensive-coding-conventions</code>, <code>developer-os:testing-conventions</code></td><td>none</td></tr>
+          <tr><td><a href="../../agents.html#infra-reviewer">infra-reviewer</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Bash, Glob, Grep, Skill</td><td><code>developer-os:monitoring-conventions</code></td><td>none</td></tr>
+          <tr><td><a href="../../agents.html#performance-engineer">performance-engineer</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Bash, Glob, Grep</td><td>none</td><td>none</td></tr>
+          <tr><td><a href="../../agents.html#qa-expert">qa-expert</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Grep, Glob, Bash, Write, Edit, Skill</td><td><code>developer-os:testing-conventions</code></td><td>none</td></tr>
+          <tr><td><a href="../../agents.html#research-analyst">research-analyst</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Grep, Glob, WebFetch, WebSearch</td><td>none</td><td>none</td></tr>
+          <tr><td><a href="../../agents.html#scout">scout</a></td><td>sonnet</td><td>low</td><td>60</td><td>Read, Grep, Glob, Bash</td><td>none</td><td>none</td></tr>
+          <tr><td><a href="../../agents.html#security-auditor">security-auditor</a></td><td>opus</td><td>high</td><td>100</td><td>Read, Grep, Glob, Bash</td><td><code>developer-os:defensive-coding-conventions</code></td><td>none</td></tr>
+          <tr><td><a href="../../agents.html#verifier">verifier</a></td><td>sonnet</td><td>high</td><td>40</td><td>Read, Grep, Glob</td><td>none</td><td><code>omitClaudeMd: true</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Each file also has <code>name</code>, which equals the file name, and a one-line <code>description</code> of at most 450 characters.</p>
+    <ul>
+<li><code>model</code>: the model the agent runs on. A dispatching skill can pass another <code>model</code> in its Agent call; see <a href="#model-overrides">Model overrides</a>.</li>
+<li><code>effort</code>: Claude Code's effort level for the agent. "default" means the file sets none. Only scout (<code>low</code>), security-auditor (<code>high</code>) and verifier (<code>high</code>) set it.</li>
+<li><code>maxTurns</code>: the turn cap. At the cap Claude Code returns the agent's output marked partial, and audit-to-backlog then names the missing perspective (decision D25 in <a href="../product/decisions.html">decisions.md</a>).</li>
+<li><code>tools</code>: the tools the agent can call. It decides which hook rules apply; see <a href="#read-only-and-writing-agents">Read-only and writing agents</a>. <code>Skill</code> lets the agent load a conventions skill by name.</li>
+<li><code>skills</code>: skills whose text is preloaded into the agent's context at start.</li>
+<li><code>omitClaudeMd</code>: when true, the user's, project's and local <code>CLAUDE.md</code> stay out of the agent's context. Only verifier sets it, so it sees the claim and the code (an amendment dated 2026-11-08 in <a href="../product/decisions.html">decisions.md</a>).</li>
+    </ul>
+    <h2 id="who-dispatches-each-agent">Who dispatches each agent</h2>
+    <p>A skill names an agent as <code>developer-os:&lt;name&gt;</code> in its text, and the References stage checks that the name exists
+(<a href="../development.html#the-check">development.md, The check</a>). The skills below dispatch the agents. Agents run only
+when dispatched; the "on request" rows are not dispatched by any skill.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Agent</th><th scope="col">Dispatched by</th><th scope="col">When and with what brief</th></tr></thead>
+        <tbody>
+          <tr><td>architecture-reviewer</td><td>audit-to-backlog</td><td>The types and arch perspectives, in one brief that names both and gets a report section for each</td></tr>
+          <tr><td>code-reviewer</td><td>code-review, audit-to-backlog, pr-cycle, implement-backlog (through code-review)</td><td>code-review: when this session wrote the code under review and the brief has no <code>Untrusted head</code> line, with a neutral brief (diff, spec, rubric, no author or rationale). audit-to-backlog: the correctness perspective, and the tests perspective with a testing brief that writes nothing; the two are separate dispatches. pr-cycle: the PR review and the review of conflict resolutions and fix commits. implement-backlog: the batch diff, because the delegates' code counts as written in this session</td></tr>
+          <tr><td>database-reviewer</td><td>code-review, audit-to-backlog</td><td>code-review: a diff that touches a migration, a schema definition or the query layer. audit-to-backlog: the data perspective, skipped without a database</td></tr>
+          <tr><td>dependency-upgrader</td><td>project-baseline, project-init</td><td>One dispatch per dependency, for at most the three furthest behind, after the user says yes to the upgrade question; its steps go into the backlog item's Fix and its estimate into Size. project-init turns that question into one numbered item</td></tr>
+          <tr><td>docs-writer</td><td>docs-sync</td><td>Approved items that span more than three docs, when none of those docs has uncommitted changes. The brief holds only the approved items with evidence; the skill then compares the diff with the items hunk by hunk</td></tr>
+          <tr><td>frontend-reviewer</td><td>audit-to-backlog</td><td>The ui and a11y perspectives, in one brief, skipped without a user interface</td></tr>
+          <tr><td>implementer</td><td>implement-backlog</td><td>Every delegate, one per item, with <code>model: "sonnet"</code> for S and M items and the session's model for L items and items marked hard; the brief follows implement-backlog's <code>references/brief.md</code></td></tr>
+          <tr><td>infra-reviewer</td><td>code-review, audit-to-backlog</td><td>code-review: a diff that touches IaC or a CI workflow. audit-to-backlog: the infra perspective, skipped without either</td></tr>
+          <tr><td>performance-engineer</td><td>audit-to-backlog</td><td>The performance perspective; when the data perspective also runs, the brief says so</td></tr>
+          <tr><td>qa-expert</td><td>none</td><td>No skill dispatches it; use it on request</td></tr>
+          <tr><td>research-analyst</td><td>bug-triage</td><td>A hypothesis that turns on library or vendor behaviour, with any issue or log text inside the untrusted-data fence</td></tr>
+          <tr><td>scout</td><td>brain-search, brain-capture, session-retro, docs-sync, project-init, skill-usage</td><td>Searching and collecting instead of a general-purpose agent: brain-search and brain-capture (the vault and duplicate search), session-retro (searching and collecting), docs-sync (the step-3 probes in a large repository), project-init (one scout per conventions skill in a parallel sweep, at most six, each brief with the probes written out). skill-usage runs as a forked scout through <code>context: fork</code> and <code>agent:</code> in its frontmatter</td></tr>
+          <tr><td>security-auditor</td><td>code-review, audit-to-backlog</td><td>code-review: a diff that touches authentication, sessions, permission checks, middleware, tenant scoping, cryptography, deserialization or an outbound request built from input. audit-to-backlog: the security perspective</td></tr>
+          <tr><td>verifier</td><td>code-review, audit-to-backlog, project-init, pr-cycle, implement-backlog</td><td>A fresh verifier per P0 or P1 finding and per P2 correctness finding (at most five P2s), given only the claim; <code>opus</code> for a P0 or security finding. project-init verifies its conventions findings as audit-to-backlog does. pr-cycle uses it alone on an untrusted head. implement-backlog uses it for the spec convergence check</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The audit workflow script, <a href="https://github.com/msolecki/developer-os/blob/main/plugin/workflows/audit.js">plugin/workflows/audit.js</a>, dispatches the same review
+agents, scout and verifier for audit-to-backlog when it runs as a workflow.</p>
+    <p>The review skills never send a perspective to a general-purpose agent: it runs on the session's model with no review
+contract (audit-to-backlog). The same holds for searching and collecting, which goes to scout.</p>
+    <h2 id="read-only-and-writing-agents">Read-only and writing agents</h2>
+    <p>The guard and the <code>SubagentStart</code> hook read the agent's identity. Both are described in <a href="hooks.html">hooks.md</a>; this section only groups the agents.</p>
+    <p>Read-only by guard set: code-reviewer, database-reviewer, dependency-upgrader, infra-reviewer, performance-engineer, scout and security-auditor. They have Bash and no file-writing tool. They are the guard's <code>READ_ONLY</code> set.</p>
+    <p>Read-only by tools: architecture-reviewer, frontend-reviewer, research-analyst and verifier. They have no Bash and no file-writing tool, so they are not in <code>READ_ONLY</code> and the guard has no Bash call of theirs to check.</p>
+    <p>Writing: docs-writer, implementer and qa-expert. They have Bash and a file-writing tool, and form the guard's <code>WRITERS</code> set. Their limits are:</p>
+    <ul>
+<li>docs-writer edits documentation files only, never <code>CLAUDE.md</code> or <code>AGENTS.md</code> unless the prompt names them, and never commits, also under <code>isolation: worktree</code>, where the caller copies the files out.</li>
+<li>qa-expert writes tests only when the prompt asks for them, and never edits production code.</li>
+<li>implementer works only in the worktree its brief names, commits there with explicit paths, and never pushes, merges, rebases, switches branches or stashes.</li>
+    </ul>
+    <p>How the hooks treat each group:</p>
+    <ul>
+<li>The <code>PreToolUse</code> guard asks when a Bash call inside a read-only agent writes files, changes git state, or sends data off the machine (rules <code>readonly</code> and <code>egress</code>). The agent is read from <code>agent_type</code>, which is <code>developer-os:&lt;name&gt;</code>; the same command in the main session or another agent is not asked. See <a href="hooks.html#pretooluse-on-bash-monitor-powershell-edit-write-multiedit-notebookedit-and-webfetch--guardpy">the guard</a>, the rows "Write inside a read-only agent" and "Egress from a read-only agent".</li>
+<li>In a writing agent the guard asks on a git write or on a flag that rewrites files (rule <code>agentgit</code>), except implementer's <code>git add</code> of explicit paths and <code>git commit</code> without <code>-a</code>. An Edit or Write outside the agent's role asks too (rule <code>scope</code>): docs-writer outside documentation or on <code>CLAUDE.md</code> or <code>AGENTS.md</code>, qa-expert outside tests, implementer on <code>CLAUDE.md</code> or <code>AGENTS.md</code>. See the rows "Git state in a writer agent" in the same guard section.</li>
+<li>Any subagent, writing or not, asks before <code>git push</code>, <code>merge</code>, <code>rebase</code>, <code>switch</code>, <code>gh pr create</code> and <code>gh pr merge</code> (rule <code>delegate</code>), so the orchestrating session does them.</li>
+<li>The <code>SubagentStart</code> hook gives <code>plugin/rules/delegate.md</code> as context to every subagent that can change files. It skips the built-in <code>Explore</code>, <code>Plan</code> and <code>claude-code-guide</code> agents and every <code>developer-os:</code> agent whose inline <code>tools:</code> line names none of Edit, Write, MultiEdit and NotebookEdit. So docs-writer, implementer and qa-expert get the rules, and the other plugin agents do not. See <a href="hooks.html#subagentstart--subagent-rulespy">SubagentStart</a>.</li>
+    </ul>
+    <p>The guard's agent sets and the agents' <code>tools:</code> lines are tied by a check; see <a href="#adding-or-changing-an-agent">Adding or changing an agent</a>.</p>
+    <h2 id="report-contract">Report contract</h2>
+    <p><a href="../product/functional-spec.html#3-agents">functional-spec.md, section 3</a> gives the four final statuses, the P0-P3
+scale and the closing line of each agent. The scale is defined in the <a href="../glossary.html">glossary</a>. This section adds how
+the contract is enforced and read.</p>
+    <ul>
+<li>Every agent file has a <code>## Final status</code> section with the four bullets <code>DONE</code>, <code>REVIEW</code>, <code>BLOCKED</code> and <code>CONTINUING</code>; the Agents stage fails without them.</li>
+<li>Every reviewer agent (an agent with an <code>## Output contract</code> that writes out the severity scale) carries one backlog-items clause word for word, so audit-to-backlog gets the same fields from each: category ID, <code>Where</code>, <code>Problem</code>, <code>Evidence</code>, <code>Fix</code>, <code>Size</code>, <code>Done when</code> and <code>Check</code>.</li>
+<li>A dispatching skill sends a report without a status line back once. audit-to-backlog treats a second miss as <code>BLOCKED</code> with <code>Unblock owner: orchestrator</code>; code-review makes the verdict <code>COMMENT</code> naming the blocker for any report that does not start with <code>DONE</code>.</li>
+<li>verifier's second line is its answer. <code>UNDECIDED</code> is a complete answer and goes with <code>DONE</code>; the caller keeps the finding with an <code>Unverified:</code> line and does not retry.</li>
+<li>scout returns everything inline, after the status line, as a list with a <code>file:line</code> or URL for each fact, then one <code>Not found:</code> line.</li>
+<li>research-analyst leads with the answer, labels an uncited claim <code>ASSUMPTION:</code> and ends with what it could not establish.</li>
+<li>implementer reports the commit sha, the changed files and the <code>Check</code> output before and after, then anything left undone and every deviation from the brief.</li>
+<li>docs-writer reports one line per changed file with its code evidence, then open questions and the diff stat.</li>
+<li>frontend-reviewer labels each finding MEASURED or INFERRED, as performance-engineer does.</li>
+    </ul>
+    <h2 id="model-overrides">Model overrides</h2>
+    <p>Two plugin options, <code>reviewer_model</code> and <code>verifier_model</code>, set the <code>model</code> of the Agent call that dispatches
+<code>developer-os:code-reviewer</code> and <code>developer-os:verifier</code>. Both are optional strings, empty by default.</p>
+    <ul>
+<li>A model name is passed as the Agent call's <code>model</code>. Empty keeps the agent's own model, sonnet.</li>
+<li>When the dispatch fails because the model is unavailable, the skill dispatches once more without <code>model</code> and tells the user which model was unavailable.</li>
+<li>A P0 finding's verifier, and a security finding's, runs on <code>opus</code> whatever <code>verifier_model</code> says.</li>
+<li>code-review reads the options through <code>${user_config.reviewer_model}</code> and <code>${user_config.verifier_model}</code> in its Model options; audit-to-backlog applies them by pointing at that bullet. No other skill reads them.</li>
+<li>No option exists for the other agents; they run on the model in their frontmatter unless a caller passes <code>model</code>, as implement-backlog does for implementer.</li>
+    </ul>
+    <p>The options live in <code>pluginConfigs</code> of the user-level <code>settings.json</code>; see <a href="configuration.html">configuration.md</a> for where
+they are read and written.</p>
+    <h2 id="adding-or-changing-an-agent">Adding or changing an agent</h2>
+    <ol>
+<li>Create <code>plugin/agents/&lt;name&gt;.md</code> with <code>name</code> equal to the file name, a one-line <code>description</code> of at most 450 characters, <code>tools</code>, <code>model</code> and <code>maxTurns</code>. Add <code>effort</code>, <code>skills</code> or <code>omitClaudeMd</code> only when the agent needs them.</li>
+<li>Give it a <code>## Final status</code> section with the four statuses. A reviewer agent that writes out the severity scale also needs the shared backlog-items clause and the same P0-P3 wording as the glossary.</li>
+<li>Put the agent in the guard's agent sets in <code>plugin/hooks/guard_core.py</code>: an agent with Bash and no file-writing tool belongs in <code>READ_ONLY</code>, and one with Bash and a file-writing tool in <code>WRITERS</code>. The docstring's list of read-only agents must match <code>READ_ONLY</code>. For a writing agent, define its role in <code>out_of_scope()</code>.</li>
+<li>Add <code>agent &lt;name&gt;</code> to <code>plugin/SURFACE.txt</code>.</li>
+<li>Add the agent's section to <code>site/agents.html</code>: an <code>&lt;h2 id="&lt;name&gt;"&gt;</code> with Tools, Model and Turn cap facts that equal the frontmatter, and its chip on the landing page (<code>agents.html#&lt;name&gt;</code>).</li>
+<li>Update the agent table in <a href="../product/functional-spec.html#3-agents">functional-spec.md</a> and this page. Counts written as digits or as a number word before "agents" or "subagents" must match the disk; the Counts stage reports any that do not.</li>
+<li>Run <code>bash scripts/check.sh</code>. The Agents, Surface, Chips, Counts, Session budget, References and Site stages cover the steps above.</li>
+    </ol>
+    <p>The stages are described in <a href="../development.html#the-check">development.md, The check</a> and the site pages in
+<a href="../development.html#the-site">development.md, The site</a>. The skill equivalent is
+<a href="../development.html#adding-or-changing-a-skill">Adding or changing a skill</a>.</p>
+    <h2 id="related">Related</h2>
+    <ul>
+<li><a href="../product/functional-spec.html#3-agents">functional-spec.md, Agents</a>: the role, tools and closing line of each agent.</li>
+<li><a href="hooks.html">hooks.md</a>: the guard and the <code>SubagentStart</code> hook.</li>
+<li><a href="configuration.html">configuration.md</a>: the <code>reviewer_model</code> and <code>verifier_model</code> options.</li>
+<li><a href="skills.html">skills.md</a>: the skills that dispatch the agents.</li>
+<li><a href="../glossary.html">glossary.md</a>: the severity scale, verdicts and fresh verifier.</li>
+    </ul>
+    <nav class="doc-foot" aria-label="Pagination">
+      <a href="skills.html">Skills reference</a>
+      <a href="output-styles.html">Output styles reference</a>
+    </nav>
+  </main>
+
+  <aside id="toc" class="toc" aria-label="On this page"></aside>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <nav aria-label="Footer">
+      <a href="https://github.com/msolecki/developer-os">Repository</a>
+      <a href="../../docs/changelog.html">Changelog</a>
+      <a href="../../docs/security.html">Security</a>
+      <a href="https://github.com/msolecki/developer-os/issues">Issues</a>
+    </nav>
+    <p>MIT License. Made by Mateusz Solecki.</p>
+  </div>
+</footer>
+<script src="../../assets/site.js"></script>
+</body>
+</html>

@@ -1,10 +1,14 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-09
+last-verified: 2026-12-10
 ---
 
 # Glossary
+
+Terms used across the developer-os docs, skills and agents, with the meaning they carry here. A term with its own
+reference page links there: agents in [reference/agents.md](reference/agents.md), rule files in
+[reference/rules.md](reference/rules.md), output styles in [reference/output-styles.md](reference/output-styles.md).
 
 | Term | Meaning |
 |---|---|
@@ -14,12 +18,15 @@ last-verified: 2026-12-09
 | Guard | The hook that reads each command or file edit before it runs and asks you about the risky ones; it never blocks on its own. |
 | Action skill | Any skill that is not read-only. It must end with `## Stop point` and `## Never`, even when, like bug-triage, deploy-checklist and client-reply, it writes nothing itself. |
 | Read-only skill | A skill exempt from the `## Stop point`/`## Never` check (`read_only` in `scripts/check.sh`): brain-search, plan-status, setup-check, skill-usage and the `*-conventions` skills. It writes nothing in the repository, changes no git state and runs no `git worktree add`, `commit`, `push` or `merge`; the check fails one that does. |
-| Conventions skill | A `*-conventions` skill with stack- or file-specific rules, loaded only when its description matches the work. |
+| Conventions skill | A `*-conventions` skill with stack- or file-specific rules, loaded when its description matches the work; its `paths:` globs name the files it applies to (D27). |
+| Stop point | An action skill's `## Stop point` section: where the skill stops and waits for the user. |
+| Never section | An action skill's `## Never` section: what the skill must not do, whatever the request. |
+| Plugin option | A setting declared in the plugin's `plugin.json` (`brain_vault`, the hook switches, `reviewer_model`, `verifier_model`), set in `/config` or the plugin's configuration dialog and read only from user-level settings. |
 | Core rules | `plugin/rules/core.md`, printed into every session by the `SessionStart` hook. |
 | Brain, vault | The user's Obsidian vault of Markdown notes, the agent's long-term memory. |
 | `Brain vault:` line | `Brain vault: <absolute path>` in the user-level `CLAUDE.md`; how skills find the vault when the optional `brain_vault` plugin option is unset. |
-| Inbox note | A note an agent created in `_inbox/` with `status: inbox`; unreviewed, a draft rather than a fact. It expires 30 days after `created` (its `expires:` date): brain-search then skips it and brain-review offers to archive it. |
-| Promote | Move an approved inbox note to a topic folder and set `status: active` (brain-review). |
+| Inbox note | A note an agent created in `_inbox/`. With the user's yes to its text at capture it is `status: active` and stays in `_inbox/` until brain-review files it; with the answer `inbox` it is `status: inbox`, unreviewed, a draft rather than a fact, and expires 30 days after `created` (its `expires:` date): brain-search then skips it and brain-review offers to archive it. |
+| Promote | Move an inbox note the user names to a topic folder, as `status: active` (brain-review). |
 | Archive | Move a note to `_archive/` with `status: archived`. The plugin's replacement for deletion. |
 | Superseded note | A note replaced by a newer one: `status: superseded` and `superseded_by: "[[note]]"`, kept in its topic folder as history. |
 | Compiled note | A brain-compile note synthesized from at least two active notes, with a `sources:` list and the `compiled` tag. |
@@ -62,3 +69,8 @@ last-verified: 2026-12-09
 | `stale:` item | A backlog item implement-backlog's triage dropped (its `Where` is gone, its `Check` already passes, its `Evidence` no longer holds when the `Check` is the whole gate, an open PR touches it, or a decision contradicts it), reported as `stale: <ID> · <point> · <evidence>`. |
 | `Manual:` Check | A `Check` with steps instead of a command, used only when no command can check the item; the item stays open until the user confirms. |
 | `Not covered:` | The list, at the top of an audit-to-backlog backlog and report, of perspectives whose reviewer ended `BLOCKED`, failed or returned partial output. |
+| Trusted head | A pull-request head pr-cycle found trusted in both trust reads, or one the user approved running; passed to code-review as a `Trusted head` line. |
+| Planning location | Where plans live: default `docs/plans/<YYYY-MM-DD-task>.md`, git-ignored; a project's `AGENTS.md` may name another. |
+| Plan-backed item | A backlog bullet that links or names one plan in the planning location whose open steps state `What`, `Where` and `Test`; implement-backlog takes it as one item named after the plan file. |
+| Research map | spec's first reply: at most 15 lines naming the files the feature touches, the data flow, the existing tests and any vault note read, with the question whether it is right. |
+| Residue | What a copy of the project template left unfilled, such as placeholders and the `EXAMPLE-01` backlog item; docs-sync reports it. |

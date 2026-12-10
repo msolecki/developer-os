@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-09
+last-verified: 2026-12-10
 ---
 
 # Skills reference
@@ -544,7 +544,8 @@ only where worth acting on, lessons (an addition to a note that already covers t
 proposed as a diff to it), rule candidates (with the commit they would reverse), check candidates (for a
 command or path to ask about first, one entry for the project's `.claude/developer-os-guard.json`), plan
 and docs updates (open items of a finished plan become `PLAN-` backlog items, P2 by default, with a
-session line), plugin feedback and skill candidates, each labeled `persistent` or `this-task`. It lists expiring
+session line), developer-os feedback (a misfired skill, hook or rule, as an issue draft and the command to file it) and
+skill or hook candidates, each labeled `persistent` or `this-task`. It lists expiring
 inbox notes with brain-search's `expired.py`, another skill's script, so that call asks for permission and a session
 started by the Stop hook skips the item.
 Every check result names the commit it ran on (`<command>: <result> at <short SHA>`, plus
@@ -787,3 +788,10 @@ default (rename or extract first); never restate the next line or explain the ch
 only for a past bug, a directive with its reason, the reason a swallowed error is correct, or a non-obvious platform fact, in one line; update or delete the
 comment with the code it describes. It governs only the comments the agent adds and leaves
 existing ones alone, so project-init does not audit it.
+
+## Related
+
+- [functional-spec.md, Skills](../product/functional-spec.md#2-skills): what each skill does and never does without approval.
+- [agents.md](agents.md#who-dispatches-each-agent): which skill dispatches which agent.
+- [configuration.md](configuration.md): the lines and paths the skills read and write.
+- [development.md, Adding or changing a skill](../development.md#adding-or-changing-a-skill): the contributor steps.

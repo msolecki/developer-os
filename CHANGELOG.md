@@ -17,6 +17,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The Skill docs stage of `scripts/check.sh`: a skill without its `### <name>` section in the skills reference, or
   without a link in the functional specification, fails the check.
 - Eval case `implement-backlog-whole-gate-check` (140 cases).
+- Docs: reference pages for agents, output styles, rules and templates, each with its site page; the conventions
+  reference now covers hooks, shell scripts, check stages, skills, agents, site pages and Markdown docs.
 - `scripts/site-page.py`: renders a doc's page under `site/docs/` from its Markdown, with a fresh `dos-source` hash,
   keeping an existing page's chrome, description and pagination; `tests/site-page.test.sh` covers it.
 
@@ -49,6 +51,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Hooks: a `patterns.py` crash is logged to `errors.jsonl` like the other hooks' crashes, so setup-check's
   `hook errors` line counts it; before, it left only the `DEVELOPER_OS_HOOK_TRACE` traceback.
+- Docs: statements that contradicted their sources, among them the status of an approved capture, the vault lookup
+  order, the conventions skills' `paths:` globs, the engineering skill count, the tests audit perspective and the CI branches.
 
 ## [0.4.0] - 2026-12-09
 
