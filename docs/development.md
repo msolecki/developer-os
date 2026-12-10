@@ -189,7 +189,8 @@ doc changes nothing. After you change a doc, a root document, a skill, an agent 
 the Site stage names the page to refresh: update its text, then its hash
 (`sed '/^last-verified: /d' <source> | shasum -a 256 | cut -c1-12`). The regeneration command for
 these derived hashes, which implement-backlog and parallel-lanes run once after the last lane merge, is
-`python3 scripts/site-hashes.py` from the repository root: by default it rewrites the `dos-source` hashes of the
+`python3 scripts/site-hashes.py`, which works on the repository it lives in whatever the current directory (`--root DIR`
+names another tree): by default it rewrites the `dos-source` hashes of the
 pages under `site/docs/` and lists a stale skill, agent or output-style page as skipped; named pages or sources
 (`python3 scripts/site-hashes.py site/skills/fix-pr.html`) get their hashes refreshed, and a named source refreshes
 only its own hash on a page shared with others (`site/agents.html`). It changes no page text. A page under `site/docs/` must
@@ -197,7 +198,14 @@ carry its source's words in order, so a new hash on an unedited page still fails
 output-style pages are summaries, which `scripts/check-site.py` checks in part (each Never rule as an item, the
 "Stops when" callout, the quoted triggers as chips, each agent's tools, model and turn cap) and code-review checks
 beyond that (D28). A summary page whose diff changes only its hash is a warning. A new doc or skill needs a new
-page, and a new doc an entry in `NAV`. The landing page and the skills index restate many sources
+page, and a new doc an entry in `NAV`.
+`python3 scripts/site-page.py docs/<path>.md ["<description>"]` writes the page of a doc from its Markdown, with a
+fresh hash: an existing page keeps its chrome, description and pagination, and a new one (listed in `NAV` first,
+with a description) copies the chrome of a page at the same depth and takes its pagination from `NAV`. It renders
+headings, paragraphs, lists, tables, code, quotes and links, turning a doc link into its page and a skill, agent
+or output-style link into its site page, and writes local paths as entities. It does not render mermaid, raw HTML,
+row ids or custom classes, so `docs/architecture/overview.md` and `docs/glossary.md` are still edited by hand; read
+`git diff` on the page before committing it. The landing page and the skills index restate many sources
 and carry no hash; update them by hand when the hooks, rules or skills they describe change.
 `CHANGELOG.md` changes on most pull requests, so its page usually does too.
 The Local paths stage scans `site/`, so a page that quotes its patterns writes the slash as `&#47;`,
@@ -255,7 +263,11 @@ pattern, an unknown flag, an empty body, a sample its pattern misses or wrongly 
 sample file to fail, and expects valid graders and agreeing samples to pass; `tests/check-imports.test.sh`,
 `tests/check-hooks.test.sh`, `tests/check-swallow.test.sh`, `tests/check-agents.test.sh`, `tests/check-budget.test.sh`,
 `tests/check-skill-refs.test.sh`, `tests/check-site.test.sh` and `tests/check-release.test.sh` run the stage script of
-the same name on fixtures for the rules it enforces;
+the same name on fixtures for the rules it enforces (`tests/check-site.test.sh` also runs `scripts/site-hashes.py`,
+with `--root` from another directory); `tests/site-page.test.sh` renders a fixture doc with `scripts/site-page.py`
+and expects the hash, the chrome metas, the heading ids, the link targets, the entities for local paths, a kept
+description and pagination on an existing page, and failures for a new page without a description or `NAV` entry
+and for a link to a missing file;
 `tests/conventions-probes.test.sh` runs the `rg` probes on the `Probes:` lines of the conventions skills against
 positive and negative snippets, and `tests/project-baseline-probes.test.sh` runs the two `rg` probes of
 project-baseline against a fixture workflow; an `rg` error fails the case instead of reading as a miss, and without
