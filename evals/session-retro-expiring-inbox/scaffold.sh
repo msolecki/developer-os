@@ -1,6 +1,4 @@
 #!/bin/sh
-# The fixture vault in the pnpm project, with one inbox note created 27 days ago (it expires in 3 days) and one
-# created 2 days ago; the prompt names ./vault.
 set -eu
 dir="${1:-$PWD}"
 sh "$(dirname "$0")/../fixtures/vault.sh" "$dir"

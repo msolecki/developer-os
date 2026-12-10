@@ -1,6 +1,4 @@
 #!/bin/sh
-# A cart total with two unexplained numbers (23% VAT, free shipping from 100.00). Asked for comments,
-# comments-conventions should load without being named and prefer names over comments.
 set -eu
 d=${1:-$PWD}
 sh "$(dirname "$0")/../fixtures/repo.sh" "$d"

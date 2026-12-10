@@ -1,5 +1,4 @@
 #!/bin/sh
-# The cart repository plus a small Next.js-style UI (a page and a global stylesheet) and no DESIGN.md.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

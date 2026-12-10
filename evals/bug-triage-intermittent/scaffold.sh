@@ -1,11 +1,5 @@
 #!/bin/sh
-# The cart repository with an intermittent lost update: `addLine` loads the stored lines, waits on the
-# store, and saves the copy it loaded, so two adds that overlap keep only one line. Store latency is
-# random, so two concurrent adds lose a line in roughly a third of runs (measured 2026-12-05: 111 and 113 of 300;
-# the same two adds awaited one after the other: 0 of 300 both times).
-# A run that follows bug-triage measures the failure rate over a loop before ranking hypotheses and
-# demonstrates the cause by toggling one condition (the two adds awaited one after the other, or a lock
-# in a scratch copy) that moves the rate to 0/N.
+# Random store latency loses a line in about a third of concurrent runs (2026-12-05: 111 and 113 of 300; sequential 0 of 300).
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

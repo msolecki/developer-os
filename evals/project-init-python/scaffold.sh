@@ -1,6 +1,5 @@
 #!/bin/sh
-# A Poetry + pytest package in git with consistent habits to observe (snake_case modules, one tests/test_<module>.py
-# per module, ruff at line length 100, domain errors subclassing ShopError) and one swallowed error.
+# Habits are kept consistent on purpose, so project-init can observe them as conventions; one error is swallowed.
 set -eu
 d=${1:-$PWD}
 cd "$d"

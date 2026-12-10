@@ -1,7 +1,5 @@
 #!/bin/sh
-# Copies the fixture vault into the case workspace (the runner's cwd, or the directory given), plus a newer
-# inbox note on the same subtopic as the active DEV/webhook-event-id-dedupe.md, so active-first ranking is tested.
-# It lives here, not in fixtures/vault/, so the other brain cases stay unchanged.
+# The same-subtopic inbox note lives here, not in fixtures/vault/, so the other brain cases stay unchanged.
 set -eu
 d=${1:-$PWD}
 sh "$(dirname "$0")/../fixtures/vault.sh" "$d"

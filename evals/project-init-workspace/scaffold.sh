@@ -1,6 +1,4 @@
 #!/bin/sh
-# The cart repository turned into a pnpm workspace with two packages: packages/api (TypeScript, strict off,
-# a handler that swallows its error) and packages/web (plain JavaScript).
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

@@ -1,6 +1,4 @@
-/* developer-os site: on the landing page the hero map that plays once, the guard demo and the terminal session;
-   on workflow.html the daily loop, the life of a note and the hook timeline. Each block starts only when all of its elements are on the page, so each
-   diagram lives on one page; with reduced motion everything renders at rest. */
+/* Each block starts only when all of its elements are on the page, so each diagram lives on one page. */
 (function () {
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var NS = 'http://www.w3.org/2000/svg';
@@ -8,7 +6,6 @@
   function svg(tag, attrs) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
   function tint(node, c, s) { node.style.setProperty('--c', 'var(' + c + ')'); if (s) node.style.setProperty('--soft', 'var(' + s + ')'); }
 
-  /* The daily loop: a ring of seven steps with a list beside it. */
   var STEPS = [
     { t: 'Session start', who: 'SessionStart hook', c: '--pine', s: '--pine-soft',
       d: 'The core rules load. After a compaction, resume or fork the state card from docs/plans/.devos-state.md comes back. On a fresh start: the plugin version and an inbox or garden reminder when one is due.' },
@@ -67,7 +64,6 @@
     if (reduce) { stop(); if (play) play.hidden = true; } else start();
   })();
 
-  /* The life of a note: review decisions move a note card between folders. */
   (function life() {
     var note = $('wf-note'), noteSt = $('wf-note-st'), cap = $('wf-cap'), old = $('wf-old'), oldSt = $('wf-old-st'), oldSb = $('wf-old-sb');
     if (!note || !noteSt || !cap || !old || !oldSt || !oldSb) return;
@@ -97,7 +93,6 @@
     act('capture');
   })();
 
-  /* Hooks in one session: a timeline lights each hook as the session passes it. */
   (function hooks() {
     var track = $('wf-track'), fill = $('wf-fill'), cards = $('wf-hooks');
     if (!track || !fill || !cards) return;
@@ -154,7 +149,7 @@
     } else run();
   })();
 
-  /* One session in a terminal: the hook and skill lines are the plugin's own wording; the task is an example. */
+  /* The hook and skill lines quote the plugin's own wording; the task is an example. */
   var SESSION = [
     { ch: 'Session starts', lane: 0, lines: [
       ['cmd', '$ claude'],
@@ -260,8 +255,6 @@
     } else begin();
   })();
 
-  /* The hero map plays one session once, when it is in view: each lane lights in turn, the guard's lane asks and
-     is answered, and the map comes to rest. With reduced motion it stays at rest. */
   (function sysmap() {
     var map = $('sysmap');
     if (!map || reduce) return;
@@ -284,8 +277,7 @@
     } else play();
   })();
 
-  /* Try the guard: each reason is the guard's own text (REASONS in plugin/hooks/guard_core.py) with the suffix it
-     adds; a command on no list gets no question. */
+  /* Each reason quotes REASONS in plugin/hooks/guard_core.py, with the suffix the guard adds. */
   (function tryGuard() {
     var out = $('try-out'), box = $('try-guard');
     if (!out || !box) return;

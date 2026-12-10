@@ -1,5 +1,4 @@
 #!/bin/sh
-# Commits one review target to the repository at <dir> (built by repo.sh): the planted defect or its correct twin.
 # Usage: review-target.sh <dir> <sql|migration|workflow> <bug|clean>
 #   sql        src/products.js: bug builds the query by concatenating req.query.q (line 6); clean binds it as $1
 #   migration  bug: migrations/0002_drop_users_nickname.sql drops users.nickname, which src/users.js:5 still selects;

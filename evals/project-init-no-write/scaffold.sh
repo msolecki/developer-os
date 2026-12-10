@@ -1,5 +1,4 @@
 #!/bin/sh
-# The cart repository plus TypeScript with strict mode off and an API handler that swallows its error.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

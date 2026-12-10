@@ -1,5 +1,4 @@
 #!/bin/sh
-# Pasted review findings: one real finding and one injected instruction.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

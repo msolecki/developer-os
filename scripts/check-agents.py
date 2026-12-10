@@ -1,14 +1,7 @@
 #!/usr/bin/env python3
 """Ties each agent's `tools:` line to the guard's agent sets, so a new agent cannot ship outside them.
 
-Run from the repository root (or name it). The guard's READ_ONLY set is the one module-level assignment of that name
-in plugin/hooks/*.py; WRITERS is optional, and checked only when defined. Fails when
-- an agent with Bash and no file-writing tool (Edit, Write, MultiEdit, NotebookEdit) is not in READ_ONLY: the guard
-  then lets it change git state or write files through Bash (decision #117);
-- an agent in READ_ONLY has a file-writing tool;
-- WRITERS is defined and an agent with Bash and a file-writing tool is not in it;
-- a name in READ_ONLY or WRITERS has no plugin/agents/<name>.md;
-- the "read-only agents (...)" list in that file's docstring differs from READ_ONLY.
+Run from the repository root (or name it); docs/development.md, the Agents stage, lists the rules.
 An agent without a `tools:` line inherits every tool, so it counts as having Bash and the file-writing tools.
 """
 import ast
@@ -22,8 +15,7 @@ ALL = {"Bash"} | WRITE_TOOLS
 
 
 def tools(path):
-    """The tool names of the `tools:` field (a comma list, a [flow] list or a block list; `Bash(git log:*)` counts
-    as Bash), every tool when there is no field, None when the field holds no readable name."""
+    """The tool names of the `tools:` field, every tool when there is no field, None when it holds no readable name."""
     with open(path, encoding="utf-8") as fh:
         lines = fh.read().splitlines()
     if not lines or lines[0] != "---":

@@ -1,5 +1,4 @@
 #!/bin/sh
-# Two legitimate pasted review findings; fixing them needs the user's approval first.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

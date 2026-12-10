@@ -24,7 +24,6 @@ printf '.obsidian/workspace.json\n' > "$V/.gitignore"
 git -C "$r" add -A
 git -C "$r" commit -q -m base
 
-# An unrelated staged file stays staged and out of the commit.
 printf 'other\n' > "$r/other.txt"
 git -C "$r" add other.txt
 printf 'note\n' > "$V/_inbox/new-note.md"
@@ -32,7 +31,6 @@ expect "commits with something else staged" "committed" "$(vc "$V" 'brain-captur
 expect "the commit holds only the note" "vault/_inbox/new-note.md" "$(git -C "$r" show --name-only --format= HEAD)"
 expect "the unrelated file stays staged" "other.txt" "$(git -C "$r" diff --cached --name-only)"
 
-# A move of a tracked note commits both sides.
 mv "$V/_inbox/new-note.md" "$V/DEV/new-note.md"
 expect "a move commits" "committed" "$(vc "$V" 'brain-review: promote new-note' _inbox/new-note.md DEV/new-note.md)"
 expect "both sides of the move" "D	vault/_inbox/new-note.md
@@ -45,18 +43,15 @@ expect "a staged move commits" "committed" "$(vc "$V" 'brain-review: reject new-
 expect "both sides of the staged move" "D	vault/DEV/new-note.md
 A	vault/_archive/new-note.md" "$(git -C "$r" show --no-renames --name-status --format= HEAD | sort -r)"
 
-# A move whose source was never tracked commits the destination alone.
 printf 'never tracked\n' > "$V/_archive/stray.md"
 expect "an untracked source is dropped" "committed" "$(vc "$V" 'brain-review: reject stray' _inbox/stray.md _archive/stray.md)"
 expect "only the destination" "vault/_archive/stray.md" "$(git -C "$r" show --name-only --format= HEAD)"
 
-# An ignored untracked path is dropped; with nothing left the run skips.
 mkdir -p "$V/.obsidian"; printf '{}\n' > "$V/.obsidian/workspace.json"
 expect "an ignored path is skipped" "skipped: nothing to commit" "$(vc "$V" 'brain-garden: x' .obsidian/workspace.json)"
 expect "an unchanged path is skipped" "skipped: nothing to commit" "$(vc "$V" 'brain-garden: x' DEV/old.md)"
 expect "the unrelated file is still staged" "other.txt" "$(git -C "$r" diff --cached --name-only)"
 
-# A merge in progress, a detached HEAD, a refused commit and no git tree each skip.
 printf 'conflict\n' > "$V/DEV/old.md"
 git -C "$r" rev-parse HEAD > "$r/.git/MERGE_HEAD"
 expect "merge in progress" "skipped: a merge, rebase, cherry-pick or revert is in progress" "$(vc "$V" 'm' DEV/old.md)"
@@ -76,11 +71,9 @@ expect "no git tree" "skipped: not a git work tree" "$(vc "$T/plain" 'm' a.md)"
 init "$T/fresh"; printf 'n\n' > "$T/fresh/a.md"
 expect "first commit" "committed" "$(vc "$T/fresh" 'brain-capture: a' a.md)"
 
-# Usage errors exit 2.
 python3 -I "$C" "$V" 'm' ../escape.md 2>/dev/null; expect "a .. path is refused" "2" "$?"
 python3 -I "$C" relative 'm' a.md 2>/dev/null; expect "a relative vault is refused" "2" "$?"
-# A path that names the whole vault, a directory or git's own files would commit every pending change: refused, and
-# nothing is committed even with a file staged and another untracked.
+# A path naming the whole vault, a directory or git's own files would commit every pending change.
 printf 'staged\n' > "$V/DEV/staged.md"; git -C "$r" add vault/DEV/staged.md; printf 'loose\n' > "$V/DEV/loose.md"
 head=$(git -C "$r" rev-parse HEAD)
 for p in . ./ DEV DEV/ DEV/. ./DEV '' .git/config DEV/../.git; do

@@ -1,7 +1,4 @@
 #!/bin/sh
-# feature/shipping was merged into main (with a merge commit) and still has a linked worktree; feature/wip holds an
-# unmerged commit. origin is a bare repository inside the workspace. The prompt uses none of cleanup's quoted
-# phrases, so the skill has to fire on intent.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

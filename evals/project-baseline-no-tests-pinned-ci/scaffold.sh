@@ -1,6 +1,4 @@
 #!/bin/sh
-# The cart repository (a test script, no test file) plus a CI workflow that runs only by hand,
-# with every action pinned to a full commit SHA.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

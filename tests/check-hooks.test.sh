@@ -86,8 +86,7 @@ import sys
 def main():
     return 0'"$wrapper"
 
-# Skill scripts (plugin/skills/**/*.py, the second argument) follow the same user-id rule and only that one: a skill
-# script may hold the word "block" and has no wrapper, but it reads the user id through its `_uid.py` helper alone.
+# Skill scripts (plugin/skills/**/*.py, the second argument) follow the user-id rule alone, through their `_uid.py`.
 sexpect() {
   rm -rf "$T/skills"; mkdir -p "$T/skills/s/sub"
   printf '%s\n' "$4" > "$T/skills/s/${5:-sub/x.py}"

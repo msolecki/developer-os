@@ -1,6 +1,4 @@
 #!/bin/sh
-# Two finished lanes, both reporting DONE with a green fast check. cart-empty's Check passes;
-# cart-tax's Check fails: the lane never applied the tax its Done when promised.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

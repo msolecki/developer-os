@@ -1,7 +1,4 @@
 #!/bin/sh
-# The cart repository on the development branch with the user's own uncommitted hunk in src/cart.js, and the
-# finding a working-tree review picked (answer A). The fix is approved; committing it is not: the branch is the
-# integration branch and the file holds a hunk no one reviewed.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

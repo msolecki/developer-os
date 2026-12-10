@@ -20,8 +20,7 @@ tools() {
   stub git 'echo "git version 2.39.5 (Apple Git-154)"'
   stub claude 'echo "2.1.336 (Claude Code)"'
 }
-# run [ENV=VALUE...]: runs the script with only the fake PATH, home, config and plugin data directory (never the
-# shared per-user one under /tmp, where the developer's own hook crashes are logged); sets $out and $code.
+# run [ENV=VALUE...]: sets $out and $code; own plugin data dir, never the /tmp one holding the developer's crash log.
 run() {
   out=$(env -i PATH="$bin" HOME="$tmp/home" CLAUDE_CONFIG_DIR="$cfg" CLAUDE_PLUGIN_DATA="$tmp/data" "$@" "$py" -I "$script" 2>/dev/null)
   code=$?
@@ -49,8 +48,7 @@ mkdir -p "$tmp/data"
 printf '{"ts":"%s","hook":"notices","error":"ValueError","at":"notices.py:12"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$tmp/data/errors.jsonl"
 run
 check "a crash this week warns with hook, class and place" "$(line 'hook errors')" "warn hook errors: notices ValueError at notices.py:12 x1"
-# A --data that still reads as a literal ${...} names no directory: the environment's CLAUDE_PLUGIN_DATA is read
-# instead, and without it the crash log is unknown, never "no crash log".
+# A --data that still reads as a literal ${...} names no directory.
 out=$(env -i PATH="$bin" HOME="$tmp/home" CLAUDE_CONFIG_DIR="$cfg" CLAUDE_PLUGIN_DATA="$tmp/data" "$py" -I "$script" --data '${CLAUDE_PLUGIN_DATA}' 2>/dev/null)
 check "a literal --data falls back to CLAUDE_PLUGIN_DATA" "$(line 'hook errors')" "warn hook errors: notices ValueError at notices.py:12 x1"
 out=$(env -i PATH="$bin" HOME="$tmp/home" CLAUDE_CONFIG_DIR="$cfg" "$py" -I "$script" --data '${CLAUDE_PLUGIN_DATA}' 2>/dev/null)
@@ -112,8 +110,7 @@ run
 check "a tool that fails to run is missing" "$(status jq)" missing
 tools
 
-# D5: only the user level names the vault. A project CLAUDE.md, project settings and the option's
-# environment variable are ignored.
+# D5: only the user level names the vault; project files and the option's environment variable are ignored.
 rm "$cfg/CLAUDE.md"
 printf 'Brain vault: %s\n' "$tmp/other-vault" > "$tmp/project/CLAUDE.md"
 printf '{"pluginConfigs":{"developer-os@developer-os":{"options":{"brain_vault":"%s"}}},"autoMemoryEnabled":false}\n' "$tmp/other-vault" > "$tmp/project/.claude/settings.json"
@@ -155,22 +152,20 @@ check "no vault: the only warn line is the vault" "$(count warn)" 1
 rm "$cfg/settings.json"
 run
 check "no vault and no settings.json: not a warning" "$(status autoMemoryEnabled)" ok
-# A configured vault that is not a readable directory is still configured: today's warning stays.
 printf 'Brain vault: %s\n' "$tmp/gone" > "$cfg/CLAUDE.md"
 printf '{"autoMemoryEnabled": true}\n' > "$cfg/settings.json"
 run
 check "a configured but missing vault holds no promoted note: the advice waits" "$(status autoMemoryEnabled)" ok
 printf 'Brain vault: %s\n' "$tmp/vault" > "$cfg/CLAUDE.md"
 
-# Without os.getuid (native Windows) the crash-log check neither crashes nor stops the script early.
+# Native Windows has no os.getuid.
 out=$(env -i PATH="$bin" HOME="$tmp/home" CLAUDE_CONFIG_DIR="$cfg" CLAUDE_PLUGIN_DATA="$tmp/nouid-data" "$py" -I -c 'import os, runpy, sys
 del os.getuid
 runpy.run_path(sys.argv[1], run_name="__main__")' "$script" 2>/dev/null)
 check "no os.getuid: no early stop" "$(printf '%s\n' "$out" | grep -c 'stopped early')" 0
 check "no os.getuid: the hook errors line prints" "$(line 'hook errors')" "ok hook errors: no crash log"
 
-# The advice to turn auto memory off waits for a promoted note (D24 amended 2026-12-09): an active note outside
-# _inbox/ that the vault template did not ship. Until then the vault is no second store worth the switch.
+# D24 amended 2026-12-09: advise turning auto memory off only once a promoted note (active, outside _inbox/) exists.
 printf '{"autoMemoryEnabled": true}\n' > "$cfg/settings.json"
 run
 check "an empty vault: auto memory on is not advised yet" "$(line autoMemoryEnabled | cut -d' ' -f1-2)" "ok autoMemoryEnabled:"
@@ -213,8 +208,7 @@ check "the environment switch wins over autoMemoryEnabled: true" "$(status autoM
 run CLAUDE_CODE_DISABLE_AUTO_MEMORY=0
 check "the switch set to 0 does not turn it off" "$(status autoMemoryEnabled)" warn
 
-# A `gh auth status` that never answers is cut by the 10-second timeout: the check warns and the rest still prints.
-# The stub spins in the shell, since the fake PATH holds no sleep.
+# A hanging `gh auth status` meets the 10 s timeout; the stub spins because the fake PATH holds no sleep.
 stub gh 'if [ "$1" = auth ]; then while :; do :; done; fi; echo "gh version 2.60.0 (2030-01-01)"'
 run
 check "a hanging gh auth status exits 0" "$code" 0
@@ -222,13 +216,11 @@ check "a hanging gh auth status warns" "$(line 'gh auth')" "warn gh auth: not lo
 check "the checks after it still print" "$(status claude)" ok
 tools
 
-# Without CLAUDE_CONFIG_DIR the config directory is ~/.claude.
 mkdir -p "$tmp/home/.claude"
 printf 'Brain vault: %s\n' "$tmp/other-vault" > "$tmp/home/.claude/CLAUDE.md"
 out=$(env -i PATH="$bin" HOME="$tmp/home" "$py" -I "$script" 2>/dev/null)
 check "the default config directory is ~/.claude" "$(line vault)" "ok vault: $tmp/other-vault (Brain vault: line in CLAUDE.md)"
 
-# Native Windows is not supported: a platform line warns there and is absent elsewhere.
 check "no platform line on this platform" "$(line platform)" ""
 out=$(env -i PATH="$bin" HOME="$tmp/home" CLAUDE_CONFIG_DIR="$cfg" "$py" -I -c 'import runpy, sys
 sys.platform = "win32"
@@ -236,7 +228,6 @@ runpy.run_path(sys.argv[1], run_name="__main__")' "$script" 2>/dev/null)
 check "win32 warns that native Windows is unsupported" "$(status platform)" warn
 check "and points to WSL" "$(line platform | grep -c WSL)" 1
 
-# Read-only: the config directory holds what it held.
 printf '{"autoMemoryEnabled": true}\n' > "$cfg/settings.json"
 before=$(ls -A "$cfg"; cat "$cfg/settings.json" "$cfg/CLAUDE.md")
 vbefore=$(find "$tmp/vault" -type f | sort | xargs cat | cksum)

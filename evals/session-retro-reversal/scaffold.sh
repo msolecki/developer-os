@@ -1,5 +1,4 @@
 #!/bin/sh
-# AGENTS.md was changed on purpose to require asking before a push; the session correction reverses it.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

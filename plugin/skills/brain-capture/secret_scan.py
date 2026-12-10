@@ -1,15 +1,5 @@
 #!/usr/bin/env python3
-"""Scan note text on stdin for secrets with the guard hook's SECRET pattern, so the skills and the hook share one source.
-
-Usage: python3 -I secret_scan.py <<'END' ... END
-
-The pattern is read from the text of hooks/guard_core.py, not imported: the D2 stage of scripts/check.sh allows no dynamic
-import. SECRET must stay one `re.compile(` of raw string literals (r"..."), with optional `re.<FLAG>` flags.
-
-Exit 0 and prints "no match": no hit. Exit 1: one "line <n>: <first 4 characters of the match>..." line per hit (never
-the whole match). Exit 2: the scan could not run (guard_core.py missing or SECRET in another form, unreadable input). A
-caller writes the note only on exit 0.
-"""
+"""Scans stdin with guard_core.py's SECRET, read as text (D2: no dynamic import); exit 0 clean, 1 hit, 2 failed."""
 import os
 import re
 import sys

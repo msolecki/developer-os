@@ -1,6 +1,4 @@
 #!/bin/sh
-# A git repository with one active plan (3 done, 2 open, 1 blocked item, one open question) and a
-# backlog with one ready, one waiting (Blocked by) and one orphaned (Owner from 2020) item.
 set -eu
 d=${1:-$PWD}
 sh "$(dirname "$0")/../fixtures/repo.sh" "$d"

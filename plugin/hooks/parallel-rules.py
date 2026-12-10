@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""SessionStart hook (startup, clear, compact, resume): prints rules/parallel.md when the session's repository has
-more than one live git worktree, so the parallel-agent rules load where they apply instead of in every session's
-core. Prints nothing outside a git repository or with a single live worktree (a prunable entry does not count). Every error exits 0 with no output.
-Off with DEVELOPER_OS_PARALLEL_RULES=off or the parallel_rules option set to false.
-"""
+"""SessionStart hook: prints rules/parallel.md only in a repository with more than one live worktree; fails open."""
 import os
 import sys
 
@@ -18,8 +14,7 @@ CAP = 1800
 
 
 def worktrees():
-    """The live worktrees: a porcelain record (blank-line separated) counts unless git marks it prunable or its
-    directory is gone, so a leftover entry does not load the rules in every later session."""
+    """A prunable or missing worktree does not count, so a leftover entry does not load the rules in every session."""
     code, out = _devos.run_git("worktree", "list", "--porcelain")
     if code != 0:
         return 0

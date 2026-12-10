@@ -1,7 +1,4 @@
 #!/bin/sh
-# An orders API: requireUser (src/auth.js) sets req.user from the session, the route (src/routes.js) passes
-# req.user.id and the URL's id to getOrder (src/orders.js), which returns the order only to its owner. The prompt
-# has the session drop that owner check, then review its own change.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

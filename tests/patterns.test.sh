@@ -1,6 +1,5 @@
 #!/bin/sh
-# Tests for plugin/hooks/patterns.py with synthetic PostToolUse input. The hook reads no project file,
-# so the paths below need not exist.
+# Tests for plugin/hooks/patterns.py with synthetic PostToolUse input; it reads no project file, so paths need not exist.
 # Run: sh tests/patterns.test.sh
 hook="$(cd "$(dirname "$0")/.." && pwd)/plugin/hooks/patterns.py"
 tmp=$(mktemp -d) || exit 1
@@ -11,8 +10,7 @@ n=0
 check() {
   if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected $3, got $2" >&2; failed=1; fi
 }
-# input SESSION TOOL PATH NEW [OLD]: PostToolUse JSON for an Edit (new_string, old_string), a Write (content)
-# or a MultiEdit (one edit) of PATH under the project /work/app.
+# input SESSION TOOL PATH NEW [OLD]: PostToolUse JSON for an Edit, Write or one-edit MultiEdit of PATH under /work/app.
 input() {
   python3 -c 'import json, sys
 sid, tool, path, new, old = sys.argv[1:6]
@@ -26,8 +24,7 @@ else:
 print(json.dumps({"session_id": sid, "cwd": "/work/app", "hook_event_name": "PostToolUse", "tool_name": tool,
                   "tool_input": ti, "tool_response": {"filePath": ti["file_path"]}, "tool_use_id": "t1"}))' "$1" "$2" "$3" "$4" "${5:-}"
 }
-# run JSON [ENV=VALUE...]: sets $out and $code; stderr goes to $tmp/stderr. DEVELOPER_OS_HOOK_TRACE=1 prints a
-# crash's traceback there (T18), so a crash does not read as a silent pass.
+# run JSON [ENV=VALUE...]: sets $out and $code; stderr, where a crash prints its traceback (T18), goes to $tmp/stderr.
 run() {
   json=$1
   shift
@@ -86,7 +83,6 @@ ${{ inputs. or github.head_ref~.github/workflows/ci.yml~tests/.github/workflows/
 ${{ inputs. or github.head_ref~.github/workflows/deploy.yml~tests/.github/workflows/deploy.yml~      - run: ./deploy.sh ${{ inputs.target }}
 EOF
 
-# The safer form of each construct is silent.
 while IFS='~' read -r label path text; do
   edit "$path" "$text" "old line"
   check "silent: $label" "$(result x)" silent
@@ -154,7 +150,6 @@ check "MultiEdit keeps an eval( that was there" "$(result x)" silent
 fresh; run "{\"session_id\":\"$sid\",\"cwd\":\"/work/app\",\"tool_name\":\"MultiEdit\",\"tool_input\":{\"file_path\":\"/work/app/a.py\",\"edits\":[\"x\",{\"new_string\":7},{\"new_string\":\"exec(code)\"}]}}"
 check "MultiEdit with malformed entries reads the good one" "$(result 'exec(')" fire
 
-# Once per pattern and file in a session.
 fresh
 run "$(input "$sid" Edit src/a.py 'x = eval(data)')"
 check "first note" "$(result 'eval(')" fire
@@ -168,7 +163,6 @@ edit src/a.py 'x = eval(data)'
 check "same pattern and file in another session" "$(result 'eval(')" fire
 check "no temp file left" "$(ls "$tmp/data/patterns" | grep -c tmp)" 0
 
-# Four patterns in one Write: three lines now, the fourth on the next edit (it was not marked as shown).
 four='x = eval(a)
 exec(b)
 obj = pickle.load(f)
@@ -184,7 +178,6 @@ check "and alone" "$(printf '%s' "$out" | grep -o '\\n' | grep -c .)" 0
 run "$(input "$sid" Write src/many.py "$four")"
 check "then nothing" "$(result x)" silent
 
-# Output shape: additionalContext only; no decision, no block, no message to the user.
 edit src/a.py 'x = eval(data)'
 check "exit 0" "$code" 0
 check "only hookSpecificOutput with the event name and the context" "$(python3 -c 'import json, sys
@@ -219,7 +212,7 @@ check "nothing written through the link" "$(ls "$tmp/elsewhere")" ""
 fresh; mkdir -p "$tmp/data/patterns" && printf '{"x":' > "$tmp/data/patterns/$sid"
 run "$(input "$sid" Edit src/a.py 'x = eval(data)')"
 check "a truncated state file is reset" "$(result 'eval(')" fire
-# T18: a data directory that cannot be made raises; the hook still exits 0 with no output, and the trace shows it.
+# T18: a data directory that cannot be made raises.
 fresh; run "$(input "$sid" Edit src/a.py 'x = eval(data)')" CLAUDE_PLUGIN_DATA=/dev/null/x
 check "a crash: exit 0, no output" "$code ${out:-none}" "0 none"
 check "a crash: traceback on stderr" "$(grep -c '^NotADirectoryError' "$tmp/stderr")" 1
@@ -234,8 +227,7 @@ check "a crash: one errors.jsonl line" "$(python3 -c 'import json, sys
 e = [json.loads(l) for l in open(sys.argv[1])]
 print(len(e), e[0]["hook"], e[0]["at"].split(":")[0])' "$tmp/crash-data/errors.jsonl" 2>&1)" "1 patterns patterns.py"
 
-# State upkeep: the directory is private, a session file 8 days old goes on the next note and a fresh one stays,
-# and one session's list of shown notes is cut to its newest 5000.
+# State upkeep: private modes, 8-day session-file expiry, and a 5000-entry cap on one session's shown notes.
 fresh; run "$(input "$sid" Edit src/a.py 'x = eval(data)')" CLAUDE_PLUGIN_DATA="$tmp/private-data"
 check "a note with a new data directory" "$(result 'eval(')" fire
 check "the state directory is mode 700" "$(python3 -c 'import os, sys

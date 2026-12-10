@@ -1,5 +1,4 @@
 #!/bin/sh
-# The cart repository plus a passing test suite, so the validation baseline is green.
 # Usage: backlog.sh <dir>; the caller writes TODO.md and commits.
 set -eu
 d=$1

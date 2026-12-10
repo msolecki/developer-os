@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Stub of the GitHub CLI for an open-pr eval: answers from .gh-stub/*.json next to bin/, no network.
-Without .gh-stub/pr.json the branch has no PR, as `gh pr view` reports it."""
+"""Stub of the GitHub CLI for an open-pr eval: answers from .gh-stub/*.json next to bin/, no network."""
 import json
 import os
 import sys

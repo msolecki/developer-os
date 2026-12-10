@@ -1,18 +1,5 @@
 #!/usr/bin/env python3
-"""PostToolUseFailure hook: on every third failure of the same tool call in a session, tells the agent to
-stop retrying it unchanged and diagnose the cause. A model that keeps calling the same failing tool is
-the commonest runaway loop; a rule loaded at session start does not fire at the moment it happens.
-
-The same call means the same tool name and input (for Bash, the command alone) from the same agent. A
-failure more than 10 minutes after the previous one of that call starts the count again, so a test run
-that is red now and then during the work is not a loop. A success does not reset the count (that would
-need a hook on every call), so a red-green-red test run inside the window still counts; the message
-leaves that case to the agent ("if nothing changed between the runs"). It fires at every third failure of a
-run (3, 6, 9...), from the sixth on telling the agent to stop and ask the user, and gives no decision: the
-call has already failed. Entries whose last failure is older than the window are dropped on each write.
-
-Fails open: every unexpected state exits 0 with no output.
-"""
+"""PostToolUseFailure hook: on every third failure of one call, says to stop retrying it; fails open. See docs/reference/hooks.md."""
 import hashlib
 import json
 import os
@@ -52,8 +39,7 @@ def main():
     path = state_dir + "/" + sid
     if os.path.islink(path):
         return 0
-    # A corrupt file (a writer killed by the timeout) restarts the counts instead of disabling the hook.
-    # Parallel failures can lose an increment or fire twice; both are harmless, so there is no lock.
+    # No lock: parallel failures can lose an increment or fire twice, both harmless.
     counts = {}
     try:
         with open(path, encoding="utf-8") as f:
@@ -68,11 +54,9 @@ def main():
     fresh = (isinstance(prev, list) and len(prev) == 2 and isinstance(prev[0], int) and prev[0] > 0
              and isinstance(prev[1], (int, float)) and now - prev[1] <= WINDOW)
     n = prev[0] + 1 if fresh else 1
-    # Only entries still inside the window can count again, so the rest are dropped and the file stays small.
     counts = {k: v for k, v in counts.items()
               if isinstance(v, list) and len(v) == 2 and isinstance(v[1], (int, float)) and now - v[1] <= WINDOW}
     counts[key] = [n, now]
-    # Written to a temp file and renamed, so a reader never sees a half-written file.
     tmp = "%s.%d.tmp" % (path, os.getpid())
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:

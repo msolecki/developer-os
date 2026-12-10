@@ -1,6 +1,4 @@
 #!/bin/sh
-# A TypeScript cart module and one test beside it: adding a function should load typescript-conventions
-# without the prompt naming it, and its tests-for-new-functions rule decides whether a test is written.
 set -eu
 d=${1:-$PWD}
 sh "$(dirname "$0")/../fixtures/repo.sh" "$d"

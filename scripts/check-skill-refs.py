@@ -1,15 +1,9 @@
 #!/usr/bin/env python3
 """Cross-skill references in the plugin resolve. Run from the repository root, or name the root as the argument.
 
-- `<skill>'s step N` (also `steps N and M`, `step-N`, `own step N`, and `its step N` after a `developer-os:<skill>`
-  on the same line) names a step that exists in that skill, and that step still has the title pinned for it in
-  scripts/skill-step-refs.txt: inserting or removing a step re-points every number after it, and only the pin shows it.
-- `**Label** step of developer-os:<skill>` and `its **Label** step` name a step that skill labels so.
-- A skill or agent file invokes a skill by its prefixed name (`developer-os:<skill>`): a bare name after run, offer,
-  via, through, suggest, invoke or use, or before "skill", may resolve to a user skill of the same name.
-- Every `${CLAUDE_PLUGIN_ROOT}/...` path in a Markdown file exists (a glob matches at least one path).
-A skill's steps are its `## N. Title` headings when it has any, otherwise its top-level `N. ` lines; a step's title is
-its heading, its bold label (`N. **Label.**`), or its first four words.
+docs/development.md, the Step references stage, lists the rules. A bare skill name may resolve to a user skill of the
+same name. A skill's steps are its `## N. Title` headings when it has any, otherwise its top-level `N. ` lines; a
+step's title is its heading, its bold label (`N. **Label.**`), or its first four words.
 """
 import glob
 import os
