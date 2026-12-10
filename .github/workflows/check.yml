@@ -102,7 +102,7 @@ jobs:
           "$venv/bin/pip" install --retries=5 --require-hashes --only-binary :all: --no-deps -r scripts/pip-audit-requirements.txt
           "$venv/bin/pip-audit" --version
           failed=
-          for lock in scripts/skill-scanner-requirements.txt scripts/pip-audit-requirements.txt scripts/coverage-requirements.txt; do
+          for lock in scripts/skill-scanner-requirements.txt scripts/pip-audit-requirements.txt scripts/coverage-requirements.txt scripts/redfirst-requirements.txt; do
             echo "::group::$lock"
             "$venv/bin/pip-audit" --require-hashes --disable-pip -r "$lock" || failed="$failed $lock"
             echo "::endgroup::"

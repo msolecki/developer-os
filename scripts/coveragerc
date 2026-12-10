@@ -12,6 +12,6 @@ source =
 
 [report]
 # The floor only rises: the first CI run (2026-12-09, run 48405067864) measured 92.33%, so 92; raise it with each gain.
-fail_under = 92
+fail_under = 93
 show_missing = True
 skip_empty = True

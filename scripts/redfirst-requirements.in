@@ -1,0 +1,2 @@
+# Red-first proof for BASE-03 only (throwaway branch, never merged): a release with known vulnerabilities.
+urllib3==1.26.4
