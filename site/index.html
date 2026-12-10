@@ -62,7 +62,7 @@
   <div class="wrap">
     <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"></span>developer-os</a>
     <nav class="site-nav" aria-label="Site">
-      <a href="workflow.html" class="hide-sm">How it works</a>
+      <a href="#compare" class="hide-sm">Compare</a>
       <a href="docs/index.html">Docs</a>
       <a href="skills/index.html">Skills</a>
       <a href="agents.html" class="hide-sm">Agents</a>
@@ -78,16 +78,16 @@
       <div>
         <span class="eyebrow">For developers who let Claude Code work on its own</span>
         <h1>Claude Code that works like a careful engineer <span>and asks before risky moves.</span></h1>
-        <p class="lede">Left on its own, Claude Code grades its own work, and nothing stops a force push over shared history or a deleted folder. developer-os is a free plugin that adds a <b>guard</b> that asks before risky commands, a <b>second agent</b> that reviews the code, and <b>backlogs</b> where every item names a file and line. Memory across sessions is optional.</p>
+        <p class="lede">Let Claude Code work on its own without losing a day's work to a force push or a deleted folder, without code that only its author checked, and without a &ldquo;fixed&rdquo; that no test backs up. developer-os is a free plugin that adds a <b>guard</b> that asks before risky commands, a <b>second agent</b> that reviews the code, and <b>backlogs</b> where every item names a file and line. Memory across sessions is optional.</p>
         <div class="cta-row">
           <a class="btn btn-solid" href="#install">Install in two commands</a>
-          <a class="btn btn-ghost" href="#problem">See what it fixes</a>
+          <a class="btn btn-ghost" href="#video">Watch it in four minutes</a>
         </div>
         <div class="install-line" role="group" aria-label="Install commands">
           <code id="hero-install">/plugin marketplace add msolecki/developer-os
 /plugin install developer-os@developer-os</code>
         </div>
-        <p class="small hero-note">It reminds the agent to run the project's checks before every commit, and pushes or merges only when you say so. No vault, server or account needed. <a href="#faq-cost">What it costs in context</a> · <a href="docs/readme.html#what-changes-after-install">What changes after install</a></p>
+        <p class="small hero-note">It reminds the agent to run the project's checks before every commit, and pushes or merges only when you say so. No vault, server or account needed. <a href="#problem">See what it fixes</a> · <a href="#compare">Why not just a CLAUDE.md?</a></p>
         <div class="hero-meta">
           <span class="badge info">Free, MIT licensed</span>
           <span class="badge info">No server, no telemetry</span>
@@ -118,18 +118,22 @@
         <div class="hook">
           <p class="event">It acts without asking <a class="badge ask" href="#try-guard">guard</a></p>
           <p>Force push, <code>rm -rf</code>, a new dependency, a production deploy: the guard reads each command before it runs and asks you about the risky ones, and these ask even in auto mode. It asks; it never blocks on its own.</p>
+          <p><b>You keep your uncommitted work and your shared history.</b></p>
         </div>
         <div class="hook">
           <p class="event">It grades its own work <a class="badge info" href="skills/code-review.html">review</a></p>
           <p>The agent that wrote the code tells you it is fixed. Here a separate agent that did not write it reviews it, every finding names a file and line, and &ldquo;works&rdquo; needs test output.</p>
+          <p><b>You merge code that someone other than its author checked.</b></p>
         </div>
         <div class="hook">
           <p class="event">Audits and PR comments pile up <a class="badge info" href="skills/audit-to-backlog.html">backlog</a></p>
           <p>&ldquo;Audit this repo&rdquo; returns a backlog where each item has evidence and a done-when test. &ldquo;Fix the review comments&rdquo; works through every thread and asks before each push.</p>
+          <p><b>You work from a list you can verify, not a wall of comments.</b></p>
         </div>
         <div class="hook">
           <p class="event">It forgets, optionally fixed <a class="badge info" href="skills/brain-search.html">memory</a></p>
           <p>The decision from last week is gone at the next session. With an Obsidian vault, a folder of Markdown notes, the agent searches it before a task and keeps what you approve. Without one, nothing else changes.</p>
+          <p><b>You stop explaining the same decision twice.</b></p>
         </div>
       </div>
 
@@ -153,9 +157,24 @@
     </div>
   </section>
 
+  <section id="video" class="dark">
+    <div class="wrap">
+      <p class="sec-label"><b>02</b>watch</p>
+      <h2><span>Four minutes:</span> how it fits together.</h2>
+      <p class="section-copy">An animated walk-through with voice-over: what happens in a session, where the guard asks, how the workflow runs, and how the optional vault keeps decisions between sessions. Captions are available in the player.</p>
+      <figure class="video-frame">
+        <video controls preload="none" playsinline poster="assets/video/explainer-poster.jpg" width="1920" height="1080">
+          <source src="assets/video/developer-os-explainer.mp4" type="video/mp4">
+          <track kind="captions" src="assets/video/explainer.en.vtt" srclang="en" label="English">
+          <a href="assets/video/developer-os-explainer.mp4">Download the video (MP4, 7 MB)</a>
+        </video>
+      </figure>
+    </div>
+  </section>
+
   <section id="session" class="alt">
     <div class="wrap">
-      <p class="sec-label"><b>02</b>a session</p>
+      <p class="sec-label"><b>03</b>a session</p>
       <h2><span>It proposes. You approve.</span> Then it acts.</h2>
       <p class="section-copy">One task, from first prompt to wrap-up, played back. The task is an example; the lines marked by a hook or the guard are the plugin's own wording. Pick a moment to jump to it.</p>
       <div class="wf-term-wrap">
@@ -171,9 +190,31 @@
     </div>
   </section>
 
-  <section id="inside">
+  <section id="compare">
     <div class="wrap">
-      <p class="sec-label"><b>03</b>inside</p>
+      <p class="sec-label"><b>04</b>compare</p>
+      <h2><span>Why not just a CLAUDE.md?</span> You could write it yourself.</h2>
+      <p class="section-copy">A good instruction file gets you part of the way: it tells the agent what to do, but nothing checks that it did. Here is what each option gives you.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col"></th><th scope="col">Claude Code alone</th><th scope="col">Your own CLAUDE.md</th><th scope="col">developer-os</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Before a risky command</th><td>Asks by the permission rules you set: allow <code>git push</code> and a force push is allowed too</td><td>An instruction the agent can miss; nothing reads the command</td><td>A guard reads every command and asks about a maintained list of risky ones; the dangerous ones ask in auto mode too</td></tr>
+            <tr><th scope="row">Review of the agent's code</th><td>The agent checks its own work</td><td>A review if you ask for one, by the session that wrote the code</td><td>A reviewer that did not write the code; every finding names a file and line</td></tr>
+            <tr><th scope="row">&ldquo;Fixed&rdquo; means</th><td>The agent says so</td><td>Whatever your file asks for</td><td>Test output, a command result or a screenshot</td></tr>
+            <tr><th scope="row">An audit or PR comments</th><td>A list in the chat</td><td>A list in the chat</td><td>A backlog item per finding with evidence and a done-when test; PR threads worked through, asking before each push</td></tr>
+            <tr><th scope="row">Memory between sessions</th><td>Auto memory the agent writes on its own</td><td>What you add to the file by hand</td><td>Optional: a vault the agent searches before a task, kept only after you approve the text</td></tr>
+            <tr><th scope="row">Upkeep</th><td>None</td><td>You write, test and maintain the rules</td><td>Updated with each release, with a capped context cost</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small">You can keep your own <code>CLAUDE.md</code>: it loads alongside the plugin's rules and overrides them. <a href="docs/readme.html#versus-the-built-in-commands">Versus the built-in commands</a></p>
+    </div>
+  </section>
+
+  <section id="inside" class="alt">
+    <div class="wrap">
+      <p class="sec-label"><b>05</b>inside</p>
       <h2><span>Say what you want.</span> The matching skill runs.</h2>
       <p class="section-copy">A skill is a set of instructions the agent loads when your request matches it. You do not need to learn command names: ask the way you would ask a colleague. Each skill page says when it runs, what it writes, where it stops and what it never does.</p>
       <ul class="say">
@@ -214,9 +255,9 @@
     </div>
   </section>
 
-  <section id="fit" class="alt">
+  <section id="fit">
     <div class="wrap">
-      <p class="sec-label"><b>04</b>fit</p>
+      <p class="sec-label"><b>06</b>fit</p>
       <h2><span>Is it</span> for you?</h2>
       <div class="two">
         <div class="fit-card">
@@ -250,8 +291,8 @@
     </div>
   </section>
 
-  <section id="install">
-    <div class="wrap"><p class="sec-label"><b>05</b>install</p></div>
+  <section id="install" class="alt">
+    <div class="wrap"><p class="sec-label"><b>07</b>install</p></div>
     <div class="wrap install-cols">
       <div>
         <h2><span>Running</span> in about five minutes.</h2>
@@ -263,7 +304,7 @@
           </li>
           <li>
             <h3>Review your last commit</h3>
-            <p>In a repository with at least one commit, start a session and ask: &ldquo;review my last commit&rdquo;. <a href="skills/code-review.html">code-review</a> opens with a verdict, <code>APPROVE</code>, <code>COMMENT</code> or <code>REQUEST_CHANGES</code>, and lists findings by priority, each with a file and line. No vault needed.</p>
+            <p>In a repository with at least one commit, start a session and ask: &ldquo;review my last commit&rdquo;. <a href="skills/code-review.html">code-review</a> answers with a verdict and the findings, most serious first, each with a file and line. No vault needed.</p>
           </li>
           <li>
             <h3>See the guard ask</h3>
@@ -277,27 +318,18 @@
         <h3>Later, optional: memory</h3>
         <p>For memory across sessions, ask Claude Code to run <code>brain-setup</code>. It shows every change to your settings before it makes it, and you open the folder in Obsidian. <a href="docs/getting-started.html#optional-the-vault">Set up the vault</a></p>
         <h3>Requirements</h3>
-        <div class="table-wrap">
-          <table>
-            <tbody>
-              <tr><td>Claude Code</td><td>The plugin host.</td></tr>
-              <tr><td>Python 3.8+</td><td>The hooks are Python scripts; without Python they do not run, and the core rules still load.</td></tr>
-              <tr><td>macOS, Linux or WSL</td><td>Not native Windows: run Claude Code inside WSL.</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="small">Some skills also use ripgrep, <code>jq</code> or the GitHub CLI. <a href="docs/readme.html#requirements">Every requirement</a></p>
+        <p>Claude Code and Python 3.8 or later, on macOS, Linux or WSL (not native Windows). <a href="docs/readme.html#requirements">Every requirement</a></p>
       </div>
       <div>
         <h3 id="faq">Before you install</h3>
         <div class="faq">
           <details>
             <summary>Claude Code already asks for permission. Why a guard?</summary>
-            <p>Claude Code's permission rules match the tools and command patterns you set up. The guard adds a maintained list of risky commands, such as a force push, a deletion outside a temp directory or a new dependency, and asks about each with its reason. These ask in every permission mode, auto mode included; a few reversible ones, such as skipping git hooks, only add a note for the agent in auto mode. <a href="docs/reference/hooks.html">Hooks reference</a></p>
+            <p>Claude Code's permission rules match the tools and command patterns you set up. The guard adds a maintained list of risky commands, such as a force push, a deletion outside a temp directory or a new dependency, and asks about each with its reason. The dangerous ones ask in auto mode too; a few reversible ones only add a note for the agent there. <a href="docs/reference/hooks.html">Hooks reference</a></p>
           </details>
           <details>
             <summary>Will it commit or push on its own?</summary>
-            <p>The agent runs the project's fast check before every commit, and the skills never commit to the default branch. The commit question is skipped only when you pick an option that includes it or your user-level or project instructions authorize commits; to turn that off, say in your user-level <code>CLAUDE.md</code> that it must ask before each commit. A push or merge waits for your yes unless your request already asked for it.</p>
+            <p>It runs the project's checks before every commit, and its skills never commit to your default branch. A push or a merge waits for your yes unless you asked for it. The README's opening says when it commits without asking. <a href="docs/readme.html">README</a></p>
           </details>
           <details>
             <summary>Does it send my code or notes anywhere?</summary>
@@ -305,7 +337,7 @@
           </details>
           <details id="faq-cost">
             <summary>How much context does it cost per session?</summary>
-            <p>At most 26,903 characters (about 6,725 tokens) of rules and skill and agent descriptions load per session, and the check fails a change that grows past the cap. A skill's full text loads only when it runs. The hooks start a short Python process around shell and file-edit calls.</p>
+            <p>Under 7,000 tokens of rules and skill and agent descriptions per session, under a hard cap. A skill's full text loads only when it runs. <a href="docs/readme.html">The exact figure</a></p>
           </details>
           <details>
             <summary>Does it change how Claude behaves in all my projects?</summary>
@@ -321,11 +353,11 @@
           </details>
           <details>
             <summary>Can a hook block a command?</summary>
-            <p>No. The guard only asks, and stays silent on input it cannot read. When nobody is there to answer (headless <code>claude -p</code>), an ask counts as a no.</p>
+            <p>No. The guard only asks; you decide. With nobody there to answer (headless <code>claude -p</code>), an ask counts as a no. <a href="docs/reference/hooks.html">Hooks reference</a></p>
           </details>
           <details>
             <summary>Is it stable?</summary>
-            <p>It is at release 0.4.0: an install takes the latest release tag, never unreleased work on <code>development</code>, and <code>claude plugin update developer-os@developer-os</code> picks up later ones. The <a href="docs/changelog.html">changelog</a> lists every change.</p>
+            <p>It is at release 0.4.0, and an install takes only released versions. The <a href="docs/changelog.html">changelog</a> lists every change.</p>
           </details>
           <details>
             <summary>Which language does it use?</summary>
@@ -333,21 +365,6 @@
           </details>
         </div>
       </div>
-    </div>
-  </section>
-
-  <section id="video" class="dark">
-    <div class="wrap">
-      <p class="sec-label"><b>06</b>watch</p>
-      <h2><span>Four minutes:</span> how it fits together.</h2>
-      <p class="section-copy">An animated walk-through with voice-over: what happens in a session, where the guard asks, how the workflow runs, and how the optional vault keeps decisions between sessions. Captions are available in the player.</p>
-      <figure class="video-frame">
-        <video controls preload="none" playsinline poster="assets/video/explainer-poster.jpg" width="1920" height="1080">
-          <source src="assets/video/developer-os-explainer.mp4" type="video/mp4">
-          <track kind="captions" src="assets/video/explainer.en.vtt" srclang="en" label="English">
-          <a href="assets/video/developer-os-explainer.mp4">Download the video (MP4, 7 MB)</a>
-        </video>
-      </figure>
     </div>
   </section>
 
