@@ -19,6 +19,7 @@ hook SessionStart
 hook Stop
 hook SubagentStart
 hook-script _devos.py
+hook-script _vault.py
 hook-script brain-index.py
 hook-script capture-nudge.py
 hook-script guard.py

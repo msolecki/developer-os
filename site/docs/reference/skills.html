@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@43b3bb275b2d">
+<meta name="dos-source" content="docs/reference/skills.md@6d7fc3e19407">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="skills-reference">Skills reference</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/skills.md">docs/reference/skills.md</a></span><span>Verified 2026-12-07</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/skills.md">docs/reference/skills.md</a></span><span>Verified 2026-12-10</span></p>
     <p>What each skill checks and how, one entry per skill, invoked as <code>/developer-os:&lt;name&gt;</code>. What a
 skill may write, what needs your answer first and where it stops are in the
 <a href="../product/functional-spec.html#2-skills">functional specification</a>; this page does not repeat them.
@@ -113,36 +113,36 @@ A/B/C question, and a <code>D&lt;n&gt;</code> A/B question per conflict, answere
 practices; each one has a probe that reads files only, except the dependency probe, which runs the package
 manager's outdated report, and a missing one becomes a <code>BASE-NN</code> backlog item.</p>
     <div class="table-wrap">
-<table>
-<thead><tr><th scope="col">Practice</th><th scope="col">Present when</th></tr></thead>
-<tbody>
-<tr><td>Automated tests exist</td><td>test files exist and a script runs them; a <code>test</code> script with no test file does not count (P1)</td></tr>
-<tr><td>CI runs on every change</td><td>a workflow runs on <code>pull_request</code> or <code>push</code>, not only by hand or on a schedule (P1)</td></tr>
-<tr><td>CI runs the project's gates</td><td>CI runs each lint, typecheck and test script the manifest defines (P2)</td></tr>
-<tr><td>Env through one validated module</td><td>one module reads the environment through a schema (zod, pydantic-settings, envconfig, a typed config class), and <code>rg</code> finds no direct env reads elsewhere</td></tr>
-<tr><td>Agent deny-list for secrets</td><td><code>.claude/settings.json</code> <code>permissions.deny</code> covers <code>.env*</code>, <code>*.pem</code>, <code>*.key</code></td></tr>
-<tr><td>Secret scanning in CI</td><td>a CI step scans every push for committed secrets (gitleaks, trufflehog or the host's scanning)</td></tr>
-<tr><td>Coverage floor that only rises</td><td>the test runner's config sets a coverage threshold and CI fails below it (skipped while no tests exist)</td></tr>
-<tr><td>Additive-only migration guard</td><td>CI fails on a destructive migration without a marker (skipped without a database)</td></tr>
-<tr><td>Dependency/boundary rules</td><td>a rule set or a layer test fails CI on an import that crosses a module boundary (dependency-cruiser, eslint boundaries, import-linter, depguard, deptrac)</td></tr>
-<tr><td>Real-database test tier</td><td>one test tier runs against a real database, not only mocks (skipped without a database)</td></tr>
-<tr><td>Safe error responses</td><td>one error envelope, no stack traces or internal fields (skipped without an API)</td></tr>
-<tr><td>CHANGELOG</td><td><code>CHANGELOG.md</code> in Keep a Changelog format</td></tr>
-<tr><td>Docs-vs-code check</td><td>a script or CI step checks docs against code</td></tr>
-<tr><td>Design system file</td><td>a UI project has a root <code>DESIGN.md</code> (skipped without a UI); beside a generated theme, also a decision record naming the token source of truth</td></tr>
-<tr><td>No runtime dependency two majors behind</td><td>the package manager's outdated report shows none; on a yes to a second question, the three furthest behind get an upgrade plan from <code>dependency-upgrader</code> as their Fix</td></tr>
-<tr><td>Dependency release-age cooldown</td><td>the update bot or package manager enforces a minimum release age (Dependabot <code>cooldown</code>, Renovate or pnpm <code>minimumReleaseAge</code>, uv <code>exclude-newer</code>; skipped without dependencies)</td></tr>
-<tr><td>After-edit lint hook</td><td>a <code>PostToolUse</code> hook whose matcher covers both Edit and Write lints the edited file and shows only failures (skipped without a linter)</td></tr>
-<tr><td>Agent sandbox</td><td><code>.claude/settings.json</code> sets <code>sandbox.enabled: true</code> and <code>sandbox.allowUnsandboxedCommands: false</code>, and denies reads of <code>~/.ssh</code>, <code>~/.aws</code>, <code>~/.kube</code>, <code>~/.npmrc</code> and <code>~/.config/gh</code></td></tr>
-<tr><td>Project MCP servers not auto-approved</td><td>no settings file in the repository sets <code>enableAllProjectMcpServers: true</code></td></tr>
-<tr><td>Pinned MCP servers</td><td>every stdio server in <code>.mcp.json</code> runs a pinned version (skipped without <code>.mcp.json</code>)</td></tr>
-<tr><td>CI actions pinned to a commit</td><td>every third-party action and reusable workflow is referenced by a full commit SHA, and a <code>docker://</code> image by its digest (skipped without <code>.github/workflows</code>)</td></tr>
-<tr><td>Workflow audit in CI</td><td>a CI step audits the workflow files for script injection, broad token permissions and unpinned actions (zizmor or an equal tool)</td></tr>
-<tr><td>Lockfile vulnerability scan</td><td>a CI step scans the lockfile for known vulnerabilities and fails on a finding (osv-scanner or the ecosystem's audit; skipped without a lockfile)</td></tr>
-<tr><td>Gates skip lane worktrees</td><td>when <code>.worktrees/</code> is git-ignored, the test, lint and type-check configs exclude it (skipped otherwise)</td></tr>
-<tr><td>Gate verdict in the exit code</td><td>no gate failure swallowed by an or-true fallback or <code>continue-on-error</code></td></tr>
-</tbody>
-</table>
+      <table>
+        <thead><tr><th scope="col">Practice</th><th scope="col">Present when</th></tr></thead>
+        <tbody>
+          <tr><td>Automated tests exist</td><td>test files exist and a script runs them; a <code>test</code> script with no test file does not count (P1)</td></tr>
+          <tr><td>CI runs on every change</td><td>a workflow runs on <code>pull_request</code> or <code>push</code>, not only by hand or on a schedule (P1)</td></tr>
+          <tr><td>CI runs the project's gates</td><td>CI runs each lint, typecheck and test script the manifest defines (P2)</td></tr>
+          <tr><td>Env through one validated module</td><td>one module reads the environment through a schema (zod, pydantic-settings, envconfig, a typed config class), and <code>rg</code> finds no direct env reads elsewhere</td></tr>
+          <tr><td>Agent deny-list for secrets</td><td><code>.claude/settings.json</code> <code>permissions.deny</code> covers <code>.env*</code>, <code>*.pem</code>, <code>*.key</code></td></tr>
+          <tr><td>Secret scanning in CI</td><td>a CI step scans every push for committed secrets (gitleaks, trufflehog or the host's scanning)</td></tr>
+          <tr><td>Coverage floor that only rises</td><td>the test runner's config sets a coverage threshold and CI fails below it (skipped while no tests exist)</td></tr>
+          <tr><td>Additive-only migration guard</td><td>CI fails on a destructive migration without a marker (skipped without a database)</td></tr>
+          <tr><td>Dependency/boundary rules</td><td>a rule set or a layer test fails CI on an import that crosses a module boundary (dependency-cruiser, eslint boundaries, import-linter, depguard, deptrac)</td></tr>
+          <tr><td>Real-database test tier</td><td>one test tier runs against a real database, not only mocks (skipped without a database)</td></tr>
+          <tr><td>Safe error responses</td><td>one error envelope, no stack traces or internal fields (skipped without an API)</td></tr>
+          <tr><td>CHANGELOG</td><td><code>CHANGELOG.md</code> in Keep a Changelog format</td></tr>
+          <tr><td>Docs-vs-code check</td><td>a script or CI step checks docs against code</td></tr>
+          <tr><td>Design system file</td><td>a UI project has a root <code>DESIGN.md</code> (skipped without a UI); beside a generated theme, also a decision record naming the token source of truth</td></tr>
+          <tr><td>No runtime dependency two majors behind</td><td>the package manager's outdated report shows none; on a yes to a second question, the three furthest behind get an upgrade plan from <code>dependency-upgrader</code> as their Fix</td></tr>
+          <tr><td>Dependency release-age cooldown</td><td>the update bot or package manager enforces a minimum release age (Dependabot <code>cooldown</code>, Renovate or pnpm <code>minimumReleaseAge</code>, uv <code>exclude-newer</code>; skipped without dependencies)</td></tr>
+          <tr><td>After-edit lint hook</td><td>a <code>PostToolUse</code> hook whose matcher covers both Edit and Write lints the edited file and shows only failures (skipped without a linter)</td></tr>
+          <tr><td>Agent sandbox</td><td><code>.claude/settings.json</code> sets <code>sandbox.enabled: true</code> and <code>sandbox.allowUnsandboxedCommands: false</code>, and denies reads of <code>~/.ssh</code>, <code>~/.aws</code>, <code>~/.kube</code>, <code>~/.npmrc</code> and <code>~/.config/gh</code></td></tr>
+          <tr><td>Project MCP servers not auto-approved</td><td>no settings file in the repository sets <code>enableAllProjectMcpServers: true</code></td></tr>
+          <tr><td>Pinned MCP servers</td><td>every stdio server in <code>.mcp.json</code> runs a pinned version (skipped without <code>.mcp.json</code>)</td></tr>
+          <tr><td>CI actions pinned to a commit</td><td>every third-party action and reusable workflow is referenced by a full commit SHA, and a <code>docker://</code> image by its digest (skipped without <code>.github/workflows</code>)</td></tr>
+          <tr><td>Workflow audit in CI</td><td>a CI step audits the workflow files for script injection, broad token permissions and unpinned actions (zizmor or an equal tool)</td></tr>
+          <tr><td>Lockfile vulnerability scan</td><td>a CI step scans the lockfile for known vulnerabilities and fails on a finding (osv-scanner or the ecosystem's audit; skipped without a lockfile)</td></tr>
+          <tr><td>Gates skip lane worktrees</td><td>when <code>.worktrees/</code> is git-ignored, the test, lint and type-check configs exclude it (skipped otherwise)</td></tr>
+          <tr><td>Gate verdict in the exit code</td><td>no gate failure swallowed by an or-true fallback or <code>continue-on-error</code></td></tr>
+        </tbody>
+      </table>
     </div>
     <p>It never picks a default for the package manager, test runner, auth library, monitoring stack or
 commit language: inconsistent evidence becomes a question. Each item is matched against the plan
@@ -234,7 +234,8 @@ runs brain-search on the audited area first and reads the top note.</p>
     <p><a href="../../skills/code-review.html">Source</a>. Reviews a PR, diff, commit or working tree.</p>
     <ul>
 <li><strong>Reviewer:</strong> code written in this session goes to the <code>code-reviewer</code> agent with a neutral brief
-(diff, spec or <code>Done when</code>, rubric, the conventions skills the changed files call for; no author, no rationale).</li>
+(diff, spec or <code>Done when</code>, the vault notes that bear on the changed files, rubric, the conventions skills the
+changed files call for; no author, no rationale).</li>
 <li><strong>Trust:</strong> a PR review whose brief has no <code>Untrusted head</code> or <code>Trusted head</code> line reads the PR's trust inputs
 itself, as pr-cycle's Trust check does, and reviews an untrusted head read-only; pr-cycle passes a <code>Trusted head</code>
 line only after its own trust reads succeeded (or you approved running the head).</li>
@@ -329,17 +330,17 @@ or reports the PR the branch already has. A hook that refuses the commit or the 
 never merges the PR.</p>
     <h3 id="which-pr-skill">Which PR skill</h3>
     <div class="table-wrap">
-<table>
-<thead><tr><th scope="col">You want</th><th scope="col">Use</th></tr></thead>
-<tbody>
-<tr><td>Commit a change and open a PR, with the fast check and unrelated files left out</td><td>developer-os:open-pr (over <code>/ship</code> and <code>/commit-push-pr</code>)</td></tr>
-<tr><td>Take an open PR to a merge verdict</td><td>developer-os:pr-cycle</td></tr>
-<tr><td>Merge a PR once its CI is green and clean up</td><td>developer-os:merge-when-green</td></tr>
-<tr><td>Remove merged local branches and worktrees</td><td>developer-os:cleanup</td></tr>
-<tr><td>Watch a PR's CI and review comments for days</td><td><code>/steward</code> (built-in)</td></tr>
-<tr><td>Clean up the current diff without hunting bugs</td><td><code>/simplify</code> (built-in); <code>/code-review --fix</code> for a built-in review with fixes</td></tr>
-</tbody>
-</table>
+      <table>
+        <thead><tr><th scope="col">You want</th><th scope="col">Use</th></tr></thead>
+        <tbody>
+          <tr><td>Commit a change and open a PR, with the fast check and unrelated files left out</td><td>developer-os:open-pr (over <code>/ship</code> and <code>/commit-push-pr</code>)</td></tr>
+          <tr><td>Take an open PR to a merge verdict</td><td>developer-os:pr-cycle</td></tr>
+          <tr><td>Merge a PR once its CI is green and clean up</td><td>developer-os:merge-when-green</td></tr>
+          <tr><td>Remove merged local branches and worktrees</td><td>developer-os:cleanup</td></tr>
+          <tr><td>Watch a PR's CI and review comments for days</td><td><code>/steward</code> (built-in)</td></tr>
+          <tr><td>Clean up the current diff without hunting bugs</td><td><code>/simplify</code> (built-in); <code>/code-review --fix</code> for a built-in review with fixes</td></tr>
+        </tbody>
+      </table>
     </div>
     <h2 id="planning-and-backlog">Planning and backlog</h2>
     <h3 id="spec">spec</h3>
@@ -399,7 +400,7 @@ approval. Its procedures are in <code>references/</code> beside <code>SKILL.md</
 <li><strong>Awaiting:</strong> a <code>Manual:</code> item whose code landed, and a rejected or unanswered <code>L</code> plan, get an <code>Awaiting:</code> line;
 such an item is not dispatched until you confirm or amend it, and plan-status counts it as awaiting you. A
 <code>FEAT-</code> item from a spec still in <code>status: draft</code> is dropped.</li>
-<li><strong>While running:</strong> every delegate is the <code>implementer</code> agent, on model <code>sonnet</code> for <code>S</code> and <code>M</code> items; every brief names the worktree (a sequential item's is the batch checkout), and the delegate may write a test file the
+<li><strong>While running:</strong> every delegate is the <code>implementer</code> agent, on model <code>sonnet</code> for <code>S</code> and <code>M</code> items; every brief names the worktree (a sequential item's is the batch checkout) and the vault notes that bear on the item, and the delegate may write a test file the
 item's <code>Check</code> requires but never edits an existing file the <code>Check</code> runs; the skill runs each item's <code>Check</code> itself with the
 delegate's worktree root as the working directory (<code>git -C</code>, <code>pnpm -C</code> or the tool's own option, not <code>cd … &amp;&amp;</code>) on a <code>DONE</code>
 report (for a whole-gate <code>Check</code>, also the test the delegate added to pin <code>Done when</code>; without one the item stays
@@ -703,7 +704,7 @@ schema parses it, never <code>as</code>; <code>@ts-expect-error</code> with a re
 default makes switches over unions exhaustive; <code>satisfies</code> instead of a widening annotation or <code>as</code>; tests for new
 exported functions; the configured import alias. Probes are on the skill's <code>Probes:</code> line.</p>
     <h3 id="web-framework-conventions">web-framework-conventions</h3>
-    <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/web-framework-conventions/SKILL.md">Source</a>. Loads for Next.js and other web app code. Input
+    <p><a href="../../skills/web-framework-conventions.html">Source</a>. Loads for Next.js and other web app code. Input
 from forms, APIs and route parameters is schema-validated; every endpoint that changes data re-checks the session and
 ownership, and a page, layout or edge check does not cover it; one server-side data layer authorizes and returns
 minimal fields and alone reads secrets; no secret in a browser-shipped variable (<code>NEXT_PUBLIC_</code>, <code>VITE_</code>, <code>PUBLIC_</code>);

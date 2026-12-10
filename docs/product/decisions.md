@@ -64,6 +64,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `brain-capture/vault_commit.py` and `secret_scan.py` (D4's vault commits and the secret scan that reads
   the guard's `SECRET` pattern). None opens a connection; `garden.py` and `state.py` run read-only git commands and
   `vault_commit.py` runs `git commit --only` in the vault (T63, T34, T61).
+- **Amended 2026-12-10:** a second hook helper module, `plugin/hooks/_vault.py` (the project slug, note frontmatter,
+  the note scan and the word split), shared by `brain-index.py` and `patterns.py` so the two read the vault one way;
+  the Imports stage allows it as a sibling of the hooks. `patterns.py` now imports `_devos` on every edit, not only
+  when an edit adds a construct (BRAIN-12, D30 amended 2026-12-10). Standard library only, no network.
 
 ## D3. The vault is read and written with the agent's own file tools
 
@@ -896,6 +900,15 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `vault-list` (listed sessions, those reading a note, notes read on and off the list) as the measure for the next
   revisit. Rejected: raising the caps (D10), a prompt-keyword hook (language mismatch), deriving the slug from the
   directory name (a directory name would select notes without the repository saying so; the warning asks instead).
+- **Amended 2026-12-10 (BRAIN-12, BRAIN-13):** a note is also named where its area is touched. At the first edit of
+  a file in a session, `patterns.py` (already on every Edit and Write, so no new hook process, D27) names up to 2 of
+  the project's notes whose file name, tags, summary or `refs:` match the file's path, once per note per session,
+  with an unreviewed note's path only; the session's note words are cached beside the pattern markers, not in the
+  vault (D3). A rule at session start fades, a reminder at the event does not (D26). The briefs of implement-backlog,
+  parallel-lanes and code-review carry a `Vault notes that bear on this item:` line, so a subagent starts with the
+  notes its dispatcher read; a SubagentStart hook was rejected because it does not know the task. The measure stays
+  skill-usage `vault-list`. Rejected: a prompt-keyword hook (language mismatch, as above); a separate PostToolUse
+  hook (a second process on every edit).
 
 ## D31. A skill merges a PR only on a merge chosen up front
 

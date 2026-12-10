@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@3d85ff0a2a9f">
+<meta name="dos-source" content="docs/product/decisions.md@5c43361cea5f">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -101,6 +101,10 @@ counts, formerly an rg pipeline), <code>session-retro/state.py</code> (the git s
 <code>brain-capture/vault_commit.py</code> and <code>secret_scan.py</code> (D4's vault commits and the secret scan that reads
 the guard's <code>SECRET</code> pattern). None opens a connection; <code>garden.py</code> and <code>state.py</code> run read-only git commands and
 <code>vault_commit.py</code> runs <code>git commit --only</code> in the vault (T63, T34, T61).</li>
+<li><strong>Amended 2026-12-10:</strong> a second hook helper module, <code>plugin/hooks/_vault.py</code> (the project slug, note frontmatter,
+the note scan and the word split), shared by <code>brain-index.py</code> and <code>patterns.py</code> so the two read the vault one way;
+the Imports stage allows it as a sibling of the hooks. <code>patterns.py</code> now imports <code>_devos</code> on every edit, not only
+when an edit adds a construct (BRAIN-12, D30 amended 2026-12-10). Standard library only, no network.</li>
     </ul>
     <h2 id="d3-the-vault-is-read-and-written-with-the-agents-own-file-tools">D3. The vault is read and written with the agent's own file tools</h2>
     <ul>
@@ -932,6 +936,15 @@ got no list without a sign. The project template says the hook reads the line. s
 <code>vault-list</code> (listed sessions, those reading a note, notes read on and off the list) as the measure for the next
 revisit. Rejected: raising the caps (D10), a prompt-keyword hook (language mismatch), deriving the slug from the
 directory name (a directory name would select notes without the repository saying so; the warning asks instead).</li>
+<li><strong>Amended 2026-12-10 (BRAIN-12, BRAIN-13):</strong> a note is also named where its area is touched. At the first edit of
+a file in a session, <code>patterns.py</code> (already on every Edit and Write, so no new hook process, D27) names up to 2 of
+the project's notes whose file name, tags, summary or <code>refs:</code> match the file's path, once per note per session,
+with an unreviewed note's path only; the session's note words are cached beside the pattern markers, not in the
+vault (D3). A rule at session start fades, a reminder at the event does not (D26). The briefs of implement-backlog,
+parallel-lanes and code-review carry a <code>Vault notes that bear on this item:</code> line, so a subagent starts with the
+notes its dispatcher read; a SubagentStart hook was rejected because it does not know the task. The measure stays
+skill-usage <code>vault-list</code>. Rejected: a prompt-keyword hook (language mismatch, as above); a separate PostToolUse
+hook (a second process on every edit).</li>
     </ul>
     <h2 id="d31-a-skill-merges-a-pr-only-on-a-merge-chosen-up-front">D31. A skill merges a PR only on a merge chosen up front</h2>
     <ul>

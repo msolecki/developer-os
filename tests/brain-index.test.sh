@@ -272,7 +272,8 @@ got=$(HOOK=$hook VAULT=$tmp/vault python3 -I -c 'import importlib.util, os, sys
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("brain_index", os.environ["HOOK"])
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-m.SCAN_SECONDS = -1
+import _vault
+_vault.SCAN_SECONDS = -1
 found, partial = m.notes(os.environ["VAULT"], "demo-app")
 print(sorted(n[2] for n in found), partial)')
 check "the deadline keeps the hub and marks the list partial" "$got" "['PROJECTS/demo-app.md'] True"
@@ -281,9 +282,10 @@ got=$(HOOK=$hook VAULT=$tmp/vault python3 -I -c 'import importlib.util, os, sys
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("brain_index", os.environ["HOOK"])
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+import _vault
 real = os.lstat
 class Dataless:
-    st_flags, st_mode = m.SF_DATALESS, 0o100644
+    st_flags, st_mode = _vault.SF_DATALESS, 0o100644
 os.lstat = lambda p, *a, **k: Dataless() if str(p).endswith("DEV/newest.md") else real(p, *a, **k)
 found, partial = m.notes(os.environ["VAULT"], "demo-app")
 print("DEV/newest.md" in [n[2] for n in found], "DEV/older.md" in [n[2] for n in found])')

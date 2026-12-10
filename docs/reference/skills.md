@@ -204,7 +204,8 @@ runs brain-search on the audited area first and reads the top note.
 [Source](../../plugin/skills/code-review/SKILL.md). Reviews a PR, diff, commit or working tree.
 
 - **Reviewer:** code written in this session goes to the `code-reviewer` agent with a neutral brief
-  (diff, spec or `Done when`, rubric, the conventions skills the changed files call for; no author, no rationale).
+  (diff, spec or `Done when`, the vault notes that bear on the changed files, rubric, the conventions skills the
+  changed files call for; no author, no rationale).
 - **Trust:** a PR review whose brief has no `Untrusted head` or `Trusted head` line reads the PR's trust inputs
   itself, as pr-cycle's Trust check does, and reviews an untrusted head read-only; pr-cycle passes a `Trusted head`
   line only after its own trust reads succeeded (or you approved running the head).
@@ -378,7 +379,7 @@ backlog items, in sessions of 5–7 (implement-backlog drops `FEAT-` items from 
 - **Awaiting:** a `Manual:` item whose code landed, and a rejected or unanswered `L` plan, get an `Awaiting:` line;
   such an item is not dispatched until you confirm or amend it, and plan-status counts it as awaiting you. A
   `FEAT-` item from a spec still in `status: draft` is dropped.
-- **While running:** every delegate is the `implementer` agent, on model `sonnet` for `S` and `M` items; every brief names the worktree (a sequential item's is the batch checkout), and the delegate may write a test file the
+- **While running:** every delegate is the `implementer` agent, on model `sonnet` for `S` and `M` items; every brief names the worktree (a sequential item's is the batch checkout) and the vault notes that bear on the item, and the delegate may write a test file the
   item's `Check` requires but never edits an existing file the `Check` runs; the skill runs each item's `Check` itself with the
   delegate's worktree root as the working directory (`git -C`, `pnpm -C` or the tool's own option, not `cd … &&`) on a `DONE`
   report (for a whole-gate `Check`, also the test the delegate added to pin `Done when`; without one the item stays
