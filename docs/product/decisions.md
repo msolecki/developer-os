@@ -790,6 +790,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   times, and a 300-line `--body` within 4.5 times, a fixed pure-Python workload measured in the same rounds on the
   same machine. The 300 ms cap failed on a CI runner at 439 ms with the guard unchanged and passed in the two runs
   before it; the ratios equal the former 400 and 300 ms caps where the workload takes about 66 ms.
+- **Amended 2026-12-10:** the `paths:` part no longer holds. Since PR #185 (2026-12-09) every `*-conventions` skill
+  carries `paths:` globs, which the frontmatter check requires (CHANGELOG 0.4.0, Added); the skills load when a
+  matching file is in play, and their descriptions still match requests. The `if:` and `PreCompact` parts stand.
 
 ## D28. Site pages are checked against their sources in two ways
 

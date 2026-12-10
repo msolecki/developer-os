@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@6a7bbc65e452">
+<meta name="dos-source" content="docs/reference/hooks.md@6882eaa75f25">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -62,7 +62,7 @@ the user and suggest the setup-check skill.", also when <code>python3</code> is 
 without <code>os.getuid</code> (native Windows) the hook state (the compaction counter, the notices markers, the capture-nudge
 marker, the guard's ask log and error trace, the patterns notes) is off and the hooks still run. Why Python and not <code>sh</code>:
 <a href="../product/decisions.html#d2-no-runtime-small-hook-scripts-without-dependencies">decisions D2</a>.
-Tests: <code>tests/session-start.test.sh</code>, <code>tests/state-card.test.sh</code>, <code>tests/state-card-compactions.test.sh</code>, <code>tests/parallel-rules.test.sh</code>, <code>tests/notices.test.sh</code>, <code>tests/brain-index.test.sh</code>, <code>tests/subagent-rules.test.sh</code>, <code>tests/guard.test.sh</code>, <code>tests/patterns.test.sh</code>, <code>tests/repeat-failure.test.sh</code>, <code>tests/capture-nudge.test.sh</code>, <code>tests/hook-helpers.test.sh</code>.</p>
+Tests: <code>tests/session-start.test.sh</code>, <code>tests/state-card.test.sh</code>, <code>tests/state-card-compactions.test.sh</code>, <code>tests/parallel-rules.test.sh</code>, <code>tests/notices.test.sh</code>, <code>tests/brain-index.test.sh</code>, <code>tests/subagent-rules.test.sh</code>, <code>tests/guard.test.sh</code>, <code>tests/patterns.test.sh</code>, <code>tests/repeat-failure.test.sh</code>, <code>tests/capture-nudge.test.sh</code>, <code>tests/hook-helpers.test.sh</code>, <code>tests/hooks-wiring.test.sh</code>.</p>
     <p><strong>On/off options:</strong> besides its <code>DEVELOPER_OS_*</code> switch (<a href="#environment-variables">below</a>), each of six hooks has a
 boolean plugin option, set when the plugin is enabled or later in <code>/plugin</code>: <code>notices</code>, <code>brain_index</code>,
 <code>parallel_rules</code>, <code>delegate_rules</code>, <code>repeat_failure</code> and <code>capture_nudge</code>. The hook reads it from <code>pluginConfigs</code> in the
@@ -528,7 +528,7 @@ script reads the file's modification time with <code>stat</code> and runs no oth
 <tr><td><code>DEVELOPER_OS_CAPTURE_NUDGE_MIN</code></td><td>capture-nudge</td><td>Tool-call threshold; non-numeric falls back to 30</td></tr>
 <tr><td><code>DEVELOPER_OS_DELEGATE_RULES</code></td><td>subagent-rules</td><td><code>off</code> disables the delegate rules for subagents (option <code>delegate_rules</code>)</td></tr>
 <tr><td><code>DEVELOPER_OS_GUARD_LOG</code></td><td>guard</td><td><code>off</code> disables the ask log and the crash log <code>errors.jsonl</code>; the guard asks as before</td></tr>
-<tr><td><code>DEVELOPER_OS_HOOK_TRACE</code></td><td>guard</td><td><code>1</code> prints the traceback of a guard crash to stderr; the decision is unchanged</td></tr>
+<tr><td><code>DEVELOPER_OS_HOOK_TRACE</code></td><td>every hook (<code>_devos.crashed()</code>), the guard</td><td><code>1</code> prints the traceback of a hook crash to stderr; the hook's output and the guard's decision are unchanged</td></tr>
 <tr><td><code>DEVELOPER_OS_NOTICES</code></td><td>notices</td><td><code>off</code> disables the version and upkeep notices (option <code>notices</code>)</td></tr>
 <tr><td><code>DEVELOPER_OS_PARALLEL_RULES</code></td><td>parallel-rules</td><td><code>off</code> disables the parallel-agent rules in a repository with several worktrees (option <code>parallel_rules</code>)</td></tr>
 <tr><td><code>DEVELOPER_OS_PATTERNS</code></td><td>patterns</td><td><code>off</code> disables the risky-construct note</td></tr>
@@ -557,6 +557,13 @@ loaded with <code>--plugin-dir</code> reads nothing else from there), and for <c
 "developer-os core rules".
 </li>
 </ul>
+    <h2 id="related">Related</h2>
+    <ul>
+<li><a href="rules.html">rules.md</a>: the rule files the <code>SessionStart</code> and <code>SubagentStart</code> hooks print.</li>
+<li><a href="agents.html#read-only-and-writing-agents">agents.md</a>: how the guard and the subagent rules treat each agent.</li>
+<li><a href="configuration.html">configuration.md</a>: every switch and option in one table.</li>
+<li><a href="../architecture/overview.html#3-hook-pipeline">architecture/overview.md, Hook pipeline</a>: the hooks in the session's order.</li>
+    </ul>
     <nav class="doc-foot" aria-label="Pagination">
       <a href="../architecture/overview.html">Architecture overview</a>
       <a href="configuration.html">Configuration reference</a>

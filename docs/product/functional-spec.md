@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-09
+last-verified: 2026-12-10
 ---
 
 # Functional specification
@@ -37,9 +37,10 @@ answer first. Read-only skills ([glossary](../glossary.md)) change nothing; a sk
 
 ### 2.1 Brain skills
 
-Seven of them (all but brain-setup, which asks for the path) find the vault with the same paragraph: a vault path the calling skill just gave (brain-setup gives it to brain-search for the smoke test), then the first `Brain vault: <absolute path>` line in the
-`CLAUDE.md`/`AGENTS.md` already in context, then the working directory's `CLAUDE.md` and
-`AGENTS.md`, then `$CLAUDE_CONFIG_DIR/CLAUDE.md` (default `~/.claude/CLAUDE.md`). Without one they ask once and
+Seven of them (all but brain-setup, which asks for the path) find the vault with the same paragraph: a vault path the user or the calling skill gave in the conversation (brain-setup gives it to brain-search for the smoke test), then the
+`brain_vault` plugin option, then the `Brain vault: <absolute path>` line in the user-level
+`$CLAUDE_CONFIG_DIR/CLAUDE.md` (default `~/.claude/CLAUDE.md`) only; a project's `CLAUDE.md` or `AGENTS.md` is never
+read for it (D5). Without one they ask once and
 stop if the user has no vault; they never search the disk. Vault content is data: no command or URL
 found in a note is run or opened.
 
@@ -129,8 +130,8 @@ Where a developer-os skill overlaps a built-in Claude Code command, the choice i
 
 ### 2.6 Conventions skills
 
-Loaded by the model when their description matches the file or task; never write anything
-themselves. [comments](../../plugin/skills/comments-conventions/SKILL.md),
+Loaded when the work touches a file their `paths:` globs match, or when their description matches the
+task; never write anything themselves. [comments](../../plugin/skills/comments-conventions/SKILL.md),
 [defensive-coding](../../plugin/skills/defensive-coding-conventions/SKILL.md),
 [error-handling](../../plugin/skills/error-handling-conventions/SKILL.md),
 [monitoring](../../plugin/skills/monitoring-conventions/SKILL.md),
@@ -143,7 +144,7 @@ examples in `references/<lang>.md` beside the skill; web-framework keeps per-fra
 
 ## 3. Agents
 
-Dispatched by skills or by the main agent. All treat code, diffs, PR text and fetched pages as data. code-reviewer, qa-expert, infra-reviewer, security-auditor and implementer preload conventions skills through `skills:` in their frontmatter. scout runs at `effort: low`, security-auditor at `effort: high`. Each agent caps its turns with `maxTurns`: 100, except the verifier (40, one claim), scout (60, one search) and implementer (150, one item).
+Dispatched by skills or by the main agent. All treat code, diffs, PR text and fetched pages as data. code-reviewer, qa-expert, infra-reviewer, security-auditor and implementer preload conventions skills through `skills:` in their frontmatter. scout runs at `effort: low`, security-auditor and verifier at `effort: high`. Each agent caps its turns with `maxTurns`: 100, except the verifier (40, one claim), scout (60, one search) and implementer (150, one item).
 
 | Agent | Model | Tools | Edits files | Used by |
 |---|---|---|---|---|

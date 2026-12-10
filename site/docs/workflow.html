@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/workflow.md@ff3ba92814b1">
+<meta name="dos-source" content="docs/workflow.md@1df4dba8feb1">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -59,8 +59,9 @@ describe, in the repository. Plans are gitignored and deleted when done unless t
 <li><strong>You decide what becomes knowledge.</strong> The agent creates notes only in <code>_inbox/</code>; it edits or moves
 any other note only after you approve (brain-review, brain-garden, brain-project-refresh for the
 project hub, brain-import-memory and session-retro for an addition to a note). A hub line that links a
-reviewed inbox note is changed only after brain-review shows the diff and you say yes. Nothing is trusted until you
-review it and set <code>status: active</code>. An unreviewed agent note is a draft, not a fact.</li>
+reviewed inbox note is changed only after brain-review shows the diff and you say yes. A note becomes
+<code>status: active</code> only after you approve its text: at capture, or later in brain-review. An unreviewed agent note
+(<code>status: inbox</code>) is a draft, not a fact.</li>
 </ul>
     <h2 id="setup-in-5-minutes">Setup in 5 minutes</h2>
     <p>The <a href="readme.html">README</a> has the short version; this is the full one.</p>
@@ -97,7 +98,8 @@ The plugin ships the template, and project-init offers to copy the files a proje
 them by hand and, with <code>-n</code>, skips every file the project already has. Then run the docs-sync skill: it reports what the
 copy left unfilled (placeholders, the <code>EXAMPLE-01</code> backlog item) as residue. Without the copy,
 docs-sync proposes the missing files one by one; the setup-check skill reports what the machine itself
-lacks (<code>python3</code>, <code>rg</code>, <code>jq</code>, <code>gh</code>, the vault path).
+lacks (<code>python3</code>, <code>rg</code>, <code>jq</code>, <code>gh</code> and its login, <code>git</code>, the vault path, auto memory, the <code>claude</code> version;
+the full list is in <a href="reference/skills.html#setup-check">the skills reference</a>).
 <code>docs/</code> holds the index (task → doc routing), <code>CURRENT-STATE.md</code> (verified at a commit),
 <code>pitfalls.md</code>, <code>decisions/</code> and <code>runbooks/</code>. The docs-sync skill scaffolds missing pieces, refreshes
 <code>CURRENT-STATE.md</code> and reports docs-vs-code drift; project-baseline proposes missing engineering
@@ -168,7 +170,7 @@ backlog shows who holds an item.</p>
 <table>
 <thead><tr><th scope="col">Folder</th><th scope="col">Holds</th></tr></thead>
 <tbody>
-<tr><td><code>_inbox/</code></td><td>New notes the agent captured, <code>status: inbox</code>. brain-garden reports notes older than a week. A note left unreviewed expires 30 days after <code>created</code> (its <code>expires:</code> date): brain-search stops answering from it and brain-review offers to archive it; nothing is deleted. The <code>Inbox</code> view selects by this folder.</td></tr>
+<tr><td><code>_inbox/</code></td><td>New notes the agent captured: <code>status: active</code> when you approved the text at capture, <code>status: inbox</code> when you chose a later review. brain-garden reports notes older than a week. A note left unreviewed expires 30 days after <code>created</code> (its <code>expires:</code> date): brain-search stops answering from it and brain-review offers to archive it; nothing is deleted. The <code>Inbox</code> view selects by this folder.</td></tr>
 <tr><td><code>PROJECTS/</code></td><td>One hub note per project, plus project notes that outlive the repository.</td></tr>
 <tr><td><code>DEV/</code></td><td>Programming knowledge: patterns, language and framework lessons.</td></tr>
 <tr><td><code>TOOLS/</code></td><td>References for tools, services and APIs you use.</td></tr>
@@ -194,8 +196,8 @@ summary: "&lt;one sentence&gt;"
 sources: []  # optional, compiled notes only
 ---</code></pre>
     <p><code>summary</code> is always double-quoted, so a colon in the sentence does not break the YAML. The note
-template defaults to <code>status: active</code> for notes you write yourself; the agent's notes start as
-<code>status: inbox</code>.</p>
+template defaults to <code>status: active</code> for notes you write yourself; an agent's note is <code>status: active</code>
+only after you approved its text, and <code>status: inbox</code> otherwise.</p>
     <p>When a newer note replaces a decision, set the old note to <code>status: superseded</code> with
 <code>superseded_by: "[[new-note]]"</code> and leave it in its topic folder, by hand or with brain-review's
 &ldquo;supersede &lt;old&gt; by &lt;new&gt;&rdquo;. brain-search follows the chain to
@@ -237,18 +239,17 @@ leaves the backlog items to the agents.</p>
     <p>Do not write the plan in the vault. A plan in the vault drifts away from the code it describes.</p>
     <h3 id="3-a-decision-is-made-capture-it">3. A decision is made: capture it</h3>
     <p>When you settle something that you, or another project, will want to know again, ask for
-<strong>brain-capture</strong>: "capture the decision about webhook idempotency". The agent writes one note to
-<code>_inbox/</code> with <code>status: inbox</code>, the right <code>type</code> and <code>project</code>, a one-line <code>summary</code>, and the why.
-It redacts secrets, then scans the note for secret patterns and writes nothing on a match.
-When the agent starts a capture you did not ask for, it shows you the note and writes only after
-your yes.</p>
+<strong>brain-capture</strong>: "capture the decision about webhook idempotency". The agent drafts one note for
+<code>_inbox/</code> with the right <code>type</code> and <code>project</code>, a one-line <code>summary</code>, and the why, then shows you the text
+and asks: yes writes it as <code>status: active</code>, inbox writes it as <code>status: inbox</code> for a later review, no
+writes nothing. It redacts secrets, then scans the note for secret patterns and writes nothing on a match.</p>
     <p>Capture at the moment of the decision, not at the end of the day. The reasons are sharpest when the
 rejected options are still on screen.</p>
     <h3 id="4-end-of-session-wrap-up">4. End of session: wrap up</h3>
     <p>End the session with <strong>session-retro</strong>: it checks for unpushed or unmerged work, proposes cleanup,
 prints the status block, closes or updates the plan, and offers findings to apply, only the ones worth acting on under each of seven headings (lessons, rule candidates, check candidates, plan update, docs, developer-os feedback, skill or hook candidates). Apply only
-what you approve. After a long session (30+ tool calls) the <code>Stop</code> hook offers this wrap-up once;
-you approve each item.</p>
+what you approve. After a long session (30+ tool calls) the <code>Stop</code> hook offers this wrap-up, and offers it again after
+each further 30 calls; you approve each item.</p>
     <h3 id="5-end-of-day-or-week-review-the-inbox">5. End of day or week: review the inbox</h3>
     <p>Open <code>_views/Inbox.base</code> in Obsidian, or ask for <strong>brain-review</strong> to summarize the inbox and propose
 what to keep. For each note:</p>
@@ -449,8 +450,8 @@ Obsidian's UI state (<code>workspace.json</code>, <code>workspace-mobile.json</c
 commits; <code>brain-setup</code> appends missing lines to an existing vault's <code>.gitignore</code> when that vault is a git repository or already has one.</li>
 <li>brain-capture redacts secrets (tokens, passwords, keys, connection strings) and scans for secret
 patterns before writing. Review
-still matters: check inbox notes for client names, personal data and internal URLs before you set
-<code>status: active</code>.</li>
+still matters: check a note for client names, personal data and internal URLs before you approve
+it as <code>status: active</code>.</li>
 <li>Keep credentials out of the vault entirely. Refer to where a secret lives ("in the password
 manager, entry X"), never to its value.</li>
 <li>Anything you paste into a note can come back in a later session. Write as if the agent will quote it.</li>

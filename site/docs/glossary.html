@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/glossary.md@4736dd837c51">
+<meta name="dos-source" content="docs/glossary.md@1318b1d7fcd2">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -55,12 +55,15 @@
           <tr id="guard"><td>Guard</td><td>The hook that reads each command or file edit before it runs and asks you about the risky ones; it never blocks on its own.</td></tr>
           <tr><td>Action skill</td><td>Any skill that is not read-only. It must end with <code>## Stop point</code> and <code>## Never</code>, even when, like bug-triage, deploy-checklist and client-reply, it writes nothing itself.</td></tr>
           <tr><td>Read-only skill</td><td>A skill exempt from the <code>## Stop point</code>/<code>## Never</code> check (<code>read_only</code> in <code>scripts/check.sh</code>): brain-search, plan-status, setup-check, skill-usage and the <code>*-conventions</code> skills. It writes nothing in the repository, changes no git state and runs no <code>git worktree add</code>, <code>commit</code>, <code>push</code> or <code>merge</code>; the check fails one that does.</td></tr>
-          <tr><td>Conventions skill</td><td>A <code>*-conventions</code> skill with stack- or file-specific rules, loaded only when its description matches the work.</td></tr>
+          <tr><td>Conventions skill</td><td>A <code>*-conventions</code> skill with stack- or file-specific rules, loaded when the work touches a file its <code>paths:</code> globs match, or when its description matches the request.</td></tr>
+          <tr id="stop-point"><td>Stop point</td><td>An action skill's <code>## Stop point</code> section: where the skill stops and waits for the user.</td></tr>
+          <tr id="never-section"><td>Never section</td><td>An action skill's <code>## Never</code> section: what the skill must not do, whatever the request.</td></tr>
+          <tr id="plugin-option"><td>Plugin option</td><td>A setting declared in the plugin's <code>plugin.json</code> (<code>brain_vault</code>, the hook switches, <code>reviewer_model</code>, <code>verifier_model</code>), set in <code>/config</code> or the plugin's configuration dialog and read only from user-level settings.</td></tr>
           <tr><td>Core rules</td><td><code>plugin/rules/core.md</code>, printed into every session by the <code>SessionStart</code> hook.</td></tr>
           <tr><td>Brain, vault</td><td>The user's Obsidian vault of Markdown notes, the agent's long-term memory.</td></tr>
           <tr><td><code>Brain vault:</code> line</td><td><code>Brain vault: &lt;absolute path&gt;</code> in the user-level <code>CLAUDE.md</code>; how skills find the vault when the optional <code>brain_vault</code> plugin option is unset.</td></tr>
-          <tr><td>Inbox note</td><td>A note an agent created in <code>_inbox/</code> with <code>status: inbox</code>; unreviewed, a draft rather than a fact. It expires 30 days after <code>created</code> (its <code>expires:</code> date): brain-search then skips it and brain-review offers to archive it.</td></tr>
-          <tr><td>Promote</td><td>Move an approved inbox note to a topic folder and set <code>status: active</code> (brain-review).</td></tr>
+          <tr><td>Inbox note</td><td>A note an agent created in <code>_inbox/</code>. With the user's yes to its text at capture it is <code>status: active</code> and stays in <code>_inbox/</code> until brain-review files it; with the answer <code>inbox</code> it is <code>status: inbox</code>, unreviewed, a draft rather than a fact, and expires 30 days after <code>created</code> (its <code>expires:</code> date): brain-search then skips it and brain-review offers to archive it.</td></tr>
+          <tr><td>Promote</td><td>Move an inbox note the user names to a topic folder, as <code>status: active</code> (brain-review).</td></tr>
           <tr><td>Archive</td><td>Move a note to <code>_archive/</code> with <code>status: archived</code>. The plugin's replacement for deletion.</td></tr>
           <tr><td>Superseded note</td><td>A note replaced by a newer one: <code>status: superseded</code> and <code>superseded_by: "[[note]]"</code>, kept in its topic folder as history.</td></tr>
           <tr><td>Compiled note</td><td>A brain-compile note synthesized from at least two active notes, with a <code>sources:</code> list and the <code>compiled</code> tag.</td></tr>

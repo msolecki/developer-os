@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/architecture/overview.md@1ab2160da5f0">
+<meta name="dos-source" content="docs/architecture/overview.md@fe57fe1c76e2">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -208,7 +208,6 @@ pattern and file in a session; it never decides or blocks.</li>
 <line class="edge" x1="500" y1="107" x2="556" y2="197" marker-end="url(#arch-flow-arrow)"/>
 <line class="edge" x1="210" y1="337" x2="556" y2="277" marker-end="url(#arch-flow-arrow)"/>
 <line class="edge" x1="210" y1="337" x2="556" y2="337" marker-end="url(#arch-flow-arrow)"/>
-<line class="edge" x1="210" y1="337" x2="556" y2="397" marker-end="url(#arch-flow-arrow)"/>
 <line class="edge" x1="210" y1="337" x2="556" y2="117" marker-end="url(#arch-flow-arrow)"/>
 <line class="edge" x1="210" y1="337" x2="556" y2="197" marker-end="url(#arch-flow-arrow)"/>
 <line class="edge" x1="210" y1="337" x2="556" y2="441" marker-end="url(#arch-flow-arrow)"/>
@@ -369,7 +368,7 @@ brain-capture hand any searching or collecting they delegate to scout. The backl
     </div>
     <h2 id="7-validation">7. Validation</h2>
     <p><code>scripts/check.sh</code> is the single local gate, run before every commit and by
-    <code>.github/workflows/check.yml</code> (which sets up agnix, gitleaks, ripgrep, actionlint and zizmor first; the agnix lint runs inside the script) on pushes to <code>main</code> and on pull requests. Its stages
+    <code>.github/workflows/check.yml</code> (which sets up agnix, gitleaks, ripgrep, actionlint and zizmor first; the agnix lint runs inside the script) on pushes to <code>development</code> and <code>main</code> and on pull requests. Its stages
     and prerequisites are in <a href="../development.html#the-check">development.md</a>. Behavior is checked
     separately by the evals, by hand (<a href="https://github.com/msolecki/developer-os/blob/main/evals/README.md">evals/README.md</a>).</p>
     <nav class="doc-foot" aria-label="Pagination">

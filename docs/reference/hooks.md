@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-09
+last-verified: 2026-12-10
 ---
 
 # Hooks reference
@@ -23,7 +23,7 @@ the user and suggest the setup-check skill.", also when `python3` is older than 
 without `os.getuid` (native Windows) the hook state (the compaction counter, the notices markers, the capture-nudge
 marker, the guard's ask log and error trace, the patterns notes) is off and the hooks still run. Why Python and not `sh`:
 [decisions D2](../product/decisions.md#d2-no-runtime-small-hook-scripts-without-dependencies).
-Tests: `tests/session-start.test.sh`, `tests/state-card.test.sh`, `tests/state-card-compactions.test.sh`, `tests/parallel-rules.test.sh`, `tests/notices.test.sh`, `tests/brain-index.test.sh`, `tests/subagent-rules.test.sh`, `tests/guard.test.sh`, `tests/patterns.test.sh`, `tests/repeat-failure.test.sh`, `tests/capture-nudge.test.sh`, `tests/hook-helpers.test.sh`.
+Tests: `tests/session-start.test.sh`, `tests/state-card.test.sh`, `tests/state-card-compactions.test.sh`, `tests/parallel-rules.test.sh`, `tests/notices.test.sh`, `tests/brain-index.test.sh`, `tests/subagent-rules.test.sh`, `tests/guard.test.sh`, `tests/patterns.test.sh`, `tests/repeat-failure.test.sh`, `tests/capture-nudge.test.sh`, `tests/hook-helpers.test.sh`, `tests/hooks-wiring.test.sh`.
 
 **On/off options:** besides its `DEVELOPER_OS_*` switch ([below](#environment-variables)), each of six hooks has a
 boolean plugin option, set when the plugin is enabled or later in `/plugin`: `notices`, `brain_index`,
@@ -586,7 +586,7 @@ A switch marked with an option name is also turned off by that plugin option set
 | `DEVELOPER_OS_CAPTURE_NUDGE_MIN` | capture-nudge | Tool-call threshold; non-numeric falls back to 30 |
 | `DEVELOPER_OS_DELEGATE_RULES` | subagent-rules | `off` disables the delegate rules for subagents (option `delegate_rules`) |
 | `DEVELOPER_OS_GUARD_LOG` | guard | `off` disables the ask log and the crash log `errors.jsonl`; the guard asks as before |
-| `DEVELOPER_OS_HOOK_TRACE` | guard | `1` prints the traceback of a guard crash to stderr; the decision is unchanged |
+| `DEVELOPER_OS_HOOK_TRACE` | every hook (`_devos.crashed()`), the guard | `1` prints the traceback of a hook crash to stderr; the hook's output and the guard's decision are unchanged |
 | `DEVELOPER_OS_NOTICES` | notices | `off` disables the version and upkeep notices (option `notices`) |
 | `DEVELOPER_OS_PARALLEL_RULES` | parallel-rules | `off` disables the parallel-agent rules in a repository with several worktrees (option `parallel_rules`) |
 | `DEVELOPER_OS_PATTERNS` | patterns | `off` disables the risky-construct note |
@@ -611,3 +611,10 @@ and the guard and the other hooks do not run, while the init event still lists t
 - Check a headless run: in `--output-format stream-json` output, a `hook_response` event whose output starts
   `Failed to run:` names the skipped hook; a working start has a `SessionStart` `hook_response` that holds
   "developer-os core rules".
+
+## Related
+
+- [rules.md](rules.md): the rule files the `SessionStart` and `SubagentStart` hooks print.
+- [agents.md](agents.md#read-only-and-writing-agents): how the guard and the subagent rules treat each agent.
+- [configuration.md](configuration.md): every switch and option in one table.
+- [architecture/overview.md, Hook pipeline](../architecture/overview.md#3-hook-pipeline): the hooks in the session's order.
