@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@9794ec0ccc49">
+<meta name="dos-source" content="CHANGELOG.md@d3f0a16d669a">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -54,8 +54,10 @@
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
 <li>implement-backlog's triage no longer reads a green whole-gate <code>Check</code> (<code>bash scripts/check.sh</code>, a bare <code>pnpm test</code>,
-any command that names none of the item's own tests) as done: it triages that item on its <code>Evidence</code> and reports
-it <code>stale:</code> only when a cited claim no longer holds (#189).</li>
+any command that names none of the item's own tests, files or stages) as done: it triages that item on its
+<code>Evidence</code> and reports it <code>stale:</code> only when a cited claim no longer holds. A plan-backed item is never dropped
+because whole-gate step <code>Check</code>s pass. After a whole-gate item, the delegate adds a test that pins <code>Done when</code>, and
+the skill runs it beside the gate; without one the item stays open (#189).</li>
 <li>audit-to-backlog, and the reviewer brief of <code>workflows/audit.js</code>, no longer accept the project's whole gate alone as
 a <code>Check</code>: it names the test or stage that goes red before the fix (#189).</li>
 </ul>

@@ -350,7 +350,8 @@ backlog items, in sessions of 5–7 (implement-backlog drops `FEAT-` items from 
   `Where` from the steps, `Done when` from each `What`, a `Check` per step from a `Test` that is one
   backticked command (otherwise `Manual:`), its `Owner` and `Amended` lines under the bullet. Its
   steps run in order in one delegate, whose brief carries their text; a step whose `Check` passes
-  before the change is noted and left to the review rather than making the item stale, and a
+  before the change is noted and left to the review rather than making the item stale, a step
+  `Check` that is the whole gate never counts toward dropping the item, and a
   `Test` that names a file an open step creates is red, not broken.
 - **`Check` screening:** never runs a `Check` that pipes into a shell, fetches from the network or
   writes outside the repository; reads any script a `Check` calls first.
@@ -380,7 +381,8 @@ backlog items, in sessions of 5–7 (implement-backlog drops `FEAT-` items from 
 - **While running:** every delegate is the `implementer` agent, on model `sonnet` for `S` and `M` items; every brief names the worktree (a sequential item's is the batch checkout), and the delegate may write a test file the
   item's `Check` requires but never edits an existing file the `Check` runs; the skill runs each item's `Check` itself with the
   delegate's worktree root as the working directory (`git -C`, `pnpm -C` or the tool's own option, not `cd … &&`) on a `DONE`
-  report, the project's regeneration command for derived files once after the last merge, then the full build, types,
+  report (for a whole-gate `Check`, also the test the delegate added to pin `Done when`; without one the item stays
+  open for you), the project's regeneration command for derived files once after the last merge, then the full build, types,
   tests and lint for the batch; classifies a failure before editing; stops after three failed
   repair cycles.
 - **Review:** the batch diff through code-review (at most two rounds); a P0/P1 whose fix neither
