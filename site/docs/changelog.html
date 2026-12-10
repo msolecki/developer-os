@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@4f850a009e4f">
+<meta name="dos-source" content="CHANGELOG.md@60cb84184730">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -58,6 +58,8 @@ tests with coverage.py (ubuntu, Python 3.13) against a <code>fail_under</code> f
 CI-only and pinned like skill-scanner (<code>scripts/pip-audit-requirements.in</code> and <code>scripts/coverage-requirements.in</code>).</li>
 <li><code>DESIGN.md</code>, the site's design tokens (colours, type, spacing, radii) taken from <code>site/assets/site.css</code>, with the
 rules for using them.</li>
+<li>The Skill docs stage of <code>scripts/check.sh</code>: a skill without its <code>### &lt;name&gt;</code> section in the skills reference, or
+without a link in the functional specification, fails the check.</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>

@@ -388,6 +388,17 @@ git diff "$base" -- plugin/SURFACE.txt |
     end
   end'
 
+# Every skill is described where users look: its own `### <name>` line in the skills reference, and a link to its
+# SKILL.md in the functional specification (a table row, or the conventions paragraph). 1f37b4be added two skills
+# with neither, and nothing failed. After Stale names, so a renamed skill reports its leftover old name first.
+for f in plugin/skills/*/SKILL.md; do
+  s=${f#plugin/skills/}; s=${s%/SKILL.md}
+  grep -qxF "### $s" docs/reference/skills.md ||
+    fail skill-docs docs/reference/skills.md "no ### section for $s; add one, and the same to its site page"
+  grep -qF "](../../plugin/skills/$s/SKILL.md)" docs/product/functional-spec.md ||
+    fail skill-docs docs/product/functional-spec.md "no link to $s's SKILL.md; add its row, and the same to its site page"
+done
+
 # Hook scripts are the files hooks.json runs, not the helper modules they import (D2).
 skills=$(surface | grep -c '^skill '); brain=$(surface | grep -c '^skill brain-'); agents=$(surface | grep -c '^agent ')
 styles=$(surface | grep -c '^output-style '); hooks=$(jq '[.hooks[][].hooks[]] | length' plugin/hooks/hooks.json)

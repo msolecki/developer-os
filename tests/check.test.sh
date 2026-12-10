@@ -324,6 +324,12 @@ disable-model-invocation: true/' \
   "$r/plugin/skills/spec/SKILL.md" > "$r/plugin/skills/zzz-new/SKILL.md"
 run "a new skill missing from SURFACE.txt" fail "surface: plugin/SURFACE.txt: differs from the plugin"
 
+edit docs/reference/skills.md 's/^### release-changelog$/#### release-changelog/'
+run "a skill without its section in the skills reference" fail "skill-docs: docs/reference/skills.md: no ### section for release-changelog"
+
+edit docs/product/functional-spec.md 's|(\.\./\.\./plugin/skills/monitoring-conventions/SKILL\.md)|(../../plugin/skills/monitoring-conventions/)|'
+run "a skill without its link in the functional specification" fail "skill-docs: docs/product/functional-spec.md: no link to monitoring-conventions's SKILL.md"
+
 printf 'exit 1\n' > "$r/tests/guard.test.sh"
 runtests=1
 run "a failing hook test fails the check" fail "tests: tests/guard.test.sh: exited non-zero"
