@@ -147,7 +147,7 @@ sequenceDiagram
   marker in `${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}/capture-nudge/` holding the transcript offset and
   counts, so it re-arms after another threshold of calls and reads only the new tail. Markers 8 days old
   or older are removed.
-- `repeat-failure.py` hashes the agent, tool and input of each failed call (for Bash, the command),
+- `repeat-failure.py` hashes the agent, tool and input of each failed call (for Bash, the command, plus the error for a git `--continue`/`--skip` sequencer step),
   keeps the counts per session in `${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}/repeat-failure/`,
   and at every third failure of the same hash, each within 10 minutes of the last, adds a "stop retrying" reminder (from the sixth, ask the user). It stores no command text.
 

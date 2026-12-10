@@ -527,11 +527,14 @@ It reads no project file, at most 4 MiB of hook input and 256 KiB of added text.
 command exits non-zero; a call rejected before it runs (permission denial, invalid input) or cancelled
 does not fire it.
 
-**Input:** the hook JSON on stdin; uses `session_id`, `tool_name`, `tool_input`, `agent_id` and
+**Input:** the hook JSON on stdin; uses `session_id`, `tool_name`, `tool_input`, `agent_id`, `error` and
 `is_interrupt`.
 
 **Counts** one failure per call key: `agent_id`, `tool_name` and `tool_input` (for Bash only
-`tool_input.command`, since the description changes between otherwise identical retries), hashed. A
+`tool_input.command`, since the description changes between otherwise identical retries), hashed. For a git
+`cherry-pick`, `rebase`, `revert`, `merge` or `am` step with `--continue` or `--skip`, the key also holds `error`:
+each run that stops on the next commit's conflict names another commit, so a progressing sequence is not a repeat,
+while the same commit failing again still is. A
 failure more than 10 minutes after the previous one of the same key starts the count again at 1. A
 success does not reset it (that would need a hook on every call), so a test run that is red, green and
 red again within the window counts; the message tells the agent to stop only if nothing changed between

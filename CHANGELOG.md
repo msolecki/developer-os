@@ -57,6 +57,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Hooks: repeat-failure no longer counts a progressing `git cherry-pick|rebase|revert|merge|am --continue` (or
+  `--skip`) sequence as one repeated failure: for those steps the error joins the key, so a run that stops on the next
+  commit's conflict starts its own count (#204).
 - Hooks: a `patterns.py` crash is logged to `errors.jsonl` like the other hooks' crashes, so setup-check's
   `hook errors` line counts it; before, it left only the `DEVELOPER_OS_HOOK_TRACE` traceback.
 - Docs: statements that contradicted their sources, among them the status of an approved capture, the vault lookup
