@@ -20,6 +20,7 @@
       ['docs/reference/hooks.html', 'Hooks reference'],
       ['docs/reference/configuration.html', 'Configuration reference'],
       ['docs/reference/skills.html', 'Skills reference'],
+      ['docs/reference/conventions.html', 'Conventions'],
       ['docs/glossary.html', 'Glossary'],
     ]],
     ['Components', [
@@ -35,6 +36,7 @@
     ]],
     ['Status', [
       ['docs/changelog.html', 'Changelog'],
+      ['docs/CURRENT-STATE.html', 'Current state'],
     ]],
   ];
 
@@ -235,14 +237,19 @@
 
   var filter = document.getElementById('skill-filter');
   if (filter) {
+    // The count goes to a role="status" element, so a screen reader hears how many skills the filter left.
+    var status = document.getElementById('skill-filter-status');
     filter.addEventListener('input', function () {
       var q = filter.value.trim().toLowerCase();
+      var shown = 0;
       document.querySelectorAll('.lib li').forEach(function (li) {
         li.hidden = q && li.textContent.toLowerCase().indexOf(q) < 0;
+        if (!li.hidden) shown++;
       });
       document.querySelectorAll('.lib-group').forEach(function (g) {
         g.hidden = !g.querySelector('.lib li:not([hidden])');
       });
+      if (status) status.textContent = !q ? '' : shown === 0 ? 'No skill matches.' : shown === 1 ? '1 skill matches.' : shown + ' skills match.';
     });
     // skills/index.html?q=review arrives filtered: the form on 404.html sends its query this way.
     var asked0 = window.URLSearchParams ? new URLSearchParams(location.search).get('q') : '';

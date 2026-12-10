@@ -2,20 +2,23 @@ name: check
 
 on:
   push:
-    branches: [development, main]
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
-# A new push cancels the older run of the same ref.
+# A new push to a pull request cancels its older run. A push to main never does: its group is its own SHA, so no
+# later push replaces a pending run and every SHA there keeps its verdict.
 concurrency:
-  group: check-${{ github.ref }}
-  cancel-in-progress: true
+  group: check-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # Pinned, not ubuntu-latest: the skill-scanner lock is for this image's Python 3.12, and the tool binaries below
+    # were chosen for it.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,11 +34,13 @@ jobs:
           path: ~/.cache/dos-tools
           key: check-tools-${{ runner.os }}-${{ hashFiles('.github/workflows/check.yml') }}
       # agnix: static lint of skills, hooks and plugin manifests, run by scripts/check.sh; settings and suppressions in .agnix.toml.
-      # ripgrep: tests/skill-usage.test.sh fails without it in CI. Each binary is pinned by its own hash, not by a
+      # ripgrep: tests/conventions-probes.test.sh and tests/project-baseline-probes.test.sh run the skills' rg probes
+      # (tests/setup-check.test.sh stubs it). Each binary is pinned by its own hash, not by a
       # checksum file from the same release. curl retries transient errors (408, 429, 5xx, refused connections) with
       # exponential backoff: GitHub's release host has answered 504 for minutes at a time. A try lasts at most 60 s and
-      # no try starts after 240 s, so one tarball takes at most about 5 minutes; the step's own timeout caps all three.
-      - name: Set up agnix, gitleaks and ripgrep
+      # no try starts after 240 s, so one tarball takes at most about 5 minutes; the step's own timeout caps them all.
+      # actionlint and zizmor: the Workflow audit stage of scripts/check.sh over .github/workflows.
+      - name: Set up agnix, gitleaks, ripgrep, actionlint and zizmor
         timeout-minutes: 15
         run: |
           cache=~/.cache/dos-tools bin="$RUNNER_TEMP/dos-tools"
@@ -55,6 +60,10 @@ jobs:
             551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb gitleaks 0
           fetch ripgrep-15.1.0 https://github.com/BurntSushi/ripgrep/releases/download/15.1.0/ripgrep-15.1.0-x86_64-unknown-linux-musl.tar.gz \
             1c9297be4a084eea7ecaedf93eb03d058d6faae29bbc57ecdaf5063921491599 ripgrep-15.1.0-x86_64-unknown-linux-musl/rg 1
+          fetch actionlint-1.7.12 https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
+            8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 actionlint 0
+          fetch zizmor-1.33.1 https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-x86_64-unknown-linux-gnu.tar.gz \
+            3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43 zizmor 0
           echo "$bin" >> "$GITHUB_PATH"
       # Saved as soon as the downloads are verified, so a later failing step still leaves the cache for the next run.
       - if: steps.tools-cache.outputs.cache-hit != 'true'
@@ -66,14 +75,19 @@ jobs:
       # which links its native binary, runs, by name. npm's cache is not kept: nothing here would check it.
       - name: Install Claude Code
         run: |
-          npm install -g --ignore-scripts --fetch-retries=5 @anthropic-ai/claude-code@2.1.322
+          npm install -g --ignore-scripts --fetch-retries=5 @anthropic-ai/claude-code@2.1.336
           node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"
           claude --version
       # skill-scanner: static security scan of the skills, run by scripts/check.sh (D32); policy in .skill-scanner.yaml.
-      # pipx installs the pinned release into its own environment; its dependencies resolve from PyPI at that time.
+      # The release and every dependency come from scripts/skill-scanner-requirements.txt, each pinned by hash and
+      # installed only as a wheel, into a virtual environment of its own; only its entry point goes on PATH, so
+      # python3 stays the runner's. The lock is for ubuntu-24.04's Python 3.12; its header names the command that remakes it.
       - name: Install skill-scanner
         run: |
-          pipx install --pip-args=--retries=5 cisco-ai-skill-scanner==2.3.2
+          venv="$RUNNER_TEMP/skill-scanner"
+          python3 -m venv "$venv"
+          "$venv/bin/pip" install --retries=5 --require-hashes --only-binary :all: --no-deps -r scripts/skill-scanner-requirements.txt
+          ln -s "$venv/bin/skill-scanner" "$RUNNER_TEMP/dos-tools/skill-scanner"
           skill-scanner --version
       - name: gitleaks over the pull request's commits
         if: github.event_name == 'pull_request'
@@ -96,3 +110,46 @@ jobs:
           gitleaks git --no-banner --redact --log-opts="$BASE..$HEAD" .
       # tests/check.test.sh, inside it, runs one shard per CPU side by side.
       - run: scripts/check.sh
+
+  # The hooks and skill scripts run on users' machines, whatever their OS and Python: the tests that need only
+  # python3, git and sh run on both OSes and on both ends of the supported Python range (3.8+, D2). The runner
+  # images are those the actions/python-versions manifest has the version for: 3.8 has no arm64 macOS build, so
+  # it runs on the Intel image and 3.13 on the arm64 one. Not part of the `check` job, whose name a ruleset requires.
+  hooks:
+    name: hooks (${{ matrix.os }}, python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, python: '3.8'}
+          - {os: ubuntu-24.04, python: '3.13'}
+          - {os: macos-15-intel, python: '3.8'}
+          - {os: macos-15, python: '3.13'}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Hook and skill-script tests
+        env:
+          PY: ${{ matrix.python }}
+          # The guard's CPU-time limits are measured by the `check` job; on these images they would test the runner.
+          CHECK_TEST_COPY: '1'
+        run: |
+          python3 --version
+          case "$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')" in "$PY") ;; *) echo "::error::python3 is not $PY"; exit 1 ;; esac
+          failed=
+          # guard.test.sh first and alone, as scripts/check.sh runs it; the rest in turn, every failure reported.
+          for t in guard hook-helpers hooks-wiring state-card state-card-compactions session-start subagent-rules \
+            parallel-rules repeat-failure capture-nudge notices patterns brain-index brain-expired brain-garden \
+            brain-vault-commit brain-secret-scan session-retro-state session-retro-harvest \
+            session-retro-harvest-success docs-sync-moved-refs skill-usage setup-check lanes; do
+            echo "::group::tests/$t.test.sh"
+            sh "tests/$t.test.sh" || failed="$failed $t"
+            echo "::endgroup::"
+          done
+          [ -z "$failed" ] || { echo "::error::failed:$failed"; exit 1; }

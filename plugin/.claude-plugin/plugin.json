@@ -1,7 +1,7 @@
 {
   "name": "developer-os",
-  "version": "0.3.1",
-  "description": "Long-term memory in an Obsidian vault for Claude Code, plus engineering rules, skills, agents and output styles: plan-first work, evidence-backed reviews, no commit without a known validation command.",
+  "version": "0.4.0",
+  "description": "Engineering discipline for Claude Code: a command guard, independent code review and evidence-backed backlogs. Long-term memory in an Obsidian vault is optional.",
   "author": {
     "name": "Mateusz Solecki"
   },
@@ -22,7 +22,62 @@
     "brain_vault": {
       "type": "directory",
       "title": "Brain vault",
-      "description": "Absolute path of your Obsidian knowledge vault. Optional: without it the brain skills and notices read the Brain vault: line in ~/.claude/CLAUDE.md."
+      "description": "Absolute path of your Obsidian knowledge vault. Optional: without it the brain skills and notices read the Brain vault: line in ~/.claude/CLAUDE.md.",
+      "required": false
+    },
+    "notices": {
+      "type": "boolean",
+      "title": "Session notices",
+      "description": "Show the version and vault upkeep notices at session start. Off: the same as DEVELOPER_OS_NOTICES=off.",
+      "required": false,
+      "default": true
+    },
+    "brain_index": {
+      "type": "boolean",
+      "title": "Project note index",
+      "description": "List the vault notes of the current project at session start. Off: the same as DEVELOPER_OS_BRAIN_INDEX=off.",
+      "required": false,
+      "default": true
+    },
+    "parallel_rules": {
+      "type": "boolean",
+      "title": "Parallel-work rules",
+      "description": "Add the parallel-work rules when the repository has more than one worktree. Off: the same as DEVELOPER_OS_PARALLEL_RULES=off.",
+      "required": false,
+      "default": true
+    },
+    "delegate_rules": {
+      "type": "boolean",
+      "title": "Subagent rules",
+      "description": "Give the delegate rules to every subagent that can edit files. Off: the same as DEVELOPER_OS_DELEGATE_RULES=off.",
+      "required": false,
+      "default": true
+    },
+    "repeat_failure": {
+      "type": "boolean",
+      "title": "Repeated-failure reminder",
+      "description": "Remind the agent to stop at the third identical failing call. Off: the same as DEVELOPER_OS_REPEAT_FAILURE=off.",
+      "required": false,
+      "default": true
+    },
+    "capture_nudge": {
+      "type": "boolean",
+      "title": "Capture nudge",
+      "description": "Suggest saving lessons to the vault at the end of a long task. Off: the same as DEVELOPER_OS_CAPTURE_NUDGE=off.",
+      "required": false,
+      "default": true
+    },
+    "reviewer_model": {
+      "type": "string",
+      "title": "Reviewer model",
+      "description": "Model for the code-reviewer agent when a skill dispatches it, such as opus or a full model ID. Empty: the agent's own model (sonnet). If the model is unavailable, the skill retries once with the agent's own and tells you.",
+      "required": false
+    },
+    "verifier_model": {
+      "type": "string",
+      "title": "Verifier model",
+      "description": "Model for the verifier agent when a skill dispatches it (a P0 or security finding still uses opus). Empty: the agent's own model (sonnet). If the model is unavailable, the skill retries once with the agent's own and tells you.",
+      "required": false
     }
   }
 }

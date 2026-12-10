@@ -5,7 +5,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cat \"${CLAUDE_PLUGIN_ROOT}/rules/core.md\"",
+            "command": "cat \"${CLAUDE_PLUGIN_ROOT}/rules/core.md\" && { python3 -c 'import sys; sys.exit(sys.version_info < (3, 8))' >/dev/null 2>&1 || echo 'developer-os: no working python3 3.8 or later on PATH, so the guard and every other developer-os hook are off. Tell the user and suggest the setup-check skill.'; }",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "startup|clear|compact|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/parallel-rules.py\"",
             "timeout": 10
           }
         ]
@@ -31,7 +41,7 @@
         ]
       },
       {
-        "matcher": "startup|clear",
+        "matcher": "startup|clear|compact",
         "hooks": [
           {
             "type": "command",
@@ -41,9 +51,20 @@
         ]
       }
     ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/subagent-rules.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
-        "matcher": "Bash|Edit|Write|MultiEdit",
+        "matcher": "Bash|Monitor|PowerShell|Edit|Write|MultiEdit|NotebookEdit|WebFetch",
         "hooks": [
           {
             "type": "command",
@@ -55,7 +76,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Edit|Write|MultiEdit",
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
         "hooks": [
           {
             "type": "command",

@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-11-17
+last-verified: 2026-12-09
 ---
 
 # Skills reference
@@ -21,14 +21,17 @@ and audit skills below in one pass.
 
 [Source](../../plugin/skills/project-init/SKILL.md). Adopts developer-os in a repository in one pass.
 
-- **Stack:** reads the manifests and config on disk: the lockfile, the language manifests
-  (`package.json` and `tsconfig.json`, `pyproject.toml`, `go.mod`, `composer.json`), `next.config.*`,
-  test files and runner, CI workflows, infrastructure code, API routes or handlers, a database and
-  migrations, a UI. It runs nothing to find them.
+- **Stack:** reads the manifests and config on disk through one stack table shared with project-baseline
+  ([stacks.md](../../plugin/skills/project-baseline/references/stacks.md): the ecosystems, their lockfiles,
+  workspace markers, test files and outdated commands), plus `next.config.*`, the test runner, CI workflows,
+  infrastructure code, API routes or handlers, a database and migrations, and a UI. It runs nothing to find them.
+  In a workspace it reports a `Workspaces:` line and probes each package against its own stack; a language with
+  no probe references file gets `No probes for: <language>`.
 - **Which skills apply:** project-baseline and docs-sync always; instruction-review when a
   `CLAUDE.md`/`AGENTS.md` exists; each conventions skill when its stack is present (typescript:
-  `tsconfig.json` or `*.ts`; nextjs: `next.config.*` or a `next` dependency; testing: test files;
-  error-handling: server or library code in any language; monitoring: infrastructure, CI workflows, alerts or health endpoints;
+  `tsconfig.json` or `*.ts`; web-framework: a web framework dependency (`next`, `nuxt`, `@sveltejs/kit`,
+  `@remix-run/*`, `express`, `django`, `fastapi`, `flask`, `rails`, `laravel/framework`); testing: test files;
+  error-handling: server or library code in any language; monitoring: metric, alert, log or SLO definitions, health endpoints, or the infrastructure code that declares them;
   defensive-coding: external input, authentication, money, concurrency,
   persistence or error paths).
   comments-conventions is never audited, since it governs only comments an agent adds;
@@ -47,46 +50,68 @@ and audit skills below in one pass.
   like, from `references/<lang>.md` beside the error-handling and testing skills). Judgment rules (function size, composition) are sampled: at most five `file:line`
   cases per rule plus the total. Unsure is a question, not a finding; findings are verified as in
   audit-to-backlog. Findings become `CONV-NN`
-  backlog items with a `Check` that fails while the violation is there.
+  backlog items with a `Check` that fails while the violation is there. With the Agent tool and two or
+  more conventions skills or several packages, the probe sweeps go to parallel `developer-os:scout` agents, which
+  return `file:line` matches; the session judges and rates.
 - **Backlog paths:** without a `Backlog:` line and default files, the paths are a decision for
   you, and the `Backlog:` line is a numbered item like the rest.
+- **Scaffold:** the files of the plugin's project template (`plugin/project-template/`) that the
+  repository lacks become one `[scaffold]` item naming each file. After approval it copies them one
+  at a time, never overwriting a file that exists; a file another item creates is left to that item,
+  and `TODO.md`, the template decision record and, without a UI, `DESIGN.md` are left out.
+- **Local plans:** when `git check-ignore -q docs/plans/x` fails, a `[local]` item appends `docs/plans/`
+  to the repository's untracked `.git/info/exclude` after approval, so plans never reach a commit.
 - **Deliberate choices:** a practice the project's `AGENTS.md`, `docs/pitfalls.md` or decision
-  records reject on purpose is reported as `deliberate`, never proposed.
-- **Output:** the stack, which skills applied, one numbered list across all of them, and one
-  A/B/C question.
+  records reject on purpose is reported as `deliberate`, never proposed; a P0 or P1 finding against
+  one is asked as a conflict question instead.
+- **Plans and conflicts:** every collected item is matched against the plan files in the planning
+  location (`docs/plans/` unless the instructions name another) and the backlog, as audit-to-backlog
+  does: each is labelled `new` or `extends <ref>`, and one a plan already covers is left out. Two items
+  from different skills that ask for opposite end states of the same code, or an item that
+  contradicts a plan step, become one conflict question `D<n>` with sides A and B, never two
+  numbered items that "all" could accept together.
+- **Output:** the stack, which skills applied, one numbered list across all of them, one
+  A/B/C question, and a `D<n>` A/B question per conflict, answered in the same line ("A D1A").
 
 ### project-baseline
 
-[Source](../../plugin/skills/project-baseline/SKILL.md). A presence check for 21 engineering
+[Source](../../plugin/skills/project-baseline/SKILL.md). A presence check for 25 engineering
 practices; each one has a probe that reads files only, except the dependency probe, which runs the package
 manager's outdated report, and a missing one becomes a `BASE-NN` backlog item.
 
 | Practice | Present when |
 |---|---|
+| Automated tests exist | test files exist and a script runs them; a `test` script with no test file does not count (P1) |
+| CI runs on every change | a workflow runs on `pull_request` or `push`, not only by hand or on a schedule (P1) |
+| CI runs the project's gates | CI runs each lint, typecheck and test script the manifest defines (P2) |
 | Env through one validated module | one module reads the environment through a schema (zod, pydantic-settings, envconfig, a typed config class), and `rg` finds no direct env reads elsewhere |
 | Agent deny-list for secrets | `.claude/settings.json` `permissions.deny` covers `.env*`, `*.pem`, `*.key` |
 | Secret scanning in CI | a CI step scans every push for committed secrets (gitleaks, trufflehog or the host's scanning) |
-| Coverage floor that only rises | the test runner's config sets a coverage threshold and CI fails below it |
+| Coverage floor that only rises | the test runner's config sets a coverage threshold and CI fails below it (skipped while no tests exist) |
 | Additive-only migration guard | CI fails on a destructive migration without a marker (skipped without a database) |
 | Dependency/boundary rules | a rule set or a layer test fails CI on an import that crosses a module boundary (dependency-cruiser, eslint boundaries, import-linter, depguard, deptrac) |
 | Real-database test tier | one test tier runs against a real database, not only mocks (skipped without a database) |
 | Safe error responses | one error envelope, no stack traces or internal fields (skipped without an API) |
 | CHANGELOG | `CHANGELOG.md` in Keep a Changelog format |
 | Docs-vs-code check | a script or CI step checks docs against code |
-| Design system file | a UI project has a root `DESIGN.md` (skipped without a UI) |
+| Design system file | a UI project has a root `DESIGN.md` (skipped without a UI); beside a generated theme, also a decision record naming the token source of truth |
 | No runtime dependency two majors behind | the package manager's outdated report shows none; on a yes to a second question, the three furthest behind get an upgrade plan from `dependency-upgrader` as their Fix |
 | Dependency release-age cooldown | the update bot or package manager enforces a minimum release age (Dependabot `cooldown`, Renovate or pnpm `minimumReleaseAge`, uv `exclude-newer`; skipped without dependencies) |
-| After-edit lint hook | a `PostToolUse` hook on `Edit\|Write` lints the edited file and shows only failures (skipped without a linter) |
+| After-edit lint hook | a `PostToolUse` hook whose matcher covers both Edit and Write lints the edited file and shows only failures (skipped without a linter) |
 | Agent sandbox | `.claude/settings.json` sets `sandbox.enabled: true` and `sandbox.allowUnsandboxedCommands: false`, and denies reads of `~/.ssh`, `~/.aws`, `~/.kube`, `~/.npmrc` and `~/.config/gh` |
 | Project MCP servers not auto-approved | no settings file in the repository sets `enableAllProjectMcpServers: true` |
 | Pinned MCP servers | every stdio server in `.mcp.json` runs a pinned version (skipped without `.mcp.json`) |
-| CI actions pinned to a commit | every third-party action and reusable workflow is referenced by a full commit SHA (skipped without `.github/workflows`) |
+| CI actions pinned to a commit | every third-party action and reusable workflow is referenced by a full commit SHA, and a `docker://` image by its digest (skipped without `.github/workflows`) |
 | Workflow audit in CI | a CI step audits the workflow files for script injection, broad token permissions and unpinned actions (zizmor or an equal tool) |
 | Lockfile vulnerability scan | a CI step scans the lockfile for known vulnerabilities and fails on a finding (osv-scanner or the ecosystem's audit; skipped without a lockfile) |
-| Gate verdict in the exit code | no `\|\| true` or `continue-on-error` on a gate |
+| Gates skip lane worktrees | when `.worktrees/` is git-ignored, the test, lint and type-check configs exclude it (skipped otherwise) |
+| Gate verdict in the exit code | no gate failure swallowed by an or-true fallback or `continue-on-error` |
 
 It never picks a default for the package manager, test runner, auth library, monitoring stack or
-commit language: inconsistent evidence becomes a question.
+commit language: inconsistent evidence becomes a question. Each item is matched against the plan
+files and the backlog: labelled `new` or `extends <ref>`, left out when a plan already covers it, and
+asked as a decision when it contradicts a plan step, or when it is P0 or P1 and the project rejected it
+on purpose.
 
 ### docs-sync
 
@@ -98,9 +123,18 @@ standard.
   state file (`git check-ignore -q docs/plans/.devos-state.md`) and `.worktrees/`
   (`git check-ignore -q .worktrees/x`), frontmatter on every tracked doc (`git ls-files docs`),
   `docs/index.md`, `docs/CURRENT-STATE.md`, `docs/pitfalls.md`, decision records, runbooks. It
-  proposes only pieces that would carry real content now.
+  proposes only pieces that would carry real content now, scaffolded from the plugin's copy in
+  `plugin/project-template/`.
 - **Drift:** commands in `AGENTS.md`/`CLAUDE.md`/README that are not in the manifest or `Makefile`;
-  paths and `path:line` references that no longer exist (`git ls-files`, `rg`); stack versions
+  paths and `path:line` references that no longer exist (`git ls-files`, `rg`), also in project
+  agents, skills and `*.md.disabled` agents (a disabled agent is proposed for deletion, with a warning when it is untracked);
+  `path:line` references that still resolve but whose line the code has since moved, rewritten or
+  deleted, found by `moved_refs.py` over the range from the merge base with the default branch (on
+  that branch, from the `CURRENT-STATE.md` commit), skipping doc lines the range itself changed; history
+  (dates, hashes, deploy or run ids, phrasing that describes a past change rather than a current
+  rule) in `AGENTS.md`, `CLAUDE.md`, project agents and skills, except the evidence under
+  `## Likely agent mistakes here`; full model ids where an alias would do (a `model` field in a
+  configuration file is exempt); stack versions
   that differ from the lockfile; a `CURRENT-STATE.md` commit that is not an ancestor of HEAD or is
   more than 50 commits behind; stale `last-verified` dates and `_Context.md` "State as of";
   decision records that contradict each other or the code; `DESIGN.md` older than the styling
@@ -123,28 +157,41 @@ standard.
 - **History:** `git log -p -S '<phrase>'` for each proposed line, and shows the commit a change
   would reverse.
 - **Repeated mechanical mistake:** proposes a lint rule, test or script instead of a line.
-- **`--prune`:** a DELETE/KEEP/REWRITE verdict for every line, each with its source; never deletes
-  a truthfulness rule; lists every check it did not run under `NOT RUN`. Inside the developer-os
+- **`--prune`:** a DELETE/KEEP/REWRITE verdict for every line, each with its source; deletes
+  history (dates, hashes, deploy or run ids, phrasing that describes a past change) but keeps the
+  evidence under `## Likely agent mistakes here`, and names the decision record that history with a
+  reason moves to;
+  never deletes a truthfulness rule; lists every check it did not run under `NOT RUN`. Inside the developer-os
   repository it also reviews `plugin/rules/core.md`.
 
 ### audit-to-backlog
 
 [Source](../../plugin/skills/audit-to-backlog/SKILL.md). A broad code audit by parallel
 specialists: security (`security-auditor`), performance (`performance-engineer`), tests
-(`qa-expert`, assessment only), correctness (`code-reviewer`), data (`database-reviewer`, skipped without a database), infra
-(`infra-reviewer`, skipped without IaC or CI), and passes for types,
-architecture and dead code, UI and accessibility, each run inline or in a general-purpose agent with model `sonnet`. Every finding needs `file:line`, current-code
+(`code-reviewer` with a testing brief; it writes nothing), correctness (`code-reviewer`), data (`database-reviewer`, skipped without a database), infra
+(`infra-reviewer`, skipped without IaC or CI), types and architecture and dead code (`architecture-reviewer`), and
+UI and accessibility (`frontend-reviewer`, skipped without a user interface); never a general-purpose agent. Each
+perspective's report is written to `docs/plans/.devos-audit/<date>/` (never committed), and a resumed run dispatches
+only the missing ones. Every finding needs `file:line`, current-code
 evidence, a fix, a `Done when` and a runnable `Check` (a negated grep paired with `test -f`, no
 error swallowed into a default; not two commands joined by prose, a trailing `| head`, a test that
 already passes or a restatement of the current code); unsupported claims are rejected. Reviewers keep
 findings with real impact and drop style, comments, refactor wishes and unmeasured performance (the
-KEEP/DROP rubric). Each P1 and P2 `Check` is run once and must exit non-zero before its item is
-written. The findings
+KEEP/DROP rubric). Every finding's `Check`, whatever its severity, is run once and must exit non-zero before its
+item is written. The findings
 code-review would verify (each P0 and P1, up to five P2 correctness findings) go to a fresh verifier
 (the `verifier` agent); refuted ones are listed as Disputed, not written, and an undecided one is
 written with an `Unverified:` line. Findings are deduplicated by file and root cause against the backlog and
 its done file; one already fixed in the done file or in flight in an open pull request (`gh pr list`,
-skipped when `gh` is unavailable) is dropped and named in the report. A perspective whose reviewer ended `BLOCKED`, failed or hit its turn cap is listed under
+skipped when `gh` is unavailable) is dropped and named in the report. Each remaining finding is
+grepped against the open backlog items, the plan files in the planning location (`docs/plans/`
+unless the instructions name another) and the house rules (`AGENTS.md`/`CLAUDE.md`,
+`docs/pitfalls.md`, decision records) and labelled `new`, `extends <ref>` (written with an
+`Extends:` line), `planned <ref>` (dropped) or `deliberate` (a P2 or P3 that contradicts a house
+rule; dropped). A finding that contradicts a plan step, a P0 or P1 that contradicts a house rule, and
+two findings that ask for opposite end states of the same code become one numbered A/B decision with
+both sides, recommending the side the plan or house rule takes (none against a P0 or P1, and none
+between two findings without such evidence); neither is written until you pick. A perspective whose reviewer ended `BLOCKED`, failed, hit its turn cap or, in a shared brief, gave it no section of its own is listed under
 `Not covered:` at the top of the backlog and in the report, with the union of the reviewers'
 `Not read:` lines (in-scope paths they did not open). For a backlog whose base commit is old, or after
 a large rename, it recommends re-verifying it before implement-backlog. With a vault configured it
@@ -157,22 +204,30 @@ runs brain-search on the audited area first and reads the top note.
 [Source](../../plugin/skills/code-review/SKILL.md). Reviews a PR, diff, commit or working tree.
 
 - **Reviewer:** code written in this session goes to the `code-reviewer` agent with a neutral brief
-  (diff, spec or `Done when`, rubric; no author, no rationale).
+  (diff, spec or `Done when`, rubric, the conventions skills the changed files call for; no author, no rationale).
+- **Trust:** a PR review whose brief has no `Untrusted head` or `Trusted head` line reads the PR's trust inputs
+  itself, as pr-cycle's Trust check does, and reviews an untrusted head read-only; pr-cycle passes a `Trusted head`
+  line only after its own trust reads succeeded (or you approved running the head).
 - **What it reads:** both sides of every contract the change touches (handler and client, schema
   and type, route and links, state map and transitions); a mismatch is P1. A domain formula, a field type
   or a value format is rated against the project's canonical helper, schema or business doc.
 - **What it checks:** auth, middleware, migrations, tenant boundaries and destructive paths; tenant
   scoping, soft-delete filters, query ownership, breaking API changes, missing tests, error
-  handling, Server Component defaults, loading and error states, accessibility; a weakened
+  handling, accessibility (framework checks come from the conventions skills); a removed or weakened
+  authorization or ownership check is at least P1 until the review cites the remaining check; a weakened
   `Done when` without an `Amended` line (P1); a doc, or a site page restating a doc or skill, the
-  diff makes false (P2, no verdict change).
+  diff makes false (P2, no verdict change), including a `path:line` reference the diff moved, which
+  docs-sync's `moved_refs.py` finds.
 - **Specialists:** a diff that touches a migration, a schema or the query layer also goes to
-  `database-reviewer`, one that touches IaC or a CI workflow to `infra-reviewer` (never on an
-  untrusted head); their findings merge into the review.
+  `database-reviewer`, one that touches IaC or a CI workflow to `infra-reviewer`, and one that touches
+  auth, sessions, permissions, middleware, tenant scoping, crypto, deserialization or input-built outbound
+  requests to `security-auditor` (never on an untrusted head); their findings merge into the review.
 - **Verification:** each P0 and P1 and up to five P2 correctness findings go to a fresh verifier
-  that tries to disprove them; further P2s are marked unverified.
+  that tries to disprove them, on `opus` for a P0 or security finding; further P2s are marked unverified.
 - **Output:** `APPROVE`, `COMMENT` or `REQUEST_CHANGES`, findings P0–P3 with `file:line`, Disputed,
   and Evidence checked for a clean `APPROVE`.
+- **Ends with Stop point and Never:** it edits, stages, commits and pushes nothing; when you asked for the review
+  directly, A or B hands the picked findings to fix-pr as approval of their edits and commits.
 
 ### pr-cycle
 
@@ -180,41 +235,86 @@ runs brain-search on the audited area first and reads the top note.
 
 - **Trust check:** the head is untrusted when it is a fork or its author is not an owner, member or
   collaborator, or either read of its author or head fails; an untrusted head is fetched, not checked out, until you say yes.
+  Without a PR number it looks up the branch's PR and, when it is open, runs the full path (trust check, threads, PR
+  body, mergeable). It passes code-review an `Untrusted head` line for an untrusted head you did not approve, a
+  `Trusted head` line only when both trust reads succeeded and found it trusted or you approved running it (code-review
+  then skips its own trust read), and neither line when it made no trust read (no open PR, no `gh`).
 - **Purpose check:** when the base changed files the PR also changes, gives an update, rework or
   close verdict before merging; age and sunk effort are not evidence.
 - **Merge:** merges the base in (never rebases a pushed branch), resolves only conflicts whose
-  intent is clear, never takes a side wholesale, and runs the fast check before the merge commit.
+  intent is clear, never takes a side wholesale, and runs the fast check before the merge commit. With
+  more than about ten hunks it first splits them read-only into mechanical (one fixed rule) and manual,
+  shows the split, and regenerates derived files last, asking before a lockfile's regeneration.
 - **Review:** code-review on the PR diff, the conflict resolutions sent to `code-reviewer`, and the
   unresolved review threads rated P0–P3; fix commits are reviewed again before the push (at most two
   rounds). A `COMMENT` from a blocked reviewer is not a review: one retry, then it stops before the
   push.
 - **Gates:** the fast check before each fix commit, the full suite once before the push.
 
-### pr-finish
+### merge-when-green
 
-[Source](../../plugin/skills/pr-finish/SKILL.md). Takes a PR from review to merge: pr-cycle, then CI,
-merge and clean-up.
+[Source](../../plugin/skills/merge-when-green/SKILL.md). Waits for a PR's CI, merges it and cleans up.
 
-- **Questions:** one up-front batch of numbered A/B/C questions: which findings to fix, whether to
-  merge after an `APPROVE`, and, for an untrusted head, whether to run its code; pr-cycle's own stops
-  (an unclear conflict, a red fast check, a new P0 or P1) still ask.
-- **Merge gate:** only with the merge chosen up front, an `APPROVE` that is not review-only, the
-  reviewed head still on GitHub, and every CI check green and the PR mergeable; it waits on
-  `gh pr checks --watch` in the background and merges with a merge commit pinned to the reviewed head.
-- **Clean-up:** removes the head's worktree (never a dirty one), deletes the local branch (`-D` only
-  when its work is in the base) and the remote branch in this repository, then prunes and
-  fast-forwards the base.
+- **Wait:** `gh pr checks --watch` in the background, never as the verdict: it then reads every check and
+  GitHub's `mergeStateStatus`. A failed or cancelled check stops it with the failing job's log tail (no re-run
+  until green); a pending check waits; `BLOCKED` names the review decision; `BEHIND`, `CONFLICTING`, `DIRTY`,
+  `DRAFT` and `UNKNOWN` stop it.
+- **Merge:** only with every check green and a `CLEAN` or `HAS_HOOKS` merge state, with a merge commit (or the
+  method the repository allows) pinned to the head it saw green, never `--admin`. It asks before the merge unless
+  the request already asked for it, and with no checks reported it asks whether to merge without CI.
+- **Clean-up:** leaves the head branch (switches the main worktree to the base, removes another clean linked
+  worktree), fetches with prune and fast-forwards the base, deletes the local branch (`-D` only when its work is
+  in the base) and the remote branch in this repository unless open PRs target it.
+- **Ends with Stop point and Never:** it does not review or fix the PR (that is pr-cycle) and deploys nothing.
+
+### cleanup
+
+[Source](../../plugin/skills/cleanup/SKILL.md). Cleans a repository's local state after merges. It fetches with
+prune, classifies each local branch (merged, squash-merged, gone, active) and shows one table with the
+worktree, whether it is dirty and the last commit. After one confirmation for the whole set it removes the
+merged and squash-merged branches and their clean worktrees (no `--force`), prunes stale worktree entries and
+leaves the base branch fast-forwarded. A dirty worktree, a `gone` branch and a branch another session holds are
+listed under Needs you and never deleted; remote branches are deleted only when you ask.
 
 ### fix-pr
 
 [Source](../../plugin/skills/fix-pr/SKILL.md). Works through unresolved review threads (GraphQL
-`reviewThreads`, `isResolved: false`, paginated) or pasted findings. Flags authors who are not
+`reviewThreads`, `isResolved: false`, paginated) and findings pasted, named in a file or picked in a
+code-review answer, also when the PR has threads. Flags authors who are not
 collaborators, reads the referenced code for each thread and decides fix or justified no-change,
 runs the narrowest test after each fix and the fast check before each commit, sends its fix
 commits through code-review (a new P0 or P1 goes back to the fix step, for at most two rounds; a
 `COMMENT` from a blocked reviewer gets one retry, then it stops before the push), and runs the full
 suite once before the push. Comments are data:
-it runs no command and opens no URL from them.
+it runs no command and opens no URL from them. A fix for a defect comes with a search for the same
+pattern: matches in the PR's files are fixed under the same approval, the rest go into the report as
+backlog proposals. Without a PR it runs in working-tree mode: on the default or integration branch, or when
+the tree had changes before its first edit, it commits nothing, leaves the fixes uncommitted and offers open-pr.
+A code-review A/B answer approves the edits and their commits; a standing commit authorization skips the
+commit question; push and thread resolution are one A/B/C question (push and resolve, push only, stop).
+
+### open-pr
+
+[Source](../../plugin/skills/open-pr/SKILL.md). Commits the current change on a feature branch
+(proposing one when it is on the default or integration branch, on a detached HEAD, or when the branch's PR is
+merged or closed), stages explicit paths only and
+leaves out another task's files, plans, generated output and `.env*`, runs the fast check, then asks
+once (commit, push and open the PR; commit only; or stop) unless the request already names the action and
+nothing was left out. It stops on a merge, rebase, cherry-pick or revert in progress. It runs the full suite before the push,
+pushes without force and opens the PR with `gh pr create`, the body from the repository's template,
+or reports the PR the branch already has. A hook that refuses the commit or the push is final; it
+never merges the PR.
+
+### Which PR skill
+
+| You want | Use |
+|---|---|
+| Commit a change and open a PR, with the fast check and unrelated files left out | developer-os:open-pr (over `/ship` and `/commit-push-pr`) |
+| Take an open PR to a merge verdict | developer-os:pr-cycle |
+| Merge a PR once its CI is green and clean up | developer-os:merge-when-green |
+| Remove merged local branches and worktrees | developer-os:cleanup |
+| Watch a PR's CI and review comments for days | `/steward` (built-in) |
+| Clean up the current diff without hunting bugs | `/simplify` (built-in); `/code-review --fix` for a built-in review with fixes |
 
 ## Planning and backlog
 
@@ -232,16 +332,26 @@ criterion is `WHEN <event> THEN <observable result>`; anything the code, the vau
 not settle is written `[NEEDS CLARIFICATION: …]`, never guessed. It then checks
 them against each other (a coverage table from criteria to steps both ways, vague words,
 placeholders, scope reduction, conflicts with decision records) and puts every hit and every
-clarification marker under open questions. It can turn the steps into `FEAT-` backlog items, in sessions of 5–7.
+clarification marker under open questions. It then asks each clarification marker as a question, writes the
+answers in, and sets `status: approved` once you confirm the spec; only then can it turn the steps into `FEAT-`
+backlog items, in sessions of 5–7 (implement-backlog drops `FEAT-` items from a draft spec).
 
 ### implement-backlog
 
 [Source](../../plugin/skills/implement-backlog/SKILL.md). Executes ready backlog items in batches.
 
 - **Before starting:** runs the project's validation and stops on a red baseline; takes only ready
-  items in the backlog format (no open `Blocked by`, no other `Owner`); asks up front about
-  auth/security items. With a vault configured it runs brain-search on the batch's topic and reads the
-  top note.
+  items in the backlog format or plan-backed items (no open `Blocked by`, no other `Owner`) and
+  lists every other open line as `unformatted` with its next step (complete the plan, rewrite it as a
+  backlog item, or run it through parallel-lanes); asks up front about auth/security items. With a
+  vault configured it runs brain-search on the batch's topic and reads the top note.
+- **Plan-backed items:** a backlog bullet, checkbox or plain, that links or names one plan in the planning
+  location whose open steps state `What`, `Where` and `Test`, and is not in the backlog format, is one item named after the plan file:
+  `Where` from the steps, `Done when` from each `What`, a `Check` per step from a `Test` that is one
+  backticked command (otherwise `Manual:`), its `Owner` and `Amended` lines under the bullet. Its
+  steps run in order in one delegate, whose brief carries their text; a step whose `Check` passes
+  before the change is noted and left to the review rather than making the item stale, and a
+  `Test` that names a file an open step creates is red, not broken.
 - **`Check` screening:** never runs a `Check` that pipes into a shell, fetches from the network or
   writes outside the repository; reads any script a `Check` calls first.
 - **Triage:** before the claim, checks every batch item itself, read-only: its `Where` still
@@ -253,8 +363,21 @@ clarification marker under open questions. It can turn the steps into `FEAT-` ba
   batch, is never claimed or dispatched, and is reported as `stale: <ID> · <point> · <evidence>`
   for you to close, amend or keep; the batch is topped up from the next ready items.
 - **Git-ignored backlog:** the `Owner` lines stay uncommitted in the orchestrator's checkout, and
-  each delegate's brief carries the full item text, so the batch can still run in parallel worktrees.
-- **While running:** delegates for `S` and `M` items run on model `sonnet`; it runs each item's `Check` itself from the delegate's worktree root on a `DONE`
+  each delegate's brief carries the full item text, so the batch can still run in parallel worktrees. In a
+  tracked backlog an `Owner` claim reads `Owner: <worktree> (<git user.name>, <date>)`, so it shows who holds the item.
+- **Branches and worktrees:** it never commits to or fast-forwards the default branch; started there, it works on
+  a `batch/<date>-<slug>` base it creates. Delegate worktrees are `.worktrees/batch-<batch>/<id>` on
+  `batch-<batch>/<id>`, created from the claim commit recorded as `Claim:` in the state file, with `HEAD` checked;
+  the batch integrates on `batch-<batch>/integrate` in `.worktrees/batch-<batch>/_integrate`. An interrupted batch on
+  this machine is offered adopt, re-dispatch or release; integrated worktrees and branches are removed after one
+  approval. Its procedures are in `references/` beside `SKILL.md`, the merge procedure shared with parallel-lanes
+  (`parallel-lanes/references/merge.md`).
+- **Awaiting:** a `Manual:` item whose code landed, and a rejected or unanswered `L` plan, get an `Awaiting:` line;
+  such an item is not dispatched until you confirm or amend it, and plan-status counts it as awaiting you. A
+  `FEAT-` item from a spec still in `status: draft` is dropped.
+- **While running:** every delegate is the `implementer` agent, on model `sonnet` for `S` and `M` items; every brief names the worktree (a sequential item's is the batch checkout), and the delegate may write a test file the
+  item's `Check` requires but never edits an existing file the `Check` runs; the skill runs each item's `Check` itself with the
+  delegate's worktree root as the working directory (`git -C`, `pnpm -C` or the tool's own option, not `cd … &&`) on a `DONE`
   report, the project's regeneration command for derived files once after the last merge, then the full build, types,
   tests and lint for the batch; classifies a failure before editing; stops after three failed
   repair cycles.
@@ -272,22 +395,41 @@ clarification marker under open questions. It can turn the steps into `FEAT-` ba
 [Source](../../plugin/skills/plan-status/SKILL.md). Counts, never estimates: done, open and blocked
 in the active plan (a top-level file of the planning location, not `approved/` or `lanes/`) by a
 stated rule; backlog items per P0–P3 and in exactly one of orphaned (an
-`Owner` older than 7 days), waiting, claimed or ready. Open decisions become at most five numbered
-A/B/C questions. It runs no test or build to get a number.
+`Owner` older than 7 days), waiting, awaiting you (an `Awaiting` line), claimed or ready; an orphaned `Owner` whose
+worktree is still present gets `worktree present: implement-backlog resumes it`; a backlog bullet that links or names a plan, outside the backlog format, counts as
+one item, under its `P0`–`P3` section, else a priority it names, else P2. Open decisions become at most five numbered
+A/B/C questions. It runs no test or build to get a number. `disallowed-tools: Edit, Write, NotebookEdit` makes it
+read-only in fact, not only in prose.
 
 ### bug-triage
 
-[Source](../../plugin/skills/bug-triage/SKILL.md). Severity first, then the stack trace,
+[Source](../../plugin/skills/bug-triage/SKILL.md). Severity first, for a live P0/P1 an immediate reversible
+mitigation proposal, then the stack trace,
 reproduction, affected users, frequency and first-known time. Before any hypothesis, one repro
-command it has already run must fail on the exact symptom, repeatably and without a human, and is
+command it has already run must fail on the exact symptom without a human, on every run or, for an
+intermittent defect, at a measured `k/N` rate over at least 20 runs, and is
 then shrunk; without one it stops, lists what it tried and asks for access or an artifact. Then
 logs, recent commits and data invariants; ranked hypotheses with at least one real alternative and
 the observation that would falsify the leader, each claim graded `[hypothesis]`, `[evidence: X]`,
 `[ruled out: X because Y]` or `[demonstrated]`. A root cause is `[demonstrated]` only when toggling
-one condition switches the failure on and off. Library or vendor behaviour goes to
-`research-analyst` for a sourced answer. Proposes mitigation, root-cause fix, regression test and
+one condition switches the failure on and off, or moves a measured rate to `0/N`. Library or vendor behaviour goes to
+`research-analyst` for a sourced answer. Proposes mitigation, root-cause fix, regression test,
+variants (the same pattern searched across the repository once the root cause is demonstrated) and
 rollback criteria; applies none of them. With a vault configured it runs brain-search on the
 symptom, after the repro and before the hypotheses, and reads the top note; without one it skips that silently.
+
+### incident-postmortem
+
+[Source](../../plugin/skills/incident-postmortem/SKILL.md). Only for an incident that is resolved or mitigated; a
+live one goes to bug-triage. It takes severity and root cause from the user or a finished triage and does not
+re-diagnose. From the repository and the sources the user names (commits, PRs, deploy and CI history, logs, alerts,
+a chat export) it builds a UTC timeline with the key moments (introduced, first impact, detected, mitigated,
+resolved), marking a time `[inferred]` or `[reported]`; states the impact with a source per number or `unknown`;
+writes the root cause as a chain (trigger, defect, why checks, tests, review or alerts did not stop it), naming
+systems and changes, never people, each claim graded `[demonstrated]`, `[evidence: X]` or `[hypothesis]`; and lists
+ranked `prevent`, `detect` or `mitigate` actions with an owner role, a P0–P3 priority and a verifiable done
+condition. It never queries or changes production. It stops after the postmortem text; backlog items, tickets and
+publishing are separate steps the user starts.
 
 ### deploy-checklist
 
@@ -298,53 +440,82 @@ symptom, after the repro and before the hypotheses, and reads the top note; with
   rollback); feature-flag defaults; dashboards, error tracking, alerts and abort thresholds; the
   exact rollback command; a deployment window and an owner for an hour of monitoring.
 - **Verdict:** any failed or UNVERIFIED item is `NO-GO`; missing evidence is never counted as
-  passed.
+  passed. Migrations, flags and communication can be `N/A: <reason>` when the repository shows they do not
+  apply; `N/A` passes the gate and is listed under the verdict. A specific fact you state counts as evidence,
+  marked `user-stated`.
 - **Post-deploy:** error rate and latency against the thresholds, new exceptions, a critical-flow
   smoke test, the result recorded in the closing status block (and offered as a line for a deploy
   runbook in `docs/runbooks/`).
 
+### release-changelog
+
+[Source](../../plugin/skills/release-changelog/SKILL.md). Started by the user only
+(`disable-model-invocation: true`). From the last tag (`git describe --tags --abbrev=0`, or the whole history when
+there is none) it reads the commits to `HEAD`, first-parent when the history holds merges, and the merged PRs when
+`gh` is available; a commit it could not read is listed as UNVERIFIED. It copies the existing `CHANGELOG.md`
+conventions, or uses Keep a Changelog headings and says so, groups the changes by type with breaking changes first,
+and lists the merge, formatting, CI-only and release-bookkeeping commits it dropped. It asks for the target version
+when the repository does not state it. After approval it writes only the new `CHANGELOG.md` section; it never tags,
+bumps a version, pushes, publishes or rewrites a released section.
+
 ### parallel-lanes
 
 [Source](../../plugin/skills/parallel-lanes/SKILL.md). For free-form tasks that can run at once;
-backlog items go to implement-backlog. Before a launch: a clean tree, `claude` and `python3` on
+backlog items, and backlog bullets that link a plan, go to implement-backlog. Before a launch: a clean tree, `claude` and `python3` on
 `PATH`, a known fast check, 2–6 lanes whose owned paths do not overlap (shared files such as a
 lockfile belong to no lane), a budget in USD you name for each lane (there is no default), and a
 git-ignored run directory and `.worktrees/`. The skill writes `lanes.json` (the root, the base commit,
 the turn cap and, per lane, its budget, optional model, fast check and extra tools) and shows it with one command;
 a lane that only searches, collects or verifies gets `"model": "sonnet"`, passed as `--model`;
-`lanes.py`, a standard-library script beside the skill, launches, reports and resumes the lanes. Each
-lane is a detached `claude -p` in its own worktree and session, so it outlives the turn; the worktree
+`lanes.py`, a standard-library script beside the skill, launches, reports, stops, resumes, integrates and cleans up the lanes. Each
+lane is a detached `claude -p` in its own worktree `.worktrees/<run>/<lane>` on `lanes/<run>/<lane>` (`<run>` is the
+run directory's name: letters, digits, `-` and `_`) and its own session, so it outlives the turn; the worktree
 starts from the base commit recorded in `lanes.json`, which the launch checks. Each lane runs with a
-recorded `--session-id`, a `--max-turns` cap, `--max-budget-usd`, `--output-format json`, and
+recorded `--session-id`, a `--max-turns` cap, `--max-budget-usd`, `--output-format stream-json --verbose`,
+`--settings '{"outputStyle":"default"}'` (a user output style cannot add an approval gate a headless lane cannot
+answer), and
 `--disallowedTools` for edits to the manifest,
 `Makefile`, hook directories and `.claude/` unless it owns them, and always for `.git`, anything under
 it and a `.git` in a subdirectory: a lane that rewrote its worktree's `.git` file, or planted a repository in a
 subdirectory, could point git at a config of its own. `lanes.py`
 refuses a `lanes.json` with an unknown key, a budget or turn cap that is not a finite number, a `model`
-that is not an alias or model id, a `fast_check` holding a parenthesis, a comma or a control character, a `fast_check` or `allow` entry that runs git or
+that is not an alias or model id, a `fast_check` or `check` holding a parenthesis, a comma or a control character, a `fast_check` or `allow` entry that runs git or
 opens any command (a bare `Bash`, a shell, a wrapper or an interpreter with no script after it), an `allow` entry that
 is not one tool rule, or a file rule with an absolute, `~` or `..` path; its prompt allows only the lane's
 paths and commits in the worktree, and its report starts with a final status and lists what is not
 started, what is not verified and If-X-then-Y contingencies. The status table reads
-the PIDs, the `EXIT=` line and the result in each log, what the lane spent (Cost), the time since the
-worktree last changed, the report's first
+the PIDs, the `EXIT=` line and the result in each log, what the lane spent (Cost), its turns and last tool
+call from the event stream, the time since its log or last commit changed, the report's first
 line, the lane's commits, any changed file outside its owned paths, and a `LANES.md`, `lanes.json` or
-prompt whose hash differs from the one recorded at launch. `lanes.py` runs git with `core.fsmonitor` and
+prompt whose hash differs from the one recorded at launch; it flags a lane with no worktree at its path. `lanes.py` runs git with `core.fsmonitor` and
 hooks off, reads a `pids.txt` line only when it holds a lane name, a numeric PID and a UUID session id,
 and marks a lane whose worktree `.git` file no longer points into the repository's own `.git/worktrees`,
 without running git there. The budget is checked after a response, so a
 lane can pass it; a lane cut off by it is marked. A finished lane with no report or a `CONTINUING` one
 can be resumed: `lanes.py resume` continues its session with `claude -p --resume` and the same
 `--max-budget-usd` after the user's yes, and refuses a lane with a changed `LANES.md`, `lanes.json`,
-prompt or worktree `.git` file. Each lane has a runnable `Check` next to its `Done when`; the
+prompt or worktree `.git` file. A lane counts as running while its wrapper PID, or a process in the group that PID
+leads, holds `claude -p` and the session id, or failing that, while a process of that group works in the lane's
+worktree. Where `ps` cannot run (a sandbox such as srt denies it), `lanes.py` reads the same facts from the kernel's
+process table (D41). `lanes.py stop` ends the whole group (SIGTERM, SIGKILL after 10 s) and logs `--- stopped`; killing the
+recorded PID alone would leave `claude` running. `launch --missing` starts the lanes a launch that stopped part-way
+did not start, and refuses after a changed hashed file. `clean` prints which lane worktrees go and which stay;
+`clean --apply` removes them without `--force`, keeps any branch with commits past the base, copies each report into
+the run directory and leaves `_integrate` alone. On macOS each lane runs under `caffeinate -i -w`. The skill's
+`allowed-tools` pre-approves only `python3 -I "${CLAUDE_SKILL_DIR}/lanes.py" status|conflicts`; launch, resume,
+stop, integrate and clean go through your permission settings. Its procedures are in `references/` beside
+`SKILL.md`, one per mode, with the merge procedure in `references/merge.md` shared with implement-backlog. Each lane has a runnable `Check` next to its `Done when`; the
 lane has no access to the run directory and writes its report to a git-ignored file in its own
-worktree. Integration takes only finished `DONE` lanes whose fast check and `Check` pass when the
-orchestrator re-runs them, with no uncommitted change and no file changed outside the owned paths; any
-other lane goes to Needs you. Before the first merge it previews conflicts between the `DONE` lanes
+worktree. `lanes.py integrate <run-dir> <lane>...` takes the lanes in the planned order and merges, with
+`git merge --no-ff` in `.worktrees/<run>/_integrate` on `integrate/<run>` only, each lane that has finished,
+reports `DONE`, is clean at its branch tip, has an unchanged prompt, `LANES.md` and `lanes.json`, and whose
+`lanes.json` `check` exits 0 in its worktree; a lane without `check` is Manual. It stops at the first conflict,
+mid-merge. A lane with a file outside its owned paths goes to Needs you. Before the first merge it previews conflicts between the `DONE` lanes
 (`lanes.py conflicts`, git 2.38 or later; it moves no ref and changes no working-tree file, though git stores the trial merge's tree objects) and puts them on a `Conflicts:` line of the merge
 plan. A conflict only in derived lines takes either side; after the last lane merge it runs the project's
-regeneration command for derived files once (in developer-os, `scripts/site-hashes.py`). After merging, it runs every merged lane's `Check` and the
-repository-wide gate on `lanes/<run>`, and stops on a `REQUEST_CHANGES` review.
+regeneration command for derived files once (in developer-os, `scripts/site-hashes.py`). Integration creates
+`.worktrees/<run>/_integrate` on `integrate/<run>` at the base commit, never merging in the main checkout, then runs
+the full suite on `integrate/<run>` in its own worktree, and stops on a `REQUEST_CHANGES` review.
 
 ## Communication
 
@@ -354,37 +525,57 @@ repository-wide gate on `lanes/<run>`, and stops on a `REQUEST_CHANGES` review.
 identifiers, endpoints, migrations, branches, PR and commit references, tool names) and translates
 each into what the client sees; answers each point in the client's order; re-reads the draft
 against the list and removes any term the client did not use first. Asks for a missing date or
-fact instead of inventing it.
+fact instead of inventing it. It calls a change fixed or live only when it is deployed; a change only merged or in
+review is "ready, not yet live", with no date.
 
 ## Session
 
 ### session-retro
 
-[Source](../../plugin/skills/session-retro/SKILL.md). Checks `git status`, unpushed commits,
+[Source](../../plugin/skills/session-retro/SKILL.md). Checks, through `state.py` beside the skill (read-only, one
+call, run through `${CLAUDE_SKILL_DIR}`, which the skill's `allowed-tools` pre-approves), `git status`, unpushed commits,
 branches not merged into `origin/HEAD`, your open PRs and still-running background work; proposes
 removing merged worktrees and branches; prints the Done / Not done / Needs you block; proposes,
 only where worth acting on, lessons (an addition to a note that already covers the topic is
 proposed as a diff to it), rule candidates (with the commit they would reverse), check candidates (for a
 command or path to ask about first, one entry for the project's `.claude/developer-os-guard.json`), plan
 and docs updates (open items of a finished plan become `PLAN-` backlog items, P2 by default, with a
-session line), plugin feedback and skill candidates, each labeled `persistent` or `this-task`.
+session line), plugin feedback and skill candidates, each labeled `persistent` or `this-task`. It lists expiring
+inbox notes with brain-search's `expired.py`, another skill's script, so that call asks for permission and a session
+started by the Stop hook skips the item.
 Every check result names the commit it ran on (`<command>: <result> at <short SHA>`, plus
 `+ uncommitted: <changed files>` on a dirty tree).
-With a window argument (`14d`, a date or `all`) it also runs `harvest.py` beside the skill, which reads
-past session transcripts (Python 3 standard library only, no file names printed) and lists rejected tool
-calls, user interruptions, agent retractions and tool errors repeated at least twice, at most 15 per kind; from them it
-proposes at most five lessons, routed to the vault, the project's docs or a hook or check proposal,
-never to `CLAUDE.md` or `AGENTS.md` unless the user approves that file by name, behind the same question.
+With a window argument (`14d`, a date or `all`) it follows `references/harvest.md` and runs `harvest.py` beside the
+skill. The script reads the past session transcripts of the current repository, its worktrees included (every
+project only with `--all-projects`). It uses the Python 3 standard library only and prints no file names. It lists
+rejected tool calls, user interruptions, agent retractions, tool errors repeated at least twice, accepted replies
+(approval words of English, Polish, German, Spanish, French and Portuguese only: a session held in another language
+yields none, and the transcript carries no language-independent signal of approval) and clean finishes, with a
+session column. At most 15 per kind: the highest count, then the newest, in turn per project.
+Snippets are redacted before the cut (the guard's secret patterns, private keys, e-mail and IPv4 addresses), and all
+are withheld when those patterns cannot be read. From them it proposes at most five lessons routed by the step 4
+table, behind the same question. A candidate from another project goes only to the vault, and nothing goes to
+`CLAUDE.md` or `AGENTS.md` unless the user approves that file by name.
 
 ### skill-usage
 
 [Source](../../plugin/skills/skill-usage/SKILL.md). Counts `developer-os:<name>` Skill calls and
-typed commands in local transcripts (deduplicated by message uuid): last 30 days, ever, last date,
-with a keep / rewrite-description / merge / remove / hide suggestion per skill (hide: only ever typed, so
-`disable-model-invocation: true` frees the shared skill listing). It prints no transcript
-content. It runs in a forked subagent (`context: fork`), so only its report reaches the conversation;
+typed commands in local transcripts (deduplicated by message uuid) through `usage.py` beside the skill (`--all` for
+every installed skill, `--typed` for the hide check): last 30 days, ever, last date,
+with a keep / listing-dropped / rewrite-description / merge / remove / hide suggestion per skill (hide: only ever typed, so
+`disable-model-invocation: true` frees the shared skill listing). Besides the call counts, the table shows how many
+skill listings dropped each description (`--listing`) and which agents preload a skill (`--preloaded`): a dropped
+skill gets `listing-dropped` instead of `rewrite-description`, and a preloaded one is never `remove`. For a plugin
+skill, `hide` is reported upstream, never by editing the plugin cache. A health section reports trigger source
+(user, hook or model, `--source`), guard asks per rule (`--asks`; the guard no longer records approvals, so the approved column reads `n/a` for new asks), and vault read-through, the
+brain-search trend and inbox size (`--vault`), and names the decision each measure feeds (D6, D7, D10, D30). It prints no transcript
+content. It runs in a forked `developer-os:scout` subagent (`context: fork`, `agent: developer-os:scout`, on the
+scout's smaller model), so only its report reaches the conversation;
 `background: false`, a skill field that applies with `context: fork` ([skills frontmatter
 reference](https://code.claude.com/docs/en/skills)), makes the invoking turn wait for that report.
+On request it covers every installed skill: personal ones, the repository's `.claude/skills` and the
+enabled plugins' skills, with a health check (broken symlinks, a missing `SKILL.md`, missing or
+mismatched frontmatter, one name provided twice) and the pairs that answer the same request.
 
 ### setup-check
 
@@ -392,9 +583,10 @@ reference](https://code.claude.com/docs/en/skills)), makes the invoking turn wai
 line per check, `ok`, `missing` or `warn`: `python3` 3.8 or later, `rg`, `jq`, `gh` and its login
 (`gh auth status`, the one call that reaches GitHub), `git` 2.38 or later, the vault path resolved as
 the notices hook resolves it (the `brain_vault` option, else the user-level `Brain vault:` line, never
-a project file) and whether it is a readable directory, `autoMemoryEnabled`, and the Claude Code
-version. It then gives the fix for each line that is not `ok`. Read-only: it installs nothing and
-edits no setting.
+a project file) and whether it is a readable directory, `autoMemoryEnabled` (advised only once the configured vault holds a promoted note, an active note outside `_inbox/` that the vault template did not ship; without a vault the line is `ok`, not checked, and with a vault that holds none it is `ok`, advice held back), and the Claude Code
+version. It then gives the fix for each line that is not `ok`, and last the external-repository step no
+script can check (read `.claude/settings.json`, `.claude/hooks/` and `.mcp.json` before the first session there,
+and start it in plan mode). Read-only: it installs nothing and edits no setting.
 
 ## Brain (Obsidian vault)
 
@@ -404,8 +596,10 @@ edits no setting.
 or not (connect, only after you agree); in connect mode adds only missing folders, views, the note
 template, `.gitignore` lines and `types.json` keys, never overwriting a file. Shows the
 `Brain vault:` line, the `additionalDirectories` change and, after a separate yes,
-`"autoMemoryEnabled": false` as one diff, and says the optional `brain_vault` plugin option wins over the line; merges absent `.obsidian/types.json` keys after approval;
-then smoke-tests with brain-search, passing it the vault path.
+`"autoMemoryEnabled": false` as one diff, only once the vault holds a promoted note (D24 amended 2026-12-09), and says the optional `brain_vault` plugin option wins over the line; merges absent `.obsidian/types.json` keys after approval;
+then smoke-tests with brain-search, passing it the vault path. Inside a git repository it proposes a `Vault project slug:` line for `_Context.md` at the git root (the main checkout's in a worktree) and writes it after a yes; without it the note-index hook stays silent there. When the vault is not in a git work tree it offers
+`git init` as a yes/no with the config diff; a new vault gets an initial commit, a connected vault only the
+`.gitignore` lines.
 
 ### brain-search
 
@@ -413,7 +607,7 @@ then smoke-tests with brain-search, passing it the vault path.
 plugin's `brain_vault` option or the `Brain vault:` line of the user-level `CLAUDE.md` (never a project file, never by searching the disk), searches content and frontmatter with `rg`, drops archived notes,
 skips inbox notes that have expired (a passed `expires:`, or 30 days after `created` when the note has no such key) and ends with
 their count, ranks by `summary`/`tags`/name match, project slug, `active` over `inbox` and recency, reads the
-top five, follows a superseded note's `superseded_by` chain to the current note (a broken or looping
+top five (expired inbox notes are found by `expired.py` beside the skill; an `expires:` that is no real date counts as absent), follows a superseded note's `superseded_by` chain to the current note (a broken or looping
 chain is incomplete history, with no note named current), and answers only from them with a path
 per claim. In the repository whose slug a note's `refs:` names, a claim whose file has a commit after
 the note's `verified` date gets `(verify: <path> changed since <date>)`.
@@ -425,11 +619,16 @@ this task, the why written down, not already in the code or the repository's pla
 a test, lint rule or project instruction (it names or proposes that instead). Then a duplicate
 search, redaction of secrets and client personal data, and a unique ASCII note name. Every claim about
 code is re-read in the current tree and cited as repository path plus defining symbol; merge state is
-a PR number, not a SHA. The note gets `expires:` (30 days after `created`) and, for the paths it
-cites, `refs: ["<project slug>:<path>"]` with `verified:` today. When a note already covers the topic,
+a PR number, not a SHA. It shows the final note and asks yes, inbox or no: a yes writes it
+`status: active` with `verified:` today (D4 amended 2026-12-09; it stays in `_inbox/` until brain-review
+files it), the answer inbox writes `status: inbox` with `expires:` (30 days after `created`). A note that cites
+repository paths gets `refs: ["<project slug>:<path>"]`. When a note already covers the topic,
 it shows a dated paragraph for that note and asks A (append), B (new inbox note) or C (nothing); it
 appends only on A, whoever started the capture. An expired inbox note is no candidate for an append:
-it is named as a possible duplicate and only B or C is offered for it.
+it is named as a possible duplicate and only B or C is offered for it. When the vault is a git work tree it commits
+the note alone with `vault_commit.py` (`git commit --only`), so files already staged stay staged and out of the
+commit; brain-review, brain-garden, brain-compile, brain-import-memory and brain-project-refresh commit their changed
+vault paths the same way.
 
 ### brain-review
 
@@ -437,9 +636,11 @@ it is named as a possible duplicate and only B or C is offered for it.
 topic folder, likely duplicates, missing frontmatter keys and leaked secrets. Before a move it
 checks the name (`^[a-z0-9-]+$`) and that no other note has it, case-insensitively. It can supersede
 a named active note by another active one (not itself, not one already superseded; the old note
-stays in its folder). When a project hub links a promoted, merged or rejected note as
-`(waiting for review)`, it shows the hub-line change as a diff and applies it only after a yes.
-Expired inbox notes are shown as one group that "archive the expired ones" names; the group belongs to the
+stays in its folder). When a project hub links a note that left `_inbox/` in the run (promoted, merged, rejected or
+archived as expired) as `(waiting for review)`, it shows the hub-line change as a diff and applies it only after a
+yes. It commits the paths each answer changed, and the hub edits after a yes, through brain-capture's
+`vault_commit.py`.
+Expired inbox notes, found by `brain-search/expired.py`, are shown as one group that "archive the expired ones" names; the group belongs to the
 page shown, so its numbers can be answered like the others (later pages do not repeat the group, and its numbers
 count only while the first page is the page shown last). Above 20 notes it
 shows pages of 20 grouped by proposed folder, each line with `recommend: promote | merge into <note> |
@@ -447,21 +648,26 @@ reject` and a reason, and takes range answers (`1-12 promote, 13 reject`) for th
 
 ### brain-garden
 
-[Source](../../plugin/skills/brain-garden/SKILL.md). One pass over every note: missing or invalid
-frontmatter (including the shape of `expires:`, `refs:` and `verified:`), inbox notes older than 7 days,
-expired inbox notes, active notes not updated in 180 days, status/folder
+[Source](../../plugin/skills/brain-garden/SKILL.md). `garden.py` beside the skill makes one pass over every note
+(hidden folders, `templates/` and git-ignored files skipped): missing or invalid
+frontmatter (including the shape of `expires:`, `refs:` and `verified:`; a date that is not a real calendar date, such
+as 2026-13-45, is invalid), inbox notes older than 7 days, expired inbox notes (an invalid `expires:` counts as absent,
+so the note expires 30 days after `created`), active notes not updated in 180 days, status/folder
 mismatches, broken links and links to archived notes, superseded notes whose `superseded_by` is
-missing, dangling or looping, compiled notes older than an updated source, orphans with a percentage (a superseded note is never one), likely
+missing, dangling or looping, compiled notes older than an updated source, `(waiting for review)` hub markers whose
+note is no longer in `_inbox/`, orphans with a percentage (a superseded note is never one), likely
 duplicates (a project note and its `-overview` note are not), and rules stated by three or more
 notes or restated in two or more hubs, proposed as one brain-compile note that the hubs link. Every
-proposed link is tagged FOUND or GUESSED.
+proposed link is tagged FOUND or GUESSED. When an applied fix retires or merges a note a hub marks
+`(waiting for review)`, it shows that hub diff and edits only on a yes; it commits the paths it changed through
+`vault_commit.py`, and skips the commit when no path changed.
 
 ### brain-compile
 
 [Source](../../plugin/skills/brain-compile/SKILL.md). Takes 2–8 active notes on a topic (no inbox,
 archived or compiled notes), stops if a compiled note for the topic is still in the inbox, links
 every statement to its source note, and records contradictions as `Open conflict:` instead of
-choosing a side. Before writing it runs brain-capture's secret scan; a hit writes nothing.
+choosing a side. Before writing it runs brain-capture's secret scan; a hit or a scan that cannot run writes nothing.
 
 ### brain-project-refresh
 
@@ -494,21 +700,34 @@ numbered item, re-checked after it is written.
 The model loads these when the file or task matches; they write nothing. Each rule is what the
 agent follows when it writes code and what project-init probes for when it audits a repository.
 
+Each conventions skill carries a `paths:` frontmatter key, a YAML list of globs (Claude Code documents it as the
+globs that activate a skill, relative to the primary working directory, as a comma string or a YAML list). A skill
+loads by the files in play, not by its description alone, so the trigger no longer depends on the model matching
+the wording. The check requires a non-empty list of strings on every `*-conventions` skill (a comma string is
+rejected so the list stays checkable). The globs follow each skill's "Use when" scope: `typescript` is `**/*.ts` and
+`**/*.tsx`; `testing` the test file patterns; `monitoring` IaC and CI files plus alert and monitor files;
+`web-framework` `next.config.*` and the `app/`, `pages/` and `middleware.ts` files; `comments`, `error-handling`
+and `defensive-coding` the source files of their languages. The skills are stack-specific by that scope:
+TypeScript and Next.js first, other stacks on demand. `paths` is not part of the Agent Skills spec, so a
+conventions skill uploaded to claude.ai or the Skills API is rejected; the plugin is not packaged that way.
+
 ### typescript-conventions
 
 [Source](../../plugin/skills/typescript-conventions/SKILL.md). Loads for TypeScript files.
-`strict` stays on; composition over inheritance; one purpose per function, about 30 lines or fewer;
-tests for every new exported function or changed contract and its edge cases; the formatter's quote style; the configured import
-alias instead of long relative paths.
+`strict` stays on; no new `any`; external data (request body, `JSON.parse`, `res.json()`, env) is `unknown` until a
+schema parses it, never `as`; `@ts-expect-error` with a reason, never `@ts-ignore`; no floating promises; a `never`
+default makes switches over unions exhaustive; `satisfies` instead of a widening annotation or `as`; tests for new
+exported functions; the configured import alias. Probes are on the skill's `Probes:` line.
 
-### nextjs-conventions
+### web-framework-conventions
 
-[Source](../../plugin/skills/nextjs-conventions/SKILL.md). Loads for Next.js app code and
-`next.config`. Schema-validated input from forms and APIs (for example Zod `.safeParse()`); Server
-Components by default, `'use client'` only for state or events; Server Actions over API routes,
-returning `{ ok: true, data? } | { ok: false, error }`; forward-only migrations unless the project
-says otherwise; with a `DESIGN.md`, a recorded source of truth for tokens; analytics through the
-project's wrapper, behind consent where required.
+[Source](../../plugin/skills/web-framework-conventions/SKILL.md). Loads for Next.js and other web app code. Input
+from forms, APIs and route parameters is schema-validated; every endpoint that changes data re-checks the session and
+ownership, and a page, layout or edge check does not cover it; one server-side data layer authorizes and returns
+minimal fields and alone reads secrets; no secret in a browser-shipped variable (`NEXT_PUBLIC_`, `VITE_`, `PUBLIC_`);
+UI mutations return `{ ok, data? | error }`; analytics through the wrapper behind consent. Framework rules and
+probes are in `references/<framework>.md` (`nextjs`: Server Components by default, every `use server` function is a
+public POST endpoint, `proxy.ts` is optimistic, a `server-only` Data Access Layer with DTOs, bracket params are input).
 
 ### error-handling-conventions
 
@@ -524,21 +743,24 @@ TypeScript, Python, Go and PHP are in `references/<lang>.md` beside the skill.
 
 ### testing-conventions
 
-[Source](../../plugin/skills/testing-conventions/SKILL.md). Loads for test files. A test pins the
+[Source](../../plugin/skills/testing-conventions/SKILL.md). Loads for test files (`*.test.*`, `*.spec.*`,
+`*_test.go`, `test_*.py`, `*Test.php`, `tests/`, `e2e/`). A test pins the
 contract, not current behavior; fixtures pin an absolute instant (`2030-01-01T08:00:00Z`); partial
 module mocks built on the original; a regression test seen red before the fix; the boundary that
 could be wrong is not faked; failure messages show the missing record; no raised retries or
-timeouts to hide a flaky test. A test mutation is undone by
-hand, never with `git checkout`, `git restore` or `git stash`. A convention the project documents wins on layout and tooling (file names,
+timeouts to hide a flaky test. A test of new behavior is seen red by running it against the unchanged
+code; a test that pins existing behavior is seen red by a one-edit mutation undone by hand, never with
+`git checkout`, `git restore` or `git stash`; the user is asked when auto mode refuses that edit. A convention the project documents wins on layout and tooling (file names,
 the mock library, the fixture format); it never permits a regression test that was not seen red, a skipped
 test or a raised retry.
 
 ### monitoring-conventions
 
-[Source](../../plugin/skills/monitoring-conventions/SKILL.md). Loads for infrastructure code, CI,
-metrics and alerts. Alert on symptoms (error rate, p99, queue growth), not causes; tune or remove an
-alert that fired three times without action; a runbook link on every paging alert; `/health` for
-liveness without a database query, `/ready` for dependencies; the metric ships with the feature.
+[Source](../../plugin/skills/monitoring-conventions/SKILL.md). Loads for metrics, alerts, logs, health checks,
+SLOs and the infrastructure code that declares them. Alert on symptoms, not causes; page on SLO burn rate where an
+SLO exists; tune or remove an alert that fired three times without action; a runbook link on every paging alert;
+`/health` without a database query, `/ready` for dependencies; structured log events with a request or trace ID; no
+personal data or secrets in logs; the metric ships with the feature.
 
 ### defensive-coding-conventions
 
@@ -548,7 +770,7 @@ per-side-effect error isolation in webhook and event handlers; a state fix cover
 a read-side security fix every reader (grep the field or model, not the function); a multi-outcome
 status is not collapsed to a boolean; external input is shape-validated before computing; cost
 inputs have no silent default; per-clone setup lives in a script; build artifacts are verified, not
-only the exit code; numeric promises in docs are re-checked after a rewrite; an ordering constraint
+only the exit code; migrations are forward-only unless the project says otherwise; numeric promises in docs are re-checked after a rewrite; an ordering constraint
 carries its reason; a guard that greps a command joins its lines first; an idempotency key is
 claimed with a status; check and act share one transaction; `LIMIT` has an `ORDER BY`; cleanup covers
 setup; redaction runs before truncation; money is integers in the smallest unit; only safe calls are
@@ -558,6 +780,6 @@ retried, in one layer; authorization reads server-held facts.
 
 [Source](../../plugin/skills/comments-conventions/SKILL.md). Loads when writing or reviewing code comments in TypeScript, JavaScript, Python or shell files. No comment by
 default (rename or extract first); never restate the next line or explain the change; a comment
-only for a past bug, a directive or a non-obvious platform fact, in one line; update or delete the
+only for a past bug, a directive with its reason, the reason a swallowed error is correct, or a non-obvious platform fact, in one line; update or delete the
 comment with the code it describes. It governs only the comments the agent adds and leaves
 existing ones alone, so project-init does not audit it.

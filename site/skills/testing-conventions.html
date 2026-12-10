@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>testing-conventions · developer-os skills</title>
-<meta name="description" content="Pin the contract in tests with absolute-instant fixtures and partial module mocks.">
+<meta name="description" content="Pin the contract in tests with absolute-instant fixtures and partial mocks.">
 <link rel="canonical" href="https://msolecki.github.io/developer-os/skills/testing-conventions.html">
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="developer-os">
 <meta property="og:title" content="testing-conventions · developer-os skills">
-<meta property="og:description" content="Pin the contract in tests with absolute-instant fixtures and partial module mocks.">
+<meta property="og:description" content="Pin the contract in tests with absolute-instant fixtures and partial mocks.">
 <meta property="og:url" content="https://msolecki.github.io/developer-os/skills/testing-conventions.html">
 <meta property="og:image" content="https://msolecki.github.io/developer-os/assets/og/skills.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/testing-conventions/SKILL.md@21c65fdfe917">
+<meta name="dos-source" content="plugin/skills/testing-conventions/SKILL.md@c2d4389f8088">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -45,19 +45,22 @@
   <main id="main" class="prose">
     <p class="breadcrumb"><a href="index.html">Skills</a> / Conventions</p>
     <h1 id="testing-conventions">testing-conventions</h1>
-    <p class="lede">Pins the contract in tests with absolute-instant fixtures and partial module mocks.</p>
+    <p class="lede">Pins the contract in tests with absolute-instant fixtures and partial mocks.</p>
 
     <dl class="facts">
       <div class="fact"><dt>Group</dt><dd>Conventions</dd></div>
       <div class="fact"><dt>Kind</dt><dd>Read-only</dd></div>
-      <div class="fact"><dt>Loads when</dt><dd>Writing or reviewing test files</dd></div>
+      <div class="fact"><dt>Loads when</dt><dd>Writing or reviewing tests</dd></div>
     </dl>
 
     <h2 id="when-it-runs">When it runs</h2>
-    <p>When test files are being written or reviewed. Claude loads it on its own when the description matches the file or the task; it never writes anything itself. It matches:</p>
+    <p>When tests are being written or reviewed. Claude loads it on its own when a file matching the skill's <code>paths</code> globs is in play or the description matches the task; it never writes anything itself. It matches:</p>
     <ul class="chips">
       <li class="chip">*.test.*</li>
       <li class="chip">*.spec.*</li>
+      <li class="chip">*_test.go</li>
+      <li class="chip">test_*.py</li>
+      <li class="chip">*Test.php</li>
       <li class="chip">tests/</li>
       <li class="chip">e2e/</li>
     </ul>
@@ -70,7 +73,7 @@
       <li><strong>Red before the fix.</strong> A regression test must fail on the unfixed code: run it before the fix and see it red. A test only ever seen green may not exercise the bug at all.</li>
       <li><strong>Real boundaries.</strong> Do not fake the boundary that could be wrong. A fake database that returns ready records hides a broken query; test that path against a real test database or the real call.</li>
       <li><strong>Telling failures.</strong> A failure message names the missing record or shows the actual response. Never raise retries or timeouts to hide a flaky test; find the race instead.</li>
-      <li><strong>Undo a mutation by hand.</strong> To see a test fail, mutate the code with one edit, run the test, then undo that same edit. Never revert with <code>git checkout</code>, <code>git restore</code> or <code>git stash</code>: they discard or hide other uncommitted work, and a command guard may block them.</li>
+      <li><strong>Red first, or a mutation undone by hand.</strong> A test of new behavior is seen red by writing it first and running it against the unchanged code. A test that pins existing behavior is seen red by mutating the code with one edit, running the test, then undoing that same edit. Never revert with <code>git checkout</code>, <code>git restore</code> or <code>git stash</code>: they discard or hide other uncommitted work, and a command guard may block them. If auto mode refuses the breaking edit, ask the user to allow or run it.</li>
       <li><strong>The project's convention wins on layout and tooling.</strong> A convention the project documents wins over a rule here on file names, the mock library and the fixture format. It never permits a regression test that was not seen red, a skipped test or a raised retry to hide a flake.</li>
     </ul>
     <p>Examples and probes for TypeScript, Python, Go and PHP are in <code>references/&lt;lang&gt;.md</code> beside the skill.</p>
@@ -84,7 +87,7 @@
     </ul>
 
     <nav class="doc-foot" aria-label="Source">
-      <a href="https://github.com/msolecki/developer-os/blob/development/plugin/skills/testing-conventions/SKILL.md">Read SKILL.md on GitHub</a>
+      <a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/testing-conventions/SKILL.md">Read SKILL.md on GitHub</a>
       <a href="index.html">All skills</a>
     </nav>
   </main>

@@ -7,9 +7,14 @@
   "plugins": [
     {
       "name": "developer-os",
-      "source": "./plugin",
-      "description": "Long-term memory in an Obsidian vault, plus engineering rules, skills, agents and output styles for Claude Code.",
-      "version": "0.3.1"
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/msolecki/developer-os.git",
+        "path": "plugin",
+        "ref": "v0.4.0"
+      },
+      "description": "Engineering discipline for Claude Code: a command guard, independent code review and evidence-backed backlogs. Long-term memory in an Obsidian vault is optional.",
+      "version": "0.4.0"
     }
   ]
 }

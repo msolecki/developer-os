@@ -1,0 +1,4 @@
+# The skill-scanner release CI installs (.github/workflows/check.yml); its full dependency tree, with hashes, is
+# locked in skill-scanner-requirements.txt. To bump: change the version here, then run the command at the top of
+# that file with --exclude-newer a week before today, so each locked release is at least 7 days old.
+cisco-ai-skill-scanner==2.3.2

@@ -1,0 +1,11 @@
+# Parallel lanes: Stop
+
+Only for a running lane the user asked to stop by name. Show its Status row, then run:
+
+```bash
+python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/parallel-lanes/lanes.py" stop "$R" <lane>
+```
+
+The PID in `pids.txt` is the `sh` wrapper, which leads its own process group; `claude` and everything it started run in that group. The script sends SIGTERM to the group, SIGKILL to what is still alive after 10 s, and then appends `--- stopped <time>` to the lane's log. It signals only a group it can tie to the lane, through a process whose command line has `claude -p` and the lane's session id or one whose working directory is the lane's worktree. It refuses a lane that is not running, and a `pids.txt` line without a session id. Never `kill` the recorded PID yourself: `claude` would keep editing the worktree, Status would still show the lane as running, and Resume would refuse it.
+
+Answer with the lane's new Status row: `stopped`, ⚠ `stopped with lanes.py stop`. The lane keeps its worktree, branch and session, so **Resume** can continue it later and **Clean** can remove it.

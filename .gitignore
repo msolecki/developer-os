@@ -7,5 +7,7 @@ docs/plans/
 .env*
 *.pem
 .claude/settings.local.json
-!/templates/project/TODO.md
+notatnik.txt
+TODO.md
+!/plugin/project-template/TODO.md
 __pycache__/

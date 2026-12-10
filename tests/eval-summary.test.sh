@@ -1,7 +1,9 @@
 #!/bin/sh
 # Tests scripts/eval-summary.py against synthetic aggregate-result.json files (tests/fixtures/eval-summary),
 # shaped like the ones `claude plugin eval` writes under evals/results/<run>/.
-# Run from the repository root: sh tests/eval-summary.test.sh
+# Runs from its own repository root, whatever the caller's working directory: every path below is relative, and
+# run from another checkout they would test that checkout's script and data.
+cd "$(dirname "$0")/.." || exit 1
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
 failed=0
@@ -24,8 +26,10 @@ expect "prints the file it wrote" "$T/h/9.0.0.json" "$out"
 v1=$T/h/9.0.0.json
 expect "version and both models" "9.0.0 agent-model-a judge-model-a" "$(field "$v1" 'd["version"] + " " + d["agentModel"] + " " + d["judgeModel"]')"
 expect "cases sorted by name" "alpha beta gamma" "$(field "$v1" '" ".join(d["cases"])')"
-expect "baseline and delta of a with/without run" "{'baseline': 0.25, 'delta': 0.75, 'with': 1}" "$(field "$v1" 'dict(sorted(d["cases"]["alpha"].items()))')"
-expect "the later run of a case wins" "{'baseline': None, 'delta': None, 'with': 0.9}" "$(field "$v1" 'dict(sorted(d["cases"]["beta"].items()))')"
+expect "baseline and delta of a with/without run" "{'baseline': 0.25, 'delta': 0.75, 'with': 1}" "$(field "$v1" 'dict(sorted((k, v) for k, v in d["cases"]["alpha"].items() if k in ("baseline", "delta", "with")))')"
+expect "the later run of a case wins" "{'baseline': None, 'delta': None, 'with': 0.9}" "$(field "$v1" 'dict(sorted((k, v) for k, v in d["cases"]["beta"].items() if k in ("baseline", "delta", "with")))')"
+expect "runs per case, pass rate and per-grader pass counts" "1 1 {'g1': 1}" "$(field "$v1" 'str(d["cases"]["alpha"]["runsPerCase"]) + " " + str(d["cases"]["alpha"]["passRate"]) + " " + str(d["cases"]["alpha"]["graders"])')"
+expect "a case without a skill-fired grader has no fired rate" no "$(field "$v1" '"fired" in d["cases"]["alpha"] and "yes" or "no"')"
 expect "no baseline is null, not 0" "None None" "$(field "$v1" 'str(d["cases"]["gamma"]["baseline"]) + " " + str(d["cases"]["gamma"]["delta"])')"
 expect "an errored run is skipped and named" "1" "$(grep -c 'alpha.*2030-01-01T12:00:00.000Z.*error' "$T/err")"
 expect "runs listed in time order" "2030-01-01T10:00:00.000Z 2030-01-01T11:00:00.000Z 2030-01-01T12:00:00.000Z" "$(field "$v1" '" ".join(d["runs"])')"
@@ -51,6 +55,47 @@ expect "diff where a case is gone from the new summary exits 1" 1 $?
 expect "diff notes a case that is gone" "delta: not in 9.0.0" "$(printf '%s\n' "$out" | grep '^delta')"
 s --diff "$v1" "$v1" >/dev/null
 expect "diff of a summary with itself exits 0" 0 $?
+
+# Version 9.3.0 to 9.4.0 (3 runs per case, one run for `single`):
+#   trig: scores unchanged at 1 but the skill fired in 1 of 3 runs (one run lacked skill-fired, one failed not-other);
+#   single: 1 -> 0.85 is inside the one-run threshold of 0.173; three: 1 -> 0.75 with g1 down to 2/3;
+#   loose: 0.9 -> 0.8 is exactly 0.1 at 3 runs and g2 fell, but the case is not flagged.
+s --out-dir "$T/h" "$F/v4-a/aggregate-result.json" "$F/v4-b/aggregate-result.json" >/dev/null 2>&1
+expect "runs of two versions write nothing" no "$([ -e "$T/h/9.3.0.json" ] && echo yes || echo no)"
+s --out-dir "$T/h" "$F/v4-a/aggregate-result.json" >/dev/null 2>&1
+s --out-dir "$T/h" "$F/v4-b/aggregate-result.json" >/dev/null 2>&1
+v4a=$T/h/9.3.0.json
+v4b=$T/h/9.4.0.json
+expect "fired rate: skill-fired and every not-* passing, over the with-plugin runs" "1.0 0.333333" "$(field "$v4a" 'str(d["cases"]["trig"]["fired"])') $(field "$v4b" 'str(d["cases"]["trig"]["fired"])')"
+expect "a summary records runs per case and pass rate" "3 1 1 1" "$(field "$v4a" 'str(d["cases"]["three"]["runsPerCase"]) + " " + str(d["cases"]["three"]["passRate"]) + " " + str(d["cases"]["single"]["runsPerCase"]) + " " + str(d["cases"]["single"]["passRate"])')"
+expect "per-grader pass counts" "{'g1': 2, 'g2': 3}" "$(field "$v4b" 'd["cases"]["three"]["graders"]')"
+out=$(s --diff "$v4a" "$v4b")
+expect "diff with a fired-rate drop and a score drop exits 1" 1 $?
+expect "diff names the fired drop and the score drop only" "three 1 -> 0.75 (-0.25)
+trig fired 1 -> 0.333333 (-0.666667)" "$(printf '%s\n' "$out" | grep -e '->' | grep -v graders)"
+expect "diff names the graders that fell" "  three graders fell: g1 3/3 -> 2/3
+  trig graders fell: not-other 3/3 -> 2/3; skill-fired 3/3 -> 2/3" "$(printf '%s\n' "$out" | grep 'graders fell')"
+expect "a single-run drop of 0.15 is inside the scaled threshold" 0 "$(printf '%s\n' "$out" | grep -c '^single')"
+expect "a drop of exactly 0.1 at 3 runs is not flagged" 0 "$(printf '%s\n' "$out" | grep -c '^loose')"
+# Only the fired rate fell: the exit code is 1 on that alone.
+sed 's/"score": 0.75/"score": 1/g' "$F/v4-b/aggregate-result.json" > "$T/v4b-score-kept.json"
+sed 's/"version": "9.4.0"/"version": "9.5.0"/' "$T/v4b-score-kept.json" > "$T/v4c.json"
+s --out-dir "$T/h" "$T/v4c.json" >/dev/null 2>&1
+s --diff "$v4a" "$T/h/9.5.0.json" >/dev/null
+expect "a fired-rate drop alone exits 1" 1 $?
+# An old summary without the new fields still diffs on scores.
+printf '{"version":"1.0.0","agentModel":"agent-model-a","judgeModel":"judge-model-a","runs":[],"cases":{"trig":{"with":1,"baseline":null,"delta":null}}}\n' > "$T/old-format.json"
+s --diff "$T/old-format.json" "$v4a" >/dev/null 2>&1
+expect "a summary from before fired and graders still diffs" 0 $?
+# A null `with` in the new summary has no score to compare: it is skipped, not counted as fallen. A non-numeric one
+# (a string) is a broken summary and counts as fallen; only a missing case counts as gone.
+printf '{"version":"1.1.0","agentModel":"agent-model-a","judgeModel":"judge-model-a","runs":[],"cases":{"trig":{"with":null,"baseline":null,"delta":null}}}\n' > "$T/null-with.json"
+s --diff "$T/old-format.json" "$T/null-with.json" >/dev/null 2>&1
+expect "a null with-plugin score in the new summary is skipped" 0 $?
+printf '{"version":"1.1.0","agentModel":"agent-model-a","judgeModel":"judge-model-a","runs":[],"cases":{"trig":{"with":"0.9","baseline":null,"delta":null}}}\n' > "$T/string-with.json"
+out=$(s --diff "$T/old-format.json" "$T/string-with.json")
+expect "a non-numeric with-plugin score in the new summary exits 1" 1 $?
+expect "and names the case" 1 "$(printf '%s\n' "$out" | grep -c '^trig: with-plugin score "0.9" is not a number')"
 
 s --out-dir "$T/h" "$F/v3-other-model/aggregate-result.json" >/dev/null 2>&1
 s --diff "$v1" "$T/h/9.2.0.json" >/dev/null 2>"$T/err"
@@ -114,6 +159,52 @@ s --diff "$v1" "$T/none.json" >/dev/null 2>&1
 expect "a missing summary exits 2" 2 $?
 s >/dev/null 2>&1
 expect "no argument exits 2" 2 $?
+# Grader classes, headline, cost, turns and time (v5: 3 with-plugin runs, 4 baseline runs of which one errored).
+C=$F/classes.json
+out=$(s --classes "$C" --out-dir "$T/h" "$F/v5-classes/aggregate-result.json" 2>"$T/err")
+expect "a classed run exits 0" 0 $?
+v5=$T/h/9.6.0.json
+expect "classes per arm, errored runs left out, with-only graders left out, per-grader override" "format 2/3 2/3 gate 3/3 2/3 outcome 2/3 1/3" "$(field "$v5" '" ".join("%s %d/%d %d/%d" % (k, v["with"][0], v["with"][1], v["baseline"][0], v["baseline"][1]) for k, v in sorted(d["cases"]["c1"]["classes"].items()))')"
+expect "usage: cost includes the judge, a field the results lack is absent, not zero" "0.36 15 60 0.4 16 absent" "$(field "$v5" '" ".join(str(x) for x in (lambda u, b: (u["cost"]["total"], u["turns"]["total"], u["seconds"]["total"], b["cost"]["total"], b["turns"]["total"], "seconds" in b and "present" or "absent"))(d["cases"]["c1"]["usage"]["with"], d["cases"]["c1"]["usage"]["baseline"]))')"
+expect "the outcome headline: delta with a 95% interval (Newcombe over Wilson)" "outcome: delta +0.33, 95% CI [-0.32, +0.72]: with 2/3, baseline 1/3 runs" "$(grep '^outcome' "$T/err")"
+expect "format and gate follow outcome" "format: delta +0.00, 95% CI [-0.53, +0.53]: with 2/3, baseline 2/3 runs
+gate: delta +0.33, 95% CI [-0.29, +0.79]: with 3/3, baseline 2/3 runs" "$(grep -e '^format' -e '^gate' "$T/err")"
+expect "the outcome line comes first" outcome "$(sed -n 1p "$T/err" | cut -d: -f1)"
+expect "cost, turns and time per arm, with what is absent named" "with arm, 3 runs: cost \$0.36, turns 15, seconds 60
+baseline arm, 4 runs: cost \$0.40, turns 16, seconds not in the results" "$(grep ' arm, ' "$T/err")"
+expect "the headline is stored in the summary" "True 3 3" "$(field "$v5" 'str(d["headline"]["classes"]["outcome"]["reportable"]) + " " + str(d["headline"]["classes"]["outcome"]["with"][1]) + " " + str(d["headline"]["classes"]["outcome"]["baseline"][1])')"
+expect "--report prints it again" "$(grep -v ' arm, ' "$T/err" | head -3)" "$(s --report "$v5" | head -3)"
+s --classes "$C" --out-dir "$T/h" "$F/v6-two-runs/aggregate-result.json" >/dev/null 2>"$T/err"
+expect "two runs per arm is not reportable" "outcome: not reportable (n<3): with 2/2, baseline 0/2 runs" "$(grep '^outcome' "$T/err")"
+s --classes "$C" --out-dir "$T/h" "$F/v7-three-cases-one-run/aggregate-result.json" >/dev/null 2>"$T/err"
+expect "three cases of one run each pool to 3 runs but are not reportable" "outcome: not reportable (n<3): with 3/3, baseline 0/3 runs" "$(grep '^outcome' "$T/err")"
+expect "and has no delta in the summary" "False no" "$(field "$T/h/9.7.0.json" 'str(d["headline"]["classes"]["outcome"]["reportable"]) + " " + ("delta" in d["headline"]["classes"]["outcome"] and "yes" or "no")')"
+printf '{"version":"1.0.0","agentModel":"agent-model-a","judgeModel":"judge-model-a","runs":[],"cases":{}}\n' > "$T/no-headline.json"
+expect "--report of a summary from before classes says so" 1 "$(s --report "$T/no-headline.json" | grep -c 'predates grader classes')"
+s --diff "$T/no-headline.json" "$v5" >/dev/null 2>&1
+expect "diff reads a summary with and one without the new fields" 0 $?
+printf '{"names": {"outcome": ["a"], "gate": ["a"]}}\n' > "$T/two-classes.json"
+s --classes "$T/two-classes.json" --out-dir "$T/x" "$F/v5-classes/aggregate-result.json" >/dev/null 2>"$T/err"
+expect "a grader name under two classes exits 2" 2 $?
+printf '{"names": {"nonsense": ["a"]}}\n' > "$T/bad-class.json"
+s --classes "$T/bad-class.json" --out-dir "$T/x" "$F/v5-classes/aggregate-result.json" >/dev/null 2>&1
+expect "an unknown class exits 2" 2 $?
+s --classes "$T/none.json" --out-dir "$T/x" "$F/v5-classes/aggregate-result.json" >/dev/null 2>&1
+expect "a missing classes file exits 2" 2 $?
+# Every eval grader has a class (evals/grader-classes.json): a new grader without one would drop out of the headline.
+# The script prints "checked" only after it read the file and found graders, so a wrong working directory or a
+# missing file fails instead of passing on empty output.
+expect "every eval grader has a class" "checked" "$(python3 -I -c '
+import glob, json, os
+d = json.load(open("evals/grader-classes.json"))
+names = {n: c for c, l in d["names"].items() for n in l}
+found = sorted(glob.glob("evals/*/graders/*.md"))
+for p in found:
+    case, g = p.split("/")[1], os.path.basename(p)[:-3]
+    if d.get("graders", {}).get(case + "/" + g) is None and g not in names:
+        print(case + "/" + g)
+print("checked" if found else "no graders found")
+' 2>&1)"
 expect "eval-history/ in the repository is as it was" "$tracked" "$(ls eval-history 2>/dev/null)"
 
 exit $failed

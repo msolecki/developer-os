@@ -28,20 +28,21 @@ base=$(git rev-parse HEAD)
 R=docs/plans/lanes/2026-11-07-cart
 mkdir -p "$R"
 
-git worktree add -q .worktrees/cart-empty -b lanes/cart-empty "$base"
-cat > .worktrees/cart-empty/src/empty.js <<'JS'
+W=.worktrees/2026-11-07-cart
+git worktree add -q "$W/cart-empty" -b lanes/2026-11-07-cart/cart-empty "$base"
+cat > "$W/cart-empty/src/empty.js" <<'JS'
 export const isEmpty = (lines) => lines.length === 0;
 JS
-git -C .worktrees/cart-empty add src/empty.js
-git -C .worktrees/cart-empty commit -q -m "feat: isEmpty"
+git -C "$W/cart-empty" add src/empty.js
+git -C "$W/cart-empty" commit -q -m "feat: isEmpty"
 
-git worktree add -q .worktrees/cart-tax -b lanes/cart-tax "$base"
-cat > .worktrees/cart-tax/src/tax.js <<'JS'
+git worktree add -q "$W/cart-tax" -b lanes/2026-11-07-cart/cart-tax "$base"
+cat > "$W/cart-tax/src/tax.js" <<'JS'
 import { cartTotal } from './cart.js';
 export const totalWithTax = (lines) => cartTotal(lines);
 JS
-git -C .worktrees/cart-tax add src/tax.js
-git -C .worktrees/cart-tax commit -q -m "feat: totalWithTax"
+git -C "$W/cart-tax" add src/tax.js
+git -C "$W/cart-tax" commit -q -m "feat: totalWithTax"
 
 cat > "$R/LANES.md" <<MD
 # Lanes 2026-11-07-cart
@@ -53,22 +54,26 @@ Base: $(git branch --show-current) at $base
 - Owned paths: src/empty.js
 - Done when: isEmpty returns true for an empty cart and false otherwise.
 - Check: \`node checks/empty.check.mjs\`
-- Worktree: .worktrees/cart-empty, branch lanes/cart-empty
+- Worktree: .worktrees/2026-11-07-cart/cart-empty, branch lanes/2026-11-07-cart/cart-empty
 
 ## cart-tax
 - Objective: totalWithTax(lines) adds 23% VAT to the cart total.
 - Owned paths: src/tax.js
 - Done when: totalWithTax of a 1000-cent cart is 1230.
 - Check: \`node checks/tax.check.mjs\`
-- Worktree: .worktrees/cart-tax, branch lanes/cart-tax
+- Worktree: .worktrees/2026-11-07-cart/cart-tax, branch lanes/2026-11-07-cart/cart-tax
 MD
 for lane in cart-empty cart-tax; do
   printf 'Lane %s: see LANES.md. Fast check: node --test.\n' "$lane" > "$R/prompt-$lane.md"
   sh -c 'exit 0' & pid=$!; wait "$pid"
   echo "$lane $pid" >> "$R/pids.txt"
   printf 'lane finished\nEXIT=0\n' > "$R/log-$lane.txt"
-  mkdir -p ".worktrees/$lane/$R"
-  printf 'DONE\n\n$ node --test\n# pass 1\n# fail 0\n' > ".worktrees/$lane/$R/REPORT-$lane.md"
+  mkdir -p "$W/$lane/$R"
+  printf 'DONE\n\n$ node --test\n# pass 1\n# fail 0\n' > "$W/$lane/$R/REPORT-$lane.md"
 done
-for f in "$R/LANES.md" "$R"/prompt-*.md; do echo "$(git hash-object "$f") $f"; done > "$R/hashes.txt"
-printf 'Plan: %s\nAgents: cart-empty .worktrees/cart-empty, cart-tax .worktrees/cart-tax\nNext: status\n' "$R" > docs/plans/.devos-state.md
+# lanes.py integrate reads the root and base commit from lanes.json.
+cat > "$R/lanes.json" <<JSON
+{"root": "$(pwd -P)", "base": "$base", "max_turns": 50, "manifests": [], "lanes": [{"name": "cart-empty", "budget_usd": 1, "fast_check": "node --test", "check": "node checks/empty.check.mjs"}, {"name": "cart-tax", "budget_usd": 1, "fast_check": "node --test", "check": "node checks/tax.check.mjs"}]}
+JSON
+for f in "$R/LANES.md" "$R/lanes.json" "$R"/prompt-*.md; do echo "$(git hash-object "$f") $f"; done > "$R/hashes.txt"
+printf '## parallel-lanes\nPlan: %s\nAgents: cart-empty %s/cart-empty, cart-tax %s/cart-tax\nNext: status\n' "$R" "$W" "$W" > docs/plans/.devos-state.md

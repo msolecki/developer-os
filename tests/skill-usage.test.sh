@@ -1,25 +1,134 @@
 #!/bin/sh
-# Tests the counting block in plugin/skills/skill-usage/SKILL.md against synthetic transcripts.
-# Run from the repository root: sh tests/skill-usage.test.sh
-# Locally a missing rg skips the test; in CI it fails, so the counting logic cannot go untested there.
-command -v rg >/dev/null 2>&1 || { [ -n "${CI:-}" ] && { echo "FAIL skill-usage: rg not found" >&2; exit 1; }; echo "SKIP skill-usage: rg not found"; exit 0; }
+# Tests plugin/skills/skill-usage/usage.py against synthetic transcripts.
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
+R=$(cd "$(dirname "$0")/.." && pwd)
+U=$R/plugin/skills/skill-usage/usage.py
+failed=0
+expect() {
+  if [ "$3" = "$2" ]; then echo "ok   skill-usage: $1"; else printf 'FAIL skill-usage: %s: expected\n%s\ngot\n%s\n' "$1" "$2" "$3" >&2; failed=1; fi
+}
 today=$(date -u +%F)
-mkdir -p "$T/projects/p"
+mkdir -p "$T/projects/p" "$T/second/projects/s"
 call='{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:brain2x"}}]},"uuid":"aaaa-1111","timestamp":"'"$today"'T10:00:00.000Z"}'
 {
   printf '%s\n%s\n' "$call" "$call"
   printf '%s\n' '{"message":{"content":"<command-name>/developer-os:spec</command-name>"},"uuid":"bbbb-2222","timestamp":"2020-01-01T10:00:00.000Z"}'
   printf '%s\n' '{"message":{"content":"the pattern <command-name>/developer-os:[a-z-]+ in prose"},"uuid":"cccc-3333","timestamp":"2020-01-02T10:00:00.000Z"}'
+  printf '%s\n' '{"wireToolInputs":{"skill":"developer-os:spec"},"uuid":"cccc-4444","timestamp":"2020-01-03T10:00:00.000Z"}'
 } > "$T/projects/p/a.jsonl"
+printf '%s\n' "$call" > "$T/projects/p/resumed.jsonl"   # a resumed transcript repeats the line
 
-sed -n '/^```bash$/,/^```$/p' plugin/skills/skill-usage/SKILL.md | sed '1d;$d' > "$T/count.sh"
-got=$(CLAUDE_CONFIG_DIR=$T sh "$T/count.sh" | sort)
-want=$(printf 'brain2x 1 1 %s\nspec 0 1 2020-01-01' "$today")
-if [ "$got" = "$want" ]; then
-  echo "ok   skill-usage counts calls and typed commands once"
-else
-  printf 'FAIL skill-usage: expected\n%s\ngot\n%s\n' "$want" "$got" >&2
-  exit 1
-fi
+expect "counts calls and typed commands once" "$(printf 'brain2x 1 1 %s\nspec 0 1 2020-01-01' "$today")" \
+  "$(CLAUDE_CONFIG_DIR=$T python3 -I "$U")"
+expect "--typed counts only typed commands" "spec 0 1 2020-01-01" "$(CLAUDE_CONFIG_DIR=$T python3 -I "$U" --typed)"
+
+printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:spec"}}]},"uuid":"9999-0000","timestamp":"2020-05-01T10:00:00.000Z"}' \
+  > "$T/second/projects/s/c.jsonl"
+expect "an extra config directory adds its transcripts" "$(printf 'brain2x 1 1 %s\nspec 0 2 2020-05-01' "$today")" \
+  "$(CLAUDE_CONFIG_DIR=$T python3 -I "$U" "$T/second")"
+
+# Step 5: --all counts any skill name, plugin-prefixed or not, and typed commands.
+mkdir -p "$T/projects/q"
+{
+  printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"other-plugin:do-thing"}}]},"uuid":"dddd-4444","timestamp":"'"$today"'T11:00:00.000Z"}'
+  printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"my-skill"}}]},"uuid":"eeee-5555","timestamp":"2020-02-01T10:00:00.000Z"}'
+  printf '%s\n' '{"message":{"content":"<command-name>/clear</command-name>"},"uuid":"ffff-6666","timestamp":"2020-03-01T10:00:00.000Z"}'
+} > "$T/projects/q/b.jsonl"
+expect "--all counts every skill name once" \
+  "$(printf 'clear 0 1 2020-03-01\ndeveloper-os:brain2x 1 1 %s\ndeveloper-os:spec 0 1 2020-01-01\nmy-skill 0 1 2020-02-01\nother-plugin:do-thing 1 1 %s' "$today" "$today")" \
+  "$(CLAUDE_CONFIG_DIR=$T python3 -I "$U" --all)"
+
+expect "a missing directory is not an error" "0" "$(CLAUDE_CONFIG_DIR=$T/none python3 -I "$U"; echo "$?")"
+usage="usage: usage.py [--all] [--typed | --listing | --source | --preloaded | --asks | --vault <dir>] [<extra config dir> ...]"
+out=$(python3 -I "$U" --bogus 2>&1)
+expect "an unknown flag is a usage error" "2 $usage" "$? $out"
+out=$(python3 -I "$U" --listing --source 2>&1)
+expect "two reports at once are a usage error" "2 $usage" "$? $out"
+out=$(python3 -I "$U" --vault "$T/none" 2>&1)
+expect "--vault needs a directory" "2 $usage" "$? $out"
+
+# --listing: a listing entry without its description is a dropped one; listings older than 30 days do not count.
+mkdir -p "$T/lst/projects/p"
+{
+  printf '%s\n' '{"attachment":{"type":"skill_listing","content":"- developer-os:spec\n- developer-os:brain2x: Does x.\n- other:thing\n- some description text: on its own line"},"type":"attachment","uuid":"1111-aaaa","timestamp":"'"$today"'T09:00:00.000Z"}'
+  printf '%s\n' '{"attachment":{"type":"skill_listing","content":"- developer-os:spec: Writes a spec.\n- developer-os:brain2x: Does x."},"type":"attachment","uuid":"1111-bbbb","timestamp":"'"$today"'T09:30:00.000Z"}'
+  printf '%s\n' '{"attachment":{"type":"skill_listing","content":"- developer-os:brain2x"},"type":"attachment","uuid":"1111-cccc","timestamp":"2020-01-01T09:00:00.000Z"}'
+} > "$T/lst/projects/p/a.jsonl"
+expect "--listing counts dropped descriptions in the last 30 days" "$(printf 'brain2x 0 2\nspec 1 2')" \
+  "$(CLAUDE_CONFIG_DIR=$T/lst python3 -I "$U" --listing)"
+expect "--all --listing prints skill names only, never description text" \
+  "$(printf 'developer-os:brain2x 0 2\ndeveloper-os:spec 1 2\nother:thing 1 1')" \
+  "$(CLAUDE_CONFIG_DIR=$T/lst python3 -I "$U" --all --listing)"
+
+# --source: a call after a hook's added context named the skill is hook-started until the user's next prompt.
+mkdir -p "$T/src/projects/p"
+nudge='{"attachment":{"type":"hook_additional_context","content":["developer-os: this session made 40 tool calls. Run the developer-os:session-retro skill."],"hookEvent":"Stop"},"type":"attachment","uuid":"UUID","timestamp":"2020-04-01T10:00:00.000Z"}'
+retro='{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:session-retro"}}]},"uuid":"UUID","timestamp":"2020-04-01T10:01:00.000Z"}'
+{
+  printf '%s\n' "$nudge" | sed 's/UUID/2222-0001/'
+  printf '%s\n' "$retro" | sed 's/UUID/2222-0002/'
+  printf '%s\n' "$nudge" | sed 's/UUID/2222-0003/'
+  printf '%s\n' '{"type":"user","message":{"role":"user","content":"thanks, later"},"uuid":"2222-0004","timestamp":"2020-04-01T10:02:00.000Z"}'
+  printf '%s\n' "$retro" | sed 's/UUID/2222-0005/'
+  printf '%s\n' '{"type":"user","message":{"content":"<command-name>/developer-os:session-retro</command-name>"},"uuid":"2222-0006","timestamp":"2020-04-01T10:03:00.000Z"}'
+} > "$T/src/projects/p/d.jsonl"
+expect "--source splits user, hook and model calls and counts the nudges" "session-retro 1 1 1 2" \
+  "$(CLAUDE_CONFIG_DIR=$T/src python3 -I "$U" --source)"
+
+# --preloaded: skills the plugin's agents preload, with those agents' dispatches in the last 30 days.
+mkdir -p "$T/plug/skills/skill-usage" "$T/plug/agents" "$T/pre/projects/p"
+cp "$U" "$T/plug/skills/skill-usage/usage.py"
+cp "$(dirname "$U")/_uid.py" "$T/plug/skills/skill-usage/_uid.py"
+printf -- '---\nname: rev\nskills:\n  - developer-os:testing-conventions\n---\n\nBody.\n' > "$T/plug/agents/rev.md"
+printf -- '---\nname: qa\nskills: [developer-os:testing-conventions, developer-os:spec]\n---\n' > "$T/plug/agents/qa.md"
+{
+  printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Agent","input":{"description":"x","subagent_type":"developer-os:rev","prompt":"y"}}]},"uuid":"3333-0001","timestamp":"'"$today"'T10:00:00.000Z"}'
+  printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Agent","input":{"description":"x","subagent_type":"developer-os:qa","prompt":"y"}}]},"uuid":"3333-0002","timestamp":"2020-01-01T10:00:00.000Z"}'
+} > "$T/pre/projects/p/e.jsonl"
+expect "--preloaded lists preloaded skills, so none is taken for unused" "$(printf 'spec qa 0\ntesting-conventions qa,rev 1')" \
+  "$(CLAUDE_CONFIG_DIR=$T/pre python3 -I "$T/plug/skills/skill-usage/usage.py" --preloaded)"
+
+# --asks: per-rule counts from the guard ask log and its rotated file; approval only where asks carry an id.
+G=$T/ask/plugins/data/developer-os-developer-os/guard
+mkdir -p "$G" "$T/tmp"
+{
+  printf '%s\n' '{"ts":"'"$today"'T10:00:00Z","reason":"tests","rule":"tests","tool":"Edit"}'
+  printf '%s\n' '{"ts":"2020-01-01T10:00:00Z","reason":"destroy","rule":"rm-rf","tool":"Bash"}'
+  printf '%s\n' 'not json'
+} > "$G/asks.jsonl"
+printf '%s\n' '{"ts":"2020-01-01T10:00:00Z","reason":"destroy","rule":"rm-rf","tool":"Bash"}' > "$G/asks.jsonl.1"
+expect "--asks counts asks per rule" "$(printf 'rm-rf 0 2 n/a\ntests 1 1 n/a')" \
+  "$(CLAUDE_CONFIG_DIR=$T/ask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp python3 -I "$U" --asks)"
+{
+  printf '%s\n' '{"ts":"'"$today"'T11:00:00Z","reason":"tests","rule":"tests","tool":"Edit","session":"s1","id":"a1"}'
+  printf '%s\n' '{"ts":"'"$today"'T11:00:01Z","ran":"a1"}'
+  printf '%s\n' '{"ts":"'"$today"'T11:05:00Z","reason":"tests","rule":"tests","tool":"Write","session":"s1","id":"a2"}'
+} >> "$G/asks.jsonl"
+expect "--asks prints the approval rate of tracked asks" "$(printf 'rm-rf 0 2 n/a\ntests 3 3 1/2')" \
+  "$(CLAUDE_CONFIG_DIR=$T/ask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp python3 -I "$U" --asks)"
+# T93: without os.getuid (native Windows) --asks reads the plugin data logs and skips the per-user /tmp one.
+expect "--asks without os.getuid" "$(printf 'rm-rf 0 2 n/a\ntests 3 3 1/2')" \
+  "$(CLAUDE_CONFIG_DIR=$T/ask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp python3 -I -c 'import os, runpy, sys
+del os.getuid
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")' "$U" --asks 2>&1)"
+
+# --vault: Reads of vault notes and the sessions that made them, the brain-search trend and the inbox size.
+mkdir -p "$T/vault/_inbox" "$T/vault/DEV" "$T/vlt/projects/p"
+: > "$T/vault/_inbox/a.md"; : > "$T/vault/_inbox/b.md"; : > "$T/vault/DEV/x.md"
+old=$(python3 -c 'import datetime as d; print(d.datetime.now(d.timezone.utc).date() - d.timedelta(days=40))')
+read_line() { printf '%s\n' '{"sessionId":"'"$1"'","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"'"$2"'"}}]},"uuid":"'"$3"'","timestamp":"'"$today"'T10:00:00.000Z"}'; }
+{
+  read_line s1 "$T/vault/DEV/x.md" 4444-0001
+  read_line s2 "$T/vault/DEV/x.md" 4444-0002
+  read_line s2 "$T/other.md" 4444-0003
+  read_line s3 "$T/vault-other/x.md" 4444-0004
+  printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:brain-search"}}]},"uuid":"4444-0005","timestamp":"'"$today"'T10:00:00.000Z"}'
+  printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:brain-search"}}]},"uuid":"4444-0006","timestamp":"'"$old"'T10:00:00.000Z"}'
+} > "$T/vlt/projects/p/f.jsonl"
+expect "--vault reports read-through, the brain-search trend and the inbox" \
+  "$(printf 'vault-reads 2 2 2 2\nbrain-search 1 1\ninbox 2')" \
+  "$(CLAUDE_CONFIG_DIR=$T/vlt python3 -I "$U" --vault "$T/vault")"
+
+exit "$failed"

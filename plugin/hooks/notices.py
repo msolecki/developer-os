@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """SessionStart hook (startup): shows the user up to four one-line notices.
 
-- The plugin version is new or changed: the version and a link to the changelog page. Claude Code has no
-  install or update hook, so a version marker in the plugin data directory stands in for one.
+- The plugin version is new or changed: the version and a link to the changelog page; on a first install
+  also a pointer to setup-check. Claude Code has no install or update hook, so a version marker in the
+  plugin data directory stands in for one.
 - A first install (no version marker yet): a line that vault upkeep does not run on its own, or, without a
   vault, a line that suggests brain-setup.
-- Inbox notes in the vault are older than 7 days: suggest brain-review, at most once every 7 days.
+- Inbox notes in the vault are older than 7 days or expire within 7 days: suggest brain-review with both
+  counts, at most once every 7 days.
 - No brain-garden run in 30 days: suggest brain-garden, at most once every 30 days.
 
 The vault path comes from the plugin's brain_vault option in the user-level settings.json (pluginConfigs)
@@ -22,20 +24,18 @@ import re
 import stat
 import sys
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    import _devos
+except ImportError:
+    sys.exit(0)
+
 CHANGELOG = "https://msolecki.github.io/developer-os/docs/changelog.html"
 INBOX_DAYS, INBOX_EVERY, GARDEN_DAYS = 7, 7, 30
+EXPIRE_DAYS, EXPIRE_SOON = 30, 7
 MAX_NOTES = 1000
 DATE = r"([0-9]{4}-[0-9]{2}-[0-9]{2})"
-
-
-def owned_dir(path):
-    st = os.lstat(path)
-    return not os.path.islink(path) and st.st_uid == os.getuid()
-
-
-def head(path, size):
-    with open(path, "rb") as f:
-        return f.read(size).decode("utf-8", "replace")
 
 
 def tail(path, size):
@@ -57,57 +57,38 @@ def day(text):
 
 def marker(path):
     try:
-        return head(path, 64).strip()
+        return _devos.read_regular(path, 64, links=False).strip()
     except OSError:
         return ""
 
 
-def option(config):
-    # The brain_vault option from the user-level settings.json only; CLAUDE_PLUGIN_OPTION_BRAIN_VAULT is not
-    # read, because a project's settings `env` block could set that variable.
-    try:
-        configs = json.loads(head(os.path.join(config, "settings.json"), 1 << 20)).get("pluginConfigs") or {}
-        for key, entry in configs.items():
-            if key.split("@")[0] == "developer-os":
-                v = (entry.get("options") or {}).get("brain_vault")
-                return v.strip() if isinstance(v, str) else ""
-    except (OSError, ValueError, AttributeError):
-        pass
-    return ""
-
-
-def vault_path():
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
-    v = option(config)
-    if not v:
-        try:
-            m = re.search(r"^Brain vault:[ \t]*(\S.*?)[ \t]*$", head(os.path.join(config, "CLAUDE.md"), 65536), re.M)
-        except OSError:
-            return None
-        v = m.group(1) if m else ""
-    v = os.path.expanduser(v)
-    return v if os.path.isabs(v) and os.path.isdir(v) else None
-
-
-def stale_inbox(vault, cut):
-    n = 0
+def stale_inbox(vault, today):
+    """(notes created over INBOX_DAYS ago, notes that expire within EXPIRE_SOON days). A note expires on its
+    `expires:` date, or EXPIRE_DAYS after `created` without one, as brain-review reads it."""
+    stale = expiring = 0
     try:
         with os.scandir(os.path.join(vault, "_inbox")) as it:
             entries = list(itertools.islice(it, MAX_NOTES))
     except OSError:
-        return 0
+        return 0, 0
     for e in entries:
         try:
             if not (e.name.lower().endswith(".md") and e.is_file(follow_symlinks=False)):
                 continue
-            front = re.match(r"---\r?\n(.*?)^---", head(e.path, 2048), re.M | re.S)
-            m = re.search(r"^created:[ \t]*[\"']?" + DATE, front.group(1), re.M) if front else None
+            front = re.match(r"---\r?\n(.*?)^---", _devos.read_regular(e.path, 2048, links=False), re.M | re.S)
         except OSError:
             continue
-        d = day(m.group(1)) if m else None
-        if d and d < cut:
-            n += 1
-    return n
+        m = re.search(r"^created:[ \t]*[\"']?" + DATE, front.group(1), re.M) if front else None
+        x = re.search(r"^expires:[ \t]*[\"']?" + DATE, front.group(1), re.M) if front else None
+        created = day(m.group(1)) if m else None
+        if created and created < today - datetime.timedelta(days=INBOX_DAYS):
+            stale += 1
+        expires = day(x.group(1)) if x else None
+        if not expires and created:
+            expires = created + datetime.timedelta(days=EXPIRE_DAYS)
+        if expires and today <= expires <= today + datetime.timedelta(days=EXPIRE_SOON):
+            expiring += 1
+    return stale, expiring
 
 
 def last_garden(vault):
@@ -121,13 +102,12 @@ def last_garden(vault):
 
 
 def main():
-    if os.environ.get("DEVELOPER_OS_NOTICES") == "off":
+    if _devos.off("DEVELOPER_OS_NOTICES", "notices"):
         return 0
     if os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk-"):
         return 0
-    text = sys.stdin.read()
-    source = re.search(r'"source"\s*:\s*"([^"]*)"', text)
-    if source and source.group(1) != "startup":
+    source = _devos.field(_devos.read_input(), "source")
+    if source and source != "startup":
         return 0
 
     root = os.environ.get("CLAUDE_PLUGIN_ROOT") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -137,19 +117,13 @@ def main():
         return 0
 
     # Without markers every notice would repeat each session, so nothing prints unless they can be written.
-    base = os.environ.get("CLAUDE_PLUGIN_DATA") or "%s/developer-os-%d" % (os.environ.get("TMPDIR") or "/tmp", os.getuid())
-    marker_dir = base + "/notices"
-    old = os.umask(0o077)
-    try:
-        os.makedirs(marker_dir, exist_ok=True)
-    finally:
-        os.umask(old)
-    if not (owned_dir(marker_dir) and owned_dir(os.path.dirname(marker_dir))):
+    marker_dir = _devos.data_dir("notices")
+    if not marker_dir:
         return 0
 
     today = datetime.date.today()
     notes, writes = [], {}
-    vault = vault_path()
+    vault = _devos.vault_path()
 
     seen = marker(marker_dir + "/version")
     if seen != version:
@@ -157,17 +131,23 @@ def main():
         if seen:
             notes.append("developer-os updated %s -> %s. What's new: %s" % (seen[:32], version, CHANGELOG))
         else:
-            notes.append("developer-os %s is active. What's new: %s" % (version, CHANGELOG))
+            notes.append("developer-os %s is active. What's new: %s. To see which tools this machine lacks"
+                         " (rg, jq, gh, git), ask for setup-check." % (version, CHANGELOG))
             notes.append("Vault upkeep does not run on its own: ask for brain-review weekly and brain-garden monthly."
                          if vault else "No vault configured yet: ask for brain-setup.")
 
     if vault:
         last = day(marker(marker_dir + "/inbox"))
         if not last or (today - last).days >= INBOX_EVERY:
-            n = stale_inbox(vault, today - datetime.timedelta(days=INBOX_DAYS))
+            n, soon = stale_inbox(vault, today)
+            # Unreviewed notes expire, so the count expiring this week is named next to the stale count.
+            due = ", %d expiring within %d days" % (soon, EXPIRE_SOON) if soon else ""
             if n:
-                notes.append("Vault: %d inbox note%s older than %d days. Ask for brain-review."
-                             % (n, "" if n == 1 else "s", INBOX_DAYS))
+                notes.append("Vault: %d inbox note%s older than %d days%s. Ask for brain-review."
+                             % (n, "" if n == 1 else "s", INBOX_DAYS, due))
+            elif soon:
+                notes.append("Vault: %d inbox note%s expiring within %d days. Ask for brain-review."
+                             % (soon, "" if soon == 1 else "s", EXPIRE_SOON))
             # Throttle the scan itself, not only the notice: a clean inbox is not reread every session.
             writes["inbox"] = today.isoformat()
 
@@ -201,4 +181,8 @@ if __name__ == "__main__":
         code = main()
     except Exception:
         code = 0
+        try:
+            _devos.crashed("notices")
+        except Exception:
+            pass
     sys.exit(code)

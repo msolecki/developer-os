@@ -1,0 +1,37 @@
+---
+status: current
+owner: Mateusz Solecki
+last-verified: 2026-12-09
+---
+
+# Current state
+
+Verified at commit: `07e0b291`
+
+What is true at that commit, checked against the code. Entry points are cited by file and name, not line, as
+[index.md](index.md) asks.
+
+## Works
+
+- Core rules in every session: the `SessionStart` entry of `plugin/hooks/hooks.json` prints `plugin/rules/core.md`
+  (6691 of its 7100 bytes) and warns when no Python 3.8 or later is on `PATH`.
+- Hooks: nine scripts wired in `plugin/hooks/hooks.json`, among them the guard (`PreToolUse`, `plugin/hooks/guard.py`
+  over `plugin/hooks/guard_core.py`), the vault note index (`plugin/hooks/brain-index.py`) and the subagent rules
+  (`SubagentStart`, `plugin/hooks/subagent-rules.py`).
+- Components: 38 skills under `plugin/skills/`, 14 agents under `plugin/agents/`, 4 output styles under
+  `plugin/output-styles/`, the project template in `plugin/project-template/`, the vault template in
+  `plugin/vault-template/`.
+- The check: `scripts/check.sh` exits 0 at the commit above; CI runs it in the `check` job of
+  `.github/workflows/check.yml`, and the hook tests in its `hooks` job on Python 3.8 and 3.13.
+- Release from a tag: a pushed `v*` tag runs `.github/workflows/release.yml`, which creates the GitHub release and
+  publishes `site/` through `.github/workflows/pages.yml` (D39).
+
+## In progress
+
+- Release 0.4.0: `CHANGELOG.md` dates it 2026-12-09 and `.claude-plugin/marketplace.json` pins `ref: v0.4.0`, but no
+  `v0.4.0` tag exists on `origin`. `origin/development` is 27 commits ahead of `origin/main`, the default branch,
+  while D39 makes `main` the only branch.
+
+## Known broken or missing
+
+- None known beyond the release above.

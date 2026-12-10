@@ -1,0 +1,333 @@
+"""Counts skill calls in local Claude Code transcripts; prints `<name> <calls 30d> <calls ever> <last date>` per skill.
+
+Usage: python3 -I usage.py [--all] [--typed | --listing | --source | --preloaded | --asks | --vault <dir>]
+       [<extra config dir> ...]
+Reads every `*.jsonl` under `$CLAUDE_CONFIG_DIR/projects` (`~/.claude/projects` when unset or empty) and under
+`<dir>/projects` for each extra config directory. A call is a Skill tool_use or a typed `<command-name>/<name>`;
+lines a resumed or forked transcript repeats count once (by message uuid). Default: developer-os skills, named without
+the plugin prefix. --all: any skill or command name, as invoked. One report instead of the call counts:
+  --typed      the same columns, typed commands only.
+  --listing    `<name> <dropped> <listings>`: of the skill listings Claude Code sent in the last 30 days, how many
+               named the skill without its description (the listing's character budget dropped it).
+  --source     `<name> <user> <hook> <model> <nudged>`, all time: calls typed by the user, made after a hook's added
+               context named `developer-os:<skill>` (before the user's next prompt), made by the model on its own,
+               and such hook requests.
+  --preloaded  `<skill> <agent>[,<agent>] <dispatches 30d>`: skills an agent of this plugin preloads (`skills:` in
+               its frontmatter), which run without a Skill call, and how often those agents were dispatched.
+  --asks       `<rule> <asks 30d> <asks ever> <approved>/<tracked>` from the guard hook's ask log under each config
+               directory's `plugins/data/developer-os*/guard`, `$CLAUDE_PLUGIN_DATA/guard` and the hook's temp
+               fallback; `n/a` when no ask carries an `id` (a ran line `{"ran": <id>}` marks an approved ask).
+  --vault DIR  `vault-reads <reads 30d> <reads ever> <sessions 30d> <sessions ever>`, then
+               `brain-search <calls 30d> <calls in the 30 days before>`, then `inbox <notes in DIR/_inbox>`.
+Prints no transcript content, no file names and no paths. Read-only. Exit 0, or 2 for a usage error.
+"""
+import datetime
+import glob
+import json
+import os
+import re
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _uid
+
+USAGE = ("usage: usage.py [--all] [--typed | --listing | --source | --preloaded | --asks | --vault <dir>]"
+         " [<extra config dir> ...]")
+MODES = ("--typed", "--listing", "--source", "--preloaded", "--asks")
+UUID_TS = re.compile(r'"uuid":"([0-9a-f-]+)","timestamp":"([0-9]{4}-[0-9]{2}-[0-9]{2})')
+AGENT = re.compile(r'"name":"(?:Agent|Task)","input":\{.*?"subagent_type":"([A-Za-z0-9:_.-]+)"')
+READ = re.compile(r'"name":"Read","input":\{"file_path":"((?:[^"\\]|\\.)*)"')
+SESSION = re.compile(r'"sessionId":"([^"]+)"')
+NUDGE = re.compile(r"developer-os:([a-z0-9-]+)")
+SKILL_NAME = re.compile(r"[A-Za-z0-9:_.-]+")  # a listing line that is not a bare name is description text, never printed
+
+
+def pattern(every, typed):
+    name = r"([A-Za-z0-9:_.-]+)" if every else r"developer-os:([a-z0-9-]+)"
+    cmd = r"<command-name>/" + name + r"</command-name>"
+    call = cmd if typed else r'"name":"Skill","input":\{"skill":"' + name + r'"|' + cmd
+    return re.compile(r"(?:" + call + r').*"uuid":"([0-9a-f-]+)","timestamp":"([0-9]{4}-[0-9]{2}-[0-9]{2})')
+
+
+def transcripts(root):
+    for base, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        for f in sorted(files):
+            if f.endswith(".jsonl") and not f.startswith("."):
+                yield os.path.join(base, f)
+
+
+def today(day=None):
+    return datetime.date.fromisoformat(day) if day else datetime.datetime.now(datetime.timezone.utc).date()
+
+
+def ago(day, days):
+    return (day - datetime.timedelta(days=days)).isoformat()
+
+
+class Scan:
+    """One pass over the transcripts. Every record is keyed by its line's uuid, so a repeated line counts once."""
+
+    def __init__(self, every=False, typed=False, vault=None):
+        self.every, self.typed = every, typed
+        self.vault = os.path.normpath(vault) + os.sep if vault else None
+        self.rx = pattern(every, typed)
+        self.marker = "<command-name>/" if typed else ("" if every else "developer-os:")
+        self.calls = {}      # uuid -> (name, date, source)
+        self.nudges = {}     # uuid -> (names, date)
+        self.listings = {}   # uuid -> (date, {name: dropped})
+        self.agents = {}     # uuid -> (agent, date)
+        self.reads = {}      # uuid -> (date, session)
+
+    def name(self, full):
+        if not SKILL_NAME.fullmatch(full):
+            return None
+        return full if self.every else full[len("developer-os:"):] if full.startswith("developer-os:") else None
+
+    def attachment(self, line, pending):
+        try:
+            att = json.loads(line).get("attachment") or {}
+        except ValueError:
+            return
+        m = UUID_TS.search(line)
+        if not m or not isinstance(att, dict):
+            return
+        kind = att.get("type")
+        if kind == "skill_listing" and isinstance(att.get("content"), str):
+            seen = {}
+            for entry in att["content"].split("\n"):
+                if entry.startswith("- "):
+                    n = self.name(entry[2:].split(": ", 1)[0])
+                    if n:
+                        seen[n] = ": " not in entry
+            self.listings.setdefault(m.group(1), (m.group(2), seen))
+        elif kind == "hook_additional_context":
+            body = att.get("content")
+            text = "\n".join(v for v in (body if isinstance(body, list) else [body]) if isinstance(v, str))
+            names = {n if not self.every else "developer-os:" + n for n in NUDGE.findall(text)}
+            if names:
+                pending.update(names)
+                self.nudges.setdefault(m.group(1), (names, m.group(2)))
+
+    def file(self, path):
+        pending = set()      # skills a hook asked for since the user's last prompt
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                if '"type":"attachment"' in line and ('"skill_listing"' in line or '"hook_additional_context"' in line):
+                    self.attachment(line, pending)
+                    continue
+                if pending and '"type":"user"' in line and '"tool_result"' not in line and '"isMeta":true' not in line:
+                    pending.clear()
+                if '"subagent_type"' in line:
+                    m, t = AGENT.search(line), UUID_TS.search(line)
+                    if m and t:
+                        self.agents.setdefault(t.group(1), (m.group(1), t.group(2)))
+                if self.vault and '"name":"Read"' in line:
+                    self.read(line)
+                if self.marker not in line or ("Skill" not in line and "<command-name>" not in line):
+                    continue
+                m = self.rx.search(line)
+                if m:
+                    g = m.groups()
+                    typed = len(g) == 3 or g[0] is None
+                    name = g[0] if len(g) == 3 else (g[0] or g[1])
+                    source = "user" if typed else "hook" if name in pending else "model"
+                    pending.discard(name)
+                    self.calls.setdefault(g[-2], (name, g[-1], source))
+
+    def read(self, line):
+        m, t, s = READ.search(line), UUID_TS.search(line), SESSION.search(line)
+        if not (m and t):
+            return
+        try:
+            target = os.path.normpath(json.loads('"' + m.group(1) + '"'))
+        except ValueError:
+            return
+        if target.startswith(self.vault):
+            self.reads.setdefault(t.group(1), (t.group(2), s.group(1) if s else t.group(1)))
+
+    def run(self, roots):
+        for root in roots:
+            for path in transcripts(root):
+                try:
+                    self.file(path)
+                except OSError:
+                    continue
+        return self
+
+
+def counts(scan, day):
+    since = ago(day, 30)
+    stats = {}      # name -> [30d, ever, last]
+    for name, date, _ in scan.calls.values():
+        s = stats.setdefault(name, [0, 0, ""])
+        s[0] += date >= since
+        s[1] += 1
+        s[2] = max(s[2], date)
+    return ["%s %d %d %s" % (n, *stats[n]) for n in sorted(stats)]
+
+
+def listing(scan, day):
+    since = ago(day, 30)
+    stats = {}      # name -> [dropped, listings]
+    for date, seen in scan.listings.values():
+        if date >= since:
+            for n, dropped in seen.items():
+                s = stats.setdefault(n, [0, 0])
+                s[0] += dropped
+                s[1] += 1
+    return ["%s %d %d" % (n, *stats[n]) for n in sorted(stats)]
+
+
+def source(scan):
+    stats = {}      # name -> [user, hook, model, nudged]
+    col = {"user": 0, "hook": 1, "model": 2}
+    for name, _, src in scan.calls.values():
+        stats.setdefault(name, [0, 0, 0, 0])[col[src]] += 1
+    for names, _ in scan.nudges.values():
+        for n in names:
+            stats.setdefault(n, [0, 0, 0, 0])[3] += 1
+    return ["%s %d %d %d %d" % (n, *stats[n]) for n in sorted(stats)]
+
+
+def agent_skills(root):
+    """skill -> agents preloading it, from the `skills:` list in each agents/*.md frontmatter."""
+    out = {}
+    for f in sorted(glob.glob(os.path.join(root, "agents", "*.md"))):
+        try:
+            with open(f, encoding="utf-8") as fh:
+                lines = fh.read().split("\n")
+        except OSError:
+            continue
+        if not lines or lines[0].strip() != "---":
+            continue
+        agent, inlist = os.path.basename(f)[:-3], False
+        for ln in lines[1:]:
+            if ln.strip() == "---":
+                break
+            if ln.startswith("skills:"):
+                rest = ln[len("skills:"):].strip().strip("[]")
+                for s in filter(None, (x.strip() for x in rest.split(","))):
+                    out.setdefault(s, []).append(agent)
+                inlist = not rest
+            elif inlist and ln.lstrip().startswith("- "):
+                out.setdefault(ln.lstrip()[2:].strip(), []).append(agent)
+            else:
+                inlist = False
+    return out
+
+
+def preloaded(scan, day, root):
+    since = ago(day, 30)
+    runs = {}
+    for agent, date in scan.agents.values():
+        if date >= since and agent.startswith("developer-os:"):
+            runs[agent[len("developer-os:"):]] = runs.get(agent[len("developer-os:"):], 0) + 1
+    out = []
+    for skill, agents in sorted(agent_skills(root).items()):
+        n = scan.name(skill)
+        if n:
+            out.append("%s %s %d" % (n, ",".join(agents), sum(runs.get(a, 0) for a in agents)))
+    return out
+
+
+def ask_dirs(configs):
+    dirs = []
+    for c in configs:
+        dirs += sorted(glob.glob(os.path.join(c, "plugins", "data", "developer-os*", "guard")))
+    data = os.environ.get("CLAUDE_PLUGIN_DATA")
+    uid = _uid.uid()  # none on native Windows, where the guard keeps no per-user /tmp log
+    if data:
+        dirs.append(os.path.join(data, "guard"))
+    elif uid is not None:
+        dirs.append("%s/developer-os-%d/guard" % (os.environ.get("TMPDIR") or "/tmp", uid))
+    seen, out = set(), []
+    for d in dirs:
+        r = os.path.realpath(d)
+        if r not in seen and os.path.isdir(d):
+            seen.add(r)
+            out.append(d)
+    return out
+
+
+def asks(configs, day):
+    since = ago(day, 30)
+    rows, ran = [], set()
+    for d in ask_dirs(configs):
+        for f in ("asks.jsonl.1", "asks.jsonl"):
+            try:
+                with open(os.path.join(d, f), encoding="utf-8", errors="replace") as fh:
+                    for line in fh:
+                        try:
+                            e = json.loads(line)
+                        except ValueError:
+                            continue
+                        if not isinstance(e, dict):
+                            continue
+                        if "ran" in e:
+                            ran.add(str(e["ran"]))
+                        elif isinstance(e.get("ts"), str) and (e.get("rule") or e.get("reason")):
+                            rows.append((str(e.get("rule") or e.get("reason")), e["ts"][:10], e.get("id")))
+            except OSError:
+                continue
+    stats = {}      # rule -> [30d, ever, approved, tracked]
+    for rule, date, ident in rows:
+        s = stats.setdefault(rule, [0, 0, 0, 0])
+        s[0] += date >= since
+        s[1] += 1
+        if ident is not None:
+            s[3] += 1
+            s[2] += str(ident) in ran
+    return ["%s %d %d %s" % (r, s[0], s[1], "%d/%d" % (s[2], s[3]) if s[3] else "n/a")
+            for r, s in sorted(stats.items())]
+
+
+def vault_report(scan, day, vault):
+    since, before = ago(day, 30), ago(day, 60)
+    recent = [s for d, s in scan.reads.values() if d >= since]
+    search = [d for n, d, _ in scan.calls.values() if n == ("developer-os:brain-search" if scan.every else "brain-search")]
+    inbox = 0
+    for base, dirs, files in os.walk(os.path.join(vault, "_inbox")):
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        inbox += sum(f.endswith(".md") for f in files)
+    return ["vault-reads %d %d %d %d" % (len(recent), len(scan.reads), len(set(recent)),
+                                         len({s for _, s in scan.reads.values()})),
+            "brain-search %d %d" % (sum(d >= since for d in search), sum(before <= d < since for d in search)),
+            "inbox %d" % inbox]
+
+
+def main(argv):
+    args, vault = argv[1:], None
+    if "--vault" in args:
+        i = args.index("--vault")
+        if i + 1 >= len(args) or args[i + 1].startswith("-") or not os.path.isdir(args[i + 1]):
+            print(USAGE, file=sys.stderr)
+            return 2
+        vault = args[i + 1]
+        args = args[:i] + args[i + 2:]
+    modes = [a for a in args if a in MODES] + (["--vault"] if vault else [])
+    every = "--all" in args
+    extra = [a for a in args if a != "--all" and a not in MODES]
+    if any(a.startswith("-") for a in extra) or len(modes) > 1:
+        print(USAGE, file=sys.stderr)
+        return 2
+    mode = modes[0] if modes else None
+    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    configs = [config] + extra
+    day = today()
+    if mode == "--asks":
+        lines = asks(configs, day)
+    else:
+        scan = Scan(every, mode == "--typed", vault).run([os.path.join(d, "projects") for d in configs])
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        lines = (listing(scan, day) if mode == "--listing" else source(scan) if mode == "--source"
+                 else preloaded(scan, day, root) if mode == "--preloaded"
+                 else vault_report(scan, day, vault) if vault else counts(scan, day))
+    for line in lines:
+        print(line)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

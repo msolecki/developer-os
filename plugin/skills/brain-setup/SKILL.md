@@ -45,13 +45,17 @@ fi
 
 `.obsidian/types.json`: add only the keys from the template's file that are absent; never change an existing value. If the file is missing, copy the template's. Show the change and apply it after approval, written back with `cat new > file` as in step 3 (set `TPL` and `V` in the same Bash call; existing values win: `jq -s '.[0] * {types: (.[1].types + .[0].types)}' "$V/.obsidian/types.json" "$TPL/.obsidian/types.json"`); ask the user to close Obsidian first, because it rewrites the file while open. Without `jq`, tell the user to set the property types in Obsidian's properties panel.
 
+## 2c. Offer git history
+
+When the vault is not inside a git work tree (`git -C "$V" rev-parse --is-inside-work-tree 2>/dev/null` does not print `true`), ask once, as a yes/no in the same message as step 3's diff: "Keep the vault's history in git? The brain skills then commit each change they make, so an archived or merged note stays recoverable." Act on the answer with step 3's approval. On a no, change nothing: the skills skip their commits. On a yes, run `git init -q "$V"`; in a new vault, commit it: `git -C "$V" add -A && git -C "$V" commit -q -m 'brain-setup: new vault'`. In a connected vault, run step 2b's `.gitignore` lines again (the `if` block, which now applies) and commit nothing: the user's existing notes are theirs to commit.
+
 ## 3. Point Claude Code at the vault
 
 Show the edits as a diff and apply them only after the user approves:
 
 - `$C/CLAUDE.md`: append `Brain vault: <V>` (skip if the line is already there). Tell the user the plugin's optional `brain_vault` option (`/config` or the plugin dialog) wins over this line when set, so a later move changes both or clears the option.
 - `$C/settings.json`: add `<V>` to `permissions.additionalDirectories` (skip if present).
-- Recommended, asked as a separate yes/no: `$C/settings.json`: `"autoMemoryEnabled": false` (skip if already `false`). Say why in one line: Claude Code's auto memory keeps a second, unreviewed store per project and machine, and developer-os keeps long-term knowledge in the vault (D24). Ask it before building the preview and set `AM=true` on a yes, `AM=false` on a no (or when it is already `false`); if the answer changes after the preview, build the preview again before applying.
+- Recommended, asked as a separate yes/no only once the vault holds a promoted note (D24 amended 2026-12-09), `$C/settings.json`: `"autoMemoryEnabled": false` (skip if already `false`). A promoted note is an active note outside `_inbox/` that the template did not ship: `rg -l '^status: active' -g '*.md' -g '!_inbox/' -g '!_archive/' -g '!templates/' -g '!_views/' -g '!_reports/' -g '!example-shop.md' -g '!obsidian-bases-cheat-sheet.md' -g '!write-the-note-you-wanted-to-find.md' "$V"` prints a path. When it prints nothing (a new vault, or one without reviewed notes), do not ask: set `AM=false` and say that `developer-os:setup-check` advises it once the first note is promoted, since auto memory is still the only store that holds anything. Say why in one line: Claude Code's auto memory keeps a second, unreviewed store per project and machine, and developer-os keeps long-term knowledge in the vault (D24). Ask it before building the preview and set `AM=true` on a yes, `AM=false` on a no (or when it is already `false`); if the answer changes after the preview, build the preview again before applying.
 
 Bash calls do not keep variables: set `C`, `S` and `V` at the top of each call. Preview:
 
@@ -71,18 +75,36 @@ if grep -q '^Brain vault:' "$C/CLAUDE.md" 2>/dev/null; then t=$(mktemp); V="$V" 
 
 On decline: `rm "$S.brain-setup"`.
 
+## 3a. Name this project in the vault
+
+The note-index hook (brain-index) lists a project's vault notes at session start only when `_Context.md` at the repository's git root holds a `Vault project slug:` line, and lists the notes whose `project:` is that slug. Without the line it stays silent in that repository, and brain-search, brain-capture and brain-project-refresh have no slug to rank or file notes by (they leave `project:` empty or ask). Skip this step when the session's working directory is not in a git work tree.
+
+- The file: `_Context.md` at `git rev-parse --show-toplevel`. In a linked worktree whose root has no `_Context.md`, the hook reads the main checkout's (the parent of `git rev-parse --path-format=absolute --git-common-dir` when that ends in `/.git`), so write that one. A `_Context.md` that is a symlink or not a regular file is not read by the hook: say so and write nothing.
+- An existing line whose first word, without backticks, `*` or `_`, matches `^[a-z0-9-]{1,64}$`: show it and change nothing. The template's `<project-slug>` placeholder or any other value does not count.
+- Otherwise propose a slug: the repository directory's name (the main checkout's in a worktree), lowercased, each run of characters outside `a-z0-9` turned into one `-`, leading and trailing `-` removed, cut to 64 characters. It is only a proposal: ask the user, as a separate yes/no in the same message as step 3's diff, to confirm it or type another, and accept only a slug that matches `^[a-z0-9-]{1,64}$`; set it in single quotes.
+
+After the yes, with `P` the directory that holds the file (an absolute path checked as in step 1) and `SLUG` the confirmed slug; this replaces the first `Vault project slug:` line, since the hook reads only the first, else appends one:
+
+```bash
+P='/abs/path/to/repo'; SLUG='my-app'; f="$P/_Context.md"; t=$(mktemp)
+{ cat "$f" 2>/dev/null || :; } | SLUG="$SLUG" awk '!d && /^[ \t>*_-]*Vault project slug:/ { print "Vault project slug: " ENVIRON["SLUG"]; d = 1; next } { print } END { if (!d) print "Vault project slug: " ENVIRON["SLUG"] }' > "$t" && cat "$t" > "$f"; rm -f "$t"
+```
+
+On a no, write nothing and say the hook stays silent here until the line exists. A note about this project needs `project: <slug>` in its frontmatter to be listed.
+
 If `jq` is missing or `settings.json` is not valid JSON, remove `$S.brain-setup`, change nothing else, and show the user the key to add by hand.
 
 ## 4. Smoke test
 
-Run the `developer-os:brain-search` skill and give it the vault path `<V>` explicitly (the line just written is not in this session's context): in a new vault search for "webhooks" (it must find `_inbox/process-webhooks-once-per-event-id.md`); in a connected vault search for the topic of one existing note. Then tell the user to open the vault in Obsidian and enable the **Bases** and **Templates** core plugins, with `templates` as the Templates folder. If `"$C"/projects/*/memory/` (or a configured `autoMemoryDirectory`) holds `.md` files, give the count per project and offer the `developer-os:brain-import-memory` skill to move them into the vault; turning auto memory off does not delete them. Tell them too that vault upkeep does not run on its own: they run brain-review weekly and brain-garden monthly, and a one-line notice at the start of a new session reminds them when either is due (`DEVELOPER_OS_NOTICES=off` turns it off).
+Run the `developer-os:brain-search` skill and give it the vault path `<V>` explicitly (the line just written is not in this session's context): in a new vault search for "webhooks" (it must find `_inbox/process-webhooks-once-per-event-id.md`); in a connected vault search for the topic of one existing note. Then tell the user to open the vault in Obsidian and enable the **Bases** and **Templates** core plugins, with `templates` as the Templates folder. If `"$C"/projects/*/memory/` (or a configured `autoMemoryDirectory`) holds `.md` files, give the count per project and offer the `developer-os:brain-import-memory` skill to move them into the vault; turning auto memory off does not delete them. Tell them too that vault upkeep does not run on its own: they run `developer-os:brain-review` weekly and `developer-os:brain-garden` monthly, and a one-line notice at the start of a new session reminds them when either is due (`DEVELOPER_OS_NOTICES=off` turns it off).
 
 ## Stop point
 
-Stop after the smoke test. Report the mode, the vault path, what was created or appended, which config edits were applied or declined (auto memory on or off), the old vault path still in `permissions.additionalDirectories` (if the path changed; the user removes it by hand), the smoke-test result, and the upkeep cadence.
+Stop after the smoke test. Report the mode, the vault path, whether git was initialized, what was created or appended, which config edits were applied or declined (auto memory on or off), the project slug written to `_Context.md` or why not (declined, no git repository, a symlinked file), the old vault path still in `permissions.additionalDirectories` (if the path changed; the user removes it by hand), the smoke-test result, and the upkeep cadence.
 
 ## Never
 
 - Copy into a non-empty directory in new-vault mode, or overwrite any existing file in the vault (`.obsidian/`, notes, `.gitignore`, `.base` views).
-- Edit `CLAUDE.md` or `settings.json` before the user approves the diff, rewrite `settings.json` by hand, or replace either file with `mv`.
+- Edit `CLAUDE.md`, `settings.json` or `_Context.md` before the user approves the diff, write a slug the user did not confirm, rewrite `settings.json` by hand, or replace any of them with `mv`.
 - Search the disk for vaults or read notes beyond the smoke test.
+- Run `git init` in the vault without a yes, commit an existing vault's notes, or push.

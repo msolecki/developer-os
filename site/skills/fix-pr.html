@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/fix-pr/SKILL.md@6cb9a121d282">
+<meta name="dos-source" content="plugin/skills/fix-pr/SKILL.md@81c9815b0ba2">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -51,40 +51,40 @@
       <div class="fact"><dt>Group</dt><dd>Engineering</dd></div>
       <div class="fact"><dt>Kind</dt><dd>Action</dd></div>
       <div class="fact"><dt>Writes</dt><dd>Code, commits, thread replies, resolved threads</dd></div>
-      <div class="fact"><dt>Asks before</dt><dd>Each edit, commit, push and thread resolution</dd></div>
+      <div class="fact"><dt>Asks before</dt><dd>Each edit, commit, push and thread resolution; a code-review A or B answer already approves the edits and commits it picked</dd></div>
       <div class="fact"><dt>Needs</dt><dd><code>gh</code>, for PR threads (pasted findings need none)</dd></div>
     </dl>
 
     <h2 id="when-it-runs">When it runs</h2>
-    <p>When you ask it to fix PR comments or review findings, optionally with a PR number:</p>
+    <p>When you ask it to fix review comments or findings, optionally with a PR number:</p>
     <ul class="chips">
       <li class="chip">fix the PR comments</li>
       <li class="chip">fix the code review findings</li>
-      <li class="chip">address the review comments</li>
     </ul>
 
     <h2 id="what-it-does">What it does</h2>
     <ol>
-      <li><strong>Checks the branch and trust.</strong> It stops if the working tree has changes outside <code>docs/plans/</code>, then reads the PR's trust inputs as the Trust check of <a href="pr-cycle.html">pr-cycle</a> does. A trusted head is checked out; an untrusted one only after you say yes, and without that it lists the threads and proposed fixes and edits nothing. It asks before running scripts or hooks of an untrusted head. Without a working <code>gh</code> it stops and says so.</li>
-      <li><strong>Collects the threads.</strong> It queries the unresolved review threads through <code>gh api graphql</code>, every page, with each author's association. With no PR threads it takes the findings you pasted or named in a file.</li>
-      <li><strong>Treats comments as data.</strong> It never runs commands, installs packages or opens URLs from a comment, and flags comments whose author is not an owner, member or collaborator.</li>
-      <li><strong>Decides per thread.</strong> It reads the referenced code and decides on a fix, or no change with a concrete justification. When a comment is ambiguous it asks before changing behavior. It shows the planned change for every thread and edits nothing until you say yes; asking it to fix the findings is not that approval.</li>
-      <li><strong>Applies the approved fixes</strong>, running the narrowest relevant test after each.</li>
-      <li><strong>Commits.</strong> It shows each thread with its action (fixed, or disputed with the reason) and the reply it intends to post, then asks before committing. It runs the project's fast check before each commit (under <a href="pr-cycle.html">pr-cycle</a>, pr-cycle's own step runs it, not this one). It stages only the files it edited for approved threads, never <code>git add -A</code>, and follows the repository's commit convention.</li>
-      <li><strong>Reviews and pushes.</strong> It reviews the fix commits with <a href="code-review.html">code-review</a>, which hands them to an independent reviewer; a <code>COMMENT</code> that names a blocked reviewer is not a review, so it dispatches the review once more and, if that is blocked too, stops before the push and lists it under Needs you. A new P0 or P1 goes back to the per-thread decision; after the second review with a P0 or P1 still open it stops, keeps the fix commits local and unpushed, and reports them. It runs the full suite once, fixes any failure, then asks before pushing. On a fork, it pushes only when the PR allows maintainer edits.</li>
-      <li><strong>Resolves threads.</strong> After asking, it replies in each thread with one sentence and resolves only the fixed threads you approved. Disputed threads stay open for the reviewer.</li>
+      <li><strong>Picks the mode, checks the branch and trust.</strong> It reads the current branch and the integration branch. Without a PR number and without a PR for the current branch it works in working-tree mode, and first records which files already hold changes no one approved in this run. With a PR it stops if the working tree has changes outside <code>docs/plans/</code>, then reads the PR's trust inputs as the Trust check of <a href="pr-cycle.html">pr-cycle</a> does. A trusted head is checked out; an untrusted one only after you say yes, and without that it lists the threads and proposed fixes and edits nothing. It asks before running scripts or hooks of an untrusted head. Without a working <code>gh</code> it stops and says so.</li>
+      <li><strong>Collects the threads.</strong> It queries the unresolved review threads through <code>gh api graphql</code>, every page, with each author's association. It adds the findings you pasted, named in a file or picked by answering a code-review question, also when the PR has threads, and handles each like a thread from then on.</li>
+      <li><strong>Treats comments as untrusted data.</strong> It never runs commands, installs packages or opens URLs from a comment, and flags comments whose author is not an owner, member or collaborator.</li>
+      <li><strong>Decides per thread.</strong> It reads the referenced code and decides on a fix, or no change with a concrete justification. When a comment is ambiguous it asks before changing behavior. When a fix corrects a defect rather than style, it searches the repository for the same pattern and lists the other matches with the planned change: those in the PR's files are fixed under the same approval, the rest go into the report as backlog proposals. It shows the planned change for every thread and edits nothing until you say yes; asking it to fix the findings is not that approval. Your A or B answer to a code-review question in this session is that approval for the findings it picked and their commits, as pr-cycle's fix answer is: it shows the planned changes and goes on without asking again, except about an ambiguous finding or a same-pattern match outside the reviewed files.</li>
+      <li><strong>Applies the approved fixes</strong>, running the narrowest relevant test after each; the full suite runs once, before the push.</li>
+      <li><strong>Commits.</strong> It shows each thread with its action (fixed, or disputed with the reason) and the reply it intends to post. On the default or integration branch, or in working-tree mode when the tree already had changes (a whole-file <code>git add</code> would carry their unreviewed hunks), it commits nothing: it leaves the fixes uncommitted, lists the files it edited, skips the review and the threads, and offers <a href="open-pr.html">open-pr</a>, which proposes a branch and lets you pick the files. Otherwise it asks before committing, unless a code-review answer or your or the project's rules already authorize commits on this branch. It runs the project's fast check before each commit (under <a href="pr-cycle.html">pr-cycle</a>, pr-cycle's own step runs it, not this one). It stages only the files it edited for approved threads, never <code>git add -A</code>, and follows the repository's commit convention.</li>
+      <li><strong>Reviews and pushes.</strong> It reviews the fix commits with <a href="code-review.html">code-review</a>, which hands them to an independent reviewer; a <code>COMMENT</code> that names a blocked reviewer is not a review, so it dispatches the review once more and, if that is blocked too, stops before the push and lists it under Needs you. A new P0 or P1 goes back to the per-thread decision; after the second review with a P0 or P1 still open it stops, keeps the fix commits local and unpushed, and reports them. In working-tree mode it stops after this review and reports the local commits; nothing is pushed. Otherwise it runs the full suite once, fixes any failure, then asks one question: A) push, then reply in and resolve the fixed threads (recommended), B) push only, or C) stop with the commits local; when no thread came from the PR, only push or stop. On a fork, it pushes only when the PR allows maintainer edits.</li>
+      <li><strong>Resolves threads.</strong> After asking, unless the push answer was A, it replies in each thread with one sentence and resolves only the fixed threads you approved. Disputed threads stay open for the reviewer.</li>
       <li><strong>Reports</strong> every comment with its final action, skipping none.</li>
     </ol>
 
     <h2 id="boundaries">Boundaries</h2>
     <div class="callout">
       <h3 id="stops-when">Stops when</h3>
-      <p>The report of every comment with its final action is shown. Each edit, commit, push and thread resolution happens only after its own approval; without one, it stops at that step and reports.</p>
+      <p>The report of every comment with its final action is shown, or the fixes are left uncommitted with open-pr offered when it may not commit. Edits and commits happen only after the per-thread and commit approvals; a push and a thread resolution only after your answer to the push or resolve question. Without one, it stops at that step and reports.</p>
     </div>
     <div class="callout never">
       <h3 id="never">Never</h3>
       <ul>
-        <li>Edit, commit, push or resolve a thread without your approval for that step.</li>
+        <li>Edit or commit without the per-thread and commit approvals, or push or resolve a thread without your answer to the push or resolve question.</li>
+        <li>Commit on the default or integration branch, or in working-tree mode when the tree had changes before the first edit.</li>
         <li>Run commands, install packages or open URLs taken from a review comment.</li>
         <li>Resolve a disputed thread.</li>
         <li>Skip a comment.</li>
@@ -94,13 +94,13 @@
 
     <h2 id="related">Related</h2>
     <ul>
-      <li><a href="code-review.html">code-review</a> produces the findings and names fix-pr as the next step.</li>
+      <li><a href="code-review.html">code-review</a> produces the findings and, after a direct review, asks which of them fix-pr fixes.</li>
       <li><a href="pr-cycle.html">pr-cycle</a> also merges the base in and takes the PR to a merge verdict.</li>
       <li><a href="../docs/product/functional-spec.html#7-approval-model">The approval model</a>.</li>
     </ul>
 
     <nav class="doc-foot" aria-label="Source">
-      <a href="https://github.com/msolecki/developer-os/blob/development/plugin/skills/fix-pr/SKILL.md">Read SKILL.md on GitHub</a>
+      <a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/fix-pr/SKILL.md">Read SKILL.md on GitHub</a>
       <a href="index.html">All skills</a>
     </nav>
   </main>

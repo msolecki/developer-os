@@ -4,10 +4,10 @@
   <url><loc>https://msolecki.github.io/developer-os/agents.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/output-styles.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/workflow.html</loc></url>
-  <url><loc>https://msolecki.github.io/developer-os/404.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/docs/</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/docs/changelog.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/docs/contributing.html</loc></url>
+  <url><loc>https://msolecki.github.io/developer-os/docs/CURRENT-STATE.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/docs/development.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/docs/glossary.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/docs/getting-started.html</loc></url>
@@ -27,21 +27,24 @@
   <url><loc>https://msolecki.github.io/developer-os/skills/brain-search.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/brain-setup.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/bug-triage.html</loc></url>
+  <url><loc>https://msolecki.github.io/developer-os/skills/incident-postmortem.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/client-reply.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/code-review.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/comments-conventions.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/defensive-coding-conventions.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/deploy-checklist.html</loc></url>
+  <url><loc>https://msolecki.github.io/developer-os/skills/release-changelog.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/docs-sync.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/error-handling-conventions.html</loc></url>
+  <url><loc>https://msolecki.github.io/developer-os/skills/cleanup.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/fix-pr.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/implement-backlog.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/instruction-review.html</loc></url>
+  <url><loc>https://msolecki.github.io/developer-os/skills/merge-when-green.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/monitoring-conventions.html</loc></url>
-  <url><loc>https://msolecki.github.io/developer-os/skills/nextjs-conventions.html</loc></url>
+  <url><loc>https://msolecki.github.io/developer-os/skills/open-pr.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/plan-status.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/pr-cycle.html</loc></url>
-  <url><loc>https://msolecki.github.io/developer-os/skills/pr-finish.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/project-baseline.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/project-init.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/session-retro.html</loc></url>
@@ -50,6 +53,7 @@
   <url><loc>https://msolecki.github.io/developer-os/skills/spec.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/testing-conventions.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/skills/typescript-conventions.html</loc></url>
+  <url><loc>https://msolecki.github.io/developer-os/skills/web-framework-conventions.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/docs/architecture/overview.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/docs/product/decisions.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/docs/product/functional-spec.html</loc></url>
@@ -57,4 +61,5 @@
   <url><loc>https://msolecki.github.io/developer-os/docs/reference/configuration.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/docs/reference/hooks.html</loc></url>
   <url><loc>https://msolecki.github.io/developer-os/docs/reference/skills.html</loc></url>
+  <url><loc>https://msolecki.github.io/developer-os/docs/reference/conventions.html</loc></url>
 </urlset>

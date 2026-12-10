@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CONTRIBUTING.md@be805bd50823">
+<meta name="dos-source" content="CONTRIBUTING.md@0830b1580a02">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -44,22 +44,31 @@
 
   <main id="main" class="prose">
     <h1 id="contributing">Contributing</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/development/CONTRIBUTING.md">CONTRIBUTING.md</a></span></p>
-    <p>The plugin is Markdown and JSON plus seven Python 3 hook scripts (standard library only). There is no build step and no runtime.</p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a></span></p>
+    <p>The plugin is Markdown and JSON plus nine Python 3 hook scripts (standard library only). There is no build step and no runtime.</p>
+    <h2 id="workflow">Workflow</h2>
+    <ul>
+<li>Branch from <code>main</code> and open the pull request against <code>main</code>, the only branch; users install the release
+tag, not <code>main</code>.</li>
+<li>The repository disallows merge commits.</li>
+<li>A user-visible change adds a line under <code>[Unreleased]</code> in <a href="changelog.html">CHANGELOG.md</a>, and a
+behavior change updates its docs in the same commit.</li>
+<li>Releases and the branch rules are in <a href="development.html#branches-and-releases">docs/development.md</a>.</li>
+</ul>
     <h2 id="check">Check</h2>
     <p>Run before every commit:</p>
     <pre><code>scripts/check.sh</code></pre>
     <p>It is a bash script: run it directly or with <code>bash</code>, not <code>sh</code>.</p>
-    <p>It parses every JSON file, every <code>.base</code> and <code>evals/*.yaml</code> file and the frontmatter of Markdown in <code>plugin/</code>, <code>templates/</code>, <code>evals/</code> and <code>docs/</code>, checks the eval cases, requires <code>status</code>, <code>owner</code> and
+    <p>It parses every JSON file, every <code>.base</code> and <code>evals/*.yaml</code> file and the frontmatter of Markdown in <code>plugin/</code>, <code>evals/</code> and <code>docs/</code>, checks the eval cases, requires <code>status</code>, <code>owner</code> and
 <code>last-verified</code> frontmatter in every <code>docs/*.md</code>, validates skills (name
 matches the folder, description 80–1024 characters and at most 12000 in total, <code>## Stop point</code> and
 <code>## Never</code> in action skills), rejects local paths such as <code>/Users&#47;</code> anywhere in <code>plugin/</code> and <code>site/</code>, caps
-<code>plugin/rules/core.md</code> at 8900 bytes, runs every <code>tests/*.test.sh</code> (<code>tests/check.test.sh</code> only when <code>CI</code> is set), validates the plugin and the
+<code>plugin/rules/core.md</code> at 7100 bytes, runs every <code>tests/*.test.sh</code> (<code>tests/check.test.sh</code> only when <code>CI</code> is set), validates the plugin and the
 marketplace with <code>--strict</code>, and scans tracked and untracked, not ignored files for secrets. The full
 list of stages is in <a href="development.html#the-check">docs/development.md</a>. CI runs the same script.</p>
     <p>Hook tests live in <code>tests/*.test.sh</code> and run with <code>sh</code> (they call <code>python3</code>); after changing a hook script, run its test
 directly from the repository root, for example <code>sh tests/guard.test.sh</code>,
-<code>sh tests/brain-index.test.sh</code>, <code>sh tests/capture-nudge.test.sh</code>, <code>sh tests/notices.test.sh</code>, <code>sh tests/patterns.test.sh</code>, <code>sh tests/repeat-failure.test.sh</code> or <code>sh tests/state-card.test.sh</code>.</p>
+<code>sh tests/brain-index.test.sh</code>, <code>sh tests/capture-nudge.test.sh</code>, <code>sh tests/notices.test.sh</code>, <code>sh tests/parallel-rules.test.sh</code>, <code>sh tests/patterns.test.sh</code>, <code>sh tests/repeat-failure.test.sh</code> or <code>sh tests/state-card.test.sh</code>.</p>
     <p>Prerequisites on <code>PATH</code>:</p>
     <ul>
 <li><code>claude</code> (Claude Code)</li>
@@ -69,11 +78,12 @@ directly from the repository root, for example <code>sh tests/guard.test.sh</cod
 <li><code>rsync</code></li>
 <li><code>ruby</code> (for its bundled YAML parser)</li>
 <li><code>perl</code> and <code>shasum</code> (for <code>tests/check.test.sh</code>)</li>
-<li><code>rg</code> (for <code>tests/skill-usage.test.sh</code>; it skips locally without it and fails in CI)</li>
+<li><code>rg</code> (for the skills' own search commands)</li>
+<li><code>node</code> (optional locally, for the grader regexes of the Evals stage and the Workflow scripts stage; required in CI)</li>
 </ul>
     <h2 id="skill-evals">Skill evals</h2>
     <p><code>evals/</code> holds behavior checks for the skills, run with <code>claude plugin eval</code>; see
-<a href="https://github.com/msolecki/developer-os/blob/development/evals/README.md">evals/README.md</a> for the command and the cases. Each run spends real plan usage:
+<a href="https://github.com/msolecki/developer-os/blob/main/evals/README.md">evals/README.md</a> for the command and the cases. Each run spends real plan usage:
 run it by hand before a release or after changing a tested skill, never in CI.</p>
     <h2 id="rules">Rules</h2>
     <ul>
@@ -82,6 +92,8 @@ run it by hand before a release or after changing a tested skill, never in CI.</
 <li>Every skill ends with <code>## Stop point</code> (where it stops, what it returns) and <code>## Never</code> (forbidden
 side effects), except the read-only ones in the <code>read_only</code> list in <code>scripts/check.sh</code> and the
 <code>*-conventions</code> skills; <code>scripts/check.sh</code> fails otherwise.</li>
+<li>An action skill lays its steps out as <code>## N. Title</code> headings (<code>## 4. Redact secrets</code> in brain-capture), with
+a short title; <code>scripts/skill-step-refs.txt</code> pins the steps other files name by number.</li>
 <li>This repository keeps its plans local: <code>docs/plans/</code> is gitignored.</li>
 <li>Test a changed skill by running it: <code>claude --plugin-dir plugin</code>, then invoke it on a scratch vault.</li>
 </ul>

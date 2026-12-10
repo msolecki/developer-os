@@ -18,11 +18,12 @@ tools() {
   stub jq 'echo "jq-1.7.1"'
   stub gh 'if [ "$1" = auth ]; then echo "Logged in to github.com"; exit 0; fi; echo "gh version 2.60.0 (2030-01-01)"'
   stub git 'echo "git version 2.39.5 (Apple Git-154)"'
-  stub claude 'echo "2.1.319 (Claude Code)"'
+  stub claude 'echo "2.1.336 (Claude Code)"'
 }
-# run [ENV=VALUE...]: runs the script with only the fake PATH, home and config directory; sets $out and $code.
+# run [ENV=VALUE...]: runs the script with only the fake PATH, home, config and plugin data directory (never the
+# shared per-user one under /tmp, where the developer's own hook crashes are logged); sets $out and $code.
 run() {
-  out=$(env -i PATH="$bin" HOME="$tmp/home" CLAUDE_CONFIG_DIR="$cfg" "$@" "$py" -I "$script" 2>/dev/null)
+  out=$(env -i PATH="$bin" HOME="$tmp/home" CLAUDE_CONFIG_DIR="$cfg" CLAUDE_PLUGIN_DATA="$tmp/data" "$@" "$py" -I "$script" 2>/dev/null)
   code=$?
 }
 check() {
@@ -40,20 +41,34 @@ tools
 
 run
 check "exits 0" "$code" 0
-check "nine checks, one line each" "$(printf '%s\n' "$out" | grep -c .)" 9
-check "every check ok on a complete machine" "$(count ok)" 9
+check "ten checks, one line each" "$(printf '%s\n' "$out" | grep -c .)" 10
+check "every check ok on a complete machine" "$(count ok)" 10
+check "no crash log: hook errors ok" "$(status 'hook errors')" ok
+# A hook crash logged today (T18, _devos.crashed()) is a warn line with the hook, class and place.
+mkdir -p "$tmp/data"
+printf '{"ts":"%s","hook":"notices","error":"ValueError","at":"notices.py:12"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$tmp/data/errors.jsonl"
+run
+check "a crash this week warns with hook, class and place" "$(line 'hook errors')" "warn hook errors: notices ValueError at notices.py:12 x1"
+# A --data that still reads as a literal ${...} names no directory: the environment's CLAUDE_PLUGIN_DATA is read
+# instead, and without it the crash log is unknown, never "no crash log".
+out=$(env -i PATH="$bin" HOME="$tmp/home" CLAUDE_CONFIG_DIR="$cfg" CLAUDE_PLUGIN_DATA="$tmp/data" "$py" -I "$script" --data '${CLAUDE_PLUGIN_DATA}' 2>/dev/null)
+check "a literal --data falls back to CLAUDE_PLUGIN_DATA" "$(line 'hook errors')" "warn hook errors: notices ValueError at notices.py:12 x1"
+out=$(env -i PATH="$bin" HOME="$tmp/home" CLAUDE_CONFIG_DIR="$cfg" "$py" -I "$script" --data '${CLAUDE_PLUGIN_DATA}' 2>/dev/null)
+check "a literal --data without CLAUDE_PLUGIN_DATA is unknown, not ok" "$(line 'hook errors' | cut -d' ' -f1,4)" "warn unknown:"
+rm -rf "$tmp/data"
+run
 check "python3 line names the version" "$(line python3)" "ok python3: 3.11.4"
 check "git with a vendor suffix is ok" "$(line git)" "ok git: 2.39.5"
 check "vault from the user-level CLAUDE.md" "$(line vault)" "ok vault: $tmp/vault (Brain vault: line in CLAUDE.md)"
 check "gh auth ok" "$(status 'gh auth')" ok
-check "claude version" "$(line claude)" "ok claude: 2.1.319"
+check "claude version" "$(line claude)" "ok claude: 2.1.336"
 
 rm "$bin/rg"
 run
 check "missing rg exits 0" "$code" 0
 check "missing rg is one missing line" "$(count missing)" 1
 check "and it names rg" "$(status rg)" missing
-check "the rest stays ok" "$(count ok)" 8
+check "the rest stays ok" "$(count ok)" 9
 tools
 
 stub git 'echo "git version 2.9.0"'
@@ -65,6 +80,15 @@ check "git 2.38.0 is ok" "$(status git)" ok
 stub python3 'echo "Python 3.7.9"'
 run
 check "python3 3.7 is too old" "$(status python3)" warn
+stub gh 'if [ "$1" = auth ]; then exit 0; fi; echo "gh version 2.49.2 (2024-05-13)"'
+run
+check "gh 2.49 is older than 2.50 (pr checks --json)" "$(line gh)" "warn gh: 2.49.2, older than 2.50; merge-when-green reads \`gh pr checks --json\`"
+stub gh 'if [ "$1" = auth ]; then exit 0; fi; echo "gh version 2.50.0 (2024-06-03)"'
+run
+check "gh 2.50.0 is ok" "$(status gh)" ok
+stub claude 'echo "2.1.335 (Claude Code)"'
+run
+check "claude 2.1.335 is older than the release CI tests" "$(line claude)" "warn claude: 2.1.335, older than 2.1.336; CI tests developer-os on that release"
 rm "$bin/python3"
 run
 check "no python3 on PATH is missing" "$(status python3)" missing
@@ -117,8 +141,56 @@ if [ "$(id -u)" -ne 0 ]; then
   run
   check "an unreadable vault is missing" "$(status vault)" missing
 fi
+printf 'Brain vault: %s\r\n' "$tmp/vault" > "$cfg/CLAUDE.md"
+run
+check "a CRLF CLAUDE.md line resolves the vault" "$(line vault)" "ok vault: $tmp/vault (Brain vault: line in CLAUDE.md)"
 printf 'Brain vault: %s\n' "$tmp/vault" > "$cfg/CLAUDE.md"
 
+# The vault is optional (roadmap rank 4): without one, auto memory is no second store to warn about.
+rm "$cfg/CLAUDE.md"
+printf '{"autoMemoryEnabled": true}\n' > "$cfg/settings.json"
+run
+check "no vault: auto memory on is not a warning" "$(line autoMemoryEnabled)" "ok autoMemoryEnabled: not checked, no vault configured"
+check "no vault: the only warn line is the vault" "$(count warn)" 1
+rm "$cfg/settings.json"
+run
+check "no vault and no settings.json: not a warning" "$(status autoMemoryEnabled)" ok
+# A configured vault that is not a readable directory is still configured: today's warning stays.
+printf 'Brain vault: %s\n' "$tmp/gone" > "$cfg/CLAUDE.md"
+printf '{"autoMemoryEnabled": true}\n' > "$cfg/settings.json"
+run
+check "a configured but missing vault holds no promoted note: the advice waits" "$(status autoMemoryEnabled)" ok
+printf 'Brain vault: %s\n' "$tmp/vault" > "$cfg/CLAUDE.md"
+
+# Without os.getuid (native Windows) the crash-log check neither crashes nor stops the script early.
+out=$(env -i PATH="$bin" HOME="$tmp/home" CLAUDE_CONFIG_DIR="$cfg" CLAUDE_PLUGIN_DATA="$tmp/nouid-data" "$py" -I -c 'import os, runpy, sys
+del os.getuid
+runpy.run_path(sys.argv[1], run_name="__main__")' "$script" 2>/dev/null)
+check "no os.getuid: no early stop" "$(printf '%s\n' "$out" | grep -c 'stopped early')" 0
+check "no os.getuid: the hook errors line prints" "$(line 'hook errors')" "ok hook errors: no crash log"
+
+# The advice to turn auto memory off waits for a promoted note (D24 amended 2026-12-09): an active note outside
+# _inbox/ that the vault template did not ship. Until then the vault is no second store worth the switch.
+printf '{"autoMemoryEnabled": true}\n' > "$cfg/settings.json"
+run
+check "an empty vault: auto memory on is not advised yet" "$(line autoMemoryEnabled | cut -d' ' -f1-2)" "ok autoMemoryEnabled:"
+check "the held-back line says why" "$(line autoMemoryEnabled | grep -c 'no promoted note')" 1
+mkdir -p "$tmp/vault/_inbox" "$tmp/vault/DEV" "$tmp/vault/PROJECTS" "$tmp/vault/_archive" "$tmp/vault/templates"
+printf -- '---\nstatus: active\n---\n' > "$tmp/vault/_inbox/approved.md"
+printf -- '---\nstatus: inbox\n---\n' > "$tmp/vault/DEV/waiting.md"
+printf -- '---\nstatus: archived\n---\n' > "$tmp/vault/_archive/old.md"
+printf -- '---\nstatus: active\n---\n' > "$tmp/vault/templates/note.md"
+printf -- '---\nstatus: active\n---\n' > "$tmp/vault/PROJECTS/example-shop.md"
+printf 'status: active\n' > "$tmp/vault/DEV/no-frontmatter.md"
+run
+check "an approved capture in _inbox/, an inbox note, an archived one, a template and a shipped sample do not count" "$(status autoMemoryEnabled)" ok
+printf -- '---\ntitle: "x"\nstatus: "active"\n---\n' > "$tmp/vault/DEV/promoted.md"
+run
+check "a promoted note makes auto memory on a warning" "$(status autoMemoryEnabled)" warn
+check "the vault line is not touched by the scan" "$(line vault | cut -d' ' -f1)" ok
+printf '{"autoMemoryEnabled": false}\n' > "$cfg/settings.json"
+run
+check "auto memory already off stays ok with a promoted note" "$(line autoMemoryEnabled)" "ok autoMemoryEnabled: false"
 printf '{"autoMemoryEnabled": true}\n' > "$cfg/settings.json"
 run
 check "auto memory on warns" "$(status autoMemoryEnabled)" warn
@@ -156,12 +228,21 @@ printf 'Brain vault: %s\n' "$tmp/other-vault" > "$tmp/home/.claude/CLAUDE.md"
 out=$(env -i PATH="$bin" HOME="$tmp/home" "$py" -I "$script" 2>/dev/null)
 check "the default config directory is ~/.claude" "$(line vault)" "ok vault: $tmp/other-vault (Brain vault: line in CLAUDE.md)"
 
+# Native Windows is not supported: a platform line warns there and is absent elsewhere.
+check "no platform line on this platform" "$(line platform)" ""
+out=$(env -i PATH="$bin" HOME="$tmp/home" CLAUDE_CONFIG_DIR="$cfg" "$py" -I -c 'import runpy, sys
+sys.platform = "win32"
+runpy.run_path(sys.argv[1], run_name="__main__")' "$script" 2>/dev/null)
+check "win32 warns that native Windows is unsupported" "$(status platform)" warn
+check "and points to WSL" "$(line platform | grep -c WSL)" 1
+
 # Read-only: the config directory holds what it held.
 printf '{"autoMemoryEnabled": true}\n' > "$cfg/settings.json"
 before=$(ls -A "$cfg"; cat "$cfg/settings.json" "$cfg/CLAUDE.md")
+vbefore=$(find "$tmp/vault" -type f | sort | xargs cat | cksum)
 run
 check "the config directory is unchanged" "$(ls -A "$cfg"; cat "$cfg/settings.json" "$cfg/CLAUDE.md")" "$before"
-check "the vault is unchanged" "$(ls -A "$tmp/vault")" ""
+check "the vault is unchanged" "$(find "$tmp/vault" -type f | sort | xargs cat | cksum)" "$vbefore"
 
 [ "$failed" -eq 0 ] && echo "setup-check: all passed"
 exit "$failed"

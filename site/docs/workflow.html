@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/workflow.md@fd580288483b">
+<meta name="dos-source" content="docs/workflow.md@ff3ba92814b1">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="how-to-work-brain--code">How to work: brain + code</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/development/docs/workflow.md">docs/workflow.md</a></span><span>Verified 2026-11-12</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/workflow.md">docs/workflow.md</a></span><span>Verified 2026-12-08</span></p>
     <p>This is the workflow developer-os is built for. The plugin gives the agent skills; this document
 tells you when to use them and where each piece of knowledge belongs.</p>
     <h2 id="the-idea">The idea</h2>
@@ -86,16 +86,17 @@ maintained on its own (see <a href="#the-daily-loop">The daily loop</a>).</li>
 <li>If you used Claude Code before, run <code>brain-import-memory</code> in each project that has auto memory:
 it moves what is worth keeping into the vault and leaves the memory files untouched.</li>
 </ol>
-    <p>For each project repository, copy the whole of <code>templates/project/</code> (<code>AGENTS.md</code>, <code>CLAUDE.md</code>,
+    <p>For each project repository, copy the whole of <code>plugin/project-template/</code> (<code>AGENTS.md</code>, <code>CLAUDE.md</code>,
 <code>_Context.md</code>, <code>DESIGN.md</code>, <code>TODO.md</code>, <code>.gitignore</code>, <code>docs/</code>) into its root and fill in <code>AGENTS.md</code>
-and <code>_Context.md</code>. <code>CLAUDE.md</code> is one line, <code>@AGENTS.md</code>, so both agents read the same file.
+and <code>_Context.md</code>. <code>CLAUDE.md</code> is one line, <code>@AGENTS.md</code>, so Claude Code and any other tool that reads <code>AGENTS.md</code> see the same file.
 <code>_Context.md</code> carries the project's vault slug. Delete <code>DESIGN.md</code> and its line in <code>AGENTS.md</code> when
 the project has no UI. <code>TODO.md</code> shows the backlog item format with one example item to replace.
 <code>.gitignore</code> keeps <code>docs/plans/</code> out of git; merge it into an existing one.
-The marketplace install keeps the templates on disk:
-<code>cp -Rn ~/.claude/plugins/marketplaces/developer-os/templates/project/. /path/to/project/</code> copies
-them and, with <code>-n</code>, skips every file the project already has. Without the copy, project-init and
-docs-sync propose the missing files one by one; the setup-check skill reports what the machine itself
+The plugin ships the template, and project-init offers to copy the files a project lacks, after approval:
+<code>cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/</code> copies
+them by hand and, with <code>-n</code>, skips every file the project already has. Then run the docs-sync skill: it reports what the
+copy left unfilled (placeholders, the <code>EXAMPLE-01</code> backlog item) as residue. Without the copy,
+docs-sync proposes the missing files one by one; the setup-check skill reports what the machine itself
 lacks (<code>python3</code>, <code>rg</code>, <code>jq</code>, <code>gh</code>, the vault path).
 <code>docs/</code> holds the index (task → doc routing), <code>CURRENT-STATE.md</code> (verified at a commit),
 <code>pitfalls.md</code>, <code>decisions/</code> and <code>runbooks/</code>. The docs-sync skill scaffolds missing pieces, refreshes
@@ -122,7 +123,7 @@ next to <code>CLAUDE.md</code>), or import a file with <code>@~/path/to/file.md<
 because every imported line loads into every session.</p>
     <p>Each project repository: <code>AGENTS.md</code> with the project's commands and rules, <code>CLAUDE.md</code> containing only
 <code>@AGENTS.md</code>, and <code>_Context.md</code> with the <code>Vault project slug:</code> line (from
-<a href="https://github.com/msolecki/developer-os/tree/development/templates/project"><code>templates/project/</code></a>).</p>
+<a href="https://github.com/msolecki/developer-os/tree/main/plugin/project-template"><code>plugin/project-template/</code></a>).</p>
     <div class="table-wrap">
 <table>
 <thead><tr><th scope="col">Want</th><th scope="col">How</th></tr></thead>
@@ -131,7 +132,8 @@ because every imported line loads into every session.</p>
 <tr><td>Off regardless of settings</td><td><code>CLAUDE_CODE_DISABLE_AUTO_MEMORY=1</code> in the environment; it wins over the setting</td></tr>
 <tr><td>Check what loads</td><td><code>/memory</code> lists the instruction files and shows the auto-memory toggle; <code>/context</code> shows what loaded</td></tr>
 <tr><td>Move existing auto memory into the vault</td><td><code>brain-import-memory</code>, once per project; the files stay where they are</td></tr>
-<tr><td>Fewer reminders</td><td><code>DEVELOPER_OS_NOTICES=off</code>, <code>DEVELOPER_OS_CAPTURE_NUDGE=off</code> (<a href="reference/hooks.html#environment-variables">hooks</a>)</td></tr>
+<tr><td>Fewer reminders</td><td><code>DEVELOPER_OS_NOTICES=off</code>, <code>DEVELOPER_OS_CAPTURE_NUDGE=off</code>, or the plugin options <code>notices</code> and <code>capture_nudge</code> set to <code>false</code> in <code>/plugin</code> (<a href="reference/hooks.html#environment-variables">hooks</a>)</td></tr>
+<tr><td>Approve a guard rule without the question every time</td><td>Its rule name in the <code>quiet</code> list of <code>${CLAUDE_CONFIG_DIR:-~/.claude}/developer-os-guard.json</code> (<a href="reference/hooks.html#user-level-quiet-file--developer-os-guardjson">hooks</a>)</td></tr>
 <tr><td>No vault note list at session start</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code> (<a href="reference/hooks.html#sessionstart-on-startup-and-clear--brain-indexpy">hooks</a>)</td></tr>
 <tr><td>Skill descriptions that are not cut</td><td>Claude Code drops the descriptions of the least-used skills when the listing exceeds 1% of the context window; raise it with <code>"skillListingBudgetFraction": 0.02</code> in <code>~/.claude/settings.json</code>, or disable plugins you do not use</td></tr>
 <tr><td>Room for this plugin's descriptions</td><td>Set your own rarely used skills to <code>"name-only"</code> in <code>skillOverrides</code>; the setting does not apply to plugin skills, so developer-os skills keep their descriptions</td></tr>
@@ -141,12 +143,32 @@ because every imported line loads into every session.</p>
 </div>
     <p>Turning auto memory off does not delete anything: the files stay in
 <code>~/.claude/projects/&lt;project&gt;/memory/</code> until you remove them.</p>
+    <h2 id="using-developer-os-in-a-team">Using developer-os in a team</h2>
+    <ul>
+<li>
+<p>Commit a project <code>.claude/settings.json</code> that names the marketplace and enables the plugin, so a teammate who
+clones the repository is asked to install it:</p>
+<pre><code>{
+  "extraKnownMarketplaces": {
+    "developer-os": { "source": { "source": "github", "repo": "msolecki/developer-os" } }
+  },
+  "enabledPlugins": { "developer-os@developer-os": true }
+}</code></pre>
+</li>
+<li>
+<p>In a tracked backlog, implement-backlog's claims read <code>Owner: &lt;worktree&gt; (&lt;git user.name&gt;, &lt;date&gt;)</code>, so the
+backlog shows who holds an item.</p>
+</li>
+<li>
+<p>A git-ignored backlog keeps its claims local to one checkout: teammates do not see them.</p>
+</li>
+</ul>
     <h2 id="vault-layout">Vault layout</h2>
     <div class="table-wrap">
 <table>
 <thead><tr><th scope="col">Folder</th><th scope="col">Holds</th></tr></thead>
 <tbody>
-<tr><td><code>_inbox/</code></td><td>New notes the agent captured, <code>status: inbox</code>. brain-garden reports notes older than a week. The <code>Inbox</code> view selects by this folder.</td></tr>
+<tr><td><code>_inbox/</code></td><td>New notes the agent captured, <code>status: inbox</code>. brain-garden reports notes older than a week. A note left unreviewed expires 30 days after <code>created</code> (its <code>expires:</code> date): brain-search stops answering from it and brain-review offers to archive it; nothing is deleted. The <code>Inbox</code> view selects by this folder.</td></tr>
 <tr><td><code>PROJECTS/</code></td><td>One hub note per project, plus project notes that outlive the repository.</td></tr>
 <tr><td><code>DEV/</code></td><td>Programming knowledge: patterns, language and framework lessons.</td></tr>
 <tr><td><code>TOOLS/</code></td><td>References for tools, services and APIs you use.</td></tr>
@@ -191,7 +213,7 @@ headings.</p>
     <h2 id="the-daily-loop">The daily loop</h2>
     <p>Nothing in this loop runs on its own: you start every skill below. Vault upkeep (step 5 weekly, step 6
 monthly) is yours to schedule. The plugin only reminds you: at the start of a new session, when inbox
-notes are older than 7 days (at most once a week) or brain-garden has not run for 30 days (at most
+notes are older than 7 days or expire within 7 days (at most once a week) or brain-garden has not run for 30 days (at most
 once a month), a one-line notice suggests the skill. After an install or update, the same hook shows the
 version and a link to the <a href="changelog.html">changelog</a>.
 Turn the notices off with <code>DEVELOPER_OS_NOTICES=off</code>; details in
@@ -369,8 +391,9 @@ short vault note links to it and says what the lesson is for other projects.</p>
 <li>session logs, transcripts, or "today I did X" diaries;</li>
 <li>anything you would not want an agent to repeat back as fact.</li>
 </ul>
-    <p>brain-capture enforces this list as a three-question gate: useful beyond this task? why written?
-not already in the code or the repository's plan or ADR?</p>
+    <p>brain-capture enforces this list as a four-question gate: useful beyond this task? why written?
+not already in the code or the repository's plan or ADR? could a test, a lint rule or a line in the
+project's instructions hold it instead?</p>
     <h3 id="where-knowledge-belongs">Where knowledge belongs</h3>
     <p>Claude Code also has its own auto memory; with the
 <a href="#recommended-configuration">recommended configuration</a> it is off, so each fact has one place:</p>
@@ -432,6 +455,28 @@ still matters: check inbox notes for client names, personal data and internal UR
 manager, entry X"), never to its value.</li>
 <li>Anything you paste into a note can come back in a later session. Write as if the agent will quote it.</li>
 </ul>
+    <p>What the hooks read and write on their own, without a skill being called (details in the
+<a href="reference/hooks.html">hooks reference</a>; the plugin data directory is
+<code>${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-&lt;uid&gt;}</code>):</p>
+    <div class="table-wrap">
+<table>
+<thead><tr><th scope="col">Hook</th><th scope="col">Reads</th><th scope="col">Writes</th><th scope="col">Kept</th><th scope="col">Off switch</th></tr></thead>
+<tbody>
+<tr><td>core rules (<code>cat</code>)</td><td><code>plugin/rules/core.md</code></td><td>-</td><td>-</td><td>Disable the plugin</td></tr>
+<tr><td>parallel-rules</td><td><code>git worktree list</code>, <code>plugin/rules/parallel.md</code></td><td>-</td><td>-</td><td><code>DEVELOPER_OS_PARALLEL_RULES=off</code></td></tr>
+<tr><td>state-card</td><td>git state, the newest plan, <code>docs/plans/.devos-state.md</code></td><td>A compaction counter per session</td><td>7 days</td><td>Disable the plugin</td></tr>
+<tr><td>notices</td><td><code>plugin.json</code>, the vault path from user-level config, the first 2 KB of <code>_inbox/</code> notes, the end of <code>_reports/garden-log.md</code></td><td>Version and date markers</td><td>Until uninstall</td><td><code>DEVELOPER_OS_NOTICES=off</code></td></tr>
+<tr><td>brain-index</td><td><code>_Context.md</code> at the git root (or the main checkout's), the vault path from user-level config, the first 4 KB of each vault note</td><td>-</td><td>-</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
+<tr><td>subagent-rules</td><td>The subagent's <code>agent_type</code>, its agent file's <code>tools:</code> line, <code>plugin/rules/delegate.md</code></td><td>-</td><td>-</td><td><code>DEVELOPER_OS_DELEGATE_RULES=off</code></td></tr>
+<tr><td>guard</td><td>The tool call, a project's <code>.claude/developer-os-guard.json</code>, the user-level quiet file, <code>git worktree list</code>, <code>git check-ignore</code>, <code>git ls-files</code> (a regenerable directory's tracked files), <code>git config</code> and <code>git for-each-ref</code> (where a push without a refspec goes), the vault path</td><td>An ask log: time, reason, rule, tool and a hashed session id, never the command; a crash log: time, hook, exception class and line</td><td>At most 2 MiB and 128 KiB, until uninstall</td><td><code>DEVELOPER_OS_GUARD_LOG=off</code> stops both logs only</td></tr>
+<tr><td>patterns</td><td>The text an edit adds, the file path</td><td>Hashes of the notes shown per session</td><td>8 days</td><td><code>DEVELOPER_OS_PATTERNS=off</code></td></tr>
+<tr><td>repeat-failure</td><td>The failed tool call</td><td>Hashes and counts of failed calls per session, never their text</td><td>8 days</td><td><code>DEVELOPER_OS_REPEAT_FAILURE=off</code></td></tr>
+<tr><td>capture-nudge</td><td>Tool-call counts and background-task and Monitor ids, paths and times from the session transcript; the last message only for the status-block labels and a trailing question mark; never prints content</td><td>A marker per session: transcript offset and call counts</td><td>8 days</td><td><code>DEVELOPER_OS_CAPTURE_NUDGE=off</code></td></tr>
+</tbody>
+</table>
+</div>
+    <p>Everything the hooks write stays in the plugin data directory, which <code>claude plugin uninstall</code> removes unless
+you add <code>--keep-data</code>. None of them makes a network call.</p>
     <h2 id="what-else-the-plugin-ships">What else the plugin ships</h2>
     <p>The full list of skills, agents and output styles is in the
 <a href="readme.html#whats-inside">README</a>.</p>
@@ -451,7 +496,10 @@ repository it also reviews <code>plugin/rules/core.md</code>.</p>
 <thead><tr><th scope="col">Built-in</th><th scope="col">What it does</th><th scope="col">developer-os</th><th scope="col">Use developer-os when</th></tr></thead>
 <tbody>
 <tr><td><code>/code-review</code> (<code>/review</code>)</td><td>Reviews the current diff, a PR, branch or path for correctness</td><td>code-review, pr-cycle</td><td>The project's conventions, the P0–P3 scale, an independent reviewer for your own code, or a merge-ready PR cycle matter</td></tr>
-<tr><td><code>/security-review</code></td><td>Reviews the branch's changes against <code>origin</code> for vulnerabilities</td><td><code>security-auditor</code> agent (through audit-to-backlog)</td><td>You want findings with attack paths merged into a backlog</td></tr>
+<tr><td><code>/security-review</code></td><td>Reviews the branch's changes against <code>origin</code> for vulnerabilities</td><td><code>security-auditor</code> agent (through audit-to-backlog, and code-review for security-relevant diffs)</td><td>You want findings with attack paths merged into a backlog</td></tr>
+<tr><td><code>/ship</code>, <code>/commit-push-pr</code></td><td>Commit, push and open a PR (<code>/ship</code> also watches it)</td><td>open-pr</td><td>You want the fast check before the commit, unrelated files left out and one question at most</td></tr>
+<tr><td><code>/steward</code></td><td>Watches a PR's CI and comments until merged or closed</td><td>merge-when-green</td><td>You want the merge, once the checks are green, pinned to the head you saw green, with the branches and worktree cleaned up; use <code>/steward</code> for a long CI wait without a merge</td></tr>
+<tr><td><code>/code-review --fix</code>, <code>/simplify</code></td><td>Applies built-in review or cleanup fixes to the working tree</td><td>code-review + fix-pr</td><td>You want P0–P3 findings and an approval before each edit</td></tr>
 <tr><td><code>/recap</code></td><td>One-line summary of the session</td><td>session-retro</td><td>You want git state, cleanup, the status block, and lessons routed to the vault or the instructions</td></tr>
 <tr><td><code>/insights</code></td><td>HTML report on recent sessions</td><td>skill-usage</td><td>You want call counts for developer-os skills and keep/merge/remove suggestions</td></tr>
 <tr><td><code>/goal</code></td><td>Keeps working across turns until a condition holds</td><td>implement-backlog</td><td>The work is a backlog of evidence-backed items with per-item checks, worktrees and review</td></tr>

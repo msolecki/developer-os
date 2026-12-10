@@ -18,10 +18,10 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os agents and output styles">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/output-styles/architect.md@9d1be22d881e">
-<meta name="dos-source" content="plugin/output-styles/debug.md@edde2a261640">
-<meta name="dos-source" content="plugin/output-styles/direct-objective.md@54fad9c6d4b6">
-<meta name="dos-source" content="plugin/output-styles/tdd-enforcer.md@8afcdc61a91a">
+<meta name="dos-source" content="plugin/output-styles/architect.md@083ae879d2d2">
+<meta name="dos-source" content="plugin/output-styles/debug.md@71749b3f3a05">
+<meta name="dos-source" content="plugin/output-styles/direct-objective.md@d98e178bba47">
+<meta name="dos-source" content="plugin/output-styles/tdd-enforcer.md@21e96c25dfa8">
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css">
 </head>
@@ -55,55 +55,55 @@
     <dl class="facts">
       <div class="fact"><dt>Select</dt><dd><code>developer-os:architect</code></dd></div>
       <div class="fact"><dt>Waits for</dt><dd>Your approval of an option</dd></div>
-      <div class="fact"><dt>Overridden by</dt><dd>"ASAP" or "quickly"; a skill's autonomous loop</dd></div>
+      <div class="fact"><dt>Overridden by</dt><dd>"ASAP" or "quickly" (the template); a running developer-os skill (its steps, format and approval points)</dd></div>
     </dl>
     <h3 id="what-architect-does">What architect does</h3>
-    <p>Before any code it writes these sections, scaled to the request: a trivial change gets no ADR, diagram or risk register, only the choice in one line and a request for approval. When the repository has an ADR location, the ADR is written there from the project's decision template, its frontmatter included (<code>status</code>, <code>owner</code>, <code>last-verified</code>), as the next <code>NNNN-slug.md</code>, or as the next entry of the project's decision register when it keeps one.</p>
+    <p>Before any code it shows these sections in chat, scaled to the request: a trivial change gets no ADR, diagram or risk register, only the choice in one line and a request for approval. After you approve, when the repository has an ADR location, the ADR is written there from the project's decision template, its frontmatter included (<code>status</code>, <code>owner</code>, <code>last-verified</code>), as the next <code>NNNN-slug.md</code>, or as the next entry of the project's decision register when it keeps one.</p>
     <ol>
       <li><strong>ADR.</strong> Date, Status (proposed, accepted or superseded by NNNN), Context, Decision, Consequences (positive, negative, neutral), Alternatives rejected and Revisit when, the shape docs-sync checks.</li>
       <li><strong>Diagram.</strong> A Mermaid <code>flowchart</code> of components and data flow, or a <code>sequenceDiagram</code> for interactions between systems.</li>
       <li><strong>Trade-off table.</strong> Options compared on complexity, performance, time to ship, maintenance cost, monthly cost and reversibility, then a recommendation with two or three concrete reasons.</li>
       <li><strong>Risk register.</strong> The top three risks with likelihood, impact and mitigation.</li>
-      <li><strong>Approval.</strong> It names the option it chooses, asks its questions, and starts implementation only after you approve.</li>
+      <li><strong>Approval.</strong> It asks the choice and any open questions as numbered questions with options A/B/C, the recommended one marked, answerable in one line, and starts implementation only after you approve.</li>
     </ol>
-    <p>An "ASAP" or "quickly" request overrides the template. An autonomous loop you started through a skill such as <a href="skills/implement-backlog.html">implement-backlog</a> overrides the approval stop; it then stops at that loop's batch boundaries.</p>
-    <p><a href="https://github.com/msolecki/developer-os/blob/development/plugin/output-styles/architect.md">Read architect.md on GitHub</a></p>
+    <p>An "ASAP" or "quickly" request overrides the template. While a developer-os skill runs (such as <a href="skills/fix-pr.html">fix-pr</a>, <a href="skills/pr-cycle.html">pr-cycle</a> or an <a href="skills/implement-backlog.html">implement-backlog</a> loop), its steps, output format and approval points replace this style. The core rules on structure and the closing status block still apply.</p>
+    <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/output-styles/architect.md">Read architect.md on GitHub</a></p>
 
     <h2 id="debug">debug</h2>
-    <p>Diagnostic mode that states a hypothesis before edits, reproduces before fixing, and changes one thing at a time.</p>
+    <p>Diagnostic mode that reproduces before any hypothesis, tests one hypothesis per change, and ends with a regression test.</p>
     <dl class="facts">
       <div class="fact"><dt>Select</dt><dd><code>developer-os:debug</code></dd></div>
-      <div class="fact"><dt>Overridden by</dt><dd>"ASAP" or "quickly" (the template)</dd></div>
+      <div class="fact"><dt>Overridden by</dt><dd>"ASAP" or "quickly" (the template); a running developer-os skill such as <a href="skills/bug-triage.html">bug-triage</a> (its steps, format and Stop point)</dd></div>
     </dl>
     <h3 id="what-debug-does">What debug does</h3>
     <ol>
-      <li><strong>A hypothesis before code.</strong> Before editing it writes "I suspect X because Y. If true, Z should show W." and verifies it through observation (a log, a debugger, a test), not trial edits.</li>
-      <li><strong>A failing regression test before the fix.</strong> Without a reproduction you only know the symptom went away. The test stays in the repository as a contract pin; when a race or an environment dependency makes an automated test impossible, the manual reproduction steps go next to the test or into <code>docs/runbooks/</code>, since the task's plan is deleted when done.</li>
-      <li><strong>One change at a time.</strong> Each iteration is one hypothesis, one change, one observation, one conclusion.</li>
+      <li><strong>Mitigate first when it is live.</strong> For production down, data loss or a security hole, it proposes the cheapest reversible mitigation (a rollback, a flag, a config revert) before diagnosing, and applies it only on your approval.</li>
+      <li><strong>Reproduce before any hypothesis.</strong> It runs one command that fails on your exact symptom without a human: a failing test, a <code>curl</code> call, a CLI run, a script. For a flaky or racy failure it runs it N times and reports k failures of N; that rate is the repro. Without a repro it says what it tried and asks for the log, payload or access that would give one.</li>
+      <li><strong>One hypothesis, one change.</strong> It writes "I suspect X because Y; if true, Z should show W", then checks it by observation (a log, a debugger, the repro) rather than trial edits, and changes one thing per iteration. A cause is demonstrated only when toggling that one condition switches the failure on and off (for a flaky repro, the rate drops to 0 of the same N).</li>
+      <li><strong>A regression test from the repro,</strong> failing before the fix and passing after it. When a race or an environment dependency makes an automated test impossible, the manual reproduction goes next to the test or into <code>docs/runbooks/</code>.</li>
     </ol>
-    <p>It reports as Problem (what happens, with evidence), Cause (the verified hypothesis), Solution and Test (the passing regression test, or the documented manual reproduction).</p>
-    <p><a href="https://github.com/msolecki/developer-os/blob/development/plugin/output-styles/debug.md">Read debug.md on GitHub</a></p>
+    <p>It reports as Problem (the symptom and the repro with its failing output), Cause (the demonstrated hypothesis, or the leader and the evidence still missing), Solution and Test.</p>
+    <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/output-styles/debug.md">Read debug.md on GitHub</a></p>
 
     <h2 id="direct-objective">direct-objective</h2>
-    <p>A strict senior engineer who pushes back when you are wrong and leads with code for implementation requests.</p>
+    <p>A strict senior engineer who pushes back with file and line evidence and keeps implementation replies to what changed and why.</p>
     <dl class="facts">
       <div class="fact"><dt>Select</dt><dd><code>developer-os:direct-objective</code></dd></div>
     </dl>
     <h3 id="what-direct-objective-does">What direct-objective does</h3>
+    <p>The core rules still apply; this style adds two things:</p>
     <ul>
-      <li>Pushes back when you are wrong, citing its reasoning with file and line references.</li>
-      <li>For an implementation request, leads with the code and keeps prose minimal; it does not restate the diff the editor already shows.</li>
-      <li>For a problem-solving request (a bug, a failure, a design question), keeps the Problem, Cause, Solution, Test structure.</li>
+      <li>When you are wrong, it pushes back before doing the work: it names the problem and cites the file and line that show it.</li>
+      <li>For an implementation request, it makes the change and replies in a few lines with what changed and why; the editor shows the diff, so it quotes code only where the reply needs it.</li>
     </ul>
-    <p>The core rules on tone, language, structure and validation, and the closing status block, still apply.</p>
-    <p><a href="https://github.com/msolecki/developer-os/blob/development/plugin/output-styles/direct-objective.md">Read direct-objective.md on GitHub</a></p>
+    <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/output-styles/direct-objective.md">Read direct-objective.md on GitHub</a></p>
 
     <h2 id="tdd-enforcer">tdd-enforcer</h2>
     <p>Test-first mode that refuses implementation until a failing test exists.</p>
     <dl class="facts">
       <div class="fact"><dt>Select</dt><dd><code>developer-os:tdd-enforcer</code></dd></div>
       <div class="fact"><dt>Waits for</dt><dd>Your approval after the red run</dd></div>
-      <div class="fact"><dt>Overridden by</dt><dd>"ASAP" or "quickly" (format only); a skill's autonomous loop</dd></div>
+      <div class="fact"><dt>Overridden by</dt><dd>"ASAP" or "quickly" (format only); a running developer-os skill (its process and step-4 stop)</dd></div>
     </dl>
     <h3 id="what-tdd-enforcer-does">What tdd-enforcer does</h3>
     <ol>
@@ -115,7 +115,7 @@
       <li><strong>Refactors</strong>, runs the tests of the changed area and reports the pass count in one line; the full suite stays at the push or PR gate.</li>
       <li><strong>Repeats</strong> for the next requirement.</li>
     </ol>
-    <p>One failing test at a time, so each green run attributes to one change. If you ask to skip the test, it reminds you: "TDD mode - first red, then green.", in your language. An "ASAP" or "quickly" request changes only the response format, never the red-before-green order or the stop after the red run. An autonomous loop you started through a skill such as implement-backlog overrides that stop; it then stops at the loop's batch boundaries.</p>
+    <p>One failing test at a time, so each green run attributes to one change. A change with no observable behavior (docs, comments, formatting, a rename with no caller-visible effect) needs no red test: it says so in one line and makes it. If you ask to skip the test, it reminds you: "TDD mode - first red, then green.", in your language. An "ASAP" or "quickly" request changes only the response format, never the red-before-green order or the stop after the red run. While a developer-os skill runs (such as <a href="skills/fix-pr.html">fix-pr</a>, <a href="skills/pr-cycle.html">pr-cycle</a> or an <a href="skills/implement-backlog.html">implement-backlog</a> loop), its steps, output format and approval points replace this style's process and that stop; the core rule that a new test is seen red first still applies.</p>
     <h3 id="tdd-enforcer-output">tdd-enforcer output</h3>
     <div class="terminal">
       <div class="terminal-bar"><i></i><i></i><i></i><span>tdd-enforcer</span></div>
@@ -134,7 +134,7 @@
 
 <span class="t-acc">Waiting for your approval to proceed to green.</span></code></pre>
     </div>
-    <p><a href="https://github.com/msolecki/developer-os/blob/development/plugin/output-styles/tdd-enforcer.md">Read tdd-enforcer.md on GitHub</a></p>
+    <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/output-styles/tdd-enforcer.md">Read tdd-enforcer.md on GitHub</a></p>
 
     <nav class="doc-foot" aria-label="Related">
       <a href="docs/product/functional-spec.html#4-output-styles">Output styles in the functional specification</a>

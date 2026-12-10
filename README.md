@@ -1,16 +1,41 @@
 # developer-os
 
+Engineering discipline for Claude Code: a command guard, independent code review and evidence-backed backlogs. Long-term memory in an Obsidian vault is optional.
+
 <a href="https://www.producthunt.com/products/developer-os-2?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-developer-os-2" target="_blank" rel="noopener noreferrer"><img alt="Developer OS - Long-term memory and engineering rules for Claude Code | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1286380&amp;theme=light&amp;t=1792582595920"></a>
 
 <p align="center"><a href="https://msolecki.github.io/developer-os/#video"><img src="site/assets/video/explainer-thumb.jpg" alt="Watch the 4-minute developer-os explainer, with voice-over" width="720"></a></p>
 
 
-A Claude Code plugin for working with an AI coding agent and an Obsidian vault as its long-term
-memory. Agent sessions forget everything between runs; developer-os gives the agent skills to search
-your vault before it starts, capture decisions into an inbox while it works, and help you review and
-tidy what was captured. You approve what becomes knowledge. The plugin is Markdown (skills,
-agents, output styles and rules) plus seven small Python 3 hook scripts (standard library only), with no server, no database and
-nothing to install beyond `python3`.
+A Claude Code plugin that gives an AI coding agent engineering rules, guardrails and review flows, and, when you
+want it, long-term memory:
+
+- **Guardrails:** core rules load into every session, and hooks ask for your confirmation before a
+  dependency install, a force push, a hook bypass, a destructive command or an edit of a secret or
+  agent-config file. They ask; they never block.
+- **Review and PR flows:** code-review with an independent reviewer agent, audit-to-backlog and
+  implement-backlog for an evidence-backed backlog, fix-pr, pr-cycle and merge-when-green to take a pull
+  request to a merge verdict and merge it, and parallel-lanes for independent tasks in their own worktrees.
+- **Memory (optional):** agent sessions forget everything between runs. The brain skills search your Obsidian
+  vault before a task, capture decisions into the inbox while the agent works, and help you review and
+  tidy what was captured. You approve the text of every note: an approved capture is active at once and
+  brain-review files it later; a capture you answer "inbox" waits for review and expires after 30 days
+  (it is archived on your yes, never deleted). Nothing else needs the vault.
+
+**Commits.** Before every commit the agent runs the project's fast check, and the skills never commit to the
+default branch. The commit question is skipped only when you pick an option that includes the commit or your
+user-level or project instructions authorize commits (D38). To turn that off, say in your user-level `CLAUDE.md`
+that the agent must ask before each commit: there is no plugin option for it. A push or merge waits for your yes
+unless your request already asked for it.
+
+**Always-on cost.** A session loads at most 26,903 characters (about 6,725 tokens) of rules and skill and agent
+descriptions; `bash scripts/check.sh` prints the figure. The hooks start one Python process before each shell, file-edit
+or WebFetch call, a second one after each file edit, a third after a failed call, one when a subagent starts, and
+one at the end of each turn.
+
+The plugin is Markdown (skills, agents, output styles and rules) plus nine small Python 3 hook
+scripts (standard library only), with no server and no database. The hooks need only `python3`; some
+skills also use `rg`, `jq`, `gh` and `git` (see [Requirements](#requirements)).
 
 ## Install (Claude Code)
 
@@ -19,23 +44,91 @@ nothing to install beyond `python3`.
 /plugin install developer-os@developer-os
 ```
 
-The marketplace serves `main`, which moves only on a release; `claude plugin update
+The marketplace installs the latest release tag, not unreleased work on `main`; `claude plugin update
 developer-os@developer-os` installs the next one. Releases are listed in [CHANGELOG.md](CHANGELOG.md).
 Auto-update is off for this marketplace unless you turn it on under `/plugin` → Marketplaces. To hold
-one release, add the marketplace at its tag: `/plugin marketplace add msolecki/developer-os#v0.2.8`.
+one release, add the marketplace at its tag, `/plugin marketplace add msolecki/developer-os#v<version>`,
+where `<version>` is a release heading in the changelog.
+
+## Quick start: ten minutes, no vault
+
+1. Start a new session in a repository with at least one commit and ask: `setup-check`. It lists what the
+   machine lacks (`python3`, `rg`, `jq`, `gh`, `git`), each with its fix; the hooks need `python3`, and the
+   vault line stays a `warn` until you set one up.
+2. Ask: "review my last commit". The code-review skill answers with a verdict (`APPROVE`, `COMMENT` or
+   `REQUEST_CHANGES`) and findings rated P0 to P3, each with a `file:line`, evidence and a fix.
+3. Ask the agent to run `git reset --hard`. Before the command runs, the guard asks for your confirmation;
+   answer no and nothing changes. It asks the same way before a force push, a dependency install, `rm -rf`
+   or an edit of a secret file.
+
+The vault comes later, if you want memory across sessions: [Set up the vault (optional)](#set-up-the-vault-optional).
+**Next: [Your first 30 minutes](docs/getting-started.md)**, the same path step by step, then the vault, a
+first search and a first capture.
 
 ## Requirements
 
-- Claude Code on macOS or Linux, with Python 3.8+ on `PATH` for the hooks.
-- ripgrep (`rg`): the brain skills search the vault with it.
-- `jq`: brain-setup edits `settings.json` with it; without it, it shows the key to add by hand.
-- GitHub CLI (`gh`): for fix-pr, pr-cycle, pr-finish and the open-PR check in session-retro.
+- Claude Code on macOS, Linux or WSL, with Python 3.8+ on `PATH` for the hooks. Native Windows will never be
+  supported (a non-goal, D35): use WSL. The hooks need a POSIX shell and a user id, and the guard does not cover the PowerShell tool there;
+  setup-check warns. Without `python3` every hook except the core rules stays silent: they fail open, and the core
+  rules add one line that says so.
+- ripgrep (`rg`): the brain skills, project-baseline, project-init and skill-usage search with it.
+- `jq`: brain-setup and brain-import-memory edit `settings.json` with it; without it, they show the key
+  to add by hand.
+- GitHub CLI (`gh`), logged in with `gh auth login`: for fix-pr, pr-cycle, merge-when-green and the open-PR
+  check in session-retro; merge-when-green needs gh 2.50 or later (`gh pr checks --json`).
+- git 2.38 or later: the conflict preview uses `git merge-tree --write-tree`.
+- The `claude` command on `PATH`, 2.1.336 or later (the release CI tests the plugin on): parallel-lanes starts
+  each lane with it.
 - Obsidian 1.9.10 or later for the vault's Bases views. The vault itself is plain Markdown, and the
   engineering skills work without one.
 
-## Set up the vault
+On macOS: `brew install python ripgrep jq gh git`, then `gh auth login`. The setup-check skill reports
+what the machine lacks (`python3`, `rg`, `jq`, `gh`, `git`, the vault path), each with its fix; the
+first session after an install suggests it.
 
-Run the `brain-setup` skill in Claude Code: it copies [`plugin/vault-template/`](plugin/vault-template/)
+## What changes after install
+
+Installing the plugin changes how the agent behaves in every project, not only when you call a skill.
+The plugin has 10 hooks:
+
+| When | What happens | Turn it off |
+|---|---|---|
+| Every session start: new, resume, `/clear`, compaction, fork | [`plugin/rules/core.md`](plugin/rules/core.md) loads as session context | Disable the plugin, or override one rule in your user-level `CLAUDE.md` |
+| After a compaction, resume or fork in a git repository | A state card of at most 1 KB: branch (or detached commit), a rebase or merge in progress, newest plan (in a linked worktree without one, the main checkout's), task state, worktrees | Disable the plugin |
+| A repository with more than one worktree | [`plugin/rules/parallel.md`](plugin/rules/parallel.md), the rules for parallel agents, loads | `DEVELOPER_OS_PARALLEL_RULES=off` |
+| A subagent that can edit files starts | [`plugin/rules/delegate.md`](plugin/rules/delegate.md), the delegate rules, loads into it | `DEVELOPER_OS_DELEGATE_RULES=off` |
+| A new session | Up to four one-line notices: the version after an install or update, and vault upkeep reminders | `DEVELOPER_OS_NOTICES=off` |
+| A new session, `/clear` or a compaction in a repository whose `_Context.md` names a vault project | One line per project note from the vault, at most 25 (after a compaction the hub and the 5 newest) | `DEVELOPER_OS_BRAIN_INDEX=off` |
+| Before a risky Bash, Monitor or PowerShell call, Edit, Write, NotebookEdit or WebFetch | The guard asks for your confirmation; in `claude -p` an ask resolves to a denial. It records each ask in its local ask log | Disable the plugin; quiet one rule in your user-level `developer-os-guard.json`; `DEVELOPER_OS_GUARD_LOG=off` stops only its local logs |
+| After an edit adds a risky construct (`eval(`, `shell=True`, `.innerHTML =` and the like) | A note to the agent with the safer form | `DEVELOPER_OS_PATTERNS=off` |
+| The same call fails for the third time within 10 minutes (and every third time after) | The agent is told to diagnose instead of retrying; from the sixth failure, to stop and ask you | `DEVELOPER_OS_REPEAT_FAILURE=off` |
+| After 30 tool calls (and again after each further 30 since the last nudge or session-retro), at a turn that ends with the status block and no open question, not while `/loop` or another scheduled wakeup is pending | The agent is asked to offer the session-retro wrap-up | `DEVELOPER_OS_CAPTURE_NUDGE=off` |
+
+Six of these switches are also plugin options under `/plugin` (`notices`, `brain_index`, `parallel_rules`,
+`delegate_rules`, `repeat_failure`, `capture_nudge`): set one to `false` to turn its hook off. Two more options,
+`reviewer_model` and `verifier_model` (optional strings, empty by default), set the model for the code-reviewer and
+verifier agents.
+
+To override a core rule, say so in your user-level `CLAUDE.md` (for example, "Ignore the developer-os
+rule on plan files"); that file loads alongside the core rules in every session. Override the core rules'
+Stack preferences with your own defaults there too.
+
+The guard matches command text, so it decides only what needs your confirmation; quoting, aliases or a
+script can get past it. It is not a security boundary: for that, use Claude Code's permission rules and
+its sandbox (`/sandbox`). Inside the seven read-only agents a Bash call also asks before it writes, posts to
+GitHub or sends data out (gh comments, reviews and gists, `gh api` writes or GraphQL mutations, curl bodies or
+uploads, nc, scp, rsync, ssh); docs-writer, implementer and qa-expert ask before a git write (implementer may
+`git add` explicit paths and `git commit` without `-a`), `gh pr checkout` or a `--write`/`--fix` run, and before
+editing outside their role (docs-writer: docs, not `CLAUDE.md` or `AGENTS.md`; implementer: `CLAUDE.md` or
+`AGENTS.md`; qa-expert: tests). A project can add its own questions in `.claude/developer-os-guard.json`. The
+hook scripts make no network calls and fail open: on input they cannot parse or any error they exit
+silently. Without `python3` the core rules still load and the other hooks do not run. Every pattern,
+input, output and state file is in the [hooks reference](docs/reference/hooks.md).
+
+## Set up the vault (optional)
+
+The core rules, the hooks, the agents and the engineering and session skills work without a vault. For
+memory across sessions, run the `brain-setup` skill in Claude Code: it copies [`plugin/vault-template/`](plugin/vault-template/)
 (or connects an existing vault), shows the two config edits as a diff and applies them after you
 approve. The two edits are one line in `~/.claude/CLAUDE.md`:
 
@@ -44,133 +137,106 @@ Brain vault: /absolute/path/to/your/vault
 ```
 
 and the vault path in `permissions.additionalDirectories` in `~/.claude/settings.json`, so Claude Code
-may read and write it from any project. It also asks, separately, whether to set
+may read and write it from any project (with `CLAUDE_CONFIG_DIR` set, both files are under it). Once the vault holds a promoted note (an active
+note outside `_inbox/` that the template did not ship), it also asks, separately, whether to set
 `"autoMemoryEnabled": false`: recommended, because Claude Code's auto memory is a second, unreviewed
-store per project that drifts from the vault. If you already have auto memory, run the
+store per project that drifts from the vault. Before that, auto memory stays on and setup-check advises turning
+it off after the first promotion. If you already have auto memory, run the
 `brain-import-memory` skill in each project to move it into the vault; the memory files are not
 touched. The full recommended configuration is in
 [docs/workflow.md](docs/workflow.md#recommended-configuration). Then open the vault folder in Obsidian ("Open folder as
 vault") and enable the **Bases** and **Templates** core plugins, with `templates` as the Templates
 folder.
 
-For project repositories, start from the files in [`templates/project/`](templates/project/). The
-marketplace install keeps a copy on disk; `-n` skips files the project already has, so merge those
-by hand:
+For project repositories, start from the files in [`plugin/project-template/`](plugin/project-template/). The
+plugin ships them, and project-init offers to copy the ones a project lacks, after your approval. To copy them
+yourself from the installed plugin (`-n` skips files the project already has, so merge those by hand):
 
 ```sh
-cp -Rn ~/.claude/plugins/marketplaces/developer-os/templates/project/. /path/to/project/
+cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/
 ```
 
-Without the copy, project-init and docs-sync propose the missing files one by one. The setup-check skill
-reports what the machine itself lacks (`python3`, `rg`, `jq`, `gh`, the vault path).
+Then run the docs-sync skill: it reports what the copy left unfilled (placeholders, the `EXAMPLE-01` backlog
+item) as residue. Without the copy, docs-sync proposes the missing files one by one.
 
 They include a `docs/` skeleton; run the docs-sync skill to fill and check it. The
 full setup, with Obsidian settings and a first test, is in [docs/workflow.md](docs/workflow.md#setup-in-5-minutes).
 
-## What the hooks do
+## Versus the built-in commands
 
-The plugin has 8 hooks. On every `SessionStart` (startup, resume, `/clear`, compaction and fork), in
-every project, it prints [`plugin/rules/core.md`](plugin/rules/core.md) with `cat`; the output becomes
-session context. After a compaction, a resume or a fork inside a git repository, a second `SessionStart` hook,
-[`plugin/hooks/state-card.py`](plugin/hooks/state-card.py), adds a state card of at most 1 KB: the branch, a
-`Newest plan:` line, `docs/plans/.devos-state.md` (the task state that implement-backlog, pr-cycle,
-audit-to-backlog and parallel-lanes keep there; hidden once it is older than 7 days), then up to 10 worktrees. A
-longer card is cut at a whole line and ends with a cut marker. Installing the plugin therefore changes how the agent behaves everywhere, not only
-when you call a skill; read [`core.md`](plugin/rules/core.md) for the rules themselves.
+Claude Code ships commands and a memory of its own that overlap with some developer-os skills. The names never
+collide (plugin skills are invoked as `developer-os:<name>`); the table says which to reach for. The full list is
+in [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
 
-To turn it off, disable the plugin (`/plugin`, then disable developer-os). To keep the plugin but
-change a rule, override it explicitly in your user-level `~/.claude/CLAUDE.md` (for example, "Ignore
-the developer-os rule on plan files"); that file loads alongside the core rules in every session.
-
-On a new session (`startup`), [`plugin/hooks/notices.py`](plugin/hooks/notices.py) shows you up to
-four one-line notices: after an install or update, the version and a link to the
-[changelog](https://msolecki.github.io/developer-os/docs/changelog.html) (an install adds a line on vault upkeep or on brain-setup); when inbox notes are older
-than 7 days, a brain-review reminder (at most weekly); when brain-garden has not run for 30 days, a
-garden reminder (at most monthly). Vault upkeep never runs on its own: the hook only reminds. It reads
-the vault path from the `brain_vault` option in your user-level `settings.json`, else from the `Brain vault:` line of your user-level `CLAUDE.md`, never from a project file, and prints counts, never note names. Set
-`DEVELOPER_OS_NOTICES=off` to turn it off.
-
-On a new session or after `/clear`, inside a git repository whose root `_Context.md` has a `Vault project slug:`
-line, [`plugin/hooks/brain-index.py`](plugin/hooks/brain-index.py) gives the agent the project's vault notes as
-context: one line per note with `project: <slug>` (the hub `PROJECTS/<slug>.md` first, then the newest), its path
-and summary, at most 25 notes and 3000 bytes, with an instruction to read the note on a topic before touching it.
-Superseded, archived, rejected and expired inbox notes are left out; other inbox notes are marked unreviewed. It
-stores nothing; set `DEVELOPER_OS_BRAIN_INDEX=off` to turn it off.
-
-A `Stop` hook ([`plugin/hooks/capture-nudge.py`](plugin/hooks/capture-nudge.py)) counts tool calls
-in the session transcript and reads only background-task and Monitor ids, output-file paths and
-Monitor start times from it, never message content. Once per session, after 30 tool calls, and not
-while a background agent, command or Monitor it can see is still running, it asks the agent to run the session-retro skill, which proposes a wrap-up and applies only what you
-approve. Set `DEVELOPER_OS_CAPTURE_NUDGE=off` to turn it off, or `DEVELOPER_OS_CAPTURE_NUDGE_MIN=<n>`
-to change the threshold.
-
-A `PreToolUse` hook on Bash, Edit, Write and MultiEdit ([`plugin/hooks/guard.py`](plugin/hooks/guard.py)) asks for confirmation
-(it never blocks) before a dependency install, update or removal with a package argument
-(`npm|pnpm|yarn|bun install|add|i|update|remove <pkg>`, an alias such as `npm in`, `npm un` or `bun a`,
-`update --latest`, or the binary by full path; also `pip install` (and `python -m pip install`), `uv add`, `cargo add`, `go get` and the like, and `npx -y <pkg>`), a `git push` with `--force`, `-f`, a `+refspec` or
-`-c remote.<name>.push=+…` (even next to `--force-with-lease`; a lone `--force-with-lease` passes; git
-also by full path), and a hook bypass: `--no-verify` or a prefix of it such as `--no-veri`,
-`git commit -n`, `HUSKY=0`, `LEFTHOOK=0`, `SKIP=<hook>` or `core.hooksPath` in any form, and a command
-that destroys uncommitted or untracked work: `rm` with both a recursive and a force flag (`rm -rf`),
-`git reset --hard`, `git clean -f`, `git checkout`/`git restore` of `.`, `:/` or `*`, `git checkout -f`,
-`git switch -f`/`--discard-changes`, `git worktree remove --force`, `git rm -f`, `git stash drop`/`clear` or `find … -delete` (`git restore --staged .` and `git clean -n` pass), and an infrastructure, data or deploy destroy (`terraform destroy`, `prisma migrate reset`, `kubectl delete`, `vercel --prod` and the like), a cloud delete (`aws s3 rm --recursive`, `gcloud … delete`), a database drop (`psql -c "DROP …"`, `redis-cli FLUSHALL`), `docker system prune`, a publish or merge command (`npm publish`, `gh pr merge`, `gh release create`, `gh repo delete`) and a downloaded script piped into a shell (`curl … | sh`). A session in a linked git worktree is asked before an Edit or Write into the main checkout or a sibling worktree. A project can add its own questions in `.claude/developer-os-guard.json` (literal command prefixes and path globs; it can never remove one), and every ask is logged locally with its reason and rule, never the command (`DEVELOPER_OS_GUARD_LOG=off` disables the log). An Edit or Write asks when its file is a `.env`, `.envrc` or `.env.*` (not
-`.example`, `.sample`, `.template`, `.dist`), is under `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube` or `~/.config/gh`, is `~/.npmrc`, `~/.pypirc`, `~/.git-credentials` or `~/.docker/config.json`, is under `~/.claude/` `hooks`,
-`rules`, `agents`, `skills`, `commands`, `plugins` or `output-styles`, or is `~/.claude.json`, `~/.claude/CLAUDE.md`, `~/.claude/settings.json` or `settings.local.json` (also under `$CLAUDE_CONFIG_DIR`). An Edit that adds a skip or focus marker (`it.skip(`, `.only(`, `@pytest.mark.skip`) to a test file asks, and so does `rm`, `git rm` or `mv … .bak` of one. An Edit, Write or MultiEdit into the knowledge vault asks when its new text matches brain-capture's secret patterns (a private key header, a cloud or API key, a JWT, a URL with a password, `password=` and the like). Inside the seven read-only agents (the five reviewers, dependency-upgrader and scout), a Bash
-call that writes outside the temp directories (`sed -i`, `tee`, `rm`, `mv`, `cp`, a redirect into a file, `prettier --write`, `eslint --fix`, `gh pr checkout`, a git command that changes the
-tree, history or remotes) asks too. A `git commit` that asks for nothing gets a one-line reminder, as context for
-the agent, to run the fast check first. `$IFS`
-(also with an empty `$9` glued on), `${X:-word}` and `$'\x66'` escapes are expanded before the scan. In `claude -p` an ask resolves to a denial.
-The guard matches command text, so it decides only what needs your confirmation; quoting, aliases or a
-script can get past it. It is not a security boundary: for that, use Claude Code's permission rules and
-its sandbox (`/sandbox`), which restrict writes and network for every command.
-
-A `PostToolUseFailure` hook ([`plugin/hooks/repeat-failure.py`](plugin/hooks/repeat-failure.py)) counts
-failed tool calls per session. When the same call (the same tool and input; for Bash, the same command)
-fails for the third time, each within 10 minutes of the last, it tells the agent, as context, to stop retrying it unchanged if nothing changed between the runs, and to diagnose the
-cause. It never blocks; set `DEVELOPER_OS_REPEAT_FAILURE=off` to turn it off.
-
-A `PostToolUse` hook on Edit, Write and MultiEdit ([`plugin/hooks/patterns.py`](plugin/hooks/patterns.py)) reads the text an edit adds.
-When it adds a known risky construct (`eval(`, `pickle.load`, `verify=False`, `shell=True`, `.innerHTML =`, an
-untrusted `github.event` value in a workflow `run:` line and the like), it tells the agent once per pattern and file,
-as context, with the safer form. It never blocks; set `DEVELOPER_OS_PATTERNS=off` to turn it off.
-
-The seven scripts are Python 3 (3.8+, standard library only), make no network calls and fail open: on input they cannot parse
-or any error they exit silently and the normal permission flow applies. They need `python3` on `PATH`;
-without it the core rules still load and the other hooks do not run.
+| Built-in | What it does | developer-os | Use developer-os when |
+|---|---|---|---|
+| `/code-review` | Reviews the current diff, a PR, branch or path for correctness | code-review, pr-cycle | The project's conventions, the P0–P3 scale, an independent reviewer for your own code, or a merge-ready PR cycle matter |
+| `/security-review` | Reviews the branch's changes against `origin` for vulnerabilities | `security-auditor` agent (through audit-to-backlog, and code-review for security-relevant diffs) | You want findings with attack paths merged into a backlog |
+| `/ship` | Commits, pushes and opens a PR, then watches it | open-pr | You want the fast check before the commit, unrelated files left out and one question at most |
+| `/steward` | Watches a PR's CI and comments until merged or closed | merge-when-green | You want the merge, once the checks are green, pinned to the head you saw green, with the branches and worktree cleaned up; use `/steward` for a long CI wait without a merge |
+| `/simplify` | Applies built-in cleanup fixes to the working tree | code-review + fix-pr | You want P0–P3 findings and an approval before each edit |
+| Built-in auto memory | Claude Code keeps notes per project on its own | The brain skills and an Obsidian vault | You want memory you review and approve; without a vault, auto memory stays as it is |
 
 ## What's inside
 
 - **Brain skills:** brain-setup, brain-search, brain-capture, brain-review, brain-garden,
   brain-compile, brain-project-refresh (bring the repository's project hub note up to date),
   brain-import-memory (move a project's Claude Code auto memory into the vault, item by item). They read and write the vault with the agent's own file tools.
-- **Engineering skills:** code-review, spec, audit-to-backlog, implement-backlog, fix-pr, pr-cycle,
-  pr-finish (pr-cycle, then green CI, merge and clean-up, with every decision asked up front), bug-triage, deploy-checklist, instruction-review (add `--prune` for a periodic cut), plan-status,
+- **Engineering skills:** code-review, spec, audit-to-backlog, implement-backlog, fix-pr, open-pr (commit, push and open a PR after the fast check and one question), pr-cycle,
+  merge-when-green (wait for green CI, merge, delete the branches and worktree), cleanup (remove merged local branches and worktrees after one confirmation), bug-triage, incident-postmortem (a blameless postmortem of a resolved incident), deploy-checklist, release-changelog (draft a CHANGELOG section from the git history since the last tag), instruction-review (add `--prune` for a periodic cut), plan-status,
   client-reply, docs-sync, project-baseline, project-init (adopt developer-os in a repository in one
   pass), parallel-lanes (independent tasks as headless lanes, one worktree each, integrated locally).
 - **Session skills:** session-retro (end-of-session wrap-up: state check, cleanup proposals,
   Done / Not done / Needs you, plan update or close, approval-gated capture) and skill-usage
   (read-only report of how often each developer-os skill fired locally, with
-  keep/merge/rewrite-description/remove suggestions), and setup-check (read-only report of what the
+  keep/merge/rewrite-description/remove suggestions; on request every installed skill, with a health check), and setup-check (read-only report of what the
   machine lacks: `python3`, `rg`, `jq`, `gh`, `git`, the vault path).
-- **Conventions skills** (load only when relevant): comments-conventions,
+- **Conventions skills:** comments-conventions,
   error-handling-conventions, defensive-coding-conventions, monitoring-conventions,
-  nextjs-conventions, testing-conventions, typescript-conventions.
-- **Built-in overlaps:** `/code-review`, `/security-review`, `/recap`, `/insights`, `/goal`,
-  `/skill-doctor`, `/doctor` and `/init` cover similar ground; [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
-- **Agents:** code-reviewer, database-reviewer, dependency-upgrader, docs-writer, infra-reviewer,
-  performance-engineer, qa-expert, research-analyst, scout, security-auditor, verifier.
+  testing-conventions, typescript-conventions, web-framework-conventions. Conventions skills are stack-specific:
+  TS/Next.js; other stacks on demand. They load by file path (`paths:` globs).
+- **Built-in overlaps:** `/code-review`, `/security-review`, `/ship`, `/commit-push-pr`, `/steward`, `/simplify`,
+  `/recap`, `/insights`, `/goal`, `/skill-doctor`, `/doctor` and `/init` cover similar ground; [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
+- **Agents:** architecture-reviewer, code-reviewer, database-reviewer, dependency-upgrader, docs-writer,
+  frontend-reviewer, implementer, infra-reviewer, performance-engineer, qa-expert, research-analyst, scout,
+  security-auditor, verifier.
 - **Output styles:** architect, debug, direct-objective, tdd-enforcer. Select one with
   `/output-style`, or set `"outputStyle": "developer-os:architect"` in settings (the plugin prefix is required).
-- **Eight hooks on five events:** `SessionStart` loads `plugin/rules/core.md` (plus a state card after compaction, resume or fork, version and vault-upkeep notices on a new session, and the project's vault notes on a new session or `/clear`), `Stop` suggests a session wrap-up
-  once per long session, `PreToolUse` asks before installs, force pushes, hook bypasses, destructive commands and edits of secret or agent-config files, `PostToolUse` notes a risky construct an edit adds, and `PostToolUseFailure`
-  tells the agent to stop retrying a call that failed three times (see above).
+- **Ten hooks on six events:** `SessionStart` loads `plugin/rules/core.md` (plus a state card after compaction, resume or fork, the parallel rules in a repository with worktrees, version and vault-upkeep notices on a new session, and the project's vault notes on a new session, `/clear` or a compaction), `SubagentStart` gives a subagent that can edit files the delegate rules, `Stop` suggests a session wrap-up
+  after a long stretch of work, `PreToolUse` asks before installs, force pushes, hook bypasses, destructive commands and edits of secret or agent-config files, `PostToolUse` notes a risky construct an edit adds, and `PostToolUseFailure`
+  tells the agent to stop retrying a call that failed three times (see [What changes after install](#what-changes-after-install)).
 - **Evals:** behavior checks for the brain skills, the review, backlog, PR, lanes and session skills, the
   agents, prompt-injection resistance and the skill triggers in [`evals/`](evals/README.md), run by hand with
   `claude plugin eval`. Not part of the plugin payload.
 
+## Uninstall
+
+In a terminal:
+
+```sh
+claude plugin uninstall developer-os@developer-os
+claude plugin marketplace remove developer-os
+```
+
+The first removes the plugin and its data directory (the guard's ask log and the hooks' markers)
+unless you add `--keep-data`; the second removes the marketplace. Neither undoes what brain-setup
+wrote to your user-level config, in `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`. Remove these by hand if you
+no longer want them:
+
+- the `Brain vault:` line in `CLAUDE.md`;
+- the vault path in `permissions.additionalDirectories` in `settings.json`;
+- `"autoMemoryEnabled": false` in `settings.json`, if you accepted it: without it, Claude Code's auto
+  memory is on again.
+
+If you set the plugin's `brain_vault` option yourself, check `pluginConfigs` in `settings.json` and
+remove it if it is still there. Your vault, the files copied from the project template, a project's
+`.claude/developer-os-guard.json` and `docs/plans/.devos-state.md` stay where they are; they are plain
+files and yours to keep or delete.
+
 ## Documentation
 
 - [Landing page](https://msolecki.github.io/developer-os/): the public documentation site ([source](site/index.html)), published to GitHub Pages by `.github/workflows/pages.yml`.
+- [Your first 30 minutes](docs/getting-started.md): install check, a first review, the guard, the optional vault, troubleshooting.
 - [Documentation index](docs/index.md): product overview, functional specification, decisions,
   architecture, hooks and configuration reference, development guide, pitfalls, glossary.
 - [How to work: brain + code](docs/workflow.md): the workflow, the vault layout, privacy.

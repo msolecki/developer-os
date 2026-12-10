@@ -1,19 +1,28 @@
 #!/bin/sh
 # Tests for plugin/hooks/capture-nudge.py with synthetic hook input and transcripts.
-# Run from the repository root: sh tests/capture-nudge.test.sh
-hook="$(pwd)/plugin/hooks/capture-nudge.py"
+# Run from anywhere: sh tests/capture-nudge.test.sh
+hook="$(cd "$(dirname "$0")/.." && pwd)/plugin/hooks/capture-nudge.py"
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
 failed=0
 
-# transcript FILE N: a JSONL file with N tool_use entries.
-transcript() {
-  : > "$1"
+# calls FILE N: appends N tool_use entries; done_msg FILE [TEXT]: appends an assistant text message, by default
+# one that ends a task with the core status block.
+calls() {
   i=0
   while [ "$i" -lt "$2" ]; do
     printf '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t%s","name":"Read"}]}}\n' "$i" >> "$1"
     i=$((i + 1))
   done
+}
+status='**Done** x. **Not done** none. **Needs you** none.'
+done_msg() { printf '{"type":"assistant","message":{"content":[{"type":"text","text":"%s"}]}}\n' "${2:-$status}" >> "$1"; }
+
+# transcript FILE N: a JSONL file with N tool_use entries and a closing status block.
+transcript() {
+  : > "$1"
+  calls "$1" "$2"
+  done_msg "$1"
 }
 
 # outcome EXIT STDOUT: "fire" for exit 0 with Stop additionalContext, "silent" for exit 0 with no output.
@@ -24,11 +33,13 @@ outcome() {
   fi
 }
 
-# run JSON [ENV=VALUE...]: runs the hook with a fresh environment, sets $code (an outcome) and $out.
+# run JSON [ENV=VALUE...]: runs the hook with a fresh environment, sets $code (an outcome) and $out. Its stderr is
+# appended to $tmp/stderr, which must stay empty: DEVELOPER_OS_HOOK_TRACE=1 prints a crash's traceback (T18).
 run() {
   json=$1
   shift
-  out=$(printf '%s' "$json" | env -i PATH="$PATH" CLAUDE_PLUGIN_DATA="$tmp/data" "$@" python3 "$hook" 2>/dev/null)
+  out=$(printf '%s' "$json" | env -i PATH="$PATH" HOME="$tmp/home" CLAUDE_PLUGIN_DATA="$tmp/data" CLAUDE_CONFIG_DIR="$tmp/config" \
+    DEVELOPER_OS_HOOK_TRACE=1 "$@" python3 "$hook" 2>>"$tmp/stderr")
   code=$(outcome $? "$out")
 }
 
@@ -83,6 +94,11 @@ check "subagent (agent_id present)" "$code" silent
 run "$(input s6 "$tmp/long.jsonl")" DEVELOPER_OS_CAPTURE_NUDGE=off
 check "disabled with env off" "$code" silent
 
+mkdir -p "$tmp/off"
+printf '{"pluginConfigs":{"developer-os@x":{"options":{"capture_nudge":false}}}}' > "$tmp/off/settings.json"
+run "$(input s6 "$tmp/long.jsonl")" CLAUDE_CONFIG_DIR="$tmp/off"
+check "disabled with the capture_nudge option false" "$code" silent
+
 run "$(input s10 "$tmp/long.jsonl")" CLAUDE_CODE_ENTRYPOINT=sdk-cli
 check "headless run (sdk-cli entrypoint)" "$code" silent
 
@@ -100,8 +116,15 @@ check "missing transcript" "$code" silent
 run "not json"
 check "malformed input" "$code" silent
 
-run "$(input s8 "$tmp/long.jsonl" | tr ',' '\n')"
+run "$(input s8 "$tmp/long.jsonl" | python3 -c 'import json, sys; print(json.dumps(json.load(sys.stdin), indent=2))')"
 check "input split across lines" "$code" fire
+
+# The input is parsed as JSON: an escaped quote in a value is unescaped, and a nested key is not a top-level one.
+mkdir -p "$tmp/q\"dir" && cp "$tmp/long.jsonl" "$tmp/q\"dir/t.jsonl"
+run "$(input s8q "$tmp/q\\\"dir/t.jsonl")"
+check "escaped quote in transcript_path" "$code" fire
+run "$(input s8n "$tmp/long.jsonl" ',"meta":{"agent_id":"a2"}')"
+check "agent_id nested in another key is not a subagent" "$code" fire
 
 # Background launches in Claude Code's transcript format; a <task-notification> marks one finished.
 mkdir -p "$tmp/tasks" && touch "$tmp/tasks/a1.output" "$tmp/tasks/b1.output"
@@ -172,6 +195,63 @@ touch "$tmp/tasks/a1.output"
 run "$(input s21 "$tmp/bg-agent.jsonl" ',"background_tasks":[],"session_crons":[]')"
 check "empty background_tasks overrides the transcript's launch lines" "$code" fire
 
+# session_crons lists /loop and other scheduled wakeups: the turn ends between iterations, not at the end.
+run "$(input c1 "$tmp/long.jsonl" ',"background_tasks":[],"session_crons":[{"id":"cron-001","schedule":"*/5 * * * *"}]')"
+check "non-empty session_crons defers" "$code" silent
+[ -e "$tmp/data/capture-nudge/c1" ] && r=yes || r=no
+check "session_crons deferral keeps the marker unspent" "$r" no
+
+# The input-only gates run before the transcript is opened: a FIFO would block the hook until its timeout.
+mkfifo "$tmp/fifo.jsonl"
+run "$(input c2 "$tmp/fifo.jsonl" ',"background_tasks":[{"id":"t1"}]')"
+check "background_tasks set: a FIFO transcript is not opened" "$code" silent
+
+# The last message decides whether the turn ended a task: a pending question or a mid-task message waits.
+run "$(input q1 "$tmp/long.jsonl" ',"last_assistant_message":"**Done** x. **Not done** none. **Needs you** pick A or B?"')"
+check "last message ending in a question" "$code" silent
+[ -e "$tmp/data/capture-nudge/q1" ] && r=yes || r=no
+check "question deferral keeps the marker unspent" "$r" no
+run "$(input q2 "$tmp/long.jsonl" ',"last_assistant_message":"Now I will run the tests."')"
+check "last message without the status block" "$code" silent
+run "$(input q3 "$tmp/long.jsonl" ',"last_assistant_message":"**Done** x.\n**Not done** none.\n**Needs you** none."')"
+check "last message with the status block fires" "$code" fire
+{ calls "$tmp/mid.jsonl" 31; done_msg "$tmp/mid.jsonl" "Reading the next file now."; }
+run "$(input q4 "$tmp/mid.jsonl")"
+check "without last_assistant_message, the transcript's last text is used" "$code" silent
+
+# A session-retro the user started by hand spends the marker like a nudge.
+skill='{"type":"assistant","message":{"content":[{"type":"tool_use","id":"sk","name":"Skill","input":{"skill":"developer-os:session-retro"}}]}}'
+{ cat "$tmp/long.jsonl"; printf '%s\n' "$skill"; done_msg /dev/stdout; } > "$tmp/retro.jsonl"
+run "$(input r1 "$tmp/retro.jsonl")"
+check "earlier session-retro Skill call: silent" "$code" silent
+[ -e "$tmp/data/capture-nudge/r1" ] && r=yes || r=no
+check "earlier session-retro Skill call spends the marker" "$r" yes
+typed='{"type":"user","message":{"content":"<command-name>/developer-os:session-retro</command-name>"}}'
+{ cat "$tmp/long.jsonl"; printf '%s\n' "$typed"; done_msg /dev/stdout; } > "$tmp/typed.jsonl"
+run "$(input r2 "$tmp/typed.jsonl")"
+check "typed /session-retro: silent" "$code" silent
+printed='{"type":"user","message":{"content":[{"tool_use_id":"g","type":"tool_result","content":"<command-name>/developer-os:session-retro</command-name>"}]}}'
+{ cat "$tmp/long.jsonl"; printf '%s\n' "$printed"; done_msg /dev/stdout; } > "$tmp/printed-retro.jsonl"
+run "$(input r3 "$tmp/printed-retro.jsonl")"
+check "a tool result that printed the command tag is not a retro" "$code" fire
+
+# Re-arm: another DEVELOPER_OS_CAPTURE_NUDGE_MIN calls after a nudge or a retro fire again.
+{ calls "$tmp/retro.jsonl" 29; done_msg "$tmp/retro.jsonl"; }
+run "$(input r1 "$tmp/retro.jsonl")"
+check "29 calls after a retro: silent" "$code" silent
+{ calls "$tmp/retro.jsonl" 1; done_msg "$tmp/retro.jsonl"; }
+run "$(input r1 "$tmp/retro.jsonl")"
+check "30 calls after a retro: fires again" "$code" fire
+cp "$tmp/long.jsonl" "$tmp/rearm.jsonl"
+run "$(input r4 "$tmp/rearm.jsonl")"; check "first nudge" "$code" fire
+{ calls "$tmp/rearm.jsonl" 30; done_msg "$tmp/rearm.jsonl"; }
+run "$(input r4 "$tmp/rearm.jsonl")"; check "30 calls after a nudge: fires again" "$code" fire
+case $out in *"61 tool calls"*) r=yes ;; *) r=no ;; esac
+check "re-armed nudge counts the whole session" "$r" yes
+mkdir -p "$tmp/data/capture-nudge" && : > "$tmp/data/capture-nudge/r5"
+run "$(input r5 "$tmp/rearm.jsonl")"
+check "an empty marker from an older release stays spent" "$code" silent
+
 touch -t 202001010000 "$tmp/data/capture-nudge/old"
 run "$(input s9 "$tmp/long.jsonl")"
 [ -e "$tmp/data/capture-nudge/old" ] && r=yes || r=no
@@ -195,11 +275,12 @@ transcript "$tmp/t29.jsonl" 29; transcript "$tmp/t30.jsonl" 30
 run "$(input b29 "$tmp/t29.jsonl")"; check "29 tool calls stay below the default threshold" "$code" silent
 run "$(input b30 "$tmp/t30.jsonl")"; check "30 tool calls reach the default threshold" "$code" fire
 run "$(input b31 "$tmp/t30.jsonl")" DEVELOPER_OS_CAPTURE_NUDGE_MIN=abc; check "a non-numeric threshold falls back to 30" "$code" fire
-printf '%s' "$(input b32 "$tmp/long.jsonl")" | env -i PATH="$PATH" TMPDIR="$tmp/t" python3 "$hook" >/dev/null 2>&1; [ -f "$tmp/t/developer-os-$(id -u)/capture-nudge/b32" ] && r=yes || r=no; check "without CLAUDE_PLUGIN_DATA the marker goes under TMPDIR" "$r" yes
+printf '%s' "$(input b32 "$tmp/long.jsonl")" | env -i PATH="$PATH" TMPDIR="$tmp/t" CLAUDE_CONFIG_DIR="$tmp/config" DEVELOPER_OS_HOOK_TRACE=1 python3 "$hook" >/dev/null 2>>"$tmp/stderr"; [ -f "$tmp/t/developer-os-$(id -u)/capture-nudge/b32" ] && r=yes || r=no; check "without CLAUDE_PLUGIN_DATA the marker goes under TMPDIR" "$r" yes
 sid="t$$"; m="/tmp/developer-os-$(id -u)/capture-nudge/$sid"
-out=$(printf '%s' "$(input "$sid" "$tmp/long.jsonl")" | env -i PATH="$PATH" TMPDIR=/tmp python3 "$hook" 2>/dev/null); code=$(outcome $? "$out"); check "TMPDIR=/tmp: fires" "$code" fire
-out=$(printf '%s' "$(input "$sid" "$tmp/long.jsonl")" | env -i PATH="$PATH" TMPDIR=/tmp python3 "$hook" 2>/dev/null); code=$(outcome $? "$out"); check "TMPDIR=/tmp: fires once" "$code" silent
+out=$(printf '%s' "$(input "$sid" "$tmp/long.jsonl")" | env -i PATH="$PATH" TMPDIR=/tmp CLAUDE_CONFIG_DIR="$tmp/config" DEVELOPER_OS_HOOK_TRACE=1 python3 "$hook" 2>>"$tmp/stderr"); code=$(outcome $? "$out"); check "TMPDIR=/tmp: fires" "$code" fire
+out=$(printf '%s' "$(input "$sid" "$tmp/long.jsonl")" | env -i PATH="$PATH" TMPDIR=/tmp CLAUDE_CONFIG_DIR="$tmp/config" DEVELOPER_OS_HOOK_TRACE=1 python3 "$hook" 2>>"$tmp/stderr"); code=$(outcome $? "$out"); check "TMPDIR=/tmp: fires once" "$code" silent
 rm -f "$m"
+check "no run printed to stderr (no crash)" "$(cat "$tmp/stderr" 2>/dev/null)" ""
 
 [ "$failed" -eq 0 ] && echo "capture-nudge: all passed"
 exit "$failed"

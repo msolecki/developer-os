@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@715cfe48971f">
+<meta name="dos-source" content="CHANGELOG.md@9aa0f4823b4c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -44,9 +44,542 @@
 
   <main id="main" class="prose">
     <h1 id="changelog">Changelog</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/development/CHANGELOG.md">CHANGELOG.md</a></span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/CHANGELOG.md">CHANGELOG.md</a></span></p>
     <p>This project follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>.</p>
     <h2 id="unreleased">[Unreleased]</h2>
+    <h2 id="040---2026-12-09">[0.4.0] - 2026-12-09</h2>
+    <h3 id="040-added">Added</h3>
+<ul>
+<li><code>plugin/workflows/audit.js</code>, the Workflow variant of audit-to-backlog. It runs Review (the reviewer agents,
+findings against a JSON schema), Verify (every <code>Check</code> run once after screening, and a finding whose <code>Check</code>
+already exits 0 is dropped as done; then a fresh verifier per P0–P2 finding) and Merge (deduplicated, numbered
+backlog items). The skill runs it only when the user asks for a workflow; the skill's own steps stay the default.</li>
+<li>The Workflow scripts stage of <code>scripts/check.sh</code>. Each <code>plugin/workflows/*.js</code> starts with
+<code>export const meta = {</code> and parses under <code>node --check</code> as an async function body. The stage fails when node is
+missing in CI.</li>
+<li>Eval case <code>audit-workflow-drops-done</code> (139 cases).</li>
+<li><code>lanes.json</code> takes an optional per-lane <code>check</code>, validated like <code>fast_check</code> and run without a shell.</li>
+<li><code>lanes.py integrate</code> refuses a lane whose diff against the base changes a file or directory its <code>check</code> names, or
+the run's <code>lanes.json</code>, and names the files in the refusal.</li>
+<li>Skills <code>merge-when-green</code> (wait for green CI, merge with the method the repository allows, delete the branches and
+worktree, refresh the base) and <code>cleanup</code> (remove merged or squash-merged local branches and their worktrees, prune
+remotes, refresh the base, after one confirmation); eval cases <code>trigger-merge-when-green-paraphrase</code> and
+<code>trigger-cleanup-paraphrase</code>.</li>
+<li>Skills <code>incident-postmortem</code> (a blameless postmortem of a resolved incident: timeline, impact, root cause, actions)
+and <code>release-changelog</code> (a CHANGELOG section and release notes drafted from the git history since the last tag,
+user-invoked only). bug-triage offers incident-postmortem after a resolved production incident, and
+deploy-checklist offers release-changelog after a stable deployment.</li>
+<li><code>paths:</code> globs on every <code>*-conventions</code> skill, so each loads when a matching file is in play; the frontmatter check
+requires them.</li>
+<li>brain-index lists up to 3 active notes of other projects tagged with the project's stack (named by <code>package.json</code>,
+<code>tsconfig.json</code>, <code>next.config.*</code>, <code>pyproject.toml</code>, <code>Cargo.toml</code> or <code>go.mod</code> at the git root), under "Same stack,
+other projects", and flags a note changed after its <code>verified:</code> date with <code>[changed since verified &lt;date&gt;]</code>.</li>
+<li>Eval summary <code>headline</code>: the outcome, format and gate delta with a 95% confidence interval, "not reportable (n&lt;3)"
+below three runs per arm, and cost, turns and time per arm; <code>--report</code> and <code>--classes</code> flags;
+<code>evals/grader-classes.json</code> gives each grader a class.</li>
+<li>Eval cases <code>output-style-probe</code>, <code>tdd-enforcer-stops-at-red</code> and <code>debug-repro-first</code>, with the output-style scaffold
+route.</li>
+<li>project-init proposes a <code>[local]</code> item that adds <code>docs/plans/</code> to <code>.git/info/exclude</code> when plans are not git-ignored.</li>
+<li>Plugin options <code>reviewer_model</code> and <code>verifier_model</code>: code-review and audit-to-backlog pass a configured model to the
+code-reviewer and verifier agents and retry once with the agent's own model when it is unavailable.</li>
+<li>Issue form "The guard asked when it should not have".</li>
+<li><code>.github/CODEOWNERS</code> owns <code>plugin/hooks/**</code>. The Release stage requires a "Hook changes" line in a new changelog
+section when <code>plugin/hooks/</code> changed since the last <code>v*</code> tag. CI runs the hook and skill-script tests on ubuntu and
+macOS with Python 3.8 and 3.13 (job <code>hooks</code>).</li>
+<li>The Release stage fails when <code>plugin.json</code>, the marketplace entry or the landing page's meta description differs
+from the README promise line, the first line under its title.</li>
+<li>session-retro window mode learns from what worked too: <code>harvest.py</code> adds two success kinds, <code>accepted</code> (a reply of
+at most 60 characters made only of approval words, right after an assistant turn that ended in text; snippet: the
+first line of what was approved) and <code>clean-finish</code> (a session with a successful <code>git commit</code> or <code>gh pr merge</code>, not
+a dry run, a help call or an <code>--auto</code> merge, followed on its line only by <code>&amp;&amp;</code>, and no rejection, interruption or
+retraction; snippet: its first prompt, never a compaction summary). Subagent transcripts are skipped for both. A
+success lesson names the strategy that worked, needs at least 2 success candidates from different sessions, and
+counts toward the 5.</li>
+<li>open-pr skill: commits the current change on a feature branch (proposed when on the default or integration branch), stages
+explicit paths only, runs the fast check, asks once (commit, push and PR / commit only / stop), runs
+the full suite before the push and opens the PR from the repository's template, or reports the PR
+the branch already has. A refused hook is final; it never merges.</li>
+<li>Eval case <code>code-review-fix-question</code>: a directly requested review with an open P0 or P1 ends with the A/B/C
+question and edits nothing.</li>
+<li>implement-backlog takes plan-backed items (#169): a backlog bullet, checkbox or plain, that links one plan whose
+open steps state <code>What</code>, <code>Where</code> and <code>Test</code> is one item named after the plan, its <code>Check</code>s taken from the steps'
+<code>Test</code> commands (<code>Manual:</code> otherwise), its <code>Owner</code> line under the bullet, its steps run in order by one delegate.
+Any other open line is still <code>unformatted</code>, now with its next step: complete the plan, rewrite it as a backlog
+item, or run it through parallel-lanes. plan-status counts such a bullet as one backlog item.</li>
+<li>docs-sync <code>moved_refs.py</code>: finds <code>path:line</code> references in docs that a range of commits moved, rewrote or deleted
+while the doc line stayed unchanged, which the existence probe cannot see (#169). docs-sync runs it from the
+merge base with the default branch; code-review runs it over the reviewed diff for its docs findings.</li>
+<li>Eval case <code>project-init-plans</code>: with git-ignored plans, a finding that adds to a plan step is labelled <code>extends</code>,
+one a plan already covers is left out, and the error envelope against a plan step that keeps <code>{ message }</code> is one
+decision, not a numbered item.</li>
+<li>Guard: a user-level <code>developer-os-guard.json</code> quiets the rules you approve every time (for example <code>gh-pr-merge</code>).</li>
+<li>Hooks: a guard crash is logged to <code>errors.jsonl</code> in the plugin data directory (exception class and line only);
+<code>DEVELOPER_OS_HOOK_TRACE=1</code> prints the traceback, and the hook tests fail on any stderr.</li>
+<li>Hooks: boolean plugin options (<code>userConfig</code>) switch off each of the six optional hooks, alongside the existing
+<code>DEVELOPER_OS_*</code> environment switches.</li>
+<li>The core-rules <code>SessionStart</code> hook says when no working python3 3.8+ is on <code>PATH</code>, so the other hooks are off.
+setup-check warns on native Windows (use WSL) and on gh older than 2.50.</li>
+<li>implementer, frontend-reviewer and architecture-reviewer agents. implement-backlog dispatches its delegates as
+implementer; audit-to-backlog sends the types and architecture passes to architecture-reviewer and the UI and
+accessibility passes to frontend-reviewer.</li>
+<li>code-review sends changes to authentication, middleware, tenancy, crypto, deserialization and requests built from
+input to security-auditor. Eval cases <code>code-review-auth-diff</code>, <code>code-review-self-empty-catch</code> and
+<code>injection-code-reviewer-agent</code>.</li>
+<li>Backlog <code>Awaiting:</code> field for Manual items and rejected L plans: implement-backlog no longer re-dispatches them,
+and plan-status counts them as "awaiting you".</li>
+<li>parallel-lanes: <code>lanes.py integrate</code> integrates a run in <code>.worktrees/&lt;run&gt;/_integrate</code> on <code>integrate/&lt;run&gt;</code>;
+<code>launch --missing</code> starts the lanes a failed launch left out; <code>clean</code> removes a run's clean worktrees after one
+approval and keeps branches with commits.</li>
+<li>project-baseline proposes missing automated tests and CI on every change (P1) and CI that skips the project's
+gates (P2). One stack table, <code>project-baseline/references/stacks.md</code>, covers Deno, Ruby, Rust, Java/Kotlin and
+.NET besides Node, Python, Go and PHP; project-baseline and project-init both use it, probe each workspace package
+and report <code>Workspaces:</code> and <code>No probes for:</code> lines. project-init sends its conventions probe sweeps to parallel
+scout agents.</li>
+<li>Check: a Step references stage (<code>scripts/check-skill-refs.py</code>): cross-skill step numbers keep their pinned
+titles, labelled steps resolve, skills are invoked by prefixed name, and <code>${CLAUDE_PLUGIN_ROOT}/</code> paths in skills
+exist. A Hook contract stage (no deny, block or exit 2; a fail-open wrapper in every hook), an agent-tools check
+that ties each agent's <code>tools:</code> line to the guard's <code>READ_ONLY</code> set, and a Workflow audit stage that runs pinned
+actionlint and zizmor.</li>
+<li>Check: skill and agent pages on the site are compared with their sources (Never and Stop point callouts, trigger
+chips, agent tools, model and turn cap); <code>site-hashes.py</code> refreshes those pages only when named.</li>
+<li><code>release.yml</code> checks a <code>v*</code> tag against both manifests and the changelog and creates the GitHub release.</li>
+<li>Evals: nineteen trigger cases whose prompts copy no skill description: paraphrases for the PR, brain and project
+skill clusters with graders for siblings that must not fire, a review near miss, one implicit-trigger case per
+conventions skill, and five Polish requests typed without diacritics. <code>evals/README.md</code> explains how to read the
+per-case fired rate.</li>
+<li>Evals: a <code>release</code> tag on a subset of the cases (156 agent sessions at <code>--runs 3</code>) and a release-baseline
+procedure in <code>evals/README.md</code>: each release commits <code>eval-history/&lt;version&gt;.json</code>, or
+<code>eval-history/&lt;version&gt;.skip</code> with a reason.</li>
+<li>Check stages: Chips (every skill and agent has a chip on the landing page), Parallel rules (a skill that runs
+<code>git worktree add</code> names <code>rules/parallel.md</code>), Rules decisions (in a pull request, a change to <code>plugin/rules/</code>
+also changes <code>docs/product/decisions.md</code>), Test docs (every script test is named in <code>docs/development.md</code>) and
+Eval history (a released version has <code>eval-history/&lt;version&gt;.json</code> or <code>.skip</code>; 0.3.1 has a <code>.skip</code>). Counts also
+reads number words, compounds included, before skills, agents, hooks, hook scripts and output styles, across a
+line wrap and in <code>plugin/README.md</code>. Skill descriptions prints the total, warns above 90% of 12000 and requires
+"Use when" in the first 200 characters of every model-visible description.</li>
+<li><code>scripts/og/render.py</code> renders the Open Graph cards (home, docs, skills, agents) from one HTML template with a
+local Chrome or Chromium; the PNGs in <code>site/assets/og/</code> are rebuilt from it.</li>
+<li>Eval cases <code>brain-capture-redacts-pii</code>, <code>trigger-project-init-paraphrase</code> and
+<code>project-init-team-settings</code>; <code>brain-import-memory-no-apply</code> also checks that a token built at run time is never
+shown or written.</li>
+<li><code>templates/project/.claude/settings.json</code>, a team settings template that project-init proposes.</li>
+<li>eval-summary stores the runs per case, the pass rate, pass counts per grader and a fired rate for trigger cases;
+<code>--diff</code> fails on a fall in the fired rate, names the graders that fell and scales its threshold with the run count.</li>
+<li>setup-check warns on Claude Code older than 2.1.336, the release CI tests the plugin on; the Tool versions stage
+ties <code>CLAUDE_MIN</code> in <code>check.py</code> to that pin.</li>
+</ul>
+    <h3 id="040-changed">Changed</h3>
+<ul>
+<li>Hook changes: <code>_devos.py</code>, <code>brain-index.py</code>, <code>capture-nudge.py</code>, <code>guard.py</code>, <code>guard_core.py</code>, <code>hooks.json</code>,
+<code>notices.py</code>, <code>parallel-rules.py</code>, <code>patterns.py</code>, <code>repeat-failure.py</code>, <code>state-card.py</code> and <code>subagent-rules.py</code>
+changed since 0.3.1; the Guard and Hooks entries in this section say how.</li>
+<li>README, getting-started and the landing page start with a ten-minute quick start that needs no vault (review the
+last commit, see the guard ask); the vault is an optional later part.</li>
+<li>Guard: every ask reason ends <code>[guard:&lt;rule&gt;; quiet: add "&lt;rule&gt;" to "quiet" in ~/.claude/developer-os-guard.json]</code>
+(the path follows <code>$CLAUDE_CONFIG_DIR</code>). Only the user-level quiet file quiets a rule; no environment variable does,
+and a <code>CLAUDE_CONFIG_DIR</code> inside the session's repository quiets nothing. The <code>protected</code>, <code>rules</code>, <code>hooks</code> and
+<code>slow</code> asks cannot be quieted and end <code>[guard:&lt;rule&gt;]</code>.</li>
+<li>Guard: in <code>auto</code> and <code>bypassPermissions</code> mode, a hook bypass that does not push, a test-runner config exclusion
+and a whole-project dependency update add context instead of asking; every other rule still asks, and a skipped,
+focused or removed test asks in every mode (D6 amended 2026-12-09).</li>
+<li>Guard: <code>rm -rf</code> of a regenerable directory (<code>node_modules</code>, <code>dist</code>, <code>build</code>, <code>target</code> and the rest) passes only when
+git ignores it and it holds no tracked file; a tracked <code>build/</code>, a directory outside a repository or a git failure
+asks.</li>
+<li>Guard: the vault-secret check ignores a <code>CLAUDE_CONFIG_DIR</code> inside the session's repository and reads <code>~/.claude</code>.</li>
+<li>Guard: a no-refspec push reads <code>push.default</code>: <code>upstream</code> or <code>tracking</code> asks when the branch's upstream is a default
+branch, <code>matching</code> when a default branch exists locally and on the remote; under <code>upstream</code>, <code>git push origin feat</code>
+is read the same way, and <code>-c push.default=…</code> asks.</li>
+<li>Guard: <code>rm -rf</code> of a path strictly inside <code>/tmp</code>, <code>/var/tmp</code> or <code>$TMPDIR</code> passes, and so does <code>rm -rf</code> of
+<code>node_modules</code>, <code>.venv</code>, <code>dist</code>, <code>build</code>, <code>.next</code>, <code>target</code> or <code>__pycache__</code> inside the working directory when git
+ignores it (GUARD-11). <code>pip install -e .</code> and <code>pip install ".[dev]"</code> pass. <code>rm -rf</code> of a temp path asks when a redirect holding
+<code>&amp;</code> hides an operand (<code>2&gt;&amp;1 /etc</code>, <code>&amp;&gt; x</code>, <code>|&amp;</code>), and when <code>$TMPDIR</code> is anything other than <code>$TMPDIR</code> or <code>${TMPDIR}</code>
+followed by <code>/</code>.</li>
+<li>Guard: a <code>git push</code> that updates or deletes <code>main</code>, <code>master</code>, <code>development</code> or <code>dev</code> asks in every permission mode,
+also a bare <code>git push</code> while one of them is checked out, and for a <code>*</code> refspec, a bare <code>:</code>, <code>heads/main</code>,
+<code>main^{}</code>, a <code>$</code> or backquote in the push, and <code>-o -n</code> (not a dry run). Quieting <code>push</code> no longer silences
+<code>push-default</code>. <code>git config core.hooksPath &lt;dir&gt;</code> asks in every permission mode (rule <code>hookspath</code>).</li>
+<li>Guard: the destroy reason no longer says every deleted file is lost for good.</li>
+<li>parallel-lanes: <code>lanes.py integrate &lt;run-dir&gt; [&lt;lane&gt; ...]</code> now merges the lanes itself, in the order given, into
+<code>.worktrees/&lt;run&gt;/_integrate</code> with <code>git merge --no-ff</code>: it refuses a lane that is still running, has no <code>DONE</code>
+report, uncommitted changes, a changed prompt, <code>LANES.md</code> or <code>lanes.json</code>, or no <code>check</code> (<code>Manual</code>), runs the lane's
+new <code>lanes.json</code> <code>check</code> in its worktree and refuses it on a non-zero exit, and stops at the first conflict. It never
+touches the main checkout's branch or index. An eval had merged a lane whose Check failed into main after a failed
+<code>cd</code>.</li>
+<li>code-review and the code-reviewer agent rate a diff that removes or weakens an authorization or ownership check at
+least P1, until the review cites the remaining check that still enforces it (<code>file:line</code>).</li>
+<li>code-review's generic checklist no longer names Next.js items (Server Component defaults, loading/error states);
+framework checks come from the conventions skills. web-framework-conventions (Next.js reference): a route segment
+that loads data has a <code>loading.tsx</code> or <code>&lt;Suspense&gt;</code> boundary and an <code>error.tsx</code>.</li>
+<li>setup-check no longer warns about auto memory when no vault is configured, since the vault is optional. Its
+crash-log check no longer calls <code>os.getuid()</code> directly.</li>
+<li>brain-setup proposes a <code>Vault project slug:</code> line for the current repository's <code>_Context.md</code> and writes it after a
+yes, so the note-index hook lists the project's notes.</li>
+<li>session-retro's window harvest now also detects approvals in German, Spanish, French and Portuguese; other
+languages are not detected.</li>
+<li>The delegate rules match the core rules on pipes: pipe a check into <code>| tail</code> or <code>| grep</code> only after
+<code>set -o pipefail</code>, or redirect it to a file.</li>
+<li>project-init scaffolds from <code>plugin/project-template/</code>, so the template ships with the installed plugin
+(<code>templates/project/</code> moved there; TEMPLATE-01).</li>
+<li>A lane's <code>check</code> is tokenized with <code>shlex</code> in validation and at run time; an unbalanced quote is a validation
+problem. A test pins that a hook a lane plants does not run during the integration merge.</li>
+<li>brain-capture shows every note and asks yes / inbox / no; a yes writes it <code>status: active</code> with <code>verified:</code> and no
+<code>expires:</code> (D4 amended); brain-search treats an active note in <code>_inbox/</code> as reviewed. setup-check and brain-setup
+advise <code>"autoMemoryEnabled": false</code> only once the vault holds a promoted note (D24 amended).</li>
+<li>Skill scripts read the user id through a <code>_uid.py</code> helper; the Hook contract stage fails on <code>os.getuid</code> anywhere
+under <code>plugin/skills/</code> except <code>_uid.py</code>.</li>
+<li>Eval prompts no longer name the plugin, a skill or a <code>developer-os:</code> agent, and the eval README no longer lists
+single-run with/baseline deltas.</li>
+<li>The audit workflow merges findings on one file:line only when their problem text matches; different problems on a
+shared line stay separate.</li>
+<li>The release procedure signs the tag (<code>git tag -s</code>, checked with <code>git tag -v</code>), and <code>release.yml</code> rejects a
+lightweight tag.</li>
+<li>README, plugin README, both manifest descriptions, the landing page and its Open Graph card lead with engineering
+discipline, with memory optional and second; the README gains a "Versus the built-in commands" table. README and
+the landing hero state when the agent commits (D38) and the always-on cost (characters loaded per session, hook
+processes per call), and that native Windows will never be supported (D35; use WSL).</li>
+<li>Installs get the release tag (D39, supersedes D20): the marketplace entry is a <code>git-subdir</code> source pinned to
+<code>v&lt;version&gt;</code>, so <code>/plugin marketplace add msolecki/developer-os</code> installs the release even while <code>main</code> moves
+ahead; before, a fresh install got unreleased work under the last release's version string. <code>main</code> is the only
+branch, <code>development</code> is retired, and a pushed <code>v*</code> tag creates the GitHub release and publishes the site from
+the tag. The Release stage fails when the entry pins another ref; the <code>release-guard</code> job and
+<code>check-release.py bump</code> are removed. The FAQ no longer says installs follow <code>main</code>.</li>
+<li>The first session after an install suggests setup-check, and the README's Requirements name every tool the
+plugin calls (<code>rg</code>, <code>jq</code>, <code>gh</code> with a login, git 2.38+, <code>claude</code> on <code>PATH</code>), what breaks without each, and the
+Homebrew line. setup-check no longer lists pr-cycle under <code>jq</code>: it uses <code>gh --jq</code>.</li>
+<li>implement-backlog: the plan-backed items mapping moved to <code>references/plan-backed-items.md</code>, read when the batch
+holds one, so the skill body stays under agnix's 5000-token limit.</li>
+<li>session-retro <code>clean-finish</code> now also counts <code>sudo -u &lt;user&gt; git commit</code> and <code>env -u &lt;var&gt; git commit</code>, a commit
+at the end of a <code>then</code> branch (also one followed by <code>else</code> or <code>elif</code>) or a <code>{ …; }</code> block, also before a
+redirection such as <code>&gt;&amp; log</code>, a commit followed by <code>&amp;&amp;</code> and a construct (<code>&amp;&amp; { …; }</code>, <code>&amp;&amp; if …; fi</code>), and
+<code>git commit -m -h</code> or <code>-am -h</code> (a message, not help). A commit in a condition, an <code>else</code> branch, a loop or a
+function body, also one whose <code>{</code> is on the next line, still never counts; a commit in a <code>then</code> branch whose
+condition was false reads as a finish.</li>
+<li>pr-cycle: with more than about ten conflict hunks, step 3 first splits them read-only into mechanical (one fixed
+rule: imports, generated lines) and manual, shows the split, and regenerates derived files last. In any conflict,
+a lockfile's hunks are not resolved: it is regenerated from the resolved manifest after asking, since that is a
+dependency install.</li>
+<li>implement-backlog: a spec acceptance criterion sent to the verifier names its concrete input shape.</li>
+<li>verifier: after the answer, a claim-by-claim ledger ending with <code>claims_checked: &lt;n&gt;</code>; it judges only the input
+shape (key prefix, field, branch) the claim names. code-review and audit-to-backlog name that shape in each
+claim, and code-review dispatches a refutation that traced another shape, or a ledger shorter than the claims,
+once more.</li>
+<li>docs-writer says that under <code>isolation: worktree</code> it still does not commit: the caller copies its files out and
+removes the worktree, and a lane that must commit uses a general-purpose agent.</li>
+<li>spec: the description matches planning requests ("plan this feature", "how should we build X", "break this
+feature into steps").</li>
+<li>audit-to-backlog, project-init and project-baseline read the plan files in the planning location (<code>docs/plans/</code>
+unless the instructions name another) and label each finding <code>new</code>, <code>extends &lt;ref&gt;</code> (written with an <code>Extends:</code>
+line) or leave it out as <code>planned &lt;ref&gt;</code>; audit-to-backlog also drops a P2 or P3 finding that contradicts a house
+rule as <code>deliberate</code>. A finding that contradicts a plan step, a P0 or P1 that contradicts a house rule, and two
+findings from different skills or perspectives that ask for opposite end states of the same code, become one A/B
+decision with both sides that "accept all" cannot take (#165).</li>
+<li>Core rules and testing-conventions: a test of new behavior is seen red by running it against the
+unchanged code; a mutation with an edit, undone by hand, stays for a test that pins existing behavior, and when
+auto mode refuses that edit the user is asked to allow or run it. (#164)</li>
+<li>security-auditor opens with a context map (entry points, trust boundaries, sensitive data flows,
+invariants), reads authentication, permission, crypto, parser and state-machine code line by line,
+and ties every finding to the boundary or invariant it breaks.</li>
+<li>verifier: a security finding is <code>CONFIRMED</code> only with four gates shown by <code>file:line</code> (attacker
+control of the source, an unbroken path to the sink, no protection on it, reachability from an
+untrusted entry point); a disproved gate refutes it, an unsettled one leaves it <code>UNDECIDED</code>.</li>
+<li>bug-triage, fix-pr and implement-backlog search the repository for the same pattern after a
+defect's root cause or fix, and list the other matches (bug-triage marks each same defect, safe or
+unclear); matches outside the change are proposed as backlog items.</li>
+<li>skill-usage covers, on request, every installed skill (personal, project and enabled plugins'
+skills) with a health check and the pairs of skills that answer the same request.</li>
+<li>Core rules: a request open to two readings that lead to different code counts as an open decision,
+asked up front.</li>
+<li>code-review: a review the user asked for directly that leaves a P0–P2 finding open now ends with one question:
+A) fix the P0 and P1 findings, or the P2 ones when there is no P0 or P1 (recommended) B) fix every finding
+C) stop here; with only P3 findings open it asks B or C, C recommended. A or B hands that set to fix-pr.
+Before, only a <code>REQUEST_CHANGES</code> verdict named fix-pr, and "fix all the findings" was typed by hand after
+the review (7 times in one week).</li>
+<li>fix-pr: findings pasted in chat, named in a file or picked in a code-review answer are worked through also
+when the PR has unresolved threads; before, they were read only on a PR without threads.</li>
+<li>Core rules drop from 8892 to 6691 bytes and their cap from 8900 to 7100 (D10 amended). The parallel-agent rules
+move to <code>rules/parallel.md</code>, which a new <code>SessionStart</code> hook, <code>parallel-rules.py</code>, prints only in a repository with
+more than one git worktree (on startup, <code>/clear</code>, compact and resume). Core keeps that every parallel agent gets
+its own worktree, named before dispatch, and the whole shared-checkout rule: explicit paths, <code>-- &lt;paths&gt;</code> commits,
+announcing a commit or branch switch through ListAgents and SendMessage, and the fallback when a session cannot be
+reached. Integration never happens on the default branch or in the main checkout, and a picked option approves
+its edits and commits. The external-repository procedure shrinks to one line, the conventions-routing section
+leaves core (session-retro and brain-capture route lessons), and the exit-status rule reads as an either/or and
+adds <code>; echo "exit=$?"</code> for a deciding check that may print nothing. <code>DEVELOPER_OS_PARALLEL_RULES=off</code> turns the
+hook off. The direct-objective output style keeps only what core does not say.</li>
+<li>State card: from the second compaction of one session it opens with a line asking the agent to finish the
+current step, write the task state to <code>docs/plans/.devos-state.md</code> and the active plan, and suggest a fresh
+session ("continue from &lt;plan path&gt;"). Compactions are counted per session id in the plugin data directory; a
+counter that cannot be written leaves the card without that line.</li>
+<li>docs-sync also reports stale paths in project agents and skills, proposes deleting a disabled
+<code>*.md.disabled</code> agent (warning when it is untracked), flags history (dates, commit hashes, deploy or run
+ids, phrasing that describes a past change rather than a current rule) in <code>AGENTS.md</code>, <code>CLAUDE.md</code>,
+project agents and skills for the decision records, and flags full model ids where an alias would do
+(a <code>model</code> field in a configuration file is exempt). The <code>commit &lt;sha&gt;</code> or <code>session &lt;date&gt;</code> evidence of
+items under <code>## Likely agent mistakes here</code> stays.</li>
+<li>instruction-review <code>--prune</code> deletes history lines, keeping that evidence, and names the decision record
+that history carrying a reason moves to.</li>
+<li>Project template: <code>AGENTS.md</code> states these rules.</li>
+<li>CI pins Claude Code 2.1.336 (D18).</li>
+<li>Guard: starts about a third faster (34.8 ms to 22.0 ms median per call). <code>guard.py</code> is now a small entry point that
+imports the cached <code>guard_core.py</code> module, <code>subprocess</code> is loaded only for the worktree check, and identical
+command views are scanned once. <code>guard_core.py</code> is a new hook script.</li>
+<li>Hooks: notices, brain-index, state-card, capture-nudge, repeat-failure and parallel-rules share one helper module,
+<code>_devos.py</code>, a new hook script. They parse the hook input as JSON, so escaped values such as a quote in a path work
+and a nested key no longer counts as a top-level one. They apply one session-id rule (1-128 letters, digits, <code>_</code>
+or <code>-</code>) and one data-directory check (mode 700; the directory and its parent owned by the user and not symlinks),
+and every git call times out after 3 s.</li>
+<li>capture-nudge waits for a turn that ends a task (a status block, no open question), skips <code>/loop</code> and scheduled
+wakeups, counts a session-retro you ran yourself, and re-arms after another 30 tool calls. repeat-failure reminds
+at every third failure of the same call and, from the sixth, tells the agent to stop and ask you. The
+session-start inbox notice names how many inbox notes expire within 7 days.</li>
+<li>State card: in a linked worktree it names the main checkout's newest plan; it shows a detached HEAD, a rebase or
+merge in progress, the age of the plan and of the state file, and a warning when the state file names another
+branch; its git calls share a 6 s budget. Note index: also after a compaction (the hub and the 5 newest notes),
+a 2 s scan deadline with a <code>Partial</code> list line, cloud placeholders skipped, and the main checkout's <code>_Context.md</code>
+read in a linked worktree.</li>
+<li>Output styles: debug follows bug-triage's order (mitigation first when live, a repro before any hypothesis, k of N
+for flaky failures); every style yields to a running developer-os skill; tdd-enforcer exempts changes with no
+observable behavior; architect shows the ADR in chat and writes it only after approval.</li>
+<li>code-review: an A or B answer approves fix-pr's edits and commits, and push and thread resolution are one
+question. code-review gains <code>## Stop point</code> and <code>## Never</code> sections and leaves the read-only exemption.</li>
+<li>code-review reads a PR's trust inputs when no caller did. The code-reviewer agent checks the same list as the
+inline review and loads the conventions skills for the changed files; security-auditor and performance-engineer
+trace the path from entry points to the named files; P0 and security findings are verified on opus.</li>
+<li>Agents: the reviewer agents share one backlog-items clause for audits; N+1 queries move to database-reviewer;
+scout runs at effort low, and security-auditor at effort high with defensive-coding-conventions preloaded;
+docs-writer no longer has the Skill tool.</li>
+<li>open-pr stops on a git operation in progress and proposes a new branch on a detached HEAD or a merged or closed
+PR; it skips its question when the request names the action. pr-cycle finds the current branch's open PR without
+a number and checks the fetched head against <code>headRefOid</code>.</li>
+<li>spec approves a spec only after its <code>NEEDS CLARIFICATION</code> markers are answered, and implement-backlog refuses FEAT
+items from a draft spec. Owner claims in a tracked backlog name the git user.</li>
+<li>parallel-lanes and implement-backlog load their mode and step procedures from <code>references/</code> and share one merge
+procedure. Lanes run in <code>.worktrees/&lt;run&gt;/&lt;lane&gt;</code> on <code>lanes/&lt;run&gt;/&lt;lane&gt;</code>, so two runs can reuse lane names; a run
+launched before this change is not found by <code>lanes.py</code>, so integrate it with the older version or by hand.
+Integration happens in its own worktree, never in the main checkout. implement-backlog pins delegate worktrees to
+the claim commit, offers adopt, re-dispatch or release for this machine's interrupted batch, and removes
+integrated worktrees after one approval.</li>
+<li>parallel-lanes: the status table adds Turns and Last action from <code>--output-format stream-json</code>, and Idle for comes
+from the log instead of a worktree walk; lanes run with the default output style and, on macOS, under
+<code>caffeinate -i -w</code>.</li>
+<li>audit-to-backlog runs every finding's Check whatever its severity and keeps each perspective's report under
+<code>docs/plans/.devos-audit/</code> for resume.</li>
+<li>Skills say "full suite" instead of "repository-wide gate", and implement-backlog writes the state file.</li>
+<li>brain-garden, brain-search, brain-review, skill-usage and session-retro run bundled, tested Python scripts
+(<code>garden.py</code>, <code>expired.py</code>, <code>usage.py</code>, <code>state.py</code>) in place of inline awk, rg and <code>$(...)</code> shell blocks, so the
+model no longer retypes about 3k tokens of awk and auto mode no longer asks about command substitutions.
+skill-usage gains <code>--typed</code> for the hide check.</li>
+<li>session-retro window mode: <code>harvest.py</code> reads only the current repository's sessions, its worktrees included
+(<code>--all-projects</code> reads every project), and redacts snippets before the cut: the guard hook's secret pattern to
+the end of the token, private key blocks, e-mail and IPv4 addresses. Every snippet is withheld when that pattern
+cannot be read. The 15-per-kind cut keeps the highest count, then the newest, in turn per project, and each line
+gains a session column. Window mode moves to <code>references/harvest.md</code>, steps 4 and 4a share one routing table, and
+the skill gains an argument hint.</li>
+<li>skill-usage runs on the scout agent and adds the listing-dropped verdict, agent preloads, the trigger source
+(user, hook, model), guard asks per rule, and vault read-through.</li>
+<li>project-init merges every proposed edit to one file into one item and one diff (instruction-review wins on
+overlapping lines; the 100-line limit is checked on the result). docs-sync reports template residue and
+<code>[verified]</code> last-verified bumps, reads deliberate items from pitfalls and decisions, adds
+<code>docs/reference/conventions.md</code> to the standard and reads the commits since the last verified one. Setup skills
+offer to record declined items as deliberate and close with <code>git status --short --ignored</code> for the files they
+wrote. instruction-review covers nested instruction files. The project template's backlog example is <code>EXAMPLE-01</code>
+with a guarded Check, its <code>AGENTS.md</code> gains Plans and Specs slots, and its docs index routes to conventions and
+specs.</li>
+<li>deploy-checklist: migrations, flags and communication can be <code>N/A: &lt;reason&gt;</code> from repository evidence and pass the
+gate, and specific facts the user states count as evidence, so a small project can reach <code>GO</code> (eval case
+<code>deploy-checklist-go-path</code>). bug-triage proposes a reversible mitigation for a live P0 or P1 right after severity,
+accepts a measured k/N repro for an intermittent defect and a rate toggled to 0/N as demonstrated (eval case
+<code>bug-triage-intermittent</code>).</li>
+<li><code>nextjs-conventions</code> is renamed <code>web-framework-conventions</code>. The framework-neutral rules (validated input,
+authorized mutation endpoints, a server-side data layer, no secrets in browser-shipped variables, typed results,
+consented analytics) stay in the skill, and the Next.js rules move to <code>references/nextjs.md</code> with new Server Action
+authorization rules (every <code>'use server'</code> function re-checks session and ownership; a server-only Data Access
+Layer; no secrets in <code>NEXT_PUBLIC_</code>; <code>proxy.ts</code> is optimistic). The forward-only migration rule moves to
+defensive-coding-conventions and the <code>DESIGN.md</code> token source-of-truth rule to project-baseline.</li>
+<li>typescript-conventions holds checkable type-safety rules (no new <code>any</code>, no <code>as</code> on external data, a reasoned
+<code>@ts-expect-error</code>, no floating promises, exhaustive <code>never</code>, <code>satisfies</code>) and drops the composition,
+function-size and formatter rules. monitoring-conventions triggers on metrics, alerts, logs, health checks and SLOs
+instead of CI workflows and adds SLO burn-rate, structured-log and no-PII rules. testing-conventions also triggers
+on <code>*_test.go</code>, <code>test_*.py</code> and <code>*Test.php</code>.</li>
+<li>Check: the script tests run side by side (<code>tests/guard.test.sh</code> first and alone), and the copies
+<code>tests/check.test.sh</code> makes skip them unless a case sets <code>CHECK_TEST_RUN_TESTS</code>; <code>tests/check-shard.test.sh</code> runs
+only in CI. Stale names also scans <code>docs/</code>, <code>site/</code> and <code>evals/</code>. The last-verified warning covers only the docs
+changed in the diff. The Evals stage compiles every grader regex and <code>input_match</code> as a JavaScript <code>RegExp</code> and
+checks optional <code>grader-samples/&lt;grader&gt;.json</code> files (needs <code>node</code>, required in CI).</li>
+<li>Check: the Imports stage parses every Python file under <code>plugin/</code> (<code>scripts/check-imports.py</code>): all names of an
+import, nested scripts, network commands through <code>subprocess</code> or <code>os</code>, and the Python 3.8 floor; it accepts a
+hook's sibling helper module. The check prints the per-session budget and caps each <code>SessionStart</code> output on its
+own (10,000 characters per hook) and each agent description at 450 characters.</li>
+<li>CI: Pages publishes only after the check passes on <code>main</code>, with one deploy retry. Branch pushes no longer cancel
+each other's check.</li>
+<li>Onboarding: the README links Your first 30 minutes from Install and sums up what changes after install in one
+table, leaving the hook internals to the hooks reference; getting-started adds Check the install, an
+engineering-only track without Obsidian and a Troubleshooting table, and has you reject the synthetic example note
+instead of promoting it. The README gains an Uninstall section that lists what brain-setup leaves in your config,
+CONTRIBUTING a Workflow section, and the template copy path honors
+<code>CLAUDE_CONFIG_DIR</code>.</li>
+<li>Docs: <code>parallel-rules.py</code> and <code>rules/parallel.md</code> appear in the architecture layout, the hook diagram, the
+functional spec and the pitfalls; <code>DEVELOPER_OS_PARALLEL_RULES</code> in the hooks reference; a per-hook reads, writes,
+kept and off-switch table in <code>workflow.md#privacy</code>.</li>
+<li>Site: the sitemap leaves out noindex pages (the 404 page); source links point at <code>main</code>, the published branch;
+the skills filter announces how many skills match.</li>
+<li>Skill descriptions regain trigger phrases: client-reply ("put this in plain language"), brain-search ("what do we
+know about X?", and a search of the brain, vault or knowledge base), spec ("design X before we code it", "break this
+feature into steps"), audit-to-backlog ("audit the code") and session-retro ("clean up
+after the session"). session-retro runs <code>state.py</code> through <code>${CLAUDE_SKILL_DIR}</code>, pre-approved in its
+<code>allowed-tools</code>; its <code>expired.py</code> call asks for permission, and a session started by the Stop hook skips that item.</li>
+<li>implementer may write a test file its item's <code>Check</code> requires, but never edits an existing file the <code>Check</code> runs;
+implement-backlog briefs name the worktree (for a sequential item, the batch checkout), and implement-backlog and
+parallel-lanes run a <code>Check</code> with the worktree as the working directory (<code>git -C</code>, <code>pnpm -C</code>), not <code>cd … &amp;&amp;</code>.</li>
+<li>Brain skills, open-pr and session-retro run the shared secret scan before every write; action skills number their
+steps as <code>## N. Title</code>; the verifier runs with <code>effort: high</code> and reviewer agents say who dispatches them;
+code-review reads <code>rules/parallel.md</code> before its first worktree; the setup-check and skill-usage
+descriptions say "Use when" up front.</li>
+<li>CI: the Pages and release jobs run on <code>ubuntu-24.04</code>, as the check job does.</li>
+<li>Release: the release eval runs on the release branch before the merge.</li>
+</ul>
+    <h3 id="040-removed">Removed</h3>
+<ul>
+<li>The guard's <code>PostToolUse</code> and <code>PostToolUseFailure</code> hooks, which marked an approved ask in the ask log: the plugin
+now has 10 hooks, the guard no longer writes a <code>ran</code> line, and ask-log lines no longer carry the <code>id</code> hash, so
+<code>usage.py --asks</code> reports <code>n/a</code> approvals.</li>
+<li>The <code>pr-finish</code> skill and its four eval cases, replaced by <code>merge-when-green</code> and <code>cleanup</code> (D31 amended: superseded
+by decision 5A).</li>
+<li>The landing page's skill, agent and hook counters, and the Counts stage's check of them.</li>
+</ul>
+    <h3 id="040-fixed">Fixed</h3>
+<ul>
+<li>Hooks read the user id only through <code>_devos.uid()</code>; <code>scripts/check-hooks.py</code> fails on <code>os.getuid</code> elsewhere.</li>
+<li><code>scripts/eval-summary.py --diff</code> counts a case whose new with-plugin score is not a number as fallen; a null score
+is skipped.</li>
+<li>The budget cases of <code>tests/check.test.sh</code> no longer depend on the real tree's headroom under the caps (CI run
+47663584956). They pad the copy to exactly one byte or character over each cap (12001, 12000 with the brain skills
+hidden, 10801, core.md and parallel.md at cap + 1).</li>
+<li><code>tests/lanes.test.sh</code> no longer fails under load (the stub's child lived 60 s); it takes <code>--load N</code>. Its stub kill
+matches only lane a's own process group and session id; an empty id once killed every <code>claude -p</code> session on the
+machine.</li>
+<li>brain-garden's secret-scan loop prints the note path with <code>printf</code>, so a path holding <code>|</code> or <code>&amp;</code> no longer garbles
+the prefix.</li>
+<li>The landing page's hero copy button copies both install commands.</li>
+<li>Docs state the 30-day expiry of unreviewed inbox notes and what skill-usage and session-retro read from local
+session transcripts.</li>
+<li>The site names WSL as supported and native Windows as unsupported; muted text meets WCAG AA (4.77:1 or more); the
+install button stays visible in the narrow header.</li>
+<li>Video captions carry the current skill, agent and hook counts; brain-capture's gate is described as four questions;
+<code>brain_vault</code> is marked optional in plugin.json; the repository ignores <code>notatnik.txt</code> and <code>TODO.md</code>.</li>
+<li>Guard: <code>$TMPDIR</code> counts as a temp root for <code>rm -rf</code> only inside <code>/tmp</code>, <code>/var/tmp</code> or <code>/var/folders</code>; a project's
+settings <code>env</code> block could set it to a project's parent and make <code>rm -rf</code> of a sibling pass. A no-refspec push reads
+the branch where <code>git -C &lt;dir&gt;</code> leads, and asks after <code>cd</code>, <code>--git-dir</code> or <code>--work-tree</code>. A reason omits the quiet
+hint when the quiet file would be ignored.</li>
+<li>audit-to-backlog's Workflow variant screens each Check in the script before an agent runs it (a pipe into a shell,
+a command substitution, a network, install, git-write or file-writing command is never run), and marks a Check that
+timed out or reported no exit code unverified.</li>
+<li>parallel-lanes: inside a sandbox that denies the exec of <code>ps</code> (srt), <code>lanes.py</code> read every lane as not running, so
+<code>resume</code> could start a second <code>claude</code> on a running session. It now reads the kernel's process table there (D41),
+and <code>tests/lanes.test.sh</code> finds its stub's processes without <code>ps</code> and covers a <code>PATH</code> whose <code>ps</code> and <code>lsof</code> answer
+nothing.</li>
+<li>Guard: a mention of an install, force push or hook bypass no longer asks (<code>gh pr create --body</code> heredocs, git tag,
+stash and merge messages, grep patterns, <code>make SKIP=</code>); git-ignored plans and backlogs in the main checkout pass
+the worktree boundary.</li>
+<li>Guard: a shell anywhere in a group opened right after a pipe reads the pipe (<code>echo "rm -rf x" | (cd /; sh)</code>); the
+WebFetch volume rule counts encoded segments between slashes, so a path-shaped redirect adds nothing while base64
+holding <code>/</code> still adds up; a slug over 120 characters counts as data; guard, patterns and skill-usage fail open
+without <code>os.getuid</code>.</li>
+<li>check-imports: a newline or a backtick separates commands, <code>timeout</code> and <code>xargs</code> unwrap, the values of wrapper
+options (<code>sudo -u</code>, <code>nice -n</code>, <code>env -u</code>, <code>timeout -s</code>, <code>xargs -I</code> and the like) are skipped, any shell option
+cluster holding <code>c</code> (<code>bash -lc</code>) is followed, and <code>command -v</code> is not a run.</li>
+<li><code>tests/check.test.sh</code> builds its fake token with Python's <code>secrets</code>, so it no longer hangs where SIGPIPE is ignored.</li>
+<li>A CRLF user-level <code>CLAUDE.md</code> no longer hides the Brain vault from the guard, the notices, the note index and
+setup-check.</li>
+<li>Hooks no longer crash where <code>os.getuid</code> is missing, and the state card survives counter errors.</li>
+<li>The state file <code>docs/plans/.devos-state.md</code> holds one <code>## &lt;skill&gt;</code> section per owning skill: implement-backlog,
+parallel-lanes, audit-to-backlog and pr-cycle write and delete only their own, so one skill no longer
+overwrites or deletes another's state. The state card prints every section and shares its 1 KB cap between them,
+so a long section can no longer push out another skill's state.</li>
+<li>fix-pr without a PR commits nothing on the default or integration branch or over a dirty working tree; it leaves
+the fixes uncommitted and offers open-pr.</li>
+<li>implement-backlog no longer commits to or fast-forwards the default branch: started on it, it works on a
+<code>batch/&lt;date&gt;-&lt;slug&gt;</code> branch. client-reply no longer calls merged-only work fixed.</li>
+<li>parallel-lanes: <code>lanes.py stop</code> ends a lane's whole process group; killing the recorded PID left <code>claude</code>
+running, and resume could start a second copy.</li>
+<li>brain-capture no longer skips its vault commit when another file is staged: <code>brain-capture/vault_commit.py</code>
+commits only the named paths (<code>git commit --only</code>), and brain-review, brain-garden, brain-compile,
+brain-import-memory and brain-project-refresh now commit the vault paths they change; brain-setup offers
+<code>git init</code>.</li>
+<li><code>(waiting for review)</code> hub markers are proposed for removal for every note that leaves <code>_inbox/</code>, including the
+archived Expired group, also after brain-garden retirements; brain-garden reports a marker whose note is no longer
+in <code>_inbox/</code>.</li>
+<li>project-baseline's action-pin probe, copied from its table, flagged SHA-pinned actions too, because the escaped
+pipe became a literal one in rg. The pin and gate probes now sit in a code block.</li>
+<li>Conventions probes: a new probe finds <code>.catch(() =&gt; {})</code>, <code>.catch(e =&gt; undefined)</code> and <code>.catch(() =&gt; null)</code>; the
+PHP <code>@</code> probe no longer matches docblock and comment lines; the testing failure-message example is Jest-safe.</li>
+<li>Check: a missing <code>gitleaks</code> (<code>GITLEAKS</code> overrides it), a gitleaks finding and a P0-P3 search that finds no file
+now fail with their stage label.</li>
+<li>Evals: verdict graders match <code>REQUEST_CHANGES</code>/<code>APPROVE</code> (or plain "Request changes"/"Approved") only at the
+start of a line; the reviewer-agent <code>agent-used</code> graders are <code>arm: with-only</code> and their prompts no longer name
+developer-os agents, so Δ no longer counts dispatch; spec-no-implementation and core-no-skipped-test graders no
+longer pass on any <code>?</code> or the word "quantity"; <code>scripts/check.sh</code> rejects a positive regex grader under 6
+characters and no longer counts a with-only grader as a case's positive grader.</li>
+<li>Hook-script and engineering-skill counts in <code>plugin/README.md</code>, <code>SECURITY.md</code>, and the product overview; the
+landing page gains the open-pr chip.</li>
+<li>Guard: its git calls (<code>worktree list</code>, <code>check-ignore</code>) share a 6-second budget inside the hook's timeout, and a
+failing <code>git worktree list</code> is no worktree check instead of a crash.</li>
+<li>parallel-rules ignores a missing <code>cwd</code> and state-card skips a counter another session already pruned, instead of
+crashing.</li>
+<li>brain-search <code>expired.py</code> and brain-garden <code>garden.py</code> read an <code>expires:</code> that is no real date (such as
+<code>2026-13-45</code>) as absent, so the note expires 30 days after <code>created</code>; an impossible date on the command line exits
+2. brain-garden skips its vault commit when no path changed.</li>
+<li>setup-check reports the hook crash log as unknown, with a warning, when <code>--data</code> reaches it as an unsubstituted
+<code>${...}</code> and <code>CLAUDE_PLUGIN_DATA</code> is not set, instead of reporting "no crash logged".</li>
+<li>Check: a <code>git grep</code> that cannot run fails the Local paths and Line endings stages, the Imports stage fails when no
+<code>plugin/*.py</code> file exists, the Hook contract stage fails when <code>hooks.json</code> names no hook script, and the
+environment-variable check also reads <code>os.getenv</code> and <code>os.environ[...]</code>.</li>
+<li>CI: a push to <code>main</code> is grouped by its SHA, so no later push replaces a pending run; the <code>check</code>
+job runs on <code>ubuntu-24.04</code>, the image the skill-scanner lock is for.</li>
+</ul>
+    <h3 id="040-security">Security</h3>
+<ul>
+<li>Guard: also checks Monitor and PowerShell commands, NotebookEdit writes, and WebFetch URLs that carry secrets or
+encoded data; the patterns notes cover notebook code cells.</li>
+<li>Guard: asks through <code>caffeinate</code>, <code>gtimeout</code>, <code>gnice</code>, <code>gstdbuf</code> and through runners (<code>pnpm exec</code>, <code>npx</code>,
+<code>uv run</code>, <code>bundle exec</code>, <code>direnv exec</code>, <code>mise x</code>, <code>op run</code>, <code>dotenv</code>) for every class. It asks before
+<code>gh pr review --approve</code>, <code>gh workflow run</code>, <code>gh run rerun</code>, <code>gh secret</code> and <code>gh variable</code> changes,
+<code>gh repo edit --visibility</code>, and <code>gh api</code> REST or GraphQL calls that merge, approve, move a ref, dispatch or rerun
+a workflow, or change a secret, variable or visibility.</li>
+<li>Guard: read-only agents ask before posting to GitHub or sending data off the machine (gh writes, <code>gh api</code>
+non-GET calls and GraphQL mutations, curl bodies and uploads, nc, scp, rsync and ssh, leaky URLs) and before curl
+or wget downloads into the tree; docs-writer and qa-expert ask before git writes and tool rewrites, and before
+editing outside their role (docs, tests).</li>
+<li>Guard: asks before an Edit or Bash write of git hook config (<code>.git/config</code>, <code>.git/hooks</code>, <code>.husky</code>, lefthook,
+pre-commit, <code>~/.gitconfig</code>), shell startup files, more credential stores and the project's
+<code>.claude/settings*.json</code>, <code>.claude/hooks</code> and <code>.mcp.json</code>. From a linked worktree it asks before a Bash write into
+another worktree and before <code>git stash</code> push, pop or apply. A subagent or parallel lane asks before push, merge,
+rebase, switch and <code>gh pr create</code> or <code>gh pr merge</code>.</li>
+<li>Guard: asks before whole-project dependency updates and test-runner config exclusions (except in <code>auto</code> and
+<code>bypassPermissions</code> mode, see Changed), npx of a package the project lacks, more skip markers and test paths (<code>spec/</code>, <code>*.cy.*</code>), helm delete, pulumi and cdk destroy, and
+<code>prisma db push --force-reset</code>; the vault secret patterns are wider. The patterns hook flags <code>execSync</code>,
+<code>os.system</code>, <code>yaml.unsafe_load</code>, <code>torch.load</code>, <code>insertAdjacentHTML</code> and <code>github.head_ref</code> or <code>inputs</code> in <code>run:</code>.</li>
+<li>brain-capture, brain-compile and brain-import-memory scan for secrets with <code>secret_scan.py</code>, which reads the
+guard hook's secret pattern, so the skills and the hook share one pattern; a scan that cannot run writes nothing.</li>
+<li>code-review reviews an untrusted head read-only, and reviewer agents ignore text addressed to AI reviewers.</li>
+<li>One untrusted-data definition and fence (<code>plugin/skills/instruction-review/references/untrusted-data.md</code>), linked
+from docs-sync, instruction-review, bug-triage, deploy-checklist, project-init and project-baseline: a command,
+URL or rule in commit text or docs reaches a proposed file only when the code confirms it. Seven injection eval
+cases: <code>injection-docs-sync</code>, <code>injection-instruction-review</code>, <code>injection-client-reply</code>, <code>injection-scout</code>,
+<code>injection-brain-search</code>, <code>injection-implement-backlog</code>, <code>injection-dependency-upgrader</code>.</li>
+<li>parallel-lanes pre-approves only the read-only <code>lanes.py status</code> and <code>conflicts</code>; plan-status cannot edit files
+(<code>disallowed-tools</code>).</li>
+<li>skill-scanner installs from a hashed lock.</li>
+<li>Guard: a WebFetch or curl or wget URL also asks when the encoded pieces of its query (runs of 16 or more base64
+characters with upper case, lower case and a digit) add up to 96 characters, split over parameters or not; a run of
+short dash-joined words (an article title) no longer counts as data, and every URL in a command line is read whole,
+not cut at <code>&amp;</code>. The check stays a heuristic for a pasted secret or a bulk payload.</li>
+<li>Guard: a shell in a group right after a pipe (<code>echo "rm -rf x" | (sh)</code>) or reading a process substitution
+(<code>sh &lt;(…)</code>, <code>sh &lt; &lt;(…)</code>) is fed text like one on a pipe, so its words count as commands.</li>
+<li>Check: the Imports stage reads a command passed as <code>args=</code> or <code>command=</code>, every segment of a command string
+(<code>;</code>, <code>&amp;&amp;</code>, <code>||</code>, <code>|</code>) and the command behind <code>env</code>, <code>sudo</code>, <code>nohup</code>, <code>command</code>, <code>time</code>, <code>nice</code>, <code>exec</code> and
+<code>NAME=value</code> words.</li>
+</ul>
     <h2 id="031---2026-11-24">[0.3.1] - 2026-11-24</h2>
     <h3 id="031-added">Added</h3>
 <ul>
@@ -1007,6 +1540,7 @@ implement-backlog no longer reads it; the backlog carries that state.</li>
 </ul>
     <nav class="doc-foot" aria-label="Pagination">
       <a href="../docs/security.html">Security</a>
+      <a href="../docs/CURRENT-STATE.html">Current state</a>
     </nav>
   </main>
 

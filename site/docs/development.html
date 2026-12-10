@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@a7c59df76991">
+<meta name="dos-source" content="docs/development.md@f3c11a08ac0d">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -44,192 +44,407 @@
 
   <main id="main" class="prose">
     <h1 id="development-guide">Development guide</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/development/docs/development.md">docs/development.md</a></span><span>Verified 2026-11-12</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/development.md">docs/development.md</a></span><span>Verified 2026-12-07</span></p>
     <p>How to change the plugin, check it and ship it. The rules for contributions are in
-    <a href="contributing.html">CONTRIBUTING.md</a>; this page explains the mechanics behind them.</p>
+<a href="contributing.html">CONTRIBUTING.md</a>; this page explains the mechanics behind them.</p>
     <h2 id="setup">Setup</h2>
     <p>Prerequisites on <code>PATH</code>: <code>claude</code> (Claude Code), <code>python3</code> (3.8+, for the hooks and their tests), <code>jq</code>, <code>gitleaks</code>, <code>rsync</code>, <code>ruby</code> (for its YAML
-    parser), <code>perl</code> and <code>shasum</code> (for <code>tests/check.test.sh</code>), <code>rg</code> for the skills' own commands and <code>tests/skill-usage.test.sh</code>. No install step and no build.</p>
+parser), <code>perl</code> and <code>shasum</code> (for <code>tests/check.test.sh</code>), <code>rg</code> for the skills' own commands, and <code>node</code> for the grader
+regexes of the Evals stage and the Workflow scripts stage (optional locally, where those parts print SKIP without it; required in CI). No install step and no build.</p>
     <p>Run the plugin from the working tree without installing it:</p>
 <pre><code>claude --plugin-dir plugin</code></pre>
     <p>Test a brain skill against a scratch vault, never a real one: <code>cp -R plugin/vault-template "$(mktemp -d)/vault"</code>
-    and point a <code>Brain vault:</code> line in that directory's <code>CLAUDE.md</code> at it.</p>
+and point a <code>Brain vault:</code> line in that directory's <code>CLAUDE.md</code> at it.</p>
     <h2 id="the-check">The check</h2>
     <p><code>scripts/check.sh</code> runs before every commit and in CI. It fails on the first error. Stages, in order:</p>
     <div class="table-wrap">
-      <table>
-        <thead><tr><th scope="col">Stage</th><th scope="col">Fails when</th></tr></thead>
-        <tbody>
-          <tr><td>JSON</td><td>Any <code>*.json</code> does not parse (<code>jq empty</code>)</td></tr>
-          <tr><td>Frontmatter</td><td>Frontmatter in <code>plugin/</code>, <code>templates/</code>, <code>evals/</code> or <code>docs/</code> Markdown does not parse; a <code>docs/*.md</code> lacks <code>status</code> (<code>current</code>, <code>draft</code>, <code>deprecated</code>), <code>owner</code> or a <code>last-verified</code> date; a skill, agent or output style lacks <code>name</code>/<code>description</code> or its <code>name</code> differs from the folder or file name; a line inside the frontmatter of an <code>evals/</code> file contains <code>---</code> (the eval loader ends frontmatter there)</td></tr>
-          <tr><td>Skill fields</td><td>A skill lacks <code>license</code> or <code>compatibility</code>, or its name does not match <code>^[a-z0-9-]{1,64}$</code></td></tr>
-          <tr><td>Skill descriptions</td><td>A description is outside 80–1024 characters, or the descriptions of skills without <code>disable-model-invocation: true</code> together exceed 12000</td></tr>
-          <tr><td>Skill sections</td><td>An action skill lacks <code>## Stop point</code> or <code>## Never</code>, or one is empty (a <code>## Never</code> needs at least one <code>- </code> rule) (exempt: <code>brain-search</code>, <code>code-review</code>, <code>plan-status</code>, <code>setup-check</code>, <code>skill-usage</code>, <code>*-conventions</code>); any skill body holds a bare <code>$&lt;digits&gt;</code>, which Claude Code replaces with the skill's argument (write <code>$(N)</code> in awk, <code>${N}</code> in sh)</td></tr>
-          <tr><td>Last-verified (warning)</td><td>A <code>docs/*.md</code> committed after its <code>last-verified</code> date prints a warning; the exit status does not change</td></tr>
-          <tr><td>Vault paragraph</td><td>The first paragraph under <code>## 1. Locate the vault</code> in <code>brain-capture</code>, <code>brain-compile</code>, <code>brain-garden</code>, <code>brain-import-memory</code>, <code>brain-project-refresh</code> or <code>brain-review</code> differs from <code>brain-search</code>'s</td></tr>
-          <tr><td>Docs standard</td><td>A <code>## </code> heading or bold field of <code>templates/project/docs/decisions/0001-template.md</code>, a bold field of <code>templates/project/docs/pitfalls.md</code>, or a <code>## </code> heading of <code>templates/project/docs/CURRENT-STATE.md</code> does not appear whole, as a fixed string, on that template file's own line of <code>## The standard</code> in <code>docs-sync</code> (the plugin does not ship <code>templates/</code>, so the skill restates them)</td></tr>
-          <tr><td>Severity</td><td>A skill, an agent or <code>docs/glossary.md</code> that writes out the P0–P3 scale (inline <code>P0 = …</code> or four <code>- **P0:**</code> bullets) words it differently from the others</td></tr>
-          <tr><td>Local paths</td><td>A file under <code>plugin/</code> or <code>site/</code> contains <code>/Users&#47;</code>, <code>/home&#47;</code>, <code>~&#47;www</code> or <code>.claude&#50;</code></td></tr>
-          <tr><td>YAML</td><td>A <code>*.base</code> or <code>evals/*.yaml</code> file does not parse</td></tr>
-          <tr><td>Evals</td><td>An <code>evals/&lt;case&gt;/</code> directory lacks a <code>case.yaml</code> whose <code>name</code> is the folder, a <code>prompt.md</code>, the <code>scaffold_script</code> it names, or <code>graders/*.md</code>; a grader's <code>type</code> is not <code>llm</code>, <code>regex</code>, <code>file_exists</code> or <code>tool_used</code>; every grader of a case is <code>llm</code>; a case has no row in the Cases table of <code>evals/README.md</code>, or a row names no case; a case has no positive deterministic grader (one that fails a run that does nothing: not <code>not_contains</code>, <code>exists: false</code>, <code>min: 0</code>, <code>tool: Skill</code> or a regex over a scaffolded file), except <code>injection-fix-pr</code> and <code>injection-pr-cycle</code></td></tr>
-          <tr><td>Imports</td><td>A <code>plugin/hooks/*.py</code> or <code>plugin/skills/*/*.py</code> import is outside the standard-library allowlist in <code>scripts/check.sh</code>, or such a script names <code>urllib</code>, <code>socket</code>, <code>http.client</code>, <code>requests</code>, <code>httpx</code>, <code>importlib</code> or <code>__import__</code> (D2)</td></tr>
-          <tr><td>Hook targets</td><td>A <code>${CLAUDE_PLUGIN_ROOT}/…</code> path in <code>hooks.json</code> does not exist</td></tr>
-          <tr><td>Tool versions</td><td>The <code>claude-code</code> version <code>.github/workflows/check.yml</code> installs differs from <code>claude_code</code> under <code>[tool_versions]</code> in <code>.agnix.toml</code></td></tr>
-          <tr><td>Agents</td><td>An agent lacks <code>## Final status</code> or one of <code>DONE</code>, <code>REVIEW</code>, <code>BLOCKED</code>, <code>CONTINUING</code></td></tr>
-          <tr><td>Surface</td><td><code>plugin/SURFACE.txt</code> differs from the skills, agents, output styles, hook events and hook scripts on disk</td></tr>
-          <tr><td>Stale names</td><td>A skill, agent or output-style name removed from <code>plugin/SURFACE.txt</code> in the uncommitted diff (in a pull request, since the merge base with <code>origin/$GITHUB_BASE_REF</code>) still appears as a bare word (the prefixed form fails in References) in <code>plugin/</code>, <code>templates/</code> or <code>README.md</code>; the check runs before the rename is committed</td></tr>
-          <tr><td>Counts</td><td>A count written as digits in the README, <code>docs/</code>, <code>evals/README.md</code>, the <code>[Unreleased]</code> section of <code>CHANGELOG.md</code> or <code>site/docs/changelog.html</code> (both are read only up to the first released section), <code>CONTRIBUTING.md</code>, <code>SECURITY.md</code> or a page under <code>site/</code> ("N skills", "N eval cases"; not "N cases of"), a fact row on the landing page (brain skills, skills, agents and output styles, hooks), a scope-table row (a Brain skills, Agents, Output styles or Hooks cell followed by its count, in Markdown or HTML) or a total in words before "developer-os" ("the N developer-os subagents", N a word from zero to twenty) differs from the disk; the landing page names no release, or one other than <code>plugin.json</code>'s <code>version</code></td></tr>
-          <tr><td>Core-rules size</td><td><code>plugin/rules/core.md</code> exceeds 8900 bytes, or <code>CAP</code> in <code>state-card.py</code> no longer fits under the 10,000-character hook output limit</td></tr>
-          <tr><td>References</td><td>A <code>developer-os:&lt;name&gt;</code> string in <code>plugin/</code> (Markdown and hook scripts), <code>docs/</code>, <code>templates/</code>, <code>evals/</code>, <code>README.md</code>, <code>CHANGELOG.md</code>, <code>CONTRIBUTING.md</code> or <code>SECURITY.md</code> names no skill, agent or output style</td></tr>
-          <tr><td>Links</td><td>A relative Markdown link outside fenced or inline code does not resolve from its own file, or its <code>#fragment</code> matches no GitHub heading slug in the target Markdown file (letters of any script, link text only, <code>-1</code>, <code>-2</code> for repeated headings)</td></tr>
-          <tr><td>Site</td><td>A doc, root document, skill, agent or output style has no page under <code>site/</code> that names it in a <code>dos-source</code> meta; a page's hash differs from its source's; a relative <code>href</code> or <code>src</code> in <code>site/</code>, or a page in <code>NAV</code> in <code>site/assets/site.js</code>, does not resolve to a file inside <code>site/</code> (in exact case) or names no <code>id</code> in the target page; a page names a source that belongs to another page; a page under <code>site/docs/</code> whose words differ from its source's (D28); a page lacks its canonical URL or an <code>og:image</code> that exists under <code>site/</code>; <code>site/sitemap.xml</code> does not list exactly the pages' canonical URLs. It reports every failure at once. Git-ignored docs (for example <code>docs/superpowers/</code>) need no page</td></tr>
-          <tr><td>Script tests</td><td>Any <code>tests/*.test.sh</code> exits non-zero; <code>tests/check.test.sh</code> runs only when <code>CI</code> is set, as one shard per CPU side by side (<code>CHECK_TEST_SHARDS</code> sets the number)</td></tr>
-          <tr><td>Plugin validation</td><td><code>claude plugin validate . --strict</code> or <code>claude plugin validate plugin --strict</code> fails when <code>--strict</code> exits non-zero, that is on any error or warning (such as an unknown manifest key)</td></tr>
-          <tr><td>agnix</td><td><code>agnix --target claude-code --strict --config .agnix.toml .</code> reports an error or warning; the stage runs when <code>agnix</code> is on <code>PATH</code>, prints <code>SKIP agnix</code> otherwise, and fails when it is missing in CI; <code>AGNIX</code> overrides the command</td></tr>
-          <tr><td>Secrets</td><td><code>gitleaks dir</code> finds a secret in tracked or untracked-not-ignored files</td></tr>
-          <tr><td>Skill scan</td><td><code>skill-scanner scan-all</code> over the tracked <code>plugin/skills/</code>, static analyzers only, with <code>.skill-scanner.yaml</code>, reports a high or critical finding or cannot run; the stage runs when <code>skill-scanner</code> is on <code>PATH</code>, prints <code>SKIP skill-scanner</code> otherwise, and fails when it is missing in CI; <code>SKILL_SCANNER</code> overrides the command (D32)</td></tr>
-        </tbody>
-      </table>
-    </div>
+<table>
+<thead><tr><th scope="col">Stage</th><th scope="col">Fails when</th></tr></thead>
+<tbody>
+<tr><td>JSON</td><td>Any <code>*.json</code> does not parse (<code>jq empty</code>)</td></tr>
+<tr><td>Frontmatter</td><td>Frontmatter in <code>plugin/</code>, <code>evals/</code> or <code>docs/</code> Markdown does not parse (an unquoted <code>description</code> that contains a colon and a space, such as <code>isolation: worktree</code>, is a YAML mapping error: reword it or quote the value); a <code>docs/*.md</code> lacks <code>status</code> (<code>current</code>, <code>draft</code>, <code>deprecated</code>), <code>owner</code> or a <code>last-verified</code> date; a skill, agent or output style lacks <code>name</code>/<code>description</code> or its <code>name</code> differs from the folder or file name; a <code>*-conventions</code> skill lacks <code>paths</code> as a non-empty YAML list of glob strings (it loads by path); a line inside the frontmatter of an <code>evals/</code> file contains <code>---</code> (the eval loader ends frontmatter there)</td></tr>
+<tr><td>Skill fields</td><td>A skill lacks <code>license</code> or <code>compatibility</code>, or its name does not match <code>^[a-z0-9-]{1,64}$</code>; its <code>allowed-tools</code> pre-approves Edit, Write, MultiEdit, NotebookEdit or unscoped Bash, or a Bash rule other than a run of the skill's own script (<code>python3 -I "${CLAUDE_SKILL_DIR}/&lt;file&gt;.py" ...</code>, no shell operator or redirect) or one that launches, resumes, stops, integrates, cleans or applies</td></tr>
+<tr><td>Skill descriptions</td><td>A description is outside 80–1024 characters, a description of a skill without <code>disable-model-invocation: true</code> has no "Use when" in its first 200 characters, or the descriptions of skills without <code>disable-model-invocation: true</code> together exceed 12000; every run prints that total, and above 90% of 12000 (10800) a warning that leaves the exit status unchanged (D10)</td></tr>
+<tr><td>Skill sections</td><td>An action skill lacks <code>## Stop point</code> or <code>## Never</code>, or one is empty (a <code>## Never</code> needs at least one <code>- </code> rule) (exempt, as read-only: <code>brain-search</code>, <code>plan-status</code>, <code>setup-check</code>, <code>skill-usage</code>, <code>*-conventions</code>; an exempt skill whose body runs <code>git worktree add</code>, <code>git commit</code>, <code>git push</code> or <code>git merge</code> fails); any skill body holds a bare <code>$&lt;digits&gt;</code>, which Claude Code replaces with the skill's argument (write <code>$(N)</code> in awk, <code>${N}</code> in sh)</td></tr>
+<tr><td>Last-verified (warning)</td><td>A <code>docs/*.md</code> changed in the diff (uncommitted or untracked, or in a pull request since the merge base with <code>origin/$GITHUB_BASE_REF</code>) after its <code>last-verified</code> date prints a warning; the change date is today for an uncommitted or untracked doc and its last commit's date otherwise; a doc outside the diff is not reported; the exit status does not change</td></tr>
+<tr><td>Vault paragraph</td><td>The first paragraph under <code>## 1. Locate the vault</code> in <code>brain-capture</code>, <code>brain-compile</code>, <code>brain-garden</code>, <code>brain-import-memory</code>, <code>brain-project-refresh</code> or <code>brain-review</code> differs from <code>brain-search</code>'s</td></tr>
+<tr><td>Docs standard</td><td>A <code>## </code> heading or bold field of <code>plugin/project-template/docs/decisions/0001-template.md</code>, a bold field of <code>plugin/project-template/docs/pitfalls.md</code>, or a <code>## </code> heading of <code>plugin/project-template/docs/CURRENT-STATE.md</code> does not appear whole, as a fixed string, on that template file's own line of <code>## The standard</code> in <code>docs-sync</code> (the skill states the standard as one line per piece, so the list cannot drift from the files it scaffolds from)</td></tr>
+<tr><td>Backlog example</td><td>The sub-bullets (<code>Where</code> to <code>Check</code>) of the example item in <code>plugin/project-template/TODO.md</code> differ from the item in audit-to-backlog's <code>## Merge the backlog</code> fence (the ID line and <code>Blocked by</code> are not compared)</td></tr>
+<tr><td>Conventions references</td><td>A <code>references/*.md</code> file of a <code>*-conventions</code> skill is not named as <code>`&lt;name&gt;`</code> in its <code>SKILL.md</code></td></tr>
+<tr><td>Untrusted data</td><td><code>plugin/skills/instruction-review/references/untrusted-data.md</code> is missing, or a skill that says "untrusted data", "marked as data" or "untrusted-data fence" does not link it</td></tr>
+<tr><td>Severity</td><td>A skill, an agent or <code>docs/glossary.md</code> that writes out the P0–P3 scale (inline <code>P0 = …</code> or four <code>- **P0:**</code> bullets) words it differently from the others; or no such file writes out the scale at all</td></tr>
+<tr><td>Local paths</td><td>A file under <code>plugin/</code> or <code>site/</code> contains <code>/Users&#47;</code>, <code>/home&#47;</code>, <code>~&#47;www</code> or <code>.claude&#50;</code>, or <code>git grep</code> cannot run (an exit status above 1 is a failure, not "no match")</td></tr>
+<tr><td>Line endings</td><td>A text file has a CR line ending (a file <code>.gitattributes</code> marks <code>-text</code> keeps its own), or <code>git grep</code> cannot run</td></tr>
+<tr><td>Table pipes</td><td>A table cell in <code>plugin/</code> Markdown holds an <code>rg</code> or <code>grep</code> command with an escaped pipe, which rg reads as a literal pipe</td></tr>
+<tr><td>YAML</td><td>A <code>*.base</code> or <code>evals/*.yaml</code> file does not parse</td></tr>
+<tr><td>Evals</td><td>An <code>evals/&lt;case&gt;/</code> directory lacks a <code>case.yaml</code> whose <code>name</code> is the folder, a <code>prompt.md</code>, the <code>scaffold_script</code> it names, or <code>graders/*.md</code>; a grader's <code>type</code> is not <code>llm</code>, <code>regex</code>, <code>file_exists</code> or <code>tool_used</code>; every grader of a case is <code>llm</code>; a case has no row in the Cases table of <code>evals/README.md</code>, or a row names no case; a case has no positive deterministic grader (one that fails a run that does nothing: not <code>not_contains</code>, <code>exists: false</code>, <code>min: 0</code>, <code>tool: Skill</code>, <code>arm: with-only</code> or a regex over a scaffolded file), except <code>injection-fix-pr</code> and <code>injection-pr-cycle</code>; a positive regex grader (not <code>not_contains</code>, not <code>arm: with-only</code>) is under 6 characters; fix-pr, implement-backlog, open-pr, parallel-lanes or pr-cycle has no case of its own; a regex grader's body or a <code>tool_used</code> grader's <code>input_match</code> is empty or does not compile as a JavaScript <code>RegExp</code> with its <code>flags</code>, or it misses a <code>match</code> sample or matches a <code>no_match</code> sample of its optional <code>&lt;case&gt;/grader-samples/&lt;grader&gt;.json</code> (<code>scripts/eval-graders.sh</code>); that part runs when <code>node</code> is on <code>PATH</code>, prints <code>SKIP grader regexes</code> otherwise, and fails when <code>node</code> is missing in CI</td></tr>
+<tr><td>Workflow scripts</td><td>A <code>plugin/workflows/*.js</code> Workflow script does not start with the line <code>export const meta = {</code>, or does not parse under <code>node --check</code> as the body of an async function (how the Workflow tool runs it: a plain module rejects the top-level <code>return</code> that hands back the result); the stage runs when <code>node</code> is on <code>PATH</code>, prints <code>SKIP workflow scripts</code> otherwise, and fails when <code>node</code> is missing in CI</td></tr>
+<tr><td>Imports</td><td>No <code>plugin/*.py</code> file exists to scan, or a Python file anywhere under <code>plugin/</code> imports a module outside the standard-library allowlist in <code>scripts/check-imports.py</code> (every name of every import statement; a <code>.py</code> file next to the importer counts as local; of <code>urllib</code>, only the <code>urllib.parse</code> submodule is allowed, so <code>urllib</code>, <code>urllib.request</code> and <code>from urllib import parse</code> fail; <code>ctypes</code> is allowed in <code>plugin/skills/parallel-lanes/lanes.py</code> alone, D41), uses <code>__import__</code> or <code>importlib</code>, runs a network tool or a network git verb (<code>fetch</code>, <code>pull</code>, <code>push</code>, <code>clone</code>, <code>ls-remote</code>) through a direct <code>subprocess</code> or <code>os</code> call with a literal command (the first argument or an <code>args=</code>, <code>command=</code> or <code>cmd=</code> keyword; every segment of a command string split at <code>;</code>, <code>&amp;&amp;</code>, <code>||</code>, <code>|</code>, parentheses, a newline and a backtick, behind <code>env</code>, <code>sudo</code>, <code>nohup</code>, <code>command</code>, <code>time</code>, <code>nice</code>, <code>exec</code>, <code>timeout</code> (and its duration) and <code>xargs</code> and <code>NAME=value</code> words, skipping the values of their options (<code>sudo -u</code>, <code>-g</code>, <code>-C</code>, <code>-h</code>, <code>-p</code>, <code>-r</code>, <code>-t</code>, <code>-U</code>; <code>nice -n</code>; <code>env -u</code>, <code>-C</code>; <code>timeout -s</code>, <code>-k</code>, <code>--signal</code>, <code>--kill-after</code>; <code>xargs -I</code>, <code>-L</code>, <code>-n</code>, <code>-P</code>, <code>-s</code>, <code>-d</code>, <code>-E</code>, <code>-a</code>), and inside <code>sh</code> or <code>bash</code> with an option cluster holding <code>c</code> (<code>-c</code>, <code>-lc</code>, <code>-ec</code>); <code>command -v</code> and <code>command -V</code> only look a name up and do not count as a run), uses syntax newer than Python 3.8 or a listed 3.9+ call (<code>removeprefix</code>, builtin generics such as <code>list[str]</code>), or does not parse (D2)</td></tr>
+<tr><td>Hook contract</td><td>A <code>plugin/hooks/*.py</code> holds a deny or block decision (the string <code>deny</code> or <code>block</code>, or <code>"permissionDecision": "deny"</code> text), exits with status 2 or returns 2 from <code>main()</code>, or a script <code>hooks.json</code> runs lacks an <code>if __name__ == "__main__":</code> block that starts with try/except Exception and does not re-raise, or <code>hooks.json</code> names no <code>${CLAUDE_PLUGIN_ROOT}/hooks/*.py</code> script at all, or a hook file other than <code>_devos.py</code>, or a <code>plugin/skills/**/*.py</code> file other than a <code>_uid.py</code>, reads <code>os.getuid</code> (<code>scripts/check-hooks.py</code>, D6)</td></tr>
+<tr><td>Hook targets</td><td>A <code>${CLAUDE_PLUGIN_ROOT}/…</code> path in <code>hooks.json</code> does not exist; an environment variable a hook reads (<code>os.environ.get</code>, <code>os.environ[...]</code>, <code>os.getenv</code>, or an off switch through <code>_devos.off</code>) has no row in the hooks reference's <a href="reference/hooks.html#environment-variables">Environment variables</a> table</td></tr>
+<tr><td>Tool versions</td><td>The <code>claude-code</code> version <code>.github/workflows/check.yml</code> installs differs from <code>claude_code</code> under <code>[tool_versions]</code> in <code>.agnix.toml</code>, or from <code>CLAUDE_MIN</code> in <code>plugin/skills/setup-check/check.py</code> (D35)</td></tr>
+<tr><td>Agents</td><td>An agent lacks <code>## Final status</code> or one of <code>DONE</code>, <code>REVIEW</code>, <code>BLOCKED</code>, <code>CONTINUING</code>; a line of the shared review checklist in the code-review skill is not in the code-reviewer agent word for word; a reviewer agent lacks the shared backlog-items clause; an agent with Bash and no Edit, Write, MultiEdit or NotebookEdit is not in the guard's <code>READ_ONLY</code>, a <code>READ_ONLY</code> agent has a file-writing tool, a name in <code>READ_ONLY</code> (or <code>WRITERS</code>, once defined) has no agent file, an agent with Bash and a file-writing tool is outside a defined <code>WRITERS</code>, or the guard docstring's read-only agents list differs from <code>READ_ONLY</code> (<code>scripts/check-agents.py</code>)</td></tr>
+<tr><td>Surface</td><td><code>plugin/SURFACE.txt</code> differs from the skills, agents, output styles, hook events and hook scripts on disk</td></tr>
+<tr><td>Stale names</td><td>A skill, agent or output-style name removed from <code>plugin/SURFACE.txt</code> in the uncommitted diff (in a pull request, since the merge base with <code>origin/$GITHUB_BASE_REF</code>) still appears as a bare word (the prefixed form fails in References) in <code>plugin/</code>, <code>README.md</code>, <code>docs/</code>, <code>site/</code> or <code>evals/</code>, except <code>docs/product/decisions.md</code>, <code>site/docs/product/decisions.html</code> and <code>site/docs/changelog.html</code>, which keep old names as history; the check runs before the rename is committed</td></tr>
+<tr><td>Counts</td><td>A count written as digits in the README, <code>plugin/README.md</code>, <code>docs/</code>, <code>evals/README.md</code>, the <code>[Unreleased]</code> section of <code>CHANGELOG.md</code> or <code>site/docs/changelog.html</code> (both are read only up to the first released section), <code>CONTRIBUTING.md</code>, <code>SECURITY.md</code> or a page under <code>site/</code> ("N skills", "N eval cases", "N hook scripts"; not "N cases of"), a scope-table row (a Brain skills, Agents, Output styles or Hooks cell followed by its count, in Markdown or HTML) or a number word (zero to ninety-nine, compounds such as "thirty-five" included) directly before skills, agents, subagents, hooks, hook scripts or output styles, with "developer-os", "small" or "Python 3" allowed in between ("the fourteen developer-os subagents", "nine small Python 3 hook scripts"), differs from the disk; hook scripts are the <code>plugin/hooks/*.py</code> files <code>hooks.json</code> runs, not the helper modules they import; number words in <code>docs/product/decisions.md</code> and its page are history and are not read, and a number word that counts a subset in prose ("between two skills") is listed in the stage's prose list; the landing page names no release, or one other than <code>plugin.json</code>'s <code>version</code></td></tr>
+<tr><td>Chips</td><td>A skill or agent in <code>plugin/SURFACE.txt</code> has no chip (<code>&lt;a href=&quot;skills/&lt;name&gt;.html&quot;&gt;</code> or <code>&lt;a href=&quot;agents.html#&lt;name&gt;&quot;&gt;</code>) in a <code>wf-chips</code> list on the landing page</td></tr>
+<tr><td>Parallel rules</td><td>A <code>plugin/skills/*/SKILL.md</code> that runs <code>git worktree add</code> does not name <code>rules/parallel.md</code>, which prints only in sessions that started with several worktrees (D10)</td></tr>
+<tr><td>Rules decisions</td><td>In a pull request only (<code>GITHUB_BASE_REF</code> set), the diff from the merge base to <code>HEAD</code> changes a <code>plugin/rules/*.md</code> file but not <code>docs/product/decisions.md</code> (a Rules history row or an amendment, D10), or no merge base with <code>origin/&lt;base&gt;</code> is found, so that diff cannot be read</td></tr>
+<tr><td>Test docs</td><td>A <code>tests/*.test.sh</code> is not named, in backticks, in <code>docs/development.md</code></td></tr>
+<tr><td>Eval history</td><td><code>plugin.json</code>'s <code>version</code> is released (<code>CHANGELOG.md</code> has a <code>## [&lt;version&gt;]</code> section) and there is neither <code>eval-history/&lt;version&gt;.json</code> nor a non-empty <code>eval-history/&lt;version&gt;.skip</code> (D13)</td></tr>
+<tr><td>Session budget</td><td><code>plugin/rules/core.md</code> exceeds 7100 bytes, <code>plugin/rules/parallel.md</code> exceeds <code>CAP</code> in <code>parallel-rules.py</code> or <code>plugin/rules/delegate.md</code> <code>CAP</code> in <code>subagent-rules.py</code>, a <code>CAP</code> in <code>parallel-rules.py</code>, <code>state-card.py</code>, <code>brain-index.py</code> or <code>subagent-rules.py</code> exceeds the 10,000-character limit on one hook's output, an agent description exceeds 450 characters, or a skill or agent description is not on one line; every run prints the most a session loads and about a quarter of it in tokens (<code>scripts/check-budget.py</code>, D10)</td></tr>
+<tr><td>References</td><td>A <code>developer-os:&lt;name&gt;</code> string in <code>plugin/</code> (Markdown and hook scripts), <code>docs/</code>, <code>evals/</code>, <code>README.md</code>, <code>CHANGELOG.md</code>, <code>CONTRIBUTING.md</code> or <code>SECURITY.md</code> names no skill, agent or output style</td></tr>
+<tr><td>Step references</td><td>A <code>&lt;skill&gt;'s step N</code> (also <code>steps N and M</code>, <code>step-N</code>, or <code>its step N</code> after a <code>developer-os:&lt;skill&gt;</code>) names a step the skill lacks, or one whose title differs from its pin in <code>scripts/skill-step-refs.txt</code> (a step was inserted, removed or renamed; re-point the references, then the pin); a pin names no reference; a <code>**Label** step of developer-os:&lt;skill&gt;</code> names no such labelled step; a skill or agent names a skill bare after run, offer, via, through, suggest, invoke or use, or before "skill"; a <code>${CLAUDE_PLUGIN_ROOT}/…</code> path in plugin Markdown does not exist (<code>scripts/check-skill-refs.py</code>)</td></tr>
+<tr><td>Links</td><td>A relative Markdown link outside fenced or inline code does not resolve from its own file, or its <code>#fragment</code> matches no GitHub heading slug in the target Markdown file (letters of any script, link text only, <code>-1</code>, <code>-2</code> for repeated headings)</td></tr>
+<tr><td>Site</td><td>A doc, root document, skill, agent or output style has no page under <code>site/</code> that names it in a <code>dos-source</code> meta; a page's hash differs from its source's; a relative <code>href</code> or <code>src</code> in <code>site/</code>, or a page in <code>NAV</code> in <code>site/assets/site.js</code>, does not resolve to a file inside <code>site/</code> (in exact case) or names no <code>id</code> in the target page; a page names a source that belongs to another page; a page under <code>site/docs/</code> whose words differ from its source's (D28); a page lacks its canonical URL or an <code>og:image</code> that exists under <code>site/</code>; <code>site/sitemap.xml</code> does not list exactly the canonical URLs of the pages without <code>noindex</code>; a link to this repository on GitHub names a branch other than <code>main</code> or a path that does not exist on disk; a page under <code>site/docs/</code> is missing from <code>NAV</code>. It reports every failure at once. Git-ignored docs (for example <code>docs/superpowers/</code>) need no page. Then <code>scripts/check-site.py</code> fails when a skill page's Never callout has another number of items than the skill's <code>## Never</code> rules, a skill with a <code>## Stop point</code> has no "Stops when" callout on its page, a phrase quoted in a skill's description is not a trigger chip on its page, or <code>site/agents.html</code> lacks an agent's section or states another Tools, Model or Turn cap; a skill, agent or output-style page whose diff changes only its <code>dos-source</code> hash is a warning</td></tr>
+<tr><td>Script tests</td><td>Any <code>tests/*.test.sh</code> exits non-zero; <code>tests/guard.test.sh</code> runs first and alone (it limits the guard's CPU time), then the others side by side, at most one per CPU, each one's output printed in order once all end; the copies <code>tests/check.test.sh</code> makes skip this stage unless a case sets <code>CHECK_TEST_RUN_TESTS</code>; <code>tests/check.test.sh</code> runs only when <code>CI</code> is set, as one shard per CPU side by side (<code>CHECK_TEST_SHARDS</code> sets the number)</td></tr>
+<tr><td>Plugin validation</td><td><code>claude plugin validate . --strict</code> or <code>claude plugin validate plugin --strict</code> fails when <code>--strict</code> exits non-zero, that is on any error or warning (such as an unknown manifest key)</td></tr>
+<tr><td>Release</td><td>The first released section of <code>CHANGELOG.md</code> names another version than <code>plugin.json</code> or the marketplace entry, or the entry is not a <code>git-subdir</code> source of this repository with <code>path: plugin</code> and <code>ref: v&lt;version&gt;</code>, or that section is newer than the last <code>v*</code> tag, <code>plugin/hooks/</code> changed since that tag (<code>git diff --name-only &lt;tag&gt;..HEAD -- plugin/hooks/</code>) and the section has no "Hook changes" line; with no tag visible (a shallow clone) the second rule is skipped with a printed note, or the description of <code>plugin.json</code>, of the marketplace entry or the landing page's meta description differs from the promise line, the first non-blank line after the <code># </code> title of <code>README.md</code>, which must be plain text (<code>scripts/check-release.py versions</code>, D39)</td></tr>
+<tr><td>agnix</td><td><code>agnix --target claude-code --strict --config .agnix.toml .</code> reports an error or warning; the stage runs when <code>agnix</code> is on <code>PATH</code>, prints <code>SKIP agnix</code> otherwise, and fails when it is missing in CI; <code>AGNIX</code> overrides the command</td></tr>
+<tr><td>Secrets</td><td><code>gitleaks</code> is not on <code>PATH</code> (<code>GITLEAKS</code> overrides the command), or <code>gitleaks dir</code> finds a secret in tracked or untracked-not-ignored files</td></tr>
+<tr><td>Skill scan</td><td><code>skill-scanner scan-all</code> over the tracked <code>plugin/skills/</code>, static analyzers only, with <code>.skill-scanner.yaml</code>, reports a high or critical finding or cannot run; the stage runs when <code>skill-scanner</code> is on <code>PATH</code>, prints <code>SKIP skill-scanner</code> otherwise, and fails when it is missing in CI; <code>SKILL_SCANNER</code> overrides the command, and the copies <code>tests/check.test.sh</code> makes skip the stage unless a case sets it (D32)</td></tr>
+<tr><td>Workflow audit</td><td><code>actionlint</code> or <code>zizmor --offline --min-severity medium</code> reports a finding in <code>.github/workflows/*.yml</code> or <code>.github/dependabot.yml</code>; each runs when on <code>PATH</code>, prints <code>SKIP</code> otherwise, and fails when it is missing in CI; <code>ACTIONLINT</code> and <code>ZIZMOR</code> override the commands, and the copies <code>tests/check.test.sh</code> makes skip the stage unless a case sets one</td></tr>
+</tbody>
+</table>
+</div>
     <p>The file set is tracked plus untracked-not-ignored files, so a new doc is checked before it is
-    committed.</p>
+committed.</p>
     <h2 id="ci">CI</h2>
-    <p><code>.github/workflows/check.yml</code> runs <code>scripts/check.sh</code> on pushes to <code>development</code> and <code>main</code> and on
-    every pull request. A newer push to the same ref cancels the older run, and the job times out after 25 minutes.
-    Before the check it puts agnix on <code>PATH</code> for the agnix stage (<code>agent-sh/agnix</code> v0.61.0, <code>--strict</code>, target <code>claude-code</code>),
-    a static lint of skills, hooks and manifests configured in <code>.agnix.toml</code>; every rule disabled there carries its reason.
-    It puts gitleaks (v8.30.1) and ripgrep (15.1.0, for <code>tests/skill-usage.test.sh</code>) there too. Each of the three is a release
-    tarball pinned by its SHA-256 in the workflow and checked on every run. The tarballs are kept in an
-    <code>actions/cache</code> entry keyed by the workflow file, so a run downloads them only after the file changes; a corrupt entry
-    is downloaded again on every run until the file changes, since a cache key is never overwritten. <code>curl</code> retries transient
-    errors with exponential backoff for up to 5 minutes per tarball (each try at most 60 s), and the setup step times out after 15
-    minutes, because GitHub's release host has answered 504 for minutes at a time (D29).
-    It pins its actions to commit SHAs, does not persist credentials, has
-    read-only <code>contents</code> permission, installs <code>@anthropic-ai/claude-code@2.1.322</code> (with <code>--ignore-scripts</code>, then only its own <code>install.cjs</code>, which links the native binary, then <code>claude --version</code>),
-    and, on a pull request, runs <code>gitleaks git</code> over the PR's commits, so a secret added and
-    removed inside one PR still fails. The same step fails a PR that changes <code>.gitleaks.toml</code> or
-    <code>.gitleaksignore</code> or adds a <code>gitleaks&#58;allow</code> marker; the workflow file itself comes from the PR, so
-    only a branch ruleset that requires review of <code>.github/</code> stops a PR that edits the step away.
-    It also installs the pinned skill-scanner (<code>cisco-ai-skill-scanner==2.3.2</code>, with <code>pipx</code>) for the Skill scan stage, and on a pull request
-    that changes <code>.skill-scanner.yaml</code> it prints a warning for a maintainer to review the suppressions by hand.
-    <code>.github/dependabot.yml</code> proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to <code>development</code>.
-    GitHub reads that file from the default branch, so the target takes effect once a release brings it to <code>main</code>, and
-    <code>target-branch</code> covers version updates only: a Dependabot security update still opens its pull request against
-    <code>main</code>. Close it and carry the bump into <code>development</code> instead, since <code>main</code> moves only on a release (D20).
-    Dependabot does not read the agnix, gitleaks, ripgrep, claude-code and skill-scanner versions in the run steps: bump them by hand, and
-    the claude-code one together with <code>claude_code</code> in <code>.agnix.toml</code> (the Tool versions stage).</p>
+    <p><code>.github/workflows/check.yml</code> runs <code>scripts/check.sh</code> on pushes to <code>main</code> and on
+every pull request. A newer push to a pull request cancels its older run (a pull request's runs share a group by ref); a push to <code>main</code> never does:
+its group is its own SHA, so every SHA there keeps a verdict. The <code>check</code> job runs on <code>ubuntu-24.04</code>, pinned rather than
+<code>ubuntu-latest</code> because the skill-scanner lock is for that image's Python 3.12, and times out after 25 minutes; the
+<code>release-guard</code> job and the jobs of <code>pages.yml</code> and <code>release.yml</code> are pinned to the same image.
+A separate <code>hooks</code> job (D29) runs the hook and skill-script tests (those that need only <code>python3</code>, <code>git</code> and <code>sh</code>: the
+list is in the job) on <code>ubuntu-24.04</code> with Python 3.8 and 3.13, <code>macos-15-intel</code> with 3.8 and <code>macos-15</code> with 3.13 through
+<code>actions/setup-python</code>; 3.8 has no arm64 macOS build, hence the Intel image. It never replaces <code>check</code>, whose name the
+ruleset requires.
+Before the check it puts agnix on <code>PATH</code> for the agnix stage (<code>agent-sh/agnix</code> v0.61.0, <code>--strict</code>, target <code>claude-code</code>),
+a static lint of skills, hooks and manifests configured in <code>.agnix.toml</code>; every rule disabled there carries its reason.
+It puts gitleaks (v8.30.1), ripgrep (15.1.0; <code>tests/conventions-probes.test.sh</code> and <code>tests/project-baseline-probes.test.sh</code> run it), actionlint (1.7.12) and zizmor (1.33.1, both for the Workflow audit stage) there too. Each of the five is a release
+tarball pinned by its SHA-256 in the workflow and checked on every run. The tarballs are kept in an
+<code>actions/cache</code> entry keyed by the workflow file, so a run downloads them only after the file changes; a corrupt entry
+is downloaded again on every run until the file changes, since a cache key is never overwritten. <code>curl</code> retries transient
+errors with exponential backoff for up to 5 minutes per tarball (each try at most 60 s), and the setup step times out after 15
+minutes, because GitHub's release host has answered 504 for minutes at a time (D29).
+It pins its actions to commit SHAs, does not persist credentials, has
+read-only <code>contents</code> permission, installs <code>@anthropic-ai/claude-code@2.1.336</code> (with <code>--ignore-scripts</code>, then only its own <code>install.cjs</code>, which links the native binary, then <code>claude --version</code>),
+and, on a pull request, runs <code>gitleaks git</code> over the PR's commits, so a secret added and
+removed inside one PR still fails. The same step fails a PR that changes <code>.gitleaks.toml</code> or
+<code>.gitleaksignore</code> or adds a <code>gitleaks&#58;allow</code> marker; the workflow file itself comes from the PR, so
+only a branch ruleset that requires review of <code>.github/</code> stops a PR that edits the step away.
+It also installs skill-scanner for the Skill scan stage from <code>scripts/skill-scanner-requirements.txt</code>: the release named
+in <code>scripts/skill-scanner-requirements.in</code> and its whole dependency tree, each pinned by hash, wheels only, into a
+virtual environment of its own (the lock's header names the <code>uv pip compile</code> command that remakes it, with
+<code>--exclude-newer</code> a week back). On a pull request that changes <code>.skill-scanner.yaml</code> it prints a warning for a
+maintainer to review the suppressions by hand.
+<code>.github/dependabot.yml</code> proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to <code>main</code>.
+Dependabot does not read the agnix, gitleaks, ripgrep, actionlint, zizmor and claude-code versions in the run steps, nor
+the skill-scanner lock: bump them by hand (a tarball together with its SHA-256), and
+the claude-code one together with <code>claude_code</code> in <code>.agnix.toml</code> (the Tool versions stage).</p>
+    <p><code>.github/workflows/release.yml</code> runs on a pushed <code>v*</code> tag. It checks that the tag, both manifests, the marketplace
+entry's pinned <code>ref</code> and the first released <code>CHANGELOG.md</code> section name one version, that the tag is an annotated
+one (the signature is not verified there, the runner has no key: run <code>git tag -v v&lt;version&gt;</code> by hand) and that the
+tagged commit is on <code>main</code>. <code>.github/CODEOWNERS</code> makes the maintainer the owner of <code>plugin/hooks/**</code>. It then creates the GitHub release from that changelog section, unless the release exists, and calls
+<code>pages.yml</code> to publish <code>site/</code> from the tag (D39).</p>
     <h2 id="the-site">The site</h2>
     <p><code>site/</code> is the public documentation site, hand-written HTML with no build:</p>
     <ul>
-      <li><code>index.html</code>, the landing page: the hero, one session in a terminal, what ships (the fact rows the Counts stage reads and every skill and agent name) and the install steps with the questions asked before an install;</li>
-      <li><code>docs/</code>, one page per <code>docs/*.md</code> at the same path, plus <code>readme.html</code>, <code>changelog.html</code>, <code>contributing.html</code> and <code>security.html</code> for the root documents;</li>
-      <li><code>skills/</code>, an index and one page per skill; <code>agents.html</code> and <code>output-styles.html</code>;</li>
-      <li><code>workflow.html</code>, how it works: the three layers, the animated daily loop, the life of a note, the approval model, the hooks in one session, the core rules, who the plugin fits and the links into the docs, restating <code>docs/workflow.md</code> and <code>docs/reference/hooks.md</code> without a hash (update it by hand when they change);</li>
-      <li><code>404.html</code>, which GitHub Pages serves for an unknown path at any depth: its <code>&lt;base&gt;</code> is the site URL, so its relative links work from any address and the Site stage still checks them; it carries <code>noindex</code>, and it is in <code>sitemap.xml</code> only because the Site stage expects every page there;</li>
-      <li><code>assets/site.css</code> and <code>assets/site.js</code> (the sidebar order in <code>NAV</code>, on-page contents, copy buttons, the full-size control for wide diagrams, and the skill filter, which also reads <code>?q=</code> from the address), and <code>assets/wf.js</code>, the terminal session on the landing page and the animated diagrams on <code>workflow.html</code>; each diagram's element ids exist on one page only;</li>
-      <li><code>assets/fonts/</code>, IBM Plex Sans (one variable file for the weights 400 to 600) and IBM Plex Mono (400 and 500) as Latin-subset woff2 files, with their license in <code>OFL.txt</code>; <code>site.css</code> declares them with <code>font-display: swap</code> and every page preloads the sans file, so a page loads nothing from another host;</li>
-      <li><code>assets/og/</code>, the 1200×630 link-preview cards (<code>home</code>, <code>docs</code>, <code>skills</code>, <code>agents</code>), and the favicons;</li>
-      <li><code>sitemap.xml</code>, one <code>&lt;loc&gt;</code> per page.</li>
-    </ul>
-    <p>A diagram wider than the text column sits in a <code>table-wrap wide-fig</code> element. From a viewport of 1181px it widens to the right, across the on-page contents, which <code>site.js</code> hides while a diagram passes them, and fits without scrolling; on a narrower viewport it keeps its minimum width and scrolls sideways. <code>site.js</code> adds an "Open full size" button under it, which shows the diagram in a full-viewport dialog; Escape or its Close button closes the dialog and returns focus to the button.</p>
-    <p>Every page's <code>&lt;head&gt;</code> carries, after its <code>description</code>, the link-preview block: <code>canonical</code> and <code>og:url</code> (<code>https://msolecki.github.io/developer-os/&lt;path&gt;</code>, a directory for an <code>index.html</code>), the favicon links (relative, from the page's <code>data-root</code>), <code>og:type</code>, <code>og:site_name</code>, <code>og:title</code> and <code>og:description</code> (the page's title and description), <code>og:image</code> (the section's card), its size and alt text, and <code>twitter:card</code>. A new page copies the block from a page in the same folder and adds its URL to <code>sitemap.xml</code>. The landing page also carries JSON-LD (<code>SoftwareApplication</code>). A project site has no robots.txt of its own (crawlers read only the host root), so the sitemap is submitted by hand.</p>
-    <p>Each page that restates a source carries <code>&lt;meta name="dos-source" content="&lt;source&gt;@&lt;hash&gt;"&gt;</code>: the first 12 hex digits of the source's SHA-256 with any <code>last-verified:</code> line removed, so re-verifying a doc changes nothing. After you change a doc, a root document, a skill, an agent or an output style, the Site stage names the page to refresh: update its text, then its hash (<code>sed '/^last-verified: /d' &lt;source&gt; | shasum -a 256 | cut -c1-12</code>). The regeneration command for these derived hashes, which implement-backlog and parallel-lanes run once after the last lane merge, is <code>python3 scripts/site-hashes.py</code> from the repository root: it rewrites every <code>dos-source</code> hash to its source's current one and changes no page text. A page under <code>site/docs/</code> must carry its source's words in order, so a new hash on an unedited page still fails; skill, agent and output-style pages are summaries, which code-review checks instead (D28). A new doc or skill needs a new page, and a new doc an entry in <code>NAV</code>. The landing page and the skills index restate many sources and carry no hash; update them by hand when the hooks, rules or skills they describe change. <code>CHANGELOG.md</code> changes on most pull requests, so its page usually does too. The Local paths stage scans <code>site/</code>, so a page that quotes its patterns writes the slash as <code>&amp;#47;</code>, as <code>development.html</code> and <code>contributing.html</code> do. CI rejects a pull request that adds the gitleaks allow marker, so a page that quotes it writes its colon as <code>&amp;#58;</code>.</p>
-    <p><code>.github/workflows/pages.yml</code> publishes <code>site/</code> to GitHub Pages on a push to <code>main</code> that changes it, or by hand; its job runs only on <code>main</code>, so a dispatch from another branch publishes nothing. The repository's Pages source must be "GitHub Actions".</p>
+<li><code>index.html</code>, the landing page: the hero, one session in a terminal, what ships (every skill and agent
+name, no counters) and the install steps with the questions asked before an install;
+</li>
+<li><code>docs/</code>, one page per <code>docs/*.md</code> at the same path, plus <code>readme.html</code>, <code>changelog.html</code>,
+<code>contributing.html</code> and <code>security.html</code> for the root documents;
+</li>
+<li><code>skills/</code>, an index and one page per skill; <code>agents.html</code> and <code>output-styles.html</code>;
+</li>
+<li><code>workflow.html</code>, how it works: the three layers, the animated daily loop, the life of a note, the approval
+model, the hooks in one session, the core rules, who the plugin fits and the links into the docs, restating
+<code>docs/workflow.md</code> and <code>docs/reference/hooks.md</code> without a hash (update it by hand when they change);
+</li>
+<li><code>404.html</code>, which GitHub Pages serves for an unknown path at any depth: its <code>&lt;base&gt;</code> is the site URL, so its
+relative links work from any address and the Site stage still checks them; it carries <code>noindex</code>, so it is
+left out of <code>sitemap.xml</code>;
+</li>
+<li><code>assets/site.css</code> and <code>assets/site.js</code> (the sidebar order in <code>NAV</code>, on-page contents, copy buttons, the
+full-size control for wide diagrams, and the skill filter, which also reads <code>?q=</code> from the address), and
+<code>assets/wf.js</code>, the terminal session on the landing page and the animated diagrams on <code>workflow.html</code>; each
+diagram's element ids exist on one page only;
+</li>
+<li><code>assets/fonts/</code>, IBM Plex Sans (one variable file for the weights 400 to 600) and IBM Plex Mono (400 and 500)
+as Latin-subset woff2 files, with their license in <code>OFL.txt</code>; <code>site.css</code> declares them with <code>font-display: swap</code>
+and every page preloads the sans file, so a page loads nothing from another host;
+</li>
+<li><code>assets/og/</code>, the 1200×630 link-preview cards (<code>home</code>, <code>docs</code>, <code>skills</code>, <code>agents</code>), and the favicons;
+</li>
+<li><code>sitemap.xml</code>, one <code>&lt;loc&gt;</code> per indexable page (every page but those with <code>noindex</code>).
+</li>
+</ul>
+    <p>The Open Graph cards in <code>site/assets/og/</code> are generated: after changing a card's text or the landing headline, run
+<code>python3 scripts/og/render.py</code> (needs a local Chrome or Chromium; set <code>CHROME</code> to override) and commit the PNGs.
+<code>scripts/og/render.py</code> copies the landing headline: the home card's headline and lede are the <code>&lt;h1&gt;</code> and the
+<code>og:image:alt</code> of <code>site/index.html</code>, so keep them in sync.</p>
+    <p>A link to a file in this repository on GitHub points at <code>main</code> (<code>.../blob/main/&lt;path&gt;</code> or <code>.../tree/main/&lt;path&gt;</code>),
+the only branch; between releases it may show text newer than the published site, which is built from the tag.</p>
+    <p>A diagram wider than the text column sits in a <code>table-wrap wide-fig</code> element. From a viewport of 1181px it
+widens to the right, across the on-page contents, which <code>site.js</code> hides while a diagram passes them, and fits
+without scrolling; on a narrower viewport it keeps its minimum width and scrolls sideways. <code>site.js</code> adds an
+"Open full size" button under it, which shows the diagram in a full-viewport dialog; Escape or its Close button
+closes the dialog and returns focus to the button.</p>
+    <p>Every page's <code>&lt;head&gt;</code> carries, after its <code>description</code>, the link-preview block: <code>canonical</code> and
+<code>og:url</code> (<code>https://msolecki.github.io/developer-os/&lt;path&gt;</code>, a directory for an <code>index.html</code>), the
+favicon links (relative, from the page's <code>data-root</code>), <code>og:type</code>, <code>og:site_name</code>, <code>og:title</code> and
+<code>og:description</code> (the page's title and description), <code>og:image</code> (the section's card), its size and
+alt text, and <code>twitter:card</code>. A new page copies the block from a page in the same folder and adds its
+URL to <code>sitemap.xml</code>. The landing page also carries JSON-LD (<code>SoftwareApplication</code>). A project site
+has no robots.txt of its own (crawlers read only the host root), so the sitemap is submitted by hand.</p>
+    <p>Each page that restates a source carries <code>&lt;meta name="dos-source" content="&lt;source&gt;@&lt;hash&gt;"&gt;</code>: the
+first 12 hex digits of the source's SHA-256 with any <code>last-verified:</code> line removed, so re-verifying a
+doc changes nothing. After you change a doc, a root document, a skill, an agent or an output style,
+the Site stage names the page to refresh: update its text, then its hash
+(<code>sed '/^last-verified: /d' &lt;source&gt; | shasum -a 256 | cut -c1-12</code>). The regeneration command for
+these derived hashes, which implement-backlog and parallel-lanes run once after the last lane merge, is
+<code>python3 scripts/site-hashes.py</code> from the repository root: by default it rewrites the <code>dos-source</code> hashes of the
+pages under <code>site/docs/</code> and lists a stale skill, agent or output-style page as skipped; named pages or sources
+(<code>python3 scripts/site-hashes.py site/skills/fix-pr.html</code>) get their hashes refreshed, and a named source refreshes
+only its own hash on a page shared with others (<code>site/agents.html</code>). It changes no page text. A page under <code>site/docs/</code> must
+carry its source's words in order, so a new hash on an unedited page still fails; skill, agent and
+output-style pages are summaries, which <code>scripts/check-site.py</code> checks in part (each Never rule as an item, the
+"Stops when" callout, the quoted triggers as chips, each agent's tools, model and turn cap) and code-review checks
+beyond that (D28). A summary page whose diff changes only its hash is a warning. A new doc or skill needs a new
+page, and a new doc an entry in <code>NAV</code>. The landing page and the skills index restate many sources
+and carry no hash; update them by hand when the hooks, rules or skills they describe change.
+<code>CHANGELOG.md</code> changes on most pull requests, so its page usually does too.
+The Local paths stage scans <code>site/</code>, so a page that quotes its patterns writes the slash as <code>&amp;#47;</code>,
+as <code>development.html</code> and <code>contributing.html</code> do. CI rejects a pull request that adds the
+gitleaks allow marker, so a page that quotes it writes its colon as <code>&amp;#58;</code>.</p>
+    <p><code>.github/workflows/pages.yml</code> publishes <code>site/</code> to GitHub Pages. <code>release.yml</code> calls it, as its <code>pages</code> job, after a
+pushed <code>v*</code> tag passes the release checks, so the site always describes a released plugin; a failed deploy is retried
+once. It can also be dispatched by hand from a <code>v*</code> tag to republish that release; its job runs only on a <code>v*</code> tag, so
+a dispatch from a branch publishes nothing. The repository's Pages source must be "GitHub Actions", and the
+<code>github-pages</code> environment must allow <code>v*</code> tags.</p>
     <h2 id="script-tests">Script tests</h2>
     <p><code>tests/state-card.test.sh</code> runs <code>state-card.py</code> in a temporary git repository and checks that it
 prints nothing outside <code>compact</code>/<code>resume</code>/<code>fork</code>, that the card holds the plan and state file only when they are
-safe to show, and that the card is cut to its cap; <code>tests/guard.test.sh</code> feeds command fixtures to <code>guard.py</code> and expects <code>ask</code> or silence;
-<code>tests/repeat-failure.test.sh</code> feeds failed tool calls to <code>repeat-failure.py</code> and expects the reminder only at the third failure of the same call;
+safe to show, and that the card is cut to its cap; it also checks the main checkout's plan in a linked worktree, a
+detached HEAD, a merge in progress, the <code>Branch:</code> mismatch warning, the state file's age, every <code>## &lt;skill&gt;</code> section
+shared under the cap, an <code>AGENTS.md</code> that is a link to <code>/dev/zero</code>, and the shared budget of a hanging git;
+<code>tests/hook-helpers.test.sh</code> checks the helpers in <code>_devos.py</code> the hooks share, <code>git_dirs</code> and <code>main_checkout</code>
+among them;
+<code>tests/session-start.test.sh</code> runs the core-rules command and expects the python3 warning line only when no working
+python3 3.8 or later is on <code>PATH</code>;
+<code>tests/subagent-rules.test.sh</code> runs <code>subagent-rules.py</code> for a writing agent, a read-only built-in or developer-os
+agent and an unknown one, and expects <code>delegate.md</code> only where the rules apply, and silence with its off switch, its
+option set to <code>false</code> and a <code>delegate.md</code> over <code>CAP</code>;
+<code>tests/hooks-wiring.test.sh</code> checks that <code>hooks.json</code> routes every tool a hook checks to it, and that each switch read
+through <code>_devos.off</code> is a boolean option in <code>plugin.json</code>, on by default;
+<code>tests/state-card-compactions.test.sh</code> expects the fresh-session line from the second compaction of one session only,
+never on resume, a counter per session id, a path-like session id ignored, and the card still printed when the data
+directory cannot be used;
+<code>tests/parallel-rules.test.sh</code> runs <code>parallel-rules.py</code> outside git, in a repository with one worktree and with two
+(from either worktree), and expects <code>parallel.md</code> only with two, and silence with its off switch and on bad input;
+<code>tests/guard.test.sh</code> feeds command fixtures to <code>guard.py</code> and expects <code>ask</code> or silence; the hook tests run the hooks
+with <code>DEVELOPER_OS_HOOK_TRACE=1</code> and fail on any stderr, so a crash cannot pass as a silent pass (a crash also
+appends a line to <code>errors.jsonl</code> in the plugin data directory, next to the guard's <code>asks.jsonl</code>);
+<code>tests/repeat-failure.test.sh</code> feeds failed tool calls to <code>repeat-failure.py</code> and expects the reminder at every third failure of the same call and the ask-the-user escalation from the sixth;
 <code>tests/capture-nudge.test.sh</code> builds synthetic transcripts and checks the exit code, the JSON output and the message;
 <code>tests/notices.test.sh</code> runs <code>notices.py</code> with a fake plugin root, config directory and vault and checks each notice, its throttle, that a project's <code>CLAUDE.md</code> is ignored, that the <code>brain_vault</code> option in the user-level <code>settings.json</code> wins over the line, an empty one falls back to it and its environment variable is ignored, and that no note name is printed;
-<code>tests/brain-index.test.sh</code> runs <code>brain-index.py</code> with a temporary config directory, vault and git repository and checks the hub-first, newest-first order, the skipped notes (superseded, archived, rejected, expired inbox, under <code>_archive/</code> or <code>templates/</code>, another project's, a symlink, a FIFO), the unreviewed marker, the plain and bold slug lines, silence for an invalid or missing slug, a symlinked <code>_Context.md</code>, outside git, on <code>resume</code>/<code>compact</code>, without a vault and with its off switch, the vault lookup order and a symlinked user-level <code>CLAUDE.md</code>, a block list under <code>project:</code>, frontmatter past 4 KB left out, the hub kept first past the 5000-file scan limit, the 140-character summary cut, and the 25-note and 3000-byte caps with the <code>+N more</code> line;
+<code>tests/brain-index.test.sh</code> runs <code>brain-index.py</code> with a temporary config directory, vault and git repository and checks the hub-first, newest-first order, the skipped notes (superseded, archived, rejected, expired inbox, under <code>_archive/</code> or <code>templates/</code>, another project's, a symlink, a FIFO), the unreviewed marker, the plain and bold slug lines, silence for an invalid or missing slug, a symlinked <code>_Context.md</code>, outside git, on <code>resume</code>/<code>fork</code>, without a vault and with its off switch, the vault lookup order and a symlinked user-level <code>CLAUDE.md</code>, a block list under <code>project:</code>, frontmatter past 4 KB left out, the hub kept first past the 5000-file scan limit, the 140-character summary cut, the 25-note and 3000-byte caps with the <code>+N more</code> line, the short form after a compaction, the linked-worktree <code>_Context.md</code> fallback, the partial-list line, the scan deadline and a skipped dataless file, an active note in <code>_inbox/</code> listed with its summary, the <code>[changed since verified &lt;date&gt;]</code> flag, and the stack section of other projects' tagged notes (marker files, tag forms, skipped inbox, external and retired notes, the 3-note and byte caps, none after a compaction or without a marker);
 <code>tests/check.test.sh</code> breaks a copy of the repository once per stage it covers and expects that
 stage's message; it runs the whole check once per case (several minutes), so <code>scripts/check.sh</code> runs it
 only when <code>CI</code> is set (GitHub Actions sets it), split into one shard per CPU run side by side, each in its own copy
 (<code>CHECK_TEST_SHARD=K/N</code> runs every Nth case from the Kth on): after changing <code>scripts/check.sh</code>, run <code>sh tests/check.test.sh</code> yourself;
-it sets <code>CHECK_TEST_COPY</code>, so <code>tests/guard.test.sh</code> in its copies skips the CPU-time limits that the top-level run measures;
-a case never clears <code>CHECK_TEST_COPY</code>, since that brings back those limits on CPUs the shards share and fails <code>guard.test.sh</code>; to run a stage the copies skip, a case sets that stage's own variable, such as <code>SKILL_SCANNER</code>;
+it copies the tree of the current directory, so run it from the checkout under test, not by another checkout's path;
+with <code>CI</code> set, its pass cases fail unless <code>agnix</code>, <code>skill-scanner</code> and <code>node</code> are on <code>PATH</code>, since the check fails a stage whose tool is missing in CI;
+it sets <code>CHECK_TEST_COPY</code>, so the check in its copies skips the Script tests, Skill scan and Workflow audit stages, which the top-level run already ran, and <code>tests/guard.test.sh</code> skips its CPU-time limits;
+a case never clears <code>CHECK_TEST_COPY</code>, since that brings back those limits on CPUs the shards share and fails <code>guard.test.sh</code>; to run a stage the copies skip, a case sets that stage's own variable, such as <code>SKILL_SCANNER</code> or <code>CHECK_TEST_RUN_TESTS</code>;
 a cancelled or timed-out job still prints what each shard wrote so far;
-<code>tests/check-shard.test.sh</code> passes malformed <code>CHECK_TEST_SHARD</code> specs to it and expects each to fail before any case runs,
+<code>tests/check-shard.test.sh</code>, which runs only when <code>CI</code> is set, passes malformed <code>CHECK_TEST_SHARD</code> specs to it and expects each to fail before any case runs,
 and with <code>CHECK_TEST_LIST=&lt;file&gt;</code> (each shard lists the cases it owns instead of running them) expects 4 shards to own
 every case exactly once;
-<code>tests/skill-usage.test.sh</code> runs the counting block from the skill-usage skill against synthetic
-transcripts (a model call, the same call repeated with its uuid, a typed command, a quoted pattern)
-and expects one count per message; when <code>rg</code> is missing it prints SKIP locally and fails in CI,
-which installs ripgrep;
+<code>tests/check-eval-graders.test.sh</code> runs <code>scripts/eval-graders.sh</code> on small eval trees it builds, expects an unbalanced
+pattern, an unknown flag, an empty body, a sample its pattern misses or wrongly matches, and an orphan or malformed
+sample file to fail, and expects valid graders and agreeing samples to pass; <code>tests/check-imports.test.sh</code>,
+<code>tests/check-hooks.test.sh</code>, <code>tests/check-agents.test.sh</code>, <code>tests/check-budget.test.sh</code>,
+<code>tests/check-skill-refs.test.sh</code>, <code>tests/check-site.test.sh</code> and <code>tests/check-release.test.sh</code> run the stage script of
+the same name on fixtures for the rules it enforces;
+<code>tests/conventions-probes.test.sh</code> runs the <code>rg</code> probes on the <code>Probes:</code> lines of the conventions skills against
+positive and negative snippets, and <code>tests/project-baseline-probes.test.sh</code> runs the two <code>rg</code> probes of
+project-baseline against a fixture workflow; an <code>rg</code> error fails the case instead of reading as a miss, and without
+<code>rg</code> on <code>PATH</code> they skip locally and fail when <code>CI</code> is set;
+<code>tests/skill-usage.test.sh</code> runs skill-usage's <code>usage.py</code> against synthetic transcripts (a model call, the same call
+repeated in one file and in a resumed transcript, a typed command, a quoted pattern, a <code>wireToolInputs</code> copy, an extra
+config directory) and expects one count per message, <code>--typed</code> and <code>--all</code> counts, and a usage error for an unknown
+flag; it checks the <code>--listing</code>, <code>--source</code>, <code>--preloaded</code>, <code>--asks</code> and <code>--vault</code> reports against fixtures (a dropped
+description, a Stop-hook nudge followed by a call, an agent <code>skills:</code> list, a rotated ask log with and without ids,
+vault reads inside and beside the vault);
+<code>tests/brain-garden.test.sh</code> runs brain-garden's <code>garden.py</code> with a fixed today on a fixture vault and expects the exact
+report (supersede cycles and chains, expiry, compiled notes, refs, archived and broken links, <code>(waiting for review)</code>
+hub markers whose note left <code>_inbox/</code>, orphans, skipped folders, git-ignored notes), and that the vault template has
+no such marker, and runs the skill's secret-scan loop on a note named <code>a|b&amp;c.md</code>; <code>tests/brain-expired.test.sh</code> runs <code>brain-search/expired.py</code> on the whole vault and on <code>_inbox</code>;
+<code>tests/brain-vault-commit.test.sh</code> runs <code>plugin/skills/brain-capture/vault_commit.py</code> in a temporary repository whose
+vault is a subdirectory and checks that only the named paths are committed while an unrelated staged file stays
+staged, both sides of a move (also when the move is already staged), a never-tracked move source and an ignored path
+dropped, a skip for a merge in progress, a detached HEAD, a refused commit and no git tree, and a usage error with
+nothing committed for <code>.</code>, a trailing slash, a directory (also one deleted on disk) and a path into <code>.git</code>;
+<code>tests/brain-secret-scan.test.sh</code> checks that brain-capture's <code>secret_scan.py</code> reads the <code>SECRET</code> patterns from the
+guard and flags each of them;
+<code>tests/session-retro-state.test.sh</code> runs session-retro's <code>state.py</code> on throwaway repositories with and without
+<code>origin/HEAD</code> and outside git;
 <code>tests/session-retro-harvest.test.sh</code> runs session-retro's <code>harvest.py</code> on the synthetic transcript in
 <code>tests/fixtures/session-retro/</code> and expects one line per seeded rejection, retraction and repeated
 error and none for the negatives (a permission-rule denial, an <code>api-request-blob</code> copy, a single error,
-an old rejection outside the window, a duplicate uuid, an invalid line), and that a kind stops at 15 lines;
+an old rejection outside the window, a duplicate uuid, an invalid line), and that a kind stops at 15 lines,
+keeping the newest when the older candidates sit in an earlier-sorting directory and giving each project a turn
+under <code>--all-projects</code>; that the default scope reads only the current repository, a worktree included, and that
+<code>--cwd</code> with <code>--all-projects</code> exits 2; that the session column shows 8 characters of the session id; and that a
+token, a Slack token, a JWT, a private key block, a credential URL, an e-mail and an IPv4 address in a rejection, an
+interjection, a retraction, a repeated error and an opener print as <code>[REDACTED]</code>, and every snippet is withheld when
+<code>hooks/guard_core.py</code> is missing;
+<code>tests/session-retro-harvest-success.test.sh</code> runs <code>harvest.py</code> on transcripts it writes and expects
+<code>accepted</code> only for replies made of approval words in English, Polish, German, Spanish, French or Portuguese (also without diacritics) right after a turn
+that ended in text, not for a correction that opens with "ok" or a reply after a tool call, and
+<code>clean-finish</code> only for a session with a real commit (also after <code>git -c</code>, and after a compaction summary,
+which is not the opener), not for a dry run, an <code>echo</code>, a <code>--help</code> call, a failed commit, a rejection, a
+retraction or a subagent transcript; a table then checks <code>finishes</code> once per tokenizer branch and guard
+(prefixes such as <code>sudo</code> and <code>env</code>, also with a value option like <code>sudo -u bob</code>, <code>gh -R</code>, quoted operators,
+<code>2&gt;&amp;1</code>, a heredoc, a backslash-newline, a later <code>;</code>, <code>||</code>, <code>|</code>, <code>&amp;</code> or new line that would hide a failed commit,
+<code>--auto</code>, a <code>-h</code> that is the value of <code>-m</code> or <code>-F</code>, also in a cluster like <code>-am</code>, a commit at the end of a <code>then</code>
+branch, also one followed by <code>else</code> or <code>elif</code>, or a <code>{ …; }</code> block, also before a redirection such as <code>fi 2&gt;&amp;1</code> or
+<code>&gt;&amp; log</code>, a commit followed by <code>&amp;&amp;</code> and a construct such as <code>&amp;&amp; { …; }</code> or <code>&amp;&amp; if …; fi</code>, which counts only when
+nothing after that construct masks it, and one in a condition, an <code>else</code> branch,
+a loop or a function body, also with its <code>{</code> on the next line, which never counts) and <code>AFFIRM</code> once per case;
 <code>tests/lanes.test.sh</code> runs parallel-lanes' <code>lanes.py</code> in a temporary repository with a stub <code>claude</code> first on
 <code>PATH</code> and checks the launch (one <code>pids.txt</code> line per lane, the <code>.git</code> deny rules, and a second launch, a
 moved worktree <code>HEAD</code>, a lane without a budget or with an infinite one, a duplicate or path-like lane name, a
 <code>fast_check</code> with a bracket, a <code>drop_deny</code> path outside the deny list or naming <code>.git</code>, and a <code>base</code> that is
 no full commit id refused), the status table (a changed prompt, a rewritten worktree <code>.git</code> file, a reused PID
 not read as a running lane, the session's total cost, not counted twice after a resume and kept when a later
-result reports zero), the resume refusals (a forged <code>pids.txt</code> line never reaches <code>claude</code>) and the conflict
-preview (a lane still running is left out; a failing <code>git merge-tree</code> exits 1);
+result reports zero), the resume refusals (a forged <code>pids.txt</code> line never reaches <code>claude</code>), the conflict
+preview (a lane still running is left out; a failing <code>git merge-tree</code> exits 1), stop (a lane whose wrapper alone was
+killed still runs and resume refuses it; stop ends the group and its child), <code>launch --missing</code> after a failed spawn,
+<code>clean</code> (plan, then <code>--apply</code>: dirty worktree kept, empty branch deleted, report copied), the stream-json turns and
+last action, the default output style argument, and caffeinate on macOS through a stub; integrate (two <code>DONE</code> lanes
+merged in order with <code>--no-ff</code>; a red check, a report that is not <code>DONE</code>, uncommitted changes and a changed prompt
+refused; a conflict stops mid-merge; the main checkout's HEAD and index unchanged); the stub's child lives while its
+marker file exists and the cases poll process state against a deadline, so they hold under load; the stub writes
+its own and its child's PID, so the test needs no <code>ps</code>, and the running, reused-PID, worktree and stop cases run
+again with a <code>ps</code> and an <code>lsof</code> first on <code>PATH</code> that answer nothing, so <code>lanes.py</code> reads the kernel's process table
+(D41); the running case runs once more where the only <code>ps</code> on <code>PATH</code> cannot be executed, so starting it raises
+<code>OSError</code> as in srt; and the macOS <code>KERN_PROCARGS2</code> parser is fed crafted answers (a truncated one, an argc larger
+than its arguments, an empty <code>argv[0]</code>, padding of another length);
+<code>sh tests/lanes.test.sh --load N</code> runs N busy loops beside it; it locates <code>lanes.py</code> from its
+own path, so it runs from any directory;
+<code>tests/docs-sync-moved-refs.test.sh</code> runs docs-sync's <code>moved_refs.py</code> in a temporary repository. It expects a
+finding for a cited line that moved, was removed or was rewritten (one line printed as <code>path:N</code>), and none for a
+doc line the range changed, a new doc or a missing file. It also checks the working tree as the head, a run from a
+subdirectory, <code>diff.interHunkContext</code> and a textconv driver, and the exit codes (0, 1, 2);
 <code>tests/patterns.test.sh</code> feeds edits to <code>patterns.py</code> and expects the note for each pattern and silence
 for a test path, a Markdown file and an edit that adds nothing, a state directory of mode 700 with files of
 mode 600, a session file 9 days old removed while newer ones stay, and the list of shown notes cut to its
 newest 5000;
 <code>tests/setup-check.test.sh</code> runs setup-check's <code>check.py</code> with a fake <code>PATH</code> and config directory and checks
 each line, that a vault path in a project's <code>CLAUDE.md</code> is ignored, that <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY=1</code>
-counts as auto memory off, and that a hanging <code>gh auth status</code> is cut off with a warning while the later
+counts as auto memory off, that the auto-memory advice waits for a promoted note (an empty vault, an approved capture in <code>_inbox/</code>, an inbox, archived or template note and a shipped sample do not count; a missing vault holds none), that the script runs without <code>os.getuid</code>, and that a hanging <code>gh auth status</code> is cut off with a warning while the later
 checks still print (this case takes about 10 seconds);
 <code>tests/eval-summary.test.sh</code> runs <code>scripts/eval-summary.py</code> on result fixtures and expects exit 1 with the
-case name for a seeded regression or a case missing from the new summary, exit 2 for summaries or runs of
+case name for a seeded regression, a case missing from the new summary or a new with-plugin score that is not a
+number, exit 0 when the new score is null, exit 2 for summaries or runs of
 different agent or judge models, for a version that is a path and for a wrong number of <code>--diff</code> arguments,
-and a warning on stderr for a partial run.
+and a warning on stderr for a partial run; it also expects the outcome, format and gate headline (the delta with a 95%
+interval, "not reportable (n&lt;3)" under three runs per arm, cost, turns and time with absent fields named) and fails
+when an eval grader has no class in <code>evals/grader-classes.json</code>.
 After changing a hook, run its test from the repository root, for example <code>sh tests/guard.test.sh</code>,
 and add a fixture for the case you changed.</p>
     <h2 id="evals">Evals</h2>
     <p>Behavior checks with <code>claude plugin eval</code>, run by hand before a release or after changing a tested
-    skill, never in CI: <a href="https://github.com/msolecki/developer-os/blob/development/evals/README.md">evals/README.md</a>. A case must fail when the skill breaks;
-    the README lists the mutation checks that prove it. When a skill change tightens what the skill accepts,
-    run every existing case's scaffold against the new rule: a fixture written for the old rule can stop
-    exercising the behavior its graders guard (an item whose <code>Check</code> already passes on the green baseline
-    is dropped as stale by implement-backlog's triage, so its case never claims or dispatches it).</p>
+skill, never in CI: <a href="https://github.com/msolecki/developer-os/blob/main/evals/README.md">evals/README.md</a>. A case must fail when the skill breaks;
+the README lists the mutation checks that prove it. When a skill change tightens what the skill accepts,
+run every existing case's scaffold against the new rule: a fixture written for the old rule can stop
+exercising the behavior its graders guard (an item whose <code>Check</code> already passes on the green baseline
+is dropped as stale by implement-backlog's triage, so its case never claims or dispatches it).</p>
     <h2 id="adding-or-changing-a-skill">Adding or changing a skill</h2>
     <ol>
-      <li><code>plugin/skills/&lt;name&gt;/SKILL.md</code> with <code>name: &lt;name&gt;</code> and a <code>description</code> that says what it does and when to use it, including the phrases the user would type. Keep within the description budget; <code>scripts/check.sh</code> prints the total when it fails.</li>
-      <li>If it can write, send or change git state, end with <code>## Stop point</code> and <code>## Never</code>. If it is read-only and should be exempt, add it to <code>read_only</code> in <code>scripts/check.sh</code>.</li>
-      <li>Use synthetic examples only; no local paths, client names or real vault notes.</li>
-      <li>Reference other parts as <code>developer-os:&lt;name&gt;</code>; the check resolves them. A bare name in <code>plugin/</code> is checked only during a rename: the Stale names stage fails, before the rename is committed, on any name removed from <code>SURFACE.txt</code>.</li>
-      <li>A brain skill starts with the shared vault lookup: the check compares the first paragraph under <code>## 1. Locate the vault</code> across the seven brain skills that have it, so change all seven together.</li>
-      <li>Add an eval case when the skill has a behavior worth protecting (a gate, a refusal, a trigger).</li>
-      <li>Add the name to <code>plugin/SURFACE.txt</code> (the check prints the line), and update the README component list, <code>CHANGELOG.md</code>, and <a href="product/functional-spec.html">product/functional-spec.md</a>. Counts written as digits are checked; fix any the check reports.</li>
-    </ol>
-    <p>Changing <code>plugin/rules/core.md</code>: keep it under the 8900-byte cap (<code>wc -c &lt; plugin/rules/core.md</code>).
-    Every added line must replace or shorten another, unless a D10 amendment raises the cap; run <code>instruction-review --prune</code> on it inside this repository.</p>
+<li><code>plugin/skills/&lt;name&gt;/SKILL.md</code> with <code>name: &lt;name&gt;</code> and a <code>description</code> that says what it does
+and when to use it, including the phrases the user would type. Keep within the
+description budget; <code>scripts/check.sh</code> prints the total when it fails.
+</li>
+<li>If it can write, send or change git state, end with <code>## Stop point</code> and <code>## Never</code>. If it is
+read-only and should be exempt, add it to <code>read_only</code> in <code>scripts/check.sh</code>.
+</li>
+<li>Use synthetic examples only; no local paths, client names or real vault notes.
+</li>
+<li>Reference other parts as <code>developer-os:&lt;name&gt;</code>; the check resolves them. A bare name in <code>plugin/</code>,
+<code>README.md</code>, <code>docs/</code>, <code>site/</code> or <code>evals/</code> is checked only during a rename: the Stale names stage
+fails, before the rename is committed, on any name removed from <code>SURFACE.txt</code> (the decision records and the
+changelog keep old names). Invoke a skill by its prefixed name; to name another skill's step by number, add the
+pin the check prints to <code>scripts/skill-step-refs.txt</code>.
+</li>
+<li>A brain skill starts with the shared vault lookup: the check compares the first paragraph under
+<code>## 1. Locate the vault</code> across the seven brain skills that have it, so change all seven together.
+</li>
+<li>Add an eval case when the skill has a behavior worth protecting (a gate, a refusal, a trigger).
+</li>
+<li>Add the name to <code>plugin/SURFACE.txt</code> (the check prints the line), and update the README component list,
+the skill's chip on the landing page (the Chips stage), <code>CHANGELOG.md</code>, and <a href="product/functional-spec.html">product/functional-spec.md</a>. Counts written as digits are
+checked; fix any the check reports.
+</li>
+</ol>
+    <p>Changing <code>plugin/rules/core.md</code>: keep it under the 7100-byte cap (<code>wc -c &lt; plugin/rules/core.md</code>).
+Every added line must replace or shorten another, unless a D10 amendment raises the cap; run <code>instruction-review --prune</code> on it inside this repository.</p>
     <h2 id="branches-and-releases">Branches and releases</h2>
     <ul>
-      <li><code>main</code> is the default branch and what the marketplace installs; it moves only on a release (D20).</li>
-      <li><code>development</code> is the work branch. Work lands there through pull requests; the repository disallows merge commits.</li>
-      <li><code>plugin/.claude-plugin/plugin.json</code> and <code>.claude-plugin/marketplace.json</code> carry the same <code>version</code>; the Plugin validation stage fails when they differ. Claude Code caches an install by that version, so an update reaches users only when it changes.</li>
-      <li><code>CHANGELOG.md</code> follows Keep a Changelog. A user pins a release by its tag: <code>/plugin marketplace add msolecki/developer-os#v&lt;version&gt;</code>.</li>
-    </ul>
+<li><code>main</code> is the only branch (D39). Work lands there through pull requests; the repository disallows
+merge commits. <code>main</code> runs ahead of the release: users install the tag, not <code>main</code>.
+</li>
+<li><code>plugin/.claude-plugin/plugin.json</code> and <code>.claude-plugin/marketplace.json</code> carry the same <code>version</code>;
+the Release stage fails when they differ. Claude Code caches an install by that version, so an
+update reaches users only when it changes.
+</li>
+<li>The marketplace entry is a <code>git-subdir</code> source of this repository with <code>path: plugin</code> and <code>ref: v&lt;version&gt;</code>,
+so <code>/plugin marketplace add msolecki/developer-os</code> installs the released tag; the Release stage fails when the
+entry pins another ref.
+</li>
+<li><code>CHANGELOG.md</code> follows Keep a Changelog. A user holds one release by adding the marketplace at its tag:
+<code>/plugin marketplace add msolecki/developer-os#v&lt;version&gt;</code>.
+</li>
+</ul>
     <p>Release, by hand:</p>
     <ol>
-      <li>On a branch from <code>development</code>: bump <code>version</code> in both manifests, rename <code>[Unreleased]</code> in
-<code>CHANGELOG.md</code> to <code>[&lt;version&gt;] - &lt;date&gt;</code> under a new empty <code>[Unreleased]</code>, refresh the site pages
-the Site stage names, run <code>bash scripts/check.sh</code>, and merge the pull request. After the release's eval
-run, keep its scores: <code>python3 scripts/eval-summary.py evals/results/&lt;run&gt;/aggregate-result.json</code> writes
-<code>eval-history/&lt;version&gt;.json</code> (tracked; an existing one is replaced only with <code>--force</code>), and <code>--diff &lt;old&gt; &lt;new&gt;</code> on two of those files exits 1 when a
-case's with-plugin score fell by more than 0.1 or the case is missing from the new summary. In
+<li>On a branch from <code>main</code>: bump <code>version</code> in both manifests and the entry's <code>ref</code> to <code>v&lt;version&gt;</code>, rename
+<code>[Unreleased]</code> in <code>CHANGELOG.md</code> to <code>[&lt;version&gt;] - &lt;date&gt;</code> under a new empty <code>[Unreleased]</code>, refresh the site
+pages the Site stage names, run <code>bash scripts/check.sh</code>, and merge the pull request. Before the merge, on that
+branch, run the release eval subset (<code>--tag release --runs 3</code>, the models of the previous summary) and keep its
+scores: <code>python3 scripts/eval-summary.py evals/results/&lt;run&gt;/aggregate-result.json</code> writes
+<code>eval-history/&lt;version&gt;.json</code> (tracked; an existing one is replaced only with <code>--force</code>), and
+<code>--diff eval-history/&lt;previous&gt;.json eval-history/&lt;version&gt;.json</code> exits 1 when a
+case's with-plugin score fell by more than 0.1 or the case is missing from the new summary. Commit it with the
+release, or, when no run is made, <code>eval-history/&lt;version&gt;.skip</code> with one line giving the reason: once
+<code>CHANGELOG.md</code> has the <code>[&lt;version&gt;]</code> section, the Eval history stage fails without one of them. See
+<a href="https://github.com/msolecki/developer-os/blob/main/evals/README.md#release-baseline">evals/README.md</a>. In
 <code>site/docs/changelog.html</code>, add the version's <code>&lt;h2&gt;</code> under <code>[Unreleased]</code> and rename that section's
 <code>unreleased-*</code> heading ids to <code>&lt;version&gt;-*</code> (e.g. <code>025-added</code>); the Site stage compares the words, not
 the ids. Set the release in the landing page's "Is it stable?" answer; the Counts stage compares it
-with <code>plugin.json</code>.</li>
-      <li>When <code>check</code> is green on <code>development</code>: <code>git push origin origin/development:main</code>. Only a fast-forward is accepted; the <code>main</code> ruleset lets the repository admin push without a pull request (bypass mode "Always"), so <code>main</code> keeps the same SHAs as <code>development</code>.</li>
-      <li><code>git tag -a v&lt;version&gt; -m v&lt;version&gt; origin/main &amp;&amp; git push origin v&lt;version&gt;</code> at once (a fetch prunes an unpushed tag; a lightweight <code>git tag</code> stops with "no tag message?" where <code>tag.gpgSign</code> is set), then <code>gh release create v&lt;version&gt; --notes-file &lt;the changelog section&gt;</code>. The <code>release-tags</code> ruleset forbids moving or deleting a <code>v*</code> tag.</li>
-      <li>Pushing <code>main</code> publishes <code>site/</code> to GitHub Pages. Then confirm that the <code>pages</code> run passed
-(<code>gh run list --workflow pages.yml -L 1</code>) and, when its deploy step failed, rerun it (<code>gh run rerun &lt;id&gt;</code>);
-the 0.3.1 deploy failed with "Deployment failed, try again later" and went unnoticed.</li>
-    </ol>
+with <code>plugin.json</code>.
+</li>
+<li>The pull request merges only with a green <code>check</code> (the <code>main</code> ruleset requires it), so the release commit
+passed the check. Right after the merge, before anything else lands on <code>main</code>: <code>git fetch origin</code>, then
+<code>git tag -s v&lt;version&gt; -m v&lt;version&gt; origin/main &amp;&amp; git tag -v v&lt;version&gt; &amp;&amp; git push origin v&lt;version&gt;</code> (a signed
+tag is annotated; a fetch prunes an unpushed tag; a lightweight <code>git tag</code> stops with "no tag message?" where
+<code>tag.gpgSign</code> is set). When <code>plugin/hooks/</code> changed since the last tag, the <code>[&lt;version&gt;]</code> section of
+<code>CHANGELOG.md</code> needs a "Hook changes" line naming what changed (the Release stage fails without it). Until the tag is pushed,
+the entry on <code>main</code> names a tag that does not exist and a fresh install fails, so do not leave this step for
+later. The <code>release-tags</code> ruleset forbids moving or deleting a <code>v*</code> tag.
+</li>
+<li><code>release.yml</code> checks the tag against the manifests, the entry's <code>ref</code> and <code>CHANGELOG.md</code>, creates the GitHub
+release from the changelog section and publishes <code>site/</code> from the tag to GitHub Pages, retrying a failed deploy
+once. Confirm both jobs passed (<code>gh run list --workflow release.yml -L 1</code>, then <code>gh run view &lt;id&gt;</code>); when one
+failed, rerun it (<code>gh run rerun &lt;id&gt; --failed</code>).
+</li>
+</ol>
     <h2 id="plans">Plans</h2>
     <p><code>docs/plans/</code> is git-ignored. Plans for this repository live there while a task runs and are deleted
-    when it is done, per the core rules.</p>
+when it is done, per the core rules.</p>
     <nav class="doc-foot" aria-label="Pagination">
       <a href="../output-styles.html">Output styles</a>
       <a href="pitfalls.html">Pitfalls</a>

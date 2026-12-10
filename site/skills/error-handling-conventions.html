@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/error-handling-conventions/SKILL.md@e66f0ddac510">
+<meta name="dos-source" content="plugin/skills/error-handling-conventions/SKILL.md@41add582678b">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -54,7 +54,7 @@
     </dl>
 
     <h2 id="when-it-runs">When it runs</h2>
-    <p>When error handling is being written or reviewed in server and library code. Claude loads it on its own when the description matches the file or the task; it never writes anything itself. It matches:</p>
+    <p>When error handling is being written or reviewed in server and library code. Claude loads it on its own when a file matching the skill's <code>paths</code> globs is in play or the description matches the task; it never writes anything itself. It matches:</p>
     <ul class="chips">
       <li class="chip">server and library code</li>
       <li class="chip">error handling</li>
@@ -80,13 +80,13 @@
 
     <h2 id="related">Related</h2>
     <ul>
-      <li><a href="nextjs-conventions.html">nextjs-conventions</a> returns this envelope from Server Actions.</li>
+      <li><a href="web-framework-conventions.html">web-framework-conventions</a> returns this error object from UI mutations and this envelope from HTTP APIs.</li>
       <li><a href="project-baseline.html">project-baseline</a> probes for safe error responses.</li>
       <li><a href="defensive-coding-conventions.html">defensive-coding-conventions</a>: defect classes on error paths.</li>
     </ul>
 
     <nav class="doc-foot" aria-label="Source">
-      <a href="https://github.com/msolecki/developer-os/blob/development/plugin/skills/error-handling-conventions/SKILL.md">Read SKILL.md on GitHub</a>
+      <a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/error-handling-conventions/SKILL.md">Read SKILL.md on GitHub</a>
       <a href="index.html">All skills</a>
     </nav>
   </main>

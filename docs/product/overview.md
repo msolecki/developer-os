@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-11-25
+last-verified: 2026-12-08
 ---
 
 # Product overview
@@ -25,9 +25,9 @@ A Claude Code plugin, installed from this repository as a plugin marketplace, th
    reads and writes it with its own file tools. The user approves everything that becomes knowledge.
 2. **An engineering operating model.** Core rules loaded into every session, workflow skills
    (review, spec, audit, backlog, PR cycle, triage, deploy checklist, docs sync, session wrap-up),
-   conventions skills, eleven agents (nine specialists, a collector and a verifier), four output styles and small hooks, among them a guard on Bash, Edit, Write and MultiEdit.
+   conventions skills, fourteen agents (eleven specialists, an implementer, a collector and a verifier), four output styles and small hooks, among them a guard on Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch.
 
-The plugin is Markdown and JSON plus seven Python 3 hook scripts (standard library only). There is no server, database,
+The plugin is Markdown and JSON plus nine Python 3 hook scripts (standard library only). There is no server, database,
 stored index, binary or network call in the plugin's hooks. Two skill scripts start other programs: setup-check runs
 `gh auth status`, which asks GitHub whether the login works, and parallel-lanes starts the `claude -p` lanes
 the user approved.
@@ -54,7 +54,7 @@ the user approved.
    a second, unreviewed store, so the recommended setup turns it off and brain-import-memory moves
    what it holds into the vault (D24;
    [workflow.md, Where knowledge belongs](../workflow.md#where-knowledge-belongs)).
-6. **Small fixed cost per session.** The core rules are capped at 8900 bytes and the skill
+6. **Small fixed cost per session.** The core rules are capped at 7100 bytes and the skill
    descriptions at 12000 characters in total, because both load into every session.
 7. **No runtime.** Anything that would need a process, a schedule or the network is either left to
    Claude Code itself (routines, the marketplace) or not built. Vault upkeep is not scheduled: a
@@ -67,15 +67,15 @@ In scope for the first release:
 | Component | Count | Source |
 |---|---|---|
 | Brain skills | 8 | `plugin/skills/brain-*` |
-| Engineering skills | 16 | `plugin/skills/` |
+| Engineering skills | 17 | `plugin/skills/` |
 | Session skills | 3 (session-retro, skill-usage, setup-check) | `plugin/skills/` |
 | Conventions skills | 7 (`*-conventions`) | `plugin/skills/` |
-| Agents | 11 | `plugin/agents/` |
+| Agents | 14 | `plugin/agents/` |
 | Output styles | 4 | `plugin/output-styles/` |
-| Hooks | 8 (four on `SessionStart`, one on `Stop`, one on `PreToolUse` for Bash, Edit, Write and MultiEdit, one on `PostToolUse` for Edit, Write and MultiEdit, one on `PostToolUseFailure`) | `plugin/hooks/hooks.json` |
+| Hooks | 10 (five on `SessionStart`, one on `SubagentStart`, one on `Stop`, one on `PreToolUse` (the guard), one on `PostToolUse`, one on `PostToolUseFailure`) | `plugin/hooks/hooks.json` |
 | Core rules | 1 file | `plugin/rules/core.md` |
 | Vault template | 1 | `plugin/vault-template/` |
-| Project template | 1 | `templates/project/` (in the repository, not in the installed plugin) |
+| Project template | 1 | `plugin/project-template/` |
 | Eval cases | one directory per case | `evals/` (in the repository, not in the installed plugin) |
 
 The README lists every component by name ([What's inside](../../README.md#whats-inside)); the
@@ -94,13 +94,13 @@ Out of scope, on purpose:
 
 - Install: `/plugin marketplace add msolecki/developer-os`, then
   `/plugin install developer-os@developer-os`. The marketplace (`.claude-plugin/marketplace.json`)
-  points at `./plugin`.
-- The marketplace serves the repository's default branch, `main`, which moves only on a release.
+  points at `plugin/` in the release tag.
+- The marketplace serves the latest release tag; `main`, the only branch, runs ahead of it.
 - License: MIT. No paid tier, no telemetry.
 
 ## Status
 
-Release 0.3.1; installs follow `main`, which moves only on a release. See [CHANGELOG.md](../../CHANGELOG.md) for what each
+Release 0.4.0; an install gets the latest release tag, not unreleased work on `main`. See [CHANGELOG.md](../../CHANGELOG.md) for what each
 release changed.
 
 ## Primary risks
@@ -112,3 +112,4 @@ release changed.
 | An update changes the hooks, which run in every session | Unreviewed code runs in the user's shell | Hooks are short Python 3 scripts, standard library only, with tests; `SECURITY.md` asks users to review each update's diff |
 | An unreviewed agent note is treated as fact | Wrong knowledge spreads | `status: inbox` until approved; brain-search marks inbox claims as unreviewed |
 | Vault content reaches the model provider | Client context leaves the disk | Redaction in brain-capture; privacy rules in [workflow.md](../workflow.md#privacy) |
+| Past session transcripts are read | Text from earlier conversations enters a session | Only two skill scripts read the local transcripts under `~/.claude/projects`, and only when you run them: skill-usage's `usage.py` prints counts only; session-retro's `harvest.py`, only with a window argument, prints redacted one-line snippets from the current repository's sessions. Neither makes a network call; the output reaches the model provider only as session context ([SECURITY.md](../../SECURITY.md#scope)) |

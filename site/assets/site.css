@@ -13,7 +13,7 @@
   --sheet-2: #f1f4f8;
   --ink: #0f172a;
   --ink-2: #334155;
-  --muted: #64748b;
+  --muted: #5b6b80;         /* 4.77:1 or more on every light background it sits on (WCAG AA) */
   --rule: #e2e8f0;
   --rule-strong: #cbd5e1;
   --pine: #2e54d9;          /* primary; the name is kept for pages that reference it */
@@ -80,7 +80,7 @@ main[tabindex="-1"]:focus { outline: 0; }
 .btn-solid:hover { filter: brightness(1.08); }
 .btn-ghost { background: var(--sheet); color: var(--ink); }
 .btn-ghost:hover { border-color: var(--pine); }
-@media (max-width: 760px) { .site-nav .hide-sm { display: none; } .site-header .btn { display: none; } }
+@media (max-width: 760px) { .site-nav .hide-sm { display: none; } }
 
 /* Copy buttons, added by site.js to every pre */
 .copy { position: absolute; top: 0.55rem; right: 0.55rem; font: 500 0.72rem "IBM Plex Sans", sans-serif; background: var(--sheet); color: var(--ink-2); border: 1px solid var(--rule); border-radius: 6px; padding: 0.22rem 0.55rem; cursor: pointer; }
@@ -227,7 +227,7 @@ html.fig-lock { overflow: hidden; }
 .cta-row { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-bottom: 1.5rem; }
 .cta-row .btn { padding: 0.78rem 1.15rem; font-size: 0.95rem; }
 .install-line { display: flex; align-items: center; gap: 0.75rem; max-width: 520px; font: 400 0.84rem "IBM Plex Mono", monospace; background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 0.55rem 0.55rem 0.55rem 0.85rem; color: var(--ink-2); }
-.install-line code { background: none; border: 0; padding: 0; flex: 1; overflow-x: auto; white-space: nowrap; }
+.install-line code { background: none; border: 0; padding: 0; flex: 1; overflow-x: auto; white-space: pre; }
 .install-line .copy { position: static; }
 .hero-meta { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.25rem; }
 @media (max-width: 960px) { .hero { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; padding-block: 3.25rem 3rem; } }
@@ -306,6 +306,8 @@ html.fig-lock { overflow: hidden; }
 .checklist.no li::after { left: 0.27rem; top: 0.82rem; width: 0.5rem; height: 0; border-width: 1.5px 0 0 0; border-color: var(--never); transform: none; }
 .fit-card { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; padding: 1.5rem; }
 .fit-card h3 { font-size: 1.1rem; margin-bottom: 1rem; }
+.two + .fit-card { margin-top: 1.5rem; }
+#problem .hooks + p { margin-top: 1.5rem; }
 
 .hooks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1.25rem; }
 .hook { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; padding: 1.15rem 1.2rem; }
@@ -432,6 +434,10 @@ ol.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 0
 .ship-facts { list-style: none; padding: 0; margin: 0 0 2rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.6rem; }
 .ship-facts li { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 0.7rem 0.95rem; font-size: 0.9rem; color: var(--ink-2); }
 .ship-facts li span:last-child { font: 500 0.85rem "IBM Plex Mono", monospace; color: var(--pine); text-align: right; white-space: nowrap; }
+.say + .ship-facts { margin-top: 1.5rem; }
+.ships-all { margin: 0 0 1.5rem; }
+.ships-all summary { cursor: pointer; font-weight: 500; color: var(--pine); }
+.ships-all .wf-ships { margin-top: 1.5rem; }
 .install-cols .faq { margin-top: 0.75rem; }
 .install-cols h3 + .table-wrap { margin-top: 0.75rem; }
 .install-cols .table-wrap + h3 { margin-top: 2.25rem; }
@@ -528,3 +534,12 @@ html { scroll-padding-top: 6rem; }
 .dark .sec-label { border-top-color: #22304a; color: var(--term-dim); }
 .dark .sec-label b { color: var(--mint); }
 .dark .video-frame { border-color: #22304a; box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.8); }
+
+/* Narrow header: the install button stays; the nav drops links instead (after the refresh rules, so it wins). */
+@media (max-width: 760px) {
+  .site-header .wrap { gap: 0.75rem; padding: 0 0.45rem 0 0.8rem; }
+  .site-header .site-nav { gap: 0.9rem; }
+  .site-header .btn-solid { padding: 0.5rem 0.8rem; font-size: 0.85rem; }
+}
+@media (max-width: 560px) { .site-header .site-nav a[href^="https://github.com"] { display: none; } }
+@media (max-width: 400px) { .site-header .site-nav a[href*="skills/"] { display: none; } }

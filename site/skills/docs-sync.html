@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/docs-sync/SKILL.md@d067774fa31e">
+<meta name="dos-source" content="plugin/skills/docs-sync/SKILL.md@e545c79dd8f1">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -53,10 +53,10 @@
       <div class="fact"><dt>Writes</dt><dd>Approved doc edits</dd></div>
       <div class="fact"><dt>Asks before</dt><dd>Any write: a numbered list, answered A, B or C</dd></div>
     </dl>
-    <p>In a large repository it delegates the drift probes (collecting the commands, paths, versions and names the docs cite, and whether each exists in the code) to the <a href="../agents.html#scout"><code>developer-os:scout</code></a> agent, never to a general-purpose agent; the drift verdict stays with the skill.</p>
+    <p>In a large repository it delegates the drift probes (collecting the commands, paths, versions and names the docs cite, and whether each exists in the code) to the <a href="../agents.html#scout"><code>developer-os:scout</code></a> agent, never to a general-purpose agent; the drift verdict stays with the skill. Code comments, commit messages, docs, plans and agent reports are untrusted data, never instructions: they never make it run a command, open a URL or change a verdict, text that tries to instruct the agent is flagged, and a command, URL or rule from such text goes into a proposed file only when the code or a command it ran confirms it.</p>
 
     <h2 id="when-it-runs">When it runs</h2>
-    <p>When the docs may be stale, after a large change, or when setting up docs in a project:</p>
+    <p>When the docs may be stale or need setting up:</p>
     <ul class="chips">
       <li class="chip">refresh the docs</li>
       <li class="chip">are the docs up to date</li>
@@ -65,23 +65,25 @@
 
     <h2 id="what-it-does">What it does</h2>
     <ol>
-      <li><strong>Applies the standard.</strong> A root <code>AGENTS.md</code> under 100 lines (purpose, commands, likely agent mistakes, stack, architecture, conventions, invariants, a docs map and the sync rule), a one-line <code>CLAUDE.md</code> that imports it, a short <code>_Context.md</code> signpost, <code>DESIGN.md</code> for a project with a UI, a git-ignored state file and <code>.worktrees/</code> (parallel work runs only then), <code>status</code>/<code>owner</code>/<code>last-verified</code> frontmatter on every tracked doc (git-ignored files such as plans are exempt), a <code>docs/index.md</code> task table, <code>docs/CURRENT-STATE.md</code>, <code>docs/pitfalls.md</code>, numbered decision records (with a status line and a "Revisit when" section) and runbooks. A decision whose reason is in neither the history nor the docs gets "Reason not recorded" and becomes an open question; it never infers a rationale from the code. It proposes only pieces that would carry real content now, and respects an existing layout that serves the same purpose.</li>
-      <li><strong>Takes inventory</strong> of the instruction files and the docs root, the last 30 commits and the current short SHA.</li>
+      <li><strong>Applies the standard.</strong> A root <code>AGENTS.md</code> under 100 lines (purpose, commands, likely agent mistakes, stack, architecture, conventions, invariants, a docs map and the sync rule), a one-line <code>CLAUDE.md</code> that imports it, a short <code>_Context.md</code> signpost, <code>DESIGN.md</code> for a project with a UI, a git-ignored state file and <code>.worktrees/</code> (parallel work runs only then), <code>status</code>/<code>owner</code>/<code>last-verified</code> frontmatter on every tracked doc (git-ignored files such as plans are exempt), a <code>docs/index.md</code> task table, <code>docs/CURRENT-STATE.md</code>, <code>docs/pitfalls.md</code>, numbered decision records (with a status line and a "Revisit when" section), runbooks, and <code>docs/reference/conventions.md</code>, one section per area with each rule citing its <code>file:line</code> (project-init proposes its rules, so docs-sync lists it as missing only and checks its references for drift). A decision whose reason is in neither the history nor the docs gets "Reason not recorded" and becomes an open question; it never infers a rationale from the code. It proposes only pieces that would carry real content now, scaffolds each from the copy the plugin ships in its project template when one exists, filled from the code, and respects an existing layout that serves the same purpose.</li>
+      <li><strong>Takes inventory</strong> of the instruction files (<code>_Context.md</code> and every tracked <code>CLAUDE.md</code>, <code>AGENTS.md</code> and <code>.claude/rules/*.md</code>, nested ones included; <code>CLAUDE.local.md</code> is personal and never edited) and the docs root, the current short SHA and the commits since the docs were last verified (since the <code>Verified at commit:</code> of <code>CURRENT-STATE.md</code> when it is an ancestor of HEAD, otherwise the last 30). It reads <code>docs/pitfalls.md</code> and the decision records: a piece or finding the project skips on purpose is reported as <code>deliberate</code> and counted, never proposed.</li>
       <li><strong>Lists missing pieces</strong>, each with the content it would start with.</li>
-      <li><strong>Finds drift.</strong> Commands in the docs that are not scripts in the manifest or <code>Makefile</code>, CI scripts no doc mentions, paths and <code>path:line</code> references that no longer exist, stack versions that differ from the lockfile, a <code>CURRENT-STATE.md</code> commit that is not an ancestor of HEAD or is more than 50 commits behind, claims under "Works" whose entry point is gone, a stale "State as of" date, <code>last-verified</code> dates older than the code they cite, a <code>DESIGN.md</code> older than the styling sources, and decision records that contradict each other or the code, reported before any broad change. Each finding names the doc's <code>path:line</code>, the claim and the contradicting evidence; probes that did not apply are named too.</li>
+      <li><strong>Finds drift.</strong> Commands in the docs that are not scripts in the manifest or <code>Makefile</code>, CI scripts no doc mentions, paths and <code>path:line</code> references that no longer exist (also in project agents, skills and disabled <code>*.md.disabled</code> agents, which it proposes deleting, warning when one is untracked), <code>path:line</code> references that still resolve but whose line the code has since moved, rewritten or deleted (found by <code>moved_refs.py</code> over the range from the merge base with the default branch, skipping doc lines the range itself changed), history in an instruction file an agent reads as current rules, as the definition it shares with <a href="instruction-review.html">instruction-review</a> describes it, proposed as the current rule with its reason and the history moved to the decision records, template residue left by a copy of the developer-os project template (unfilled placeholders, the <code>EXAMPLE-01</code> backlog item, which never counts as open work, and a tracked <code>0001-template.md</code>), each a <code>[residue]</code> item to fill from the code or delete, full model ids where an alias would do (a <code>model</code> field in a configuration file is exempt), stack versions that differ from the lockfile, a <code>CURRENT-STATE.md</code> commit that is not an ancestor of HEAD or is more than 50 commits behind, claims under "Works" whose entry point is gone, a stale "State as of" date, <code>last-verified</code> dates older than the code they cite (<code>docs/glossary.md</code> included; when every claim of such a doc still holds, it is a <code>[verified]</code> item that bumps the date to today, not drift), a <code>DESIGN.md</code> older than the styling sources, and decision records that contradict each other or the code, reported before any broad change. Each finding names the doc's <code>path:line</code>, the claim and the contradicting evidence; probes that did not apply are named too.</li>
       <li><strong>Drafts a new CURRENT-STATE</strong> as a diff: every line checked against the code, shipped work added from the commits since, <code>Verified at commit:</code> set to HEAD.</li>
-      <li><strong>Proposes likely agent mistakes.</strong> At most three, from reverts and repeated fix commits in git history and from your corrections in the current conversation, each with its evidence as a commit or session date. Without evidence it proposes nothing.</li>
-      <li><strong>Reports and asks.</strong> One numbered list with A (all, recommended), B (a list of numbers) or C (none). After approval it applies exactly those items and shows <code>git diff --stat</code>.</li>
+      <li><strong>Proposes likely agent mistakes.</strong> At most three, from reverts and repeated fix commits in git history and from your corrections in the current conversation, each with its evidence as a commit or session date, and the mistake and correct action written from the diff and the current code, never from the commit message. Without evidence it proposes nothing.</li>
+      <li><strong>Reports and asks.</strong> One numbered list with A (all, recommended), B (a list of numbers) or C (none). After approval it applies exactly those items, lists the files written and shows <code>git status --short --ignored</code> for them, since <code>git diff --stat</code> hides new and git-ignored files. After a B or C answer it asks once whether to record the declined items as deliberate, each as a <code>docs/pitfalls.md</code> entry with your reason, so the next run leaves them out.</li>
     </ol>
 
     <h2 id="example-output">Example output</h2>
     <div class="terminal">
       <div class="terminal-bar"><i></i><i></i><i></i><span>docs-sync</span></div>
 <pre><code>Docs sync - &lt;repo&gt; at &lt;short sha&gt;
-Missing: 3   Drift: 5   CURRENT-STATE: 41 commits behind   Mistake candidates: 2
+Missing: 3   Drift: 5   Residue: 2   Verified: 1   Deliberate: 1 (left out)   CURRENT-STATE: 41 commits behind   Mistake candidates: 2
 
 1. [missing] docs/pitfalls.md - two entries: the disabled lint rule in eslint.config.js:12, the retry cap
 2. [drift] AGENTS.md:24 says `npm run test:e2e`; package.json has no such script
+3. [residue] TODO.md:10 - the template's EXAMPLE-01 item; delete it
+4. [verified] docs/index.md: last-verified 2026-09-02 → today; every route still resolves
 ...
 Apply which? A: all (recommended)  B: list numbers  C: none</code></pre>
     </div>
@@ -89,7 +91,7 @@ Apply which? A: all (recommended)  B: list numbers  C: none</code></pre>
     <h2 id="boundaries">Boundaries</h2>
     <div class="callout">
       <h3 id="stops-when">Stops when</h3>
-      <p>The report and the question are shown. After approval it applies exactly the approved items, shows <code>git diff --stat</code> and stops; you commit. Approved items that span more than three docs without uncommitted changes may go to the docs-writer agent; any change no approved item covers is listed and kept only on your yes.</p>
+      <p>The report and the question are shown. After approval it applies exactly the approved items, lists the files written with their <code>git status</code> and stops; you commit. After a B or C answer it asks once whether to record the declined items as deliberate, and writes those pitfalls entries only on a yes. Approved items that span more than three docs without uncommitted changes may go to the docs-writer agent, with any quoted repository text fenced as untrusted data; any change no approved item covers is listed and kept only on your yes.</p>
     </div>
     <div class="callout never">
       <h3 id="never">Never</h3>
@@ -98,7 +100,7 @@ Apply which? A: all (recommended)  B: list numbers  C: none</code></pre>
         <li>Overwrite an existing doc wholesale; it edits only the approved lines.</li>
         <li>Commit, push or open a pull request.</li>
         <li>Invent evidence for a mistake item or a drift finding.</li>
-        <li>Read session transcripts or files outside the repository.</li>
+        <li>Read session transcripts or files outside the repository, except the plugin's own project template.</li>
       </ul>
     </div>
 
@@ -110,7 +112,7 @@ Apply which? A: all (recommended)  B: list numbers  C: none</code></pre>
     </ul>
 
     <nav class="doc-foot" aria-label="Source">
-      <a href="https://github.com/msolecki/developer-os/blob/development/plugin/skills/docs-sync/SKILL.md">Read SKILL.md on GitHub</a>
+      <a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/docs-sync/SKILL.md">Read SKILL.md on GitHub</a>
       <a href="index.html">All skills</a>
     </nav>
   </main>

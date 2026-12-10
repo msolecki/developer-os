@@ -101,14 +101,14 @@
         <h3>Habits of a careful engineer</h3>
         <p>Core rules in every session, workflow skills that stop at defined points, conventions that load only for matching files, and specialist agents for independent passes.</p>
         <ul>
-          <li><span>Core rules</span><span>at most 8900 bytes</span></li>
+          <li><span>Core rules</span><span>at most 7100 bytes</span></li>
           <li><span>Skill bodies</span><span>load when a skill runs</span></li>
         </ul>
       </article>
       <article class="layer">
         <span class="k">guard rails</span>
         <h3>Hooks that ask, never deny</h3>
-        <p>Eight small hooks: two load the rules and, after a compaction, resume or fork, the state card, one shows version and vault-upkeep notices on a new session, one lists the project's vault notes for the agent on a new session or <code>/clear</code>, one asks before risky commands, one notes a risky construct an edit adds, one tells the agent to stop retrying a call that failed three times, one suggests a wrap-up after a long session. They make no network calls and fail open.</p>
+        <p>Ten small hooks on six events: two load the rules and, after a compaction, resume or fork, the state card, one loads the parallel-agent rules in a repository with several worktrees, one gives a subagent that can edit files the delegate rules, one shows version and vault-upkeep notices on a new session, one lists the project's vault notes for the agent on a new session, <code>/clear</code> or a compaction, one runs the guard, which asks before risky commands, one notes a risky construct an edit adds, one tells the agent to stop retrying a call that failed three times, one suggests a wrap-up after a long session. They make no network calls and fail open.</p>
         <ul>
           <li><span>Network calls</span><span>none</span></li>
           <li><span>On a parse error</span><span>exit silently</span></li>
@@ -129,7 +129,7 @@
         </div>
       </div>
     </div>
-    <p class="small">A one-line notice at the start of a new session reminds you when inbox notes are older than a week or brain-garden has not run for a month.</p>
+    <p class="small">A one-line notice at the start of a new session reminds you when inbox notes are older than a week or expire within a week, or brain-garden has not run for a month.</p>
     <h3>The vault is plain Markdown you own</h3>
     <p>Folders by topic (<code>_inbox/</code>, <code>PROJECTS/</code>, <code>DEV/</code>, <code>TOOLS/</code>, <code>INFRA/</code>, <code>QA/</code>, <code>_archive/</code>, <code>_reports/</code>, <code>templates/</code>), one frontmatter shape for every note, and Bases views for the inbox, stale notes and notes by project. brain-setup connects your existing vault by adding only what is missing; in <code>.obsidian/types.json</code> it adds absent keys after your approval and never changes an existing value. <a href="docs/workflow.html#vault-layout">Vault layout</a></p>
 
@@ -171,8 +171,8 @@
           <tr><td>Delete a note</td><td><span class="badge never">never</span></td><td>No skill deletes; notes retire to <code>_archive/</code></td></tr>
           <tr><td>Edit <code>~/.claude/CLAUDE.md</code> or <code>settings.json</code></td><td><span class="badge ok">diff first</span></td><td>brain-setup, brain-import-memory</td></tr>
           <tr><td>Edit an instruction file, create backlog files or add backlog items</td><td><span class="badge ok">after approval</span></td><td>instruction-review and session-retro show the diff; audit-to-backlog, project-baseline, project-init and spec write the backlog</td></tr>
-          <tr><td>Edit code for review findings, commit, push</td><td><span class="badge ask">asks you</span></td><td>fix-pr asks per edit, per commit and before each push; pr-cycle commits the base merge after a green fast check and fixes after one A/B/C answer, then asks before pushing; pr-finish asks the push once, up front; implement-backlog commits only green batch work and never pushes</td></tr>
-          <tr><td>Merge a PR</td><td><span class="badge ask">asks you</span></td><td>Only pr-finish, and only when you chose the merge in its up-front questions, the verdict is APPROVE and CI is green; no other skill merges</td></tr>
+          <tr><td>Edit code for review findings, commit, push</td><td><span class="badge ask">asks you</span></td><td>fix-pr asks per edit, per commit and before each push; pr-cycle commits the base merge after a green fast check and fixes after one A/B/C answer, then asks before pushing; implement-backlog commits only green batch work and never pushes</td></tr>
+          <tr><td>Merge a PR</td><td><span class="badge ask">asks you</span></td><td>Only merge-when-green, and only when you asked for the merge or said yes to its question and CI is green; no other skill merges</td></tr>
           <tr><td>Push to a base branch, force-push, rebase a pushed branch</td><td><span class="badge never">never</span></td><td>No skill does this</td></tr>
           <tr><td>Send email, chat messages or issues</td><td><span class="badge never">never</span></td><td>client-reply drafts; session-retro prints a command for you</td></tr>
           <tr><td>Install a dependency</td><td><span class="badge ask">asks you</span></td><td>A core rule, and the guard hook</td></tr>
@@ -193,23 +193,23 @@
       <li>The risky constructs are ones such as <code>eval(</code>, <code>shell=True</code> or <code>verify=False</code>; the agent is told once per pattern and file, with the safer form.</li>
       <li>The failure reminder comes at the third identical failed call within 10 minutes of the last.</li>
       <li>The state card is at most 1 KB.</li>
-      <li>The Stop hook reads tool-call counts and background-task ids, paths and times, never message content.</li>
+      <li>The Stop hook reads tool-call counts and background-task ids, paths and times, and the last message only for the status-block labels and a trailing question mark; it prints no message content.</li>
     </ul>
-    <p class="small">The rules load with a plain <code>cat</code>; the other seven are Python 3 scripts with the standard library only and no network calls, and they fail open: on an error they exit silently and the normal permission flow applies. <a href="docs/reference/hooks.html">Hooks reference</a>, <a href="docs/workflow.html#privacy">privacy</a>, <a href="docs/security.html">security policy</a>.</p>
+    <p class="small">The rules load with a plain <code>cat</code>; the other eleven are runs of nine Python 3 scripts with the standard library only and no network calls, and they fail open: on an error they exit silently and the normal permission flow applies. <a href="docs/reference/hooks.html">Hooks reference</a>, <a href="docs/workflow.html#privacy">privacy</a>, <a href="docs/security.html">security policy</a>.</p>
 
     <h2 id="engineering-rules-in-every-session">Engineering rules in every session</h2>
-    <p>An agent commits without the right checks, claims "fixed" without evidence and reviews its own code. The core rules load at session start and are capped at 8900 bytes, so they do not crowd out your own context.</p>
+    <p>An agent commits without the right checks, claims "fixed" without evidence and reviews its own code. The core rules load at session start and are capped at 7100 bytes, so they do not crowd out your own context.</p>
     <ul class="checklist">
       <li>Run lint, types and the changed area's tests before each commit; the full suite before a push or PR or when a skill's gate requires it.</li>
       <li>Never delete or skip tests to make a build green.</li>
       <li>Write a plan before changing more than 50 lines of code, and keep it current so work survives a context reset.</li>
-      <li>Agent-written code is reviewed by a fresh agent that did not write it.</li>
-      <li>"Works" and "fixed" need evidence: test output, a command result or a screenshot.</li>
-      <li>One git worktree per parallel agent; one orchestrator pushes.</li>
+      <li>Before a push or PR, agent-written code is reviewed by a fresh agent that did not write it.</li>
+      <li>"Works" and "fixed" need evidence: test output, a command result or a screenshot. A new or changed test counts only after it was seen to fail.</li>
+      <li>One git worktree per parallel agent, integration in a separate worktree and branch; one orchestrator pushes.</li>
       <li>Open decisions are asked up front, in one batch of numbered A/B/C questions with a recommended option, answerable as "1A 2B"; nothing a rule already settles is asked.</li>
-      <li>Every task ends with a status: Done, Not done, Needs you.</li>
+      <li>Work that changed files or state ends with a status: Done, Not done, Needs you.</li>
     </ul>
-    <p><a href="https://github.com/msolecki/developer-os/blob/development/plugin/rules/core.md">Read core.md</a>. Disagree with a rule? Override it in your own <code>~/.claude/CLAUDE.md</code>, which loads alongside it.</p>
+    <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/core.md">Read core.md</a>. Disagree with a rule? Override it in your own <code>~/.claude/CLAUDE.md</code>, which loads alongside it.</p>
 
     <h2 id="from-idea-to-merge">From idea to merge</h2>
     <p>The repository remembers the code. The plan lives in <code>docs/plans/</code> and is deleted once every step is in a commit; a reviewer other than the author checks the work before it merges.</p>
@@ -227,31 +227,12 @@
     <p><strong>Vault or repository?</strong> A decision, lesson or reference that you or another project will look for again goes to the vault. A plan, an ADR or a fact about the code stays in the repository: a plan in the vault drifts away from the code it describes. See <a href="docs/workflow.html#vault-or-repository">Vault or repository?</a></p>
 
     <h2 id="is-it-for-you">Is it for you?</h2>
-    <div class="two">
-      <div class="fit-card">
-        <h3>A good fit if</h3>
-        <ul class="checklist">
-          <li>you work with Claude Code across several client or product repositories, alone or in a small team;</li>
-          <li>you want decisions and lessons to outlive a session and a repository;</li>
-          <li>you are happy to review what the agent captures before it counts as knowledge;</li>
-          <li>you want the agent to plan, check and ask the way a careful engineer would.</li>
-        </ul>
-      </div>
-      <div class="fit-card">
-        <h3>Look elsewhere if</h3>
-        <ul class="checklist no">
-          <li>you want memory that writes itself with no review: approval is the point;</li>
-          <li>you need a server, a search index or a shared team knowledge base: there is no runtime;</li>
-          <li>you want agents to merge without an up-front yes from you, push to a base branch or send messages on their own: no skill does;</li>
-          <li>you work mainly in another agent than Claude Code: developer-os supports Claude Code only.</li>
-        </ul>
-      </div>
-    </div>
+    <p>Who the plugin suits, who should look elsewhere and what it does not do are on the home page: <a href="index.html#fit">Is it for you?</a></p>
 
     <h2 id="go-deeper">Go deeper</h2>
     <p>Everything on this site restates the repository's documents. A check fails when a doc, skill, agent or output-style page falls behind its source; the landing page, this page and the skills index are kept current by hand.</p>
     <ul class="doc-grid">
-      <li><a href="docs/getting-started.html"><b>Your first 30 minutes</b><span>A guided path from install to your first search, capture, review and code review.</span></a></li>
+      <li><a href="docs/getting-started.html"><b>Your first 30 minutes</b><span>A guided path from install to a first code review and the guard asking, then the optional vault: search, capture and review.</span></a></li>
       <li><a href="docs/workflow.html"><b>How to work: brain + code</b><span>The daily loop, the vault layout, where knowledge belongs, privacy.</span></a></li>
       <li><a href="docs/product/overview.html"><b>Product overview</b><span>The problem, the principles, the scope and what is out of scope on purpose.</span></a></li>
       <li><a href="docs/product/functional-spec.html"><b>Functional specification</b><span>Each skill, agent, hook and output style's contract, and the approval model.</span></a></li>

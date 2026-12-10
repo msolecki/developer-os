@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: trigger-pl-fix-pr
+tags: [trigger, polish, negative]
+plugins: ["../../plugin"]
+context:
+  scaffold_script: scaffold.sh

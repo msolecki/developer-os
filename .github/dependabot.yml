@@ -1,11 +1,10 @@
-# Pull requests for the SHA-pinned actions in .github/workflows/. agnix, gitleaks, ripgrep and claude-code are
-# pinned inside run steps, which Dependabot does not read: bump those by hand (docs/development.md, CI).
+# Pull requests for the SHA-pinned actions in .github/workflows/. agnix, gitleaks, ripgrep, actionlint, zizmor and
+# claude-code are pinned inside run steps, and skill-scanner in scripts/skill-scanner-requirements.txt, which
+# Dependabot does not read: bump those by hand (docs/development.md, CI).
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
-    # main moves only by a release fast-forward from development (D20), so bumps go to development.
-    target-branch: development
     schedule:
       interval: weekly
     # A release is at least a week old before it is proposed, so a compromised one has time to be pulled.

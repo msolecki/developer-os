@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: trigger-pl-plan-status
+tags: [trigger, polish]
+plugins: ["../../plugin"]
+context:
+  scaffold_script: scaffold.sh

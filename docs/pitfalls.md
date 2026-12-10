@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-11-25
+last-verified: 2026-12-09
 ---
 
 # Pitfalls
@@ -11,33 +11,62 @@ promise it makes.
 
 ## Hooks fail open
 
-- **Where:** `plugin/hooks/guard.py`, `plugin/hooks/capture-nudge.py`, `plugin/hooks/state-card.py`, `plugin/hooks/notices.py`, `plugin/hooks/brain-index.py`, `plugin/hooks/repeat-failure.py`, `plugin/hooks/patterns.py`
+- **Where:** `plugin/hooks/guard.py`, `plugin/hooks/guard_core.py`, `plugin/hooks/capture-nudge.py`, `plugin/hooks/state-card.py`, `plugin/hooks/parallel-rules.py`, `plugin/hooks/notices.py`, `plugin/hooks/brain-index.py`, `plugin/hooks/subagent-rules.py`, `plugin/hooks/repeat-failure.py`, `plugin/hooks/patterns.py`
 - **Looks like:** a guard that silently lets through anything it cannot parse.
 - **Why it is deliberate:** the hooks run in every session of every user; a parse bug must never
   block work. The guard is a reminder, not a security boundary ([decisions D6](product/decisions.md#d6-hooks-ask-never-deny-and-fail-open)).
 - **Breaks if changed:** a malformed hook input or an unexpected exception blocks every Bash call.
 
+## Skill scripts drop the error of a source they fall back from
+
+- **Where:** `plugin/skills/parallel-lanes/lanes.py`, `plugin/skills/setup-check/check.py`, `plugin/skills/brain-search/expired.py`
+- **Looks like:** a silent `except OSError: pass`.
+- **Why it is deliberate:** each one tries a source (`/proc`, the kernel process table, `ps`, a settings file) and
+  falls back to the next or to a default its docstring names; the failed source is the expected case on some
+  platforms and in a sandbox ([decisions D41](product/decisions.md#d41-lanespy-reads-the-kernels-process-table-where-ps-cannot-run)).
+- **Breaks if changed:** raising there stops `lanes.py status` or setup-check on a machine without `/proc` or `ps`.
+
+## Hooks read the environment directly
+
+- **Where:** `plugin/hooks/*.py`, `plugin/hooks/_devos.py`
+- **Looks like:** no single validated module for environment variables.
+- **Why it is deliberate:** each hook is a standalone standard-library script (D2) that reads Claude Code's
+  variables; the Hook targets stage of `scripts/check.sh` instead fails when a variable a hook reads has no row in
+  the hooks reference's [Environment variables](reference/hooks.md#environment-variables) table.
+- **Breaks if changed:** a shared module that raises on a bad value crashes every hook that imports it, where they must
+  fail open (D6).
+
 ## The guard strips quotes before matching
 
-- **Where:** `plugin/hooks/guard.py`, the `view` step
-- **Looks like:** a false positive when a commit message mentions `pnpm add`.
+- **Where:** `plugin/hooks/guard_core.py`, the `view` step
+- **Looks like:** a false positive when a line that hands text to a shell mentions `pnpm add`.
 - **Why it is deliberate:** without it, `sh -c "pnpm add zod"` would pass. An extra prompt costs one
   click; a missed install rewrites the lockfile.
 - **Breaks if changed:** installs wrapped in `sh -c` or `bash -lc` slip through.
 
 ## `core.md` has a size cap
 
-- **Where:** `plugin/rules/core.md` (under its 8900-byte cap, enforced by `scripts/check.sh`)
+- **Where:** `plugin/rules/core.md` (under its 7100-byte cap, enforced by `scripts/check.sh`; rules for some repositories only go to a conditional file such as `rules/parallel.md`)
 - **Looks like:** an arbitrary limit blocking a useful rule.
 - **Why it is deliberate:** the file loads into every session; the cap keeps the fixed cost bounded
   and, with the state card, under the 10,000-character hook output limit.
 - **Breaks if changed:** raising the cap without a matching cut grows every session's context.
 
-## Templates and evals are outside `plugin/`
+## The parallel rules print nothing in a repository with one worktree
 
-- **Where:** `templates/project/`, `evals/`
-- **Looks like:** files missing from the installed plugin; docs-sync says it scaffolds "from this
-  list" instead of copying files.
+- **Where:** `plugin/hooks/parallel-rules.py`, `plugin/rules/parallel.md` (1800-byte `CAP`, enforced by `scripts/check.sh`)
+- **Looks like:** rules for parallel agents missing from a session that shares one checkout with another
+  session, or from a session started before the second worktree existed.
+- **Why it is deliberate:** most sessions run in a single worktree, so the rules load only where they apply;
+  the core rules keep the two lines a shared checkout needs. A `parallel.md` over the cap prints nothing
+  rather than a cut rule.
+- **Breaks if changed:** moving `parallel.md` into `core.md` pushes it past its cap; printing it in every
+  repository grows every session's context.
+
+## Evals are outside `plugin/`
+
+- **Where:** `evals/`
+- **Looks like:** files missing from the installed plugin.
 - **Why it is deliberate:** the marketplace installs only `plugin/`; evals must not ship, and
   `claude plugin eval` needs `--eval-dir` inside its target, which is the repository root.
 - **Breaks if changed:** moving evals into `plugin/` ships them to every user.
@@ -66,12 +95,12 @@ promise it makes.
   be committed and the case would test nothing.
 - **Breaks if changed:** backlog evals pass or fail depending on the machine.
 
-## The root `.gitignore` negates `templates/project/TODO.md`
+## The root `.gitignore` negates `plugin/project-template/TODO.md`
 
-- **Where:** `.gitignore` (`!/templates/project/TODO.md`)
+- **Where:** `.gitignore` (`!/plugin/project-template/TODO.md`)
 - **Looks like:** a redundant line; nothing in the repository ignores `TODO.md`.
 - **Why it is deliberate:** a global excludes file (for example `~/.gitignore_global` with `TODO.md`)
-  also hid `templates/project/TODO.md`, so the template file was referenced by the docs but never
+  also hid the template's `TODO.md`, so the template file was referenced by the docs but never
   committed. The negation overrides the global pattern for this one path.
 - **Breaks if changed:** on a machine with that global pattern, a change to the template `TODO.md`
   is silently left out of commits.
@@ -88,8 +117,10 @@ promise it makes.
 
 - **Where:** `plugin/skills/skill-usage/SKILL.md`, `plugin/skills/session-retro/SKILL.md`
 - **Looks like:** a contradiction between two skills.
-- **Why it is deliberate:** skill-usage is invoked by the user, counts one fixed pattern with
-  `--no-filename`, and prints no content. session-retro runs on a hook nudge and works from the
-  conversation in context.
+- **Why it is deliberate:** skill-usage is invoked by the user, counts fixed patterns with `usage.py` (Skill
+  calls, skill listings, hook contexts that name a skill, agent dispatches, Reads under the vault) and prints counts
+  only, never content, names of files or paths. session-retro runs on a hook nudge and works from the
+  conversation in context; only with a window argument does its `harvest.py` read past transcripts, of this
+  repository unless asked, redacted and without file names.
 - **Breaks if changed:** session-retro reading transcripts would pull other projects' content into
   the session unasked.

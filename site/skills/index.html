@@ -45,20 +45,21 @@
     <h1 id="skills">Skills</h1>
     <p class="lede">A skill is a set of instructions the agent loads only when a task calls for it. Name one, or describe the situation. Action skills stop at a defined point and ask; read-only skills change nothing.</p>
     <label for="skill-filter" class="small">Filter by name, job or phrase</label><br>
-    <input id="skill-filter" class="filter" type="search" placeholder="review, vault, deploy, klient…" autocomplete="off">
+    <input id="skill-filter" class="filter" type="search" placeholder="review, vault, deploy, klient…" autocomplete="off" aria-describedby="skill-filter-status">
+    <p id="skill-filter-status" class="small" role="status"></p>
 
     <div class="lib-group">
       <h2 id="memory">Memory</h2>
       <p>Read and write your Obsidian vault with the agent's own file tools. New notes go only to the inbox.</p>
       <ul class="lib">
         <li><a href="brain-setup.html"><b>brain-setup</b><span>Create a vault from the template or connect yours, with the config edits shown as a diff first.</span><em>"set up the vault", "create a vault"</em></a></li>
-        <li><a href="brain-search.html"><b>brain-search</b><span>Answer from your notes only, citing each note's path; inbox claims marked unreviewed.</span><em>"what did we decide about X", "what do we know about X?"</em></a></li>
-        <li><a href="brain-capture.html"><b>brain-capture</b><span>Save a decision, lesson or reference to the inbox, secrets redacted.</span><em>"remember this", "save this to the brain/vault"</em></a></li>
+        <li><a href="brain-search.html"><b>brain-search</b><span>Answer from your notes only, citing each note's path; inbox claims marked unreviewed.</span><em>"what did we decide about X", "what do we know about X?", "search the brain"</em></a></li>
+        <li><a href="brain-capture.html"><b>brain-capture</b><span>Save a decision, lesson or reference to the inbox, or as an approved addition to an existing note, secrets redacted.</span><em>"capture", "remember this", "save this to the brain"</em></a></li>
         <li><a href="brain-review.html"><b>brain-review</b><span>Summarize the inbox and promote, merge, reject or supersede only the notes you name.</span><em>"review the brain inbox", "what is in the inbox"</em></a></li>
-        <li><a href="brain-garden.html"><b>brain-garden</b><span>A vault health report: stale notes, broken links, bad frontmatter, duplicates, shared rules, orphans.</span><em>"clean up the vault"</em></a></li>
-        <li><a href="brain-compile.html"><b>brain-compile</b><span>Synthesize several notes on one topic into one compiled note in the inbox, sources listed.</span></a></li>
-        <li><a href="brain-project-refresh.html"><b>brain-project-refresh</b><span>Check the project hub note against the code and the vault, and apply the edits you name.</span><em>"refresh the project note"</em></a></li>
-        <li><a href="brain-import-memory.html"><b>brain-import-memory</b><span>Move a project's Claude Code auto memory into the vault, item by item; memory files stay untouched.</span><em>"import my auto memory", "move memory to the brain"</em></a></li>
+        <li><a href="brain-garden.html"><b>brain-garden</b><span>A vault health report: stale notes, broken links, bad frontmatter, duplicates, orphans; changes nothing without approval.</span><em>"clean up the vault", "find broken links in the brain"</em></a></li>
+        <li><a href="brain-compile.html"><b>brain-compile</b><span>Synthesize several notes on one topic into one compiled note in the inbox, sources listed.</span><em>"gather everything on X into one note", "compile the notes on X"</em></a></li>
+        <li><a href="brain-project-refresh.html"><b>brain-project-refresh</b><span>Bring the project hub note up to date (drifted claims, moved paths, missing links), shown as a diff and applied after approval.</span><em>"refresh the project note", "update the brain for this repo"</em></a></li>
+        <li><a href="brain-import-memory.html"><b>brain-import-memory</b><span>Move a project's Claude Code auto memory into the vault, proposing per file an inbox note, an addition, a CLAUDE.md line or a skip; only approved numbers are applied.</span><em>"import my auto memory", "move memory to the brain"</em></a></li>
       </ul>
     </div>
 
@@ -66,16 +67,20 @@
       <h2 id="engineering">Engineering</h2>
       <p>From a spec to a merge verdict, with evidence on every finding and an approval before every edit that matters.</p>
       <ul class="lib">
-        <li><a href="spec.html"><b>spec</b><span>Interview you, inspect the repository, write a spec and plan, hand implementation to a fresh session.</span></a></li>
+        <li><a href="spec.html"><b>spec</b><span>Plan before any code: research the repository, interview you, write a spec with acceptance criteria and a step plan for a fresh session.</span><em>"plan this feature", "write a spec", "design X before we code it"</em></a></li>
         <li><a href="code-review.html"><b>code-review</b><span>Review a diff, commit or PR: P0–P3 findings and a merge verdict, with an independent reviewer for this session's code.</span><em>"review the last commit", "review my changes"</em></a></li>
-        <li><a href="audit-to-backlog.html"><b>audit-to-backlog</b><span>Parallel specialist reviews with file-and-line evidence, deduplicated into a backlog.</span><em>"audit this repo", "audit the code"</em></a></li>
-        <li><a href="implement-backlog.html"><b>implement-backlog</b><span>Work through backlog items in small batches, validated, reviewed and committed only when green.</span><em>"fix everything with multiple agents", "implement the backlog"</em></a></li>
-        <li><a href="parallel-lanes.html"><b>parallel-lanes</b><span>Run independent tasks as headless lanes in their own worktrees, watch them in one table, integrate them locally.</span><em>"run these in parallel", "how are the lanes doing"</em></a></li>
-        <li><a href="pr-cycle.html"><b>pr-cycle</b><span>Merge the base in, resolve conflicts, review, fix approved findings, run the gates, update the PR body.</span><em>"merge fresh dev in"</em></a></li>
-        <li><a href="pr-finish.html"><b>pr-finish</b><span>Take a PR from review to merge: pr-cycle, then green CI, a merge commit and clean-up, every decision asked up front.</span><em>"review, fix and merge this PR"</em></a></li>
-        <li><a href="fix-pr.html"><b>fix-pr</b><span>Address every unresolved review thread, asking before each edit, commit, push and resolution.</span><em>"fix the PR comments", "fix the code review findings"</em></a></li>
-        <li><a href="bug-triage.html"><b>bug-triage</b><span>Severity, a failing repro first, graded hypotheses, a demonstrated root cause, mitigation and a regression test.</span><em>"we have a bug in production"</em></a></li>
-        <li><a href="deploy-checklist.html"><b>deploy-checklist</b><span>A repository-specific GO/NO-GO checklist with post-deploy checks and rollback.</span><em>"can we deploy"</em></a></li>
+        <li><a href="audit-to-backlog.html"><b>audit-to-backlog</b><span>Parallel specialist reviews with file-and-line evidence, deduplicated into a backlog.</span><em>"audit this repo", "audit the code", "scan the repo and build a backlog"</em></a></li>
+        <li><a href="implement-backlog.html"><b>implement-backlog</b><span>Work through backlog items in small validated batches with an independent review, committed only when green; free-form tasks are parallel-lanes.</span><em>"implement the backlog", "apply the audit fixes", "fix everything with multiple agents"</em></a></li>
+        <li><a href="parallel-lanes.html"><b>parallel-lanes</b><span>Run free-form tasks as headless lanes in their own worktrees, watch them in one table, integrate them locally after approval.</span><em>"run these in parallel", "how are the lanes doing", "lane status"</em></a></li>
+        <li><a href="pr-cycle.html"><b>pr-cycle</b><span>Take a PR to a merge verdict without merging: merge the base in, resolve conflicts, review, fix approved findings, run the gates, update the PR body.</span><em>"merge fresh dev in", "get the PR ready to merge"</em></a></li>
+        <li><a href="merge-when-green.html"><b>merge-when-green</b><span>Wait for a PR's CI to go green, merge it, then delete its branches and worktree.</span><em>"merge when green", "merge and clean up", "merge it after CI"</em></a></li>
+        <li><a href="cleanup.html"><b>cleanup</b><span>Remove merged and squash-merged local branches and their worktrees, prune remotes and refresh the base branch, after one confirmation.</span><em>"clean up merged branches", "tidy up after the merge", "leave a fresh main"</em></a></li>
+        <li><a href="open-pr.html"><b>open-pr</b><span>Commit the change on a feature branch, push it and open a PR after the fast check, leaving unrelated files out; one question, skipped when the request names the action.</span><em>"commit and open a PR", "push this and make a PR"</em></a></li>
+        <li><a href="fix-pr.html"><b>fix-pr</b><span>Address unresolved review threads, pasted findings or a findings file, asking before each edit, commit, push and resolution.</span><em>"fix the PR comments", "fix the code review findings"</em></a></li>
+        <li><a href="bug-triage.html"><b>bug-triage</b><span>Severity, a failing repro first, graded hypotheses, a demonstrated root cause, mitigation and a regression test.</span><em>"we have a bug in production", "diagnose this bug", "why does this crash"</em></a></li>
+        <li><a href="incident-postmortem.html"><b>incident-postmortem</b><span>A blameless postmortem of a resolved incident: timeline, impact, root cause chain and owned actions.</span><em>"write a postmortem", "post-incident review"</em></a></li>
+        <li><a href="deploy-checklist.html"><b>deploy-checklist</b><span>A repository-specific GO/NO-GO checklist with post-deploy checks and rollback.</span><em>"we are deploying to production", "deploy checklist", "can we deploy"</em></a></li>
+        <li><a href="release-changelog.html"><b>release-changelog</b><span>Draft a CHANGELOG section and release notes from the git history since the last tag, in the changelog's own conventions.</span><em>"release notes", "write the changelog", "what changed since the last tag"</em></a></li>
       </ul>
     </div>
 
@@ -83,11 +88,11 @@
       <h2 id="project-hygiene">Project hygiene</h2>
       <p>Keep docs, instructions and plans in step with the code.</p>
       <ul class="lib">
-        <li><a href="docs-sync.html"><b>docs-sync</b><span>Check docs against code, scaffold missing pieces, refresh the current state, report drift.</span><em>"are the docs up to date"</em></a></li>
+        <li><a href="docs-sync.html"><b>docs-sync</b><span>Check docs against code, scaffold missing pieces, refresh the current state, report drift.</span><em>"refresh the docs", "are the docs up to date", "sync the docs with the code"</em></a></li>
         <li><a href="project-init.html"><b>project-init</b><span>Adopt developer-os in a repository in one pass: baseline, docs, instructions and a conventions audit, one approval.</span><em>"init developer-os here", "check the whole project"</em></a></li>
         <li><a href="project-baseline.html"><b>project-baseline</b><span>Check a repository against a baseline of engineering practices and propose what is missing.</span><em>"what is the repo missing", "project baseline"</em></a></li>
-        <li><a href="instruction-review.html"><b>instruction-review</b><span>Propose a minimal, evidence-backed diff to CLAUDE.md or AGENTS.md.</span><em>"improve CLAUDE.md", "review the project instructions"</em></a></li>
-        <li><a href="plan-status.html"><b>plan-status</b><span>Measured open, done and blocked counts, and the open decisions as A/B/C questions.</span><em>"what is the status", "what is left"</em></a></li>
+        <li><a href="instruction-review.html"><b>instruction-review</b><span>Propose a minimal, evidence-backed diff to CLAUDE.md or AGENTS.md.</span><em>"improve CLAUDE.md", "what should go in CLAUDE.md"</em></a></li>
+        <li><a href="plan-status.html"><b>plan-status</b><span>Measured open, done and blocked counts, and the open decisions as A/B/C questions.</span><em>"what is the status", "what is left", "where do we stand"</em></a></li>
       </ul>
     </div>
 
@@ -95,10 +100,10 @@
       <h2 id="session-and-communication">Session and communication</h2>
       <p>End sessions cleanly, see what is used, talk to clients plainly.</p>
       <ul class="lib">
-        <li><a href="session-retro.html"><b>session-retro</b><span>Check for unpushed work and running tasks, give the status block, keep a few lessons, apply only what you approve.</span><em>"wrap up the session", "we are done for today"</em></a></li>
-        <li><a href="skill-usage.html"><b>skill-usage</b><span>How often each skill fired in local session history, with a keep, merge or remove verdict.</span><em>"which skills work"</em></a></li>
-        <li><a href="setup-check.html"><b>setup-check</b><span>What this machine lacks for developer-os (python3, rg, jq, gh, git, the vault path), with the fix for each gap.</span><em>"check my developer-os setup"</em></a></li>
-        <li><a href="client-reply.html"><b>client-reply</b><span>A reply to a client in plain business language, in your voice. Drafts only, never sends.</span><em>"reply to the client", "write to the client"</em></a></li>
+        <li><a href="session-retro.html"><b>session-retro</b><span>Check unpushed or unmerged work, open PRs and running tasks, give a Done / Not done / Needs you status, propose lessons to keep, apply only what you approve.</span><em>"wrap up the session", "clean up after the session", "we are done for today"</em></a></li>
+        <li><a href="skill-usage.html"><b>skill-usage</b><span>How often each skill fired in local session history over 30 days, with a keep, merge, rewrite-description or remove verdict; every installed skill on request.</span><em>"skill stats", "check all my skills"</em></a></li>
+        <li><a href="setup-check.html"><b>setup-check</b><span>What this machine lacks for developer-os (python3, rg, jq, gh, git, the vault path), with the fix for each gap.</span><em>"check my developer-os setup", "why do the hooks not run"</em></a></li>
+        <li><a href="client-reply.html"><b>client-reply</b><span>A reply to a client in plain business language, in your voice. Drafts only, never sends.</span><em>"reply to the client", "write to the client", "put this in plain language", "answer the feedback"</em></a></li>
       </ul>
     </div>
 
@@ -106,13 +111,13 @@
       <h2 id="conventions">Conventions</h2>
       <p>Stack- and file-specific rules that load only when the work matches.</p>
       <ul class="lib">
-        <li><a href="typescript-conventions.html"><b>typescript-conventions</b><span>Composition, small single-purpose functions, tests for new functions, formatter and import aliases.</span></a></li>
-        <li><a href="nextjs-conventions.html"><b>nextjs-conventions</b><span>Schema-validated input, Server Components by default, typed Server Actions, forward-only migrations.</span></a></li>
-        <li><a href="testing-conventions.html"><b>testing-conventions</b><span>Pin the contract in tests with absolute-instant fixtures and partial module mocks.</span></a></li>
+        <li><a href="typescript-conventions.html"><b>typescript-conventions</b><span>Strict mode, no new any, no as on external data, reasoned @ts-expect-error, no floating promises, exhaustive unions.</span></a></li>
+        <li><a href="web-framework-conventions.html"><b>web-framework-conventions</b><span>Validated input, authorized mutations, minimal responses, typed results, consented analytics; framework rules in a reference.</span></a></li>
+        <li><a href="testing-conventions.html"><b>testing-conventions</b><span>Pin the contract in tests with absolute-instant fixtures and partial mocks.</span></a></li>
         <li><a href="error-handling-conventions.html"><b>error-handling-conventions</b><span>Cause chains, typed results, one API error envelope, no log-and-throw, no empty catch.</span></a></li>
-        <li><a href="monitoring-conventions.html"><b>monitoring-conventions</b><span>Alert on symptoms, avoid alert fatigue, link runbooks, separate health from readiness.</span></a></li>
+        <li><a href="monitoring-conventions.html"><b>monitoring-conventions</b><span>Alert on symptoms and SLO burn, link runbooks, split health from readiness, structured logs without personal data.</span></a></li>
         <li><a href="comments-conventions.html"><b>comments-conventions</b><span>No comment by default, and the few that earn their place kept current.</span></a></li>
-        <li><a href="defensive-coding-conventions.html"><b>defensive-coding-conventions</b><span>Defect classes that ship past review: mismatched conditions, unisolated webhooks, unvalidated JSON.</span></a></li>
+        <li><a href="defensive-coding-conventions.html"><b>defensive-coding-conventions</b><span>Defect classes that ship past review: unisolated webhook side effects, missed readers of shared state, unvalidated external JSON.</span></a></li>
       </ul>
     </div>
 
