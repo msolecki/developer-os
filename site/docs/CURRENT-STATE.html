@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/CURRENT-STATE.md@420de97fa222">
+<meta name="dos-source" content="docs/CURRENT-STATE.md@27f2071be3cd">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -44,8 +44,8 @@
 
   <main id="main" class="prose">
     <h1 id="current-state">Current state</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/CURRENT-STATE.md">docs/CURRENT-STATE.md</a></span><span>Verified 2026-12-09</span></p>
-    <p>Verified at commit: <code>07e0b291</code></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/CURRENT-STATE.md">docs/CURRENT-STATE.md</a></span><span>Verified 2026-12-10</span></p>
+    <p>Verified at commit: <code>87f833bb</code></p>
     <p>What is true at that commit, checked against the code. Entry points are cited by file and name, not line, as
 <a href="index.html">index.md</a> asks.</p>
     <h2 id="works">Works</h2>
@@ -54,20 +54,22 @@
 (6691 of its 7100 bytes) and warns when no Python 3.8 or later is on <code>PATH</code>.</li>
 <li>Hooks: nine scripts wired in <code>plugin/hooks/hooks.json</code>, among them the guard (<code>PreToolUse</code>, <code>plugin/hooks/guard.py</code>
 over <code>plugin/hooks/guard_core.py</code>), the vault note index (<code>plugin/hooks/brain-index.py</code>) and the subagent rules
-(<code>SubagentStart</code>, <code>plugin/hooks/subagent-rules.py</code>).</li>
+(<code>SubagentStart</code>, <code>plugin/hooks/subagent-rules.py</code>). Each fails open and records a crash in <code>errors.jsonl</code>
+through <code>_devos.crashed()</code>.</li>
 <li>Components: 38 skills under <code>plugin/skills/</code>, 14 agents under <code>plugin/agents/</code>, 4 output styles under
 <code>plugin/output-styles/</code>, the project template in <code>plugin/project-template/</code>, the vault template in
 <code>plugin/vault-template/</code>.</li>
 <li>The check: <code>scripts/check.sh</code> exits 0 at the commit above; CI runs it in the <code>check</code> job of
-<code>.github/workflows/check.yml</code>, and the hook tests in its <code>hooks</code> job on Python 3.8 and 3.13.</li>
+<code>.github/workflows/check.yml</code>, and the hook tests in its <code>hooks</code> job on Python 3.8 and 3.13. Its Silent handlers
+stage (<code>scripts/check-swallow.py</code>) fails on an <code>except</code> that only passes without a comment saying why.</li>
 <li>Release from a tag: a pushed <code>v*</code> tag runs <code>.github/workflows/release.yml</code>, which creates the GitHub release and
 publishes <code>site/</code> through <code>.github/workflows/pages.yml</code> (D39).</li>
     </ul>
     <h2 id="in-progress">In progress</h2>
     <ul>
 <li>Release 0.4.0: <code>CHANGELOG.md</code> dates it 2026-12-09 and <code>.claude-plugin/marketplace.json</code> pins <code>ref: v0.4.0</code>, but no
-<code>v0.4.0</code> tag exists on <code>origin</code>. <code>origin/development</code> is 27 commits ahead of <code>origin/main</code>, the default branch,
-while D39 makes <code>main</code> the only branch.</li>
+<code>v0.4.0</code> tag exists on <code>origin</code>. D42 (2026-12-10) makes <code>development</code> the integration branch again and <code>main</code>
+the release branch, joined by one merge commit.</li>
     </ul>
     <h2 id="known-broken-or-missing">Known broken or missing</h2>
     <ul>

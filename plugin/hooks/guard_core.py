@@ -2282,7 +2282,7 @@ def skips_added(tool, inp, path, mark=SKIP_MARK):
                 with open(path, encoding="utf-8", errors="replace") as f:
                     old = f.read(cap + 1)  # a bounded prefix keeps a huge file under the hook timeout
             except OSError:
-                pass
+                pass  # an unreadable file counts as empty, so any marker in the new content asks
         if len(old) > cap and isinstance(new, str):
             # ponytail: a file over the cap compares equal prefixes, so a marker added past the first MiB is missed
             old, new = old[:cap], new[:cap]
@@ -2322,7 +2322,7 @@ def vault_path():
                 v = o.strip() if isinstance(o, str) else ""
                 break
     except (OSError, ValueError, AttributeError):
-        pass
+        pass  # a missing or malformed settings.json means the option is unset; CLAUDE.md is read next
     if not v:
         try:
             with open(os.path.join(config, "CLAUDE.md"), "rb") as f:

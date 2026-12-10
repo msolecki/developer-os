@@ -95,12 +95,13 @@ Out of scope, on purpose:
 - Install: `/plugin marketplace add msolecki/developer-os`, then
   `/plugin install developer-os@developer-os`. The marketplace (`.claude-plugin/marketplace.json`)
   points at `plugin/` in the release tag.
-- The marketplace serves the latest release tag; `main`, the only branch, runs ahead of it.
+- The marketplace serves the latest release tag; `development`, the integration branch, runs ahead of it, and
+  `main` changes only by a release.
 - License: MIT. No paid tier, no telemetry.
 
 ## Status
 
-Release 0.4.0; an install gets the latest release tag, not unreleased work on `main`. See [CHANGELOG.md](../../CHANGELOG.md) for what each
+Release 0.4.0; an install gets the latest release tag, not unreleased work on `development`. See [CHANGELOG.md](../../CHANGELOG.md) for what each
 release changed.
 
 ## Primary risks

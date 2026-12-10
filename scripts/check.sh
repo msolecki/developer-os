@@ -311,6 +311,11 @@ files 'plugin/*.py' | xargs -0 python3 scripts/check-imports.py ||
 # D6, statically; tests/guard.test.sh checks the guard's decisions at run time.
 python3 scripts/check-hooks.py plugin/hooks plugin/skills || fail hooks plugin/hooks "a hook that can block, or without its fail-open wrapper, above"
 
+# D6: failing open is the design, so an except handler that only passes is allowed, but it says why in a comment;
+# without one a deliberate swallow and a lost error look the same. Details in scripts/check-swallow.py.
+files 'plugin/*.py' | xargs -0 python3 scripts/check-swallow.py ||
+  fail swallow plugin "an except handler that only passes, without a comment saying why, above"
+
 targets=$(grep -o '\${CLAUDE_PLUGIN_ROOT}/[^"\\[:space:]]*' plugin/hooks/hooks.json | sed 's|^\${CLAUDE_PLUGIN_ROOT}/||') || true
 [ -n "$targets" ] || fail hooks plugin/hooks/hooks.json "no \${CLAUDE_PLUGIN_ROOT} target"
 for p in $targets; do

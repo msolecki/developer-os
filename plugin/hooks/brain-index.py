@@ -254,5 +254,5 @@ if __name__ == "__main__":
         try:
             _devos.crashed("brain-index")
         except Exception:
-            pass
+            pass  # the crash record is best effort; the hook still fails open (D6)
     sys.exit(0)

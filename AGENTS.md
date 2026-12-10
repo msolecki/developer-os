@@ -28,6 +28,8 @@ copyable project templates under `plugin/project-template/`. No runtime and no b
 
 The records are in [docs/product/decisions.md](docs/product/decisions.md); the stages in [docs/development.md](docs/development.md#the-check).
 
+Integration branch: `development`; pull requests target it. `main` takes only release merges (D42).
+
 Backlog: docs/plans/backlog.md, docs/plans/backlog-done.md
 Both backlog files are local and git-ignored (not shared through git).
 

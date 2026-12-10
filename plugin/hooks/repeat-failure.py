@@ -45,7 +45,7 @@ def main():
         with open(path, encoding="utf-8") as f:
             counts = json.load(f)
     except (OSError, ValueError):
-        pass
+        pass  # no file or a corrupt one: start from empty counts
     if not isinstance(counts, dict):
         counts = {}
     now = time.time()
@@ -68,7 +68,7 @@ def main():
             if entry.is_file(follow_symlinks=False) and now - entry.stat(follow_symlinks=False).st_mtime >= 8 * 86400:
                 os.remove(entry.path)
         except OSError:
-            pass
+            pass  # a file another session removed or holds; the next run prunes it
 
     if n % LIMIT:
         return 0
@@ -91,5 +91,5 @@ if __name__ == "__main__":
         try:
             _devos.crashed("repeat-failure")
         except Exception:
-            pass
+            pass  # the crash record is best effort; the hook still fails open (D6)
     sys.exit(code)

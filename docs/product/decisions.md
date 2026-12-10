@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-09
+last-verified: 2026-12-10
 ---
 
 # Decisions
@@ -333,6 +333,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   asks when the branch's upstream is a default branch and `matching` when a default branch exists locally and on the
   remote; under `upstream` a refspec without `:` (`git push origin feat`) is read the same way, since git sends it
   to the upstream; `-c push.default=…` on the line asks. This closes the documented known miss (GUARD-PUSH-01).
+- **Amended 2026-12-10:** an `except` handler under `plugin/` that only passes carries a one-line comment saying
+  why the error is safe to drop (error-handling-conventions); the Silent handlers stage (`scripts/check-swallow.py`)
+  fails without one, so a deliberate fail-open swallow stays distinguishable from a lost error.
 
 ## D7. One wrap-up nudge per long session
 
@@ -1049,6 +1052,7 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   tag, the Release stage requires a "Hook changes" line in it when `plugin/hooks/` changed since that tag (skipped with
   a note when no tag is visible); the release procedure tags with `git tag -s` and verifies it with `git tag -v`, and
   `release.yml` requires an annotated tag but cannot verify the signature, since the runner holds no key.
+- **Amended 2026-12-10:** the one-branch part is superseded by D42; the tag-pinned install and the release checks stay.
 
 ## D40. audit-to-backlog has an opt-in Workflow variant
 
@@ -1092,6 +1096,23 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   treat a failed listing as "running" (rejected: `stop` would then signal on a guess).
 - **Revisit when:** `ctypes` is needed by a second file, or a supported platform changes the `kinfo_proc` layout
   (the self-check then refuses the listing and `lanes.py` stops with the error above).
+
+## D42. `development` is the integration branch; `main` takes only releases
+
+- **Date:** 2026-12-10
+- **Decision:** pull requests target `development`. `main` changes only by a release: a pull request from
+  `development` to `main`, merged with a merge commit, never squash or rebase. `main` stays the GitHub default branch,
+  so `/plugin marketplace add` reads the released `marketplace.json` while `development` already pins the next tag.
+  Both branch rulesets allow merge commits; feature pull requests into `development` are still squashed. A fix that
+  must land on `main` first goes back to `development` at once through a pull request merged with a merge commit.
+  CI runs on pushes to both branches, and Dependabot targets `development`. D39's tag-pinned install stays.
+- **Why:** under D39 pull requests still landed on `development` (#192–#196) and never reached `main`, and the
+  pull requests meant to record `main` in `development` (#198, #199) were squashed, because that ruleset allowed only
+  squash and rebase, so the two branches shared no history and a merge conflicted in about 150 files. PR #202
+  carried the missing work to `main` by cherry-pick, and a merge commit with `main`'s tree joined the histories (user
+  decision 2026-12-10). A release merged with a merge commit keeps `main` an ancestor of the next release's head.
+- **Alternatives:** keep D39's single branch (rejected by the user: `main` holds only released versions); make `development` the GitHub default branch (rejected: a fresh install would read a
+  `marketplace.json` that pins a tag not yet pushed).
 
 ## Rules history
 

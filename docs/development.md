@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-09
+last-verified: 2026-12-10
 ---
 
 # Development guide
@@ -50,6 +50,7 @@ and point a `Brain vault:` line in that directory's `CLAUDE.md` at it.
 | Workflow scripts | A `plugin/workflows/*.js` Workflow script does not start with the line `export const meta = {`, or does not parse under `node --check` as the body of an async function (how the Workflow tool runs it: a plain module rejects the top-level `return` that hands back the result); the stage runs when `node` is on `PATH`, prints `SKIP workflow scripts` otherwise, and fails when `node` is missing in CI |
 | Imports | No `plugin/*.py` file exists to scan, or a Python file anywhere under `plugin/` imports a module outside the standard-library allowlist in `scripts/check-imports.py` (every name of every import statement; a `.py` file next to the importer counts as local; of `urllib`, only the `urllib.parse` submodule is allowed, so `urllib`, `urllib.request` and `from urllib import parse` fail; `ctypes` is allowed in `plugin/skills/parallel-lanes/lanes.py` alone, D41), uses `__import__` or `importlib`, runs a network tool or a network git verb (`fetch`, `pull`, `push`, `clone`, `ls-remote`) through a direct `subprocess` or `os` call with a literal command (the first argument or an `args=`, `command=` or `cmd=` keyword; every segment of a command string split at `;`, `&&`, `||`, `|`, parentheses, a newline and a backtick, behind `env`, `sudo`, `nohup`, `command`, `time`, `nice`, `exec`, `timeout` (and its duration) and `xargs` and `NAME=value` words, skipping the values of their options (`sudo -u`, `-g`, `-C`, `-h`, `-p`, `-r`, `-t`, `-U`; `nice -n`; `env -u`, `-C`; `timeout -s`, `-k`, `--signal`, `--kill-after`; `xargs -I`, `-L`, `-n`, `-P`, `-s`, `-d`, `-E`, `-a`), and inside `sh` or `bash` with an option cluster holding `c` (`-c`, `-lc`, `-ec`); `command -v` and `command -V` only look a name up and do not count as a run), uses syntax newer than Python 3.8 or a listed 3.9+ call (`removeprefix`, builtin generics such as `list[str]`), or does not parse (D2) |
 | Hook contract | A `plugin/hooks/*.py` holds a deny or block decision (the string `deny` or `block`, or `"permissionDecision": "deny"` text), exits with status 2 or returns 2 from `main()`, or a script `hooks.json` runs lacks an `if __name__ == "__main__":` block that starts with try/except Exception and does not re-raise, or `hooks.json` names no `${CLAUDE_PLUGIN_ROOT}/hooks/*.py` script at all, or a hook file other than `_devos.py`, or a `plugin/skills/**/*.py` file other than a `_uid.py`, reads `os.getuid` (`scripts/check-hooks.py`, D6) |
+| Silent handlers | An `except` handler in a `plugin/**/*.py` file whose body is only `pass` or `...` has no `#` comment on its `except` line or inside its body saying why the error is safe to drop, or a file does not parse (`scripts/check-swallow.py`, D6) |
 | Hook targets | A `${CLAUDE_PLUGIN_ROOT}/…` path in `hooks.json` does not exist; an environment variable a hook reads (`os.environ.get`, `os.environ[...]`, `os.getenv`, or an off switch through `_devos.off`) has no row in the hooks reference's [Environment variables](reference/hooks.md#environment-variables) table |
 | Tool versions | The `claude-code` version `.github/workflows/check.yml` installs differs from `claude_code` under `[tool_versions]` in `.agnix.toml`, or from `CLAUDE_MIN` in `plugin/skills/setup-check/check.py` (D35) |
 | Agents | An agent lacks `## Final status` or one of `DONE`, `REVIEW`, `BLOCKED`, `CONTINUING`; a line of the shared review checklist in the code-review skill is not in the code-reviewer agent word for word; a reviewer agent lacks the shared backlog-items clause; an agent with Bash and no Edit, Write, MultiEdit or NotebookEdit is not in the guard's `READ_ONLY`, a `READ_ONLY` agent has a file-writing tool, a name in `READ_ONLY` (or `WRITERS`, once defined) has no agent file, an agent with Bash and a file-writing tool is outside a defined `WRITERS`, or the guard docstring's read-only agents list differs from `READ_ONLY` (`scripts/check-agents.py`) |
@@ -80,8 +81,8 @@ committed.
 
 ## CI
 
-`.github/workflows/check.yml` runs `scripts/check.sh` on pushes to `main` and on
-every pull request. A newer push to a pull request cancels its older run (a pull request's runs share a group by ref); a push to `main` never does:
+`.github/workflows/check.yml` runs `scripts/check.sh` on pushes to `development` and `main` and on
+every pull request. A newer push to a pull request cancels its older run (a pull request's runs share a group by ref); a push to a branch never does:
 its group is its own SHA, so every SHA there keeps a verdict. The `check` job runs on `ubuntu-24.04`, pinned rather than
 `ubuntu-latest` because the skill-scanner lock is for that image's Python 3.12, and times out after 25 minutes; the
 `release-guard` job and the jobs of `pages.yml` and `release.yml` are pinned to the same image.
@@ -118,7 +119,7 @@ those under `env -i`; nothing under `plugin/` changes. A final step combines the
 fails the job when the total is below `fail_under` in `scripts/coveragerc`; every script under `plugin/hooks/` and
 `plugin/skills/` counts, one that no test runs at 0%. The floor only rises: it is 92, the first run's total
 (92.33%), rounded down; raise it with each gain.
-`.github/dependabot.yml` proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to `main`.
+`.github/dependabot.yml` proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to `development`.
 Dependabot does not read the agnix, gitleaks, ripgrep, actionlint, zizmor and claude-code versions in the run steps, nor
 the skill-scanner, pip-audit and coverage locks: bump them by hand (a tarball together with its SHA-256), and
 the claude-code one together with `claude_code` in `.agnix.toml` (the Tool versions stage).
@@ -164,7 +165,7 @@ The Open Graph cards in `site/assets/og/` are generated: after changing a card's
 `og:image:alt` of `site/index.html`, so keep them in sync.
 
 A link to a file in this repository on GitHub points at `main` (`.../blob/main/<path>` or `.../tree/main/<path>`),
-the only branch; between releases it may show text newer than the published site, which is built from the tag.
+the default branch, which changes only by a release (D42).
 
 A diagram wider than the text column sits in a `table-wrap wide-fig` element. From a viewport of 1181px it
 widens to the right, across the on-page contents, which `site.js` hides while a diagram passes them, and fits
@@ -250,7 +251,7 @@ every case exactly once;
 `tests/check-eval-graders.test.sh` runs `scripts/eval-graders.sh` on small eval trees it builds, expects an unbalanced
 pattern, an unknown flag, an empty body, a sample its pattern misses or wrongly matches, and an orphan or malformed
 sample file to fail, and expects valid graders and agreeing samples to pass; `tests/check-imports.test.sh`,
-`tests/check-hooks.test.sh`, `tests/check-agents.test.sh`, `tests/check-budget.test.sh`,
+`tests/check-hooks.test.sh`, `tests/check-swallow.test.sh`, `tests/check-agents.test.sh`, `tests/check-budget.test.sh`,
 `tests/check-skill-refs.test.sh`, `tests/check-site.test.sh` and `tests/check-release.test.sh` run the stage script of
 the same name on fixtures for the rules it enforces;
 `tests/conventions-probes.test.sh` runs the `rg` probes on the `Probes:` lines of the conventions skills against
@@ -376,8 +377,11 @@ Every added line must replace or shorten another, unless a D10 amendment raises 
 
 ## Branches and releases
 
-- `main` is the only branch (D39). Work lands there through pull requests; the repository disallows
-  merge commits. `main` runs ahead of the release: users install the tag, not `main`.
+- `development` is the integration branch (D42): pull requests target it and are squashed. `main` changes only by a
+  release, a pull request from `development` merged with a merge commit, never squash or rebase, so `main` stays
+  an ancestor of `development`. `main` is the GitHub default branch; users install the tag, not a branch.
+- A fix that lands on `main` outside a release goes back to `development` at once, through a pull request merged
+  with a merge commit.
 - `plugin/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` carry the same `version`;
   the Release stage fails when they differ. Claude Code caches an install by that version, so an
   update reaches users only when it changes.
@@ -389,9 +393,9 @@ Every added line must replace or shorten another, unless a D10 amendment raises 
 
 Release, by hand:
 
-1. On a branch from `main`: bump `version` in both manifests and the entry's `ref` to `v<version>`, rename
+1. On a branch from `development`: bump `version` in both manifests and the entry's `ref` to `v<version>`, rename
    `[Unreleased]` in `CHANGELOG.md` to `[<version>] - <date>` under a new empty `[Unreleased]`, refresh the site
-   pages the Site stage names, run `bash scripts/check.sh`, and merge the pull request. Before the merge, on that
+   pages the Site stage names, run `bash scripts/check.sh`, and merge the pull request into `development`. Before the merge, on that
    branch, run the release eval subset (`--tag release --runs 3`, the models of the previous summary) and keep its
    scores: `python3 scripts/eval-summary.py evals/results/<run>/aggregate-result.json` writes
    `eval-history/<version>.json` (tracked; an existing one is replaced only with `--force`), and
@@ -404,8 +408,8 @@ Release, by hand:
    `unreleased-*` heading ids to `<version>-*` (e.g. `025-added`); the Site stage compares the words, not
    the ids. Set the release in the landing page's "Is it stable?" answer; the Counts stage compares it
    with `plugin.json`.
-2. The pull request merges only with a green `check` (the `main` ruleset requires it), so the release commit
-   passed the check. Right after the merge, before anything else lands on `main`: `git fetch origin`, then
+2. Open a pull request from `development` to `main` and merge it with "Create a merge commit" (D42) once `check` is
+   green, so the release commit passed the check. Right after the merge, before anything else lands on `main`: `git fetch origin`, then
    `git tag -s v<version> -m v<version> origin/main && git tag -v v<version> && git push origin v<version>` (a signed
    tag is annotated; a fetch prunes an unpushed tag; a lightweight `git tag` stops with "no tag message?" where
    `tag.gpgSign` is set). When `plugin/hooks/` changed since the last tag, the `[<version>]` section of

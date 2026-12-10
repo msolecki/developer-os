@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@c51047d6c931">
+<meta name="dos-source" content="docs/development.md@7ed223b4b794">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -81,6 +81,7 @@ and point a <code>Brain vault:</code> line in that directory's <code>CLAUDE.md</
 <tr><td>Workflow scripts</td><td>A <code>plugin/workflows/*.js</code> Workflow script does not start with the line <code>export const meta = {</code>, or does not parse under <code>node --check</code> as the body of an async function (how the Workflow tool runs it: a plain module rejects the top-level <code>return</code> that hands back the result); the stage runs when <code>node</code> is on <code>PATH</code>, prints <code>SKIP workflow scripts</code> otherwise, and fails when <code>node</code> is missing in CI</td></tr>
 <tr><td>Imports</td><td>No <code>plugin/*.py</code> file exists to scan, or a Python file anywhere under <code>plugin/</code> imports a module outside the standard-library allowlist in <code>scripts/check-imports.py</code> (every name of every import statement; a <code>.py</code> file next to the importer counts as local; of <code>urllib</code>, only the <code>urllib.parse</code> submodule is allowed, so <code>urllib</code>, <code>urllib.request</code> and <code>from urllib import parse</code> fail; <code>ctypes</code> is allowed in <code>plugin/skills/parallel-lanes/lanes.py</code> alone, D41), uses <code>__import__</code> or <code>importlib</code>, runs a network tool or a network git verb (<code>fetch</code>, <code>pull</code>, <code>push</code>, <code>clone</code>, <code>ls-remote</code>) through a direct <code>subprocess</code> or <code>os</code> call with a literal command (the first argument or an <code>args=</code>, <code>command=</code> or <code>cmd=</code> keyword; every segment of a command string split at <code>;</code>, <code>&amp;&amp;</code>, <code>||</code>, <code>|</code>, parentheses, a newline and a backtick, behind <code>env</code>, <code>sudo</code>, <code>nohup</code>, <code>command</code>, <code>time</code>, <code>nice</code>, <code>exec</code>, <code>timeout</code> (and its duration) and <code>xargs</code> and <code>NAME=value</code> words, skipping the values of their options (<code>sudo -u</code>, <code>-g</code>, <code>-C</code>, <code>-h</code>, <code>-p</code>, <code>-r</code>, <code>-t</code>, <code>-U</code>; <code>nice -n</code>; <code>env -u</code>, <code>-C</code>; <code>timeout -s</code>, <code>-k</code>, <code>--signal</code>, <code>--kill-after</code>; <code>xargs -I</code>, <code>-L</code>, <code>-n</code>, <code>-P</code>, <code>-s</code>, <code>-d</code>, <code>-E</code>, <code>-a</code>), and inside <code>sh</code> or <code>bash</code> with an option cluster holding <code>c</code> (<code>-c</code>, <code>-lc</code>, <code>-ec</code>); <code>command -v</code> and <code>command -V</code> only look a name up and do not count as a run), uses syntax newer than Python 3.8 or a listed 3.9+ call (<code>removeprefix</code>, builtin generics such as <code>list[str]</code>), or does not parse (D2)</td></tr>
 <tr><td>Hook contract</td><td>A <code>plugin/hooks/*.py</code> holds a deny or block decision (the string <code>deny</code> or <code>block</code>, or <code>"permissionDecision": "deny"</code> text), exits with status 2 or returns 2 from <code>main()</code>, or a script <code>hooks.json</code> runs lacks an <code>if __name__ == "__main__":</code> block that starts with try/except Exception and does not re-raise, or <code>hooks.json</code> names no <code>${CLAUDE_PLUGIN_ROOT}/hooks/*.py</code> script at all, or a hook file other than <code>_devos.py</code>, or a <code>plugin/skills/**/*.py</code> file other than a <code>_uid.py</code>, reads <code>os.getuid</code> (<code>scripts/check-hooks.py</code>, D6)</td></tr>
+<tr><td>Silent handlers</td><td>An <code>except</code> handler in a <code>plugin/**/*.py</code> file whose body is only <code>pass</code> or <code>...</code> has no <code>#</code> comment on its <code>except</code> line or inside its body saying why the error is safe to drop, or a file does not parse (<code>scripts/check-swallow.py</code>, D6)</td></tr>
 <tr><td>Hook targets</td><td>A <code>${CLAUDE_PLUGIN_ROOT}/…</code> path in <code>hooks.json</code> does not exist; an environment variable a hook reads (<code>os.environ.get</code>, <code>os.environ[...]</code>, <code>os.getenv</code>, or an off switch through <code>_devos.off</code>) has no row in the hooks reference's <a href="reference/hooks.html#environment-variables">Environment variables</a> table</td></tr>
 <tr><td>Tool versions</td><td>The <code>claude-code</code> version <code>.github/workflows/check.yml</code> installs differs from <code>claude_code</code> under <code>[tool_versions]</code> in <code>.agnix.toml</code>, or from <code>CLAUDE_MIN</code> in <code>plugin/skills/setup-check/check.py</code> (D35)</td></tr>
 <tr><td>Agents</td><td>An agent lacks <code>## Final status</code> or one of <code>DONE</code>, <code>REVIEW</code>, <code>BLOCKED</code>, <code>CONTINUING</code>; a line of the shared review checklist in the code-review skill is not in the code-reviewer agent word for word; a reviewer agent lacks the shared backlog-items clause; an agent with Bash and no Edit, Write, MultiEdit or NotebookEdit is not in the guard's <code>READ_ONLY</code>, a <code>READ_ONLY</code> agent has a file-writing tool, a name in <code>READ_ONLY</code> (or <code>WRITERS</code>, once defined) has no agent file, an agent with Bash and a file-writing tool is outside a defined <code>WRITERS</code>, or the guard docstring's read-only agents list differs from <code>READ_ONLY</code> (<code>scripts/check-agents.py</code>)</td></tr>
@@ -111,8 +112,8 @@ and point a <code>Brain vault:</code> line in that directory's <code>CLAUDE.md</
     <p>The file set is tracked plus untracked-not-ignored files, so a new doc is checked before it is
 committed.</p>
     <h2 id="ci">CI</h2>
-    <p><code>.github/workflows/check.yml</code> runs <code>scripts/check.sh</code> on pushes to <code>main</code> and on
-every pull request. A newer push to a pull request cancels its older run (a pull request's runs share a group by ref); a push to <code>main</code> never does:
+    <p><code>.github/workflows/check.yml</code> runs <code>scripts/check.sh</code> on pushes to <code>development</code> and <code>main</code> and on
+every pull request. A newer push to a pull request cancels its older run (a pull request's runs share a group by ref); a push to a branch never does:
 its group is its own SHA, so every SHA there keeps a verdict. The <code>check</code> job runs on <code>ubuntu-24.04</code>, pinned rather than
 <code>ubuntu-latest</code> because the skill-scanner lock is for that image's Python 3.12, and times out after 25 minutes; the
 <code>release-guard</code> job and the jobs of <code>pages.yml</code> and <code>release.yml</code> are pinned to the same image.
@@ -149,7 +150,7 @@ those under <code>env -i</code>; nothing under <code>plugin/</code> changes. A f
 fails the job when the total is below <code>fail_under</code> in <code>scripts/coveragerc</code>; every script under <code>plugin/hooks/</code> and
 <code>plugin/skills/</code> counts, one that no test runs at 0%. The floor only rises: it is 92, the first run's total
 (92.33%), rounded down; raise it with each gain.
-<code>.github/dependabot.yml</code> proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to <code>main</code>.
+<code>.github/dependabot.yml</code> proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to <code>development</code>.
 Dependabot does not read the agnix, gitleaks, ripgrep, actionlint, zizmor and claude-code versions in the run steps, nor
 the skill-scanner, pip-audit and coverage locks: bump them by hand (a tarball together with its SHA-256), and
 the claude-code one together with <code>claude_code</code> in <code>.agnix.toml</code> (the Tool versions stage).</p>
@@ -200,7 +201,7 @@ and every page preloads the sans file, so a page loads nothing from another host
 <code>scripts/og/render.py</code> copies the landing headline: the home card's headline and lede are the <code>&lt;h1&gt;</code> and the
 <code>og:image:alt</code> of <code>site/index.html</code>, so keep them in sync.</p>
     <p>A link to a file in this repository on GitHub points at <code>main</code> (<code>.../blob/main/&lt;path&gt;</code> or <code>.../tree/main/&lt;path&gt;</code>),
-the only branch; between releases it may show text newer than the published site, which is built from the tag.</p>
+the default branch, which changes only by a release (D42).</p>
     <p>A diagram wider than the text column sits in a <code>table-wrap wide-fig</code> element. From a viewport of 1181px it
 widens to the right, across the on-page contents, which <code>site.js</code> hides while a diagram passes them, and fits
 without scrolling; on a narrower viewport it keeps its minimum width and scrolls sideways. <code>site.js</code> adds an
@@ -280,7 +281,7 @@ every case exactly once;
 <code>tests/check-eval-graders.test.sh</code> runs <code>scripts/eval-graders.sh</code> on small eval trees it builds, expects an unbalanced
 pattern, an unknown flag, an empty body, a sample its pattern misses or wrongly matches, and an orphan or malformed
 sample file to fail, and expects valid graders and agreeing samples to pass; <code>tests/check-imports.test.sh</code>,
-<code>tests/check-hooks.test.sh</code>, <code>tests/check-agents.test.sh</code>, <code>tests/check-budget.test.sh</code>,
+<code>tests/check-hooks.test.sh</code>, <code>tests/check-swallow.test.sh</code>, <code>tests/check-agents.test.sh</code>, <code>tests/check-budget.test.sh</code>,
 <code>tests/check-skill-refs.test.sh</code>, <code>tests/check-site.test.sh</code> and <code>tests/check-release.test.sh</code> run the stage script of
 the same name on fixtures for the rules it enforces;
 <code>tests/conventions-probes.test.sh</code> runs the <code>rg</code> probes on the <code>Probes:</code> lines of the conventions skills against
@@ -409,8 +410,12 @@ checked; fix any the check reports.
 Every added line must replace or shorten another, unless a D10 amendment raises the cap; run <code>instruction-review --prune</code> on it inside this repository.</p>
     <h2 id="branches-and-releases">Branches and releases</h2>
     <ul>
-<li><code>main</code> is the only branch (D39). Work lands there through pull requests; the repository disallows
-merge commits. <code>main</code> runs ahead of the release: users install the tag, not <code>main</code>.
+<li><code>development</code> is the integration branch (D42): pull requests target it and are squashed. <code>main</code> changes only by a
+release, a pull request from <code>development</code> merged with a merge commit, never squash or rebase, so <code>main</code> stays
+an ancestor of <code>development</code>. <code>main</code> is the GitHub default branch; users install the tag, not a branch.
+</li>
+<li>A fix that lands on <code>main</code> outside a release goes back to <code>development</code> at once, through a pull request merged
+with a merge commit.
 </li>
 <li><code>plugin/.claude-plugin/plugin.json</code> and <code>.claude-plugin/marketplace.json</code> carry the same <code>version</code>;
 the Release stage fails when they differ. Claude Code caches an install by that version, so an
@@ -426,9 +431,9 @@ entry pins another ref.
 </ul>
     <p>Release, by hand:</p>
     <ol>
-<li>On a branch from <code>main</code>: bump <code>version</code> in both manifests and the entry's <code>ref</code> to <code>v&lt;version&gt;</code>, rename
+<li>On a branch from <code>development</code>: bump <code>version</code> in both manifests and the entry's <code>ref</code> to <code>v&lt;version&gt;</code>, rename
 <code>[Unreleased]</code> in <code>CHANGELOG.md</code> to <code>[&lt;version&gt;] - &lt;date&gt;</code> under a new empty <code>[Unreleased]</code>, refresh the site
-pages the Site stage names, run <code>bash scripts/check.sh</code>, and merge the pull request. Before the merge, on that
+pages the Site stage names, run <code>bash scripts/check.sh</code>, and merge the pull request into <code>development</code>. Before the merge, on that
 branch, run the release eval subset (<code>--tag release --runs 3</code>, the models of the previous summary) and keep its
 scores: <code>python3 scripts/eval-summary.py evals/results/&lt;run&gt;/aggregate-result.json</code> writes
 <code>eval-history/&lt;version&gt;.json</code> (tracked; an existing one is replaced only with <code>--force</code>), and
@@ -442,8 +447,8 @@ release, or, when no run is made, <code>eval-history/&lt;version&gt;.skip</code>
 the ids. Set the release in the landing page's "Is it stable?" answer; the Counts stage compares it
 with <code>plugin.json</code>.
 </li>
-<li>The pull request merges only with a green <code>check</code> (the <code>main</code> ruleset requires it), so the release commit
-passed the check. Right after the merge, before anything else lands on <code>main</code>: <code>git fetch origin</code>, then
+<li>Open a pull request from <code>development</code> to <code>main</code> and merge it with "Create a merge commit" (D42) once <code>check</code> is
+green, so the release commit passed the check. Right after the merge, before anything else lands on <code>main</code>: <code>git fetch origin</code>, then
 <code>git tag -s v&lt;version&gt; -m v&lt;version&gt; origin/main &amp;&amp; git tag -v v&lt;version&gt; &amp;&amp; git push origin v&lt;version&gt;</code> (a signed
 tag is annotated; a fetch prunes an unpushed tag; a lightweight <code>git tag</code> stops with "no tag message?" where
 <code>tag.gpgSign</code> is set). When <code>plugin/hooks/</code> changed since the last tag, the <code>[&lt;version&gt;]</code> section of
