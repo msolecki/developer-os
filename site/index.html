@@ -199,8 +199,8 @@
         <table>
           <thead><tr><th scope="col"></th><th scope="col">Claude Code alone</th><th scope="col">Your own CLAUDE.md</th><th scope="col">developer-os</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Before a risky command</th><td>Asks by the permission rules you set: allow <code>git push</code> and a force push is allowed too</td><td>An instruction the agent can miss; nothing reads the command</td><td>A guard reads every command and asks about a maintained list of risky ones, in auto mode too</td></tr>
-            <tr><th scope="row">Review of the agent's code</th><td>The agent checks its own work</td><td>A review if you ask for one, by the session that wrote the code</td><td>A separate agent that did not write it; every finding names a file and line</td></tr>
+            <tr><th scope="row">Before a risky command</th><td>Asks by the permission rules you set: allow <code>git push</code> and a force push is allowed too</td><td>An instruction the agent can miss; nothing reads the command</td><td>A guard reads every command and asks about a maintained list of risky ones; the dangerous ones ask in auto mode too</td></tr>
+            <tr><th scope="row">Review of the agent's code</th><td>The agent checks its own work</td><td>A review if you ask for one, by the session that wrote the code</td><td>A reviewer that did not write the code; every finding names a file and line</td></tr>
             <tr><th scope="row">&ldquo;Fixed&rdquo; means</th><td>The agent says so</td><td>Whatever your file asks for</td><td>Test output, a command result or a screenshot</td></tr>
             <tr><th scope="row">An audit or PR comments</th><td>A list in the chat</td><td>A list in the chat</td><td>A backlog item per finding with evidence and a done-when test; PR threads worked through, asking before each push</td></tr>
             <tr><th scope="row">Memory between sessions</th><td>Auto memory the agent writes on its own</td><td>What you add to the file by hand</td><td>Optional: a vault the agent searches before a task, kept only after you approve the text</td></tr>
@@ -325,11 +325,11 @@
         <div class="faq">
           <details>
             <summary>Claude Code already asks for permission. Why a guard?</summary>
-            <p>Claude Code's permission rules match the tools and command patterns you set up. The guard adds a maintained list of risky commands, such as a force push, a deletion outside a temp directory or a new dependency, and asks about each with its reason, in auto mode too. <a href="docs/reference/hooks.html">Hooks reference</a></p>
+            <p>Claude Code's permission rules match the tools and command patterns you set up. The guard adds a maintained list of risky commands, such as a force push, a deletion outside a temp directory or a new dependency, and asks about each with its reason. The dangerous ones ask in auto mode too; a few reversible ones only add a note for the agent there. <a href="docs/reference/hooks.html">Hooks reference</a></p>
           </details>
           <details>
             <summary>Will it commit or push on its own?</summary>
-            <p>It runs the project's checks before every commit, and its skills never commit to your default branch. A push or a merge waits for your yes unless you asked for it. <a href="docs/readme.html">When it commits without asking</a></p>
+            <p>It runs the project's checks before every commit, and its skills never commit to your default branch. A push or a merge waits for your yes unless you asked for it. The README's opening says when it commits without asking. <a href="docs/readme.html">README</a></p>
           </details>
           <details>
             <summary>Does it send my code or notes anywhere?</summary>
@@ -353,7 +353,7 @@
           </details>
           <details>
             <summary>Can a hook block a command?</summary>
-            <p>No. The guard only asks; you decide. <a href="docs/reference/hooks.html">Hooks reference</a></p>
+            <p>No. The guard only asks; you decide. With nobody there to answer (headless <code>claude -p</code>), an ask counts as a no. <a href="docs/reference/hooks.html">Hooks reference</a></p>
           </details>
           <details>
             <summary>Is it stable?</summary>
