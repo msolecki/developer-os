@@ -4,6 +4,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Hooks: a `patterns.py` crash is logged to `errors.jsonl` like the other hooks' crashes, so setup-check's
+  `hook errors` line counts it; before, it left only the `DEVELOPER_OS_HOOK_TRACE` traceback.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

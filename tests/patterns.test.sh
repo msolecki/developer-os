@@ -225,6 +225,14 @@ check "a crash: exit 0, no output" "$code ${out:-none}" "0 none"
 check "a crash: traceback on stderr" "$(grep -c '^NotADirectoryError' "$tmp/stderr")" 1
 fresh; run "$(input "$sid" Edit src/a.py 'x = eval(data)')" CLAUDE_PLUGIN_DATA=/dev/null/x DEVELOPER_OS_HOOK_TRACE=
 check "a crash without the trace: nothing on stderr" "$(wc -c < "$tmp/stderr" | tr -d ' ')" 0
+# A crash with a writable data directory leaves one errors.jsonl line, as the other hooks do: a state path that
+# is a directory makes the final rename raise.
+fresh; mkdir -p "$tmp/crash-data/patterns/$sid"
+run "$(input "$sid" Edit src/a.py 'x = eval(data)')" CLAUDE_PLUGIN_DATA="$tmp/crash-data" DEVELOPER_OS_HOOK_TRACE=
+check "a crash: exit 0, no output, nothing on stderr" "$code ${out:-none} $(wc -c < "$tmp/stderr" | tr -d ' ')" "0 none 0"
+check "a crash: one errors.jsonl line" "$(python3 -c 'import json, sys
+e = [json.loads(l) for l in open(sys.argv[1])]
+print(len(e), e[0]["hook"], e[0]["at"].split(":")[0])' "$tmp/crash-data/errors.jsonl" 2>&1)" "1 patterns patterns.py"
 
 # State upkeep: the directory is private, a session file 8 days old goes on the next note and a fresh one stays,
 # and one session's list of shown notes is cut to its newest 5000.
