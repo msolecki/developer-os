@@ -101,8 +101,7 @@ check "another plugin's option: on" "$(CLAUDE_CONFIG_DIR=$tmp/config py "$off")"
 printf '{"pluginConfigs":{"developer-os@x":"bad"}}' > "$tmp/config/settings.json"
 check "malformed entry: on" "$(CLAUDE_CONFIG_DIR=$tmp/config py "$off")" False
 check "CLAUDE_PLUGIN_OPTION_X is not read" "$(CLAUDE_PLUGIN_OPTION_X=false CLAUDE_CONFIG_DIR=$tmp/config py "$off")" False
-# Without an option name only the environment counts (the guard's per-family switches have no plugin option), and
-# settings.json is not read.
+# Without an option name only the environment counts: the guard's per-family switches have no plugin option.
 printf '{"pluginConfigs":{"developer-os@x":{"options":{"x":false}}}}' > "$tmp/config/settings.json"
 check "env-only switch: option ignored" "$(CLAUDE_CONFIG_DIR=$tmp/config py 'print(_devos.off("DEVELOPER_OS_X"))')" False
 check "env-only switch: env off" "$(DEVELOPER_OS_X=off CLAUDE_CONFIG_DIR=$tmp/config py 'print(_devos.off("DEVELOPER_OS_X"))')" True
@@ -127,8 +126,7 @@ printf '#!/bin/sh\nsleep 5\n' > "$tmp/bin/git" && chmod +x "$tmp/bin/git"
 check "git past the timeout" "$(PATH=$tmp/bin:$PATH py 'print(_devos.run_git("status", timeout=1))')" "(-1, b'')"
 check "no git on PATH" "$(PATH=$tmp/none "$(command -v python3)" -I -c 'import sys; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import _devos; print(_devos.run_git("status"))' "$hooks")" "(-1, b'')"
 
-# git_dirs and main_checkout: a linked worktree leads to the main checkout; the main checkout and a plain
-# directory do not.
+# git_dirs and main_checkout: only a linked worktree leads to the main checkout.
 git -C "$tmp" init -q -b main repo 2>/dev/null
 git -C "$tmp/repo" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init >/dev/null 2>&1
 git -C "$tmp/repo" worktree add -q -b lane "$tmp/lane" 2>/dev/null
@@ -138,8 +136,7 @@ check "linked worktree: main checkout found" "$(D=$tmp/lane M=$tmp/repo py "$mc"
 check "main checkout subdirectory: none" "$(D=$tmp/repo/sub M=$tmp/repo py "$mc")" "False None"
 check "outside git: no dirs" "$(D=$tmp/plain py 'print(_devos.git_dirs(os.environ["D"]))')" None
 
-# Each hook that uses the module loads it under python3 -I (no script directory on sys.path) and fails open
-# when it is missing.
+# Each hook loads the module under python3 -I (no script directory on sys.path) and fails open without it.
 for h in brain-index capture-nudge notices parallel-rules repeat-failure state-card; do
   check "$h imports _devos" "$(grep -c '^    import _devos$' "$hooks/$h.py")" 1
 done
@@ -148,8 +145,7 @@ cp "$hooks/state-card.py" "$tmp/lone/"
 check "missing module: exit 0, no output" \
   "$(printf '{"source":"compact"}' | python3 -I "$tmp/lone/state-card.py" 2>&1; echo "exit=$?")" "exit=0"
 
-# The helpers live in one place: no hook that uses the module keeps its own copy. The guard (guard.py and its body,
-# guard_core.py) and patterns.py do not load _devos.py.
+# The guard (guard.py, guard_core.py) and patterns.py do not load _devos.py, so they may keep their own helpers.
 dups=$(grep -lE '^def (field|owned_dir|option|vault_path|head|git)\(' "$hooks"/*.py | grep -vE '/(_devos|guard|guard_core|patterns)\.py$' || true)
 check "no copied helper outside _devos.py" "$dups" ""
 

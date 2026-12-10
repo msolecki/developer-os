@@ -6,8 +6,7 @@ tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
 failed=0
 
-# calls FILE N: appends N tool_use entries; done_msg FILE [TEXT]: appends an assistant text message, by default
-# one that ends a task with the core status block.
+# calls FILE N: appends N tool_use entries; done_msg FILE [TEXT]: appends a text message, by default the status block.
 calls() {
   i=0
   while [ "$i" -lt "$2" ]; do
@@ -33,8 +32,7 @@ outcome() {
   fi
 }
 
-# run JSON [ENV=VALUE...]: runs the hook with a fresh environment, sets $code (an outcome) and $out. Its stderr is
-# appended to $tmp/stderr, which must stay empty: DEVELOPER_OS_HOOK_TRACE=1 prints a crash's traceback (T18).
+# run JSON [ENV=VALUE...]: sets $code (an outcome) and $out; stderr goes to $tmp/stderr, which must stay empty (T18).
 run() {
   json=$1
   shift
@@ -119,7 +117,6 @@ check "malformed input" "$code" silent
 run "$(input s8 "$tmp/long.jsonl" | python3 -c 'import json, sys; print(json.dumps(json.load(sys.stdin), indent=2))')"
 check "input split across lines" "$code" fire
 
-# The input is parsed as JSON: an escaped quote in a value is unescaped, and a nested key is not a top-level one.
 mkdir -p "$tmp/q\"dir" && cp "$tmp/long.jsonl" "$tmp/q\"dir/t.jsonl"
 run "$(input s8q "$tmp/q\\\"dir/t.jsonl")"
 check "escaped quote in transcript_path" "$code" fire
@@ -154,10 +151,7 @@ touch -t 202001010000 "$tmp/tasks/a1.output"
 run "$(input s14 "$tmp/bg-agent.jsonl")"
 check "un-notified task with a stale output file does not block" "$code" fire
 
-# A launch-shaped line is ordinary tool output, so its path is untrusted: a relative or option-like path is
-# ignored rather than passed to find (GNU find reads "-delete" as an expression and empties the cwd), and so
-# is a fresh path outside a tasks/ directory. BSD find on macOS rejects "-delete" on its own, so only GNU
-# find or bfs proves that case; the rel.output and fresh.log cases are the portable proof.
+# An untrusted launch-line path never reaches find: GNU find runs a bare "-delete" (macOS BSD find rejects it).
 mkdir -p "$tmp/cwd/src" && touch "$tmp/cwd/rel.output" "$tmp/cwd/src/a.ts" "$tmp/fresh.log"
 for p in rel.output -delete "$tmp/fresh.log"; do
   { cat "$tmp/long.jsonl"; printf '{"type":"user","message":{"content":[{"tool_use_id":"toolu_X1","type":"tool_result","content":"Command running in background with ID: x. Output is being written to: %s"}]}}\n' "$p"; } > "$tmp/bg-bad.jsonl"
@@ -185,8 +179,7 @@ check "fires once the Monitor has a terminal notice" "$code" fire
 run "$(input s17 "$tmp/mon-old.jsonl")"
 check "Monitor started over 30 minutes ago does not block" "$code" fire
 
-# The Stop input lists in-flight tasks in background_tasks: a non-empty list defers; when the key is present,
-# the transcript's launch lines are not consulted.
+# The Stop input's background_tasks lists in-flight tasks; when present, the transcript's launch lines are not read.
 run "$(input s20 "$tmp/long.jsonl" ',"background_tasks":[{"id":"t1","type":"shell","status":"running"}],"session_crons":[]')"
 check "non-empty background_tasks defers" "$code" silent
 [ -e "$tmp/data/capture-nudge/s20" ] && r=yes || r=no
@@ -201,12 +194,10 @@ check "non-empty session_crons defers" "$code" silent
 [ -e "$tmp/data/capture-nudge/c1" ] && r=yes || r=no
 check "session_crons deferral keeps the marker unspent" "$r" no
 
-# The input-only gates run before the transcript is opened: a FIFO would block the hook until its timeout.
 mkfifo "$tmp/fifo.jsonl"
 run "$(input c2 "$tmp/fifo.jsonl" ',"background_tasks":[{"id":"t1"}]')"
 check "background_tasks set: a FIFO transcript is not opened" "$code" silent
 
-# The last message decides whether the turn ended a task: a pending question or a mid-task message waits.
 run "$(input q1 "$tmp/long.jsonl" ',"last_assistant_message":"**Done** x. **Not done** none. **Needs you** pick A or B?"')"
 check "last message ending in a question" "$code" silent
 [ -e "$tmp/data/capture-nudge/q1" ] && r=yes || r=no
@@ -219,7 +210,6 @@ check "last message with the status block fires" "$code" fire
 run "$(input q4 "$tmp/mid.jsonl")"
 check "without last_assistant_message, the transcript's last text is used" "$code" silent
 
-# A session-retro the user started by hand spends the marker like a nudge.
 skill='{"type":"assistant","message":{"content":[{"type":"tool_use","id":"sk","name":"Skill","input":{"skill":"developer-os:session-retro"}}]}}'
 { cat "$tmp/long.jsonl"; printf '%s\n' "$skill"; done_msg /dev/stdout; } > "$tmp/retro.jsonl"
 run "$(input r1 "$tmp/retro.jsonl")"
@@ -235,7 +225,6 @@ printed='{"type":"user","message":{"content":[{"tool_use_id":"g","type":"tool_re
 run "$(input r3 "$tmp/printed-retro.jsonl")"
 check "a tool result that printed the command tag is not a retro" "$code" fire
 
-# Re-arm: another DEVELOPER_OS_CAPTURE_NUDGE_MIN calls after a nudge or a retro fire again.
 { calls "$tmp/retro.jsonl" 29; done_msg "$tmp/retro.jsonl"; }
 run "$(input r1 "$tmp/retro.jsonl")"
 check "29 calls after a retro: silent" "$code" silent
@@ -257,8 +246,7 @@ run "$(input s9 "$tmp/long.jsonl")"
 [ -e "$tmp/data/capture-nudge/old" ] && r=yes || r=no
 check "markers 8 days old or older removed" "$r" no
 
-# A marker dir that is a link (planted by another local user) is refused: no marker, no cleanup through it.
-# The foreign-owner half of the check needs a second uid (root to set up), so only the link is tested.
+# A link planted by another local user; the foreign-owner half needs a second uid (root), so only the link is tested.
 mkdir -p "$tmp/data2" "$tmp/target"; touch -t 202001010000 "$tmp/target/old"
 ln -s "$tmp/target" "$tmp/data2/capture-nudge"
 run "$(input s18 "$tmp/long.jsonl")" CLAUDE_PLUGIN_DATA="$tmp/data2"

@@ -14,8 +14,7 @@ check() {
   if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected $3, got $2" >&2; failed=1; fi
 }
 
-# quiet LABEL: a run prints nothing on stderr. DEVELOPER_OS_HOOK_TRACE=1 makes a crash print its traceback (T18), so
-# a silent case cannot pass on a crash; a case that crashes on purpose sets crash=1 first.
+# quiet LABEL: fails on any stderr, such as a crash traceback (T18); a case that crashes on purpose sets crash=1 first.
 quiet() {
   if [ "${crash:-0}" = 1 ] || [ ! -s "$tmp/stderr" ]; then return; fi
   echo "FAIL stderr after: $1" >&2; sed 's/^/  /' "$tmp/stderr" >&2; failed=1
@@ -61,7 +60,6 @@ check "update has no setup-check line" "$(has setup-check)" no
 run resume
 check "resume is silent" "$out" ""
 
-# A vault line in a project's CLAUDE.md is never read; only the user-level one counts.
 mkdir -p "$tmp/vault/_inbox" "$tmp/vault/_reports"
 mkdir -p "$tmp/project"
 printf 'Brain vault: %s\n' "$tmp/vault" > "$tmp/project/CLAUDE.md"
@@ -128,7 +126,6 @@ quiet "markers under TMPDIR"
 [ -f "$tmp/t/developer-os-$(id -u)/notices/version" ] && r=yes || r=no
 check "without plugin data the markers go to TMPDIR/developer-os-<uid>" "$r" yes
 
-# Without CLAUDE_CONFIG_DIR the vault line comes from ~/.claude/CLAUDE.md, and ~ expands.
 mkdir -p "$tmp/home/.claude" "$tmp/home/v"
 printf 'Brain vault: ~/v\n' > "$tmp/home/.claude/CLAUDE.md"
 rm -rf "$tmp/data"
@@ -137,8 +134,7 @@ out=$(printf '{"source":"startup"}' | env -i PATH="$PATH" HOME="$tmp/home" CLAUD
 quiet "default config dir"
 check "default config dir and a ~ vault path are read" "$(has 'does not run on its own')" yes
 
-# The plugin's brain_vault option, read from the user-level settings.json, wins over the line; an empty
-# option falls back to the line; the environment variable is never trusted (a project env could set it).
+# The option's environment variable is never trusted: a project env could set it.
 mkdir -p "$tmp/vault2/_inbox"
 printf -- '---\ncreated: %s\n---\n' "$(ago 9)" > "$tmp/vault2/_inbox/only.md"
 printf 'Brain vault: %s\n' "$tmp/vault" > "$tmp/config/CLAUDE.md"
@@ -214,7 +210,6 @@ crash=1; run; crash=0
 check "broken manifest exits 0" "$code" 0
 check "broken manifest is silent" "$out" ""
 check "broken manifest: the trace names the crash" "$(grep -c '^json.decoder.JSONDecodeError' "$tmp/stderr")" 1
-# errors.jsonl gets one line: time, hook, class and place, never the message.
 check "broken manifest: errors.jsonl has one line with the class only" "$(python3 -c 'import json, sys
 lines = open(sys.argv[1]).read().splitlines()
 e = json.loads(lines[0])

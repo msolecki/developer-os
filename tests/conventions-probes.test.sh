@@ -1,9 +1,6 @@
 #!/bin/sh
-# Runs the rg probes the conventions skills ship (the `Probes:` line of plugin/skills/*-conventions/SKILL.md or
-# references/<lang>.md) against positive and negative snippets. Each probe is read from that line, so the test
-# checks the shipped text, not a copy of it.
+# Runs the rg probes read from the conventions skills' shipped `Probes:` lines against positive and negative snippets.
 # Run from the repository root: sh tests/conventions-probes.test.sh
-# Locally a missing rg skips the test; in CI it fails, so the probes cannot go untested there.
 command -v rg >/dev/null 2>&1 || { [ -n "${CI:-}" ] && { echo "FAIL conventions-probes: rg not found" >&2; exit 1; }; echo "SKIP conventions-probes: rg not found"; exit 0; }
 root=${ROOT:-$(pwd)}
 refs="$root/plugin/skills"
@@ -34,7 +31,6 @@ expect() {
   if [ "$got" = "$4" ]; then echo "ok   $1"; else echo "FAIL $1: expected $4, got $got with probe $p" >&2; failed=1; fi
 }
 
-# The harness itself: a probe rg cannot run (an unbalanced group) is an error, so a broken probe cannot pass as a miss.
 printf 'x\n' > "$tmp/self"
 got=$(run "rg -e '('" "$tmp/self")
 case $got in "rg error"*) echo "ok   a probe rg cannot run is an error, not a miss" ;;

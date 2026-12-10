@@ -10,8 +10,7 @@ r=$T/repo
 # An identity of its own: `git tag -a` needs one, and a CI runner has none.
 g() { git -C "$r" -c user.name=t -c user.email=t@t -c commit.gpgsign=false -c tag.gpgSign=false -c core.hooksPath=/dev/null "$@"; }
 
-# setup VERSION MARKET CHANGELOG-TOP [REF]: a fresh repository whose manifests and changelog carry these versions;
-# the marketplace entry pins REF (default v plus MARKET).
+# setup VERSION MARKET CHANGELOG-TOP [REF]: a fresh repository with these versions; the marketplace pins REF (vMARKET).
 setup() {
   rm -rf "$r"
   mkdir -p "$r/plugin/.claude-plugin" "$r/.claude-plugin" "$r/site"
@@ -92,8 +91,7 @@ g tag -a v1.2.0 -m v1.2.0
 printf '# Changelog\n\n## [Unreleased]\n\n## [1.2.0] - 2026-12-01\n\n- A thing.\n' > "$r/CHANGELOG.md"
 expect "a section already tagged needs no Hook changes line" pass "" versions
 
-# The previous release's tag sits on another branch (a merge commit on main), not reachable from HEAD: it still is
-# the last tag, so a hook change made before it needs no line in the next section.
+# The previous release's tag sits on another branch (a merge commit on main), not reachable from HEAD.
 setup 1.3.0 1.3.0 1.3.0
 g tag -a v1.1.0 -m v1.1.0
 mkdir -p "$r/plugin/hooks"

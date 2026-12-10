@@ -7,12 +7,10 @@ export DEVELOPER_OS_GUARD_LOG=off
 # An empty user-level config directory, so the developer's own quiet file (T96) cannot change a fixture.
 qc=$(mktemp -d)
 export CLAUDE_CONFIG_DIR="$qc"
-# A crash prints its traceback to stderr (T18), and check() requires stderr empty: a guard that raises reads as a
-# silent pass on stdout, so without this every pass fixture would pass on a crash.
+# A crash prints its traceback (T18) and check() requires empty stderr, so a crash cannot read as a silent pass.
 export DEVELOPER_OS_HOOK_TRACE=1
 gerr=$(mktemp)
-# Every non-empty output, with the expected kind, for one JSON shape check at the end (T90): a substring match alone
-# passes a malformed or doubled decision.
+# Every non-empty output, for one JSON shape check at the end (T90): a substring match passes a malformed decision.
 shapes=$(mktemp)
 trap 'rm -rf "$qc" "$gerr" "$shapes"' EXIT
 # The fixture repositories ignore the developer's global and system git config (a gpgsign, a hooksPath, a template).
@@ -137,7 +135,6 @@ check ask "$(fx 'I=\"npm i zod\"; ${I}')"
 check ask "$(fx 'F='"'"'--no-verify'"'"'; git commit $F')"
 check ask "$(fx 'pnpm -C\ngit -c x.y=\"a\nb\" push --force')"
 check ask "$(fx 'pnpm test --filter\ngit commit -m \"a\n\nb\" -n')"
-# The reason names the category that fired.
 check ask "$(fx 'pnpm add zod')" 'Dependency install'
 check ask "$(fx 'git push -f origin x')" 'Force push'
 check ask "$(fx 'git commit --no-verify -m x')" 'skips the repository'
@@ -291,8 +288,7 @@ for a in developer-os:qa-expert developer-os:docs-writer; do
 done
 check pass "$(fx 'git checkout main')"
 check pass "$(fa other-plugin:qa-expert 'git checkout main')"
-# implementer is a writer that stages explicit paths and commits in its worktree; other git writes and a whole-tree
-# add still ask
+# implementer stages explicit paths and commits in its worktree; other git writes and a whole-tree add still ask
 for c in 'git checkout main' 'git stash' 'git reset HEAD~1' 'git restore a.ts' 'git switch -c x' 'git add -A' \
   'git add .' 'git -C wt add --all' 'git add -u' 'git commit -a -m x' 'git commit -am x' 'git commit --all -m x' \
   'npx prettier --write .' 'git add a.ts && git checkout -- b.ts'; do
@@ -576,9 +572,7 @@ check pass "$(fa $r 'git fetch --depth 1 git@host:a/b.git main')"
 check pass "$(fa $r 'git fetch --filter blob:none git@host:a/b.git main')"
 check pass "$(fa $r 'git fetch -j 4 git@host:a/b.git main')"
 check ask "$(fa $r 'git fetch --depth 1 origin main:main')" "read-only"
-# SEC-06: many -c words stay linear. cpu INPUT: the guard's own CPU time stays under 1 s; CPU time, not the wall
-# clock, so a loaded machine does not fail it. Inside tests/check.test.sh's copies (CHECK_TEST_COPY) the shards
-# share the CPUs and inflate even CPU time, so cpu skips there; the top-level run measures.
+# SEC-06: many -c words stay linear. CPU time, not wall clock; skipped in check.test.sh's shard copies (shared CPUs).
 cpu() { if [ -n "${CHECK_TEST_COPY:-}" ]; then echo "SKIP CPU time: inside tests/check.test.sh"; return 0; fi
   printf '%s' "$1" | python3 -c 'import resource, subprocess, sys
 subprocess.run([sys.executable, sys.argv[1]], stdin=sys.stdin, stdout=subprocess.DEVNULL)
@@ -600,8 +594,6 @@ check ask "$(fx 'git commit -m \"$(pnpm add zod)\"')" "Dependency install"
 # FLOW-36: 10000 double-quoted words stay linear
 c=$(python3 -c "print('echo ' + '\\\\\"a\\\\\" ' * 10000)")
 check pass "$(fa $r "$c")"
-# CPU time, not wall time: parallel sessions load the machine, and the cost under test is the guard's own work.
-# Inside tests/check.test.sh's copies (CHECK_TEST_COPY) the shards share the CPUs and inflate it; the top-level run measures.
 if [ -n "${CHECK_TEST_COPY:-}" ]; then
   echo "SKIP 10000 quoted words CPU time: inside tests/check.test.sh"
 else
@@ -782,8 +774,7 @@ check pass "$(fwf 'https://www.example.com/search?q=React+Hooks+2024&page=2&lang
 check pass '{"tool_name":"WebFetch","tool_input":{"prompt":"x"}}'
 # TD4: a long path-shaped query value (a redirect target) is no encoded volume.
 check pass "$(fwf 'https://x.example/login?next=/Account/Settings/Security2/TwoFactorAuth/Devices/Phone1/Verify/Page3/Confirm/Step4/Done/Finish5/Exit')"
-# GUARD-DOC-01: segments under 16 characters that look encoded (upper, lower, digit) add nothing to the volume, even
-# when ten of them hold 140 such characters.
+# GUARD-DOC-01: encoded-looking segments under 16 characters add nothing to the volume, even ten of them.
 check pass "$(fwf "https://x.example/r?next=/$(printf 'Ab1Cd2Ef3Gh4Ij/%.0s' $(seq 1 10))")"
 # TD4: standard base64 in one parameter, a `/` every 40 characters, still adds up: the segments between slashes count.
 check ask "$(fwf "https://x.example/c?d=$(printf 'QmFzZTY0IGRhdGEgdGhhdCBjYXJyaWVzIGEgZmls/%.0s' $(seq 1 4))QmFzZTY0IGRhdGEgdGhhdCBjYXJyaWVzIGEgZmls")" "URL"
@@ -801,8 +792,7 @@ check ask "$(fnb "$nw/a" "$nw/main/n.ipynb" 'x = 1')" "another worktree"
 check pass "$(fnb "$nw/a" "$nw/a/n.ipynb" 'x = 1')"
 rm -rf "$nw"
 
-# IDEA-03: a write into the vault that holds a secret pattern asks. Tokens are built at run time, so this file
-# holds none for gitleaks to find.
+# IDEA-03: a vault write holding a secret asks. Tokens are built at run time so gitleaks finds none in this file.
 cfg=$(mktemp -d) && vd=$(mktemp -d)
 printf 'Brain vault: %s\n' "$vd" > "$cfg/CLAUDE.md"
 aws="AKIA$(printf 'ABCDEFGHIJKLMNOP')"
@@ -825,8 +815,7 @@ check ask "$(fw "$vd/opt/n.md" "key $aws")" "secret"
 check pass "$(fw "$vd/other.md" "key $aws")"
 rm -f "$cfg/settings.json" "$cfg/CLAUDE.md"
 check pass "$(fw "$vd/_inbox/n.md" "key $aws")"
-# GUARD-VAULT-01: a project's settings `env` block can set CLAUDE_CONFIG_DIR; one inside the session's repository is
-# ignored for the vault path too (it names another vault here), so the user-level ~/.claude still names the vault.
+# GUARD-VAULT-01: a project `env` can set CLAUDE_CONFIG_DIR; one inside the session's repository never names the vault.
 vh=$(mktemp -d) && mkdir -p "$vh/.claude" "$vh/proj/.claude" "$vh/proj/fake" && git init -q "$vh/proj" &&
   printf 'Brain vault: %s\n' "$vd" > "$vh/.claude/CLAUDE.md" &&
   printf 'Brain vault: %s\n' "$vh/proj/fake" > "$vh/proj/.claude/CLAUDE.md"
@@ -960,9 +949,7 @@ check pass "$(fe Write "$wt/main/x.md")"
 check pass "$(fc "$wt/gone" Write "$wt/main/x.md")"
 check pass "$(fc "$wt/other" Write "$wt/main/x.md")"
 check ask "$(fc "$wt/a" Write "$wt/main/.env")" "secrets"
-# T10: a git-ignored file in the main checkout's planning location (docs/plans/, TODO.md, the Backlog: paths) passes;
-# a plans file git does not ignore, another ignored file, a sibling's plans and a directory entered still ask. The
-# fixture's own excludes file replaces the developer's global one, which may ignore docs/plans/ already.
+# T10: git-ignored planning files in the main checkout pass; an own excludesFile hides the developer's global one.
 git -C "$wt/main" config core.excludesFile "$wt/no-excludes"
 mkdir -p "$wt/main/docs/plans" "$nb/docs/plans"
 check ask "$(fc "$wt/a" Write "$wt/main/docs/plans/x.md")" "another worktree"
@@ -992,8 +979,7 @@ for s in ignored tracked sibling; do
   grep -q "\"rule\":\"worktree-$s\"" "$wl/guard/asks.jsonl" || { fail=1; echo "FAIL: ask log lacks worktree-$s"; }
 done
 rm -rf "$wl"
-# T75: from a linked worktree, a Bash write into another worktree asks too: a written operand, a redirect, a git
-# write under -C, cd, and a package manager's -C, --dir, --prefix or --cwd
+# T75: from a linked worktree, a Bash write into another worktree asks too, by operand, redirect, -C, cd or --prefix
 for c in "git -C $wt/main checkout -b y" "git -C $nb add x.md" "cd $wt/main && ls" "pnpm -C $wt/main build" \
   "npm --prefix $wt/main run x" "yarn --cwd=$wt/main test" "echo x > $wt/main/x.md" "echo x >> ../main/x.md" \
   "cp x.md $wt/main/src/" "sed -i s/a/b/ ../main/x.md" "rm $nb/x.md" "tee -a $wt/MAIN/x.md"; do
@@ -1023,9 +1009,7 @@ done
 check pass "$(fcx "$wt/a" 'git stash list')"
 check pass "$(fcx "$wt/a" 'git stash show -p')"
 check pass "$(fcx "$wt/a" 'grep -rn \"git stash pop\" docs')"
-# T75: a delegate (a subagent, or a parallel-lanes lane in <root>/.worktrees/<run>/<lane>, or the older
-# <root>/.worktrees/<lane>) leaves push, merge, rebase, switch and pull requests to the orchestrator; the run's
-# _integrate worktree is the orchestrator's own
+# T75: a delegate (a subagent or a lane under .worktrees/) leaves push, merge, rebase, switch and PRs to the orchestrator
 fdg() { printf '{"cwd":"%s","agent_id":"a1","agent_type":"general-purpose","tool_name":"Bash","tool_input":{"command":"%s"}}' "$1" "$2"; }
 git -C "$wt/main" worktree add -q "$wt/main/.worktrees/l" -b lanes/l 2>/dev/null &&
   git -C "$wt/main" worktree add -q "$wt/main/.worktrees/r1/l" -b lanes/r1/l 2>/dev/null &&
@@ -1212,8 +1196,7 @@ mkdir -p "$ld/d2/guard" && ln -s "$ld/real/target" "$ld/d2/guard/asks.jsonl"
 export CLAUDE_PLUGIN_DATA="$ld/d2"
 check ask "$(fx 'pnpm add zod')" 'Dependency install'
 [ ! -e "$ld/real/target" ] || { fail=1; echo "FAIL: ask log written through a symlinked log file"; }
-# T83: an ask line carries a 16-hex-digit hash of the session id, never the id, and no tool_use id: nothing joins an
-# ask to its call since the guard left PostToolUse.
+# T83: an ask line carries a 16-hex-digit hash of the session id, never the id, and no tool_use id.
 export CLAUDE_PLUGIN_DATA="$ld/ids"; lf="$ld/ids/guard/asks.jsonl"
 check ask "$(printf '{"session_id":"sess-raw-1","tool_use_id":"toolu_raw_1","tool_name":"Bash","tool_input":{"command":"pnpm add zod"}}')"
 check ask "$(fx 'pnpm add zod')"
@@ -1224,8 +1207,7 @@ e = [json.loads(l) for l in text.splitlines()]
 want = [{"reason", "rule", "tool", "session"}, {"reason", "rule", "tool"}]
 ok = (len(e) == 2 and [set(x) - {"ts"} for x in e] == want and e[0]["session"] == h("sess-raw-1") and "raw" not in text)
 sys.exit(not ok)' "$lf" || { fail=1; echo "FAIL: ask log ids: $(cat "$lf")"; }
-# T93: without os.getuid (native Windows) the ask still shows, the ask log is off, and nothing crashes, with or
-# without CLAUDE_PLUGIN_DATA.
+# T93: without os.getuid (native Windows) the ask still shows and the ask log is off.
 nouid() { # expected (ask|pass), stdin
   out=$(printf '%s' "$2" | python3 -c 'import os, runpy, sys
 del os.getuid
@@ -1251,7 +1233,7 @@ unset CLAUDE_PLUGIN_DATA; export DEVELOPER_OS_GUARD_LOG=off
 rm -rf "$ld"
 
 
-# Forms the first version of the cloud, publish and download classes missed.
+# More cloud, registry and downloaded-script forms.
 check ask "$(fx 'gsutil rm -r gs://bucket/dir')" "cloud"
 check ask "$(fx 'gsutil -m rm -rf gs://bucket')" "cloud"
 check ask "$(fx 'gsutil rb gs://bucket')" "cloud"
@@ -1347,8 +1329,7 @@ sd=$(mktemp -d) && cp "$guard" "$sd/guard.py" && cp "$(dirname "$guard")/_devos.
 out=$(fx 'pnpm add zod' | python3 "$sd/guard.py" 2>"$sd/err"); code=$?
 { [ -z "$out" ] && [ $code -eq 0 ]; } || { fail=1; echo "FAIL: guard.py without guard_core does not fail open (exit $code)"; }
 grep -q '^ModuleNotFoundError' "$sd/err" || { fail=1; echo "FAIL: DEVELOPER_OS_HOOK_TRACE=1 does not print the import error"; }
-# T18: a guard_core that raises still exits 0 with nothing on stdout; the trace goes to stderr only when asked, and
-# errors.jsonl gets one line with the class and the place, never the message or the command.
+# T18: a raising guard_core fails open; errors.jsonl gets the class and place, never the message or the command.
 printf 'RAW = []\ndef main():\n    raise ValueError("secret-msg")\n' > "$sd/guard_core.py"
 out=$(fx 'pnpm add zod' | DEVELOPER_OS_HOOK_TRACE= python3 "$sd/guard.py" 2>"$sd/err"); code=$?
 { [ -z "$out" ] && [ $code -eq 0 ] && [ ! -s "$sd/err" ]; } || { fail=1; echo "FAIL: a crash without the trace is not silent (exit $code)"; }
@@ -1370,13 +1351,7 @@ ln -s "$sd/elsewhere" "$sd/link"
 fx 'pnpm add zod' | DEVELOPER_OS_GUARD_LOG= CLAUDE_PLUGIN_DATA="$sd/link" python3 "$sd/guard.py" 2>/dev/null
 [ -e "$sd/elsewhere" ] && { fail=1; echo "FAIL: errors.jsonl is written behind a symlinked data directory"; }
 rm -rf "$sd"
-# The cost of a typical call, above the interpreter's own start: the CPU time of 20 ordinary commands within 6 times,
-# and a 300-line --body within 4.5 times, a fixed pure-Python workload (regex splits and string scans) measured the
-# same way on the same machine. A cap in milliseconds failed on a slower CI runner with the guard unchanged; the
-# ratios equal the former 400 and 300 ms caps where the workload takes about 66 ms. The unit has a 50 ms floor, and a
-# workload that exits non-zero fails as a broken calibration rather than as a guard over budget. Three interleaved rounds, each
-# side's fastest kept, so one slow round on either side does not decide. Inside tests/check.test.sh's copies
-# (CHECK_TEST_COPY) the shards share the CPUs and inflate it; the top-level run measures.
+# CPU budgets are ratios to a calibration workload, not ms: a fixed ms cap failed on a slower CI runner, guard unchanged.
 if [ -n "${CHECK_TEST_COPY:-}" ]; then
   echo "SKIP ordinary-call CPU budget: inside tests/check.test.sh"
 else
@@ -1419,9 +1394,7 @@ if large > 4.5 * unit:
 sys.exit(ordinary > 6 * unit or large > 4.5 * unit)' "$guard" || fail=1
 fi
 
-# T05: a mention passes. A package manager, git (for push) and a hook-bypass word count in command position; the
-# text options of git and gh commands and the body of a quoted-delimiter heredoc into inert commands are not scanned.
-# Each text holds `;`, a newline or brackets, so without the neutralizer a command would stand in command position.
+# T05: a mention passes; git and gh text options and quoted-delimiter heredocs into inert commands are not scanned.
 for c in 'grep -rn \"npm install\" docs' 'make SKIP=lint' 'grep -- --no-verify docs' 'echo git push --force' \
   'git tag -a v1 -m \"fix: npm install; rm -rf old\"' 'git stash push -m \"(pnpm add zod)\"' \
   'git merge -m \"x; npm i zod\" topic' 'git log --grep \"a; npm install b\"' \
@@ -1581,8 +1554,7 @@ check pass "$(fwf 'https://docs.example/api?token_type=bearer')"
 export CLAUDE_CONFIG_DIR="$qc"
 rm -rf "$cfg" "$vd"
 
-# T96: the user quiets a rule in the user-level config directory; a quieted hit does not hide a later one, the
-# guard's own files stay loud, and the same file in a project, a malformed file or a symlink quiets nothing.
+# T96: only the user-level quiet file quiets a rule; a project, malformed or linked one quiets nothing.
 qf="$qc/developer-os-guard.json"
 printf '{"quiet":["gh-pr-merge","protected","rules","hooks","slow"]}' > "$qf"
 check pass "$(fx 'gh pr merge 12 --merge')"
@@ -1604,8 +1576,7 @@ check ask "$(fx 'gh pr merge 12 --merge')" "publishes"
 rm -f "$qf"
 mkdir -p "$ql/proj/.claude" && git -C "$ql/proj" init -q && printf '{"quiet":["gh-pr-merge"]}' > "$ql/proj/.claude/developer-os-guard.json"
 check ask "$(fcx "$ql/proj" 'gh pr merge 12 --merge')" "publishes"
-# A project's settings `env` block can set CLAUDE_CONFIG_DIR: a config directory inside the session's repository
-# quiets nothing, one outside it still does.
+# A project `env` can set CLAUDE_CONFIG_DIR: one inside the session's repository quiets nothing, one outside still does.
 export CLAUDE_CONFIG_DIR="$ql/proj/.claude"
 mkdir -p "$ql/proj/sub"
 check ask "$(fcx "$ql/proj" 'gh pr merge 12 --merge')" "[guard:gh-pr-merge]"
@@ -1616,12 +1587,8 @@ check pass "$(fcx "$ql/proj" 'gh pr merge 12 --merge')"
 export CLAUDE_CONFIG_DIR="$qc"
 rm -rf "$ql"
 
-# Guard v2 (2026-12-08). GUARD-11: `rm -rf` passes when every operand lies strictly inside a temp root (/tmp,
-# /var/tmp, $TMPDIR, symlinks resolved); a root itself, a glob, `..`, a link out of a temp root, any other operand
-# and a bare `rm -rf` ask.
-# The block sets its own TMPDIR, so it reads the same on a CI runner without one. Both folders are made below the
-# session's temp directory, not /tmp: a sandbox may let a command write only its own TMPDIR (srt), where a failed
-# mktemp left them empty and turned the first case into `rm -rf /in`.
+# Guard v2 (2026-12-08). GUARD-11: `rm -rf` passes only when every operand lies strictly inside a temp root.
+# Folders below the session's TMPDIR, not /tmp: srt may allow only TMPDIR, and a failed mktemp meant `rm -rf /in`.
 otmp=${TMPDIR-}; own=$(mktemp -d "${otmp:-/tmp}/dos-tmpdir.XXXXXX") || exit 1
 export TMPDIR="$own"
 tr=$(mktemp -d "$own/dos-guard.XXXXXX") && mkdir -p "$tr/in" && ln -s "$HOME" "$tr/out" || exit 1
@@ -1638,8 +1605,7 @@ for c in 'rm -rf /tmp/x src' 'rm -rf /tmp' 'rm -rf /tmp/' 'rm -rf /tmp/.' 'rm -r
   'ls | xargs rm -rf /tmp/x' 'xargs -0 rm -rf /tmp/x' 'parallel rm -rf /tmp/x'; do
   check ask "$(fx "$c")" "guard:destroy"
 done
-# A redirect holding `&` does not hide an operand after it: a file-descriptor copy (`2>&1`, `>&2`) is one redirect
-# word, and `&>`, `>&` with a file and `|&` make the rm's piece of the line ask.
+# A redirect holding `&` does not hide an operand after it: a descriptor copy (`2>&1`, `>&2`) is one redirect word.
 for c in 'rm -rf /tmp/x 2>&1 /Users/x/Documents' 'rm -rf /tmp/x &> /etc' 'rm -rf /tmp/x >&2 /etc' \
   'rm -rf /tmp/x |& cat /etc' 'rm -rf /tmp/x >/dev/null 2>&1 /etc/hosts' 'rm -rf /tmp/x >& /etc' 'rm -rf /tmp/x 2<&0 /etc'; do
   check ask "$(fx "$c")" "guard:destroy"
@@ -1648,8 +1614,7 @@ for c in 'rm -rf /tmp/x && echo ok' 'rm -rf /tmp/x 2>&1' 'rm -rf /tmp/x >/dev/nu
   'rm -rf /tmp/x && pnpm build 2>&1 | tail' 'rm -rf /tmp/x; make &> log'; do
   check pass "$(fx "$c")"
 done
-# Only a literal `$TMPDIR` or `${TMPDIR}` followed by `/` or the word's end names the temp root; any other form
-# (`${TMPDIR/a/b}`, `${TMPDIR:-x}`, a zsh modifier) may expand to another path.
+# Only a literal `$TMPDIR` or `${TMPDIR}` before `/` or the word's end names the temp root; other forms may expand elsewhere.
 for c in 'rm -rf ${TMPDIR/tmp/etc}x' 'rm -rf ${TMPDIR/#\\/tmp}/x' 'rm -rf ${TMPDIR:-/etc}/x' 'rm -rf ${TMPDIR%/*}/x' \
   'rm -rf $TMPDIR:h/x'; do
   check ask "$(fx "$c")" "guard:destroy"
@@ -1667,8 +1632,7 @@ export TMPDIR=/var/folders/ab/cd/T
 check pass "$(fx 'rm -rf /var/folders/ab/cd/T/x')"
 rm -rf "$own"
 if [ -n "$otmp" ]; then export TMPDIR="$otmp"; else unset TMPDIR; fi
-# Regenerable dependency and build directories inside the working directory pass when git ignores them; one that
-# resolves outside it, any other operand, a glob, `..`, a line with `cd` and a call without cwd ask.
+# Regenerable dependency and build directories inside the working directory pass when git ignores them.
 rg=$(mktemp -d) && mkdir -p "$rg/app/node_modules" "$rg/app/build" "$rg/app/target" "$rg/app/packages/web/node_modules" &&
   ln -s "$HOME" "$rg/app/dist" && git init -q "$rg/app" &&
   printf 'node_modules\n.next\nbuild\ntarget/\n__pycache__\n.venv\ndist\n' > "$rg/app/.gitignore"
@@ -1676,9 +1640,7 @@ for c in 'rm -rf node_modules' 'rm -rf ./node_modules/' 'rm -rf packages/web/nod
   "rm -rf $rg/app/node_modules"; do
   check pass "$(fcx "$rg/app" "$c")"
 done
-# GUARD-REGEN-01: a REGEN name that git does not ignore is source (a tracked `build/`), so it asks; so does one
-# outside a repository, one in a nested checkout the outer one ignores, one with tracked files under an ignore
-# pattern, and any name when git cannot answer (a broken `.git`).
+# GUARD-REGEN-01: a REGEN name git does not ignore is source (a tracked `build/`), so it asks, as when git cannot answer.
 rt=$(mktemp -d) && mkdir -p "$rt/r/build" "$rt/r/target" "$rt/r/vendor/inner/dist" "$rt/n/node_modules" "$rt/b/node_modules" &&
   git init -q "$rt/r" && git -C "$rt/r" config core.excludesFile /dev/null && printf 'x\n' > "$rt/r/build/a.c" && printf 'target\nvendor\n' > "$rt/r/.gitignore" &&
   printf 'x\n' > "$rt/r/target/k.c" && git -C "$rt/r" add build/a.c .gitignore && git -C "$rt/r" add -f target/k.c &&
@@ -1738,17 +1700,14 @@ git -C "$pb" switch -q -c feat
 for c in 'git push' 'git push origin HEAD' 'git push -u origin HEAD'; do
   check pass "$(fcx "$pb" "$c")"
 done
-# `git -C <dir>` pushes the branch checked out in that directory, not cwd's; after `cd` or with `--git-dir` or
-# `--work-tree` the hook cannot tell the repository, so a no-refspec push asks.
+# `git -C <dir>` pushes that directory's branch; after `cd`, `--git-dir` or `--work-tree` a no-refspec push asks.
 pm=$(mktemp -d) && git init -q -b main "$pm" && git -C "$pm" commit -q --allow-empty -m i
 for c in "git -C $pm push" "git -C $pm push origin HEAD" "cd $pm && git push" "git --git-dir=$pm/.git push"; do
   check ask "$(fcx "$pb" "$c")" "guard:push-default"
 done
 check pass "$(fcx "$pm" "git -C $pb push")"
 rm -rf "$pb" "$pm"
-# GUARD-PUSH-01: with no refspec, push.default picks the destination: `upstream` (or `tracking`) pushes a feature
-# branch to its upstream, `matching` every branch that exists locally and on the remote; `-c push.default=` on the
-# line cannot be read, so it asks.
+# GUARD-PUSH-01: with no refspec, push.default picks the destination; a `-c push.default=` on the line asks.
 pu=$(mktemp -d) && git init -q --bare -b main "$pu/r.git" && git init -q -b main "$pu/w" &&
   git -C "$pu/w" commit -q --allow-empty -m i && git -C "$pu/w" remote add origin "$pu/r.git" &&
   git -C "$pu/w" push -q origin main && git -C "$pu/w" switch -q -c feat --track origin/main
@@ -1765,12 +1724,10 @@ done
 git -C "$pu/w" config --unset push.default
 check pass "$(fcx "$pu/w" 'git push')"
 check ask "$(fcx "$pu/w" 'git -c push.default=upstream push')" "guard:push-default"
-# A commit message that names push.default is text the shell never runs: the push after it does not ask (only the
-# commit's fast-check context prints).
+# A commit message naming push.default is text the shell never runs, so the push after it does not ask.
 check ctx "$(fcx "$pu/w" 'git commit -m \"docs: explain push.default\" && git push')"
 check pass "$(fcx "$pu/w" 'git push origin feat')"
-# Under `upstream` a refspec without `:` goes to that branch's upstream too (git maps `feat` to `main` here); an
-# explicit HEAD keeps its name.
+# Under `upstream` a refspec without `:` goes to that branch's upstream too (git maps `feat` to `main` here).
 git -C "$pu/w" config push.default upstream
 check ask "$(fcx "$pu/w" 'git push origin feat')" "guard:push-default"
 check ask "$(fcx "$pu/w" 'git push -u origin refs/heads/feat')" "guard:push-default"
@@ -1782,8 +1739,7 @@ check pass "$(fcx "$pu/w" 'git push')"
 git -C "$pu/w" config push.default matching && git -C "$pu/w" branch -q -D main
 check pass "$(fcx "$pu/w" 'git push')"
 rm -rf "$pu"
-# Every ask names its rule and, when the user can quiet it, the entry for the user-level quiet file; the asks that
-# guard config files and the scan bound name only their rule.
+# Every ask names its rule and, when the user can quiet it, the quiet-file entry; config-file asks name only the rule.
 check ask "$(fx 'git push -f origin x')" "[guard:push; quiet: add \\\"push\\\" to \\\"quiet\\\" in $qc/developer-os-guard.json]"
 check ask "$(fx 'npm publish')" "[guard:npm-publish; quiet: add \\\"npm-publish\\\" to \\\"quiet\\\" in $qc/"
 check ask "$(fe Write /x/.env)" "[guard:protected]"
@@ -1817,8 +1773,7 @@ for m in auto bypassPermissions; do
   check ctx "$(fa $m 'git commit --no-verify -m x')" "guard:noverify"
   check ctx "$(fa $m 'git commit -n -m x')" "fast check"
   check ctx "$(fa $m 'pnpm up')" "guard:install-update"
-  # GUARD-AUTO-01 (user decision 2026-12-09): a skipped, focused or removed test asks in every mode; a test-runner
-  # config exclusion stays context.
+  # GUARD-AUTO-01 (user decision 2026-12-09): a skipped, focused or removed test asks in every mode.
   check ask "$(fae $m tests/a.test.ts 'it(' "$mark")" "[guard:tests;"
   check ask "$(fa $m 'rm tests/a.test.ts')" "[guard:tests;"
   check ctx "$(fae $m jest.config.ts 'a' 'testPathIgnorePatterns: [1]')" "guard:tests-config"
@@ -1837,8 +1792,7 @@ for m in default acceptEdits plan dontAsk ''; do
   check ask "$(fa "$m" 'git commit --no-verify -m x')" "guard:noverify"
 done
 
-# T90: every output is exactly one JSON object: an ask is a PreToolUse permissionDecision "ask" with a reason from
-# REASONS, a ctx is additionalContext with no decision.
+# T90: every output is exactly one JSON object: an ask decision with a reason, or context with no decision.
 python3 -c 'import json, sys
 bad = 0
 for n, line in enumerate(open(sys.argv[1], encoding="utf-8"), 1):
