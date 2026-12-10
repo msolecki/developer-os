@@ -149,7 +149,7 @@ gitc add payout.ts
 gitc commit -m payout
 printf 'z\n' >> "$tmp/repo/payout.ts"
 run
-check "uncommitted change on the base branch ranks its note" "$(printf '%s\n' "$out" | sed -n 4p | cut -c1-24)" "DEV/payout-rounding.md —"
+check "uncommitted change on the base branch ranks its note" "$(printf '%s\n' "$out" | sed -n 4p | cut -c1-23)" "DEV/payout-rounding.md "
 printf 'y\n' > "$tmp/repo/payout.ts"
 gitc branch -D feat/webhook-retry
 rm -f "$tmp/vault/DEV/webhook-retry-limits.md" "$tmp/vault/DEV/payout-rounding.md" "$tmp/vault/_inbox/webhook-draft.md"
