@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@7ed223b4b794">
+<meta name="dos-source" content="docs/development.md@5032a82a5fcd">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -162,17 +162,19 @@ tagged commit is on <code>main</code>. <code>.github/CODEOWNERS</code> makes the
     <h2 id="the-site">The site</h2>
     <p><code>site/</code> is the public documentation site, hand-written HTML with no build:</p>
     <ul>
-<li><code>index.html</code>, the landing page, which answers what it is, for whom, which problems it solves and where to go
-next, and leaves the details to the docs: the hero with its session map, the problems with a guard demo, one
-session in a terminal, what you can say (every skill and agent name, no counters), who it fits, the install
-steps with the questions asked before an install, and the video;
+<li><code>index.html</code>, the landing page, which answers what it is, for whom, which problems it solves, why not an
+instruction file alone and where to go next, and leaves the details to the docs: the hero with its session map,
+the problems with what each one gets you and a guard demo, the video, one session in a terminal, a comparison
+with Claude Code alone and your own <code>CLAUDE.md</code>, what you can say (every skill and agent name, no counters), who
+it fits, and the install steps with the questions asked before an install, each answer short with a link into
+the docs;
 </li>
 <li><code>docs/</code>, one page per <code>docs/*.md</code> at the same path, plus <code>readme.html</code>, <code>changelog.html</code>,
 <code>contributing.html</code> and <code>security.html</code> for the root documents;
 </li>
 <li><code>skills/</code>, an index and one page per skill; <code>agents.html</code> and <code>output-styles.html</code>;
 </li>
-<li><code>workflow.html</code>, how it works: the three layers, the animated daily loop, the life of a note, the approval
+<li><code>workflow.html</code>, the workflow at a glance, in the docs sidebar and not in the header: the three layers, the animated daily loop, the life of a note, the approval
 model, the hooks in one session, the core rules, who the plugin fits and the links into the docs, restating
 <code>docs/workflow.md</code> and <code>docs/reference/hooks.md</code> without a hash (update it by hand when they change);
 </li>

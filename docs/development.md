@@ -134,14 +134,16 @@ tagged commit is on `main`. `.github/CODEOWNERS` makes the maintainer the owner 
 
 `site/` is the public documentation site, hand-written HTML with no build:
 
-- `index.html`, the landing page, which answers what it is, for whom, which problems it solves and where to go
-  next, and leaves the details to the docs: the hero with its session map, the problems with a guard demo, one
-  session in a terminal, what you can say (every skill and agent name, no counters), who it fits, the install
-  steps with the questions asked before an install, and the video;
+- `index.html`, the landing page, which answers what it is, for whom, which problems it solves, why not an
+  instruction file alone and where to go next, and leaves the details to the docs: the hero with its session map,
+  the problems with what each one gets you and a guard demo, the video, one session in a terminal, a comparison
+  with Claude Code alone and your own `CLAUDE.md`, what you can say (every skill and agent name, no counters), who
+  it fits, and the install steps with the questions asked before an install, each answer short with a link into
+  the docs;
 - `docs/`, one page per `docs/*.md` at the same path, plus `readme.html`, `changelog.html`,
   `contributing.html` and `security.html` for the root documents;
 - `skills/`, an index and one page per skill; `agents.html` and `output-styles.html`;
-- `workflow.html`, how it works: the three layers, the animated daily loop, the life of a note, the approval
+- `workflow.html`, the workflow at a glance, in the docs sidebar and not in the header: the three layers, the animated daily loop, the life of a note, the approval
   model, the hooks in one session, the core rules, who the plugin fits and the links into the docs, restating
   `docs/workflow.md` and `docs/reference/hooks.md` without a hash (update it by hand when they change);
 - `404.html`, which GitHub Pages serves for an unknown path at any depth: its `<base>` is the site URL, so its
