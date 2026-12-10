@@ -2,7 +2,7 @@
 
 Engineering discipline for Claude Code: a command guard, independent code review and evidence-backed backlogs. Long-term memory in an Obsidian vault is optional.
 
-<a href="https://www.producthunt.com/products/developer-os-2?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-developer-os-2" target="_blank" rel="noopener noreferrer"><img alt="Developer OS - Long-term memory and engineering rules for Claude Code | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1286380&amp;theme=light&amp;t=1792582595920"></a>
+<a href="https://www.producthunt.com/products/developer-os-2?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-developer-os-2" target="_blank" rel="noopener noreferrer"><img alt="Developer OS - A command guard and second-agent review for Claude Code | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1286380&amp;theme=light&amp;t=1792582595920"></a>
 
 <p align="center"><a href="https://msolecki.github.io/developer-os/#video"><img src="site/assets/video/explainer-thumb.jpg" alt="Watch the 4-minute developer-os explainer, with voice-over" width="720"></a></p>
 
@@ -98,7 +98,7 @@ The plugin has 10 hooks:
 | A repository with more than one worktree | [`plugin/rules/parallel.md`](plugin/rules/parallel.md), the rules for parallel agents, loads | `DEVELOPER_OS_PARALLEL_RULES=off` |
 | A subagent that can edit files starts | [`plugin/rules/delegate.md`](plugin/rules/delegate.md), the delegate rules, loads into it | `DEVELOPER_OS_DELEGATE_RULES=off` |
 | A new session | Up to four one-line notices: the version after an install or update, and vault upkeep reminders | `DEVELOPER_OS_NOTICES=off` |
-| A new session, `/clear` or a compaction in a repository whose `_Context.md` names a vault project | One line per project note from the vault, at most 25 (after a compaction the hub and the 5 newest) | `DEVELOPER_OS_BRAIN_INDEX=off` |
+| A new session, `/clear` or a compaction in a repository whose `_Context.md` names a vault project | One line per project note from the vault, at most 25, the notes matching the branch's work first (after a compaction the hub and the next 5) | `DEVELOPER_OS_BRAIN_INDEX=off` |
 | Before a risky Bash, Monitor or PowerShell call, Edit, Write, NotebookEdit or WebFetch | The guard asks for your confirmation; in `claude -p` an ask resolves to a denial. It records each ask in its local ask log | Disable the plugin; quiet one rule in your user-level `developer-os-guard.json`; `DEVELOPER_OS_GUARD_LOG=off` stops only its local logs |
 | After an edit adds a risky construct (`eval(`, `shell=True`, `.innerHTML =` and the like) | A note to the agent with the safer form | `DEVELOPER_OS_PATTERNS=off` |
 | The same call fails for the third time within 10 minutes (and every third time after) | The agent is told to diagnose instead of retrying; from the sixth failure, to stop and ask you | `DEVELOPER_OS_REPEAT_FAILURE=off` |

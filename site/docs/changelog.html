@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@2c428d1636f4">
+<meta name="dos-source" content="CHANGELOG.md@064c58a7d893">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -60,8 +60,21 @@ rules for using them.</li>
 <li>The Skill docs stage of <code>scripts/check.sh</code>: a skill without its <code>### &lt;name&gt;</code> section in the skills reference, or
 without a link in the functional specification, fails the check.</li>
 <li>Eval case <code>implement-backlog-whole-gate-check</code> (140 cases).</li>
+<li>Docs: reference pages for agents, output styles, rules and templates, each with its site page; the conventions
+reference now covers hooks, shell scripts, check stages, skills, agents, site pages and Markdown docs.</li>
 <li><code>scripts/site-page.py</code>: renders a doc's page under <code>site/docs/</code> from its Markdown, with a fresh <code>dos-source</code> hash,
 keeping an existing page's chrome, description and pagination; <code>tests/site-page.test.sh</code> covers it.</li>
+<li>skill-usage <code>--vault</code> prints <code>vault-list</code>: sessions given the brain-index list in the last 30 days, those of them
+that read a vault note, and the notes read on the list and off it (D30 amended 2026-12-10).</li>
+<li>brain-index names the missing slug line: when <code>_Context.md</code> has no valid <code>Vault project slug:</code> line while the vault
+holds <code>PROJECTS/&lt;repository directory&gt;.md</code>, the session gets two lines naming the hub and the line to add instead of
+nothing. The project template's <code>_Context.md</code> says the hook reads that line.</li>
+<li>patterns names vault notes at the edit: at a file's first edit in a session, up to 2 of the project's notes whose
+file name, tags, summary or <code>refs:</code> match the file's path, once per note per session, with an unreviewed note's path
+only; <code>DEVELOPER_OS_BRAIN_INDEX=off</code> turns it off with the list (D30 amended 2026-12-10).</li>
+<li>The briefs of implement-backlog, parallel-lanes and code-review carry a <code>Vault notes that bear on this item:</code> line,
+so a subagent starts with the notes its dispatcher read.</li>
+<li><code>plugin/hooks/_vault.py</code>, the vault reading brain-index and patterns share (D2 amended 2026-12-10).</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
@@ -69,6 +82,10 @@ keeping an existing page's chrome, description and pagination; <code>tests/site-
 another checkout no longer rewrites that tree; <code>--root DIR</code> names another tree.</li>
 <li>The docs-writer agent counts on disk any number it writes before "hooks", "skills" or "agents", and runs the
 project's docs check when the project's instructions name one.</li>
+<li>brain-index ranks the notes by the branch's work: after the hub, notes whose file name, tags or summary share words
+with the branch name and the files changed on the branch come before the newest, and the header says
+<code>notes matching this branch first</code>. On the default branch with a clean tree the order is unchanged (D30 amended
+2026-12-10).</li>
 <li><code>development</code> is the integration branch again and <code>main</code> takes only release merges (D42, amends D39): pull
 requests target <code>development</code>, a release merges it into <code>main</code> with a merge commit, CI runs on pushes to both,
 and Dependabot targets <code>development</code>.</li>
@@ -89,8 +106,13 @@ a <code>Check</code>: it names the test or stage that goes red before the fix (#
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>Hooks: repeat-failure no longer counts a progressing <code>git cherry-pick|rebase|revert|merge|am --continue</code> (or
+<code>--skip</code>) sequence as one repeated failure: for those steps the error joins the key, so a run that stops on the next
+commit's conflict starts its own count (#204).</li>
 <li>Hooks: a <code>patterns.py</code> crash is logged to <code>errors.jsonl</code> like the other hooks' crashes, so setup-check's
 <code>hook errors</code> line counts it; before, it left only the <code>DEVELOPER_OS_HOOK_TRACE</code> traceback.</li>
+<li>Docs: statements that contradicted their sources, among them the status of an approved capture, the vault lookup
+order, the conventions skills' <code>paths:</code> globs, the engineering skill count, the tests audit perspective and the CI branches.</li>
 </ul>
     <h2 id="040---2026-12-09">[0.4.0] - 2026-12-09</h2>
     <h3 id="040-added">Added</h3>

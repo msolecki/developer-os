@@ -46,7 +46,7 @@ promise it makes.
 
 ## `core.md` has a size cap
 
-- **Where:** `plugin/rules/core.md` (under its 7100-byte cap, enforced by `scripts/check.sh`; rules for some repositories only go to a conditional file such as `rules/parallel.md`)
+- **Where:** `plugin/rules/core.md` (under its 7100-byte cap, enforced by `scripts/check-budget.py` in the Session budget stage of `scripts/check.sh`; rules for some repositories only go to a conditional file such as `rules/parallel.md`)
 - **Looks like:** an arbitrary limit blocking a useful rule.
 - **Why it is deliberate:** the file loads into every session; the cap keeps the fixed cost bounded
   and, with the state card, under the 10,000-character hook output limit.
@@ -54,7 +54,7 @@ promise it makes.
 
 ## The parallel rules print nothing in a repository with one worktree
 
-- **Where:** `plugin/hooks/parallel-rules.py`, `plugin/rules/parallel.md` (1800-byte `CAP`, enforced by `scripts/check.sh`)
+- **Where:** `plugin/hooks/parallel-rules.py`, `plugin/rules/parallel.md` (1800-byte `CAP`, enforced by `scripts/check-budget.py` in the Session budget stage of `scripts/check.sh`)
 - **Looks like:** rules for parallel agents missing from a session that shares one checkout with another
   session, or from a session started before the second worktree existed.
 - **Why it is deliberate:** most sessions run in a single worktree, so the rules load only where they apply;

@@ -64,6 +64,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `brain-capture/vault_commit.py` and `secret_scan.py` (D4's vault commits and the secret scan that reads
   the guard's `SECRET` pattern). None opens a connection; `garden.py` and `state.py` run read-only git commands and
   `vault_commit.py` runs `git commit --only` in the vault (T63, T34, T61).
+- **Amended 2026-12-10:** a second hook helper module, `plugin/hooks/_vault.py` (the project slug, note frontmatter,
+  the note scan and the word split), shared by `brain-index.py` and `patterns.py` so the two read the vault one way;
+  the Imports stage allows it as a sibling of the hooks. `patterns.py` now imports `_devos` on every edit, not only
+  when an edit adds a construct (BRAIN-12, D30 amended 2026-12-10). Standard library only, no network.
 
 ## D3. The vault is read and written with the agent's own file tools
 
@@ -761,6 +765,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-05:** the reminder repeats at every third failure of a run, and from the sixth it tells the
   agent to stop and ask the user; stale entries are pruned from the state file. One message at the third failure
   left failures 4 to 20 of a runaway loop silent, and the state file grew without bound (T60).
+- **Amended 2026-12-10:** for a git `cherry-pick`, `rebase`, `revert`, `merge` or `am` step with `--continue` or
+  `--skip`, the hashed key also holds the error text. Each run of such a sequence that stops on the next commit's
+  conflict names another commit and was counted as one repeated failure (#204); the same commit failing again still
+  counts.
 
 ## D27. No skill `paths:`, hook `if:` or `PreCompact` hook yet
 
@@ -790,6 +798,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   times, and a 300-line `--body` within 4.5 times, a fixed pure-Python workload measured in the same rounds on the
   same machine. The 300 ms cap failed on a CI runner at 439 ms with the guard unchanged and passed in the two runs
   before it; the ratios equal the former 400 and 300 ms caps where the workload takes about 66 ms.
+- **Amended 2026-12-10:** since PR #185 (2026-12-09) every `*-conventions` skill carries `paths:` globs, which the
+  frontmatter check requires (CHANGELOG 0.4.0, Added), so the "no `paths:`" part no longer describes the code. The
+  reason for adopting them is not recorded, and the marketplace recheck above is still open (D33), so whether the
+  globs activate a plugin skill is unverified; the descriptions still carry the trigger. The `if:` and
+  `PreCompact` parts stand.
 
 ## D28. Site pages are checked against their sources in two ways
 
@@ -875,6 +888,27 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   line, skips macOS dataless cloud placeholders, and reads `_Context.md` from the main checkout when a linked
   worktree has none. No mtime cache is kept (nothing is stored, as above); the 25-note cap stays until
   read-through is measured (T94, T83).
+- **Amended 2026-12-10:** read-through measured over 30 days of the author's transcripts: 271 of 695 working
+  sessions got the list, 21% of those read a vault note, 90% of the lists were cut at `+N more`, and half the notes
+  read were not on the list. The "Revisit when" holds for the cap, so the order changes, not the caps: after the hub,
+  notes that match the branch's work (words of the branch name and of the files changed on it, matched against a
+  note's file name, tags and summary) come before the newest, and the header says so. Git output only, no file content
+  and no prompt text: prompts are often in another language than the notes. When the repository names no valid slug
+  while the vault has `PROJECTS/<directory name>.md`, the hook prints two lines naming that hub and the line to add,
+  and no note text: a cleanup commit in vavita-app deleted `_Context.md` as unreferenced, and 81 sessions over 8 days
+  got no list without a sign. The project template says the hook reads the line. skill-usage `--vault` adds
+  `vault-list` (listed sessions, those reading a note, notes read on and off the list) as the measure for the next
+  revisit. Rejected: raising the caps (D10), a prompt-keyword hook (language mismatch), deriving the slug from the
+  directory name (a directory name would select notes without the repository saying so; the warning asks instead).
+- **Amended 2026-12-10 (BRAIN-12, BRAIN-13):** a note is also named where its area is touched. At the first edit of
+  a file in a session, `patterns.py` (already on every Edit and Write, so no new hook process, D27) names up to 2 of
+  the project's notes whose file name, tags, summary or `refs:` match the file's path, once per note per session,
+  with an unreviewed note's path only; the session's note words are cached beside the pattern markers, not in the
+  vault (D3). A rule at session start fades, a reminder at the event does not (D26). The briefs of implement-backlog,
+  parallel-lanes and code-review carry a `Vault notes that bear on this item:` line, so a subagent starts with the
+  notes its dispatcher read; a SubagentStart hook was rejected because it does not know the task. The measure stays
+  skill-usage `vault-list`. Rejected: a prompt-keyword hook (language mismatch, as above); a separate PostToolUse
+  hook (a second process on every edit).
 
 ## D31. A skill merges a PR only on a merge chosen up front
 
@@ -1211,3 +1245,4 @@ here before reversing a rule.
 | 2026-12-08 | code-review and code-reviewer rate a removed or weakened authorization or ownership check at least P1 until the review cites the remaining check; framework-specific items leave the generic checklist | `code-review`, `code-reviewer` | Eval code-review-auth-diff rated a removed ownership check (IDOR) P2 (roadmap rank 5b) |
 | 2026-12-08 | `lanes.py integrate` runs each lane's `check` and merges only lanes that pass, in the integration worktree only (D23 amended) | `parallel-lanes` | An eval merged a lane whose Check failed into main, in the main checkout, after a failed `cd` |
 | 2026-12-09 | A capture the user approves is written `status: active` with `verified:` (still in `_inbox/`); the auto-memory-off advice waits for a promoted note; brain-index adds stack-matched notes of other projects and a "changed since verified" flag (D4 and D24 amended) | `brain-capture`, `brain-setup`, `setup-check`, `brain-index.py`, `brain-search` | An approved capture stayed unreviewed, the advice cost recall before the vault held anything, and the index had no cross-project notes or staleness flag (STRAT-MEM-01, decision 8A) |
+| 2026-12-10 | repeat-failure adds the error text to the key of a git `cherry-pick`, `rebase`, `revert`, `merge` or `am` step with `--continue` or `--skip` (D26 amended) | `repeat-failure.py` | A cherry-pick sequence that stopped on a new commit's conflict at every run was counted as one repeated failure (#204) |

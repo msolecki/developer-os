@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Templates reference · developer-os</title>
+<meta name="description" content="The developer-os project and vault templates file by file: what each file is for and which skill copies or reads it.">
+<link rel="canonical" href="https://msolecki.github.io/developer-os/docs/reference/templates.html">
+<link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32.png">
+<link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="developer-os">
+<meta property="og:title" content="Templates reference · developer-os">
+<meta property="og:description" content="The developer-os project and vault templates file by file: what each file is for and which skill copies or reads it.">
+<meta property="og:url" content="https://msolecki.github.io/developer-os/docs/reference/templates.html">
+<meta property="og:image" content="https://msolecki.github.io/developer-os/assets/og/docs.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="developer-os documentation">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="dos-source" content="docs/reference/templates.md@01a8bae912d7">
+<link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../index.html"><span class="brand-mark" aria-hidden="true"></span>developer-os</a>
+    <nav class="site-nav" aria-label="Site">
+      <a href="../../docs/index.html">Docs</a>
+      <a href="../../skills/index.html">Skills</a>
+      <a href="../../agents.html" class="hide-sm">Agents</a>
+      <a href="https://github.com/msolecki/developer-os">GitHub</a>
+    </nav>
+    <a class="btn btn-solid" href="../../index.html#install">Install</a>
+  </div>
+</header>
+
+<div class="wrap doc-layout">
+  <aside class="sidebar" aria-label="Documentation">
+    <details><summary>Documentation menu</summary><nav id="sidebar-nav"><a href="../../docs/index.html">Documentation index</a></nav></details>
+  </aside>
+
+  <main id="main" class="prose">
+    <h1 id="templates-reference">Templates reference</h1>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/templates.md">docs/reference/templates.md</a></span><span>Verified 2026-12-10</span></p>
+    <p>The plugin ships two copyable templates. <code>plugin/project-template/</code> holds the files a repository needs to work well with developer-os. <code>plugin/vault-template/</code> holds the starting point of the Obsidian knowledge vault the brain skills read and write. This page describes both file by file, names the skill that copies or reads each file, and lists the checks that keep the templates and the skills aligned.</p>
+    <p>The overview of both templates is <a href="../product/functional-spec.html#6-templates">Templates in the functional specification</a>. The vault's folders and note format are in <a href="../workflow.html#vault-layout">Vault layout</a>, the team setup is in <a href="../workflow.html#using-developer-os-in-a-team">Using developer-os in a team</a>, and the vault options are in <a href="configuration.html#vault">Vault in the configuration reference</a>.</p>
+    <h2 id="project-template">Project template</h2>
+    <p>The template is used by <code>project-init</code> and <code>docs-sync</code>. <code>project-init</code> copies the files a repository lacks, after one approval, with <code>cp -n</code>, so an existing file is never overwritten. <code>docs-sync</code> scaffolds a missing piece of the docs standard from the copy in the template and reports leftover placeholders as residue. Each file keeps its placeholders (<code>&lt;Project name&gt;</code>, <code>&lt;name or team&gt;</code>, <code>YYYY-MM-DD</code>) until someone fills them.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">File</th><th scope="col">Purpose</th><th scope="col">Skill that scaffolds or reads it</th><th scope="col">When it is copied</th></tr></thead>
+        <tbody>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/project-template/AGENTS.md">AGENTS.md</a></td><td>Project-specific instructions, under 100 lines</td><td>project-init copies it, docs-sync scaffolds it, instruction-review reviews it</td><td>Only when the project lacks it</td></tr>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/project-template/CLAUDE.md">CLAUDE.md</a></td><td>One line, <code>@AGENTS.md</code>, that imports the instructions</td><td>project-init, docs-sync</td><td>Only when the project lacks it</td></tr>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/project-template/_Context.md">_Context.md</a></td><td>Navigation signpost and the vault project slug</td><td>project-init, docs-sync; brain-setup writes the slug line</td><td>Only when the project lacks it</td></tr>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/project-template/DESIGN.md">DESIGN.md</a></td><td>Design tokens and rules for a project with a UI</td><td>project-init, docs-sync, project-baseline</td><td>Only when the project lacks it and has a UI</td></tr>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/project-template/TODO.md">TODO.md</a></td><td>Example of the backlog item format</td><td>Read by the Backlog example check; created for a project by audit-to-backlog, project-baseline or spec</td><td>Not copied by project-init</td></tr>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/project-template/.gitignore">.gitignore</a></td><td>Entries the plugin's hooks and skills rely on</td><td>project-init copies it; docs-sync checks the same two paths</td><td>Only when the project lacks it</td></tr>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/project-template/.claude/settings.json">.claude/settings.json</a></td><td>Offers the plugin to every teammate who trusts the folder</td><td>project-init, as its own settings item</td><td>Never copied as a file; merged as a diff</td></tr>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/project-template/docs/index.md">docs/index.md</a></td><td>Routes a task to the one doc to read first</td><td>project-init, docs-sync</td><td>Only when the project lacks it</td></tr>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/project-template/docs/CURRENT-STATE.md">docs/CURRENT-STATE.md</a></td><td>What works, what is in progress, what is broken, verified at a commit</td><td>docs-sync</td><td>Only when the project lacks it</td></tr>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/project-template/docs/pitfalls.md">docs/pitfalls.md</a></td><td>Deliberate settings that look like defects</td><td>docs-sync</td><td>Only when the project lacks it</td></tr>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/project-template/docs/decisions/0001-template.md">docs/decisions/0001-template.md</a></td><td>Copy source for a decision record</td><td>docs-sync</td><td>Never kept: project-init leaves it out and docs-sync reports a tracked copy as residue</td></tr>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/project-template/docs/reference/conventions.md">docs/reference/conventions.md</a></td><td>The conventions the code already follows</td><td>project-init proposes its rules, docs-sync reports it when missing</td><td>project-init's conventions item replaces the scaffold copy with the observed rules</td></tr>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/project-template/docs/runbooks/after-edit-check.md">docs/runbooks/after-edit-check.md</a></td><td>Install guide for an after-edit lint hook</td><td>project-init copies it; project-baseline checks for the hook</td><td>Only when the project lacks it</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3 id="agentsmd">AGENTS.md</h3>
+    <p>The file is a skeleton of HTML comments under fixed headings. The opening comment states the rules for the file: include only project-specific information, test every line with "would deleting this make the agent produce errors?", keep history out, name models by alias, and stay under 100 lines. <code>CLAUDE.md</code> only imports this file, so edits go here.</p>
+    <p>The first lines point to <code>_Context.md</code> and, for a project with a UI, to <code>DESIGN.md</code>. Two optional comments name the <code>Backlog:</code> paths (the default is <code>TODO.md</code> and <code>TODO-done.md</code>) and the <code>Plans:</code> and <code>Specs:</code> locations (the default is <code>docs/plans/</code>, git-ignored, and a proposal of <code>docs/specs/</code>).</p>
+    <p>The sections, in order, are <code>## Project purpose</code>, <code>## Commands</code>, <code>## Likely agent mistakes here</code>, <code>## Stack</code>, <code>## Architecture</code>, <code>## Project-specific conventions</code>, <code>## Dependency policy</code>, <code>## Anti-patterns (do NOT)</code>, <code>## Invariants</code> and <code>## Documentation</code>. The mistakes section holds at most three mistakes an agent made in this repository, each with its evidence; docs-sync proposes them from git history. The <code>## Documentation</code> section ends with the sync rule line: behavior change means a docs update in the same commit.</p>
+    <p>The 100-line limit is the one <code>docs-sync</code> states in its standard and <code>instruction-review</code> applies when it proposes a diff.</p>
+    <h3 id="_contextmd">_Context.md</h3>
+    <p>A signpost of at most 25 lines. Its fields are Purpose, Vault project slug, Key code paths, Ignore, Hard rules and a dated "State as of". The <code>Vault project slug:</code> value is the <code>project:</code> frontmatter value of the project's notes in the vault. The brain skills read it to rank and file notes, and <code>brain-setup</code> writes the line after the user confirms a slug. A freshness rule at the end says to update "State as of" after every material session.</p>
+    <h3 id="designmd">DESIGN.md</h3>
+    <p>YAML frontmatter with design tokens (<code>colors</code>, <code>typography</code>, <code>rounded</code>, <code>spacing</code>, <code>components</code>) followed by the sections Overview, Colors, Typography, Layout, Elevation &amp; Depth, Shapes, Components and Do's and Don'ts. The comment says the token wins when the prose and a token disagree, and suggests <code>npx @google/design.md lint DESIGN.md</code> for the user to run. The token values are placeholders to replace. <code>project-init</code> leaves the file out for a project without a UI.</p>
+    <h3 id="todomd">TODO.md</h3>
+    <p>A backlog with the priority headings P0 to P3, an <code>## Implementation sessions</code> section and one example item, <code>EXAMPLE-01</code>, that shows the item format: Where, Problem, Evidence, Fix, Size, Done when and Check. The comment says finished items move to <code>TODO-done.md</code> and that the example is not work: docs-sync reports it as template residue. The sub-bullets of the example are compared with the item in audit-to-backlog's skill by the check, see <a href="#how-the-templates-are-kept-in-sync">How the templates are kept in sync</a>.</p>
+    <h3 id="gitignore">.gitignore</h3>
+    <p>The file has four active lines:</p>
+    <ul>
+<li><code>docs/plans/</code> keeps plans and the agent state file local. The <code>SessionStart</code> hook shows the state file only when it is ignored.</li>
+<li><code>.worktrees/</code> keeps worktrees of parallel batches and lanes out of git. implement-backlog and parallel-lanes run work in parallel only when the folder is ignored.</li>
+<li><code>!TODO.md</code> and <code>!TODO-done.md</code> keep the backlog tracked even when a global gitignore lists <code>TODO.md</code>.</li>
+    </ul>
+    <p>docs-sync checks the first two paths with <code>git check-ignore</code> and lists a missing entry under Missing.</p>
+    <h3 id="claudesettingsjson">.claude/settings.json</h3>
+    <p>The file holds an <code>extraKnownMarketplaces</code> entry named <code>developer-os</code> with a GitHub source (<code>msolecki/developer-os</code>) and <code>"developer-os@developer-os": true</code> under <code>enabledPlugins</code>. A teammate who trusts the folder is offered the plugin. project-init never copies the file. It proposes one <code>[settings]</code> item that creates the file, or, when the file exists, adds only the missing keys and keeps every other key.</p>
+    <h3 id="docs-skeleton">docs/ skeleton</h3>
+    <p>Every file under <code>docs/</code> carries the frontmatter <code>status</code>, <code>owner</code> and <code>last-verified</code>, the docs standard of docs-sync.</p>
+    <ul>
+<li><code>index.md</code> holds a <code>| Task | Read first |</code> table and an <code>## Areas</code> section for numbered area folders.</li>
+<li><code>CURRENT-STATE.md</code> holds a <code>Verified at commit:</code> line and the sections <code>## Works</code>, <code>## In progress</code> and <code>## Known broken or missing</code>. docs-sync refreshes the commit line after it checks each claim.</li>
+<li><code>pitfalls.md</code> holds one entry per deliberate setting with the fields Where, Looks like, Why it is deliberate and Breaks if changed.</li>
+    </ul>
+    <h3 id="docsdecisions0001-templatemd">docs/decisions/0001-template.md</h3>
+    <p>A copy source for a decision record, not a decision. It has the fields Date and Status (<code>proposed</code>, <code>accepted</code> or <code>superseded by NNNN</code>) and the sections Context, Decision, Consequences, Alternatives rejected and Revisit when. Its comments say to copy it to <code>NNNN-slug.md</code>, never renumber, and write "Reason not recorded" in Context when the reason is not known instead of reconstructing one from the code.</p>
+    <h3 id="docsreferenceconventionsmd">docs/reference/conventions.md</h3>
+    <p>One <code>## &lt;Area&gt;</code> section per area: Naming, Layout, Errors, Tests and Tooling. Each rule is one line that ends with the place it was observed, as <code>(path:line)</code>. The comment says a rule written here wins over a general conventions-skill rule. project-init proposes the rules from the linter, formatter and test configuration, the test layout and representative modules, and writes a rule only when the code follows it consistently.</p>
+    <h3 id="docsrunbooksafter-edit-checkmd">docs/runbooks/after-edit-check.md</h3>
+    <p>A runbook for an optional <code>PostToolUse</code> hook that lints each file the agent edits and shows the agent only the failures. It has three parts:</p>
+    <ul>
+<li><strong>Install:</strong> save a shell script as <code>.claude/hooks/after-edit.sh</code> with one lint line per stack (eslint, ruff, shellcheck), add a <code>PostToolUse</code> entry with the matcher <code>Edit|Write</code> to <code>.claude/settings.json</code>, and commit both files.</li>
+<li><strong>Check it:</strong> edit a file so that it breaks a lint rule and confirm the session shows the message.</li>
+<li><strong>Keep it fast:</strong> lint the one edited file, and remove the line of a stack whose linter is not installed.</li>
+    </ul>
+    <p>The script exits with status 2 and prints at most 40 lines of the linter output to stderr. project-baseline lists the hook as a P3 baseline item for a project with a linter.</p>
+    <h2 id="vault-template">Vault template</h2>
+    <p><code>brain-setup</code> uses the template in two modes. For a new vault it copies the whole folder into an empty directory and sets <code>created</code> and <code>updated</code> of the example inbox note to today, because brain-search skips an inbox note 30 days after <code>created</code>. For an existing vault it adds only what is missing: the folders, <code>_views/*.base</code>, <code>templates/note.md</code>, the <code>.gitignore</code> lines (only to a vault that is a git repository or has a <code>.gitignore</code>) and the absent keys of <code>.obsidian/types.json</code>. It does not copy the example notes or the README, and it never overwrites a file.</p>
+    <h3 id="folders">Folders</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Folder</th><th scope="col">Purpose</th><th scope="col">Shipped content</th></tr></thead>
+        <tbody>
+          <tr><td><code>_inbox/</code></td><td>Notes an agent captured and you have not reviewed</td><td>One example note</td></tr>
+          <tr><td><code>PROJECTS/</code></td><td>One hub note per project</td><td>One example note</td></tr>
+          <tr><td><code>DEV/</code></td><td>Programming knowledge</td><td>One example note</td></tr>
+          <tr><td><code>TOOLS/</code></td><td>References for tools, services and APIs</td><td>One example note</td></tr>
+          <tr><td><code>INFRA/</code></td><td>Hosting, deploys, networking, databases, CI</td><td><code>.gitkeep</code> only</td></tr>
+          <tr><td><code>QA/</code></td><td>Testing approaches and lessons from defects</td><td><code>.gitkeep</code> only</td></tr>
+          <tr><td><code>_archive/</code></td><td>Notes that are no longer true or relevant</td><td><code>.gitkeep</code> only</td></tr>
+          <tr><td><code>_reports/</code></td><td>Generated logs; not notes</td><td><code>.gitkeep</code> only</td></tr>
+          <tr><td><code>_views/</code></td><td>The three Bases views</td><td>Three <code>.base</code> files</td></tr>
+          <tr><td><code>templates/</code></td><td>The note template for Obsidian's Templates plugin</td><td><code>note.md</code></td></tr>
+          <tr><td><code>.obsidian/</code></td><td>Property types</td><td><code>types.json</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The folder purposes are the ones in <a href="../workflow.html#vault-layout">Vault layout</a>. brain-search skips <code>_archive/</code>, <code>templates/</code>, <code>_views/</code> and <code>_reports/</code>, and the root <code>README.md</code>.</p>
+    <h3 id="templatesnotemd">templates/note.md</h3>
+    <p>The file is the template of Obsidian's Templates plugin. Its frontmatter fields are:</p>
+    <ul>
+<li><code>type</code>: <code>knowledge</code> by default. The allowed values are <code>decision</code>, <code>knowledge</code>, <code>reference</code> and <code>project</code>.</li>
+<li><code>status</code>: <code>active</code> by default. The values are <code>inbox</code>, <code>active</code>, <code>superseded</code> and <code>archived</code>.</li>
+<li><code>created</code> and <code>updated</code>: <code>{{date:YYYY-MM-DD}}</code>, filled in when the template is inserted.</li>
+<li><code>project</code>: empty by default. It holds the project slug from the repository's <code>_Context.md</code>, or stays empty for a cross-project note.</li>
+<li><code>tags</code>: an empty list.</li>
+<li><code>summary</code>: an empty quoted string, one sentence a search result can show on its own.</li>
+    </ul>
+    <p>The comment in the frontmatter block also names the optional keys <code>superseded_by</code> (only on superseded notes), <code>expires</code> (inbox notes: <code>created</code> plus 30 days), <code>refs</code> and <code>verified</code>. The body has the four headings <code>## Context</code>, <code>## Decision</code>, <code>## Why</code> and <code>## Links</code>.</p>
+    <h3 id="bases-views">Bases views</h3>
+    <p>The three views are Bases files in <code>_views/</code>. Each is a table view, and each shows <code>file.name</code> under the column title "Note".</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">View</th><th scope="col">Filter</th><th scope="col">Columns</th></tr></thead>
+        <tbody>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/vault-template/_views/Inbox.base">Inbox.base</a></td><td>Markdown files in <code>_inbox/</code></td><td>name, type, project, created, summary</td></tr>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/vault-template/_views/Stale.base">Stale.base</a></td><td><code>status</code> is <code>active</code>, <code>updated</code> is more than 180 days before today, and the file is not in <code>templates/</code></td><td>name, type, project, updated, summary</td></tr>
+          <tr><td><code>By project.base</code> (in <a href="https://github.com/msolecki/developer-os/tree/main/plugin/vault-template/_views"><code>_views/</code></a>)</td><td><code>status</code> is <code>active</code> and the file is not in <code>templates/</code>; grouped by <code>project</code>, ascending</td><td>name, type, updated, summary</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3 id="example-notes">Example notes</h3>
+    <p>The four example notes link each other. Delete or archive all four together.</p>
+    <ul>
+<li><a href="https://github.com/msolecki/developer-os/blob/main/plugin/vault-template/_inbox/process-webhooks-once-per-event-id.md">_inbox/process-webhooks-once-per-event-id.md</a> is a <code>decision</code> with <code>status: inbox</code>, written as an agent would capture it. It shows what the Inbox view lists and what a review does with it. The smoke test of brain-setup searches for "webhooks" and expects this note.</li>
+<li><a href="https://github.com/msolecki/developer-os/blob/main/plugin/vault-template/PROJECTS/example-shop.md">PROJECTS/example-shop.md</a> is a <code>project</code> hub note. It shows that every note about a project carries the same <code>project</code> slug, which the By project view groups on.</li>
+<li><a href="https://github.com/msolecki/developer-os/blob/main/plugin/vault-template/DEV/write-the-note-you-wanted-to-find.md">DEV/write-the-note-you-wanted-to-find.md</a> is a <code>knowledge</code> note about writing notes that a search finds: one topic per note and a self-standing <code>summary</code>.</li>
+<li><a href="https://github.com/msolecki/developer-os/blob/main/plugin/vault-template/TOOLS/obsidian-bases-cheat-sheet.md">TOOLS/obsidian-bases-cheat-sheet.md</a> is a <code>reference</code> note about the three views. Its <code>updated</code> date is old on purpose, so Stale.base has something to show.</li>
+    </ul>
+    <h3 id="obsidiantypesjson">.obsidian/types.json</h3>
+    <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/vault-template/.obsidian/types.json">types.json</a> declares four property types: <code>created</code> and <code>updated</code> as <code>date</code>, <code>tags</code> as <code>tags</code> and <code>sources</code> as <code>multitext</code>. Without the date types, Stale.base may not compare <code>updated</code> as a date. When merging into an existing vault, brain-setup adds only the absent keys, never changes an existing value, and asks the user to close Obsidian first, because Obsidian rewrites the file while it is open. Without <code>jq</code> it tells the user to set the types in the properties panel.</p>
+    <h3 id="gitignore-1">.gitignore</h3>
+    <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/vault-template/.gitignore">.gitignore</a> lists Obsidian's UI state: <code>.obsidian/workspace.json</code>, <code>.obsidian/workspace-mobile.json</code>, <code>.obsidian/graph.json</code> and <code>.trash/</code>. These files change on every click. Settings and plugins stay tracked.</p>
+    <h3 id="readmemd">README.md</h3>
+    <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/vault-template/README.md">README.md</a> is the manual setup for someone who does not use brain-setup: copy or merge the folders, enable the Bases and Templates core plugins with <code>templates</code> as the Templates folder, add the <code>Brain vault:</code> line and the <code>permissions.additionalDirectories</code> entry, open the Inbox view, and retire the example notes. It also explains how to mark a note superseded.</p>
+    <h2 id="how-the-templates-are-kept-in-sync">How the templates are kept in sync</h2>
+    <p><code>scripts/check.sh</code> compares the project template with the skills that describe it. The stages are listed in <a href="../development.html#the-check">The check</a>.</p>
+    <ul>
+<li><strong>Docs standard:</strong> each <code>## </code> heading or bold field of <code>docs/decisions/0001-template.md</code>, each bold field of <code>docs/pitfalls.md</code> and each <code>## </code> heading of <code>docs/CURRENT-STATE.md</code> must appear on that file's line of <code>## The standard</code> in the docs-sync skill. The standard cannot drift from the files it scaffolds from.</li>
+<li><strong>Backlog example:</strong> the sub-bullets from Where to Check of the example item in <code>TODO.md</code> must equal the item in the <code>## Merge the backlog</code> fence of the audit-to-backlog skill. The ID line and <code>Blocked by</code> are not compared.</li>
+<li><strong>Local paths:</strong> a file under <code>plugin/</code> that contains an absolute local path fails, which covers both templates.</li>
+<li><strong>YAML:</strong> every <code>*.base</code> file must parse.</li>
+<li><strong>Frontmatter:</strong> a Markdown file under <code>plugin/</code> that starts with <code>---</code> must have parseable YAML frontmatter; a skill, agent or output-style file must have it.</li>
+    </ul>
+    <p>The template text that no stage compares is kept aligned by hand. The sections of <code>AGENTS.md</code> are paraphrased under <code>## The standard</code>, so the check does not compare them, and no stage compares <code>.gitignore</code>, <code>settings.json</code> or the vault template's folders with the skills that read them.</p>
+    <p>The <code>setup-check</code> skill reads the vault template too: it takes the names of the shipped example notes from <code>vault-template</code> so that it does not count a sample as a promoted note.</p>
+    <h2 id="related">Related</h2>
+    <ul>
+<li><a href="../product/functional-spec.html#6-templates">Templates in the functional specification</a></li>
+<li><a href="../workflow.html#vault-layout">Vault layout</a> and <a href="../workflow.html#using-developer-os-in-a-team">Using developer-os in a team</a></li>
+<li><a href="configuration.html#vault">Configuration reference</a></li>
+<li><a href="../development.html#the-check">The check</a></li>
+<li><a href="skills.html">Skills reference</a></li>
+    </ul>
+    <nav class="doc-foot" aria-label="Pagination">
+      <a href="rules.html">Rules reference</a>
+      <a href="conventions.html">Conventions</a>
+    </nav>
+  </main>
+
+  <aside id="toc" class="toc" aria-label="On this page"></aside>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <nav aria-label="Footer">
+      <a href="https://github.com/msolecki/developer-os">Repository</a>
+      <a href="../../docs/changelog.html">Changelog</a>
+      <a href="../../docs/security.html">Security</a>
+      <a href="https://github.com/msolecki/developer-os/issues">Issues</a>
+    </nav>
+    <p>MIT License. Made by Mateusz Solecki.</p>
+  </div>
+</footer>
+<script src="../../assets/site.js"></script>
+</body>
+</html>

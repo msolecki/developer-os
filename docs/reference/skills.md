@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-09
+last-verified: 2026-12-10
 ---
 
 # Skills reference
@@ -204,7 +204,8 @@ runs brain-search on the audited area first and reads the top note.
 [Source](../../plugin/skills/code-review/SKILL.md). Reviews a PR, diff, commit or working tree.
 
 - **Reviewer:** code written in this session goes to the `code-reviewer` agent with a neutral brief
-  (diff, spec or `Done when`, rubric, the conventions skills the changed files call for; no author, no rationale).
+  (diff, spec or `Done when`, the vault notes that bear on the changed files, rubric, the conventions skills the
+  changed files call for; no author, no rationale).
 - **Trust:** a PR review whose brief has no `Untrusted head` or `Trusted head` line reads the PR's trust inputs
   itself, as pr-cycle's Trust check does, and reviews an untrusted head read-only; pr-cycle passes a `Trusted head`
   line only after its own trust reads succeeded (or you approved running the head).
@@ -378,7 +379,7 @@ backlog items, in sessions of 5–7 (implement-backlog drops `FEAT-` items from 
 - **Awaiting:** a `Manual:` item whose code landed, and a rejected or unanswered `L` plan, get an `Awaiting:` line;
   such an item is not dispatched until you confirm or amend it, and plan-status counts it as awaiting you. A
   `FEAT-` item from a spec still in `status: draft` is dropped.
-- **While running:** every delegate is the `implementer` agent, on model `sonnet` for `S` and `M` items; every brief names the worktree (a sequential item's is the batch checkout), and the delegate may write a test file the
+- **While running:** every delegate is the `implementer` agent, on model `sonnet` for `S` and `M` items; every brief names the worktree (a sequential item's is the batch checkout) and the vault notes that bear on the item, and the delegate may write a test file the
   item's `Check` requires but never edits an existing file the `Check` runs; the skill runs each item's `Check` itself with the
   delegate's worktree root as the working directory (`git -C`, `pnpm -C` or the tool's own option, not `cd … &&`) on a `DONE`
   report (for a whole-gate `Check`, also the test the delegate added to pin `Done when`; without one the item stays
@@ -544,7 +545,8 @@ only where worth acting on, lessons (an addition to a note that already covers t
 proposed as a diff to it), rule candidates (with the commit they would reverse), check candidates (for a
 command or path to ask about first, one entry for the project's `.claude/developer-os-guard.json`), plan
 and docs updates (open items of a finished plan become `PLAN-` backlog items, P2 by default, with a
-session line), plugin feedback and skill candidates, each labeled `persistent` or `this-task`. It lists expiring
+session line), developer-os feedback (a misfired skill, hook or rule, as an issue draft and the command to file it) and
+skill or hook candidates, each labeled `persistent` or `this-task`. It lists expiring
 inbox notes with brain-search's `expired.py`, another skill's script, so that call asks for permission and a session
 started by the Stop hook skips the item.
 Every check result names the commit it ran on (`<command>: <result> at <short SHA>`, plus
@@ -787,3 +789,10 @@ default (rename or extract first); never restate the next line or explain the ch
 only for a past bug, a directive with its reason, the reason a swallowed error is correct, or a non-obvious platform fact, in one line; update or delete the
 comment with the code it describes. It governs only the comments the agent adds and leaves
 existing ones alone, so project-init does not audit it.
+
+## Related
+
+- [functional-spec.md, Skills](../product/functional-spec.md#2-skills): what each skill does and never does without approval.
+- [agents.md](agents.md#who-dispatches-each-agent): which skill dispatches which agent.
+- [configuration.md](configuration.md): the lines and paths the skills read and write.
+- [development.md, Adding or changing a skill](../development.md#adding-or-changing-a-skill): the contributor steps.

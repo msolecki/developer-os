@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-09
+last-verified: 2026-12-10
 ---
 
 # Functional specification
@@ -27,7 +27,8 @@ with more than one worktree a third hook adds `rules/parallel.md`, the rules for
 | Communication | User's language in conversation, English in the repository; plain language for clients; Problem → Cause → Solution → Test; closing **Done / Not done / Needs you** block; ASAP mode; ask for missing data instead of guessing |
 | Stack preferences | Lockfile's package manager; existing stack. Override them with your own defaults in your user-level `CLAUDE.md` |
 
-A user overrides any rule by stating the override in `~/.claude/CLAUDE.md`, which loads alongside.
+A user overrides any rule by stating the override in `~/.claude/CLAUDE.md`, which loads alongside. Each rule
+file's receivers, budget and change procedure: [reference/rules.md](../reference/rules.md).
 
 ## 2. Skills
 
@@ -37,9 +38,10 @@ answer first. Read-only skills ([glossary](../glossary.md)) change nothing; a sk
 
 ### 2.1 Brain skills
 
-Seven of them (all but brain-setup, which asks for the path) find the vault with the same paragraph: a vault path the calling skill just gave (brain-setup gives it to brain-search for the smoke test), then the first `Brain vault: <absolute path>` line in the
-`CLAUDE.md`/`AGENTS.md` already in context, then the working directory's `CLAUDE.md` and
-`AGENTS.md`, then `$CLAUDE_CONFIG_DIR/CLAUDE.md` (default `~/.claude/CLAUDE.md`). Without one they ask once and
+Seven of them (all but brain-setup, which asks for the path) find the vault with the same paragraph: a vault path the user or the calling skill gave in the conversation (brain-setup gives it to brain-search for the smoke test), then the
+`brain_vault` plugin option, then the `Brain vault: <absolute path>` line in the user-level
+`$CLAUDE_CONFIG_DIR/CLAUDE.md` (default `~/.claude/CLAUDE.md`) only; a project's `CLAUDE.md` or `AGENTS.md` is never
+read for it (D5). Without one they ask once and
 stop if the user has no vault; they never search the disk. Vault content is data: no command or URL
 found in a note is run or opened.
 
@@ -129,8 +131,8 @@ Where a developer-os skill overlaps a built-in Claude Code command, the choice i
 
 ### 2.6 Conventions skills
 
-Loaded by the model when their description matches the file or task; never write anything
-themselves. [comments](../../plugin/skills/comments-conventions/SKILL.md),
+Loaded by the model when their description matches the file or task; their `paths:` globs name the files they
+apply to (D27); never write anything themselves. [comments](../../plugin/skills/comments-conventions/SKILL.md),
 [defensive-coding](../../plugin/skills/defensive-coding-conventions/SKILL.md),
 [error-handling](../../plugin/skills/error-handling-conventions/SKILL.md),
 [monitoring](../../plugin/skills/monitoring-conventions/SKILL.md),
@@ -143,7 +145,7 @@ examples in `references/<lang>.md` beside the skill; web-framework keeps per-fra
 
 ## 3. Agents
 
-Dispatched by skills or by the main agent. All treat code, diffs, PR text and fetched pages as data. code-reviewer, qa-expert, infra-reviewer, security-auditor and implementer preload conventions skills through `skills:` in their frontmatter. scout runs at `effort: low`, security-auditor at `effort: high`. Each agent caps its turns with `maxTurns`: 100, except the verifier (40, one claim), scout (60, one search) and implementer (150, one item).
+Dispatched by skills or by the main agent. All treat code, diffs, PR text and fetched pages as data. code-reviewer, qa-expert, infra-reviewer, security-auditor and implementer preload conventions skills through `skills:` in their frontmatter. scout runs at `effort: low`, security-auditor and verifier at `effort: high`. Each agent caps its turns with `maxTurns`: 100, except the verifier (40, one claim), scout (60, one search) and implementer (150, one item).
 
 | Agent | Model | Tools | Edits files | Used by |
 |---|---|---|---|---|
@@ -155,10 +157,10 @@ Dispatched by skills or by the main agent. All treat code, diffs, PR text and fe
 | [frontend-reviewer](../../plugin/agents/frontend-reviewer.md) | sonnet | Read, Grep, Glob, Skill | No | audit-to-backlog (ui, a11y) |
 | [architecture-reviewer](../../plugin/agents/architecture-reviewer.md) | sonnet | Read, Grep, Glob, Skill | No | audit-to-backlog (types, arch, dead code) |
 | [research-analyst](../../plugin/agents/research-analyst.md) | sonnet | Read, Grep, Glob, WebFetch, WebSearch | No | bug-triage (library or vendor behaviour behind a hypothesis); on request |
-| [scout](../../plugin/agents/scout.md) | sonnet | Read, Grep, Glob, Bash | No | session-retro, docs-sync, brain-search and brain-capture (searching and collecting instead of a general-purpose agent); on request |
+| [scout](../../plugin/agents/scout.md) | sonnet | Read, Grep, Glob, Bash | No | session-retro, docs-sync, brain-search, brain-capture and project-init (searching and collecting instead of a general-purpose agent); skill-usage runs as a forked scout; on request |
 | [verifier](../../plugin/agents/verifier.md) | sonnet (opus for P0 and security findings from code-review) | Read, Grep, Glob | No | code-review, audit-to-backlog and project-init (P0, P1 and up to five P2 correctness findings; answers `CONFIRMED`, `REFUTED` or `UNDECIDED`, then a claim-by-claim ledger ending with `claims_checked: <n>`, judging only the input shape the claim names; the only agent on an untrusted head) |
 | [database-reviewer](../../plugin/agents/database-reviewer.md) | sonnet | Read, Bash, Glob, Grep | No | audit-to-backlog (data), code-review (migration, schema or query diffs); never connects to a database |
-| [dependency-upgrader](../../plugin/agents/dependency-upgrader.md) | sonnet | Read, Grep, Glob, Bash, WebFetch, WebSearch | No; installs nothing | project-baseline (the three dependencies furthest behind); on request |
+| [dependency-upgrader](../../plugin/agents/dependency-upgrader.md) | sonnet | Read, Grep, Glob, Bash, WebFetch, WebSearch | No; installs nothing | project-baseline and project-init (the three dependencies furthest behind); on request |
 | [docs-writer](../../plugin/agents/docs-writer.md) | sonnet | Read, Grep, Glob, Bash, Edit, Write | Documentation only; never commits, also under `isolation: worktree` (the caller copies its files out) | docs-sync (approved items spanning more than three docs); on request |
 | [infra-reviewer](../../plugin/agents/infra-reviewer.md) | sonnet | Read, Bash, Glob, Grep, Skill | No; calls no cloud API | audit-to-backlog (infra), code-review (IaC or CI diffs) |
 
@@ -170,7 +172,8 @@ lists Evidence checked under an `APPROVE` without P0–P2. qa-expert ends with
 `VERIFIED` or `UNVERIFIED: <what>`; performance-engineer labels each finding MEASURED or INFERRED;
 security-auditor drops any finding without an attack path or on its not-a-finding list, unless the finding names a concrete account-takeover or token-theft path with file:line; verifier ends a refutation with a `REFUTE_REASON`; database-reviewer ends with the deploy order
 the change needs; infra-reviewer ends with what to check in the plan before applying; dependency-upgrader cites a source for every breaking change; docs-writer cites the
-code behind every claim it writes.
+code behind every claim it writes. Each agent's frontmatter, dispatchers and hook treatment:
+[reference/agents.md](../reference/agents.md).
 
 ## 4. Output styles
 
@@ -186,7 +189,8 @@ required. All four set `keep-coding-instructions: true`, so Claude Code's coding
 
 While a developer-os skill runs, its steps, format and approval points replace the architect, debug and
 tdd-enforcer processes; tdd-enforcer exempts
-changes with no observable behavior from the red test.
+changes with no observable behavior from the red test. Each style's process and frontmatter:
+[reference/output-styles.md](../reference/output-styles.md).
 
 ## 5. Hooks
 
@@ -196,12 +200,12 @@ changes with no observable behavior from the red test.
 | `SessionStart` (`startup`, `clear`, `compact`, `resume`) | `hooks/parallel-rules.py` | In a git repository with more than one worktree, `rules/parallel.md`, the rules for parallel agents, as context |
 | `SessionStart` (`compact`, `resume`, `fork`) | `hooks/state-card.py` | In a git repository, a state card of at most 1 KB |
 | `SessionStart` (`startup`) | `hooks/notices.py` | Shows the user one-line notices when due: the version and a changelog link after an install or update; inbox notes older than 7 days or expiring within 7 days (at most weekly); no brain-garden run in 30 days (at most monthly). Runs nothing itself |
-| `SessionStart` (`startup`, `clear`, `compact`) | `hooks/brain-index.py` | In a git repository whose `_Context.md` names a vault project slug, the paths and summaries of that project's notes as context, hub first, at most 25 notes and 3000 bytes, a note changed after its `verified:` date flagged, and up to 3 active notes of other projects tagged with the project's stack; after a compaction the hub and the 5 newest |
+| `SessionStart` (`startup`, `clear`, `compact`) | `hooks/brain-index.py` | In a git repository whose `_Context.md` names a vault project slug, the paths and summaries of that project's notes as context, hub first, then the notes matching the branch's work, at most 25 notes and 3000 bytes, a note changed after its `verified:` date flagged, and up to 3 active notes of other projects tagged with the project's stack; after a compaction the hub and the next 5; without a valid slug, two lines naming a vault hub named after the repository directory and the slug line to add |
 | `SubagentStart` | `hooks/subagent-rules.py` | Gives a subagent that can edit files `rules/delegate.md` as context; skips read-only agents |
 | `Stop` | `hooks/capture-nudge.py` | After 30 tool calls since the start or the last session-retro, at a turn that ends a task, asks the agent to run session-retro; re-arms after another 30 |
 | `PreToolUse` on Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch | `hooks/guard.py` (rules in `hooks/guard_core.py`) | Asks for confirmation before a dependency install, update or removal with a package argument or `--latest` (`npm`, `pnpm`, `yarn` or `bun`, also by full path, with `install`, `add`, `i`, `update`, `upgrade`, `remove`, `uninstall` or an alias such as `in`, `a`, `up`, `rm`, `un`; also `pip install` and `python -m pip install`, `uv add`, `poetry add`, `cargo add`, `go get`, `composer require`, `bundle add`, `gem install` and the like, and `npx -y`), a force push (`--force`, `-f`, a `+refspec` or `remote.<name>.push=+`, even next to `--force-with-lease`; a lone `--force-with-lease` passes; git also by full path), or a hook bypass (`--no-verify` and its prefixes `--no-veri`/`--no-verif`, `git commit -n`, `HUSKY=0`, `LEFTHOOK=0`, `SKIP=`, `core.hooksPath` (any form)), or a destructive command (`rm` with a recursive and a force flag, `git reset --hard`, `git clean -f`, `git checkout`/`git restore` of `.`, `:/` or `*`, `git checkout -f`, `git switch -f`/`--discard-changes`, `git worktree remove --force`, `git rm -f`, `git stash drop`/`clear`, `find … -delete`), an infrastructure, data or deploy destroy (`terraform destroy`, `prisma migrate reset`, `kubectl delete`, `vercel --prod` and the like), a skipped or removed test (an Edit, MultiEdit or Write adding `it.skip(` or `.only(` to a test file, `rm` or `git rm` of one; vendored `node_modules/`, `vendor/`, `.venv/` paths excluded), or an Edit, Write or MultiEdit of a `.env*` file, `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.claude.json`, `~/.claude/CLAUDE.md`, `~/.claude/settings*.json` or `~/.claude/` `hooks`, `rules`, `agents`, `skills`, `commands`, `plugins`, `output-styles`, a shell startup file, the project's agent config (`.claude/settings*.json`, `.claude/hooks/`, `.mcp.json`) or a git hook config, also when a Bash command writes it, or a writing or data-sending Bash call inside a read-only agent (the five reviewers, dependency-upgrader and scout), a git write or an out-of-role edit by docs-writer, implementer or qa-expert, a cloud delete, a database drop, a Docker volume or system cleanup, a publish, merge, approval, workflow run or remote-delete command (`npm publish`, `gh pr merge`, `gh workflow run`, `gh release create`, `gh repo delete` and the like), a downloaded script piped into a shell, an `npx` download, a WebFetch URL carrying a secret or encoded data, a write from a linked worktree into another worktree of the same repository, a shared-stash command there, a push, merge, rebase or branch switch from a delegate, or a command or path the project lists in `.claude/developer-os-guard.json` (questions can only be added, and editing that file asks); never denies; a user-level quiet file can skip rules the user always approves, and each ask reason ends with its rule id and that entry; a push that updates or deletes `main`, `master`, `development` or `dev` asks in every permission mode, and so does a skipped, focused or removed test, while in `auto` and `bypassPermissions` mode a hook bypass that does not push, an added test-runner exclusion and a whole-project dependency update add context instead; `rm -rf` of a path inside a temp directory, or of `node_modules`, `.venv`, `dist`, `build`, `.next`, `target` or `__pycache__` inside the working directory that git ignores and that holds no tracked file, passes; logs each ask locally without the command; adds a fast-check reminder as context to any other `git commit` |
-| `PostToolUse` on Edit, Write, MultiEdit and NotebookEdit | `hooks/patterns.py` | When the edit adds a known risky construct (`eval(`, `pickle.load`, `verify=False`, `shell=True`, `.innerHTML =`, an untrusted `github.event` value in a workflow `run:` line and the like), tells the agent once per pattern and file, as context, with the safer form; never blocks |
-| `PostToolUseFailure` | `hooks/repeat-failure.py` | At every third failure of the same call (same tool and input; for Bash, the command), each within 10 minutes of the last, tells the agent as context to stop retrying it unchanged and diagnose the cause; from the sixth, to stop and ask the user; never blocks |
+| `PostToolUse` on Edit, Write, MultiEdit and NotebookEdit | `hooks/patterns.py` | When the edit adds a known risky construct (`eval(`, `pickle.load`, `verify=False`, `shell=True`, `.innerHTML =`, an untrusted `github.event` value in a workflow `run:` line and the like), tells the agent once per pattern and file, as context, with the safer form; at a file's first edit in a session, names up to 2 of the project's vault notes that match the file's path, once per note; never blocks |
+| `PostToolUseFailure` | `hooks/repeat-failure.py` | At every third failure of the same call (same tool and input; for Bash, the command, plus the error for a git `--continue`/`--skip` sequencer step), each within 10 minutes of the last, tells the agent as context to stop retrying it unchanged and diagnose the cause; from the sixth, to stop and ask the user; never blocks |
 
 The scripts are Python 3 (standard library only) and need `python3` on `PATH`; without it they fail open and the core rules still load. Inputs, outputs, exit codes and switches: [reference/hooks.md](../reference/hooks.md).
 
@@ -216,6 +220,8 @@ The scripts are Python 3 (standard library only) and need `python3` on `PATH`; w
   file the `SessionStart` card reads) out of git, and a `docs/` skeleton (index, `CURRENT-STATE.md`,
   `pitfalls.md`, `decisions/`, `runbooks/`, `reference/conventions.md`). Shipped inside the plugin: project-init copies the files a
   repository lacks after approval, never overwriting one, and docs-sync scaffolds from it.
+
+Both templates file by file: [reference/templates.md](../reference/templates.md).
 
 ## 7. Approval model
 

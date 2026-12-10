@@ -128,7 +128,24 @@ read_line() { printf '%s\n' '{"sessionId":"'"$1"'","message":{"content":[{"type"
   printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:brain-search"}}]},"uuid":"4444-0006","timestamp":"'"$old"'T10:00:00.000Z"}'
 } > "$T/vlt/projects/p/f.jsonl"
 expect "--vault reports read-through, the brain-search trend and the inbox" \
-  "$(printf 'vault-reads 2 2 2 2\nbrain-search 1 1\ninbox 2')" \
+  "$(printf 'vault-reads 2 2 2 2\nvault-list 0 0 0 0\nbrain-search 1 1\ninbox 2')" \
+  "$(CLAUDE_CONFIG_DIR=$T/vlt python3 -I "$U" --vault "$T/vault")"
+
+# vault-list: sessions given the brain-index list, those of them that read a note, and notes read on and off the list.
+listed() { printf '%s\n' '{"type":"attachment","attachment":{"type":"hook_success","hookName":"SessionStart:startup","content":"## Project knowledge in the vault (p)\nRead the note...\nDEV/x.md — X.\n_inbox/a.md (inbox) — unreviewed, summary not shown\n+3 more: use brain-search\n"},"sessionId":"'"$1"'","uuid":"'"$2"'","timestamp":"'"$3"'T09:00:00.000Z"}'; }
+{
+  listed s1 5555-0001 "$today"
+  listed s4 5555-0002 "$today"
+  listed s5 5555-0003 "$old"
+  read_line s1 "$T/vault/_inbox/a.md" 5555-0004
+  read_line s5 "$T/vault/DEV/x.md" 5555-0005
+} > "$T/vlt/projects/p/g.jsonl"
+expect "--vault vault-list counts listed sessions and reads on and off the list" \
+  "$(printf 'vault-reads 4 4 3 3\nvault-list 2 1 2 0\nbrain-search 1 1\ninbox 2')" \
+  "$(CLAUDE_CONFIG_DIR=$T/vlt python3 -I "$U" --vault "$T/vault")"
+printf '%s\n' '{"sessionId":"s1","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"'"$T/vault/DEV/y.md"'"}}]},"uuid":"5555-0006","timestamp":"'"$today"'T10:00:00.000Z"}' >> "$T/vlt/projects/p/g.jsonl"
+expect "--vault vault-list counts a note read off the list" \
+  "$(printf 'vault-reads 5 5 3 3\nvault-list 2 1 2 1\nbrain-search 1 1\ninbox 2')" \
   "$(CLAUDE_CONFIG_DIR=$T/vlt python3 -I "$U" --vault "$T/vault")"
 
 exit "$failed"

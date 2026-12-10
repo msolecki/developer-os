@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="README.md@be91a75d5935">
+<meta name="dos-source" content="README.md@6300c1260131">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -128,7 +128,7 @@ The plugin has 10 hooks:</p>
 <tr><td>A repository with more than one worktree</td><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/parallel.md"><code>plugin/rules/parallel.md</code></a>, the rules for parallel agents, loads</td><td><code>DEVELOPER_OS_PARALLEL_RULES=off</code></td></tr>
 <tr><td>A subagent that can edit files starts</td><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/delegate.md"><code>plugin/rules/delegate.md</code></a>, the delegate rules, loads into it</td><td><code>DEVELOPER_OS_DELEGATE_RULES=off</code></td></tr>
 <tr><td>A new session</td><td>Up to four one-line notices: the version after an install or update, and vault upkeep reminders</td><td><code>DEVELOPER_OS_NOTICES=off</code></td></tr>
-<tr><td>A new session, <code>/clear</code> or a compaction in a repository whose <code>_Context.md</code> names a vault project</td><td>One line per project note from the vault, at most 25 (after a compaction the hub and the 5 newest)</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
+<tr><td>A new session, <code>/clear</code> or a compaction in a repository whose <code>_Context.md</code> names a vault project</td><td>One line per project note from the vault, at most 25, the notes matching the branch's work first (after a compaction the hub and the next 5)</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
 <tr><td>Before a risky Bash, Monitor or PowerShell call, Edit, Write, NotebookEdit or WebFetch</td><td>The guard asks for your confirmation; in <code>claude -p</code> an ask resolves to a denial. It records each ask in its local ask log</td><td>Disable the plugin; quiet one rule in your user-level <code>developer-os-guard.json</code>; <code>DEVELOPER_OS_GUARD_LOG=off</code> stops only its local logs</td></tr>
 <tr><td>After an edit adds a risky construct (<code>eval(</code>, <code>shell=True</code>, <code>.innerHTML =</code> and the like)</td><td>A note to the agent with the safer form</td><td><code>DEVELOPER_OS_PATTERNS=off</code></td></tr>
 <tr><td>The same call fails for the third time within 10 minutes (and every third time after)</td><td>The agent is told to diagnose instead of retrying; from the sixth failure, to stop and ask you</td><td><code>DEVELOPER_OS_REPEAT_FAILURE=off</code></td></tr>
