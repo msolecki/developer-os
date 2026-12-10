@@ -153,7 +153,7 @@ another user, the hook prints nothing, because without markers every notice woul
 **Failure:** every error exits 0 with no output. `DEVELOPER_OS_NOTICES=off` and `sdk-*` entrypoints
 (`claude -p`, the SDK) print nothing.
 
-## SessionStart on startup and clear - `brain-index.py`
+## SessionStart on startup, clear and compact - `brain-index.py`
 
 Gives the agent the vault notes of the current project, so it reads a note before touching its topic
 instead of waiting for a brain-search it rarely runs (D30). Matcher `startup|clear|compact`. On `compact` it runs

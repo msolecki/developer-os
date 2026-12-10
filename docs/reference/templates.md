@@ -166,7 +166,7 @@ The four example notes link each other. Delete or archive all four together.
 - **Backlog example:** the sub-bullets from Where to Check of the example item in `TODO.md` must equal the item in the `## Merge the backlog` fence of the audit-to-backlog skill. The ID line and `Blocked by` are not compared.
 - **Local paths:** a file under `plugin/` that contains an absolute local path fails, which covers both templates.
 - **YAML:** every `*.base` file must parse.
-- **Frontmatter:** Markdown under `plugin/` must have parseable frontmatter.
+- **Frontmatter:** a Markdown file under `plugin/` that starts with `---` must have parseable YAML frontmatter; a skill, agent or output-style file must have it.
 
 The template text that no stage compares is kept aligned by hand. The sections of `AGENTS.md` are paraphrased under `## The standard`, so the check does not compare them, and no stage compares `.gitignore`, `settings.json` or the vault template's folders with the skills that read them.
 

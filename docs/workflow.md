@@ -111,7 +111,7 @@ Each project repository: `AGENTS.md` with the project's commands and rules, `CLA
 | Move existing auto memory into the vault | `brain-import-memory`, once per project; the files stay where they are |
 | Fewer reminders | `DEVELOPER_OS_NOTICES=off`, `DEVELOPER_OS_CAPTURE_NUDGE=off`, or the plugin options `notices` and `capture_nudge` set to `false` in `/plugin` ([hooks](reference/hooks.md#environment-variables)) |
 | Approve a guard rule without the question every time | Its rule name in the `quiet` list of `${CLAUDE_CONFIG_DIR:-~/.claude}/developer-os-guard.json` ([hooks](reference/hooks.md#user-level-quiet-file---developer-os-guardjson)) |
-| No vault note list at session start | `DEVELOPER_OS_BRAIN_INDEX=off` ([hooks](reference/hooks.md#sessionstart-on-startup-and-clear---brain-indexpy)) |
+| No vault note list at session start | `DEVELOPER_OS_BRAIN_INDEX=off` ([hooks](reference/hooks.md#sessionstart-on-startup-clear-and-compact---brain-indexpy)) |
 | Skill descriptions that are not cut | Claude Code drops the descriptions of the least-used skills when the listing exceeds 1% of the context window; raise it with `"skillListingBudgetFraction": 0.02` in `~/.claude/settings.json`, or disable plugins you do not use |
 | Room for this plugin's descriptions | Set your own rarely used skills to `"name-only"` in `skillOverrides`; the setting does not apply to plugin skills, so developer-os skills keep their descriptions |
 | See what the listing costs | `/doctor` estimates the listing's context cost; `/skill-doctor` shows the cost and use of each skill |

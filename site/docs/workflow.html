@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/workflow.md@1df4dba8feb1">
+<meta name="dos-source" content="docs/workflow.md@b6caede02239">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -136,7 +136,7 @@ because every imported line loads into every session.</p>
 <tr><td>Move existing auto memory into the vault</td><td><code>brain-import-memory</code>, once per project; the files stay where they are</td></tr>
 <tr><td>Fewer reminders</td><td><code>DEVELOPER_OS_NOTICES=off</code>, <code>DEVELOPER_OS_CAPTURE_NUDGE=off</code>, or the plugin options <code>notices</code> and <code>capture_nudge</code> set to <code>false</code> in <code>/plugin</code> (<a href="reference/hooks.html#environment-variables">hooks</a>)</td></tr>
 <tr><td>Approve a guard rule without the question every time</td><td>Its rule name in the <code>quiet</code> list of <code>${CLAUDE_CONFIG_DIR:-~/.claude}/developer-os-guard.json</code> (<a href="reference/hooks.html#user-level-quiet-file--developer-os-guardjson">hooks</a>)</td></tr>
-<tr><td>No vault note list at session start</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code> (<a href="reference/hooks.html#sessionstart-on-startup-and-clear--brain-indexpy">hooks</a>)</td></tr>
+<tr><td>No vault note list at session start</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code> (<a href="reference/hooks.html#sessionstart-on-startup-clear-and-compact--brain-indexpy">hooks</a>)</td></tr>
 <tr><td>Skill descriptions that are not cut</td><td>Claude Code drops the descriptions of the least-used skills when the listing exceeds 1% of the context window; raise it with <code>"skillListingBudgetFraction": 0.02</code> in <code>~/.claude/settings.json</code>, or disable plugins you do not use</td></tr>
 <tr><td>Room for this plugin's descriptions</td><td>Set your own rarely used skills to <code>"name-only"</code> in <code>skillOverrides</code>; the setting does not apply to plugin skills, so developer-os skills keep their descriptions</td></tr>
 <tr><td>See what the listing costs</td><td><code>/doctor</code> estimates the listing's context cost; <code>/skill-doctor</code> shows the cost and use of each skill</td></tr>

@@ -108,7 +108,7 @@ Eval: `tdd-enforcer-stops-at-red` checks that "add `lineCount`" ends at the red 
 
 ## Styles and skills
 
-A running developer-os skill takes precedence over architect, debug and tdd-enforcer. The skill's steps, output format and approval points (or Stop point) replace the style's process; direct-objective has no process to replace. Three things hold under every style: the core rules on structure and the closing Done, Not done, Needs you block still apply, an "ASAP" or "quickly" request overrides the template, and tdd-enforcer's red-first rule survives a skill.
+A running developer-os skill takes precedence over architect, debug and tdd-enforcer. The skill's steps, output format and approval points (or Stop point) replace the style's process; direct-objective has no process to replace. Every style leaves the core rules in force. architect, debug and tdd-enforcer also say that the closing Done, Not done, Needs you block still applies and that an "ASAP" or "quickly" request overrides their response format (for tdd-enforcer, the format only, not the red-first rule, which also survives a skill); direct-objective says only that the core rules still apply.
 
 The precedence is written in each style's own body, not enforced by a hook or a check. The functional spec states the same rule in one paragraph ([functional-spec.md, Output styles](../product/functional-spec.md#4-output-styles)).
 

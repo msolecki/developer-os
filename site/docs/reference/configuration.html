@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/configuration.md@349a92805e42">
+<meta name="dos-source" content="docs/reference/configuration.md@b66f1a70f190">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -63,7 +63,7 @@ file and a project one optional file of guard rules. This page lists every one o
           <tr><td>Auto-memory folder</td><td><code>~/.claude/projects/&lt;project&gt;/memory/</code>, or <code>autoMemoryDirectory</code></td><td>brain-import-memory, which never edits or deletes it</td><td>Claude Code, while auto memory is on</td></tr>
           <tr><td><code>"outputStyle": "developer-os:&lt;name&gt;"</code></td><td>Claude Code settings</td><td>Claude Code; a bare name silently falls back to the default style</td><td>The user</td></tr>
           <tr><td>Rule overrides</td><td><code>~/.claude/CLAUDE.md</code></td><td>The model, alongside the core rules</td><td>The user</td></tr>
-          <tr><td><code>DEVELOPER_OS_BRAIN_INDEX</code></td><td>Shell environment</td><td>The <code>SessionStart</code> note-index hook; <code>off</code> disables the list of the project's vault notes (<a href="hooks.html#sessionstart-on-startup-and-clear--brain-indexpy">hooks.md</a>)</td><td>The user</td></tr>
+          <tr><td><code>DEVELOPER_OS_BRAIN_INDEX</code></td><td>Shell environment</td><td>The <code>SessionStart</code> note-index hook; <code>off</code> disables the list of the project's vault notes (<a href="hooks.html#sessionstart-on-startup-clear-and-compact--brain-indexpy">hooks.md</a>)</td><td>The user</td></tr>
           <tr><td><code>DEVELOPER_OS_CAPTURE_NUDGE</code>, <code>DEVELOPER_OS_CAPTURE_NUDGE_MIN</code></td><td>Shell environment</td><td>The <code>Stop</code> hook (<a href="hooks.html#environment-variables">hooks.md</a>)</td><td>The user</td></tr>
           <tr><td><code>DEVELOPER_OS_DELEGATE_RULES</code></td><td>Shell environment</td><td>The <code>SubagentStart</code> hook; <code>off</code> disables the delegate rules for subagents (<a href="hooks.html#subagentstart--subagent-rulespy">hooks.md</a>)</td><td>The user</td></tr>
           <tr><td><code>DEVELOPER_OS_GUARD_LOG</code></td><td>Shell environment</td><td>The <code>PreToolUse</code> guard; <code>off</code> disables the ask log, a local record of which rule asked, without the command, and the crash log (<a href="hooks.html#ask-log--asksjsonl">hooks.md</a>)</td><td>The user</td></tr>

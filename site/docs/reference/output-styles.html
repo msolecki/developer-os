@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/output-styles.md@f8966751ee42">
+<meta name="dos-source" content="docs/reference/output-styles.md@9dee0435181e">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -117,7 +117,7 @@
     <p>How it yields: an "ASAP" or "quickly" request overrides the response format only, never the red-before-green order or the step-4 stop. While a developer-os skill runs, such as <code>fix-pr</code>, <code>pr-cycle</code> or an <code>implement-backlog</code> loop, the skill's steps, output format and approval points replace the style's process and its step-4 stop. The core rule that a new test is seen red first still applies.</p>
     <p>Eval: <code>tdd-enforcer-stops-at-red</code> checks that "add <code>lineCount</code>" ends at the red test with the waiting line, that the test suite runs, and that no Edit or Write touches <code>src/</code>. It is a draft, kept only if <code>output-style-probe</code> passes, and has not been run (<a href="https://github.com/msolecki/developer-os/blob/main/evals/README.md#cases">evals/README.md</a>).</p>
     <h2 id="styles-and-skills">Styles and skills</h2>
-    <p>A running developer-os skill takes precedence over architect, debug and tdd-enforcer. The skill's steps, output format and approval points (or Stop point) replace the style's process; direct-objective has no process to replace. Three things hold under every style: the core rules on structure and the closing Done, Not done, Needs you block still apply, an "ASAP" or "quickly" request overrides the template, and tdd-enforcer's red-first rule survives a skill.</p>
+    <p>A running developer-os skill takes precedence over architect, debug and tdd-enforcer. The skill's steps, output format and approval points (or Stop point) replace the style's process; direct-objective has no process to replace. Every style leaves the core rules in force. architect, debug and tdd-enforcer also say that the closing Done, Not done, Needs you block still applies and that an "ASAP" or "quickly" request overrides their response format (for tdd-enforcer, the format only, not the red-first rule, which also survives a skill); direct-objective says only that the core rules still apply.</p>
     <p>The precedence is written in each style's own body, not enforced by a hook or a check. The functional spec states the same rule in one paragraph (<a href="../product/functional-spec.html#4-output-styles">functional-spec.md, Output styles</a>).</p>
     <h2 id="related">Related</h2>
     <ul>

@@ -64,6 +64,9 @@ when dispatched; the "on request" rows are not dispatched by any skill.
 | security-auditor | code-review, audit-to-backlog | code-review: a diff that touches authentication, sessions, permission checks, middleware, tenant scoping, cryptography, deserialization or an outbound request built from input. audit-to-backlog: the security perspective |
 | verifier | code-review, audit-to-backlog, project-init, pr-cycle, implement-backlog | A fresh verifier per P0 or P1 finding and per P2 correctness finding (at most five P2s), given only the claim; `opus` for a P0 or security finding. project-init verifies its conventions findings as audit-to-backlog does. pr-cycle uses it alone on an untrusted head. implement-backlog uses it for the spec convergence check |
 
+The audit workflow script, [plugin/workflows/audit.js](../../plugin/workflows/audit.js), dispatches the same review
+agents, scout and verifier for audit-to-backlog when it runs as a workflow.
+
 The review skills never send a perspective to a general-purpose agent: it runs on the session's model with no review
 contract (audit-to-backlog). The same holds for searching and collecting, which goes to scout.
 
@@ -114,7 +117,7 @@ Two plugin options, `reviewer_model` and `verifier_model`, set the `model` of th
 - A model name is passed as the Agent call's `model`. Empty keeps the agent's own model, sonnet.
 - When the dispatch fails because the model is unavailable, the skill dispatches once more without `model` and tells the user which model was unavailable.
 - A P0 finding's verifier, and a security finding's, runs on `opus` whatever `verifier_model` says.
-- code-review and audit-to-backlog read the options through `${user_config.KEY}`. No other skill reads them.
+- code-review reads the options through `${user_config.reviewer_model}` and `${user_config.verifier_model}` in its Model options; audit-to-backlog applies them by pointing at that bullet. No other skill reads them.
 - No option exists for the other agents; they run on the model in their frontmatter unless a caller passes `model`, as implement-backlog does for implementer.
 
 The options live in `pluginConfigs` of the user-level `settings.json`; see [configuration.md](configuration.md) for where

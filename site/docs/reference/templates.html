@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/templates.md@85e74cf19785">
+<meta name="dos-source" content="docs/reference/templates.md@01a8bae912d7">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -175,7 +175,7 @@
 <li><strong>Backlog example:</strong> the sub-bullets from Where to Check of the example item in <code>TODO.md</code> must equal the item in the <code>## Merge the backlog</code> fence of the audit-to-backlog skill. The ID line and <code>Blocked by</code> are not compared.</li>
 <li><strong>Local paths:</strong> a file under <code>plugin/</code> that contains an absolute local path fails, which covers both templates.</li>
 <li><strong>YAML:</strong> every <code>*.base</code> file must parse.</li>
-<li><strong>Frontmatter:</strong> Markdown under <code>plugin/</code> must have parseable frontmatter.</li>
+<li><strong>Frontmatter:</strong> a Markdown file under <code>plugin/</code> that starts with <code>---</code> must have parseable YAML frontmatter; a skill, agent or output-style file must have it.</li>
     </ul>
     <p>The template text that no stage compares is kept aligned by hand. The sections of <code>AGENTS.md</code> are paraphrased under <code>## The standard</code>, so the check does not compare them, and no stage compares <code>.gitignore</code>, <code>settings.json</code> or the vault template's folders with the skills that read them.</p>
     <p>The <code>setup-check</code> skill reads the vault template too: it takes the names of the shipped example notes from <code>vault-template</code> so that it does not count a sample as a promoted note.</p>

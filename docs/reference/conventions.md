@@ -11,18 +11,19 @@ and no-network rule for the plugin's Python is D2 in [decisions](../product/deci
 
 ## Tests
 
-- One POSIX `sh` file per unit, `tests/<unit>.test.sh`, opening with a comment that names what it tests and the line
-  `Run from anywhere: sh tests/<name>.test.sh` (tests/notices.test.sh:1-3).
-- A test makes its temporary directory with `mktemp -d` and removes it with `trap ... EXIT` (tests/notices.test.sh:5-6).
+- One POSIX `sh` file per unit, `tests/<unit>.test.sh`, opening with a comment that names what it tests
+  (tests/notices.test.sh:1-2, tests/parallel-rules.test.sh:1-2).
+- A hook test's second line names the hook it tests and its third line is `Run from anywhere: sh tests/<name>.test.sh`;
+  the check and script tests do not carry that line (tests/notices.test.sh:2-3, tests/repeat-failure.test.sh:2-3,
+  tests/capture-nudge.test.sh:2-3, tests/subagent-rules.test.sh:2-3).
+- A test makes its temporary directory with `mktemp -d` and removes it with `trap ... EXIT` (tests/notices.test.sh:5-6,
+  tests/repeat-failure.test.sh:5-7).
 - A case reports through `check LABEL GOT EXPECTED`, which prints `ok   <label>` or `FAIL <label>: expected …, got …`
-  and sets `failed`; the file ends with `exit $failed` (tests/notices.test.sh:13-15, tests/notices.test.sh:219).
-- A hook runs under `env -i` with `PATH`, fake home, plugin root, data and config directories, the variables the case
-  sets, and `DEVELOPER_OS_HOOK_TRACE=1`, so a crash prints its traceback and cannot pass as a silent case
-  (tests/notices.test.sh:24-29, tests/repeat-failure.test.sh:13-14).
-- A test file removes its temporary directory the same way and ends with an exit status taken from its `failed` flag
-  (tests/repeat-failure.test.sh:5-7, tests/repeat-failure.test.sh:85).
-- The second line of a test file names the script or hook it tests, and the third line is the `Run from anywhere:`
-  line (tests/repeat-failure.test.sh:2-3, tests/capture-nudge.test.sh:2-3, tests/subagent-rules.test.sh:2-3).
+  and sets `failed`; the file ends with `exit $failed` (tests/notices.test.sh:13-15, tests/notices.test.sh:219,
+  tests/repeat-failure.test.sh:85).
+- A hook runs under `env -i` with `PATH`, fake home, data and config directories, the plugin root where the hook reads
+  it, the variables the case sets, and `DEVELOPER_OS_HOOK_TRACE=1`, so a crash prints its traceback and cannot pass as
+  a silent case (tests/notices.test.sh:24-29, tests/repeat-failure.test.sh:13-14).
 
 ## Python
 
@@ -49,7 +50,7 @@ and no-network rule for the plugin's Python is D2 in [decisions](../product/deci
 - A hook that adds context to the session prints one JSON object whose `hookSpecificOutput` holds the
   `hookEventName` and the text as `additionalContext` (plugin/hooks/notices.py:151-152,
   plugin/hooks/repeat-failure.py:82, plugin/hooks/capture-nudge.py:189, plugin/hooks/subagent-rules.py:47).
-- A hook the user can turn off begins `main()` with `_devos.off("DEVELOPER_OS_<NAME>", "<option>")` and returns 0 when
+- A hook the user can turn off begins `main()` with `_devos.off("DEVELOPER_OS_<NAME>", "<option>")` and returns when
   it is true; the switch is the environment variable set to `off` or the plugin option set to false
   (plugin/hooks/notices.py:87, plugin/hooks/repeat-failure.py:21, plugin/hooks/capture-nudge.py:73,
   plugin/hooks/brain-index.py:194, plugin/hooks/_devos.py:86-93).
@@ -73,9 +74,10 @@ and no-network rule for the plugin's Python is D2 in [decisions](../product/deci
   (scripts/check.sh:9-12, scripts/check.sh:15, scripts/check.sh:19, scripts/check.sh:308).
 - A `git grep` whose exit status matters is run with `|| rc=$?` and a `case` on 0, 1 and anything else, so exit 2 is a
   failure and not "no match" (scripts/check.sh:193-199, scripts/check.sh:202-208).
-- Multi-line checks are Ruby or Python run from the script, fed the file list on stdin; Ruby stages are written as
-  `ruby -e '...'` (scripts/check.sh:19, scripts/check.sh:181, scripts/check.sh:211) and the longer checks are
-  `scripts/check-*.py` (scripts/check.sh:308, scripts/check.sh:312, scripts/check.sh:316).
+- Multi-line checks are Ruby or Python run from the script: Ruby stages are `ruby -e '...'` reading the file list on
+  stdin (scripts/check.sh:19, scripts/check.sh:181, scripts/check.sh:211), and the longer checks are
+  `scripts/check-*.py`, given the list as `xargs -0` arguments or fixed directories (scripts/check.sh:308,
+  scripts/check.sh:312, scripts/check.sh:316).
 
 ## Check stages
 
@@ -85,7 +87,8 @@ and no-network rule for the plugin's Python is D2 in [decisions](../product/deci
 - A stage that warns without failing starts the line with `warning: ` (scripts/check.sh:107, scripts/check.sh:121,
   scripts/check.sh:101, scripts/check-imports.py:154).
 - A stage that needs an optional tool runs it when `command -v` finds it, fails with `<tool> not found; CI must set it
-  up` when `CI` is set, and otherwise prints `SKIP <tool>: not found; CI runs it` (scripts/check.sh:277-283,
+  up` when `CI` is set, and otherwise prints a `SKIP <stage or tool>: ...; CI runs it` line (`them` for the stages
+  that need node) (scripts/check.sh:277-283,
   scripts/check.sh:299-303, scripts/check.sh:701-707, scripts/check.sh:718-728).
 - A stage that scans a set of files fails when the set is empty, so it cannot pass on nothing (scripts/check.sh:178-180,
   scripts/check.sh:307, scripts/check.sh:639, scripts/check-swallow.py:48, scripts/check-hooks.py:103).
@@ -115,8 +118,9 @@ and no-network rule for the plugin's Python is D2 in [decisions](../product/deci
 
 ## Agents
 
-- The frontmatter of `plugin/agents/<name>.md` sets `name`, `description`, `tools`, `model: sonnet` and `maxTurns`, in
-  that order (plugin/agents/scout.md:2-7, plugin/agents/verifier.md:2-7, plugin/agents/implementer.md:2-6,
+- The frontmatter of `plugin/agents/<name>.md` sets `name`, `description`, `tools`, `model` (`sonnet`, except
+  security-auditor's `opus`), an optional `effort`, then `maxTurns`, then the optional `omitClaudeMd` or `skills`, in
+  that order (plugin/agents/scout.md:2-7, plugin/agents/verifier.md:2-8, plugin/agents/implementer.md:2-8,
   plugin/agents/code-reviewer.md:2-6).
 - A description names the task and ends with a `Use ...` sentence saying when to pick the agent
   (plugin/agents/scout.md:3, plugin/agents/verifier.md:3, plugin/agents/implementer.md:3,
@@ -146,7 +150,7 @@ and no-network rule for the plugin's Python is D2 in [decisions](../product/deci
 - A file under `docs/` opens with frontmatter holding `status`, `owner` and `last-verified` (docs/index.md:1-5,
   docs/reference/hooks.md:1-5, docs/product/decisions.md:1-5).
 - A link to another doc is relative and may end in a heading fragment, which must match that heading's slug
-  (docs/reference/hooks.md:25, docs/reference/conventions.md:10).
+  (docs/reference/hooks.md:25, docs/reference/agents.md:89).
 
 ## Related
 

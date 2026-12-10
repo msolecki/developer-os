@@ -24,7 +24,7 @@ file and a project one optional file of guard rules. This page lists every one o
 | Auto-memory folder | `~/.claude/projects/<project>/memory/`, or `autoMemoryDirectory` | brain-import-memory, which never edits or deletes it | Claude Code, while auto memory is on |
 | `"outputStyle": "developer-os:<name>"` | Claude Code settings | Claude Code; a bare name silently falls back to the default style | The user |
 | Rule overrides | `~/.claude/CLAUDE.md` | The model, alongside the core rules | The user |
-| `DEVELOPER_OS_BRAIN_INDEX` | Shell environment | The `SessionStart` note-index hook; `off` disables the list of the project's vault notes ([hooks.md](hooks.md#sessionstart-on-startup-and-clear---brain-indexpy)) | The user |
+| `DEVELOPER_OS_BRAIN_INDEX` | Shell environment | The `SessionStart` note-index hook; `off` disables the list of the project's vault notes ([hooks.md](hooks.md#sessionstart-on-startup-clear-and-compact---brain-indexpy)) | The user |
 | `DEVELOPER_OS_CAPTURE_NUDGE`, `DEVELOPER_OS_CAPTURE_NUDGE_MIN` | Shell environment | The `Stop` hook ([hooks.md](hooks.md#environment-variables)) | The user |
 | `DEVELOPER_OS_DELEGATE_RULES` | Shell environment | The `SubagentStart` hook; `off` disables the delegate rules for subagents ([hooks.md](hooks.md#subagentstart---subagent-rulespy)) | The user |
 | `DEVELOPER_OS_GUARD_LOG` | Shell environment | The `PreToolUse` guard; `off` disables the ask log, a local record of which rule asked, without the command, and the crash log ([hooks.md](hooks.md#ask-log---asksjsonl)) | The user |

@@ -6,6 +6,10 @@ last-verified: 2026-12-10
 
 # Glossary
 
+Terms used across the developer-os docs, skills and agents, with the meaning they carry here. A term with its own
+reference page links there: agents in [reference/agents.md](reference/agents.md), rule files in
+[reference/rules.md](reference/rules.md), output styles in [reference/output-styles.md](reference/output-styles.md).
+
 | Term | Meaning |
 |---|---|
 | Skill | A set of instructions the agent loads when a request matches its description, such as code-review for "review my changes". |

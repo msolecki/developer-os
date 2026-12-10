@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@6882eaa75f25">
+<meta name="dos-source" content="docs/reference/hooks.md@3d3d5f2d5b81">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -169,7 +169,7 @@ plugin updates. The directory is created with mode 700; when it or its parent is
 another user, the hook prints nothing, because without markers every notice would repeat each session.</p>
     <p><strong>Failure:</strong> every error exits 0 with no output. <code>DEVELOPER_OS_NOTICES=off</code> and <code>sdk-*</code> entrypoints
 (<code>claude -p</code>, the SDK) print nothing.</p>
-    <h2 id="sessionstart-on-startup-and-clear--brain-indexpy">SessionStart on startup and clear - <code>brain-index.py</code></h2>
+    <h2 id="sessionstart-on-startup-clear-and-compact--brain-indexpy">SessionStart on startup, clear and compact - <code>brain-index.py</code></h2>
     <p>Gives the agent the vault notes of the current project, so it reads a note before touching its topic
 instead of waiting for a brain-search it rarely runs (D30). Matcher <code>startup|clear|compact</code>. On <code>compact</code> it runs
 beside the state card and prints a short form: the hub and the 5 newest notes, under the header

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/agents.md@5ca2225d7a94">
+<meta name="dos-source" content="docs/reference/agents.md@cb35b0ec3197">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -106,6 +106,8 @@ when dispatched; the "on request" rows are not dispatched by any skill.</p>
         </tbody>
       </table>
     </div>
+    <p>The audit workflow script, <a href="https://github.com/msolecki/developer-os/blob/main/plugin/workflows/audit.js">plugin/workflows/audit.js</a>, dispatches the same review
+agents, scout and verifier for audit-to-backlog when it runs as a workflow.</p>
     <p>The review skills never send a perspective to a general-purpose agent: it runs on the session's model with no review
 contract (audit-to-backlog). The same holds for searching and collecting, which goes to scout.</p>
     <h2 id="read-only-and-writing-agents">Read-only and writing agents</h2>
@@ -148,7 +150,7 @@ the contract is enforced and read.</p>
 <li>A model name is passed as the Agent call's <code>model</code>. Empty keeps the agent's own model, sonnet.</li>
 <li>When the dispatch fails because the model is unavailable, the skill dispatches once more without <code>model</code> and tells the user which model was unavailable.</li>
 <li>A P0 finding's verifier, and a security finding's, runs on <code>opus</code> whatever <code>verifier_model</code> says.</li>
-<li>code-review and audit-to-backlog read the options through <code>${user_config.KEY}</code>. No other skill reads them.</li>
+<li>code-review reads the options through <code>${user_config.reviewer_model}</code> and <code>${user_config.verifier_model}</code> in its Model options; audit-to-backlog applies them by pointing at that bullet. No other skill reads them.</li>
 <li>No option exists for the other agents; they run on the model in their frontmatter unless a caller passes <code>model</code>, as implement-backlog does for implementer.</li>
     </ul>
     <p>The options live in <code>pluginConfigs</code> of the user-level <code>settings.json</code>; see <a href="configuration.html">configuration.md</a> for where
