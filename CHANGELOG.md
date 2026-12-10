@@ -17,6 +17,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   rules for using them.
 - The Skill docs stage of `scripts/check.sh`: a skill without its `### <name>` section in the skills reference, or
   without a link in the functional specification, fails the check.
+- Eval case `implement-backlog-whole-gate-check` (140 cases).
 
 ### Changed
 
@@ -27,6 +28,18 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   already lived in, behind one-line links; the FAQ gains "Why a guard?", "Will it commit or push on its own?" and
   "How do I turn it off or remove it?"; the video moved to the end.
 - The glossary defines skill, agent, hook and guard.
+- implement-backlog's triage no longer reads a green whole-gate `Check` (`bash scripts/check.sh`, a bare `pnpm test`,
+  any command that names none of the item's own tests, files or stages) as done: it triages that item on its
+  `Evidence` and reports it `stale:` only when a cited claim no longer holds. A plan-backed item is never dropped
+  because whole-gate step `Check`s pass. After a whole-gate item, the delegate adds a test that pins `Done when`, and
+  the skill runs it beside the gate; without one the item stays open (#189).
+- audit-to-backlog, and the reviewer brief of `workflows/audit.js`, no longer accept the project's whole gate alone as
+  a `Check`: it names the test or stage that goes red before the fix (#189).
+
+### Fixed
+
+- Hooks: a `patterns.py` crash is logged to `errors.jsonl` like the other hooks' crashes, so setup-check's
+  `hook errors` line counts it; before, it left only the `DEVELOPER_OS_HOOK_TRACE` traceback.
 
 ## [0.4.0] - 2026-12-09
 

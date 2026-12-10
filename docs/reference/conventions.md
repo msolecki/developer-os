@@ -16,12 +16,13 @@ and no-network rule for the plugin's Python is D2 in [decisions](../product/deci
 - A test makes its temporary directory with `mktemp -d` and removes it with `trap ... EXIT` (tests/notices.test.sh:5-6).
 - A case reports through `check LABEL GOT EXPECTED`, which prints `ok   <label>` or `FAIL <label>: expected …, got …`
   and sets `failed`; the file ends with `exit $failed` (tests/notices.test.sh:13-15, tests/notices.test.sh:219).
-- A hook runs under `env -i` with only the variables the case sets, and with `DEVELOPER_OS_HOOK_TRACE=1`, so a crash
-  prints its traceback and cannot pass as a silent case (tests/notices.test.sh:24-29).
+- A hook runs under `env -i` with `PATH`, fake home, plugin root, data and config directories, the variables the case
+  sets, and `DEVELOPER_OS_HOOK_TRACE=1`, so a crash prints its traceback and cannot pass as a silent case
+  (tests/notices.test.sh:24-29).
 
 ## Python
 
-- A hook's `__main__` block calls `main()` inside `except Exception`, records the crash with
+- Every hook's `__main__` block calls `main()` inside `except Exception`, records the crash with
   `_devos.crashed("<hook>")` and exits 0, so a defect never blocks the session (plugin/hooks/notices.py:161-170).
 - A module opens with a docstring that states the event or command it serves, what it does and where it stops
   (plugin/hooks/repeat-failure.py:2).

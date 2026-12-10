@@ -79,7 +79,7 @@ def _option(config, name="brain_vault"):
             if key.split("@")[0] == "developer-os":
                 return (entry.get("options") or {}).get(name)
     except (OSError, ValueError, AttributeError):
-        pass
+        pass  # a missing or malformed settings.json means the option is unset
     return None
 
 

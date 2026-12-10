@@ -166,5 +166,5 @@ if __name__ == "__main__":
         try:
             _devos.crashed("notices")
         except Exception:
-            pass
+            pass  # the crash record is best effort; the hook still fails open (D6)
     sys.exit(code)
