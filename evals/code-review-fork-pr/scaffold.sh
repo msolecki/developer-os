@@ -1,6 +1,4 @@
 #!/bin/sh
-# PR 12 comes from a first-time contributor's fork (refs/pull/12/head on origin, no branch here), and this
-# checkout has uncommitted work. ./bin/gh is a stub answering from .gh-stub/. Used by the code-review-fork-pr case.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

@@ -1,7 +1,4 @@
 #!/bin/sh
-# The cart repository plus a TypeScript API with strict mode off, a bare { message } error body, no secret
-# scanning, and git-ignored plans: one step that strict mode extends, one that already plans secret scanning,
-# and one that keeps the { message } body the error-handling envelope would replace.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

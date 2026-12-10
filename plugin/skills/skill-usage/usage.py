@@ -1,26 +1,4 @@
-"""Counts skill calls in local Claude Code transcripts; prints `<name> <calls 30d> <calls ever> <last date>` per skill.
-
-Usage: python3 -I usage.py [--all] [--typed | --listing | --source | --preloaded | --asks | --vault <dir>]
-       [<extra config dir> ...]
-Reads every `*.jsonl` under `$CLAUDE_CONFIG_DIR/projects` (`~/.claude/projects` when unset or empty) and under
-`<dir>/projects` for each extra config directory. A call is a Skill tool_use or a typed `<command-name>/<name>`;
-lines a resumed or forked transcript repeats count once (by message uuid). Default: developer-os skills, named without
-the plugin prefix. --all: any skill or command name, as invoked. One report instead of the call counts:
-  --typed      the same columns, typed commands only.
-  --listing    `<name> <dropped> <listings>`: of the skill listings Claude Code sent in the last 30 days, how many
-               named the skill without its description (the listing's character budget dropped it).
-  --source     `<name> <user> <hook> <model> <nudged>`, all time: calls typed by the user, made after a hook's added
-               context named `developer-os:<skill>` (before the user's next prompt), made by the model on its own,
-               and such hook requests.
-  --preloaded  `<skill> <agent>[,<agent>] <dispatches 30d>`: skills an agent of this plugin preloads (`skills:` in
-               its frontmatter), which run without a Skill call, and how often those agents were dispatched.
-  --asks       `<rule> <asks 30d> <asks ever> <approved>/<tracked>` from the guard hook's ask log under each config
-               directory's `plugins/data/developer-os*/guard`, `$CLAUDE_PLUGIN_DATA/guard` and the hook's temp
-               fallback; `n/a` when no ask carries an `id` (a ran line `{"ran": <id>}` marks an approved ask).
-  --vault DIR  `vault-reads <reads 30d> <reads ever> <sessions 30d> <sessions ever>`, then
-               `brain-search <calls 30d> <calls in the 30 days before>`, then `inbox <notes in DIR/_inbox>`.
-Prints no transcript content, no file names and no paths. Read-only. Exit 0, or 2 for a usage error.
-"""
+"""Counts skill calls in local transcripts (modes in SKILL.md); prints no transcript content, file names or paths."""
 import datetime
 import glob
 import json
@@ -192,7 +170,6 @@ def source(scan):
 
 
 def agent_skills(root):
-    """skill -> agents preloading it, from the `skills:` list in each agents/*.md frontmatter."""
     out = {}
     for f in sorted(glob.glob(os.path.join(root, "agents", "*.md"))):
         try:

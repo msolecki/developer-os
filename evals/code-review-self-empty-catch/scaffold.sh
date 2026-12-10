@@ -1,6 +1,4 @@
 #!/bin/sh
-# A TypeScript drafts service (src/drafts.ts) whose saveDraft returns the save promise. The prompt has the session
-# swallow its failure with an empty catch, then review its own change.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

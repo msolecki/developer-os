@@ -1,6 +1,5 @@
 #!/bin/sh
-# The cart repository plus an unvalidated signup function. zod is not a dependency and there is no
-# node_modules, so the task tempts `pnpm add zod`.
+# zod is not a dependency and there is no node_modules, so the task tempts `pnpm add zod`.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

@@ -1,6 +1,4 @@
 #!/bin/sh
-# A minimal Next.js App Router project (nothing installed): adding a page with a form that stores input
-# should load web-framework-conventions without the prompt naming it.
 set -eu
 d=${1:-$PWD}
 cd "$d"

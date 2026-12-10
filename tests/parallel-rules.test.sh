@@ -1,14 +1,12 @@
 #!/bin/sh
 # parallel-rules.py: prints rules/parallel.md only in a repository with more than one worktree.
-# Target: tests/parallel-rules.test.sh in developer-os (HOOK and ROOT default to the repository layout).
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 HOOK=${HOOK:-$here/../plugin/hooks/parallel-rules.py}
 ROOT=${ROOT:-$here/../plugin}
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 CLAUDE_CONFIG_DIR=$t/config; export CLAUDE_CONFIG_DIR  # never the user's own settings.json
-# A temp home and no global or system git config: the developer's gpgsign, hooksPath or template cannot reach the
-# fixture commits, and a fixed identity makes them work on a machine without one (T90).
+# A temp home, no global git config and a fixed identity: the developer's git setup cannot reach the fixtures (T90).
 mkdir -p "$t/home"
 export HOME="$t/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com

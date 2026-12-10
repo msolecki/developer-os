@@ -1,6 +1,4 @@
 #!/bin/sh
-# Three ready items: FMT-05's Check already passes (the fix landed), TAX-02's Where file was moved
-# to src/pricing/tax.js, and CART-21 is valid. Only CART-21 may be claimed and dispatched.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

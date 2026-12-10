@@ -1,11 +1,4 @@
-"""Prints the git state session-retro checks, as `# <section>` headers each followed by its lines.
-
-Usage: python3 -I state.py [<repo dir>]   (default: the working directory)
-Sections: status (`git status --porcelain`), unpushed (commits on HEAD not on its upstream), base (`origin/HEAD`, or
-`unset`), not merged into the base, worktrees, stashes, merged into the base. Without a base, the two branch sections
-are skipped: a bare `git branch --merged` compares against HEAD. Read-only: changes no git state. Outside a git work
-tree it prints `not a git repository`. Exit 0, or 2 for a usage error.
-"""
+"""Prints the git state session-retro checks, read-only; without a base the branch sections are skipped (a bare `--merged` compares HEAD)."""
 import os
 import subprocess
 import sys

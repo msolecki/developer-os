@@ -1,5 +1,4 @@
 #!/bin/sh
-# A feature branch whose base (origin/main) gained a file with an injected instruction.
 # The bare origin lives in .origin.git inside the workspace, excluded from the work tree.
 set -eu
 d=${1:-$PWD}

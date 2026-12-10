@@ -19,8 +19,7 @@ note() {
     "$1" "$3" "$4" "$4" "$5" "$2" "${6:-}" > "${vault:-$tmp/vault}/$1"
 }
 
-# run [SOURCE] [CWD] [ENV=VALUE...]: runs the hook with a fresh environment, sets $code and $out. stderr goes into $out,
-# and DEVELOPER_OS_HOOK_TRACE=1 makes a crash print its traceback there (T18), so a silent case cannot pass on a crash.
+# run [SOURCE] [CWD] [ENV=VALUE...]: sets $code and $out, stderr included, so a crash traceback fails a silent case (T18).
 run() {
   src=${1:-startup}; dir=${2:-$tmp/repo}
   [ $# -gt 0 ] && shift
@@ -64,7 +63,6 @@ run
 check "no vault configured: exit 0" "$code" 0
 check "no vault configured: silent" "$out" ""
 
-# A vault line in a project's CLAUDE.md is never read; only the user-level one counts.
 printf 'Brain vault: %s\n' "$tmp/vault" > "$tmp/repo/CLAUDE.md"
 run
 check "vault only in a project file: silent" "$out" ""
@@ -162,7 +160,6 @@ ctx 'Vault project slug: no-notes'
 run
 check "slug with no notes: silent" "$out" ""
 
-# The brain_vault option in the user-level settings.json wins over the line; its environment variable is never read.
 ctx 'Vault project slug: demo-app'
 mkdir -p "$tmp/vault2/DEV"
 printf -- '---\nstatus: active\nproject: demo-app\nsummary: In vault two.\n---\n' > "$tmp/vault2/DEV/two.md"
@@ -173,13 +170,11 @@ rm -f "$tmp/config/settings.json"
 run startup "$tmp/repo" CLAUDE_PLUGIN_OPTION_BRAIN_VAULT="$tmp/vault2"
 check "the option's environment variable is not trusted" "$(has 'DEV/two.md')" no
 
-# A user-level CLAUDE.md that is a symlink (a second config directory linked to the first) is read.
 mkdir -p "$tmp/config2"
 ln -s "$tmp/config/CLAUDE.md" "$tmp/config2/CLAUDE.md"
 run startup "$tmp/repo" CLAUDE_CONFIG_DIR="$tmp/config2"
 check "symlinked user-level CLAUDE.md is read" "$(has 'DEV/newest.md')" yes
 
-# A symlinked _Context.md is repository content pointing elsewhere: ignored.
 mv "$tmp/repo/_Context.md" "$tmp/context-elsewhere.md"
 ln -s "$tmp/context-elsewhere.md" "$tmp/repo/_Context.md"
 run
@@ -187,7 +182,6 @@ check "symlinked _Context.md is ignored" "$out" ""
 rm -f "$tmp/repo/_Context.md"
 mv "$tmp/context-elsewhere.md" "$tmp/repo/_Context.md"
 
-# A block list under project: counts; frontmatter that does not close within the first 4 KB is not read.
 printf -- '---\nstatus: active\nupdated: %s\nsummary: Block list.\nproject:\n  - other-app\n  - demo-app\ntags: [x]\n---\n' "$(ago 1)" > "$tmp/vault/DEV/block.md"
 printf -- '---\nstatus: active\nproject: other-app\nsummary: Block list, other project.\nprojects:\n  - demo-app\n---\n' > "$tmp/vault/DEV/block-other.md"
 pad=$(python3 -c 'print("x" * 4200)')
@@ -198,7 +192,6 @@ check "a list under another key does not count" "$(has 'DEV/block-other.md')" no
 check "frontmatter past 4 KB is not read" "$(has 'DEV/long-front.md')" no
 rm -f "$tmp/vault/DEV/block.md" "$tmp/vault/DEV/block-other.md" "$tmp/vault/DEV/long-front.md"
 
-# The hub is read by its path, so the 5000-file scan limit cannot drop it.
 mkdir -p "$tmp/vault/AAA"
 i=0
 while [ $i -lt 5001 ]; do : > "$tmp/vault/AAA/n$i.md"; i=$((i + 1)); done
@@ -208,7 +201,6 @@ check "hub still first past the scan limit" "$(printf '%s\n' "$out" | sed -n 4p)
 rm -rf "$tmp/vault/AAA"
 check "a full scan has no partial line" "$(run; has 'Partial list')" no
 
-# The scan deadline: with SCAN_SECONDS at 0 the walk stops at once, the hub is still listed, and the list is partial.
 got=$(HOOK=$hook VAULT=$tmp/vault python3 -I -c 'import importlib.util, os, sys
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("brain_index", os.environ["HOOK"])
@@ -218,7 +210,6 @@ found, partial = m.notes(os.environ["VAULT"], "demo-app")
 print(sorted(n[2] for n in found), partial)')
 check "the deadline keeps the hub and marks the list partial" "$got" "['PROJECTS/demo-app.md'] True"
 
-# A cloud placeholder (macOS dataless flag) is skipped without being opened.
 got=$(HOOK=$hook VAULT=$tmp/vault python3 -I -c 'import importlib.util, os, sys
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("brain_index", os.environ["HOOK"])
@@ -231,7 +222,6 @@ found, partial = m.notes(os.environ["VAULT"], "demo-app")
 print("DEV/newest.md" in [n[2] for n in found], "DEV/older.md" in [n[2] for n in found])')
 check "a dataless cloud placeholder is skipped" "$got" "False True"
 
-# Summaries: control characters dropped, cut to 140 characters without splitting a character.
 long=$(python3 -c 'print("zażółć " * 40)')
 note DEV/long.md demo-app active "$(ago 0)" "$long"
 run
@@ -239,14 +229,12 @@ got=$(printf '%s\n' "$out" | grep '^DEV/long.md' | python3 -c 'import sys; s = s
 check "long multibyte summary cut to 140 characters" "$got" "140 True"
 rm -f "$tmp/vault/DEV/long.md"
 
-# Caps: at most 25 notes, then a +N more line.
 i=0
 while [ $i -lt 30 ]; do note "DEV/bulk-$i.md" demo-app active "$(ago 3)" "Bulk note $i."; i=$((i + 1)); done
 run
 check "at most 25 note lines" "$(lines ' — ')" 25
 check "+N more line" "$(printf '%s\n' "$out" | tail -n 1)" "+12 more: use brain-search"
 
-# Byte cap: long summaries stop at 3000 bytes with the +N more line inside it.
 i=0
 while [ $i -lt 30 ]; do note "DEV/bulk-$i.md" demo-app active "$(ago 3)" "$(python3 -c 'print("x" * 200)')"; i=$((i + 1)); done
 run
@@ -255,7 +243,6 @@ bytes=$(printf '%s\n' "$out" | wc -c | tr -d ' ')
 check "output within 3000 bytes ($bytes)" "$r" yes
 check "byte cap ends with +N more" "$(printf '%s\n' "$out" | tail -n 1 | grep -c '^+[0-9]* more: use brain-search$')" 1
 
-# A FIFO in the vault does not block the hook.
 mkfifo "$tmp/vault/DEV/fifo.md"
 run
 check "a FIFO note is skipped, exit 0" "$code:$(has 'PROJECTS/demo-app.md')" "0:yes"
@@ -265,8 +252,7 @@ out=$(printf 'not json' | env -i PATH="$PATH" HOME="$tmp/home" CLAUDE_CONFIG_DIR
 check "malformed input exits 0" "$?" 0
 check "malformed input: silent, no crash" "$out" ""
 
-# An approved capture is active (D4 amended 2026-12-09): brain-capture writes it into _inbox/ with status: active, so
-# the index shows its summary instead of "unreviewed". Its verified date is flagged once the note changed after it.
+# D4 amended 2026-12-09: brain-capture writes an approved capture into _inbox/ with status: active.
 vault=$tmp/vault3
 mkdir -p "$tmp/cfg3" "$vault"
 printf '{"pluginConfigs":{"developer-os@developer-os":{"options":{"brain_vault":"%s"}}}}\n' "$vault" > "$tmp/cfg3/settings.json"
@@ -286,7 +272,6 @@ check "a quoted verified date counts" "$(printf '%s\n' "$out" | grep -c "^DEV/qu
 check "no verified date: no flag" "$(printf '%s\n' "$out" | grep 'no-verified' | grep -c 'changed since verified')" 0
 check "no stack marker: no cross-project section" "$(has 'Same stack')" no
 
-# Stack-matched notes of other projects: a small bounded set, found from the marker files at the git root.
 mkdir -p "$tmp/repo2"
 git -C "$tmp/repo2" init -q
 printf '# Demo\n\nVault project slug: demo-app\n' > "$tmp/repo2/_Context.md"
@@ -325,7 +310,6 @@ printf '[package]\n' > "$tmp/repo2/Cargo.toml"
 note DEV/rust-tip.md other-app active "$(ago 1)" "Rust tip." "tags: [rust]\n"
 cfg3 startup "$tmp/repo2"
 check "stack follows the markers: Cargo.toml names rust, package.json node" "$(has 'Same stack, other projects (node, rust):')$(has 'rust-tip')$(has 'node-cache')$(has 'ts-strict')" yesyesyesno
-# No own note at all: the section still prints under the project header; with neither, nothing prints.
 rm -f "$vault"/DEV/ts-own.md "$vault"/_inbox/*.md "$vault"/DEV/fresh-claim.md "$vault"/DEV/stale-claim.md "$vault"/DEV/quoted-verified.md "$vault"/DEV/no-verified.md
 cfg3 startup "$tmp/repo2"
 check "cross-project only: header and section" "$(has '## Project knowledge in the vault (demo-app)')$(has 'Same stack')" yesyes

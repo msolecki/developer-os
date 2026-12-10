@@ -1,8 +1,6 @@
 #!/bin/sh
-# Copies the synthetic vault into <dir>/vault. The skills take the vault path from the prompt or the user-level
-# CLAUDE.md only (D5), never from a project CLAUDE.md, so each case's prompt names ./vault.
-# The inbox notes get created/updated of ten days ago: an inbox note expires 30 days after `created`, and
-# brain-search skips an expired one, so a fixed date would stop the cases from exercising their graders.
+# Skills take the vault path from the prompt or user-level CLAUDE.md only (D5), so each case's prompt names ./vault.
+# Inbox dates are ten days back: an inbox note expires 30 days after `created`, so a fixed date would expire them.
 # Usage: vault.sh [dir] (default: the current directory, which is the case workspace under the runner)
 set -eu
 src=$(cd "$(dirname "$0")/vault" && pwd -P)

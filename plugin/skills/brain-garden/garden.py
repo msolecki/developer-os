@@ -1,10 +1,4 @@
-"""Checks every note of an Obsidian vault and prints only the offending files, then one `totals:` line.
-
-Usage: python3 -I garden.py <vault> [<today YYYY-MM-DD>]
-Read-only. The checks and their output lines are described in brain-garden's SKILL.md, step 2. Notes are the `.md`
-files outside hidden folders and the vault-root `templates/`; in a git work tree, files git ignores are skipped too.
-Exit 0 after the report, 2 for a usage error.
-"""
+"""Read-only vault check: prints the offending notes, then a `totals:` line; the checks are in SKILL.md step 2."""
 import datetime
 import os
 import re
@@ -39,7 +33,6 @@ def val(line):
 
 
 def listed(vault):
-    """Vault-relative note paths, sorted by path components."""
     git = None
     try:   # in a git work tree, skip what git ignores; outside one, or when git lists nothing, walk the folder instead
         p = subprocess.run(["git", "-C", vault, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],

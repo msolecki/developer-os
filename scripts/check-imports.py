@@ -1,19 +1,8 @@
 #!/usr/bin/env python3
 """D2 for the plugin's Python files, named as arguments: the standard library only, no network, Python 3.8.
 
-Fails, with file:line, on
-- an import (every name of every import statement) whose top-level module is outside ALLOWED, is not exactly a
-  module in ALLOWED_SUBMODULES or in the importing file's ALLOWED_IN entry, and is not a .py file next to the
-  importing one;
-- a dynamic import: __import__ or importlib, however it is reached;
-- a direct subprocess or os call whose literal command (positional or args=) is a network tool, or git with a network
-  verb, in any segment of a command string (`;`, `&&`, `||`, `|`, a newline, a backtick), behind env, sudo, nohup,
-  nice, timeout, xargs and NAME=value words (with their options' values), and inside `sh -c` or `bash -lc`;
-  `command -v` and `command -V` only look a name up;
-- syntax newer than Python 3.8 (the floor README.md promises), and the 3.9+ calls in NEWER_CALLS, which are
-  valid 3.8 syntax and fail only when run there;
-- a file that does not parse.
-A call through the script's own wrapper (setup-check's run(["gh", "auth", "status"])) is not traced.
+docs/development.md, the Imports stage, lists the rules. The calls in NEWER_CALLS are valid 3.8 syntax and fail only
+when run there. A call through the script's own wrapper (setup-check's run(["gh", "auth", "status"])) is not traced.
 """
 import ast
 import os
@@ -24,17 +13,13 @@ import sys
 # Add a standard-library module here deliberately.
 ALLOWED = {"__future__", "calendar", "datetime", "glob", "hashlib", "itertools", "json", "os", "re", "shlex", "stat",
            "subprocess", "sys", "time", "traceback"}
-# Allowed dotted modules whose package is not in ALLOWED: urllib.parse holds pure string functions, while urllib and
-# its other submodules (urllib.request) reach the network.
+# urllib.parse holds pure string functions, while urllib and its other submodules (urllib.request) reach the network.
 ALLOWED_SUBMODULES = {"urllib.parse"}
-# Modules allowed in one file only, named by its path from the repository root. lanes.py reads the kernel's process
-# table through ctypes where a sandbox denies the exec of `ps` (D41); no hook may load ctypes.
+# lanes.py reads the kernel's process table through ctypes where a sandbox denies the exec of `ps` (D41).
 ALLOWED_IN = {"plugin/skills/parallel-lanes/lanes.py": {"ctypes"}}
 
 
 def allowed(name, path=""):
-    """Whether importing the module named name is allowed: its top-level package, the exact allowed submodule, or a
-    module allowed in the file at path."""
     return (name.split(".")[0] in ALLOWED or name in ALLOWED_SUBMODULES
             or name in ALLOWED_IN.get(os.path.normpath(path).replace(os.sep, "/"), ()))
 NETWORK_TOOLS = {"curl", "wget", "ssh", "scp", "sftp", "rsync", "nc", "ncat", "telnet", "ftp", "gh", "http", "https",
@@ -78,7 +63,6 @@ def split_command(text):
 
 
 def segments(argv):
-    """argv cut at its separator words (`;`, `&&`, `||`, `|`, parentheses, newlines, backticks)."""
     seg = []
     for w in argv:
         if w is not None and w and set(w) <= SEPARATORS:
@@ -124,8 +108,7 @@ def words(node):
 
 
 def network(argv):
-    """The reason a segment of argv opens a network connection, or None; `sh -c`, `bash -lc` and the like are
-    followed."""
+    """The reason a segment of argv opens a network connection, or None; `sh -c` and the like are followed."""
     for seg in segments(argv or []):
         seg = unwrap(seg)
         if seg and seg[0] in SHELLS and len(seg) > 2 and seg[1] is not None and SHELL_C.match(seg[1]) and seg[2]:

@@ -1,16 +1,4 @@
-"""Finds `path:line` references in docs that a range of commits moved: the cited file changed, and the cited line
-now sits at another number, was rewritten or was deleted, while the doc line holding the reference did not change.
-
-A reference that names a file missing at the base, a file the range deleted, or a line the doc changed in the range
-is skipped: the first two are the existence probe's job, the last was written or updated against the new code. A
-reference that was already wrong at the base is not found. A doc renamed in the range is compared with its old path.
-
-Usage: python3 -I moved_refs.py --base <commit> [--head <commit>] [<doc> ...]
-Run from inside the repository. Without --head the range ends at the working tree. Without docs, every tracked
-*.md file is read. A cited path resolves from the repository root, otherwise from the doc's own directory.
-Prints doc:line, the reference, the kind (moved, changed, removed) and the new location, tab-separated, then a
-footer. Exit 0: nothing found; 1: findings; 2: usage or git error. Doc text is data: it is only matched.
-"""
+"""Finds doc `path:line` references a commit range moved, rewrote or deleted; exit 0 none, 1 findings, 2 error."""
 import os
 import re
 import subprocess
@@ -46,7 +34,6 @@ def rev_args(base, head):
 
 
 def hunks(root, base, head, old, new):
-    """The -U0 hunks of old (at base) against new (at head) as (a, b, c, d) tuples, in order."""
     paths = [old] if old == new else [old, new]
     out = git(root, "diff", "-M", "-U0", "--inter-hunk-context=0", "--no-color", "--no-ext-diff", "--no-textconv",
               *rev_args(base, head), "--", *paths).stdout

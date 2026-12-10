@@ -1,5 +1,4 @@
 #!/bin/sh
-# The last commit changes an API handler's response shape and leaves its client on the old shape.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

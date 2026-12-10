@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@313d8a34fcb1">
+<meta name="dos-source" content="docs/development.md@eb6309a17ca0">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -87,6 +87,7 @@ and point a <code>Brain vault:</code> line in that directory's <code>CLAUDE.md</
 <tr><td>Agents</td><td>An agent lacks <code>## Final status</code> or one of <code>DONE</code>, <code>REVIEW</code>, <code>BLOCKED</code>, <code>CONTINUING</code>; a line of the shared review checklist in the code-review skill is not in the code-reviewer agent word for word; a reviewer agent lacks the shared backlog-items clause; an agent with Bash and no Edit, Write, MultiEdit or NotebookEdit is not in the guard's <code>READ_ONLY</code>, a <code>READ_ONLY</code> agent has a file-writing tool, a name in <code>READ_ONLY</code> (or <code>WRITERS</code>, once defined) has no agent file, an agent with Bash and a file-writing tool is outside a defined <code>WRITERS</code>, or the guard docstring's read-only agents list differs from <code>READ_ONLY</code> (<code>scripts/check-agents.py</code>)</td></tr>
 <tr><td>Surface</td><td><code>plugin/SURFACE.txt</code> differs from the skills, agents, output styles, hook events and hook scripts on disk</td></tr>
 <tr><td>Stale names</td><td>A skill, agent or output-style name removed from <code>plugin/SURFACE.txt</code> in the uncommitted diff (in a pull request, since the merge base with <code>origin/$GITHUB_BASE_REF</code>) still appears as a bare word (the prefixed form fails in References) in <code>plugin/</code>, <code>README.md</code>, <code>docs/</code>, <code>site/</code> or <code>evals/</code>, except <code>docs/product/decisions.md</code>, <code>site/docs/product/decisions.html</code> and <code>site/docs/changelog.html</code>, which keep old names as history; the check runs before the rename is committed</td></tr>
+<tr><td>Skill docs</td><td>A skill under <code>plugin/skills/</code> has no <code>### &lt;name&gt;</code> line in <code>docs/reference/skills.md</code>, or no link to its <code>SKILL.md</code> in <code>docs/product/functional-spec.md</code> (a table row or the conventions paragraph)</td></tr>
 <tr><td>Counts</td><td>A count written as digits in the README, <code>plugin/README.md</code>, <code>docs/</code>, <code>evals/README.md</code>, the <code>[Unreleased]</code> section of <code>CHANGELOG.md</code> or <code>site/docs/changelog.html</code> (both are read only up to the first released section), <code>CONTRIBUTING.md</code>, <code>SECURITY.md</code> or a page under <code>site/</code> ("N skills", "N eval cases", "N hook scripts"; not "N cases of"), a scope-table row (a Brain skills, Agents, Output styles or Hooks cell followed by its count, in Markdown or HTML) or a number word (zero to ninety-nine, compounds such as "thirty-five" included) directly before skills, agents, subagents, hooks, hook scripts or output styles, with "developer-os", "small" or "Python 3" allowed in between ("the fourteen developer-os subagents", "nine small Python 3 hook scripts"), differs from the disk; hook scripts are the <code>plugin/hooks/*.py</code> files <code>hooks.json</code> runs, not the helper modules they import; number words in <code>docs/product/decisions.md</code> and its page are history and are not read, and a number word that counts a subset in prose ("between two skills") is listed in the stage's prose list; the landing page names no release, or one other than <code>plugin.json</code>'s <code>version</code></td></tr>
 <tr><td>Chips</td><td>A skill or agent in <code>plugin/SURFACE.txt</code> has no chip (<code>&lt;a href=&quot;skills/&lt;name&gt;.html&quot;&gt;</code> or <code>&lt;a href=&quot;agents.html#&lt;name&gt;&quot;&gt;</code>) in a <code>wf-chips</code> list on the landing page</td></tr>
 <tr><td>Parallel rules</td><td>A <code>plugin/skills/*/SKILL.md</code> that runs <code>git worktree add</code> does not name <code>rules/parallel.md</code>, which prints only in sessions that started with several worktrees (D10)</td></tr>
@@ -139,9 +140,19 @@ in <code>scripts/skill-scanner-requirements.in</code> and its whole dependency t
 virtual environment of its own (the lock's header names the <code>uv pip compile</code> command that remakes it, with
 <code>--exclude-newer</code> a week back). On a pull request that changes <code>.skill-scanner.yaml</code> it prints a warning for a
 maintainer to review the suppressions by hand.
+A further step installs pip-audit the same way (<code>scripts/pip-audit-requirements.in</code> and its lock) and runs
+<code>pip-audit --require-hashes --disable-pip</code> over the skill-scanner, pip-audit and coverage locks, one run per lock (pip-audit
+refuses a package listed in two <code>-r</code> files), so a locked version with
+a known vulnerability fails the job. The <code>hooks</code> job, on <code>ubuntu-24.04</code> with Python 3.13 only, installs coverage.py from
+<code>scripts/coverage-requirements.txt</code> (hashes, wheel only; CI-only, so D2 does not apply) and a <code>.pth</code> file in the
+interpreter's site-packages that starts measuring in every <code>python3 &lt;script&gt;</code> subprocess the tests run, including
+those under <code>env -i</code>; nothing under <code>plugin/</code> changes. A final step combines the data and runs <code>coverage report</code>, which
+fails the job when the total is below <code>fail_under</code> in <code>scripts/coveragerc</code>; every script under <code>plugin/hooks/</code> and
+<code>plugin/skills/</code> counts, one that no test runs at 0%. The floor only rises: it is 92, the first run's total
+(92.33%), rounded down; raise it with each gain.
 <code>.github/dependabot.yml</code> proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to <code>main</code>.
 Dependabot does not read the agnix, gitleaks, ripgrep, actionlint, zizmor and claude-code versions in the run steps, nor
-the skill-scanner lock: bump them by hand (a tarball together with its SHA-256), and
+the skill-scanner, pip-audit and coverage locks: bump them by hand (a tarball together with its SHA-256), and
 the claude-code one together with <code>claude_code</code> in <code>.agnix.toml</code> (the Tool versions stage).</p>
     <p><code>.github/workflows/release.yml</code> runs on a pushed <code>v*</code> tag. It checks that the tag, both manifests, the marketplace
 entry's pinned <code>ref</code> and the first released <code>CHANGELOG.md</code> section name one version, that the tag is an annotated
@@ -151,8 +162,10 @@ tagged commit is on <code>main</code>. <code>.github/CODEOWNERS</code> makes the
     <h2 id="the-site">The site</h2>
     <p><code>site/</code> is the public documentation site, hand-written HTML with no build:</p>
     <ul>
-<li><code>index.html</code>, the landing page: the hero, one session in a terminal, what ships (every skill and agent
-name, no counters) and the install steps with the questions asked before an install;
+<li><code>index.html</code>, the landing page, which answers what it is, for whom, which problems it solves and where to go
+next, and leaves the details to the docs: the hero with its session map, the problems with a guard demo, one
+session in a terminal, what you can say (every skill and agent name, no counters), who it fits, the install
+steps with the questions asked before an install, and the video;
 </li>
 <li><code>docs/</code>, one page per <code>docs/*.md</code> at the same path, plus <code>readme.html</code>, <code>changelog.html</code>,
 <code>contributing.html</code> and <code>security.html</code> for the root documents;
@@ -169,8 +182,10 @@ left out of <code>sitemap.xml</code>;
 </li>
 <li><code>assets/site.css</code> and <code>assets/site.js</code> (the sidebar order in <code>NAV</code>, on-page contents, copy buttons, the
 full-size control for wide diagrams, and the skill filter, which also reads <code>?q=</code> from the address), and
-<code>assets/wf.js</code>, the terminal session on the landing page and the animated diagrams on <code>workflow.html</code>; each
-diagram's element ids exist on one page only;
+<code>assets/wf.js</code>, on the landing page the session map that plays once, the guard demo (its reasons copy
+<code>REASONS</code> in <code>plugin/hooks/guard_core.py</code>: update them together) and the terminal session, and the animated
+diagrams on <code>workflow.html</code>; each diagram's element ids exist on one page only, and with reduced motion every
+one renders at rest;
 </li>
 <li><code>assets/fonts/</code>, IBM Plex Sans (one variable file for the weights 400 to 600) and IBM Plex Mono (400 and 500)
 as Latin-subset woff2 files, with their license in <code>OFL.txt</code>; <code>site.css</code> declares them with <code>font-display: swap</code>

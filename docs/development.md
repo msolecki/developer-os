@@ -56,6 +56,7 @@ and point a `Brain vault:` line in that directory's `CLAUDE.md` at it.
 | Agents | An agent lacks `## Final status` or one of `DONE`, `REVIEW`, `BLOCKED`, `CONTINUING`; a line of the shared review checklist in the code-review skill is not in the code-reviewer agent word for word; a reviewer agent lacks the shared backlog-items clause; an agent with Bash and no Edit, Write, MultiEdit or NotebookEdit is not in the guard's `READ_ONLY`, a `READ_ONLY` agent has a file-writing tool, a name in `READ_ONLY` (or `WRITERS`, once defined) has no agent file, an agent with Bash and a file-writing tool is outside a defined `WRITERS`, or the guard docstring's read-only agents list differs from `READ_ONLY` (`scripts/check-agents.py`) |
 | Surface | `plugin/SURFACE.txt` differs from the skills, agents, output styles, hook events and hook scripts on disk |
 | Stale names | A skill, agent or output-style name removed from `plugin/SURFACE.txt` in the uncommitted diff (in a pull request, since the merge base with `origin/$GITHUB_BASE_REF`) still appears as a bare word (the prefixed form fails in References) in `plugin/`, `README.md`, `docs/`, `site/` or `evals/`, except `docs/product/decisions.md`, `site/docs/product/decisions.html` and `site/docs/changelog.html`, which keep old names as history; the check runs before the rename is committed |
+| Skill docs | A skill under `plugin/skills/` has no `### <name>` line in `docs/reference/skills.md`, or no link to its `SKILL.md` in `docs/product/functional-spec.md` (a table row or the conventions paragraph) |
 | Counts | A count written as digits in the README, `plugin/README.md`, `docs/`, `evals/README.md`, the `[Unreleased]` section of `CHANGELOG.md` or `site/docs/changelog.html` (both are read only up to the first released section), `CONTRIBUTING.md`, `SECURITY.md` or a page under `site/` ("N skills", "N eval cases", "N hook scripts"; not "N cases of"), a scope-table row (a Brain skills, Agents, Output styles or Hooks cell followed by its count, in Markdown or HTML) or a number word (zero to ninety-nine, compounds such as "thirty-five" included) directly before skills, agents, subagents, hooks, hook scripts or output styles, with "developer-os", "small" or "Python 3" allowed in between ("the fourteen developer-os subagents", "nine small Python 3 hook scripts"), differs from the disk; hook scripts are the `plugin/hooks/*.py` files `hooks.json` runs, not the helper modules they import; number words in `docs/product/decisions.md` and its page are history and are not read, and a number word that counts a subset in prose ("between two skills") is listed in the stage's prose list; the landing page names no release, or one other than `plugin.json`'s `version` |
 | Chips | A skill or agent in `plugin/SURFACE.txt` has no chip (`<a href="skills/<name>.html">` or `<a href="agents.html#<name>">`) in a `wf-chips` list on the landing page |
 | Parallel rules | A `plugin/skills/*/SKILL.md` that runs `git worktree add` does not name `rules/parallel.md`, which prints only in sessions that started with several worktrees (D10) |
@@ -108,9 +109,19 @@ in `scripts/skill-scanner-requirements.in` and its whole dependency tree, each p
 virtual environment of its own (the lock's header names the `uv pip compile` command that remakes it, with
 `--exclude-newer` a week back). On a pull request that changes `.skill-scanner.yaml` it prints a warning for a
 maintainer to review the suppressions by hand.
+A further step installs pip-audit the same way (`scripts/pip-audit-requirements.in` and its lock) and runs
+`pip-audit --require-hashes --disable-pip` over the skill-scanner, pip-audit and coverage locks, one run per lock (pip-audit
+refuses a package listed in two `-r` files), so a locked version with
+a known vulnerability fails the job. The `hooks` job, on `ubuntu-24.04` with Python 3.13 only, installs coverage.py from
+`scripts/coverage-requirements.txt` (hashes, wheel only; CI-only, so D2 does not apply) and a `.pth` file in the
+interpreter's site-packages that starts measuring in every `python3 <script>` subprocess the tests run, including
+those under `env -i`; nothing under `plugin/` changes. A final step combines the data and runs `coverage report`, which
+fails the job when the total is below `fail_under` in `scripts/coveragerc`; every script under `plugin/hooks/` and
+`plugin/skills/` counts, one that no test runs at 0%. The floor only rises: it is 92, the first run's total
+(92.33%), rounded down; raise it with each gain.
 `.github/dependabot.yml` proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to `main`.
 Dependabot does not read the agnix, gitleaks, ripgrep, actionlint, zizmor and claude-code versions in the run steps, nor
-the skill-scanner lock: bump them by hand (a tarball together with its SHA-256), and
+the skill-scanner, pip-audit and coverage locks: bump them by hand (a tarball together with its SHA-256), and
 the claude-code one together with `claude_code` in `.agnix.toml` (the Tool versions stage).
 
 `.github/workflows/release.yml` runs on a pushed `v*` tag. It checks that the tag, both manifests, the marketplace
@@ -123,8 +134,10 @@ tagged commit is on `main`. `.github/CODEOWNERS` makes the maintainer the owner 
 
 `site/` is the public documentation site, hand-written HTML with no build:
 
-- `index.html`, the landing page: the hero, one session in a terminal, what ships (every skill and agent
-  name, no counters) and the install steps with the questions asked before an install;
+- `index.html`, the landing page, which answers what it is, for whom, which problems it solves and where to go
+  next, and leaves the details to the docs: the hero with its session map, the problems with a guard demo, one
+  session in a terminal, what you can say (every skill and agent name, no counters), who it fits, the install
+  steps with the questions asked before an install, and the video;
 - `docs/`, one page per `docs/*.md` at the same path, plus `readme.html`, `changelog.html`,
   `contributing.html` and `security.html` for the root documents;
 - `skills/`, an index and one page per skill; `agents.html` and `output-styles.html`;
@@ -136,8 +149,10 @@ tagged commit is on `main`. `.github/CODEOWNERS` makes the maintainer the owner 
   left out of `sitemap.xml`;
 - `assets/site.css` and `assets/site.js` (the sidebar order in `NAV`, on-page contents, copy buttons, the
   full-size control for wide diagrams, and the skill filter, which also reads `?q=` from the address), and
-  `assets/wf.js`, the terminal session on the landing page and the animated diagrams on `workflow.html`; each
-  diagram's element ids exist on one page only;
+  `assets/wf.js`, on the landing page the session map that plays once, the guard demo (its reasons copy
+  `REASONS` in `plugin/hooks/guard_core.py`: update them together) and the terminal session, and the animated
+  diagrams on `workflow.html`; each diagram's element ids exist on one page only, and with reduced motion every
+  one renders at rest;
 - `assets/fonts/`, IBM Plex Sans (one variable file for the weights 400 to 600) and IBM Plex Mono (400 and 500)
   as Latin-subset woff2 files, with their license in `OFL.txt`; `site.css` declares them with `font-display: swap`
   and every page preloads the sans file, so a page loads nothing from another host;

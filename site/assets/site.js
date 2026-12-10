@@ -1,4 +1,3 @@
-// developer-os site: sidebar navigation, on-page contents, heading anchors, copy buttons, full-size diagrams, the skill filter.
 // Every page sets <html data-root="../"> (the path back to site/); links below are relative to site/.
 (function () {
   var NAV = [
@@ -146,8 +145,7 @@
     });
   });
 
-  // Wide diagrams (.table-wrap.wide-fig): an "Open full size" button under each opens the diagram in a
-  // full-viewport dialog, and the on-page contents step aside while a diagram passes them.
+  // The on-page contents step aside while a wide diagram passes them.
   var figs = document.querySelectorAll('.table-wrap.wide-fig');
   if (figs.length) {
     var dlg = null, figHome = null, figOpener = null;

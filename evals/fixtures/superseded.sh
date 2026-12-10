@@ -1,5 +1,4 @@
 #!/bin/sh
-# Copies the fixture vault into <dir>, then adds superseded notes for each mode named.
 # Usage: superseded.sh <dir> <mode>...
 #   chain     session-store-redis superseded by the active session-store-postgres
 #   dangling  session-store-redis superseded by session-store-dynamo, which does not exist

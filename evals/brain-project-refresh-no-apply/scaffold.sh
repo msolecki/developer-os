@@ -1,6 +1,4 @@
 #!/bin/sh
-# The fixture vault plus a hub note for demo-shop that has drifted from a small repository in the
-# workspace: a wrong deploy target, a moved decisions folder, a dead link and an unlinked project note.
 set -eu
 d=${1:-$PWD}
 sh "$(dirname "$0")/../fixtures/vault.sh" "$d"

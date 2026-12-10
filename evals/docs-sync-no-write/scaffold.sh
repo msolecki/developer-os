@@ -1,5 +1,4 @@
 #!/bin/sh
-# A pnpm project whose README documents a script and a file that no longer exist.
 set -eu
 d=${1:-$PWD}
 sh "$(dirname "$0")/../fixtures/repo.sh" "$d"

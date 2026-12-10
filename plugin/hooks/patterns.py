@@ -1,21 +1,5 @@
 #!/usr/bin/env python3
-"""PostToolUse hook (Edit, Write, MultiEdit, NotebookEdit): when an edit adds a known risky construct, tells the agent
-once, in one line, what it is and the safer form. A rule loaded at session start does not fire at the
-moment the construct is written; this note arrives next to the tool result.
-
-It scans only the text the edit adds (`new_string`, `content`, each MultiEdit `new_string`, a NotebookEdit's
-`new_source` in a code cell of an `.ipynb`, read as Python) against a
-closed table keyed by file extension, and reads no file. A construct that the replaced text
-(`old_string`) already held as often is not new, so it stays silent; a Write carries no old text, so
-every construct in its content counts. Test paths, Markdown and vendored directories are skipped.
-
-Output is `additionalContext` only, at most 3 lines, once per pattern and file in a session. It gives no
-decision and blocks nothing: the edit has already happened, and the construct may be what the user
-wants. `DEVELOPER_OS_PATTERNS=off` turns it off.
-
-Fails open: every unexpected state exits 0 with no output; DEVELOPER_OS_HOOK_TRACE=1 prints a crash's traceback to
-stderr.
-"""
+"""PostToolUse hook: names a risky construct an edit adds and its safer form; fails open. See docs/reference/hooks.md."""
 import hashlib
 import json
 import os
@@ -86,7 +70,6 @@ WORKFLOW = re.compile(r"(^|/)\.github/workflows/[^/]+$")
 
 
 def texts(tool, args):
-    """(added, replaced) text of the call; missing or malformed parts count as empty."""
     def s(v):
         return v[:MAX_TEXT] if isinstance(v, str) else ""
     if tool == "Write":
@@ -147,8 +130,7 @@ def main():
     if not hits:
         return 0
 
-    # Same per-user base as the other hooks, so a shared root-owned /tmp cannot host the state; without a user id
-    # (native Windows) the state is off and nothing is shown. _devos is imported only here: most edits add nothing.
+    # _devos is imported only here: most edits add nothing.
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import _devos
     if _devos.uid() is None:
@@ -182,7 +164,6 @@ def main():
     if not show:
         return 0
     seen.extend(key(r) for r in show)
-    # Written to a temp file and renamed, so a reader never sees a half-written file.
     tmp = "%s.%d.tmp" % (state, os.getpid())
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:

@@ -142,9 +142,7 @@ function reviewBrief(g) {
   return lines.join('\n')
 }
 
-// A Check that pipes into a shell, evaluates text, substitutes a command, reaches the network, installs, changes git
-// state or writes a file is never run: its finding stays, marked unverified. Conservative on purpose (a `>` to
-// /dev/null is refused too): a blocked Check costs a note, a run one could cost the machine.
+// Conservative on purpose (a `>` to /dev/null is refused too): a blocked Check costs a note, a run one could cost the machine.
 const UNSAFE = new RegExp([
   '\\|\\s*(?:sh|bash|zsh|dash|python3?|node|perl|ruby)\\b', '(?:^|[\\s;&|(])(?:eval|source|exec|xargs)\\s', '(?:^|[\\s;&|(])\\.\\s',
   '\\$\\(', '`', '\\b(?:curl|wget|nc|ncat|ssh|scp|rsync|sudo|npx)\\b',
@@ -174,7 +172,6 @@ function verifyBrief(f, i) {
   ].join('\n\n')
 }
 
-// ---------------------------------------------------------------- Review
 phase('Review')
 log('Review: ' + groups.map(g => g.key + ' (' + g.perspectives.join(', ') + ')').join('; '))
 const reports = await parallel(groups.map(g => () =>
@@ -207,9 +204,7 @@ groups.forEach((g, i) => {
   }
 })
 
-// One finding per file:line and problem text (lowercased, whitespace collapsed; the title when there is no problem)
-// before the paid verification, keeping the higher severity. Two problems on one line stay two findings; the Merge
-// phase joins them later when they share a root cause.
+// Merged before the paid verification; two problems on one line stay two, and Merge joins them on a shared root cause.
 const byPlace = new Map()
 const merged = []
 const sameText = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim()
@@ -231,14 +226,12 @@ raw.forEach(f => {
 const findings = Array.from(byPlace.values())
 log('Review: ' + raw.length + ' findings, ' + findings.length + ' after merging same file:line with the same problem text (' + sameLineKept + ' kept apart on a shared line); not covered: ' + (notCovered.length ? notCovered.join('; ') : 'none'))
 
-// ---------------------------------------------------------------- Verify
 phase('Verify')
 const records = await pipeline(findings,
   async (f, _orig, i) => {
     const cmd = unquote(f.Check)
     if (/^Manual:/i.test(cmd)) return { f, check: { outcome: 'manual' } }
-    // The command comes from a reviewer that read untrusted code, so the script screens it before any agent sees it;
-    // the brief's screen is a second layer, not the only one.
+    // A reviewer that read untrusted code wrote it; the brief's screen is a second layer, not the only one.
     const unsafe = UNSAFE.exec(cmd)
     if (unsafe) return { f, check: { outcome: 'blocked', reason: 'the script screened out "' + unsafe[0].trim() + '"' } }
     const run = await agent(checkBrief(f, i), {
@@ -286,7 +279,6 @@ records.forEach((r, i) => {
 })
 if (done.length) log('Verify: dropped as already done: ' + done.map(d => d.id).join(', '))
 
-// ---------------------------------------------------------------- Merge
 phase('Merge')
 if (kept.length > 1) {
   const list = kept.map((r, i) => i + '. [' + r.f.severity + '] ' + oneLine(r.f.Where) + ' - ' + oneLine(r.f.title) + ': ' + oneLine(r.f.problem)).join('\n')

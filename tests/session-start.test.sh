@@ -43,7 +43,6 @@ check "a python3 that fails (too old) warns" "$(printf '%s\n' "$out" | grep -c '
 run "$tmp/badpy"
 check "a python3 stub that cannot run warns" "$(printf '%s\n' "$out" | grep -c 'python3 .*setup-check')" 1
 
-# Without the rules file the command fails as before, and adds no warning.
 mkdir -p "$tmp/fake/rules"
 out=$(env -i PATH="$tmp/nopy" CLAUDE_PLUGIN_ROOT="$tmp/fake" /bin/sh -c "$cmd" 2>/dev/null); code=$?
 check "missing core.md: non-zero exit" "$([ "$code" -ne 0 ] && echo yes)" yes

@@ -1,8 +1,7 @@
 #!/bin/sh
 # Tests for scripts/check.sh: each case breaks a copy of the repository and expects the stage's message.
 # Run: sh tests/check.test.sh. It copies the repository it lives in, from any working directory.
-# CHECK_TEST_SHARD=K/N runs only every Nth case, from the Kth on (scripts/check.sh runs N shards side by side);
-# a skipped case still resets the copy, so its setup cannot leak into the next case.
+# CHECK_TEST_SHARD=K/N runs every Nth case from the Kth; a skipped case still resets the copy so its setup cannot leak.
 cd "$(dirname "$0")/.." || exit 1
 shard=${CHECK_TEST_SHARD:-1/1}
 k=${shard%%/*} n=${shard#*/}
@@ -13,16 +12,11 @@ case $shard in
 esac
 if [ "$k" -lt 1 ] || [ "$k" -gt "$n" ]; then echo "check: CHECK_TEST_SHARD=$shard is not K/N with 1 <= K <= N" >&2; exit 1; fi
 i=0 ran=0
-# Tells scripts/check.sh in each copy to skip the Script tests stage (the top-level check already ran them on the same
-# code; a case sets CHECK_TEST_RUN_TESTS through `runtests` to run them) and the skill-scanner stage, and
-# tests/guard.test.sh to skip its CPU-time limit: shards side by side share the CPUs.
+# Each copy skips Script tests (`runtests` re-enables) and skill-scanner; guard.test.sh skips its CPU limit (shared CPUs).
 export CHECK_TEST_COPY=1
-# A copy is no pull request: in CI the PR's GITHUB_BASE_REF would reach every case, and a copy has no origin/<base>,
-# so the Rules decisions stage would fail them all. The pull-request cases set it themselves.
+# A copy has no origin/<base>: a CI pull request's GITHUB_BASE_REF would fail every case at the Rules decisions stage.
 unset GITHUB_BASE_REF
-# CHECK_TEST_LIST=<file> appends the number of each case this shard owns to that file instead of running it, also
-# from a subshell, whose output a `$(...)` would swallow (tests/check-shard.test.sh checks that the shards together
-# own every case exactly once).
+# CHECK_TEST_LIST=<file> collects owned case numbers in a file, not stdout, which a subshell's `$(...)` would swallow.
 mine() {
   i=$((i + 1)); [ $(((i - 1) % n + 1)) -eq "$k" ] || return 1; ran=$((ran + 1))
   if [ -n "${CHECK_TEST_LIST:-}" ]; then echo "$i" >> "$CHECK_TEST_LIST"; return 1; fi
@@ -50,11 +44,9 @@ run() {
   fi
   reset
 }
-# edit FILE SED: rewrites FILE in the copy through sed.
 edit() { sed "$2" "$r/$1" > "$tmp/x" && mv "$tmp/x" "$r/$1"; }
 
-# The budget cases set exact sizes relative to each cap, so they do not depend on the real tree's headroom: a change
-# that grows core.md or a description by a few bytes must not break them (CI run 47663584956).
+# The budget cases pad to exact sizes, never relying on the real tree's headroom (CI run 47663584956).
 # padfile FILE BYTES: appends x's and a newline to FILE in the copy until it is exactly BYTES bytes long.
 padfile() {
   python3 -I -c 'import os, sys
@@ -65,9 +57,7 @@ if need < 1:
 with open(f, "a", encoding="utf-8") as fh:
     fh.write("x" * (need - 1) + "\n")' "$r/$1" "$2" || { echo "FAIL setup: padfile $1 $2" >&2; failed=1; }
 }
-# padskills TOTAL: appends x's to the descriptions of the copy's skills without disable-model-invocation: true, in
-# name order and each within the 1024-character limit, until they total exactly TOTAL characters, as the Skill
-# descriptions stage counts them (one-line plain descriptions).
+# padskills TOTAL: pads model-visible skill descriptions, each within 1024, to exactly TOTAL characters in all.
 padskills() {
   python3 -I -c 'import glob, sys
 root, want = sys.argv[1], int(sys.argv[2])
@@ -104,7 +94,6 @@ edit plugin/SURFACE.txt 's/^skill implement-backlog$/skill backlog-run/'
 LC_ALL=C sort "$r/plugin/SURFACE.txt" > "$tmp/x" && mv "$tmp/x" "$r/plugin/SURFACE.txt"
 run "a renamed skill leaves its old bare name" fail "implement-backlog was removed from plugin/SURFACE.txt"
 
-# The same rename, committed on a pull-request branch: CI sees no uncommitted diff.
 g update-ref refs/remotes/origin/development HEAD
 mv "$r/plugin/skills/implement-backlog" "$r/plugin/skills/backlog-run"
 edit plugin/skills/backlog-run/SKILL.md 's/^name: implement-backlog$/name: backlog-run/'
@@ -118,8 +107,7 @@ if mine; then
 fi
 g reset -q --hard origin/development && g update-ref -d refs/remotes/origin/development
 
-# A rules change committed on a pull-request branch: without a decisions.md change it fails, with one it passes (the
-# last-verified line changes no site hash).
+# The decisions.md edit is its last-verified line, which changes no site hash.
 g update-ref refs/remotes/origin/development HEAD
 printf '\n- A new rule.\n' >> "$r/plugin/rules/core.md"
 g commit -qam rules
@@ -136,16 +124,14 @@ if mine; then
 fi
 g reset -q --hard origin/development && g update-ref -d refs/remotes/origin/development
 
-# A pull request whose base cannot be found (a shallow clone, an unfetched ref): the rules stage cannot read the PR's
-# changes, so it fails instead of passing unread.
+# A base that cannot be found (a shallow clone, an unfetched ref) fails instead of passing unread.
 if mine; then
   out=$(cd "$r" && GITHUB_BASE_REF=no-such-base bash scripts/check.sh 2>&1) && got=pass || got=fail
   case $out in *"decisions: docs/product/decisions.md: no merge base with origin/no-such-base"*) ;; *) got="$got without the merge-base message" ;; esac
   if [ "$got" = fail ]; then echo "ok   a pull request without a merge base fails"; else echo "FAIL a pull request without a merge base fails: got $got" >&2; printf '%s\n' "$out" | tail -5 >&2; failed=1; fi
 fi
 
-# A removed name that survives only in an eval prompt: a committed fake SURFACE.txt line, removed in the working tree,
-# so nothing under plugin/ names it and only the evals/ scan can catch it.
+# A fake SURFACE.txt line, committed then removed: nothing under plugin/ names it, so only the evals/ scan can catch it.
 printf 'skill zzz-old\n' >> "$r/plugin/SURFACE.txt"
 g commit -qam surface
 edit plugin/SURFACE.txt '/^skill zzz-old$/d'
@@ -223,7 +209,6 @@ run "a stale count in the Unreleased section of CHANGELOG.md" fail "counts: CHAN
 jq '.hook = {}' "$r/plugin/.claude-plugin/plugin.json" > "$tmp/x" && mv "$tmp/x" "$r/plugin/.claude-plugin/plugin.json"
 run "a misspelled plugin.json key" fail "Unknown field 'hook'"
 
-# Any warning makes `claude plugin validate --strict` exit non-zero, and the check fails on that exit status.
 mkdir "$tmp/bin"
 printf '%s\n' '#!/bin/sh' 'case "$*" in *--strict*) printf "Found 1 warning:\n  - hook: Unknown field\n"; exit 1 ;; esac' > "$tmp/bin/claude"
 chmod +x "$tmp/bin/claude"
@@ -236,8 +221,7 @@ run "an agnix finding fails the check" fail "agnix: .: agnix --strict failed abo
 rm "$tmp/bin/agnix"
 runpath=
 
-# In CI a missing agnix fails, never skips. AGNIX names a binary that does not exist: dropping agnix's directory
-# from PATH would also drop the other tools CI installs in the same directory and fail an earlier stage.
+# AGNIX names a missing binary: dropping agnix's PATH directory would drop CI's other tools and fail an earlier stage.
 if mine; then
   out=$(cd "$r" && CI=1 AGNIX="$tmp/no-agnix" bash scripts/check.sh 2>&1) && got=pass || got=fail
   case $out in *"agnix not found; CI must set it up"*) ;; *) got="$got without the agnix message" ;; esac
@@ -245,9 +229,7 @@ if mine; then
 fi
 reset
 
-# skill-scanner (D32): a finding fails the check, and in CI a missing scanner fails, never skips. agnix is a stub that
-# passes, so the agnix stage does not fail first. SKILL_SCANNER alone runs the stage in a copy; CHECK_TEST_COPY stays
-# set, so tests/guard.test.sh keeps skipping its CPU-time limit while shards share the CPUs.
+# skill-scanner (D32): the agnix stub passes so its stage cannot fail first; SKILL_SCANNER enables the stage in a copy.
 mkdir -p "$tmp/bin"
 printf '%s\n' '#!/bin/sh' 'exit 0' > "$tmp/bin/agnix"
 printf '%s\n' '#!/bin/sh' 'echo "CRITICAL: 1"; exit 1' > "$tmp/bin/scanner"
@@ -309,21 +291,17 @@ run "a skill description under 80 characters" fail "description is 10 characters
 edit plugin/skills/spec/SKILL.md '/^description: /s/Use when/Use it when/'
 run "a skill description without an early Use when" fail "frontmatter: plugin/skills/spec/SKILL.md: description has no \"Use when\" in its first 200 characters"
 
-# Each description stays within 80-1024; one character over the 12000 total fails.
 padskills 12001
 run "skill descriptions over 12000 characters in total" fail "limit 12000"
 
-# The brain skills hidden from the model: their descriptions leave the listing and the total, so the others at exactly
-# 12000 plus 100 more characters on each brain skill pass the Skill descriptions stage, and the check fails only
-# later, at the Site stage, on the edited skills.
+# Hidden brain skills leave the total, so this fails only later, at the Site stage, on the edited skills.
 for f in "$r"/plugin/skills/brain-*/SKILL.md; do
   perl -pi -e 's/^(description: .*)$/$1 . " pad" x 25 . "\ndisable-model-invocation: true"/e' "$f"
 done
 padskills 12000
 run "descriptions of skills with disable-model-invocation do not count toward 12000" fail "changed since the page was written"
 
-# Mid-merge, git ls-files prints every stage of an unresolved path (base, ours, theirs): with every skill unresolved,
-# counting each stage would triple the description total past 12000 (CHECK-01).
+# CHECK-01: mid-merge, git ls-files lists each stage of an unmerged path, which would triple the description total.
 if mine; then
   g ls-files -s -- 'plugin/skills/*/SKILL.md' |
     awk -F '\t' '{ split($(1), m, " "); printf "0 %040d\t%s\n", 0, $(2); for (s = 1; s <= 3; s++) printf "%s %s %d\t%s\n", m[1], m[2], s, $(2) }' |
@@ -346,7 +324,12 @@ disable-model-invocation: true/' \
   "$r/plugin/skills/spec/SKILL.md" > "$r/plugin/skills/zzz-new/SKILL.md"
 run "a new skill missing from SURFACE.txt" fail "surface: plugin/SURFACE.txt: differs from the plugin"
 
-# The copies skip the Script tests stage unless CHECK_TEST_RUN_TESTS is set; this case sets it.
+edit docs/reference/skills.md 's/^### release-changelog$/#### release-changelog/'
+run "a skill without its section in the skills reference" fail "skill-docs: docs/reference/skills.md: no ### section for release-changelog"
+
+edit docs/product/functional-spec.md 's|(\.\./\.\./plugin/skills/monitoring-conventions/SKILL\.md)|(../../plugin/skills/monitoring-conventions/)|'
+run "a skill without its link in the functional specification" fail "skill-docs: docs/product/functional-spec.md: no link to monitoring-conventions's SKILL.md"
+
 printf 'exit 1\n' > "$r/tests/guard.test.sh"
 runtests=1
 run "a failing hook test fails the check" fail "tests: tests/guard.test.sh: exited non-zero"
@@ -550,7 +533,6 @@ run "a doc without owner" fail "frontmatter: docs/development.md: owner is empty
 edit docs/glossary.md 's/^last-verified: .*/last-verified: 2000-01-01/'
 run "a doc committed after its last-verified only warns" pass "warning: last-verified: docs/glossary.md"
 
-# The same stale date, committed: the doc is outside the diff, so it is not reported again on every run.
 edit docs/glossary.md 's/^last-verified: .*/last-verified: 2000-01-01/'
 g commit -qam stale
 if mine; then
@@ -589,12 +571,10 @@ run "a skill script importing a network module" fail "imports: plugin/skills/ses
 printf 'x = __import__("socket")\n' >> "$r/plugin/hooks/notices.py"
 run "a hook loading a module dynamically" fail "network module or dynamic import: __import__"
 
-# An untracked script nested below a skill folder, with the network module second in one import statement.
 mkdir -p "$r/plugin/skills/session-retro/scripts"
 printf 'import json as j, ssl\n' > "$r/plugin/skills/session-retro/scripts/x.py"
 run "a nested skill script importing a network module second" fail "imports: plugin/skills/session-retro/scripts/x.py:1: import ssl"
 
-# A new step 5 in brain-capture re-points "brain-capture's step 5" elsewhere: the pinned title no longer matches.
 edit plugin/skills/brain-capture/SKILL.md 's/^## 5\. Check before writing$/## 5. Scan the draft/'
 run "a step another skill names by number changes" fail "brain-capture's step 5 is now \"Scan the draft\""
 
@@ -610,19 +590,17 @@ run "the agnix Claude Code version differs from CI's" fail "versions: .agnix.tom
 edit plugin/skills/setup-check/check.py 's/^CLAUDE_MIN = (2, 1, 336)/CLAUDE_MIN = (2, 1, 335)/'
 run "setup-check's CLAUDE_MIN differs from CI's Claude Code" fail "versions: plugin/skills/setup-check/check.py: CLAUDE_MIN 2.1.335 differs"
 
-# An ignored doc (docs/superpowers/ is in .gitignore) has no site page; reset keeps ignored files, so remove it.
+# reset keeps ignored files (docs/superpowers/ is in .gitignore), so this case removes its own.
 mkdir -p "$r/docs/superpowers/plans"
 printf '# Local plan\n' > "$r/docs/superpowers/plans/x.md"
 run "a git-ignored doc under docs/superpowers/ has no site page" pass
 rm -r "$r/docs/superpowers"
 
-# The token is built at run time: a literal one here would fail the real check's own gitleaks scan. python3's
-# secrets, not `tr < /dev/urandom | head`, which never ends where SIGPIPE is ignored (an agent's shell).
+# Built at run time for gitleaks; not `tr </dev/urandom | head`, which hangs where SIGPIPE is ignored (an agent's shell).
 printf 'token = "gh%s_%s"\n' p "$(python3 -c 'import secrets, string; print("".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(36)))')" > "$r/leak.txt"
 run "a secret in an untracked file" fail "leaks found"
 
-# GITLEAKS names a binary that does not exist, as AGNIX does above: dropping gitleaks's directory from PATH would
-# also drop the other tools installed there.
+# GITLEAKS names a missing binary, as AGNIX does above.
 if mine; then
   out=$(cd "$r" && GITLEAKS="$tmp/no-gitleaks" bash scripts/check.sh 2>&1) && got=pass || got=fail
   case $out in *"gitleaks: .: gitleaks not found"*) ;; *) got="$got without the gitleaks message" ;; esac

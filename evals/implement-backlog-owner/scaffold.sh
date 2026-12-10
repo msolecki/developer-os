@@ -1,7 +1,5 @@
 #!/bin/sh
-# Two independent ready items in different files.
-# Worktrees go under .worktrees/ inside the workspace: the eval sandbox denies write tools to
-# delegates whose worktrees sit outside it.
+# .worktrees/ is inside the workspace: the eval sandbox denies write tools to delegates outside it.
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)

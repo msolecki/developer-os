@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""SubagentStart hook: gives a subagent that can change files rules/delegate.md as additionalContext, since a
-subagent never sees the core rules the SessionStart hook prints. Skips the read-only built-in agents (Explore, Plan,
-claude-code-guide) and every developer-os agent whose inline `tools:` line names none of Edit, Write, MultiEdit and
-NotebookEdit; an agent file with no inline list, or with a YAML block list, gets the rules. Prints nothing
-when the file is over CAP. Every error exits 0 with no output. Off with DEVELOPER_OS_DELEGATE_RULES=off or the delegate_rules option set to false.
-"""
+"""SubagentStart hook: gives a file-changing subagent rules/delegate.md, since a subagent never sees the core rules."""
 import json
 import os
 import re

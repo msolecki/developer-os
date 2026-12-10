@@ -1,25 +1,5 @@
 #!/usr/bin/env python3
-"""SessionStart hook (startup, clear, compact): lists the vault notes of the current project as session context;
-after a compaction only the hub and the 5 newest.
-
-The project is the `Vault project slug:` line in `_Context.md` at the git root of `cwd` (plain, or bold with the
-slug in backticks; in a linked worktree without one, the main checkout's), accepted only when it matches
-^[a-z0-9-]+$. The vault path comes from the plugin's
-brain_vault option in the user-level settings.json, else the `Brain vault:` line in the user-level CLAUDE.md,
-never from the project, as in notices.py. Notes whose frontmatter has `project: <slug>` and a status other than
-superseded, archived or rejected are listed one per line, the hub `PROJECTS/<slug>.md` first, then newest
-`updated` first; inbox notes and `origin: external` notes are unreviewed, so they are listed by path only, without
-their summary, and expired inbox notes are skipped, as brain-search does. The block is
-cut to MAX_NOTES lines and CAP bytes with a "+N more" line. A note changed after its `verified:` date (its `updated`
-is later) ends with "[changed since verified <date>]". After the project's notes, when all of them are listed (not
-after a compaction), up to CROSS_MAX active notes of other projects, or of none, tagged with the project's stack
-(named by marker files in the git root: package.json, tsconfig.json, next.config.*, pyproject.toml, Cargo.toml,
-go.mod) follow under a "Same stack, other projects" line; inbox-folder, inbox, external and retired notes never. A scan cut by MAX_FILES or SCAN_SECONDS says so in a
-"Partial list" line. Nothing is stored between runs.
-
-Fails open: every unexpected state exits 0 with no output. Reads a bounded prefix of each file and skips cloud
-placeholders (macOS dataless files), which would download on open.
-"""
+"""SessionStart hook: lists the current project's vault notes as context; fails open. See docs/reference/hooks.md."""
 import datetime
 import os
 import re
@@ -52,9 +32,7 @@ CTRL = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def project_slug(dirs):
-    """The slug from _Context.md at the git root (dirs is _devos.git_dirs of the cwd). _Context.md is git-ignored, so
-    a linked worktree (a lane, a per-PR worktree) has none: when the root has no _Context.md at all, the main
-    checkout's is read instead."""
+    """_Context.md is git-ignored, so a linked worktree without one reads the main checkout's."""
     if not dirs:
         return None
     top, _, common = dirs
@@ -65,7 +43,7 @@ def project_slug(dirs):
     try:
         text = _devos.read_regular(path, 65536, links=False)
     except OSError:
-        return None  # no _Context.md, or one that is a link or no regular file
+        return None
     m = re.search(r"^[ \t>*_-]*Vault project slug:[*_]*[ \t]*(.*)$", text, re.M)
     # The template line goes on after the slug: **Vault project slug:** `my-app` (the `project:` value ...)
     words = m.group(1).split() if m else []
@@ -108,8 +86,7 @@ def projects(value):
 
 
 def stack(top):
-    """(the canonical names of the stack the marker files in the git root show, their tag aliases). A listing of the
-    root only: no file is read."""
+    """(stack names, their tag aliases) from a listing of the git root; no file is read."""
     try:
         names = set(os.listdir(top))
     except OSError:
@@ -123,7 +100,6 @@ def stack(top):
 
 
 def tagset(value):
-    """The lower-case tags of a `tags:` value, inline or a block list kept in the inline form."""
     v = (value or "").strip()
     if v.startswith("[") and v.endswith("]"):
         v = v[1:-1]
@@ -146,11 +122,7 @@ def expired(meta, today):
 
 
 def note(path, rel, is_hub, slug, today, tags=()):
-    """(is_hub, updated, path, status, summary, origin, verified, cross) when the note is listed, else None. A note
-    of another project or of none is listed (cross) only when it is active, outside _inbox/, not `origin: external`
-    and tagged with one of tags, the stack's names. verified is the note's `verified:` date when the note changed
-    after it, else "". A note whose frontmatter does not close within the first HEAD bytes has no frontmatter here
-    and is not listed."""
+    """(is_hub, updated, path, status, summary, origin, verified, cross) when listed; frontmatter must close within HEAD bytes."""
     try:
         if getattr(os.lstat(path), "st_flags", 0) & SF_DATALESS:
             return None  # a cloud placeholder (iCloud, Dropbox, OneDrive on macOS): opening it starts a download
@@ -177,8 +149,7 @@ def note(path, rel, is_hub, slug, today, tags=()):
 
 
 def notes(vault, slug, tags=()):
-    """(every listed note, unsorted; whether the scan stopped early). The hub is read by its path first, so the
-    MAX_FILES cut or the SCAN_SECONDS deadline never drops it."""
+    """(listed notes, whether the scan stopped early); the hub is read first, so no cut drops it."""
     hub = "PROJECTS/%s.md" % slug
     today = datetime.date.today()
     found, seen = [], 0
@@ -208,8 +179,7 @@ def notes(vault, slug, tags=()):
 
 
 def line(rel, status, summary, origin, stale=""):
-    """One listed note. An inbox note or an `origin: external` one is unreviewed text, so only its path is shown:
-    its summary never reaches the session context. A note changed after its `verified:` date carries that date."""
+    """An inbox or `origin: external` note is unreviewed, so only its path reaches the session context."""
     if status == "inbox" or origin == "external":
         mark = " (inbox)" if status == "inbox" else " (external)"
         return "%s%s — unreviewed, summary not shown" % (CTRL.sub("", rel), mark)
@@ -249,8 +219,7 @@ def main():
     if partial:
         out += "Partial list: the scan stopped at %d files or %g s; brain-search reads the whole vault.\n" % (
             MAX_FILES, SCAN_SECONDS)
-    # Each line that is not the last keeps room for the "+N more" line, so only the header itself could break the
-    # cap (a very long vault path): then nothing prints.
+    # Every line keeps room for "+N more", so only a header over the cap (a very long vault path) prints nothing.
     if len(out.encode()) + len(("+%d more: use brain-search\n" % len(found)).encode()) > CAP:
         return
     shown = 0

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/glossary.md@788b051d490e">
+<meta name="dos-source" content="docs/glossary.md@4736dd837c51">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -49,6 +49,10 @@
       <table>
         <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
         <tbody>
+          <tr id="skill"><td>Skill</td><td>A set of instructions the agent loads when a request matches its description, such as code-review for "review my changes".</td></tr>
+          <tr id="agent"><td>Agent</td><td>A separate Claude session with one job and its own tools, such as code-reviewer; the one that reviews code did not write it.</td></tr>
+          <tr id="hook"><td>Hook</td><td>A script Claude Code runs at a fixed moment: a session start, before or after a tool call, at the end of a turn.</td></tr>
+          <tr id="guard"><td>Guard</td><td>The hook that reads each command or file edit before it runs and asks you about the risky ones; it never blocks on its own.</td></tr>
           <tr><td>Action skill</td><td>Any skill that is not read-only. It must end with <code>## Stop point</code> and <code>## Never</code>, even when, like bug-triage, deploy-checklist and client-reply, it writes nothing itself.</td></tr>
           <tr><td>Read-only skill</td><td>A skill exempt from the <code>## Stop point</code>/<code>## Never</code> check (<code>read_only</code> in <code>scripts/check.sh</code>): brain-search, plan-status, setup-check, skill-usage and the <code>*-conventions</code> skills. It writes nothing in the repository, changes no git state and runs no <code>git worktree add</code>, <code>commit</code>, <code>push</code> or <code>merge</code>; the check fails one that does.</td></tr>
           <tr><td>Conventions skill</td><td>A <code>*-conventions</code> skill with stack- or file-specific rules, loaded only when its description matches the work.</td></tr>

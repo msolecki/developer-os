@@ -6,10 +6,28 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `.claude/settings.json`, the tracked project settings for agents that run in this repository: `permissions.deny`
+  for `Read(**/.env*)`, `Read(**/*.pem)` and `Read(**/*.key)`, and a sandbox (`sandbox.enabled`,
+  `allowUnsandboxedCommands: false`, `sandbox.filesystem.denyRead` for `~/.ssh`, `~/.aws`, `~/.kube`, `~/.npmrc`
+  and `~/.config/gh`).
+- CI audits the hash-pinned locks in `scripts/` with pip-audit, and the `hooks` job measures the hook and skill-script
+  tests with coverage.py (ubuntu, Python 3.13) against a `fail_under` floor in `scripts/coveragerc`. Both tools are
+  CI-only and pinned like skill-scanner (`scripts/pip-audit-requirements.in` and `scripts/coverage-requirements.in`).
+- `DESIGN.md`, the site's design tokens (colours, type, spacing, radii) taken from `site/assets/site.css`, with the
+  rules for using them.
+- The Skill docs stage of `scripts/check.sh`: a skill without its `### <name>` section in the skills reference, or
+  without a link in the functional specification, fails the check.
 - Eval case `implement-backlog-whole-gate-check` (140 cases).
 
 ### Changed
 
+- The landing page leads with the guard and the second-agent review and keeps memory optional throughout: four
+  problem cards, each with its fix; a "Try the guard" demo that prints the guard's own reasons; the session replay
+  starts at the guard's question and gains a review chapter; the hero map plays one session once (at rest with
+  reduced motion). The commit policy, vault setup, template copy and full requirements moved to the docs they
+  already lived in, behind one-line links; the FAQ gains "Why a guard?", "Will it commit or push on its own?" and
+  "How do I turn it off or remove it?"; the video moved to the end.
+- The glossary defines skill, agent, hook and guard.
 - implement-backlog's triage no longer reads a green whole-gate `Check` (`bash scripts/check.sh`, a bare `pnpm test`,
   any command that names none of the item's own tests, files or stages) as done: it triages that item on its
   `Evidence` and reports it `stale:` only when a cited claim no longer holds. A plan-backed item is never dropped
