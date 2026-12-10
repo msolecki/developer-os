@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@6f87202c52e3">
+<meta name="dos-source" content="docs/product/decisions.md@1f47111e538b">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -740,6 +740,7 @@ string, the 0.3.1 defect).</li>
 tag, the Release stage requires a "Hook changes" line in it when <code>plugin/hooks/</code> changed since that tag (skipped with
 a note when no tag is visible); the release procedure tags with <code>git tag -s</code> and verifies it with <code>git tag -v</code>, and
 <code>release.yml</code> requires an annotated tag but cannot verify the signature, since the runner holds no key.</li>
+<li><strong>Amended 2026-12-10:</strong> the one-branch part is superseded by D42; the tag-pinned install and the release checks stay.</li>
 </ul>
 <h2 id="d40-audit-to-backlog-has-an-opt-in-workflow-variant">D40. audit-to-backlog has an opt-in Workflow variant</h2>
 <ul>
@@ -783,6 +784,24 @@ running session, <code>status</code> and <code>conflicts</code> were wrong, and 
 treat a failed listing as "running" (rejected: <code>stop</code> would then signal on a guess).</li>
 <li><strong>Revisit when:</strong> <code>ctypes</code> is needed by a second file, or a supported platform changes the <code>kinfo_proc</code> layout
 (the self-check then refuses the listing and <code>lanes.py</code> stops with the error above).</li>
+</ul>
+<h2 id="d42-development-is-the-integration-branch-main-takes-only-releases">D42. <code>development</code> is the integration branch; <code>main</code> takes only releases</h2>
+<ul>
+<li><strong>Date:</strong> 2026-12-10</li>
+<li><strong>Decision:</strong> pull requests target <code>development</code>. <code>main</code> changes only by a release: a pull request from
+<code>development</code> to <code>main</code>, merged with a merge commit, never squash or rebase. <code>main</code> stays the GitHub default branch,
+so <code>/plugin marketplace add</code> reads the released <code>marketplace.json</code> while <code>development</code> already pins the next tag.
+Both branch rulesets allow merge commits; feature pull requests into <code>development</code> are still squashed. A fix that
+must land on <code>main</code> first goes back to <code>development</code> at once through a pull request merged with a merge commit.
+CI runs on pushes to both branches, and Dependabot targets <code>development</code>. D39's tag-pinned install stays.</li>
+<li><strong>Why:</strong> under D39 pull requests still landed on <code>development</code> (#192–#196) and never reached <code>main</code>, and the
+pull requests meant to record <code>main</code> in <code>development</code> (#198, #199) were squashed, because that ruleset allowed only
+squash and rebase, so the two branches shared no history and a merge conflicted in about 150 files. PR #202
+carried the missing work to <code>main</code> by cherry-pick, and a merge commit with <code>main</code>'s tree joined the histories (user
+decision 2026-12-10). A release merged with a merge commit keeps <code>main</code> an ancestor of the next release's head.</li>
+<li><strong>Alternatives:</strong> keep D39's single branch (rejected by the user: <code>main</code> holds only released versions);
+make <code>development</code> the GitHub default branch (rejected: a fresh install would read a
+<code>marketplace.json</code> that pins a tag not yet pushed).</li>
 </ul>
 <h2 id="rules-history">Rules history</h2>
 <p>One row per approved change to <code>plugin/rules/core.md</code> or a skill's rules, added with the change (session-retro and instruction-review do this). Check here before reversing a rule.</p>

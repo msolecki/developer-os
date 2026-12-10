@@ -20,7 +20,7 @@ In Claude Code, type:
 /plugin install developer-os@developer-os
 ```
 
-An install takes the latest release tag, never unreleased work on `main`. Later releases arrive with
+An install takes the latest release tag, never unreleased work on `development`. Later releases arrive with
 `claude plugin update developer-os@developer-os`; auto-update is off unless you turn it on under `/plugin`.
 
 ## Check the install

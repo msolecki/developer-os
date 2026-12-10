@@ -31,8 +31,8 @@ What is true at that commit, checked against the code. Entry points are cited by
 ## In progress
 
 - Release 0.4.0: `CHANGELOG.md` dates it 2026-12-09 and `.claude-plugin/marketplace.json` pins `ref: v0.4.0`, but no
-  `v0.4.0` tag exists on `origin`. `origin/development` is ahead of `origin/main`, the default branch,
-  while D39 makes `main` the only branch.
+  `v0.4.0` tag exists on `origin`. D42 (2026-12-10) makes `development` the integration branch again and `main`
+  the release branch, joined by one merge commit.
 
 ## Known broken or missing
 

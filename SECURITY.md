@@ -3,7 +3,7 @@
 ## Supported versions
 
 Releases are tagged `v<version>` and listed in `CHANGELOG.md`; the marketplace serves the latest release
-tag, never unreleased work on `main`. Only the latest release receives security fixes.
+tag, never unreleased work on `development`. Only the latest release receives security fixes.
 
 ## Reporting a vulnerability
 

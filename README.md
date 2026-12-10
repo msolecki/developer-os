@@ -44,7 +44,7 @@ skills also use `rg`, `jq`, `gh` and `git` (see [Requirements](#requirements)).
 /plugin install developer-os@developer-os
 ```
 
-The marketplace installs the latest release tag, not unreleased work on `main`; `claude plugin update
+The marketplace installs the latest release tag, not unreleased work on `development`; `claude plugin update
 developer-os@developer-os` installs the next one. Releases are listed in [CHANGELOG.md](CHANGELOG.md).
 Auto-update is off for this marketplace unless you turn it on under `/plugin` → Marketplaces. To hold
 one release, add the marketplace at its tag, `/plugin marketplace add msolecki/developer-os#v<version>`,

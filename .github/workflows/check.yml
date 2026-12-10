@@ -2,13 +2,13 @@ name: check
 
 on:
   push:
-    branches: [main]
+    branches: [development, main]
   pull_request:
 
 permissions:
   contents: read
 
-# A new push to a pull request cancels its older run. A push to main never does: its group is its own SHA, so no
+# A new push to a pull request cancels its older run. A push to a branch never does: its group is its own SHA, so no
 # later push replaces a pending run and every SHA there keeps its verdict.
 concurrency:
   group: check-${{ github.event_name == 'pull_request' && github.ref || github.sha }}

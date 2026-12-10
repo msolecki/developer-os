@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@eb6309a17ca0">
+<meta name="dos-source" content="docs/development.md@7ed223b4b794">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -112,8 +112,8 @@ and point a <code>Brain vault:</code> line in that directory's <code>CLAUDE.md</
     <p>The file set is tracked plus untracked-not-ignored files, so a new doc is checked before it is
 committed.</p>
     <h2 id="ci">CI</h2>
-    <p><code>.github/workflows/check.yml</code> runs <code>scripts/check.sh</code> on pushes to <code>main</code> and on
-every pull request. A newer push to a pull request cancels its older run (a pull request's runs share a group by ref); a push to <code>main</code> never does:
+    <p><code>.github/workflows/check.yml</code> runs <code>scripts/check.sh</code> on pushes to <code>development</code> and <code>main</code> and on
+every pull request. A newer push to a pull request cancels its older run (a pull request's runs share a group by ref); a push to a branch never does:
 its group is its own SHA, so every SHA there keeps a verdict. The <code>check</code> job runs on <code>ubuntu-24.04</code>, pinned rather than
 <code>ubuntu-latest</code> because the skill-scanner lock is for that image's Python 3.12, and times out after 25 minutes; the
 <code>release-guard</code> job and the jobs of <code>pages.yml</code> and <code>release.yml</code> are pinned to the same image.
@@ -150,7 +150,7 @@ those under <code>env -i</code>; nothing under <code>plugin/</code> changes. A f
 fails the job when the total is below <code>fail_under</code> in <code>scripts/coveragerc</code>; every script under <code>plugin/hooks/</code> and
 <code>plugin/skills/</code> counts, one that no test runs at 0%. The floor only rises: it is 92, the first run's total
 (92.33%), rounded down; raise it with each gain.
-<code>.github/dependabot.yml</code> proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to <code>main</code>.
+<code>.github/dependabot.yml</code> proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to <code>development</code>.
 Dependabot does not read the agnix, gitleaks, ripgrep, actionlint, zizmor and claude-code versions in the run steps, nor
 the skill-scanner, pip-audit and coverage locks: bump them by hand (a tarball together with its SHA-256), and
 the claude-code one together with <code>claude_code</code> in <code>.agnix.toml</code> (the Tool versions stage).</p>
@@ -201,7 +201,7 @@ and every page preloads the sans file, so a page loads nothing from another host
 <code>scripts/og/render.py</code> copies the landing headline: the home card's headline and lede are the <code>&lt;h1&gt;</code> and the
 <code>og:image:alt</code> of <code>site/index.html</code>, so keep them in sync.</p>
     <p>A link to a file in this repository on GitHub points at <code>main</code> (<code>.../blob/main/&lt;path&gt;</code> or <code>.../tree/main/&lt;path&gt;</code>),
-the only branch; between releases it may show text newer than the published site, which is built from the tag.</p>
+the default branch, which changes only by a release (D42).</p>
     <p>A diagram wider than the text column sits in a <code>table-wrap wide-fig</code> element. From a viewport of 1181px it
 widens to the right, across the on-page contents, which <code>site.js</code> hides while a diagram passes them, and fits
 without scrolling; on a narrower viewport it keeps its minimum width and scrolls sideways. <code>site.js</code> adds an
@@ -410,8 +410,12 @@ checked; fix any the check reports.
 Every added line must replace or shorten another, unless a D10 amendment raises the cap; run <code>instruction-review --prune</code> on it inside this repository.</p>
     <h2 id="branches-and-releases">Branches and releases</h2>
     <ul>
-<li><code>main</code> is the only branch (D39). Work lands there through pull requests; the repository disallows
-merge commits. <code>main</code> runs ahead of the release: users install the tag, not <code>main</code>.
+<li><code>development</code> is the integration branch (D42): pull requests target it and are squashed. <code>main</code> changes only by a
+release, a pull request from <code>development</code> merged with a merge commit, never squash or rebase, so <code>main</code> stays
+an ancestor of <code>development</code>. <code>main</code> is the GitHub default branch; users install the tag, not a branch.
+</li>
+<li>A fix that lands on <code>main</code> outside a release goes back to <code>development</code> at once, through a pull request merged
+with a merge commit.
 </li>
 <li><code>plugin/.claude-plugin/plugin.json</code> and <code>.claude-plugin/marketplace.json</code> carry the same <code>version</code>;
 the Release stage fails when they differ. Claude Code caches an install by that version, so an
@@ -427,9 +431,9 @@ entry pins another ref.
 </ul>
     <p>Release, by hand:</p>
     <ol>
-<li>On a branch from <code>main</code>: bump <code>version</code> in both manifests and the entry's <code>ref</code> to <code>v&lt;version&gt;</code>, rename
+<li>On a branch from <code>development</code>: bump <code>version</code> in both manifests and the entry's <code>ref</code> to <code>v&lt;version&gt;</code>, rename
 <code>[Unreleased]</code> in <code>CHANGELOG.md</code> to <code>[&lt;version&gt;] - &lt;date&gt;</code> under a new empty <code>[Unreleased]</code>, refresh the site
-pages the Site stage names, run <code>bash scripts/check.sh</code>, and merge the pull request. Before the merge, on that
+pages the Site stage names, run <code>bash scripts/check.sh</code>, and merge the pull request into <code>development</code>. Before the merge, on that
 branch, run the release eval subset (<code>--tag release --runs 3</code>, the models of the previous summary) and keep its
 scores: <code>python3 scripts/eval-summary.py evals/results/&lt;run&gt;/aggregate-result.json</code> writes
 <code>eval-history/&lt;version&gt;.json</code> (tracked; an existing one is replaced only with <code>--force</code>), and
@@ -443,8 +447,8 @@ release, or, when no run is made, <code>eval-history/&lt;version&gt;.skip</code>
 the ids. Set the release in the landing page's "Is it stable?" answer; the Counts stage compares it
 with <code>plugin.json</code>.
 </li>
-<li>The pull request merges only with a green <code>check</code> (the <code>main</code> ruleset requires it), so the release commit
-passed the check. Right after the merge, before anything else lands on <code>main</code>: <code>git fetch origin</code>, then
+<li>Open a pull request from <code>development</code> to <code>main</code> and merge it with "Create a merge commit" (D42) once <code>check</code> is
+green, so the release commit passed the check. Right after the merge, before anything else lands on <code>main</code>: <code>git fetch origin</code>, then
 <code>git tag -s v&lt;version&gt; -m v&lt;version&gt; origin/main &amp;&amp; git tag -v v&lt;version&gt; &amp;&amp; git push origin v&lt;version&gt;</code> (a signed
 tag is annotated; a fetch prunes an unpushed tag; a lightweight <code>git tag</code> stops with "no tag message?" where
 <code>tag.gpgSign</code> is set). When <code>plugin/hooks/</code> changed since the last tag, the <code>[&lt;version&gt;]</code> section of

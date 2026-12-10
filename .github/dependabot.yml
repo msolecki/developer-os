@@ -5,6 +5,7 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    target-branch: development
     schedule:
       interval: weekly
     # A release is at least a week old before it is proposed, so a compromised one has time to be pulled.

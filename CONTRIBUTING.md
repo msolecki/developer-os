@@ -4,9 +4,10 @@ The plugin is Markdown and JSON plus nine Python 3 hook scripts (standard librar
 
 ## Workflow
 
-- Branch from `main` and open the pull request against `main`, the only branch; users install the release
-  tag, not `main`.
-- The repository disallows merge commits.
+- Branch from `development` and open the pull request against `development`, the integration branch; `main`
+  changes only by a release, and users install the release tag, not a branch (D42).
+- Pull requests into `development` are squashed; only a release into `main`, or a fix brought back from `main`, is
+  merged with a merge commit.
 - A user-visible change adds a line under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md), and a
   behavior change updates its docs in the same commit.
 - Releases and the branch rules are in [docs/development.md](docs/development.md#branches-and-releases).
