@@ -437,6 +437,17 @@ git diff "$base" -- plugin/SURFACE.txt |
     end
   end'
 
+# Every skill is described where users look: its own `### <name>` line in the skills reference, and a link to its
+# SKILL.md in the functional specification (a table row, or the conventions paragraph). 1f37b4be added two skills
+# with neither, and nothing failed. After Stale names, so a renamed skill reports its leftover old name first.
+for f in plugin/skills/*/SKILL.md; do
+  s=${f#plugin/skills/}; s=${s%/SKILL.md}
+  grep -qxF "### $s" docs/reference/skills.md ||
+    fail skill-docs docs/reference/skills.md "no ### section for $s; add one, and the same to its site page"
+  grep -qF "](../../plugin/skills/$s/SKILL.md)" docs/product/functional-spec.md ||
+    fail skill-docs docs/product/functional-spec.md "no link to $s's SKILL.md; add its row, and the same to its site page"
+done
+
 # Counts written as digits in the README and docs ("28 skills", "13 eval cases") must match the disk;
 # "3 cases of" and "2 hooks of" are prose, not counts. Scope-table rows and
 # totals in words count too (the landing page keeps no counters): a number word, compounds such as "thirty-five" included, directly before skills,
