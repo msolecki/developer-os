@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@3f62ef2a4852">
+<meta name="dos-source" content="docs/reference/skills.md@0c2ee620a98b">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -266,7 +266,8 @@ directly, A or B hands the picked findings to fix-pr as approval of their edits 
 <li><strong>Trust check:</strong> the head is untrusted when it is a fork or its author is not an owner, member or
 collaborator, or either read of its author or head fails; an untrusted head is fetched, not checked out, until you say yes.
 Without a PR number it looks up the branch's PR and, when it is open, runs the full path (trust check, threads, PR
-body, mergeable). It passes code-review an <code>Untrusted head</code> line for an untrusted head you did not approve, a
+body, mergeable); with no open PR it takes the base from the integration branch <code>AGENTS.md</code> or <code>_Context.md</code>
+names, else the <code>origin/HEAD</code> target, else asks. It passes code-review an <code>Untrusted head</code> line for an untrusted head you did not approve, a
 <code>Trusted head</code> line only when both trust reads succeeded and found it trusted or you approved running it (code-review
 then skips its own trust read), and neither line when it made no trust read (no open PR, no <code>gh</code>).</li>
 <li><strong>Purpose check:</strong> when the base changed files the PR also changes, gives an update, rework or

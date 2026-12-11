@@ -67,6 +67,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- pr-cycle without an open PR takes its base from the integration branch `AGENTS.md` or `_Context.md` names, else the
+  `origin/HEAD` target, else asks, as open-pr does; before, it merged `origin/HEAD` alone.
 - docs-sync's template-residue probe also reports the project template's placeholders that sit in command and date
   lines (`<lint, types and tests`, `<the whole test suite`, `<YYYY-MM-DD>`, `<Setting or pattern>`,
   `<Decision title>`, `<Work on area X>`, `<mistake and the correct`).

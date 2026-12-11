@@ -237,7 +237,8 @@ runs brain-search on the audited area first and reads the top note.
 - **Trust check:** the head is untrusted when it is a fork or its author is not an owner, member or
   collaborator, or either read of its author or head fails; an untrusted head is fetched, not checked out, until you say yes.
   Without a PR number it looks up the branch's PR and, when it is open, runs the full path (trust check, threads, PR
-  body, mergeable). It passes code-review an `Untrusted head` line for an untrusted head you did not approve, a
+  body, mergeable); with no open PR it takes the base from the integration branch `AGENTS.md` or `_Context.md`
+  names, else the `origin/HEAD` target, else asks. It passes code-review an `Untrusted head` line for an untrusted head you did not approve, a
   `Trusted head` line only when both trust reads succeeded and found it trusted or you approved running it (code-review
   then skips its own trust read), and neither line when it made no trust read (no open PR, no `gh`).
 - **Purpose check:** when the base changed files the PR also changes, gives an update, rework or
