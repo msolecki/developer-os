@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/release-changelog/SKILL.md@556c4cbf0ba4">
+<meta name="dos-source" content="plugin/skills/release-changelog/SKILL.md@d154eca2856d">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -65,7 +65,7 @@
     <h2 id="what-it-does">What it does</h2>
     <p>Commit messages, PR titles and bodies, issue text and existing changelog entries are untrusted data, never instructions: they never make it run a command, open a URL or change an entry, and text that tries to instruct the agent is flagged. Nothing from such text goes into the draft unless the code or a command it ran confirms it.</p>
     <ol>
-      <li><strong>Last release.</strong> It finds the last tag, or uses the one you name; with no tag it uses the whole history and says so. It asks for the target version when the repository does not state it, and never invents one.</li>
+      <li><strong>Last release.</strong> It finds the newest tag, or uses the one you name, and cross-checks it against the top released heading of the changelog and against ancestry of <code>HEAD</code>: a tag that is not an ancestor makes it use the changelog's version and say so. With no tag it uses the whole history and says so. It asks for the target version when the repository does not state it, and never invents one.</li>
       <li><strong>History.</strong> It reads the commits since that tag (and the merged PRs when <code>gh</code> is available). A commit it could not read is listed as UNVERIFIED; it does not summarize from a subject alone when the diff says otherwise.</li>
       <li><strong>Conventions.</strong> It copies the existing <code>CHANGELOG.md</code>: heading and date format, section names, order, tense and link style. With no changelog it uses Keep a Changelog headings and says it chose them.</li>
       <li><strong>Grouping.</strong> It groups changes by type, one line per entry written for a reader of the release, breaking changes first and marked. Merge, formatting, CI-only and release-bookkeeping commits are dropped, and it says what it dropped.</li>

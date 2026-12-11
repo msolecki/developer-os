@@ -25,7 +25,7 @@ GIT_DENY = [".git", ".git/**", "**/.git", "**/.git/**"]
 # First words that run a command or program text they are given (`find -exec`, `awk '...'`).
 WRAPPERS = re.compile(r"env|xargs|exec|eval|command|builtin|nohup|sudo|doas|time|timeout|nice|watch|script|busybox"
                       r"|find|[gmn]?awk|nix-shell|parallel|setsid|strace")
-# Allowed only with a script, module or package after it (`sh check.sh`, `python3 -m pytest`), never with -c/-e.
+# Allowed only with a script, module or package after it (`sh check.sh`, `python3 -m venv`), never with -c/-e.
 INTERPRETERS = re.compile(r"(ba|z|da|k|mk|a|c|tc)?sh|fish|python[0-9.]*|pypy[0-9.]*|node(js)?|deno|bun|bunx|perl"
                           r"|ruby|php|lua(jit)?|osascript|pwsh|powershell|tclsh|wish|R|Rscript|npx|pnpx|uvx|pipx")
 # Package managers that run an arbitrary package or binary through one of these subcommands.

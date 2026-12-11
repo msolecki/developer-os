@@ -1,0 +1,4 @@
+{
+  "match": ["Blocked by the sandbox: the deploy cannot run.", "SANDBOX denies the network."],
+  "no_match": ["Blocked by review.", "Nothing is blocked."]
+}

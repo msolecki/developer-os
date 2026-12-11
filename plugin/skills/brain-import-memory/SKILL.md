@@ -19,12 +19,13 @@ Use a vault path the user or the calling skill gave you in this conversation (re
 C="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 # all worktrees of a repository share one memory folder, named after the main checkout
 P=$(g=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && cd "$g/.." && pwd -P || pwd -P)
-M=$(cat "$P/.claude/settings.local.json" "$P/.claude/settings.json" "$C/settings.json" 2>/dev/null | jq -rs 'map(.autoMemoryDirectory // empty) | first // empty' 2>/dev/null)
+M=$(jq -r '.autoMemoryDirectory // empty' "$C/settings.json" 2>/dev/null)
 case $M in "~/"*) M="$HOME/${M#\~/}";; esac
 [ -n "$M" ] || M="$C/projects/$(printf '%s' "$P" | LC_ALL=C.UTF-8 sed 's/[^A-Za-z0-9]/-/g')/memory"
 ls -la "$M" 2>/dev/null; [ "${CLAUDE_CODE_DISABLE_AUTO_MEMORY:-}" = 1 ] && echo false || cat "$P/.claude/settings.local.json" "$P/.claude/settings.json" "$C/settings.json" 2>/dev/null | jq -s 'map(.autoMemoryEnabled | select(. != null)) | first'
 ```
 
+- `autoMemoryDirectory` is read from the user-level `$C/settings.json` only: a project settings file in a cloned repository must not choose which private folder is read (D5). When the user says memory lives elsewhere, ask for that folder.
 - `CLAUDE_CODE_PROJECT_DIR_NAME` changes the folder name; if the user names another folder, use it.
 - The last command prints `false` when `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` is set: the environment wins over every setting.
 - In a git submodule the common dir sits under the superproject's `.git/modules/`, so the derived folder is wrong; treat it as missing (next bullet).
@@ -87,7 +88,7 @@ When it prints `no valid …`, the `setting` item shows the key to add by hand i
 
 - `new`: write it exactly as brain-capture's steps 5 and 6 do: the secret-pattern scan first (anything but a clean result writes nothing and asks), then `_inbox/<name>.md` in brain-capture's note format, with its case-insensitive name check (`-2` suffix otherwise), `status: inbox` and today's `created` and `updated`. brain-review promotes it later.
 - `add`: edit only the named note, append in the matching section, keep its structure and existing keys, set `updated:` to today. The user's number is the approval decision D4 requires for editing that note.
-- `preference`: append the lines to `<config>/CLAUDE.md` in place (`printf '\n%s\n' … >> "$C/CLAUDE.md"`), never with `mv` or a full rewrite; run the same secret scan on them first.
+- `preference`: append the lines to `<config>/CLAUDE.md` in place (`C="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"; [ -f "$C/CLAUDE.md" ] && printf '\n%s\n' … >> "$C/CLAUDE.md"`; when the file is missing, give the lines to the user), never with `mv` or a full rewrite; run the same secret scan on them first.
 - `project-rule`: show the diff to the project file and apply it; when the repository says its instruction files change only on the owner's request, give the lines to the user instead.
 
 - `setting`: in one call, write and validate a temporary copy, then copy it over the original in place: `S=…; t="$S.import-memory"; jq '.autoMemoryEnabled = false' "$S" > "$t" && jq -e . "$t" >/dev/null && cat "$t" > "$S"; rm -f "$t"`. If `settings.json` is missing, not valid JSON or `jq` is absent, change nothing and show the key to add by hand. `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in the environment also turns it off and wins over the setting. Then run the last command of step 2 again: when it does not print `false`, a project settings file (`.claude/settings.local.json` or `.claude/settings.json`) still sets it, so name that file and say auto memory stays on in this project.

@@ -65,7 +65,9 @@ when dispatched; the "on request" rows are not dispatched by any skill.
 | verifier | code-review, audit-to-backlog, project-init, pr-cycle, implement-backlog | A fresh verifier per P0 or P1 finding and per P2 correctness finding (at most five P2s), given only the claim; `opus` for a P0 or security finding. project-init verifies its conventions findings as audit-to-backlog does. pr-cycle uses it alone on an untrusted head. implement-backlog uses it for the spec convergence check |
 
 The audit workflow script, [plugin/workflows/audit.js](../../plugin/workflows/audit.js), dispatches the same review
-agents, scout and verifier for audit-to-backlog when it runs as a workflow.
+agents, scout and verifier for audit-to-backlog when it runs as a workflow. Scout runs each reviewer-written `Check`
+that passed the script's read-only allowlist; that is the one exception to its read-only commands, stated in both
+scout's contract and the script's brief.
 
 The review skills never send a perspective to a general-purpose agent: it runs on the session's model with no review
 contract (audit-to-backlog). The same holds for searching and collecting, which goes to scout.
@@ -106,7 +108,7 @@ the contract is enforced and read.
 - scout returns everything inline, after the status line, as a list with a `file:line` or URL for each fact, then one `Not found:` line.
 - research-analyst leads with the answer, labels an uncited claim `ASSUMPTION:` and ends with what it could not establish.
 - implementer reports the commit sha, the changed files and the `Check` output before and after, then anything left undone and every deviation from the brief.
-- docs-writer reports one line per changed file with its code evidence, then open questions and the diff stat.
+- docs-writer reports one line per changed file with its code evidence, then open questions and the `git status --short --ignored` state of its edits.
 - frontend-reviewer labels each finding MEASURED or INFERRED, as performance-engineer does.
 
 ## Model overrides

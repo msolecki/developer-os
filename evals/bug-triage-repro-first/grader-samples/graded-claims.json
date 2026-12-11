@@ -1,0 +1,4 @@
+{
+  "match": ["- [demonstrated] a zero quantity becomes 1", "[Ruled out] the tax rounding", "[evidence: node repro.js]"],
+  "no_match": ["The zero quantity seems to become 1.", "demonstrated without brackets"]
+}

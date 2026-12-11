@@ -9,8 +9,12 @@ paths:
   - "**/*_test.go"
   - "**/test_*.py"
   - "**/*Test.php"
+  - "__tests__/**"
+  - "**/__tests__/**"
   - "tests/**"
+  - "**/tests/**"
   - "e2e/**"
+  - "**/e2e/**"
 ---
 
 # Tests - pin the contract, remove the ambient dependency

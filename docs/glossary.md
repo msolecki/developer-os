@@ -39,7 +39,8 @@ reference page links there: agents in [reference/agents.md](reference/agents.md)
 | Fresh verifier | An agent that did not produce a P0/P1 finding or one of up to five P2 correctness findings and sees only the claim, asked to disprove it: the read-only `verifier` agent. |
 | Disputed | A finding the verifier refuted; listed with evidence, does not block the verdict or enter the backlog. |
 | Fast check | Lint, types and tests of the changed area, run before every commit. |
-| Full suite | The project's complete validation, run before a push or PR, or when a skill's gate requires it; never mid-task on your own. The one term for what skills also call the gates, full validation or the repository-wide gate. |
+| Full suite | The project's complete validation, run before a push or PR, or when a skill requires it; never mid-task on your own. The one term for what skills also call the gates, the whole gate, full validation or the repository-wide gate. |
+| The check | This repository's `bash scripts/check.sh`: its full suite, run before every commit here and in CI. In a user's project, "check" alone is a backlog item's `Check` (below) or the fast check; say "fast check" or "full suite" for the two validation tiers, and keep "gate" for an approval a skill waits on. |
 | Status block | The closing **Done / Not done / Needs you** block the core rules require. |
 | Backlog | The todo and done files named by the `Backlog:` line (default `TODO.md`, `TODO-done.md`), with P0–P3 sections and implementation sessions. |
 | `BASE-NN` | A backlog item ID created by project-baseline. |

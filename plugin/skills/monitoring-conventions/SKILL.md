@@ -11,8 +11,12 @@ paths:
   - "**/template.yaml"
   - "**/template.yml"
   - ".github/workflows/**"
-  - "**/*alert*"
-  - "**/*monitor*"
+  - "**/alerts/**"
+  - "**/alert*.yml"
+  - "**/alert*.yaml"
+  - "**/monitoring/**"
+  - "**/monitor*.yml"
+  - "**/monitor*.yaml"
 ---
 
 # Monitoring and alerting rules

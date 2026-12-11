@@ -108,13 +108,16 @@
     toc.remove();
   }
 
+  var copyCount = 0;
   document.querySelectorAll('pre, .install-line').forEach(function (pre) {
     if (!pre.hasAttribute('tabindex')) pre.setAttribute('tabindex', '0');
     if (pre.hasAttribute('data-nocopy')) return;
+    copyCount += 1;
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'copy';
     btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', pre.classList.contains('install-line') ? 'Copy install command' : 'Copy code block ' + copyCount);
     btn.setAttribute('aria-live', 'polite');
     btn.addEventListener('click', function () {
       var code = pre.querySelector('code') || pre;
@@ -198,6 +201,7 @@
         btn.type = 'button';
         btn.className = 'wf-btn';
         btn.textContent = 'Open full size';
+        btn.setAttribute('aria-label', 'Open full size: ' + figTitle(wrap));
         btn.addEventListener('click', function () { openFig(wrap, btn); });
         p.appendChild(btn);
         wrap.insertAdjacentElement('afterend', p);

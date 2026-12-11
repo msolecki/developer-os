@@ -13,9 +13,10 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 40
     permissions:
       contents: write
+      checks: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,6 +34,27 @@ jobs:
           python3 scripts/check-release.py versions --tag "$TAG"
           git merge-base --is-ancestor "$TAG^{commit}" origin/main \
             || { echo "::error::$TAG is not on main; tag the release commit on origin/main (D39)"; exit 1; }
+      # The tagged commit is on main, where the check workflow ran on push. Its `required` job passes only when `check`
+      # and every `hooks` leg passed: a failed `required` run stops the release; one still running or not created yet
+      # is waited for up to 30 minutes (the check job may take 25 after the release merge), then missing stops it too.
+      - name: The required run on this commit succeeded
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for _ in $(seq 1 60); do
+            runs=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA/check-runs?check_name=required&per_page=100" \
+              --jq '[.check_runs[] | select(.app.slug == "github-actions") | .conclusion // "pending"] | join(" ")') \
+              || { echo "::warning::reading the check runs failed; retrying"; runs=pending; }
+            echo "required runs on $GITHUB_SHA: ${runs:-none}"
+            # none yet counts as pending: the job's check run may appear only once `check` and `hooks` finish
+            case " ${runs:-pending} " in *" pending "*) sleep 30 ;; *) break ;; esac
+          done
+          [ -n "$runs" ] || { echo "::error::no check run named required on $GITHUB_SHA after 30 minutes"; exit 1; }
+          case " $runs " in *" pending "*) echo "::error::timed out after 30 minutes waiting for the required run on $GITHUB_SHA"; exit 1 ;; esac
+          for c in $runs; do
+            [ "$c" = success ] || { echo "::error::a required run on $GITHUB_SHA ended $c, not success; release only a commit whose check and hooks jobs passed"; exit 1; }
+          done
       - name: Create the GitHub release
         env:
           TAG: ${{ github.ref_name }}

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@5c43361cea5f">
+<meta name="dos-source" content="docs/product/decisions.md@90e4ef19824d">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -465,9 +465,12 @@ its own (D30), not as one combined sum: core.md at most 7100 bytes, <code>rules/
 and each <code>CAP</code> in <code>parallel-rules.py</code>, <code>state-card.py</code> and <code>brain-index.py</code> at most 10000. Every agent
 description loads into every session's Agent tool listing, so each is at most 450 characters; the 12000 total
 still counts skill descriptions only. <code>scripts/check-budget.py</code> prints, on every check run, the most a session
-loads (core, parallel rules, the larger of the brain index and the state card, and the skill and agent
+loads (core, parallel rules, the brain index and the state card, and the skill and agent
 descriptions; <code>notices.py</code> has no cap and is not counted) with a token estimate (T88). The delegate rules
 (D36) cost their bytes per subagent spawn instead.</li>
+<li><strong>Amended 2026-12-10 (CHECK-07):</strong> the line sums the brain index and the state card, as <code>check-budget.py</code> does,
+where this record first said it counted the larger of the two. The sum is a conservative upper bound: a session
+rarely prints both at full size, and the bound can only overstate the load, never hide an overrun.</li>
 <li><strong>Amended 2026-12-08 (T03):</strong> the 12000 total stays: the model-visible descriptions total 9724 characters, which
 leaves room for new skills, and the cap is this plugin's share of a listing budget it shares with every other
 installed plugin. Every check run prints the total, and above 90% of the cap (10800) a warning that does not
@@ -764,6 +767,9 @@ the advice cost a user their recall. brain-index also lists up to 3 active notes
 tagged with the project's stack (marker files at the git root: <code>package.json</code>, <code>tsconfig.json</code>, <code>next.config.*</code>,
 <code>pyproject.toml</code>, <code>Cargo.toml</code>, <code>go.mod</code>), and marks a note changed after its <code>verified:</code> date, so the vault
 replaces what auto memory gave across projects, with the staleness stated (STRAT-MEM-01, decision 8A).</li>
+<li><strong>Amended 2026-12-10:</strong> the stack listing of other projects' notes no longer skips <code>_inbox/</code>: an active note there is an
+approved capture (D4) and counts like a filed one, so a lesson the user approved reaches other projects of its stack
+without waiting for brain-review. A <code>status: inbox</code> note and an <code>origin: external</code> note stay out (BRAIN-02).</li>
     </ul>
     <h2 id="d25-every-agent-has-a-turn-cap">D25. Every agent has a turn cap</h2>
     <ul>
@@ -1007,6 +1013,9 @@ install time dominates the CI run.</li>
 <li><strong>Amended 2026-12-05:</strong> the dependencies are hash-pinned now: CI installs the release and every dependency
 from <code>scripts/skill-scanner-requirements.txt</code> with <code>--require-hashes</code>, wheels only, into its own virtual
 environment, instead of resolving them from PyPI through <code>pipx</code> as the Trust line above says (T104).</li>
+<li><strong>Amended 2026-12-10:</strong> a third reviewed suppression covers <code>YARA_system_manipulation_generic</code> on <code>parallel-lanes</code>:
+the rule matches <code>doas</code> in <code>lanes.py</code>'s <code>WRAPPERS</code>, a list of wrappers the script refuses, and it had passed only
+because a comment named <code>pytest</code>, a testing word that makes the rule drop its finding. The comment no longer names it.</li>
     </ul>
     <h2 id="d33-features-of-claude-code-21318-to-21336-left-unused">D33. Features of Claude Code 2.1.318 to 2.1.336 left unused</h2>
     <ul>
@@ -1098,6 +1107,10 @@ resolution stay skill gates, asked together in one A/B/C. Without a PR, fix-pr c
 or integration branch or over changes that predate its first edit (T40, T20).</li>
 <li><strong>Why:</strong> after the user picked A, fix-pr asked up to four more approvals, while pr-cycle already waived the edit
 and commit questions and the core rules say never to ask a confirmation the user's rules settle.</li>
+<li><strong>Amended 2026-12-10 (declined):</strong> the core rules do not adopt a standing "commit on a non-default branch once the
+fast check is green" rule. That authorization stays the user's or project's to give in their own instructions;
+the plugin keeps asking where no such authorization exists, and README and the landing page describe D38 as it
+stands (user decision, backlog item DOCS-COMMIT-01).</li>
     </ul>
     <h2 id="d39-one-branch-installs-and-the-site-follow-the-release-tag">D39. One branch; installs and the site follow the release tag</h2>
     <ul>
@@ -1145,6 +1158,16 @@ document <code>plugin/workflows/</code> as a directory it loads from a plugin (n
 is the skill's reference script, not a registered workflow.</li>
 <li><strong>Revisit when:</strong> Claude Code loads workflows from plugins, or the variant's eval shows it adds nothing over the
 skill.</li>
+<li><strong>Amended 2026-12-10:</strong> the script screens a reviewer-written <code>Check</code> with an allowlist before the denylist: every
+command must start with <code>test</code>, <code>[</code>, <code>grep</code>, <code>rg</code>, <code>ls</code>, <code>cat</code>, <code>wc</code>, <code>diff</code>, <code>cmp</code>, <code>head</code>, <code>tail</code>, <code>sort</code>, <code>uniq</code>,
+<code>tr</code> or <code>cut</code>, and <code>sh</code>, <code>node</code> or <code>python3</code> may only run a script path (after <code>-I</code>, <code>-B</code> or <code>-u</code>), never <code>-c</code> or
+<code>-e</code> code; <code>rg --pre</code> or <code>--hostname-bin</code>, a <code>sort</code> option other than its sorting ones (<code>-o</code>, <code>--output</code>,
+<code>--compress-program</code>), <code>uniq</code> with an output file, a redirect with a file descriptor or <code>&amp;&gt;</code> and <code>git -c</code> are
+refused too; a quoted word is read without its quotes (<code>'-c'</code> is <code>-c</code>). A refused <code>Check</code> is reported as not run. An unknown perspective
+name goes to <code>notCovered</code>, and a list with no known name makes the script throw. A verifier reports <code>claims</code>,
+<code>claims_checked</code> and <code>shapeTraced</code>; a REFUTED answer with fewer ledger lines than claims, or one that traced another
+input shape, is re-verified once as code-review does, and a second shallow answer keeps the finding with an
+<code>Unverified:</code> line.</li>
     </ul>
     <h2 id="d41-lanespy-reads-the-kernels-process-table-where-ps-cannot-run">D41. lanes.py reads the kernel's process table where <code>ps</code> cannot run</h2>
     <ul>

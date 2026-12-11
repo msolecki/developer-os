@@ -1,45 +1,27 @@
 """Prints the expired inbox notes; without a real `expires:` date a note expires 30 days after `created`. Read-only."""
 import datetime
 import os
-import re
 import sys
 
+sys.dont_write_bytecode = True
+# The hooks' shared note module (frontmatter, expiry), found from this script's own path.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "hooks"))
+import _notes as notes  # noqa: E402
+
 USAGE = "usage: expired.py <vault> [<folder>] [<today YYYY-MM-DD>]"
-DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\Z")
-
-
-def valid_date(s):
-    """True for a real YYYY-MM-DD date: the regex alone passes 2026-13-45."""
-    if not DATE.match(s):
-        return False
-    try:
-        datetime.date.fromisoformat(s)
-    except ValueError:
-        return False
-    return True
+HEAD = 65536
 
 
 def frontmatter(path):
-    """The first value of each key in the note's leading `---` block, quotes removed."""
-    keys = {}
+    """The note's leading `---` block as {key: value}; empty when it has none or cannot be read."""
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
-            if fh.readline().rstrip("\r\n") != "---":
-                return keys
-            for line in fh:
-                line = line.rstrip("\r\n")
-                if line.startswith("---"):
-                    break
-                m = re.match(r"([A-Za-z_]+):[ \t]*(\S*)", line.replace('"', "").replace("'", ""))
-                if m and m.group(1) not in keys:
-                    keys[m.group(1)] = m.group(2)
+            return notes.frontmatter(fh.read(HEAD)) or {}
     except OSError:
-        pass  # an unreadable note has no frontmatter, so it never reads as expired
-    return keys
+        return {}  # an unreadable note has no frontmatter, so it never reads as expired
 
 
 def expired(vault, folder, today):
-    cut = (datetime.date.fromisoformat(today) - datetime.timedelta(days=30)).isoformat()
     out = []
     for root, dirs, files in os.walk(os.path.join(vault, folder)):
         dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in ("_archive", "templates"))
@@ -48,23 +30,25 @@ def expired(vault, folder, today):
             if name.startswith(".") or not name.lower().endswith(".md") or os.path.islink(path):
                 continue
             fm = frontmatter(path)
-            if fm.get("status") != "inbox":
+            if notes.unquote(fm.get("status", "")) != "inbox":
                 continue
-            ex, cr = fm.get("expires", ""), fm.get("created", "")
-            if not valid_date(ex):
-                ex = ""     # an invalid expires (never, 2026-13-45) falls back to created + 30, as garden.py does
-            if (ex < today) if ex else (cr != "" and cr < cut):
-                out.append(path + ": expired " + (ex if ex else "30 days after " + cr))
+            end = notes.expires_on(fm)
+            if end and today > end:
+                if notes.valid_date(fm.get("expires")):
+                    out.append(path + ": expired " + end.isoformat())
+                else:
+                    out.append("%s: expired %d days after %s" % (
+                        path, notes.RETENTION_DAYS, notes.parse_day(fm.get("created")).isoformat()))
     return out
 
 
 def main(argv):
     args = argv[1:]
-    today = args.pop() if len(args) > 1 and DATE.match(args[-1]) else datetime.date.today().isoformat()
-    if len(args) not in (1, 2) or not os.path.isdir(os.path.join(*args)) or not valid_date(today):
+    today = args.pop() if len(args) > 1 and notes.valid_date(args[-1]) else datetime.date.today().isoformat()
+    if len(args) not in (1, 2) or not os.path.isdir(os.path.join(*args)) or not notes.valid_date(today):
         print(USAGE, file=sys.stderr)
         return 2
-    for line in expired(args[0], args[1] if len(args) == 2 else "", today):
+    for line in expired(args[0], args[1] if len(args) == 2 else "", notes.parse_day(today)):
         print(line)
     return 0
 

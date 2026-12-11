@@ -30,7 +30,7 @@ The change or the drift items named in your prompt, and the docs that describe t
 
 - One line per changed file: the path, what changed, and the code evidence (`path:line`) for each new or corrected claim.
 - Open questions: claims you could not verify and left unwritten.
-- The diff stat (`git diff --stat`) of your edits.
+- The state of your edits: `git status --short --ignored -- <files>` for the files you touched (`git diff --stat` hides new and ignored files).
 
 ## Final status
 

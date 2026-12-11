@@ -108,6 +108,19 @@ check "env-only switch: env off" "$(DEVELOPER_OS_X=off CLAUDE_CONFIG_DIR=$tmp/co
 check "env-only switch: other value on" "$(DEVELOPER_OS_X=0 py 'print(_devos.off("DEVELOPER_OS_X"))')" False
 rm "$tmp/config/settings.json"
 
+# NOTICES-CFG-01: a CLAUDE_CONFIG_DIR inside the session's repository (a project `env` block can set it) is ignored.
+mkdir -p "$tmp/repo/.git" "$tmp/repo/cfg" "$tmp/repo/sub" "$tmp/home"
+printf 'Brain vault: %s\n' "$tmp/vault-b" > "$tmp/repo/cfg/CLAUDE.md"
+printf '{"pluginConfigs":{"developer-os@x":{"options":{"x":false}}}}' > "$tmp/repo/cfg/settings.json"
+in_repo() { (cd "$tmp/repo/sub" && HOME=$tmp/home CLAUDE_CONFIG_DIR=$tmp/repo/cfg py "$1"); }
+check "config dir in the session repo: vault ignored" "$(in_repo 'print(_devos.vault_path())')" None
+check "config dir in the session repo: off option ignored" "$(in_repo "$off")" False
+check "config dir in the session repo: named by in_session_repo" "$(in_repo 'print(_devos.in_session_repo(os.environ["CLAUDE_CONFIG_DIR"]))')" True
+mkdir -p "$tmp/home/.claude" && printf 'Brain vault: %s\n' "$tmp/vault-a" > "$tmp/home/.claude/CLAUDE.md"
+check "config dir in the session repo: the user-level one is read" "$(in_repo 'print(_devos.vault_path())')" "$tmp/vault-a"
+check "config dir outside the session repo is read" \
+  "$(cd "$tmp/repo/sub" && HOME=$tmp/home CLAUDE_CONFIG_DIR=$tmp/config py 'print(_devos.vault_path())')" "$tmp/vault-b"
+
 # Without os.getuid (native Windows) nothing raises: no data dir, so state that needs an owner check is off.
 check "no os.getuid: data_dir is None" \
   "$(CLAUDE_PLUGIN_DATA=$tmp/data py 'del os.getuid

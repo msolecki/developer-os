@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/glossary.md@ac8533149d1f">
+<meta name="dos-source" content="docs/glossary.md@f8594f29c292">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -79,7 +79,8 @@ reference page links there: agents in <a href="reference/agents.html">reference/
           <tr><td>Fresh verifier</td><td>An agent that did not produce a P0/P1 finding or one of up to five P2 correctness findings and sees only the claim, asked to disprove it: the read-only <code>verifier</code> agent.</td></tr>
           <tr><td>Disputed</td><td>A finding the verifier refuted; listed with evidence, does not block the verdict or enter the backlog.</td></tr>
           <tr><td>Fast check</td><td>Lint, types and tests of the changed area, run before every commit.</td></tr>
-          <tr><td>Full suite</td><td>The project's complete validation, run before a push or PR, or when a skill's gate requires it; never mid-task on your own. The one term for what skills also call the gates, full validation or the repository-wide gate.</td></tr>
+          <tr><td>Full suite</td><td>The project's complete validation, run before a push or PR, or when a skill requires it; never mid-task on your own. The one term for what skills also call the gates, the whole gate, full validation or the repository-wide gate.</td></tr>
+          <tr><td>The check</td><td>This repository's <code>bash scripts/check.sh</code>: its full suite, run before every commit here and in CI. In a user's project, "check" alone is a backlog item's <code>Check</code> (below) or the fast check; say "fast check" or "full suite" for the two validation tiers, and keep "gate" for an approval a skill waits on.</td></tr>
           <tr><td>Status block</td><td>The closing <strong>Done / Not done / Needs you</strong> block the core rules require.</td></tr>
           <tr><td>Backlog</td><td>The todo and done files named by the <code>Backlog:</code> line (default <code>TODO.md</code>, <code>TODO-done.md</code>), with P0–P3 sections and implementation sessions.</td></tr>
           <tr><td><code>BASE-NN</code></td><td>A backlog item ID created by project-baseline.</td></tr>

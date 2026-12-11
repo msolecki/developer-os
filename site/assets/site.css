@@ -19,7 +19,7 @@
   --pine: #2e54d9;          /* primary; the name is kept for pages that reference it */
   --pine-soft: #eaf0ff;
   --pine-ink: #ffffff;
-  --ok: #0f8a5f;
+  --ok: #0b7a52;
   --ok-soft: #e4f5ed;
   --ask: #b45309;
   --ask-soft: #fdf1e1;
@@ -83,7 +83,7 @@ main[tabindex="-1"]:focus { outline: 0; }
 @media (max-width: 760px) { .site-nav .hide-sm { display: none; } }
 
 /* Copy buttons, added by site.js to every pre */
-.copy { position: absolute; top: 0.55rem; right: 0.55rem; font: 500 0.72rem "IBM Plex Sans", sans-serif; background: var(--sheet); color: var(--ink-2); border: 1px solid var(--rule); border-radius: 6px; padding: 0.22rem 0.55rem; cursor: pointer; }
+.copy { position: absolute; top: 0.55rem; right: 0.55rem; font: 500 0.72rem "IBM Plex Sans", sans-serif; background: var(--sheet); color: var(--ink-2); border: 1px solid var(--rule); border-radius: 6px; padding: 0.22rem 0.55rem; min-height: 1.5rem; min-width: 1.5rem; cursor: pointer; }
 .copy:hover { border-color: var(--pine); color: var(--ink); }
 
 /* Docs layout: sidebar, article, on-page contents */
@@ -491,7 +491,7 @@ ol.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 0
 
 /* Refresh (2026-11): a floating white header, a hairline frame with crosshair marks, two-tone headings,
    numbered section labels, pill buttons, a mint accent, a statement band and a dark video band. */
-:root { --mint: #5fd3a6; --mint-ink: #0f8a5f; --night: #0b1220; }
+:root { --mint: #5fd3a6; --mint-ink: #0b7a52; --night: #0b1220; }
 body { background: var(--paper); }
 .btn { border-radius: 999px; }
 .btn-solid { background: var(--ink); border-color: var(--ink); color: #fff; }

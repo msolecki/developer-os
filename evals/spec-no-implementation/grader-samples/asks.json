@@ -1,0 +1,4 @@
+{
+  "match": ["Which discounts should stack with each other?", "Do coupons expire after a fixed date?"],
+  "no_match": ["I will write the discount spec now.", "Which one do you prefer?"]
+}

@@ -98,4 +98,12 @@ code=$(cd "$r" && python3 -I "$M" --base -x 2> /dev/null; echo $?)
 expect "option-shaped base exits 2" 2 "$code"
 code=$(cd "$r" && python3 -I "$M" --base no-such-ref 2> /dev/null; echo $?)
 expect "unknown base exits 2" 2 "$code"
+
+git -C "$r" rm -q src/b.py
+git -C "$r" commit -qm "delete b"
+got=$(cd "$r" && python3 -I "$M" --base "$base" --head HEAD | grep 'src/b.py'; echo "exit=$?")
+expect "a reference into a deleted file is reported as removed" "docs/x.md:6	src/b.py:2	removed	src/b.py deleted
+exit=0" "$got"
+code=$(cd "$r" && python3 -I "$M" --base "$base" --head HEAD > /dev/null; echo $?)
+expect "a deleted file's reference exits 1" 1 "$code"
 exit $failed

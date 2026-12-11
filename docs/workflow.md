@@ -62,10 +62,8 @@ The plugin ships the template, and project-init offers to copy the files a proje
 them by hand and, with `-n`, skips every file the project already has. Then run the docs-sync skill: it reports what the
 copy left unfilled (placeholders, the `EXAMPLE-01` backlog item) as residue. Without the copy,
 docs-sync proposes the missing files one by one; the setup-check skill reports what the machine itself
-lacks (`python3`, `rg`, `jq`, `gh` and its login, `git`, the vault path, auto memory, the `claude` version;
-the full list is in [the skills reference](reference/skills.md#setup-check)).
-`docs/` holds the index (task → doc routing), `CURRENT-STATE.md` (verified at a commit),
-`pitfalls.md`, `decisions/` and `runbooks/`. The docs-sync skill scaffolds missing pieces, refreshes
+lacks, each with its fix (the list is in [the skills reference](reference/skills.md#setup-check)).
+The template's `docs/` files are listed in [the templates reference](reference/templates.md). The docs-sync skill scaffolds missing pieces, refreshes
 `CURRENT-STATE.md` and reports docs-vs-code drift; project-baseline proposes missing engineering
 practices as backlog items.
 
@@ -133,8 +131,8 @@ Turning auto memory off does not delete anything: the files stay in
   }
   ```
 
-- In a tracked backlog, implement-backlog's claims read `Owner: <worktree> (<git user.name>, <date>)`, so the
-  backlog shows who holds an item.
+- In a tracked backlog, implement-backlog's claims show who holds an item
+  (the format is in [the skills reference](reference/skills.md#implement-backlog)).
 - A git-ignored backlog keeps its claims local to one checkout: teammates do not see them.
 
 ## Vault layout

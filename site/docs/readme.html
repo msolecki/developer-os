@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="README.md@6300c1260131">
+<meta name="dos-source" content="README.md@3ee94e73d352">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -67,7 +67,7 @@ default branch. The commit question is skipped only when you pick an option that
 user-level or project instructions authorize commits (D38). To turn that off, say in your user-level <code>CLAUDE.md</code>
 that the agent must ask before each commit: there is no plugin option for it. A push or merge waits for your yes
 unless your request already asked for it.</p>
-    <p><strong>Always-on cost.</strong> A session loads at most 26,903 characters (about 6,725 tokens) of rules and skill and agent
+    <p><strong>Always-on cost.</strong> A session loads at most 27,088 characters (about 6,772 tokens) of rules and skill and agent
 descriptions; <code>bash scripts/check.sh</code> prints the figure. The hooks start one Python process before each shell, file-edit
 or WebFetch call, a second one after each file edit, a third after a failed call, one when a subagent starts, and
 one at the end of each turn.</p>
@@ -85,8 +85,8 @@ where <code>&lt;version&gt;</code> is a release heading in the changelog.</p>
     <h2 id="quick-start-ten-minutes-no-vault">Quick start: ten minutes, no vault</h2>
     <ol>
 <li>Start a new session in a repository with at least one commit and ask: <code>setup-check</code>. It lists what the
-machine lacks (<code>python3</code>, <code>rg</code>, <code>jq</code>, <code>gh</code>, <code>git</code>), each with its fix; the hooks need <code>python3</code>, and the
-vault line stays a <code>warn</code> until you set one up.</li>
+machine lacks, each with its fix (the checks are listed under <a href="#requirements">Requirements</a>); the hooks need
+<code>python3</code>, and the vault line stays a <code>warn</code> until you set one up.</li>
 <li>Ask: "review my last commit". The code-review skill answers with a verdict (<code>APPROVE</code>, <code>COMMENT</code> or
 <code>REQUEST_CHANGES</code>) and findings rated P0 to P3, each with a <code>file:line</code>, evidence and a fix.</li>
 <li>Ask the agent to run <code>git reset --hard</code>. Before the command runs, the guard asks for your confirmation;
@@ -114,7 +114,8 @@ each lane with it.</li>
 engineering skills work without one.</li>
 </ul>
     <p>On macOS: <code>brew install python ripgrep jq gh git</code>, then <code>gh auth login</code>. The setup-check skill reports
-what the machine lacks (<code>python3</code>, <code>rg</code>, <code>jq</code>, <code>gh</code>, <code>git</code>, the vault path), each with its fix; the
+what the machine lacks, each with its fix, one line per check: <code>platform</code>, <code>python3</code>, <code>rg</code>, <code>jq</code>, <code>gh</code> and its
+login, <code>git</code>, the vault path, <code>autoMemoryEnabled</code>, <code>claude</code> and recent hook errors (<a href="reference/skills.html#setup-check">details</a>); the
 first session after an install suggests it.</p>
     <h2 id="what-changes-after-install">What changes after install</h2>
     <p>Installing the plugin changes how the agent behaves in every project, not only when you call a skill.
@@ -129,7 +130,7 @@ The plugin has 10 hooks:</p>
 <tr><td>A subagent that can edit files starts</td><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/delegate.md"><code>plugin/rules/delegate.md</code></a>, the delegate rules, loads into it</td><td><code>DEVELOPER_OS_DELEGATE_RULES=off</code></td></tr>
 <tr><td>A new session</td><td>Up to four one-line notices: the version after an install or update, and vault upkeep reminders</td><td><code>DEVELOPER_OS_NOTICES=off</code></td></tr>
 <tr><td>A new session, <code>/clear</code> or a compaction in a repository whose <code>_Context.md</code> names a vault project</td><td>One line per project note from the vault, at most 25, the notes matching the branch's work first (after a compaction the hub and the next 5)</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
-<tr><td>Before a risky Bash, Monitor or PowerShell call, Edit, Write, NotebookEdit or WebFetch</td><td>The guard asks for your confirmation; in <code>claude -p</code> an ask resolves to a denial. It records each ask in its local ask log</td><td>Disable the plugin; quiet one rule in your user-level <code>developer-os-guard.json</code>; <code>DEVELOPER_OS_GUARD_LOG=off</code> stops only its local logs</td></tr>
+<tr><td>Before a risky Bash, Monitor or PowerShell call, Edit, Write, MultiEdit, NotebookEdit or WebFetch</td><td>The guard asks for your confirmation; in <code>claude -p</code> an ask resolves to a denial. It records each ask in its local ask log</td><td>Disable the plugin; quiet one rule in your user-level <code>developer-os-guard.json</code>; <code>DEVELOPER_OS_GUARD_LOG=off</code> stops only its local logs</td></tr>
 <tr><td>After an edit adds a risky construct (<code>eval(</code>, <code>shell=True</code>, <code>.innerHTML =</code> and the like)</td><td>A note to the agent with the safer form</td><td><code>DEVELOPER_OS_PATTERNS=off</code></td></tr>
 <tr><td>The same call fails for the third time within 10 minutes (and every third time after)</td><td>The agent is told to diagnose instead of retrying; from the sixth failure, to stop and ask you</td><td><code>DEVELOPER_OS_REPEAT_FAILURE=off</code></td></tr>
 <tr><td>After 30 tool calls (and again after each further 30 since the last nudge or session-retro), at a turn that ends with the status block and no open question, not while <code>/loop</code> or another scheduled wakeup is pending</td><td>The agent is asked to offer the session-retro wrap-up</td><td><code>DEVELOPER_OS_CAPTURE_NUDGE=off</code></td></tr>
@@ -209,7 +210,7 @@ pass), parallel-lanes (independent tasks as headless lanes, one worktree each, i
 Done / Not done / Needs you, plan update or close, approval-gated capture) and skill-usage
 (read-only report of how often each developer-os skill fired locally, with
 keep/merge/rewrite-description/remove suggestions; on request every installed skill, with a health check), and setup-check (read-only report of what the
-machine lacks: <code>python3</code>, <code>rg</code>, <code>jq</code>, <code>gh</code>, <code>git</code>, the vault path).</li>
+machine lacks; the checks are listed under <a href="#requirements">Requirements</a>).</li>
 <li><strong>Conventions skills:</strong> comments-conventions,
 error-handling-conventions, defensive-coding-conventions, monitoring-conventions,
 testing-conventions, typescript-conventions, web-framework-conventions. Conventions skills are stack-specific:

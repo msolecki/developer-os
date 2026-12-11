@@ -70,6 +70,34 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `hook errors` line counts it; before, it left only the `DEVELOPER_OS_HOOK_TRACE` traceback.
 - Docs: statements that contradicted their sources, among them the status of an approved capture, the vault lookup
   order, the conventions skills' `paths:` globs, the engineering skill count, the tests audit perspective and the CI branches.
+- Guard: asks for `pnpm dlx`, `yarn dlx`, `pnpx`, `bunx`/`bun x`, `npm exec` and `uvx`/`pipx run` of a package the
+  project lacks; for `find -exec rm`, `find | xargs rm` and `git clean` forced through `clean.requireForce`; through
+  zsh precommand words (`noglob`, `nocorrect`, `coproc` and the like) and `=cmd`; for `gh api` writes to contents,
+  branch protection, rulesets, collaborators and keys; and for writes to protected paths by `curl -o`, `wget -O`,
+  `tar -C`, `unzip -d`, `rsync`, `cp -t` and `npm config set`. The secret pattern matches compound key names such as
+  `AWS_SECRET_ACCESS_KEY=` and `PRIVATE_KEY=`.
+- Hooks: an approved (`status: active`) inbox note no longer counts as expiring, and brain-index lists it under the
+  same-stack section in other projects (D24 amended); a hyphenated frontmatter key after a block list no longer
+  leaks its items; inbox expiry and frontmatter parsing live once, in `plugin/hooks/_notes.py`; a
+  `CLAUDE_CONFIG_DIR` inside the session repository is ignored; the guard reads linked worktrees from `.git`
+  instead of spawning `git worktree list`, and hooks that never spawn no longer import `subprocess`.
+- Skills: implement-backlog, session-retro and docs-sync protect the project's integration branch as well as the
+  default one; plan-status and session-retro never take `.devos-state.md` for a plan; release-changelog finds the
+  last release when its tag sits on `main`; cleanup fast-forwards the base before deleting; merge-when-green deletes
+  a squash-merged branch it pinned; pr-cycle resumes its own merge; brain-compile refreshes a compiled note in place
+  after a diff and an A/B/C question; brain-garden archives with brain-review's collision and secret checks;
+  brain-import-memory reads `autoMemoryDirectory` from the user settings only and sets its own config path.
+- Scripts: `moved_refs.py` reports a reference into a deleted file; setup-check reports a hung `--version` as a
+  timeout; session-retro's harvest skips lines of other repositories before parsing them; the audit Workflow names
+  an unknown perspective, screens Checks with a read-only allowlist and re-verifies a REFUTED answer from a
+  shallow read.
+- Check: the References stage reads `plugin/*.js` and `site/*.html`; `plugin/SURFACE.txt` lists the Workflow
+  script; the Python 3.8 floor flags `X | Y` annotations and `zip(strict=)`; the hook contract flags
+  `raise SystemExit(2)`; new Hooks matrix and budget-figure stages; every regex grader of a `release` case has
+  grader samples; orphan grader class names are gone; a `required` CI job aggregates `check` and `hooks`, and a
+  release waits for a green `required` run on its commit.
+- Site: the `ok` green meets WCAG AA contrast; Copy and "Open full size" buttons have their own names and a 24px
+  target; the loop play button no longer announces the opposite state.
 
 ## [0.4.0] - 2026-12-09
 

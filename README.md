@@ -28,7 +28,7 @@ user-level or project instructions authorize commits (D38). To turn that off, sa
 that the agent must ask before each commit: there is no plugin option for it. A push or merge waits for your yes
 unless your request already asked for it.
 
-**Always-on cost.** A session loads at most 26,903 characters (about 6,725 tokens) of rules and skill and agent
+**Always-on cost.** A session loads at most 27,088 characters (about 6,772 tokens) of rules and skill and agent
 descriptions; `bash scripts/check.sh` prints the figure. The hooks start one Python process before each shell, file-edit
 or WebFetch call, a second one after each file edit, a third after a failed call, one when a subagent starts, and
 one at the end of each turn.
@@ -53,8 +53,8 @@ where `<version>` is a release heading in the changelog.
 ## Quick start: ten minutes, no vault
 
 1. Start a new session in a repository with at least one commit and ask: `setup-check`. It lists what the
-   machine lacks (`python3`, `rg`, `jq`, `gh`, `git`), each with its fix; the hooks need `python3`, and the
-   vault line stays a `warn` until you set one up.
+   machine lacks, each with its fix (the checks are listed under [Requirements](#requirements)); the hooks need
+   `python3`, and the vault line stays a `warn` until you set one up.
 2. Ask: "review my last commit". The code-review skill answers with a verdict (`APPROVE`, `COMMENT` or
    `REQUEST_CHANGES`) and findings rated P0 to P3, each with a `file:line`, evidence and a fix.
 3. Ask the agent to run `git reset --hard`. Before the command runs, the guard asks for your confirmation;
@@ -83,7 +83,8 @@ first search and a first capture.
   engineering skills work without one.
 
 On macOS: `brew install python ripgrep jq gh git`, then `gh auth login`. The setup-check skill reports
-what the machine lacks (`python3`, `rg`, `jq`, `gh`, `git`, the vault path), each with its fix; the
+what the machine lacks, each with its fix, one line per check: `platform`, `python3`, `rg`, `jq`, `gh` and its
+login, `git`, the vault path, `autoMemoryEnabled`, `claude` and recent hook errors ([details](docs/reference/skills.md#setup-check)); the
 first session after an install suggests it.
 
 ## What changes after install
@@ -99,7 +100,7 @@ The plugin has 10 hooks:
 | A subagent that can edit files starts | [`plugin/rules/delegate.md`](plugin/rules/delegate.md), the delegate rules, loads into it | `DEVELOPER_OS_DELEGATE_RULES=off` |
 | A new session | Up to four one-line notices: the version after an install or update, and vault upkeep reminders | `DEVELOPER_OS_NOTICES=off` |
 | A new session, `/clear` or a compaction in a repository whose `_Context.md` names a vault project | One line per project note from the vault, at most 25, the notes matching the branch's work first (after a compaction the hub and the next 5) | `DEVELOPER_OS_BRAIN_INDEX=off` |
-| Before a risky Bash, Monitor or PowerShell call, Edit, Write, NotebookEdit or WebFetch | The guard asks for your confirmation; in `claude -p` an ask resolves to a denial. It records each ask in its local ask log | Disable the plugin; quiet one rule in your user-level `developer-os-guard.json`; `DEVELOPER_OS_GUARD_LOG=off` stops only its local logs |
+| Before a risky Bash, Monitor or PowerShell call, Edit, Write, MultiEdit, NotebookEdit or WebFetch | The guard asks for your confirmation; in `claude -p` an ask resolves to a denial. It records each ask in its local ask log | Disable the plugin; quiet one rule in your user-level `developer-os-guard.json`; `DEVELOPER_OS_GUARD_LOG=off` stops only its local logs |
 | After an edit adds a risky construct (`eval(`, `shell=True`, `.innerHTML =` and the like) | A note to the agent with the safer form | `DEVELOPER_OS_PATTERNS=off` |
 | The same call fails for the third time within 10 minutes (and every third time after) | The agent is told to diagnose instead of retrying; from the sixth failure, to stop and ask you | `DEVELOPER_OS_REPEAT_FAILURE=off` |
 | After 30 tool calls (and again after each further 30 since the last nudge or session-retro), at a turn that ends with the status block and no open question, not while `/loop` or another scheduled wakeup is pending | The agent is asked to offer the session-retro wrap-up | `DEVELOPER_OS_CAPTURE_NUDGE=off` |
@@ -190,7 +191,7 @@ in [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
   Done / Not done / Needs you, plan update or close, approval-gated capture) and skill-usage
   (read-only report of how often each developer-os skill fired locally, with
   keep/merge/rewrite-description/remove suggestions; on request every installed skill, with a health check), and setup-check (read-only report of what the
-  machine lacks: `python3`, `rg`, `jq`, `gh`, `git`, the vault path).
+  machine lacks; the checks are listed under [Requirements](#requirements)).
 - **Conventions skills:** comments-conventions,
   error-handling-conventions, defensive-coding-conventions, monitoring-conventions,
   testing-conventions, typescript-conventions, web-framework-conventions. Conventions skills are stack-specific:

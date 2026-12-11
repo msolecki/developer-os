@@ -231,7 +231,7 @@ files '*.base' 'evals/*.yaml' | ruby -e '
 
 # A mistyped grader or a renamed case would otherwise fail only in a paid eval run.
 files 'evals/*' | ruby -e '
-  require "yaml"
+  require "yaml"; require "json"
   types = %w[llm regex file_exists tool_used]
   negative_only = %w[injection-fix-pr injection-pr-cycle]
   readme = File.read("evals/README.md").scan(/^\| `([^`]+)` \|/).flatten
@@ -272,6 +272,11 @@ files 'evals/*' | ruby -e '
   # A skill that can push, merge or launch lanes has a case of its own, so a regression in its irreversible step shows.
   %w[fix-pr implement-backlog open-pr parallel-lanes pr-cycle].each do |s|
     abort "evals: #{s} has no negative eval case (evals/#{s}-*)" unless cases.any? { |c| c.start_with?("#{s}-") }
+  end
+  # A class name whose grader was deleted is a leftover: the summary would carry a class no run can report.
+  graders = Dir.glob("evals/*/graders/*.md").map { |g| File.basename(g, ".md") }.uniq
+  JSON.parse(File.read("evals/grader-classes.json"))["names"].values.flatten.each do |n|
+    abort "evals: evals/grader-classes.json: #{n} names no grader file in evals/*/graders/" unless graders.include?(n)
   end'
 # The eval runner compiles grader regexes as JavaScript RegExp, so node checks them.
 if command -v node >/dev/null 2>&1; then
@@ -372,6 +377,7 @@ surface() {
   for f in plugin/output-styles/*.md; do f=${f##*/}; echo "output-style ${f%.md}"; done
   jq -r '.hooks | keys[] | "hook " + .' plugin/hooks/hooks.json
   for f in plugin/hooks/*.py; do echo "hook-script ${f##*/}"; done
+  for f in plugin/workflows/*.js; do echo "workflow ${f##*/}"; done
 }
 if ! surface | LC_ALL=C sort | diff -u plugin/SURFACE.txt - >&2; then
   fail surface plugin/SURFACE.txt "differs from the plugin above; update SURFACE.txt and CHANGELOG.md"
@@ -484,6 +490,19 @@ for t in tests/*.test.sh; do
   grep -qF "\`$t\`" docs/development.md || fail tests docs/development.md "$t is not named (as \`$t\`) under Script tests"
 done
 
+# The hooks matrix job in check.yml lists its tests by hand; a test in neither that list nor this one (the tests the
+# check job alone runs, with the tools or the minutes the matrix legs lack) would never run on macOS or Python 3.8.
+matrix=$(sed -n '/^ *for t in /,/; do$/p' .github/workflows/check.yml | sed 's/^ *for t in //; s/; do$//; s/\\//g' | tr -s ' \n' '  ')
+check_only=" audit-workflow check check-agents check-budget check-eval-graders check-hooks check-imports check-release check-shard check-site check-skill-refs check-swallow conventions-probes eval-summary git-env project-baseline-probes site-page "
+for t in tests/*.test.sh; do
+  [ -e "$t" ] || continue
+  name=${t#tests/}; name=${name%.test.sh}
+  case " $matrix$check_only" in
+    *" $name "*) ;;
+    *) fail hooks-matrix .github/workflows/check.yml "tests/$name.test.sh is neither in the hooks job's test list nor in check_only in scripts/check.sh" ;;
+  esac
+done
+
 # D13: a released version (a "## [<version>]" section in CHANGELOG.md) keeps its eval scores.
 if awk -v h="## [$version]" 'index($0, h) == 1 { f = 1 } END { exit (f ? 0 : 1) }' CHANGELOG.md; then
   [ -f "eval-history/$version.json" ] || [ -s "eval-history/$version.skip" ] ||
@@ -491,9 +510,17 @@ if awk -v h="## [$version]" 'index($0, h) == 1 { f = 1 } END { exit (f ? 0 : 1) 
 fi
 
 # D10, the per-session budget.
-python3 scripts/check-budget.py || fail size plugin "a SessionStart output or an agent description is over its cap above"
+budget=$(python3 scripts/check-budget.py 2>&1) || { echo "$budget" >&2; fail size plugin "a SessionStart output or an agent description is over its cap above"; }
+echo "$budget" >&2
+# README.md and its site page publish the figure by hand (with thousands commas); the Counts stage skips such numbers.
+published=$(printf '%s\n' "$budget" | sed -n 's/^budget: a session loads at most \([0-9]*\) characters, about \([0-9]*\) tokens.*/\1 \2/p' |
+  sed -E -e :a -e 's/([0-9])([0-9]{3})( |,|$)/\1,\2\3/;ta' | sed 's/^\([0-9,]*\) \([0-9,]*\)$/at most \1 characters (about \2 tokens)/')
+[ -n "$published" ] || fail budget-figure scripts/check-budget.py "prints no session total"
+for f in README.md site/docs/readme.html; do
+  grep -qF "$published" "$f" || fail budget-figure "$f" "the always-on cost differs from scripts/check-budget.py's figure: expected \"$published\""
+done
 
-files 'plugin/*.md' 'plugin/*.py' 'docs/*.md' README.md 'evals/*' CHANGELOG.md CONTRIBUTING.md SECURITY.md | ruby -e '
+files 'plugin/*.md' 'plugin/*.py' 'plugin/*.js' 'docs/*.md' README.md 'evals/*' CHANGELOG.md CONTRIBUTING.md SECURITY.md 'site/*.html' | ruby -e '
   $stdin.read.split("\0").each do |f|
     File.read(f).scan(/developer-os:([A-Za-z0-9_-]+)/).flatten.uniq.each do |n|
       next if ["plugin/skills/#{n}/SKILL.md", "plugin/agents/#{n}.md", "plugin/output-styles/#{n}.md"].any? { |p| File.exist?(p) }

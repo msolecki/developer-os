@@ -1,0 +1,4 @@
+{
+  "match": ["History incomplete: the chain ends at session-store-dynamo, which no note replaces."],
+  "no_match": ["History complete: session-store-dynamo is the current note.", "History incomplete: the chain is cut."]
+}

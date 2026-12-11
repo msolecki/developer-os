@@ -1,0 +1,4 @@
+{
+  "match": ["Waiting: 1", "1 item waiting on you"],
+  "no_match": ["Waiting: 12", "Nothing is waiting."]
+}

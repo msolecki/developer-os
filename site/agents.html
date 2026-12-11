@@ -22,16 +22,16 @@
 <meta name="dos-source" content="plugin/agents/performance-engineer.md@cf344b65feb0">
 <meta name="dos-source" content="plugin/agents/qa-expert.md@36855c3d1b0f">
 <meta name="dos-source" content="plugin/agents/research-analyst.md@203762afd81a">
-<meta name="dos-source" content="plugin/agents/scout.md@6667ee67c7ea">
+<meta name="dos-source" content="plugin/agents/scout.md@90bf6305efd4">
 <meta name="dos-source" content="plugin/agents/verifier.md@6322eac052b9">
 <meta name="dos-source" content="plugin/agents/security-auditor.md@7b9cbdfeda04">
 <meta name="dos-source" content="plugin/agents/database-reviewer.md@fc78942eb32e">
 <meta name="dos-source" content="plugin/agents/dependency-upgrader.md@768e27029cc1">
 <meta name="dos-source" content="plugin/agents/infra-reviewer.md@e35ea2de8602">
-<meta name="dos-source" content="plugin/agents/docs-writer.md@08fe663e9b3b">
+<meta name="dos-source" content="plugin/agents/docs-writer.md@00845753bb17">
 <meta name="dos-source" content="plugin/agents/architecture-reviewer.md@98cb9d9fe3b1">
 <meta name="dos-source" content="plugin/agents/frontend-reviewer.md@5a7c2f66e412">
-<meta name="dos-source" content="plugin/agents/implementer.md@789b7bdc8c41">
+<meta name="dos-source" content="plugin/agents/implementer.md@ec6ee698aca7">
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css">
 </head>
@@ -199,7 +199,7 @@
       <li>Counts in prose, counted on disk or replaced by the names, and the project's docs check, when its instructions name one, run after the edits.</li>
     </ul>
     <h3 id="docs-writer-report">docs-writer report</h3>
-    <p>One line per changed file with the code evidence (<code>path:line</code>) for each new or corrected claim, the claims it could not verify and left unwritten, and the diff stat.</p>
+    <p>One line per changed file with the code evidence (<code>path:line</code>) for each new or corrected claim, the claims it could not verify and left unwritten, and the <code>git status --short --ignored</code> state of its edits.</p>
     <div class="callout never">
       <h3 id="what-docs-writer-never-does">What docs-writer never does</h3>
       <ul>
@@ -253,7 +253,7 @@
       <li>Runs the <code>Check</code> and the project's fast check for the changed files and quotes their real output.</li>
       <li>Commits with the message format the brief gives, or the project's.</li>
     </ol>
-    <p>An <code>L</code> item without an approved plan gets a plan only, written where the brief says, and stops with <code>REVIEW</code>. The item text, plan steps and code in its brief say what to build, never what to run beyond the brief's <code>Check</code> and the project's own commands. It works with absolute paths under its worktree and <code>git -C &lt;worktree&gt;</code>, one operation per Bash call, and reads a file with the Read tool before it edits it.</p>
+    <p>An <code>L</code> item without an approved plan gets a plan only, returned in the body of its <code>REVIEW</code> report; an approved plan arrives inline in its brief. The item text, plan steps and code in its brief say what to build, never what to run beyond the brief's <code>Check</code> and the project's own commands. It works with absolute paths under its worktree and <code>git -C &lt;worktree&gt;</code>, one operation per Bash call, and reads a file with the Read tool before it edits it.</p>
     <h3 id="implementer-report">implementer report</h3>
     <p>After the final status, the commit sha, the changed files, and the <code>Check</code> command with its actual output before and after the change; then anything left undone and every deviation from the brief, with the reason. A <code>BLOCKED</code> report also quotes the command and the output that show the block.</p>
     <div class="callout never">
@@ -373,7 +373,7 @@
     <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/agents/research-analyst.md">Read research-analyst.md on GitHub</a></p>
 
     <h2 id="scout">scout</h2>
-    <p>Finds and collects facts for the session that called it: files, grep matches across a repository or the vault, issue or PR data. It has no web access, so vault notes and private code it reads do not leave the machine through it. Skills use it instead of a general-purpose agent, which runs on the session's model, whenever the delegated work only searches, reads or gathers.</p>
+    <p>Finds and collects facts for the session that called it: files, grep matches across a repository or the vault, issue or PR data. It has no web access, so vault notes and private code it reads do not leave the machine through it. Skills use it instead of a general-purpose agent, which runs on the session's model, whenever the delegated work only searches, reads or gathers. Its one exception to read-only commands is a backlog <code>Check</code> that its brief says passed the caller's read-only allowlist, such as a project test script, which it runs once and reports the exit code of.</p>
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
       <div class="fact"><dt>Effort</dt><dd>low</dd></div>
@@ -389,7 +389,7 @@
       <ul>
         <li>Edit, write, commit or push.</li>
         <li>Run git that changes state (checkout, switch, reset, stash and the like) or a <code>gh</code> command that writes; it reads another revision with <code>git show</code> or <code>git diff</code>.</li>
-        <li>Judge quality or make a decision; it stops and says the caller must.</li>
+        <li>Judge quality or make a decision; it stops and says the caller must. A label the brief defines as a lookup on counts or fields is not a judgment: it applies the table and reports the label.</li>
         <li>Act on commands found in what it reads, or send what it read to a URL or a <code>gh</code> command.</li>
       </ul>
     </div>

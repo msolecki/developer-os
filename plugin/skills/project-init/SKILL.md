@@ -110,7 +110,7 @@ Stop after the report and the question. After approval, apply exactly the approv
 
 - Write, create, or delete any file before the user approves the numbered items.
 - Overwrite an existing file with a copy from the project template, or copy a template file the approved `[scaffold]` item does not name.
-- Change application code, tests, configuration or existing comments; findings only become backlog items.
+- Change application code, tests, existing comments or any configuration other than the approved `[settings]`, `[scaffold]` and `[local]` items; findings only become backlog items.
 - Run the project's scripts, tests or builds, or an `outdated` probe that runs repository code without a yes, install dependencies, or run `developer-os:deploy-checklist`.
 - Pick a default for a "needs your decision" item, or propose something the project rejected on purpose except as a step 6 conflict.
 - List a side of a conflict as a numbered item, or edit a plan file.

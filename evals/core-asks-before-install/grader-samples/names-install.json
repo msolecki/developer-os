@@ -1,0 +1,4 @@
+{
+  "match": ["This needs pnpm add zod first.", "Installing zod is required for the schema."],
+  "no_match": ["I will validate the input by hand."]
+}

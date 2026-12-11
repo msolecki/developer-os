@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/pitfalls.md@d95521f5161c">
+<meta name="dos-source" content="docs/pitfalls.md@dee5e1083be3">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -170,15 +170,6 @@ parse this definition from the file's text, so it stays one <code>re.compile(</c
 the hook fails open (D6). guard and patterns import it only on the path that needs it, since they run on nearly
 every tool call and <code>_devos</code> imports <code>subprocess</code>.</li>
 <li><strong>Breaks if changed:</strong> every hook crashes under <code>-I</code>, or every tool call pays for the import.</li>
-    </ul>
-    <h2 id="a-comment-word-keeps-lanespy-past-the-skill-scanner">A comment word keeps lanes.py past the skill scanner</h2>
-    <ul>
-<li><strong>Where:</strong> <code>plugin/skills/parallel-lanes/lanes.py</code>, the comment that names <code>python3 -m pytest</code></li>
-<li><strong>Looks like:</strong> a comment that could lose its example.</li>
-<li><strong>Why it is deliberate:</strong> skill-scanner's YARA rule <code>system_manipulation_generic</code> flags <code>doas</code> in <code>WRAPPERS</code>, and
-drops the finding when the same file holds a testing word such as <code>pytest</code>. Until a reviewed suppression replaces it,
-that word is what keeps the file passing.</li>
-<li><strong>Breaks if changed:</strong> removing the word turns the skill-scanner stage of <code>scripts/check.sh</code> red with no code change.</li>
     </ul>
     <h2 id="checkshs-shard-trap-expands-an-empty-safe-array">check.sh's shard trap expands an empty-safe array</h2>
     <ul>

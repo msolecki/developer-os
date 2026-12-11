@@ -133,15 +133,6 @@ promise it makes.
   every tool call and `_devos` imports `subprocess`.
 - **Breaks if changed:** every hook crashes under `-I`, or every tool call pays for the import.
 
-## A comment word keeps lanes.py past the skill scanner
-
-- **Where:** `plugin/skills/parallel-lanes/lanes.py`, the comment that names `python3 -m pytest`
-- **Looks like:** a comment that could lose its example.
-- **Why it is deliberate:** skill-scanner's YARA rule `system_manipulation_generic` flags `doas` in `WRAPPERS`, and
-  drops the finding when the same file holds a testing word such as `pytest`. Until a reviewed suppression replaces it,
-  that word is what keeps the file passing.
-- **Breaks if changed:** removing the word turns the skill-scanner stage of `scripts/check.sh` red with no code change.
-
 ## check.sh's shard trap expands an empty-safe array
 
 - **Where:** `scripts/check.sh`, `${pids[@]+"${pids[@]}"}` in the SIGINT/SIGTERM trap

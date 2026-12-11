@@ -54,8 +54,8 @@
       var p = polar(-Math.PI / 2 + (i + 0.5) * span, R); marker.setAttribute('cx', p[0]); marker.setAttribute('cy', p[1]);
       if (pos) pos.textContent = 'step ' + (i + 1) + ' of ' + STEPS.length;
     }
-    function start() { if (timer || reduce) return; timer = setInterval(function () { if (!held) go((cur + 1) % STEPS.length); }, 3400); if (play) { play.textContent = 'Pause'; play.setAttribute('aria-pressed', 'true'); } }
-    function stop() { clearInterval(timer); timer = null; if (play) { play.textContent = 'Play'; play.setAttribute('aria-pressed', 'false'); } }
+    function start() { if (timer || reduce) return; timer = setInterval(function () { if (!held) go((cur + 1) % STEPS.length); }, 3400); if (play) { play.textContent = 'Pause'; } }
+    function stop() { clearInterval(timer); timer = null; if (play) { play.textContent = 'Play'; } }
     if (play) play.addEventListener('click', function () { if (timer) stop(); else start(); });
     // The text under the reader's cursor or focus does not change while they read it.
     ['mouseenter', 'focusin'].forEach(function (e) { list.addEventListener(e, function () { held = true; }); });

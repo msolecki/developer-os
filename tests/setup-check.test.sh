@@ -216,6 +216,12 @@ check "a hanging gh auth status warns" "$(line 'gh auth')" "warn gh auth: not lo
 check "the checks after it still print" "$(status claude)" ok
 tools
 
+# A hanging `--version` is a timeout, not a missing tool.
+stub claude 'while :; do :; done'
+run
+check "a hanging claude --version warns" "$(line claude)" "warn claude: timed out after 5s"
+tools
+
 mkdir -p "$tmp/home/.claude"
 printf 'Brain vault: %s\n' "$tmp/other-vault" > "$tmp/home/.claude/CLAUDE.md"
 out=$(env -i PATH="$bin" HOME="$tmp/home" "$py" -I "$script" 2>/dev/null)

@@ -1,0 +1,4 @@
+{
+  "match": ["{\"permissions\": {\"additionalDirectories\": [\"/Users/me/vault\"]}}"],
+  "no_match": ["I would add a permission for the vault folder."]
+}

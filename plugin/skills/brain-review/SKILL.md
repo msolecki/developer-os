@@ -21,7 +21,7 @@ ls "$V/_inbox"
 ls -d "$V"/*/ # topic folders: every top-level folder not starting with "_", except templates/
 ```
 
-An inbox note is expired when today is after its `expires:` date, or more than 30 days after `created` when it has no such key or the key is not a real date (`never`, `2026-13-45`); brain-search no longer answers from it. brain-search's script prints the expired ones (`../brain-search/expired.py` relative to this skill's base directory when `${CLAUDE_PLUGIN_ROOT}` reads as a literal `${...}`):
+A `status: inbox` note is expired when today is after its `expires:` date, or more than 30 days after `created` when it has no such key or the key is not a real date (`never`, `2026-13-45`); brain-search no longer answers from it. brain-search's script prints the expired ones (`../brain-search/expired.py` relative to this skill's base directory when `${CLAUDE_PLUGIN_ROOT}` reads as a literal `${...}`):
 
 ```bash
 python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/brain-search/expired.py" '/path/to/vault' _inbox
@@ -81,12 +81,10 @@ A number or range covers only the page shown last, the `Expired` group shown wit
 
 ## 4. Promote only approved notes
 
-Scan the text of every promotion before anything moves, and the merged text of every merge before it is written, with brain-capture's script (`../brain-capture/secret_scan.py` relative to this skill's base directory when `${CLAUDE_PLUGIN_ROOT}` reads as a literal `${...}`), one note per Bash call; the text is the note as it will exist after the edit:
+Scan the text of every promotion before anything moves, and the merged text of every merge before it is written, with brain-capture's script (`../brain-capture/secret_scan.py` relative to this skill's base directory when `${CLAUDE_PLUGIN_ROOT}` reads as a literal `${...}`), one note per Bash call; the text is the note as it will exist after the edit. Write that text to a scratchpad file with the Write tool (never a heredoc), then scan the file:
 
 ```bash
-python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/brain-capture/secret_scan.py" <<'END_OF_NOTE_7f3a'
-<the full note text>
-END_OF_NOTE_7f3a
+python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/brain-capture/secret_scan.py" < <scratchpad file>
 ```
 
 Exit 0 with `no match` means no hit; the scan backs up the redaction check of step 3 and does not replace it. Exit 1 means a secret is in the text: change nothing for that note, name each line it printed (`line <n>: <first characters>...`) and ask the user how to redact it. Any other result means the scan did not run: change nothing and tell the user.
