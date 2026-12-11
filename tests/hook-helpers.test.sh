@@ -234,4 +234,14 @@ _devos.prune(os.environ["D"], days=7); print(kept, os.path.exists(os.path.join(o
 check "prune: a missing directory and a plain file raise nothing" \
   "$(T=$tmp F=$tmp/f py '_devos.prune(os.environ["T"] + "/none"); _devos.prune(os.environ["F"]); print("ok")' 2>&1)" "ok"
 
+# HOOKS-06: crashed() rotates errors.jsonl at ERRORS_BYTES: the full file becomes errors.jsonl.1, a fresh one holds the record.
+mkdir -p "$tmp/rot" && head -c 65536 /dev/zero | tr '\0' 'x' > "$tmp/rot/errors.jsonl"
+CLAUDE_PLUGIN_DATA=$tmp/rot py '
+try:
+    raise ValueError("x")
+except ValueError:
+    _devos.crashed("x")'
+check "crashed: a full errors.jsonl moves to errors.jsonl.1 whole" "$(wc -c < "$tmp/rot/errors.jsonl.1" | tr -d ' ')" 65536
+check "crashed: the new errors.jsonl holds one record" "$(wc -l < "$tmp/rot/errors.jsonl" | tr -d ' ') $(grep -c '"hook":"x"' "$tmp/rot/errors.jsonl")" "1 1"
+
 [ "$failed" -eq 0 ] && echo PASS || { echo "FAIL"; exit 1; }
