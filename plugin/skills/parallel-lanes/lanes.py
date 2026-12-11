@@ -100,8 +100,9 @@ def opens_any_command(command):
     first = os.path.basename(words[0])
     if WRAPPERS.fullmatch(first) or "=" in words[0]:
         return True
-    if first in RUNNER_SUBS and (len(words) < 2 or words[1] in RUNNER_SUBS[first] and len(words) < 3):
-        return True  # `npm:*` alone, or `pnpm exec:*` with no package after it
+    if first in RUNNER_SUBS and (len(words) < 2 or words[1] in RUNNER_SUBS[first] and len(words) < 3
+                                 or words[1].startswith(":") or "*" in words[1]):
+        return True  # `npm:*` alone, `pnpm exec:*` with no package after it, or `pnpm *:*` (any subcommand)
     if not INTERPRETERS.fullmatch(first):
         return False
     if len(words) < 2 or words[1].startswith((":", "*")):

@@ -531,7 +531,8 @@ n=0
 for rule in 'Bash' 'Bash(*)' 'Bash(sh:*)' 'Bash(env:*)' 'Bash(sh -c:*)' 'Bash(xargs:*)' 'Bash(python3 -c:*)' \
   'Write(//etc/**)' 'Edit(../main/**)' 'Write(~/.zshrc)' 'Bash(python3.12 -c x:*)' 'Bash(python3.12:*)' \
   'Bash(nodejs -e x:*)' 'Bash(pwsh -c x:*)' 'Bash(tclsh:*)' 'Bash(nix-shell:*)' 'Bash(find:*)' 'Bash(npx:*)' \
-  'Bash(pnpm exec:*)' 'Bash(pnpm dlx:*)' 'Bash(npm:*)' 'Bash(awk:*)' 'Bash(python3 -m:*)'; do
+  'Bash(pnpm exec:*)' 'Bash(pnpm dlx:*)' 'Bash(npm:*)' 'Bash(awk:*)' 'Bash(python3 -m:*)' \
+  'Bash(pnpm *:*)' 'Bash(npm *:*)' 'Bash(yarn *:*)'; do
   n=$((n + 1))
   mkrepo "wide$n"
   sed "s#\"allow\": \[\"Bash(node checks/a.mjs:\*)\"\]#\"allow\": [\"$rule\"]#" "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"

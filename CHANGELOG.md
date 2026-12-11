@@ -70,6 +70,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - parallel-lanes starts every lane with `core.hooksPath` forced to `/dev/null` (`GIT_CONFIG_COUNT`/`KEY_n`/`VALUE_n`),
   so a hook config a lane wrote (`.pre-commit-config.yaml`, `lefthook.yml`, `.lintstagedrc*`) does not run on its
   allowed `git commit`; the lane still runs the fast check itself.
+- parallel-lanes refuses an `allow` or `fast_check` rule with a wildcard package-runner subcommand (`Bash(pnpm *:*)`,
+  `npm *`, `yarn *`), as it already refused `Bash(npm:*)`.
 - implement-backlog triage counts a bare test id (`pytest tests/x.py::test_new` exiting 4 with "not found") as red,
   not a broken `Check`, when its test file exists or the item creates it and only the named test is missing; the
   audit workflow's reviewer brief now asks for the guarded `test -f … && grep -q … && <test>` form, as
