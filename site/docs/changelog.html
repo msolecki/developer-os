@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@0c450abf1f42">
+<meta name="dos-source" content="CHANGELOG.md@19f57491b377">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -166,6 +166,9 @@ is read (GUARD-01).</li>
 <li>Guard: <code>find -exec</code> past a wrapper (<code>sudo rm</code>, <code>env X=1 rm</code>) or a shell (<code>sh -c "rm …"</code>), <code>find</code>/<code>git ls-files</code>
 piped to <code>parallel rm</code> or <code>xargs rm</code>, <code>rm -f $(find …)</code>, <code>git --config-env NAME=VAR &lt;sub&gt;</code> (space form) and an
 earlier <code>export GIT_CONFIG_KEY_&lt;n&gt;=clean.requireForce</code> now count for the destroy check (GUARD-02).</li>
+<li>Guard: package runners that fetch through options the guard did not know now ask (<code>npm --registry URL exec x</code>,
+<code>pnpm --reporter silent dlx x</code>, <code>uvx -w x</code>, <code>--with-requirements</code>, <code>--index</code>, <code>--find-links</code>, <code>npm create</code>/<code>init x</code>,
+<code>pnpm</code>/<code>yarn</code>/<code>bun create</code>, <code>uv tool run x</code>) (GUARD-03).</li>
 </ul>
     <h2 id="040---2026-12-09">[0.4.0] - 2026-12-09</h2>
     <h3 id="040-added">Added</h3>

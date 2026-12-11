@@ -2543,12 +2543,15 @@ def npx_local(bases, spec):
     return False
 
 
-FETCH_WORDS = ("npx", "dlx", "bunx", "pnpx", "bun", "npm", "uvx", "pipx")
+FETCH_WORDS = ("npx", "dlx", "bunx", "pnpx", "bun", "npm", "uvx", "pipx", "uv", "pnpm", "yarn")
 
 
 # Options that take a value, per runner: pnpm's `-w` is `--workspace-root` and takes none, npm's names a workspace.
-RUNNER_VALUE = {"npm": PM_VALUE | {"-w", "--workspace"}, "pnpm": PM_VALUE, "yarn": PM_VALUE | {"--cwd"},
-                "bun": PM_VALUE | {"--cwd"}, "pipx": set()}
+RUNNER_COMMON = {"--registry", "--cache", "--userconfig", "--globalconfig", "--loglevel", "--reporter", "--store-dir",
+                 "--virtual-store-dir", "--tag", "--otp", "--scope", "--node-options", "--script-shell", "--cache-folder",
+                 "--modules-folder", "--proxy", "--https-proxy", "--config", "--workspace-concurrency", "--network-concurrency"}
+RUNNER_VALUE = {"npm": PM_VALUE | RUNNER_COMMON | {"-w", "--workspace"}, "pnpm": PM_VALUE | RUNNER_COMMON,
+                "yarn": PM_VALUE | RUNNER_COMMON | {"--cwd"}, "bun": PM_VALUE | RUNNER_COMMON | {"--cwd", "-c"}, "pipx": set()}
 
 
 def runner_sub(rest, subs, runner=""):
@@ -2560,7 +2563,8 @@ def runner_sub(rest, subs, runner=""):
         w = rest[j]
         if not w.startswith("-"):
             return rest[j + 1:] if w in subs else None
-        j += 2 if w in values else 1
+        # an option not listed, followed by a URL, takes it as its value
+        j += 2 if w in values or (j + 1 < len(rest) and "://" in rest[j + 1] and "=" not in w) else 1
     return None
 
 
@@ -2568,7 +2572,10 @@ def on_path(name):
     return any(d and os.access(os.path.join(d, name), os.X_OK) for d in os.environ.get("PATH", "").split(os.pathsep))
 
 
-UVX_VALUE = {"--python", "-p", "--index", "--index-url", "--extra-index-url", "--spec", "--pip-args", "-c", "--cache-dir"}
+UVX_VALUE = {"--python", "-p", "--spec", "--pip-args", "-c", "--cache-dir"}
+# uvx options that pull a package or point at an index: the run fetches whatever the tool, even one on PATH.
+UVX_FETCH = {"--from", "--with", "--spec", "-w", "--with-requirements", "--with-editable", "--index", "--index-url", "-i",
+             "--default-index", "--extra-index-url", "--find-links", "-f"}
 
 
 def uvx_unknown(rest):
@@ -2577,7 +2584,7 @@ def uvx_unknown(rest):
     j = 0
     while j < len(rest):
         w = rest[j]
-        if w in ("--from", "--with", "--spec") or w.startswith(("--from=", "--with=", "--spec=")):
+        if w.partition("=")[0] in UVX_FETCH:
             return True
         if w.startswith("-"):
             j += 2 if w in UVX_VALUE else 1
@@ -2608,6 +2615,13 @@ def npx_fetches(cwd, views):
                 if w == "npx":
                     pkgs = npx_packages(rest)
                 elif w in ("npm", "pnpm", "yarn", "bun"):
+                    # `create <x>` (and `npm init <x>`) runs the package create-<x>: it downloads it like dlx
+                    made = runner_sub(rest, ("create", "init") if w == "npm" else ("create",), w)
+                    if made is not None:
+                        vals = RUNNER_VALUE.get(w, ())
+                        if any(not s.startswith("-") and (k == 0 or made[k - 1] not in vals) for k, s in enumerate(made)):
+                            return True
+                        continue
                     sub = runner_sub(rest, ("exec", "x") if w == "npm" else ("dlx",) if w != "bun" else ("x",), w)
                     if sub is None:
                         continue
@@ -2619,6 +2633,10 @@ def npx_fetches(cwd, views):
                         continue
                 elif w in ("pnpx", "bunx"):
                     if any(not s.startswith("-") for s in rest):
+                        return True
+                    continue
+                elif w == "uv" and rest[:2] == ["tool", "run"]:
+                    if uvx_unknown(rest[2:]):
                         return True
                     continue
                 elif w == "uvx":

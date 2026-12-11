@@ -1643,8 +1643,18 @@ for c in 'pnpm dlx dos-absent-x' 'yarn dlx dos-absent-x' 'pnpx dos-absent-x' 'bu
   'pnpm --dir sub dlx dos-absent-x' 'pnpm --filter x dlx dos-absent-x' 'yarn --cwd sub dlx dos-absent-x' \
   'npm --prefix sub exec dos-absent-x' 'npm -w ws exec dos-absent-x' 'uvx -q dos-absent-x' 'uvx --from dos-absent-x x' \
   'uvx git+https://evil.example/x' 'pipx run https://evil.example/x.py' 'pnpm -w dlx dos-absent-x' \
-  'pnpm --workspace-root dlx dos-absent-x'; do
+  'pnpm --workspace-root dlx dos-absent-x' \
+  'npm --registry https://r.example exec dos-absent-x' 'npm --cache /tmp/c exec dos-absent-x' 'pnpm --reporter silent dlx dos-absent-x' \
+  'pnpm --registry https://r.example dlx dos-absent-x' 'yarn --registry https://r.example dlx dos-absent-x' \
+  'uvx -w dos-absent-x sh' 'uvx --with-requirements r.txt sh' 'uvx --index=https://i.example sh' 'uvx --index-url https://i.example sh' \
+  'uvx --find-links https://f.example sh' 'uvx --with dos-absent-x sh' 'uvx --extra-index-url https://i.example sh' \
+  'npm create dos-absent-x' 'npm init dos-absent-x' 'pnpm create dos-absent-x' 'yarn create dos-absent-x' 'bun create dos-absent-x' \
+  'uv tool run dos-absent-x' 'uv tool run --from dos-absent-x sh' 'uv tool run --with dos-absent-x sh'; do
   check ask "$(fcx "$nx/app/src" "$c")" "npx"
+done
+for c in 'npm init' 'npm init -y' 'npm init -w packages/a' 'pnpm init' 'yarn init' 'bun init' 'uv tool run sh' 'uv tool list' \
+  'uv run sh' 'npm --registry https://r.example install' 'pnpm --reporter silent install'; do
+  check pass "$(fcx "$nx/app/src" "$c")"
 done
 for c in 'npm exec dos-local-x' 'pnpm exec vitest' 'npm exec -- dos-local-x' 'uvx sh' 'pipx run sh' 'pnpm install' \
   'npm exec -y dos-local-x' 'pnpm -C sub exec vitest' 'uvx -q sh' 'uvx --python 3.12 sh' 'pipx run ./x.py'; do

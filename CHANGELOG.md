@@ -123,6 +123,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Guard: `find -exec` past a wrapper (`sudo rm`, `env X=1 rm`) or a shell (`sh -c "rm …"`), `find`/`git ls-files`
   piped to `parallel rm` or `xargs rm`, `rm -f $(find …)`, `git --config-env NAME=VAR <sub>` (space form) and an
   earlier `export GIT_CONFIG_KEY_<n>=clean.requireForce` now count for the destroy check (GUARD-02).
+- Guard: package runners that fetch through options the guard did not know now ask (`npm --registry URL exec x`,
+  `pnpm --reporter silent dlx x`, `uvx -w x`, `--with-requirements`, `--index`, `--find-links`, `npm create`/`init x`,
+  `pnpm`/`yarn`/`bun create`, `uv tool run x`) (GUARD-03).
 
 ## [0.4.0] - 2026-12-09
 
