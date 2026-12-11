@@ -78,6 +78,7 @@
         <g class="wf-dot"><circle r="5" fill="var(--pine)"><animateMotion dur="2.8s" begin="1.4s" repeatCount="indefinite"><mpath href="#wf-p-plan"/></animateMotion></circle></g>
       </svg>
     </div>
+    <div class="wf-controls"><button class="wf-btn" id="wf-flow-pause" type="button" aria-pressed="false">Pause the moving dots</button></div>
     <div class="wf-legend">
       <span style="--c: var(--ok)">vault knowledge into the session</span>
       <span style="--c: var(--ask)">a new decision into <code>_inbox/</code></span>
@@ -158,7 +159,7 @@
           <div class="fm">type: decision<br>status: <span class="st" id="wf-note-st">inbox</span><br>summary: "Events go through Kafka"</div>
         </div>
       </div>
-      <p class="wf-cap" id="wf-cap"></p>
+      <p class="wf-cap" id="wf-cap" role="status"></p>
     </div>
 
     <h2 id="it-proposes-you-approve-then-it-acts">It proposes. You approve. Then it acts.</h2>

@@ -21,6 +21,7 @@ plugin/                           the installed payload
   SURFACE.txt                     public names, checked against the disk
   hooks/hooks.json                11 hooks, 10-second timeouts
   hooks/_devos.py                 helpers shared by the hooks other than guard.py
+  hooks/_notes.py                 note frontmatter and date parsing shared by notices.py and _vault.py
   hooks/_vault.py                 vault reading shared by brain-index.py, patterns.py and brain-nudge.py
   hooks/parallel-rules.py         SessionStart: parallel.md in a repository with several worktrees
   hooks/state-card.py             SessionStart: state card after compaction, resume or fork
@@ -29,7 +30,7 @@ plugin/                           the installed payload
   hooks/subagent-rules.py         SubagentStart: delegate.md for a subagent that can edit files
   hooks/guard.py                  PreToolUse guard for Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch
   hooks/guard_core.py             the guard's rules, imported by guard.py so its bytecode is cached
-  hooks/brain-nudge.py            PreToolUse on Agent and Workflow: one brain-search reminder per session
+  hooks/brain-nudge.py            PreToolUse on Agent, Task and Workflow: one brain-search reminder per session
   hooks/patterns.py               PostToolUse: a note when an edit adds a risky construct or touches a vault note's area
   hooks/repeat-failure.py         PostToolUseFailure: stop retrying a call that failed 3 times
   hooks/capture-nudge.py          Stop hook: session wrap-up nudge
@@ -102,7 +103,7 @@ sequenceDiagram
   SR-->>CC: nothing (a read-only agent), or additionalContext = delegate.md
   CC->>G: every Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch call, JSON on stdin
   G-->>CC: nothing (allow normal flow), {"permissionDecision":"ask", reason} or additionalContext (fast-check reminder) on git commit
-  CC->>BN: every Agent and Workflow call, JSON on stdin
+  CC->>BN: every Agent, Task and Workflow call, JSON on stdin
   BN-->>CC: nothing, or additionalContext "Run the developer-os:brain-search skill..." once per session
   CC->>P: after every Edit, Write, MultiEdit and NotebookEdit call, JSON on stdin
   P-->>CC: nothing, or additionalContext naming a risky construct the edit added

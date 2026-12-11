@@ -65,7 +65,12 @@
     });
     side.innerHTML = html;
     var details = side.closest('details');
-    if (details && window.matchMedia('(min-width: 861px)').matches) details.open = true;
+    if (details) {
+      var wide = window.matchMedia('(min-width: 861px)');
+      if (wide.matches) details.open = true;
+      // Crossing the breakpoint after load: open at the wide layout, where the summary is hidden, closed below it.
+      wide.addEventListener('change', function () { details.open = wide.matches; });
+    }
   }
 
   document.querySelectorAll('.site-nav a').forEach(function (a) {
