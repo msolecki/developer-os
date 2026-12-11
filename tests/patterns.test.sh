@@ -88,6 +88,8 @@ while IFS='~' read -r label path text; do
   check "silent: $label" "$(result x)" silent
 done <<'EOF'
 yaml.load with SafeLoader~src/conf.py~cfg = yaml.load(stream, Loader=yaml.SafeLoader)
+yaml.load with a nested call and SafeLoader~src/conf.py~cfg = yaml.load(open(p), Loader=yaml.SafeLoader)
+yaml.load with a method call and CSafeLoader~src/conf.py~cfg = yaml.load(f.read(), Loader=yaml.CSafeLoader)
 yaml.safe_load~src/conf.py~cfg = yaml.safe_load(stream)
 ast.literal_eval~src/a.py~x = ast.literal_eval(data)
 a method named eval~src/a.py~x = model.eval()
@@ -141,6 +143,15 @@ edit "src/a.py" "- run: echo \${{ github.event.issue.title }}"
 check "the workflow pattern needs a workflow path" "$(result x)" silent
 edit ".github/workflows/ci.yml" '          echo "${{ github.event.comment.body }}"'
 check "a line inside a run block" "$(result 'github.event')" fire
+
+# HOOKS-05: a long line of repeated `curl ` (240 KB, no pipe) must not make the curl | sh rule quadratic.
+check "a 240 KB line of curl finishes in under 1 s" "$(python3 -c 'import json, subprocess, sys, time
+d = json.dumps({"session_id": "slow1", "cwd": "/work/app", "tool_name": "Write",
+                "tool_input": {"file_path": "/work/app/scripts/big.sh", "content": "curl " * 40000}})
+env = {"PATH": sys.argv[2], "CLAUDE_PLUGIN_DATA": sys.argv[3]}
+t = time.time()
+subprocess.run(["python3", sys.argv[1]], input=d.encode(), env=env, capture_output=True, timeout=60)
+print("fast" if time.time() - t < 1 else "slow %.1fs" % (time.time() - t))' "$hook" "$PATH" "$tmp/data")" fast
 
 # MultiEdit: every new_string against every old_string.
 fresh; run "$(input "$sid" MultiEdit src/a.py 'x = eval(data)' 'x = 1')"

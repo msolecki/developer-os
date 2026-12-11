@@ -67,6 +67,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Hooks: the `curl | sh` rule of `patterns.py` looks at most 300 characters between `curl`/`wget` and the pipe, so a
+  240 KB line of repeated `curl` no longer holds the edit for the hook timeout (HOOKS-05).
+- Hooks: the `yaml.load(` rule of `patterns.py` stays silent for a call that passes a Safe loader after a nested call,
+  such as `yaml.load(open(p), Loader=yaml.SafeLoader)` (HOOKS-14).
+- Hooks: brain-nudge no longer crashes on a `subagent_type` that is a list or an object; it checks for a string before
+  the look-up test (HOOKS-11).
+- Hooks: capture-nudge reads its marker only from the directory `_devos.data_dir` returned (owned, not a link), the
+  directory it already wrote to; a planted marker elsewhere cannot set its counters (HOOKS-12).
 - implement-backlog triage counts a bare test id (`pytest tests/x.py::test_new` exiting 4 with "not found") as red,
   not a broken `Check`, when its test file exists or the item creates it and only the named test is missing; the
   audit workflow's reviewer brief now asks for the guarded `test -f … && grep -q … && <test>` form, as

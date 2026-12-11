@@ -21,8 +21,8 @@ json() {
 }
 # plan SESSION TRANSCRIPT PATH: PostToolUse input of a Write of PATH under the project.
 plan() {
-  printf '{"session_id":"%s","transcript_path":"%s","cwd":"%s","hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":"%s/%s","content":"# Plan"},"tool_use_id":"t1"}' \
-    "$1" "$2" "$tmp/work/app" "$tmp/work/app" "$3"
+  printf '{"session_id":"%s","transcript_path":"%s","cwd":"%s","hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":"%s/%s","content":"# Plan"},"tool_use_id":"t1"%s}' \
+    "$1" "$2" "$tmp/work/app" "$tmp/work/app" "$3" "${4:-}"
 }
 # run HOOK JSON [ENV=VALUE...]: sets $r to "fire" (additionalContext naming brain-search), "silent", or what went wrong.
 run() {
@@ -79,6 +79,13 @@ run brain-nudge.py "$(json a16 "$tmp/empty.jsonl" Agent ',"tool_input":{"subagen
 check "a scout dispatch: silent" "$r" silent
 run brain-nudge.py "$(json a16 "$tmp/empty.jsonl" Agent ',"tool_input":{"subagent_type":"developer-os:implementer"}')"
 check "a later implementer dispatch still reminds" "$r" fire
+rm -f "$tmp/data/errors.jsonl"
+run brain-nudge.py "$(json h11a "$tmp/empty.jsonl" Agent ',"tool_input":{"subagent_type":["Explore"]}')"
+check "a list subagent_type: reminder, no crash" "$r" fire
+run brain-nudge.py "$(json h11b "$tmp/empty.jsonl" Agent ',"tool_input":{"subagent_type":{"a":1}}')"
+check "a dict subagent_type: reminder, no crash" "$r" fire
+[ -e "$tmp/data/errors.jsonl" ] && v=yes || v=no
+check "a non-string subagent_type leaves no crash record" "$v" no
 run brain-nudge.py "$(json a8 "$tmp/empty.jsonl" Agent)" CLAUDE_CONFIG_DIR="$tmp/nocfg"
 check "no vault configured: silent" "$r" silent
 [ -e "$tmp/data/brain-nudge/a8" ] && v=yes || v=no
@@ -97,6 +104,20 @@ run brain-nudge.py 'not json'
 check "input that is not JSON: silent" "$r" silent
 run brain-nudge.py "$(json a13 "$tmp/empty.jsonl" Agent)" CLAUDE_PLUGIN_DATA=/dev/null/x
 check "no data directory: silent, no crash" "$r" silent
+
+# NUDGE-01: markers older than 8 days are pruned at a dispatch; a fresh one and the new one stay.
+# ago DAYS: a `touch -t` stamp (portable, no GNU date) of DAYS days back.
+ago() { python3 -c 'import sys, time; print(time.strftime("%Y%m%d%H%M", time.localtime(time.time() - float(sys.argv[1]) * 86400)))' "$1"; }
+touch -t "$(ago 9)" "$tmp/data/brain-nudge/old9"
+touch -t "$(ago 1)" "$tmp/data/brain-nudge/new1"
+run brain-nudge.py "$(json n1 "$tmp/empty.jsonl" Agent)"
+check "a dispatch with old and fresh markers: reminder" "$r" fire
+[ -e "$tmp/data/brain-nudge/old9" ] && v=kept || v=removed
+check "a marker 9 days old is pruned" "$v" removed
+[ -e "$tmp/data/brain-nudge/new1" ] && v=kept || v=removed
+check "a marker 1 day old stays" "$v" kept
+[ -e "$tmp/data/brain-nudge/n1" ] && v=kept || v=removed
+check "the new session's marker stays" "$v" kept
 
 # The plan trigger lives in patterns.py, which already runs on every Write (D30: no second process per edit).
 run patterns.py "$(plan p1 "$tmp/empty.jsonl" docs/plans/2026-12-11-refactor.md)"
@@ -119,6 +140,41 @@ run patterns.py "$(plan p6 "$tmp/searched.jsonl" docs/plans/2026-12-11-refactor.
 check "a plan after a brain-search: silent" "$r" silent
 run patterns.py "$(plan p7 "$tmp/empty.jsonl" docs/plans/2026-12-11-refactor.md)" DEVELOPER_OS_BRAIN_INDEX=off
 check "a plan with brain-index off: silent" "$r" silent
+# NUDGE-02: the guards on the patterns.py route.
+run patterns.py "$(plan q1 "$tmp/empty.jsonl" docs/plans/2026-12-11-refactor.md ',"agent_id":"x","agent_type":"developer-os:implementer"')"
+check "a plan written by a subagent: silent" "$r" silent
+[ -e "$tmp/data/brain-nudge/q1" ] && v=yes || v=no
+check "a plan written by a subagent spends no marker" "$v" no
+run patterns.py "$(plan q2 "$tmp/empty.jsonl" node_modules/x/docs/plans/a.md)"
+check "a plan under node_modules/: silent" "$r" silent
+[ -e "$tmp/data/brain-nudge/q2" ] && v=yes || v=no
+check "a plan under node_modules/ spends no marker" "$v" no
+mkdir -p "$tmp/elsewhere"
+ln -s "$tmp/elsewhere/planted" "$tmp/data/brain-nudge/q3"
+run patterns.py "$(plan q3 "$tmp/empty.jsonl" docs/plans/2026-12-11-refactor.md)"
+check "a plan with a symlinked marker: silent" "$r" silent
+[ -e "$tmp/elsewhere/planted" ] && v=yes || v=no
+check "nothing is written through the marker symlink" "$v" no
+
+# NUDGE-05: PLAN regex edges and the concurrent-dispatch race (O_EXCL).
+run patterns.py "$(plan e1 "$tmp/empty.jsonl" docs/plans/sub/x.md)"
+check "a plan in a nested docs/plans/sub/ directory: silent" "$r" silent
+run patterns.py "$(plan e2 "$tmp/empty.jsonl" docs/plans/.hidden.md)"
+check "a hidden file in docs/plans: silent" "$r" silent
+run patterns.py "$(plan e3 "$tmp/empty.jsonl" docs/plans/notes.txt)"
+check "a non-.md file in docs/plans: silent" "$r" silent
+# Parallel dispatches of one session: the O_EXCL marker lets exactly one give the reminder. A long transcript (the scan
+# of it is the window between the exists check and the marker write) makes every process pass the check first.
+python3 -c 'import sys
+with open(sys.argv[1], "w") as f:
+    f.write("{\"type\":\"user\",\"message\":{\"content\":\"x\"}}\n" * 1500000)' "$tmp/long.jsonl"
+for k in 1 2 3 4 5 6; do
+  printf '%s' "$(json race1 "$tmp/long.jsonl" Agent)" | env -i PATH="$PATH" HOME="$tmp/home" CLAUDE_PLUGIN_DATA="$tmp/data" \
+    CLAUDE_CONFIG_DIR="$tmp/cfg" python3 "$hooks/brain-nudge.py" > "$tmp/race.$k" 2>&1 &
+done
+wait
+check "six parallel dispatches of one session: exactly one reminder" "$(cat "$tmp"/race.? | grep -o 'brain-search skill' | grep -c .)" 1
+
 [ -e "$tmp/data/errors.jsonl" ] && v=yes || v=no
 check "no crash recorded" "$v" no
 

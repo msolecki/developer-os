@@ -36,7 +36,7 @@ RULES = (
      "call the function directly, or run the program with an argument list (subprocess.run([...]), execFile)"),
     ("pickle.load", PY, r"\bpickle\.loads?\(", "runs code stored in the data it reads",
      "use json for data from outside the process"),
-    ("yaml.load(", PY, r"\byaml\.load\((?![^)]{0,200}Safe)", "builds arbitrary objects from the document without a safe loader",
+    ("yaml.load(", PY, r"\byaml\.load\((?![^\n]{0,200}Safe)", "builds arbitrary objects from the document without a safe loader",
      "yaml.safe_load(...) or Loader=yaml.SafeLoader"),
     ("verify=False", PY, r"\bverify\s*=\s*False\b", "turns TLS certificate checks off",
      "keep verification on and pass the CA bundle path for a private CA"),
@@ -49,7 +49,7 @@ RULES = (
     ("${{ github.event.", YAML, RUN_LINE + r"github\.event\.",
      "pastes event text into a run: script, so a title or branch name can inject commands",
      "pass it through env: and read \"$VAR\" in the script"),
-    ("curl | sh", SH, r"\b(?:curl|wget)\b[^\n|]*\|[ \t]*(?:sudo[ \t]+)?(?:ba|z|da|k)?sh\b", "runs a download without a look at it",
+    ("curl | sh", SH, r"\b(?:curl|wget)\b[^\n|]{0,300}\|[ \t]*(?:sudo[ \t]+)?(?:ba|z|da|k)?sh\b", "runs a download without a look at it",
      "download to a file, check a pinned version or checksum, then run it"),
     # `regex.exec(` and `db.exec(` are no shell: only execSync and a call through the module object count.
     ("child_process.exec", JS, r"\bexecSync\(|\bchild_process\.exec\(", "hands the command line to a shell, so input can inject commands",

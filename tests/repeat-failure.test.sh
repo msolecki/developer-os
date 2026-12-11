@@ -54,6 +54,12 @@ check "3rd make fires" "$(run "$(bash_fail s3 'make')")" fire
 edit='{"session_id":"s4","agent_id":"a1","tool_name":"Edit","tool_input":{"file_path":"/x/a.ts","old_string":"a","new_string":"b"}}'
 run "$edit" >/dev/null; run "$edit" >/dev/null
 check "Edit 3rd fires" "$(run "$edit")" fire
+# HOOKS-16: agent_id is part of the key, so parallel subagents do not trip each other's third-failure warning.
+agent_edit() { printf '{"session_id":"s4b","agent_id":"%s","tool_name":"Edit","tool_input":{"file_path":"/x/a.ts","old_string":"a","new_string":"b"}}' "$1"; }
+run "$(agent_edit a1)" >/dev/null; run "$(agent_edit a1)" >/dev/null
+check "a failure of another agent is no third failure of the first" "$(run "$(agent_edit a2)")" silent
+check "the same call of the main agent is no third failure either" "$(run "$(agent_edit '')")" silent
+check "the first agent's own third failure fires" "$(run "$(agent_edit a1)")" fire
 run "$(bash_fail s5 'ls')" >/dev/null; run "$(bash_fail s5 'ls')" >/dev/null
 check "off switch" "$(run "$(bash_fail s5 'ls')" DEVELOPER_OS_REPEAT_FAILURE=off)" silent
 mkdir -p "$tmp/off"
