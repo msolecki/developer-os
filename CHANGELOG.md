@@ -71,6 +71,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The Imports stage reads a command built with an f-string, `%` or `.format`: `os.system(f"curl {u}")` no longer
   passes the D2 no-network rule.
+- CI: each `hooks` leg runs the non-guard tests side by side (`xargs -P`, one per CPU) with a log per test and every
+  failure named, after `tests/guard.test.sh` alone; the coverage leg still combines the per-process data files (D29
+  amended 2026-12-11).
 - `tests/og-render.test.sh` covers `scripts/og/render.py`: `find_browser()` with a `CHROME` override and with no
   browser, the home card's headline against the landing page's `<h1>` and `og:image:alt`, and a run against a stub
   browser. It runs in the check job only (`check_only` in `scripts/check.sh`).

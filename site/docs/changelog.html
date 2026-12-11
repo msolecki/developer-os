@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@e629f356556b">
+<meta name="dos-source" content="CHANGELOG.md@542424f8f0c4">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -114,6 +114,9 @@ a <code>Check</code>: it names the test or stage that goes red before the fix (#
 <ul>
 <li>The Imports stage reads a command built with an f-string, <code>%</code> or <code>.format</code>: <code>os.system(f&quot;curl {u}&quot;)</code> no longer
 passes the D2 no-network rule.</li>
+<li>CI: each <code>hooks</code> leg runs the non-guard tests side by side (<code>xargs -P</code>, one per CPU) with a log per test and every
+failure named, after <code>tests/guard.test.sh</code> alone; the coverage leg still combines the per-process data files (D29
+amended 2026-12-11).</li>
 <li><code>tests/og-render.test.sh</code> covers <code>scripts/og/render.py</code>: <code>find_browser()</code> with a <code>CHROME</code> override and with no
 browser, the home card's headline against the landing page's <code>&lt;h1&gt;</code> and <code>og:image:alt</code>, and a run against a stub
 browser. It runs in the check job only (<code>check_only</code> in <code>scripts/check.sh</code>).</li>

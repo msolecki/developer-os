@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@76099d4b1b83">
+<meta name="dos-source" content="docs/product/decisions.md@f43b30c7b142">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -169,7 +169,7 @@ unexpanded <code>${...}</code> placeholder as unset.</li>
 <li><strong>Decision:</strong> the guard answers <code>ask</code> for its three categories and nothing else; both scripts exit
 silently on input they cannot parse or on any error. Every hook script added since (<code>state-card.py</code>,
 <code>notices.py</code>, <code>repeat-failure.py</code>, <code>patterns.py</code>, <code>brain-index.py</code>, <code>parallel-rules.py</code>, <code>subagent-rules.py</code>,
-<code>capture-nudge.py</code>) follows the same rule; the <code>_devos.py</code> helpers return <code>None</code> or <code>(-1, b"")</code> on any
+<code>capture-nudge.py</code>) follows the same rule; the <code>_devos.py</code> helpers return <code>None</code> or <code>(-1, b&quot;&quot;)</code> on any
 error, so a hook that uses them fails open too.</li>
 <li><strong>Why:</strong> a broken guard must not block a session; an extra confirmation costs one click, while a
 missed install rewrites a lockfile. Per the README, an ask resolves to a denial in <code>claude -p</code>, the safe
@@ -202,11 +202,11 @@ updates ask, the commonest way a reviewer that runs lint or tests rewrites files
 and <code>patch</code> ask, and the word after an option's value is checked as a command too, so <code>xargs -I{} rm</code>
 (whose <code>{}</code> a view drops) asks.</li>
 <li><strong>Amended 2026-10-31:</strong> the destroy and read-only categories match only a command in command
-position, so a mention in an argument (<code>grep -rn "rm -rf"</code>, <code>git commit -m "… reset --hard"</code>,
-<code>grep -rn "git add"</code> in a reviewer) no longer asks; a reviewer greps for command text on every review
+position, so a mention in an argument (<code>grep -rn &quot;rm -rf&quot;</code>, <code>git commit -m &quot;… reset --hard&quot;</code>,
+<code>grep -rn &quot;git add&quot;</code> in a reviewer) no longer asks; a reviewer greps for command text on every review
 of hooks or docs. Command position now also follows <code>timeout</code>, <code>nice</code>, <code>stdbuf</code>, <code>doas</code>, <code>eval</code>, a
 shell keyword (<code>then</code>, <code>do</code>, …), a shell's or <code>su</code>'s <code>-c</code>, and the wrappers that ran a command before
-(<code>watch</code>, <code>setsid</code>, <code>flock</code>, <code>chroot</code>, …), so <code>sh -c "git reset --hard"</code> still asks; a command on
+(<code>watch</code>, <code>setsid</code>, <code>flock</code>, <code>chroot</code>, …), so <code>sh -c &quot;git reset --hard&quot;</code> still asks; a command on
 another host or in a container (<code>ssh</code>, <code>docker exec</code>) no longer does. <code>git rm -f</code>
 asks, since it removes files with uncommitted changes. The install, push and hook-bypass categories
 still ask on a mention.</li>
@@ -214,17 +214,17 @@ still ask on a mention.</li>
 an installed plugin's hooks run code in every session and an output style enters the system prompt, a
 stronger reason than for <code>rules</code>. In the read-only agents, <code>chmod</code>, <code>chown</code>, <code>chgrp</code> and the git
 subcommands <code>bisect</code>, <code>clone</code>, <code>init</code>, <code>gc</code>, <code>prune</code>, <code>sparse-checkout</code> and <code>submodule</code> ask. A wrapper
-word (<code>sudo</code>, <code>xargs</code>, <code>watch</code>, …) starts a command only in command position, so <code>grep -rn "xargs -n 1
-rm"</code> passes in a reviewer, and quoted text after <code>-c</code> is read as a script only after a shell or <code>su</code>,
-so <code>python3 -c "print(1&gt;2)"</code> passes. Downloads, unpacking and installs without a package stay known
+word (<code>sudo</code>, <code>xargs</code>, <code>watch</code>, …) starts a command only in command position, so <code>grep -rn &quot;xargs -n 1
+rm&quot;</code> passes in a reviewer, and quoted text after <code>-c</code> is read as a script only after a shell or <code>su</code>,
+so <code>python3 -c &quot;print(1&gt;2)&quot;</code> passes. Downloads, unpacking and installs without a package stay known
 misses: a review may need them to run tests.</li>
 <li><strong>Amended 2026-11-08:</strong> the destroy category also asks before <code>git checkout -f</code>, <code>git switch -f</code> or
 <code>--discard-changes</code> and <code>find … -delete</code> (#108). The protected files match through symlink hops and
 without case, so a link to a <code>.env</code> asks and so does a differently cased name (#123).</li>
 <li><strong>Amended 2026-11-08:</strong> a quoted commit message (<code>-m</code>, <code>-F</code>, <code>--message</code>, <code>--file</code>) is no longer
 scanned, and <code>commit -n</code> counts only with <code>commit</code> as git's subcommand, reversing "still ask on a
-mention" for commit messages: in <code>claude -p</code> an ask is a denial, and <code>git commit -m "fix npm install
-bug"</code> blocked headless lanes (FLOW-39).</li>
+mention" for commit messages: in <code>claude -p</code> an ask is a denial, and <code>git commit -m &quot;fix npm install
+bug&quot;</code> blocked headless lanes (FLOW-39).</li>
 <li><strong>Amended 2026-11-08:</strong> dependency-upgrader joins the read-only agents: it has Bash and its prompt
 forbids edits and HEAD moves, yet <code>git checkout main</code> from it passed (AGT-10). In the read-only
 agents, <code>submodule status</code>/<code>summary</code> and <code>bisect log</code>/<code>visualize</code>/<code>view</code> pass as reads (FLOW-40), and
@@ -237,7 +237,7 @@ reviewer mistake (SEC-15).</li>
 get</code>/<code>install</code>, <code>composer require</code>, <code>bundle add</code>, <code>gem install</code>, each with a package argument, and
 <code>npx -y</code>/<code>--yes</code>, which runs freshly fetched code; core.md's install rule was text only in Python,
 Rust, Go and PHP repositories (SEC-14).</li>
-<li><strong>Amended 2026-11-08:</strong> from the PR #133 review: a quoted-delimiter heredoc (<code>&lt;&lt;'EOF'</code>, <code>&lt;&lt;"EOF"</code>)
+<li><strong>Amended 2026-11-08:</strong> from the PR #133 review: a quoted-delimiter heredoc (<code>&lt;&lt;'EOF'</code>, <code>&lt;&lt;&quot;EOF&quot;</code>)
 that is the whole body of a commit message's <code>$(…)</code> is not scanned (SEC-16); <code>python -m pip install</code>
 asks (SEC-17); an option value (<code>-f</code>, <code>-p</code>, <code>--project-directory</code>) no longer hides <code>docker compose
 down -v</code> (SEC-18); in the read-only agents an unambiguous prefix of <code>--output</code>/<code>--output-directory</code>
@@ -333,7 +333,7 @@ infra list adds <code>helm delete</code>, <code>pulumi destroy</code>/<code>down
 vault-secret patterns add STS, GitHub fine-grained, GitLab, npm, webhook-signing, Slack webhook and Bearer
 tokens and <code>key: value</code> forms. This extends SEC-14 and SEC-09 above (T95, T61).</li>
 <li><strong>Amended 2026-12-08:</strong> an ask reason ends with its rule id and the entry that quiets it, <code>[guard:&lt;rule&gt;; quiet: add
-"&lt;rule&gt;" to "quiet" in ~/.claude/developer-os-guard.json]</code>. The asks that guard config files and the scan bound
+&quot;&lt;rule&gt;&quot; to &quot;quiet&quot; in ~/.claude/developer-os-guard.json]</code>. The asks that guard config files and the scan bound
 (<code>protected</code>, <code>rules</code>, <code>hooks</code>, <code>slow</code>) end <code>[guard:&lt;rule&gt;]</code>, since they protect the files that would undo the guard.</li>
 <li><strong>Amended 2026-12-08:</strong> in <code>permission_mode</code> <code>auto</code> and <code>bypassPermissions</code>, the rules <code>noverify</code> (not
 <code>noverify-push</code>), <code>tests</code>, <code>tests-config</code> and <code>install-update</code> give <code>additionalContext</code> instead of an ask, and the
@@ -746,7 +746,7 @@ cases.</li>
     <h2 id="d24-the-vault-is-the-one-long-term-store-auto-memory-is-off-by-recommendation">D24. The vault is the one long-term store; auto memory is off by recommendation</h2>
     <ul>
 <li><strong>Date:</strong> 2026-10-26</li>
-<li><strong>Decision:</strong> developer-os recommends <code>"autoMemoryEnabled": false</code> in the user's <code>settings.json</code>.
+<li><strong>Decision:</strong> developer-os recommends <code>&quot;autoMemoryEnabled&quot;: false</code> in the user's <code>settings.json</code>.
 brain-setup offers it as a separate yes/no; session-retro no longer routes anything to auto memory
 (user preferences go to the user-level <code>CLAUDE.md</code>); the brain-import-memory skill moves an existing
 auto-memory folder into the vault item by item (new inbox notes, additions to notes the user names,
@@ -827,7 +827,7 @@ Python compiled the whole script and imported <code>subprocess</code> on every c
 the cached <code>guard_core</code> module, and <code>subprocess</code> is imported only for the worktree check). <code>tests/guard.test.sh</code>
 gates the CPU of 20 ordinary calls at 400 ms over 20 bare interpreter starts (the fastest of three rounds). An
 <code>if</code> holds one permission rule and is best-effort. Bash calls must all be scanned, because the guard
-undoes obfuscation (<code>np""m i</code>, <code>$IFS</code>). A rule such as <code>Edit(**/.env*)</code> or <code>Edit(~/.claude/**)</code>
+undoes obfuscation (<code>np&quot;&quot;m i</code>, <code>$IFS</code>). A rule such as <code>Edit(**/.env*)</code> or <code>Edit(~/.claude/**)</code>
 covers the literal protected paths, but not a symlink to one (the guard checks the <code>realpath</code>) or a
 <code>CLAUDE_CONFIG_DIR</code> outside <code>~/.claude</code>. A filter would also drop the reminder on a plain <code>git commit</code>.
 No call can be skipped without weakening D6.</li>
@@ -889,6 +889,10 @@ with 3.13 (D2: the hooks run on users' machines, 3.8 and up). The <code>actions/
 for arm64 macOS, hence the Intel image for 3.8. The <code>check</code> job keeps its name and image, so the ruleset still
 requires only it; <code>hooks</code> is the exception to the previous amendment, because the point is other images. Its
 actions are pinned by commit SHA like the others.</li>
+<li><strong>Amended 2026-12-11:</strong> each <code>hooks</code> leg runs <code>tests/guard.test.sh</code> first and alone (its CPU-time limits), then the
+other tests side by side, one per CPU, each into its own log that is printed afterwards with every failure named,
+as <code>scripts/check.sh</code> runs them; the legs summed the 24 tests one after another before. The coverage leg keeps
+working: coverage.py writes one data file per process (<code>parallel = True</code>), and <code>coverage combine</code> reads them all.</li>
     </ul>
     <h2 id="d30-the-projects-vault-notes-load-at-session-start">D30. The project's vault notes load at session start</h2>
     <ul>
@@ -1031,15 +1035,15 @@ because a comment named <code>pytest</code>, a testing word that makes the rule 
     <ul>
 <li><strong>Date:</strong> 2026-12-04 · Claude Code changelog 2.1.318 to 2.1.336</li>
 <li><strong>Decision:</strong> <code>plugin.json</code> declares no <code>engines</code> range, and the <code>PreSkillShellCommand</code> hook event,
-<code>"onFailure": "block"</code> and a subagent check in <code>state-card.py</code> are not adopted.</li>
-<li><strong>Why not <code>engines</code>:</strong> only 2.1.323 and later read <code>engines["claude-code"]</code> and refuse a plugin outside it.
+<code>&quot;onFailure&quot;: &quot;block&quot;</code> and a subagent check in <code>state-card.py</code> are not adopted.</li>
+<li><strong>Why not <code>engines</code>:</strong> only 2.1.323 and later read <code>engines[&quot;claude-code&quot;]</code> and refuse a plugin outside it.
 The plugin's real floor is 2.1.246, the oldest release that returns an agent's output marked partial at its turn
 cap (D25), and every release that reads the field is above it, so the range would refuse nothing. Older releases
 ignore it, except 2.0.15 to 2.1.75, which reject a manifest that has the field (Claude Code's plugins reference).</li>
 <li><strong>Why not <code>PreSkillShellCommand</code>:</strong> it lets a hook refuse a skill's inline shell commands as the skill loads, but
 it cannot ask: <code>ask</code>, <code>defer</code> and <code>updatedInput</code> block the command like <code>deny</code>. A guard on it would deny, against
 D6. The plugin's own skills have no inline commands.</li>
-<li><strong>Why not <code>onFailure: "block"</code>:</strong> it turns a failed hook into a block; D6 hooks fail open.</li>
+<li><strong>Why not <code>onFailure: &quot;block&quot;</code>:</strong> it turns a failed hook into a block; D6 hooks fail open.</li>
 <li><strong>Why no subagent check in the state card:</strong> 2.1.323 fixed post-compaction <code>SessionStart</code> hooks not receiving
 <code>agent_id</code> and <code>agent_type</code> when a subagent compacts, but the hooks reference does not say whether such a hook's
 output reaches the subagent, and <code>agent_type</code> is also set in a main session started with <code>claude --agent</code>, so
@@ -1244,7 +1248,7 @@ here before reversing a rule.</p>
           <tr><td>2026-10-20</td><td>docs-sync writes <code>Reason not recorded</code> for a decision whose reason is in neither history nor docs, and reports conflicting decision records as drift before a broad change; ADRs gain Status and Revisit when</td><td><code>docs-sync</code></td><td>An agent reconstructing a rationale from the code records a guess as a decision (flaviocopes.com/project-decisions)</td></tr>
           <tr><td>2026-10-20</td><td>A regression test is seen red before the fix; the boundary that could be wrong is not faked; failure messages show the missing record or response, and retries never hide a flaky test</td><td><code>testing-conventions</code></td><td>A test seen only green, a fake database or a raised retry count each lets a fix ship unverified (flaviocopes.com/fast-tests-for-agents)</td></tr>
           <tr><td>2026-10-26</td><td>User preferences route to the user-level <code>CLAUDE.md</code> only; auto memory is no longer a destination</td><td><code>session-retro</code></td><td>D24: the vault and instruction files are the only long-term stores</td></tr>
-          <tr><td>2026-10-26</td><td>brain-setup offers <code>"autoMemoryEnabled": false</code> as a separate yes/no and points to brain-import-memory when memory files exist</td><td><code>brain-setup</code></td><td>D24</td></tr>
+          <tr><td>2026-10-26</td><td>brain-setup offers <code>&quot;autoMemoryEnabled&quot;: false</code> as a separate yes/no and points to brain-import-memory when memory files exist</td><td><code>brain-setup</code></td><td>D24</td></tr>
           <tr><td>2026-10-30</td><td>An item whose code no longer matches it stops and gets a proposed <code>Amended</code> line instead of being pushed past</td><td><code>implement-backlog</code></td><td>Plan-and-forget: an approved plan goes stale when the code moves (harness-engineering-101, appendix C)</td></tr>
           <tr><td>2026-11-06</td><td>session-retro proposes a vault lesson only when it cost a retry, correction or re-derivation and <code>brain-search</code> finds no existing note; otherwise it proposes updating that note</td><td><code>session-retro</code></td><td>The vault inbox grew from 1 to 82 notes in two weeks (61 brain-capture calls, 0 brain-review), which kept brain-garden in its inbox gate</td></tr>
           <tr><td>2026-11-07</td><td>A reviewer's finding is a hypothesis checked against the code and the canonical helper; run the area's tests before applying a reviewer's fix; update the governing decision record when changing test gates; a new or changed gate counts only after it was seen to fail; a plan is deleted only after its steps landed in committed code; lanes stage explicit paths, re-run <code>git status</code> before the first edit, never <code>git stash</code>, run the repository-wide gate after integrating and never resume an interrupted lane (#113)</td><td><code>plugin/rules/core.md</code></td><td>Nine lessons from the vault that govern every kind of work; the cap rose to 8900 bytes to take them (D10 amended)</td></tr>
@@ -1292,7 +1296,7 @@ here before reversing a rule.</p>
           <tr><td>2026-11-17</td><td>A lane gets no <code>git diff</code>, and <code>lanes.json</code> refuses a <code>fast_check</code> or <code>allow</code> entry that runs git (D23 amended)</td><td><code>parallel-lanes</code></td><td><code>git diff --output=&lt;file&gt;</code> let a lane overwrite the main checkout's <code>.git/config</code> (PR #141 review)</td></tr>
           <tr><td>2026-11-19</td><td>Open decisions are asked up front in one batch of numbered A/B/C questions, one option marked recommended, answerable in one line ("1A 2B"); a decision that surfaces later is asked the same way, never assumed; no confirmation the user's or project's rules already settle. To fit the 8900-byte cap, without dropping a rule: the fast-check source, subagent-bypass, subagent-diff, external-repository, worktree, dispatch, per-worktree-resource, language, plan-step estimate, fresh-reviewer, handoff, brain-search and report-back lines are reworded shorter (8892 bytes)</td><td><code>plugin/rules/core.md</code></td><td>914 interactive sessions (2026-10-20 to 11-18): 1814 AskUserQuestion calls; 61–67 % of single-choice answers took the recommended option; the owner asks for all questions at once and answers "1A 2B 3A"; the most common questions were mechanical and already settled by rules (commit/push 235, backlog or plan location 215, Jira key 90, dependency install 79)</td></tr>
           <tr><td>2026-11-23</td><td>Integration regenerates derived files once after the last lane merge, taking either side of a conflict only in derived lines (amends the 2026-11-08 row); a lane may name a <code>model</code>, and a lane or audit pass that only searches, collects or verifies runs on sonnet; without a project worktree script, the git-ignored files a lane's fast check needs are copied only after the launch question's yes</td><td><code>implement-backlog</code>, <code>parallel-lanes</code>, <code>audit-to-backlog</code></td><td>Regenerating after every merge committed hashes that the next merge made stale again (IDEA-05); a general-purpose agent or lane runs on the session's model; a fresh worktree lacks the <code>.env</code> its fast check reads (IDEA-06)</td></tr>
-          <tr><td>2026-11-30</td><td>Parallel-agent rules move to <code>rules/parallel.md</code>, printed by the <code>parallel-rules.py</code> SessionStart hook only in a repository with more than one worktree; core keeps two lines (own worktree, named before dispatch; a shared checkout stages explicit paths and tells the other session before a commit or branch switch). The external-repository procedure becomes one line; the conventions-routing section leaves core; the exit-status rule gains <code>; echo "exit=$?"</code>. Core 8892 → 7017 bytes, cap 7100 (D10 amended)</td><td><code>plugin/rules/core.md</code>, <code>plugin/rules/parallel.md</code></td><td>core.md had 8 bytes left and new general rules were queued; conditional rules in always-loaded text compete for attention in every session that does not need them</td></tr>
+          <tr><td>2026-11-30</td><td>Parallel-agent rules move to <code>rules/parallel.md</code>, printed by the <code>parallel-rules.py</code> SessionStart hook only in a repository with more than one worktree; core keeps two lines (own worktree, named before dispatch; a shared checkout stages explicit paths and tells the other session before a commit or branch switch). The external-repository procedure becomes one line; the conventions-routing section leaves core; the exit-status rule gains <code>; echo &quot;exit=$?&quot;</code>. Core 8892 → 7017 bytes, cap 7100 (D10 amended)</td><td><code>plugin/rules/core.md</code>, <code>plugin/rules/parallel.md</code></td><td>core.md had 8 bytes left and new general rules were queued; conditional rules in always-loaded text compete for attention in every session that does not need them</td></tr>
           <tr><td>2026-12-04</td><td>Audit findings are matched against the plan files and house rules and labelled <code>new</code>, <code>extends &lt;ref&gt;</code>, <code>planned &lt;ref&gt;</code> or <code>deliberate</code>; a finding that contradicts a plan step, and two findings that ask for opposite end states of the same code, become one decision that "accept all" cannot take; project-init's Report becomes step 7 (#165)</td><td><code>audit-to-backlog</code>, <code>project-init</code>, <code>project-baseline</code></td><td>In a ten-skill audit over half the accepted findings were already planned, one contradicted a plan item and a house rule, and two skills recommended opposite error envelopes</td></tr>
           <tr><td>2026-12-04</td><td>A test of new behavior is seen red by running it against the unchanged code; a mutation with an edit, undone by hand, stays for a test that pins existing behavior, and when auto mode refuses that edit the user is asked (amends the 2026-11-12 rows). To fit the 7100-byte cap the evidence sentence is reworded shorter, dropping "A declaration alone is not evidence" (core 7049 → 7096 bytes)</td><td><code>plugin/rules/core.md</code>, <code>testing-conventions</code></td><td>The auto-mode classifier refused the deliberately breaking edit as destructive, and no retry in another shape is allowed, so the red check could not run; writing the test first and running it red against the unchanged code passed the classifier and proves the same for new behavior (#164)</td></tr>
           <tr><td>2026-12-04</td><td>A request open to two readings that lead to different code counts as an open decision, asked up front; the no-filler rule drops "keep the whole reply on it", reversing the 2026-11-17 row that kept its whole-reply scope (#170, <code>c4fa0657</code>; recorded 2026-12-07, T47)</td><td><code>plugin/rules/core.md</code></td><td>The two-readings clause replaces the ask-questions-if-underspecified plugin (D34). The reason for the scope cut is not recorded; the commit shows only the shorter text</td></tr>

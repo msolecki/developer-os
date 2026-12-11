@@ -89,7 +89,9 @@ its group is its own SHA, so every SHA there keeps a verdict. The `check` job ru
 jobs of `pages.yml` and `release.yml` are pinned to the same image.
 A separate `hooks` job (D29) runs the hook and skill-script tests (those that need only `python3`, `git` and `sh`: the
 list is in the job) on `ubuntu-24.04` with Python 3.8 and 3.13, `macos-15-intel` with 3.8 and `macos-15` with 3.13 through
-`actions/setup-python`; 3.8 has no arm64 macOS build, hence the Intel image. It never replaces `check`, whose name the
+`actions/setup-python`; 3.8 has no arm64 macOS build, hence the Intel image. Each leg runs `tests/guard.test.sh`
+first and alone, then the other tests side by side (`xargs -P`, one per CPU) into per-test logs, which it prints
+afterwards with every failed test named. It never replaces `check`, whose name the
 ruleset requires. A `required` job (`needs: [check, hooks]`, `if: always()`) fails unless `check` and every `hooks` leg
 succeeded; a skipped or cancelled job fails it too. The owner must require the `required` context in the `development`
 and `main` rulesets (repository settings; no workflow or script changes a ruleset), or a red `hooks` leg or a coverage

@@ -853,6 +853,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   for arm64 macOS, hence the Intel image for 3.8. The `check` job keeps its name and image, so the ruleset still
   requires only it; `hooks` is the exception to the previous amendment, because the point is other images. Its
   actions are pinned by commit SHA like the others.
+- **Amended 2026-12-11:** each `hooks` leg runs `tests/guard.test.sh` first and alone (its CPU-time limits), then the
+  other tests side by side, one per CPU, each into its own log that is printed afterwards with every failure named,
+  as `scripts/check.sh` runs them; the legs summed the 24 tests one after another before. The coverage leg keeps
+  working: coverage.py writes one data file per process (`parallel = True`), and `coverage combine` reads them all.
 
 ## D30. The project's vault notes load at session start
 

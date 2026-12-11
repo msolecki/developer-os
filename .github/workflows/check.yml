@@ -174,15 +174,28 @@ jobs:
         run: |
           python3 --version
           case "$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')" in "$PY") ;; *) echo "::error::python3 is not $PY"; exit 1 ;; esac
-          failed=
-          # guard.test.sh first and alone, as scripts/check.sh runs it; the rest in turn, every failure reported.
+          # guard.test.sh first and alone, as scripts/check.sh runs it; the rest side by side, one per CPU, each into its
+          # own log, which is printed in name order afterwards with every failure named. The coverage data files
+          # are per process (parallel = True in scripts/coveragerc), so `coverage combine` reads them all.
+          logs=$(mktemp -d)
+          cpus=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
+          one='sh "tests/$2.test.sh" > "$1/$2.log" 2>&1 || : > "$1/$2.failed"'
+          rest=
           for t in guard hook-helpers hooks-wiring state-card state-card-compactions session-start subagent-rules \
             parallel-rules repeat-failure capture-nudge notices patterns brain-index brain-nudge brain-expired brain-garden \
             brain-vault-commit brain-secret-scan session-retro-state session-retro-harvest \
             session-retro-harvest-success docs-sync-moved-refs skill-usage setup-check lanes; do
+            if [ "$t" = guard ]; then sh -c "$one" sh "$logs" guard; else rest="$rest $t"; fi
+          done
+          # shellcheck disable=SC2086 -- the names are plain words
+          printf '%s\n' $rest | xargs -n 1 -P "$cpus" sh -c "$one" sh "$logs"
+          failed=
+          for log in "$logs"/*.log; do
+            t=${log##*/}; t=${t%.log}
             echo "::group::tests/$t.test.sh"
-            sh "tests/$t.test.sh" || failed="$failed $t"
+            cat "$log"
             echo "::endgroup::"
+            [ ! -e "$logs/$t.failed" ] || failed="$failed $t"
           done
           [ -z "$failed" ] || { echo "::error::failed:$failed"; exit 1; }
       # Fails the job when the total is below fail_under in scripts/coveragerc. The .pth goes first, so combining and
