@@ -415,7 +415,8 @@ skills=$(surface | grep -c '^skill '); brain=$(surface | grep -c '^skill brain-'
 styles=$(surface | grep -c '^output-style '); hooks=$(jq '[.hooks[][].hooks[]] | length' plugin/hooks/hooks.json)
 hookscripts=$(grep -o '\${CLAUDE_PLUGIN_ROOT}/hooks/[^"\\[:space:]]*\.py' plugin/hooks/hooks.json | sort -u | wc -l | tr -d ' ')
 cases=$(find evals -mindepth 2 -maxdepth 2 -name case.yaml | wc -l | tr -d ' ')
-files README.md plugin/README.md 'docs/*.md' evals/README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md 'site/*.html' | ruby -e '
+# Every mismatch is collected and reported at once: one stale count per run took eight runs to clear (PR #219).
+mismatches=$(files README.md plugin/README.md 'docs/*.md' evals/README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md 'site/*.html' | ruby -e '
   units = %w[zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen]
   tens = %w[twenty thirty forty fifty sixty seventy eighty ninety]
   num = "(?:#{tens.join("|")})(?:-(?:#{units[1, 9].join("|")}))?|#{units.join("|")}"
@@ -451,8 +452,9 @@ files README.md plugin/README.md 'docs/*.md' evals/README.md CHANGELOG.md CONTRI
       skills) want=$skills ;; "brain skills") want=$brain ;; agents) want=$agents ;; "output styles") want=$styles ;;
       hooks) want=$hooks ;; "hook scripts") want=$hookscripts ;; *cases) want=$cases ;;
     esac
-    [ "$n" = "$want" ] || fail counts "${hit%:*}" "says $n $kind, the repository has $want"
-  done
+    [ "$n" = "$want" ] || echo "counts: ${hit%:*}: says $n $kind, the repository has $want"
+  done)
+if [ -n "$mismatches" ]; then printf '%s\n' "$mismatches" >&2; exit 1; fi
 # The landing page names the current release ("at release X"); a release that does not update it leaves it stale.
 version=$(jq -r .version plugin/.claude-plugin/plugin.json)
 named=$(grep -o 'at release [0-9][0-9A-Za-z.+-]*[0-9A-Za-z]' site/index.html | head -n 1 | sed 's/^at release //') || true

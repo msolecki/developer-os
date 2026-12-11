@@ -213,6 +213,16 @@ run "an agent audit.js names that does not exist" fail "references: plugin/workf
 perl -pi -e 's/^## \[Unreleased\]$/$&\n\nShips 99 skills./' "$r/CHANGELOG.md"
 run "a stale count in the Unreleased section of CHANGELOG.md" fail "counts: CHANGELOG.md"
 
+perl -pi -e 's/^## \[Unreleased\]$/$&\n\nShips 99 skills./' "$r/CHANGELOG.md"
+printf '\nShips 98 agents.\n' >> "$r/README.md"
+if mine; then
+  out=$(cd "$r" && bash scripts/check.sh 2>&1) && got=pass || got=fail
+  case $out in *"counts: CHANGELOG.md:"*"says 99 skills"*) ;; *) got="$got without the CHANGELOG.md count" ;; esac
+  case $out in *"counts: README.md:"*"says 98 agents"*) ;; *) got="$got without the README.md count" ;; esac
+  if [ "$got" = fail ]; then echo "ok   two wrong counts in different files fail the Counts stage with both named"; else echo "FAIL two wrong counts in different files: got $got" >&2; printf '%s\n' "$out" | tail -5 >&2; failed=1; fi
+fi
+reset
+
 jq '.hook = {}' "$r/plugin/.claude-plugin/plugin.json" > "$tmp/x" && mv "$tmp/x" "$r/plugin/.claude-plugin/plugin.json"
 run "a misspelled plugin.json key" fail "Unknown field 'hook'"
 
