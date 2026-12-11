@@ -166,7 +166,7 @@ check "missing module: exit 0, no output" \
 dups=$(grep -lE '^def (field|owned_dir|option|vault_path|head|git)\(' "$hooks"/*.py | grep -vE '/(_devos|guard|guard_core|patterns)\.py$' || true)
 check "no copied helper outside _devos.py" "$dups" ""
 
-# The guard keeps its own vault_path() (it does not load _devos.py): both read the same vault from the same config.
+# guard_core.vault_path() delegates to _devos.vault_path(): both read the same vault from the same config.
 vb=$tmp/vb && mkdir -p "$vb/opt" "$vb/md" "$vb/cfg"
 both() {
   CLAUDE_CONFIG_DIR=$vb/cfg HOOKS=$hooks python3 -I -c 'import os, sys
@@ -185,6 +185,22 @@ printf 'Brain vault: %s/none\n' "$vb" > "$vb/cfg/CLAUDE.md"
 check "vault_path copies agree: a missing directory is None" "$(both)" "True None"
 rm -f "$vb/cfg/settings.json" "$vb/cfg/CLAUDE.md"
 check "vault_path copies agree: no config is None" "$(both)" "True None"
+# HOOKS-09: a FIFO planted as CLAUDE.md or settings.json blocks a plain open() until the hook timeout; both copies refuse it.
+mkdir -p "$vb/fifo" && mkfifo "$vb/fifo/CLAUDE.md" "$vb/fifo/settings.json"
+check "guard vault_path: a FIFO CLAUDE.md or settings.json is refused without blocking" \
+  "$(CLAUDE_CONFIG_DIR=$vb/fifo HOOKS=$hooks python3 -I -c 'import os, signal, sys
+signal.alarm(5)
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.environ["HOOKS"])
+import guard_core
+print(guard_core.vault_path())')" None
+check "guard vault_path: the hook input cwd decides whether the config dir is inside the repository" \
+  "$(mkdir -p "$vb/repo/.git" "$vb/repo/cfg" "$vb/other" && printf 'Brain vault: %s\n' "$vb/md" > "$vb/repo/cfg/CLAUDE.md" &&
+    CLAUDE_CONFIG_DIR=$vb/repo/cfg HOME=$vb/nohome HOOKS=$hooks C=$vb/repo python3 -I -c 'import os, sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.environ["HOOKS"])
+import _devos
+print(_devos.vault_path(os.environ["C"]), _devos.vault_path(os.environ["C"] + "/..") is not None)')" "None True"
 [ -d "$hooks/__pycache__" ] && [ -n "$(find "$hooks/__pycache__" -name '_devos*' -newer "$tmp/f" 2>/dev/null)" ] && r=yes || r=no
 check "running the helpers writes no bytecode into the plugin" "$r" no
 

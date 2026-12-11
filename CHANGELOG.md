@@ -72,6 +72,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Guard: a command name is compared in lower case, so `RM -rf src`, `GIT reset --hard` and `/bin/Rm` ask on a
   case-insensitive volume as their lower-case forms do, and `_devos.in_session_repo()` compares a `CLAUDE_CONFIG_DIR`
   with the repository without case (GUARD-04).
+- Guard: the vault lookup is `_devos.vault_path()` (which takes the hook input's cwd) instead of a second copy, so a
+  FIFO planted as the user-level `settings.json` or `CLAUDE.md` no longer blocks the hook until its timeout (HOOKS-09).
 - Hooks: the `curl | sh` rule of `patterns.py` looks at most 300 characters between `curl`/`wget` and the pipe, so a
   240 KB line of repeated `curl` no longer holds the edit for the hook timeout (HOOKS-05).
 - Hooks: the `yaml.load(` rule of `patterns.py` stays silent for a call that passes a Safe loader after a nested call,

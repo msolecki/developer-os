@@ -2769,30 +2769,8 @@ def in_session_repo(d):
 
 def vault_path():
     """The vault directory as notices.py reads it, never from the project; None when unset."""
-    config = os.environ.get("CLAUDE_CONFIG_DIR")
-    if not config or in_session_repo(config):  # the hook's cwd, from its input
-        config = os.path.expanduser("~/.claude")
-    v = ""
-    try:
-        with open(os.path.join(config, "settings.json"), "rb") as f:
-            configs = json.loads(f.read(1 << 20).decode("utf-8", "replace")).get("pluginConfigs") or {}
-        for key, entry in configs.items():
-            if key.split("@")[0] == "developer-os":
-                o = (entry.get("options") or {}).get("brain_vault")
-                v = o.strip() if isinstance(o, str) else ""
-                break
-    except (OSError, ValueError, AttributeError):
-        pass  # a missing or malformed settings.json means the option is unset; CLAUDE.md is read next
-    if not v:
-        try:
-            with open(os.path.join(config, "CLAUDE.md"), "rb") as f:
-                # `\r` in the trailing class: a CRLF file would otherwise keep it on the path, which then is no directory.
-                m = re.search(r"^Brain vault:[ \t]*(\S.*?)[ \t\r]*$", f.read(65536).decode("utf-8", "replace"), re.M)
-        except OSError:
-            return None
-        v = m.group(1) if m else ""
-    v = os.path.expanduser(v)
-    return os.path.realpath(v) if os.path.isabs(v) and os.path.isdir(v) else None
+    v = devos().vault_path(safe(hook_cwd, RAW[0]) if RAW else None)  # the hook's cwd, from its input
+    return os.path.realpath(v) if v else None
 
 
 def vault_secret(tool, inp, cwd, path):

@@ -86,10 +86,10 @@ def in_session_repo(d, cwd=None):
     return False
 
 
-def _config_dir():
+def _config_dir(cwd=None):
     """CLAUDE_CONFIG_DIR unless it lies inside the session's repository, else ~/.claude."""
     config = os.environ.get("CLAUDE_CONFIG_DIR")
-    if config and not in_session_repo(config):
+    if config and not in_session_repo(config, cwd):
         return config
     return os.path.expanduser("~/.claude")
 
@@ -116,9 +116,10 @@ def off(env, name=None):
     return v is False or (isinstance(v, str) and v.strip().lower() == "false")
 
 
-def vault_path():
-    """From the user-level settings.json, else the user-level CLAUDE.md, never from the project."""
-    config = _config_dir()
+def vault_path(cwd=None):
+    """From the user-level settings.json, else the user-level CLAUDE.md, never from the project; cwd is the session's
+    working directory when the hook input names one (in_session_repo), else the hook's own."""
+    config = _config_dir(cwd)
     v = _option(config)
     v = v.strip() if isinstance(v, str) else ""
     if not v:
