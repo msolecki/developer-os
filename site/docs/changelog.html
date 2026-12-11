@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@23e21901ae80">
+<meta name="dos-source" content="CHANGELOG.md@e9d82ce324e2">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -149,6 +149,8 @@ grader samples; orphan grader class names are gone; a <code>required</code> CI j
 release waits for a green <code>required</code> run on its commit.</li>
 <li>Site: the <code>ok</code> green meets WCAG AA contrast; Copy and "Open full size" buttons have their own names and a 24px
 target; the loop play button no longer announces the opposite state.</li>
+<li>Guard: <code>git check-ignore</code> and <code>git worktree list</code> now run through the shared git helper (HOOKS-02), so a
+repository's <code>core.fsmonitor</code> program no longer runs inside the hook before the ask.</li>
 </ul>
     <h2 id="040---2026-12-09">[0.4.0] - 2026-12-09</h2>
     <h3 id="040-added">Added</h3>

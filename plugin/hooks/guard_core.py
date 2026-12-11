@@ -1881,9 +1881,7 @@ def git_ignored(root, rel):
     if IGNORE_RUNS[0] >= IGNORE_MAX:
         raise OSError("too many git check-ignore runs")
     IGNORE_RUNS[0] += 1
-    import subprocess  # here, not at the top: only an ask on another worktree pays for it
-    code = subprocess.run(["git", "-C", root, "check-ignore", "-q", "--", rel], stdin=subprocess.DEVNULL,
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=git_timeout()).returncode
+    code, _ = devos().run_git("-C", root, "check-ignore", "-q", "--", rel, timeout=git_timeout())
     if code not in (0, 1):
         raise OSError("git check-ignore failed")
     return code == 0
@@ -1951,13 +1949,13 @@ def linked(cwd):
         return LINKED[cwd]
     paths = worktree_paths(top)
     if paths is None:
-        import subprocess  # here, not at the top: only an odd layout (a bare repository, a submodule) pays for it
         try:
-            out = subprocess.run(["git", "-C", top, "worktree", "list", "--porcelain"], stdin=subprocess.DEVNULL,
-                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                 timeout=git_timeout()).stdout.decode("utf-8", "replace")
-        except (OSError, subprocess.SubprocessError):
+            code, raw = devos().run_git("-C", top, "worktree", "list", "--porcelain", timeout=git_timeout())
+        except OSError:
             return LINKED[cwd]
+        if code != 0:
+            return LINKED[cwd]
+        out = raw.decode("utf-8", "replace")
         paths = [line[9:] for line in out.splitlines() if line.startswith("worktree ")]
     # Compared without case, as protected() does: on a macOS volume `MAIN/a.txt` is the main checkout's file.
     trees = [os.path.realpath(p).lower() for p in paths]

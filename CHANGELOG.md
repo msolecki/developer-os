@@ -106,6 +106,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   release waits for a green `required` run on its commit.
 - Site: the `ok` green meets WCAG AA contrast; Copy and "Open full size" buttons have their own names and a 24px
   target; the loop play button no longer announces the opposite state.
+- Guard: `git check-ignore` and `git worktree list` now run through the shared git helper (HOOKS-02), so a
+  repository's `core.fsmonitor` program no longer runs inside the hook before the ask.
 
 ## [0.4.0] - 2026-12-09
 

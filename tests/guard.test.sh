@@ -1737,6 +1737,12 @@ check ask "$(fx 'rm -rf node_modules')" "guard:destroy"
 # The destroy reason no longer claims every deleted file is lost for good.
 check ask "$(fcx "$rg/app" 'rm -rf src')" "uncommitted"
 rm -rf "$rg"
+# HOOKS-02: no git the guard starts runs a repository's core.fsmonitor program (it would run before the ask).
+fm=$(mktemp -d) && mkdir -p "$fm/x/node_modules" && git init -q "$fm/x" && printf 'node_modules\n' > "$fm/x/.gitignore" &&
+  git -C "$fm/x" config core.fsmonitor "touch $fm/RAN; true"
+fcx "$fm" 'rm -rf x/node_modules' | python3 "$guard" >/dev/null 2>&1
+[ ! -e "$fm/RAN" ] || { fail=1; echo "FAIL: guard ran the repository's core.fsmonitor program"; }
+rm -rf "$fm"
 # An install from the project's manifest passes; a new package still asks.
 for c in 'npm install' 'npm i' 'yarn' 'yarn install --immutable' 'bun install' 'pip install -r requirements.txt' \
   'pip install -e .' 'pip install .' 'pip install -e \".[dev]\"' 'python3 -m pip install -e .' 'uv sync' 'poetry install' \
