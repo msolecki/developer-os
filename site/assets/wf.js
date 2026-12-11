@@ -64,6 +64,18 @@
     if (reduce) { stop(); if (play) play.hidden = true; } else start();
   })();
 
+  (function flow() {
+    var btn = $('wf-flow-pause'), map = document.querySelector('.wf-svg');
+    if (!btn || !map || reduce || typeof map.pauseAnimations !== 'function') { if (btn) btn.hidden = true; return; }
+    var paused = false;
+    btn.addEventListener('click', function () {
+      paused = !paused;
+      if (paused) map.pauseAnimations(); else map.unpauseAnimations();
+      btn.textContent = paused ? 'Play the moving dots' : 'Pause the moving dots';
+      btn.setAttribute('aria-pressed', paused ? 'true' : 'false');
+    });
+  })();
+
   (function life() {
     var note = $('wf-note'), noteSt = $('wf-note-st'), cap = $('wf-cap'), old = $('wf-old'), oldSt = $('wf-old-st'), oldSb = $('wf-old-sb');
     if (!note || !noteSt || !cap || !old || !oldSt || !oldSb) return;
