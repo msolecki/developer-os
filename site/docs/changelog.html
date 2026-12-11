@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@23e21901ae80">
+<meta name="dos-source" content="CHANGELOG.md@96d7c2da4ab1">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -49,6 +49,8 @@
     <h2 id="unreleased">[Unreleased]</h2>
     <h3 id="unreleased-added">Added</h3>
 <ul>
+<li><code>.github/CODEOWNERS</code> also owns <code>/.github/</code>, <code>/scripts/</code>, <code>/.skill-scanner.yaml</code>, <code>/.agnix.toml</code> and
+<code>/.gitleaks.toml</code>, so a change to CI or a gate config is reviewed by the maintainer (D39 amended 2026-12-11).</li>
 <li><code>.claude/settings.json</code>, the tracked project settings for agents that run in this repository: <code>permissions.deny</code>
 for <code>Read(**/.env*)</code>, <code>Read(**/*.pem)</code> and <code>Read(**/*.key)</code>. No sandbox: it denied <code>gh</code> and git over SSH their
 credentials, which open-pr, merge-when-green and the release need.</li>

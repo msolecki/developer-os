@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@f2c3bf002b7c">
+<meta name="dos-source" content="docs/product/decisions.md@76099d4b1b83">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -1146,6 +1146,9 @@ tag, the Release stage requires a "Hook changes" line in it when <code>plugin/ho
 a note when no tag is visible); the release procedure tags with <code>git tag -s</code> and verifies it with <code>git tag -v</code>, and
 <code>release.yml</code> requires an annotated tag but cannot verify the signature, since the runner holds no key.</li>
 <li><strong>Amended 2026-12-10:</strong> the one-branch part is superseded by D42; the tag-pinned install and the release checks stay.</li>
+<li><strong>Amended 2026-12-11:</strong> <code>CODEOWNERS</code> also owns the gate: <code>/.github/</code>, <code>/scripts/</code>, <code>/.skill-scanner.yaml</code>,
+<code>/.agnix.toml</code> and <code>/.gitleaks.toml</code>, so a change that weakens CI or a gate config needs the maintainer's review
+once the rulesets require code-owner review (a GitHub setting, not in the repository).</li>
     </ul>
     <h2 id="d40-audit-to-backlog-has-an-opt-in-workflow-variant">D40. audit-to-backlog has an opt-in Workflow variant</h2>
     <ul>

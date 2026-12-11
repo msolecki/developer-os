@@ -1110,6 +1110,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   a note when no tag is visible); the release procedure tags with `git tag -s` and verifies it with `git tag -v`, and
   `release.yml` requires an annotated tag but cannot verify the signature, since the runner holds no key.
 - **Amended 2026-12-10:** the one-branch part is superseded by D42; the tag-pinned install and the release checks stay.
+- **Amended 2026-12-11:** `CODEOWNERS` also owns the gate: `/.github/`, `/scripts/`, `/.skill-scanner.yaml`,
+  `/.agnix.toml` and `/.gitleaks.toml`, so a change that weakens CI or a gate config needs the maintainer's review
+  once the rulesets require code-owner review (a GitHub setting, not in the repository).
 
 ## D40. audit-to-backlog has an opt-in Workflow variant
 

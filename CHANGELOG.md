@@ -6,6 +6,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `.github/CODEOWNERS` also owns `/.github/`, `/scripts/`, `/.skill-scanner.yaml`, `/.agnix.toml` and
+  `/.gitleaks.toml`, so a change to CI or a gate config is reviewed by the maintainer (D39 amended 2026-12-11).
 - `.claude/settings.json`, the tracked project settings for agents that run in this repository: `permissions.deny`
   for `Read(**/.env*)`, `Read(**/*.pem)` and `Read(**/*.key)`. No sandbox: it denied `gh` and git over SSH their
   credentials, which open-pr, merge-when-green and the release need.

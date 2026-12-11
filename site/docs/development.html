@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@1b4999bbc90d">
+<meta name="dos-source" content="docs/development.md@38b9276c4fe2">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -138,7 +138,9 @@ read-only <code>contents</code> permission, installs <code>@anthropic-ai/claude-
 and, on a pull request, runs <code>gitleaks git</code> over the PR's commits, so a secret added and
 removed inside one PR still fails. The same step fails a PR that changes <code>.gitleaks.toml</code> or
 <code>.gitleaksignore</code> or adds a <code>gitleaks&#58;allow</code> marker; the workflow file itself comes from the PR, so
-only a branch ruleset that requires review of <code>.github/</code> stops a PR that edits the step away.
+only a branch ruleset that requires code-owner review stops a PR that edits the step away: <code>.github/CODEOWNERS</code>
+owns <code>/.github/</code>, <code>/scripts/</code>, <code>/.skill-scanner.yaml</code>, <code>/.agnix.toml</code> and <code>/.gitleaks.toml</code>, and the development and
+main rulesets must require that review.
 It also installs skill-scanner for the Skill scan stage from <code>scripts/skill-scanner-requirements.txt</code>: the release named
 in <code>scripts/skill-scanner-requirements.in</code> and its whole dependency tree, each pinned by hash, wheels only, into a
 virtual environment of its own (the lock's header names the <code>uv pip compile</code> command that remakes it, with
@@ -161,7 +163,7 @@ the claude-code one together with <code>claude_code</code> in <code>.agnix.toml<
     <p><code>.github/workflows/release.yml</code> runs on a pushed <code>v*</code> tag. It checks that the tag, both manifests, the marketplace
 entry's pinned <code>ref</code> and the first released <code>CHANGELOG.md</code> section name one version, that the tag is an annotated
 one (the signature is not verified there, the runner has no key: run <code>git tag -v v&lt;version&gt;</code> by hand) and that the
-tagged commit is on <code>main</code> and that its <code>required</code> run (read with <code>checks: read</code>, waited for while it runs) ended <code>success</code>, so a tag on a commit whose <code>check</code> or <code>hooks</code> job failed or never ran releases nothing. <code>.github/CODEOWNERS</code> makes the maintainer the owner of <code>plugin/hooks/**</code>. It then creates the GitHub release from that changelog section, unless the release exists, and calls
+tagged commit is on <code>main</code> and that its <code>required</code> run (read with <code>checks: read</code>, waited for while it runs) ended <code>success</code>, so a tag on a commit whose <code>check</code> or <code>hooks</code> job failed or never ran releases nothing. <code>.github/CODEOWNERS</code> makes the maintainer the owner of <code>plugin/hooks/**</code> and of the gate paths above. It then creates the GitHub release from that changelog section, unless the release exists, and calls
 <code>pages.yml</code> to publish <code>site/</code> from the tag (D39).</p>
     <h2 id="the-site">The site</h2>
     <p><code>site/</code> is the public documentation site, hand-written HTML with no build:</p>

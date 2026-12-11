@@ -107,7 +107,9 @@ read-only `contents` permission, installs `@anthropic-ai/claude-code@2.1.336` (w
 and, on a pull request, runs `gitleaks git` over the PR's commits, so a secret added and
 removed inside one PR still fails. The same step fails a PR that changes `.gitleaks.toml` or
 `.gitleaksignore` or adds a `gitleaks:allow` marker; the workflow file itself comes from the PR, so
-only a branch ruleset that requires review of `.github/` stops a PR that edits the step away.
+only a branch ruleset that requires code-owner review stops a PR that edits the step away: `.github/CODEOWNERS`
+owns `/.github/`, `/scripts/`, `/.skill-scanner.yaml`, `/.agnix.toml` and `/.gitleaks.toml`, and the development and
+main rulesets must require that review.
 It also installs skill-scanner for the Skill scan stage from `scripts/skill-scanner-requirements.txt`: the release named
 in `scripts/skill-scanner-requirements.in` and its whole dependency tree, each pinned by hash, wheels only, into a
 virtual environment of its own (the lock's header names the `uv pip compile` command that remakes it, with
@@ -131,7 +133,7 @@ the claude-code one together with `claude_code` in `.agnix.toml` (the Tool versi
 `.github/workflows/release.yml` runs on a pushed `v*` tag. It checks that the tag, both manifests, the marketplace
 entry's pinned `ref` and the first released `CHANGELOG.md` section name one version, that the tag is an annotated
 one (the signature is not verified there, the runner has no key: run `git tag -v v<version>` by hand) and that the
-tagged commit is on `main` and that its `required` run (read with `checks: read`, waited for while it runs) ended `success`, so a tag on a commit whose `check` or `hooks` job failed or never ran releases nothing. `.github/CODEOWNERS` makes the maintainer the owner of `plugin/hooks/**`. It then creates the GitHub release from that changelog section, unless the release exists, and calls
+tagged commit is on `main` and that its `required` run (read with `checks: read`, waited for while it runs) ended `success`, so a tag on a commit whose `check` or `hooks` job failed or never ran releases nothing. `.github/CODEOWNERS` makes the maintainer the owner of `plugin/hooks/**` and of the gate paths above. It then creates the GitHub release from that changelog section, unless the release exists, and calls
 `pages.yml` to publish `site/` from the tag (D39).
 
 ## The site
