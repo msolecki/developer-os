@@ -209,9 +209,11 @@ page, and a new doc an entry in `NAV`.
 fresh hash: an existing page keeps its chrome, description and pagination, and a new one (listed in `NAV` first,
 with a description) copies the chrome of a page at the same depth and takes its pagination from `NAV`. It renders
 headings, paragraphs, lists, tables, code, quotes and links, turning a doc link into its page and a skill, agent
-or output-style link into its site page, and writes local paths as entities. It does not render mermaid, raw HTML,
-row ids, custom classes or a code block nested in a list item, so `docs/architecture/overview.md`, `docs/glossary.md`
-and `docs/workflow.md` are still edited by hand; read
+or output-style link into its site page, and writes local paths as entities and a raw `"` in code as `&quot;`. It does
+not render mermaid, raw HTML, row ids, custom classes or a code block nested in a list item, and it refuses (exit
+with a message, the page untouched) a source with a mermaid diagram or a nested code block, or an existing page whose
+`<main>` holds markup the renderer never writes (an `<svg>`, `<style>`, `<details>`), so `docs/architecture/overview.md`,
+`docs/glossary.md` and `docs/workflow.md` are still edited by hand; read
 `git diff` on the page before committing it. A merge conflict on a page under `site/docs/` is resolved from its
 source: when the merged source equals the base's, take the base page; otherwise run `site-page.py`, which rewrites
 only the first `dos-source` meta, then delete the conflict markers left around it, keeping that first line. The landing page and the skills index restate many sources
@@ -289,7 +291,8 @@ the same name on fixtures for the rules it enforces (`tests/check-site.test.sh` 
 with `--root` from another directory); `tests/site-page.test.sh` renders a fixture doc with `scripts/site-page.py`
 and expects the hash, the chrome metas, the heading ids, the link targets, the entities for local paths, a kept
 description and pagination on an existing page, and failures for a new page without a description or `NAV` entry
-and for a link to a missing file;
+and for a link to a missing file, a raw quote in code written as `&quot;`, and a refusal of a page holding an `<svg>`
+and of a source with a mermaid diagram or a nested code block;
 `tests/audit-workflow.test.sh` runs `plugin/workflows/audit.js` with stubbed `agent`, `parallel` and `pipeline` and
 expects the merge of one finding found twice, a finding whose `Check` exits 0 dropped as done, `lastIds` numbering and
 sessions of at most six items;

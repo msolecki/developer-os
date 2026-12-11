@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@d9f1d3ead568">
+<meta name="dos-source" content="CHANGELOG.md@7dca7ca21f51">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -114,6 +114,9 @@ a <code>Check</code>: it names the test or stage that goes red before the fix (#
 <ul>
 <li>The Imports stage reads a command built with an f-string, <code>%</code> or <code>.format</code>: <code>os.system(f&quot;curl {u}&quot;)</code> no longer
 passes the D2 no-network rule.</li>
+<li><code>scripts/site-page.py</code> writes a raw <code>&quot;</code> in code as <code>&amp;quot;</code> (a regenerated development.html no longer needs a hand
+edit to pass the Site stage) and refuses a source with a mermaid diagram or a code block nested in a list item, or a
+page whose <code>&lt;main&gt;</code> holds an svg or style it would drop.</li>
 <li>The Counts stage lists every stale count in one failure instead of stopping at the first, so adding a hook no
 longer takes one full check run per file.</li>
 <li><code>scripts/run-scrubbed.sh</code> runs the command in a process group of its own and kills the whole group at the time

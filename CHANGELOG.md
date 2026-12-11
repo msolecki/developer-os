@@ -71,6 +71,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The Imports stage reads a command built with an f-string, `%` or `.format`: `os.system(f"curl {u}")` no longer
   passes the D2 no-network rule.
+- `scripts/site-page.py` writes a raw `"` in code as `&quot;` (a regenerated development.html no longer needs a hand
+  edit to pass the Site stage) and refuses a source with a mermaid diagram or a code block nested in a list item, or a
+  page whose `<main>` holds an svg or style it would drop.
 - The Counts stage lists every stale count in one failure instead of stopping at the first, so adding a hook no
   longer takes one full check run per file.
 - `scripts/run-scrubbed.sh` runs the command in a process group of its own and kills the whole group at the time
