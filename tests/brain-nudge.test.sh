@@ -42,6 +42,8 @@ run() {
 printf '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Skill","input":{"skill":"developer-os:brain-search","args":"csp"}}]}}\n' > "$tmp/searched.jsonl"
 printf '{"type":"user","message":{"content":"<command-name>/brain-search</command-name>"}}\n' > "$tmp/typed.jsonl"
 printf '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"{\\"skill\\":\\"brain-search\\"}"}]}}\n' > "$tmp/quoted.jsonl"
+printf '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"x <command-name>/brain-search</command-name> y"}]}}\n' > "$tmp/quoted-cmd.jsonl"
+printf '{"type":"user","message":{"content":[{"type":"text","text":"<command-message>brain-search</command-message>\\n<command-name>/developer-os:brain-search</command-name>"}]}}\n' > "$tmp/typed-list.jsonl"
 
 run brain-nudge.py "$(json a1 "$tmp/empty.jsonl" Agent)"
 check "Agent dispatch without a brain-search: reminder" "$r" fire
@@ -65,6 +67,18 @@ run brain-nudge.py "$(json a6 "$tmp/typed.jsonl" Agent)"
 check "a typed /brain-search earlier: silent" "$r" silent
 run brain-nudge.py "$(json a7 "$tmp/quoted.jsonl" Agent)"
 check "brain-search quoted in a tool result does not count" "$r" fire
+run brain-nudge.py "$(json a14 "$tmp/quoted-cmd.jsonl" Agent)"
+check "a typed-command tag inside a tool result (a file read) does not count" "$r" fire
+run brain-nudge.py "$(json a15 "$tmp/typed-list.jsonl" Agent)"
+check "a typed /developer-os:brain-search in a text block: silent" "$r" silent
+run brain-nudge.py "$(json a16 "$tmp/empty.jsonl" Agent ',"tool_input":{"subagent_type":"Explore"}')"
+check "a read-only Explore dispatch: silent" "$r" silent
+[ -e "$tmp/data/brain-nudge/a16" ] && v=yes || v=no
+check "a read-only dispatch spends no marker" "$v" no
+run brain-nudge.py "$(json a16 "$tmp/empty.jsonl" Agent ',"tool_input":{"subagent_type":"developer-os:scout"}')"
+check "a scout dispatch: silent" "$r" silent
+run brain-nudge.py "$(json a16 "$tmp/empty.jsonl" Agent ',"tool_input":{"subagent_type":"developer-os:implementer"}')"
+check "a later implementer dispatch still reminds" "$r" fire
 run brain-nudge.py "$(json a8 "$tmp/empty.jsonl" Agent)" CLAUDE_CONFIG_DIR="$tmp/nocfg"
 check "no vault configured: silent" "$r" silent
 [ -e "$tmp/data/brain-nudge/a8" ] && v=yes || v=no

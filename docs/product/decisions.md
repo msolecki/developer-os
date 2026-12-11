@@ -920,7 +920,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   one reminder per session to run brain-search and name the notes in the subagents' briefs: a new `PreToolUse` hook,
   `brain-nudge.py`, on `Agent|Task|Workflow` (a rare call, so its process costs little), and `patterns.py` at a write
   of a plan under `docs/plans/` (already on every edit, so no second process there, as above). Only with a configured
-  vault, never in a subagent, and silent once the transcript shows a brain-search Skill call or a typed
+  vault, never in a subagent or at a look-up agent's dispatch (Explore, scout and the like, which would spend the one
+  reminder before the real task), and silent once the transcript shows a brain-search Skill call or a typed
   `/brain-search`; one empty marker per session in the plugin data directory, nothing in the vault (D3). It shares
   the `brain_index` switch, so no new option. Rejected: a stronger core rule (as in the original decision); reminding
   at every dispatch (one reminder is enough to trigger the search, more would fade like the rule).

@@ -569,8 +569,11 @@ developer-os: an Agent dispatch starts a large task and this session has not run
 ```
 
 (`a Workflow run` for a workflow, `the plan <file name>` from `patterns.py`). A brain-search run is a `Skill` call
-whose `skill` is `brain-search` or `<plugin>:brain-search`, or a typed `/brain-search` command; the name quoted in a
-tool result does not count, since its quotes are escaped in the transcript line. Output is
+whose `skill` is `brain-search` or `<plugin>:brain-search` in an assistant line, or a typed `/brain-search` command in
+the text of a user line; each candidate line is parsed as JSON, so either form quoted in a tool result (a file read or
+a grep) does not count. The scan stops after 4 s and then counts no search. A dispatch of a look-up agent (`Explore`,
+`claude-code-guide`, `statusline-setup`, `web-fetch`, `developer-os:scout`, `developer-os:research-analyst`) starts no
+large task: it neither gets the reminder nor spends the marker. Output is
 `hookSpecificOutput.additionalContext` only, never a decision: the tool runs with no prompt (D6).
 
 It fires at most once per session, whichever of the two triggers comes first: the first check writes a marker

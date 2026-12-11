@@ -14,6 +14,9 @@ except ImportError:
     sys.exit(0)
 
 TOOLS = {"Agent": "an Agent dispatch", "Task": "an Agent dispatch", "Workflow": "a Workflow run"}
+# Look-ups that start no large task: they neither get the reminder nor spend the session's one marker.
+LOOKUPS = {"Explore", "claude-code-guide", "statusline-setup", "web-fetch",
+             "developer-os:scout", "developer-os:research-analyst"}
 
 
 def main():
@@ -23,6 +26,9 @@ def main():
     data = _devos.read_input()
     why = TOOLS.get(_devos.field(data, "tool_name"))
     if not why:
+        return 0
+    args = data.get("tool_input")
+    if isinstance(args, dict) and args.get("subagent_type") in LOOKUPS:
         return 0
     msg = _vault.search_nudge(data, why)
     if msg:

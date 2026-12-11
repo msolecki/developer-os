@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@1382e9903329">
+<meta name="dos-source" content="docs/product/decisions.md@f2c3bf002b7c">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -956,7 +956,8 @@ task: in a long refactor the agent hit a CSP failure a vault note described. The
 one reminder per session to run brain-search and name the notes in the subagents' briefs: a new <code>PreToolUse</code> hook,
 <code>brain-nudge.py</code>, on <code>Agent|Task|Workflow</code> (a rare call, so its process costs little), and <code>patterns.py</code> at a write
 of a plan under <code>docs/plans/</code> (already on every edit, so no second process there, as above). Only with a configured
-vault, never in a subagent, and silent once the transcript shows a brain-search Skill call or a typed
+vault, never in a subagent or at a look-up agent's dispatch (Explore, scout and the like, which would spend the one
+reminder before the real task), and silent once the transcript shows a brain-search Skill call or a typed
 <code>/brain-search</code>; one empty marker per session in the plugin data directory, nothing in the vault (D3). It shares
 the <code>brain_index</code> switch, so no new option. Rejected: a stronger core rule (as in the original decision); reminding
 at every dispatch (one reminder is enough to trigger the search, more would fade like the rule).</li>

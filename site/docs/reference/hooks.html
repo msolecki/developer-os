@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@4136d11d710e">
+<meta name="dos-source" content="docs/reference/hooks.md@03481292b3b5">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -515,8 +515,11 @@ workflow in a session, when a vault is configured (the user-level <code>brain_va
 brain-index finds it) and the session transcript shows no brain-search run, the hook adds:</p>
     <pre><code>developer-os: an Agent dispatch starts a large task and this session has not run brain-search. Run the developer-os:brain-search skill on the libraries and areas the task names, read the notes it finds, and name the ones that bear on the work in the subagents' briefs (`Vault notes that bear on this item:`).</code></pre>
     <p>(<code>a Workflow run</code> for a workflow, <code>the plan &lt;file name&gt;</code> from <code>patterns.py</code>). A brain-search run is a <code>Skill</code> call
-whose <code>skill</code> is <code>brain-search</code> or <code>&lt;plugin&gt;:brain-search</code>, or a typed <code>/brain-search</code> command; the name quoted in a
-tool result does not count, since its quotes are escaped in the transcript line. Output is
+whose <code>skill</code> is <code>brain-search</code> or <code>&lt;plugin&gt;:brain-search</code> in an assistant line, or a typed <code>/brain-search</code> command in
+the text of a user line; each candidate line is parsed as JSON, so either form quoted in a tool result (a file read or
+a grep) does not count. The scan stops after 4 s and then counts no search. A dispatch of a look-up agent (<code>Explore</code>,
+<code>claude-code-guide</code>, <code>statusline-setup</code>, <code>web-fetch</code>, <code>developer-os:scout</code>, <code>developer-os:research-analyst</code>) starts no
+large task: it neither gets the reminder nor spends the marker. Output is
 <code>hookSpecificOutput.additionalContext</code> only, never a decision: the tool runs with no prompt (D6).</p>
     <p>It fires at most once per session, whichever of the two triggers comes first: the first check writes a marker
 <code>${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-&lt;uid&gt;}/brain-nudge/&lt;session_id&gt;</code> (mode 700 directory, entries

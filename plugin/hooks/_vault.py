@@ -4,6 +4,7 @@ note scan and the once-per-session brain-search reminder.
 Standard library only, reads the vault and never writes it (D2, D3). See docs/reference/hooks.md.
 """
 import datetime
+import json
 import os
 import re
 import time
@@ -122,16 +123,44 @@ def note(path, rel, is_hub, slug, today, tags=()):
     return (is_hub, when, rel, status, summary, origin, stale, cross, (strong, weak), refs)
 
 
-# A brain-search Skill call or a typed /brain-search; inside a JSON string a quote is escaped, so quoted text never matches.
-SEARCHED = re.compile(r'"skill":\s*"(?:[A-Za-z0-9_-]+:)?brain-search"|<command-name>/(?:[A-Za-z0-9_-]+:)?brain-search</command-name>')
+TYPED_SEARCH = re.compile(r"<command-name>/(?:[A-Za-z0-9_-]+:)?brain-search</command-name>")
+SEARCH_SECONDS = 4.0  # a huge transcript on a slow mount stops here, inside the hook's 10 s timeout
+
+
+def is_search(name):
+    return isinstance(name, str) and (name == "brain-search" or name.endswith(":brain-search"))
+
+
+def search_line(line):
+    """A Skill call of brain-search, or a typed /brain-search in the user's own text; a tool result (a file read that
+    quotes either form) is neither."""
+    try:
+        entry = json.loads(line)
+        content = entry["message"]["content"]
+        kind = entry.get("type")
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return False
+    if kind == "user":
+        if isinstance(content, str):
+            return bool(TYPED_SEARCH.search(content))
+        return isinstance(content, list) and any(
+            isinstance(c, dict) and c.get("type") == "text" and isinstance(c.get("text"), str)
+            and TYPED_SEARCH.search(c["text"]) for c in content)
+    return kind == "assistant" and isinstance(content, list) and any(
+        isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") == "Skill"
+        and isinstance(c.get("input"), dict) and is_search(c["input"].get("skill")) for c in content)
 
 
 def searched(transcript):
-    """Whether the session transcript shows a brain-search run; one streaming pass, prefiltered on the bytes."""
+    """Whether the session transcript shows a brain-search run; one streaming pass, prefiltered on the bytes. Past
+    SEARCH_SECONDS it gives up and counts no search, so the reminder still comes once."""
+    end = time.monotonic() + SEARCH_SECONDS
     with open(transcript, "rb") as f:
         for raw in f:
-            if b"brain-search" in raw and SEARCHED.search(raw.decode("utf-8", "replace")):
+            if b"brain-search" in raw and search_line(raw.decode("utf-8", "replace")):
                 return True
+            if time.monotonic() > end:
+                return False
     return False
 
 
@@ -153,12 +182,15 @@ def search_nudge(data, why):
     except FileExistsError:
         return ""  # a parallel dispatch of the same session wrote it first and gave the reminder
     now = time.time()
-    for entry in os.scandir(marker_dir):
-        try:
-            if entry.is_file(follow_symlinks=False) and now - entry.stat(follow_symlinks=False).st_mtime >= 8 * 86400:
-                os.remove(entry.path)
-        except OSError:
-            pass  # a file another session removed or holds; the next run prunes it
+    try:
+        for entry in os.scandir(marker_dir):
+            try:
+                if entry.is_file(follow_symlinks=False) and now - entry.stat(follow_symlinks=False).st_mtime >= 8 * 86400:
+                    os.remove(entry.path)
+            except OSError:
+                pass  # a file another session removed or holds; the next run prunes it
+    except OSError:
+        pass  # the marker is written, so the reminder below must still be given
     if found:
         return ""
     return ("developer-os: %s starts a large task and this session has not run brain-search. Run the "
