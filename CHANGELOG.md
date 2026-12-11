@@ -67,6 +67,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- brain-compile, with more than one earlier compiled note on a topic (a `-compiled-2` note exists), takes the one with
+  the latest `updated` date as the note to refresh and names the others as earlier compiles, or asks on a tie.
 - pr-cycle without an open PR takes its base from the integration branch `AGENTS.md` or `_Context.md` names, else the
   `origin/HEAD` target, else asks, as open-pr does; before, it merged `origin/HEAD` alone.
 - docs-sync's template-residue probe also reports the project template's placeholders that sit in command and date
