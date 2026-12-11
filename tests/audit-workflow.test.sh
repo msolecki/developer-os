@@ -241,6 +241,18 @@ function eq(got, want, what) {
     if (!/read-only allowlist/.test(scout)) throw new Error('scout.md does not tie that Check to the read-only allowlist')
   })
 
+  // WF-04: the brief tells every reviewer to load conventions skills, so every dispatched agent needs the Skill tool.
+  await t('every reviewer agent the groups dispatch lists the Skill tool', async () => {
+    const { calls } = await run({ conventions: ['developer-os:typescript-conventions'] }, { review: () => null })
+    const types = new Set(calls.filter(c => c.opts.label.startsWith('review:')).map(c => c.opts.agentType))
+    if (types.size < 6) throw new Error('expected the reviewer agent types, got ' + Array.from(types).join(', '))
+    for (const ty of types) {
+      const file = require('path').join(require('path').dirname(process.argv[2]), '..', 'agents', ty.replace(/^developer-os:/, '') + '.md')
+      const tools = (/^tools:(.*)$/m.exec(fs.readFileSync(file, 'utf8')) || [])[1] || ''
+      if (!/\bSkill\b/.test(tools)) throw new Error(ty + ' has no Skill tool: tools:' + tools)
+    }
+  })
+
   // AUDIT-01: the scout reads a script before it runs it, as implement-backlog's triage does.
   await t('the Check brief requires a tracked, read script and a block on network or outside writes', async () => {
     const { calls } = await run({ perspectives: ['correctness'] }, {

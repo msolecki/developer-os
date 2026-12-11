@@ -67,6 +67,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- security-auditor, database-reviewer and performance-engineer have the `Skill` tool, so the conventions skills the
+  audit workflow's brief tells every reviewer to load can load.
 - The audit workflow's Check screen refuses an unquoted `<` and `(` (here-strings, process substitution) and a
   `sh`, `node` or `python3` operand outside the repository, and its Check brief has the scout confirm a script is
   tracked and read it before running it (D-record of audit.js amended 2026-12-11).
