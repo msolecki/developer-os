@@ -36,7 +36,7 @@ RULES = (
      "call the function directly, or run the program with an argument list (subprocess.run([...]), execFile)"),
     ("pickle.load", PY, r"\bpickle\.loads?\(", "runs code stored in the data it reads",
      "use json for data from outside the process"),
-    ("yaml.load(", PY, r"\byaml\.load\((?![^)]{0,200}Safe)", "builds arbitrary objects from the document without a safe loader",
+    ("yaml.load(", PY, r"\byaml\.load\((?![^\n]{0,200}Safe)", "builds arbitrary objects from the document without a safe loader",
      "yaml.safe_load(...) or Loader=yaml.SafeLoader"),
     ("verify=False", PY, r"\bverify\s*=\s*False\b", "turns TLS certificate checks off",
      "keep verification on and pass the CA bundle path for a private CA"),

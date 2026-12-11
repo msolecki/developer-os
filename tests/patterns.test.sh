@@ -88,6 +88,8 @@ while IFS='~' read -r label path text; do
   check "silent: $label" "$(result x)" silent
 done <<'EOF'
 yaml.load with SafeLoader~src/conf.py~cfg = yaml.load(stream, Loader=yaml.SafeLoader)
+yaml.load with a nested call and SafeLoader~src/conf.py~cfg = yaml.load(open(p), Loader=yaml.SafeLoader)
+yaml.load with a method call and CSafeLoader~src/conf.py~cfg = yaml.load(f.read(), Loader=yaml.CSafeLoader)
 yaml.safe_load~src/conf.py~cfg = yaml.safe_load(stream)
 ast.literal_eval~src/a.py~x = ast.literal_eval(data)
 a method named eval~src/a.py~x = model.eval()
