@@ -74,6 +74,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   with the repository without case (GUARD-04).
 - Guard: the vault lookup is `_devos.vault_path()` (which takes the hook input's cwd) instead of a second copy, so a
   FIFO planted as the user-level `settings.json` or `CLAUDE.md` no longer blocks the hook until its timeout (HOOKS-09).
+- Hooks: one `_devos.backlog_paths()` reads the `Backlog:` lines for the state card, the guard's plan files and the
+  plan reminder of `patterns.py`: a backtick-wrapped entry no longer makes the state card name the backlog as the
+  newest plan, and a differently named backlog no longer triggers the brain-search reminder (HOOKS-10).
 - Hooks: the `curl | sh` rule of `patterns.py` looks at most 300 characters between `curl`/`wget` and the pipe, so a
   240 KB line of repeated `curl` no longer holds the edit for the hook timeout (HOOKS-05).
 - Hooks: the `yaml.load(` rule of `patterns.py` stays silent for a call that passes a Safe loader after a nested call,

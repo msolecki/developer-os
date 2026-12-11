@@ -86,6 +86,28 @@ def in_session_repo(d, cwd=None):
     return False
 
 
+BACKLOG_DEFAULT = ("docs/plans/backlog.md", "docs/plans/backlog-done.md")
+
+
+def backlog_paths(root):
+    """The backlog files of the project at root, lower case and relative to it: the two default names and the entries of
+    the `Backlog:` lines of its AGENTS.md and CLAUDE.md (backticks and a leading `./` dropped; an absolute path or one
+    with `..` is refused). The one reader of that rule: the guard, the state card and the plan reminder compare against it."""
+    out = set(BACKLOG_DEFAULT)
+    for name in ("AGENTS.md", "CLAUDE.md"):
+        try:
+            text = read_regular(os.path.join(root, name), 65536)
+        except (OSError, ValueError):
+            continue
+        for line in re.findall(r"^Backlog:[ \t]*(.*)$", text, re.M):
+            for q in line.split(","):
+                p = q.strip().strip("`").strip().lower()
+                p = p[2:] if p.startswith("./") else p
+                if p and not p.startswith("/") and ".." not in p.split("/"):
+                    out.add(p)
+    return out
+
+
 def _config_dir(cwd=None):
     """CLAUDE_CONFIG_DIR unless it lies inside the session's repository, else ~/.claude."""
     config = os.environ.get("CLAUDE_CONFIG_DIR")

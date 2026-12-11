@@ -185,6 +185,19 @@ printf 'Brain vault: %s/none\n' "$vb" > "$vb/cfg/CLAUDE.md"
 check "vault_path copies agree: a missing directory is None" "$(both)" "True None"
 rm -f "$vb/cfg/settings.json" "$vb/cfg/CLAUDE.md"
 check "vault_path copies agree: no config is None" "$(both)" "True None"
+# HOOKS-10: one reader of the `Backlog:` rule: backticks, `./` and case are dropped; absolute and `..` entries refused; the defaults stay.
+mkdir -p "$vb/bl"
+printf 'Backlog: `Docs/Plans/Tasks.md`, ./notes/b.md , /etc/x.md, ../up.md, a/../b.md\n' > "$vb/bl/CLAUDE.md"
+check "backlog_paths: normalised entries and the defaults" \
+  "$(D=$vb/bl py 'print(sorted(_devos.backlog_paths(os.environ["D"])))')" \
+  "['docs/plans/backlog-done.md', 'docs/plans/backlog.md', 'docs/plans/tasks.md', 'notes/b.md']"
+check "backlog_paths: no file gives the defaults" "$(D=$vb/none py 'print(sorted(_devos.backlog_paths(os.environ["D"])))')" \
+  "['docs/plans/backlog-done.md', 'docs/plans/backlog.md']"
+mkdir -p "$vb/blf" && mkfifo "$vb/blf/AGENTS.md"
+check "backlog_paths: a FIFO AGENTS.md is refused without blocking" \
+  "$(D=$vb/blf py 'import signal
+signal.alarm(5)
+print(len(_devos.backlog_paths(os.environ["D"])))')" 2
 # HOOKS-09: a FIFO planted as CLAUDE.md or settings.json blocks a plain open() until the hook timeout; both copies refuse it.
 mkdir -p "$vb/fifo" && mkfifo "$vb/fifo/CLAUDE.md" "$vb/fifo/settings.json"
 check "guard vault_path: a FIFO CLAUDE.md or settings.json is refused without blocking" \

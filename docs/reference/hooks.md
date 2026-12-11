@@ -78,7 +78,9 @@ The state file comes before the worktree list, so a long list cannot push it out
 cap is cut to whole lines (never inside a UTF-8 character) and ends with
 `[state card cut at 1024 bytes]`. `Newest plan` is found by modification time only; it does not
 check whether the task is done (the core rules delete a finished plan). The files a `Backlog:` line in
-`AGENTS.md` or `CLAUDE.md` names are skipped: a backlog is not a plan. The state file's own `Plan:`
+`AGENTS.md` or `CLAUDE.md` names (and `backlog.md` and `backlog-done.md`) are skipped: a backlog is not a plan.
+The same reader, `_devos.backlog_paths()`, serves the guard and `patterns.py`: entries are compared without case,
+backticks and a leading `./` are dropped, and an absolute or `..` entry is refused. The state file's own `Plan:`
 line, which pr-cycle and audit-to-backlog fill with a PR or backlog path, prints inside the state
 section and does not replace it.
 
@@ -556,7 +558,7 @@ seen until the next one. `DEVELOPER_OS_BRAIN_INDEX=off` (option `brain_index`) t
 The reminder and the pattern lines share the output; an error in the vault part leaves the pattern lines intact.
 
 **A plan starts a large task (#215):** a write or edit of a Markdown file directly under `docs/plans/` (not
-`.devos-state.md` or another dot file, not `backlog.md` or `backlog-done.md`) also gives the session's one
+`.devos-state.md` or another dot file, not `backlog.md`, `backlog-done.md` or a file a `Backlog:` line names) also gives the session's one
 brain-search reminder, described under [`brain-nudge.py`](#pretooluse-on-agent-task-and-workflow---brain-nudgepy),
 naming the plan's file name. The check lives here, not in a PreToolUse hook on `Write`, so no second process runs
 on every edit (D30). It follows the same `brain_index` switch.

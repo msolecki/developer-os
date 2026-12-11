@@ -73,8 +73,8 @@ VENDORED = re.compile(r"(^|/)(node_modules|vendor|third_party|bower_components|s
 # The test paths of hooks/guard_core.py.
 TEST_PATH = re.compile(r"(^|/)(tests?|__tests__|specs?)(/|$)|\.(test|spec|cy)\.[^/]+$|(^|/)test_[^/]*\.py$|_test\.go$")
 WORKFLOW = re.compile(r"(^|/)\.github/workflows/[^/]+$")
-# A task plan: not the state card (.devos-state.md) and not the backlog files (#215).
-PLAN = re.compile(r"(^|/)docs/plans/(?!\.)(?!backlog(?:-done)?\.md$)[^/]+\.md$")
+# A task plan: not the state card (.devos-state.md) and not a backlog file, which _devos.backlog_paths() names (#215).
+PLAN = re.compile(r"(^|/)docs/plans/(?!\.)[^/]+\.md$")
 
 
 def texts(tool, args):
@@ -275,7 +275,9 @@ def main():
                     break
         except Exception:
             _devos.crashed("patterns")  # the vault part fails open; the pattern lines above still print
-    if notes_on and PLAN.search(rel):
+    # rel is absolute when the edit lies outside cwd (a subdirectory session): then a backlog path ends it.
+    if notes_on and PLAN.search(rel) and not any(
+            rel.lower() == p or rel.lower().endswith("/" + p) for p in _devos.backlog_paths(cwd)):
         try:
             import _vault
             nudge = _vault.search_nudge(data, "the plan " + shown)

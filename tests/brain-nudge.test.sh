@@ -134,6 +134,15 @@ run patterns.py "$(plan p3 "$tmp/empty.jsonl" docs/plans/backlog.md)"
 check "the backlog is no plan: silent" "$r" silent
 run patterns.py "$(plan p4 "$tmp/empty.jsonl" docs/plans/backlog-done.md)"
 check "the done backlog is no plan: silent" "$r" silent
+# HOOKS-10: the backlog is whatever the `Backlog:` line names (`_devos.backlog_paths`), also wrapped in backticks.
+printf 'Backlog: `docs/plans/Tasks.md`\n' > "$tmp/work/app/AGENTS.md"
+run patterns.py "$(plan p3b "$tmp/empty.jsonl" docs/plans/tasks.md)"
+check "a differently named backlog from the Backlog: line is no plan: silent" "$r" silent
+run patterns.py "$(plan p3c "$tmp/empty.jsonl" docs/plans/other-plan.md)"
+check "a plan next to a declared backlog: reminder" "$r" fire
+rm "$tmp/work/app/AGENTS.md"
+run patterns.py "$(plan p3d "$tmp/empty.jsonl" docs/plans/tasks.md)"
+check "without the Backlog: line the same file is a plan: reminder" "$r" fire
 run patterns.py "$(plan p5 "$tmp/empty.jsonl" docs/notes.md)"
 check "a doc outside docs/plans: silent" "$r" silent
 run patterns.py "$(plan p6 "$tmp/searched.jsonl" docs/plans/2026-12-11-refactor.md)"

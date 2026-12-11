@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@276f15897387">
+<meta name="dos-source" content="docs/reference/hooks.md@8b07c015e59f">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -111,7 +111,9 @@ git calls share 6 s, without stdin or fsmonitor; <code>AGENTS.md</code> and <cod
 cap is cut to whole lines (never inside a UTF-8 character) and ends with
 <code>[state card cut at 1024 bytes]</code>. <code>Newest plan</code> is found by modification time only; it does not
 check whether the task is done (the core rules delete a finished plan). The files a <code>Backlog:</code> line in
-<code>AGENTS.md</code> or <code>CLAUDE.md</code> names are skipped: a backlog is not a plan. The state file's own <code>Plan:</code>
+<code>AGENTS.md</code> or <code>CLAUDE.md</code> names (and <code>backlog.md</code> and <code>backlog-done.md</code>) are skipped: a backlog is not a plan.
+The same reader, <code>_devos.backlog_paths()</code>, serves the guard and <code>patterns.py</code>: entries are compared without case,
+backticks and a leading <code>./</code> are dropped, and an absolute or <code>..</code> entry is refused. The state file's own <code>Plan:</code>
 line, which pr-cycle and audit-to-backlog fill with a PR or backlog path, prints inside the state
 section and does not replace it.</p>
     <p>The state file holds one <code>## &lt;skill&gt;</code> section per owning skill (lines before the first heading, from a file written
@@ -507,7 +509,7 @@ so later edits in the session read that file and run no git and no scan; a note 
 seen until the next one. <code>DEVELOPER_OS_BRAIN_INDEX=off</code> (option <code>brain_index</code>) turns the reminder off with the list.
 The reminder and the pattern lines share the output; an error in the vault part leaves the pattern lines intact.</p>
     <p><strong>A plan starts a large task (#215):</strong> a write or edit of a Markdown file directly under <code>docs/plans/</code> (not
-<code>.devos-state.md</code> or another dot file, not <code>backlog.md</code> or <code>backlog-done.md</code>) also gives the session's one
+<code>.devos-state.md</code> or another dot file, not <code>backlog.md</code>, <code>backlog-done.md</code> or a file a <code>Backlog:</code> line names) also gives the session's one
 brain-search reminder, described under <a href="#pretooluse-on-agent-task-and-workflow--brain-nudgepy"><code>brain-nudge.py</code></a>,
 naming the plan's file name. The check lives here, not in a PreToolUse hook on <code>Write</code>, so no second process runs
 on every edit (D30). It follows the same <code>brain_index</code> switch.</p>

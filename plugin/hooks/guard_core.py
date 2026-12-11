@@ -2021,16 +2021,7 @@ def plan_file(root, rel):
     if r.startswith("docs/plans/") or r in ("todo.md", "todo-done.md"):
         return True
     if root not in BACKLOGS:  # read once per checkout and process
-        BACKLOGS[root] = set()
-        for name in ("AGENTS.md", "CLAUDE.md"):
-            try:
-                with open(os.path.join(root, name), "rb") as f:
-                    text = f.read(65536).decode("utf-8", "replace")
-            except OSError:
-                continue
-            for line in re.findall(r"^Backlog:[ \t]*(.*)$", text, re.M):
-                BACKLOGS[root] |= {p for p in (q.strip().strip("`").lower() for q in line.split(","))
-                                   if p and not p.startswith("/") and ".." not in p.split("/")}
+        BACKLOGS[root] = devos().backlog_paths(root)
     return r in BACKLOGS[root]
 
 
