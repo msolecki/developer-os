@@ -49,7 +49,7 @@ RULES = (
     ("${{ github.event.", YAML, RUN_LINE + r"github\.event\.",
      "pastes event text into a run: script, so a title or branch name can inject commands",
      "pass it through env: and read \"$VAR\" in the script"),
-    ("curl | sh", SH, r"\b(?:curl|wget)\b[^\n|]*\|[ \t]*(?:sudo[ \t]+)?(?:ba|z|da|k)?sh\b", "runs a download without a look at it",
+    ("curl | sh", SH, r"\b(?:curl|wget)\b[^\n|]{0,300}\|[ \t]*(?:sudo[ \t]+)?(?:ba|z|da|k)?sh\b", "runs a download without a look at it",
      "download to a file, check a pinned version or checksum, then run it"),
     # `regex.exec(` and `db.exec(` are no shell: only execSync and a call through the module object count.
     ("child_process.exec", JS, r"\bexecSync\(|\bchild_process\.exec\(", "hands the command line to a shell, so input can inject commands",

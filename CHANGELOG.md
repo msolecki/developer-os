@@ -67,6 +67,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Hooks: the `curl | sh` rule of `patterns.py` looks at most 300 characters between `curl`/`wget` and the pipe, so a
+  240 KB line of repeated `curl` no longer holds the edit for the hook timeout (HOOKS-05).
 - implement-backlog triage counts a bare test id (`pytest tests/x.py::test_new` exiting 4 with "not found") as red,
   not a broken `Check`, when its test file exists or the item creates it and only the named test is missing; the
   audit workflow's reviewer brief now asks for the guarded `test -f … && grep -q … && <test>` form, as
