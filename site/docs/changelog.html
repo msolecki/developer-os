@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@efcdb577523c">
+<meta name="dos-source" content="CHANGELOG.md@cfd91c119013">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -207,6 +207,29 @@ grader samples; orphan grader class names are gone; a <code>required</code> CI j
 release waits for a green <code>required</code> run on its commit.</li>
 <li>Site: the <code>ok</code> green meets WCAG AA contrast; Copy and "Open full size" buttons have their own names and a 24px
 target; the loop play button no longer announces the opposite state.</li>
+<li>Guard: <code>git check-ignore</code> and <code>git worktree list</code> now run through the shared git helper (HOOKS-02), so a
+repository's <code>core.fsmonitor</code> program no longer runs inside the hook before the ask.</li>
+<li>Guard: a <code>git config</code> write, <code>-c</code>, <code>--config-env</code> or <code>GIT_CONFIG_*</code> setting of a key that makes git run a program
+(<code>core.fsmonitor</code>, <code>core.sshCommand</code>, <code>core.pager</code>, <code>core.editor</code>, <code>credential.helper</code>, a filter, an alias that
+starts with <code>!</code> ...) asks in every permission mode, rule <code>gitconfig-exec</code> (HOOKS-03); reads and other keys pass.</li>
+<li>Guard: an Edit, Write or Bash write of a submodule's <code>.git/modules/&lt;name&gt;/config</code>, <code>config.worktree</code> or <code>hooks/</code>
+(nested names too) asks as git hook config (HOOKS-04); <code>.git/modules/&lt;name&gt;/HEAD</code> still passes.</li>
+<li>Guard: the <code>SECRET</code> pattern's <code>sk-</code> needs no letter or digit before it, so a kebab-case slug ending in <code>sk-</code>
+(<code>task-</code>, <code>ask-</code>, <code>disk-</code>, <code>flask-</code>, <code>risk-</code>) no longer asks on a WebFetch or a vault note, nor fails brain-capture's
+scan (HOOKS-08).</li>
+<li>Guard: an archive, sync or download into a parent of protected home files asks (<code>tar -xf a.tar -C ~</code>,
+<code>unzip a.zip -d ~</code>, <code>rsync -a x/ ~/</code>, <code>cp -t ~ .bashrc</code>, <code>wget -P ~</code>, <code>curl --output-dir ~</code>); rsync's destination is
+the last operand that is no option value (<code>rsync -a keys/ ~/.ssh/ --exclude .git</code>), and an attached <code>tar -C&lt;dir&gt;</code>
+is read (GUARD-01).</li>
+<li>Guard: <code>find -exec</code> past a wrapper (<code>sudo rm</code>, <code>env X=1 rm</code>) or a shell (<code>sh -c "rm …"</code>), <code>find</code>/<code>git ls-files</code>
+piped to <code>parallel rm</code> or <code>xargs rm</code>, <code>rm -f $(find …)</code>, <code>git --config-env NAME=VAR &lt;sub&gt;</code> (space form) and an
+earlier <code>export GIT_CONFIG_KEY_&lt;n&gt;=clean.requireForce</code> now count for the destroy check (GUARD-02).</li>
+<li>Guard: package runners that fetch through options the guard did not know now ask (<code>npm --registry URL exec x</code>,
+<code>pnpm --reporter silent dlx x</code>, <code>uvx -w x</code>, <code>--with-requirements</code>, <code>--index</code>, <code>--find-links</code>, <code>npm create</code>/<code>init x</code>,
+<code>pnpm</code>/<code>yarn</code>/<code>bun create</code>, <code>uv tool run x</code>) (GUARD-03).</li>
+<li>Guard: GraphQL <code>createCommitOnBranch</code>, <code>updateBranchProtectionRule</code> and <code>deleteBranchProtectionRule</code>,
+<code>gh repo deploy-key add --allow-write</code> and a <code>gh api</code> write to <code>repos/o/r/hooks</code> ask; <code>SECRET_KEY_BASE=</code> counts as a
+secret in a vault write; an attached <code>cp -t&lt;dir&gt;</code> is read (GUARD-05).</li>
 </ul>
     <h2 id="040---2026-12-09">[0.4.0] - 2026-12-09</h2>
     <h3 id="040-added">Added</h3>

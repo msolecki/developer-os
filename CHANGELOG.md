@@ -164,6 +164,29 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   release waits for a green `required` run on its commit.
 - Site: the `ok` green meets WCAG AA contrast; Copy and "Open full size" buttons have their own names and a 24px
   target; the loop play button no longer announces the opposite state.
+- Guard: `git check-ignore` and `git worktree list` now run through the shared git helper (HOOKS-02), so a
+  repository's `core.fsmonitor` program no longer runs inside the hook before the ask.
+- Guard: a `git config` write, `-c`, `--config-env` or `GIT_CONFIG_*` setting of a key that makes git run a program
+  (`core.fsmonitor`, `core.sshCommand`, `core.pager`, `core.editor`, `credential.helper`, a filter, an alias that
+  starts with `!` ...) asks in every permission mode, rule `gitconfig-exec` (HOOKS-03); reads and other keys pass.
+- Guard: an Edit, Write or Bash write of a submodule's `.git/modules/<name>/config`, `config.worktree` or `hooks/`
+  (nested names too) asks as git hook config (HOOKS-04); `.git/modules/<name>/HEAD` still passes.
+- Guard: the `SECRET` pattern's `sk-` needs no letter or digit before it, so a kebab-case slug ending in `sk-`
+  (`task-`, `ask-`, `disk-`, `flask-`, `risk-`) no longer asks on a WebFetch or a vault note, nor fails brain-capture's
+  scan (HOOKS-08).
+- Guard: an archive, sync or download into a parent of protected home files asks (`tar -xf a.tar -C ~`,
+  `unzip a.zip -d ~`, `rsync -a x/ ~/`, `cp -t ~ .bashrc`, `wget -P ~`, `curl --output-dir ~`); rsync's destination is
+  the last operand that is no option value (`rsync -a keys/ ~/.ssh/ --exclude .git`), and an attached `tar -C<dir>`
+  is read (GUARD-01).
+- Guard: `find -exec` past a wrapper (`sudo rm`, `env X=1 rm`) or a shell (`sh -c "rm …"`), `find`/`git ls-files`
+  piped to `parallel rm` or `xargs rm`, `rm -f $(find …)`, `git --config-env NAME=VAR <sub>` (space form) and an
+  earlier `export GIT_CONFIG_KEY_<n>=clean.requireForce` now count for the destroy check (GUARD-02).
+- Guard: package runners that fetch through options the guard did not know now ask (`npm --registry URL exec x`,
+  `pnpm --reporter silent dlx x`, `uvx -w x`, `--with-requirements`, `--index`, `--find-links`, `npm create`/`init x`,
+  `pnpm`/`yarn`/`bun create`, `uv tool run x`) (GUARD-03).
+- Guard: GraphQL `createCommitOnBranch`, `updateBranchProtectionRule` and `deleteBranchProtectionRule`,
+  `gh repo deploy-key add --allow-write` and a `gh api` write to `repos/o/r/hooks` ask; `SECRET_KEY_BASE=` counts as a
+  secret in a vault write; an attached `cp -t<dir>` is read (GUARD-05).
 
 ## [0.4.0] - 2026-12-09
 
