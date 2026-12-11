@@ -81,6 +81,17 @@ expect "curl behind xargs fails" fail "runs curl" 'import os
 os.system("echo u | xargs curl")'
 expect "curl in backticks fails" fail "runs curl" 'import os
 os.system("echo `curl x`")'
+expect "curl in an f-string command fails" fail "os.system runs curl" 'import os
+u = "x"
+os.system(f"curl {u}")'
+expect "curl in a %-formatted command fails" fail "os.system runs curl" 'import os
+os.system("curl %s" % u)'
+expect "curl in a .format command fails" fail "os.system runs curl" 'import os
+os.system("curl {}".format(u))'
+expect "an f-string running git fetch after ; fails" fail "runs git fetch" 'import os
+os.system(f"true; git fetch {u}")'
+expect "an f-string with a local command passes" pass "" 'import os
+os.system(f"git log {u}")'
 expect "command -v curl passes" pass "" 'import os
 os.system("command -v curl")'
 expect "command -V gh passes" pass "" 'import subprocess
