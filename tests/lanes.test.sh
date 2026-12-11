@@ -955,6 +955,46 @@ has "clean names the lane whose report is over 1 MiB" "kept .worktrees/run/b: it
 [ -d "$repo/.worktrees/run/a" ] && [ -d "$repo/.worktrees/run/b" ] && ok "clean --apply keeps both worktrees" || bad "a worktree with an uncopyable report was removed"
 [ ! -e "$R/REPORT-a.md" ] && [ ! -e "$R/REPORT-b.md" ] && ok "clean --apply writes no report for either" || bad "an uncopyable report reached the run directory"
 
+# --- status: a log cut before its EXIT line, and a lane whose worktree is gone
+mkrepo gone
+l launch "$R" > /dev/null 2>&1
+settle
+expect "before the damage both lanes are resumable" "Resumable: a, b" \
+  "$(l status "$R" | grep -o 'Resumable: .*')"
+sed '$d' "$R/log-a.txt" > "$R/log-a.tmp" && mv "$R/log-a.tmp" "$R/log-a.txt"
+rm -rf "$repo/.worktrees/run/b"
+out=$(l status "$R")
+has "a log with no EXIT line is called killed" "a: no EXIT line (killed)" "$out"
+has "a lane whose worktree is gone is flagged" "b: " "$out"
+has "the flag names the missing worktree" "no worktree at .worktrees/run/b" "$out"
+hasnt "a lane with no worktree is not resumable" "Resumable: a, b" "$out"
+expect "only the lane with a worktree stays resumable" "Resumable: a" "$(printf '%s\n' "$out" | grep -o 'Resumable: .*')"
+
+# --- clean: every way a worktree is kept or fails to go, each with its message and exit 1
+mkrepo cleanfail
+git -C "$repo" worktree add -q "$repo/.worktrees/run/c" -b lanes/run/c "$base"
+git -C "$repo" worktree add -q "$repo/.worktrees/run/d" -b lanes/run/d "$base"
+l launch "$R" > /dev/null 2>&1
+settle
+printf 'gitdir: /nonexistent\n' > "$repo/.worktrees/run/a/.git"
+gdb=$(git -C "$repo/.worktrees/run/b" rev-parse --absolute-git-dir)
+printf 'garbage\n' > "$gdb/index"
+git -C "$repo" worktree lock "$repo/.worktrees/run/c"
+mkdir -p "$repo/.git/refs/heads/lanes/run"
+: > "$repo/.git/refs/heads/lanes/run/d.lock"
+out=$(l clean "$R")
+has "clean keeps a worktree whose .git file points elsewhere" \
+  "keep .worktrees/run/a: not a worktree of this repository" "$out"
+has "clean keeps a worktree whose git status fails" "keep .worktrees/run/b: git status failed" "$out"
+has "clean plans the locked worktree" "remove .worktrees/run/c (" "$out"
+has "clean plans the worktree whose branch cannot be deleted" "remove .worktrees/run/d (" "$out"
+err=$(l clean "$R" --apply 2>&1 > /dev/null)
+expect "clean --apply exits 1 when a removal fails" 1 $?
+has "clean says a locked worktree was kept" "kept .worktrees/run/c: git worktree remove failed" "$err"
+has "clean says a branch it could not delete was kept" "kept branch lanes/run/d: git branch -D failed" "$err"
+[ -d "$repo/.worktrees/run/c" ] && ok "the locked worktree is still there" || bad "the locked worktree was removed"
+[ ! -e "$repo/.worktrees/run/d" ] && ok "the worktree of the undeletable branch was removed" || bad "worktree d is still there"
+
 l bogus "$R" > /dev/null 2>&1
 expect "an unknown subcommand exits 2" 2 $?
 l launch "$R" --apply > /dev/null 2>&1
