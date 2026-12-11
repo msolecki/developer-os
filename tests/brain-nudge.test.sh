@@ -105,6 +105,20 @@ check "input that is not JSON: silent" "$r" silent
 run brain-nudge.py "$(json a13 "$tmp/empty.jsonl" Agent)" CLAUDE_PLUGIN_DATA=/dev/null/x
 check "no data directory: silent, no crash" "$r" silent
 
+# NUDGE-01: markers older than 8 days are pruned at a dispatch; a fresh one and the new one stay.
+# ago DAYS: a `touch -t` stamp (portable, no GNU date) of DAYS days back.
+ago() { python3 -c 'import sys, time; print(time.strftime("%Y%m%d%H%M", time.localtime(time.time() - float(sys.argv[1]) * 86400)))' "$1"; }
+touch -t "$(ago 9)" "$tmp/data/brain-nudge/old9"
+touch -t "$(ago 1)" "$tmp/data/brain-nudge/new1"
+run brain-nudge.py "$(json n1 "$tmp/empty.jsonl" Agent)"
+check "a dispatch with old and fresh markers: reminder" "$r" fire
+[ -e "$tmp/data/brain-nudge/old9" ] && v=kept || v=removed
+check "a marker 9 days old is pruned" "$v" removed
+[ -e "$tmp/data/brain-nudge/new1" ] && v=kept || v=removed
+check "a marker 1 day old stays" "$v" kept
+[ -e "$tmp/data/brain-nudge/n1" ] && v=kept || v=removed
+check "the new session's marker stays" "$v" kept
+
 # The plan trigger lives in patterns.py, which already runs on every Write (D30: no second process per edit).
 run patterns.py "$(plan p1 "$tmp/empty.jsonl" docs/plans/2026-12-11-refactor.md)"
 check "first plan written: reminder" "$r" fire
