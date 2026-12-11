@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@0b832b8c2a78">
+<meta name="dos-source" content="CHANGELOG.md@04a9c01de6c5">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -115,6 +115,8 @@ so a hook config a lane wrote (<code>.pre-commit-config.yaml</code>, <code>lefth
 allowed <code>git commit</code>; the lane still runs the fast check itself.</li>
 <li>parallel-lanes refuses an <code>allow</code> or <code>fast_check</code> rule with a wildcard package-runner subcommand (<code>Bash(pnpm *:*)</code>,
 <code>npm *</code>, <code>yarn *</code>), as it already refused <code>Bash(npm:*)</code>.</li>
+<li>parallel-lanes refuses <code>deno eval</code> and <code>deno repl</code> as a <code>fast_check</code> or <code>allow</code> command, like <code>node -e</code>;
+<code>deno task test</code> stays allowed.</li>
 <li>implement-backlog triage counts a bare test id (<code>pytest tests/x.py::test_new</code> exiting 4 with &quot;not found&quot;) as red,
 not a broken <code>Check</code>, when its test file exists or the item creates it and only the named test is missing; the
 audit workflow's reviewer brief now asks for the guarded <code>test -f … &amp;&amp; grep -q … &amp;&amp; &lt;test&gt;</code> form, as

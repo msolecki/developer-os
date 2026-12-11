@@ -31,6 +31,8 @@ INTERPRETERS = re.compile(r"(ba|z|da|k|mk|a|c|tc)?sh|fish|python[0-9.]*|pypy[0-9
 # Package managers that run an arbitrary package or binary through one of these subcommands.
 RUNNER_SUBS = {"npm": {"exec", "x"}, "pnpm": {"exec", "dlx"}, "yarn": {"exec", "dlx"}, "bun": {"x", "run"},
                "uv": {"run"}, "pipx": {"run"}}
+# Interpreter subcommands that run program text, the equivalent of `node -e`.
+EVAL_SUBS = {"deno": {"eval", "repl"}}
 # Options that name a module or a test runner, so the program is not on the command line.
 SAFE_OPTIONS = {"-m", "--test"}
 REMEDY = "; put the command in a script and allow it as `sh <script>` or `node <script>`"
@@ -107,6 +109,8 @@ def opens_any_command(command):
         return False
     if len(words) < 2 or words[1].startswith((":", "*")):
         return True
+    if words[1] in EVAL_SUBS.get(first, ()):
+        return True  # `deno eval '<code>'`, `deno repl`: the interpreter's -e
     if words[1] in SAFE_OPTIONS:
         return words[1] == "-m" and (len(words) < 3 or words[2].startswith(("-", ":", "*")))
     return words[1].startswith("-")

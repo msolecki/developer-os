@@ -532,7 +532,8 @@ for rule in 'Bash' 'Bash(*)' 'Bash(sh:*)' 'Bash(env:*)' 'Bash(sh -c:*)' 'Bash(xa
   'Write(//etc/**)' 'Edit(../main/**)' 'Write(~/.zshrc)' 'Bash(python3.12 -c x:*)' 'Bash(python3.12:*)' \
   'Bash(nodejs -e x:*)' 'Bash(pwsh -c x:*)' 'Bash(tclsh:*)' 'Bash(nix-shell:*)' 'Bash(find:*)' 'Bash(npx:*)' \
   'Bash(pnpm exec:*)' 'Bash(pnpm dlx:*)' 'Bash(npm:*)' 'Bash(awk:*)' 'Bash(python3 -m:*)' \
-  'Bash(pnpm *:*)' 'Bash(npm *:*)' 'Bash(yarn *:*)'; do
+  'Bash(pnpm *:*)' 'Bash(npm *:*)' 'Bash(yarn *:*)' \
+  'Bash(deno eval:*)' 'Bash(deno repl:*)' 'Bash(deno eval x:*)'; do
   n=$((n + 1))
   mkrepo "wide$n"
   sed "s#\"allow\": \[\"Bash(node checks/a.mjs:\*)\"\]#\"allow\": [\"$rule\"]#" "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
@@ -555,7 +556,8 @@ rules() { python3 -I -c 'import importlib.util, sys
 s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
 print("refused" if m.opens_any_command(sys.argv[2]) else "allowed")' "$lanes" "$1"; }
 for c in 'python3 -m pytest' 'python -m pytest -q' 'node --test' 'npx eslint .' 'pnpm lint' 'pnpm exec jest' \
-  'npm test' 'bun run test' 'sh check.sh' 'node checks/a.mjs' 'uv run pytest' 'make check'; do
+  'npm test' 'bun run test' 'sh check.sh' 'node checks/a.mjs' 'uv run pytest' 'make check' \
+  'deno task test' 'deno test'; do
   expect "fast_check '$c' is allowed" allowed "$(rules "$c")"
 done
 mkrepo nul
