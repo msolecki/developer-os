@@ -67,6 +67,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- docs-sync's template-residue probe also reports the project template's placeholders that sit in command and date
+  lines (`<lint, types and tests`, `<the whole test suite`, `<YYYY-MM-DD>`, `<Setting or pattern>`,
+  `<Decision title>`, `<Work on area X>`, `<mistake and the correct`).
 - implement-backlog briefs and the implementer agent require every claimed check to quote the `exit=` line the command
   printed (or the check's own summary line), never a background notification's exit code, which is the trailing
   `echo`'s.

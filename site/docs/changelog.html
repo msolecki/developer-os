@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@2421251ee4b1">
+<meta name="dos-source" content="CHANGELOG.md@057dc9b91f82">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -110,6 +110,9 @@ a <code>Check</code>: it names the test or stage that goes red before the fix (#
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>docs-sync's template-residue probe also reports the project template's placeholders that sit in command and date
+lines (<code>&lt;lint, types and tests</code>, <code>&lt;the whole test suite</code>, <code>&lt;YYYY-MM-DD&gt;</code>, <code>&lt;Setting or pattern&gt;</code>,
+<code>&lt;Decision title&gt;</code>, <code>&lt;Work on area X&gt;</code>, <code>&lt;mistake and the correct</code>).</li>
 <li>implement-backlog briefs and the implementer agent require every claimed check to quote the <code>exit=</code> line the command
 printed (or the check's own summary line), never a background notification's exit code, which is the trailing
 <code>echo</code>'s.</li>
