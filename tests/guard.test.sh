@@ -1219,6 +1219,21 @@ for c in 'tar -xf a.tar -C /tmp/x' 'tar -xf a.tar -C ~/Downloads' 'tar -xf a.tar
   'curl --output-dir /tmp -O http://x/y' 'cp -r ~ /tmp/backup' 'rsync -a ~/ /tmp/backup/'; do
   check pass "$(fx "$c")"
 done
+# GUARD-02: find-to-rm and git-config forms that skipped the destroy check
+for c in 'find . -exec sudo rm -f {} +' 'find . -execdir sudo -u root rm {} +' 'find . -exec env X=1 rm {} +' \
+  'find . -exec sh -c \"rm -f x\" _ {} \\;' 'find . | parallel rm' 'find . -type f | parallel -j4 rm -f' \
+  'git ls-files -o | xargs rm -f' 'git ls-files | xargs rm' 'rm -f $(find . -type f)' 'rm -f `git ls-files -o`' \
+  'rm $(git ls-files -o)' 'git --config-env a.b=HOME reset --hard' 'git -c x.y=1 --config-env a.b=HOME clean -fd' \
+  'export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=clean.requireForce GIT_CONFIG_VALUE_0=false; git clean -d' \
+  'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=clean.requireForce GIT_CONFIG_VALUE_0=false\ngit clean -d'; do
+  check ask "$(fx "$c")" "guard:destroy"
+done
+check ask "$(fx 'git --config-env core.pager=V log')" "guard:gitconfig-exec"
+for c in 'git ls-files | xargs cat' 'find . -name x | xargs ls' 'find . -exec ls {} +' 'find . -exec sh -c \"ls\" _ {} \\;' \
+  'git ls-files -o' 'echo $(find . -type f)' 'rm -f x' 'git --config-env a.b=HOME status' 'git --config-env a.b=HOME log' \
+  'git --config-env=a.b=HOME status' 'export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=x; git clean -n'; do
+  check pass "$(fx "$c")"
+done
 # a pathspec commit writes no file: it keeps the commit reminder; a git write of the path itself asks
 check ctx "$(fx 'git commit -F /tmp/m -- lefthook.yml .mcp.json .claude/settings.json')"
 check ask "$(fx 'git rm --cached -q .husky/pre-commit')" "$hk"

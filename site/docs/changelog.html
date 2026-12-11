@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@77f2e8f8b2f1">
+<meta name="dos-source" content="CHANGELOG.md@0c450abf1f42">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -163,6 +163,9 @@ scan (HOOKS-08).</li>
 <code>unzip a.zip -d ~</code>, <code>rsync -a x/ ~/</code>, <code>cp -t ~ .bashrc</code>, <code>wget -P ~</code>, <code>curl --output-dir ~</code>); rsync's destination is
 the last operand that is no option value (<code>rsync -a keys/ ~/.ssh/ --exclude .git</code>), and an attached <code>tar -C&lt;dir&gt;</code>
 is read (GUARD-01).</li>
+<li>Guard: <code>find -exec</code> past a wrapper (<code>sudo rm</code>, <code>env X=1 rm</code>) or a shell (<code>sh -c "rm …"</code>), <code>find</code>/<code>git ls-files</code>
+piped to <code>parallel rm</code> or <code>xargs rm</code>, <code>rm -f $(find …)</code>, <code>git --config-env NAME=VAR &lt;sub&gt;</code> (space form) and an
+earlier <code>export GIT_CONFIG_KEY_&lt;n&gt;=clean.requireForce</code> now count for the destroy check (GUARD-02).</li>
 </ul>
     <h2 id="040---2026-12-09">[0.4.0] - 2026-12-09</h2>
     <h3 id="040-added">Added</h3>

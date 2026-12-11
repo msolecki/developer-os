@@ -282,6 +282,9 @@ def long(x, name):
     return len(x) >= 4 and name.startswith(x)
 
 
+GIT_GLOBAL_VALUE = ("-C", "-c", "--git-dir", "--work-tree", "--namespace")  # git options whose value is the next word
+
+
 def git_subs(words, pos=None, where=False, conf=False):
     """(subcommand, the words after it[, the `-C` dirs with where][, the `-c` settings with conf]) per `git` past its options."""
     for i, w in enumerate(words):
@@ -295,7 +298,9 @@ def git_subs(words, pos=None, where=False, conf=False):
                 cfgs.append(words[j + 1].lower())
             if words[j].lower().startswith("--config-env="):  # the value comes from a variable: never known true
                 cfgs.append(words[j].lower().split("=", 2)[1] + "=")
-            j += 2 if words[j] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace") else 1
+            if words[j].lower() == "--config-env" and j + 1 < len(words):  # the space form: `--config-env NAME=VAR`
+                cfgs.append(words[j + 1].lower().split("=", 1)[0] + "=")
+            j += 2 if words[j] in GIT_GLOBAL_VALUE or words[j].lower() == "--config-env" else 1
         if j < len(words):
             if conf:
                 yield words[j], words[j + 1:], cfgs
@@ -374,11 +379,15 @@ def git_off(value):
     return True
 
 
-def destroys(words, pos=None):
-    """A git or `find -delete` command that discards work; pos is starts(words) when the caller has it, here and below."""
+ENV_CLEAN = re.compile(r"(?i)git_config_(key_\d+=|parameters=.*)clean\.requireforce")
+
+
+def destroys(words, pos=None, env=False):
+    """A git or `find -delete` command that discards work; pos is starts(words) when the caller has it, here and below.
+    env: the whole line sets clean.requireForce through the environment (`export GIT_CONFIG_KEY_0=...` in an earlier segment)."""
     pos = starts(words) if pos is None else pos
     # GIT_CONFIG_KEY_<n>/GIT_CONFIG_PARAMETERS in the same command set config for it, like `-c`
-    env_cfg = any(re.match(r"(?i)git_config_(key_\d+=|parameters=.*)clean\.requireforce", w) for w in words)
+    env_cfg = env or any(ENV_CLEAN.match(w) for w in words)
     for sub, rest, cfgs in git_subs(words, pos, conf=True):
         whole = any(x in WHOLE_TREE for x in rest)
         force = any(long(x, "--force") or short(x, "f") for x in rest)
@@ -410,8 +419,35 @@ def destroys(words, pos=None):
                 return True
     if any(re.search(r"(^|/)find$", words[i]) for i in pos):
         return "-delete" in words or any(
-            x in ("-exec", "-execdir") and re.search(r"(^|/)rm$", words[k + 1]) for k, x in enumerate(words[:-1]))
+            x in ("-exec", "-execdir") and execs_rm(words, k + 1) for k, x in enumerate(words[:-1]))
     return False
+
+
+EXEC_WRAP = {"sudo", "doas", "env", "nice", "nohup", "command", "time", "ionice", "stdbuf", "exec", "busybox"}
+
+
+def execs_rm(words, k):
+    """The command at words[k], past wrappers and their options (`sudo -u root rm`, `env X=1 rm`), is `rm`, or a shell
+    whose `-c` text names `rm` (`find . -exec sh -c "rm -f x" _ {} \\;`)."""
+    wrap = None
+    while k < len(words):
+        base = words[k].rsplit("/", 1)[-1]
+        if base in EXEC_WRAP:
+            wrap, k = base, k + 1
+        elif words[k].startswith("-") and wrap:
+            k += 2 if words[k] in PRE_VALUE.get(wrap, ()) else 1
+        elif re.fullmatch(r"[A-Za-z_]\w*=.*", words[k]):
+            k += 1
+        else:
+            break
+    if k >= len(words):
+        return False
+    base = words[k].rsplit("/", 1)[-1]
+    if base == "rm":
+        return True
+    return RUN_SHELL.fullmatch(base) is not None and any(
+        re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", x) for x in words[k + 1:k + 4]) and any(
+        w.rsplit("/", 1)[-1] == "rm" for w in words[k + 1:])
 
 
 OFF = {"false", "0", "no", "off"}
@@ -1092,14 +1128,19 @@ def shell_fed(line):
 
 
 def find_xargs_rm(segs):
-    """`find ... | xargs rm`: the operands come from find, so `rm -f` without `-r` still deletes what it matched."""
+    """`find ... | xargs rm` (also `parallel`, and `git ls-files` as the lister): the operands come from the lister, so
+    `rm -f` without `-r` still deletes what it matched."""
     seen = False
     for words, _, pos in segs:
         names = {words[i].rsplit("/", 1)[-1] for i in pos}
-        if seen and "xargs" in names and "rm" in names:
+        if seen and names & {"xargs", "parallel"} and "rm" in names:
             return True
-        seen = seen or "find" in names
+        seen = seen or "find" in names or ("git" in names and "ls-files" in words)
     return False
+
+
+# `rm -f $(find . -type f)`: a view drops the `$`, so the substitution reads as `(find ...)`.
+RM_LISTED = re.compile(r"(?:^|[^\w-])rm\s+(?:-\S+\s+)*[(`]\s*(?:find|git\s+ls-files)\b")
 
 
 def scan(line):
@@ -1115,8 +1156,9 @@ def scan(line):
     hooked = bool(names & HOOK_RUNNERS)
     if re.search(r"(^|/|[^\w-])rm\b", line) and removes_line(line, fed):
         yield "destroy"
-    elif find_xargs_rm(segs):
+    elif find_xargs_rm(segs) or RM_LISTED.search(line):
         yield "destroy"
+    env_clean = ENV_CLEAN.search(line) is not None
     for words, first, pos in segs:
         pm = sub = upd = git = push = force = skip = False
         pmops = 0  # operands after the package manager word, past option values
@@ -1125,7 +1167,7 @@ def scan(line):
         ran = at - set(first)  # a command a runner runs (`npm exec -- rm`) is no install alias
         # The positions the per-category checks read: with text fed to a shell, every word that is not an option.
         cmd = sorted(at | {i for i, w in enumerate(words) if not w.startswith("-")}) if fed else pos
-        if destroys(words, cmd):
+        if destroys(words, cmd, env_clean):
             yield "destroy"
         rule = installs(words, cmd)
         if rule:
@@ -1382,7 +1424,7 @@ QUOTED = re.compile(r""""(?:[^"\\]|\\.)*"|'[^']*'""")
 TEXT_OPTIONS = {"git": ({"commit", "tag", "stash", "merge", "log", "notes"},
                         re.compile(r"-[a-zA-Z]*m|-F|--message|--file|--grep")),
                 "gh": ({"pr", "issue", "release"}, re.compile(r"-[tbn]|--title|--body|--notes"))}
-TEXT_GLOBAL = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "-R", "--repo"}
+TEXT_GLOBAL = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "-R", "--repo"}
 
 
 def texts(s):
@@ -2389,7 +2431,7 @@ def dirs_entered(line):
                 while j < len(words) and words[j].startswith("-"):
                     if words[j] == "-C" and j + 1 < len(words):
                         dirs.append(words[j + 1])
-                    j += 2 if words[j] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace") else 1
+                    j += 2 if words[j] in GIT_GLOBAL_VALUE or words[j] == "--config-env" else 1
                 if j < len(words) and git_writes(words[j], words[j + 1:]):
                     out += dirs
     return [d for d in out if d]

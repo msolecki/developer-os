@@ -120,6 +120,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `unzip a.zip -d ~`, `rsync -a x/ ~/`, `cp -t ~ .bashrc`, `wget -P ~`, `curl --output-dir ~`); rsync's destination is
   the last operand that is no option value (`rsync -a keys/ ~/.ssh/ --exclude .git`), and an attached `tar -C<dir>`
   is read (GUARD-01).
+- Guard: `find -exec` past a wrapper (`sudo rm`, `env X=1 rm`) or a shell (`sh -c "rm …"`), `find`/`git ls-files`
+  piped to `parallel rm` or `xargs rm`, `rm -f $(find …)`, `git --config-env NAME=VAR <sub>` (space form) and an
+  earlier `export GIT_CONFIG_KEY_<n>=clean.requireForce` now count for the destroy check (GUARD-02).
 
 ## [0.4.0] - 2026-12-09
 
