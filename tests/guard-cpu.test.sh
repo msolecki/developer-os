@@ -1,0 +1,85 @@
+#!/bin/sh
+# The CPU-time limits of plugin/hooks/guard.py. Run: sh tests/guard-cpu.test.sh
+# Split from tests/guard.test.sh: other processes on the same CPUs inflate CPU time, so scripts/check.sh and the CI hooks
+# job run this file first and alone, and the rest of the guard's fixtures side by side. Skipped inside tests/check.test.sh's
+# copies (CHECK_TEST_COPY: shards side by side share the CPUs).
+guard="$(dirname "$0")/../plugin/hooks/guard.py"
+fail=0
+export DEVELOPER_OS_GUARD_LOG=off
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX GIT_CONFIG_COUNT
+# An empty user-level config directory, so the developer's own quiet file cannot change a fixture.
+qc=$(mktemp -d)
+export CLAUDE_CONFIG_DIR="$qc"
+trap 'rm -rf "$qc"' EXIT
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+
+fx() { printf '{"tool_name":"Bash","tool_input":{"command":"%s","description":"x"}}' "$1"; }
+fa() { printf '{"tool_name":"Bash","agent_id":"a1","agent_type":"%s","tool_input":{"command":"%s"}}' "$1" "$2"; }
+r=developer-os:code-reviewer
+
+# SEC-06: many -c words stay linear. CPU time, not wall clock.
+cpu() { if [ -n "${CHECK_TEST_COPY:-}" ]; then echo "SKIP CPU time: inside tests/check.test.sh"; return 0; fi
+  printf '%s' "$1" | python3 -c 'import resource, subprocess, sys
+subprocess.run([sys.executable, sys.argv[1]], stdin=sys.stdin, stdout=subprocess.DEVNULL)
+r = resource.getrusage(resource.RUSAGE_CHILDREN); sys.exit(r.ru_utime + r.ru_stime > 1)' "$guard"; }
+c=$(python3 -c "print(' '.join(['-c']*2000))")
+cpu "$(fx "$c")" || { fail=1; echo "FAIL: 2000 -c words took over 1 s of CPU"; }
+c=$(python3 -c "print('git ' + ' '.join(['-c x=y']*3000) + ' status')")
+cpu "$(fa $r "$c")" || { fail=1; echo "FAIL: git with 3000 -c pairs took over 1 s of CPU"; }
+
+# FLOW-36: 10000 double-quoted words stay linear
+if [ -n "${CHECK_TEST_COPY:-}" ]; then
+  echo "SKIP 10000 quoted words CPU time: inside tests/check.test.sh"
+else
+  python3 -c "import json,resource,subprocess,sys
+p=json.dumps({'tool_name':'Bash','tool_input':{'command':'echo '+'\"a\" '*10000}})
+subprocess.run([sys.executable,sys.argv[1]],input=p.encode(),capture_output=True)
+u=resource.getrusage(resource.RUSAGE_CHILDREN);sys.exit(u.ru_utime+u.ru_stime>1)" "$guard" ||
+    { fail=1; echo "FAIL: 10000 quoted words took over 1 s of CPU"; }
+fi
+
+# CPU budgets are ratios to a calibration workload, not ms: a fixed ms cap failed on a slower CI runner, guard unchanged.
+if [ -n "${CHECK_TEST_COPY:-}" ]; then
+  echo "SKIP ordinary-call CPU budget: inside tests/check.test.sh"
+else
+  python3 -c 'import json, resource, subprocess, sys
+cmds = ["git status --short", "ls -la src", "git diff --stat", "grep -rn foo src", "cat README.md", "pnpm test",
+        "git log --oneline -5", "npm run build", "rg -n TODO plugin", "head -20 docs/index.md", "git add src/a.ts",
+        "git commit -m \"fix: a typo\"", "python3 -m py_compile x.py", "sh tests/guard.test.sh", "wc -c plugin/rules/core.md",
+        "find . -name \"*.md\" -newer x", "git -C ../wt status", "jq .name package.json", "pnpm -C app lint", "echo done"]
+body = "\n".join("- line %d of the pull request body, with `code` and a path src/a.ts" % i for i in range(300))
+big = "gh pr create --title x --body \"" + body + "\""
+def cpu(runs):
+    u = resource.getrusage(resource.RUSAGE_CHILDREN)
+    before = u.ru_utime + u.ru_stime
+    for argv, data in runs:
+        subprocess.run(argv, capture_output=True, input=data)
+    u = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return u.ru_utime + u.ru_stime - before
+calib = ("import re\np = re.compile(r\"[;&|()`]\")\n"
+         "s = \"git status --short && ls -la src | grep -rn foo src; echo done \" * 40\n"
+         "for _ in range(3000):\n    p.split(s); s.split(); s.find(\"npx\")\n")
+call = lambda c: ([sys.executable, sys.argv[1]], json.dumps({"tool_name": "Bash", "tool_input": {"command": c}}).encode())
+bare = ([sys.executable, "-c", "pass"], b"")
+cal = ([sys.executable, "-c", calib], b"")
+if subprocess.run(cal[0], capture_output=True).returncode:
+    print("FAIL: the calibration workload exits non-zero: it is broken")
+    sys.exit(1)
+rounds = [(cpu([bare] * 20), cpu([call(c) for c in cmds]), cpu([bare]), cpu([call(big)]), cpu([cal]))
+          for _ in range(3)]
+ordinary = min(r[1] for r in rounds) - min(r[0] for r in rounds)
+large = min(r[3] for r in rounds) - min(r[2] for r in rounds)
+unit = min(r[4] for r in rounds) - min(r[2] for r in rounds)
+# The guard has fixed costs (imports, bytecode load) that a much faster CPU shrinks less than pure compute.
+unit = max(unit, 0.05)
+if ordinary > 6 * unit:
+    print("FAIL: 20 ordinary calls took %d ms of CPU over the interpreter start, budget %d (6 x the %d ms workload)"
+          % (ordinary * 1000, 6 * unit * 1000, unit * 1000))
+if large > 4.5 * unit:
+    print("FAIL: a 300-line --body took %d ms of CPU over the interpreter start, budget %d (4.5 x the %d ms workload)"
+          % (large * 1000, 4.5 * unit * 1000, unit * 1000))
+sys.exit(ordinary > 6 * unit or large > 4.5 * unit)' "$guard" || fail=1
+fi
+
+[ "$fail" -eq 0 ] && echo "guard CPU tests passed"
+exit "$fail"

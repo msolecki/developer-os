@@ -658,7 +658,7 @@ files 'site/*.html' 'site/*.js' | ruby -rdigest -e '
 # Skill and agent pages are summaries, so the hash alone would pass a page that lacks its source's change.
 python3 scripts/check-site.py "$base" || fail site site "a skill or agent page differs from its source above"
 
-# tests/guard.test.sh runs first and alone: it limits the guard's CPU time, which other processes on the same CPUs inflate.
+# tests/guard-cpu.test.sh runs first and alone: it limits the guard's CPU time, which other processes on the same CPUs inflate.
 cpus=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
 if [ -z "${CHECK_TEST_COPY:-}" ] || [ -n "${CHECK_TEST_RUN_TESTS:-}" ]; then
   tests=() rest=()
@@ -675,7 +675,7 @@ if [ -z "${CHECK_TEST_COPY:-}" ] || [ -n "${CHECK_TEST_RUN_TESTS:-}" ]; then
   # Stop hook, which gives the whole check 850 s, never waits for it (scripts/run-scrubbed.sh, tests/git-env.test.sh).
   one='sh scripts/run-scrubbed.sh "${CHECK_TEST_TIMEOUT:-400}" sh "$2" > "$1/${2##*/}.log" 2>&1 || : > "$1/${2##*/}.failed"'
   for t in "${tests[@]}"; do
-    if [ "$t" = tests/guard.test.sh ]; then sh -c "$one" sh "$tlogs" "$t"; else rest+=("$t"); fi
+    if [ "$t" = tests/guard-cpu.test.sh ]; then sh -c "$one" sh "$tlogs" "$t"; else rest+=("$t"); fi
   done
   if [ ${#rest[@]} -gt 0 ]; then
     printf '%s\0' "${rest[@]}" | xargs -0 -n 1 -P "$cpus" sh -c "$one" sh "$tlogs"

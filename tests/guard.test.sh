@@ -592,17 +592,11 @@ check pass "$(fa $r 'git fetch --depth 1 git@host:a/b.git main')"
 check pass "$(fa $r 'git fetch --filter blob:none git@host:a/b.git main')"
 check pass "$(fa $r 'git fetch -j 4 git@host:a/b.git main')"
 check ask "$(fa $r 'git fetch --depth 1 origin main:main')" "read-only"
-# SEC-06: many -c words stay linear. CPU time, not wall clock; skipped in check.test.sh's shard copies (shared CPUs).
-cpu() { if [ -n "${CHECK_TEST_COPY:-}" ]; then echo "SKIP CPU time: inside tests/check.test.sh"; return 0; fi
-  printf '%s' "$1" | python3 -c 'import resource, subprocess, sys
-subprocess.run([sys.executable, sys.argv[1]], stdin=sys.stdin, stdout=subprocess.DEVNULL)
-r = resource.getrusage(resource.RUSAGE_CHILDREN); sys.exit(r.ru_utime + r.ru_stime > 1)' "$guard"; }
+# SEC-06: many -c words stay linear (the CPU-time limits are in tests/guard-cpu.test.sh).
 c=$(python3 -c "print(' '.join(['-c']*2000))")
 check pass "$(fx "$c")"
-cpu "$(fx "$c")" || { fail=1; echo "FAIL: 2000 -c words took over 1 s of CPU"; }
 c=$(python3 -c "print('git ' + ' '.join(['-c x=y']*3000) + ' status')")
 check pass "$(fa $r "$c")"
-cpu "$(fa $r "$c")" || { fail=1; echo "FAIL: git with 3000 -c pairs took over 1 s of CPU"; }
 
 # 2026-11-08 batch: FLOW-39 commit only as git's subcommand; a quoted -m value is not scanned
 check pass "$(fx 'git log --grep commit -n 5')"
@@ -614,15 +608,6 @@ check ask "$(fx 'git commit -m \"$(pnpm add zod)\"')" "Dependency install"
 # FLOW-36: 10000 double-quoted words stay linear
 c=$(python3 -c "print('echo ' + '\\\\\"a\\\\\" ' * 10000)")
 check pass "$(fa $r "$c")"
-if [ -n "${CHECK_TEST_COPY:-}" ]; then
-  echo "SKIP 10000 quoted words CPU time: inside tests/check.test.sh"
-else
-  python3 -c "import json,resource,subprocess,sys
-p=json.dumps({'tool_name':'Bash','tool_input':{'command':'echo '+'\"a\" '*10000}})
-subprocess.run([sys.executable,sys.argv[1]],input=p.encode(),capture_output=True)
-u=resource.getrusage(resource.RUSAGE_CHILDREN);sys.exit(u.ru_utime+u.ru_stime>1)" "$guard" ||
-    { fail=1; echo "FAIL: 10000 quoted words took over 1 s of CPU"; }
-fi
 # FLOW-40: submodule and bisect reads
 for c in 'git submodule status' 'git submodule' 'git submodule --quiet summary' 'git bisect log' 'git bisect visualize' 'git bisect view'; do
   check pass "$(fa $r "$c")"
@@ -1466,48 +1451,6 @@ ln -s "$sd/elsewhere" "$sd/link"
 fx 'pnpm add zod' | DEVELOPER_OS_GUARD_LOG= CLAUDE_PLUGIN_DATA="$sd/link" python3 "$sd/guard.py" 2>/dev/null
 [ -e "$sd/elsewhere" ] && { fail=1; echo "FAIL: errors.jsonl is written behind a symlinked data directory"; }
 rm -rf "$sd"
-# CPU budgets are ratios to a calibration workload, not ms: a fixed ms cap failed on a slower CI runner, guard unchanged.
-if [ -n "${CHECK_TEST_COPY:-}" ]; then
-  echo "SKIP ordinary-call CPU budget: inside tests/check.test.sh"
-else
-  python3 -c 'import json, resource, subprocess, sys
-cmds = ["git status --short", "ls -la src", "git diff --stat", "grep -rn foo src", "cat README.md", "pnpm test",
-        "git log --oneline -5", "npm run build", "rg -n TODO plugin", "head -20 docs/index.md", "git add src/a.ts",
-        "git commit -m \"fix: a typo\"", "python3 -m py_compile x.py", "sh tests/guard.test.sh", "wc -c plugin/rules/core.md",
-        "find . -name \"*.md\" -newer x", "git -C ../wt status", "jq .name package.json", "pnpm -C app lint", "echo done"]
-body = "\n".join("- line %d of the pull request body, with `code` and a path src/a.ts" % i for i in range(300))
-big = "gh pr create --title x --body \"" + body + "\""
-def cpu(runs):
-    u = resource.getrusage(resource.RUSAGE_CHILDREN)
-    before = u.ru_utime + u.ru_stime
-    for argv, data in runs:
-        subprocess.run(argv, capture_output=True, input=data)
-    u = resource.getrusage(resource.RUSAGE_CHILDREN)
-    return u.ru_utime + u.ru_stime - before
-calib = ("import re\np = re.compile(r\"[;&|()`]\")\n"
-         "s = \"git status --short && ls -la src | grep -rn foo src; echo done \" * 40\n"
-         "for _ in range(3000):\n    p.split(s); s.split(); s.find(\"npx\")\n")
-call = lambda c: ([sys.executable, sys.argv[1]], json.dumps({"tool_name": "Bash", "tool_input": {"command": c}}).encode())
-bare = ([sys.executable, "-c", "pass"], b"")
-cal = ([sys.executable, "-c", calib], b"")
-if subprocess.run(cal[0], capture_output=True).returncode:
-    print("FAIL: the calibration workload exits non-zero: it is broken")
-    sys.exit(1)
-rounds = [(cpu([bare] * 20), cpu([call(c) for c in cmds]), cpu([bare]), cpu([call(big)]), cpu([cal]))
-          for _ in range(3)]
-ordinary = min(r[1] for r in rounds) - min(r[0] for r in rounds)
-large = min(r[3] for r in rounds) - min(r[2] for r in rounds)
-unit = min(r[4] for r in rounds) - min(r[2] for r in rounds)
-# The guard has fixed costs (imports, bytecode load) that a much faster CPU shrinks less than pure compute.
-unit = max(unit, 0.05)
-if ordinary > 6 * unit:
-    print("FAIL: 20 ordinary calls took %d ms of CPU over the interpreter start, budget %d (6 x the %d ms workload)"
-          % (ordinary * 1000, 6 * unit * 1000, unit * 1000))
-if large > 4.5 * unit:
-    print("FAIL: a 300-line --body took %d ms of CPU over the interpreter start, budget %d (4.5 x the %d ms workload)"
-          % (large * 1000, 4.5 * unit * 1000, unit * 1000))
-sys.exit(ordinary > 6 * unit or large > 4.5 * unit)' "$guard" || fail=1
-fi
 
 # T05: a mention passes; git and gh text options and quoted-delimiter heredocs into inert commands are not scanned.
 for c in 'grep -rn \"npm install\" docs' 'make SKIP=lint' 'grep -- --no-verify docs' 'echo git push --force' \

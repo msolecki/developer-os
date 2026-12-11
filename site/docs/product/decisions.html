@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@a9d303f1d274">
+<meta name="dos-source" content="docs/product/decisions.md@ac62513ee40d">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -866,7 +866,7 @@ by name; the Chips stage fails a missing one. The seven conventions skills had n
 <li><strong>Date:</strong> 2026-11-16</li>
 <li><strong>Decision:</strong> <code>scripts/check.sh</code> runs <code>tests/check.test.sh</code> in CI as one shard per CPU, side by side, each in its own
 copy of the repository; every case still runs on every push. Inside those copies <code>tests/guard.test.sh</code> skips its
-CPU-time limit, since shards side by side share the CPUs; the top-level run still measures it. The YAML stage parses all files in one process. CI keeps
+CPU-time limit (since 2026-12-11 in <code>tests/guard-cpu.test.sh</code>), since shards side by side share the CPUs; the top-level run still measures it. The YAML stage parses all files in one process. CI keeps
 one job and one <code>check</code> status, and its timeout drops from 45 to 25 minutes. The agnix, gitleaks and ripgrep
 tarballs live in an <code>actions/cache</code> entry keyed by the workflow file; each is still checked against its pinned
 SHA-256 on every run (D18), and ripgrep comes from its release instead of <code>apt-get</code>. A cache key is never
@@ -892,7 +892,10 @@ actions are pinned by commit SHA like the others.</li>
 <li><strong>Amended 2026-12-11:</strong> each <code>hooks</code> leg runs <code>tests/guard.test.sh</code> first and alone (its CPU-time limits), then the
 other tests side by side, one per CPU, each into its own log that is printed afterwards with every failure named,
 as <code>scripts/check.sh</code> runs them; the legs summed the 24 tests one after another before. The coverage leg keeps
-working: coverage.py writes one data file per process (<code>parallel = True</code>), and <code>coverage combine</code> reads them all.</li>
+working: coverage.py writes one data file per process (<code>parallel = True</code>), and <code>coverage combine</code> reads them all.
+Only the guard's CPU-time limits need that isolation, so they moved from <code>tests/guard.test.sh</code> (about 65 s of the
+local check's serial time) to <code>tests/guard-cpu.test.sh</code>; it alone runs first (in <code>scripts/check.sh</code> and in the
+<code>hooks</code> legs) and <code>tests/guard.test.sh</code> joins the side-by-side pool.</li>
     </ul>
     <h2 id="d30-the-projects-vault-notes-load-at-session-start">D30. The project's vault notes load at session start</h2>
     <ul>
