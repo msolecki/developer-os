@@ -116,6 +116,10 @@ in_repo() { (cd "$tmp/repo/sub" && HOME=$tmp/home CLAUDE_CONFIG_DIR=$tmp/repo/cf
 check "config dir in the session repo: vault ignored" "$(in_repo 'print(_devos.vault_path())')" None
 check "config dir in the session repo: off option ignored" "$(in_repo "$off")" False
 check "config dir in the session repo: named by in_session_repo" "$(in_repo 'print(_devos.in_session_repo(os.environ["CLAUDE_CONFIG_DIR"]))')" True
+# GUARD-04: a macOS volume ignores case, so the repository in capitals is the same directory.
+check "config dir in the session repo, spelled in capitals: named by in_session_repo" \
+  "$(in_repo 'import re
+print(_devos.in_session_repo(re.sub(r"[a-z]", lambda m: m.group().upper(), os.environ["CLAUDE_CONFIG_DIR"])))')" True
 mkdir -p "$tmp/home/.claude" && printf 'Brain vault: %s\n' "$tmp/vault-a" > "$tmp/home/.claude/CLAUDE.md"
 check "config dir in the session repo: the user-level one is read" "$(in_repo 'print(_devos.vault_path())')" "$tmp/vault-a"
 check "config dir outside the session repo is read" \

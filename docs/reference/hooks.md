@@ -281,6 +281,9 @@ bytecode; if the import or the run fails, the hook prints nothing and exits 0. A
 the command or a path; at 64 KiB the file moves to `errors.jsonl.1`); `DEVELOPER_OS_GUARD_LOG=off` turns that off too,
 and `DEVELOPER_OS_HOOK_TRACE=1` prints the traceback to stderr, which the hook tests use to tell a crash from a pass.
 
+A command name is compared in lower case: on a case-insensitive volume `RM -rf src`, `GIT reset --hard` and
+`/bin/Rm` run the real binaries, so each asks as its lower-case form does.
+
 Monitor and PowerShell commands carry a shell line and go through the Bash checks. In PowerShell, `Remove-Item` (or
 `rm`, `ri`, `del`, `erase`, `rd`, `rmdir`) with `-Recurse` and `-Force` also asks with the destroy reason (rule
 `ps-remove-item`). A NotebookEdit is checked as an Edit of `notebook_path` whose new text is `new_source`. A WebFetch
@@ -687,7 +690,7 @@ A switch marked with an option name is also turned off by that plugin option set
 | `DEVELOPER_OS_REPEAT_FAILURE` | repeat-failure | `off` disables the repeated-failure reminder (option `repeat_failure`) |
 | `CLAUDE_CODE_ENTRYPOINT` | capture-nudge, notices | Set by Claude Code but not in its documentation, so it may change without notice; `sdk-*` skips the hook |
 | `CLAUDE_PLUGIN_DATA` | brain-nudge, capture-nudge, guard, notices, patterns, repeat-failure, state-card | Set by Claude Code; root of the marker directories, the compaction counters and the guard's ask and crash logs, kept across plugin updates |
-| `CLAUDE_CONFIG_DIR` | notices, brain-index, patterns, brain-nudge, guard, and every hook with an on/off option | Where the user-level config lives (default `~/.claude`): notices, brain-index, patterns and brain-nudge read the `brain_vault` option from its `settings.json` and the `Brain vault:` line from its `CLAUDE.md`; the hooks read their on/off options from its `settings.json`; a directory inside the session's repository is ignored by all of them (`_devos.in_session_repo()`); guard reads its quiet file and the vault path there and protects the same files under it |
+| `CLAUDE_CONFIG_DIR` | notices, brain-index, patterns, brain-nudge, guard, and every hook with an on/off option | Where the user-level config lives (default `~/.claude`): notices, brain-index, patterns and brain-nudge read the `brain_vault` option from its `settings.json` and the `Brain vault:` line from its `CLAUDE.md`; the hooks read their on/off options from its `settings.json`; a directory inside the session's repository is ignored by all of them (`_devos.in_session_repo()`, compared without case); guard reads its quiet file and the vault path there and protects the same files under it |
 | `CLAUDE_PLUGIN_ROOT` | hooks.json, notices, parallel-rules | Set by Claude Code; plugin install path |
 | `TMPDIR` | brain-nudge, capture-nudge, guard, notices, patterns, repeat-failure, state-card | Root of the marker directories and the ask log when `CLAUDE_PLUGIN_DATA` is unset (default `/tmp`) |
 

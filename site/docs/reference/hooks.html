@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@a397d6990282">
+<meta name="dos-source" content="docs/reference/hooks.md@19c1db721994">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -274,6 +274,8 @@ bytecode; if the import or the run fails, the hook prints nothing and exits 0. A
 <code>${CLAUDE_PLUGIN_DATA}/errors.jsonl</code> (time, hook, exception class, file and line; never the message, which can hold
 the command or a path; at 64 KiB the file moves to <code>errors.jsonl.1</code>); <code>DEVELOPER_OS_GUARD_LOG=off</code> turns that off too,
 and <code>DEVELOPER_OS_HOOK_TRACE=1</code> prints the traceback to stderr, which the hook tests use to tell a crash from a pass.</p>
+    <p>A command name is compared in lower case: on a case-insensitive volume <code>RM -rf src</code>, <code>GIT reset --hard</code> and
+<code>/bin/Rm</code> run the real binaries, so each asks as its lower-case form does.</p>
     <p>Monitor and PowerShell commands carry a shell line and go through the Bash checks. In PowerShell, <code>Remove-Item</code> (or
 <code>rm</code>, <code>ri</code>, <code>del</code>, <code>erase</code>, <code>rd</code>, <code>rmdir</code>) with <code>-Recurse</code> and <code>-Force</code> also asks with the destroy reason (rule
 <code>ps-remove-item</code>). A NotebookEdit is checked as an Edit of <code>notebook_path</code> whose new text is <code>new_source</code>. A WebFetch
@@ -613,7 +615,7 @@ script reads the file's modification time with <code>stat</code> and runs no oth
           <tr><td><code>DEVELOPER_OS_REPEAT_FAILURE</code></td><td>repeat-failure</td><td><code>off</code> disables the repeated-failure reminder (option <code>repeat_failure</code>)</td></tr>
           <tr><td><code>CLAUDE_CODE_ENTRYPOINT</code></td><td>capture-nudge, notices</td><td>Set by Claude Code but not in its documentation, so it may change without notice; <code>sdk-*</code> skips the hook</td></tr>
           <tr><td><code>CLAUDE_PLUGIN_DATA</code></td><td>brain-nudge, capture-nudge, guard, notices, patterns, repeat-failure, state-card</td><td>Set by Claude Code; root of the marker directories, the compaction counters and the guard's ask and crash logs, kept across plugin updates</td></tr>
-          <tr><td><code>CLAUDE_CONFIG_DIR</code></td><td>notices, brain-index, patterns, brain-nudge, guard, and every hook with an on/off option</td><td>Where the user-level config lives (default <code>~/.claude</code>): notices, brain-index, patterns and brain-nudge read the <code>brain_vault</code> option from its <code>settings.json</code> and the <code>Brain vault:</code> line from its <code>CLAUDE.md</code>; the hooks read their on/off options from its <code>settings.json</code>; a directory inside the session's repository is ignored by all of them (<code>_devos.in_session_repo()</code>); guard reads its quiet file and the vault path there and protects the same files under it</td></tr>
+          <tr><td><code>CLAUDE_CONFIG_DIR</code></td><td>notices, brain-index, patterns, brain-nudge, guard, and every hook with an on/off option</td><td>Where the user-level config lives (default <code>~/.claude</code>): notices, brain-index, patterns and brain-nudge read the <code>brain_vault</code> option from its <code>settings.json</code> and the <code>Brain vault:</code> line from its <code>CLAUDE.md</code>; the hooks read their on/off options from its <code>settings.json</code>; a directory inside the session's repository is ignored by all of them (<code>_devos.in_session_repo()</code>, compared without case); guard reads its quiet file and the vault path there and protects the same files under it</td></tr>
           <tr><td><code>CLAUDE_PLUGIN_ROOT</code></td><td>hooks.json, notices, parallel-rules</td><td>Set by Claude Code; plugin install path</td></tr>
           <tr><td><code>TMPDIR</code></td><td>brain-nudge, capture-nudge, guard, notices, patterns, repeat-failure, state-card</td><td>Root of the marker directories and the ask log when <code>CLAUDE_PLUGIN_DATA</code> is unset (default <code>/tmp</code>)</td></tr>
         </tbody>

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@cfd91c119013">
+<meta name="dos-source" content="CHANGELOG.md@6560d88ddea0">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -112,6 +112,9 @@ a <code>Check</code>: it names the test or stage that goes red before the fix (#
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>Guard: a command name is compared in lower case, so <code>RM -rf src</code>, <code>GIT reset --hard</code> and <code>/bin/Rm</code> ask on a
+case-insensitive volume as their lower-case forms do, and <code>_devos.in_session_repo()</code> compares a <code>CLAUDE_CONFIG_DIR</code>
+with the repository without case (GUARD-04).</li>
 <li>Hooks: the <code>curl | sh</code> rule of <code>patterns.py</code> looks at most 300 characters between <code>curl</code>/<code>wget</code> and the pipe, so a
 240 KB line of repeated <code>curl</code> no longer holds the edit for the hook timeout (HOOKS-05).</li>
 <li>Hooks: the <code>yaml.load(</code> rule of <code>patterns.py</code> stays silent for a call that passes a Safe loader after a nested call,

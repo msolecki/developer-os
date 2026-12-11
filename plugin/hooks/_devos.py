@@ -74,7 +74,9 @@ def in_session_repo(d, cwd=None):
         top = os.path.realpath(here)
         for _ in range(64):
             if os.path.lexists(os.path.join(top, ".git")):
-                return (os.path.realpath(d) + os.sep).startswith(top + os.sep)
+                # Without case: a macOS volume ignores it, so `REPO/cfg` is `repo/cfg`.
+                # Without case: a macOS volume ignores it, so `REPO/cfg` is `repo/cfg`.
+                return (os.path.realpath(d) + os.sep).lower().startswith((top + os.sep).lower())
             up = os.path.dirname(top)
             if up == top:
                 break
