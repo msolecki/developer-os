@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@cfd91c119013">
+<meta name="dos-source" content="CHANGELOG.md@7f01452f343a">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -112,6 +112,17 @@ a <code>Check</code>: it names the test or stage that goes red before the fix (#
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li><code>patterns.py</code> takes its state directory from <code>_devos.data_dir("patterns")</code> and the session id check from
+<code>_devos.valid_sid</code>, so a read-only or non-directory <code>TMPDIR</code> or <code>CLAUDE_PLUGIN_DATA</code> leaves the hook silent instead
+of raising and writing a crash record on every edit (HOOKS-15).</li>
+<li>Guard: a command name is compared in lower case, so <code>RM -rf src</code>, <code>GIT reset --hard</code> and <code>/bin/Rm</code> ask on a
+case-insensitive volume as their lower-case forms do, and <code>_devos.in_session_repo()</code> compares a <code>CLAUDE_CONFIG_DIR</code>
+with the repository without case (GUARD-04).</li>
+<li>Guard: the vault lookup is <code>_devos.vault_path()</code> (which takes the hook input's cwd) instead of a second copy, so a
+FIFO planted as the user-level <code>settings.json</code> or <code>CLAUDE.md</code> no longer blocks the hook until its timeout (HOOKS-09).</li>
+<li>Hooks: one <code>_devos.backlog_paths()</code> reads the <code>Backlog:</code> lines for the state card, the guard's plan files and the
+plan reminder of <code>patterns.py</code>: a backtick-wrapped entry no longer makes the state card name the backlog as the
+newest plan, and a differently named backlog no longer triggers the brain-search reminder (HOOKS-10).</li>
 <li>Hooks: the <code>curl | sh</code> rule of <code>patterns.py</code> looks at most 300 characters between <code>curl</code>/<code>wget</code> and the pipe, so a
 240 KB line of repeated <code>curl</code> no longer holds the edit for the hook timeout (HOOKS-05).</li>
 <li>Hooks: the <code>yaml.load(</code> rule of <code>patterns.py</code> stays silent for a call that passes a Safe loader after a nested call,

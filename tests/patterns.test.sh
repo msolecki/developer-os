@@ -223,12 +223,12 @@ check "nothing written through the link" "$(ls "$tmp/elsewhere")" ""
 fresh; mkdir -p "$tmp/data/patterns" && printf '{"x":' > "$tmp/data/patterns/$sid"
 run "$(input "$sid" Edit src/a.py 'x = eval(data)')"
 check "a truncated state file is reset" "$(result 'eval(')" fire
-# T18: a data directory that cannot be made raises.
+# HOOKS-15: a data directory that cannot be made (T18) is no crash, as in the other hooks: silent, nothing traced.
 fresh; run "$(input "$sid" Edit src/a.py 'x = eval(data)')" CLAUDE_PLUGIN_DATA=/dev/null/x
-check "a crash: exit 0, no output" "$code ${out:-none}" "0 none"
-check "a crash: traceback on stderr" "$(grep -c '^NotADirectoryError' "$tmp/stderr")" 1
+check "an unwritable data dir: exit 0, no output" "$code ${out:-none}" "0 none"
+check "an unwritable data dir: no traceback on stderr" "$(wc -c < "$tmp/stderr" | tr -d ' ')" 0
 fresh; run "$(input "$sid" Edit src/a.py 'x = eval(data)')" CLAUDE_PLUGIN_DATA=/dev/null/x DEVELOPER_OS_HOOK_TRACE=
-check "a crash without the trace: nothing on stderr" "$(wc -c < "$tmp/stderr" | tr -d ' ')" 0
+check "an unwritable data dir without the trace: nothing on stderr" "$(wc -c < "$tmp/stderr" | tr -d ' ')" 0
 # A crash with a writable data directory leaves one errors.jsonl line, as the other hooks do: a state path that
 # is a directory makes the final rename raise.
 fresh; mkdir -p "$tmp/crash-data/patterns/$sid"
