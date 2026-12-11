@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@f78d71aa6015">
+<meta name="dos-source" content="docs/development.md@fa29b40282be">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -312,8 +312,11 @@ with <code>--root</code> from another directory); <code>tests/site-page.test.sh<
 and expects the hash, the chrome metas, the heading ids, the link targets, the entities for local paths, a kept
 description and pagination on an existing page, and failures for a new page without a description or <code>NAV</code> entry
 and for a link to a missing file, a raw quote in code written as <code>&amp;quot;</code>, and a refusal of a page holding an <code>&lt;svg&gt;</code>
-and of a source with a mermaid diagram or a nested code block;
-<code>tests/audit-workflow.test.sh</code> runs <code>plugin/workflows/audit.js</code> with stubbed <code>agent</code>, <code>parallel</code> and <code>pipeline</code> and
+and of a source with a mermaid diagram or a nested code block; <code>tests/og-render.test.sh</code> runs
+<code>scripts/og/render.py</code>'s <code>find_browser()</code> with a <code>CHROME</code> override, with a non-executable one and with no browser
+(a message naming <code>CHROME</code>, exit 1), checks the home card's headline against the <code>&lt;h1&gt;</code> and <code>og:image:alt</code> of
+<code>site/index.html</code>, and runs the whole script against a stub browser (four cards, no placeholder left, a failing browser
+named); <code>tests/audit-workflow.test.sh</code> runs <code>plugin/workflows/audit.js</code> with stubbed <code>agent</code>, <code>parallel</code> and <code>pipeline</code> and
 expects the merge of one finding found twice, a finding whose <code>Check</code> exits 0 dropped as done, <code>lastIds</code> numbering and
 sessions of at most six items;
 <code>tests/conventions-probes.test.sh</code> runs the <code>rg</code> probes on the <code>Probes:</code> lines of the conventions skills against

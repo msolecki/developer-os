@@ -71,6 +71,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The Imports stage reads a command built with an f-string, `%` or `.format`: `os.system(f"curl {u}")` no longer
   passes the D2 no-network rule.
+- `tests/og-render.test.sh` covers `scripts/og/render.py`: `find_browser()` with a `CHROME` override and with no
+  browser, the home card's headline against the landing page's `<h1>` and `og:image:alt`, and a run against a stub
+  browser. It runs in the check job only (`check_only` in `scripts/check.sh`).
 - `scripts/site-page.py` writes a raw `"` in code as `&quot;` (a regenerated development.html no longer needs a hand
   edit to pass the Site stage) and refuses a source with a mermaid diagram or a code block nested in a list item, or a
   page whose `<main>` holds an svg or style it would drop.

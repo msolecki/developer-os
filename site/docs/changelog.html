@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@7dca7ca21f51">
+<meta name="dos-source" content="CHANGELOG.md@e629f356556b">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -114,6 +114,9 @@ a <code>Check</code>: it names the test or stage that goes red before the fix (#
 <ul>
 <li>The Imports stage reads a command built with an f-string, <code>%</code> or <code>.format</code>: <code>os.system(f&quot;curl {u}&quot;)</code> no longer
 passes the D2 no-network rule.</li>
+<li><code>tests/og-render.test.sh</code> covers <code>scripts/og/render.py</code>: <code>find_browser()</code> with a <code>CHROME</code> override and with no
+browser, the home card's headline against the landing page's <code>&lt;h1&gt;</code> and <code>og:image:alt</code>, and a run against a stub
+browser. It runs in the check job only (<code>check_only</code> in <code>scripts/check.sh</code>).</li>
 <li><code>scripts/site-page.py</code> writes a raw <code>&quot;</code> in code as <code>&amp;quot;</code> (a regenerated development.html no longer needs a hand
 edit to pass the Site stage) and refuses a source with a mermaid diagram or a code block nested in a list item, or a
 page whose <code>&lt;main&gt;</code> holds an svg or style it would drop.</li>

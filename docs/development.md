@@ -292,8 +292,11 @@ with `--root` from another directory); `tests/site-page.test.sh` renders a fixtu
 and expects the hash, the chrome metas, the heading ids, the link targets, the entities for local paths, a kept
 description and pagination on an existing page, and failures for a new page without a description or `NAV` entry
 and for a link to a missing file, a raw quote in code written as `&quot;`, and a refusal of a page holding an `<svg>`
-and of a source with a mermaid diagram or a nested code block;
-`tests/audit-workflow.test.sh` runs `plugin/workflows/audit.js` with stubbed `agent`, `parallel` and `pipeline` and
+and of a source with a mermaid diagram or a nested code block; `tests/og-render.test.sh` runs
+`scripts/og/render.py`'s `find_browser()` with a `CHROME` override, with a non-executable one and with no browser
+(a message naming `CHROME`, exit 1), checks the home card's headline against the `<h1>` and `og:image:alt` of
+`site/index.html`, and runs the whole script against a stub browser (four cards, no placeholder left, a failing browser
+named); `tests/audit-workflow.test.sh` runs `plugin/workflows/audit.js` with stubbed `agent`, `parallel` and `pipeline` and
 expects the merge of one finding found twice, a finding whose `Check` exits 0 dropped as done, `lastIds` numbering and
 sessions of at most six items;
 `tests/conventions-probes.test.sh` runs the `rg` probes on the `Probes:` lines of the conventions skills against
