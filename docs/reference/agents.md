@@ -67,7 +67,8 @@ when dispatched; the "on request" rows are not dispatched by any skill.
 The audit workflow script, [plugin/workflows/audit.js](../../plugin/workflows/audit.js), dispatches the same review
 agents, scout and verifier for audit-to-backlog when it runs as a workflow. Scout runs each reviewer-written `Check`
 that passed the script's read-only allowlist; that is the one exception to its read-only commands, stated in both
-scout's contract and the script's brief.
+scout's contract and the script's brief. For a scope of `.` the script dispatches each review agent once per top-level
+directory (and once for the root files), asking scout to list the directories when the caller passes no `dirs`.
 
 The review skills never send a perspective to a general-purpose agent: it runs on the session's model with no review
 contract (audit-to-backlog). The same holds for searching and collecting, which goes to scout.

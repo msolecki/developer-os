@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@877a2219ae0e">
+<meta name="dos-source" content="CHANGELOG.md@afd6a8de4cc5">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -110,6 +110,8 @@ a <code>Check</code>: it names the test or stage that goes red before the fix (#
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>The audit workflow splits a scope of <code>.</code> into one reviewer per group and top-level directory (plus the root files),
+and reports a perspective whose reviewer left a whole directory unread in <code>notCovered</code> as <code>partial: &lt;dirs&gt; not read</code>.</li>
 <li>security-auditor, database-reviewer and performance-engineer have the <code>Skill</code> tool, so the conventions skills the
 audit workflow's brief tells every reviewer to load can load.</li>
 <li>The audit workflow's Check screen refuses an unquoted <code>&lt;</code> and <code>(</code> (here-strings, process substitution) and a

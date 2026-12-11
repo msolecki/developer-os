@@ -67,6 +67,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The audit workflow splits a scope of `.` into one reviewer per group and top-level directory (plus the root files),
+  and reports a perspective whose reviewer left a whole directory unread in `notCovered` as `partial: <dirs> not read`.
 - security-auditor, database-reviewer and performance-engineer have the `Skill` tool, so the conventions skills the
   audit workflow's brief tells every reviewer to load can load.
 - The audit workflow's Check screen refuses an unquoted `<` and `(` (here-strings, process substitution) and a

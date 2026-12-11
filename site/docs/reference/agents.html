@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/agents.md@d76bd5321f4c">
+<meta name="dos-source" content="docs/reference/agents.md@72414bf68a0c">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -109,7 +109,8 @@ when dispatched; the "on request" rows are not dispatched by any skill.</p>
     <p>The audit workflow script, <a href="https://github.com/msolecki/developer-os/blob/main/plugin/workflows/audit.js">plugin/workflows/audit.js</a>, dispatches the same review
 agents, scout and verifier for audit-to-backlog when it runs as a workflow. Scout runs each reviewer-written <code>Check</code>
 that passed the script's read-only allowlist; that is the one exception to its read-only commands, stated in both
-scout's contract and the script's brief.</p>
+scout's contract and the script's brief. For a scope of <code>.</code> the script dispatches each review agent once per top-level
+directory (and once for the root files), asking scout to list the directories when the caller passes no <code>dirs</code>.</p>
     <p>The review skills never send a perspective to a general-purpose agent: it runs on the session's model with no review
 contract (audit-to-backlog). The same holds for searching and collecting, which goes to scout.</p>
     <h2 id="read-only-and-writing-agents">Read-only and writing agents</h2>
