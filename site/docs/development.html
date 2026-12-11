@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@9789cfd59f42">
+<meta name="dos-source" content="docs/development.md@1b4999bbc90d">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -232,7 +232,8 @@ fresh hash: an existing page keeps its chrome, description and pagination, and a
 with a description) copies the chrome of a page at the same depth and takes its pagination from <code>NAV</code>. It renders
 headings, paragraphs, lists, tables, code, quotes and links, turning a doc link into its page and a skill, agent
 or output-style link into its site page, and writes local paths as entities. It does not render mermaid, raw HTML,
-row ids or custom classes, so <code>docs/architecture/overview.md</code> and <code>docs/glossary.md</code> are still edited by hand; read
+row ids, custom classes or a code block nested in a list item, so <code>docs/architecture/overview.md</code>, <code>docs/glossary.md</code>
+and <code>docs/workflow.md</code> are still edited by hand; read
 <code>git diff</code> on the page before committing it. A merge conflict on a page under <code>site/docs/</code> is resolved from its
 source: when the merged source equals the base's, take the base page; otherwise run <code>site-page.py</code>, which rewrites
 only the first <code>dos-source</code> meta, then delete the conflict markers left around it, keeping that first line. The landing page and the skills index restate many sources
