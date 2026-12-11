@@ -13,7 +13,8 @@ passes), an `npx <package>` the project does not have (npx_fetches(): npx downlo
 a tool call),
 a force push (--force, -f, a +refspec or remote.<name>.push=+; a --force-with-lease alone passes),
 `git commit -n`, a --no-verify, HUSKY=0, LEFTHOOK=0 or SKIP= in a line that runs git or a hook runner (or as a
-leading assignment), or core.hooksPath in any form, and before a
+leading assignment), or core.hooksPath in any form, a git config key that makes git run a program
+(core.fsmonitor, core.sshCommand, ... : gitconfig_exec()), and before a
 command that destroys uncommitted or untracked work: `rm` with both a recursive and a force flag,
 `git reset --hard`, `git clean -f` (not a dry run), `git checkout -f`, `git switch --discard-changes`,
 `git worktree remove --force`, `git rm -f`, `git stash drop`/`clear`, `find -delete`, and `git checkout` or `git restore` of `.`, `:/` or `*` (an unstage-only restore passes),
@@ -135,6 +136,7 @@ REASONS = {
     "destroy": "This deletes files outside a temp directory or discards uncommitted work; git cannot bring back uncommitted changes or untracked files.",
     "protected": "This file holds secrets, your user-level agent or shell config, or the project's agent config; edit it only on your request.",
     "hooks": "This file sets which git hooks run or what they do (git config, a hook script, husky, lefthook, pre-commit); change it only on your request.",
+    "gitconfig": "This sets a git config key that makes git run a program (core.fsmonitor, core.sshCommand, core.pager, core.editor, credential.helper, a filter, an alias starting with `!` ...), now or at the next git command; set it only on the user's request.",
     "stash": "Every worktree of this repository shares one stash, so its top entry may be another session's; commit on your branch, or compare with git show HEAD:<path>.",
     "delegate": "A delegate (a subagent or a parallel lane) leaves push, merge, rebase, branch switches and pull requests to the orchestrating session; commit in your worktree and report.",
     "readonly": "This agent is read-only, and this command writes files or changes git state.",
@@ -299,6 +301,67 @@ def git_subs(words, pos=None, where=False, conf=False):
                 yield words[j], words[j + 1:], cfgs
             else:
                 yield (words[j], words[j + 1:], dirs) if where else (words[j], words[j + 1:])
+
+
+# Config keys that make git run a program: a write outlives the command, and `-c` or the environment runs it now.
+GCE_KEY = (r"core\.(?:fsmonitor|sshcommand|pager|editor|askpass)|sequence\.editor|diff\.external|gpg\.program|credential\.helper"
+           r"|pager\.[^=\s]+|filter\.[^=\s]+\.(?:clean|smudge|process)")
+GCE_ALIAS = r"alias\.[^=\s]+"
+# `git config` options that take the next word as their value, and those that only read or remove.
+GCE_VALUE = {"-f", "--file", "--blob", "-t", "--type", "--default", "--comment"}
+GCE_READ = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l", "--unset", "--unset-all", "--remove-section",
+            "--rename-section", "--get-color", "--get-colorbool", "-e", "--edit"}
+GCE_READ_SUB = {"get", "list", "unset", "edit", "remove-section", "rename-section"}  # `git config <sub>`, only as first operand
+
+
+def gce_key(key, value):
+    """A lower-case config key (and its value, None when unknown) that makes git run a program; an alias only with `!`."""
+    if re.fullmatch(GCE_KEY, key):
+        return True
+    return re.fullmatch(GCE_ALIAS, key) is not None and (value is None or value.strip("'\"").startswith("!"))
+
+
+def gitconfig_exec(words, pos):
+    """A `git config` write, a `-c`/`--config-env` setting or a GIT_CONFIG_* variable naming a key from GCE_KEY."""
+    low = [w.lower() for w in words]
+    for sub, rest, cfgs in git_subs(words, pos, conf=True):
+        for c in cfgs:
+            key, _, val = c.partition("=")
+            if gce_key(key, val or None):
+                return True
+        if sub != "config":
+            continue
+        ops, k = [], 0
+        while k < len(rest):
+            x = rest[k]
+            k += 1
+            if x in GCE_READ:
+                ops = []
+                break
+            if x in GCE_VALUE:
+                k += 1
+            elif not x.startswith("-"):
+                ops.append(x)
+        if ops[:1] and ops[0] in GCE_READ_SUB:
+            continue
+        if ops[:1] == ["set"]:
+            ops = ops[1:]
+        if len(ops) >= 2 and gce_key(ops[0].lower(), ops[1]):
+            return True
+    values = {}  # one pass: a line padded with GIT_CONFIG_KEY_<n> words must not cost a scan per key
+    for w in low:
+        m = re.fullmatch(r"git_config_value_(\d+)=(.*)", w)
+        if m:
+            values.setdefault(m.group(1), m.group(2))
+    for w in low:
+        m = re.fullmatch(r"git_config_key_(\d+)=(.+)", w)
+        if m:
+            if gce_key(m.group(2), values.get(m.group(1))):
+                return True
+        elif w.startswith("git_config_parameters=") and (re.search(r"[='\"](?:%s)['\"]?=" % GCE_KEY, w) or re.search(
+                r"[='\"]%s['\"]?=['\"]?!" % GCE_ALIAS, w)):
+            return True
+    return False
 
 
 def git_off(value):
@@ -1107,6 +1170,8 @@ def scan(line):
                 push = True
             elif push and (x in ("--force", "--mirror") or re.fullmatch(r"-[a-zA-Z]*f[a-zA-Z]*", x) or x.startswith("+")):
                 force = True
+        if gitconfig_exec(words, cmd):
+            yield "gitconfig", "gitconfig-exec"
         if hookspath:  # a written hooks path skips every later hook: no SOFT rule
             yield "noverify", "hookspath"
         if bypassed:  # a push that skips its pre-push hook leaves the machine: no SOFT rule

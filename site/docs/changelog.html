@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@e9d82ce324e2">
+<meta name="dos-source" content="CHANGELOG.md@2ca634bc1220">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -151,6 +151,9 @@ release waits for a green <code>required</code> run on its commit.</li>
 target; the loop play button no longer announces the opposite state.</li>
 <li>Guard: <code>git check-ignore</code> and <code>git worktree list</code> now run through the shared git helper (HOOKS-02), so a
 repository's <code>core.fsmonitor</code> program no longer runs inside the hook before the ask.</li>
+<li>Guard: a <code>git config</code> write, <code>-c</code>, <code>--config-env</code> or <code>GIT_CONFIG_*</code> setting of a key that makes git run a program
+(<code>core.fsmonitor</code>, <code>core.sshCommand</code>, <code>core.pager</code>, <code>core.editor</code>, <code>credential.helper</code>, a filter, an alias that
+starts with <code>!</code> ...) asks in every permission mode, rule <code>gitconfig-exec</code> (HOOKS-03); reads and other keys pass.</li>
 </ul>
     <h2 id="040---2026-12-09">[0.4.0] - 2026-12-09</h2>
     <h3 id="040-added">Added</h3>

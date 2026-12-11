@@ -1180,6 +1180,24 @@ for c in 'cat ~/.claude/settings.json' 'cat .env' 'cp .env /tmp/x' 'echo see .en
   'mkdir -p .husky' 'git config --get core.editor' 'jq . .mcp.json > /tmp/m.json' 'cp ~/.zshrc /tmp/z'; do
   check pass "$(fx "$c")"
 done
+# HOOKS-03: a git config write of a key that makes git run a program asks; reads and other keys pass
+for c in 'git config core.fsmonitor /tmp/p.sh' 'git config --global core.fsmonitor /tmp/p.sh' 'git config --global core.sshCommand ssh -i x' \
+  'git config core.pager x' 'git config core.editor vim' 'git config sequence.editor x' 'git config core.askpass x' \
+  'git config diff.external x' 'git config gpg.program x' 'git config credential.helper store' 'git config pager.log x' \
+  'git config filter.x.clean x' 'git config filter.lfs.smudge x' 'git config filter.x.process x' 'git config alias.x !sh' \
+  'git config --global alias.st !rm' 'git config alias.x \"!sh -c x\"''git config --add credential.helper x' 'git config --local --replace-all core.pager x' \
+  'git config set core.pager x' 'git config --file /tmp/c core.editor x' 'git -c core.fsmonitor=/tmp/p status' \
+  'git -c core.sshCommand=x fetch' 'git -c alias.x=!sh x' 'git --config-env=core.pager=V log' \
+  'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.fsmonitor GIT_CONFIG_VALUE_0=/tmp/p git status' \
+  'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=alias.x GIT_CONFIG_VALUE_0=!sh git x' 'GIT_CONFIG_PARAMETERS=core.sshCommand=x git fetch'; do
+  check ask "$(fx "$c")" "[guard:gitconfig-exec"
+done
+for c in 'git config user.name x' 'git config --get core.editor' 'git config --get-all credential.helper' 'git config --list' \
+  'git config -l' 'git config alias.co checkout' 'git config --global --unset core.editor' 'git config core.editor' \
+  'git config get core.pager' 'git config --global user.email a@b.c' 'git -c user.name=x log' \
+  'echo core.editor vim' 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=x git status'; do
+  check pass "$(fx "$c")"
+done
 # a pathspec commit writes no file: it keeps the commit reminder; a git write of the path itself asks
 check ctx "$(fx 'git commit -F /tmp/m -- lefthook.yml .mcp.json .claude/settings.json')"
 check ask "$(fx 'git rm --cached -q .husky/pre-commit')" "$hk"
@@ -1866,6 +1884,10 @@ for m in auto bypassPermissions; do
     check ask "$(fa $m "$c")" "[guard:hookspath;"
   done
   check ctx "$(fa $m 'git -c core.hooksPath=/dev/null commit -m x')" "guard:noverify"
+  # HOOKS-03: a git config key that runs a program asks in every mode.
+  for c in 'git config core.fsmonitor /tmp/p.sh' 'git -c core.pager=x log'; do
+    check ask "$(fa $m "$c")" "[guard:gitconfig-exec"
+  done
   check ask "$(printf '{"permission_mode":"%s","tool_name":"Write","tool_input":{"file_path":"/x/.env","content":"a"}}' $m)" "guard:protected"
 done
 for m in default acceptEdits plan dontAsk ''; do
