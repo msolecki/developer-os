@@ -176,6 +176,7 @@ html.fig-lock { overflow: hidden; }
 .terminal-bar span { margin-left: 0.5rem; }
 .terminal pre { background: none; border: 0; color: inherit; margin: 0; padding: 1rem 4.75rem 1.1rem 1.1rem; }
 .terminal pre code { font-size: 0.82rem; }
+.terminal :is(pre, .wf-term):focus-visible { outline: 2px solid var(--term-accent); outline-offset: -3px; }
 .terminal .copy { background: var(--term-bar); color: var(--term-ink); border-color: var(--term-line); }
 .t-dim { color: var(--term-dim); }
 .t-acc { color: var(--term-accent); }
