@@ -63,6 +63,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- implement-backlog triage counts a bare test id (`pytest tests/x.py::test_new` exiting 4 with "not found") as red,
+  not a broken `Check`, when its test file exists or the item creates it and only the named test is missing; the
+  audit workflow's reviewer brief now asks for the guarded `test -f … && grep -q … && <test>` form, as
+  audit-to-backlog does (#216).
 - Hooks: repeat-failure no longer counts a progressing `git cherry-pick|rebase|revert|merge|am --continue` (or
   `--skip`) sequence as one repeated failure: for those steps the error joins the key, so a run that stops on the next
   commit's conflict starts its own count (#204).
