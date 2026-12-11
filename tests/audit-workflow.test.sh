@@ -328,6 +328,44 @@ function eq(got, want, what) {
     eq(one.items[0].broken, null, 'exit 1')
   })
 
+  // WF-07: the item layout and the verifier routing.
+  async function itemFor(over) {
+    const { r } = await run({ perspectives: ['correctness'] }, { review: () => report('correctness', [finding(over)]), check: () => red })
+    return r.items[0].markdown
+  }
+
+  await t('the item markdown has the backlog layout and the three Check forms', async () => {
+    const md = await itemFor({ id: 'COR-01', title: 'Title', problem: 'Wrong.', evidence: 'ev', fix: 'Fix it.', Where: 'a.js:1', 'Done when': 'done' })
+    eq(md.split('\n'), [
+      '- [ ] COR-01 · P2 · Title', '  - Where: `a.js:1`', '  - Problem: Wrong.', '  - Evidence: ev', '  - Fix: Fix it.', '  - Size: S',
+      '  - Done when: done', '  - Check: `test -f nothing`',
+    ], 'normal item')
+    eq((await itemFor({ Check: '`test -f nothing`' })).split('\n').pop(), '  - Check: `test -f nothing`', 'wrapping backticks are stripped')
+    const manual = (await itemFor({ Check: 'Manual: open the page - no command can see it' })).split('\n')
+    eq(manual[7], '  - Check: Manual: open the page - no command can see it', 'Manual Check is not wrapped')
+    eq(manual[8], '  - Unverified: Manual check', 'Manual Unverified line')
+    const tick = (await itemFor({ Check: "grep -q 'a`b' a" })).split('\n')
+    eq(tick[7], "  - Check: `` grep -q 'a`b' a ``", 'a Check holding a backtick gets a double-backtick span')
+    if (!/^  - Unverified: Check not run \(the script screened out/.test(tick[8])) throw new Error('no screened Unverified line: ' + tick[8])
+  })
+
+  async function verifierFor(over, perspectives, group) {
+    const { calls } = await run({ perspectives }, { review: () => report(group || perspectives[0], [finding(over)]), check: () => red })
+    return calls.filter(c => c.opts.label.startsWith('verify'))
+  }
+
+  await t('the verifier is opus for a P0 or a security finding, sonnet for other P1-P2, and none for P3', async () => {
+    const p0 = await verifierFor({ severity: 'P0' }, ['correctness'])
+    eq([p0.length, p0[0].opts.model, p0[0].opts.agentType], [1, 'opus', 'developer-os:verifier'], 'P0')
+    const sec = await verifierFor({ id: 'SEC-01', severity: 'P2', perspective: 'security' }, ['security'])
+    eq([sec.length, sec[0].opts.model, sec[0].opts.agentType], [1, 'opus', 'developer-os:verifier'], 'P2 security')
+    const p2 = await verifierFor({ severity: 'P2' }, ['correctness'])
+    eq([p2.length, p2[0].opts.model, p2[0].opts.agentType], [1, 'sonnet', 'developer-os:verifier'], 'P2')
+    const p1 = await verifierFor({ severity: 'P1' }, ['correctness'])
+    eq(p1[0].opts.model, 'sonnet', 'P1')
+    eq((await verifierFor({ severity: 'P3' }, ['correctness'])).length, 0, 'P3 gets no verifier')
+  })
+
   // WF-04: the brief tells every reviewer to load conventions skills, so every dispatched agent needs the Skill tool.
   await t('every reviewer agent the groups dispatch lists the Skill tool', async () => {
     const { calls } = await run({ conventions: ['developer-os:typescript-conventions'] }, { review: () => null })
