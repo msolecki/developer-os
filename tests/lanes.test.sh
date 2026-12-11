@@ -940,6 +940,21 @@ expect "clean --apply deletes the empty branch and keeps the others" "lanes/run/
   "$(git -C "$repo" for-each-ref --format='%(refname:short)' 'refs/heads/lanes/run/' | tr '\n' ' ' | sed 's/ $//')"
 expect "clean --apply keeps the lane's report in the run directory" "BLOCKED" "$(cat "$R/REPORT-b.md" 2>/dev/null)"
 
+# --- clean --apply: a report that is a symlink, or over 1 MiB, is never copied out and its worktree stays
+mkrepo badreport
+l launch "$R" > /dev/null 2>&1
+settle
+printf 'secret\n' > "$T/outside.txt"
+mkdir -p "$repo/.worktrees/run/a/docs/plans/lanes/run" "$repo/.worktrees/run/b/docs/plans/lanes/run"
+ln -s "$T/outside.txt" "$repo/.worktrees/run/a/docs/plans/lanes/run/REPORT-a.md"
+head -c 1100000 /dev/zero > "$repo/.worktrees/run/b/docs/plans/lanes/run/REPORT-b.md"
+err=$(l clean "$R" --apply 2>&1 > /dev/null)
+expect "clean --apply exits 1 when a report cannot be copied" 1 $?
+has "clean names the lane whose report is a symlink" "kept .worktrees/run/a: its report could not be copied" "$err"
+has "clean names the lane whose report is over 1 MiB" "kept .worktrees/run/b: its report could not be copied" "$err"
+[ -d "$repo/.worktrees/run/a" ] && [ -d "$repo/.worktrees/run/b" ] && ok "clean --apply keeps both worktrees" || bad "a worktree with an uncopyable report was removed"
+[ ! -e "$R/REPORT-a.md" ] && [ ! -e "$R/REPORT-b.md" ] && ok "clean --apply writes no report for either" || bad "an uncopyable report reached the run directory"
+
 l bogus "$R" > /dev/null 2>&1
 expect "an unknown subcommand exits 2" 2 $?
 l launch "$R" --apply > /dev/null 2>&1
