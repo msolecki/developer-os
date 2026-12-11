@@ -147,5 +147,20 @@ printf '%s\n' '{"sessionId":"s1","message":{"content":[{"type":"tool_use","name"
 expect "--vault vault-list counts a note read off the list" \
   "$(printf 'vault-reads 5 5 3 3\nvault-list 2 1 2 1\nbrain-search 1 1\ninbox 2')" \
   "$(CLAUDE_CONFIG_DIR=$T/vlt python3 -I "$U" --vault "$T/vault")"
+expect "--all --vault counts the plugin-prefixed brain-search call" \
+  "$(printf 'vault-reads 5 5 3 3\nvault-list 2 1 2 1\nbrain-search 1 1\ninbox 2')" \
+  "$(CLAUDE_CONFIG_DIR=$T/vlt python3 -I "$U" --all --vault "$T/vault")"
+
+# The 30-day window includes the day exactly 30 days back and excludes the 31st.
+day30=$(python3 -c 'import datetime as d; print(d.datetime.now(d.timezone.utc).date() - d.timedelta(days=30))')
+day31=$(python3 -c 'import datetime as d; print(d.datetime.now(d.timezone.utc).date() - d.timedelta(days=31))')
+mkdir -p "$T/edge/projects/p"
+{
+  printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:edge30"}}]},"uuid":"6666-0001","timestamp":"'"$day30"'T10:00:00.000Z"}'
+  printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:edge31"}}]},"uuid":"6666-0002","timestamp":"'"$day31"'T10:00:00.000Z"}'
+} > "$T/edge/projects/p/h.jsonl"
+expect "the 30d column counts a call 30 days ago and not one 31 days ago" \
+  "$(printf 'edge30 1 1 %s\nedge31 0 1 %s' "$day30" "$day31")" \
+  "$(CLAUDE_CONFIG_DIR=$T/edge python3 -I "$U")"
 
 exit "$failed"
