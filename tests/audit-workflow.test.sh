@@ -296,6 +296,38 @@ function eq(got, want, what) {
     eq(gone.r.dropped.map(d => d.id), ['CARRIED-1'], 'a carried finding whose Check exits 0 is dropped')
   })
 
+  // WF-06: exit codes 126, 127 and a grep exit 2 mean a broken Check, 124 a timeout; a plain exit 2 is a red Check.
+  async function exitOf(code, cmd) {
+    const { r } = await run({ perspectives: ['correctness'] }, {
+      review: () => report('correctness', [finding({ severity: 'P3', Check: cmd })]),
+      check: () => ({ outcome: 'ran', exitCode: code }),
+    })
+    return r
+  }
+
+  await t('Check exit 126, 127 and a grep exit 2 are broken Checks, listed in brokenChecks with an Unverified line', async () => {
+    for (const [code, cmd] of [[127, 'test -f a'], [126, 'sh tests/x.sh'], [2, 'grep -q x a'], [2, 'test -f a && grep -q x a']]) {
+      const r = await exitOf(code, cmd)
+      eq(r.items[0].broken, 'exit ' + code, 'broken for ' + cmd + ' exit ' + code)
+      eq(r.brokenChecks, [{ id: r.items[0].id, broken: 'exit ' + code }], 'brokenChecks for exit ' + code)
+      if (!r.items[0].markdown.includes('  - Unverified: Check broken (exit ' + code + ')')) throw new Error('no broken Unverified line: ' + r.items[0].markdown)
+    }
+  })
+
+  await t('Check exit 124 is a timeout, not a broken Check', async () => {
+    const r = await exitOf(124, 'test -f a')
+    eq([r.items[0].broken, r.brokenChecks], [null, []], 'broken, brokenChecks')
+    if (!r.items[0].markdown.includes('  - Unverified: Check timed out')) throw new Error('no timeout line: ' + r.items[0].markdown)
+  })
+
+  await t('exit 2 without grep and an ordinary red exit keep the Check unflagged', async () => {
+    const two = await exitOf(2, 'test -f a')
+    eq([two.items[0].broken, two.brokenChecks], [null, []], 'exit 2 without grep')
+    if (two.items[0].markdown.includes('Unverified')) throw new Error('unexpected Unverified line: ' + two.items[0].markdown)
+    const one = await exitOf(1, 'grep -q x a')
+    eq(one.items[0].broken, null, 'exit 1')
+  })
+
   // WF-04: the brief tells every reviewer to load conventions skills, so every dispatched agent needs the Skill tool.
   await t('every reviewer agent the groups dispatch lists the Skill tool', async () => {
     const { calls } = await run({ conventions: ['developer-os:typescript-conventions'] }, { review: () => null })
