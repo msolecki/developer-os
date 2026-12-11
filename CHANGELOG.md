@@ -126,6 +126,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Guard: package runners that fetch through options the guard did not know now ask (`npm --registry URL exec x`,
   `pnpm --reporter silent dlx x`, `uvx -w x`, `--with-requirements`, `--index`, `--find-links`, `npm create`/`init x`,
   `pnpm`/`yarn`/`bun create`, `uv tool run x`) (GUARD-03).
+- Guard: GraphQL `createCommitOnBranch`, `updateBranchProtectionRule` and `deleteBranchProtectionRule`,
+  `gh repo deploy-key add --allow-write` and a `gh api` write to `repos/o/r/hooks` ask; `SECRET_KEY_BASE=` counts as a
+  secret in a vault write; an attached `cp -t<dir>` is read (GUARD-05).
 
 ## [0.4.0] - 2026-12-09
 

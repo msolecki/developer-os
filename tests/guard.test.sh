@@ -1229,6 +1229,11 @@ for c in 'find . -exec sudo rm -f {} +' 'find . -execdir sudo -u root rm {} +' '
   check ask "$(fx "$c")" "guard:destroy"
 done
 check ask "$(fx 'git --config-env core.pager=V log')" "guard:gitconfig-exec"
+# GUARD-05: an attached `cp -t<dir>` is read like `-t <dir>`
+for c in 'cp -t~ .bashrc' 'cp -t~/.ssh x' 'cp -rt~ x' 'install -t~ x'; do
+  check ask "$(fx "$c")" "[guard:protected"
+done
+check pass "$(fx 'cp -t/tmp a')"
 for c in 'git ls-files | xargs cat' 'find . -name x | xargs ls' 'find . -exec ls {} +' 'find . -exec sh -c \"ls\" _ {} \\;' \
   'git ls-files -o' 'echo $(find . -type f)' 'rm -f x' 'git --config-env a.b=HOME status' 'git --config-env a.b=HOME log' \
   'git --config-env=a.b=HOME status' 'export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=x; git clean -n'; do
@@ -1358,9 +1363,17 @@ for c in 'gh api -X PUT repos/o/r/pulls/12/merge' 'gh api repos/o/r/pulls/12/mer
   'gh api -X PUT repos/o/r/contents/README.md -f message=x -f content=eA== -f branch=main' \
   'gh api -X PUT repos/o/r/branches/main/protection --input p.json' 'gh api -X PUT repos/o/r/collaborators/eve' \
   'gh api -X POST repos/o/r/keys -f key=x' 'gh api -X POST repos/o/r/rulesets --input r.json' \
-  'gh api -X PATCH repos/o/r/rulesets/5 -f enforcement=disabled'; do
+  'gh api -X PATCH repos/o/r/rulesets/5 -f enforcement=disabled' \
+  'gh api graphql -f query=\"mutation { createCommitOnBranch(input: {}) { commit { oid } } }\"' \
+  'gh api graphql -f query=\"mutation { updateBranchProtectionRule(input: {}) { clientMutationId } }\"' \
+  'gh api graphql -f query=\"mutation { deleteBranchProtectionRule(input: {}) { clientMutationId } }\"' \
+  'gh repo deploy-key add key.pub --allow-write' 'gh repo deploy-key add key.pub -w' 'gh -R o/r repo deploy-key add key.pub --allow-write' \
+  'gh api -X POST repos/o/r/hooks -f url=https://x.example' 'gh api -X PATCH repos/o/r/hooks/5 -f active=false'; do
   check ask "$(fx "$c")" "publishes, merges or deletes"
 done
+check pass "$(fx 'gh repo deploy-key add key.pub')"
+check pass "$(fx 'gh repo deploy-key list')"
+check pass "$(fx 'gh api repos/o/r/hooks')"
 for c in 'gh api repos/o/r/contents/x' 'gh api repos/o/r/keys' 'gh api repos/o/r/collaborators/eve' \
   'gh api repos/o/r/branches/main/protection' 'gh api repos/o/r/rulesets'; do
   check pass "$(fx "$c")"
@@ -1682,13 +1695,14 @@ rep() { printf "$1%.0s" $(seq 1 "$2"); }
 for t in "ASIA$(printf 'ABCDEFGHIJKLMNOP')" "github_$(printf 'pat')_$(rep A 30)" "glpat-$(rep x 20)" "npm_$(rep a 36)" \
   "whsec_$(rep b 32)" "https://hooks.slack.com/services/T0$(rep A 8)/B0AAAA/x" "Authorization: Bearer $(rep c 30)" \
   "api_key: $(rep k1 8)" "Password: Zx9$(rep q 8)" "{\\\"client_secret\\\": \\\"$(rep z9 8)\\\"}" "TOKEN: $(rep T7 6)" \
-  "key sk-abcdefghijklmnopqrstuvwx" "(sk-abcdefghijklmnopqrstuvwx)"; do
+  "key sk-abcdefghijklmnopqrstuvwx" "(sk-abcdefghijklmnopqrstuvwx)" "SECRET_KEY_BASE=$(rep ab 20)" "secret_key_base: $(rep z9 8)"; do
   check ask "$(fw "$vd/_inbox/n.md" "x $t")" "secret"
 done
 for t in 'password: [REDACTED]' 'max_tokens: 100000' 'The token: see the vault note' 'Bearer tokens expire hourly' \
   'secret: keep-it-simple' 'npm_config_cache is a variable' 'ask-me-anything-about-kubernetes-and-docker' \
   'flask-sqlalchemy-integration-and-testing-guide' 'see [[task-management-overview-and-planning]]' \
-  'disk-usage-monitoring-and-alerting-setup' 'risk-register-template-for-small-teams'; do
+  'disk-usage-monitoring-and-alerting-setup' 'risk-register-template-for-small-teams' 'SECRET_KEY_BASE=[REDACTED]' \
+  'The SECRET_KEY_BASE variable is set per environment'; do
   check pass "$(fw "$vd/_inbox/n.md" "$t")"
 done
 check pass "$(fwf 'https://docs.example/api?token_type=bearer')"

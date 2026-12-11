@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@19f57491b377">
+<meta name="dos-source" content="CHANGELOG.md@2a060064a263">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -169,6 +169,9 @@ earlier <code>export GIT_CONFIG_KEY_&lt;n&gt;=clean.requireForce</code> now coun
 <li>Guard: package runners that fetch through options the guard did not know now ask (<code>npm --registry URL exec x</code>,
 <code>pnpm --reporter silent dlx x</code>, <code>uvx -w x</code>, <code>--with-requirements</code>, <code>--index</code>, <code>--find-links</code>, <code>npm create</code>/<code>init x</code>,
 <code>pnpm</code>/<code>yarn</code>/<code>bun create</code>, <code>uv tool run x</code>) (GUARD-03).</li>
+<li>Guard: GraphQL <code>createCommitOnBranch</code>, <code>updateBranchProtectionRule</code> and <code>deleteBranchProtectionRule</code>,
+<code>gh repo deploy-key add --allow-write</code> and a <code>gh api</code> write to <code>repos/o/r/hooks</code> ask; <code>SECRET_KEY_BASE=</code> counts as a
+secret in a vault write; an attached <code>cp -t&lt;dir&gt;</code> is read (GUARD-05).</li>
 </ul>
     <h2 id="040---2026-12-09">[0.4.0] - 2026-12-09</h2>
     <h3 id="040-added">Added</h3>

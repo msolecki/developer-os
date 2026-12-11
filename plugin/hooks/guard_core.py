@@ -155,8 +155,8 @@ SECRET = re.compile(r"-----BEGIN|A[KS]IA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|
                     r"|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{36}|whsec_[A-Za-z0-9+/=]{20,}|(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}"
                     r"|[sr]k_(live|test)_[A-Za-z0-9]{16,}|AIza[0-9A-Za-z_-]{35}|eyJ[A-Za-z0-9_-]{10,}\.eyJ|xox[baprs]-"
                     r"|hooks\.slack\.com/services/T[A-Za-z0-9]+/|[Bb]earer[ \t]+[A-Za-z0-9._~+/-]{20,}"
-                    r"|://[^/\s:]{1,256}:[^@\s]{1,256}@|(?i:password|passwd|secret|token|api_?key|private_?key|access_?key)(?i:(?:[_-]?(?:access|secret|private|api|auth|key|token)){0,4})\s*=\s*\"?[^\]\s\"\[]{6,}"
-                    r"|(?i:password|passwd|secret|token|api_?key|private_?key|access_?key)(?i:(?:[_-]?(?:access|secret|private|api|auth|key|token)){0,4})[\"']?[ \t]*:[ \t]*[\"']?"
+                    r"|://[^/\s:]{1,256}:[^@\s]{1,256}@|(?i:password|passwd|secret|token|api_?key|private_?key|access_?key)(?i:(?:[_-]?(?:access|secret|private|api|auth|key|token|base)){0,4})\s*=\s*\"?[^\]\s\"\[]{6,}"
+                    r"|(?i:password|passwd|secret|token|api_?key|private_?key|access_?key)(?i:(?:[_-]?(?:access|secret|private|api|auth|key|token|base)){0,4})[\"']?[ \t]*:[ \t]*[\"']?"
                     r"(?=[^\s\"',\]\[]{0,256}[0-9])(?=[^\s\"',\]\[]{0,256}[A-Za-z])[^\s\"',\]\[]{8,}")
 INSTALL = {"i", "in", "ins", "inst", "insta", "instal", "install", "isnt", "isnta", "isntal", "isntall", "it", "add", "a",
            "update", "up", "upgrade", "remove", "rm", "uninstall", "un"}
@@ -580,12 +580,13 @@ RUN_SHELL = re.compile(r"(ba|z|da|k|mk|a|c|tc)?sh|fish|SHELL")
 RUN_INTERP = re.compile(r"python[0-9.]*|perl|ruby|node|php")
 # `gh api` endpoints where a write merges, moves a ref, runs or reruns a workflow, or changes a secret or variable.
 GH_API_WRITE = re.compile(r"(?:^|/)(?:pulls/[^/]+/merge|merges|git/refs(?:/.*)?|actions/workflows/[^/]+/dispatches"
-                          r"|contents/.+|branches/[^/]+/protection(?:/.*)?|rulesets(?:/.*)?|collaborators/[^/]+|keys"
+                          r"|contents/.+|branches/[^/]+/protection(?:/.*)?|rulesets(?:/.*)?|collaborators/[^/]+|keys|hooks(?:/.*)?"
                           r"|actions/(?:runs|jobs)/[^/]+/rerun(?:-failed-jobs)?|(?:[^?]*/)?(?:secrets|variables)(?:/[^/?]*)?)/?"
                           r"(?:\?.*)?$")
 # A view drops braces (`mutation{mergePullRequest` is one word), so only the end is bounded.
 GH_GRAPHQL = re.compile(r"(?:mergePullRequest|enablePullRequestAutoMerge|addPullRequestReview|submitPullRequestReview"
-                        r"|mergeBranch|updateRefs?|deleteRef)(?![A-Za-z])")
+                        r"|mergeBranch|updateRefs?|deleteRef|createCommitOnBranch|(?:update|delete)BranchProtectionRule)"
+                        r"(?![A-Za-z])")
 # `gh api` options whose value is the next word, so it is not read as the endpoint.
 GH_API_VALUE = {"-X", "--method", "-H", "--header", "-f", "--raw-field", "-F", "--field", "--input", "-q", "--jq",
                 "-t", "--template", "--hostname", "-p", "--preview", "--cache"}
@@ -761,6 +762,8 @@ def classes(words, pos=None):
             return "publish", "gh-pr-approve"
         if name == "gh" and ops[:2] == ["repo", "edit"] and "--visibility" in flags:
             return "publish", "gh-repo-visibility"
+        if name == "gh" and ops[:3] == ["repo", "deploy-key", "add"] and flags & {"--allow-write", "-w"}:
+            return "publish", "gh-deploy-key-write"
         if name == "gcloud" and "delete" in ops:
             return "cloud", "gcloud-delete"
         if name == "az" and any(x == "delete" or x.startswith("delete-") for x in ops):
@@ -2369,7 +2372,7 @@ def operand_targets(line):
                     ops = [w for w in words[i + 1:] if not re.fullmatch(r"-[RfvhHLPc]+|--.*", w)][1:]
                 elif name in ("cp", "install", "ln"):
                     # both: a `-t` word can be the value of `-S`/`-B` (a backup suffix), and the last operand is then the target
-                    tdirs = next_after(words[i + 1:], r"-[a-zA-Z]*t", "--target-directory")
+                    tdirs = opt_values(words[i + 1:], "t", "--target-directory")
                     out += [(w, "dir:" + name) for w in tdirs]
                     ops = tdirs + ops[-1:]
                 elif name == "dd":
