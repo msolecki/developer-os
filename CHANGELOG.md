@@ -71,6 +71,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The Imports stage reads a command built with an f-string, `%` or `.format`: `os.system(f"curl {u}")` no longer
   passes the D2 no-network rule.
+- `scripts/run-scrubbed.sh` runs the command in a process group of its own and kills the whole group at the time
+  limit (still exit 142), so a hung test's background children no longer survive it.
 - `evals/README.md` states the release subset's saved cost against the full suite of 840 sessions, not 834.
 - implement-backlog triage counts a bare test id (`pytest tests/x.py::test_new` exiting 4 with "not found") as red,
   not a broken `Check`, when its test file exists or the item creates it and only the named test is missing; the

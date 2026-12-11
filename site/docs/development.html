@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@b1f116321d49">
+<meta name="dos-source" content="docs/development.md@89c1ecdaf953">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -254,11 +254,12 @@ a dispatch from a branch publishes nothing. The repository's Pages source must b
 unsets the caller's repository-location git variables (<code>GIT_DIR</code>, <code>GIT_OBJECT_DIRECTORY</code>,
 <code>GIT_ALTERNATE_OBJECT_DIRECTORIES</code>, <code>GIT_CONFIG_COUNT</code>, <code>GIT_CONFIG_PARAMETERS</code> and the rest) and kills the command after a
 limit (<code>CHECK_TEST_TIMEOUT</code>, default 400 s per test; <code>CHECK_SHARD_TIMEOUT</code>, default 1800 s per shard), exit 142 with a message
-that names the limit. Factory's sandboxed implementer sets <code>GIT_OBJECT_DIRECTORY</code> and <code>GIT_ALTERNATE_OBJECT_DIRECTORIES</code> for
+that names the limit. The command runs in a process group of its own and the limit kills the whole group (SIGTERM, then
+SIGKILL 2 s later), so a hung test's background children die with it. Factory's sandboxed implementer sets <code>GIT_OBJECT_DIRECTORY</code> and <code>GIT_ALTERNATE_OBJECT_DIRECTORIES</code> for
 the Stop hook's check, which sent every fixture repository's objects to its own repository and failed <code>tests/guard.test.sh</code>,
 <code>tests/brain-index.test.sh</code> and <code>tests/brain-vault-commit.test.sh</code>. <code>tests/git-env.test.sh</code> runs <code>run-scrubbed.sh</code> on a fixture
 that prints its <code>GIT_*</code> variables (none of the scrubbed ones may appear, other variables stay), on one that sleeps past a
-1 s limit (exit 142 and the message), on one that exits 3 (status kept, no message), and on <code>tests/brain-index.test.sh</code> with
+1 s limit (exit 142 and the message), on one that leaves a background child or ignores SIGTERM (exit 142, no child survives), on one that exits 3 (status kept, no message), and on <code>tests/brain-index.test.sh</code> with
 the variables set.</p>
     <p><code>tests/state-card.test.sh</code> runs <code>state-card.py</code> in a temporary git repository and checks that it
 prints nothing outside <code>compact</code>/<code>resume</code>/<code>fork</code>, that the card holds the plan and state file only when they are
