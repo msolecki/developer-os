@@ -241,6 +241,61 @@ function eq(got, want, what) {
     if (!/read-only allowlist/.test(scout)) throw new Error('scout.md does not tie that Check to the read-only allowlist')
   })
 
+  // WF-05: an uncovered perspective is named in notCovered, never reported as a clean audit.
+  async function coverage(rep) {
+    const { r } = await run({ perspectives: ['correctness'] }, { review: () => rep, check: () => red })
+    return r
+  }
+
+  await t('a BLOCKED reviewer puts its perspective in notCovered with the unblock owner', async () => {
+    eq((await coverage({ status: 'BLOCKED', unblockOwner: 'user', perspectivesCovered: ['correctness'], notRead: [], findings: [] })).notCovered,
+      ['correctness: BLOCKED, Unblock owner: user'], 'notCovered')
+    eq((await coverage({ status: 'BLOCKED', perspectivesCovered: [], notRead: [], findings: [] })).notCovered, ['correctness: BLOCKED'], 'no owner')
+  })
+
+  await t('a CONTINUING or partial reviewer puts its perspective in notCovered', async () => {
+    eq((await coverage({ status: 'CONTINUING', perspectivesCovered: ['correctness'], notRead: [], findings: [] })).notCovered,
+      ['correctness: partial output (turn cap)'], 'CONTINUING')
+    eq((await coverage({ status: 'DONE', partial: true, perspectivesCovered: ['correctness'], notRead: [], findings: [] })).notCovered,
+      ['correctness: partial output (turn cap)'], 'partial')
+  })
+
+  await t('a failed reviewer (null) puts its perspective in notCovered', async () => {
+    eq((await coverage(null)).notCovered, ['correctness: the reviewer failed'], 'notCovered')
+  })
+
+  await t('a report that omits a perspective of a shared brief puts only that perspective in notCovered', async () => {
+    const { r } = await run({ perspectives: ['types', 'arch'] }, { review: () => report('types', []), check: () => red })
+    eq(r.notCovered, ['arch: no section of its own in the shared report'], 'notCovered')
+    eq((await coverage(report('correctness', []))).notCovered, [], 'a covered perspective is not listed')
+  })
+
+  await t('notRead is merged across reviewers, deduplicated and sorted', async () => {
+    const { r } = await run({ perspectives: ['security', 'correctness'] }, {
+      review: o => Object.assign(report(o.label === 'review:security' ? 'security' : 'correctness', []),
+        { notRead: o.label === 'review:security' ? ['z/', 'a/'] : ['m/', 'a/'] }),
+      check: () => red,
+    })
+    eq(r.notRead, ['a/', 'm/', 'z/'], 'notRead')
+  })
+
+  await t('carried findings are verified like the reviewers own; an invalid entry is skipped', async () => {
+    const carried = [
+      { severity: 'P2', file: 'b.js', line: 4, Where: 'b.js:4', problem: 'old', Check: 'test -f nothing' },
+      { severity: 'P9', file: 'b.js', Check: 'test -f x' },
+      { severity: 'P2', Check: 'test -f x' },
+      { severity: 'P2', file: 'c.js' },
+      null,
+    ]
+    const { r, calls } = await run({ perspectives: ['correctness'], carried }, { review: () => report('correctness', []), check: () => red })
+    eq(r.items.map(i => i.was), ['CARRIED-1'], 'only the valid carried entry')
+    eq(r.items[0].id, 'CARRIED-01', 'numbered under its prefix')
+    eq(calls.some(c => c.opts.label === 'check:CARRIED-1'), true, 'its Check ran')
+    eq(calls.some(c => c.opts.label === 'verify:CARRIED-1'), true, 'it was verified')
+    const gone = await run({ perspectives: ['correctness'], carried: [carried[0]] }, { review: () => report('correctness', []), check: () => ({ outcome: 'ran', exitCode: 0 }) })
+    eq(gone.r.dropped.map(d => d.id), ['CARRIED-1'], 'a carried finding whose Check exits 0 is dropped')
+  })
+
   // WF-04: the brief tells every reviewer to load conventions skills, so every dispatched agent needs the Skill tool.
   await t('every reviewer agent the groups dispatch lists the Skill tool', async () => {
     const { calls } = await run({ conventions: ['developer-os:typescript-conventions'] }, { review: () => null })
