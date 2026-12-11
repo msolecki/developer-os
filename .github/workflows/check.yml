@@ -179,6 +179,7 @@ jobs:
           # are per process (parallel = True in scripts/coveragerc), so `coverage combine` reads them all.
           logs=$(mktemp -d)
           cpus=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
+          # shellcheck disable=SC2016
           one='sh "tests/$2.test.sh" > "$1/$2.log" 2>&1 || : > "$1/$2.failed"'
           rest=
           for t in guard hook-helpers hooks-wiring state-card state-card-compactions session-start subagent-rules \
@@ -187,7 +188,8 @@ jobs:
             session-retro-harvest-success docs-sync-moved-refs skill-usage setup-check lanes; do
             if [ "$t" = guard ]; then sh -c "$one" sh "$logs" guard; else rest="$rest $t"; fi
           done
-          # shellcheck disable=SC2086 -- the names are plain words
+          # The names are plain words, so the unquoted expansion splits them one per line.
+          # shellcheck disable=SC2086
           printf '%s\n' $rest | xargs -n 1 -P "$cpus" sh -c "$one" sh "$logs"
           failed=
           for log in "$logs"/*.log; do
