@@ -118,6 +118,13 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `scripts/run-scrubbed.sh` runs the command in a process group of its own and kills the whole group at the time
   limit (still exit 142), so a hung test's background children no longer survive it.
 - `evals/README.md` states the release subset's saved cost against the full suite of 840 sessions, not 834.
+- The audit workflow splits a scope of `.` into one reviewer per group and top-level directory (plus the root files),
+  and reports a perspective whose reviewer left a whole directory unread in `notCovered` as `partial: <dirs> not read`.
+- security-auditor, database-reviewer and performance-engineer have the `Skill` tool, so the conventions skills the
+  audit workflow's brief tells every reviewer to load can load.
+- The audit workflow's Check screen refuses an unquoted `<` and `(` (here-strings, process substitution) and a
+  `sh`, `node` or `python3` operand outside the repository, and its Check brief has the scout confirm a script is
+  tracked and read it before running it (D-record of audit.js amended 2026-12-11).
 - implement-backlog triage counts a bare test id (`pytest tests/x.py::test_new` exiting 4 with "not found") as red,
   not a broken `Check`, when its test file exists or the item creates it and only the named test is missing; the
   audit workflow's reviewer brief now asks for the guarded `test -f … && grep -q … && <test>` form, as

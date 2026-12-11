@@ -19,17 +19,17 @@ Every agent is a file `plugin/agents/<name>.md`. The values below are read from 
 |---|---|---|---|---|---|---|
 | [architecture-reviewer](../../plugin/agents/architecture-reviewer.md) | sonnet | default | 100 | Read, Grep, Glob, Skill | none | none |
 | [code-reviewer](../../plugin/agents/code-reviewer.md) | sonnet | default | 100 | Read, Bash, Glob, Grep, Skill | `developer-os:defensive-coding-conventions` | none |
-| [database-reviewer](../../plugin/agents/database-reviewer.md) | sonnet | default | 100 | Read, Bash, Glob, Grep | none | none |
+| [database-reviewer](../../plugin/agents/database-reviewer.md) | sonnet | default | 100 | Read, Bash, Glob, Grep, Skill | none | none |
 | [dependency-upgrader](../../plugin/agents/dependency-upgrader.md) | sonnet | default | 100 | Read, Grep, Glob, Bash, WebFetch, WebSearch | none | none |
 | [docs-writer](../../plugin/agents/docs-writer.md) | sonnet | default | 100 | Read, Grep, Glob, Bash, Edit, Write | none | none |
 | [frontend-reviewer](../../plugin/agents/frontend-reviewer.md) | sonnet | default | 100 | Read, Grep, Glob, Skill | none | none |
 | [implementer](../../plugin/agents/implementer.md) | sonnet | default | 150 | Read, Grep, Glob, Bash, Edit, Write, Skill | `developer-os:defensive-coding-conventions`, `developer-os:testing-conventions` | none |
 | [infra-reviewer](../../plugin/agents/infra-reviewer.md) | sonnet | default | 100 | Read, Bash, Glob, Grep, Skill | `developer-os:monitoring-conventions` | none |
-| [performance-engineer](../../plugin/agents/performance-engineer.md) | sonnet | default | 100 | Read, Bash, Glob, Grep | none | none |
+| [performance-engineer](../../plugin/agents/performance-engineer.md) | sonnet | default | 100 | Read, Bash, Glob, Grep, Skill | none | none |
 | [qa-expert](../../plugin/agents/qa-expert.md) | sonnet | default | 100 | Read, Grep, Glob, Bash, Write, Edit, Skill | `developer-os:testing-conventions` | none |
 | [research-analyst](../../plugin/agents/research-analyst.md) | sonnet | default | 100 | Read, Grep, Glob, WebFetch, WebSearch | none | none |
 | [scout](../../plugin/agents/scout.md) | sonnet | low | 60 | Read, Grep, Glob, Bash | none | none |
-| [security-auditor](../../plugin/agents/security-auditor.md) | opus | high | 100 | Read, Grep, Glob, Bash | `developer-os:defensive-coding-conventions` | none |
+| [security-auditor](../../plugin/agents/security-auditor.md) | opus | high | 100 | Read, Grep, Glob, Bash, Skill | `developer-os:defensive-coding-conventions` | none |
 | [verifier](../../plugin/agents/verifier.md) | sonnet | high | 40 | Read, Grep, Glob | none | `omitClaudeMd: true` |
 
 Each file also has `name`, which equals the file name, and a one-line `description` of at most 450 characters.
@@ -67,7 +67,8 @@ when dispatched; the "on request" rows are not dispatched by any skill.
 The audit workflow script, [plugin/workflows/audit.js](../../plugin/workflows/audit.js), dispatches the same review
 agents, scout and verifier for audit-to-backlog when it runs as a workflow. Scout runs each reviewer-written `Check`
 that passed the script's read-only allowlist; that is the one exception to its read-only commands, stated in both
-scout's contract and the script's brief.
+scout's contract and the script's brief. For a scope of `.` the script dispatches each review agent once per top-level
+directory (and once for the root files), asking scout to list the directories when the caller passes no `dirs`.
 
 The review skills never send a perspective to a general-purpose agent: it runs on the session's model with no review
 contract (audit-to-backlog). The same holds for searching and collecting, which goes to scout.

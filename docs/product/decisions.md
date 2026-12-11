@@ -1149,6 +1149,16 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `claims_checked` and `shapeTraced`; a REFUTED answer with fewer ledger lines than claims, or one that traced another
   input shape, is re-verified once as code-review does, and a second shallow answer keeps the finding with an
   `Unverified:` line.
+- **Amended 2026-12-11:** the screen also refuses an unquoted `<` (a here-string, input redirection or process
+  substitution) and an unquoted `(` (a subshell, `=(`), and a runner operand that is not a relative path inside the
+  repository (a leading `/` or `~`, or a `..` segment, so `/dev/stdin`, `/tmp/x.sh` and `../evil.js` fail). The Check
+  brief tells the scout to confirm a script is tracked (`git ls-files --error-unmatch`), read it and every file it
+  calls, and report blocked on network use, writes outside the repository, installs or git changes, the criteria of
+  implement-backlog's `references/triage.md`.
+- **Amended 2026-12-11:** a scope of `.` is split: each reviewer group runs once per top-level directory (the
+  caller's `dirs` argument, else a scout lists them) and once for the files in the repository root, and the findings
+  merge as before; one reviewer given the whole repository stopped at the branch diff. A reviewer whose `notRead` names
+  a whole directory (`dir/`, `dir/**`) puts its perspective in `notCovered` as `partial: <dirs> not read`.
 
 ## D41. lanes.py reads the kernel's process table where `ps` cannot run
 
