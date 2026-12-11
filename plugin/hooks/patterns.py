@@ -190,7 +190,9 @@ def main():
     sid = data.get("session_id")
     tool = data.get("tool_name")
     args = data.get("tool_input")
-    if not (isinstance(sid, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", sid)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import _devos
+    if not (_devos.valid_sid(sid)
             and tool in ("Edit", "Write", "MultiEdit", "NotebookEdit") and isinstance(args, dict)):
         return 0
     if tool == "NotebookEdit" and (args.get("cell_type") == "markdown" or args.get("edit_mode") == "delete"):
@@ -215,8 +217,6 @@ def main():
             added, replaced = texts(tool, args)
             hits = [r for r in rules if len(r[2].findall(added)) > len(r[2].findall(replaced))]
 
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import _devos
     if _devos.uid() is None:
         return 0
     # The vault reminder follows brain-index's switch: both name the project's notes.
@@ -224,14 +224,8 @@ def main():
         and not _devos.off("DEVELOPER_OS_BRAIN_INDEX", "brain_index")
     if not hits and not notes_on:
         return 0
-    state_dir = _devos.data_base() + "/patterns"
-    old = os.umask(0o077)
-    try:
-        os.makedirs(state_dir, exist_ok=True)
-    finally:
-        os.umask(old)
-    # owned_dir() reads lstat, so a symlinked directory is no directory of ours.
-    if not (_devos.owned_dir(state_dir) and _devos.owned_dir(os.path.dirname(state_dir))):
+    state_dir = _devos.data_dir("patterns")  # None for an unwritable, foreign or symlinked directory
+    if not state_dir:
         return 0
     state = state_dir + "/" + sid
     if os.path.islink(state):

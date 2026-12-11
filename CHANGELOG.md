@@ -69,6 +69,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `patterns.py` takes its state directory from `_devos.data_dir("patterns")` and the session id check from
+  `_devos.valid_sid`, so a read-only or non-directory `TMPDIR` or `CLAUDE_PLUGIN_DATA` leaves the hook silent instead
+  of raising and writing a crash record on every edit (HOOKS-15).
 - Guard: a command name is compared in lower case, so `RM -rf src`, `GIT reset --hard` and `/bin/Rm` ask on a
   case-insensitive volume as their lower-case forms do, and `_devos.in_session_repo()` compares a `CLAUDE_CONFIG_DIR`
   with the repository without case (GUARD-04).
