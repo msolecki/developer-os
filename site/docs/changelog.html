@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@99def86d0001">
+<meta name="dos-source" content="CHANGELOG.md@ee701918dc43">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -118,6 +118,13 @@ such as <code>yaml.load(open(p), Loader=yaml.SafeLoader)</code> (HOOKS-14).</li>
 the look-up test (HOOKS-11).</li>
 <li>Hooks: capture-nudge reads its marker only from the directory <code>_devos.data_dir</code> returned (owned, not a link), the
 directory it already wrote to; a planted marker elsewhere cannot set its counters (HOOKS-12).</li>
+<li>parallel-lanes starts every lane with <code>core.hooksPath</code> forced to <code>/dev/null</code> (<code>GIT_CONFIG_COUNT</code>/<code>KEY_n</code>/<code>VALUE_n</code>),
+so a hook config a lane wrote (<code>.pre-commit-config.yaml</code>, <code>lefthook.yml</code>, <code>.lintstagedrc*</code>) does not run on its
+allowed <code>git commit</code>; the lane still runs the fast check itself.</li>
+<li>parallel-lanes refuses an <code>allow</code> or <code>fast_check</code> rule with a wildcard package-runner subcommand (<code>Bash(pnpm *:*)</code>,
+<code>npm *</code>, <code>yarn *</code>), as it already refused <code>Bash(npm:*)</code>.</li>
+<li>parallel-lanes refuses <code>deno eval</code> and <code>deno repl</code> as a <code>fast_check</code> or <code>allow</code> command, like <code>node -e</code>;
+<code>deno task test</code> stays allowed.</li>
 <li>implement-backlog triage counts a bare test id (<code>pytest tests/x.py::test_new</code> exiting 4 with &quot;not found&quot;) as red,
 not a broken <code>Check</code>, when its test file exists or the item creates it and only the named test is missing; the
 audit workflow's reviewer brief now asks for the guarded <code>test -f … &amp;&amp; grep -q … &amp;&amp; &lt;test&gt;</code> form, as

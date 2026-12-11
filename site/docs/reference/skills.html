@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@acf52ce14b32">
+<meta name="dos-source" content="docs/reference/skills.md@7aa186b7bb83">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -511,7 +511,8 @@ the PIDs, the <code>EXIT=</code> line and the result in each log, what the lane 
 call from the event stream, the time since its log or last commit changed, the report's first
 line, the lane's commits, any changed file outside its owned paths, and a <code>LANES.md</code>, <code>lanes.json</code> or
 prompt whose hash differs from the one recorded at launch; it flags a lane with no worktree at its path. <code>lanes.py</code> runs git with <code>core.fsmonitor</code> and
-hooks off, reads a <code>pids.txt</code> line only when it holds a lane name, a numeric PID and a UUID session id,
+hooks off, starts every lane with <code>core.hooksPath</code> forced to <code>/dev/null</code> through <code>GIT_CONFIG_*</code> (so its allowed
+<code>git commit</code> runs no hook a lane wrote; the lane still runs the fast check itself), reads a <code>pids.txt</code> line only when it holds a lane name, a numeric PID and a UUID session id,
 and marks a lane whose worktree <code>.git</code> file no longer points into the repository's own <code>.git/worktrees</code>,
 without running git there. The budget is checked after a response, so a
 lane can pass it; a lane cut off by it is marked. A finished lane with no report or a <code>CONTINUING</code> one

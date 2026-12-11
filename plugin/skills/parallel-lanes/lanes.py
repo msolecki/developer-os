@@ -31,6 +31,8 @@ INTERPRETERS = re.compile(r"(ba|z|da|k|mk|a|c|tc)?sh|fish|python[0-9.]*|pypy[0-9
 # Package managers that run an arbitrary package or binary through one of these subcommands.
 RUNNER_SUBS = {"npm": {"exec", "x"}, "pnpm": {"exec", "dlx"}, "yarn": {"exec", "dlx"}, "bun": {"x", "run"},
                "uv": {"run"}, "pipx": {"run"}}
+# Interpreter subcommands that run program text, the equivalent of `node -e`.
+EVAL_SUBS = {"deno": {"eval", "repl"}}
 # Options that name a module or a test runner, so the program is not on the command line.
 SAFE_OPTIONS = {"-m", "--test"}
 REMEDY = "; put the command in a script and allow it as `sh <script>` or `node <script>`"
@@ -100,12 +102,15 @@ def opens_any_command(command):
     first = os.path.basename(words[0])
     if WRAPPERS.fullmatch(first) or "=" in words[0]:
         return True
-    if first in RUNNER_SUBS and (len(words) < 2 or words[1] in RUNNER_SUBS[first] and len(words) < 3):
-        return True  # `npm:*` alone, or `pnpm exec:*` with no package after it
+    if first in RUNNER_SUBS and (len(words) < 2 or words[1] in RUNNER_SUBS[first] and len(words) < 3
+                                 or words[1].startswith(":") or "*" in words[1]):
+        return True  # `npm:*` alone, `pnpm exec:*` with no package after it, or `pnpm *:*` (any subcommand)
     if not INTERPRETERS.fullmatch(first):
         return False
     if len(words) < 2 or words[1].startswith((":", "*")):
         return True
+    if words[1] in EVAL_SUBS.get(first, ()):
+        return True  # `deno eval '<code>'`, `deno repl`: the interpreter's -e
     if words[1] in SAFE_OPTIONS:
         return words[1] == "-m" and (len(words) < 3 or words[2].startswith(("-", ":", "*")))
     return words[1].startswith("-")
@@ -246,11 +251,25 @@ def lane_args(cfg, lane):
     return args + (["--disallowedTools"] + deny if deny else [])
 
 
+def lane_env():
+    """The lane's environment with core.hooksPath forced to /dev/null: its allowed `git commit` runs no hook a lane wrote.
+    The lane still runs the project's fast check itself; only git's hooks are off."""
+    env = dict(os.environ)
+    try:
+        n = max(int(env.get("GIT_CONFIG_COUNT", "0")), 0)
+    except ValueError:
+        n = 0  # a malformed count is git's error to report; ours starts a fresh list
+    env["GIT_CONFIG_COUNT"] = str(n + 1)
+    env["GIT_CONFIG_KEY_%d" % n] = "core.hooksPath"
+    env["GIT_CONFIG_VALUE_%d" % n] = "/dev/null"
+    return env
+
+
 def spawn(script, args, cwd, log, mode):
     """Starts the lane as the leader of a new session (setsid), so the end of the caller's turn does not kill it."""
     with open(log, mode) as out:
         p = subprocess.Popen(["sh", "-c", script, "lane"] + args, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out,
-                             stderr=subprocess.STDOUT, start_new_session=True)
+                             stderr=subprocess.STDOUT, start_new_session=True, env=lane_env())
     keep_awake(p.pid)
     return p.pid
 

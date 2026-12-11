@@ -58,6 +58,7 @@ cat > /dev/null
 # Its own PID and its child's, so the test finds them without `ps`, which a sandbox may deny.
 echo "$$" > "$STUB/pid-$lane"
 printf '%s\n' "$@" > "$STUB/args-$lane"
+env | grep '^GIT_CONFIG_' | sort > "$STUB/env-$lane"
 printf '%s\n' "$PWD" >> "$STUB/pwd-$lane"
 sid=
 prev=
@@ -252,6 +253,10 @@ has "the manifest is denied" "Edit(package.json) Write(package.json) Edit(Makefi
 case "$args" in *"git diff"*) bad "the lane may run git diff, whose --output writes outside the worktree" ;; *) ok "the lane may not run git diff" ;; esac
 hasnt "a dropped deny path is not denied" "Edit(.claude/**)" "$args"
 hasnt "no permission bypass" "skip-permissions" "$args"
+laneenv=$(tr '\n' ' ' < "$STUB/env-a")
+has "the lane's git runs no hooks: core.hooksPath is /dev/null" "GIT_CONFIG_KEY_0=core.hooksPath" "$laneenv"
+has "the lane's hooksPath value is /dev/null" "GIT_CONFIG_VALUE_0=/dev/null" "$laneenv"
+has "the lane's git config count covers the hooksPath entry" "GIT_CONFIG_COUNT=1" "$laneenv"
 argsb=$(tr '\n' ' ' < "$STUB/args-b")
 has "the other lane has its own budget" "--max-budget-usd 1.5 " "$argsb"
 hasnt "the other lane lacks the extra tool" "checks/a.mjs" "$argsb"
@@ -526,7 +531,9 @@ n=0
 for rule in 'Bash' 'Bash(*)' 'Bash(sh:*)' 'Bash(env:*)' 'Bash(sh -c:*)' 'Bash(xargs:*)' 'Bash(python3 -c:*)' \
   'Write(//etc/**)' 'Edit(../main/**)' 'Write(~/.zshrc)' 'Bash(python3.12 -c x:*)' 'Bash(python3.12:*)' \
   'Bash(nodejs -e x:*)' 'Bash(pwsh -c x:*)' 'Bash(tclsh:*)' 'Bash(nix-shell:*)' 'Bash(find:*)' 'Bash(npx:*)' \
-  'Bash(pnpm exec:*)' 'Bash(pnpm dlx:*)' 'Bash(npm:*)' 'Bash(awk:*)' 'Bash(python3 -m:*)'; do
+  'Bash(pnpm exec:*)' 'Bash(pnpm dlx:*)' 'Bash(npm:*)' 'Bash(awk:*)' 'Bash(python3 -m:*)' \
+  'Bash(pnpm *:*)' 'Bash(npm *:*)' 'Bash(yarn *:*)' \
+  'Bash(deno eval:*)' 'Bash(deno repl:*)' 'Bash(deno eval x:*)'; do
   n=$((n + 1))
   mkrepo "wide$n"
   sed "s#\"allow\": \[\"Bash(node checks/a.mjs:\*)\"\]#\"allow\": [\"$rule\"]#" "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
@@ -549,7 +556,8 @@ rules() { python3 -I -c 'import importlib.util, sys
 s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
 print("refused" if m.opens_any_command(sys.argv[2]) else "allowed")' "$lanes" "$1"; }
 for c in 'python3 -m pytest' 'python -m pytest -q' 'node --test' 'npx eslint .' 'pnpm lint' 'pnpm exec jest' \
-  'npm test' 'bun run test' 'sh check.sh' 'node checks/a.mjs' 'uv run pytest' 'make check'; do
+  'npm test' 'bun run test' 'sh check.sh' 'node checks/a.mjs' 'uv run pytest' 'make check' \
+  'deno task test' 'deno test'; do
   expect "fast_check '$c' is allowed" allowed "$(rules "$c")"
 done
 mkrepo nul
@@ -931,6 +939,61 @@ expect "clean --apply exits 0" 0 $?
 expect "clean --apply deletes the empty branch and keeps the others" "lanes/run/a lanes/run/c" \
   "$(git -C "$repo" for-each-ref --format='%(refname:short)' 'refs/heads/lanes/run/' | tr '\n' ' ' | sed 's/ $//')"
 expect "clean --apply keeps the lane's report in the run directory" "BLOCKED" "$(cat "$R/REPORT-b.md" 2>/dev/null)"
+
+# --- clean --apply: a report that is a symlink, or over 1 MiB, is never copied out and its worktree stays
+mkrepo badreport
+l launch "$R" > /dev/null 2>&1
+settle
+printf 'secret\n' > "$T/outside.txt"
+mkdir -p "$repo/.worktrees/run/a/docs/plans/lanes/run" "$repo/.worktrees/run/b/docs/plans/lanes/run"
+ln -s "$T/outside.txt" "$repo/.worktrees/run/a/docs/plans/lanes/run/REPORT-a.md"
+head -c 1100000 /dev/zero > "$repo/.worktrees/run/b/docs/plans/lanes/run/REPORT-b.md"
+err=$(l clean "$R" --apply 2>&1 > /dev/null)
+expect "clean --apply exits 1 when a report cannot be copied" 1 $?
+has "clean names the lane whose report is a symlink" "kept .worktrees/run/a: its report could not be copied" "$err"
+has "clean names the lane whose report is over 1 MiB" "kept .worktrees/run/b: its report could not be copied" "$err"
+[ -d "$repo/.worktrees/run/a" ] && [ -d "$repo/.worktrees/run/b" ] && ok "clean --apply keeps both worktrees" || bad "a worktree with an uncopyable report was removed"
+[ ! -e "$R/REPORT-a.md" ] && [ ! -e "$R/REPORT-b.md" ] && ok "clean --apply writes no report for either" || bad "an uncopyable report reached the run directory"
+
+# --- status: a log cut before its EXIT line, and a lane whose worktree is gone
+mkrepo gone
+l launch "$R" > /dev/null 2>&1
+settle
+expect "before the damage both lanes are resumable" "Resumable: a, b" \
+  "$(l status "$R" | grep -o 'Resumable: .*')"
+sed '$d' "$R/log-a.txt" > "$R/log-a.tmp" && mv "$R/log-a.tmp" "$R/log-a.txt"
+rm -rf "$repo/.worktrees/run/b"
+out=$(l status "$R")
+has "a log with no EXIT line is called killed" "a: no EXIT line (killed)" "$out"
+has "a lane whose worktree is gone is flagged" "b: " "$out"
+has "the flag names the missing worktree" "no worktree at .worktrees/run/b" "$out"
+hasnt "a lane with no worktree is not resumable" "Resumable: a, b" "$out"
+expect "only the lane with a worktree stays resumable" "Resumable: a" "$(printf '%s\n' "$out" | grep -o 'Resumable: .*')"
+
+# --- clean: every way a worktree is kept or fails to go, each with its message and exit 1
+mkrepo cleanfail
+git -C "$repo" worktree add -q "$repo/.worktrees/run/c" -b lanes/run/c "$base"
+git -C "$repo" worktree add -q "$repo/.worktrees/run/d" -b lanes/run/d "$base"
+l launch "$R" > /dev/null 2>&1
+settle
+printf 'gitdir: /nonexistent\n' > "$repo/.worktrees/run/a/.git"
+gdb=$(git -C "$repo/.worktrees/run/b" rev-parse --absolute-git-dir)
+printf 'garbage\n' > "$gdb/index"
+git -C "$repo" worktree lock "$repo/.worktrees/run/c"
+mkdir -p "$repo/.git/refs/heads/lanes/run"
+: > "$repo/.git/refs/heads/lanes/run/d.lock"
+out=$(l clean "$R")
+has "clean keeps a worktree whose .git file points elsewhere" \
+  "keep .worktrees/run/a: not a worktree of this repository" "$out"
+has "clean keeps a worktree whose git status fails" "keep .worktrees/run/b: git status failed" "$out"
+has "clean plans the locked worktree" "remove .worktrees/run/c (" "$out"
+has "clean plans the worktree whose branch cannot be deleted" "remove .worktrees/run/d (" "$out"
+err=$(l clean "$R" --apply 2>&1 > /dev/null)
+expect "clean --apply exits 1 when a removal fails" 1 $?
+has "clean says a locked worktree was kept" "kept .worktrees/run/c: git worktree remove failed" "$err"
+has "clean says a branch it could not delete was kept" "kept branch lanes/run/d: git branch -D failed" "$err"
+[ -d "$repo/.worktrees/run/c" ] && ok "the locked worktree is still there" || bad "the locked worktree was removed"
+[ ! -e "$repo/.worktrees/run/d" ] && ok "the worktree of the undeletable branch was removed" || bad "worktree d is still there"
 
 l bogus "$R" > /dev/null 2>&1
 expect "an unknown subcommand exits 2" 2 $?
