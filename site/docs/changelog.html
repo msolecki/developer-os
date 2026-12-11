@@ -19,6 +19,7 @@
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="dos-source" content="CHANGELOG.md@d19f5ea2359a">
+<meta name="dos-source" content="CHANGELOG.md@542424f8f0c4">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -49,6 +50,8 @@
     <h2 id="unreleased">[Unreleased]</h2>
     <h3 id="unreleased-added">Added</h3>
 <ul>
+<li><code>.github/CODEOWNERS</code> also owns <code>/.github/</code>, <code>/scripts/</code>, <code>/.skill-scanner.yaml</code>, <code>/.agnix.toml</code> and
+<code>/.gitleaks.toml</code>, so a change to CI or a gate config is reviewed by the maintainer (D39 amended 2026-12-11).</li>
 <li><code>.claude/settings.json</code>, the tracked project settings for agents that run in this repository: <code>permissions.deny</code>
 for <code>Read(**/.env*)</code>, <code>Read(**/*.pem)</code> and <code>Read(**/*.key)</code>. No sandbox: it denied <code>gh</code> and git over SSH their
 credentials, which open-pr, merge-when-green and the release need.</li>
@@ -143,6 +146,22 @@ printed (or the check's own summary line), never a background notification's exi
 <li>implement-backlog triage, plan-backed items and the implementer agent count a name-filtered vitest or jest <code>-t</code> run
 that exits 0 with all tests skipped as red when its test file exists and lacks the named test; they no longer
 attribute &quot;no tests found&quot; to it.</li>
+<li>The Imports stage reads a command built with an f-string, <code>%</code> or <code>.format</code>: <code>os.system(f&quot;curl {u}&quot;)</code> no longer
+passes the D2 no-network rule.</li>
+<li>CI: each <code>hooks</code> leg runs the non-guard tests side by side (<code>xargs -P</code>, one per CPU) with a log per test and every
+failure named, after <code>tests/guard.test.sh</code> alone; the coverage leg still combines the per-process data files (D29
+amended 2026-12-11).</li>
+<li><code>tests/og-render.test.sh</code> covers <code>scripts/og/render.py</code>: <code>find_browser()</code> with a <code>CHROME</code> override and with no
+browser, the home card's headline against the landing page's <code>&lt;h1&gt;</code> and <code>og:image:alt</code>, and a run against a stub
+browser. It runs in the check job only (<code>check_only</code> in <code>scripts/check.sh</code>).</li>
+<li><code>scripts/site-page.py</code> writes a raw <code>&quot;</code> in code as <code>&amp;quot;</code> (a regenerated development.html no longer needs a hand
+edit to pass the Site stage) and refuses a source with a mermaid diagram or a code block nested in a list item, or a
+page whose <code>&lt;main&gt;</code> holds an svg or style it would drop.</li>
+<li>The Counts stage lists every stale count in one failure instead of stopping at the first, so adding a hook no
+longer takes one full check run per file.</li>
+<li><code>scripts/run-scrubbed.sh</code> runs the command in a process group of its own and kills the whole group at the time
+limit (still exit 142), so a hung test's background children no longer survive it.</li>
+<li><code>evals/README.md</code> states the release subset's saved cost against the full suite of 840 sessions, not 834.</li>
 <li>implement-backlog triage counts a bare test id (<code>pytest tests/x.py::test_new</code> exiting 4 with &quot;not found&quot;) as red,
 not a broken <code>Check</code>, when its test file exists or the item creates it and only the named test is missing; the
 audit workflow's reviewer brief now asks for the guarded <code>test -f … &amp;&amp; grep -q … &amp;&amp; &lt;test&gt;</code> form, as

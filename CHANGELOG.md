@@ -6,6 +6,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `.github/CODEOWNERS` also owns `/.github/`, `/scripts/`, `/.skill-scanner.yaml`, `/.agnix.toml` and
+  `/.gitleaks.toml`, so a change to CI or a gate config is reviewed by the maintainer (D39 amended 2026-12-11).
 - `.claude/settings.json`, the tracked project settings for agents that run in this repository: `permissions.deny`
   for `Read(**/.env*)`, `Read(**/*.pem)` and `Read(**/*.key)`. No sandbox: it denied `gh` and git over SSH their
   credentials, which open-pr, merge-when-green and the release need.
@@ -100,6 +102,22 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - implement-backlog triage, plan-backed items and the implementer agent count a name-filtered vitest or jest `-t` run
   that exits 0 with all tests skipped as red when its test file exists and lacks the named test; they no longer
   attribute "no tests found" to it.
+- The Imports stage reads a command built with an f-string, `%` or `.format`: `os.system(f"curl {u}")` no longer
+  passes the D2 no-network rule.
+- CI: each `hooks` leg runs the non-guard tests side by side (`xargs -P`, one per CPU) with a log per test and every
+  failure named, after `tests/guard.test.sh` alone; the coverage leg still combines the per-process data files (D29
+  amended 2026-12-11).
+- `tests/og-render.test.sh` covers `scripts/og/render.py`: `find_browser()` with a `CHROME` override and with no
+  browser, the home card's headline against the landing page's `<h1>` and `og:image:alt`, and a run against a stub
+  browser. It runs in the check job only (`check_only` in `scripts/check.sh`).
+- `scripts/site-page.py` writes a raw `"` in code as `&quot;` (a regenerated development.html no longer needs a hand
+  edit to pass the Site stage) and refuses a source with a mermaid diagram or a code block nested in a list item, or a
+  page whose `<main>` holds an svg or style it would drop.
+- The Counts stage lists every stale count in one failure instead of stopping at the first, so adding a hook no
+  longer takes one full check run per file.
+- `scripts/run-scrubbed.sh` runs the command in a process group of its own and kills the whole group at the time
+  limit (still exit 142), so a hung test's background children no longer survive it.
+- `evals/README.md` states the release subset's saved cost against the full suite of 840 sessions, not 834.
 - implement-backlog triage counts a bare test id (`pytest tests/x.py::test_new` exiting 4 with "not found") as red,
   not a broken `Check`, when its test file exists or the item creates it and only the named test is missing; the
   audit workflow's reviewer brief now asks for the guarded `test -f … && grep -q … && <test>` form, as

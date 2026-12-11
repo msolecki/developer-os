@@ -39,6 +39,24 @@ out=$(sh "$run" 30 sh "$tmp/fail.test.sh" 2>&1)
 check "a failing command keeps its exit status" "$?" 3
 check "a failing command gets no timeout message" "$(printf '%s\n' "$out" | grep -c 'killed after')" 0
 
+# A descendant of the command dies with it: the limit kills the whole process group, not only the direct child.
+printf '%s\n' 'sleep 30 >/dev/null 2>&1 & echo $! > "$1"; wait' > "$tmp/child.test.sh"
+out=$(sh "$run" 1 sh "$tmp/child.test.sh" "$tmp/child.pid" 2>&1)
+check "a command with a background child still exits 142" "$?" 142
+child=$(cat "$tmp/child.pid" 2>/dev/null)
+alive=0
+for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+  kill -0 "$child" 2>/dev/null || { alive=0; break; }
+  alive=1
+  perl -e 'select(undef, undef, undef, 0.1)'
+done
+check "a background child of a killed command does not survive" "$alive" 0
+[ -z "$child" ] || kill "$child" 2>/dev/null
+# A command that ignores SIGTERM is killed too, and the exit stays 142.
+printf '%s\n' 'trap "" TERM; sleep 20 >/dev/null 2>&1 & wait' > "$tmp/stubborn.test.sh"
+out=$(sh "$run" 1 sh "$tmp/stubborn.test.sh" 2>&1)
+check "a command that ignores SIGTERM still exits 142" "$?" 142
+
 # 3. A real test passes under the caller's variables.
 out=$(set_git_env; sh "$run" 300 sh "$here/brain-index.test.sh" 2>&1)
 check "brain-index.test.sh passes under a caller's git variables" "$?" 0

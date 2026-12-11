@@ -853,6 +853,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   for arm64 macOS, hence the Intel image for 3.8. The `check` job keeps its name and image, so the ruleset still
   requires only it; `hooks` is the exception to the previous amendment, because the point is other images. Its
   actions are pinned by commit SHA like the others.
+- **Amended 2026-12-11:** each `hooks` leg runs `tests/guard.test.sh` first and alone (its CPU-time limits), then the
+  other tests side by side, one per CPU, each into its own log that is printed afterwards with every failure named,
+  as `scripts/check.sh` runs them; the legs summed the 24 tests one after another before. The coverage leg keeps
+  working: coverage.py writes one data file per process (`parallel = True`), and `coverage combine` reads them all.
 
 ## D30. The project's vault notes load at session start
 
@@ -1110,6 +1114,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   a note when no tag is visible); the release procedure tags with `git tag -s` and verifies it with `git tag -v`, and
   `release.yml` requires an annotated tag but cannot verify the signature, since the runner holds no key.
 - **Amended 2026-12-10:** the one-branch part is superseded by D42; the tag-pinned install and the release checks stay.
+- **Amended 2026-12-11:** `CODEOWNERS` also owns the gate: `/.github/`, `/scripts/`, `/.skill-scanner.yaml`,
+  `/.agnix.toml` and `/.gitleaks.toml`, so a change that weakens CI or a gate config needs the maintainer's review
+  once the rulesets require code-owner review (a GitHub setting, not in the repository).
 
 ## D40. audit-to-backlog has an opt-in Workflow variant
 

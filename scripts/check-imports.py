@@ -49,6 +49,8 @@ SHELLS = ("sh", "bash", "/bin/sh", "/bin/bash")
 # A shell option cluster that holds -c (`-c`, `-lc`, `-ec`): the next word is a command string.
 SHELL_C = re.compile(r"-[A-Za-z]*c[A-Za-z]*$")
 SEPARATORS = set(";&|()\n`")
+# Stands for a formatted value of an f-string in the text split_command reads.
+HOLE = "\x00"
 
 
 def split_command(text):
@@ -104,6 +106,16 @@ def words(node):
         return split_command(node.value)
     if isinstance(node, (ast.List, ast.Tuple)):
         return [e.value if isinstance(e, ast.Constant) and isinstance(e.value, str) else None for e in node.elts]
+    if isinstance(node, ast.JoinedStr):
+        # Constant parts as they are, each formatted value as a placeholder; a word holding one is not a literal.
+        text = "".join(p.value if isinstance(p, ast.Constant) else HOLE for p in node.values)
+        parts = split_command(text)
+        return None if parts is None else [None if w is not None and HOLE in w else w for w in parts]
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):
+        return words(node.left)
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format"
+            and isinstance(node.func.value, ast.Constant) and isinstance(node.func.value.value, str)):
+        return words(node.func.value)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
         left = words(node.left)
         return left + [None] if left else None
