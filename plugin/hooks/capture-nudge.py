@@ -172,12 +172,7 @@ def main():
             return 0
 
     save(n)
-    for entry in os.scandir(marker_dir):
-        try:
-            if entry.is_file(follow_symlinks=False) and now - entry.stat(follow_symlinks=False).st_mtime >= 8 * 86400:
-                os.remove(entry.path)
-        except OSError:
-            pass  # a file another session removed or holds; the next run prunes it
+    _devos.prune(marker_dir)
 
     # additionalContext, unlike exit 2 or decision "block", continues the turn without a hook error label.
     msg = ("developer-os: this session made %d tool calls. Run the developer-os:session-retro skill: "

@@ -68,12 +68,7 @@ def main():
         json.dump(counts, f)
     os.replace(tmp, path)
 
-    for entry in os.scandir(state_dir):
-        try:
-            if entry.is_file(follow_symlinks=False) and now - entry.stat(follow_symlinks=False).st_mtime >= 8 * 86400:
-                os.remove(entry.path)
-        except OSError:
-            pass  # a file another session removed or holds; the next run prunes it
+    _devos.prune(state_dir)
 
     if n % LIMIT:
         return 0

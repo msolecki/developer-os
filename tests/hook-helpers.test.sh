@@ -217,4 +217,21 @@ print(_devos.vault_path(os.environ["C"]), _devos.vault_path(os.environ["C"] + "/
 [ -d "$hooks/__pycache__" ] && [ -n "$(find "$hooks/__pycache__" -name '_devos*' -newer "$tmp/f" 2>/dev/null)" ] && r=yes || r=no
 check "running the helpers writes no bytecode into the plugin" "$r" no
 
+# PRUNE-01: prune(dir, days=8) removes regular files older than the limit; links, directories and young files stay; a
+# missing or unreadable directory raises nothing. repeat-failure.py prunes its state dir with this helper too (HOOKS-16).
+mkdir -p "$tmp/pr/sub" && : > "$tmp/pr/old" && : > "$tmp/pr/young" && : > "$tmp/pr/mid" && ln -s "$tmp/f" "$tmp/pr/oldlink"
+touch -t 202001010000 "$tmp/pr/old"
+touch -t 202001010000 "$tmp/pr/sub"
+check "prune: an old file goes, a young file, a directory and a link stay" \
+  "$(D=$tmp/pr py '_devos.prune(os.environ["D"]); print(sorted(os.listdir(os.environ["D"])))')" "['mid', 'oldlink', 'sub', 'young']"
+check "prune: days=7 takes a file 7.5 days old, the default 8 keeps it" \
+  "$(D=$tmp/pr py 'import time
+for n in ("a", "b"):
+    open(os.path.join(os.environ["D"], n), "w").close()
+    os.utime(os.path.join(os.environ["D"], n), (time.time() - 7.5 * 86400,) * 2)
+_devos.prune(os.environ["D"]); kept = os.path.exists(os.path.join(os.environ["D"], "a"))
+_devos.prune(os.environ["D"], days=7); print(kept, os.path.exists(os.path.join(os.environ["D"], "a")))')" "True False"
+check "prune: a missing directory and a plain file raise nothing" \
+  "$(T=$tmp F=$tmp/f py '_devos.prune(os.environ["T"] + "/none"); _devos.prune(os.environ["F"]); print("ok")' 2>&1)" "ok"
+
 [ "$failed" -eq 0 ] && echo PASS || { echo "FAIL"; exit 1; }

@@ -4,6 +4,7 @@ import os
 import re
 import stat
 import sys
+import time
 
 SID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 
@@ -56,6 +57,20 @@ def data_dir(name):
         return None
     finally:
         os.umask(old)
+
+
+def prune(d, days=8):
+    """Remove the regular files in d (links and directories stay) not modified for DAYS days; never raises."""
+    now = time.time()
+    try:
+        for entry in os.scandir(d):
+            try:
+                if entry.is_file(follow_symlinks=False) and now - entry.stat(follow_symlinks=False).st_mtime >= days * 86400:
+                    os.remove(entry.path)
+            except OSError:
+                pass  # a file another session removed or holds; the next run prunes it
+    except OSError:
+        pass  # no directory to prune: the caller's work is already done
 
 
 def read_regular(path, size, links=True):

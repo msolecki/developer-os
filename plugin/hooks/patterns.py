@@ -5,7 +5,6 @@ import json
 import os
 import re
 import sys
-import time
 
 MAX_INPUT = 4 << 20   # bytes of hook input; a larger edit is not scanned
 MAX_TEXT = 256 << 10  # characters of added or replaced text scanned
@@ -291,13 +290,7 @@ def main():
     if not lines:
         return 0
 
-    now = time.time()
-    for entry in os.scandir(state_dir):
-        try:
-            if entry.is_file(follow_symlinks=False) and now - entry.stat(follow_symlinks=False).st_mtime >= 8 * 86400:
-                os.remove(entry.path)
-        except OSError:
-            pass  # a file another session removed or holds; the next run prunes it
+    _devos.prune(state_dir)
 
     sys.stdout.write(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
                                                         "additionalContext": "\n".join(lines)}}))
