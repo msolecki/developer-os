@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@4dfb299fee3a">
+<meta name="dos-source" content="CHANGELOG.md@11d6bc36421c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -110,6 +110,9 @@ a <code>Check</code>: it names the test or stage that goes red before the fix (#
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>skill-usage <code>--asks</code> reads the per-user <code>/tmp</code> guard log only from this user's own real (not symlinked) directories,
+opens only regular files, and replaces control characters in a rule, as the hooks and setup-check treat that log; a
+planted log can no longer steer which guard rule you quiet.</li>
 <li>skill-usage <code>--listing</code> and <code>--preloaded</code>, which report only the last 30 days, skip transcripts last written before
 that window instead of reading every transcript ever; the all-time modes and <code>--vault</code> read them all as before.</li>
 <li>brain-compile, with more than one earlier compiled note on a topic (a <code>-compiled-2</code> note exists), takes the one with

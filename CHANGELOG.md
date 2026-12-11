@@ -67,6 +67,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- skill-usage `--asks` reads the per-user `/tmp` guard log only from this user's own real (not symlinked) directories,
+  opens only regular files, and replaces control characters in a rule, as the hooks and setup-check treat that log; a
+  planted log can no longer steer which guard rule you quiet.
 - skill-usage `--listing` and `--preloaded`, which report only the last 30 days, skip transcripts last written before
   that window instead of reading every transcript ever; the all-time modes and `--vault` read them all as before.
 - brain-compile, with more than one earlier compiled note on a topic (a `-compiled-2` note exists), takes the one with

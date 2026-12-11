@@ -114,6 +114,31 @@ del os.getuid
 sys.argv = sys.argv[1:]
 runpy.run_path(sys.argv[0], run_name="__main__")' "$U" --asks 2>&1)"
 
+# --asks reads the per-user /tmp guard log only from this user's own real directories and regular files, and prints
+# no control character of a rule.
+me=$(id -u)
+mkdir -p "$T/noask" "$T/tmp2/developer-os-$me/guard" "$T/tmp3/developer-os-$me" "$T/elsewhere"
+printf '%s\n' '{"ts":"'"$today"'T10:00:00Z","reason":"x","rule":"own\nrule","tool":"Edit"}' > "$T/tmp2/developer-os-$me/guard/asks.jsonl"
+expect "--asks reads the user's own /tmp guard log and replaces control characters of a rule" "own?rule 1 1 n/a" \
+  "$(CLAUDE_CONFIG_DIR=$T/noask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp2 python3 -I "$U" --asks)"
+printf '%s\n' '{"ts":"'"$today"'T10:00:00Z","reason":"x","rule":"planted","tool":"Edit"}' > "$T/elsewhere/asks.jsonl"
+ln -s "$T/elsewhere" "$T/tmp3/developer-os-$me/guard"
+expect "--asks ignores a symlinked guard directory" "" \
+  "$(CLAUDE_CONFIG_DIR=$T/noask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp3 python3 -I "$U" --asks)"
+mkdir -p "$T/tmp4/developer-os-$me/guard"
+ln -s "$T/elsewhere/asks.jsonl" "$T/tmp4/developer-os-$me/guard/asks.jsonl"
+expect "--asks ignores a log that is a symlink, not a regular file" "" \
+  "$(CLAUDE_CONFIG_DIR=$T/noask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp4 python3 -I "$U" --asks)"
+other=$((me + 1))
+mkdir -p "$T/tmp5/developer-os-$other/guard"
+cp "$T/tmp2/developer-os-$me/guard/asks.jsonl" "$T/tmp5/developer-os-$other/guard/asks.jsonl"
+expect "--asks ignores a guard directory owned by another user" "" \
+  "$(CLAUDE_CONFIG_DIR=$T/noask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp5 python3 -I -c 'import os, runpy, sys
+real = os.getuid
+os.getuid = lambda: real() + 1
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")' "$U" --asks 2>&1)"
+
 # --vault: Reads of vault notes and the sessions that made them, the brain-search trend and the inbox size.
 mkdir -p "$T/vault/_inbox" "$T/vault/DEV" "$T/vlt/projects/p"
 : > "$T/vault/_inbox/a.md"; : > "$T/vault/_inbox/b.md"; : > "$T/vault/DEV/x.md"
