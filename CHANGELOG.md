@@ -82,6 +82,24 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `npm *`, `yarn *`), as it already refused `Bash(npm:*)`.
 - parallel-lanes refuses `deno eval` and `deno repl` as a `fast_check` or `allow` command, like `node -e`;
   `deno task test` stays allowed.
+- skill-usage `--asks` reads the per-user `/tmp` guard log only from this user's own real (not symlinked) directories,
+  opens only regular files, and replaces control characters in a rule, as the hooks and setup-check treat that log; a
+  planted log can no longer steer which guard rule you quiet.
+- skill-usage `--listing` and `--preloaded`, which report only the last 30 days, skip transcripts last written before
+  that window instead of reading every transcript ever; the all-time modes and `--vault` read them all as before.
+- brain-compile, with more than one earlier compiled note on a topic (a `-compiled-2` note exists), takes the one with
+  the latest `updated` date as the note to refresh and names the others as earlier compiles, or asks on a tie.
+- pr-cycle without an open PR takes its base from the integration branch `AGENTS.md` or `_Context.md` names, else the
+  `origin/HEAD` target, else asks, as open-pr does; before, it merged `origin/HEAD` alone.
+- docs-sync's template-residue probe also reports the project template's placeholders that sit in command and date
+  lines (`<lint, types and tests`, `<the whole test suite`, `<YYYY-MM-DD>`, `<Setting or pattern>`,
+  `<Decision title>`, `<Work on area X>`, `<mistake and the correct`).
+- implement-backlog briefs and the implementer agent require every claimed check to quote the `exit=` line the command
+  printed (or the check's own summary line), never a background notification's exit code, which is the trailing
+  `echo`'s.
+- implement-backlog triage, plan-backed items and the implementer agent count a name-filtered vitest or jest `-t` run
+  that exits 0 with all tests skipped as red when its test file exists and lacks the named test; they no longer
+  attribute "no tests found" to it.
 - implement-backlog triage counts a bare test id (`pytest tests/x.py::test_new` exiting 4 with "not found") as red,
   not a broken `Check`, when its test file exists or the item creates it and only the named test is missing; the
   audit workflow's reviewer brief now asks for the guarded `test -f … && grep -q … && <test>` form, as

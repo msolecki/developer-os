@@ -4,6 +4,7 @@ import glob
 import json
 import os
 import re
+import stat
 import sys
 
 sys.dont_write_bytecode = True
@@ -49,8 +50,9 @@ def ago(day, days):
 class Scan:
     """One pass over the transcripts. Every record is keyed by its line's uuid, so a repeated line counts once."""
 
-    def __init__(self, every=False, typed=False, vault=None):
+    def __init__(self, every=False, typed=False, vault=None, min_mtime=None):
         self.every, self.typed = every, typed
+        self.min_mtime = min_mtime  # a transcript last written before this holds no newer record: not read
         self.vault = os.path.normpath(vault) + os.sep if vault else None
         self.rx = pattern(every, typed)
         self.marker = "<command-name>/" if typed else ("" if every else "developer-os:")
@@ -150,6 +152,8 @@ class Scan:
         for root in roots:
             for path in transcripts(root):
                 try:
+                    if self.min_mtime is not None and os.path.getmtime(path) < self.min_mtime:
+                        continue
                     self.file(path)
                 except OSError:
                     continue
@@ -230,6 +234,22 @@ def preloaded(scan, day, root):
     return out
 
 
+def own_dir(path, uid):
+    """A real directory (not a symlink) owned by uid."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISDIR(st.st_mode) and st.st_uid == uid
+
+
+def regular(path):
+    try:
+        return stat.S_ISREG(os.lstat(path).st_mode)
+    except OSError:
+        return False
+
+
 def ask_dirs(configs):
     dirs = []
     for c in configs:
@@ -239,7 +259,10 @@ def ask_dirs(configs):
     if data:
         dirs.append(os.path.join(data, "guard"))
     elif uid is not None:
-        dirs.append("%s/developer-os-%d/guard" % (os.environ.get("TMPDIR") or "/tmp", uid))
+        # As the hooks write it: this user's own real directories, so a shared /tmp cannot plant forged rows.
+        parent = "%s/developer-os-%d" % (os.environ.get("TMPDIR") or "/tmp", uid)
+        if own_dir(parent, uid) and own_dir(os.path.join(parent, "guard"), uid):
+            dirs.append(os.path.join(parent, "guard"))
     seen, out = set(), []
     for d in dirs:
         r = os.path.realpath(d)
@@ -254,6 +277,8 @@ def asks(configs, day):
     rows, ran = [], set()
     for d in ask_dirs(configs):
         for f in ("asks.jsonl.1", "asks.jsonl"):
+            if not regular(os.path.join(d, f)):
+                continue
             try:
                 with open(os.path.join(d, f), encoding="utf-8", errors="replace") as fh:
                     for line in fh:
@@ -266,7 +291,8 @@ def asks(configs, day):
                         if "ran" in e:
                             ran.add(str(e["ran"]))
                         elif isinstance(e.get("ts"), str) and (e.get("rule") or e.get("reason")):
-                            rows.append((str(e.get("rule") or e.get("reason")), e["ts"][:10], e.get("id")))
+                            rule = re.sub(r"[\x00-\x1f\x7f-\x9f]", "?", str(e.get("rule") or e.get("reason")))
+                            rows.append((rule, e["ts"][:10], e.get("id")))
             except OSError:
                 continue
     stats = {}      # rule -> [30d, ever, approved, tracked]
@@ -322,7 +348,11 @@ def main(argv):
     if mode == "--asks":
         lines = asks(configs, day)
     else:
-        scan = Scan(every, mode == "--typed", vault).run([os.path.join(d, "projects") for d in configs])
+        # --listing and --preloaded report only the last 30 days: a day of margin on the file's mtime, UTC midnight
+        floor = (datetime.datetime.combine(day - datetime.timedelta(days=31), datetime.time.min,
+                                           tzinfo=datetime.timezone.utc).timestamp()
+                 if mode in ("--listing", "--preloaded") else None)
+        scan = Scan(every, mode == "--typed", vault, floor).run([os.path.join(d, "projects") for d in configs])
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         lines = (listing(scan, day) if mode == "--listing" else source(scan) if mode == "--source"
                  else preloaded(scan, day, root) if mode == "--preloaded"

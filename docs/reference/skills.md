@@ -237,7 +237,8 @@ runs brain-search on the audited area first and reads the top note.
 - **Trust check:** the head is untrusted when it is a fork or its author is not an owner, member or
   collaborator, or either read of its author or head fails; an untrusted head is fetched, not checked out, until you say yes.
   Without a PR number it looks up the branch's PR and, when it is open, runs the full path (trust check, threads, PR
-  body, mergeable). It passes code-review an `Untrusted head` line for an untrusted head you did not approve, a
+  body, mergeable); with no open PR it takes the base from the integration branch `AGENTS.md` or `_Context.md`
+  names, else the `origin/HEAD` target, else asks. It passes code-review an `Untrusted head` line for an untrusted head you did not approve, a
   `Trusted head` line only when both trust reads succeeded and found it trusted or you approved running it (code-review
   then skips its own trust read), and neither line when it made no trust read (no open PR, no `gh`).
 - **Purpose check:** when the base changed files the PR also changes, gives an update, rework or
@@ -362,7 +363,8 @@ backlog items, in sessions of 5–7 (implement-backlog drops `FEAT-` items from 
   exists (for a `FEAT-`, `BASE-` or `PLAN-` item, its parent directory), its `Check` fails
   now (exit 126 or 127, a grep exit 2 or a "no such file" or "no tests found" message is a broken
   `Check`, so the item is stale, unless only the named test is missing from a test file that exists or
-  the item creates: then it is red; a failure on authentication, quota or a missing secret blocks the
+  the item creates, or a name-filtered vitest or jest `-t` run exits 0 with all tests skipped: then it is
+  red; a failure on authentication, quota or a missing secret blocks the
   item for you; a `Check` that is the whole gate, such as `bash scripts/check.sh` or a bare `pnpm test`,
   proves nothing either way, so the item is triaged on its `Evidence` and is stale when a cited claim no
   longer holds), no open pull request touches its files (skipped when `gh` is

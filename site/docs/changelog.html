@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@ee701918dc43">
+<meta name="dos-source" content="CHANGELOG.md@d19f5ea2359a">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -125,6 +125,24 @@ allowed <code>git commit</code>; the lane still runs the fast check itself.</li>
 <code>npm *</code>, <code>yarn *</code>), as it already refused <code>Bash(npm:*)</code>.</li>
 <li>parallel-lanes refuses <code>deno eval</code> and <code>deno repl</code> as a <code>fast_check</code> or <code>allow</code> command, like <code>node -e</code>;
 <code>deno task test</code> stays allowed.</li>
+<li>skill-usage <code>--asks</code> reads the per-user <code>/tmp</code> guard log only from this user's own real (not symlinked) directories,
+opens only regular files, and replaces control characters in a rule, as the hooks and setup-check treat that log; a
+planted log can no longer steer which guard rule you quiet.</li>
+<li>skill-usage <code>--listing</code> and <code>--preloaded</code>, which report only the last 30 days, skip transcripts last written before
+that window instead of reading every transcript ever; the all-time modes and <code>--vault</code> read them all as before.</li>
+<li>brain-compile, with more than one earlier compiled note on a topic (a <code>-compiled-2</code> note exists), takes the one with
+the latest <code>updated</code> date as the note to refresh and names the others as earlier compiles, or asks on a tie.</li>
+<li>pr-cycle without an open PR takes its base from the integration branch <code>AGENTS.md</code> or <code>_Context.md</code> names, else the
+<code>origin/HEAD</code> target, else asks, as open-pr does; before, it merged <code>origin/HEAD</code> alone.</li>
+<li>docs-sync's template-residue probe also reports the project template's placeholders that sit in command and date
+lines (<code>&lt;lint, types and tests</code>, <code>&lt;the whole test suite</code>, <code>&lt;YYYY-MM-DD&gt;</code>, <code>&lt;Setting or pattern&gt;</code>,
+<code>&lt;Decision title&gt;</code>, <code>&lt;Work on area X&gt;</code>, <code>&lt;mistake and the correct</code>).</li>
+<li>implement-backlog briefs and the implementer agent require every claimed check to quote the <code>exit=</code> line the command
+printed (or the check's own summary line), never a background notification's exit code, which is the trailing
+<code>echo</code>'s.</li>
+<li>implement-backlog triage, plan-backed items and the implementer agent count a name-filtered vitest or jest <code>-t</code> run
+that exits 0 with all tests skipped as red when its test file exists and lacks the named test; they no longer
+attribute &quot;no tests found&quot; to it.</li>
 <li>implement-backlog triage counts a bare test id (<code>pytest tests/x.py::test_new</code> exiting 4 with &quot;not found&quot;) as red,
 not a broken <code>Check</code>, when its test file exists or the item creates it and only the named test is missing; the
 audit workflow's reviewer brief now asks for the guarded <code>test -f … &amp;&amp; grep -q … &amp;&amp; &lt;test&gt;</code> form, as

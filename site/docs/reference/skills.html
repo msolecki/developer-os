@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@7aa186b7bb83">
+<meta name="dos-source" content="docs/reference/skills.md@8afbb08c8794">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -266,7 +266,8 @@ directly, A or B hands the picked findings to fix-pr as approval of their edits 
 <li><strong>Trust check:</strong> the head is untrusted when it is a fork or its author is not an owner, member or
 collaborator, or either read of its author or head fails; an untrusted head is fetched, not checked out, until you say yes.
 Without a PR number it looks up the branch's PR and, when it is open, runs the full path (trust check, threads, PR
-body, mergeable). It passes code-review an <code>Untrusted head</code> line for an untrusted head you did not approve, a
+body, mergeable); with no open PR it takes the base from the integration branch <code>AGENTS.md</code> or <code>_Context.md</code>
+names, else the <code>origin/HEAD</code> target, else asks. It passes code-review an <code>Untrusted head</code> line for an untrusted head you did not approve, a
 <code>Trusted head</code> line only when both trust reads succeeded and found it trusted or you approved running it (code-review
 then skips its own trust read), and neither line when it made no trust read (no open PR, no <code>gh</code>).</li>
 <li><strong>Purpose check:</strong> when the base changed files the PR also changes, gives an update, rework or
@@ -383,7 +384,8 @@ writes outside the repository; reads any script a <code>Check</code> calls first
 exists (for a <code>FEAT-</code>, <code>BASE-</code> or <code>PLAN-</code> item, its parent directory), its <code>Check</code> fails
 now (exit 126 or 127, a grep exit 2 or a "no such file" or "no tests found" message is a broken
 <code>Check</code>, so the item is stale, unless only the named test is missing from a test file that exists or
-the item creates: then it is red; a failure on authentication, quota or a missing secret blocks the
+the item creates, or a name-filtered vitest or jest <code>-t</code> run exits 0 with all tests skipped: then it is
+red; a failure on authentication, quota or a missing secret blocks the
 item for you; a <code>Check</code> that is the whole gate, such as <code>bash scripts/check.sh</code> or a bare <code>pnpm test</code>,
 proves nothing either way, so the item is triaged on its <code>Evidence</code> and is stale when a cited claim no
 longer holds), no open pull request touches its files (skipped when <code>gh</code> is
