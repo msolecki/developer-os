@@ -71,6 +71,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   240 KB line of repeated `curl` no longer holds the edit for the hook timeout (HOOKS-05).
 - Hooks: the `yaml.load(` rule of `patterns.py` stays silent for a call that passes a Safe loader after a nested call,
   such as `yaml.load(open(p), Loader=yaml.SafeLoader)` (HOOKS-14).
+- Hooks: brain-nudge no longer crashes on a `subagent_type` that is a list or an object; it checks for a string before
+  the look-up test (HOOKS-11).
 - implement-backlog triage counts a bare test id (`pytest tests/x.py::test_new` exiting 4 with "not found") as red,
   not a broken `Check`, when its test file exists or the item creates it and only the named test is missing; the
   audit workflow's reviewer brief now asks for the guarded `test -f … && grep -q … && <test>` form, as

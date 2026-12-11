@@ -28,7 +28,8 @@ def main():
     if not why:
         return 0
     args = data.get("tool_input")
-    if isinstance(args, dict) and args.get("subagent_type") in LOOKUPS:
+    kind = args.get("subagent_type") if isinstance(args, dict) else None
+    if isinstance(kind, str) and kind in LOOKUPS:
         return 0
     msg = _vault.search_nudge(data, why)
     if msg:

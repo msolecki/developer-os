@@ -79,6 +79,13 @@ run brain-nudge.py "$(json a16 "$tmp/empty.jsonl" Agent ',"tool_input":{"subagen
 check "a scout dispatch: silent" "$r" silent
 run brain-nudge.py "$(json a16 "$tmp/empty.jsonl" Agent ',"tool_input":{"subagent_type":"developer-os:implementer"}')"
 check "a later implementer dispatch still reminds" "$r" fire
+rm -f "$tmp/data/errors.jsonl"
+run brain-nudge.py "$(json h11a "$tmp/empty.jsonl" Agent ',"tool_input":{"subagent_type":["Explore"]}')"
+check "a list subagent_type: reminder, no crash" "$r" fire
+run brain-nudge.py "$(json h11b "$tmp/empty.jsonl" Agent ',"tool_input":{"subagent_type":{"a":1}}')"
+check "a dict subagent_type: reminder, no crash" "$r" fire
+[ -e "$tmp/data/errors.jsonl" ] && v=yes || v=no
+check "a non-string subagent_type leaves no crash record" "$v" no
 run brain-nudge.py "$(json a8 "$tmp/empty.jsonl" Agent)" CLAUDE_CONFIG_DIR="$tmp/nocfg"
 check "no vault configured: silent" "$r" silent
 [ -e "$tmp/data/brain-nudge/a8" ] && v=yes || v=no
