@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@f2c3bf002b7c">
+<meta name="dos-source" content="docs/product/decisions.md@7bc491d63abc">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -1178,6 +1178,12 @@ name goes to <code>notCovered</code>, and a list with no known name makes the sc
 <code>claims_checked</code> and <code>shapeTraced</code>; a REFUTED answer with fewer ledger lines than claims, or one that traced another
 input shape, is re-verified once as code-review does, and a second shallow answer keeps the finding with an
 <code>Unverified:</code> line.</li>
+<li><strong>Amended 2026-12-11:</strong> the screen also refuses an unquoted <code>&lt;</code> (a here-string, input redirection or process
+substitution) and an unquoted <code>(</code> (a subshell, <code>=(</code>), and a runner operand that is not a relative path inside the
+repository (a leading <code>/</code> or <code>~</code>, or a <code>..</code> segment, so <code>/dev/stdin</code>, <code>/tmp/x.sh</code> and <code>../evil.js</code> fail). The Check
+brief tells the scout to confirm a script is tracked (<code>git ls-files --error-unmatch</code>), read it and every file it
+calls, and report blocked on network use, writes outside the repository, installs or git changes, the criteria of
+implement-backlog's <code>references/triage.md</code>.</li>
     </ul>
     <h2 id="d41-lanespy-reads-the-kernels-process-table-where-ps-cannot-run">D41. lanes.py reads the kernel's process table where <code>ps</code> cannot run</h2>
     <ul>

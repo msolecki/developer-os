@@ -158,6 +158,10 @@ function eq(got, want, what) {
       'sort --output=out a', 'uniq a out', 'uniq -c a out', 'python3 -I', 'python3 -c x',
       "rg '--pre' sh x .", 'rg --pre"" sh x .', "sort '-o' out a", 'sort --out=out a', 'sort --compress-program=sh a',
       'grep x a | uniq - out', 'rg --hostname-bin=./x.sh x .', "sh '-c' 'rm -rf src'", "python3 -I '-c' x",
+      // AUDIT-01: stdin code, process substitution and a runner operand outside the repository
+      'python3 /dev/stdin <<< "x"', 'node /dev/stdin <<< x', 'sh /dev/stdin <<< x', 'cat <(cmd)', 'cat =(cmd)',
+      'cat < a', 'sh /tmp/x.sh', 'node ../../evil.js', 'sh ~/x.sh', 'sh /dev/fd/3', 'python3 -I /tmp/x.py',
+      'sh tests/../../x.sh', "sh '/tmp/x.sh'", '(test -f a)',
     ]
     for (const c of bad) if (await reachesScout(c)) throw new Error('reached the scout: ' + c)
   })
@@ -169,7 +173,7 @@ function eq(got, want, what) {
       "grep -c 'x' a | wc -l", '[ -f a ]', 'ls a | head -n 1', 'diff a b', 'cmp a b', 'cat a', 'rg -q x a',
       'sort a', 'sort -u a', 'grep x a | sort -u', 'uniq -c a', 'grep x a | uniq', 'python3 -I scripts/x.py a',
       'sort -nk2 a', 'sort -t , -k 2 a', 'sort --numeric-sort --reverse a', 'uniq -f 1 a', 'uniq -s 3 a',
-      "grep -q 'a; b' a", 'grep -q "it\'s" a',
+      "grep -q 'a; b' a", 'grep -q "it\'s" a', "grep -q 'a<b' a", "grep -q '(x)' a",
     ]
     for (const c of good) if (!(await reachesScout(c))) throw new Error('screened out: ' + c)
   })
@@ -235,6 +239,18 @@ function eq(got, want, what) {
     const scout = fs.readFileSync(require('path').join(require('path').dirname(process.argv[2]), '..', 'agents', 'scout.md'), 'utf8')
     if (!/backlog `Check`/.test(scout)) throw new Error('scout.md does not name the backlog Check the brief hands it')
     if (!/read-only allowlist/.test(scout)) throw new Error('scout.md does not tie that Check to the read-only allowlist')
+  })
+
+  // AUDIT-01: the scout reads a script before it runs it, as implement-backlog's triage does.
+  await t('the Check brief requires a tracked, read script and a block on network or outside writes', async () => {
+    const { calls } = await run({ perspectives: ['correctness'] }, {
+      review: () => report('correctness', [finding({ Check: 'sh tests/x.test.sh' })]),
+      check: () => red,
+    })
+    const brief = calls.find(c => c.opts.label === 'check:COR-01').brief
+    if (!/git ls-files --error-unmatch/.test(brief)) throw new Error('the brief does not require a tracked script: ' + brief)
+    if (!/read the script and every file it calls/i.test(brief)) throw new Error('the brief does not require reading the script')
+    if (!/blocked/.test(brief) || !/network/.test(brief)) throw new Error('the brief does not block on network use')
   })
 
   // #216: a bare node id of a test not written yet reads as "not found"; the reviewer brief asks for the guarded form.
