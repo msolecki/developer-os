@@ -1153,7 +1153,9 @@ done
 hk='git hooks run'
 for p in /x/.git/hooks/pre-commit /x/.git/config /x/.git/config.worktree /x/.git/worktrees/a/config.worktree \
   /x/.git/hooks /x/.husky/pre-commit /x/.githooks/pre-push /x/lefthook.yml /x/.pre-commit-config.yaml \
-  /x/web/.lefthook.yaml "$HOME/.gitconfig" "$HOME/.config/git/config" '~/.gitconfig'; do
+  /x/web/.lefthook.yaml "$HOME/.gitconfig" "$HOME/.config/git/config" '~/.gitconfig' \
+  /x/.git/modules/sub/config /x/.git/modules/sub/hooks/pre-commit /x/.git/modules/a/b/hooks/post-checkout \
+  /x/.git/modules/sub/config.worktree /x/.git/modules/a/b/config; do
   check ask "$(fe Edit "$p")" "$hk"
 done
 for p in /x/.claude/settings.json /x/.claude/settings.local.json /x/.claude/hooks/x.sh /x/.mcp.json /x/app/.mcp.json \
@@ -1162,11 +1164,13 @@ for p in /x/.claude/settings.json /x/.claude/settings.local.json /x/.claude/hook
   check ask "$(fe Edit "$p")" "secrets"
 done
 for p in /x/.git/COMMIT_EDITMSG /x/.git/info/exclude /x/.gitignore /x/src/husky.ts /x/.claude/skills/a/SKILL.md \
-  /x/.claude/worktrees/a/src/x.ts /x/docs/settings.json /x/mcp.json /x/.zshrc /x/hooks/pre-commit /x/.config/git/x; do
+  /x/.claude/worktrees/a/src/x.ts /x/docs/settings.json /x/mcp.json /x/.zshrc /x/hooks/pre-commit /x/.config/git/x \
+  /x/.git/modules/sub/HEAD /x/.git/modules/sub/refs/heads/main /x/.git/modules/sub/info/exclude; do
   check pass "$(fe Edit "$p")"
 done
 for c in 'echo x >> .git/config' 'cat a > .git/hooks/pre-push' 'chmod -x .husky/pre-commit' 'chmod +x .git/hooks/pre-commit' \
-  'rm .husky/pre-commit' 'mv x .git/hooks/pre-commit' 'cp a lefthook.yml' 'tee -a ~/.gitconfig' 'echo x > $HOME/.gitconfig'; do
+  'rm .husky/pre-commit' 'mv x .git/hooks/pre-commit' 'cp a lefthook.yml' 'tee -a ~/.gitconfig' 'echo x > $HOME/.gitconfig' \
+  'echo x >> .git/modules/sub/config' 'cp evil .git/modules/sub/hooks/pre-commit' 'chmod +x .git/modules/a/b/hooks/post-checkout'; do
   check ask "$(fx "$c")" "$hk"
 done
 for c in 'cp a ~/.claude/settings.json' 'echo K=1 >> .env' 'echo x >> ~/.zshrc' 'echo x >> $HOME/.zshrc' \
@@ -1177,7 +1181,8 @@ done
 # reading them, copying them elsewhere, a mention, a mode change of a secret file and staging pass
 for c in 'cat ~/.claude/settings.json' 'cat .env' 'cp .env /tmp/x' 'echo see .env > notes.txt' 'echo x > .env.example' \
   'grep \">> .env\" docs' 'chmod 600 .env' 'git add .env' 'ls .git/hooks' 'cat .git/config' 'chmod +x scripts/a.sh' \
-  'mkdir -p .husky' 'git config --get core.editor' 'jq . .mcp.json > /tmp/m.json' 'cp ~/.zshrc /tmp/z'; do
+  'mkdir -p .husky' 'git config --get core.editor' 'jq . .mcp.json > /tmp/m.json' 'cp ~/.zshrc /tmp/z' \
+  'cat .git/modules/sub/config' 'echo x >> .git/modules/sub/HEAD'; do
   check pass "$(fx "$c")"
 done
 # HOOKS-03: a git config write of a key that makes git run a program asks; reads and other keys pass

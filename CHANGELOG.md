@@ -111,6 +111,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Guard: a `git config` write, `-c`, `--config-env` or `GIT_CONFIG_*` setting of a key that makes git run a program
   (`core.fsmonitor`, `core.sshCommand`, `core.pager`, `core.editor`, `credential.helper`, a filter, an alias that
   starts with `!` ...) asks in every permission mode, rule `gitconfig-exec` (HOOKS-03); reads and other keys pass.
+- Guard: an Edit, Write or Bash write of a submodule's `.git/modules/<name>/config`, `config.worktree` or `hooks/`
+  (nested names too) asks as git hook config (HOOKS-04); `.git/modules/<name>/HEAD` still passes.
 
 ## [0.4.0] - 2026-12-09
 

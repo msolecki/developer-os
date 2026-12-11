@@ -1815,7 +1815,8 @@ SHELL_RC = (".bashrc", ".bash_profile", ".bash_login", ".bash_aliases", ".bash_l
 
 
 def hook_config(p):
-    """A path that sets git hooks, a linked worktree's `.git/worktrees/<name>/config.worktree` included."""
+    """A path that sets git hooks, a linked worktree's `.git/worktrees/<name>/config.worktree` and a submodule's
+    `.git/modules/<name>/config` or `hooks/` included."""
     parts = p.split(os.sep)
     if parts[-1] in HOOK_FILES or any(d in HOOK_DIRS for d in parts):
         return True
@@ -1823,6 +1824,10 @@ def hook_config(p):
         rest = parts[k + 1:]
         if part == ".git" and (rest in (["config"], ["config.worktree"]) or rest[:1] == ["hooks"] or (
                 len(rest) == 3 and rest[0] == "worktrees" and rest[2] == "config.worktree")):
+            return True
+        # A submodule's git dir (nested names too): its config and hooks run at the next submodule commit or `git status`.
+        if part == ".git" and rest[:1] == ["modules"] and len(rest) > 2 and (
+                "hooks" in rest[1:] or rest[-1] in ("config", "config.worktree")):
             return True
     return False
 
