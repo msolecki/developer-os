@@ -156,6 +156,25 @@ check "a plan with a symlinked marker: silent" "$r" silent
 [ -e "$tmp/elsewhere/planted" ] && v=yes || v=no
 check "nothing is written through the marker symlink" "$v" no
 
+# NUDGE-05: PLAN regex edges and the concurrent-dispatch race (O_EXCL).
+run patterns.py "$(plan e1 "$tmp/empty.jsonl" docs/plans/sub/x.md)"
+check "a plan in a nested docs/plans/sub/ directory: silent" "$r" silent
+run patterns.py "$(plan e2 "$tmp/empty.jsonl" docs/plans/.hidden.md)"
+check "a hidden file in docs/plans: silent" "$r" silent
+run patterns.py "$(plan e3 "$tmp/empty.jsonl" docs/plans/notes.txt)"
+check "a non-.md file in docs/plans: silent" "$r" silent
+# Parallel dispatches of one session: the O_EXCL marker lets exactly one give the reminder. A long transcript (the scan
+# of it is the window between the exists check and the marker write) makes every process pass the check first.
+python3 -c 'import sys
+with open(sys.argv[1], "w") as f:
+    f.write("{\"type\":\"user\",\"message\":{\"content\":\"x\"}}\n" * 1500000)' "$tmp/long.jsonl"
+for k in 1 2 3 4 5 6; do
+  printf '%s' "$(json race1 "$tmp/long.jsonl" Agent)" | env -i PATH="$PATH" HOME="$tmp/home" CLAUDE_PLUGIN_DATA="$tmp/data" \
+    CLAUDE_CONFIG_DIR="$tmp/cfg" python3 "$hooks/brain-nudge.py" > "$tmp/race.$k" 2>&1 &
+done
+wait
+check "six parallel dispatches of one session: exactly one reminder" "$(cat "$tmp"/race.? | grep -o 'brain-search skill' | grep -c .)" 1
+
 [ -e "$tmp/data/errors.jsonl" ] && v=yes || v=no
 check "no crash recorded" "$v" no
 
