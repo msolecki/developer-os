@@ -525,7 +525,7 @@ Matcher `Edit|Write|MultiEdit|NotebookEdit`, timeout 10. It scans only the text 
 
 Output is `hookSpecificOutput.additionalContext` only, one line per pattern naming the file, the construct and the safer form, at most 3 lines, once per pattern and file in a session; never a decision, never a block. Markers live in `${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}/patterns/<session_id>` (mode 700 directory, entries removed after 8 days).
 
-It reads no project file, at most 4 MiB of hook input and 256 KiB of added text. Every error exits 0 with no output; a crash leaves one line in `errors.jsonl`, as in the other hooks. `DEVELOPER_OS_PATTERNS=off` disables it, the vault reminder below included.
+It reads at most 4 MiB of hook input and 256 KiB of added text; with a vault configured it also reads the repository's `_Context.md` slug line and the first 4 KB of each of the project's vault notes (cached per session), and at a plan under `docs/plans/` the session transcript, only for a brain-search run. Every error exits 0 with no output; a crash leaves one line in `errors.jsonl`, as in the other hooks. `DEVELOPER_OS_PATTERNS=off` disables it, the vault reminder below included.
 
 **Vault notes at the edit (D30, amended 2026-12-10):** at the first edit of a file in a session, the hook also names
 up to 2 vault notes of the current project that match the file's path, so the agent reads a note when it touches
