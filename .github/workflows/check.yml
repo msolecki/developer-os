@@ -174,7 +174,7 @@ jobs:
         run: |
           python3 --version
           case "$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')" in "$PY") ;; *) echo "::error::python3 is not $PY"; exit 1 ;; esac
-          # guard.test.sh first and alone, as scripts/check.sh runs it; the rest side by side, one per CPU, each into its
+          # guard-cpu.test.sh first and alone, as scripts/check.sh runs it; the rest side by side, one per CPU, each into its
           # own log, which is printed in name order afterwards with every failure named. The coverage data files
           # are per process (parallel = True in scripts/coveragerc), so `coverage combine` reads them all.
           logs=$(mktemp -d)
@@ -182,11 +182,11 @@ jobs:
           # shellcheck disable=SC2016
           one='sh "tests/$2.test.sh" > "$1/$2.log" 2>&1 || : > "$1/$2.failed"'
           rest=
-          for t in guard hook-helpers hooks-wiring state-card state-card-compactions session-start subagent-rules \
+          for t in guard-cpu guard hook-helpers hooks-wiring state-card state-card-compactions session-start subagent-rules \
             parallel-rules repeat-failure capture-nudge notices patterns brain-index brain-nudge brain-expired brain-garden \
             brain-vault-commit brain-secret-scan session-retro-state session-retro-harvest \
             session-retro-harvest-success docs-sync-moved-refs skill-usage setup-check lanes; do
-            if [ "$t" = guard ]; then sh -c "$one" sh "$logs" guard; else rest="$rest $t"; fi
+            if [ "$t" = guard-cpu ]; then sh -c "$one" sh "$logs" guard-cpu; else rest="$rest $t"; fi
           done
           # The names are plain words, so the unquoted expansion splits them one per line.
           # shellcheck disable=SC2086
