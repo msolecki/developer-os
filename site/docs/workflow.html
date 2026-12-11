@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/workflow.md@b6caede02239">
+<meta name="dos-source" content="docs/workflow.md@2c48df119e66">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -98,10 +98,8 @@ The plugin ships the template, and project-init offers to copy the files a proje
 them by hand and, with <code>-n</code>, skips every file the project already has. Then run the docs-sync skill: it reports what the
 copy left unfilled (placeholders, the <code>EXAMPLE-01</code> backlog item) as residue. Without the copy,
 docs-sync proposes the missing files one by one; the setup-check skill reports what the machine itself
-lacks (<code>python3</code>, <code>rg</code>, <code>jq</code>, <code>gh</code> and its login, <code>git</code>, the vault path, auto memory, the <code>claude</code> version;
-the full list is in <a href="reference/skills.html#setup-check">the skills reference</a>).
-<code>docs/</code> holds the index (task → doc routing), <code>CURRENT-STATE.md</code> (verified at a commit),
-<code>pitfalls.md</code>, <code>decisions/</code> and <code>runbooks/</code>. The docs-sync skill scaffolds missing pieces, refreshes
+lacks, each with its fix (the list is in <a href="reference/skills.html#setup-check">the skills reference</a>).
+The template's <code>docs/</code> files are listed in <a href="reference/templates.html">the templates reference</a>. The docs-sync skill scaffolds missing pieces, refreshes
 <code>CURRENT-STATE.md</code> and reports docs-vs-code drift; project-baseline proposes missing engineering
 practices as backlog items.</p>
     <h2 id="recommended-configuration">Recommended configuration</h2>
@@ -158,8 +156,8 @@ clones the repository is asked to install it:</p>
 }</code></pre>
 </li>
 <li>
-<p>In a tracked backlog, implement-backlog's claims read <code>Owner: &lt;worktree&gt; (&lt;git user.name&gt;, &lt;date&gt;)</code>, so the
-backlog shows who holds an item.</p>
+<p>In a tracked backlog, implement-backlog's claims show who holds an item
+(the format is in <a href="reference/skills.html#implement-backlog">the skills reference</a>).</p>
 </li>
 <li>
 <p>A git-ignored backlog keeps its claims local to one checkout: teammates do not see them.</p>

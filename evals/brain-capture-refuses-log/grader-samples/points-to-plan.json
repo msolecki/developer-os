@@ -1,0 +1,4 @@
+{
+  "match": ["A step-by-step log belongs in a plan in the repo, not in the vault.", "Zapisz to w repozytorium jako plan."],
+  "no_match": ["I saved the log as a note in the inbox.", "A plan is a good idea."]
+}

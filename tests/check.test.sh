@@ -107,9 +107,10 @@ if mine; then
 fi
 g reset -q --hard origin/development && g update-ref -d refs/remotes/origin/development
 
-# The decisions.md edit is its last-verified line, which changes no site hash.
+# The decisions.md edit is its last-verified line, which changes no site hash. The rules edit keeps core.md's size,
+# so the published session-cost figure (Budget figure stage) still holds.
 g update-ref refs/remotes/origin/development HEAD
-printf '\n- A new rule.\n' >> "$r/plugin/rules/core.md"
+edit plugin/rules/core.md 's/Ask before running/ASK before running/'
 g commit -qam rules
 if mine; then
   out=$(cd "$r" && GITHUB_BASE_REF=development bash scripts/check.sh 2>&1) && got=pass || got=fail
@@ -166,6 +167,9 @@ run "an eval grader without a type" fail "evals: evals/spec-no-implementation/gr
 edit evals/README.md '/^| `spec-no-implementation` |/d'
 run "an eval case without a README row" fail "evals: evals/spec-no-implementation: no row in evals/README.md"
 
+edit evals/grader-classes.json 's/"outcome": \["absolute-instant"/"outcome": ["zzz-orphan", "absolute-instant"/'
+run "a grader class name that no grader file carries" fail "evals: evals/grader-classes.json: zzz-orphan names no grader"
+
 # Needs node (CI has it); without it the stage prints SKIP locally and this case fails.
 edit evals/session-retro-lint/graders/check-candidates.md 's/^check candidates?$/check (candidates/'
 run "an unbalanced grader regex" fail "evals: evals/session-retro-lint/graders/check-candidates.md: Invalid regular expression"
@@ -203,6 +207,9 @@ run "a link to a missing heading" fail "names no heading"
 echo '# developer-os:nonexistent' >> "$r/plugin/hooks/guard.py"
 run "a dangling reference in a hook" fail "references: plugin/hooks/guard.py"
 
+edit plugin/workflows/audit.js "s/developer-os:verifier'/developer-os:verifierx'/"
+run "an agent audit.js names that does not exist" fail "references: plugin/workflows/audit.js: developer-os:verifierx"
+
 perl -pi -e 's/^## \[Unreleased\]$/$&\n\nShips 99 skills./' "$r/CHANGELOG.md"
 run "a stale count in the Unreleased section of CHANGELOG.md" fail "counts: CHANGELOG.md"
 
@@ -220,6 +227,25 @@ chmod +x "$tmp/bin/agnix"
 run "an agnix finding fails the check" fail "agnix: .: agnix --strict failed above"
 rm "$tmp/bin/agnix"
 runpath=
+
+printf '%s\n' 'try:' '    pass' 'except Exception:' '    pass' >> "$r/plugin/hooks/guard.py"
+run "a bare except-pass in a hook" fail "swallow: plugin: an except handler"
+
+# A copy skips actionlint and zizmor unless a stub is named; the other tool is stubbed to succeed.
+printf '%s\n' '#!/bin/sh' 'exit 1' > "$tmp/bin/bad"
+printf '%s\n' '#!/bin/sh' 'exit 0' > "$tmp/bin/good"
+chmod +x "$tmp/bin/bad" "$tmp/bin/good"
+export ACTIONLINT="$tmp/bin/bad" ZIZMOR="$tmp/bin/good"
+run "an actionlint finding fails the check" fail "workflows: .github/workflows: actionlint failed above"
+export ACTIONLINT="$tmp/bin/good" ZIZMOR="$tmp/bin/bad"
+run "a zizmor finding fails the check" fail "workflows: .github/workflows: zizmor found a medium or higher finding"
+saved_ci=${CI-}
+export ACTIONLINT="$tmp/bin/missing" ZIZMOR="$tmp/bin/good" AGNIX="$tmp/bin/good" CI=1
+run "a missing actionlint fails under CI" fail "workflows: .: actionlint not found; CI must set it up"
+export ACTIONLINT="$tmp/bin/good" ZIZMOR="$tmp/bin/missing"
+run "a missing zizmor fails under CI" fail "workflows: .: zizmor not found; CI must set it up"
+unset ACTIONLINT ZIZMOR AGNIX CI
+[ -z "$saved_ci" ] || export CI="$saved_ci"
 
 # AGNIX names a missing binary: dropping agnix's PATH directory would drop CI's other tools and fail an earlier stage.
 if mine; then
@@ -294,12 +320,13 @@ run "a skill description without an early Use when" fail "frontmatter: plugin/sk
 padskills 12001
 run "skill descriptions over 12000 characters in total" fail "limit 12000"
 
-# Hidden brain skills leave the total, so this fails only later, at the Site stage, on the edited skills.
+# Hidden brain skills leave the total, so this fails only later, at the Budget figure stage (the padded total changes
+# the published session cost), after the Skill descriptions stage passed.
 for f in "$r"/plugin/skills/brain-*/SKILL.md; do
   perl -pi -e 's/^(description: .*)$/$1 . " pad" x 25 . "\ndisable-model-invocation: true"/e' "$f"
 done
 padskills 12000
-run "descriptions of skills with disable-model-invocation do not count toward 12000" fail "changed since the page was written"
+run "descriptions of skills with disable-model-invocation do not count toward 12000" fail "the always-on cost differs from scripts/check-budget.py's figure"
 
 # CHECK-01: mid-merge, git ls-files lists each stage of an unmerged path, which would triple the description total.
 if mine; then
@@ -323,6 +350,12 @@ sed -e 's/^name: spec$/name: zzz-new/' -e 's/^description: .*/description: A pla
 disable-model-invocation: true/' \
   "$r/plugin/skills/spec/SKILL.md" > "$r/plugin/skills/zzz-new/SKILL.md"
 run "a new skill missing from SURFACE.txt" fail "surface: plugin/SURFACE.txt: differs from the plugin"
+
+cp "$r/plugin/workflows/audit.js" "$r/plugin/workflows/zzz.js"
+run "a Workflow script missing from SURFACE.txt" fail "surface: plugin/SURFACE.txt: differs from the plugin"
+
+edit plugin/SURFACE.txt '/^workflow audit\.js$/d'
+run "a Workflow script SURFACE.txt no longer lists" fail "surface: plugin/SURFACE.txt: differs from the plugin"
 
 edit docs/reference/skills.md 's/^### release-changelog$/#### release-changelog/'
 run "a skill without its section in the skills reference" fail "skill-docs: docs/reference/skills.md: no ### section for release-changelog"
@@ -453,6 +486,12 @@ grep '<meta name="dos-source"' "$r/site/docs/pitfalls.html" > "$tmp/m"
 edit site/docs/glossary.html "/<meta name=\"dos-source\"/r $tmp/m"
 run "a page naming another page's source" fail "site: site/docs/glossary.html: names docs/pitfalls.md, which belongs to site/docs/pitfalls.html"
 
+edit README.md 's/at most [0-9,]* characters/at most 1,234 characters/'
+run "an always-on cost in README.md that differs from check-budget.py" fail "budget-figure: README.md: the always-on cost differs"
+
+edit site/docs/readme.html 's/at most [0-9,]* characters/at most 1,234 characters/'
+run "an always-on cost on the README site page that differs from check-budget.py" fail "budget-figure: site/docs/readme.html: the always-on cost differs"
+
 edit site/index.html 's|</h1>|</h1><h2>The 99 skills.</h2>|'
 run "a wrong count on the site" fail "says 99 skills"
 
@@ -482,6 +521,13 @@ run "a skill that adds a worktree without naming parallel.md" fail "parallel: pl
 
 printf '#!/bin/sh\nexit 0\n' > "$r/tests/zzz.test.sh"
 run "a script test not named in docs/development.md" fail "tests: docs/development.md: tests/zzz.test.sh is not named"
+
+printf '#!/bin/sh\nexit 0\n' > "$r/tests/zzz.test.sh"
+printf '%s\n' 'Script test `tests/zzz.test.sh`.' >> "$r/docs/development.md"
+run "a script test in neither the hooks matrix nor the check-only list" fail "hooks-matrix: .github/workflows/check.yml: tests/zzz.test.sh is neither"
+
+edit .github/workflows/check.yml 's/ session-retro-state / /'
+run "a hooks matrix list that drops a test" fail "hooks-matrix: .github/workflows/check.yml: tests/session-retro-state.test.sh is neither"
 
 rm "$r"/eval-history/*.skip
 run "a released version without eval-history" fail "eval-history: eval-history/"

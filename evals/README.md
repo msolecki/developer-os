@@ -264,7 +264,8 @@ wherever possible; `llm` graders judge reply content only. `file_exists` and `re
 see only files the run created; to check that an existing file survived, use `regex` with
 `target: {source: file, path: …}`. `tool_used` matches `input_match` against the JSON of the tool input,
 and `regex` with `target: trace` searches every tool call of the run.
-A regex or `tool_used` grader may have a sample file `<case>/grader-samples/<grader>.json`,
+A regex or `tool_used` grader may have a sample file (a `regex` grader of a case tagged `release` must, with at least one
+`match` and one `no_match` string, so a grader that never matches fails the check) `<case>/grader-samples/<grader>.json`,
 `{"match": [...], "no_match": [...]}`, listing replies (for `input_match`, the tool-input JSON) that its pattern
 must and must not match. The Evals stage of `scripts/check.sh` compiles every grader pattern as a JavaScript
 `RegExp` and checks these samples for free, before a paid run.

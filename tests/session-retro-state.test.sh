@@ -65,4 +65,21 @@ expect "outside a git repository" "not a git repository" "$(GIT_CEILING_DIRECTOR
 out=$(python3 -I "$S" "$T/missing" 2>&1)
 expect "a missing directory is a usage error" "2 usage: state.py [<repo dir>]" "$? $out"
 
+gg "$W" checkout -q main
+gg "$W" checkout -q -b development
+printf 'Integration branch: `development`; pull requests target it.\n' > "$W/AGENTS.md"
+gg "$W" add AGENTS.md
+gg "$W" commit -q -m integration
+gg "$W" push -q origin development
+gg "$W" checkout -q -b feat-done
+gg "$W" commit -q --allow-empty -m feat
+gg "$W" checkout -q development
+gg "$W" merge -q --no-ff feat-done -m merge-feat
+gg "$W" push -q origin development
+gg "$W" fetch -q origin
+base=$(python3 -I "$S" "$W" | grep '^# base:')
+expect "the integration branch AGENTS.md names is the base" "# base: origin/development" "$base"
+python3 -I "$S" "$W" | sed -n '/^# merged into/,$p' | grep -q 'feat-done'
+expect "a branch merged into the integration branch is listed as merged" "0" "$?"
+
 exit "$failed"

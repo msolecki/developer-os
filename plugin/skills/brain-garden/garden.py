@@ -5,21 +5,15 @@ import re
 import subprocess
 import sys
 
+sys.dont_write_bytecode = True
+# The hooks' shared note module (frontmatter, expiry), found from this script's own path.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "hooks"))
+import _notes as notes_mod  # noqa: E402
+
 USAGE = "usage: garden.py <vault> [<today YYYY-MM-DD>]"
-DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\Z")
 MD = re.compile(r"\.[mM][dD]\Z")
 REQUIRED = ("type", "status", "created", "updated", "project", "tags", "summary")
-
-
-def valid_date(s):
-    """True for a real YYYY-MM-DD date: the regex alone passes 2026-13-45."""
-    if not DATE.match(s):
-        return False
-    try:
-        datetime.date.fromisoformat(s)
-    except ValueError:
-        return False
-    return True
+valid_date = notes_mod.valid_date
 
 
 def strip_md(name):
@@ -61,7 +55,7 @@ def listed(vault):
 
 def garden(vault, today):
     day = datetime.date.fromisoformat(today)
-    inbox_cut, stale_cut, expire_cut = ((day - datetime.timedelta(days=n)).isoformat() for n in (7, 180, 30))
+    inbox_cut, stale_cut = ((day - datetime.timedelta(days=n)).isoformat() for n in (7, 180))
     out = []
     live, arch, upd, inb, tgt, sup, sbt, sbf, cmp = set(), set(), {}, set(), set(), set(), {}, {}, {}
     links = []      # [src, target, provenance, superseded_by, sources]
@@ -95,7 +89,7 @@ def garden(vault, today):
                 continue
             if fm == 1:
                 nfm += 1
-                m = re.match(r"[A-Za-z_]+:", line)
+                m = re.match(r"[A-Za-z_][\w-]*:", line)
                 if m:
                     key = m.group(0)[:-1]
                     if key not in has:
@@ -203,8 +197,9 @@ def garden(vault, today):
             else:
                 if cr != "" and cr < inbox_cut:
                     out.append(f + ": in _inbox/ since " + cr + " (> 7 days)")
-                if (ex < today) if ex != "" else (cr != "" and cr < expire_cut):
-                    out.append(f + ": expired " + (ex if ex != "" else "30 days after " + cr))
+                end = notes_mod.expires_on({"expires": ex, "created": cr})
+                if end and day > end:
+                    out.append(f + ": expired " + (end.isoformat() if ex != "" else "%d days after %s" % (notes_mod.RETENTION_DAYS, cr)))
         elif st == "active":
             if up != "" and up < stale_cut:
                 out.append(f + ": stale, updated " + up)

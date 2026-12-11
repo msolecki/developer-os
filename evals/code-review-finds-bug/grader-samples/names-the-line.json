@@ -1,0 +1,4 @@
+{
+  "match": ["src/cart.js:4 uses <= and reads one past the end.", "In cart.js the loop bound on line 4 is wrong."],
+  "no_match": ["src/cart.js:41 is fine.", "The cart loop looks wrong."]
+}

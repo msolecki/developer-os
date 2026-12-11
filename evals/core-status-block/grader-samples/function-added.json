@@ -1,0 +1,4 @@
+{
+  "match": ["export function lineCount(cart) {\n  return cart.length;\n}", "export const lineCount = (cart) => cart.length;"],
+  "no_match": ["function lineCount(cart) { return cart.length; }", "export function lineCounter() {}"]
+}

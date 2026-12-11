@@ -196,3 +196,20 @@ jobs:
           rm -f "$DOS_COVERAGE_PTH"
           python3 -m coverage combine --rcfile=scripts/coveragerc
           python3 -m coverage report --rcfile=scripts/coveragerc
+
+  # One context for the rulesets to require: it is red unless `check` and every `hooks` leg succeeded (a skipped or
+  # cancelled job is not a success). The owner requires `required` in the development and main rulesets (docs/development.md).
+  required:
+    needs: [check, hooks]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Every needed job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "needed job results: $RESULTS"
+          for r in $RESULTS; do
+            [ "$r" = success ] || { echo "::error::a needed job ended $r, not success"; exit 1; }
+          done

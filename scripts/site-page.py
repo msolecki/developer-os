@@ -89,7 +89,7 @@ def spans(src, text):
 
 def inline(src, text):
     out, pos = [], 0
-    for m in re.finditer(r"\[((?:[^\[\]]|`[^`]*`)+)\]\(([^)\s]+)\)", text):
+    for m in re.finditer(r"\[((?:[^\[\]`]|`[^`]*`)+)\]\(([^)\s]+)\)", text):
         out.append(spans(src, text[pos:m.start()]))
         out.append('<a href="%s">%s</a>' % (target(src, m.group(2)), spans(src, m.group(1))))
         pos = m.end()

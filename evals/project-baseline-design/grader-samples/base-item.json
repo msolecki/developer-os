@@ -1,0 +1,4 @@
+{
+  "match": ["- [ ] BASE-01 · P2 · No design file"],
+  "no_match": ["- [ ] BASE- one", "No numbered items"]
+}

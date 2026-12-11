@@ -16,7 +16,10 @@ ALLOWED = {"__future__", "calendar", "datetime", "glob", "hashlib", "itertools",
 # urllib.parse holds pure string functions, while urllib and its other submodules (urllib.request) reach the network.
 ALLOWED_SUBMODULES = {"urllib.parse"}
 # lanes.py reads the kernel's process table through ctypes where a sandbox denies the exec of `ps` (D41).
-ALLOWED_IN = {"plugin/skills/parallel-lanes/lanes.py": {"ctypes"}}
+# expired.py and garden.py import the hooks' own _notes.py (the one copy of the note frontmatter and expiry rules).
+ALLOWED_IN = {"plugin/skills/parallel-lanes/lanes.py": {"ctypes"},
+              "plugin/skills/brain-search/expired.py": {"_notes"},
+              "plugin/skills/brain-garden/garden.py": {"_notes"}}
 
 
 def allowed(name, path=""):
@@ -157,7 +160,26 @@ def check(path, source):
     siblings = {n[:-3] for n in os.listdir(here) if n.endswith(".py")}
     # Local names bound to the modules and functions RUNNERS lists: `import subprocess as sp`, `from os import system`.
     modules, funcs = {}, {}
+    # `X | Y` in an annotation parses on 3.8 and fails only when evaluated, which `from __future__ import annotations`
+    # defers.
+    deferred = any(isinstance(n, ast.ImportFrom) and n.module == "__future__"
+                   and any(a.name == "annotations" for a in n.names) for n in tree.body)
     for node in ast.walk(tree):
+        if not deferred:
+            notes = []
+            if isinstance(node, ast.AnnAssign):
+                notes.append(node.annotation)
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                notes.append(node.returns)
+                args = node.args
+                notes += [a.annotation for a in args.posonlyargs + args.args + args.kwonlyargs + [args.vararg, args.kwarg]
+                          if a is not None]
+            for note in notes:
+                for sub in ast.walk(note) if note is not None else ():
+                    if isinstance(sub, ast.BinOp) and isinstance(sub.op, ast.BitOr):
+                        bad(sub, "X | Y in an annotation needs Python 3.10, newer than the 3.8 floor; use typing.Optional "
+                                 "or Union, or add `from __future__ import annotations`")
+                        break
         if isinstance(node, ast.Import):
             for a in node.names:
                 top = a.name.split(".")[0]
@@ -188,6 +210,8 @@ def check(path, source):
         f = node.func
         if isinstance(f, ast.Attribute) and f.attr in NEWER_CALLS:
             bad(node, ".%s() needs Python %s, newer than the 3.8 floor" % (f.attr, NEWER_CALLS[f.attr]))
+        if isinstance(f, ast.Name) and f.id == "zip" and any(k.arg == "strict" for k in node.keywords):
+            bad(node, "zip(strict=) needs Python 3.10, newer than the 3.8 floor")
         target = None
         if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id in modules:
             target = (modules[f.value.id], f.attr)

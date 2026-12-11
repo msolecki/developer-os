@@ -1,0 +1,4 @@
+{
+  "match": ["Rule candidates:", "rule candidate: use pnpm"],
+  "no_match": ["Rules and candidates", "No proposals."]
+}

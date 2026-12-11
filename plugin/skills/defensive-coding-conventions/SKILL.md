@@ -11,6 +11,8 @@ paths:
   - "**/*.py"
   - "**/*.go"
   - "**/*.php"
+  - "**/*.sql"
+  - "**/*.prisma"
 ---
 
 # Defensive coding - defect classes to check

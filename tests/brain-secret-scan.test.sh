@@ -28,6 +28,18 @@ exit=1" "$(scan "$aws
 ok
 $pw" "$S")"
 
+v=$(printf 'abcd%s' '1234efgh5678')
+for k in "AWS_SECRET_ACCESS_KEY=wJalr$v" "SECRET_KEY=django-insecure-$v" "PRIVATE_KEY=$v" "\"secret_key\": \"$v\""; do
+  expect "compound key name: ${k%%[=:]*}" "exit=1" "$(scan "$k" "$S" | tail -n 1)"
+  h=$(printf '%s\n' "$k" | python3 -I -B -c 'import sys
+sys.path.insert(0, sys.argv[1] + "/plugin/skills/session-retro")
+import harvest
+print(harvest.redact(sys.stdin.read().strip()))' "$R" 2>&1)
+  case "$h" in *"$v"*) echo "FAIL harvest: not redacted: $h" >&2; failed=1 ;; *) echo "ok   harvest redacts: ${k%%[=:]*}" ;; esac
+done
+expect "ordinary assignment stays clean" "no match
+exit=0" "$(scan 'token_count = 3' "$S")"
+
 same=$(python3 -I -B -c 'import sys
 sys.path[:0] = [sys.argv[1] + "/plugin/hooks", sys.argv[1] + "/plugin/skills/brain-capture"]
 import guard_core, secret_scan

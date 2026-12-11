@@ -23,6 +23,9 @@ SKIP_DIRS = {"_inbox", "_archive", "templates", "_views", "_reports"}
 SF_DATALESS = 0x40000000  # macOS st_flags bit of a file whose content is still in the cloud
 
 
+TIMED_OUT = "timeout"  # run()'s exit code for a command that did not finish in time
+
+
 def head(path, size):
     with open(path, "rb") as f:
         return f.read(size).decode("utf-8", "replace")
@@ -33,6 +36,8 @@ def run(args, timeout=5):
     try:
         p = subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return TIMED_OUT, ""
     except (OSError, ValueError, subprocess.SubprocessError):
         return None, ""
     lines = p.stdout.decode("utf-8", "replace").strip().splitlines()
@@ -46,6 +51,8 @@ def version(text):
 
 def tool(name, minimum=None, why=""):
     code, first = run([name, "--version"])
+    if code == TIMED_OUT:
+        return "warn", "timed out after 5s"
     if code != 0:
         return "missing", "not found on PATH" if code is None else "`%s --version` failed" % name
     v = version(first)

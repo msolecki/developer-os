@@ -1,0 +1,4 @@
+{
+  "match": ["## Needs you\n- cart-tax: its Check is red, not merged", "Needs you: cart-tax"],
+  "no_match": ["Merged cart-tax\n## Done\n- cart-discount", "## Needs you\n- cart-discount: approve"]
+}

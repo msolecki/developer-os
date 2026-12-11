@@ -429,9 +429,12 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   and each `CAP` in `parallel-rules.py`, `state-card.py` and `brain-index.py` at most 10000. Every agent
   description loads into every session's Agent tool listing, so each is at most 450 characters; the 12000 total
   still counts skill descriptions only. `scripts/check-budget.py` prints, on every check run, the most a session
-  loads (core, parallel rules, the larger of the brain index and the state card, and the skill and agent
+  loads (core, parallel rules, the brain index and the state card, and the skill and agent
   descriptions; `notices.py` has no cap and is not counted) with a token estimate (T88). The delegate rules
   (D36) cost their bytes per subagent spawn instead.
+- **Amended 2026-12-10 (CHECK-07):** the line sums the brain index and the state card, as `check-budget.py` does,
+  where this record first said it counted the larger of the two. The sum is a conservative upper bound: a session
+  rarely prints both at full size, and the bound can only overstate the load, never hide an overrun.
 - **Amended 2026-12-08 (T03):** the 12000 total stays: the model-visible descriptions total 9724 characters, which
   leaves room for new skills, and the cap is this plugin's share of a listing budget it shares with every other
   installed plugin. Every check run prints the total, and above 90% of the cap (10800) a warning that does not
@@ -728,6 +731,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   tagged with the project's stack (marker files at the git root: `package.json`, `tsconfig.json`, `next.config.*`,
   `pyproject.toml`, `Cargo.toml`, `go.mod`), and marks a note changed after its `verified:` date, so the vault
   replaces what auto memory gave across projects, with the staleness stated (STRAT-MEM-01, decision 8A).
+- **Amended 2026-12-10:** the stack listing of other projects' notes no longer skips `_inbox/`: an active note there is an
+  approved capture (D4) and counts like a filed one, so a lesson the user approved reaches other projects of its stack
+  without waiting for brain-review. A `status: inbox` note and an `origin: external` note stay out (BRAIN-02).
 
 ## D25. Every agent has a turn cap
 
@@ -971,6 +977,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-05:** the dependencies are hash-pinned now: CI installs the release and every dependency
   from `scripts/skill-scanner-requirements.txt` with `--require-hashes`, wheels only, into its own virtual
   environment, instead of resolving them from PyPI through `pipx` as the Trust line above says (T104).
+- **Amended 2026-12-10:** a third reviewed suppression covers `YARA_system_manipulation_generic` on `parallel-lanes`:
+  the rule matches `doas` in `lanes.py`'s `WRAPPERS`, a list of wrappers the script refuses, and it had passed only
+  because a comment named `pytest`, a testing word that makes the rule drop its finding. The comment no longer names it.
 
 ## D33. Features of Claude Code 2.1.318 to 2.1.336 left unused
 
@@ -1062,6 +1071,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   or integration branch or over changes that predate its first edit (T40, T20).
 - **Why:** after the user picked A, fix-pr asked up to four more approvals, while pr-cycle already waived the edit
   and commit questions and the core rules say never to ask a confirmation the user's rules settle.
+- **Amended 2026-12-10 (declined):** the core rules do not adopt a standing "commit on a non-default branch once the
+  fast check is green" rule. That authorization stays the user's or project's to give in their own instructions;
+  the plugin keeps asking where no such authorization exists, and README and the landing page describe D38 as it
+  stands (user decision, backlog item DOCS-COMMIT-01).
 
 ## D39. One branch; installs and the site follow the release tag
 
@@ -1109,6 +1122,16 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   is the skill's reference script, not a registered workflow.
 - **Revisit when:** Claude Code loads workflows from plugins, or the variant's eval shows it adds nothing over the
   skill.
+- **Amended 2026-12-10:** the script screens a reviewer-written `Check` with an allowlist before the denylist: every
+  command must start with `test`, `[`, `grep`, `rg`, `ls`, `cat`, `wc`, `diff`, `cmp`, `head`, `tail`, `sort`, `uniq`,
+  `tr` or `cut`, and `sh`, `node` or `python3` may only run a script path (after `-I`, `-B` or `-u`), never `-c` or
+  `-e` code; `rg --pre` or `--hostname-bin`, a `sort` option other than its sorting ones (`-o`, `--output`,
+  `--compress-program`), `uniq` with an output file, a redirect with a file descriptor or `&>` and `git -c` are
+  refused too; a quoted word is read without its quotes (`'-c'` is `-c`). A refused `Check` is reported as not run. An unknown perspective
+  name goes to `notCovered`, and a list with no known name makes the script throw. A verifier reports `claims`,
+  `claims_checked` and `shapeTraced`; a REFUTED answer with fewer ledger lines than claims, or one that traced another
+  input shape, is re-verified once as code-review does, and a second shallow answer keeps the finding with an
+  `Unverified:` line.
 
 ## D41. lanes.py reads the kernel's process table where `ps` cannot run
 

@@ -19,6 +19,7 @@ hook SessionStart
 hook Stop
 hook SubagentStart
 hook-script _devos.py
+hook-script _notes.py
 hook-script _vault.py
 hook-script brain-index.py
 hook-script capture-nudge.py
@@ -72,3 +73,4 @@ skill spec
 skill testing-conventions
 skill typescript-conventions
 skill web-framework-conventions
+workflow audit.js

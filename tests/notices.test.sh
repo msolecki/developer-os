@@ -187,6 +187,12 @@ rm "$tmp/vault3/_inbox/c"*.md "$tmp/vault3/_inbox/gone.md"
 rm -rf "$tmp/data"
 run
 check "expiring notes alone still give a notice" "$(has 'Vault: 1 inbox note expiring within 7 days. Ask for brain-review.')" yes
+# An approved note (status: active) has no expiry (D4): never counted as expiring, still counted as old.
+printf -- '---\nstatus: active\ncreated: %s\n---\n' "$(ago 25)" > "$tmp/vault3/_inbox/approved.md"
+rm -rf "$tmp/data"
+run
+check "an active note without expires counts as old, not as expiring" "$(has 'Vault: 1 inbox note older than 7 days, 1 expiring within 7 days. Ask')" yes
+rm "$tmp/vault3/_inbox/approved.md"
 rm -f "$tmp/config/settings.json"
 
 rm -rf "$tmp/data"

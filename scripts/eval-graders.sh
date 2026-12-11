@@ -18,7 +18,7 @@ ruby -rjson -ryaml -e '
                      end
     next unless pattern
     (errs << "#{g}: empty pattern"; next) if pattern.empty?
-    graders[g] = { "file" => g, "pattern" => pattern, "flags" => flags, "match" => [], "no_match" => [] }
+    graders[g] = { "file" => g, "pattern" => pattern, "flags" => flags, "regex" => y["type"] == "regex", "match" => [], "no_match" => [] }
   end
   Dir.glob("#{dir}/*/grader-samples/*.json").sort.each do |s|
     g = s.sub(%r{/grader-samples/([^/]+)\.json\z}, "/graders/\\1.md")
@@ -28,6 +28,14 @@ ruby -rjson -ryaml -e '
          y.values.all? { |v| v.is_a?(Array) && v.all? { |x| x.is_a?(String) } }
     (errs << "#{s}: must be an object of \"match\" and \"no_match\" lists of strings"; next) unless ok
     graders[g]["match"] = y.fetch("match", []); graders[g]["no_match"] = y.fetch("no_match", [])
+  end
+  # A release-tagged case needs one match and one no_match sample for each regex grader (not tool_used, not llm).
+  graders.each do |g, v|
+    next unless v["regex"]
+    cy = (YAML.safe_load(File.read(File.join(File.dirname(File.dirname(g)), "case.yaml"))) rescue nil)
+    next unless cy.is_a?(Hash) && Array(cy["tags"]).include?("release")
+    next unless v["match"].empty? || v["no_match"].empty?
+    errs << "#{g}: a release case needs grader samples with a match and a no_match (#{g.sub(%r{/graders/([^/]+)\.md\z}, "/grader-samples/\\1.json")})"
   end
   puts JSON.generate({ "errors" => errs, "graders" => graders.values })
 ' "$dir" | node -e '

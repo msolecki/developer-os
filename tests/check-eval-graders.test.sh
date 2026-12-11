@@ -72,5 +72,37 @@ grader a reply 'type: regex' 'x'
 samples a reply '{"match": "x"}'
 expect "a sample file of the wrong shape fails" fail "a/grader-samples/reply.json: must be an object"
 
+# A release-tagged case needs a match and a no_match sample for each of its regex graders, so a grader that never
+# matches fails the check before a paid run.
+tagged() { printf 'name: a\ntags: [%s]\n' "$1" > "$T/e/a/case.yaml"; }
+grader a reply 'type: regex' 'x'
+tagged 'review, release'
+expect "a release case with a regex grader and no sample fails" fail "a/graders/reply.md: a release case needs grader samples"
+
+grader a reply 'type: regex' 'x'
+tagged 'release'
+samples a reply '{"match": ["x"]}'
+expect "a release case sample without a no_match fails" fail "a/graders/reply.md: a release case needs grader samples"
+
+grader a reply 'type: regex' 'x'
+tagged 'release'
+samples a reply '{"match": ["x"], "no_match": ["y"]}'
+expect "a release case with both samples passes" pass
+
+grader a reply 'type: regex' 'x'
+tagged 'review'
+expect "a case without the release tag needs no samples" pass
+
+grader a reply 'type: regex' 'x'
+tagged 'trigger, release'
+grader a judge 'type: llm' 'Did it ask?'
+samples a reply '{"match": ["x"], "no_match": ["y"]}'
+expect "an llm grader of a release case needs no sample" pass
+
+grader a reply 'type: regex' 'never-matches'
+tagged 'release'
+samples a reply '{"match": ["x"], "no_match": ["y"]}'
+expect "a release grader that never matches its sample fails" fail "a/graders/reply.md: does not match its sample \"x\""
+
 [ "$failed" -eq 0 ] && echo "check-eval-graders: all passed"
 exit "$failed"

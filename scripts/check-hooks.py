@@ -64,6 +64,13 @@ def check(path, source, entry):
                 bad(node, "a deny or block decision; a hook asks or adds context, never blocks (D6)")
         elif isinstance(node, ast.Call) and callee(node.func) in EXITS and node.args and two(node.args[0]):
             bad(node, "exit status 2 blocks the tool call or the turn; a hook exits 0 (D6)")
+        elif isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call) and isinstance(node.exc.func, ast.Name) \
+                and node.exc.func.id == "SystemExit" and node.exc.args:
+            arg = node.exc.args[0]
+            if two(arg):
+                bad(node, "raise SystemExit(2) blocks the tool call or the turn; a hook exits 0 (D6)")
+            elif not (isinstance(arg, ast.Constant) and type(arg.value) is int):
+                bad(node, "raise SystemExit with a status that is not an integer literal may be 2; a hook exits 0 (D6)")
         elif isinstance(node, ast.FunctionDef) and node.name == "main":
             for r in ast.walk(node):
                 if isinstance(r, ast.Return) and r.value is not None and two(r.value):

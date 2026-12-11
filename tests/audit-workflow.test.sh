@@ -1,0 +1,242 @@
+#!/bin/sh
+# Tests plugin/workflows/audit.js with stubbed agent, pipeline and parallel: merge, done-drop, lastIds numbering and
+# session chunking. Run from the repository root: sh tests/audit-workflow.test.sh
+command -v node >/dev/null 2>&1 || { [ -n "${CI:-}" ] && { echo "FAIL audit-workflow: node not found" >&2; exit 1; }; echo "SKIP audit-workflow: node not found"; exit 0; }
+root=$(cd "$(dirname "$0")/.." && pwd) || exit 1
+[ -f "$root/plugin/workflows/audit.js" ] || { echo "FAIL audit-workflow: $root/plugin/workflows/audit.js missing" >&2; exit 1; }
+node - "$root/plugin/workflows/audit.js" <<'JS'
+const fs = require('fs')
+const src = fs.readFileSync(process.argv[2], 'utf8').replace(/^export const meta = \{[\s\S]*?\n\}\n/, '')
+const AF = Object.getPrototypeOf(async function () {}).constructor
+let failed = 0
+
+// run(args, handlers): handlers.review(opts) and handlers.check(opts, brief) and handlers.verify(opts, brief) and
+// handlers.dup(brief); pipeline runs the stages per item in order, as the Workflow tool does.
+async function run(args, h) {
+  const calls = []
+  const agent = async (brief, opts) => {
+    opts = opts || {}
+    calls.push({ brief, opts })
+    const label = opts.label || ''
+    if (label.startsWith('review:')) return h.review ? h.review(opts, brief) : null
+    if (label.startsWith('check:')) return h.check ? h.check(opts, brief) : null
+    if (label.startsWith('verify')) return h.verify ? h.verify(opts, brief) : { verdict: 'CONFIRMED', evidence: 'a.js:1' }
+    if (label.startsWith('merge:')) return h.dup ? h.dup(brief) : { groups: [] }
+    return null
+  }
+  const parallel = async fns => Promise.all(fns.map(f => f()))
+  const pipeline = async (items, ...stages) => Promise.all(items.map(async (it, i) => {
+    let v = it
+    for (const s of stages) v = await s(v, it, i)
+    return v
+  }))
+  const r = await new AF('args', 'phase', 'log', 'parallel', 'agent', 'pipeline', src)(args, () => {}, () => {}, parallel, agent, pipeline)
+  return { r, calls }
+}
+
+function finding(o) {
+  return Object.assign({
+    id: 'COR-01', severity: 'P2', perspective: 'correctness', title: 't', file: 'a.js', line: 1, evidence: 'e', problem: 'p',
+    fix: 'f', size: 'S', Where: 'a.js:1', 'Done when': 'd', Check: 'test -f nothing',
+  }, o)
+}
+const report = (p, fs_) => ({ status: 'DONE', perspectivesCovered: [p], notRead: [], findings: fs_ })
+const red = { outcome: 'ran', exitCode: 1 }
+
+async function t(name, fn) {
+  try { await fn(); console.log('ok   audit-workflow: ' + name) } catch (e) {
+    failed = 1
+    console.error('FAIL audit-workflow: ' + name + ': ' + (e && e.message))
+  }
+}
+function eq(got, want, what) {
+  const g = JSON.stringify(got), w = JSON.stringify(want)
+  if (g !== w) throw new Error(what + ': expected ' + w + ', got ' + g)
+}
+
+;(async () => {
+  await t('same file:line and problem merge into the higher severity', async () => {
+    const { r } = await run({ perspectives: ['security', 'correctness'] }, {
+      review: o => o.label === 'review:security'
+        ? report('security', [finding({ id: 'SEC-01', severity: 'P1', perspective: 'security' })])
+        : report('correctness', [finding({ id: 'COR-01', severity: 'P2' })]),
+      check: () => red,
+    })
+    eq(r.items.length, 1, 'items')
+    eq(r.items[0].severity, 'P1', 'kept severity')
+    eq(r.merged.map(m => [m.id, m.into]), [['COR-01', 'SEC-01']], 'merged')
+  })
+
+  await t('the duplicates agent merges one file and root cause, never across files', async () => {
+    const { r } = await run({ perspectives: ['correctness'] }, {
+      review: () => report('correctness', [
+        finding({ id: 'COR-01', line: 1, Where: 'a.js:1', problem: 'x' }),
+        finding({ id: 'COR-02', line: 2, Where: 'a.js:2', problem: 'y' }),
+        finding({ id: 'COR-03', file: 'b.js', line: 3, Where: 'b.js:3', problem: 'z' }),
+      ]),
+      check: () => red,
+      dup: () => ({ groups: [[0, 1, 2]] }),
+    })
+    eq(r.items.length, 3, 'a group spanning two files is left alone')
+    const same = await run({ perspectives: ['correctness'] }, {
+      review: () => report('correctness', [
+        finding({ id: 'COR-01', line: 1, Where: 'a.js:1', problem: 'x' }),
+        finding({ id: 'COR-02', line: 2, Where: 'a.js:2', problem: 'y' }),
+      ]),
+      check: () => red,
+      dup: () => ({ groups: [[0, 1]] }),
+    })
+    eq(same.r.items.length, 1, 'same-file group')
+    eq(same.r.merged.length, 1, 'merged entry')
+  })
+
+  await t('a finding whose Check exits 0 is dropped as done', async () => {
+    const { r } = await run({ perspectives: ['correctness'] }, {
+      review: () => report('correctness', [
+        finding({ id: 'COR-01', line: 1, Where: 'a.js:1', problem: 'x' }),
+        finding({ id: 'COR-02', line: 2, Where: 'a.js:2', problem: 'y' }),
+      ]),
+      check: o => (o.label === 'check:COR-01' ? { outcome: 'ran', exitCode: 0 } : red),
+      dup: () => ({ groups: [] }),
+    })
+    eq(r.dropped.map(d => d.id), ['COR-01'], 'dropped')
+    eq(r.items.map(i => i.was), ['COR-02'], 'items')
+  })
+
+  await t('lastIds numbers items after the highest ID per prefix', async () => {
+    const { r } = await run({ perspectives: ['correctness'], lastIds: { SEC: 3, COR: 9 } }, {
+      review: () => report('correctness', [
+        finding({ id: 'SEC-01', line: 1, Where: 'a.js:1', problem: 'x' }),
+        finding({ id: 'COR-01', line: 2, Where: 'a.js:2', problem: 'y' }),
+        finding({ id: 'COR-02', line: 3, Where: 'a.js:3', problem: 'z' }),
+        finding({ id: 'ZED-01', line: 4, Where: 'a.js:4', problem: 'w' }),
+      ]),
+      check: () => red,
+    })
+    eq(r.items.map(i => i.id).sort(), ['COR-10', 'COR-11', 'SEC-04', 'ZED-01'], 'ids')
+  })
+
+  await t('sessions hold at most six items and never mix P0/P1 with P2/P3', async () => {
+    const fs_ = []
+    for (let i = 1; i <= 8; i++) fs_.push(finding({ id: 'COR-' + i, severity: 'P2', line: i, Where: 'a.js:' + i, problem: 'p' + i }))
+    fs_.push(finding({ id: 'COR-20', severity: 'P1', line: 20, Where: 'a.js:20', problem: 'q' }))
+    const { r } = await run({ perspectives: ['correctness'] }, { review: () => report('correctness', fs_), check: () => red })
+    const sessions = (r.backlog.match(/^- Session \d+: .*$/gm) || []).map(l => l.replace(/^- Session \d+: /, '').split(', '))
+    eq(sessions.map(s => s.length), [1, 6, 2], 'session sizes')
+    eq(sessions[0], ['COR-01'], 'P1 session first')
+  })
+
+  await t('only unknown perspectives are rejected, not reported as a clean audit', async () => {
+    let calls = 0
+    let err = null
+    try { await run({ perspectives: ['sec'] }, { review: () => { calls++; return report('security', []) } }) } catch (e) { err = e }
+    if (!err) throw new Error('expected a throw for perspectives ["sec"]')
+    if (!/sec/.test(err.message)) throw new Error('the error does not name "sec": ' + err.message)
+    eq(calls, 0, 'reviewer calls')
+  })
+
+  await t('an unknown perspective beside a known one is named in notCovered', async () => {
+    const { r } = await run({ perspectives: ['correctness', 'sec'] }, { review: () => report('correctness', []) })
+    eq(r.notCovered, ['sec: unknown perspective'], 'notCovered')
+  })
+
+  // A screened Check never reaches the scout; one that passes the screen does.
+  async function reachesScout(cmd) {
+    const { calls } = await run({ perspectives: ['correctness'] }, {
+      review: () => report('correctness', [finding({ Check: cmd })]),
+      check: () => red,
+    })
+    return calls.some(c => c.opts.label === 'check:COR-01')
+  }
+
+  await t('Checks that wrap a destructive command in an interpreter or option are screened out', async () => {
+    const bad = [
+      'sh -c "rm -rf src"', 'python3 -c "import shutil"', 'node -e "process.exit(0)"', 'git -c a=b push -f',
+      'pnpm dlx x', 'test -f a &> out', 'grep -q x a 2> err', 'bash -c true', "sh -c 'echo hi'",
+      'test -f a; rm -rf b', 'FOO=1 test -f a', 'find . -delete', 'awk "BEGIN{system(1)}" a', 'git status',
+      'rg --pre sh x .', 'rg --pre=sh x .', 'rg -q --pre-glob "*.md" x .', 'sort -o out a', 'sort -uo out a',
+      'sort --output=out a', 'uniq a out', 'uniq -c a out', 'python3 -I', 'python3 -c x',
+      "rg '--pre' sh x .", 'rg --pre"" sh x .', "sort '-o' out a", 'sort --out=out a', 'sort --compress-program=sh a',
+      'grep x a | uniq - out', 'rg --hostname-bin=./x.sh x .', "sh '-c' 'rm -rf src'", "python3 -I '-c' x",
+    ]
+    for (const c of bad) if (await reachesScout(c)) throw new Error('reached the scout: ' + c)
+  })
+
+  await t('plain read-only Checks reach the scout', async () => {
+    const good = [
+      'test -f plugin/workflows/audit.js', "grep -q 'a|b' plugin/workflows/audit.js", 'test -f a && grep -q x a',
+      '! grep -q x a', 'sh tests/audit-workflow.test.sh', 'node scripts/x.js', 'python3 scripts/x.py a',
+      "grep -c 'x' a | wc -l", '[ -f a ]', 'ls a | head -n 1', 'diff a b', 'cmp a b', 'cat a', 'rg -q x a',
+      'sort a', 'sort -u a', 'grep x a | sort -u', 'uniq -c a', 'grep x a | uniq', 'python3 -I scripts/x.py a',
+      'sort -nk2 a', 'sort -t , -k 2 a', 'sort --numeric-sort --reverse a', 'uniq -f 1 a', 'uniq -s 3 a',
+      "grep -q 'a; b' a", 'grep -q "it\'s" a',
+    ]
+    for (const c of good) if (!(await reachesScout(c))) throw new Error('screened out: ' + c)
+  })
+
+  async function verifyRun(answers) {
+    let n = 0
+    const out = await run({ perspectives: ['correctness'] }, {
+      review: () => report('correctness', [finding({})]),
+      check: () => red,
+      verify: () => answers[Math.min(n++, answers.length - 1)],
+    })
+    out.verifies = out.calls.filter(c => c.opts.label.startsWith('verify'))
+    return out
+  }
+  const full = { claims: 3, claims_checked: 3, shapeTraced: true, evidence: 'a.js:1' }
+
+  await t('the verifier schema asks for claims_checked, the claim count and shapeTraced', async () => {
+    const { verifies } = await verifyRun([Object.assign({ verdict: 'CONFIRMED' }, full)])
+    const props = verifies[0].opts.schema.properties
+    for (const k of ['claims_checked', 'claims', 'shapeTraced']) if (!props[k]) throw new Error('schema lacks ' + k)
+  })
+
+  await t('a REFUTED answer with a short ledger is re-verified once, and a full second answer decides', async () => {
+    const { r, verifies } = await verifyRun([
+      Object.assign({ verdict: 'REFUTED' }, full, { claims_checked: 1 }),
+      Object.assign({ verdict: 'CONFIRMED' }, full),
+    ])
+    eq(verifies.length, 2, 'verifier dispatches')
+    eq([r.items.length, r.disputed.length], [1, 0], 'items, disputed')
+  })
+
+  await t('a REFUTED answer that traced another input shape is re-verified', async () => {
+    const { r, verifies } = await verifyRun([
+      Object.assign({ verdict: 'REFUTED' }, full, { shapeTraced: false }),
+      Object.assign({ verdict: 'REFUTED' }, full),
+    ])
+    eq(verifies.length, 2, 'verifier dispatches')
+    eq(r.disputed.length, 1, 'a full REFUTED second answer stands')
+  })
+
+  await t('a REFUTED answer that is shallow twice keeps the finding as unverified', async () => {
+    const { r, verifies } = await verifyRun([Object.assign({ verdict: 'REFUTED' }, full, { claims_checked: 0 })])
+    eq(verifies.length, 2, 'only one re-dispatch')
+    eq([r.items.length, r.disputed.length], [1, 0], 'items, disputed')
+    if (!/Unverified: .*shallow/.test(r.items[0].markdown)) throw new Error('no shallow Unverified line: ' + r.items[0].markdown)
+  })
+
+  await t('a REFUTED answer with a full ledger is not re-verified', async () => {
+    const { r, verifies } = await verifyRun([Object.assign({ verdict: 'REFUTED' }, full)])
+    eq(verifies.length, 1, 'verifier dispatches')
+    eq(r.disputed.length, 1, 'disputed')
+  })
+
+  // The Check runner is scout, whose contract is read-only: brief and agent must say the same thing about a screened Check.
+  await t('the Check brief and the scout contract agree that a screened Check may be run', async () => {
+    const { calls } = await run({ perspectives: ['correctness'] }, {
+      review: () => report('correctness', [finding({ Check: 'sh tests/x.test.sh' })]),
+      check: () => red,
+    })
+    const brief = calls.find(c => c.opts.label === 'check:COR-01').brief
+    if (!/read-only allowlist/.test(brief)) throw new Error('the brief does not say the Check passed the read-only allowlist: ' + brief)
+    if (!/test command|script/.test(brief)) throw new Error('the brief does not say a test command or script may run')
+    const scout = fs.readFileSync(require('path').join(require('path').dirname(process.argv[2]), '..', 'agents', 'scout.md'), 'utf8')
+    if (!/backlog `Check`/.test(scout)) throw new Error('scout.md does not name the backlog Check the brief hands it')
+    if (!/read-only allowlist/.test(scout)) throw new Error('scout.md does not tie that Check to the read-only allowlist')
+  })
+
+  process.exit(failed)
+})()
+JS

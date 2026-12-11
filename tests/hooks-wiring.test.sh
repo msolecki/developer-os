@@ -16,7 +16,10 @@ fails = 0
 for event, script, need in (
         ("PreToolUse", "guard.py", {"Bash", "Monitor", "PowerShell", "Edit", "Write", "MultiEdit", "NotebookEdit", "WebFetch"}),
         ("PostToolUse", "patterns.py", {"Edit", "Write", "MultiEdit", "NotebookEdit"}),
-        ("SubagentStart", "subagent-rules.py", {"*"})):
+        ("SubagentStart", "subagent-rules.py", {"*"}),
+        # A forked session may run lanes, so it gets the parallel rules as well as the state card.
+        ("SessionStart", "parallel-rules.py", {"startup", "clear", "compact", "resume", "fork"}),
+        ("SessionStart", "state-card.py", {"compact", "resume", "fork"})):
     missing = need - tools(event, script)
     if missing:
         fails += 1

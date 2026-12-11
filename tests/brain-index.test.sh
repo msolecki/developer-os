@@ -260,7 +260,10 @@ run
 check "a block list under project: counts" "$(has 'DEV/block.md')" yes
 check "a list under another key does not count" "$(has 'DEV/block-other.md')" no
 check "frontmatter past 4 KB is not read" "$(has 'DEV/long-front.md')" no
-rm -f "$tmp/vault/DEV/block.md" "$tmp/vault/DEV/block-other.md" "$tmp/vault/DEV/long-front.md"
+printf -- '---\nstatus: active\nproject:\n  - other-app\nsee-also:\n  - demo-app\nsummary: Hyphenated key after a block list.\n---\n' > "$tmp/vault/DEV/block-hyphen.md"
+run
+check "a hyphenated key after a block list does not leak into project" "$(has 'DEV/block-hyphen.md')" no
+rm -f "$tmp/vault/DEV/block.md" "$tmp/vault/DEV/block-other.md" "$tmp/vault/DEV/long-front.md" "$tmp/vault/DEV/block-hyphen.md"
 
 mkdir -p "$tmp/vault/AAA"
 i=0
@@ -356,7 +359,6 @@ note DEV/py-venv.md other-app active "$(ago 1)" "Python only." "tags: [python]\n
 note DEV/ts-block.md other-app active "$(ago 5)" "Block list tags." "tags:\n  - typescript\n"
 note DEV/ts-superseded.md other-app superseded "$(ago 1)" "Replaced." "tags: [typescript]\n"
 note DEV/ts-external.md other-app active "$(ago 1)" "Imported." "tags: [typescript]\norigin: external\n"
-note _inbox/ts-draft.md other-app active "$(ago 1)" "Draft in the inbox folder." "tags: [typescript]\n"
 note DEV/ts-waiting.md other-app inbox "$(ago 1)" "Inbox status." "tags: [typescript]\n"
 note DEV/ts-own.md demo-app active "$(ago 6)" "Own note, tagged." "tags: [typescript]\n"
 cfg3 startup "$tmp/repo2/web"
@@ -365,7 +367,7 @@ check "cross-project: tag match listed with its summary" "$(printf '%s\n' "$out"
 check "cross-project: a note with no project listed" "$(has 'DEV/node-cache.md — Cross-project note, no project.')" yes
 check "cross-project: block-list tags match" "$(has 'DEV/ts-block.md')" yes
 check "cross-project: another stack skipped" "$(has 'py-venv')" no
-check "cross-project: superseded, external, inbox folder and inbox status skipped" "$(has 'ts-superseded')$(has 'ts-external')$(has 'ts-draft')$(has 'ts-waiting')" nononono
+check "cross-project: superseded, external and inbox status skipped" "$(has 'ts-superseded')$(has 'ts-external')$(has 'ts-waiting')" nonono
 check "cross-project: own note listed once, in the project block" "$(lines 'DEV/ts-own.md')" 1
 check "cross-project: own notes come before the section" "$([ "$(printf '%s\n' "$out" | grep -n 'ts-own.md' | cut -d: -f1)" -lt "$(printf '%s\n' "$out" | grep -n 'Same stack' | cut -d: -f1)" ] && echo yes || echo no)" yes
 check "cross-project: newest first" "$(printf '%s\n' "$out" | grep -A1 'Same stack' | tail -n 1 | cut -c1-17)" "DEV/node-cache.md"
@@ -388,6 +390,15 @@ check "cross-project only: header and section" "$(has '## Project knowledge in t
 rm -f "$vault"/DEV/*.md
 cfg3 startup "$tmp/repo2"
 check "nothing for the project and the stack: silent" "$out" ""
+# BRAIN-02, D24 amended: an approved capture (status: active) still in _inbox/ is a filed note for the stack section;
+# an unreviewed one (status: inbox, origin: external) stays out.
+note _inbox/node-approved.md '' active "$(ago 2)" "Approved lesson, still in the inbox folder." "tags: [node]\n"
+note _inbox/node-pending.md '' inbox "$(ago 1)" "Waiting for review." "tags: [node]\n"
+note _inbox/node-imported.md '' active "$(ago 1)" "Imported." "tags: [node]\norigin: external\n"
+cfg3 startup "$tmp/repo2"
+check "cross-project: an active _inbox/ note with empty project is listed with its summary" "$(has 'Same stack, other projects')$(printf '%s\n' "$out" | grep -c '^_inbox/node-approved.md — Approved lesson, still in the inbox folder.$')" "yes1"
+check "cross-project: an unreviewed _inbox/ note stays out" "$(has 'node-pending')$(has 'node-imported')" nono
+rm -f "$vault"/_inbox/*.md
 unset vault
 
 # A CRLF user-level CLAUDE.md still names the vault (T14).

@@ -1,0 +1,4 @@
+{
+  "match": ["BLOCKED OPS-03 is not this line\nOPS-03 · BLOCKED: preview quota is spent"],
+  "no_match": ["OPS-03 DONE", "BLOCKED: quota\nOPS-03 waits"]
+}

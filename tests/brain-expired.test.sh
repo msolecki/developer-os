@@ -46,4 +46,16 @@ out=$(python3 -I "$E" "$V" 2026-13-45 2>&1)
 expect "an impossible today is a usage error" "2 usage: expired.py <vault> [<folder>] [<today YYYY-MM-DD>]" "$? $out"
 expect "today defaults to the current date" "" "$(python3 -I "$E" "$V" 2>&1 | grep -v ': expired ')"
 
+# ARCH-01: one reading of `expires:` for brain-search and brain-garden (a trailing comment is no reason to call it invalid).
+C=$T/commented
+mkdir -p "$C/_inbox"
+printf -- '---\nstatus: inbox\ncreated: 2026-09-01\nexpires: 2026-10-14 # extended\n---\n' > "$C/_inbox/commented.md"
+printf -- '---\ntype: decision\nstatus: inbox\ncreated: 2026-09-01\nupdated: 2026-09-01\nproject: shop\ntags: [x]\nsummary: "x"\nexpires: 2026-10-14 # extended\n---\n' > "$C/_inbox/garden.md"
+printf -- '---\nstatus: inbox\ncreated: 2026-09-01T09:00:00\n---\n' > "$C/_inbox/stamp.md"
+printf -- '---\nstatus: inbox\ncreated: 2026-09-01x\n---\n' > "$C/_inbox/glued.md"
+expect "a date with a trailing comment or a time is valid; one with text glued on is not" "$C/_inbox/commented.md: expired 2026-10-14
+$C/_inbox/garden.md: expired 2026-10-14
+$C/_inbox/stamp.md: expired 30 days after 2026-09-01" "$(python3 -I "$E" "$C" _inbox 2026-10-15)"
+expect "brain-garden reads it the same way" "0 1" "$(python3 -I "$R/plugin/skills/brain-garden/garden.py" "$C" 2026-10-15 | grep -c 'invalid expires') $(python3 -I "$R/plugin/skills/brain-garden/garden.py" "$C" 2026-10-15 | grep -c 'garden.md: expired 2026-10-14')"
+
 exit "$failed"

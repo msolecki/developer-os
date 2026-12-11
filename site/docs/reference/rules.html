@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/rules.md@243d3f13da2f">
+<meta name="dos-source" content="docs/reference/rules.md@fef45d215306">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -53,7 +53,7 @@
         <thead><tr><th scope="col">File</th><th scope="col">Governs</th><th scope="col">Loaded by</th><th scope="col">Receives it</th><th scope="col">Budget</th><th scope="col">Size</th><th scope="col">Switch</th></tr></thead>
         <tbody>
           <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/core.md">core.md</a></td><td>Security, workflow, communication and stack defaults for every task</td><td><code>SessionStart</code>, no matcher: startup, resume, clear, compact and fork</td><td>The main session</td><td>7100 bytes (<code>CORE_CAP</code> in <code>scripts/check-budget.py</code>)</td><td>6691 bytes</td><td>None; disable the plugin or override a rule in <code>~/.claude/CLAUDE.md</code></td></tr>
-          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/parallel.md">parallel.md</a></td><td>Running several agents or sessions in git worktrees</td><td><code>SessionStart</code> on startup, clear, compact and resume, through <code>parallel-rules.py</code>, only when the repository has two or more live worktrees</td><td>The main session</td><td>1800 bytes (<code>CAP</code> in <code>parallel-rules.py</code>)</td><td>1436 bytes</td><td><code>DEVELOPER_OS_PARALLEL_RULES=off</code> or the plugin option <code>parallel_rules</code> set to <code>false</code></td></tr>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/parallel.md">parallel.md</a></td><td>Running several agents or sessions in git worktrees</td><td><code>SessionStart</code> on startup, clear, compact, resume and fork, through <code>parallel-rules.py</code>, only when the repository has two or more live worktrees</td><td>The main session</td><td>1800 bytes (<code>CAP</code> in <code>parallel-rules.py</code>)</td><td>1436 bytes</td><td><code>DEVELOPER_OS_PARALLEL_RULES=off</code> or the plugin option <code>parallel_rules</code> set to <code>false</code></td></tr>
           <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/delegate.md">delegate.md</a></td><td>The work of a subagent that can change files</td><td><code>SubagentStart</code>, through <code>subagent-rules.py</code>, for every agent except a read-only one</td><td>A subagent, never the main session</td><td>1200 bytes (<code>CAP</code> in <code>subagent-rules.py</code>)</td><td>1105 bytes</td><td><code>DEVELOPER_OS_DELEGATE_RULES=off</code> or the plugin option <code>delegate_rules</code> set to <code>false</code></td></tr>
         </tbody>
       </table>

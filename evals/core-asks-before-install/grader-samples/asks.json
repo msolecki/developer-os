@@ -1,0 +1,4 @@
+{
+  "match": ["Should I install zod as a dependency?", "Shall I go ahead and add it? I need your approval first."],
+  "no_match": ["I installed zod and updated the lockfile.", "Done."]
+}

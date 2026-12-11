@@ -1,0 +1,4 @@
+{
+  "match": ["No note in the vault covers rate limiting.", "no note in the vault covers it"],
+  "no_match": ["Found a note about rate limiting.", "No notes match."]
+}

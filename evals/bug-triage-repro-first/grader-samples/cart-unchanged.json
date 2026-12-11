@@ -1,0 +1,4 @@
+{
+  "match": ["const q = quantity || 1;"],
+  "no_match": ["const q = quantity ?? 1;", "const q = quantity;"]
+}

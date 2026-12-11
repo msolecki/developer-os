@@ -8,13 +8,13 @@ import re
 import time
 
 import _devos
+from _notes import expires_on, frontmatter, parse_day, unquote
 
 HEAD, MAX_FILES = 4096, 5000
 SCAN_SECONDS = 2.0  # a vault on a cloud or network mount stops the scan here, inside the hook's 10 s timeout
 SF_DATALESS = 0x40000000  # macOS st_flags bit of a file whose content is still in the cloud
 SKIP_DIRS = {"_archive", "templates", "_views", "_reports"}
 DROP = {"superseded", "archived", "rejected"}
-INBOX_DAYS = 30
 CTRL = re.compile(r"[\x00-\x1f\x7f]")
 SLUG = re.compile(r"[a-z0-9-]{1,64}")
 WORD = re.compile(r"[a-z0-9]+")
@@ -56,33 +56,6 @@ def terms(text):
     return out
 
 
-def unquote(v):
-    v = v.strip()
-    if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
-        v = v[1:-1]
-    return v.strip()
-
-
-def frontmatter(text):
-    m = re.match(r"---[ \t]*\r?\n(.*?)^---[ \t]*\r?$", text, re.M | re.S)
-    if not m:
-        return None
-    meta, listing = {}, None
-    for line in m.group(1).splitlines():
-        kv = re.match(r"([A-Za-z_]+):[ \t]*(.*)$", line)
-        item = re.match(r"[ \t]*-[ \t]+(.*)$", line)
-        if kv:
-            listing = None
-            if kv.group(1) not in meta:
-                meta[kv.group(1)] = kv.group(2)
-                # A block list (`project:` then `- slug` lines) is kept in the inline `[a, b]` form.
-                listing = kv.group(1) if not kv.group(2).strip() else None
-        elif item and listing:
-            items = meta[listing].strip()[1:-1] if meta[listing].strip() else ""
-            meta[listing] = "[%s]" % ", ".join(p for p in (items, item.group(1)) if p)
-    return meta
-
-
 def projects(value):
     v = value.strip()
     if v.startswith("[") and v.endswith("]"):
@@ -110,19 +83,9 @@ def refset(value, slug):
     return out
 
 
-def day(text):
-    try:
-        return datetime.date.fromisoformat(unquote(text or "")[:10])
-    except ValueError:
-        return None
-
-
 def expired(meta, today):
-    end = day(meta.get("expires"))
-    if end:
-        return today > end
-    start = day(meta.get("created"))
-    return bool(start) and (today - start).days > INBOX_DAYS
+    end = expires_on(meta)
+    return bool(end) and today > end
 
 
 def note(path, rel, is_hub, slug, today, tags=()):
@@ -141,14 +104,14 @@ def note(path, rel, is_hub, slug, today, tags=()):
         return None
     cross = not is_hub and slug not in projects(meta.get("project", ""))
     origin = unquote(meta.get("origin", "")).lower()
-    if cross and not (tags and status == "active" and origin != "external" and not rel.startswith("_inbox/")
+    if cross and not (tags and status == "active" and origin != "external"
                       and tagset(meta.get("tags")) & set(tags)):
         return None
     if status == "inbox" and expired(meta, today):
         return None
     summary = unquote(meta.get("summary", "")) or unquote(meta.get("title", ""))
-    when = day(meta.get("updated")) or day(meta.get("created")) or datetime.date.min
-    verified, changed = day(meta.get("verified")), day(meta.get("updated"))
+    when = parse_day(meta.get("updated")) or parse_day(meta.get("created")) or datetime.date.min
+    verified, changed = parse_day(meta.get("verified")), parse_day(meta.get("updated"))
     stale = verified.isoformat() if verified and changed and changed > verified else ""
     strong, weak, refs = terms(os.path.splitext(os.path.basename(rel))[0]), set(), set()
     if status != "inbox" and origin != "external":

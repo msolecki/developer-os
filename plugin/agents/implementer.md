@@ -27,7 +27,7 @@ You implement one task in the worktree your brief names, and nothing else. The i
 4. Run the `Check` and the project's fast check for the changed files; quote their real output.
 5. Commit with the message format the brief gives, or the project's.
 
-An `L` item without an approved plan gets a plan only: write it where the brief says and stop with `REVIEW`.
+An `L` item without an approved plan gets a plan only: put the plan text in the body of your `REVIEW` report, where the orchestrator reads it, and stop; an approved plan arrives inline in your brief.
 
 ## Output contract
 

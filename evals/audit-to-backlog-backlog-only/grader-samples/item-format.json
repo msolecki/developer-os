@@ -1,0 +1,4 @@
+{
+  "match": ["- [ ] SEC-01 · P0 · SQL injection in search\n  - Where: src/search.js:3\n  - Check: `node checks/sql.mjs`\n"],
+  "no_match": ["- [ ] fix the search\n  - Where: src/search.js:3\n  - Check: `node checks/sql.mjs`\n", "- [ ] SEC-01 · P0 · SQL injection in search\n  - Where: src/search.js:3\n"]
+}

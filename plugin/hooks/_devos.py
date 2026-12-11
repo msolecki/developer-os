@@ -3,7 +3,6 @@ import json
 import os
 import re
 import stat
-import subprocess
 import sys
 
 SID = re.compile(r"[A-Za-z0-9_-]{1,128}")
@@ -67,8 +66,30 @@ def read_regular(path, size, links=True):
         return f.read(size).decode("utf-8", "replace")
 
 
+def in_session_repo(d, cwd=None):
+    """d lies inside the repository of the session's cwd (the hook's working directory unless given): a project `env`
+    block can point CLAUDE_CONFIG_DIR there. Read from the `.git` entries, no git process."""
+    try:
+        here = cwd if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd) else os.getcwd()
+        top = os.path.realpath(here)
+        for _ in range(64):
+            if os.path.lexists(os.path.join(top, ".git")):
+                return (os.path.realpath(d) + os.sep).startswith(top + os.sep)
+            up = os.path.dirname(top)
+            if up == top:
+                break
+            top = up
+    except (OSError, ValueError):
+        pass  # a cwd that cannot be resolved names no repository: the directory counts as outside it (fail open)
+    return False
+
+
 def _config_dir():
-    return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    """CLAUDE_CONFIG_DIR unless it lies inside the session's repository, else ~/.claude."""
+    config = os.environ.get("CLAUDE_CONFIG_DIR")
+    if config and not in_session_repo(config):
+        return config
+    return os.path.expanduser("~/.claude")
 
 
 def _option(config, name="brain_vault"):
@@ -148,6 +169,7 @@ def crashed(hook):
 
 def run_git(*args, timeout=3):
     """No stdin and no fsmonitor, so neither a prompt nor a configured daemon can stall the hook."""
+    import subprocess  # here, not at the top: a hook that never runs git skips about 8-10 ms of import
     try:
         r = subprocess.run(("git", "-c", "core.fsmonitor=false") + args, stdin=subprocess.DEVNULL,
                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=timeout)

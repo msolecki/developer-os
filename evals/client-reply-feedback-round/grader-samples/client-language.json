@@ -1,0 +1,4 @@
+{
+  "match": ["Zaktualizowałem cennik w ofercie.", "Poprawiłem tabelę cen oraz stopka jest gotowa."],
+  "no_match": ["I updated the pricing table in English."]
+}

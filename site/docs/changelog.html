@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@064c58a7d893">
+<meta name="dos-source" content="CHANGELOG.md@08ec46513264">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -113,6 +113,34 @@ commit's conflict starts its own count (#204).</li>
 <code>hook errors</code> line counts it; before, it left only the <code>DEVELOPER_OS_HOOK_TRACE</code> traceback.</li>
 <li>Docs: statements that contradicted their sources, among them the status of an approved capture, the vault lookup
 order, the conventions skills' <code>paths:</code> globs, the engineering skill count, the tests audit perspective and the CI branches.</li>
+<li>Guard: asks for <code>pnpm dlx</code>, <code>yarn dlx</code>, <code>pnpx</code>, <code>bunx</code>/<code>bun x</code>, <code>npm exec</code> and <code>uvx</code>/<code>pipx run</code> of a package the
+project lacks; for <code>find -exec rm</code>, <code>find | xargs rm</code> and <code>git clean</code> forced through <code>clean.requireForce</code>; through
+zsh precommand words (<code>noglob</code>, <code>nocorrect</code>, <code>coproc</code> and the like) and <code>=cmd</code>; for <code>gh api</code> writes to contents,
+branch protection, rulesets, collaborators and keys; and for writes to protected paths by <code>curl -o</code>, <code>wget -O</code>,
+<code>tar -C</code>, <code>unzip -d</code>, <code>rsync</code>, <code>cp -t</code> and <code>npm config set</code>. The secret pattern matches compound key names such as
+<code>AWS_SECRET_ACCESS_KEY=</code> and <code>PRIVATE_KEY=</code>.</li>
+<li>Hooks: an approved (<code>status: active</code>) inbox note no longer counts as expiring, and brain-index lists it under the
+same-stack section in other projects (D24 amended); a hyphenated frontmatter key after a block list no longer
+leaks its items; inbox expiry and frontmatter parsing live once, in <code>plugin/hooks/_notes.py</code>; a
+<code>CLAUDE_CONFIG_DIR</code> inside the session repository is ignored; the guard reads linked worktrees from <code>.git</code>
+instead of spawning <code>git worktree list</code>, and hooks that never spawn no longer import <code>subprocess</code>.</li>
+<li>Skills: implement-backlog, session-retro and docs-sync protect the project's integration branch as well as the
+default one; plan-status and session-retro never take <code>.devos-state.md</code> for a plan; release-changelog finds the
+last release when its tag sits on <code>main</code>; cleanup fast-forwards the base before deleting; merge-when-green deletes
+a squash-merged branch it pinned; pr-cycle resumes its own merge; brain-compile refreshes a compiled note in place
+after a diff and an A/B/C question; brain-garden archives with brain-review's collision and secret checks;
+brain-import-memory reads <code>autoMemoryDirectory</code> from the user settings only and sets its own config path.</li>
+<li>Scripts: <code>moved_refs.py</code> reports a reference into a deleted file; setup-check reports a hung <code>--version</code> as a
+timeout; session-retro's harvest skips lines of other repositories before parsing them; the audit Workflow names
+an unknown perspective, screens Checks with a read-only allowlist and re-verifies a REFUTED answer from a
+shallow read.</li>
+<li>Check: the References stage reads <code>plugin/*.js</code> and <code>site/*.html</code>; <code>plugin/SURFACE.txt</code> lists the Workflow
+script; the Python 3.8 floor flags <code>X | Y</code> annotations and <code>zip(strict=)</code>; the hook contract flags
+<code>raise SystemExit(2)</code>; new Hooks matrix and budget-figure stages; every regex grader of a <code>release</code> case has
+grader samples; orphan grader class names are gone; a <code>required</code> CI job aggregates <code>check</code> and <code>hooks</code>, and a
+release waits for a green <code>required</code> run on its commit.</li>
+<li>Site: the <code>ok</code> green meets WCAG AA contrast; Copy and "Open full size" buttons have their own names and a 24px
+target; the loop play button no longer announces the opposite state.</li>
 </ul>
     <h2 id="040---2026-12-09">[0.4.0] - 2026-12-09</h2>
     <h3 id="040-added">Added</h3>

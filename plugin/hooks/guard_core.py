@@ -124,7 +124,7 @@ REASONS = {
     "containers": "This removes Docker volumes or unused data of every project on this machine; list first (docker volume ls, docker system df) and name one volume.",
     "publish": "This publishes, merges or deletes on a registry or remote, where it cannot be taken back; use --dry-run where the tool has one, or leave the step to the user.",
     "remote-code": "This runs a downloaded script that nobody has read; download it to a file, read it, then run it.",
-    "npx": "npx downloads and runs this package, which the project does not have, with no prompt in a tool call; add it as a dependency first, or run `npx --no <bin>` to fail instead.",
+    "npx": "npx (or pnpm dlx, yarn dlx, bunx, npm exec, uvx, pipx run) downloads and runs this package, which the project does not have, with no prompt in a tool call; add it as a dependency first, or run `npx --no <bin>` to fail instead.",
     "worktree": "This writes into another worktree of this repository (the main checkout or a sibling); write inside your own worktree.",
     "rules": "This file holds the project's guard rules; change it only on your request.",
     "project": "This project asks before this command or path.",
@@ -153,8 +153,8 @@ SECRET = re.compile(r"-----BEGIN|A[KS]IA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|
                     r"|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{36}|whsec_[A-Za-z0-9+/=]{20,}|sk-[A-Za-z0-9_-]{20,}"
                     r"|[sr]k_(live|test)_[A-Za-z0-9]{16,}|AIza[0-9A-Za-z_-]{35}|eyJ[A-Za-z0-9_-]{10,}\.eyJ|xox[baprs]-"
                     r"|hooks\.slack\.com/services/T[A-Za-z0-9]+/|[Bb]earer[ \t]+[A-Za-z0-9._~+/-]{20,}"
-                    r"|://[^/\s:]{1,256}:[^@\s]{1,256}@|(password|passwd|secret|token|api_?key|PASSWORD|SECRET|TOKEN|API_KEY)\s*=\s*\"?[^\]\s\"\[]{6,}"
-                    r"|(?i:password|passwd|secret|token|api_?key)[\"']?[ \t]*:[ \t]*[\"']?"
+                    r"|://[^/\s:]{1,256}:[^@\s]{1,256}@|(?i:password|passwd|secret|token|api_?key|private_?key|access_?key)(?i:(?:[_-]?(?:access|secret|private|api|auth|key|token)){0,4})\s*=\s*\"?[^\]\s\"\[]{6,}"
+                    r"|(?i:password|passwd|secret|token|api_?key|private_?key|access_?key)(?i:(?:[_-]?(?:access|secret|private|api|auth|key|token)){0,4})[\"']?[ \t]*:[ \t]*[\"']?"
                     r"(?=[^\s\"',\]\[]{0,256}[0-9])(?=[^\s\"',\]\[]{0,256}[A-Za-z])[^\s\"',\]\[]{8,}")
 INSTALL = {"i", "in", "ins", "inst", "insta", "instal", "install", "isnt", "isnta", "isntal", "isntall", "it", "add", "a",
            "update", "up", "upgrade", "remove", "rm", "uninstall", "un"}
@@ -176,9 +176,10 @@ WRITE_BIN = {"tee", "rm", "mv", "cp", "install", "ln", "truncate", "touch", "mkd
 # A word after one of these (and its options) is a command name, as is the first word of a segment.
 PRECMD = {"builtin", "sudo", "doas", "xargs", "command", "nohup", "time", "timeout", "nice", "ionice", "stdbuf", "exec", "env",
           "eval", "watch", "setsid", "flock", "strace", "unshare", "chroot", "busybox", "parallel", "-exec", "-execdir",
-          "caffeinate", "gtimeout", "gnice", "gstdbuf"}
+          "caffeinate", "gtimeout", "gnice", "gstdbuf", "noglob", "nocorrect", "-", "coproc", "unbuffer", "script", "firejail",
+          "run0", "systemd-run"}
 # PRECMD words whose first non-option word is a value, not the command (`timeout 5 rm`, `flock /tmp/l rm`).
-POSITIONAL = {"timeout", "gtimeout", "flock", "chroot"}
+POSITIONAL = {"timeout", "gtimeout", "flock", "chroot", "script"}
 # Shell keywords that start a command; a keyword only in command position (`grep -rn do rm` is no command).
 KEYWORDS = {"if", "then", "else", "elif", "while", "until", "do", "!"}
 # A shell (or `su`) before `-c` or a cluster with c (`-lc`, `-cl`): the next word is the script it runs.
@@ -242,6 +243,7 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False)
         (esc[m.group(2)] if shell_ws else m.group(0)) if m.group(2) else esc.get(m.group(3), m.group(0))), s)
     s = re.sub("[\"']", " " if quotes_to_space else "", s)
     s = re.sub(r"[\\${}]", "", s)
+    s = re.sub(r"(^|[\s;&|(`])=(?=[A-Za-z_])", r"\1", s)  # zsh `=rm` expands to the path of rm
     return s.replace(",", "" if join_commas else " ")
 
 
@@ -278,26 +280,52 @@ def long(x, name):
     return len(x) >= 4 and name.startswith(x)
 
 
-def git_subs(words, pos=None, where=False):
-    """(subcommand, the words after it[, the `-C` dirs with where]) for each `git` past its global options."""
+def git_subs(words, pos=None, where=False, conf=False):
+    """(subcommand, the words after it[, the `-C` dirs with where][, the `-c` settings with conf]) per `git` past its options."""
     for i, w in enumerate(words):
         if (pos is not None and i not in pos) or not re.search(r"(^|/)git$", w):
             continue
-        j, dirs = i + 1, []  # by index: slicing per option is quadratic on `git -c a=b -c a=b ...`
+        j, dirs, cfgs = i + 1, [], []  # by index: slicing per option is quadratic on `git -c a=b -c a=b ...`
         while j < len(words) and words[j].startswith("-"):
             if words[j] == "-C" and j + 1 < len(words):
                 dirs.append(words[j + 1])
+            if words[j] == "-c" and j + 1 < len(words):
+                cfgs.append(words[j + 1].lower())
+            if words[j].lower().startswith("--config-env="):  # the value comes from a variable: never known true
+                cfgs.append(words[j].lower().split("=", 2)[1] + "=")
             j += 2 if words[j] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace") else 1
         if j < len(words):
-            yield (words[j], words[j + 1:], dirs) if where else (words[j], words[j + 1:])
+            if conf:
+                yield words[j], words[j + 1:], cfgs
+            else:
+                yield (words[j], words[j + 1:], dirs) if where else (words[j], words[j + 1:])
+
+
+def git_off(value):
+    """Whether git reads a boolean config value as not true: empty, false/no/off, a zero in any spelling, or odd text."""
+    v = value.strip().strip("'\"").lower()
+    if v in ("true", "yes", "on"):
+        return False
+    if re.fullmatch(r"[-+]?\d+", v):  # no int(): Python 3.11+ raises on over 4300 digits, and a crash fails open
+        return re.fullmatch(r"[-+]?0+", v) is not None
+    return True
 
 
 def destroys(words, pos=None):
     """A git or `find -delete` command that discards work; pos is starts(words) when the caller has it, here and below."""
     pos = starts(words) if pos is None else pos
-    for sub, rest in git_subs(words, pos):
+    # GIT_CONFIG_KEY_<n>/GIT_CONFIG_PARAMETERS in the same command set config for it, like `-c`
+    env_cfg = any(re.match(r"(?i)git_config_(key_\d+=|parameters=.*)clean\.requireforce", w) for w in words)
+    for sub, rest, cfgs in git_subs(words, pos, conf=True):
         whole = any(x in WHOLE_TREE for x in rest)
         force = any(long(x, "--force") or short(x, "f") for x in rest)
+        if sub == "config" and not any(x in ("--get", "--get-all", "get", "--list", "-l") for x in rest) and any(
+                re.fullmatch(r"clean\.requireforce", x.lower()) and not y.startswith("-") and ">" not in y and git_off(y)
+                for x, y in zip(rest, rest[1:])):
+            return True  # `git config clean.requireForce false`: it outlives the command
+        if sub == "clean" and (env_cfg or any(
+                c.startswith("clean.requireforce=") and git_off(c.split("=", 1)[1]) for c in cfgs)):
+            force = True
         if sub == "reset" and any(long(x, "--hard") for x in rest):
             return True
         if sub == "clean" and force and not any(long(x, "--dry-run") or short(x, "n") for x in rest):
@@ -317,7 +345,13 @@ def destroys(words, pos=None):
             worktree = any(long(x, "--worktree") or short(x, "W") for x in rest)
             if worktree or not staged:
                 return True
-    return any(re.search(r"(^|/)find$", words[i]) for i in pos) and "-delete" in words
+    if any(re.search(r"(^|/)find$", words[i]) for i in pos):
+        return "-delete" in words or any(
+            x in ("-exec", "-execdir") and re.search(r"(^|/)rm$", words[k + 1]) for k, x in enumerate(words[:-1]))
+    return False
+
+
+OFF = {"false", "0", "no", "off"}
 
 
 # Other package managers: (manager, its subcommand words); a non-dash word after them is a package.
@@ -447,6 +481,7 @@ RUN_SHELL = re.compile(r"(ba|z|da|k|mk|a|c|tc)?sh|fish|SHELL")
 RUN_INTERP = re.compile(r"python[0-9.]*|perl|ruby|node|php")
 # `gh api` endpoints where a write merges, moves a ref, runs or reruns a workflow, or changes a secret or variable.
 GH_API_WRITE = re.compile(r"(?:^|/)(?:pulls/[^/]+/merge|merges|git/refs(?:/.*)?|actions/workflows/[^/]+/dispatches"
+                          r"|contents/.+|branches/[^/]+/protection(?:/.*)?|rulesets(?:/.*)?|collaborators/[^/]+|keys"
                           r"|actions/(?:runs|jobs)/[^/]+/rerun(?:-failed-jobs)?|(?:[^?]*/)?(?:secrets|variables)(?:/[^/?]*)?)/?"
                           r"(?:\?.*)?$")
 # A view drops braces (`mutation{mergePullRequest` is one word), so only the end is bounded.
@@ -993,6 +1028,17 @@ def shell_fed(line):
     return False
 
 
+def find_xargs_rm(segs):
+    """`find ... | xargs rm`: the operands come from find, so `rm -f` without `-r` still deletes what it matched."""
+    seen = False
+    for words, _, pos in segs:
+        names = {words[i].rsplit("/", 1)[-1] for i in pos}
+        if seen and "xargs" in names and "rm" in names:
+            return True
+        seen = seen or "find" in names
+    return False
+
+
 def scan(line):
     """Yields each hit's REASONS key or (key, rule) in order, so a quieted hit does not hide a later one (loud())."""
     segs = []
@@ -1005,6 +1051,8 @@ def scan(line):
     loose = feeds(names) or ("git" in names and any(git_runs(words, pos) for words, _, pos in segs))
     hooked = bool(names & HOOK_RUNNERS)
     if re.search(r"(^|/|[^\w-])rm\b", line) and removes_line(line, fed):
+        yield "destroy"
+    elif find_xargs_rm(segs):
         yield "destroy"
     for words, first, pos in segs:
         pm = sub = upd = git = push = force = skip = False
@@ -1866,6 +1914,33 @@ BACKLOGS = {}
 LINKED = {}
 
 
+def worktree_paths(top):
+    """The main checkout, then each linked worktree, read from `.git` -> `gitdir:` -> `commondir`, like `git worktree list`
+    without the spawn; None when the layout is not a plain linked worktree (a submodule, a bare repository) or unreadable."""
+    try:
+        with open(os.path.join(top, ".git"), "rb") as f:
+            head = f.read(4096).decode("utf-8", "replace").strip()
+        if not head.startswith("gitdir:"):
+            return None
+        gitdir = os.path.normpath(os.path.join(top, head[7:].strip()))
+        with open(os.path.join(gitdir, "commondir"), "rb") as f:
+            common = os.path.normpath(os.path.join(gitdir, f.read(4096).decode("utf-8", "replace").strip()))
+        if os.path.basename(common) != ".git":
+            return None
+        out = [os.path.dirname(common)]
+        base = os.path.join(common, "worktrees")
+        for name in sorted(os.listdir(base)):
+            try:
+                with open(os.path.join(base, name, "gitdir"), "rb") as f:
+                    out.append(os.path.dirname(os.path.normpath(
+                        os.path.join(base, name, f.read(4096).decode("utf-8", "replace").strip()))))
+            except OSError:
+                continue
+        return out
+    except (OSError, ValueError):
+        return None
+
+
 def linked(cwd):
     """(this worktree's top level, every listed worktree), lower case, inside a linked worktree; cached per cwd."""
     if cwd in LINKED:
@@ -1874,15 +1949,18 @@ def linked(cwd):
     top = toplevel(cwd)
     if not top or not os.path.isfile(os.path.join(top, ".git")):
         return LINKED[cwd]
-    import subprocess  # here, not at the top: only a session inside a linked worktree pays for it
-    try:
-        out = subprocess.run(["git", "-C", top, "worktree", "list", "--porcelain"], stdin=subprocess.DEVNULL,
-                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                             timeout=git_timeout()).stdout.decode("utf-8", "replace")
-    except (OSError, subprocess.SubprocessError):
-        return LINKED[cwd]
+    paths = worktree_paths(top)
+    if paths is None:
+        import subprocess  # here, not at the top: only an odd layout (a bare repository, a submodule) pays for it
+        try:
+            out = subprocess.run(["git", "-C", top, "worktree", "list", "--porcelain"], stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                 timeout=git_timeout()).stdout.decode("utf-8", "replace")
+        except (OSError, subprocess.SubprocessError):
+            return LINKED[cwd]
+        paths = [line[9:] for line in out.splitlines() if line.startswith("worktree ")]
     # Compared without case, as protected() does: on a macOS volume `MAIN/a.txt` is the main checkout's file.
-    trees = [os.path.realpath(line[9:]).lower() for line in out.splitlines() if line.startswith("worktree ")]
+    trees = [os.path.realpath(p).lower() for p in paths]
     if top.lower() in trees:  # a submodule's `.git` is a file too
         LINKED[cwd] = (top.lower(), trees)
     return LINKED[cwd]
@@ -2009,6 +2087,79 @@ def redirect_targets(line):
     return [m.group(1) for m in REDIRECT.finditer(line)]
 
 
+def curl_files(rest):
+    """The files curl writes (`-o`, `-D`, `-c`, `--output`, `--dump-header`, `--cookie-jar`, `--output-dir` ...); `-` is none."""
+    out, k = [], 0
+    while k < len(rest) and rest[k] != "--":
+        x, nxt = rest[k], rest[k + 1] if k + 1 < len(rest) else ""
+        k += 1
+        if x.startswith("--"):
+            name, eq, value = x.partition("=")
+            if name in CURL_OUT:
+                out.append(value if eq else nxt)
+            continue
+        if not x.startswith("-"):
+            continue
+        for j, c in enumerate(x[1:], 1):
+            if c not in CURL_VALUE:
+                continue
+            value = x[j + 1:] or nxt
+            k += 0 if x[j + 1:] else 1
+            if c in "oDc":
+                out.append(value)
+            break
+    return [w for w in out if w and w != "-"]
+
+
+def wget_files(rest):
+    """The files and directories wget writes (`-O`, `-P`, `-o`, `-a` and their long forms)."""
+    out = []
+    for k, x in enumerate(rest):
+        nxt = rest[k + 1] if k + 1 < len(rest) else ""
+        if x.startswith("--"):
+            name, eq, value = x.partition("=")
+            if name in ("--output-document", "--directory-prefix", "--output-file", "--append-output"):
+                out.append(value if eq else nxt)
+        elif x.startswith("-"):
+            for j, c in enumerate(x[1:], 1):
+                if c in WGET_VALUE:
+                    if c in "OPoa":
+                        out.append(x[j + 1:] or nxt)
+                    break
+    return [w for w in out if w and w != "-"]
+
+
+def next_after(rest, short_re, long_opt=None):
+    """The word after each option matching short_re (a whole word, `-C` or a cluster with C), or long_opt in `--long v`/`--long=v`."""
+    out = []
+    for k, x in enumerate(rest):
+        nxt = rest[k + 1] if k + 1 < len(rest) else ""
+        if long_opt and x.partition("=")[0] == long_opt:
+            out.append(x.partition("=")[2] or nxt)
+        elif re.fullmatch(short_re, x):
+            out.append(nxt)
+    return [w for w in out if w]
+
+
+def fetch_targets(name, rest, ops):
+    """The paths a download, archive or sync tool writes beyond its plain operands, as (word, command)."""
+    if name == "curl":
+        found = curl_files(rest)
+    elif name == "wget":
+        found = wget_files(rest)
+    elif name == "tar":
+        found = next_after(rest, r"-[a-zA-Z]*C[a-zA-Z]*", "--directory")
+    elif name == "unzip":
+        found = next_after(rest, r"-d")
+    elif name == "rsync":  # the destination is the last operand; a `host:path` is remote
+        found = [ops[-1]] if ops and ":" not in ops[-1].split("/", 1)[0] else []
+    elif name in ("npm", "pnpm", "yarn") and (ops[:2] == ["config", "set"] or (name == "npm" and ops[:1] == ["set"])):
+        found = ["~/.npmrc"]
+    else:
+        found = []
+    return [(w, name) for w in found]
+
+
 def operand_targets(line):
     """(word, command) per operand written, moved or removed; `mv`'s source too, and `git-other` for a pathspec commit."""
     out = []
@@ -2024,13 +2175,15 @@ def operand_targets(line):
                 if name in MODES:  # their options; any other dash word is a symbolic mode (`chmod -x f`)
                     ops = [w for w in words[i + 1:] if not re.fullmatch(r"-[RfvhHLPc]+|--.*", w)][1:]
                 elif name in ("cp", "install", "ln"):
-                    ops = ops[-1:]
+                    # both: a `-t` word can be the value of `-S`/`-B` (a backup suffix), and the last operand is then the target
+                    ops = next_after(words[i + 1:], r"-[a-zA-Z]*t", "--target-directory") + ops[-1:]
                 elif name == "dd":
                     ops = [w[3:] for w in ops if w.startswith("of=")]
                 out += [(w, name) for w in ops]
             if name in ("sed", "perl") and any(w == "--in-place" or w.startswith("--in-place=") or re.match(r"-(?![MmI])[a-zA-Z]*i", w)
                                                for w in words[i + 1:]):
                 out += [(w, name) for w in ops]
+            out += fetch_targets(name, words[i + 1:], ops)
         for sub, rest in git_subs(words, pos):
             staged_only = sub == "restore" and {"--staged", "-S"} & set(rest) and not {"--worktree", "-W"} & set(rest)
             if sub in GIT_WRITE and sub != "add" and not staged_only:
@@ -2089,12 +2242,14 @@ def dirs_entered(line):
 
 def worktree_written(cwd, targets, reds, views):
     """From a linked worktree, a Bash write into another one; a temp path counts too, since a worktree may live there."""
-    if not linked(cwd)[0]:
-        return False
     keep = lambda w: w and not w.isdigit() and w != "-"
     words = dict.fromkeys([w for w, name in targets if name != "git-other"] + reds)
     # A directory entered is never a plan file: `cd` or `git -C` into the plans directory runs anything there.
     dirs = dict.fromkeys(d for v in views for d in dirs_entered(v))
+    if not any(keep(w) for w in words) and not any(keep(d) for d in dirs):
+        return False  # nothing written or entered: no need to look at the worktrees
+    if not linked(cwd)[0]:
+        return False
     return any(other_worktree(cwd, bash_path(w)) for w in words if keep(w)) or any(
         other_worktree(cwd, bash_path(d), False) for d in dirs if keep(d))
 
@@ -2191,12 +2346,60 @@ def npx_local(bases, spec):
     return False
 
 
+FETCH_WORDS = ("npx", "dlx", "bunx", "pnpx", "bun", "npm", "uvx", "pipx")
+
+
+# Options that take a value, per runner: pnpm's `-w` is `--workspace-root` and takes none, npm's names a workspace.
+RUNNER_VALUE = {"npm": PM_VALUE | {"-w", "--workspace"}, "pnpm": PM_VALUE, "yarn": PM_VALUE | {"--cwd"},
+                "bun": PM_VALUE | {"--cwd"}, "pipx": set()}
+
+
+def runner_sub(rest, subs, runner=""):
+    """The first non-option word of rest when it is one of subs, and the words after it; else None. The value of a
+    package-manager option (`pnpm -C dir dlx`, `npm --prefix dir exec`) is no subcommand."""
+    values = RUNNER_VALUE.get(runner, PM_VALUE)
+    j = 0
+    while j < len(rest):
+        w = rest[j]
+        if not w.startswith("-"):
+            return rest[j + 1:] if w in subs else None
+        j += 2 if w in values else 1
+    return None
+
+
+def on_path(name):
+    return any(d and os.access(os.path.join(d, name), os.X_OK) for d in os.environ.get("PATH", "").split(os.pathsep))
+
+
+UVX_VALUE = {"--python", "-p", "--index", "--index-url", "--extra-index-url", "--spec", "--pip-args", "-c", "--cache-dir"}
+
+
+def uvx_unknown(rest):
+    """`uvx`/`pipx run` fetches the first operand unless its binary is on PATH; `--from`/`--with`/`--spec` name a
+    package to fetch, and a git or URL spec is never local."""
+    j = 0
+    while j < len(rest):
+        w = rest[j]
+        if w in ("--from", "--with", "--spec") or w.startswith(("--from=", "--with=", "--spec=")):
+            return True
+        if w.startswith("-"):
+            j += 2 if w in UVX_VALUE else 1
+            continue
+        if w.startswith((".", "/", "~")):
+            return False  # a local path, as for npx
+        if ":" in w or "/" in w:
+            return True  # a git or URL spec
+        name = w.split("@", 1)[0].split("==", 1)[0].split("[", 1)[0]
+        return bool(re.fullmatch(r"[\w.-]+", name)) and not on_path(name)
+    return False
+
+
 def npx_fetches(cwd, views):
-    """`npx <package>` not installed locally: with no terminal npx downloads and runs it without its usual prompt."""
+    """`npx <package>` and its kin (`pnpm dlx`, `bunx`, `npm exec`, `uvx`) not installed locally: they download and run it."""
     if not (isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd)):
         return False
     for v in views:
-        if "npx" not in v:
+        if not any(k in v for k in FETCH_WORDS):
             continue
         bases = [cwd]
         for seg in re.split(r"[;&|()`]", v):
@@ -2204,7 +2407,35 @@ def npx_fetches(cwd, views):
             if words[:1] in (["cd"], ["pushd"]) and len(words) > 1:
                 bases.append(os.path.join(bases[-1], os.path.expanduser(words[1])))
             for i in exec_positions(words):
-                if words[i].rsplit("/", 1)[-1] == "npx" and any(not npx_local(bases, p) for p in npx_packages(words[i + 1:])):
+                w, rest = words[i].rsplit("/", 1)[-1], words[i + 1:]
+                if w == "npx":
+                    pkgs = npx_packages(rest)
+                elif w in ("npm", "pnpm", "yarn", "bun"):
+                    sub = runner_sub(rest, ("exec", "x") if w == "npm" else ("dlx",) if w != "bun" else ("x",), w)
+                    if sub is None:
+                        continue
+                    if w == "npm":  # `npm exec -y` has no install check of its own, unlike `npx -y`
+                        pkgs = npx_packages([s for s in sub if s not in ("-y", "--yes")])
+                    elif any(not s.startswith("-") for s in sub):
+                        return True
+                    else:
+                        continue
+                elif w in ("pnpx", "bunx"):
+                    if any(not s.startswith("-") for s in rest):
+                        return True
+                    continue
+                elif w == "uvx":
+                    if uvx_unknown(rest):
+                        return True
+                    continue
+                elif w == "pipx":
+                    sub = runner_sub(rest, ("run",), "pipx")
+                    if sub is not None and uvx_unknown(sub):
+                        return True
+                    continue
+                else:
+                    continue
+                if any(not npx_local(bases, p) for p in pkgs):
                     return True
     return False
 
@@ -2236,7 +2467,7 @@ def ask_ids():
 
 
 def devos():
-    """Imported only where needed: _devos imports subprocess, which every tool call would pay for."""
+    """Imported only where needed: the ask log, the vault and git helpers are not every tool call's business."""
     import _devos  # guard.py put the hook directory on sys.path
     return _devos
 
@@ -2302,15 +2533,13 @@ def test_file(cwd, path):
 
 def in_session_repo(d):
     """A project `env` block could point CLAUDE_CONFIG_DIR into the repository, so such a directory is ignored."""
-    cwd = hook_cwd(RAW[0]) if RAW else None
-    real, root = os.path.realpath(d), toplevel(cwd if isinstance(cwd, str) else os.getcwd())
-    return bool(root) and (real + os.sep).startswith(root + os.sep)
+    return devos().in_session_repo(d, safe(hook_cwd, RAW[0]) if RAW else None)
 
 
 def vault_path():
     """The vault directory as notices.py reads it, never from the project; None when unset."""
     config = os.environ.get("CLAUDE_CONFIG_DIR")
-    if not config or in_session_repo(config):
+    if not config or in_session_repo(config):  # the hook's cwd, from its input
         config = os.path.expanduser("~/.claude")
     v = ""
     try:
