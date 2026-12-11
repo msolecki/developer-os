@@ -21,8 +21,8 @@ json() {
 }
 # plan SESSION TRANSCRIPT PATH: PostToolUse input of a Write of PATH under the project.
 plan() {
-  printf '{"session_id":"%s","transcript_path":"%s","cwd":"%s","hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":"%s/%s","content":"# Plan"},"tool_use_id":"t1"}' \
-    "$1" "$2" "$tmp/work/app" "$tmp/work/app" "$3"
+  printf '{"session_id":"%s","transcript_path":"%s","cwd":"%s","hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":"%s/%s","content":"# Plan"},"tool_use_id":"t1"%s}' \
+    "$1" "$2" "$tmp/work/app" "$tmp/work/app" "$3" "${4:-}"
 }
 # run HOOK JSON [ENV=VALUE...]: sets $r to "fire" (additionalContext naming brain-search), "silent", or what went wrong.
 run() {
@@ -140,6 +140,22 @@ run patterns.py "$(plan p6 "$tmp/searched.jsonl" docs/plans/2026-12-11-refactor.
 check "a plan after a brain-search: silent" "$r" silent
 run patterns.py "$(plan p7 "$tmp/empty.jsonl" docs/plans/2026-12-11-refactor.md)" DEVELOPER_OS_BRAIN_INDEX=off
 check "a plan with brain-index off: silent" "$r" silent
+# NUDGE-02: the guards on the patterns.py route.
+run patterns.py "$(plan q1 "$tmp/empty.jsonl" docs/plans/2026-12-11-refactor.md ',"agent_id":"x","agent_type":"developer-os:implementer"')"
+check "a plan written by a subagent: silent" "$r" silent
+[ -e "$tmp/data/brain-nudge/q1" ] && v=yes || v=no
+check "a plan written by a subagent spends no marker" "$v" no
+run patterns.py "$(plan q2 "$tmp/empty.jsonl" node_modules/x/docs/plans/a.md)"
+check "a plan under node_modules/: silent" "$r" silent
+[ -e "$tmp/data/brain-nudge/q2" ] && v=yes || v=no
+check "a plan under node_modules/ spends no marker" "$v" no
+mkdir -p "$tmp/elsewhere"
+ln -s "$tmp/elsewhere/planted" "$tmp/data/brain-nudge/q3"
+run patterns.py "$(plan q3 "$tmp/empty.jsonl" docs/plans/2026-12-11-refactor.md)"
+check "a plan with a symlinked marker: silent" "$r" silent
+[ -e "$tmp/elsewhere/planted" ] && v=yes || v=no
+check "nothing is written through the marker symlink" "$v" no
+
 [ -e "$tmp/data/errors.jsonl" ] && v=yes || v=no
 check "no crash recorded" "$v" no
 
