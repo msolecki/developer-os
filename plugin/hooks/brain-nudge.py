@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""PreToolUse hook: at the first Agent or Workflow dispatch of a session without a brain-search, reminds the agent to
+run it; fails open. See docs/reference/hooks.md."""
+import json
+import os
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    import _devos
+    import _vault
+except ImportError:
+    sys.exit(0)
+
+TOOLS = {"Agent": "an Agent dispatch", "Task": "an Agent dispatch", "Workflow": "a Workflow run"}
+
+
+def main():
+    # The vault reminders share brain-index's switch.
+    if _devos.off("DEVELOPER_OS_BRAIN_INDEX", "brain_index"):
+        return 0
+    data = _devos.read_input()
+    why = TOOLS.get(_devos.field(data, "tool_name"))
+    if not why:
+        return 0
+    msg = _vault.search_nudge(data, why)
+    if msg:
+        # additionalContext alone: the tool runs with no prompt and the text reaches the model (D6).
+        sys.stdout.write(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": msg}}))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        code = main()
+    except Exception:
+        code = 0
+        try:
+            _devos.crashed("brain-nudge")
+        except Exception:
+            pass  # the crash record is best effort; the hook still fails open (D6)
+    sys.exit(code)

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/CURRENT-STATE.md@6389af62f5be">
+<meta name="dos-source" content="docs/CURRENT-STATE.md@53c6dfa5e149">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -52,7 +52,7 @@
     <ul>
 <li>Core rules in every session: the <code>SessionStart</code> entry of <code>plugin/hooks/hooks.json</code> prints <code>plugin/rules/core.md</code>
 (6691 of its 7100 bytes) and warns when no Python 3.8 or later is on <code>PATH</code>.</li>
-<li>Hooks: nine scripts wired in <code>plugin/hooks/hooks.json</code>, among them the guard (<code>PreToolUse</code>, <code>plugin/hooks/guard.py</code>
+<li>Hooks: ten scripts wired in <code>plugin/hooks/hooks.json</code>, among them the guard (<code>PreToolUse</code>, <code>plugin/hooks/guard.py</code>
 over <code>plugin/hooks/guard_core.py</code>), the vault note index (<code>plugin/hooks/brain-index.py</code>) and the subagent rules
 (<code>SubagentStart</code>, <code>plugin/hooks/subagent-rules.py</code>). Each fails open and records a crash in <code>errors.jsonl</code>
 through <code>_devos.crashed()</code>.</li>

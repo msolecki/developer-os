@@ -72,6 +72,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Agent|Task|Workflow",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/brain-nudge.py\"",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUse": [

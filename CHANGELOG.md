@@ -32,6 +32,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The briefs of implement-backlog, parallel-lanes and code-review carry a `Vault notes that bear on this item:` line,
   so a subagent starts with the notes its dispatcher read.
 - `plugin/hooks/_vault.py`, the vault reading brain-index and patterns share (D2 amended 2026-12-10).
+- Hook `brain-nudge.py` (`PreToolUse` on `Agent|Task|Workflow`): with a configured vault, the first agent or workflow
+  dispatch of a session whose transcript shows no brain-search run gets one reminder to run brain-search and name the
+  notes in the subagents' briefs; patterns gives the same reminder at a plan written under `docs/plans/`, once per
+  session across both; `DEVELOPER_OS_BRAIN_INDEX=off` turns it off (D30 amended 2026-12-11, #215).
 
 ### Changed
 

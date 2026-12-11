@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@90e4ef19824d">
+<meta name="dos-source" content="docs/product/decisions.md@1382e9903329">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -348,7 +348,7 @@ directory inside <code>cwd</code>; a temp operand inside <code>cwd</code> still 
 other expansion on the line makes it ask. An install of the project itself (<code>pip install -e .</code>) passes; a named
 package still asks even when the manifest already lists it, since <code>npm install &lt;pkg&gt;</code> and <code>pnpm add &lt;pkg&gt;</code> move
 its version.</li>
-<li><strong>Amended 2026-12-08:</strong> the guard leaves <code>PostToolUse</code> and <code>PostToolUseFailure</code>: the plugin has 10 hooks, the ask
+<li><strong>Amended 2026-12-08:</strong> the guard leaves <code>PostToolUse</code> and <code>PostToolUseFailure</code>: the plugin then had ten hooks, the ask
 log carries no <code>id</code> and no <code>ran</code> line, and approval rates per rule are no longer recorded (<code>usage.py --asks</code> reports
 <code>n/a</code> for them). Hooks read the user id only through <code>_devos.uid()</code>; <code>scripts/check-hooks.py</code> fails on <code>os.getuid</code>
 elsewhere.</li>
@@ -951,6 +951,15 @@ parallel-lanes and code-review carry a <code>Vault notes that bear on this item:
 notes its dispatcher read; a SubagentStart hook was rejected because it does not know the task. The measure stays
 skill-usage <code>vault-list</code>. Rejected: a prompt-keyword hook (language mismatch, as above); a separate PostToolUse
 hook (a second process on every edit).</li>
+<li><strong>Amended 2026-12-11 (#215):</strong> the list and the per-edit notes still left brain-search skipped before a large
+task: in a long refactor the agent hit a CSP failure a vault note described. The start of a large task now gets
+one reminder per session to run brain-search and name the notes in the subagents' briefs: a new <code>PreToolUse</code> hook,
+<code>brain-nudge.py</code>, on <code>Agent|Task|Workflow</code> (a rare call, so its process costs little), and <code>patterns.py</code> at a write
+of a plan under <code>docs/plans/</code> (already on every edit, so no second process there, as above). Only with a configured
+vault, never in a subagent, and silent once the transcript shows a brain-search Skill call or a typed
+<code>/brain-search</code>; one empty marker per session in the plugin data directory, nothing in the vault (D3). It shares
+the <code>brain_index</code> switch, so no new option. Rejected: a stronger core rule (as in the original decision); reminding
+at every dispatch (one reminder is enough to trigger the search, more would fade like the rule).</li>
     </ul>
     <h2 id="d31-a-skill-merges-a-pr-only-on-a-merge-chosen-up-front">D31. A skill merges a PR only on a merge chosen up front</h2>
     <ul>
@@ -1305,6 +1314,8 @@ here before reversing a rule.</p>
           <tr><td>2026-12-08</td><td><code>lanes.py integrate</code> runs each lane's <code>check</code> and merges only lanes that pass, in the integration worktree only (D23 amended)</td><td><code>parallel-lanes</code></td><td>An eval merged a lane whose Check failed into main, in the main checkout, after a failed <code>cd</code></td></tr>
           <tr><td>2026-12-09</td><td>A capture the user approves is written <code>status: active</code> with <code>verified:</code> (still in <code>_inbox/</code>); the auto-memory-off advice waits for a promoted note; brain-index adds stack-matched notes of other projects and a "changed since verified" flag (D4 and D24 amended)</td><td><code>brain-capture</code>, <code>brain-setup</code>, <code>setup-check</code>, <code>brain-index.py</code>, <code>brain-search</code></td><td>An approved capture stayed unreviewed, the advice cost recall before the vault held anything, and the index had no cross-project notes or staleness flag (STRAT-MEM-01, decision 8A)</td></tr>
           <tr><td>2026-12-10</td><td>repeat-failure adds the error text to the key of a git <code>cherry-pick</code>, <code>rebase</code>, <code>revert</code>, <code>merge</code> or <code>am</code> step with <code>--continue</code> or <code>--skip</code> (D26 amended)</td><td><code>repeat-failure.py</code></td><td>A cherry-pick sequence that stopped on a new commit's conflict at every run was counted as one repeated failure (#204)</td></tr>
+          <tr><td>2026-12-11</td><td>One brain-search reminder per session at the first Agent or Workflow dispatch or plan write under <code>docs/plans/</code>, with a vault and no brain-search run yet (D30 amended)</td><td><code>brain-nudge.py</code>, <code>patterns.py</code></td><td>The core rule's vault lookup before a large task was skipped and a failure a vault note described cost a fix-and-rerun cycle (#215)</td></tr>
+          <tr><td>2026-12-11</td><td>implement-backlog triage counts a bare test id whose test file exists or the item creates, failing only because the named test is not written yet, as red; the audit workflow's reviewer brief asks for the guarded form</td><td><code>implement-backlog</code>, <code>audit-to-backlog</code> workflow</td><td>Every node-id <code>Check</code> of an audit read as broken, so the orchestrator overrode triage by hand for 19 of 19 items (#216)</td></tr>
         </tbody>
       </table>
     </div>

@@ -4,10 +4,10 @@ Engineering discipline for Claude Code: a command guard, independent code review
 
 The plugin is engineering rules, skills, agents and output styles. With a vault configured, the agent also searches
 it before a large task, captures decisions into an inbox while it works, and helps you review what was captured; you
-approve what becomes knowledge. Small hooks (a `cat` and nine Python 3 scripts: `parallel-rules.py`, `state-card.py`, `notices.py`,
-`brain-index.py`, `subagent-rules.py`, `capture-nudge.py`, `guard.py`, `patterns.py` and `repeat-failure.py`) load the core rules at session start, add the
+approve what becomes knowledge. Small hooks (a `cat` and ten Python 3 scripts: `parallel-rules.py`, `state-card.py`, `notices.py`,
+`brain-index.py`, `subagent-rules.py`, `capture-nudge.py`, `guard.py`, `brain-nudge.py`, `patterns.py` and `repeat-failure.py`) load the core rules at session start, add the
 parallel-agent rules in a repository with several worktrees, add a state card after a compaction, resume or fork, show version and vault-upkeep
-notices, list the project's vault notes, give subagents that edit files the delegate rules, offer a wrap-up at the end of a long session, note a risky construct an edit adds, tell the agent to stop
+notices, list the project's vault notes, remind the agent to search the vault before it dispatches a large task, give subagents that edit files the delegate rules, offer a wrap-up at the end of a long session, note a risky construct an edit adds, tell the agent to stop
 retrying a call that failed three times, and ask before dependency installs, force pushes, hook bypasses and destructive commands such as `rm -rf`
 or `git reset --hard`. No server, no database, no telemetry.
 

@@ -1,4 +1,5 @@
-"""Vault reading shared by brain-index.py and patterns.py: the project slug, note frontmatter and the note scan.
+"""Vault reading shared by brain-index.py, patterns.py and brain-nudge.py: the project slug, note frontmatter, the
+note scan and the once-per-session brain-search reminder.
 
 Standard library only, reads the vault and never writes it (D2, D3). See docs/reference/hooks.md.
 """
@@ -119,6 +120,51 @@ def note(path, rel, is_hub, slug, today, tags=()):
         weak = terms(summary) - strong
         refs = refset(meta.get("refs"), slug)
     return (is_hub, when, rel, status, summary, origin, stale, cross, (strong, weak), refs)
+
+
+# A brain-search Skill call or a typed /brain-search; inside a JSON string a quote is escaped, so quoted text never matches.
+SEARCHED = re.compile(r'"skill":\s*"(?:[A-Za-z0-9_-]+:)?brain-search"|<command-name>/(?:[A-Za-z0-9_-]+:)?brain-search</command-name>')
+
+
+def searched(transcript):
+    """Whether the session transcript shows a brain-search run; one streaming pass, prefiltered on the bytes."""
+    with open(transcript, "rb") as f:
+        for raw in f:
+            if b"brain-search" in raw and SEARCHED.search(raw.decode("utf-8", "replace")):
+                return True
+    return False
+
+
+def search_nudge(data, why):
+    """One reminder per session to run brain-search before a large task (WHY names the trigger), or "" when no vault
+    is set, in a subagent, or once the session has searched or been reminded (#215, D30 amended 2026-12-11)."""
+    sid, transcript = _devos.field(data, "session_id"), _devos.field(data, "transcript_path")
+    if "agent_id" in data or not _devos.valid_sid(sid) or not os.path.isfile(transcript) or not _devos.vault_path():
+        return ""
+    marker_dir = _devos.data_dir("brain-nudge")
+    if not marker_dir:
+        return ""
+    marker = os.path.join(marker_dir, sid)
+    if os.path.lexists(marker):
+        return ""
+    found = searched(transcript)
+    try:
+        os.close(os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600))
+    except FileExistsError:
+        return ""  # a parallel dispatch of the same session wrote it first and gave the reminder
+    now = time.time()
+    for entry in os.scandir(marker_dir):
+        try:
+            if entry.is_file(follow_symlinks=False) and now - entry.stat(follow_symlinks=False).st_mtime >= 8 * 86400:
+                os.remove(entry.path)
+        except OSError:
+            pass  # a file another session removed or holds; the next run prunes it
+    if found:
+        return ""
+    return ("developer-os: %s starts a large task and this session has not run brain-search. Run the "
+            "developer-os:brain-search skill on the libraries and areas the task names, read the notes it finds, and "
+            "name the ones that bear on the work in the subagents' briefs (`Vault notes that bear on this item:`)."
+            % CTRL.sub("", why))
 
 
 def notes(vault, slug, tags=()):

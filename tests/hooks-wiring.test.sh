@@ -1,6 +1,7 @@
 #!/bin/sh
 # plugin/hooks/hooks.json routes every tool a hook checks to it: the guard sees each tool that runs a shell command,
-# writes a file or fetches a URL, patterns.py each edit tool, and subagent-rules.py every SubagentStart; each hook
+# writes a file or fetches a URL, patterns.py each edit tool, brain-nudge.py each Agent or Workflow dispatch, and
+# subagent-rules.py every SubagentStart; each hook
 # switch read through _devos.off is a boolean userConfig option in plugin/.claude-plugin/plugin.json.
 # Run from anywhere: sh tests/hooks-wiring.test.sh
 here=$(cd "$(dirname "$0")" && pwd)
@@ -16,6 +17,8 @@ fails = 0
 for event, script, need in (
         ("PreToolUse", "guard.py", {"Bash", "Monitor", "PowerShell", "Edit", "Write", "MultiEdit", "NotebookEdit", "WebFetch"}),
         ("PostToolUse", "patterns.py", {"Edit", "Write", "MultiEdit", "NotebookEdit"}),
+        # Agent was Task in older Claude Code releases (#215).
+        ("PreToolUse", "brain-nudge.py", {"Agent", "Task", "Workflow"}),
         ("SubagentStart", "subagent-rules.py", {"*"}),
         # A forked session may run lanes, so it gets the parallel rules as well as the state card.
         ("SessionStart", "parallel-rules.py", {"startup", "clear", "compact", "resume", "fork"}),

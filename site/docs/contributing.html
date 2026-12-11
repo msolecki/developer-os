@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CONTRIBUTING.md@0f5e6821c000">
+<meta name="dos-source" content="CONTRIBUTING.md@9c103a194d96">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -45,7 +45,7 @@
   <main id="main" class="prose">
     <h1 id="contributing">Contributing</h1>
     <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a></span></p>
-    <p>The plugin is Markdown and JSON plus nine Python 3 hook scripts (standard library only). There is no build step and no runtime.</p>
+    <p>The plugin is Markdown and JSON plus ten Python 3 hook scripts (standard library only). There is no build step and no runtime.</p>
     <h2 id="workflow">Workflow</h2>
     <ul>
 <li>Branch from <code>development</code> and open the pull request against <code>development</code>, the integration branch; <code>main</code>
@@ -69,7 +69,7 @@ marketplace with <code>--strict</code>, and scans tracked and untracked, not ign
 list of stages is in <a href="development.html#the-check">docs/development.md</a>. CI runs the same script.</p>
     <p>Hook tests live in <code>tests/*.test.sh</code> and run with <code>sh</code> (they call <code>python3</code>); after changing a hook script, run its test
 directly from the repository root, for example <code>sh tests/guard.test.sh</code>,
-<code>sh tests/brain-index.test.sh</code>, <code>sh tests/capture-nudge.test.sh</code>, <code>sh tests/notices.test.sh</code>, <code>sh tests/parallel-rules.test.sh</code>, <code>sh tests/patterns.test.sh</code>, <code>sh tests/repeat-failure.test.sh</code> or <code>sh tests/state-card.test.sh</code>.</p>
+<code>sh tests/brain-index.test.sh</code>, <code>sh tests/brain-nudge.test.sh</code>, <code>sh tests/capture-nudge.test.sh</code>, <code>sh tests/notices.test.sh</code>, <code>sh tests/parallel-rules.test.sh</code>, <code>sh tests/patterns.test.sh</code>, <code>sh tests/repeat-failure.test.sh</code> or <code>sh tests/state-card.test.sh</code>.</p>
     <p>Prerequisites on <code>PATH</code>:</p>
     <ul>
 <li><code>claude</code> (Claude Code)</li>

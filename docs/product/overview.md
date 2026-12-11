@@ -27,7 +27,7 @@ A Claude Code plugin, installed from this repository as a plugin marketplace, th
    (review, spec, audit, backlog, PR cycle, triage, deploy checklist, docs sync, session wrap-up),
    conventions skills, fourteen agents (eleven specialists, an implementer, a collector and a verifier), four output styles and small hooks, among them a guard on Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch.
 
-The plugin is Markdown and JSON plus nine Python 3 hook scripts (standard library only). There is no server, database,
+The plugin is Markdown and JSON plus ten Python 3 hook scripts (standard library only). There is no server, database,
 stored index, binary or network call in the plugin's hooks. Two skill scripts start other programs: setup-check runs
 `gh auth status`, which asks GitHub whether the login works, and parallel-lanes starts the `claude -p` lanes
 the user approved.
@@ -73,7 +73,7 @@ In scope for the first release:
 | Conventions skills | 7 (`*-conventions`) | `plugin/skills/` |
 | Agents | 14 | `plugin/agents/` |
 | Output styles | 4 | `plugin/output-styles/` |
-| Hooks | 10 (five on `SessionStart`, one on `SubagentStart`, one on `Stop`, one on `PreToolUse` (the guard), one on `PostToolUse`, one on `PostToolUseFailure`) | `plugin/hooks/hooks.json` |
+| Hooks | 11 (five on `SessionStart`, one on `SubagentStart`, one on `Stop`, two on `PreToolUse` (the guard and the brain-search reminder), one on `PostToolUse`, one on `PostToolUseFailure`) | `plugin/hooks/hooks.json` |
 | Rules | 3 files: core rules for every session, delegate and parallel rules ([rules reference](../reference/rules.md)) | `plugin/rules/` |
 | Vault template | 1 | `plugin/vault-template/` |
 | Project template | 1 | `plugin/project-template/` |

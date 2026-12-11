@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@cfad9489a002">
+<meta name="dos-source" content="CHANGELOG.md@23e21901ae80">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -75,6 +75,10 @@ only; <code>DEVELOPER_OS_BRAIN_INDEX=off</code> turns it off with the list (D30 
 <li>The briefs of implement-backlog, parallel-lanes and code-review carry a <code>Vault notes that bear on this item:</code> line,
 so a subagent starts with the notes its dispatcher read.</li>
 <li><code>plugin/hooks/_vault.py</code>, the vault reading brain-index and patterns share (D2 amended 2026-12-10).</li>
+<li>Hook <code>brain-nudge.py</code> (<code>PreToolUse</code> on <code>Agent|Task|Workflow</code>): with a configured vault, the first agent or workflow
+dispatch of a session whose transcript shows no brain-search run gets one reminder to run brain-search and name the
+notes in the subagents' briefs; patterns gives the same reminder at a plan written under <code>docs/plans/</code>, once per
+session across both; <code>DEVELOPER_OS_BRAIN_INDEX=off</code> turns it off (D30 amended 2026-12-11, #215).</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>

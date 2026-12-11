@@ -507,7 +507,7 @@ run "a wrong total in words before developer-os" fail "says 9 agents"
 edit site/agents.html 's/content="The developer-os subagents:/content="The twenty-eight developer-os subagents:/'
 run "a wrong compound number word before developer-os" fail "says 28 agents"
 
-edit README.md 's/nine small Python 3 hook$/seven Python 3 hook/'
+edit README.md 's/ten small Python 3 hook$/seven Python 3 hook/'
 run "a wrong number word before Python 3 hook scripts" fail "says 7 hook scripts, the repository has"
 
 edit site/index.html 's|<a href="skills/spec.html">spec</a>||'

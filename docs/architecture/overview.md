@@ -19,9 +19,9 @@ plugin/                           the installed payload
   rules/parallel.md               parallel-agent rules, printed by parallel-rules.py
   rules/delegate.md               delegate rules for subagents, printed by subagent-rules.py
   SURFACE.txt                     public names, checked against the disk
-  hooks/hooks.json                10 hooks, 10-second timeouts
+  hooks/hooks.json                11 hooks, 10-second timeouts
   hooks/_devos.py                 helpers shared by the hooks other than guard.py
-  hooks/_vault.py                 vault reading shared by brain-index.py and patterns.py
+  hooks/_vault.py                 vault reading shared by brain-index.py, patterns.py and brain-nudge.py
   hooks/parallel-rules.py         SessionStart: parallel.md in a repository with several worktrees
   hooks/state-card.py             SessionStart: state card after compaction, resume or fork
   hooks/notices.py                SessionStart: version and vault-upkeep notices on startup
@@ -29,6 +29,7 @@ plugin/                           the installed payload
   hooks/subagent-rules.py         SubagentStart: delegate.md for a subagent that can edit files
   hooks/guard.py                  PreToolUse guard for Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch
   hooks/guard_core.py             the guard's rules, imported by guard.py so its bytecode is cached
+  hooks/brain-nudge.py            PreToolUse on Agent and Workflow: one brain-search reminder per session
   hooks/patterns.py               PostToolUse: a note when an edit adds a risky construct or touches a vault note's area
   hooks/repeat-failure.py         PostToolUseFailure: stop retrying a call that failed 3 times
   hooks/capture-nudge.py          Stop hook: session wrap-up nudge
@@ -83,6 +84,7 @@ sequenceDiagram
   participant BI as SessionStart: brain-index.py
   participant SR as SubagentStart: subagent-rules.py
   participant G as PreToolUse: guard.py
+  participant BN as PreToolUse: brain-nudge.py
   participant P as PostToolUse: patterns.py
   participant F as PostToolUseFailure: repeat-failure.py
   participant N as Stop: capture-nudge.py
@@ -100,6 +102,8 @@ sequenceDiagram
   SR-->>CC: nothing (a read-only agent), or additionalContext = delegate.md
   CC->>G: every Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch call, JSON on stdin
   G-->>CC: nothing (allow normal flow), {"permissionDecision":"ask", reason} or additionalContext (fast-check reminder) on git commit
+  CC->>BN: every Agent and Workflow call, JSON on stdin
+  BN-->>CC: nothing, or additionalContext "Run the developer-os:brain-search skill..." once per session
   CC->>P: after every Edit, Write, MultiEdit and NotebookEdit call, JSON on stdin
   P-->>CC: nothing, or additionalContext naming a risky construct the edit added
   CC->>F: a tool call failed, JSON on stdin
@@ -141,7 +145,12 @@ sequenceDiagram
   table of risky constructs keyed by file extension and adds a note as `additionalContext`, once per
   pattern and file in a session; at a file's first edit in the session it also names up to 2 of the project's vault
   notes that match the file's path, once per note, from a per-session cache of the notes' words in its marker
-  directory. It never decides or blocks.
+  directory. A write of a plan under `docs/plans/` also gives the session's brain-search reminder (below). It never
+  decides or blocks.
+- `brain-nudge.py`, before an Agent or Workflow call, when a vault is configured and the session transcript shows no
+  brain-search run, adds one reminder per session to run brain-search and name the notes in the subagents' briefs;
+  a marker in `${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}/brain-nudge/` keeps it to one, shared with
+  the plan trigger in `patterns.py`. Silent in a subagent.
 - `capture-nudge.py` reads `session_id` and `transcript_path` from the input, counts the
   `tool_use` blocks of the transcript's assistant lines, nudges only at a turn that ends with the status block and no
   open question, defers while `session_crons` lists a scheduled wakeup, while a background task
@@ -154,7 +163,7 @@ sequenceDiagram
   keeps the counts per session in `${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}/repeat-failure/`,
   and at every third failure of the same hash, each within 10 minutes of the last, adds a "stop retrying" reminder (from the sixth, ask the user). It stores no command text.
 
-The nine scripts are Python 3, standard library only; without `python3` they fail open. Exact inputs, outputs and switches: [reference/hooks.md](../reference/hooks.md).
+The ten scripts are Python 3, standard library only; without `python3` they fail open. Exact inputs, outputs and switches: [reference/hooks.md](../reference/hooks.md).
 
 ## 4. Skill composition
 
