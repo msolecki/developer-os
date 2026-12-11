@@ -246,11 +246,25 @@ def lane_args(cfg, lane):
     return args + (["--disallowedTools"] + deny if deny else [])
 
 
+def lane_env():
+    """The lane's environment with core.hooksPath forced to /dev/null: its allowed `git commit` runs no hook a lane wrote.
+    The lane still runs the project's fast check itself; only git's hooks are off."""
+    env = dict(os.environ)
+    try:
+        n = max(int(env.get("GIT_CONFIG_COUNT", "0")), 0)
+    except ValueError:
+        n = 0  # a malformed count is git's error to report; ours starts a fresh list
+    env["GIT_CONFIG_COUNT"] = str(n + 1)
+    env["GIT_CONFIG_KEY_%d" % n] = "core.hooksPath"
+    env["GIT_CONFIG_VALUE_%d" % n] = "/dev/null"
+    return env
+
+
 def spawn(script, args, cwd, log, mode):
     """Starts the lane as the leader of a new session (setsid), so the end of the caller's turn does not kill it."""
     with open(log, mode) as out:
         p = subprocess.Popen(["sh", "-c", script, "lane"] + args, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out,
-                             stderr=subprocess.STDOUT, start_new_session=True)
+                             stderr=subprocess.STDOUT, start_new_session=True, env=lane_env())
     keep_awake(p.pid)
     return p.pid
 

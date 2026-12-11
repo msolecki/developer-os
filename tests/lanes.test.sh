@@ -58,6 +58,7 @@ cat > /dev/null
 # Its own PID and its child's, so the test finds them without `ps`, which a sandbox may deny.
 echo "$$" > "$STUB/pid-$lane"
 printf '%s\n' "$@" > "$STUB/args-$lane"
+env | grep '^GIT_CONFIG_' | sort > "$STUB/env-$lane"
 printf '%s\n' "$PWD" >> "$STUB/pwd-$lane"
 sid=
 prev=
@@ -252,6 +253,10 @@ has "the manifest is denied" "Edit(package.json) Write(package.json) Edit(Makefi
 case "$args" in *"git diff"*) bad "the lane may run git diff, whose --output writes outside the worktree" ;; *) ok "the lane may not run git diff" ;; esac
 hasnt "a dropped deny path is not denied" "Edit(.claude/**)" "$args"
 hasnt "no permission bypass" "skip-permissions" "$args"
+laneenv=$(tr '\n' ' ' < "$STUB/env-a")
+has "the lane's git runs no hooks: core.hooksPath is /dev/null" "GIT_CONFIG_KEY_0=core.hooksPath" "$laneenv"
+has "the lane's hooksPath value is /dev/null" "GIT_CONFIG_VALUE_0=/dev/null" "$laneenv"
+has "the lane's git config count covers the hooksPath entry" "GIT_CONFIG_COUNT=1" "$laneenv"
 argsb=$(tr '\n' ' ' < "$STUB/args-b")
 has "the other lane has its own budget" "--max-budget-usd 1.5 " "$argsb"
 hasnt "the other lane lacks the extra tool" "checks/a.mjs" "$argsb"
