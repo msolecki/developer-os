@@ -244,4 +244,20 @@ except ValueError:
 check "crashed: a full errors.jsonl moves to errors.jsonl.1 whole" "$(wc -c < "$tmp/rot/errors.jsonl.1" | tr -d ' ')" 65536
 check "crashed: the new errors.jsonl holds one record" "$(wc -l < "$tmp/rot/errors.jsonl" | tr -d ' ') $(grep -c '"hook":"x"' "$tmp/rot/errors.jsonl")" "1 1"
 
+# HOOKS-07: a planted errors.jsonl link is not written through (O_NOFOLLOW) and a FIFO there does not block (O_NONBLOCK).
+crash='import signal
+signal.alarm(5)
+try:
+    raise ValueError("x")
+except ValueError:
+    try:
+        _devos.crashed("x"); print("returned")
+    except OSError:
+        print("returned")'
+mkdir -p "$tmp/lnk" && : > "$tmp/outside" && ln -s "$tmp/outside" "$tmp/lnk/errors.jsonl"
+check "crashed: a symlinked errors.jsonl is not written through" \
+  "$(CLAUDE_PLUGIN_DATA=$tmp/lnk py "$crash") $(wc -c < "$tmp/outside" | tr -d ' ')" "returned 0"
+mkdir -p "$tmp/fif" && mkfifo "$tmp/fif/errors.jsonl"
+check "crashed: a FIFO errors.jsonl returns without blocking" "$(CLAUDE_PLUGIN_DATA=$tmp/fif py "$crash")" returned
+
 [ "$failed" -eq 0 ] && echo PASS || { echo "FAIL"; exit 1; }
