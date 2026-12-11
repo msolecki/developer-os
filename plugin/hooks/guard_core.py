@@ -2209,23 +2209,106 @@ def next_after(rest, short_re, long_opt=None):
     return [w for w in out if w]
 
 
+def opt_values(rest, shorts, long_opt=None):
+    """The value of each short option in `shorts` (the next word, or attached as in `-C~/.ssh`; in a cluster that ends
+    with it the next word, and when the rest of the cluster is letters, as `-xCf dir`, both) and of long_opt (`--l v`, `--l=v`)."""
+    out = []
+    for k, x in enumerate(rest):
+        nxt = rest[k + 1] if k + 1 < len(rest) else ""
+        if x.startswith("--"):
+            if long_opt and x.partition("=")[0] == long_opt:
+                out.append(x.partition("=")[2] or nxt)
+        elif len(x) > 1 and x.startswith("-"):
+            m = re.match(r"-[A-Za-z]*?([%s])(.*)" % shorts, x) if shorts else None
+            if m:
+                out.append(m.group(2) or nxt)
+                if m.group(2).isalpha():
+                    out.append(nxt)
+    return [w for w in out if w]
+
+
+# rsync options whose value is the next word (`--exclude .git`), and the short options that take one.
+RSYNC_VALUE = {"--exclude", "--include", "--exclude-from", "--include-from", "--filter", "--rsh", "--rsync-path", "--files-from",
+               "--backup-dir", "--suffix", "--partial-dir", "--temp-dir", "--log-file", "--log-file-format", "--compare-dest",
+               "--copy-dest", "--link-dest", "--chmod", "--chown", "--usermap", "--groupmap", "--max-size", "--min-size",
+               "--bwlimit", "--port", "--timeout", "--contimeout", "--address", "--sockopts", "--out-format", "--password-file",
+               "--block-size", "--modify-window", "--skip-compress", "--info", "--debug", "--iconv", "--max-delete",
+               "--read-batch", "--write-batch", "--only-write-batch", "--protocol", "--stop-after", "--stop-at",
+               "--early-input", "--checksum-seed", "--checksum-choice", "--compress-choice", "--compress-level",
+               "--remote-option", "--dparam", "--outbuf", "--bwlimit", "--max-alloc"}
+
+
+def rsync_operands(rest):
+    """rsync's operands past its options and their values (`--exclude .git`, `-e ssh`); everything after `--` is one."""
+    ops, k = [], 0
+    while k < len(rest):
+        x = rest[k]
+        k += 1
+        if x == "--":
+            ops += rest[k:]
+            break
+        if x.startswith("--"):
+            k += 1 if "=" not in x and x in RSYNC_VALUE else 0
+        elif len(x) > 1 and x.startswith("-"):
+            m = re.match(r"-[A-Za-z0-9]*?[efBTM](.*)", x)
+            k += 1 if m and not m.group(1) else 0
+        else:
+            ops.append(x)
+    return ops
+
+
+def tar_extracts(rest):
+    """`tar` with an extract flag, as `-xf`, `xf` (first word, old style) or `--extract`/`--get`: its `-C` is where files land."""
+    return any(re.fullmatch(r"-[A-Za-z]*x[A-Za-z]*", w) or w in ("--extract", "--get") for w in rest) or bool(
+        rest and re.fullmatch(r"[A-Za-z]*x[A-Za-z]*", rest[0]))
+
+
 def fetch_targets(name, rest, ops):
-    """The paths a download, archive or sync tool writes beyond its plain operands, as (word, command)."""
+    """The paths a download, archive or sync tool writes beyond its plain operands, as (word, command); a directory
+    the tool fills is (word, "dir:<command>"), which also asks when it holds a protected file (holds_protected())."""
+    found, dirs = [], []
     if name == "curl":
-        found = curl_files(rest)
+        found, dirs = curl_files(rest), opt_values(rest, "", "--output-dir")
     elif name == "wget":
-        found = wget_files(rest)
+        found, dirs = wget_files(rest), opt_values(rest, "P", "--directory-prefix")
     elif name == "tar":
-        found = next_after(rest, r"-[a-zA-Z]*C[a-zA-Z]*", "--directory")
+        found = opt_values(rest, "C", "--directory")
+        dirs = found if tar_extracts(rest) else []
     elif name == "unzip":
-        found = next_after(rest, r"-d")
+        found = dirs = opt_values(rest, "d")
     elif name == "rsync":  # the destination is the last operand; a `host:path` is remote
-        found = [ops[-1]] if ops and ":" not in ops[-1].split("/", 1)[0] else []
+        last = rsync_operands(rest)[-1:]
+        found = dirs = [w for w in last if ":" not in w.split("/", 1)[0]]
     elif name in ("npm", "pnpm", "yarn") and (ops[:2] == ["config", "set"] or (name == "npm" and ops[:1] == ["set"])):
         found = ["~/.npmrc"]
-    else:
-        found = []
-    return [(w, name) for w in found]
+    return [(w, name) for w in found] + [(w, "dir:" + name) for w in dirs]
+
+
+HOME_PARENTS = []
+
+
+def holds_protected(word):
+    """The directory `word` is a parent of a protected file or directory under the home directory (`~` holds `~/.ssh`),
+    so an archive, sync or download into it writes there. Project files such as `.env` can sit in any directory: a
+    project or temp destination is not read this way."""
+    try:
+        paths = forms(word)
+        if not HOME_PARENTS:
+            files, dirs, gits = home_config()
+            homes = forms("~")
+            parents = set()
+            for a in list(files) + [d.rstrip(os.sep) for d in dirs + gits]:
+                if any(a.startswith(h + os.sep) for h in homes):
+                    d = os.path.dirname(a)
+                    while d not in parents:
+                        parents.add(d)
+                        if os.path.dirname(d) == d:
+                            break
+                        d = os.path.dirname(d)
+            HOME_PARENTS.append(frozenset(parents))
+    except ValueError:
+        return True
+    return any((p.rstrip(os.sep) or os.sep) in HOME_PARENTS[0] for p in paths)
 
 
 def operand_targets(line):
@@ -2244,7 +2327,9 @@ def operand_targets(line):
                     ops = [w for w in words[i + 1:] if not re.fullmatch(r"-[RfvhHLPc]+|--.*", w)][1:]
                 elif name in ("cp", "install", "ln"):
                     # both: a `-t` word can be the value of `-S`/`-B` (a backup suffix), and the last operand is then the target
-                    ops = next_after(words[i + 1:], r"-[a-zA-Z]*t", "--target-directory") + ops[-1:]
+                    tdirs = next_after(words[i + 1:], r"-[a-zA-Z]*t", "--target-directory")
+                    out += [(w, "dir:" + name) for w in tdirs]
+                    ops = tdirs + ops[-1:]
                 elif name == "dd":
                     ops = [w[3:] for w in ops if w.startswith("of=")]
                 out += [(w, name) for w in ops]
@@ -2267,7 +2352,7 @@ def rules_file_written(line):
 
 def bash_path(word):
     """A view reads `$HOME/x` as `HOME/x`, i.e. `~/x`. ponytail: a relative directory named HOME counts as home."""
-    return "~/" + word[5:] if word.startswith("HOME/") else word
+    return "~/" + word[5:] if word.startswith("HOME/") else "~" if word == "HOME" else word
 
 
 def protected_written(targets, reds):
@@ -2276,6 +2361,8 @@ def protected_written(targets, reds):
         kind = protected(bash_path(word)) if word not in ("", "-") else None
         if kind and kind != "rules" and (name not in MODES or kind == "hooks"):
             return kind
+        if name.startswith("dir:") and word not in ("", "-") and holds_protected(bash_path(word)):
+            return "protected"
     return None
 
 

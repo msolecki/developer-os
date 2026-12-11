@@ -116,6 +116,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Guard: the `SECRET` pattern's `sk-` needs no letter or digit before it, so a kebab-case slug ending in `sk-`
   (`task-`, `ask-`, `disk-`, `flask-`, `risk-`) no longer asks on a WebFetch or a vault note, nor fails brain-capture's
   scan (HOOKS-08).
+- Guard: an archive, sync or download into a parent of protected home files asks (`tar -xf a.tar -C ~`,
+  `unzip a.zip -d ~`, `rsync -a x/ ~/`, `cp -t ~ .bashrc`, `wget -P ~`, `curl --output-dir ~`); rsync's destination is
+  the last operand that is no option value (`rsync -a keys/ ~/.ssh/ --exclude .git`), and an attached `tar -C<dir>`
+  is read (GUARD-01).
 
 ## [0.4.0] - 2026-12-09
 

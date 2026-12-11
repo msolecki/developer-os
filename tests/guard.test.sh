@@ -1203,6 +1203,22 @@ for c in 'git config user.name x' 'git config --get core.editor' 'git config --g
   'echo core.editor vim' 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=x git status'; do
   check pass "$(fx "$c")"
 done
+# GUARD-01: an archive, sync or download into a parent of protected home files asks; project and temp destinations pass
+for c in 'tar -xf a.tar -C ~' 'tar -xf a.tar -C ~/' 'tar xf a.tar -C ~' 'tar -xf a.tar --directory=~' 'tar -xf a.tar -C $HOME' \
+  'tar -xf a.tar -C ~/.config' 'tar -xf a.tar -C /' 'tar -xf a.tar -C~/.ssh' 'tar -C~ -xf a.tar' \
+  'unzip a.zip -d ~' 'unzip -o a.zip -d ~' 'unzip a.zip -d~' 'rsync -a x/ ~/' 'rsync -a keys/ ~/.ssh/ --exclude .git' \
+  'rsync -a --exclude .git keys/ ~/.ssh/' 'rsync -a -e ssh x/ ~/' 'rsync -a --delete x/ \"$HOME\"/' 'cp -t ~ .bashrc' \
+  'cp -rt ~ x' 'cp --target-directory=~ x' 'wget -P ~ http://x/y' 'wget --directory-prefix=~ http://x/y' \
+  'curl --output-dir ~ -O http://x/y' 'curl --output-dir=~ -O http://x/y'; do
+  check ask "$(fx "$c")" "[guard:protected"
+done
+for c in 'tar -xf a.tar -C /tmp/x' 'tar -xf a.tar -C ~/Downloads' 'tar -xf a.tar -C .' 'tar -xf a.tar -C build' \
+  'tar -cf a.tar -C ~ Documents' 'tar -xf a.tar' 'unzip a.zip -d build' 'unzip a.zip -d /tmp/x' 'unzip a.zip' \
+  'rsync -a x/ dist/' 'rsync -a x/ ~/Documents/' 'rsync -a ~/x/ /tmp/y/' 'rsync -a --exclude ~ x/ y/' 'rsync -a -e ssh x/ host:~/' \
+  'rsync -a x/ host:/srv/' 'wget -P /tmp http://x/y' 'wget -P downloads http://x/y' 'cp -t /tmp a' 'cp -t build a' \
+  'curl --output-dir /tmp -O http://x/y' 'cp -r ~ /tmp/backup' 'rsync -a ~/ /tmp/backup/'; do
+  check pass "$(fx "$c")"
+done
 # a pathspec commit writes no file: it keeps the commit reminder; a git write of the path itself asks
 check ctx "$(fx 'git commit -F /tmp/m -- lefthook.yml .mcp.json .claude/settings.json')"
 check ask "$(fx 'git rm --cached -q .husky/pre-commit')" "$hk"

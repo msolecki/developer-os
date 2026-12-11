@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@babd0b1acda6">
+<meta name="dos-source" content="CHANGELOG.md@77f2e8f8b2f1">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -159,6 +159,10 @@ starts with <code>!</code> ...) asks in every permission mode, rule <code>gitcon
 <li>Guard: the <code>SECRET</code> pattern's <code>sk-</code> needs no letter or digit before it, so a kebab-case slug ending in <code>sk-</code>
 (<code>task-</code>, <code>ask-</code>, <code>disk-</code>, <code>flask-</code>, <code>risk-</code>) no longer asks on a WebFetch or a vault note, nor fails brain-capture's
 scan (HOOKS-08).</li>
+<li>Guard: an archive, sync or download into a parent of protected home files asks (<code>tar -xf a.tar -C ~</code>,
+<code>unzip a.zip -d ~</code>, <code>rsync -a x/ ~/</code>, <code>cp -t ~ .bashrc</code>, <code>wget -P ~</code>, <code>curl --output-dir ~</code>); rsync's destination is
+the last operand that is no option value (<code>rsync -a keys/ ~/.ssh/ --exclude .git</code>), and an attached <code>tar -C&lt;dir&gt;</code>
+is read (GUARD-01).</li>
 </ul>
     <h2 id="040---2026-12-09">[0.4.0] - 2026-12-09</h2>
     <h3 id="040-added">Added</h3>
