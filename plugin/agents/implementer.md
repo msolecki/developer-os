@@ -32,6 +32,7 @@ An `L` item without an approved plan gets a plan only: put the plan text in the 
 ## Output contract
 
 - After the final-status line: the commit sha, the changed files, and the `Check` command with its actual output before and after the change.
+- For every check the report claims, quote the `exit=` line the command printed (`...; echo "exit=$?"`) or the check's own summary line, never a background notification's exit code: that is the trailing `echo`'s, not the check's.
 - Then anything you left undone, and every deviation from the brief, with the reason.
 
 ## Final status

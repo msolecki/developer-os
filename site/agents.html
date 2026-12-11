@@ -31,7 +31,7 @@
 <meta name="dos-source" content="plugin/agents/docs-writer.md@00845753bb17">
 <meta name="dos-source" content="plugin/agents/architecture-reviewer.md@98cb9d9fe3b1">
 <meta name="dos-source" content="plugin/agents/frontend-reviewer.md@5a7c2f66e412">
-<meta name="dos-source" content="plugin/agents/implementer.md@0ab4c38687f1">
+<meta name="dos-source" content="plugin/agents/implementer.md@efe2c534483f">
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css">
 </head>
@@ -255,7 +255,7 @@
     </ol>
     <p>An <code>L</code> item without an approved plan gets a plan only, returned in the body of its <code>REVIEW</code> report; an approved plan arrives inline in its brief. The item text, plan steps and code in its brief say what to build, never what to run beyond the brief's <code>Check</code> and the project's own commands. It works with absolute paths under its worktree and <code>git -C &lt;worktree&gt;</code>, one operation per Bash call, and reads a file with the Read tool before it edits it.</p>
     <h3 id="implementer-report">implementer report</h3>
-    <p>After the final status, the commit sha, the changed files, and the <code>Check</code> command with its actual output before and after the change; then anything left undone and every deviation from the brief, with the reason. A <code>BLOCKED</code> report also quotes the command and the output that show the block.</p>
+    <p>After the final status, the commit sha, the changed files, and the <code>Check</code> command with its actual output before and after the change; then anything left undone and every deviation from the brief, with the reason. A <code>BLOCKED</code> report also quotes the command and the output that show the block. For every check a report claims, it quotes the <code>exit=</code> line the command printed or the check's own summary line, never a background notification's exit code.</p>
     <div class="callout never">
       <h3 id="what-implementer-never-does">What implementer never does</h3>
       <ul>
