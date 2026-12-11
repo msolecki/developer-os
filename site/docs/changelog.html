@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@2592653de501">
+<meta name="dos-source" content="CHANGELOG.md@4dfb299fee3a">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -110,6 +110,8 @@ a <code>Check</code>: it names the test or stage that goes red before the fix (#
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>skill-usage <code>--listing</code> and <code>--preloaded</code>, which report only the last 30 days, skip transcripts last written before
+that window instead of reading every transcript ever; the all-time modes and <code>--vault</code> read them all as before.</li>
 <li>brain-compile, with more than one earlier compiled note on a topic (a <code>-compiled-2</code> note exists), takes the one with
 the latest <code>updated</code> date as the note to refresh and names the others as earlier compiles, or asks on a tie.</li>
 <li>pr-cycle without an open PR takes its base from the integration branch <code>AGENTS.md</code> or <code>_Context.md</code> names, else the

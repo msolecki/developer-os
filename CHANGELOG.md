@@ -67,6 +67,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- skill-usage `--listing` and `--preloaded`, which report only the last 30 days, skip transcripts last written before
+  that window instead of reading every transcript ever; the all-time modes and `--vault` read them all as before.
 - brain-compile, with more than one earlier compiled note on a topic (a `-compiled-2` note exists), takes the one with
   the latest `updated` date as the note to refresh and names the others as earlier compiles, or asks on a tie.
 - pr-cycle without an open PR takes its base from the integration branch `AGENTS.md` or `_Context.md` names, else the

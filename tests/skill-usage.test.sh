@@ -163,4 +163,16 @@ expect "the 30d column counts a call 30 days ago and not one 31 days ago" \
   "$(printf 'edge30 1 1 %s\nedge31 0 1 %s' "$day30" "$day31")" \
   "$(CLAUDE_CONFIG_DIR=$T/edge python3 -I "$U")"
 
+# --listing and --preloaded read no transcript last written before the 30-day window; the all-time modes read it.
+mkdir -p "$T/mt/projects/p"
+{
+  printf '%s\n' '{"attachment":{"type":"skill_listing","content":"- developer-os:spec"},"type":"attachment","uuid":"7777-0001","timestamp":"'"$today"'T09:00:00.000Z"}'
+  printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:spec"}}]},"uuid":"7777-0002","timestamp":"'"$today"'T10:00:00.000Z"}'
+} > "$T/mt/projects/p/old.jsonl"
+touch -t 202001010000 "$T/mt/projects/p/old.jsonl"
+expect "--listing skips a transcript last written before the window" "" "$(CLAUDE_CONFIG_DIR=$T/mt python3 -I "$U" --listing)"
+expect "the all-time default reads that transcript" "spec 1 1 $today" "$(CLAUDE_CONFIG_DIR=$T/mt python3 -I "$U")"
+touch "$T/mt/projects/p/old.jsonl"
+expect "--listing reads a recently written transcript" "spec 1 1" "$(CLAUDE_CONFIG_DIR=$T/mt python3 -I "$U" --listing)"
+
 exit "$failed"

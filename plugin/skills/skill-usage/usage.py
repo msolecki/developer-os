@@ -49,8 +49,9 @@ def ago(day, days):
 class Scan:
     """One pass over the transcripts. Every record is keyed by its line's uuid, so a repeated line counts once."""
 
-    def __init__(self, every=False, typed=False, vault=None):
+    def __init__(self, every=False, typed=False, vault=None, min_mtime=None):
         self.every, self.typed = every, typed
+        self.min_mtime = min_mtime  # a transcript last written before this holds no newer record: not read
         self.vault = os.path.normpath(vault) + os.sep if vault else None
         self.rx = pattern(every, typed)
         self.marker = "<command-name>/" if typed else ("" if every else "developer-os:")
@@ -150,6 +151,8 @@ class Scan:
         for root in roots:
             for path in transcripts(root):
                 try:
+                    if self.min_mtime is not None and os.path.getmtime(path) < self.min_mtime:
+                        continue
                     self.file(path)
                 except OSError:
                     continue
@@ -322,7 +325,11 @@ def main(argv):
     if mode == "--asks":
         lines = asks(configs, day)
     else:
-        scan = Scan(every, mode == "--typed", vault).run([os.path.join(d, "projects") for d in configs])
+        # --listing and --preloaded report only the last 30 days: a day of margin on the file's mtime, UTC midnight
+        floor = (datetime.datetime.combine(day - datetime.timedelta(days=31), datetime.time.min,
+                                           tzinfo=datetime.timezone.utc).timestamp()
+                 if mode in ("--listing", "--preloaded") else None)
+        scan = Scan(every, mode == "--typed", vault, floor).run([os.path.join(d, "projects") for d in configs])
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         lines = (listing(scan, day) if mode == "--listing" else source(scan) if mode == "--source"
                  else preloaded(scan, day, root) if mode == "--preloaded"
