@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@c80e393516e6">
+<meta name="dos-source" content="CHANGELOG.md@babd0b1acda6">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -156,6 +156,9 @@ repository's <code>core.fsmonitor</code> program no longer runs inside the hook 
 starts with <code>!</code> ...) asks in every permission mode, rule <code>gitconfig-exec</code> (HOOKS-03); reads and other keys pass.</li>
 <li>Guard: an Edit, Write or Bash write of a submodule's <code>.git/modules/&lt;name&gt;/config</code>, <code>config.worktree</code> or <code>hooks/</code>
 (nested names too) asks as git hook config (HOOKS-04); <code>.git/modules/&lt;name&gt;/HEAD</code> still passes.</li>
+<li>Guard: the <code>SECRET</code> pattern's <code>sk-</code> needs no letter or digit before it, so a kebab-case slug ending in <code>sk-</code>
+(<code>task-</code>, <code>ask-</code>, <code>disk-</code>, <code>flask-</code>, <code>risk-</code>) no longer asks on a WebFetch or a vault note, nor fails brain-capture's
+scan (HOOKS-08).</li>
 </ul>
     <h2 id="040---2026-12-09">[0.4.0] - 2026-12-09</h2>
     <h3 id="040-added">Added</h3>

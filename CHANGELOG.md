@@ -113,6 +113,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   starts with `!` ...) asks in every permission mode, rule `gitconfig-exec` (HOOKS-03); reads and other keys pass.
 - Guard: an Edit, Write or Bash write of a submodule's `.git/modules/<name>/config`, `config.worktree` or `hooks/`
   (nested names too) asks as git hook config (HOOKS-04); `.git/modules/<name>/HEAD` still passes.
+- Guard: the `SECRET` pattern's `sk-` needs no letter or digit before it, so a kebab-case slug ending in `sk-`
+  (`task-`, `ask-`, `disk-`, `flask-`, `risk-`) no longer asks on a WebFetch or a vault note, nor fails brain-capture's
+  scan (HOOKS-08).
 
 ## [0.4.0] - 2026-12-09
 

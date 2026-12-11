@@ -1640,14 +1640,19 @@ check ask "$(fw "$vd/_inbox/n.md" "key $aws")" "secret"
 rep() { printf "$1%.0s" $(seq 1 "$2"); }
 for t in "ASIA$(printf 'ABCDEFGHIJKLMNOP')" "github_$(printf 'pat')_$(rep A 30)" "glpat-$(rep x 20)" "npm_$(rep a 36)" \
   "whsec_$(rep b 32)" "https://hooks.slack.com/services/T0$(rep A 8)/B0AAAA/x" "Authorization: Bearer $(rep c 30)" \
-  "api_key: $(rep k1 8)" "Password: Zx9$(rep q 8)" "{\\\"client_secret\\\": \\\"$(rep z9 8)\\\"}" "TOKEN: $(rep T7 6)"; do
+  "api_key: $(rep k1 8)" "Password: Zx9$(rep q 8)" "{\\\"client_secret\\\": \\\"$(rep z9 8)\\\"}" "TOKEN: $(rep T7 6)" \
+  "key sk-abcdefghijklmnopqrstuvwx" "(sk-abcdefghijklmnopqrstuvwx)"; do
   check ask "$(fw "$vd/_inbox/n.md" "x $t")" "secret"
 done
 for t in 'password: [REDACTED]' 'max_tokens: 100000' 'The token: see the vault note' 'Bearer tokens expire hourly' \
-  'secret: keep-it-simple' 'npm_config_cache is a variable'; do
+  'secret: keep-it-simple' 'npm_config_cache is a variable' 'ask-me-anything-about-kubernetes-and-docker' \
+  'flask-sqlalchemy-integration-and-testing-guide' 'see [[task-management-overview-and-planning]]' \
+  'disk-usage-monitoring-and-alerting-setup' 'risk-register-template-for-small-teams'; do
   check pass "$(fw "$vd/_inbox/n.md" "$t")"
 done
 check pass "$(fwf 'https://docs.example/api?token_type=bearer')"
+check pass "$(fwf 'https://docs.example/ask-me-anything-about-kubernetes-and-docker')"
+check ask "$(fwf 'https://docs.example/api?key=sk-abcdefghijklmnopqrstuvwx')"
 export CLAUDE_CONFIG_DIR="$qc"
 rm -rf "$cfg" "$vd"
 
