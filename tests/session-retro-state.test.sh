@@ -82,4 +82,16 @@ expect "the integration branch AGENTS.md names is the base" "# base: origin/deve
 python3 -I "$S" "$W" | sed -n '/^# merged into/,$p' | grep -q 'feat-done'
 expect "a branch merged into the integration branch is listed as merged" "0" "$?"
 
+# Without AGENTS.md, _Context.md names the branch; a named branch missing from origin leaves the origin/HEAD target.
+rm "$W/AGENTS.md"
+gg "$W" branch staging
+gg "$W" push -q origin staging
+gg "$W" fetch -q origin
+printf 'Integration branch: `staging`\n' > "$W/_Context.md"
+base=$(python3 -I "$S" "$W" | grep '^# base:')
+expect "_Context.md names the base when AGENTS.md does not" "# base: origin/staging" "$base"
+printf 'Integration branch: `ghost`\n' > "$W/_Context.md"
+base=$(python3 -I "$S" "$W" | grep '^# base:')
+expect "an integration branch absent from origin leaves the origin/HEAD base" "# base: origin/main" "$base"
+
 exit "$failed"
