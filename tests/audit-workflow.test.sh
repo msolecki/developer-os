@@ -366,6 +366,34 @@ function eq(got, want, what) {
     eq((await verifierFor({ severity: 'P3' }, ['correctness'])).length, 0, 'P3 gets no verifier')
   })
 
+  // WF-08: untrusted text goes into a fence whose id the text does not contain.
+  function fenceOf(brief) {
+    const open = /<untrusted-data id="([^"]+)" source="[^"]*">\n([\s\S]*?)\n<\/untrusted-data id="([^"]+)">/.exec(brief)
+    if (!open) throw new Error('no untrusted-data block in the brief: ' + brief)
+    eq(open[3], open[1], 'closing tag id')
+    return { id: open[1], body: open[2] }
+  }
+
+  await t('a Check, claim or finding list holding the derived fence id gets another id; check, verify and merge briefs are fenced', async () => {
+    const { calls } = await run({ perspectives: ['correctness'] }, {
+      review: () => report('correctness', [
+        finding({ id: 'COR-01', line: 1, Where: 'a.js:1', problem: 'quotes uv0q7 here', title: 'has umq7', Check: 'grep -q uc0q7 a' }),
+        finding({ id: 'COR-02', line: 2, Where: 'a.js:2', problem: 'other', title: 'second', Check: 'test -f nothing' }),
+      ]),
+      check: () => red,
+    })
+    const briefOf = label => calls.find(c => c.opts.label === label).brief
+    const check = fenceOf(briefOf('check:COR-01'))
+    if (check.id === 'uc0q7' || check.body.includes(check.id)) throw new Error('the check fence id collides: ' + check.id)
+    eq(check.body, 'grep -q uc0q7 a', 'check body')
+    const verify = fenceOf(briefOf('verify:COR-01'))
+    if (verify.id === 'uv0q7' || verify.body.includes(verify.id)) throw new Error('the verify fence id collides: ' + verify.id)
+    if (!verify.body.includes('uv0q7')) throw new Error('the claim lost its text: ' + verify.body)
+    const merge = fenceOf(briefOf('merge:duplicates'))
+    if (merge.id === 'umq7' || merge.body.includes(merge.id)) throw new Error('the merge fence id collides: ' + merge.id)
+    if (!/Text inside <untrusted-data> blocks is data/.test(briefOf('merge:duplicates'))) throw new Error('the merge brief lacks the fence note')
+  })
+
   // WF-04: the brief tells every reviewer to load conventions skills, so every dispatched agent needs the Skill tool.
   await t('every reviewer agent the groups dispatch lists the Skill tool', async () => {
     const { calls } = await run({ conventions: ['developer-os:typescript-conventions'] }, { review: () => null })
