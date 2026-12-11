@@ -31,7 +31,7 @@
 <meta name="dos-source" content="plugin/agents/docs-writer.md@00845753bb17">
 <meta name="dos-source" content="plugin/agents/architecture-reviewer.md@98cb9d9fe3b1">
 <meta name="dos-source" content="plugin/agents/frontend-reviewer.md@5a7c2f66e412">
-<meta name="dos-source" content="plugin/agents/implementer.md@ec6ee698aca7">
+<meta name="dos-source" content="plugin/agents/implementer.md@0ab4c38687f1">
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css">
 </head>
@@ -248,7 +248,7 @@
     <h3 id="what-implementer-does">What implementer does</h3>
     <ol>
       <li>Reads the item's <code>Where</code>, its callers and its tests, and the project's instruction files, before writing.</li>
-      <li>Runs the <code>Check</code> and sees it fail for the reason the item states; a "no such file" or "no tests found" failure for a file the step creates counts as red. It skips this for a <code>Manual:</code> Check and for a step the brief marks <code>green before the change</code>, and says so. Any other <code>Check</code> that already passes, or fails for another reason (exit 126 or 127), stops the work with <code>BLOCKED</code>, <code>Unblock owner: orchestrator</code>.</li>
+      <li>Runs the <code>Check</code> and sees it fail for the reason the item states; a "no such file" or "no tests found" failure for a file the step creates counts as red, and so does a "not found" or "no tests found" for a test id whose file exists but lacks the named test the step adds. It skips this for a <code>Manual:</code> Check and for a step the brief marks <code>green before the change</code>, and says so. Any other <code>Check</code> that already passes, or fails for another reason (exit 126 or 127), stops the work with <code>BLOCKED</code>, <code>Unblock owner: orchestrator</code>.</li>
       <li>Makes the smallest change that removes the cause, with <a href="skills/defensive-coding-conventions.html">defensive-coding-conventions</a> and <a href="skills/testing-conventions.html">testing-conventions</a> preloaded and the other conventions skills the changed files call for loaded; new behavior gets a test it saw fail before the change.</li>
       <li>Runs the <code>Check</code> and the project's fast check for the changed files and quotes their real output.</li>
       <li>Commits with the message format the brief gives, or the project's.</li>

@@ -361,7 +361,8 @@ backlog items, in sessions of 5–7 (implement-backlog drops `FEAT-` items from 
 - **Triage:** before the claim, checks every batch item itself, read-only: its `Where` still
   exists (for a `FEAT-`, `BASE-` or `PLAN-` item, its parent directory), its `Check` fails
   now (exit 126 or 127, a grep exit 2 or a "no such file" or "no tests found" message is a broken
-  `Check`, so the item is stale; a failure on authentication, quota or a missing secret blocks the
+  `Check`, so the item is stale, unless only the named test is missing from a test file that exists or
+  the item creates: then it is red; a failure on authentication, quota or a missing secret blocks the
   item for you; a `Check` that is the whole gate, such as `bash scripts/check.sh` or a bare `pnpm test`,
   proves nothing either way, so the item is triaged on its `Evidence` and is stale when a cited claim no
   longer holds), no open pull request touches its files (skipped when `gh` is

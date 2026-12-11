@@ -7,13 +7,14 @@ last-verified: 2026-12-11
 # Hooks reference
 
 Defined in `plugin/hooks/hooks.json`. Commands run with `${CLAUDE_PLUGIN_ROOT}` set to the installed
-`plugin/` directory; each has a 10-second timeout. There are 10 hooks: one `cat` and nine runs of nine
+`plugin/` directory; each has a 10-second timeout. There are 11 hooks: one `cat` and ten runs of ten
 Python 3 scripts as `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/<script>.py"` (`guard.py` runs on `PreToolUse` only). The scripts use the
 standard library only, need `python3` 3.8 or later on `PATH`, make no network call, and fail open.
 The hooks share `plugin/hooks/_devos.py` (input parsing, the data directory, the user id, session ids, bounded reads,
 the vault path, the on/off switches, git with a 3 s timeout, the crash trace); `guard.py`, which runs on nearly
 every call, imports it only on the path that needs it. `plugin/hooks/_vault.py` holds the vault reading that
-`brain-index.py` and `patterns.py` share: the project slug, the note scan and the word split. `plugin/hooks/_notes.py` is the
+`brain-index.py`, `patterns.py` and `brain-nudge.py` share: the project slug, the note scan, the word split and the
+brain-search reminder. `plugin/hooks/_notes.py` is the
 one copy of the note frontmatter parser, `RETENTION_DAYS` (30), `parse_day`, `valid_date` and `expires_on`; `_vault.py`,
 `notices.py`, brain-search's `expired.py` and brain-garden's `garden.py` use it (the two skill scripts add the hooks directory, found from
 their own path, to `sys.path` and import it; `scripts/check-imports.py` allows that import in those two files only), so a date such as `2026-12-31 # extended`
@@ -21,14 +22,14 @@ is valid everywhere. `_devos.uid()` is the only place a hook reads
 the user id: `scripts/check-hooks.py` fails on `os.getuid` in any other hook file. The skill scripts under
 `plugin/skills/` read it through the `_uid.py` next to them (a copy of the same four lines, since a skill imports only
 a file beside it); the same rule fails on `os.getuid` in any other skill script.
-Without `python3` the core rules still load; the state card, parallel rules, notices, note index, subagent rules, guard, patterns, repeat-failure and nudge fail with a
+Without `python3` the core rules still load; the state card, parallel rules, notices, note index, subagent rules, guard, brain-search reminder, patterns, repeat-failure and nudge fail with a
 non-blocking hook error and the session goes on as if they were absent. The core-rules command then appends one line,
 "developer-os: no working python3 3.8 or later on PATH, so the guard and every other developer-os hook are off. Tell
 the user and suggest the setup-check skill.", also when `python3` is older than 3.8 or fails to run. On a platform
 without `os.getuid` (native Windows) the hook state (the compaction counter, the notices markers, the capture-nudge
-marker, the guard's ask log and error trace, the patterns notes) is off and the hooks still run. Why Python and not `sh`:
+marker, the brain-nudge marker, the guard's ask log and error trace, the patterns notes) is off and the hooks still run. Why Python and not `sh`:
 [decisions D2](../product/decisions.md#d2-no-runtime-small-hook-scripts-without-dependencies).
-Tests: `tests/session-start.test.sh`, `tests/state-card.test.sh`, `tests/state-card-compactions.test.sh`, `tests/parallel-rules.test.sh`, `tests/notices.test.sh`, `tests/brain-index.test.sh`, `tests/subagent-rules.test.sh`, `tests/guard.test.sh`, `tests/patterns.test.sh`, `tests/repeat-failure.test.sh`, `tests/capture-nudge.test.sh`, `tests/hook-helpers.test.sh`, `tests/hooks-wiring.test.sh`.
+Tests: `tests/session-start.test.sh`, `tests/state-card.test.sh`, `tests/state-card-compactions.test.sh`, `tests/parallel-rules.test.sh`, `tests/notices.test.sh`, `tests/brain-index.test.sh`, `tests/subagent-rules.test.sh`, `tests/guard.test.sh`, `tests/brain-nudge.test.sh`, `tests/patterns.test.sh`, `tests/repeat-failure.test.sh`, `tests/capture-nudge.test.sh`, `tests/hook-helpers.test.sh`, `tests/hooks-wiring.test.sh`.
 
 **On/off options:** besides its `DEVELOPER_OS_*` switch ([below](#environment-variables)), each of six hooks has a
 boolean plugin option, set when the plugin is enabled or later in `/plugin`: `notices`, `brain_index`,
@@ -549,6 +550,40 @@ so later edits in the session read that file and run no git and no scan; a note 
 seen until the next one. `DEVELOPER_OS_BRAIN_INDEX=off` (option `brain_index`) turns the reminder off with the list.
 The reminder and the pattern lines share the output; an error in the vault part leaves the pattern lines intact.
 
+**A plan starts a large task (#215):** a write or edit of a Markdown file directly under `docs/plans/` (not
+`.devos-state.md` or another dot file, not `backlog.md` or `backlog-done.md`) also gives the session's one
+brain-search reminder, described under [`brain-nudge.py`](#pretooluse-on-agent-task-and-workflow---brain-nudgepy),
+naming the plan's file name. The check lives here, not in a PreToolUse hook on `Write`, so no second process runs
+on every edit (D30). It follows the same `brain_index` switch.
+
+## PreToolUse on Agent, Task and Workflow - `brain-nudge.py`
+
+**Matcher:** `Agent|Task|Workflow` (`Task` is the Agent tool's name in older Claude Code releases), timeout 10.
+The core rules ask for a vault lookup before a task that needs a plan, and nothing checked it: an agent planning a
+large refactor skipped it and hit a failure a vault note described (#215). At the first dispatch of an agent or
+workflow in a session, when a vault is configured (the user-level `brain_vault` option or `Brain vault:` line, as
+brain-index finds it) and the session transcript shows no brain-search run, the hook adds:
+
+```
+developer-os: an Agent dispatch starts a large task and this session has not run brain-search. Run the developer-os:brain-search skill on the libraries and areas the task names, read the notes it finds, and name the ones that bear on the work in the subagents' briefs (`Vault notes that bear on this item:`).
+```
+
+(`a Workflow run` for a workflow, `the plan <file name>` from `patterns.py`). A brain-search run is a `Skill` call
+whose `skill` is `brain-search` or `<plugin>:brain-search` in an assistant line, or a typed `/brain-search` command in
+the text of a user line; each candidate line is parsed as JSON, so either form quoted in a tool result (a file read or
+a grep) does not count. The scan stops after 4 s and then counts no search. A dispatch of a look-up agent (`Explore`,
+`claude-code-guide`, `statusline-setup`, `web-fetch`, `developer-os:scout`, `developer-os:research-analyst`) starts no
+large task: it neither gets the reminder nor spends the marker. Output is
+`hookSpecificOutput.additionalContext` only, never a decision: the tool runs with no prompt (D6).
+
+It fires at most once per session, whichever of the two triggers comes first: the first check writes a marker
+`${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}/brain-nudge/<session_id>` (mode 700 directory, entries
+removed after 8 days) whether it reminds or finds a search, so the transcript is read in one streaming pass once per
+session. Silent inside a subagent (the input carries `agent_id`), without a configured vault (no marker then, so a
+vault set later still reminds), without a transcript, and with `DEVELOPER_OS_BRAIN_INDEX=off` or the option
+`brain_index` false: the vault reminders share brain-index's switch. Every error exits 0 with no output; a crash
+leaves one line in `errors.jsonl`.
+
 ## PostToolUseFailure - `repeat-failure.py`
 
 **Matcher:** none: every tool. Claude Code fires the event when a tool call fails, for Bash when the
@@ -638,7 +673,7 @@ A switch marked with an option name is also turned off by that plugin option set
 
 | Variable | Read by | Effect |
 |---|---|---|
-| `DEVELOPER_OS_BRAIN_INDEX` | brain-index, patterns | `off` disables the project note index and the vault notes named at an edit (option `brain_index`) |
+| `DEVELOPER_OS_BRAIN_INDEX` | brain-index, patterns, brain-nudge | `off` disables the project note index, the vault notes named at an edit and the brain-search reminder (option `brain_index`) |
 | `DEVELOPER_OS_CAPTURE_NUDGE` | capture-nudge | `off` disables the nudge (option `capture_nudge`) |
 | `DEVELOPER_OS_CAPTURE_NUDGE_MIN` | capture-nudge | Tool-call threshold; non-numeric falls back to 30 |
 | `DEVELOPER_OS_DELEGATE_RULES` | subagent-rules | `off` disables the delegate rules for subagents (option `delegate_rules`) |
@@ -649,10 +684,10 @@ A switch marked with an option name is also turned off by that plugin option set
 | `DEVELOPER_OS_PATTERNS` | patterns | `off` disables the risky-construct note and the vault notes named at an edit |
 | `DEVELOPER_OS_REPEAT_FAILURE` | repeat-failure | `off` disables the repeated-failure reminder (option `repeat_failure`) |
 | `CLAUDE_CODE_ENTRYPOINT` | capture-nudge, notices | Set by Claude Code but not in its documentation, so it may change without notice; `sdk-*` skips the hook |
-| `CLAUDE_PLUGIN_DATA` | capture-nudge, guard, notices, patterns, repeat-failure, state-card | Set by Claude Code; root of the marker directories, the compaction counters and the guard's ask and crash logs, kept across plugin updates |
-| `CLAUDE_CONFIG_DIR` | notices, brain-index, patterns, guard, and every hook with an on/off option | Where the user-level config lives (default `~/.claude`): notices, brain-index and patterns read the `brain_vault` option from its `settings.json` and the `Brain vault:` line from its `CLAUDE.md`; the hooks read their on/off options from its `settings.json`; a directory inside the session's repository is ignored by all of them (`_devos.in_session_repo()`); guard reads its quiet file and the vault path there and protects the same files under it |
+| `CLAUDE_PLUGIN_DATA` | brain-nudge, capture-nudge, guard, notices, patterns, repeat-failure, state-card | Set by Claude Code; root of the marker directories, the compaction counters and the guard's ask and crash logs, kept across plugin updates |
+| `CLAUDE_CONFIG_DIR` | notices, brain-index, patterns, brain-nudge, guard, and every hook with an on/off option | Where the user-level config lives (default `~/.claude`): notices, brain-index, patterns and brain-nudge read the `brain_vault` option from its `settings.json` and the `Brain vault:` line from its `CLAUDE.md`; the hooks read their on/off options from its `settings.json`; a directory inside the session's repository is ignored by all of them (`_devos.in_session_repo()`); guard reads its quiet file and the vault path there and protects the same files under it |
 | `CLAUDE_PLUGIN_ROOT` | hooks.json, notices, parallel-rules | Set by Claude Code; plugin install path |
-| `TMPDIR` | capture-nudge, guard, notices, patterns, repeat-failure, state-card | Root of the marker directories and the ask log when `CLAUDE_PLUGIN_DATA` is unset (default `/tmp`) |
+| `TMPDIR` | brain-nudge, capture-nudge, guard, notices, patterns, repeat-failure, state-card | Root of the marker directories and the ask log when `CLAUDE_PLUGIN_DATA` is unset (default `/tmp`) |
 
 ## Sandboxed and headless runs
 

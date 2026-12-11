@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@08ec46513264">
+<meta name="dos-source" content="CHANGELOG.md@23e21901ae80">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -75,6 +75,10 @@ only; <code>DEVELOPER_OS_BRAIN_INDEX=off</code> turns it off with the list (D30 
 <li>The briefs of implement-backlog, parallel-lanes and code-review carry a <code>Vault notes that bear on this item:</code> line,
 so a subagent starts with the notes its dispatcher read.</li>
 <li><code>plugin/hooks/_vault.py</code>, the vault reading brain-index and patterns share (D2 amended 2026-12-10).</li>
+<li>Hook <code>brain-nudge.py</code> (<code>PreToolUse</code> on <code>Agent|Task|Workflow</code>): with a configured vault, the first agent or workflow
+dispatch of a session whose transcript shows no brain-search run gets one reminder to run brain-search and name the
+notes in the subagents' briefs; patterns gives the same reminder at a plan written under <code>docs/plans/</code>, once per
+session across both; <code>DEVELOPER_OS_BRAIN_INDEX=off</code> turns it off (D30 amended 2026-12-11, #215).</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
@@ -106,6 +110,10 @@ a <code>Check</code>: it names the test or stage that goes red before the fix (#
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>implement-backlog triage counts a bare test id (<code>pytest tests/x.py::test_new</code> exiting 4 with &quot;not found&quot;) as red,
+not a broken <code>Check</code>, when its test file exists or the item creates it and only the named test is missing; the
+audit workflow's reviewer brief now asks for the guarded <code>test -f … &amp;&amp; grep -q … &amp;&amp; &lt;test&gt;</code> form, as
+audit-to-backlog does (#216).</li>
 <li>Hooks: repeat-failure no longer counts a progressing <code>git cherry-pick|rebase|revert|merge|am --continue</code> (or
 <code>--skip</code>) sequence as one repeated failure: for those steps the error joins the key, so a run that stops on the next
 commit's conflict starts its own count (#204).</li>

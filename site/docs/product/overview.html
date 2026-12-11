@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/overview.md@c3eed2c1bdad">
+<meta name="dos-source" content="docs/product/overview.md@e22de3447d77">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -63,7 +63,7 @@ reads and writes it with its own file tools. The user approves everything that b
 (review, spec, audit, backlog, PR cycle, triage, deploy checklist, docs sync, session wrap-up),
 conventions skills, fourteen agents (eleven specialists, an implementer, a collector and a verifier), four output styles and small hooks, among them a guard on Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch.</li>
     </ol>
-    <p>The plugin is Markdown and JSON plus nine Python 3 hook scripts (standard library only). There is no server, database,
+    <p>The plugin is Markdown and JSON plus ten Python 3 hook scripts (standard library only). There is no server, database,
 stored index, binary or network call in the plugin's hooks. Two skill scripts start other programs: setup-check runs
 <code>gh auth status</code>, which asks GitHub whether the login works, and parallel-lanes starts the <code>claude -p</code> lanes
 the user approved.</p>
@@ -108,7 +108,7 @@ startup hook reminds you when it is due, and you run it (D22).</li>
           <tr><td>Conventions skills</td><td>7 (<code>*-conventions</code>)</td><td><code>plugin/skills/</code></td></tr>
           <tr><td>Agents</td><td>14</td><td><code>plugin/agents/</code></td></tr>
           <tr><td>Output styles</td><td>4</td><td><code>plugin/output-styles/</code></td></tr>
-          <tr><td>Hooks</td><td>10 (five on <code>SessionStart</code>, one on <code>SubagentStart</code>, one on <code>Stop</code>, one on <code>PreToolUse</code> (the guard), one on <code>PostToolUse</code>, one on <code>PostToolUseFailure</code>)</td><td><code>plugin/hooks/hooks.json</code></td></tr>
+          <tr><td>Hooks</td><td>11 (five on <code>SessionStart</code>, one on <code>SubagentStart</code>, one on <code>Stop</code>, two on <code>PreToolUse</code> (the guard and the brain-search reminder), one on <code>PostToolUse</code>, one on <code>PostToolUseFailure</code>)</td><td><code>plugin/hooks/hooks.json</code></td></tr>
           <tr><td>Rules</td><td>3 files: core rules for every session, delegate and parallel rules (<a href="../reference/rules.html">rules reference</a>)</td><td><code>plugin/rules/</code></td></tr>
           <tr><td>Vault template</td><td>1</td><td><code>plugin/vault-template/</code></td></tr>
           <tr><td>Project template</td><td>1</td><td><code>plugin/project-template/</code></td></tr>

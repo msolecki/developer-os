@@ -311,7 +311,7 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   other expansion on the line makes it ask. An install of the project itself (`pip install -e .`) passes; a named
   package still asks even when the manifest already lists it, since `npm install <pkg>` and `pnpm add <pkg>` move
   its version.
-- **Amended 2026-12-08:** the guard leaves `PostToolUse` and `PostToolUseFailure`: the plugin has 10 hooks, the ask
+- **Amended 2026-12-08:** the guard leaves `PostToolUse` and `PostToolUseFailure`: the plugin then had ten hooks, the ask
   log carries no `id` and no `ran` line, and approval rates per rule are no longer recorded (`usage.py --asks` reports
   `n/a` for them). Hooks read the user id only through `_devos.uid()`; `scripts/check-hooks.py` fails on `os.getuid`
   elsewhere.
@@ -915,6 +915,16 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   notes its dispatcher read; a SubagentStart hook was rejected because it does not know the task. The measure stays
   skill-usage `vault-list`. Rejected: a prompt-keyword hook (language mismatch, as above); a separate PostToolUse
   hook (a second process on every edit).
+- **Amended 2026-12-11 (#215):** the list and the per-edit notes still left brain-search skipped before a large
+  task: in a long refactor the agent hit a CSP failure a vault note described. The start of a large task now gets
+  one reminder per session to run brain-search and name the notes in the subagents' briefs: a new `PreToolUse` hook,
+  `brain-nudge.py`, on `Agent|Task|Workflow` (a rare call, so its process costs little), and `patterns.py` at a write
+  of a plan under `docs/plans/` (already on every edit, so no second process there, as above). Only with a configured
+  vault, never in a subagent or at a look-up agent's dispatch (Explore, scout and the like, which would spend the one
+  reminder before the real task), and silent once the transcript shows a brain-search Skill call or a typed
+  `/brain-search`; one empty marker per session in the plugin data directory, nothing in the vault (D3). It shares
+  the `brain_index` switch, so no new option. Rejected: a stronger core rule (as in the original decision); reminding
+  at every dispatch (one reminder is enough to trigger the search, more would fade like the rule).
 
 ## D31. A skill merges a PR only on a merge chosen up front
 
@@ -1269,3 +1279,5 @@ here before reversing a rule.
 | 2026-12-08 | `lanes.py integrate` runs each lane's `check` and merges only lanes that pass, in the integration worktree only (D23 amended) | `parallel-lanes` | An eval merged a lane whose Check failed into main, in the main checkout, after a failed `cd` |
 | 2026-12-09 | A capture the user approves is written `status: active` with `verified:` (still in `_inbox/`); the auto-memory-off advice waits for a promoted note; brain-index adds stack-matched notes of other projects and a "changed since verified" flag (D4 and D24 amended) | `brain-capture`, `brain-setup`, `setup-check`, `brain-index.py`, `brain-search` | An approved capture stayed unreviewed, the advice cost recall before the vault held anything, and the index had no cross-project notes or staleness flag (STRAT-MEM-01, decision 8A) |
 | 2026-12-10 | repeat-failure adds the error text to the key of a git `cherry-pick`, `rebase`, `revert`, `merge` or `am` step with `--continue` or `--skip` (D26 amended) | `repeat-failure.py` | A cherry-pick sequence that stopped on a new commit's conflict at every run was counted as one repeated failure (#204) |
+| 2026-12-11 | One brain-search reminder per session at the first Agent or Workflow dispatch or plan write under `docs/plans/`, with a vault and no brain-search run yet (D30 amended) | `brain-nudge.py`, `patterns.py` | The core rule's vault lookup before a large task was skipped and a failure a vault note described cost a fix-and-rerun cycle (#215) |
+| 2026-12-11 | implement-backlog triage counts a bare test id whose test file exists or the item creates, failing only because the named test is not written yet, as red; the audit workflow's reviewer brief asks for the guarded form | `implement-backlog`, `audit-to-backlog` workflow | Every node-id `Check` of an audit read as broken, so the orchestrator overrode triage by hand for 19 of 19 items (#216) |

@@ -177,7 +177,7 @@ jobs:
           failed=
           # guard.test.sh first and alone, as scripts/check.sh runs it; the rest in turn, every failure reported.
           for t in guard hook-helpers hooks-wiring state-card state-card-compactions session-start subagent-rules \
-            parallel-rules repeat-failure capture-nudge notices patterns brain-index brain-expired brain-garden \
+            parallel-rules repeat-failure capture-nudge notices patterns brain-index brain-nudge brain-expired brain-garden \
             brain-vault-commit brain-secret-scan session-retro-state session-retro-harvest \
             session-retro-harvest-success docs-sync-moved-refs skill-usage setup-check lanes; do
             echo "::group::tests/$t.test.sh"

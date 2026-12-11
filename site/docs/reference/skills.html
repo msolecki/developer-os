@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@3a8598bd5468">
+<meta name="dos-source" content="docs/reference/skills.md@acf52ce14b32">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -382,7 +382,8 @@ writes outside the repository; reads any script a <code>Check</code> calls first
 <li><strong>Triage:</strong> before the claim, checks every batch item itself, read-only: its <code>Where</code> still
 exists (for a <code>FEAT-</code>, <code>BASE-</code> or <code>PLAN-</code> item, its parent directory), its <code>Check</code> fails
 now (exit 126 or 127, a grep exit 2 or a "no such file" or "no tests found" message is a broken
-<code>Check</code>, so the item is stale; a failure on authentication, quota or a missing secret blocks the
+<code>Check</code>, so the item is stale, unless only the named test is missing from a test file that exists or
+the item creates: then it is red; a failure on authentication, quota or a missing secret blocks the
 item for you; a <code>Check</code> that is the whole gate, such as <code>bash scripts/check.sh</code> or a bare <code>pnpm test</code>,
 proves nothing either way, so the item is triaged on its <code>Evidence</code> and is stale when a cited claim no
 longer holds), no open pull request touches its files (skipped when <code>gh</code> is

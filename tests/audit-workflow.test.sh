@@ -237,6 +237,15 @@ function eq(got, want, what) {
     if (!/read-only allowlist/.test(scout)) throw new Error('scout.md does not tie that Check to the read-only allowlist')
   })
 
+  // #216: a bare node id of a test not written yet reads as "not found"; the reviewer brief asks for the guarded form.
+  await t('the reviewer brief asks for a guarded Check for a test the fix adds', async () => {
+    const { calls } = await run({ perspectives: ['correctness'] }, {
+      review: () => report('correctness', []),
+    })
+    const brief = calls.find(c => c.opts.label === 'review:correctness').brief
+    if (!/test -f [^\n]*&& grep -q [^\n]*&& /.test(brief)) throw new Error('the reviewer brief does not give the guarded test -f && grep -q && <test> form')
+  })
+
   process.exit(failed)
 })()
 JS

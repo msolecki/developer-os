@@ -150,7 +150,7 @@ check "main checkout subdirectory: none" "$(D=$tmp/repo/sub M=$tmp/repo py "$mc"
 check "outside git: no dirs" "$(D=$tmp/plain py 'print(_devos.git_dirs(os.environ["D"]))')" None
 
 # Each hook loads the module under python3 -I (no script directory on sys.path) and fails open without it.
-for h in brain-index capture-nudge notices parallel-rules repeat-failure state-card; do
+for h in brain-index brain-nudge capture-nudge notices parallel-rules repeat-failure state-card; do
   check "$h imports _devos" "$(grep -c '^    import _devos$' "$hooks/$h.py")" 1
 done
 mkdir -p "$tmp/lone"

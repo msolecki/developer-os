@@ -73,6 +73,8 @@ VENDORED = re.compile(r"(^|/)(node_modules|vendor|third_party|bower_components|s
 # The test paths of hooks/guard_core.py.
 TEST_PATH = re.compile(r"(^|/)(tests?|__tests__|specs?)(/|$)|\.(test|spec|cy)\.[^/]+$|(^|/)test_[^/]*\.py$|_test\.go$")
 WORKFLOW = re.compile(r"(^|/)\.github/workflows/[^/]+$")
+# A task plan: not the state card (.devos-state.md) and not the backlog files (#215).
+PLAN = re.compile(r"(^|/)docs/plans/(?!\.)(?!backlog(?:-done)?\.md$)[^/]+\.md$")
 
 
 def texts(tool, args):
@@ -273,6 +275,14 @@ def main():
                     break
         except Exception:
             _devos.crashed("patterns")  # the vault part fails open; the pattern lines above still print
+    if notes_on and PLAN.search(rel):
+        try:
+            import _vault
+            nudge = _vault.search_nudge(data, "the plan " + shown)
+            if nudge:
+                lines.append(nudge)
+        except Exception:
+            _devos.crashed("patterns")  # the reminder fails open like the vault part
     if not lines and not marked:
         return 0
     save(state, seen[-5000:])  # also when nothing is shown, so the file's first edit is remembered
