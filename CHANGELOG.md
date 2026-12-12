@@ -69,6 +69,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `scripts/run-scrubbed.sh` sends SIGKILL to the command's group once the child is reaped after the limit (a grandchild
+  that ignored SIGTERM survived), and SIGINT, SIGTERM or SIGHUP to the runner now stop the group and exit 130, 143, 129.
 - `patterns.py` takes its state directory from `_devos.data_dir("patterns")` and the session id check from
   `_devos.valid_sid`, so a read-only or non-directory `TMPDIR` or `CLAUDE_PLUGIN_DATA` leaves the hook silent instead
   of raising and writing a crash record on every edit (HOOKS-15).

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@f6acc7f934e2">
+<meta name="dos-source" content="docs/development.md@88631d00158b">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -259,7 +259,8 @@ unsets the caller's repository-location git variables (<code>GIT_DIR</code>, <co
 <code>GIT_ALTERNATE_OBJECT_DIRECTORIES</code>, <code>GIT_CONFIG_COUNT</code>, <code>GIT_CONFIG_PARAMETERS</code> and the rest) and kills the command after a
 limit (<code>CHECK_TEST_TIMEOUT</code>, default 400 s per test; <code>CHECK_SHARD_TIMEOUT</code>, default 1800 s per shard), exit 142 with a message
 that names the limit. The command runs in a process group of its own and the limit kills the whole group (SIGTERM, then
-SIGKILL 2 s later), so a hung test's background children die with it. Factory's sandboxed implementer sets <code>GIT_OBJECT_DIRECTORY</code> and <code>GIT_ALTERNATE_OBJECT_DIRECTORIES</code> for
+SIGKILL 2 s later, and once more after the child is reaped), so a hung test's background children die with it; SIGINT,
+SIGTERM or SIGHUP to the runner's perl process stops the group the same way (exit 130, 143, 129). Factory's sandboxed implementer sets <code>GIT_OBJECT_DIRECTORY</code> and <code>GIT_ALTERNATE_OBJECT_DIRECTORIES</code> for
 the Stop hook's check, which sent every fixture repository's objects to its own repository and failed <code>tests/guard.test.sh</code>,
 <code>tests/brain-index.test.sh</code> and <code>tests/brain-vault-commit.test.sh</code>. <code>tests/git-env.test.sh</code> runs <code>run-scrubbed.sh</code> on a fixture
 that prints its <code>GIT_*</code> variables (none of the scrubbed ones may appear, other variables stay), on one that sleeps past a

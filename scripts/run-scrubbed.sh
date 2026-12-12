@@ -4,7 +4,9 @@
 # A sandboxed worker sets GIT_OBJECT_DIRECTORY and GIT_ALTERNATE_OBJECT_DIRECTORIES: a test's fixture repositories
 # would send their objects to the worker's repository. macOS has no `timeout`, so the limit is perl's alarm. The
 # command runs in a process group of its own; at the limit perl sends the group SIGTERM, and SIGKILL 2 s later, so a
-# descendant of a hung test dies with it. A command killed by the limit exits 142 and the message below names it.
+# descendant of a hung test dies with it (the group gets SIGKILL once the child is reaped, too). A command killed by
+# the limit exits 142 and the message below names it. SIGINT, SIGTERM or SIGHUP to the perl process stops the group
+# the same way and exits 130, 143 or 129.
 limit=$1
 shift
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR \
@@ -15,17 +17,28 @@ perl -e '
   die "fork: $!\n" unless defined $pid;
   if (!$pid) { setpgrp(0, 0); exec @ARGV or die "exec $ARGV[0]: $!\n"; }
   setpgrp($pid, $pid);
-  my $late = 0;
+  my ($late, $sig) = (0, 0);
   $SIG{ALRM} = sub {
-    if ($late) { kill "KILL", -$pid; return; }
+    if ($late || $sig) { kill "KILL", -$pid; return; }
     $late = 1;
     kill "TERM", -$pid;
     alarm 2;
   };
+  my %num = (HUP => 1, INT => 2, TERM => 15);
+  for my $name (keys %num) {
+    $SIG{$name} = sub {
+      return if $sig;
+      $sig = $num{$name};
+      kill "TERM", -$pid;
+      alarm 2;
+    };
+  }
   alarm $limit;
   my $got;
   while (($got = waitpid($pid, 0)) < 0 && $!{EINTR}) { }
   my $st = $?;
+  if ($late || $sig) { kill "KILL", -$pid; }
+  exit 128 + $sig if $sig;
   exit 142 if $late;
   exit($st & 127 ? 128 + ($st & 127) : $st >> 8);
 ' "$limit" "$@"

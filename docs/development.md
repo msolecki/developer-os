@@ -238,7 +238,8 @@ unsets the caller's repository-location git variables (`GIT_DIR`, `GIT_OBJECT_DI
 `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_CONFIG_COUNT`, `GIT_CONFIG_PARAMETERS` and the rest) and kills the command after a
 limit (`CHECK_TEST_TIMEOUT`, default 400 s per test; `CHECK_SHARD_TIMEOUT`, default 1800 s per shard), exit 142 with a message
 that names the limit. The command runs in a process group of its own and the limit kills the whole group (SIGTERM, then
-SIGKILL 2 s later), so a hung test's background children die with it. Factory's sandboxed implementer sets `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES` for
+SIGKILL 2 s later, and once more after the child is reaped), so a hung test's background children die with it; SIGINT,
+SIGTERM or SIGHUP to the runner's perl process stops the group the same way (exit 130, 143, 129). Factory's sandboxed implementer sets `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES` for
 the Stop hook's check, which sent every fixture repository's objects to its own repository and failed `tests/guard.test.sh`,
 `tests/brain-index.test.sh` and `tests/brain-vault-commit.test.sh`. `tests/git-env.test.sh` runs `run-scrubbed.sh` on a fixture
 that prints its `GIT_*` variables (none of the scrubbed ones may appear, other variables stay), on one that sleeps past a
