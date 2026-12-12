@@ -187,6 +187,7 @@ jobs:
           all=
           rest=
           reported=
+          # shellcheck disable=SC2329  # run through finish, by the EXIT trap below
           report() {
             [ -z "$reported" ] || return 0
             reported=1
@@ -200,6 +201,7 @@ jobs:
             [ -z "$failed" ] || echo "::error::failed or did not finish:$failed"
             return 0
           }
+          # shellcheck disable=SC2329  # run by the EXIT trap below
           finish() {
             rc=$1
             report
