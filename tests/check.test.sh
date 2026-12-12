@@ -12,7 +12,7 @@ case $shard in
 esac
 if [ "$k" -lt 1 ] || [ "$k" -gt "$n" ]; then echo "check: CHECK_TEST_SHARD=$shard is not K/N with 1 <= K <= N" >&2; exit 1; fi
 i=0 ran=0
-# Each copy skips Script tests (`runtests` re-enables) and skill-scanner; guard.test.sh skips its CPU limit (shared CPUs).
+# Each copy skips Script tests (`runtests` re-enables) and skill-scanner; guard-cpu.test.sh skips its CPU limit (shared CPUs).
 export CHECK_TEST_COPY=1
 # A copy has no origin/<base>: a CI pull request's GITHUB_BASE_REF would fail every case at the Rules decisions stage.
 unset GITHUB_BASE_REF

@@ -1124,7 +1124,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-10:** the one-branch part is superseded by D42; the tag-pinned install and the release checks stay.
 - **Amended 2026-12-11:** `CODEOWNERS` also owns the gate: `/.github/`, `/scripts/`, `/.skill-scanner.yaml`,
   `/.agnix.toml` and `/.gitleaks.toml`, so a change that weakens CI or a gate config needs the maintainer's review
-  once the rulesets require code-owner review (a GitHub setting, not in the repository).
+  once the rulesets require code-owner review (a GitHub setting, not in the repository). Amended 2026-12-12: `/tests/`
+  too, since the gate's tests pin what the gate enforces.
 
 ## D40. audit-to-backlog has an opt-in Workflow variant
 

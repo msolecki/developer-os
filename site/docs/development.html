@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@45d23ae8103f">
+<meta name="dos-source" content="docs/development.md@3b42b2c43512">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -142,7 +142,7 @@ and, on a pull request, runs <code>gitleaks git</code> over the PR's commits, so
 removed inside one PR still fails. The same step fails a PR that changes <code>.gitleaks.toml</code> or
 <code>.gitleaksignore</code> or adds a <code>gitleaks&#58;allow</code> marker; the workflow file itself comes from the PR, so
 only a branch ruleset that requires code-owner review stops a PR that edits the step away: <code>.github/CODEOWNERS</code>
-owns <code>/.github/</code>, <code>/scripts/</code>, <code>/.skill-scanner.yaml</code>, <code>/.agnix.toml</code> and <code>/.gitleaks.toml</code>, and the development and
+owns <code>/.github/</code>, <code>/scripts/</code>, <code>/tests/</code>, <code>/.skill-scanner.yaml</code>, <code>/.agnix.toml</code> and <code>/.gitleaks.toml</code>, and the development and
 main rulesets must require that review.
 It also installs skill-scanner for the Skill scan stage from <code>scripts/skill-scanner-requirements.txt</code>: the release named
 in <code>scripts/skill-scanner-requirements.in</code> and its whole dependency tree, each pinned by hash, wheels only, into a

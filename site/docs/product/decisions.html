@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@bf2a9781c63c">
+<meta name="dos-source" content="docs/product/decisions.md@3885b8346255">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -1160,7 +1160,8 @@ a note when no tag is visible); the release procedure tags with <code>git tag -s
 <li><strong>Amended 2026-12-10:</strong> the one-branch part is superseded by D42; the tag-pinned install and the release checks stay.</li>
 <li><strong>Amended 2026-12-11:</strong> <code>CODEOWNERS</code> also owns the gate: <code>/.github/</code>, <code>/scripts/</code>, <code>/.skill-scanner.yaml</code>,
 <code>/.agnix.toml</code> and <code>/.gitleaks.toml</code>, so a change that weakens CI or a gate config needs the maintainer's review
-once the rulesets require code-owner review (a GitHub setting, not in the repository).</li>
+once the rulesets require code-owner review (a GitHub setting, not in the repository). Amended 2026-12-12: <code>/tests/</code>
+too, since the gate's tests pin what the gate enforces.</li>
     </ul>
     <h2 id="d40-audit-to-backlog-has-an-opt-in-workflow-variant">D40. audit-to-backlog has an opt-in Workflow variant</h2>
     <ul>
