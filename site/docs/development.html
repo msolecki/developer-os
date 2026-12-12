@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@88631d00158b">
+<meta name="dos-source" content="docs/development.md@45d23ae8103f">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -121,8 +121,9 @@ jobs of <code>pages.yml</code> and <code>release.yml</code> are pinned to the sa
 A separate <code>hooks</code> job (D29) runs the hook and skill-script tests (those that need only <code>python3</code>, <code>git</code> and <code>sh</code>: the
 list is in the job) on <code>ubuntu-24.04</code> with Python 3.8 and 3.13, <code>macos-15-intel</code> with 3.8 and <code>macos-15</code> with 3.13 through
 <code>actions/setup-python</code>; 3.8 has no arm64 macOS build, hence the Intel image. Each leg runs <code>tests/guard-cpu.test.sh</code>
-first and alone, then the other tests side by side (<code>xargs -P</code>, one per CPU) into per-test logs, which it prints
-afterwards with every failed test named. It never replaces <code>check</code>, whose name the
+first and alone, then the other tests side by side (<code>xargs -P</code>, one per CPU) into per-test logs, each test under <code>scripts/run-scrubbed.sh</code> with a 400 s limit; it prints the log of every expected
+test when the step ends, also when the step is cancelled, and names every test that did not pass (failed, hung or never
+started). It never replaces <code>check</code>, whose name the
 ruleset requires. A <code>required</code> job (<code>needs: [check, hooks]</code>, <code>if: always()</code>) fails unless <code>check</code> and every <code>hooks</code> leg
 succeeded; a skipped or cancelled job fails it too. The owner must require the <code>required</code> context in the <code>development</code>
 and <code>main</code> rulesets (repository settings; no workflow or script changes a ruleset), or a red <code>hooks</code> leg or a coverage

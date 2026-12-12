@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@ac62513ee40d">
+<meta name="dos-source" content="docs/product/decisions.md@bf2a9781c63c">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -896,6 +896,11 @@ working: coverage.py writes one data file per process (<code>parallel = True</co
 Only the guard's CPU-time limits need that isolation, so they moved from <code>tests/guard.test.sh</code> (about 65 s of the
 local check's serial time) to <code>tests/guard-cpu.test.sh</code>; it alone runs first (in <code>scripts/check.sh</code> and in the
 <code>hooks</code> legs) and <code>tests/guard.test.sh</code> joins the side-by-side pool.</li>
+<li><strong>Amended 2026-12-12:</strong> each <code>hooks</code> test runs under <code>scripts/run-scrubbed.sh</code> with a 400 s limit, so a hung test
+is a named failure with its log and not a job cancelled at <code>timeout-minutes</code> with nothing printed; the logs of every
+expected test are printed when the step ends, also on cancel, and a test without a pass marker (failed, hung, never
+started) fails the step. In the <code>hooks</code> legs <code>CHECK_TEST_COPY=1</code> skips the CPU-time cases of
+<code>tests/guard-cpu.test.sh</code>; the <code>check</code> job measures them.</li>
     </ul>
     <h2 id="d30-the-projects-vault-notes-load-at-session-start">D30. The project's vault notes load at session start</h2>
     <ul>
