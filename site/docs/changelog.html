@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@7f01452f343a">
+<meta name="dos-source" content="CHANGELOG.md@9eca4fd3d236">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -112,6 +112,12 @@ a <code>Check</code>: it names the test or stage that goes red before the fix (#
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>The <code>hooks</code> job runs each test under <code>scripts/run-scrubbed.sh</code> (400 s) and prints the logs of every expected test
+when the step ends or is cancelled; a test that hung or never started is named as a failure.</li>
+<li>The audit workflow reviews at most 12 top-level directories (groups times directories reviewers were unbounded) and
+refuses a directory name outside <code>[A-Za-z0-9._@+/-]</code>; both go to <code>notCovered</code>.</li>
+<li><code>scripts/run-scrubbed.sh</code> sends SIGKILL to the command's group once the child is reaped after the limit (a grandchild
+that ignored SIGTERM survived), and SIGINT, SIGTERM or SIGHUP to the runner now stop the group and exit 130, 143, 129.</li>
 <li><code>patterns.py</code> takes its state directory from <code>_devos.data_dir("patterns")</code> and the session id check from
 <code>_devos.valid_sid</code>, so a read-only or non-directory <code>TMPDIR</code> or <code>CLAUDE_PLUGIN_DATA</code> leaves the hook silent instead
 of raising and writing a crash record on every edit (HOOKS-15).</li>

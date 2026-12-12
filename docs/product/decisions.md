@@ -860,6 +860,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   Only the guard's CPU-time limits need that isolation, so they moved from `tests/guard.test.sh` (about 65 s of the
   local check's serial time) to `tests/guard-cpu.test.sh`; it alone runs first (in `scripts/check.sh` and in the
   `hooks` legs) and `tests/guard.test.sh` joins the side-by-side pool.
+- **Amended 2026-12-12:** each `hooks` test runs under `scripts/run-scrubbed.sh` with a 400 s limit, so a hung test
+  is a named failure with its log and not a job cancelled at `timeout-minutes` with nothing printed; the logs of every
+  expected test are printed when the step ends, also on cancel, and a test without a pass marker (failed, hung, never
+  started) fails the step. In the `hooks` legs `CHECK_TEST_COPY=1` skips the CPU-time cases of
+  `tests/guard-cpu.test.sh`; the `check` job measures them.
 
 ## D30. The project's vault notes load at session start
 
@@ -1119,7 +1124,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-10:** the one-branch part is superseded by D42; the tag-pinned install and the release checks stay.
 - **Amended 2026-12-11:** `CODEOWNERS` also owns the gate: `/.github/`, `/scripts/`, `/.skill-scanner.yaml`,
   `/.agnix.toml` and `/.gitleaks.toml`, so a change that weakens CI or a gate config needs the maintainer's review
-  once the rulesets require code-owner review (a GitHub setting, not in the repository).
+  once the rulesets require code-owner review (a GitHub setting, not in the repository). Amended 2026-12-12: `/tests/`
+  too, since the gate's tests pin what the gate enforces.
 
 ## D40. audit-to-backlog has an opt-in Workflow variant
 

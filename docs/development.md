@@ -90,8 +90,9 @@ jobs of `pages.yml` and `release.yml` are pinned to the same image.
 A separate `hooks` job (D29) runs the hook and skill-script tests (those that need only `python3`, `git` and `sh`: the
 list is in the job) on `ubuntu-24.04` with Python 3.8 and 3.13, `macos-15-intel` with 3.8 and `macos-15` with 3.13 through
 `actions/setup-python`; 3.8 has no arm64 macOS build, hence the Intel image. Each leg runs `tests/guard-cpu.test.sh`
-first and alone, then the other tests side by side (`xargs -P`, one per CPU) into per-test logs, which it prints
-afterwards with every failed test named. It never replaces `check`, whose name the
+first and alone, then the other tests side by side (`xargs -P`, one per CPU) into per-test logs, each test under `scripts/run-scrubbed.sh` with a 400 s limit; it prints the log of every expected
+test when the step ends, also when the step is cancelled, and names every test that did not pass (failed, hung or never
+started). It never replaces `check`, whose name the
 ruleset requires. A `required` job (`needs: [check, hooks]`, `if: always()`) fails unless `check` and every `hooks` leg
 succeeded; a skipped or cancelled job fails it too. The owner must require the `required` context in the `development`
 and `main` rulesets (repository settings; no workflow or script changes a ruleset), or a red `hooks` leg or a coverage
@@ -110,7 +111,7 @@ and, on a pull request, runs `gitleaks git` over the PR's commits, so a secret a
 removed inside one PR still fails. The same step fails a PR that changes `.gitleaks.toml` or
 `.gitleaksignore` or adds a `gitleaks:allow` marker; the workflow file itself comes from the PR, so
 only a branch ruleset that requires code-owner review stops a PR that edits the step away: `.github/CODEOWNERS`
-owns `/.github/`, `/scripts/`, `/.skill-scanner.yaml`, `/.agnix.toml` and `/.gitleaks.toml`, and the development and
+owns `/.github/`, `/scripts/`, `/tests/`, `/.skill-scanner.yaml`, `/.agnix.toml` and `/.gitleaks.toml`, and the development and
 main rulesets must require that review.
 It also installs skill-scanner for the Skill scan stage from `scripts/skill-scanner-requirements.txt`: the release named
 in `scripts/skill-scanner-requirements.in` and its whole dependency tree, each pinned by hash, wheels only, into a
@@ -238,7 +239,8 @@ unsets the caller's repository-location git variables (`GIT_DIR`, `GIT_OBJECT_DI
 `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_CONFIG_COUNT`, `GIT_CONFIG_PARAMETERS` and the rest) and kills the command after a
 limit (`CHECK_TEST_TIMEOUT`, default 400 s per test; `CHECK_SHARD_TIMEOUT`, default 1800 s per shard), exit 142 with a message
 that names the limit. The command runs in a process group of its own and the limit kills the whole group (SIGTERM, then
-SIGKILL 2 s later), so a hung test's background children die with it. Factory's sandboxed implementer sets `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES` for
+SIGKILL 2 s later, and once more after the child is reaped), so a hung test's background children die with it; SIGINT,
+SIGTERM or SIGHUP to the runner's perl process stops the group the same way (exit 130, 143, 129). Factory's sandboxed implementer sets `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES` for
 the Stop hook's check, which sent every fixture repository's objects to its own repository and failed `tests/guard.test.sh`,
 `tests/brain-index.test.sh` and `tests/brain-vault-commit.test.sh`. `tests/git-env.test.sh` runs `run-scrubbed.sh` on a fixture
 that prints its `GIT_*` variables (none of the scrubbed ones may appear, other variables stay), on one that sleeps past a

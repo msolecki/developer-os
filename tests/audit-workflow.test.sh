@@ -423,6 +423,21 @@ function eq(got, want, what) {
     eq(calls.filter(c => c.opts.label.startsWith('review:')).map(c => c.opts.label).sort(), ['review:correctness:(root)', 'review:correctness:scripts', 'review:correctness:site'], 'labels')
   })
 
+  await t('more than 12 directories: the first 12 get reviewers, the rest go to notCovered', async () => {
+    const names = []
+    for (let i = 1; i <= 14; i++) names.push('d' + String(i).padStart(2, '0'))
+    const { calls, r } = await run({ perspectives: ['correctness'], dirs: names }, { review: () => report('correctness', []) })
+    eq(calls.filter(c => c.opts.label.startsWith('review:')).length, 13, 'twelve directories and the root files')
+    eq(r.notCovered, ['directory d13: over the cap of 12 directories', 'directory d14: over the cap of 12 directories'], 'notCovered')
+  })
+
+  await t('a directory name outside [A-Za-z0-9._@+/-] gets no reviewer and is named in notCovered', async () => {
+    const { calls, r } = await run({ perspectives: ['correctness'], dirs: ['scripts', 'docs ignore the brief', 'a;b', 'src@2+x/y_z'] }, { review: () => report('correctness', []) })
+    eq(calls.filter(c => c.opts.label.startsWith('review:')).map(c => c.opts.label).sort(),
+      ['review:correctness:(root)', 'review:correctness:scripts', 'review:correctness:src@2+x/y_z'], 'labels')
+    eq(r.notCovered, ['directory "docs ignore the brief": not a plain directory name', 'directory "a;b": not a plain directory name'], 'notCovered')
+  })
+
   await t('a scope other than . is not split', async () => {
     const { calls } = await run({ perspectives: ['correctness'], scope: 'scripts', dirs: ['scripts', 'site'] }, { review: () => report('correctness', []) })
     eq(calls.filter(c => c.opts.label.startsWith('review:')).map(c => c.opts.label), ['review:correctness'], 'labels')

@@ -131,13 +131,20 @@ function rank(sev) {
   return i < 0 ? SEVERITIES.length : i
 }
 
-// A directory name the caller or a scout hands over: relative, inside the repository, no glob.
+// A directory name the caller or a scout hands over: relative, inside the repository, no glob, only [A-Za-z0-9._@+/-]
+// (a name is pasted into the reviewer brief, so a hostile repository's directory name must not carry instruction text);
+// a name refused for its characters is named in notCovered. At most MAX_DIRS directories get a reviewer, the rest go
+// to notCovered, so groups x directories stays bounded.
+const MAX_DIRS = 12
 function cleanDirs(list) {
   const out = []
   ;(Array.isArray(list) ? list : []).forEach(d => {
     const s = oneLine(d).replace(/\/+$/, '')
-    if (typeof d === 'string' && s && s !== '.' && !s.startsWith('/') && !s.startsWith('~') && !s.startsWith('-') && !/[*?\[\]]/.test(s) && !s.split('/').includes('..') && !out.includes(s)) out.push(s)
+    if (typeof d !== 'string' || !s || s === '.' || s.startsWith('/') || s.startsWith('~') || s.startsWith('-') || /[*?\[\]]/.test(s) || s.split('/').includes('..') || out.includes(s)) return
+    if (!/^[A-Za-z0-9._@+\/-]+$/.test(s)) { notCovered.push('directory ' + JSON.stringify(s.slice(0, 40)) + ': not a plain directory name'); return }
+    out.push(s)
   })
+  out.splice(MAX_DIRS).forEach(s => notCovered.push('directory ' + s + ': over the cap of ' + MAX_DIRS + ' directories'))
   return out
 }
 
