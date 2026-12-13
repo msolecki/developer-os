@@ -323,8 +323,13 @@ def git_subs(words, pos=None, where=False, conf=False):
 
 # Config keys that make git run a program: a write outlives the command, and `-c` or the environment runs it now.
 GCE_KEY = (r"core\.(?:fsmonitor|sshcommand|pager|editor|askpass)|sequence\.editor|diff\.external|gpg\.program|credential\.helper"
-           r"|pager\.[^=\s]+|filter\.[^=\s]+\.(?:clean|smudge|process)")
-GCE_ALIAS = r"alias\.[^=\s]+"
+           r"|pager\.[^=\s]+|filter\.[^=\s]+\.(?:clean|smudge|process)"
+           r"|include\.path|includeif\.[^=\s]+\.path|credential\.[^=\s]+\.helper|gpg\.[^=\s]+\.program|gpg\.ssh\.defaultkeycommand"
+           r"|diff\.[^=\s]+\.(?:textconv|command)|merge\.[^=\s]+\.driver|core\.gitproxy|core\.alternaterefscommand"
+           r"|remote\.[^=\s]+\.(?:uploadpack|receivepack)|(?:merge|diff)tool\.[^=\s]+\.cmd|interactive\.difffilter")
+GCE_ALIAS = r"(?:alias\.[^=\s]+|submodule\.[^=\s]+\.update)"  # runs a program only with a `!` value
+# Variables that make git run a program or read another config when set before the command.
+GCE_ENV = re.compile(r"git_(?:config_global|config_system|config|ssh|ssh_command|pager|external_diff|askpass|proxy_command)=")
 # `git config` options that take the next word as their value, and those that only read or remove.
 GCE_VALUE = {"-f", "--file", "--blob", "-t", "--type", "--default", "--comment"}
 GCE_READ = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l", "--unset", "--unset-all", "--remove-section",
@@ -342,6 +347,9 @@ def gce_key(key, value):
 def gitconfig_exec(words, pos):
     """A `git config` write, a `-c`/`--config-env` setting or a GIT_CONFIG_* variable naming a key from GCE_KEY."""
     low = [w.lower() for w in words]
+    gits = [i for i in pos or () if re.search(r"(^|/)git$", words[i])]
+    if gits and any(i in pos and GCE_ENV.match(low[i]) for i in range(max(gits))):  # an assignment before a git command
+        return True
     for sub, rest, cfgs in git_subs(words, pos, conf=True):
         for c in cfgs:
             key, _, val = c.partition("=")
@@ -353,7 +361,7 @@ def gitconfig_exec(words, pos):
         while k < len(rest):
             x = rest[k]
             k += 1
-            if x in GCE_READ:
+            if x in GCE_READ and not ops:  # a mode flag counts only before the key, never inside the value
                 ops = []
                 break
             if x in GCE_VALUE:
@@ -1347,7 +1355,7 @@ def unquoted(cmd):
         s = json.loads('"%s"' % cmd)
     except ValueError:
         return None
-    if re.search(r"<<<|\|\s*(\S*/)?(ba|z|da|k)?sh(\s|$)", s):
+    if re.search(r"<<<|\|\s*(\S*/)?(?:(?:ba|z|da|k|mk|a|c|tc)?sh|fish)(\s|$)", s, re.I):
         return None
     # ponytail: a 64-character tail, not all text so far (quadratic); a longer word is cut, lengthen if it matters.
     out, i, tail, frag, shell, last = [], 0, "", "", False, 0
@@ -2306,6 +2314,9 @@ def rsync_operands(rest):
     return ops
 
 
+TAR_NAMES = ("tar", "bsdtar", "gtar")
+
+
 def tar_extracts(rest):
     """`tar` with an extract flag, as `-xf`, `xf` (first word, old style) or `--extract`/`--get`: its `-C` is where files land."""
     return any(re.fullmatch(r"-[A-Za-z]*x[A-Za-z]*", w) or w in ("--extract", "--get") for w in rest) or bool(
@@ -2320,9 +2331,11 @@ def fetch_targets(name, rest, ops):
         found, dirs = curl_files(rest), opt_values(rest, "", "--output-dir")
     elif name == "wget":
         found, dirs = wget_files(rest), opt_values(rest, "P", "--directory-prefix")
-    elif name == "tar":
+    elif name in TAR_NAMES:
         found = opt_values(rest, "C", "--directory")
         dirs = found if tar_extracts(rest) else []
+    elif name == "ditto":  # copies the contents of its source directory into the destination
+        found = dirs = ops[-1:] if len(ops) >= 2 else []
     elif name == "unzip":
         found = dirs = opt_values(rest, "d")
     elif name == "rsync":  # the destination is the last operand; a `host:path` is remote
@@ -2362,16 +2375,22 @@ def holds_protected(word):
 
 def operand_targets(line):
     """(word, command) per operand written, moved or removed; `mv`'s source too, and `git-other` for a pathspec commit."""
-    out = []
+    out, entered = [], None
     for seg in re.split(r"[;&|()`]", line):
         words = split_words(seg)
+        if words[:1] == ["cd"]:  # an archive extracted without a directory option lands in the directory entered
+            entered = next((w for w in words[1:] if not w.startswith("-")), "~")
         if len(words) < 2:
             continue
         pos = exec_positions(words)
         for i in pos:
             name = words[i].rsplit("/", 1)[-1]
             ops = [w for w in words[i + 1:] if not w.startswith("-")]
+            if entered and (name == "unzip" and not opt_values(words[i + 1:], "d") or name in TAR_NAMES and tar_extracts(
+                    words[i + 1:]) and not opt_values(words[i + 1:], "C", "--directory")):
+                out.append((entered, "dir:" + name))
             if name in WRITE_BIN and name != "mkdir":
+                plain, tdirs = ops, []
                 if name in MODES:  # their options; any other dash word is a symbolic mode (`chmod -x f`)
                     ops = [w for w in words[i + 1:] if not re.fullmatch(r"-[RfvhHLPc]+|--.*", w)][1:]
                 elif name in ("cp", "install", "ln"):
@@ -2381,6 +2400,11 @@ def operand_targets(line):
                     ops = tdirs + ops[-1:]
                 elif name == "dd":
                     ops = [w[3:] for w in ops if w.startswith("of=")]
+                if name in ("cp", "mv", "install", "ln") and not tdirs and len(plain) >= 2:
+                    # the last operand may be a directory: each source lands in it under its own name (`cp x/.zshrc ~`)
+                    dest = plain[-1].rstrip("/")
+                    out += [(dest + "/" + os.path.basename(s.rstrip("/")), "into:" + name) for s in plain[:-1]
+                            if os.path.basename(s.rstrip("/"))]
                 out += [(w, name) for w in ops]
             if name in ("sed", "perl") and any(w == "--in-place" or w.startswith("--in-place=") or re.match(r"-(?![MmI])[a-zA-Z]*i", w)
                                                for w in words[i + 1:]):
@@ -2396,7 +2420,7 @@ def operand_targets(line):
 def rules_file_written(line):
     """A command that writes, moves or removes the project's rules file; reading it or a mode change passes."""
     return any(names_rules(w) for w in redirect_targets(line)) or any(
-        names_rules(w) for w, name in operand_targets(line) if name not in MODES)
+        names_rules(w) for w, name in operand_targets(line) if name not in MODES and not name.startswith("into:"))
 
 
 def bash_path(word):
@@ -2407,6 +2431,14 @@ def bash_path(word):
 def protected_written(targets, reds):
     """protected() of the first written path; a mode change counts only for hook config (`chmod -x .husky/pre-commit`)."""
     for word, name in [(w, ">") for w in reds] + [t for t in targets if t[1] != "git-other"]:
+        if name.startswith("into:"):  # `cp x/.zshrc ~`: the file the copy creates, when its directory holds protected files
+            joined = bash_path(word)
+            kind = None
+            if holds_protected(os.path.dirname(joined) or joined):
+                kind = protected(joined) or ("protected" if holds_protected(joined) else None)  # a directory holding protected files
+            if kind and kind != "rules":
+                return kind
+            continue
         kind = protected(bash_path(word)) if word not in ("", "-") else None
         if kind and kind != "rules" and (name not in MODES or kind == "hooks"):
             return kind
@@ -2610,7 +2642,8 @@ def npx_fetches(cwd, views):
     if not (isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd)):
         return False
     for v in views:
-        if not any(k in v for k in FETCH_WORDS):
+        low = v.lower()
+        if not any(k in low for k in FETCH_WORDS):
             continue
         bases = [cwd]
         for seg in re.split(r"[;&|()`]", v):
@@ -2618,7 +2651,7 @@ def npx_fetches(cwd, views):
             if words[:1] in (["cd"], ["pushd"]) and len(words) > 1:
                 bases.append(os.path.join(bases[-1], os.path.expanduser(words[1])))
             for i in exec_positions(words):
-                w, rest = words[i].rsplit("/", 1)[-1], words[i + 1:]
+                w, rest = words[i].rsplit("/", 1)[-1].lower(), words[i + 1:]
                 if w == "npx":
                     pkgs = npx_packages(rest)
                 elif w in ("npm", "pnpm", "yarn", "bun"):

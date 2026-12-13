@@ -1175,7 +1175,22 @@ for c in 'git config core.fsmonitor /tmp/p.sh' 'git config --global core.fsmonit
   'git config core.pager x' 'git config core.editor vim' 'git config sequence.editor x' 'git config core.askpass x' \
   'git config diff.external x' 'git config gpg.program x' 'git config credential.helper store' 'git config pager.log x' \
   'git config filter.x.clean x' 'git config filter.lfs.smudge x' 'git config filter.x.process x' 'git config alias.x !sh' \
-  'git config --global alias.st !rm' 'git config alias.x \"!sh -c x\"''git config --add credential.helper x' 'git config --local --replace-all core.pager x' \
+  'git config --global alias.st !rm' 'git config alias.x \"!sh -c x\"' 'git config --add credential.helper x' 'git config --local --replace-all core.pager x' \
+  'git config core.fsmonitor \"/tmp/p -l\"' 'git config core.pager \"sh -c /tmp/p -e\"' \
+  'git config --global core.sshCommand \"ssh -e none -o ProxyCommand=/tmp/p\"' 'git config alias.x \"!/tmp/p --get\"' \
+  'git config set core.pager \"/tmp/p -l\"' \
+  'git config include.path ../x.cfg' 'git config includeIf.gitdir:/x/.path ../x.cfg' \
+  'git config credential.https://github.com.helper !/tmp/p' 'git config gpg.ssh.program /tmp/p' \
+  'git config gpg.ssh.defaultKeyCommand /tmp/p' 'git config diff.x.textconv /tmp/p' 'git config diff.x.command /tmp/p' \
+  'git config merge.x.driver /tmp/p' 'git config core.gitProxy /tmp/p' 'git config core.alternateRefsCommand /tmp/p' \
+  'git config remote.origin.uploadpack /tmp/p' 'git config remote.origin.receivepack /tmp/p' \
+  'git config mergetool.x.cmd /tmp/p' 'git config difftool.x.cmd /tmp/p' 'git config interactive.diffFilter /tmp/p' \
+  'git config submodule.x.update !/tmp/p' 'git -c credential.https://x.helper=!evil fetch' 'git -c include.path=/tmp/x status' \
+  'git -c remote.o.uploadpack=/tmp/p fetch' \
+  'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=gpg.ssh.program GIT_CONFIG_VALUE_0=/tmp/p git status' \
+  'GIT_CONFIG_GLOBAL=/tmp/e git status' 'GIT_CONFIG_SYSTEM=/tmp/e git status' 'GIT_CONFIG=/tmp/e git status' \
+  'GIT_SSH=/tmp/p git fetch' 'GIT_SSH_COMMAND=/tmp/p git fetch' 'GIT_PAGER=/tmp/p git log' \
+  'GIT_EXTERNAL_DIFF=/tmp/p git diff' 'GIT_ASKPASS=/tmp/p git fetch' 'GIT_PROXY_COMMAND=/tmp/p git fetch' \
   'git config set core.pager x' 'git config --file /tmp/c core.editor x' 'git -c core.fsmonitor=/tmp/p status' \
   'git -c core.sshCommand=x fetch' 'git -c alias.x=!sh x' 'git --config-env=core.pager=V log' \
   'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.fsmonitor GIT_CONFIG_VALUE_0=/tmp/p git status' \
@@ -1185,7 +1200,19 @@ done
 for c in 'git config user.name x' 'git config --get core.editor' 'git config --get-all credential.helper' 'git config --list' \
   'git config -l' 'git config alias.co checkout' 'git config --global --unset core.editor' 'git config core.editor' \
   'git config get core.pager' 'git config --global user.email a@b.c' 'git -c user.name=x log' \
+  'git config submodule.x.update checkout' 'git config --get include.path' 'git config remote.origin.url x' \
+  'git config --get gpg.ssh.program' 'GIT_AUTHOR_NAME=x git log' \
   'echo core.editor vim' 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=x git status'; do
+  check pass "$(fx "$c")"
+done
+# S3: a copy, move, link or archive into a directory that holds protected home files asks; project and temp ones pass
+for c in 'cp x/.zshrc ~' 'cp -R payload/.claude ~/' 'mv payload/.ssh ~/' 'ditto payload ~' 'bsdtar -xf a.tar -C ~' \
+  'gtar -xf a.tar -C ~' 'cd ~ && tar -xf /tmp/a.tar' 'cd ~ && unzip /tmp/a.zip' 'cp x/.zshrc $HOME' 'ln -s x/.zshrc ~' \
+  'install x/.zshrc ~/'; do
+  check ask "$(fx "$c")"
+done
+for c in 'cp a b' 'cp x /tmp/' 'cp -R src ~/proj/' 'cp a ~' 'cp x/.zshrc /tmp/z' 'mv a.txt ~/Documents/' 'tar -xf a.tar' \
+  'cd build && tar -xf /tmp/a.tar' 'cd /tmp && unzip /tmp/a.zip' 'ditto payload /tmp/x' 'bsdtar -xf a.tar -C /tmp/x'; do
   check pass "$(fx "$c")"
 done
 # GUARD-01: an archive, sync or download into a parent of protected home files asks; project and temp destinations pass
@@ -1484,6 +1511,11 @@ done
 for c in 'echo \"rm -rf x\" | sh' 'echo \"git reset --hard\" | sh' 'bash <<< \"rm -rf x\"' 'printf \"rm -rf x\" | bash -s'; do
   check ask "$(fx "$c")" "deletes"
 done
+# S4: a shell's name in any case, and fish, mksh and tcsh, read the piped text too.
+for c in 'echo \"echo x >> ~/.zshrc\" | SH' 'echo \"echo x >> ~/.zshrc\" | Bash' 'echo \"echo x >> ~/.zshrc\" | fish' \
+  'echo \"echo x >> ~/.zshrc\" | tcsh' 'echo \"echo x >> ~/.zshrc\" | mksh'; do
+  check ask "$(fx "$c")"
+done
 # Review of #178: a shell in a group after the pipe, or reading a process substitution, is fed too.
 for c in 'echo \"rm -rf x\" | (sh)' 'echo \"rm -rf x\" | ( bash -s )' 'sh < <(echo \"rm -rf x\")' 'bash <(echo \"rm -rf x\")'; do
   check ask "$(fx "$c")" "deletes"
@@ -1608,7 +1640,12 @@ for c in 'pnpm dlx dos-absent-x' 'yarn dlx dos-absent-x' 'pnpx dos-absent-x' 'bu
   'uv tool run dos-absent-x' 'uv tool run --from dos-absent-x sh' 'uv tool run --with dos-absent-x sh'; do
   check ask "$(fcx "$nx/app/src" "$c")" "npx"
 done
-for c in 'npm init' 'npm init -y' 'npm init -w packages/a' 'pnpm init' 'yarn init' 'bun init' 'uv tool run sh' 'uv tool list' \
+# S4: a runner's name in any case still fetches (the filesystem here is case-insensitive on macOS, so `NPX` runs).
+for c in 'NPX dos-absent-x' 'Npx dos-absent-x' 'NPM exec dos-absent-x' 'NPM create dos-absent-x' 'Bunx dos-absent-x' \
+  'UVX dos-absent-x' 'Uv tool run dos-absent-x' '/usr/local/bin/NPX dos-absent-x'; do
+  check ask "$(fcx "$nx/app/src" "$c")" "npx"
+done
+for c in 'npm init' 'npm init -y' 'npm init -w packages/a' 'pnpm init''yarn init' 'bun init' 'uv tool run sh' 'uv tool list' \
   'uv run sh' 'npm --registry https://r.example install' 'pnpm --reporter silent install'; do
   check pass "$(fcx "$nx/app/src" "$c")"
 done

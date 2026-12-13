@@ -19,6 +19,7 @@
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="dos-source" content="CHANGELOG.md@7f90de97c3bf">
+<meta name="dos-source" content="CHANGELOG.md@86ce144888ca">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -118,6 +119,18 @@ a <code>Check</code>: it names the test or stage that goes red before the fix (#
 <li>The audit workflow's Check screen accepts a <code>sh</code>, <code>node</code> or <code>python3</code> script operand only when it is plain path
 characters (<code>[A-Za-z0-9._/-]</code>), not absolute and without a <code>..</code> segment: <code>$HOME/x.sh</code>, <code>${OLDPWD}/x.sh</code>, <code>\/tmp/x.sh</code>,
 <code>{/tmp/x.sh,}</code> and <code>tests/\../x.sh</code> expanded out of the repository past the old prefix check.</li>
+<li>The guard asks for a copy, move, link or <code>ditto</code> into a directory that holds protected home files when the source
+lands there under a protected name (<code>cp x/.zshrc ~</code>, <code>cp -R payload/.claude ~/</code>, <code>mv payload/.ssh ~/</code>), for
+<code>bsdtar</code> and <code>gtar</code> with <code>-C ~</code> like <code>tar</code>, and for a <code>tar</code> or <code>unzip</code> without a directory option after <code>cd ~</code>.</li>
+<li>The guard reads a package runner's name (<code>NPX</code>, <code>Bunx</code>, <code>Uv tool run</code>) and a shell fed by a pipe (<code>| SH</code>, <code>| fish</code>,
+<code>| mksh</code>, <code>| tcsh</code>) in any case, as the filesystem and the shell on macOS do.</li>
+<li>The guard's git-config rule also asks for the other keys that make git run a program (<code>include.path</code>,
+<code>credential.&lt;url&gt;.helper</code>, <code>gpg.&lt;fmt&gt;.program</code>, <code>diff.&lt;d&gt;.textconv</code>, <code>merge.&lt;d&gt;.driver</code>, <code>core.gitProxy</code>,
+<code>remote.&lt;r&gt;.uploadpack</code>, <code>mergetool.&lt;t&gt;.cmd</code>, <code>interactive.diffFilter</code>, a <code>!</code> <code>submodule.&lt;n&gt;.update</code>, and the rest)
+in <code>git config</code>, <code>-c</code> and <code>GIT_CONFIG_KEY_&lt;n&gt;</code>, and for a leading <code>GIT_SSH_COMMAND=</code>, <code>GIT_PAGER=</code>,
+<code>GIT_CONFIG_GLOBAL=</code> or a like variable before a git command.</li>
+<li>The guard's git-config rule decides read or write from the options before the key: <code>-l</code>, <code>-e</code> or <code>--get</code> inside the
+value (<code>git config core.pager "/tmp/p -l"</code>) no longer lets a program-running key through.</li>
 <li>The <code>hooks</code> job runs each test under <code>scripts/run-scrubbed.sh</code> (400 s) and prints the logs of every expected test
 when the step ends or is cancelled; a test that hung or never started is named as a failure.</li>
 <li>The audit workflow reviews at most 12 top-level directories (groups times directories reviewers were unbounded) and

@@ -75,6 +75,18 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The audit workflow's Check screen accepts a `sh`, `node` or `python3` script operand only when it is plain path
   characters (`[A-Za-z0-9._/-]`), not absolute and without a `..` segment: `$HOME/x.sh`, `${OLDPWD}/x.sh`, `\/tmp/x.sh`,
   `{/tmp/x.sh,}` and `tests/\../x.sh` expanded out of the repository past the old prefix check.
+- The guard asks for a copy, move, link or `ditto` into a directory that holds protected home files when the source
+  lands there under a protected name (`cp x/.zshrc ~`, `cp -R payload/.claude ~/`, `mv payload/.ssh ~/`), for
+  `bsdtar` and `gtar` with `-C ~` like `tar`, and for a `tar` or `unzip` without a directory option after `cd ~`.
+- The guard reads a package runner's name (`NPX`, `Bunx`, `Uv tool run`) and a shell fed by a pipe (`| SH`, `| fish`,
+  `| mksh`, `| tcsh`) in any case, as the filesystem and the shell on macOS do.
+- The guard's git-config rule also asks for the other keys that make git run a program (`include.path`,
+  `credential.<url>.helper`, `gpg.<fmt>.program`, `diff.<d>.textconv`, `merge.<d>.driver`, `core.gitProxy`,
+  `remote.<r>.uploadpack`, `mergetool.<t>.cmd`, `interactive.diffFilter`, a `!` `submodule.<n>.update`, and the rest)
+  in `git config`, `-c` and `GIT_CONFIG_KEY_<n>`, and for a leading `GIT_SSH_COMMAND=`, `GIT_PAGER=`,
+  `GIT_CONFIG_GLOBAL=` or a like variable before a git command.
+- The guard's git-config rule decides read or write from the options before the key: `-l`, `-e` or `--get` inside the
+  value (`git config core.pager "/tmp/p -l"`) no longer lets a program-running key through.
 - The `hooks` job runs each test under `scripts/run-scrubbed.sh` (400 s) and prints the logs of every expected test
   when the step ends or is cancelled; a test that hung or never started is named as a failure.
 - The audit workflow reviews at most 12 top-level directories (groups times directories reviewers were unbounded) and
