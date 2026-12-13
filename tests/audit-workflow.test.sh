@@ -163,6 +163,9 @@ function eq(got, want, what) {
       'python3 /dev/stdin <<< "x"', 'node /dev/stdin <<< x', 'sh /dev/stdin <<< x', 'cat <(cmd)', 'cat =(cmd)',
       'cat < a', 'sh /tmp/x.sh', 'node ../../evil.js', 'sh ~/x.sh', 'sh /dev/fd/3', 'python3 -I /tmp/x.py',
       'sh tests/../../x.sh', "sh '/tmp/x.sh'", '(test -f a)',
+      // S5: shell expansion in a runner operand escapes the repository
+      'sh $HOME/other/scripts/deploy.sh', 'python3 ${HOME}/x.py', 'sh ${OLDPWD}/x.sh', 'sh \\/tmp/x.sh',
+      'sh {/tmp/x.sh,}', 'sh tests/\\../\\../\\../\\../tmp/x.sh', 'sh tests/*.sh', 'sh tests/x?.sh', 'python3 -I $HOME/x.py',
     ]
     for (const c of bad) if (await reachesScout(c)) throw new Error('reached the scout: ' + c)
   })

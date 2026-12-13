@@ -214,7 +214,8 @@ function notAllowed(cmd) {
     if (SCRIPT_RUNNERS.includes(w)) {
       const rest = args.slice(args.findIndex(a => !RUNNER_FLAGS.includes(a)))
       if (!rest.length || rest.every(a => RUNNER_FLAGS.includes(a)) || rest[0].startsWith('-')) return '"' + w + '" without a script path'
-      else if (rest[0].startsWith('/') || rest[0].startsWith('~') || rest[0].split('/').includes('..')) return '"' + w + '" with a script path outside the repository'
+      // Only plain path characters: $, \, {, *, ?, ~ and the like let the shell expand the operand out of the repository.
+      else if (!/^[A-Za-z0-9._/-]+$/.test(rest[0]) || rest[0].startsWith('/') || rest[0].split('/').includes('..')) return '"' + w + '" with a script path outside the repository'
     } else if (!ALLOWED_WORDS.includes(w)) {
       return 'the command "' + w + '", which is not on the read-only allowlist'
     }

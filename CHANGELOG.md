@@ -69,6 +69,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The audit workflow's Check screen accepts a `sh`, `node` or `python3` script operand only when it is plain path
+  characters (`[A-Za-z0-9._/-]`), not absolute and without a `..` segment: `$HOME/x.sh`, `${OLDPWD}/x.sh`, `\/tmp/x.sh`,
+  `{/tmp/x.sh,}` and `tests/\../x.sh` expanded out of the repository past the old prefix check.
 - The `hooks` job runs each test under `scripts/run-scrubbed.sh` (400 s) and prints the logs of every expected test
   when the step ends or is cancelled; a test that hung or never started is named as a failure.
 - The audit workflow reviews at most 12 top-level directories (groups times directories reviewers were unbounded) and
