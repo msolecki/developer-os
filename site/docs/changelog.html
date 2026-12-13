@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@98fa64c84052">
+<meta name="dos-source" content="CHANGELOG.md@86ce144888ca">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -112,6 +112,9 @@ a <code>Check</code>: it names the test or stage that goes red before the fix (#
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>The guard asks for a copy, move, link or <code>ditto</code> into a directory that holds protected home files when the source
+lands there under a protected name (<code>cp x/.zshrc ~</code>, <code>cp -R payload/.claude ~/</code>, <code>mv payload/.ssh ~/</code>), for
+<code>bsdtar</code> and <code>gtar</code> with <code>-C ~</code> like <code>tar</code>, and for a <code>tar</code> or <code>unzip</code> without a directory option after <code>cd ~</code>.</li>
 <li>The guard reads a package runner's name (<code>NPX</code>, <code>Bunx</code>, <code>Uv tool run</code>) and a shell fed by a pipe (<code>| SH</code>, <code>| fish</code>,
 <code>| mksh</code>, <code>| tcsh</code>) in any case, as the filesystem and the shell on macOS do.</li>
 <li>The guard's git-config rule also asks for the other keys that make git run a program (<code>include.path</code>,

@@ -69,6 +69,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The guard asks for a copy, move, link or `ditto` into a directory that holds protected home files when the source
+  lands there under a protected name (`cp x/.zshrc ~`, `cp -R payload/.claude ~/`, `mv payload/.ssh ~/`), for
+  `bsdtar` and `gtar` with `-C ~` like `tar`, and for a `tar` or `unzip` without a directory option after `cd ~`.
 - The guard reads a package runner's name (`NPX`, `Bunx`, `Uv tool run`) and a shell fed by a pipe (`| SH`, `| fish`,
   `| mksh`, `| tcsh`) in any case, as the filesystem and the shell on macOS do.
 - The guard's git-config rule also asks for the other keys that make git run a program (`include.path`,

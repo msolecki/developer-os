@@ -1205,6 +1205,16 @@ for c in 'git config user.name x' 'git config --get core.editor' 'git config --g
   'echo core.editor vim' 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=x git status'; do
   check pass "$(fx "$c")"
 done
+# S3: a copy, move, link or archive into a directory that holds protected home files asks; project and temp ones pass
+for c in 'cp x/.zshrc ~' 'cp -R payload/.claude ~/' 'mv payload/.ssh ~/' 'ditto payload ~' 'bsdtar -xf a.tar -C ~' \
+  'gtar -xf a.tar -C ~' 'cd ~ && tar -xf /tmp/a.tar' 'cd ~ && unzip /tmp/a.zip' 'cp x/.zshrc $HOME' 'ln -s x/.zshrc ~' \
+  'install x/.zshrc ~/'; do
+  check ask "$(fx "$c")"
+done
+for c in 'cp a b' 'cp x /tmp/' 'cp -R src ~/proj/' 'cp a ~' 'cp x/.zshrc /tmp/z' 'mv a.txt ~/Documents/' 'tar -xf a.tar' \
+  'cd build && tar -xf /tmp/a.tar' 'cd /tmp && unzip /tmp/a.zip' 'ditto payload /tmp/x' 'bsdtar -xf a.tar -C /tmp/x'; do
+  check pass "$(fx "$c")"
+done
 # GUARD-01: an archive, sync or download into a parent of protected home files asks; project and temp destinations pass
 for c in 'tar -xf a.tar -C ~' 'tar -xf a.tar -C ~/' 'tar xf a.tar -C ~' 'tar -xf a.tar --directory=~' 'tar -xf a.tar -C $HOME' \
   'tar -xf a.tar -C ~/.config' 'tar -xf a.tar -C /' 'tar -xf a.tar -C~/.ssh' 'tar -C~ -xf a.tar' \
