@@ -1179,6 +1179,18 @@ for c in 'git config core.fsmonitor /tmp/p.sh' 'git config --global core.fsmonit
   'git config core.fsmonitor \"/tmp/p -l\"' 'git config core.pager \"sh -c /tmp/p -e\"' \
   'git config --global core.sshCommand \"ssh -e none -o ProxyCommand=/tmp/p\"' 'git config alias.x \"!/tmp/p --get\"' \
   'git config set core.pager \"/tmp/p -l\"' \
+  'git config include.path ../x.cfg' 'git config includeIf.gitdir:/x/.path ../x.cfg' \
+  'git config credential.https://github.com.helper !/tmp/p' 'git config gpg.ssh.program /tmp/p' \
+  'git config gpg.ssh.defaultKeyCommand /tmp/p' 'git config diff.x.textconv /tmp/p' 'git config diff.x.command /tmp/p' \
+  'git config merge.x.driver /tmp/p' 'git config core.gitProxy /tmp/p' 'git config core.alternateRefsCommand /tmp/p' \
+  'git config remote.origin.uploadpack /tmp/p' 'git config remote.origin.receivepack /tmp/p' \
+  'git config mergetool.x.cmd /tmp/p' 'git config difftool.x.cmd /tmp/p' 'git config interactive.diffFilter /tmp/p' \
+  'git config submodule.x.update !/tmp/p' 'git -c credential.https://x.helper=!evil fetch' 'git -c include.path=/tmp/x status' \
+  'git -c remote.o.uploadpack=/tmp/p fetch' \
+  'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=gpg.ssh.program GIT_CONFIG_VALUE_0=/tmp/p git status' \
+  'GIT_CONFIG_GLOBAL=/tmp/e git status' 'GIT_CONFIG_SYSTEM=/tmp/e git status' 'GIT_CONFIG=/tmp/e git status' \
+  'GIT_SSH=/tmp/p git fetch' 'GIT_SSH_COMMAND=/tmp/p git fetch' 'GIT_PAGER=/tmp/p git log' \
+  'GIT_EXTERNAL_DIFF=/tmp/p git diff' 'GIT_ASKPASS=/tmp/p git fetch' 'GIT_PROXY_COMMAND=/tmp/p git fetch' \
   'git config set core.pager x' 'git config --file /tmp/c core.editor x' 'git -c core.fsmonitor=/tmp/p status' \
   'git -c core.sshCommand=x fetch' 'git -c alias.x=!sh x' 'git --config-env=core.pager=V log' \
   'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.fsmonitor GIT_CONFIG_VALUE_0=/tmp/p git status' \
@@ -1188,6 +1200,8 @@ done
 for c in 'git config user.name x' 'git config --get core.editor' 'git config --get-all credential.helper' 'git config --list' \
   'git config -l' 'git config alias.co checkout' 'git config --global --unset core.editor' 'git config core.editor' \
   'git config get core.pager' 'git config --global user.email a@b.c' 'git -c user.name=x log' \
+  'git config submodule.x.update checkout' 'git config --get include.path' 'git config remote.origin.url x' \
+  'git config --get gpg.ssh.program' 'GIT_AUTHOR_NAME=x git log' \
   'echo core.editor vim' 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=x git status'; do
   check pass "$(fx "$c")"
 done

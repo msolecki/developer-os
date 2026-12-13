@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@84898c7accc7">
+<meta name="dos-source" content="CHANGELOG.md@3c351052ae07">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -112,6 +112,11 @@ a <code>Check</code>: it names the test or stage that goes red before the fix (#
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>The guard's git-config rule also asks for the other keys that make git run a program (<code>include.path</code>,
+<code>credential.&lt;url&gt;.helper</code>, <code>gpg.&lt;fmt&gt;.program</code>, <code>diff.&lt;d&gt;.textconv</code>, <code>merge.&lt;d&gt;.driver</code>, <code>core.gitProxy</code>,
+<code>remote.&lt;r&gt;.uploadpack</code>, <code>mergetool.&lt;t&gt;.cmd</code>, <code>interactive.diffFilter</code>, a <code>!</code> <code>submodule.&lt;n&gt;.update</code>, and the rest)
+in <code>git config</code>, <code>-c</code> and <code>GIT_CONFIG_KEY_&lt;n&gt;</code>, and for a leading <code>GIT_SSH_COMMAND=</code>, <code>GIT_PAGER=</code>,
+<code>GIT_CONFIG_GLOBAL=</code> or a like variable before a git command.</li>
 <li>The guard's git-config rule decides read or write from the options before the key: <code>-l</code>, <code>-e</code> or <code>--get</code> inside the
 value (<code>git config core.pager "/tmp/p -l"</code>) no longer lets a program-running key through.</li>
 <li>The <code>hooks</code> job runs each test under <code>scripts/run-scrubbed.sh</code> (400 s) and prints the logs of every expected test

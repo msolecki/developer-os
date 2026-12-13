@@ -323,8 +323,13 @@ def git_subs(words, pos=None, where=False, conf=False):
 
 # Config keys that make git run a program: a write outlives the command, and `-c` or the environment runs it now.
 GCE_KEY = (r"core\.(?:fsmonitor|sshcommand|pager|editor|askpass)|sequence\.editor|diff\.external|gpg\.program|credential\.helper"
-           r"|pager\.[^=\s]+|filter\.[^=\s]+\.(?:clean|smudge|process)")
-GCE_ALIAS = r"alias\.[^=\s]+"
+           r"|pager\.[^=\s]+|filter\.[^=\s]+\.(?:clean|smudge|process)"
+           r"|include\.path|includeif\.[^=\s]+\.path|credential\.[^=\s]+\.helper|gpg\.[^=\s]+\.program|gpg\.ssh\.defaultkeycommand"
+           r"|diff\.[^=\s]+\.(?:textconv|command)|merge\.[^=\s]+\.driver|core\.gitproxy|core\.alternaterefscommand"
+           r"|remote\.[^=\s]+\.(?:uploadpack|receivepack)|(?:merge|diff)tool\.[^=\s]+\.cmd|interactive\.difffilter")
+GCE_ALIAS = r"(?:alias\.[^=\s]+|submodule\.[^=\s]+\.update)"  # runs a program only with a `!` value
+# Variables that make git run a program or read another config when set before the command.
+GCE_ENV = re.compile(r"git_(?:config_global|config_system|config|ssh|ssh_command|pager|external_diff|askpass|proxy_command)=")
 # `git config` options that take the next word as their value, and those that only read or remove.
 GCE_VALUE = {"-f", "--file", "--blob", "-t", "--type", "--default", "--comment"}
 GCE_READ = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l", "--unset", "--unset-all", "--remove-section",
@@ -342,6 +347,9 @@ def gce_key(key, value):
 def gitconfig_exec(words, pos):
     """A `git config` write, a `-c`/`--config-env` setting or a GIT_CONFIG_* variable naming a key from GCE_KEY."""
     low = [w.lower() for w in words]
+    gits = [i for i in pos or () if re.search(r"(^|/)git$", words[i])]
+    if gits and any(i in pos and GCE_ENV.match(low[i]) for i in range(max(gits))):  # an assignment before a git command
+        return True
     for sub, rest, cfgs in git_subs(words, pos, conf=True):
         for c in cfgs:
             key, _, val = c.partition("=")
