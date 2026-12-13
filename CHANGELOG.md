@@ -69,6 +69,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- parallel-lanes refuses an `allow` or `fast_check` rule that opens any command through a letter case (`Sh`, `/bin/SH`,
+  `ENV`, `Xargs`), a runner option before the subcommand (`pnpm -r exec`, `npm --prefix . exec`, `pnpm -w dlx`), `deno run`,
+  `deno task` or `deno x` with no script after it, `uv tool run`, or `corepack`.
 - The audit workflow's Check screen accepts a `sh`, `node` or `python3` script operand only when it is plain path
   characters (`[A-Za-z0-9._/-]`), not absolute and without a `..` segment: `$HOME/x.sh`, `${OLDPWD}/x.sh`, `\/tmp/x.sh`,
   `{/tmp/x.sh,}` and `tests/\../x.sh` expanded out of the repository past the old prefix check.

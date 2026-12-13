@@ -24,13 +24,13 @@ DENY = ["Makefile", ".husky/**", ".githooks/**", ".claude/**"]
 GIT_DENY = [".git", ".git/**", "**/.git", "**/.git/**"]
 # First words that run a command or program text they are given (`find -exec`, `awk '...'`).
 WRAPPERS = re.compile(r"env|xargs|exec|eval|command|builtin|nohup|sudo|doas|time|timeout|nice|watch|script|busybox"
-                      r"|find|[gmn]?awk|nix-shell|parallel|setsid|strace")
+                      r"|find|[gmn]?awk|nix-shell|parallel|setsid|strace|corepack")
 # Allowed only with a script, module or package after it (`sh check.sh`, `python3 -m venv`), never with -c/-e.
 INTERPRETERS = re.compile(r"(ba|z|da|k|mk|a|c|tc)?sh|fish|python[0-9.]*|pypy[0-9.]*|node(js)?|deno|bun|bunx|perl"
-                          r"|ruby|php|lua(jit)?|osascript|pwsh|powershell|tclsh|wish|R|Rscript|npx|pnpx|uvx|pipx")
+                          r"|ruby|php|lua(jit)?|osascript|pwsh|powershell|tclsh|wish|r|rscript|npx|pnpx|uvx|pipx")
 # Package managers that run an arbitrary package or binary through one of these subcommands.
 RUNNER_SUBS = {"npm": {"exec", "x"}, "pnpm": {"exec", "dlx"}, "yarn": {"exec", "dlx"}, "bun": {"x", "run"},
-               "uv": {"run"}, "pipx": {"run"}}
+               "uv": {"run", "tool"}, "pipx": {"run"}, "deno": {"run", "task", "x"}}
 # Interpreter subcommands that run program text, the equivalent of `node -e`.
 EVAL_SUBS = {"deno": {"eval", "repl"}}
 # Options that name a module or a test runner, so the program is not on the command line.
@@ -94,17 +94,36 @@ def strings(value):
     return isinstance(value, list) and all(isinstance(x, str) and x and not x.startswith("-") for x in value)
 
 
+def runner_subs(words, i, subs):
+    """Indexes where a runner subcommand may sit after the options from words[i]; an option may take a value (`npm -w x
+    exec`: x is a value, though it is also a subcommand), so every reading is returned."""
+    if i >= len(words):
+        return []
+    found = [i] if words[i] in subs else []
+    if words[i].startswith("-"):
+        found += runner_subs(words, i + 1, subs)
+        if "=" not in words[i]:
+            found += runner_subs(words, i + 2, subs)
+    return found
+
+
 def opens_any_command(command):
     """True when a command prefix lets its rule run any command: a shell, a wrapper or an interpreter without a script."""
     words = command.replace("'", " ").replace('"', " ").split()
     if not words or words[0] in ("*", ":*"):
         return True
-    first = os.path.basename(words[0])
+    first = os.path.basename(words[0]).lower()
     if WRAPPERS.fullmatch(first) or "=" in words[0]:
         return True
-    if first in RUNNER_SUBS and (len(words) < 2 or words[1] in RUNNER_SUBS[first] and len(words) < 3
-                                 or words[1].startswith(":") or "*" in words[1]):
-        return True  # `npm:*` alone, `pnpm exec:*` with no package after it, or `pnpm *:*` (any subcommand)
+    if first in RUNNER_SUBS:
+        if len(words) < 2 or words[1].startswith(":") or "*" in words[1]:
+            return True  # `npm:*` alone or `pnpm *:*` (any subcommand)
+        for sub in runner_subs(words, 1, RUNNER_SUBS[first]):
+            rest = [w for w in words[sub + 1:] if not w.startswith("-")]
+            if words[sub] == "tool":
+                rest = rest[1:] if rest[:1] == ["run"] else ["other"]  # only `uv tool run` runs a package
+            if not rest:
+                return True  # `pnpm exec:*`, `pnpm -r exec:*`, `deno run -A:*`: no package or script after it
     if not INTERPRETERS.fullmatch(first):
         return False
     if len(words) < 2 or words[1].startswith((":", "*")):

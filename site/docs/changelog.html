@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@b1254d5637cc">
+<meta name="dos-source" content="CHANGELOG.md@7f90de97c3bf">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -112,6 +112,9 @@ a <code>Check</code>: it names the test or stage that goes red before the fix (#
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>parallel-lanes refuses an <code>allow</code> or <code>fast_check</code> rule that opens any command through a letter case (<code>Sh</code>, <code>/bin/SH</code>,
+<code>ENV</code>, <code>Xargs</code>), a runner option before the subcommand (<code>pnpm -r exec</code>, <code>npm --prefix . exec</code>, <code>pnpm -w dlx</code>), <code>deno run</code>,
+<code>deno task</code> or <code>deno x</code> with no script after it, <code>uv tool run</code>, or <code>corepack</code>.</li>
 <li>The audit workflow's Check screen accepts a <code>sh</code>, <code>node</code> or <code>python3</code> script operand only when it is plain path
 characters (<code>[A-Za-z0-9._/-]</code>), not absolute and without a <code>..</code> segment: <code>$HOME/x.sh</code>, <code>${OLDPWD}/x.sh</code>, <code>\/tmp/x.sh</code>,
 <code>{/tmp/x.sh,}</code> and <code>tests/\../x.sh</code> expanded out of the repository past the old prefix check.</li>
