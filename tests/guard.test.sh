@@ -1202,6 +1202,8 @@ for c in 'git config user.name x' 'git config --get core.editor' 'git config --g
   'git config get core.pager' 'git config --global user.email a@b.c' 'git -c user.name=x log' \
   'git config submodule.x.update checkout' 'git config --get include.path' 'git config remote.origin.url x' \
   'git config --get gpg.ssh.program' 'GIT_AUTHOR_NAME=x git log' \
+  'GIT_PAGER=cat git log' 'GIT_PAGER= git log --oneline' 'GIT_PAGER=less git log' 'GIT_PAGER=true git diff' \
+  'GIT_CONFIG_GLOBAL=/dev/null git status' 'GIT_CONFIG_SYSTEM=/dev/null git status' 'GIT_ASKPASS= git fetch' \
   'echo core.editor vim' 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=x git status'; do
   check pass "$(fx "$c")"
 done
@@ -1645,7 +1647,7 @@ for c in 'NPX dos-absent-x' 'Npx dos-absent-x' 'NPM exec dos-absent-x' 'NPM crea
   'UVX dos-absent-x' 'Uv tool run dos-absent-x' '/usr/local/bin/NPX dos-absent-x'; do
   check ask "$(fcx "$nx/app/src" "$c")" "npx"
 done
-for c in 'npm init' 'npm init -y' 'npm init -w packages/a' 'pnpm init''yarn init' 'bun init' 'uv tool run sh' 'uv tool list' \
+for c in 'npm init' 'npm init -y' 'npm init -w packages/a' 'pnpm init' 'yarn init' 'bun init' 'uv tool run sh' 'uv tool list' \
   'uv run sh' 'npm --registry https://r.example install' 'pnpm --reporter silent install'; do
   check pass "$(fcx "$nx/app/src" "$c")"
 done

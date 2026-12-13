@@ -84,7 +84,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `credential.<url>.helper`, `gpg.<fmt>.program`, `diff.<d>.textconv`, `merge.<d>.driver`, `core.gitProxy`,
   `remote.<r>.uploadpack`, `mergetool.<t>.cmd`, `interactive.diffFilter`, a `!` `submodule.<n>.update`, and the rest)
   in `git config`, `-c` and `GIT_CONFIG_KEY_<n>`, and for a leading `GIT_SSH_COMMAND=`, `GIT_PAGER=`,
-  `GIT_CONFIG_GLOBAL=` or a like variable before a git command.
+  `GIT_CONFIG_GLOBAL=` or a like variable before a git command; an inert value (empty, `cat`, `less`, `more`,
+  `true`, `false`, `/dev/null`) does not ask, so `GIT_PAGER=cat git log` passes.
 - The guard's git-config rule decides read or write from the options before the key: `-l`, `-e` or `--get` inside the
   value (`git config core.pager "/tmp/p -l"`) no longer lets a program-running key through.
 - The `hooks` job runs each test under `scripts/run-scrubbed.sh` (400 s) and prints the logs of every expected test

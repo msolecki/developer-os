@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@fda292aeb630">
+<meta name="dos-source" content="CHANGELOG.md@154a9ddbc298">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -127,7 +127,8 @@ lands there under a protected name (<code>cp x/.zshrc ~</code>, <code>cp -R payl
 <code>credential.&lt;url&gt;.helper</code>, <code>gpg.&lt;fmt&gt;.program</code>, <code>diff.&lt;d&gt;.textconv</code>, <code>merge.&lt;d&gt;.driver</code>, <code>core.gitProxy</code>,
 <code>remote.&lt;r&gt;.uploadpack</code>, <code>mergetool.&lt;t&gt;.cmd</code>, <code>interactive.diffFilter</code>, a <code>!</code> <code>submodule.&lt;n&gt;.update</code>, and the rest)
 in <code>git config</code>, <code>-c</code> and <code>GIT_CONFIG_KEY_&lt;n&gt;</code>, and for a leading <code>GIT_SSH_COMMAND=</code>, <code>GIT_PAGER=</code>,
-<code>GIT_CONFIG_GLOBAL=</code> or a like variable before a git command.</li>
+<code>GIT_CONFIG_GLOBAL=</code> or a like variable before a git command; an inert value (empty, <code>cat</code>, <code>less</code>, <code>more</code>,
+<code>true</code>, <code>false</code>, <code>/dev/null</code>) does not ask, so <code>GIT_PAGER=cat git log</code> passes.</li>
 <li>The guard's git-config rule decides read or write from the options before the key: <code>-l</code>, <code>-e</code> or <code>--get</code> inside the
 value (<code>git config core.pager "/tmp/p -l"</code>) no longer lets a program-running key through.</li>
 <li>The <code>hooks</code> job runs each test under <code>scripts/run-scrubbed.sh</code> (400 s) and prints the logs of every expected test

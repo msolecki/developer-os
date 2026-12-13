@@ -330,6 +330,7 @@ GCE_KEY = (r"core\.(?:fsmonitor|sshcommand|pager|editor|askpass)|sequence\.edito
 GCE_ALIAS = r"(?:alias\.[^=\s]+|submodule\.[^=\s]+\.update)"  # runs a program only with a `!` value
 # Variables that make git run a program or read another config when set before the command.
 GCE_ENV = re.compile(r"git_(?:config_global|config_system|config|ssh|ssh_command|pager|external_diff|askpass|proxy_command)=")
+GCE_INERT = {"", "cat", "less", "more", "true", "false", "/dev/null"}  # values that run nothing: `GIT_PAGER=cat git log`
 # `git config` options that take the next word as their value, and those that only read or remove.
 GCE_VALUE = {"-f", "--file", "--blob", "-t", "--type", "--default", "--comment"}
 GCE_READ = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l", "--unset", "--unset-all", "--remove-section",
@@ -348,7 +349,8 @@ def gitconfig_exec(words, pos):
     """A `git config` write, a `-c`/`--config-env` setting or a GIT_CONFIG_* variable naming a key from GCE_KEY."""
     low = [w.lower() for w in words]
     gits = [i for i in pos or () if re.search(r"(^|/)git$", words[i])]
-    if gits and any(i in pos and GCE_ENV.match(low[i]) for i in range(max(gits))):  # an assignment before a git command
+    if gits and any(i in pos and GCE_ENV.match(low[i]) and low[i].partition("=")[2].strip("'\"") not in GCE_INERT
+                    for i in range(max(gits))):  # an assignment before a git command
         return True
     for sub, rest, cfgs in git_subs(words, pos, conf=True):
         for c in cfgs:
