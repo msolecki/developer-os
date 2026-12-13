@@ -353,7 +353,7 @@ def gitconfig_exec(words, pos):
         while k < len(rest):
             x = rest[k]
             k += 1
-            if x in GCE_READ:
+            if x in GCE_READ and not ops:  # a mode flag counts only before the key, never inside the value
                 ops = []
                 break
             if x in GCE_VALUE:

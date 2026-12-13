@@ -1175,7 +1175,10 @@ for c in 'git config core.fsmonitor /tmp/p.sh' 'git config --global core.fsmonit
   'git config core.pager x' 'git config core.editor vim' 'git config sequence.editor x' 'git config core.askpass x' \
   'git config diff.external x' 'git config gpg.program x' 'git config credential.helper store' 'git config pager.log x' \
   'git config filter.x.clean x' 'git config filter.lfs.smudge x' 'git config filter.x.process x' 'git config alias.x !sh' \
-  'git config --global alias.st !rm' 'git config alias.x \"!sh -c x\"''git config --add credential.helper x' 'git config --local --replace-all core.pager x' \
+  'git config --global alias.st !rm' 'git config alias.x \"!sh -c x\"' 'git config --add credential.helper x' 'git config --local --replace-all core.pager x' \
+  'git config core.fsmonitor \"/tmp/p -l\"' 'git config core.pager \"sh -c /tmp/p -e\"' \
+  'git config --global core.sshCommand \"ssh -e none -o ProxyCommand=/tmp/p\"' 'git config alias.x \"!/tmp/p --get\"' \
+  'git config set core.pager \"/tmp/p -l\"' \
   'git config set core.pager x' 'git config --file /tmp/c core.editor x' 'git -c core.fsmonitor=/tmp/p status' \
   'git -c core.sshCommand=x fetch' 'git -c alias.x=!sh x' 'git --config-env=core.pager=V log' \
   'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.fsmonitor GIT_CONFIG_VALUE_0=/tmp/p git status' \

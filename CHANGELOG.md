@@ -69,6 +69,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The guard's git-config rule decides read or write from the options before the key: `-l`, `-e` or `--get` inside the
+  value (`git config core.pager "/tmp/p -l"`) no longer lets a program-running key through.
 - The `hooks` job runs each test under `scripts/run-scrubbed.sh` (400 s) and prints the logs of every expected test
   when the step ends or is cancelled; a test that hung or never started is named as a failure.
 - The audit workflow reviews at most 12 top-level directories (groups times directories reviewers were unbounded) and
