@@ -568,7 +568,9 @@ done
 # S6: a runner option or a letter case must not hide a runner, shell or wrapper that runs any command.
 for c in 'deno run' 'deno run -A' 'deno task' 'deno x' 'pnpm -r exec' 'pnpm --filter x exec' 'npm --prefix . exec' \
   'pnpm -w dlx' 'yarn --cwd . dlx' 'uv tool run' 'corepack pnpm' 'Sh' '/bin/SH' 'BASH -c' 'Node' 'ENV' 'Xargs' \
-  'npm -w x exec' 'Python3 -c x' 'RSCRIPT'; do
+  'npm -w x exec' 'Python3 -c x' 'RSCRIPT' \
+  'deno run https://x.y/a.ts' 'deno run -A http://x.y/a.ts' 'deno run npm:pkg' 'deno run jsr:@s/p' 'deno x npm:pkg' \
+  'deno task https://x.y/a.ts' 'deno run -A --allow-net x://y'; do
   expect "rule '$c' is refused" refused "$(rules "$c")"
 done
 mkrepo nul
