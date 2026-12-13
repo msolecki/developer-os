@@ -561,8 +561,17 @@ s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.
 print("refused" if m.opens_any_command(sys.argv[2]) else "allowed")' "$lanes" "$1"; }
 for c in 'python3 -m pytest' 'python -m pytest -q' 'node --test' 'npx eslint .' 'pnpm lint' 'pnpm exec jest' \
   'npm test' 'bun run test' 'sh check.sh' 'node checks/a.mjs' 'uv run pytest' 'make check' \
-  'deno task test' 'deno test'; do
+  'deno task test' 'deno test' 'pnpm test' 'npm run lint' 'pnpm --filter x exec jest' 'pnpm -r test' \
+  'deno run main.ts' 'uv tool run pytest'; do
   expect "fast_check '$c' is allowed" allowed "$(rules "$c")"
+done
+# S6: a runner option or a letter case must not hide a runner, shell or wrapper that runs any command.
+for c in 'deno run' 'deno run -A' 'deno task' 'deno x' 'pnpm -r exec' 'pnpm --filter x exec' 'npm --prefix . exec' \
+  'pnpm -w dlx' 'yarn --cwd . dlx' 'uv tool run' 'corepack pnpm' 'Sh' '/bin/SH' 'BASH -c' 'Node' 'ENV' 'Xargs' \
+  'npm -w x exec' 'Python3 -c x' 'RSCRIPT' \
+  'deno run https://x.y/a.ts' 'deno run -A http://x.y/a.ts' 'deno run npm:pkg' 'deno run jsr:@s/p' 'deno x npm:pkg' \
+  'deno task https://x.y/a.ts' 'deno run -A --allow-net x://y'; do
+  expect "rule '$c' is refused" refused "$(rules "$c")"
 done
 mkrepo nul
 sed 's/"fast_check": "sh check.sh", "allow"/"fast_check": "sh check.sh\\u0000x", "allow"/' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
