@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@3c351052ae07">
+<meta name="dos-source" content="CHANGELOG.md@98fa64c84052">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -112,6 +112,8 @@ a <code>Check</code>: it names the test or stage that goes red before the fix (#
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>The guard reads a package runner's name (<code>NPX</code>, <code>Bunx</code>, <code>Uv tool run</code>) and a shell fed by a pipe (<code>| SH</code>, <code>| fish</code>,
+<code>| mksh</code>, <code>| tcsh</code>) in any case, as the filesystem and the shell on macOS do.</li>
 <li>The guard's git-config rule also asks for the other keys that make git run a program (<code>include.path</code>,
 <code>credential.&lt;url&gt;.helper</code>, <code>gpg.&lt;fmt&gt;.program</code>, <code>diff.&lt;d&gt;.textconv</code>, <code>merge.&lt;d&gt;.driver</code>, <code>core.gitProxy</code>,
 <code>remote.&lt;r&gt;.uploadpack</code>, <code>mergetool.&lt;t&gt;.cmd</code>, <code>interactive.diffFilter</code>, a <code>!</code> <code>submodule.&lt;n&gt;.update</code>, and the rest)

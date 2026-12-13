@@ -1355,7 +1355,7 @@ def unquoted(cmd):
         s = json.loads('"%s"' % cmd)
     except ValueError:
         return None
-    if re.search(r"<<<|\|\s*(\S*/)?(ba|z|da|k)?sh(\s|$)", s):
+    if re.search(r"<<<|\|\s*(\S*/)?(?:(?:ba|z|da|k|mk|a|c|tc)?sh|fish)(\s|$)", s, re.I):
         return None
     # ponytail: a 64-character tail, not all text so far (quadratic); a longer word is cut, lengthen if it matters.
     out, i, tail, frag, shell, last = [], 0, "", "", False, 0
@@ -2618,7 +2618,8 @@ def npx_fetches(cwd, views):
     if not (isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd)):
         return False
     for v in views:
-        if not any(k in v for k in FETCH_WORDS):
+        low = v.lower()
+        if not any(k in low for k in FETCH_WORDS):
             continue
         bases = [cwd]
         for seg in re.split(r"[;&|()`]", v):
@@ -2626,7 +2627,7 @@ def npx_fetches(cwd, views):
             if words[:1] in (["cd"], ["pushd"]) and len(words) > 1:
                 bases.append(os.path.join(bases[-1], os.path.expanduser(words[1])))
             for i in exec_positions(words):
-                w, rest = words[i].rsplit("/", 1)[-1], words[i + 1:]
+                w, rest = words[i].rsplit("/", 1)[-1].lower(), words[i + 1:]
                 if w == "npx":
                     pkgs = npx_packages(rest)
                 elif w in ("npm", "pnpm", "yarn", "bun"):

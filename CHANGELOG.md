@@ -69,6 +69,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The guard reads a package runner's name (`NPX`, `Bunx`, `Uv tool run`) and a shell fed by a pipe (`| SH`, `| fish`,
+  `| mksh`, `| tcsh`) in any case, as the filesystem and the shell on macOS do.
 - The guard's git-config rule also asks for the other keys that make git run a program (`include.path`,
   `credential.<url>.helper`, `gpg.<fmt>.program`, `diff.<d>.textconv`, `merge.<d>.driver`, `core.gitProxy`,
   `remote.<r>.uploadpack`, `mergetool.<t>.cmd`, `interactive.diffFilter`, a `!` `submodule.<n>.update`, and the rest)

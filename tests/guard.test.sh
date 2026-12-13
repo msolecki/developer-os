@@ -1501,6 +1501,11 @@ done
 for c in 'echo \"rm -rf x\" | sh' 'echo \"git reset --hard\" | sh' 'bash <<< \"rm -rf x\"' 'printf \"rm -rf x\" | bash -s'; do
   check ask "$(fx "$c")" "deletes"
 done
+# S4: a shell's name in any case, and fish, mksh and tcsh, read the piped text too.
+for c in 'echo \"echo x >> ~/.zshrc\" | SH' 'echo \"echo x >> ~/.zshrc\" | Bash' 'echo \"echo x >> ~/.zshrc\" | fish' \
+  'echo \"echo x >> ~/.zshrc\" | tcsh' 'echo \"echo x >> ~/.zshrc\" | mksh'; do
+  check ask "$(fx "$c")"
+done
 # Review of #178: a shell in a group after the pipe, or reading a process substitution, is fed too.
 for c in 'echo \"rm -rf x\" | (sh)' 'echo \"rm -rf x\" | ( bash -s )' 'sh < <(echo \"rm -rf x\")' 'bash <(echo \"rm -rf x\")'; do
   check ask "$(fx "$c")" "deletes"
@@ -1625,7 +1630,12 @@ for c in 'pnpm dlx dos-absent-x' 'yarn dlx dos-absent-x' 'pnpx dos-absent-x' 'bu
   'uv tool run dos-absent-x' 'uv tool run --from dos-absent-x sh' 'uv tool run --with dos-absent-x sh'; do
   check ask "$(fcx "$nx/app/src" "$c")" "npx"
 done
-for c in 'npm init' 'npm init -y' 'npm init -w packages/a' 'pnpm init' 'yarn init' 'bun init' 'uv tool run sh' 'uv tool list' \
+# S4: a runner's name in any case still fetches (the filesystem here is case-insensitive on macOS, so `NPX` runs).
+for c in 'NPX dos-absent-x' 'Npx dos-absent-x' 'NPM exec dos-absent-x' 'NPM create dos-absent-x' 'Bunx dos-absent-x' \
+  'UVX dos-absent-x' 'Uv tool run dos-absent-x' '/usr/local/bin/NPX dos-absent-x'; do
+  check ask "$(fcx "$nx/app/src" "$c")" "npx"
+done
+for c in 'npm init' 'npm init -y' 'npm init -w packages/a' 'pnpm init''yarn init' 'bun init' 'uv tool run sh' 'uv tool list' \
   'uv run sh' 'npm --registry https://r.example install' 'pnpm --reporter silent install'; do
   check pass "$(fcx "$nx/app/src" "$c")"
 done
