@@ -58,7 +58,9 @@ HOOK_TREE = "_hook"
 HOOK_CONFIG = re.compile(r"\.pre-commit-config\.ya?ml|\.?lefthook(-local)?\.(ya?ml|json|toml)|\.lintstagedrc.*"
                          r"|lint-staged\.config\..*|\.gitleaks\.toml|\.gitleaksignore|\.secrets\.baseline|\.husky|\.githooks"
                          r"|\.gitattributes|\.talismanrc|\.gitguardian\.ya?ml|\.secretlintrc.*|husky\.config\..*|\.huskyrc.*"
-                         r"|\.overcommit\.ya?ml|\.lefthook|node_modules", re.I)
+                         r"|\.overcommit\.ya?ml|\.lefthook|node_modules"
+                         # package-manager settings that decide what `npm run` / `yarn` / `bun` execute (script-shell, node-options)
+                         r"|\.npmrc|\.yarnrc.*|\.yarn|\.pnpmfile\.(c|m)?js|bunfig\.toml|\.secretlintignore", re.I)
 HOOK_TIMEOUT = 3600
 # Variables that would point the hook's git at another repository or index than its scratch worktree.
 HOOK_ENV_DROP = {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_OBJECT_DIRECTORY",
@@ -1182,6 +1184,7 @@ def hook_problem(run, root, cfg, name, tip, hook):
     except OSError as e:
         return "cannot read the pre-commit hook: %s" % one_line(e, 200)
     hook_rel = os.path.relpath(hook, root)
+    hook_text += "\n" + hook_support_text(root, cfg["base"], hook_rel)
     why = hook_screen(root, commits, hook_text, hook_rel)
     if why:
         return why
@@ -1246,6 +1249,97 @@ def raw_changes(root, old, new):
 
 
 RUNNABLE = ("100755", "120000")
+SUPPORT_BYTES = 1 << 20
+SUPPORT_FILES = 200
+DIFF_BYTES = 16 << 20
+# Inline suppression comments of secret scanners: a lane line carrying one passes the scan with its secret.
+SUPPRESSIONS = ("gitleaks:allow", "pragma: allowlist nextline secret", "pragma: allowlist secret", "ggignore",
+                "trufflehog:ignore", "secretlint-disable")
+
+
+def git_bytes(root, limit, *args):
+    """(exit code, stdout bytes, cut): at most `limit` bytes of git's stdout; cut is true when there was more."""
+    try:
+        p = subprocess.Popen(("git",) + GIT_SAFE + ("-C", root) + args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError:
+        return -1, b"", False
+    try:
+        data = p.stdout.read(limit + 1)
+        cut = len(data) > limit
+        if cut:
+            p.kill()
+    finally:
+        p.stdout.close()
+        code = p.wait()
+    return code, data[:limit], cut
+
+
+def hook_support_text(root, base, hook_rel):
+    """The text of the files the hook could run through a hook manager, from the base commit and the main checkout, never the
+    lane: the hook's directory and its parent when that is `.husky` (husky v9's shim sources `.husky/_/h`, which runs
+    `.husky/pre-commit`), and each base file whose path is a hook config (`.pre-commit-config.yaml`, `lefthook.yml`)."""
+    code, out, _ = git_bytes(root, 16 << 20, "ls-tree", "-r", "--name-only", "-z", base)
+    tracked = [p for p in out.decode("utf-8", "replace").split("\0") if p] if code == 0 else []
+    hook_dir = os.path.dirname(hook_rel)
+    inside = hook_dir and not hook_dir.startswith("..") and not os.path.isabs(hook_dir) and hook_dir.split("/")[0] != ".git"
+    dirs = [hook_dir] if inside else []
+    if dirs and os.path.basename(os.path.dirname(hook_dir)) == ".husky":
+        dirs.append(os.path.dirname(hook_dir))
+    wanted = []
+    for p in tracked:
+        parts = p.split("/")
+        if "node_modules" in parts:
+            continue
+        if any(p.startswith(d + "/") for d in dirs) or any(HOOK_CONFIG.fullmatch(part) for part in parts):
+            wanted.append(p)
+    texts, left = [], SUPPORT_BYTES
+    for p in wanted[:SUPPORT_FILES]:
+        if left <= 0:
+            break
+        code, data, _ = git_bytes(root, left, "show", "%s:%s" % (base, p))
+        if code == 0:
+            texts.append(data.decode("utf-8", "replace"))
+            left -= len(data)
+    # files the hook manager generates are untracked (husky's `.husky/_`); the main checkout is as out of the lane's reach
+    # as the hook file itself
+    for d in dirs:
+        top = os.path.join(root, d)
+        for dirpath, _, files in os.walk(top):
+            for f in files:
+                full = os.path.join(dirpath, f)
+                if left <= 0 or len(texts) >= SUPPORT_FILES * 2 or os.path.islink(full) or not os.path.isfile(full):
+                    continue
+                try:
+                    with open(full, "rb") as fh:
+                        data = fh.read(left)
+                except OSError:
+                    continue
+                texts.append(data.decode("utf-8", "replace"))
+                left -= len(data)
+    return "\n".join(texts)
+
+
+def added_suppression(root, commit):
+    """(file, marker) of the first scanner suppression comment on a line the commit adds, ("", "") for none, or None when
+    the diff cannot be read in full."""
+    code, out, cut = git_bytes(root, DIFF_BYTES, "diff", "--no-renames", "--no-ext-diff", "--text", "-U0", commit + "^", commit)
+    if code != 0 or cut:
+        return None
+    current, in_hunk = "", False
+    for line in out.decode("utf-8", "replace").split("\n"):
+        if line.startswith("diff --git "):
+            in_hunk = False
+        elif line.startswith("@@"):
+            in_hunk = True
+        elif not in_hunk and line.startswith("+++ "):
+            current = line[4:]
+            current = current[2:] if current.startswith("b/") else current
+        elif in_hunk and line.startswith("+"):
+            low = line.lower()
+            for marker in SUPPRESSIONS:
+                if marker in low:
+                    return current, marker
+    return "", ""
 
 
 def hook_names(hook_text):
@@ -1253,7 +1347,7 @@ def hook_names(hook_text):
     each give `scripts/scan.sh` (and `scan.sh`), `hooks.d/*.sh` gives `hooks.d`; `pnpm test` names no path `test/a.ts`."""
     names = set()
     for word in re.split(r"[\s'\"`;|&()<>=$:,{}]+", hook_text):
-        word = re.split(r"[*?\[]", word, 1)[0]
+        word = re.split(r"[*?\[]", word, maxsplit=1)[0]
         while word.startswith("./"):
             word = word[2:]
         word = word.rstrip("/")
@@ -1288,6 +1382,12 @@ def hook_screen(root, commits, hook_text, hook_rel):
                 named.append(p)
         if named:
             return "its diff changes %s, a file the base's pre-commit hook names%s" % (", ".join(named[:5]), where)
+        found = added_suppression(root, commit)
+        if found is None:
+            return "cannot read the added lines of commit %s in full" % commit[:10]
+        if found[1]:
+            return ("its diff adds a scanner suppression comment (%s) in %s, which would let a secret past the hook%s"
+                    % (found[1], found[0] or "a file", where))
     return None
 
 

@@ -133,6 +133,22 @@ mkrepo() {
     printf 'exit 0\n' > "$repo/hooks.d/run.sh"
     chmod +x "$repo/bin/tool.sh" "$repo/hooks.d/run.sh"
   fi
+  # withhusky: husky v9's shape, hooksPath .husky/_: the shim sources .husky/_/h (untracked), which runs .husky/pre-commit,
+  # which runs a tracked scan script; withpcc: a pre-commit config whose entry runs a tracked script.
+  if [ -n "$withhusky" ]; then
+    mkdir -p "$repo/.husky/_" "$repo/scripts"
+    printf '.husky/_/\n' >> "$repo/.gitignore"
+    printf 'sh scripts/secret-scan.sh\n' > "$repo/.husky/pre-commit"
+    printf 'if git diff --cached | grep -q SECRET; then echo "secret found"; exit 1; fi\n' > "$repo/scripts/secret-scan.sh"
+    printf '#!/usr/bin/env sh\n. "$(dirname "$0")/h"\n' > "$repo/.husky/_/pre-commit"
+    printf 's=$(dirname "$(dirname "$0")")/pre-commit\nsh -e "$s"\n' > "$repo/.husky/_/h"
+    chmod +x "$repo/.husky/_/pre-commit"
+  fi
+  if [ -n "$withpcc" ]; then
+    mkdir -p "$repo/scripts"
+    printf 'repos:\n  - repo: local\n    hooks:\n      - id: scan\n        entry: python scripts/x.py\n' > "$repo/.pre-commit-config.yaml"
+    printf 'print(1)\n' > "$repo/scripts/x.py"
+  fi
   git -C "$repo" add -A
   git -C "$repo" commit -q -m base
   base=$(git -C "$repo" rev-parse HEAD)
@@ -999,7 +1015,8 @@ hookcfgnames() { python3 -I -c 'import importlib.util, sys
 s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
 print("refused" if any(m.HOOK_CONFIG.fullmatch(p) for p in sys.argv[2].split("/")) else "allowed")' "$lanes" "$1"; }
 for c in .GITLEAKSIGNORE .Pre-Commit-Config.YAML .talismanrc .gitguardian.yaml .gitguardian.yml .secretlintrc.json husky.config.js \
-  .huskyrc .huskyrc.json .overcommit.yml .lefthook/a.yml node_modules/x/y.js .gitattributes .husky/pre-commit; do
+  .huskyrc .huskyrc.json .overcommit.yml .lefthook/a.yml node_modules/x/y.js .gitattributes .husky/pre-commit \
+  .npmrc .NPMRC .yarnrc .yarnrc.yml .yarn/releases/yarn.cjs .pnpmfile.cjs .pnpmfile.js bunfig.toml .secretlintignore apps/web/.npmrc; do
   expect "the hook config name '$c' is refused" refused "$(hookcfgnames "$c")"
 done
 expect "an ordinary source file is not a hook config name" allowed "$(hookcfgnames src/main.ts)"
@@ -1082,6 +1099,46 @@ chmod +x "$repo/.worktrees/run/b/g.txt"
 commit "$repo/.worktrees/run/b" "lane b makes g.txt executable"
 out=$(l integrate "$R" b 2>&1)
 has "a file made executable is refused" "refused b: its diff makes g.txt a new executable file or symlink" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+
+# husky v9: hooksPath is .husky/_, the shim's text names no script; the files behind it (.husky/_/h, .husky/pre-commit) do.
+withhusky=1
+mkinteg hookhusky
+withhusky=
+git -C "$repo" config core.hooksPath .husky/_
+printf 'touch "%s"\nexit 0\n' "$T/husky-lane-script-ran" > "$repo/.worktrees/run/a/scripts/secret-scan.sh"
+work a f.txt 'SECRET token' 0 DONE
+work b g.txt 'from b' 0 DONE
+out=$(l integrate "$R" a b 2>&1)
+has "a lane that rewrote the scan script a husky v9 hook runs is refused" "refused a: its diff changes scripts/secret-scan.sh, a file the base's pre-commit hook names" "$out"
+[ ! -e "$T/husky-lane-script-ran" ] && ok "the lane's scan script never ran under husky" || bad "the lane's scan script ran inside the husky hook"
+expect "the husky hook did not run for the refused lane" "" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+has "an ordinary lane still merges under the husky hook" "merged b" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+
+# A hook that runs a manager (pre-commit) is decided by the base's config text: the script its entry names is refused too.
+withpcc=1
+mkinteg hookpcc
+withpcc=
+git -C "$repo" config --unset core.hooksPath
+printf '#!/bin/sh\necho "hook ran"\nexit 0\n' > "$repo/.git/hooks/pre-commit"
+chmod +x "$repo/.git/hooks/pre-commit"
+printf 'print(2)\n' > "$repo/.worktrees/run/a/scripts/x.py"
+work a f.txt 'from a' 0 DONE
+out=$(l integrate "$R" a 2>&1)
+has "a lane that rewrote a script the base's pre-commit config runs is refused" "refused a: its diff changes scripts/x.py, a file the base's pre-commit hook names" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+
+# A scanner's inline suppression on a line the lane adds lets its secret past the hook: refused before the hook runs.
+mkinteg hooksuppress
+work a f.txt 'aws_key = "AKIAABCDEFGHIJKLMNOP" # gitleaks:allow SECRET' 0 DONE
+work b g.txt 'token = "SECRET" // GGIGNORE' 0 DONE
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a b 2>&1)
+has "a lane that adds a gitleaks:allow line is refused" "refused a: its diff adds a scanner suppression comment (gitleaks:allow) in f.txt" "$out"
+has "the marker is matched in any letter case" "refused b: its diff adds a scanner suppression comment (ggignore) in g.txt" "$out"
+expect "the hook did not run for the suppressing lane" "" "$(cat "$R/hook-a.txt" 2>/dev/null)"
 git -C "$repo" config core.hooksPath /dev/null
 
 # git 2.54 runs hooks defined in config (hook.<name>.event); integrate cannot run them, and says so.

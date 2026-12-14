@@ -259,6 +259,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   changes a path the hook's text names as a whole word, or changes a hook config (case-insensitive, renames included);
   a config-defined `hook.<name>.event` pre-commit hook is reported as not run; a timed-out hook's process group is
   killed.
+- parallel-lanes, integrate hook screen: the names a lane may not change now include the files behind the hook (husky
+  v9's `.husky/_/pre-commit` shim hid `scripts/secret-scan.sh`; the base's `.pre-commit-config.yaml` and
+  `lefthook.yml` entries), `.npmrc`, `.yarnrc*`, `.yarn/`, `.pnpmfile.js`, `bunfig.toml` and `.secretlintignore` are
+  hook config, and a lane adding a line with `gitleaks:allow`, `pragma: allowlist secret`, `ggignore`,
+  `trufflehog:ignore` or `secretlint-disable` is refused before the hook runs.
 - Guard: a run of thousands of `2>&1` redirects after a `cd`, or of unclosed `${X:-` expansions, no longer runs the
   guard past its timeout (it took up to 95 s, and a timed-out guard asks nothing).
 - CI's hooks job prints its logs at once on a cancel; the audit workflow names an over-cap directory once in

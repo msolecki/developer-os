@@ -510,9 +510,14 @@ moved back to the commit's first parent so its changes are staged, with `GIT_ATT
 newer; older git ignores it) so a lane's `.gitattributes` cannot blind the diff, in its own process group that is
 killed on a timeout; it refuses the lane on a non-zero exit, naming the commit, or before running the hook when a
 lane commit changed or renamed a known hook config file (`.pre-commit-config.yaml`, `lefthook.yml`, `.gitleaksignore`,
-`.talismanrc`, `.gitattributes`, `node_modules/` and the like, in any letter case), adds an executable file or a
+`.talismanrc`, `.gitattributes`, `node_modules/`, `.npmrc`, `.yarnrc*`, `.pnpmfile.js`, `bunfig.toml` and the like, in
+any letter case), adds a line holding a scanner's inline suppression (`gitleaks:allow`, `pragma: allowlist secret`,
+`ggignore`, `trufflehog:ignore`, `secretlint-disable`), adds an executable file or a
 symlink (or makes a file one), or changes a path the hook file's own text names as a whole word (an executable or
-symlink also by its directory, as in `hooks.d/*.sh`; `npm test` names no `test/` file). The hook runs in a fresh tree without ignored files
+symlink also by its directory, as in `hooks.d/*.sh`; `npm test` names no `test/` file; the text is the hook file's plus
+that of the files behind it, read from the base commit and the main checkout, never the lane: the hook file's directory
+and, under `.husky/`, its parent, so husky v9's `.husky/_/pre-commit` shim also names what `.husky/pre-commit` runs,
+and the base's hook-config files, bounded to 1 MiB and 200 files). The hook runs in a fresh tree without ignored files
 (no `node_modules`, no `.venv`), so a hook that needs installed dependencies refuses every lane; run it by hand or
 answer in Needs you. A pre-commit hook defined in git config (`hook.<name>.event`, git 2.54+) is not run; integrate
 prints a note. Files a hook reads that none of these screens cover, such as `lint-staged` in `package.json`, stay for
