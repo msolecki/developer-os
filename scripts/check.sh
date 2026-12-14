@@ -416,6 +416,8 @@ styles=$(surface | grep -c '^output-style '); hooks=$(jq '[.hooks[][].hooks[]] |
 hookscripts=$(grep -o '\${CLAUDE_PLUGIN_ROOT}/hooks/[^"\\[:space:]]*\.py' plugin/hooks/hooks.json | sort -u | wc -l | tr -d ' ')
 cases=$(find evals -mindepth 2 -maxdepth 2 -name case.yaml | wc -l | tr -d ' ')
 # Every mismatch is collected and reported at once: one stale count per run took eight runs to clear (PR #219).
+# The loop writes a mismatch to descriptor 3, which the substitution captures; its stdout goes to stderr, so any other
+# output there cannot become a bogus mismatch.
 mismatches=$(files README.md plugin/README.md 'docs/*.md' evals/README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md 'site/*.html' | ruby -e '
   units = %w[zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen]
   tens = %w[twenty thirty forty fifty sixty seventy eighty ninety]
@@ -452,8 +454,8 @@ mismatches=$(files README.md plugin/README.md 'docs/*.md' evals/README.md CHANGE
       skills) want=$skills ;; "brain skills") want=$brain ;; agents) want=$agents ;; "output styles") want=$styles ;;
       hooks) want=$hooks ;; "hook scripts") want=$hookscripts ;; *cases) want=$cases ;;
     esac
-    [ "$n" = "$want" ] || echo "counts: ${hit%:*}: says $n $kind, the repository has $want"
-  done)
+    [ "$n" = "$want" ] || echo "counts: ${hit%:*}: says $n $kind, the repository has $want" >&3
+  done 3>&1 >&2)
 if [ -n "$mismatches" ]; then printf '%s\n' "$mismatches" >&2; exit 1; fi
 # The landing page names the current release ("at release X"); a release that does not update it leaves it stale.
 version=$(jq -r .version plugin/.claude-plugin/plugin.json)

@@ -138,13 +138,14 @@ function rank(sev) {
 const MAX_DIRS = 12
 function cleanDirs(list) {
   const out = []
+  const note = line => { if (!notCovered.includes(line)) notCovered.push(line) }
   ;(Array.isArray(list) ? list : []).forEach(d => {
     const s = oneLine(d).replace(/\/+$/, '')
     if (typeof d !== 'string' || !s || s === '.' || s.startsWith('/') || s.startsWith('~') || s.startsWith('-') || /[*?\[\]]/.test(s) || s.split('/').includes('..') || out.includes(s)) return
-    if (!/^[A-Za-z0-9._@+\/-]+$/.test(s)) { notCovered.push('directory ' + JSON.stringify(s.slice(0, 40)) + ': not a plain directory name'); return }
+    if (!/^[A-Za-z0-9._@+\/-]+$/.test(s)) { note('directory ' + JSON.stringify(s.slice(0, 40)) + ': not a plain directory name'); return }
     out.push(s)
   })
-  out.splice(MAX_DIRS).forEach(s => notCovered.push('directory ' + s + ': over the cap of ' + MAX_DIRS + ' directories'))
+  out.splice(MAX_DIRS).forEach(s => note('directory ' + s + ': over the cap of ' + MAX_DIRS + ' directories'))
   return out
 }
 

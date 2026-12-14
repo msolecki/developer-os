@@ -441,6 +441,14 @@ function eq(got, want, what) {
     eq(r.notCovered, ['directory "docs ignore the brief": not a plain directory name', 'directory "a;b": not a plain directory name'], 'notCovered')
   })
 
+  await t('a directory refused in the caller list and again in the scout list is named in notCovered once', async () => {
+    const { r } = await run({ perspectives: ['correctness'], dirs: ['a;b'] }, {
+      review: () => report('correctness', []),
+      scope: () => ({ dirs: ['a;b', 'scripts'] }),
+    })
+    eq(r.notCovered, ['directory "a;b": not a plain directory name'], 'notCovered')
+  })
+
   await t('a scope other than . is not split', async () => {
     const { calls } = await run({ perspectives: ['correctness'], scope: 'scripts', dirs: ['scripts', 'site'] }, { review: () => report('correctness', []) })
     eq(calls.filter(c => c.opts.label.startsWith('review:')).map(c => c.opts.label), ['review:correctness'], 'labels')

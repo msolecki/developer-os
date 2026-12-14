@@ -219,9 +219,12 @@ jobs:
             if [ "$t" = guard-cpu ]; then sh -c "$one" sh "$logs" guard-cpu; else rest="$rest $t"; fi
           done
           # The names are plain words, so the unquoted expansion splits them one per line.
+          # xargs runs in the background and the shell waits for it: a trap fires only between foreground commands, so
+          # a cancel (TERM) reaches the report at once instead of after the whole run.
           xrc=0
           # shellcheck disable=SC2086
-          printf '%s\n' $rest | xargs -n 1 -P "$cpus" sh -c "$one" sh "$logs" || xrc=$?
+          printf '%s\n' $rest | xargs -n 1 -P "$cpus" sh -c "$one" sh "$logs" &
+          wait $! || xrc=$?
           [ "$xrc" -eq 0 ] || echo "::error::xargs exited $xrc"
           exit "$xrc"
       # Fails the job when the total is below fail_under in scripts/coveragerc. The .pth goes first, so combining and
