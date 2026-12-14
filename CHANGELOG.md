@@ -265,7 +265,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   hook config, and a lane adding a line with `gitleaks:allow`, `pragma: allowlist secret`, `ggignore`,
   `trufflehog:ignore` or `secretlint-disable` is refused before the hook runs; any file under a directory the hook's
   scripts glob (`sh hooks.d/*.sh`) is refused whatever its mode, and only hook-manager configs are read for names, so a
-  committed `.yarn/plugins` bundle no longer names `README.md`.
+  committed `.yarn/plugins` bundle no longer names `README.md`. The hook now runs on the base's working tree with only
+  the index holding the lane's commit (`read-tree`), so every script, config or module it resolves is the base's and
+  `git diff --cached` shows the lane's changes; `.gitallowed`, `.semgrepignore` and `.bandit` are hook config,
+  `nosemgrep` and `nosec` (whole words) are suppressions, and a lane is refused when the files behind the hook cannot
+  be read in full (byte or file cap, or a cut file list).
 - Guard: a run of thousands of `2>&1` redirects after a `cd`, or of unclosed `${X:-` expansions, no longer runs the
   guard past its timeout (it took up to 95 s, and a timed-out guard asks nothing).
 - Guard: five misses closed. A home-directory candidate survives a failed `cd` in an `&&` chain, a `cd` after `||` and

@@ -60,7 +60,9 @@ HOOK_CONFIG = re.compile(r"\.pre-commit-config\.ya?ml|\.?lefthook(-local)?\.(ya?
                          r"|\.gitattributes|\.talismanrc|\.gitguardian\.ya?ml|\.secretlintrc.*|husky\.config\..*|\.huskyrc.*"
                          r"|\.overcommit\.ya?ml|\.lefthook|node_modules"
                          # package-manager settings that decide what `npm run` / `yarn` / `bun` execute (script-shell, node-options)
-                         r"|\.npmrc|\.yarnrc.*|\.yarn|\.pnpmfile\.(c|m)?js|bunfig\.toml|\.secretlintignore", re.I)
+                         r"|\.npmrc|\.yarnrc.*|\.yarn|\.pnpmfile\.(c|m)?js|bunfig\.toml|\.secretlintignore"
+                         # scanner allowlists read from the tree: git-secrets, semgrep, bandit
+                         r"|\.gitallowed|\.semgrepignore|\.bandit", re.I)
 # The hook managers' own files, whose text names the commands the hook runs (a subset of HOOK_CONFIG: package-manager
 # settings and scanner data name no command, and a committed `.yarn/plugins` bundle would name every file).
 HOOK_MANAGER = re.compile(r"\.pre-commit-config\.ya?ml|\.?lefthook(-local)?\.(ya?ml|json|toml)|\.lintstagedrc.*"
@@ -1177,8 +1179,9 @@ def base_hook(root):
 
 def hook_problem(run, root, cfg, name, tip, hook):
     """Runs the base's pre-commit hook over each of the lane's commits: why the lane may not merge, or None. The hook runs
-    in a scratch worktree at each commit with HEAD moved back to its parent, so that commit's changes are what is staged; the
-    hook file is the main checkout's, never the lane's copy, and git runs there with hooks off."""
+    in a scratch worktree whose files are the base's, with HEAD at the commit's parent and the index at the commit's tree, so
+    that commit's changes are what is staged and nothing the lane wrote is on disk; the hook file is the main checkout's,
+    never the lane's copy, and git runs there with hooks off."""
     code, out = git(root, "rev-list", "--reverse", "%s..%s" % (cfg["base"], tip))
     commits = out.split()
     if code != 0 or not commits:
@@ -1189,7 +1192,9 @@ def hook_problem(run, root, cfg, name, tip, hook):
     except OSError as e:
         return "cannot read the pre-commit hook: %s" % one_line(e, 200)
     hook_rel = os.path.relpath(hook, root)
-    scripts, configs = hook_support_text(root, cfg["base"], hook_rel)
+    scripts, configs, complete = hook_support_text(root, cfg["base"], hook_rel)
+    if not complete:
+        return "cannot read the files behind the pre-commit hook in full"
     why = hook_screen(root, commits, hook_text + "\n" + scripts, configs, hook_rel)
     if why:
         return why
@@ -1205,9 +1210,12 @@ def hook_problem(run, root, cfg, name, tip, hook):
         env["GIT_ATTR_SOURCE"] = cfg["base"]
         with open(log, "wb") as out:
             for commit in commits:
-                # One scratch worktree, moved from commit to commit: forced, and cleaned of what the last run left.
-                if (not own_tree(tree, root) or git(tree, "checkout", "-q", "-f", "--detach", commit)[0] != 0
-                        or git(tree, "clean", "-ffdxq")[0] != 0 or git(tree, "reset", "-q", "--soft", commit + "^")[0] != 0):
+                # One scratch worktree, moved from commit to commit: the working tree and untracked state are the base's (forced,
+                # and cleaned of what the last run left); HEAD is the commit's parent and the index its tree, neither touching
+                # the files, so every file the hook runs is the base's and `git diff --cached` is exactly the commit's changes.
+                if (not own_tree(tree, root) or git(tree, "checkout", "-q", "-f", "--detach", cfg["base"])[0] != 0
+                        or git(tree, "clean", "-ffdxq")[0] != 0 or git(tree, "reset", "-q", "--soft", commit + "^")[0] != 0
+                        or git(tree, "read-tree", commit)[0] != 0):
                     return "cannot stage commit %s in %s" % (commit[:10], os.path.relpath(tree, root))
                 out.write(("== commit %s ==\n" % commit).encode())
                 out.flush()
@@ -1260,6 +1268,8 @@ DIFF_BYTES = 16 << 20
 # Inline suppression comments of secret scanners: a lane line carrying one passes the scan with its secret.
 SUPPRESSIONS = ("gitleaks:allow", "pragma: allowlist nextline secret", "pragma: allowlist secret", "ggignore",
                 "trufflehog:ignore", "secretlint-disable")
+# Short markers match as whole words only: `nosec` is a bandit suppression, `nosecret` is not.
+SUPPRESSION_WORDS = re.compile(r"(?<![a-z0-9_])(nosemgrep|nosec)(?![a-z0-9_])")
 
 
 def git_bytes(root, limit, *args):
@@ -1280,11 +1290,14 @@ def git_bytes(root, limit, *args):
 
 
 def hook_support_text(root, base, hook_rel):
-    """(scripts, configs): the text of the files the hook could run through a hook manager, from the base commit and the
+    """(scripts, configs, complete): the text of the files the hook could run through a hook manager, from the base commit and the
     main checkout, never the lane. scripts: the hook's directory and its parent when that is `.husky` (husky v9's shim
     sources `.husky/_/h`, which runs `.husky/pre-commit`); configs: each base file of a hook manager (`.pre-commit-config.yaml`,
-    `lefthook.yml`)."""
-    code, out, _ = git_bytes(root, 16 << 20, "ls-tree", "-r", "--name-only", "-z", base)
+    `lefthook.yml`). complete: false when the byte budget or the file cap cut the reading short, or the file list was cut."""
+    complete = True
+    code, out, cut = git_bytes(root, 16 << 20, "ls-tree", "-r", "--name-only", "-z", base)
+    if cut:
+        complete = False
     tracked = [p for p in out.decode("utf-8", "replace").split("\0") if p] if code == 0 else []
     hook_dir = os.path.dirname(hook_rel)
     inside = hook_dir and not hook_dir.startswith("..") and not os.path.isabs(hook_dir) and hook_dir.split("/")[0] != ".git"
@@ -1300,13 +1313,18 @@ def hook_support_text(root, base, hook_rel):
         if in_dir or any(HOOK_MANAGER.fullmatch(part) for part in parts):
             wanted.append((in_dir, p))
     texts, configs, left = [], [], SUPPORT_BYTES
+    if len(wanted) > SUPPORT_FILES:
+        complete = False
     for in_dir, p in wanted[:SUPPORT_FILES]:
         if left <= 0:
+            complete = False
             break
-        code, data, _ = git_bytes(root, left, "show", "%s:%s" % (base, p))
+        code, data, cut = git_bytes(root, left, "show", "%s:%s" % (base, p))
         if code == 0:
             (texts if in_dir else configs).append(data.decode("utf-8", "replace"))
             left -= len(data)
+            if cut:
+                complete = False
     # files the hook manager generates are untracked (husky's `.husky/_`); the main checkout is as out of the lane's reach
     # as the hook file itself
     for d in dirs:
@@ -1314,16 +1332,22 @@ def hook_support_text(root, base, hook_rel):
         for dirpath, _, files in os.walk(top):
             for f in files:
                 full = os.path.join(dirpath, f)
-                if left <= 0 or len(texts) >= SUPPORT_FILES * 2 or os.path.islink(full) or not os.path.isfile(full):
+                if os.path.islink(full) or not os.path.isfile(full):
+                    continue
+                if left <= 0 or len(texts) >= SUPPORT_FILES * 2:
+                    complete = False
                     continue
                 try:
                     with open(full, "rb") as fh:
-                        data = fh.read(left)
+                        data = fh.read(left + 1)
                 except OSError:
                     continue
+                if len(data) > left:
+                    complete = False
+                    data = data[:left]
                 texts.append(data.decode("utf-8", "replace"))
                 left -= len(data)
-    return "\n".join(texts), "\n".join(configs)
+    return "\n".join(texts), "\n".join(configs), complete
 
 
 def added_suppression(root, commit):
@@ -1346,6 +1370,9 @@ def added_suppression(root, commit):
             for marker in SUPPRESSIONS:
                 if marker in low:
                     return current, marker
+            word = SUPPRESSION_WORDS.search(low)
+            if word:
+                return current, word.group(1)
     return "", ""
 
 

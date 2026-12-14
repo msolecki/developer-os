@@ -505,21 +505,25 @@ prompt whose hash differs from the one recorded at launch; it flags a lane with 
 hooks off, starts every lane with `core.hooksPath` forced to `/dev/null` through `GIT_CONFIG_*` (so its allowed
 `git commit` runs no hook a lane wrote; the lane still runs the fast check itself; at integrate, before a lane merges,
 `lanes.py` runs the main checkout's own `pre-commit` hook, if it has one, once per lane commit (oldest first, so a
-secret committed and deleted later is caught) in one scratch worktree `.worktrees/<run>/_hook`, each time with HEAD
-moved back to the commit's first parent so its changes are staged, with `GIT_ATTR_SOURCE` set to the base (git 2.40 or
+secret committed and deleted later is caught) in one scratch worktree `.worktrees/<run>/_hook`, each time with the
+working tree at the base commit (every file the hook runs is the base's), HEAD at the commit's first parent and the
+index at the commit's tree, so its changes are staged and scanners that read the staged diff judge the lane's content
+(a linter that reads working-tree files checks the base's version; the pre-commit framework and lint-staged copy
+staged files into the tree, so the file screen below stays), with `GIT_ATTR_SOURCE` set to the base (git 2.40 or
 newer; older git ignores it) so a lane's `.gitattributes` cannot blind the diff, in its own process group that is
 killed on a timeout; it refuses the lane on a non-zero exit, naming the commit, or before running the hook when a
 lane commit changed or renamed a known hook config file (`.pre-commit-config.yaml`, `lefthook.yml`, `.gitleaksignore`,
-`.talismanrc`, `.gitattributes`, `node_modules/`, `.npmrc`, `.yarnrc*`, `.pnpmfile.js`, `bunfig.toml` and the like, in
+`.talismanrc`, `.gitattributes`, `node_modules/`, `.npmrc`, `.yarnrc*`, `.pnpmfile.js`, `bunfig.toml`, `.gitallowed`,
+`.semgrepignore`, `.bandit` and the like, in
 any letter case), adds a line holding a scanner's inline suppression (`gitleaks:allow`, `pragma: allowlist secret`,
-`ggignore`, `trufflehog:ignore`, `secretlint-disable`), adds an executable file or a
+`ggignore`, `trufflehog:ignore`, `secretlint-disable`, `nosemgrep`, `nosec`), adds an executable file or a
 symlink (or makes a file one), or changes a path the hook file's own text names as a whole word (an executable or
 symlink also by its directory, and any file under a directory the hook's scripts write with a glob or a trailing `/`,
 as in `sh hooks.d/*.sh`; `npm test` names no `test/` file; the text is the hook file's plus that of the files behind
 it, read from the base commit and the main checkout, never the lane: the hook file's directory and, under `.husky/`,
 its parent, so husky v9's `.husky/_/pre-commit` shim also names what `.husky/pre-commit` runs, and the base's
 hook-manager configs (`.pre-commit-config.yaml`, `lefthook.yml`, `.lintstagedrc*`), whose globs name no directory,
-bounded to 1 MiB and 200 files; package-manager settings and `.yarn/` are refused but not read). The hook runs in a fresh tree without ignored files
+bounded to 1 MiB and 200 files, a lane being refused when a bound is hit; package-manager settings and `.yarn/` are refused but not read). The hook runs in a fresh tree without ignored files
 (no `node_modules`, no `.venv`), so a hook that needs installed dependencies refuses every lane; run it by hand or
 answer in Needs you. A pre-commit hook defined in git config (`hook.<name>.event`, git 2.54+) is not run; integrate
 prints a note. Files a hook reads that none of these screens cover, such as `lint-staged` in `package.json`, stay for

@@ -133,6 +133,11 @@ mkrepo() {
     printf 'exit 0\n' > "$repo/hooks.d/run.sh"
     chmod +x "$repo/bin/tool.sh" "$repo/hooks.d/run.sh"
   fi
+  # withscan: the base holds a scan script a hook reaches through `cd tools`; it fails when the staged diff holds SECRET.
+  if [ -n "$withscan" ]; then
+    mkdir -p "$repo/tools"
+    printf 'if git diff --cached | grep -q SECRET; then echo "base scan: secret found"; exit 1; fi\nexit 0\n' > "$repo/tools/scan.sh"
+  fi
   # withhusky: husky v9's shape, hooksPath .husky/_: the shim sources .husky/_/h (untracked), which runs .husky/pre-commit,
   # which runs a tracked scan script; withpcc: a pre-commit config whose entry runs a tracked script.
   if [ -n "$withhusky" ]; then
@@ -1160,6 +1165,79 @@ has "a lane that adds a gitleaks:allow line is refused" "refused a: its diff add
 has "the marker is matched in any letter case" "refused b: its diff adds a scanner suppression comment (ggignore) in g.txt" "$out"
 expect "the hook did not run for the suppressing lane" "" "$(cat "$R/hook-a.txt" 2>/dev/null)"
 git -C "$repo" config core.hooksPath /dev/null
+
+# The hook runs on the base's files with only the index holding the lane's commit: a script the lane rewrote (even one the
+# screen cannot name, here behind `cd tools`) is not what runs, and the staged diff still shows the lane's secret.
+withscan=1
+mkinteg hookbase
+withscan=
+printf 'touch "%s"\nexit 0\n' "$T/lane-scan-ran" > "$repo/.worktrees/run/a/tools/scan.sh"
+work a f.txt 'SECRET token' 0 DONE
+git -C "$repo" config --unset core.hooksPath
+printf '#!/bin/sh\ncd tools && sh scan.sh\n' > "$repo/.git/hooks/pre-commit"
+chmod +x "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+expect "a lane that rewrote a script behind cd is refused by the base's script" 1 $?
+has "the base's scan ran and refused" "refused a: pre-commit hook exited 1" "$out"
+has "the base's scan output is kept" "base scan: secret found" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+[ ! -e "$T/lane-scan-ran" ] && ok "the lane's rewritten script never ran" || bad "the lane's script ran inside the hook"
+git -C "$repo" config core.hooksPath /dev/null
+
+# The design, pinned: the index is the lane's, the files on disk are the base's.
+mkinteg hookdesign
+work a g.txt 'from a' 0 DONE
+git -C "$repo" config --unset core.hooksPath
+printf '#!/bin/sh\necho "names: $(git diff --cached --name-only | tr "\\n" " ")"\nf=$(git diff --cached --name-only | grep -v code)\necho "staged: $(git show ":$f")"\necho "disk: $(cat "$f")"\nexit 0\n' > "$repo/.git/hooks/pre-commit"
+chmod +x "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+has "the staged diff names the lane's changed files" "names: code.txt g.txt" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+has "the staged blob is the lane's" "staged: from a" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+has "the file on disk is the base's" "disk: one" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+git -C "$repo" config core.hooksPath /dev/null
+
+# Scanner allowlists the screen refuses: .gitallowed, and nosemgrep / nosec comments on added lines (not nosecret).
+mkinteg hookallow
+work a f.txt 'from a' 0 DONE
+printf 'SECRET\n' > "$repo/.worktrees/run/a/.gitallowed"
+commit "$repo/.worktrees/run/a" "lane a allows its secret"
+work b g.txt 'token = "x"  # nosemgrep' 0 DONE
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a b 2>&1)
+has "a lane adding .gitallowed is refused as hook config" "refused a: its diff changes .gitallowed" "$out"
+has "a lane adding a nosemgrep comment is refused" "refused b: its diff adds a scanner suppression comment (nosemgrep) in g.txt" "$out"
+hookwordmatch() { python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print("refused" if m.SUPPRESSION_WORDS.search(sys.argv[2]) else "allowed")' "$lanes" "$1"; }
+git -C "$repo" config core.hooksPath /dev/null
+mkinteg hooknosec
+work a f.txt 'nosecret is just a word' 0 DONE
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+has "a line with nosecret is not refused" "merged a" "$out"
+expect "a nosec comment is a suppression" refused "$(hookwordmatch 'x = 1  # nosec')"
+expect "nosecret is not a suppression" allowed "$(hookwordmatch 'nosecret is a word')"
+git -C "$repo" config core.hooksPath /dev/null
+
+# A support text the budget or file cap cut short refuses the lane instead of screening a part of it.
+withhusky=1
+mkinteg hookcap
+withhusky=
+work a f.txt 'from a' 0 DONE
+printf '#!/bin/sh\nexit 0\n' > "$repo/.git/hooks/pre-commit"
+chmod +x "$repo/.git/hooks/pre-commit"
+out=$(python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+cfg, root, rel = m.load(sys.argv[2])
+tip = m.git(root, "rev-parse", "refs/heads/lanes/run/a")[1].strip()
+print("whole:", m.hook_support_text(root, cfg["base"], ".git/hooks/pre-commit")[2])
+m.SUPPORT_FILES = 0
+print("capped:", m.hook_support_text(root, cfg["base"], ".git/hooks/pre-commit")[2])
+print(m.hook_problem(sys.argv[2], root, cfg, "a", tip, sys.argv[3]))' "$lanes" "$R" "$repo/.git/hooks/pre-commit" 2>&1)
+has "the support text read in full is complete" "whole: True" "$out"
+has "the support text cut by the file cap is incomplete" "capped: False" "$out"
+has "a cut support text refuses the lane" "cannot read the files behind the pre-commit hook in full" "$out"
 
 # git 2.54 runs hooks defined in config (hook.<name>.event); integrate cannot run them, and says so.
 mkinteg hookevent

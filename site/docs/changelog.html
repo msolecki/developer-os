@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@1b9abc1eddd5">
+<meta name="dos-source" content="CHANGELOG.md@11368a639753">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -308,7 +308,11 @@ v9's <code>.husky/_/pre-commit</code> shim hid <code>scripts/secret-scan.sh</cod
 hook config, and a lane adding a line with <code>gitleaks:allow</code>, <code>pragma: allowlist secret</code>, <code>ggignore</code>,
 <code>trufflehog:ignore</code> or <code>secretlint-disable</code> is refused before the hook runs; any file under a directory the hook's
 scripts glob (<code>sh hooks.d/*.sh</code>) is refused whatever its mode, and only hook-manager configs are read for names, so a
-committed <code>.yarn/plugins</code> bundle no longer names <code>README.md</code>.</li>
+committed <code>.yarn/plugins</code> bundle no longer names <code>README.md</code>. The hook now runs on the base's working tree with only
+the index holding the lane's commit (<code>read-tree</code>), so every script, config or module it resolves is the base's and
+<code>git diff --cached</code> shows the lane's changes; <code>.gitallowed</code>, <code>.semgrepignore</code> and <code>.bandit</code> are hook config,
+<code>nosemgrep</code> and <code>nosec</code> (whole words) are suppressions, and a lane is refused when the files behind the hook cannot
+be read in full (byte or file cap, or a cut file list).</li>
 <li>Guard: a run of thousands of <code>2&gt;&amp;1</code> redirects after a <code>cd</code>, or of unclosed <code>${X:-</code> expansions, no longer runs the
 guard past its timeout (it took up to 95 s, and a timed-out guard asks nothing).</li>
 <li>Guard: five misses closed. A home-directory candidate survives a failed <code>cd</code> in an <code>&amp;&amp;</code> chain, a <code>cd</code> after <code>||</code> and
