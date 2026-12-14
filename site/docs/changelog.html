@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@c14bb8337cd6">
+<meta name="dos-source" content="CHANGELOG.md@543fe4b3b6bf">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -112,6 +112,8 @@ a <code>Check</code>: it names the test or stage that goes red before the fix (#
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>plan-status reads a plan set, a subdirectory of the planning location other than <code>approved/</code> and <code>lanes/</code>, as the
+active plan with its steps counted per file, no longer &quot;no plan&quot; (#223).</li>
 <li>parallel-lanes refuses an <code>allow</code> or <code>fast_check</code> rule that opens any command through a letter case (<code>Sh</code>, <code>/bin/SH</code>,
 <code>ENV</code>, <code>Xargs</code>), a runner option before the subcommand (<code>pnpm -r exec</code>, <code>npm --prefix . exec</code>, <code>pnpm -w dlx</code>), <code>deno run</code>,
 <code>deno task</code> or <code>deno x</code> with no script after it, <code>uv tool run</code>, or <code>corepack</code>.</li>
