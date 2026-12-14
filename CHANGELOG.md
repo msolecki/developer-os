@@ -243,6 +243,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Guard: an exported git variable carries to later segments (`export GIT_PAGER=x; git log`); `GIT_EDITOR` and
   `GIT_SEQUENCE_EDITOR` count; `uv -q tool run x` asks like `uv tool run x`; a download piped to `osascript`, `pwsh`,
   `yash` and other interpreters asks; `git --attr-source` and `rsync --config` take their value (GUARD-10).
+- Guard: `git clone --conf=<key>=v` and `-qc <key>=v` count as `--config`; a program variable set by `printf -vNAME`,
+  `${NAME:=v}`, `NAME+=v`, `for NAME in`, `local -x`, `declare -n` or, under `setopt allexport`, any spelling asks;
+  `cd $OLDPWD/`, `cd ~1`, `~+1` and `~-1` read as unknown like `cd -`; an under-home `cd` evicted past the cap keeps its
+  common ancestor (GUARD-11).
 - parallel-lanes: the allow-rule screen refuses a runner followed by a shell or code flag (`pnpm exec sh`,
   `uv run python -c`), any `*` word in a rule, and the runners and wrappers `poetry run`, `pipenv run`, `bundle exec`,
   `mise x`, `nix develop`, `direnv exec`, `caffeinate`, `arch`, `stdbuf` and others; `Bash(pnpm test:*)` stays

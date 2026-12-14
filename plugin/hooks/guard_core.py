@@ -250,7 +250,9 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False,
         s = re.sub(r"\$\{[^}]*(?:\}|\Z)", lambda m: re.sub(r"\s", "_", m.group(0)), s)
     s = re.sub(r"\$\{IFS[^}]*\}|\$IFS", " ", s)
     # an unclosed one runs to the end: a match that may fail at the end would rescan the rest from every `${`
-    s = re.sub(r"\$\{\w+:?[-+=?]([^}]*)(?:\}|\Z)", r"\1", s)
+    # `${NAME:=v}` of a program variable keeps NAME as a word: it sets NAME (exported_env() reads it)
+    s = re.sub(r"\$\{(\w+):?([-+=?])([^}]*)(?:\}|\Z)",
+               lambda m: (m.group(1) + " " if m.group(2) == "=" and PROGRAM_VAR.search(m.group(1).lower()) else "") + m.group(3), s)
     s = re.sub(r"\$(?:[1-9@*]|\{[1-9@*]\})", "", s)
     s = re.sub(r"\$'[^']*'", lambda m: re.sub(r"\\\\(?:x([0-9a-fA-F]{1,2})|([0-7]{1,3}))",
                lambda e: chr(int(e.group(1), 16) if e.group(1) else int(e.group(2), 8)), m.group(0)), s)
@@ -407,6 +409,10 @@ def bare_assignment(words):
 SET_UNKNOWN = ("printf", "read", "readonly", "local", "declare", "typeset", "eval", "mapfile", "readarray", "getopts", "let")
 
 
+PROGRAM_VAR = re.compile(r"git_(?:config_global|config_system|config|ssh_command|ssh|pager|external_diff|askpass|proxy_command"
+                         r"|template_dir|exec_path|editor|sequence_editor)(?![a-z0-9_])|(?:editor|visual)(?![a-z0-9_])")
+
+
 def program_name(name):
     return GCE_ENV.match(name + "=") is not None or GCE_EDITOR.match(name + "=") is not None
 
@@ -425,10 +431,22 @@ def exported_env(segs):
             if name not in known or known[name].partition("=")[2].strip("'\"") in GCE_INERT:
                 known[name] = low
 
-    for words, first, _ in segs:
+    mentioned = []  # (segment index, names): a program variable named by any spelling but a plain `NAME=v` or an export of it
+    for s, (words, first, _) in enumerate(segs):
         if bare_assignment(words):
             for w in words:
                 note(w)
+        else:
+            cmd = words[first[0]] if first else ""
+            names = set()
+            for w in words:
+                low = w.lower()
+                if ("git_" in low or "editor" in low or "visual" in low) and not (
+                        cmd in ("export", "unset", "declare", "typeset") and "=" not in w and not w.startswith("-")):
+                    names.update(m.group(0) for m in PROGRAM_VAR.finditer(low))
+            if names:
+                mentioned.append((s, names))
+                unknown.update(names)  # `printf -vNAME`, `${NAME:=v}`, `NAME+=v`, `for NAME in`, `declare -n`, `print -v`
         for i in first:
             if words[i] in SET_UNKNOWN:  # printf -v, read, readonly, local, eval ...: the value is not written in the line
                 for w in words[i + 1:]:
@@ -439,13 +457,19 @@ def exported_env(segs):
                     elif program_name(w.lower()):
                         unknown.add(w.lower())
     allexport = False
-    for words, first, _ in segs:
+    named = dict(mentioned)
+    for s, (words, first, _) in enumerate(segs):
         if allexport and bare_assignment(words):
             out += [w.lower() for w in words if GCE_ENV.match(w.lower()) or GCE_EDITOR.match(w.lower())]
+        elif allexport:  # any other spelling that sets it exports it too: the value is unknown
+            out += [n + "=?" for n in named.get(s, ())]
         for i in first:
-            if words[i] == "set" and any(short(w, "a") or (w == "allexport" and words[k - 1] == "-o")
-                                         for k, w in enumerate(words[i + 1:], i + 1)):
+            if words[i] in ("set", "setopt") and any(
+                    short(w, "a") or (w.lower() in ("allexport", "all_export") and (words[i] == "setopt" or words[k - 1] == "-o"))
+                    for k, w in enumerate(words[i + 1:], i + 1)):
                 allexport = True
+            if words[i] == "local" and any(short(w, "x") for w in words[i + 1:]):
+                out += [w.lower() for w in words[i + 1:] if GCE_ENV.match(w.lower()) or GCE_EDITOR.match(w.lower())]
             if words[i] in ("export", "declare", "typeset"):
                 for w in words[i + 1:]:
                     low = w.lower()
@@ -518,12 +542,23 @@ def gitconfig_exec(words, pos, exported=()):
             for n, w in enumerate(rest):
                 if w == "--":
                     break
-                if w in ("-c", "--config") and n + 1 < len(rest):
-                    cfgs.append(rest[n + 1].lower())
-                elif w.startswith("--config="):
-                    cfgs.append(w[9:].lower())
-                elif w.startswith("-c") and len(w) > 2 and w[2] != "-":
-                    cfgs.append(w[2:].lower())
+                if w.startswith("--"):  # `--conf` and `--config` are the same option, with `=` or the next word
+                    name, eq, val = w.partition("=")
+                    if long(name, "--config"):
+                        if eq:
+                            cfgs.append(val.lower())
+                        elif n + 1 < len(rest):
+                            cfgs.append(rest[n + 1].lower())
+                elif w[:1] == "-" and len(w) > 1:  # a short cluster: `-qc key=v`, `-qckey=v`; `-b`, `-o`, `-u`, `-j` take the rest
+                    for k, ch in enumerate(w[1:], 1):
+                        if ch == "c":
+                            if k + 1 < len(w):
+                                cfgs.append(w[k + 1:].lower())
+                            elif n + 1 < len(rest):
+                                cfgs.append(rest[n + 1].lower())
+                            break
+                        if ch in "obuj":
+                            break
         for c in cfgs:
             key, _, val = c.partition("=")
             if gce_key(key.replace("\x01", "="), val or None):
@@ -2646,7 +2681,13 @@ def cap_dirs(cands):
     homes = [d for d in uniq if home_dir(d)]
     exact = [d for d in homes if d.rstrip("/") in HOME_WORDS or d == os.path.expanduser("~")]
     under = [d for d in homes if d not in exact]
-    return tuple(exact[:4] + under[:8] + [d for d in uniq if not home_dir(d)][:4])
+    dropped = under[8:] + exact[4:]
+    if dropped:  # their common home ancestor stays, so an evicted `~/a/b` still reads `..` from a directory under `~`
+        try:
+            dropped = [os.path.commonpath([d.rstrip("/") for d in dropped]) or "~"]
+        except ValueError:  # mixed relative and absolute spellings: the home directory itself
+            dropped = ["~"]
+    return tuple(exact[:4] + under[:8] + dropped + [d for d in uniq if not home_dir(d)][:4])
 
 
 def cd_words(words):
@@ -2671,7 +2712,7 @@ def enter(entered, seen, words, may_fail=False, homes=None):
     operands = [w for w in words[1:] if w == "-" or not w.startswith("-")]
     dest = operands[0] if operands else None
     if words[0] == "popd" or dest in ("-", "~-") or (dest is None and words[0] == "pushd") or (
-            dest is not None and re.fullmatch(r"[+-]\d+|[\"']?\$?\{?OLDPWD\}?[\"']?", dest)):
+            dest is not None and (re.fullmatch(r"~?[+-]?\d+", dest) and dest[:1] in "~+-" or "OLDPWD" in dest)):
         new = tuple(dict.fromkeys(tuple(itertools.islice(seen, 4)) + tuple(homes or ())))
     elif dest == "~+":
         new = entered
