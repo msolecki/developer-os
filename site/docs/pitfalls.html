@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/pitfalls.md@b075ca502884">
+<meta name="dos-source" content="docs/pitfalls.md@2ff8815ca43b">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -158,7 +158,9 @@ is silently left out of commits.</li>
 <li><strong>Why it is deliberate:</strong> <code>plugin/skills/brain-capture/secret_scan.py</code> and <code>plugin/skills/session-retro/harvest.py</code>
 parse this definition from the file's text, so it stays one <code>re.compile(</code> of raw <code>r"..."</code> literals with optional
 <code>re.&lt;FLAG&gt;</code> flags. The scan prints the first 4 characters of a match, so each alternative starts with a fixed prefix
-(<code>Bearer</code>, <code>glpat-</code>), not with secret characters.</li>
+(<code>Bearer</code>, <code>glpat-</code>), not with secret characters. The <code>sk-</code> and <code>[sr]k_(live|test)_</code> prefixes need the start of
+the text or a non-alphanumeric character before them, so a note name such as <code>verify-task-premises-against-commits</code> stays clean;
+<code>sk-</code> after <code>-</code> or <code>/</code> (<code>[[my-sk-learn-…]]</code>) still matches, and a key glued to a letter or digit (<code>xsk-…</code>) does not.</li>
 <li><strong>Breaks if changed:</strong> the vault secret scan finds no patterns, or prints part of a secret
 (<code>tests/brain-secret-scan.test.sh</code>).</li>
     </ul>
