@@ -334,14 +334,19 @@ GCE_KEY = (r"core\.(?:fsmonitor|sshcommand|pager|editor|askpass)|sequence\.edito
            r"|pager\.\S{1,200}|filter\.%(s)s\.(?:clean|smudge|process)"
            r"|include\.path|includeif\.%(s)s\.path|credential\.%(s)s\.helper|gpg\.%(s)s\.program|gpg\.ssh\.defaultkeycommand"
            r"|diff\.%(s)s\.(?:textconv|command)|merge\.%(s)s\.driver|core\.gitproxy|core\.alternaterefscommand"
-           r"|remote\.%(s)s\.(?:uploadpack|receivepack)|(?:merge|diff)tool\.%(s)s\.cmd|interactive\.difffilter" % {"s": SUB})
+           r"|remote\.%(s)s\.(?:uploadpack|receivepack)|(?:merge|diff)tool\.%(s)s\.cmd|interactive\.difffilter"
+           r"|init\.templatedir|uploadpack\.packobjectshook|trailer\.%(s)s\.(?:cmd|command)"
+           r"|sendemail\.(?:tocmd|cccmd|headercmd|smtpserver)|(?:browser|man)\.%(s)s\.(?:cmd|path)" % {"s": SUB})
 GCE_ALIAS = r"(?:alias\.[^=\s]+|submodule\.%s\.update)" % SUB  # runs a program only with a `!` value
+GCE_VALUE_KEY = r"protocol\.(?:ext\.)?allow"  # runs a program (an `ext::` remote) only with the value `always`
 GCE_SECTIONS = {"core", "sequence", "diff", "gpg", "credential", "pager", "filter", "include", "includeif", "merge", "remote",
-                "mergetool", "difftool", "interactive", "alias", "submodule"}  # sections that hold a GCE_KEY or GCE_ALIAS key
+                "mergetool", "difftool", "interactive", "alias", "submodule", "init", "uploadpack", "trailer", "sendemail",
+                "browser", "man", "protocol"}  # sections that hold a key of GCE_KEY, GCE_ALIAS or GCE_VALUE_KEY
 # The editor variables: with `git config -e`, the editor rewrites the config file.
 GCE_EDITOR = re.compile(r"(?:git_editor|editor|visual)=")
 # Variables that make git run a program or read another config when set before the command.
-GCE_ENV = re.compile(r"git_(?:config_global|config_system|config|ssh|ssh_command|pager|external_diff|askpass|proxy_command)=")
+GCE_ENV = re.compile(r"git_(?:config_global|config_system|config|ssh|ssh_command|pager|external_diff|askpass|proxy_command"
+                     r"|template_dir|exec_path)=")
 GCE_INERT = {"", "cat", "less", "more", "true", "false", "/dev/null"}  # values that run nothing: `GIT_PAGER=cat git log`
 # `git config` options that take the next word as their value, and those that only read or remove.
 GCE_VALUE = {"-f", "--file", "--blob", "-t", "--type", "--default", "--comment", "--value", "--url"}
@@ -355,6 +360,8 @@ def gce_key(key, value):
     """A lower-case config key (and its value, None when unknown) that makes git run a program; an alias only with `!`."""
     if re.fullmatch(GCE_KEY, key):
         return True
+    if re.fullmatch(GCE_VALUE_KEY, key):
+        return value is None or value.strip("'\"").lower() == "always"
     return re.fullmatch(GCE_ALIAS, key) is not None and (value is None or value.strip("'\"").startswith("!"))
 
 
@@ -417,7 +424,8 @@ def gitconfig_exec(words, pos):
             if gce_key(m.group(2), values.get(m.group(1))):
                 return True
         elif w.startswith("git_config_parameters=") and (re.search(r"[='\"](?:%s)['\"]?=" % GCE_KEY, w) or re.search(
-                r"[='\"]%s['\"]?=['\"]?!" % GCE_ALIAS, w)):
+                r"[='\"]%s['\"]?=['\"]?!" % GCE_ALIAS, w) or re.search(
+                r"[='\"]%s['\"]?=['\"]?always" % GCE_VALUE_KEY, w)):
             return True
     return False
 

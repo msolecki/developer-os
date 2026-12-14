@@ -1279,6 +1279,24 @@ for c in 'git config --get core.editor' 'git config --list' 'git config -l' 'git
   'EDITOR=true git config -e' 'git config rename-section old new' 'git config set --value x user.name y'; do
   check pass "$(fx "$c")"
 done
+# GUARD-08: more config keys and variables that make git run a program
+for c in 'git config --global init.templateDir /tmp/t' 'git config init.templatedir /tmp/t' 'git config uploadpack.packObjectsHook /tmp/p' \
+  'git config trailer.x.cmd /tmp/p' 'git config trailer.x.command /tmp/p' 'git config sendemail.toCmd /tmp/p' \
+  'git config sendemail.ccCmd /tmp/p' 'git config sendemail.headerCmd /tmp/p' 'git config sendemail.smtpServer /tmp/p' \
+  'git config browser.x.cmd /tmp/p' 'git config browser.x.path /tmp/p' 'git config man.x.cmd /tmp/p' 'git config man.x.path /tmp/p' \
+  'git -c protocol.ext.allow=always clone \"ext::sh -c evil\" d' 'git config protocol.ext.allow always' \
+  'git config protocol.allow always' 'git -c init.templateDir=/tmp/t clone x y' 'GIT_TEMPLATE_DIR=/tmp/t git clone x y' \
+  'GIT_EXEC_PATH=/tmp/e git status' \
+  'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=init.templateDir GIT_CONFIG_VALUE_0=/tmp/t git clone x y' \
+  'GIT_CONFIG_PARAMETERS=protocol.ext.allow=always git clone x y' 'git config --rename-section zz init' \
+  'git config --rename-section zz sendemail'; do
+  check ask "$(fx "$c")" "[guard:gitconfig-exec"
+done
+for c in 'git config protocol.ext.allow never' 'git config protocol.allow user' 'git -c protocol.version=2 fetch' \
+  'git config --get init.templateDir' 'git config sendemail.from a@b.c' 'git config sendemail.smtpServerPort 25' \
+  'git config trailer.x.key Foo' 'git config browser.x.foo bar' 'git config init.defaultBranch main' 'GIT_TEMPLATE_DIR= git clone x y'; do
+  check pass "$(fx "$c")"
+done
 # a pathspec commit writes no file: it keeps the commit reminder; a git write of the path itself asks
 check ctx "$(fx 'git commit -F /tmp/m -- lefthook.yml .mcp.json .claude/settings.json')"
 check ask "$(fx 'git rm --cached -q .husky/pre-commit')" "$hk"
