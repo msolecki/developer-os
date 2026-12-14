@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@04b578a672ec">
+<meta name="dos-source" content="CHANGELOG.md@bc486df725ab">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -114,6 +114,9 @@ a <code>Check</code>: it names the test or stage that goes red before the fix (#
 <ul>
 <li>parallel-lanes integrate refuses a lane that adds a binary file (a NUL byte hides a secret from a staged gitleaks scan)
 outside a short list of image, font and archive extensions, or one of those holding a secret pattern; LANES-03.</li>
+<li>parallel-lanes integrate prints a <code>note:</code> naming the pre-commit framework, lint-staged, <code>git stash --keep-index</code>,
+<code>git checkout-index</code> or <code>git checkout -- .</code> when the base's hook runs one, since it copies lane files to disk first;
+the docs say what the name screen does not cover; LANES-04.</li>
 <li>parallel-lanes refuses an <code>allow</code> or <code>fast_check</code> rule that opens any command through a letter case (<code>Sh</code>, <code>/bin/SH</code>,
 <code>ENV</code>, <code>Xargs</code>), a runner option before the subcommand (<code>pnpm -r exec</code>, <code>npm --prefix . exec</code>, <code>pnpm -w dlx</code>), <code>deno run</code>,
 <code>deno task</code> or <code>deno x</code> with no script after it, <code>uv tool run</code>, or <code>corepack</code>.</li>

@@ -71,6 +71,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - parallel-lanes integrate refuses a lane that adds a binary file (a NUL byte hides a secret from a staged gitleaks scan)
   outside a short list of image, font and archive extensions, or one of those holding a secret pattern; LANES-03.
+- parallel-lanes integrate prints a `note:` naming the pre-commit framework, lint-staged, `git stash --keep-index`,
+  `git checkout-index` or `git checkout -- .` when the base's hook runs one, since it copies lane files to disk first;
+  the docs say what the name screen does not cover; LANES-04.
 - parallel-lanes refuses an `allow` or `fast_check` rule that opens any command through a letter case (`Sh`, `/bin/SH`,
   `ENV`, `Xargs`), a runner option before the subcommand (`pnpm -r exec`, `npm --prefix . exec`, `pnpm -w dlx`), `deno run`,
   `deno task` or `deno x` with no script after it, `uv tool run`, or `corepack`.
