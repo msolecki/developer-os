@@ -135,8 +135,8 @@ printf '| cfo | [[cfo/profile\\|cfo]] |\n' >> "$P/AGENTS/team.md"
 expect "an escaped table pipe ends the link target" "./AGENTS/team.md: orphan
 totals: notes 2, orphans 1 (50%), inbox 0" "$(garden "$P")"
 mkdir -p "$P/AGENTS/ceo"
-cp "$P/AGENTS/cfo/profile.md" "$P/AGENTS/ceo/profile.md"
-printf '| ceo | [[ceo/profile\\#Role]] |\n' >> "$P/AGENTS/team.md"
+cp "$P/AGENTS/cfo/profile.md" "$P/AGENTS/ceo/lead.md"
+printf '| ceo | [[ceo/lead\\#Role]] |\n' >> "$P/AGENTS/team.md"
 expect "an escaped heading mark ends the link target" "./AGENTS/team.md: orphan
 totals: notes 3, orphans 1 (33%), inbox 0" "$(garden "$P")"
 

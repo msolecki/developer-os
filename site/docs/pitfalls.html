@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/pitfalls.md@2ff8815ca43b">
+<meta name="dos-source" content="docs/pitfalls.md@5005415c2c77">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -160,7 +160,8 @@ parse this definition from the file's text, so it stays one <code>re.compile(</c
 <code>re.&lt;FLAG&gt;</code> flags. The scan prints the first 4 characters of a match, so each alternative starts with a fixed prefix
 (<code>Bearer</code>, <code>glpat-</code>), not with secret characters. The <code>sk-</code> and <code>[sr]k_(live|test)_</code> prefixes need the start of
 the text or a non-alphanumeric character before them, so a note name such as <code>verify-task-premises-against-commits</code> stays clean;
-<code>sk-</code> after <code>-</code> or <code>/</code> (<code>[[my-sk-learn-…]]</code>) still matches, and a key glued to a letter or digit (<code>xsk-…</code>) does not.</li>
+<code>sk-</code> after <code>-</code> or <code>/</code> (<code>[[my-sk-learn-pipeline-tuning-notes]]</code>) still matches, and a real key glued to a letter
+or digit (<code>xsk-…</code>) is no longer detected.</li>
 <li><strong>Breaks if changed:</strong> the vault secret scan finds no patterns, or prints part of a secret
 (<code>tests/brain-secret-scan.test.sh</code>).</li>
     </ul>

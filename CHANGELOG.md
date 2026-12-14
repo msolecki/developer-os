@@ -68,7 +68,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - brain-garden reads `[[folder/note\|alias]]`, the alias pipe Obsidian escapes inside a Markdown table, as a link to
-  `note`, so a table of links no longer reports a broken link and orphans every linked note. The secret pattern
+  `note` (likewise an escaped `\#` heading mark or `\]`), so a table of links no longer reports a broken link and
+  orphans every linked note. The secret pattern
   matches `sk-` and `[sr]k_(live|test)_` only at the start of the text or after a non-alphanumeric character, so note
   names such as `verify-task-premises-against-commits` are no longer reported as secrets (#221).
 - implement-backlog triage counts a bare test id (`pytest tests/x.py::test_new` exiting 4 with "not found") as red,
