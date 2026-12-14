@@ -2164,6 +2164,29 @@ for c in 'git clone -c http.extraHeader=x u d' 'git clone u d' 'git clone --dept
   check pass "$(fx "$c")"
 done
 
+# GUARD-11: an abbreviated --config and a short cluster for clone; other spellings that set an exported program variable;
+# $OLDPWD with a suffix and ~N, ~+N, ~-N as unknown like cd -; an under-home overflow keeps their ancestor.
+for c in 'git clone --conf=core.fsmonitor=/tmp/p u d' 'git clone --conf core.fsmonitor=/tmp/p u d' \
+  'git clone -qc core.fsmonitor=/tmp/p u d' 'git clone -qccore.fsmonitor=/tmp/p u d'; do
+  check ask "$(fx "$c")" "[guard:gitconfig-exec"
+done
+for c in 'export GIT_SSH_COMMAND; printf -vGIT_SSH_COMMAND /tmp/p; git fetch' \
+  'export GIT_SSH_COMMAND; : ${GIT_SSH_COMMAND:=/tmp/p}; git fetch' 'export GIT_SSH_COMMAND; GIT_SSH_COMMAND+=/tmp/p; git fetch' \
+  'export GIT_SSH_COMMAND; for GIT_SSH_COMMAND in /tmp/p; do git fetch; done' 'local -x GIT_SSH_COMMAND=/tmp/p; git fetch' \
+  'setopt allexport; printf -v GIT_SSH_COMMAND /tmp/p; git fetch' 'setopt allexport; print -v GIT_SSH_COMMAND /tmp/p; git fetch' \
+  'declare -n r=GIT_SSH_COMMAND; export GIT_SSH_COMMAND; r=/tmp/p; git fetch'; do
+  check ask "$(fx "$c")" "[guard:gitconfig-exec"
+done
+for c in 'cd ~ && cd /tmp && cd $OLDPWD/ && echo x >> .zshrc' 'cd ~ && cd /tmp && cd \"${OLDPWD:-/}\" && echo x >> .zshrc' \
+  'pushd ~ && pushd /tmp && cd ~1 && echo x >> .zshrc' 'cd ~ && cd /tmp && cd ~+1 && echo x >> .zshrc' \
+  'cd ~ && cd /tmp && cd ~-1 && echo x >> .zshrc' \
+  'cd ~/a/b; cd ~/c1; cd ~/c2; cd ~/c3; cd ~/c4; cd ~/c5; cd ~/c6; cd ~/c7; cd ~/c8; cd ~/c9; cd ../..; echo x >> .zshrc'; do
+  check ask "$(fx "$c")" "[guard:protected"
+done
+for c in 'git clone u d' 'cd ~/p && git pull' 'cd - && npm test' 'export GIT_PAGER; git log'; do
+  check pass "$(fx "$c")"
+done
+
 # T90: every output is exactly one JSON object: an ask decision with a reason, or context with no decision.
 python3 -c 'import json, sys
 bad = 0

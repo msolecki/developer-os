@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@2d7874c9950b">
+<meta name="dos-source" content="CHANGELOG.md@d294cbef7a3a">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -291,6 +291,10 @@ old-style tar flags (<code>tar xfC a.tar ~</code>), <code>--dir</code>/<code>--c
 <li>Guard: an exported git variable carries to later segments (<code>export GIT_PAGER=x; git log</code>); <code>GIT_EDITOR</code> and
 <code>GIT_SEQUENCE_EDITOR</code> count; <code>uv -q tool run x</code> asks like <code>uv tool run x</code>; a download piped to <code>osascript</code>, <code>pwsh</code>,
 <code>yash</code> and other interpreters asks; <code>git --attr-source</code> and <code>rsync --config</code> take their value (GUARD-10).</li>
+<li>Guard: <code>git clone --conf=&lt;key&gt;=v</code> and <code>-qc &lt;key&gt;=v</code> count as <code>--config</code>; a program variable set by <code>printf -vNAME</code>,
+<code>${NAME:=v}</code>, <code>NAME+=v</code>, <code>for NAME in</code>, <code>local -x</code>, <code>declare -n</code> or, under <code>setopt allexport</code>, any spelling asks;
+<code>cd $OLDPWD/</code>, <code>cd ~1</code>, <code>~+1</code> and <code>~-1</code> read as unknown like <code>cd -</code>; an under-home <code>cd</code> evicted past the cap keeps its
+common ancestor (GUARD-11).</li>
 <li>parallel-lanes: the allow-rule screen refuses a runner followed by a shell or code flag (<code>pnpm exec sh</code>,
 <code>uv run python -c</code>), any <code>*</code> word in a rule, and the runners and wrappers <code>poetry run</code>, <code>pipenv run</code>, <code>bundle exec</code>,
 <code>mise x</code>, <code>nix develop</code>, <code>direnv exec</code>, <code>caffeinate</code>, <code>arch</code>, <code>stdbuf</code> and others; <code>Bash(pnpm test:*)</code> stays
