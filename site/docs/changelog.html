@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@154a9ddbc298">
+<meta name="dos-source" content="CHANGELOG.md@f953cee69951">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -266,6 +266,32 @@ earlier <code>export GIT_CONFIG_KEY_&lt;n&gt;=clean.requireForce</code> now coun
 <li>Guard: GraphQL <code>createCommitOnBranch</code>, <code>updateBranchProtectionRule</code> and <code>deleteBranchProtectionRule</code>,
 <code>gh repo deploy-key add --allow-write</code> and a <code>gh api</code> write to <code>repos/o/r/hooks</code> ask; <code>SECRET_KEY_BASE=</code> counts as a
 secret in a vault write; an attached <code>cp -t&lt;dir&gt;</code> is read (GUARD-05).</li>
+<li>Guard: a quoted assignment holding a space or a separator (<code>X=&quot;a b&quot; git push --force origin feat</code>,
+<code>GIT_SSH_COMMAND=&quot;sh -c x&quot; git fetch</code>, <code>curl … | X=&quot;a b&quot; sh</code>) no longer hides the next command from every Bash rule;
+<code>X=&quot;a b&quot; git status</code> still passes (GUARD-06).</li>
+<li>Guard: <code>git config set --value x &lt;key&gt;</code>, <code>--url</code>, an <code>=</code> in a subsection (<code>diff.a=b.textconv</code>, also in
+<code>GIT_CONFIG_KEY_&lt;n&gt;</code> and <code>--config-env</code>), a <code>--rename-section</code> into or out of a section with program keys, and
+<code>git config -e</code> with <code>GIT_EDITOR</code>, <code>EDITOR</code> or <code>VISUAL</code> set now ask as config writes (GUARD-07).</li>
+<li>Guard: <code>init.templateDir</code>, <code>uploadpack.packObjectsHook</code>, <code>trailer.&lt;t&gt;.cmd</code>, <code>sendemail.toCmd</code> and its kin,
+<code>browser.&lt;b&gt;.cmd</code>/<code>man.&lt;m&gt;.cmd</code>, <code>protocol[.ext].allow=always</code>, <code>GIT_TEMPLATE_DIR</code> and <code>GIT_EXEC_PATH</code> count as
+program-running git config (GUARD-08).</li>
+<li>Guard: copies and extracts into the home directory through a trailing-slash or glob source (<code>cp -R payload/ ~</code>),
+old-style tar flags (<code>tar xfC a.tar ~</code>), <code>--dir</code>/<code>--cd</code>, <code>pushd ~</code>, and relative writes after <code>cd ~</code> (<code>cp</code>, <code>ditto</code>,
+<code>&gt;&gt;</code>, <code>curl -O</code>) ask; <code>cd - &amp;&amp; tar -xf a.tar</code> no longer asks (GUARD-09).</li>
+<li>Guard: an exported git variable carries to later segments (<code>export GIT_PAGER=x; git log</code>); <code>GIT_EDITOR</code> and
+<code>GIT_SEQUENCE_EDITOR</code> count; <code>uv -q tool run x</code> asks like <code>uv tool run x</code>; a download piped to <code>osascript</code>, <code>pwsh</code>,
+<code>yash</code> and other interpreters asks; <code>git --attr-source</code> and <code>rsync --config</code> take their value (GUARD-10).</li>
+<li>parallel-lanes: the allow-rule screen refuses a runner followed by a shell or code flag (<code>pnpm exec sh</code>,
+<code>uv run python -c</code>), any <code>*</code> word in a rule, and the runners and wrappers <code>poetry run</code>, <code>pipenv run</code>, <code>bundle exec</code>,
+<code>mise x</code>, <code>nix develop</code>, <code>direnv exec</code>, <code>caffeinate</code>, <code>arch</code>, <code>stdbuf</code> and others; <code>Bash(pnpm test:*)</code> stays
+allowed (LANES-02).</li>
+<li>parallel-lanes: <code>lanes.py integrate</code> runs the main checkout's own pre-commit hook over each lane's diff in a scratch
+worktree and refuses a lane the hook rejects, or one that changes a hook config file (<code>.pre-commit-config.yaml</code>,
+<code>lefthook.yml</code>, <code>.gitleaks.toml</code> ...), so a lane's commits no longer skip the project's secret scan
+(LANES-HOOKS-01).</li>
+<li>CI's hooks job prints its logs at once on a cancel; the audit workflow names an over-cap directory once in
+<code>notCovered</code>; the Counts stage can no longer read stray loop output as a mismatch; the workflow page counts ten
+Python hook scripts (HYG-01).</li>
 </ul>
     <h2 id="040---2026-12-09">[0.4.0] - 2026-12-09</h2>
     <h3 id="040-added">Added</h3>

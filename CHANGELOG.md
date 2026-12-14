@@ -223,6 +223,32 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Guard: GraphQL `createCommitOnBranch`, `updateBranchProtectionRule` and `deleteBranchProtectionRule`,
   `gh repo deploy-key add --allow-write` and a `gh api` write to `repos/o/r/hooks` ask; `SECRET_KEY_BASE=` counts as a
   secret in a vault write; an attached `cp -t<dir>` is read (GUARD-05).
+- Guard: a quoted assignment holding a space or a separator (`X="a b" git push --force origin feat`,
+  `GIT_SSH_COMMAND="sh -c x" git fetch`, `curl … | X="a b" sh`) no longer hides the next command from every Bash rule;
+  `X="a b" git status` still passes (GUARD-06).
+- Guard: `git config set --value x <key>`, `--url`, an `=` in a subsection (`diff.a=b.textconv`, also in
+  `GIT_CONFIG_KEY_<n>` and `--config-env`), a `--rename-section` into or out of a section with program keys, and
+  `git config -e` with `GIT_EDITOR`, `EDITOR` or `VISUAL` set now ask as config writes (GUARD-07).
+- Guard: `init.templateDir`, `uploadpack.packObjectsHook`, `trailer.<t>.cmd`, `sendemail.toCmd` and its kin,
+  `browser.<b>.cmd`/`man.<m>.cmd`, `protocol[.ext].allow=always`, `GIT_TEMPLATE_DIR` and `GIT_EXEC_PATH` count as
+  program-running git config (GUARD-08).
+- Guard: copies and extracts into the home directory through a trailing-slash or glob source (`cp -R payload/ ~`),
+  old-style tar flags (`tar xfC a.tar ~`), `--dir`/`--cd`, `pushd ~`, and relative writes after `cd ~` (`cp`, `ditto`,
+  `>>`, `curl -O`) ask; `cd - && tar -xf a.tar` no longer asks (GUARD-09).
+- Guard: an exported git variable carries to later segments (`export GIT_PAGER=x; git log`); `GIT_EDITOR` and
+  `GIT_SEQUENCE_EDITOR` count; `uv -q tool run x` asks like `uv tool run x`; a download piped to `osascript`, `pwsh`,
+  `yash` and other interpreters asks; `git --attr-source` and `rsync --config` take their value (GUARD-10).
+- parallel-lanes: the allow-rule screen refuses a runner followed by a shell or code flag (`pnpm exec sh`,
+  `uv run python -c`), any `*` word in a rule, and the runners and wrappers `poetry run`, `pipenv run`, `bundle exec`,
+  `mise x`, `nix develop`, `direnv exec`, `caffeinate`, `arch`, `stdbuf` and others; `Bash(pnpm test:*)` stays
+  allowed (LANES-02).
+- parallel-lanes: `lanes.py integrate` runs the main checkout's own pre-commit hook over each lane's diff in a scratch
+  worktree and refuses a lane the hook rejects, or one that changes a hook config file (`.pre-commit-config.yaml`,
+  `lefthook.yml`, `.gitleaks.toml` ...), so a lane's commits no longer skip the project's secret scan
+  (LANES-HOOKS-01).
+- CI's hooks job prints its logs at once on a cancel; the audit workflow names an over-cap directory once in
+  `notCovered`; the Counts stage can no longer read stray loop output as a mismatch; the workflow page counts ten
+  Python hook scripts (HYG-01).
 
 ## [0.4.0] - 2026-12-09
 
