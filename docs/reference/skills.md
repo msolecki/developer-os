@@ -504,10 +504,18 @@ line, the lane's commits, any changed file outside its owned paths, and a `LANES
 prompt whose hash differs from the one recorded at launch; it flags a lane with no worktree at its path. `lanes.py` runs git with `core.fsmonitor` and
 hooks off, starts every lane with `core.hooksPath` forced to `/dev/null` through `GIT_CONFIG_*` (so its allowed
 `git commit` runs no hook a lane wrote; the lane still runs the fast check itself; at integrate, before a lane merges,
-`lanes.py` runs the main checkout's own `pre-commit` hook, if it has one, in a scratch worktree `.worktrees/<run>/_hook` at the lane's tip with HEAD moved back to the base so the lane's changes are
-staged, and refuses the lane on a non-zero exit, or before running it when the lane changed or renamed a known hook
-config file such as `.pre-commit-config.yaml` or `lefthook.yml`; other files the hook runs or reads at the lane's tip,
-such as a script or `lint-staged` in `package.json`, are not screened and stay for a read of the diff), reads a `pids.txt` line only when it holds a lane name, a numeric PID and a UUID session id,
+`lanes.py` runs the main checkout's own `pre-commit` hook, if it has one, once per lane commit (oldest first, so a
+secret committed and deleted later is caught) in one scratch worktree `.worktrees/<run>/_hook`, each time with HEAD
+moved back to the commit's first parent so its changes are staged, with `GIT_ATTR_SOURCE` set to the base (git 2.40 or
+newer; older git ignores it) so a lane's `.gitattributes` cannot blind the diff, in its own process group that is
+killed on a timeout; it refuses the lane on a non-zero exit, naming the commit, or before running the hook when a
+lane commit changed or renamed a known hook config file (`.pre-commit-config.yaml`, `lefthook.yml`, `.gitleaksignore`,
+`.talismanrc`, `.gitattributes`, `node_modules/` and the like, in any letter case), adds or changes an executable file
+or a symlink, or changes a path the hook file's own text names. The hook runs in a fresh tree without ignored files
+(no `node_modules`, no `.venv`), so a hook that needs installed dependencies refuses every lane; run it by hand or
+answer in Needs you. A pre-commit hook defined in git config (`hook.<name>.event`, git 2.54+) is not run; integrate
+prints a note. Files a hook reads that none of these screens cover, such as `lint-staged` in `package.json`, stay for
+a read of the diff), reads a `pids.txt` line only when it holds a lane name, a numeric PID and a UUID session id,
 and marks a lane whose worktree `.git` file no longer points into the repository's own `.git/worktrees`,
 without running git there. The budget is checked after a response, so a
 lane can pass it; a lane cut off by it is marked. A finished lane with no report or a `CONTINUING` one
