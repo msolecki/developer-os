@@ -232,8 +232,13 @@ def command(raw):
     return m.group(1) if m else ""
 
 
-def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False):
-    """The command as the words the shell runs: `np""m`, `npm${IFS}i`, `np${X:-m}`, `$'-\\x66'`, `{-f,}` read plainly."""
+QUOTED_ASSIGN = re.compile(r"""(^|[\s;&|(`])([A-Za-z_]\w*\+?=)(\\"(?:[^\\]|\\(?!"))*\\"|'[^']*')""")
+
+
+def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False, mask=False):
+    """The command as the words the shell runs: `np""m`, `npm${IFS}i`, `np${X:-m}`, `$'-\\x66'`, `{-f,}` read plainly.
+    mask: a quoted assignment value keeps one word (`X="a b" git push` reads `X=a_b git push`), so the command after it
+    keeps its command position; the plain views read `b` there."""
     s = re.sub(r"\$\{IFS[^}]*\}|\$IFS", " ", cmd)
     s = re.sub(r"\$\{\w+:?[-+=?]([^}]*)\}", r"\1", s)
     s = re.sub(r"\$(?:[1-9@*]|\{[1-9@*]\})", "", s)
@@ -243,6 +248,8 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False)
     esc = {None: " ", "n": newline, "r": " ", "t": " "}  # None: a backslash-newline continuation
     s = re.sub(r"(\\\\\\n)|\\\\([nrt])|\\(.)", lambda m: " " if m.group(1) else (
         (esc[m.group(2)] if shell_ws else m.group(0)) if m.group(2) else esc.get(m.group(3), m.group(0))), s)
+    if mask:
+        s = QUOTED_ASSIGN.sub(lambda m: m.group(1) + m.group(2) + re.sub(r"[\s;&|()`<>]", "_", m.group(3)), s)
     s = re.sub("[\"']", " " if quotes_to_space else "", s)
     s = re.sub(r"[\\${}]", "", s)
     s = re.sub(r"(^|[\s;&|(`])=(?=[A-Za-z_])", r"\1", s)  # zsh `=rm` expands to the path of rm
@@ -3003,7 +3010,8 @@ def main():
     one = joined(cmd)
     views = list(dict.fromkeys([
         view(cmd, ";"), view(cmd, " "), view(cmd, ";", True), view(cmd, " ", True), view(cmd, " ", join_commas=True),
-        view(cmd, ";", shell_ws=True), view(cmd, ";", True, shell_ws=True), view(one, ";")]))
+        view(cmd, ";", shell_ws=True), view(cmd, ";", True, shell_ws=True), view(one, ";"),
+        view(cmd, ";", mask=True), view(cmd, " ", mask=True)]))
     LINE["cd"] = any(re.search(r"(?:^|[\s;&|()`])(?:cd|pushd|popd)(?:[\s;&|()`]|$)", v) for v in views)
     LINE["elsewhere"] = LINE["cd"] or any(re.search(r"(?:^|[\s/])git\s(?:\S+\s)*?(?:--git-dir|--work-tree)(?:[\s=]|$)", v)
                                           for v in views)

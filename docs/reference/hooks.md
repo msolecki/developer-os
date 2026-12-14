@@ -369,7 +369,9 @@ the shell runs), split segments on `; & | ( )` and backtick, and scan words per 
 not tracked: the command is scanned twice, once with `\n` as a command separator and once with `\n`
 as a space, each with quotes deleted and with quotes turned into spaces (so `alias.p='push -f'` keeps
 `push` and `-f` apart). Braces are deleted and commas split words, so `{-f,}` reads `-f`; a fifth
-view deletes commas instead, so `-{,f}` reads `-f`. A hit in any of the seven views asks. A word built at run time, such as `$(command -v npm)`, is not
+view deletes commas instead, so `-{,f}` reads `-f`. Two more views read a quoted value of a leading assignment as one
+word (`X="a b" git push --force` reads `X=a_b git push --force`), so the command after it keeps its command position
+instead of `b` taking it. A hit in any view asks. A word built at run time, such as `$(command -v npm)`, is not
 resolved. Install, push and hook-bypass words count in command position too, so a mention such as
 `grep -rn "npm install" docs` or `echo "pnpm add zod"` passes, unless the line holds a shell, an interpreter, a remote
 command, `eval`, `source`, `xargs`, `parallel`, `su`, `script`, `trap`, `alias`, `git rebase -x`, `git bisect run` or

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@b496b2844218">
+<meta name="dos-source" content="docs/reference/hooks.md@fb35ef321768">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -353,7 +353,9 @@ the shell runs), split segments on <code>; &amp; | ( )</code> and backtick, and 
 not tracked: the command is scanned twice, once with <code>\n</code> as a command separator and once with <code>\n</code>
 as a space, each with quotes deleted and with quotes turned into spaces (so <code>alias.p='push -f'</code> keeps
 <code>push</code> and <code>-f</code> apart). Braces are deleted and commas split words, so <code>{-f,}</code> reads <code>-f</code>; a fifth
-view deletes commas instead, so <code>-{,f}</code> reads <code>-f</code>. A hit in any of the seven views asks. A word built at run time, such as <code>$(command -v npm)</code>, is not
+view deletes commas instead, so <code>-{,f}</code> reads <code>-f</code>. Two more views read a quoted value of a leading assignment as one
+word (<code>X=&quot;a b&quot; git push --force</code> reads <code>X=a_b git push --force</code>), so the command after it keeps its command position
+instead of <code>b</code> taking it. A hit in any view asks. A word built at run time, such as <code>$(command -v npm)</code>, is not
 resolved. Install, push and hook-bypass words count in command position too, so a mention such as
 <code>grep -rn &quot;npm install&quot; docs</code> or <code>echo &quot;pnpm add zod&quot;</code> passes, unless the line holds a shell, an interpreter, a remote
 command, <code>eval</code>, <code>source</code>, <code>xargs</code>, <code>parallel</code>, <code>su</code>, <code>script</code>, <code>trap</code>, <code>alias</code>, <code>git rebase -x</code>, <code>git bisect run</code> or
