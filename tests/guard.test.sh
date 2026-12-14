@@ -2145,11 +2145,15 @@ for c in 'printf -v GIT_SSH_COMMAND /tmp/p; export GIT_SSH_COMMAND; git fetch' \
 done
 for c in 'EDITOR=/tmp/evil git commit -em x' 'EDITOR=/tmp/evil git commit -m x -e' 'EDITOR=/tmp/evil git commit -Smykey' \
   'EDITOR=/tmp/evil git tag -a v1 -m x -e' 'EDITOR=/tmp/evil git add -e' 'EDITOR=/tmp/evil git add --edit' \
-  'EDITOR=/tmp/evil git branch --edit-description' 'EDITOR=/tmp/evil git commit --edit -m x'; do
+  'EDITOR=/tmp/evil git branch --edit-description' 'EDITOR=/tmp/evil git commit --edit -m x' \
+  'EDITOR=/tmp/evil git commit -S -e' 'EDITOR=/tmp/evil git commit -S' 'EDITOR=/tmp/evil git commit -m x -u -e' \
+  'EDITOR=/tmp/evil git merge -m x -S -e'; do
   check ask "$(fx "$c")" "[guard:gitconfig-exec"
 done
 check pass "$(fx 'EDITOR=/tmp/p git add -A')"
-for c in 'EDITOR=/tmp/p git commit --no-edit' 'EDITOR=/tmp/p git commit -am x'; do
+# `-S[<keyid>]` and `-u[<mode>]` take only an attached value: the `-m` after a bare one is the message
+for c in 'EDITOR=/tmp/p git commit --no-edit' 'EDITOR=/tmp/p git commit -am x' 'EDITOR=/tmp/p git commit -S -m x' \
+  'EDITOR=/tmp/p git commit -a -S -m x' 'EDITOR=/tmp/p git commit -u -m x'; do
   check ctx "$(fx "$c")"
 done
 for c in 'git clone -c core.fsmonitor=/tmp/p https://x/r d' 'git clone --config core.fsmonitor=/tmp/p u d' \

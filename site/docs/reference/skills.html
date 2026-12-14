@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@b17835350480">
+<meta name="dos-source" content="docs/reference/skills.md@a3b85aba2344">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -525,10 +525,12 @@ lane commit changed or renamed a known hook config file (<code>.pre-commit-confi
 any letter case), adds a line holding a scanner's inline suppression (<code>gitleaks&#58;allow</code>, <code>pragma: allowlist secret</code>,
 <code>ggignore</code>, <code>trufflehog:ignore</code>, <code>secretlint-disable</code>), adds an executable file or a
 symlink (or makes a file one), or changes a path the hook file's own text names as a whole word (an executable or
-symlink also by its directory, as in <code>hooks.d/*.sh</code>; <code>npm test</code> names no <code>test/</code> file; the text is the hook file's plus
-that of the files behind it, read from the base commit and the main checkout, never the lane: the hook file's directory
-and, under <code>.husky/</code>, its parent, so husky v9's <code>.husky/_/pre-commit</code> shim also names what <code>.husky/pre-commit</code> runs,
-and the base's hook-config files, bounded to 1 MiB and 200 files). The hook runs in a fresh tree without ignored files
+symlink also by its directory, and any file under a directory the hook's scripts write with a glob or a trailing <code>/</code>,
+as in <code>sh hooks.d/*.sh</code>; <code>npm test</code> names no <code>test/</code> file; the text is the hook file's plus that of the files behind
+it, read from the base commit and the main checkout, never the lane: the hook file's directory and, under <code>.husky/</code>,
+its parent, so husky v9's <code>.husky/_/pre-commit</code> shim also names what <code>.husky/pre-commit</code> runs, and the base's
+hook-manager configs (<code>.pre-commit-config.yaml</code>, <code>lefthook.yml</code>, <code>.lintstagedrc*</code>), whose globs name no directory,
+bounded to 1 MiB and 200 files; package-manager settings and <code>.yarn/</code> are refused but not read). The hook runs in a fresh tree without ignored files
 (no <code>node_modules</code>, no <code>.venv</code>), so a hook that needs installed dependencies refuses every lane; run it by hand or
 answer in Needs you. A pre-commit hook defined in git config (<code>hook.&lt;name&gt;.event</code>, git 2.54+) is not run; integrate
 prints a note. Files a hook reads that none of these screens cover, such as <code>lint-staged</code> in <code>package.json</code>, stay for

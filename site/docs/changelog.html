@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@4705d2568e27">
+<meta name="dos-source" content="CHANGELOG.md@1b9abc1eddd5">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -306,14 +306,17 @@ killed.</li>
 v9's <code>.husky/_/pre-commit</code> shim hid <code>scripts/secret-scan.sh</code>; the base's <code>.pre-commit-config.yaml</code> and
 <code>lefthook.yml</code> entries), <code>.npmrc</code>, <code>.yarnrc*</code>, <code>.yarn/</code>, <code>.pnpmfile.js</code>, <code>bunfig.toml</code> and <code>.secretlintignore</code> are
 hook config, and a lane adding a line with <code>gitleaks:allow</code>, <code>pragma: allowlist secret</code>, <code>ggignore</code>,
-<code>trufflehog:ignore</code> or <code>secretlint-disable</code> is refused before the hook runs.</li>
+<code>trufflehog:ignore</code> or <code>secretlint-disable</code> is refused before the hook runs; any file under a directory the hook's
+scripts glob (<code>sh hooks.d/*.sh</code>) is refused whatever its mode, and only hook-manager configs are read for names, so a
+committed <code>.yarn/plugins</code> bundle no longer names <code>README.md</code>.</li>
 <li>Guard: a run of thousands of <code>2&gt;&amp;1</code> redirects after a <code>cd</code>, or of unclosed <code>${X:-</code> expansions, no longer runs the
 guard past its timeout (it took up to 95 s, and a timed-out guard asks nothing).</li>
 <li>Guard: five misses closed. A home-directory candidate survives a failed <code>cd</code> in an <code>&amp;&amp;</code> chain, a <code>cd</code> after <code>||</code> and
 the four-candidate cap, and <code>builtin cd</code>, <code>command cd</code> and <code>cd $OLDPWD</code> are read like <code>cd</code>; an exported program
 variable keeps every value assigned to it and counts as running a program when <code>printf -v</code>, <code>read</code>, <code>eval</code> and the
 like set it; <code>EDITOR=</code> before <code>git commit -e</code>, <code>tag -e</code>, <code>add -e</code> or <code>branch --edit-description</code> asks, and <code>-Smykey</code>
-is no <code>-m</code>; <code>git clone -c core.fsmonitor=…</code> asks like <code>git -c</code>.</li>
+is no <code>-m</code>, while <code>git commit -S -m x</code> (a bare <code>-S</code> takes no word) passes; <code>git clone -c core.fsmonitor=…</code> asks
+like <code>git -c</code>.</li>
 <li>CI's hooks job prints its logs at once on a cancel; the audit workflow names an over-cap directory once in
 <code>notCovered</code>; the Counts stage can no longer read stray loop output as a mismatch; the workflow page counts ten
 Python hook scripts (HYG-01).</li>

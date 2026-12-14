@@ -61,6 +61,11 @@ HOOK_CONFIG = re.compile(r"\.pre-commit-config\.ya?ml|\.?lefthook(-local)?\.(ya?
                          r"|\.overcommit\.ya?ml|\.lefthook|node_modules"
                          # package-manager settings that decide what `npm run` / `yarn` / `bun` execute (script-shell, node-options)
                          r"|\.npmrc|\.yarnrc.*|\.yarn|\.pnpmfile\.(c|m)?js|bunfig\.toml|\.secretlintignore", re.I)
+# The hook managers' own files, whose text names the commands the hook runs (a subset of HOOK_CONFIG: package-manager
+# settings and scanner data name no command, and a committed `.yarn/plugins` bundle would name every file).
+HOOK_MANAGER = re.compile(r"\.pre-commit-config\.ya?ml|\.?lefthook(-local)?\.(ya?ml|json|toml)|\.lintstagedrc.*"
+                          r"|lint-staged\.config\..*|\.husky|\.githooks|husky\.config\..*|\.huskyrc.*|\.overcommit\.ya?ml"
+                          r"|\.lefthook", re.I)
 HOOK_TIMEOUT = 3600
 # Variables that would point the hook's git at another repository or index than its scratch worktree.
 HOOK_ENV_DROP = {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_OBJECT_DIRECTORY",
@@ -1184,8 +1189,8 @@ def hook_problem(run, root, cfg, name, tip, hook):
     except OSError as e:
         return "cannot read the pre-commit hook: %s" % one_line(e, 200)
     hook_rel = os.path.relpath(hook, root)
-    hook_text += "\n" + hook_support_text(root, cfg["base"], hook_rel)
-    why = hook_screen(root, commits, hook_text, hook_rel)
+    scripts, configs = hook_support_text(root, cfg["base"], hook_rel)
+    why = hook_screen(root, commits, hook_text + "\n" + scripts, configs, hook_rel)
     if why:
         return why
     tree = os.path.join(root, ".worktrees", run_name(run), HOOK_TREE)
@@ -1275,9 +1280,10 @@ def git_bytes(root, limit, *args):
 
 
 def hook_support_text(root, base, hook_rel):
-    """The text of the files the hook could run through a hook manager, from the base commit and the main checkout, never the
-    lane: the hook's directory and its parent when that is `.husky` (husky v9's shim sources `.husky/_/h`, which runs
-    `.husky/pre-commit`), and each base file whose path is a hook config (`.pre-commit-config.yaml`, `lefthook.yml`)."""
+    """(scripts, configs): the text of the files the hook could run through a hook manager, from the base commit and the
+    main checkout, never the lane. scripts: the hook's directory and its parent when that is `.husky` (husky v9's shim
+    sources `.husky/_/h`, which runs `.husky/pre-commit`); configs: each base file of a hook manager (`.pre-commit-config.yaml`,
+    `lefthook.yml`)."""
     code, out, _ = git_bytes(root, 16 << 20, "ls-tree", "-r", "--name-only", "-z", base)
     tracked = [p for p in out.decode("utf-8", "replace").split("\0") if p] if code == 0 else []
     hook_dir = os.path.dirname(hook_rel)
@@ -1290,15 +1296,16 @@ def hook_support_text(root, base, hook_rel):
         parts = p.split("/")
         if "node_modules" in parts:
             continue
-        if any(p.startswith(d + "/") for d in dirs) or any(HOOK_CONFIG.fullmatch(part) for part in parts):
-            wanted.append(p)
-    texts, left = [], SUPPORT_BYTES
-    for p in wanted[:SUPPORT_FILES]:
+        in_dir = any(p.startswith(d + "/") for d in dirs)
+        if in_dir or any(HOOK_MANAGER.fullmatch(part) for part in parts):
+            wanted.append((in_dir, p))
+    texts, configs, left = [], [], SUPPORT_BYTES
+    for in_dir, p in wanted[:SUPPORT_FILES]:
         if left <= 0:
             break
         code, data, _ = git_bytes(root, left, "show", "%s:%s" % (base, p))
         if code == 0:
-            texts.append(data.decode("utf-8", "replace"))
+            (texts if in_dir else configs).append(data.decode("utf-8", "replace"))
             left -= len(data)
     # files the hook manager generates are untracked (husky's `.husky/_`); the main checkout is as out of the lane's reach
     # as the hook file itself
@@ -1316,7 +1323,7 @@ def hook_support_text(root, base, hook_rel):
                     continue
                 texts.append(data.decode("utf-8", "replace"))
                 left -= len(data)
-    return "\n".join(texts)
+    return "\n".join(texts), "\n".join(configs)
 
 
 def added_suppression(root, commit):
@@ -1343,24 +1350,31 @@ def added_suppression(root, commit):
 
 
 def hook_names(hook_text):
-    """The paths the hook's text names, as whole words: `scripts/scan.sh`, `./scripts/scan.sh` and `"$ROOT"/scripts/scan.sh`
-    each give `scripts/scan.sh` (and `scan.sh`), `hooks.d/*.sh` gives `hooks.d`; `pnpm test` names no path `test/a.ts`."""
-    names = set()
+    """(names, dirs): the paths the hook's text names, as whole words: `scripts/scan.sh`, `./scripts/scan.sh` and
+    `"$ROOT"/scripts/scan.sh` each give `scripts/scan.sh` (and `scan.sh`), `hooks.d/*.sh` gives `hooks.d`; `pnpm test` names
+    no path `test/a.ts`. dirs: the names written as a directory, with a glob or a trailing `/` (`hooks.d/*.sh`, `hooks.d/`)."""
+    names, dirs = set(), set()
     for word in re.split(r"[\s'\"`;|&()<>=$:,{}]+", hook_text):
-        word = re.split(r"[*?\[]", word, maxsplit=1)[0]
-        while word.startswith("./"):
-            word = word[2:]
-        word = word.rstrip("/")
-        while word:
-            names.add(word)
-            word = word.partition("/")[2]
-    return names
+        cut = re.split(r"[*?\[]", word, maxsplit=1)[0]
+        as_dir = (cut != word or cut.endswith("/")) and "/" in cut  # a glob or a trailing `/`, before `./` is stripped
+        while cut.startswith("./"):
+            cut = cut[2:]
+        cut = cut.rstrip("/")
+        while cut:
+            names.add(cut)
+            if as_dir:
+                dirs.add(cut)
+            cut = cut.partition("/")[2]
+    return names, dirs
 
 
-def hook_screen(root, commits, hook_text, hook_rel):
+def hook_screen(root, commits, hook_text, config_text, hook_rel):
     """Why the lane's commits may not run through the base's hook before it runs, or None: a lane could decide the hook's
-    verdict through a file the hook resolves in the lane's tree (its config, a new executable, a script its text names)."""
-    names = hook_names(hook_text)
+    verdict through a file the hook resolves in the lane's tree (its config, a new executable, a script its text names, any
+    file in a directory its script text names with a glob or a trailing `/`). config_text: the hook managers' configs, whose
+    globs select files to check rather than to run, so they name files but no directories."""
+    names, dirs = hook_names(hook_text)
+    names |= hook_names(config_text)[0]
     for commit in commits:
         changes = raw_changes(root, commit + "^", commit)
         if changes is None:
@@ -1376,9 +1390,11 @@ def hook_screen(root, commits, hook_text, hook_rel):
         named = []
         for old, new, p in changes:
             pieces = p.split("/")
-            # an executable is named by its directory too (`run-parts hooks.d`); any other file only by its own path
+            # an executable is named by its directory too (`run-parts hooks.d`); any file under a directory the script text
+            # globs (`sh hooks.d/*.sh` runs a file without the executable bit); any other file only by its own path
             reach = range(1, len(pieces) + 1) if new in RUNNABLE or old in RUNNABLE else (len(pieces),)
-            if p != hook_rel and any("/".join(pieces[:k]) in names for k in reach):
+            if p != hook_rel and (any("/".join(pieces[:k]) in names for k in reach)
+                                  or any("/".join(pieces[:k]) in dirs for k in range(1, len(pieces)))):
                 named.append(p)
         if named:
             return "its diff changes %s, a file the base's pre-commit hook names%s" % (", ".join(named[:5]), where)

@@ -459,7 +459,9 @@ def exported_env(segs):
 
 GCE_VISUAL = re.compile(r"(?:editor|visual)=")
 MESSAGE_GIVEN = {"-F", "--file", "--message", "--no-edit"}
-COMMAND_VALUED = {"commit": "SuCctFm", "tag": "umF", "merge": "mFsXS", "notes": "mFCc"}  # short options that take a value
+COMMAND_VALUED = {"commit": "CctFm", "tag": "umF", "merge": "mFsX", "notes": "mFCc"}  # short options that take a value
+# short options whose value is only ever attached (`-S[<keyid>]`, `-u[<mode>]`): the rest of the cluster, never the next word
+COMMAND_ATTACHED = {"commit": "Su", "merge": "S"}
 
 
 def opens_editor(sub, rest):
@@ -469,7 +471,7 @@ def opens_editor(sub, rest):
     if sub in ("commit", "tag", "merge", "notes", "revert", "cherry-pick", "add"):
         # a short cluster is read letter by letter up to one that takes a value (`-Smykey` is a key id, not `-m`); `-e` or
         # `--edit` opens the editor even when a message is given
-        valued, given, skip = COMMAND_VALUED.get(sub, ""), False, False
+        valued, attached, given, skip = COMMAND_VALUED.get(sub, ""), COMMAND_ATTACHED.get(sub, ""), False, False
         for w in rest:
             if w == "--":
                 break
@@ -484,6 +486,8 @@ def opens_editor(sub, rest):
                         return True
                     if ch in "mF" and sub in ("commit", "tag", "merge", "notes"):
                         given = True
+                    if ch in attached:
+                        break
                     if ch in valued:
                         skip = n == len(w) - 1
                         break

@@ -148,6 +148,9 @@ mkrepo() {
     mkdir -p "$repo/scripts"
     printf 'repos:\n  - repo: local\n    hooks:\n      - id: scan\n        entry: python scripts/x.py\n' > "$repo/.pre-commit-config.yaml"
     printf 'print(1)\n' > "$repo/scripts/x.py"
+    # a committed yarn plugin bundle names files it never runs: it must not name README.md for the screen
+    mkdir -p "$repo/.yarn/plugins"
+    printf 'module.exports = ["README.md", "package.json"]\n' > "$repo/.yarn/plugins/p.cjs"
   fi
   git -C "$repo" add -A
   git -C "$repo" commit -q -m base
@@ -1101,6 +1104,20 @@ out=$(l integrate "$R" b 2>&1)
 has "a file made executable is refused" "refused b: its diff makes g.txt a new executable file or symlink" "$out"
 git -C "$repo" config core.hooksPath /dev/null
 
+# `sh hooks.d/*.sh` runs a file without the executable bit: any file under a directory the hook globs is named.
+withexe=1
+mkinteg hookglob
+withexe=
+work a f.txt 'from a' 0 DONE
+printf 'exit 0\n' > "$repo/.worktrees/run/a/hooks.d/skip.sh"
+commit "$repo/.worktrees/run/a" "lane a adds a plain script to the hook's directory"
+git -C "$repo" config --unset core.hooksPath
+printf '#!/bin/sh\nfor f in ./hooks.d/*.sh; do sh "$f" || exit 1; done\n' > "$repo/.git/hooks/pre-commit"
+chmod +x "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+has "a plain script added under a globbed directory is refused" "refused a: its diff changes hooks.d/skip.sh, a file the base's pre-commit hook names" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+
 # husky v9: hooksPath is .husky/_, the shim's text names no script; the files behind it (.husky/_/h, .husky/pre-commit) do.
 withhusky=1
 mkinteg hookhusky
@@ -1127,6 +1144,9 @@ printf 'print(2)\n' > "$repo/.worktrees/run/a/scripts/x.py"
 work a f.txt 'from a' 0 DONE
 out=$(l integrate "$R" a 2>&1)
 has "a lane that rewrote a script the base's pre-commit config runs is refused" "refused a: its diff changes scripts/x.py, a file the base's pre-commit hook names" "$out"
+work b README.md 'docs' 0 DONE
+out=$(l integrate "$R" b 2>&1)
+has "a lane adding README.md merges though a committed yarn plugin names it" "merged b" "$out"
 git -C "$repo" config core.hooksPath /dev/null
 
 # A scanner's inline suppression on a line the lane adds lets its secret past the hook: refused before the hook runs.
