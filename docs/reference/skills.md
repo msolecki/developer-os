@@ -508,18 +508,21 @@ hooks off, starts every lane with `core.hooksPath` forced to `/dev/null` through
 secret committed and deleted later is caught) in one scratch worktree `.worktrees/<run>/_hook`, each time with the
 working tree at the base commit (every file the hook runs is the base's), HEAD at the commit's first parent and the
 index at the commit's tree, so its changes are staged and scanners that read the staged diff judge the lane's content
-(a linter that reads working-tree files checks the base's version; the pre-commit framework and lint-staged copy
-staged files into the tree, so the file screen below stays), with `GIT_ATTR_SOURCE` set to the base (git 2.40 or
+(a linter or a secret scanner that reads working-tree files checks the base's version, and a file the lane adds is not
+on disk, so such a scanner is no gate here; the pre-commit framework, lint-staged and any hook that runs
+`git stash --keep-index`, `git checkout -- .` or `git checkout-index` copy staged files into the tree, so for them
+lane files can run and the file screen below is the only, best-effort, control), with `GIT_ATTR_SOURCE` set to the base (git 2.40 or
 newer; older git ignores it) so a lane's `.gitattributes` cannot blind the diff, in its own process group that is
 killed on a timeout; it refuses the lane on a non-zero exit, naming the commit, or before running the hook when a
 lane commit changed or renamed a known hook config file (`.pre-commit-config.yaml`, `lefthook.yml`, `.gitleaksignore`,
 `.talismanrc`, `.gitattributes`, `node_modules/`, `.npmrc`, `.yarnrc*`, `.pnpmfile.js`, `bunfig.toml`, `.gitallowed`,
 `.semgrepignore`, `.bandit` and the like, in
 any letter case), adds a line holding a scanner's inline suppression (`gitleaks:allow`, `pragma: allowlist secret`,
-`ggignore`, `trufflehog:ignore`, `secretlint-disable`, `nosemgrep`, `nosec`), adds an executable file or a
-symlink (or makes a file one), or changes a path the hook file's own text names as a whole word (an executable or
-symlink also by its directory, and any file under a directory the hook's scripts write with a glob or a trailing `/`,
-as in `sh hooks.d/*.sh`; `npm test` names no `test/` file; the text is the hook file's plus that of the files behind
+`ggignore`, `trufflehog:ignore`, `secretlint-disable`, `nosem`, `nosemgrep`, `nosec`), adds an executable file or a
+symlink (or makes a file one), or changes a path the hook file's own text names as a whole word, in any letter case
+(an executable or symlink also by its directory, and any file under a directory the hook's scripts run, a glob or a
+trailing `/` after `sh`, `bash`, `.`, `source` or `for … in`, or the operand of `run-parts`, as in
+`for f in hooks.d/*.sh`; `npm test` names no `test/` file and `eslint "src/**/*.ts"` no `src/` directory; the text is the hook file's plus that of the files behind
 it, read from the base commit and the main checkout, never the lane: the hook file's directory and, under `.husky/`,
 its parent, so husky v9's `.husky/_/pre-commit` shim also names what `.husky/pre-commit` runs, and the base's
 hook-manager configs (`.pre-commit-config.yaml`, `lefthook.yml`, `.lintstagedrc*`), whose globs name no directory,

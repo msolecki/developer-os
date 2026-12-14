@@ -1202,7 +1202,7 @@ def hook_problem(run, root, cfg, name, tip, hook):
     log = os.path.join(run, "hook-%s.txt" % name)
     if os.path.lexists(tree):
         return "%s exists; remove it (git worktree remove --force) and integrate again" % os.path.relpath(tree, root)
-    if git(root, "worktree", "add", "-q", "--detach", tree, commits[0])[0] != 0:
+    if git(root, "worktree", "add", "-q", "--detach", tree, cfg["base"])[0] != 0:  # never a lane's files on disk
         return "git worktree add %s failed" % os.path.relpath(tree, root)
     try:
         env = {k: v for k, v in os.environ.items() if k not in HOOK_ENV_DROP}
@@ -1269,7 +1269,10 @@ DIFF_BYTES = 16 << 20
 SUPPRESSIONS = ("gitleaks:allow", "pragma: allowlist nextline secret", "pragma: allowlist secret", "ggignore",
                 "trufflehog:ignore", "secretlint-disable")
 # Short markers match as whole words only: `nosec` is a bandit suppression, `nosecret` is not.
-SUPPRESSION_WORDS = re.compile(r"(?<![a-z0-9_])(nosemgrep|nosec)(?![a-z0-9_])")
+SUPPRESSION_WORDS = re.compile(r"(?<![a-z0-9_])(nosem(?:grep)?|nosec|pragma: ?(?:allow|white)list[ -](?:nextline[ -])?secret)"
+                               r"(?![a-z0-9_])")
+# The words before a path that make the hook run the files of a directory (`for f in hooks.d/*.sh`, `run-parts hooks.d`).
+RUNS_DIR = ("sh", "bash", "zsh", "dash", ".", "source", "in", "run-parts")
 
 
 def git_bytes(root, limit, *args):
@@ -1379,18 +1382,24 @@ def added_suppression(root, commit):
 def hook_names(hook_text):
     """(names, dirs): the paths the hook's text names, as whole words: `scripts/scan.sh`, `./scripts/scan.sh` and
     `"$ROOT"/scripts/scan.sh` each give `scripts/scan.sh` (and `scan.sh`), `hooks.d/*.sh` gives `hooks.d`; `pnpm test` names
-    no path `test/a.ts`. dirs: the names written as a directory, with a glob or a trailing `/` (`hooks.d/*.sh`, `hooks.d/`)."""
-    names, dirs = set(), set()
-    for word in re.split(r"[\s'\"`;|&()<>=$:,{}]+", hook_text):
+    no path `test/a.ts`. dirs: directories whose files the text runs: a glob or a trailing `/` right after `sh`, `bash`, `.`,
+    `source` or `for … in` (`for f in hooks.d/*.sh`), or the operand of `run-parts`; `eslint "src/**/*.ts"` and `docs/` in a
+    comment check or mention files, so they name no directory. Lowercased: a case-insensitive filesystem folds a lane's
+    `HOOKS.D/x.sh` into `hooks.d/`."""
+    names, dirs, before = set(), set(), ""
+    for word in re.split(r"[\s'\"`;|&()<>=$:,{}]+", hook_text.lower()):
+        if not word:
+            continue
         cut = re.split(r"[*?\[]", word, maxsplit=1)[0]
-        as_dir = (cut != word or cut.endswith("/")) and "/" in cut  # a glob or a trailing `/`, before `./` is stripped
+        runs = before in RUNS_DIR and (cut != word or cut.endswith("/") or before == "run-parts")
+        before = word
         while cut.startswith("./"):
             cut = cut[2:]
         cut = cut.rstrip("/")
+        if runs and cut:
+            dirs.add(cut)
         while cut:
             names.add(cut)
-            if as_dir:
-                dirs.add(cut)
             cut = cut.partition("/")[2]
     return names, dirs
 
@@ -1420,6 +1429,7 @@ def hook_screen(root, commits, hook_text, config_text, hook_rel):
             # an executable is named by its directory too (`run-parts hooks.d`); any file under a directory the script text
             # globs (`sh hooks.d/*.sh` runs a file without the executable bit); any other file only by its own path
             reach = range(1, len(pieces) + 1) if new in RUNNABLE or old in RUNNABLE else (len(pieces),)
+            pieces = p.lower().split("/")
             if p != hook_rel and (any("/".join(pieces[:k]) in names for k in reach)
                                   or any("/".join(pieces[:k]) in dirs for k in range(1, len(pieces)))):
                 named.append(p)

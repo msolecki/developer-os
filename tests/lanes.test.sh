@@ -1121,6 +1121,27 @@ printf '#!/bin/sh\nfor f in ./hooks.d/*.sh; do sh "$f" || exit 1; done\n' > "$re
 chmod +x "$repo/.git/hooks/pre-commit"
 out=$(l integrate "$R" a 2>&1)
 has "a plain script added under a globbed directory is refused" "refused a: its diff changes hooks.d/skip.sh, a file the base's pre-commit hook names" "$out"
+# the path goes into the index by hand: on a case-insensitive filesystem `mkdir HOOKS.D` is the existing hooks.d
+printf 'exit 0\n' > "$T/evil.sh"
+w=$repo/.worktrees/run/b
+git -C "$w" update-index --add --cacheinfo "100644,$(git -C "$w" hash-object -w "$T/evil.sh"),HOOKS.D/evil.sh"
+git -C "$w" commit -q -m "lane b adds HOOKS.D/evil.sh"
+work b g.txt 'from b' 0 DONE
+out=$(l integrate "$R" b 2>&1)
+has "the globbed directory in another letter case is refused" "refused b: its diff changes HOOKS.D/evil.sh" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+
+# A glob a linter checks, or a directory a comment mentions, names files to check, not to run: such lanes merge.
+mkinteg hooklint
+mkdir -p "$repo/.worktrees/run/a/src" "$repo/.worktrees/run/a/docs"
+printf 'x\n' > "$repo/.worktrees/run/a/src/a.ts"
+printf 'x\n' > "$repo/.worktrees/run/a/docs/a.md"
+work a f.txt 'from a' 0 DONE
+git -C "$repo" config --unset core.hooksPath
+printf '#!/bin/sh\n# lints docs/ too\necho npx eslint "src/**/*.ts" docs/\nexit 0\n' > "$repo/.git/hooks/pre-commit"
+chmod +x "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+has "a lane editing files a linter's glob names merges" "merged a" "$out"
 git -C "$repo" config core.hooksPath /dev/null
 
 # husky v9: hooksPath is .husky/_, the shim's text names no script; the files behind it (.husky/_/h, .husky/pre-commit) do.
@@ -1218,6 +1239,10 @@ out=$(l integrate "$R" a 2>&1)
 has "a line with nosecret is not refused" "merged a" "$out"
 expect "a nosec comment is a suppression" refused "$(hookwordmatch 'x = 1  # nosec')"
 expect "nosecret is not a suppression" allowed "$(hookwordmatch 'nosecret is a word')"
+for c in 'x = 1  # nosem' 'k = "v"  # pragma:allowlist secret' 'k = "v"  # pragma: allowlist-secret' \
+  'k = "v"  # pragma: whitelist secret' '# pragma: allowlist nextline secret'; do
+  expect "'$c' is a suppression" refused "$(hookwordmatch "$c")"
+done
 git -C "$repo" config core.hooksPath /dev/null
 
 # A support text the budget or file cap cut short refuses the lane instead of screening a part of it.

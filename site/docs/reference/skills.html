@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@cf6a0acc71ba">
+<meta name="dos-source" content="docs/reference/skills.md@4b30b972569d">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -519,18 +519,21 @@ hooks off, starts every lane with <code>core.hooksPath</code> forced to <code>/d
 secret committed and deleted later is caught) in one scratch worktree <code>.worktrees/&lt;run&gt;/_hook</code>, each time with the
 working tree at the base commit (every file the hook runs is the base's), HEAD at the commit's first parent and the
 index at the commit's tree, so its changes are staged and scanners that read the staged diff judge the lane's content
-(a linter that reads working-tree files checks the base's version; the pre-commit framework and lint-staged copy
-staged files into the tree, so the file screen below stays), with <code>GIT_ATTR_SOURCE</code> set to the base (git 2.40 or
+(a linter or a secret scanner that reads working-tree files checks the base's version, and a file the lane adds is not
+on disk, so such a scanner is no gate here; the pre-commit framework, lint-staged and any hook that runs
+<code>git stash --keep-index</code>, <code>git checkout -- .</code> or <code>git checkout-index</code> copy staged files into the tree, so for them
+lane files can run and the file screen below is the only, best-effort, control), with <code>GIT_ATTR_SOURCE</code> set to the base (git 2.40 or
 newer; older git ignores it) so a lane's <code>.gitattributes</code> cannot blind the diff, in its own process group that is
 killed on a timeout; it refuses the lane on a non-zero exit, naming the commit, or before running the hook when a
 lane commit changed or renamed a known hook config file (<code>.pre-commit-config.yaml</code>, <code>lefthook.yml</code>, <code>.gitleaksignore</code>,
 <code>.talismanrc</code>, <code>.gitattributes</code>, <code>node_modules/</code>, <code>.npmrc</code>, <code>.yarnrc*</code>, <code>.pnpmfile.js</code>, <code>bunfig.toml</code>, <code>.gitallowed</code>,
 <code>.semgrepignore</code>, <code>.bandit</code> and the like, in
 any letter case), adds a line holding a scanner's inline suppression (<code>gitleaks&#58;allow</code>, <code>pragma: allowlist secret</code>,
-<code>ggignore</code>, <code>trufflehog:ignore</code>, <code>secretlint-disable</code>, <code>nosemgrep</code>, <code>nosec</code>), adds an executable file or a
-symlink (or makes a file one), or changes a path the hook file's own text names as a whole word (an executable or
-symlink also by its directory, and any file under a directory the hook's scripts write with a glob or a trailing <code>/</code>,
-as in <code>sh hooks.d/*.sh</code>; <code>npm test</code> names no <code>test/</code> file; the text is the hook file's plus that of the files behind
+<code>ggignore</code>, <code>trufflehog:ignore</code>, <code>secretlint-disable</code>, <code>nosem</code>, <code>nosemgrep</code>, <code>nosec</code>), adds an executable file or a
+symlink (or makes a file one), or changes a path the hook file's own text names as a whole word, in any letter case
+(an executable or symlink also by its directory, and any file under a directory the hook's scripts run, a glob or a
+trailing <code>/</code> after <code>sh</code>, <code>bash</code>, <code>.</code>, <code>source</code> or <code>for … in</code>, or the operand of <code>run-parts</code>, as in
+<code>for f in hooks.d/*.sh</code>; <code>npm test</code> names no <code>test/</code> file and <code>eslint &quot;src/**/*.ts&quot;</code> no <code>src/</code> directory; the text is the hook file's plus that of the files behind
 it, read from the base commit and the main checkout, never the lane: the hook file's directory and, under <code>.husky/</code>,
 its parent, so husky v9's <code>.husky/_/pre-commit</code> shim also names what <code>.husky/pre-commit</code> runs, and the base's
 hook-manager configs (<code>.pre-commit-config.yaml</code>, <code>lefthook.yml</code>, <code>.lintstagedrc*</code>), whose globs name no directory,

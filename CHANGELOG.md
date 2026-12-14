@@ -269,7 +269,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the index holding the lane's commit (`read-tree`), so every script, config or module it resolves is the base's and
   `git diff --cached` shows the lane's changes; `.gitallowed`, `.semgrepignore` and `.bandit` are hook config,
   `nosemgrep` and `nosec` (whole words) are suppressions, and a lane is refused when the files behind the hook cannot
-  be read in full (byte or file cap, or a cut file list).
+  be read in full (byte or file cap, or a cut file list). A directory counts as run only after `sh`, `.`, `source`,
+  `for … in` or `run-parts`, so `eslint "src/**/*.ts"` in a hook no longer refuses every lane under `src/`; names
+  match in any letter case; the scratch worktree starts at the base, never a lane commit; `nosem` and the
+  `pragma:allowlist`/`whitelist` spellings are suppressions.
 - Guard: a run of thousands of `2>&1` redirects after a `cd`, or of unclosed `${X:-` expansions, no longer runs the
   guard past its timeout (it took up to 95 s, and a timed-out guard asks nothing).
 - Guard: five misses closed. A home-directory candidate survives a failed `cd` in an `&&` chain, a `cd` after `||` and

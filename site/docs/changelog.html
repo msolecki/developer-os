@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@11368a639753">
+<meta name="dos-source" content="CHANGELOG.md@62c9b972cc56">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -312,7 +312,10 @@ committed <code>.yarn/plugins</code> bundle no longer names <code>README.md</cod
 the index holding the lane's commit (<code>read-tree</code>), so every script, config or module it resolves is the base's and
 <code>git diff --cached</code> shows the lane's changes; <code>.gitallowed</code>, <code>.semgrepignore</code> and <code>.bandit</code> are hook config,
 <code>nosemgrep</code> and <code>nosec</code> (whole words) are suppressions, and a lane is refused when the files behind the hook cannot
-be read in full (byte or file cap, or a cut file list).</li>
+be read in full (byte or file cap, or a cut file list). A directory counts as run only after <code>sh</code>, <code>.</code>, <code>source</code>,
+<code>for … in</code> or <code>run-parts</code>, so <code>eslint "src/**/*.ts"</code> in a hook no longer refuses every lane under <code>src/</code>; names
+match in any letter case; the scratch worktree starts at the base, never a lane commit; <code>nosem</code> and the
+<code>pragma:allowlist</code>/<code>whitelist</code> spellings are suppressions.</li>
 <li>Guard: a run of thousands of <code>2&gt;&amp;1</code> redirects after a <code>cd</code>, or of unclosed <code>${X:-</code> expansions, no longer runs the
 guard past its timeout (it took up to 95 s, and a timed-out guard asks nothing).</li>
 <li>Guard: five misses closed. A home-directory candidate survives a failed <code>cd</code> in an <code>&amp;&amp;</code> chain, a <code>cd</code> after <code>||</code> and
