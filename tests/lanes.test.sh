@@ -124,6 +124,8 @@ mkrepo() {
   printf 'one\n' > "$repo/g.txt"
   # withcheck: the base holds the check script; its exit code is the lane's code.txt (a file the check does not name).
   [ -z "$withcheck" ] || printf 'echo "check ran"\nexit $(cat code.txt 2>/dev/null || echo 0)\n' > "$repo/check.sh"
+  # withcfg: the base holds a pre-commit hook config, for a lane that renames it away.
+  [ -z "$withcfg" ] || printf 'repos: []\n' > "$repo/.pre-commit-config.yaml"
   git -C "$repo" add -A
   git -C "$repo" commit -q -m base
   base=$(git -C "$repo" rev-parse HEAD)
@@ -919,6 +921,20 @@ chmod -x "$repo/.git/hooks/pre-commit"
 out=$(l integrate "$R" a 2>&1)
 expect "a pre-commit hook git would skip (not executable) does not gate integration" 0 $?
 has "the lane merges without a runnable hook" "merged a" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+
+# A lane that renames the hook config away is refused too: git's rename detection must not hide the old name.
+withcfg=1
+mkinteg hookcfgmv
+withcfg=
+work a f.txt 'from a' 0 DONE
+git -C "$repo/.worktrees/run/a" mv .pre-commit-config.yaml old-config.yaml
+commit "$repo/.worktrees/run/a" "lane a renames the hook config away"
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+expect "a lane that renamed the hook config away exits 1" 1 $?
+has "the refusal names the renamed hook config" "refused a: its diff changes .pre-commit-config.yaml" "$out"
 git -C "$repo" config core.hooksPath /dev/null
 
 mkrepo badcheck

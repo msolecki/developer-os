@@ -1104,8 +1104,9 @@ def run_check(run, root, lane):
 
 
 def touched_by_check(root, rel, cfg, lane, tip):
-    """Why the lane may not merge because its diff changes a file its check runs (or lanes.json), or None."""
-    code, out = git(root, "diff", "--name-only", "-z", cfg["base"], tip)
+    """Why the lane may not merge because its diff changes a file its check runs (or lanes.json), or None.
+    --no-renames: a rename lists both names, so moving a file away cannot hide it."""
+    code, out = git(root, "diff", "--no-renames", "--name-only", "-z", cfg["base"], tip)
     if code != 0:
         return "cannot read the lane's diff against the base"
     changed = [p for p in out.split("\0") if p]
@@ -1151,7 +1152,7 @@ def hook_problem(run, root, cfg, name, tip, hook):
     """Runs the base's pre-commit hook over the lane's changes: why the lane may not merge, or None. The hook runs in a
     scratch worktree at the lane's tip with HEAD moved back to the base, so the lane's changes are what is staged; the hook
     file is the main checkout's, never the lane's copy, and git runs there with hooks off."""
-    code, out = git(root, "diff", "--name-only", "-z", cfg["base"], tip)
+    code, out = git(root, "diff", "--no-renames", "--name-only", "-z", cfg["base"], tip)
     if code != 0:
         return "cannot read the lane's diff against the base"
     hits = [p for p in out.split("\0") if p and any(HOOK_CONFIG.fullmatch(part) for part in p.split("/"))]

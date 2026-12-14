@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@f953cee69951">
+<meta name="dos-source" content="CHANGELOG.md@19313bdc011f">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -286,9 +286,9 @@ old-style tar flags (<code>tar xfC a.tar ~</code>), <code>--dir</code>/<code>--c
 <code>mise x</code>, <code>nix develop</code>, <code>direnv exec</code>, <code>caffeinate</code>, <code>arch</code>, <code>stdbuf</code> and others; <code>Bash(pnpm test:*)</code> stays
 allowed (LANES-02).</li>
 <li>parallel-lanes: <code>lanes.py integrate</code> runs the main checkout's own pre-commit hook over each lane's diff in a scratch
-worktree and refuses a lane the hook rejects, or one that changes a hook config file (<code>.pre-commit-config.yaml</code>,
-<code>lefthook.yml</code>, <code>.gitleaks.toml</code> ...), so a lane's commits no longer skip the project's secret scan
-(LANES-HOOKS-01).</li>
+worktree and refuses a lane the hook rejects, or one that changes a known hook config file
+(<code>.pre-commit-config.yaml</code>, <code>lefthook.yml</code>, <code>.gitleaks.toml</code> ...), so a lane's commits get the project's pre-commit
+scan; other files the hook reads at the lane's tip are not screened (LANES-HOOKS-01).</li>
 <li>CI's hooks job prints its logs at once on a cancel; the audit workflow names an over-cap directory once in
 <code>notCovered</code>; the Counts stage can no longer read stray loop output as a mismatch; the workflow page counts ten
 Python hook scripts (HYG-01).</li>

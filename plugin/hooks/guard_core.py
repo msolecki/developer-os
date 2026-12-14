@@ -367,8 +367,13 @@ GCE_READ_SUB = {"get", "list", "unset", "edit", "remove-section", "rename-sectio
 
 
 def gce_key(key, value):
-    """A lower-case config key (and its value, None when unknown) that makes git run a program; an alias only with `!`."""
-    if re.fullmatch(GCE_KEY, key):
+    """A lower-case config key (and its value, None when unknown) that makes git run a program; an alias only with `!`.
+    SUB is bounded, so a key is also tried with its subsection cut to one letter: a padded name must not slip past."""
+    parts = key.split(".")
+    short = "%s.s.%s" % (parts[0], parts[-1]) if len(parts) >= 3 else key
+    if (key.startswith("pager.") and len(key) > 6) or re.fullmatch(GCE_KEY, key) or re.fullmatch(GCE_KEY, short):
+        return True
+    if short != key and re.fullmatch(GCE_ALIAS, short) and (value is None or value.strip("'\"").startswith("!")):
         return True
     if re.fullmatch(GCE_VALUE_KEY, key):
         return value is None or value.strip("'\"").lower() == "always"
@@ -452,7 +457,8 @@ def gitconfig_exec(words, pos, exported=()):
         if m:
             if gce_key(m.group(2), values.get(m.group(1))):
                 return True
-        elif w.startswith("git_config_parameters=") and (re.search(r"[='\"](?:%s)['\"]?=" % GCE_KEY, w) or re.search(
+        # a run past SUB's bound is a padded subsection the bounded search cannot see: unknown, so it asks
+        elif w.startswith("git_config_parameters=") and (re.search(r"[^\s'\"]{201}", w) or re.search(r"[='\"](?:%s)['\"]?=" % GCE_KEY, w) or re.search(
                 r"[='\"]%s['\"]?=['\"]?!" % GCE_ALIAS, w) or re.search(
                 r"[='\"]%s['\"]?=['\"]?always" % GCE_VALUE_KEY, w)):
             return True

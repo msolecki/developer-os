@@ -1297,6 +1297,15 @@ for c in 'git config protocol.ext.allow never' 'git config protocol.allow user' 
   'git config trailer.x.key Foo' 'git config browser.x.foo bar' 'git config init.defaultBranch main' 'GIT_TEMPLATE_DIR= git clone x y'; do
   check pass "$(fx "$c")"
 done
+# A subsection name of any length still names a program key: a padded one must not slip past (review 2026-12-14).
+pad=$(printf '%300s' '' | tr ' ' a)
+for c in "git config diff.$pad.textconv /tmp/evil" "git -c filter.$pad.smudge=/tmp/evil checkout" "git -c pager.$pad=/tmp/evil log" \
+  "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=diff.$pad.textconv GIT_CONFIG_VALUE_0=/tmp/evil git diff" \
+  "git config credential.https://$pad.helper /tmp/evil" "git config submodule.$pad.update !sh" \
+  "GIT_CONFIG_PARAMETERS=diff.$pad.textconv=/tmp/evil git diff"; do
+  check ask "$(fx "$c")" "[guard:gitconfig-exec"
+done
+check pass "$(fx "git config diff.$pad.cachetextconv true")"
 # GUARD-09: copy and extract into the home directory, spellings the GUARD-01/S3 rules missed
 for c in 'cp -R payload/ ~' 'cp -R payload/ $HOME' 'cp -R payload/ ~/' 'cp -R payload/. ~' 'cp payload/.[a-z]* ~' 'cp payload/* ~' \
   'cp -rT payload ~' 'cp -r -T payload ~' 'cp --no-target-directory payload ~' \

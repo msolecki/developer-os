@@ -243,9 +243,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `mise x`, `nix develop`, `direnv exec`, `caffeinate`, `arch`, `stdbuf` and others; `Bash(pnpm test:*)` stays
   allowed (LANES-02).
 - parallel-lanes: `lanes.py integrate` runs the main checkout's own pre-commit hook over each lane's diff in a scratch
-  worktree and refuses a lane the hook rejects, or one that changes a hook config file (`.pre-commit-config.yaml`,
-  `lefthook.yml`, `.gitleaks.toml` ...), so a lane's commits no longer skip the project's secret scan
-  (LANES-HOOKS-01).
+  worktree and refuses a lane the hook rejects, or one that changes a known hook config file
+  (`.pre-commit-config.yaml`, `lefthook.yml`, `.gitleaks.toml` ...), so a lane's commits get the project's pre-commit
+  scan; other files the hook reads at the lane's tip are not screened (LANES-HOOKS-01).
 - CI's hooks job prints its logs at once on a cancel; the audit workflow names an over-cap directory once in
   `notCovered`; the Counts stage can no longer read stray loop output as a mismatch; the workflow page counts ten
   Python hook scripts (HYG-01).
