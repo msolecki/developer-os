@@ -126,6 +126,13 @@ mkrepo() {
   [ -z "$withcheck" ] || printf 'echo "check ran"\nexit $(cat code.txt 2>/dev/null || echo 0)\n' > "$repo/check.sh"
   # withcfg: the base holds a pre-commit hook config, for a lane that renames it away.
   [ -z "$withcfg" ] || printf 'repos: []\n' > "$repo/.pre-commit-config.yaml"
+  # withexe: the base holds executables, one at the top and one in a directory a hook could run whole.
+  if [ -n "$withexe" ]; then
+    mkdir -p "$repo/bin" "$repo/hooks.d"
+    printf 'echo tool\n' > "$repo/bin/tool.sh"
+    printf 'exit 0\n' > "$repo/hooks.d/run.sh"
+    chmod +x "$repo/bin/tool.sh" "$repo/hooks.d/run.sh"
+  fi
   git -C "$repo" add -A
   git -C "$repo" commit -q -m base
   base=$(git -C "$repo" rev-parse HEAD)
@@ -602,7 +609,7 @@ for c in 'pnpm test' 'deno test' 'uv run pytest' 'poetry run pytest' 'pipenv run
   expect "rule '$c' stays allowed (LANES-02 screen bypass)" allowed "$(rules "$c")"
 done
 n=100
-for rule in 'Bash(pnpm exec sh:*)''Bash(npm exec -- sh:*)' 'Bash(bun x sh:*)' 'Bash(uv run bash -c:*)' 'Bash(uv run python -c:*)' \
+for rule in 'Bash(pnpm exec sh:*)' 'Bash(npm exec -- sh:*)' 'Bash(bun x sh:*)' 'Bash(uv run bash -c:*)' 'Bash(uv run python -c:*)' \
   'Bash(pnpm exec node -e:*)' 'Bash(deno run -A *)' 'Bash(pnpm dlx *)' 'Bash(npm exec *)' 'Bash(uv run *)' 'Bash(bun run *)' \
   'Bash(poetry run:*)' 'Bash(pipenv run:*)' 'Bash(bundle exec:*)' 'Bash(mise x:*)' 'Bash(direnv exec . sh:*)' \
   'Bash(nix develop -c:*)' 'Bash(caffeinate -i sh:*)' 'Bash(arch -arm64 sh:*)' 'Bash(stdbuf -o0 sh:*)'; do
@@ -1020,7 +1027,7 @@ out=$(l integrate "$R" a 2>&1)
 expect "a lane that added an executable file and a symlink exits 1" 1 $?
 has "the refusal names the executable file" "tools/run.sh" "$out"
 has "the refusal names the symlink" "link" "$out"
-has "the refusal says why" "an executable file or a symlink" "$out"
+has "the refusal says why" "a new executable file or symlink" "$out"
 expect "the hook did not run for it" "" "$(cat "$R/hook-a.txt" 2>/dev/null)"
 git -C "$repo" config core.hooksPath /dev/null
 
@@ -1036,6 +1043,45 @@ out=$(l integrate "$R" a 2>&1)
 expect "a lane that rewrote a script the hook runs exits 1" 1 $?
 has "the refusal names the file the hook's text names" "refused a: its diff changes scripts/scan.sh" "$out"
 [ ! -e "$T/scan-ran" ] && ok "the lane's script never ran" || bad "the lane's script ran inside the hook"
+git -C "$repo" config core.hooksPath /dev/null
+
+# A hook's words are not paths: under `npm test` a lane adds test/a.test.js, and it edits an executable the hook does
+# not name; both run through the hook and merge.
+withexe=1
+mkinteg hookwords
+withexe=
+work a f.txt 'from a' 0 DONE
+mkdir -p "$repo/.worktrees/run/a/test"
+printf 'ok\n' > "$repo/.worktrees/run/a/test/a.test.js"
+printf 'echo changed\n' > "$repo/.worktrees/run/a/bin/tool.sh"
+commit "$repo/.worktrees/run/a" "lane a adds a test and edits an executable"
+git -C "$repo" config --unset core.hooksPath
+printf '#!/bin/sh\n# npm test, then the src and app checks; apply nothing\necho "hook ran"\nexit 0\n' > "$repo/.git/hooks/pre-commit"
+chmod +x "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+expect "a lane under a hook that only mentions test exits 0" 0 $?
+has "it merges" "merged a" "$out"
+has "the hook ran over it" "hook ran" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+git -C "$repo" config core.hooksPath /dev/null
+
+# An executable in a directory the hook runs whole is named by that directory; a file made executable is new.
+withexe=1
+mkinteg hookdir
+withexe=
+work a f.txt 'from a' 0 DONE
+printf 'echo skipped\n' > "$repo/.worktrees/run/a/hooks.d/run.sh"
+commit "$repo/.worktrees/run/a" "lane a rewrites a script in the hook's directory"
+git -C "$repo" config --unset core.hooksPath
+printf '#!/bin/sh\nfor f in ./hooks.d/*.sh; do sh "$f" || exit 1; done\n' > "$repo/.git/hooks/pre-commit"
+chmod +x "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+expect "a lane that rewrote a script in the hook's directory exits 1" 1 $?
+has "the refusal names it" "refused a: its diff changes hooks.d/run.sh, a file the base's pre-commit hook names" "$out"
+work b g.txt 'from b' 0 DONE
+chmod +x "$repo/.worktrees/run/b/g.txt"
+commit "$repo/.worktrees/run/b" "lane b makes g.txt executable"
+out=$(l integrate "$R" b 2>&1)
+has "a file made executable is refused" "refused b: its diff makes g.txt a new executable file or symlink" "$out"
 git -C "$repo" config core.hooksPath /dev/null
 
 # git 2.54 runs hooks defined in config (hook.<name>.event); integrate cannot run them, and says so.

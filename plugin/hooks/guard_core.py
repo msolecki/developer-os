@@ -249,7 +249,8 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False,
     if mask:  # a parameter expansion with a default (`X=${Y:-a b} git push`) is one word; an unclosed one runs to the end
         s = re.sub(r"\$\{[^}]*(?:\}|\Z)", lambda m: re.sub(r"\s", "_", m.group(0)), s)
     s = re.sub(r"\$\{IFS[^}]*\}|\$IFS", " ", s)
-    s = re.sub(r"\$\{\w+:?[-+=?]([^}]*)\}", r"\1", s)
+    # an unclosed one runs to the end: a match that may fail at the end would rescan the rest from every `${`
+    s = re.sub(r"\$\{\w+:?[-+=?]([^}]*)(?:\}|\Z)", r"\1", s)
     s = re.sub(r"\$(?:[1-9@*]|\{[1-9@*]\})", "", s)
     s = re.sub(r"\$'[^']*'", lambda m: re.sub(r"\\\\(?:x([0-9a-fA-F]{1,2})|([0-7]{1,3}))",
                lambda e: chr(int(e.group(1), 16) if e.group(1) else int(e.group(2), 8)), m.group(0)), s)
@@ -2597,6 +2598,12 @@ def cd_walk(line):
     parts = re.split(r"([;&|()`])", line)
     texts, seps = parts[0::2], parts[1::2] + [""]
     entered, seen, stack, tick = (), {}, [], False
+    # `&&` is two empty-separated `&`; a `&` that follows `>` or `<` (`2>&1`) is no operator. last[k]: the separator index
+    # past such a run from k, filled from the end so a run of thousands of `2>&1` costs one pass, not one per segment.
+    last = list(range(len(texts)))
+    for k in range(len(texts) - 2, -1, -1):
+        if seps[k] == "&" and (texts[k].rstrip().endswith((">", "<")) or texts[k + 1][:1] == ">"):
+            last[k] = last[k + 1]
     for k, seg in enumerate(texts):
         before = seps[k - 1] if k else ""
         if before == "(":
@@ -2610,10 +2617,7 @@ def cd_walk(line):
                 stack.append(entered)
             tick = not tick
         words = split_words(seg)
-        # `&&` is two empty-separated `&`; a `&` that follows `>` or `<` (`2>&1`) is no operator
-        j = k
-        while seps[j] == "&" and (texts[j].rstrip().endswith((">", "<")) or (j + 1 < len(texts) and texts[j + 1][:1] == ">")):
-            j += 1
+        j = last[k]
         and_next = seps[j] == "&" and j + 1 < len(texts) and not texts[j + 1].strip() and seps[j + 1] == "&"
         entered = enter(entered, seen, words, not and_next)
         yield seg, words, entered

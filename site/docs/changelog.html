@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@1f17515fc7f9">
+<meta name="dos-source" content="CHANGELOG.md@b5e357709cdd">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -298,9 +298,12 @@ key with a subsection over 200 characters still asks.</li>
 <li>parallel-lanes, review of that batch: the allow-rule screen strips quotes and backslashes, sees the program past a
 runner's options, refuses <code>bun exec</code>, <code>nix run</code>, <code>npm exec -c</code> and more launchers (<code>cross-env</code>, <code>nodemon</code>, <code>ssh</code>,
 <code>source</code> ...); at integrate the base's pre-commit hook runs on every lane commit, not only the net diff, with
-<code>GIT_ATTR_SOURCE</code> at the base, and a lane is refused before the hook when it changes an executable file, a symlink,
-a path the hook names or a hook config (case-insensitive, renames included); a config-defined <code>hook.&lt;name&gt;.event</code>
-pre-commit hook is reported as not run; a timed-out hook's process group is killed.</li>
+<code>GIT_ATTR_SOURCE</code> at the base, and a lane is refused before the hook when it adds an executable file or a symlink,
+changes a path the hook's text names as a whole word, or changes a hook config (case-insensitive, renames included);
+a config-defined <code>hook.&lt;name&gt;.event</code> pre-commit hook is reported as not run; a timed-out hook's process group is
+killed.</li>
+<li>Guard: a run of thousands of <code>2&gt;&amp;1</code> redirects after a <code>cd</code>, or of unclosed <code>${X:-</code> expansions, no longer runs the
+guard past its timeout (it took up to 95 s, and a timed-out guard asks nothing).</li>
 <li>CI's hooks job prints its logs at once on a cancel; the audit workflow names an over-cap directory once in
 <code>notCovered</code>; the Counts stage can no longer read stray loop output as a mismatch; the workflow page counts ten
 Python hook scripts (HYG-01).</li>

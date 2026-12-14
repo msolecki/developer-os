@@ -255,9 +255,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - parallel-lanes, review of that batch: the allow-rule screen strips quotes and backslashes, sees the program past a
   runner's options, refuses `bun exec`, `nix run`, `npm exec -c` and more launchers (`cross-env`, `nodemon`, `ssh`,
   `source` ...); at integrate the base's pre-commit hook runs on every lane commit, not only the net diff, with
-  `GIT_ATTR_SOURCE` at the base, and a lane is refused before the hook when it changes an executable file, a symlink,
-  a path the hook names or a hook config (case-insensitive, renames included); a config-defined `hook.<name>.event`
-  pre-commit hook is reported as not run; a timed-out hook's process group is killed.
+  `GIT_ATTR_SOURCE` at the base, and a lane is refused before the hook when it adds an executable file or a symlink,
+  changes a path the hook's text names as a whole word, or changes a hook config (case-insensitive, renames included);
+  a config-defined `hook.<name>.event` pre-commit hook is reported as not run; a timed-out hook's process group is
+  killed.
+- Guard: a run of thousands of `2>&1` redirects after a `cd`, or of unclosed `${X:-` expansions, no longer runs the
+  guard past its timeout (it took up to 95 s, and a timed-out guard asks nothing).
 - CI's hooks job prints its logs at once on a cancel; the audit workflow names an over-cap directory once in
   `notCovered`; the Counts stage can no longer read stray loop output as a mismatch; the workflow page counts ten
   Python hook scripts (HYG-01).

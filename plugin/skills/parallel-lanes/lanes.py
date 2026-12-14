@@ -1169,9 +1169,9 @@ def base_hook(root):
 
 
 def hook_problem(run, root, cfg, name, tip, hook):
-    """Runs the base's pre-commit hook over the lane's changes: why the lane may not merge, or None. The hook runs in a
-    scratch worktree at the lane's tip with HEAD moved back to the base, so the lane's changes are what is staged; the hook
-    file is the main checkout's, never the lane's copy, and git runs there with hooks off."""
+    """Runs the base's pre-commit hook over each of the lane's commits: why the lane may not merge, or None. The hook runs
+    in a scratch worktree at each commit with HEAD moved back to its parent, so that commit's changes are what is staged; the
+    hook file is the main checkout's, never the lane's copy, and git runs there with hooks off."""
     code, out = git(root, "rev-list", "--reverse", "%s..%s" % (cfg["base"], tip))
     commits = out.split()
     if code != 0 or not commits:
@@ -1232,7 +1232,7 @@ def run_hook(hook, tree, env, out):
 
 
 def raw_changes(root, old, new):
-    """[(new mode, path)] of what a commit changes against its first parent (no rename detection), or None."""
+    """[(old mode, new mode, path)] of what a commit changes against its first parent (no rename detection), or None."""
     code, out = git(root, "diff", "--no-renames", "--raw", "-z", old, new)
     if code != 0:
         return None
@@ -1241,30 +1241,50 @@ def raw_changes(root, old, new):
     for i in range(0, len(parts) - 1, 2):
         meta = parts[i].split()
         if len(meta) >= 5 and parts[i + 1]:
-            changes.append((meta[1], parts[i + 1]))
+            changes.append((meta[0].lstrip(":"), meta[1], parts[i + 1]))
     return changes
+
+
+RUNNABLE = ("100755", "120000")
+
+
+def hook_names(hook_text):
+    """The paths the hook's text names, as whole words: `scripts/scan.sh`, `./scripts/scan.sh` and `"$ROOT"/scripts/scan.sh`
+    each give `scripts/scan.sh` (and `scan.sh`), `hooks.d/*.sh` gives `hooks.d`; `pnpm test` names no path `test/a.ts`."""
+    names = set()
+    for word in re.split(r"[\s'\"`;|&()<>=$:,{}]+", hook_text):
+        word = re.split(r"[*?\[]", word, 1)[0]
+        while word.startswith("./"):
+            word = word[2:]
+        word = word.rstrip("/")
+        while word:
+            names.add(word)
+            word = word.partition("/")[2]
+    return names
 
 
 def hook_screen(root, commits, hook_text, hook_rel):
     """Why the lane's commits may not run through the base's hook before it runs, or None: a lane could decide the hook's
-    verdict through a file the hook resolves in the lane's tree (its config, an executable, a script its text names)."""
+    verdict through a file the hook resolves in the lane's tree (its config, a new executable, a script its text names)."""
+    names = hook_names(hook_text)
     for commit in commits:
         changes = raw_changes(root, commit + "^", commit)
         if changes is None:
             return "cannot read the diff of commit %s" % commit[:10]
         where = " (commit %s)" % commit[:10]
-        paths = [p for _, p in changes]
-        hits = [p for p in paths if any(HOOK_CONFIG.fullmatch(part) for part in p.split("/"))]
+        hits = [p for _, _, p in changes if any(HOOK_CONFIG.fullmatch(part) for part in p.split("/"))]
         if hits:
             return "its diff changes %s, configuration the base's pre-commit hook reads%s" % (", ".join(hits[:5]), where)
-        risky = [p for mode, p in changes if mode in ("100755", "120000") and p != hook_rel]
+        risky = [p for old, new, p in changes if new in RUNNABLE and old != new and p != hook_rel]
         if risky:
-            return ("its diff adds or changes %s, an executable file or a symlink the hook could run or follow%s"
+            return ("its diff makes %s a new executable file or symlink, which the hook could run or follow%s"
                     % (", ".join(risky[:5]), where))
         named = []
-        for p in paths:
+        for old, new, p in changes:
             pieces = p.split("/")
-            if any("/".join(pieces[:k]) in hook_text for k in range(1, len(pieces) + 1)):
+            # an executable is named by its directory too (`run-parts hooks.d`); any other file only by its own path
+            reach = range(1, len(pieces) + 1) if new in RUNNABLE or old in RUNNABLE else (len(pieces),)
+            if p != hook_rel and any("/".join(pieces[:k]) in names for k in reach):
                 named.append(p)
         if named:
             return "its diff changes %s, a file the base's pre-commit hook names%s" % (", ".join(named[:5]), where)
