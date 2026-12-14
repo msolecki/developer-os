@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@23e21901ae80">
+<meta name="dos-source" content="CHANGELOG.md@223e508f0bb0">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -82,6 +82,10 @@ session across both; <code>DEVELOPER_OS_BRAIN_INDEX=off</code> turns it off (D30
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
+<li><code>rules/parallel.md</code> gives lanes and integrations to the implementer agent, not general-purpose, and has a changed
+file read again after a merge, rebase or codegen: general-purpose lane agents on the session's model hit "File has
+not been read yet" up to 50 times each in one run. audit-to-backlog's description also names a full multi-agent
+review of the whole application.</li>
 <li><code>scripts/site-hashes.py</code> works on the repository it lives in, whatever the current directory, so a run from
 another checkout no longer rewrites that tree; <code>--root DIR</code> names another tree.</li>
 <li>The docs-writer agent counts on disk any number it writes before "hooks", "skills" or "agents", and runs the
