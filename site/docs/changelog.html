@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@d294cbef7a3a">
+<meta name="dos-source" content="CHANGELOG.md@c9e77c88b332">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -117,6 +117,11 @@ the pin from <code>scripts/claude-code/package.json</code> and fails a workflow 
 <ul>
 <li>plan-status reads a plan set, a subdirectory of the planning location other than <code>approved/</code> and <code>lanes/</code>, as the
 active plan with its steps counted per file, no longer &quot;no plan&quot; (#223).</li>
+<li>parallel-lanes integrate refuses a lane that adds a binary file (a NUL byte hides a secret from a staged gitleaks scan)
+outside a short list of image, font and archive extensions, or one of those holding a secret pattern; LANES-03.</li>
+<li>parallel-lanes integrate prints a <code>note:</code> naming the pre-commit framework, lint-staged, <code>git stash --keep-index</code>,
+<code>git checkout-index</code> or <code>git checkout -- .</code> when the base's hook runs one, since it copies lane files to disk first;
+the docs say what the name screen does not cover; LANES-04.</li>
 <li>parallel-lanes refuses an <code>allow</code> or <code>fast_check</code> rule that opens any command through a letter case (<code>Sh</code>, <code>/bin/SH</code>,
 <code>ENV</code>, <code>Xargs</code>), a runner option before the subcommand (<code>pnpm -r exec</code>, <code>npm --prefix . exec</code>, <code>pnpm -w dlx</code>), <code>deno run</code>,
 <code>deno task</code> or <code>deno x</code> with no script after it, <code>uv tool run</code>, or <code>corepack</code>.</li>

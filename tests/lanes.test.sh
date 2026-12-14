@@ -1277,6 +1277,58 @@ out=$(l integrate "$R" a 2>&1)
 hasnt "no report without a config-defined hook" "hook.lint.event" "$out"
 git -C "$repo" config --unset hook.lint.command
 
+# LANES-03: git diffs a file starting with a NUL byte as binary and a staged secret scan reads ~0 bytes of it; such a file is
+# refused before the hook runs, unless it is an image-like binary with no secret pattern in it. The key is assembled from pieces.
+key="AKIA""ABCDEFGHIJKLMNOP"
+mkinteg hookbinary
+work a f.txt 'from a' 0 DONE
+printf '\000\n[default]\naws_access_key_id = %s\n' "$key" > "$repo/.worktrees/run/a/creds.ini"
+commit "$repo/.worktrees/run/a" "lane a adds a NUL-prefixed creds file"
+work b g.txt 'from b' 0 DONE
+printf '\211PNG\r\n\032\n\000\000\000\rIHDR\000\000\000\001' > "$repo/.worktrees/run/b/logo.png"
+commit "$repo/.worktrees/run/b" "lane b adds a png"
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a b 2>&1)
+has "a NUL-prefixed file holding a key is refused" "refused a: its diff adds a binary file outside the allowed extensions (creds.ini)" "$out"
+expect "the hook did not run for the NUL-prefixed lane" "" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+has "a lane that adds a png still merges" "merged b" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+mkinteg hookbinary2
+work a f.txt 'from a' 0 DONE
+printf '\211PNG\r\n\032\n\000\000%s\000' "$key" > "$repo/.worktrees/run/a/icon.png"
+commit "$repo/.worktrees/run/a" "lane a hides a key in a png"
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+has "a png holding a key pattern is refused" "refused a: its diff adds a binary file holding a secret pattern (icon.png)" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+
+# LANES-04: a hook that writes staged files to disk before it runs decides its verdict on lane files; integrate names the kind.
+hookkind() { # NAME TEXT: a base hook holding TEXT after `exit 0`, and integrate's output for one clean lane
+  mkinteg "$1"
+  work a f.txt 'from a' 0 DONE
+  git -C "$repo" config --unset core.hooksPath
+  printf '#!/bin/sh\necho "hook ran"\nexit 0\n%s\n' "$2" > "$repo/.git/hooks/pre-commit"
+  chmod +x "$repo/.git/hooks/pre-commit"
+  out=$(l integrate "$R" a 2>&1)
+  git -C "$repo" config core.hooksPath /dev/null
+}
+hookkind hookmat1 'pre-commit run --from-ref HEAD --to-ref HEAD'
+has "a pre-commit framework hook is named in a note" "note: the base's pre-commit hook runs the pre-commit framework" "$out"
+has "the note says the files are written to disk" "writes staged files to disk" "$out"
+has "the lane still merges" "merged a" "$out"
+hookkind hookmat2 'npx lint-staged'
+has "a lint-staged hook is named in a note" "note: the base's pre-commit hook runs lint-staged" "$out"
+hookkind hookmat3 'git stash push --keep-index -q'
+has "a git stash --keep-index hook is named in a note" "note: the base's pre-commit hook runs git stash --keep-index" "$out"
+hookkind hookmat4 'git checkout-index -a -f'
+has "a git checkout-index hook is named in a note" "note: the base's pre-commit hook runs git checkout-index" "$out"
+hookkind hookmat5 'git checkout -- .'
+has "a git checkout -- . hook is named in a note" "note: the base's pre-commit hook runs git checkout -- ." "$out"
+hookkind hookmat6 'echo plain'
+hasnt "a hook that writes nothing to disk gets no note" "note: the base's pre-commit hook" "$out"
+
 # A hook that outlives its timeout takes its children with it.
 mkinteg hooktimeout
 work a f.txt 'from a' 0 DONE
