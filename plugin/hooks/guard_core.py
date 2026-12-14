@@ -232,7 +232,9 @@ def command(raw):
     return m.group(1) if m else ""
 
 
-QUOTED_ASSIGN = re.compile(r"""(^|[\s;&|(`])([A-Za-z_]\w*\+?=)(\\"(?:[^\\]|\\(?!"))*\\"|'[^']*')""")
+# An assignment word whose value is plain text and quoted strings, in any mix (`X="a b"`, `X='a b'`, `X=a" b"`); the
+# command holds the quotes as `\"` (still JSON-escaped), and each alternative starts with its own character.
+QUOTED_ASSIGN = re.compile(r"""(^|[\s;&|(`])([A-Za-z_]\w*\+?=)((?:[^\s;&|()<>`"'\\]|\\"(?:[^\\]|\\(?!"))*\\"|'[^']*'|\\(?!"))*)""")
 
 
 def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False, mask=False):
@@ -302,7 +304,15 @@ def long(x, name):
     return len(x) >= 4 and name.startswith(x)
 
 
-GIT_GLOBAL_VALUE = ("-C", "-c", "--git-dir", "--work-tree", "--namespace")  # git options whose value is the next word
+# git's global options whose value may be the next word (git(1) OPTIONS; `--exec-path` and `--list-cmds` take theirs after `=` only)
+GIT_GLOBAL_VALUE = ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--attr-source")
+
+
+def config_env_key(spec):
+    """`NAME=` for a `--config-env` spec `NAME=VAR`: git splits at the last `=`, so NAME may hold one (`diff.a=b.textconv`);
+    it is written with \\x01 for it, which gitconfig_exec turns back, since the `-c` form splits at the first."""
+    name = spec.rpartition("=")[0] or spec
+    return name.replace("=", "\x01") + "="
 
 
 def git_subs(words, pos=None, where=False, conf=False):
@@ -317,9 +327,9 @@ def git_subs(words, pos=None, where=False, conf=False):
             if words[j] == "-c" and j + 1 < len(words):
                 cfgs.append(words[j + 1].lower())
             if words[j].lower().startswith("--config-env="):  # the value comes from a variable: never known true
-                cfgs.append(words[j].lower().split("=", 2)[1] + "=")
+                cfgs.append(config_env_key(words[j].lower()[13:]))
             if words[j].lower() == "--config-env" and j + 1 < len(words):  # the space form: `--config-env NAME=VAR`
-                cfgs.append(words[j + 1].lower().split("=", 1)[0] + "=")
+                cfgs.append(config_env_key(words[j + 1].lower()))
             j += 2 if words[j] in GIT_GLOBAL_VALUE or words[j].lower() == "--config-env" else 1
         if j < len(words):
             if conf:
@@ -346,8 +356,8 @@ GCE_SECTIONS = {"core", "sequence", "diff", "gpg", "credential", "pager", "filte
 GCE_EDITOR = re.compile(r"(?:git_editor|editor|visual)=")
 # Variables that make git run a program or read another config when set before the command.
 GCE_ENV = re.compile(r"git_(?:config_global|config_system|config|ssh|ssh_command|pager|external_diff|askpass|proxy_command"
-                     r"|template_dir|exec_path)=")
-GCE_INERT = {"", "cat", "less", "more", "true", "false", "/dev/null"}  # values that run nothing: `GIT_PAGER=cat git log`
+                     r"|template_dir|exec_path|editor|sequence_editor)=")
+GCE_INERT = {"", ":", "cat", "less", "more", "true", "false", "/dev/null"}  # values that run nothing: `GIT_PAGER=cat git log`
 # `git config` options that take the next word as their value, and those that only read or remove.
 GCE_VALUE = {"-f", "--file", "--blob", "-t", "--type", "--default", "--comment", "--value", "--url"}
 GCE_MODE = {"--rename-section", "-e", "--edit"}  # read flags that still need a look at the operands (a rename) or the segment (an edit)
@@ -366,22 +376,42 @@ def gce_key(key, value):
 
 
 def renames_into(old, new):
-    """A section renamed into one that holds a program key (`zz.fsmonitor` under `core`); a rename inside one section is none."""
+    """A section renamed into one that holds a program key (`zz.fsmonitor` under `core`, `core.x` or `diff` into `core`/`diff.x`
+    when it already holds one); a subsection renamed to another of the same section (`remote.a` to `remote.b`) is none."""
     new_section, old_section = new.split(".", 1)[0].lower(), old.split(".", 1)[0].lower()
-    return new_section in GCE_SECTIONS and new_section != old_section
+    return new_section in GCE_SECTIONS and not (new_section == old_section and "." in old and "." in new)
 
 
-def gitconfig_exec(words, pos):
-    """A `git config` write, a `-c`/`--config-env` setting or a GIT_CONFIG_* variable naming a key from GCE_KEY."""
+def runs_value(assigned, pattern):
+    """Whether an assignment (`name=value`, lower case) matches pattern with a value that runs something."""
+    return any(pattern.match(a) and a.partition("=")[2].strip("'\"") not in GCE_INERT for a in assigned)
+
+
+def exported_env(segs):
+    """The lower-case assignments a segment of the line exports (`export GIT_PAGER=x`, `declare -x`): they reach a git command
+    of any other segment."""
+    out = []
+    for words, first, _ in segs:
+        for i in first:
+            if words[i] in ("export", "declare", "typeset"):
+                out += [w.lower() for w in words[i + 1:] if GCE_ENV.match(w.lower()) or GCE_EDITOR.match(w.lower())]
+    return out
+
+
+def gitconfig_exec(words, pos, exported=()):
+    """A `git config` write, a `-c`/`--config-env` setting or a GIT_CONFIG_* variable naming a key from GCE_KEY.
+    exported: the assignments an earlier or later segment exports (exported_env())."""
     low = [w.lower() for w in words]
     gits = [i for i in pos or () if re.search(r"(^|/)git$", words[i])]
-    if gits and any(i in pos and GCE_ENV.match(low[i]) and low[i].partition("=")[2].strip("'\"") not in GCE_INERT
-                    for i in range(max(gits))):  # an assignment before a git command
+    posset = set(pos or ())
+    # the assignments before a git command, and the exported ones
+    assigned = ([low[i] for i in range(max(gits)) if i in posset] + list(exported)) if gits else []
+    if runs_value(assigned, GCE_ENV):
         return True
     for sub, rest, cfgs in git_subs(words, pos, conf=True):
         for c in cfgs:
             key, _, val = c.partition("=")
-            if gce_key(key, val or None):
+            if gce_key(key.replace("\x01", "="), val or None):
                 return True
         if sub != "config":
             continue
@@ -404,8 +434,7 @@ def gitconfig_exec(words, pos):
             if len(names) == 2 and renames_into(names[0], names[1]):
                 return True
         if mode in ("-e", "--edit") or ops[:1] == ["edit"]:
-            if gits and any(i in pos and GCE_EDITOR.match(low[i]) and low[i].partition("=")[2].strip("'\"") not in GCE_INERT
-                            for i in range(max(gits))):  # the editor the assignment names rewrites the config
+            if runs_value(assigned, GCE_EDITOR):  # the editor the assignment names rewrites the config
                 return True
         if mode or (ops[:1] and ops[0] in GCE_READ_SUB):
             continue
@@ -637,8 +666,9 @@ REMOTE = {"docker", "podman", "nerdctl", "docker-compose", "kubectl", "oc", "ssh
 SQL_DROP = re.compile(r"(?<![\w.-])(?:drop|truncate)(?![\w.-])", re.I)
 FETCHERS = {"curl", "wget"}
 # A shell that reads its script from a pipe; `SHELL` is `$SHELL` once a view drops the `$`.
-RUN_SHELL = re.compile(r"(ba|z|da|k|mk|a|c|tc)?sh|fish|SHELL", re.I)
-RUN_INTERP = re.compile(r"python[0-9.]*|perl|ruby|node|php")
+RUN_SHELL = re.compile(r"(ba|z|da|k|mk|a|c|tc)?sh|fish|yash|oksh|pdksh|SHELL", re.I)
+# The interpreters parallel-lanes names (lanes.py INTERPRETERS) that read a program from stdin, with no argument or `-`.
+RUN_INTERP = re.compile(r"python[0-9.]*|pypy[0-9.]*|perl|ruby|node(?:js)?|php|lua(?:jit)?|osascript|pwsh|powershell|tclsh|wish|rscript")
 # `gh api` endpoints where a write merges, moves a ref, runs or reruns a workflow, or changes a secret or variable.
 GH_API_WRITE = re.compile(r"(?:^|/)(?:pulls/[^/]+/merge|merges|git/refs(?:/.*)?|actions/workflows/[^/]+/dispatches"
                           r"|contents/.+|branches/[^/]+/protection(?:/.*)?|rulesets(?:/.*)?|collaborators/[^/]+|keys|hooks(?:/.*)?"
@@ -1223,6 +1253,7 @@ def scan(line):
     elif find_xargs_rm(segs) or RM_LISTED.search(line):
         yield "destroy"
     env_clean = ENV_CLEAN.search(line) is not None
+    exported = exported_env(segs)
     for words, first, pos in segs:
         pm = sub = upd = git = push = force = skip = False
         pmops = 0  # operands after the package manager word, past option values
@@ -1276,7 +1307,7 @@ def scan(line):
                 push = True
             elif push and (x in ("--force", "--mirror") or re.fullmatch(r"-[a-zA-Z]*f[a-zA-Z]*", x) or x.startswith("+")):
                 force = True
-        if gitconfig_exec(words, cmd):
+        if gitconfig_exec(words, cmd, exported):
             yield "gitconfig", "gitconfig-exec"
         if hookspath:  # a written hooks path skips every later hook: no SOFT rule
             yield "noverify", "hookspath"
@@ -1488,7 +1519,7 @@ QUOTED = re.compile(r""""(?:[^"\\]|\\.)*"|'[^']*'""")
 TEXT_OPTIONS = {"git": ({"commit", "tag", "stash", "merge", "log", "notes"},
                         re.compile(r"-[a-zA-Z]*m|-F|--message|--file|--grep")),
                 "gh": ({"pr", "issue", "release"}, re.compile(r"-[tbn]|--title|--body|--notes"))}
-TEXT_GLOBAL = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "-R", "--repo"}
+TEXT_GLOBAL = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--attr-source", "--config-env", "-R", "--repo"}
 
 
 def texts(s):
@@ -2325,7 +2356,7 @@ def opt_values(rest, shorts, long_opt=None):
 
 
 # rsync options whose value is the next word (`--exclude .git`), and the short options that take one.
-RSYNC_VALUE = {"--exclude", "--include", "--exclude-from", "--include-from", "--filter", "--rsh", "--rsync-path", "--files-from",
+RSYNC_VALUE = {"--config", "--exclude", "--include", "--exclude-from", "--include-from", "--filter", "--rsh", "--rsync-path", "--files-from",
                "--backup-dir", "--suffix", "--partial-dir", "--temp-dir", "--log-file", "--log-file-format", "--compare-dest",
                "--copy-dest", "--link-dest", "--chmod", "--chown", "--usermap", "--groupmap", "--max-size", "--min-size",
                "--bwlimit", "--port", "--timeout", "--contimeout", "--address", "--sockopts", "--out-format", "--password-file",
@@ -2355,24 +2386,19 @@ def rsync_operands(rest):
 
 
 TAR_NAMES = ("tar", "bsdtar", "gtar")
-TAR_OLD_VALUE = "bfCFILNTX"  # old-style letters that take the next operand, in the order the letters stand
 
 
 def tar_dirs(rest):
     """The directories a tar changes into: `-C d`, `--directory d` or any unambiguous prefix of it (`--dir`), bsdtar's
-    `--cd`, and in an old-style first word (`xfC a.tar d`) the operand of its `C`, counted past the other letters' operands."""
+    `--cd`, and with a `C` in an old-style first word (`xfC a.tar d`) every operand, since which one the `C` takes
+    depends on the other letters and the tar flavour."""
     out = opt_values(rest, "C", "--directory")
     for k, x in enumerate(rest):
         name, eq, value = x.partition("=")
         if x.startswith("--") and name != "--directory" and (name == "--cd" or (len(name) >= 5 and "--directory".startswith(name))):
             out.append(value if eq else (rest[k + 1] if k + 1 < len(rest) else ""))
-    if rest and re.fullmatch(r"[A-Za-z]+", rest[0]):
-        operands, n = [w for w in rest[1:] if not w.startswith("-")], 0
-        for c in rest[0]:
-            if c in TAR_OLD_VALUE:
-                if c == "C" and n < len(operands):
-                    out.append(operands[n])
-                n += 1
+    if rest and re.fullmatch(r"[A-Za-z]*C[A-Za-z]*", rest[0]):
+        out += [w for w in rest[1:] if not w.startswith("-")]
     return [w for w in out if w]
 
 
@@ -2507,10 +2533,12 @@ def operand_targets(line):
                     dest = plain[-1].rstrip("/")
                     out += [(dest + "/" + os.path.basename(s.rstrip("/")), "into:" + name) for s in plain[:-1]
                             if os.path.basename(s.rstrip("/"))]
-                    # a source that copies its contents (a trailing `/` or `/.`, a glob) or `cp -T` lands in the directory itself
-                    if name == "cp" and (any(s.endswith(("/", "/.")) or re.search(r"[*?\[]", s) for s in plain[:-1]) or any(
-                            short(w, "T") or w == "--no-target-directory" for w in words[i + 1:])):
-                        out.append((plain[-1], "dir:cp"))
+                    # a glob source can name any file, hidden ones included; a `cp` source that copies its contents (a trailing
+                    # `/` or `/.`) or `cp -T` lands in the directory itself
+                    if any(re.search(r"[*?\[]", s) for s in plain[:-1]) or (name == "cp" and (
+                            any(s.endswith(("/", "/.")) for s in plain[:-1]) or any(
+                                short(w, "T") or w == "--no-target-directory" for w in words[i + 1:]))):
+                        out.append((plain[-1], "dir:" + name))
                 out += [(w, name) for w in ops]
             if name in ("sed", "perl") and any(w == "--in-place" or w.startswith("--in-place=") or re.match(r"-(?![MmI])[a-zA-Z]*i", w)
                                                for w in words[i + 1:]):
@@ -2698,7 +2726,9 @@ RUNNER_COMMON = {"--registry", "--cache", "--userconfig", "--globalconfig", "--l
                  "--virtual-store-dir", "--tag", "--otp", "--scope", "--node-options", "--script-shell", "--cache-folder",
                  "--modules-folder", "--proxy", "--https-proxy", "--config", "--workspace-concurrency", "--network-concurrency"}
 RUNNER_VALUE = {"npm": PM_VALUE | RUNNER_COMMON | {"-w", "--workspace"}, "pnpm": PM_VALUE | RUNNER_COMMON,
-                "yarn": PM_VALUE | RUNNER_COMMON | {"--cwd"}, "bun": PM_VALUE | RUNNER_COMMON | {"--cwd", "-c"}, "pipx": set()}
+                "yarn": PM_VALUE | RUNNER_COMMON | {"--cwd"}, "bun": PM_VALUE | RUNNER_COMMON | {"--cwd", "-c"}, "pipx": set(),
+                # uv's global and cache options that take a value (`uv --help`)
+                "uv": {"--cache-dir", "--color", "--allow-insecure-host", "--directory", "--project", "--config-file"}}
 
 
 def runner_sub(rest, subs, runner=""):
@@ -2783,8 +2813,10 @@ def npx_fetches(cwd, views):
                     if any(not s.startswith("-") for s in rest):
                         return True
                     continue
-                elif w == "uv" and rest[:2] == ["tool", "run"]:
-                    if uvx_unknown(rest[2:]):
+                elif w == "uv":  # `uv -q tool run x`: the global options come before `tool`
+                    sub = runner_sub(rest, ("tool",), "uv")
+                    sub = None if sub is None else runner_sub(sub, ("run",), "uv")  # `uv tool -q run x`
+                    if sub is not None and uvx_unknown(sub):
                         return True
                     continue
                 elif w == "uvx":
