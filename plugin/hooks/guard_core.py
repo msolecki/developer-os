@@ -113,6 +113,7 @@ Text the shell never runs is taken out first (messages()): a quoted commit messa
 the line is inert (bodies(): `cat`, `tee`, `git`, `gh` without `api`, ...; `bash <<'EOF'` or `psql <<'EOF'` keeps it).
 An extra prompt costs one click; a missed install rewrites the lockfile.
 """
+import itertools
 import json
 import os
 import re
@@ -234,14 +235,20 @@ def command(raw):
 
 # An assignment word whose value is plain text and quoted strings, in any mix (`X="a b"`, `X='a b'`, `X=a" b"`); the
 # command holds the quotes as `\"` (still JSON-escaped), and each alternative starts with its own character.
-QUOTED_ASSIGN = re.compile(r"""(^|[\s;&|(`])([A-Za-z_]\w*\+?=)((?:[^\s;&|()<>`"'\\]|\\"(?:[^\\]|\\(?!"))*\\"|'[^']*'|\\(?!"))*)""")
+# A shell backslash is `\\` in it, so an escaped character is `\\` and the character (`\\ `, `\\\"`, `\\\\`), read in pairs: each
+# alternative starts with its own next characters, so the match never backtracks over a backslash run.
+QUOTED_ASSIGN = re.compile(r"""(^|[\s;&|(`])([A-Za-z_]\w*\+?=)((?:[^\s;&|()<>`"'\\]|\\\\(?:\\"|\\\\|[^\\])"""
+                           r"""|\\"(?:[^\\]|\\\\(?:\\"|\\\\|[^\\])|\\(?![\\"]))*\\"|'[^']*'|\\(?![\\"]))*)""")
 
 
 def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False, mask=False):
     """The command as the words the shell runs: `np""m`, `npm${IFS}i`, `np${X:-m}`, `$'-\\x66'`, `{-f,}` read plainly.
     mask: a quoted assignment value keeps one word (`X="a b" git push` reads `X=a_b git push`), so the command after it
     keeps its command position; the plain views read `b` there."""
-    s = re.sub(r"\$\{IFS[^}]*\}|\$IFS", " ", cmd)
+    s = cmd
+    if mask:  # a parameter expansion with a default (`X=${Y:-a b} git push`) is one word; an unclosed one runs to the end
+        s = re.sub(r"\$\{[^}]*(?:\}|\Z)", lambda m: re.sub(r"\s", "_", m.group(0)), s)
+    s = re.sub(r"\$\{IFS[^}]*\}|\$IFS", " ", s)
     s = re.sub(r"\$\{\w+:?[-+=?]([^}]*)\}", r"\1", s)
     s = re.sub(r"\$(?:[1-9@*]|\{[1-9@*]\})", "", s)
     s = re.sub(r"\$'[^']*'", lambda m: re.sub(r"\\\\(?:x([0-9a-fA-F]{1,2})|([0-7]{1,3}))",
@@ -346,12 +353,12 @@ GCE_KEY = (r"core\.(?:fsmonitor|sshcommand|pager|editor|askpass)|sequence\.edito
            r"|diff\.%(s)s\.(?:textconv|command)|merge\.%(s)s\.driver|core\.gitproxy|core\.alternaterefscommand"
            r"|remote\.%(s)s\.(?:uploadpack|receivepack)|(?:merge|diff)tool\.%(s)s\.cmd|interactive\.difffilter"
            r"|init\.templatedir|uploadpack\.packobjectshook|trailer\.%(s)s\.(?:cmd|command)"
-           r"|sendemail\.(?:tocmd|cccmd|headercmd|smtpserver)|(?:browser|man)\.%(s)s\.(?:cmd|path)" % {"s": SUB})
+           r"|sendemail\.(?:tocmd|cccmd|headercmd|smtpserver)|(?:browser|man)\.%(s)s\.(?:cmd|path)|hook\.%(s)s\.command" % {"s": SUB})
 GCE_ALIAS = r"(?:alias\.[^=\s]+|submodule\.%s\.update)" % SUB  # runs a program only with a `!` value
 GCE_VALUE_KEY = r"protocol\.(?:ext\.)?allow"  # runs a program (an `ext::` remote) only with the value `always`
 GCE_SECTIONS = {"core", "sequence", "diff", "gpg", "credential", "pager", "filter", "include", "includeif", "merge", "remote",
                 "mergetool", "difftool", "interactive", "alias", "submodule", "init", "uploadpack", "trailer", "sendemail",
-                "browser", "man", "protocol"}  # sections that hold a key of GCE_KEY, GCE_ALIAS or GCE_VALUE_KEY
+                "browser", "man", "protocol", "hook"}  # sections that hold a key of GCE_KEY, GCE_ALIAS or GCE_VALUE_KEY
 # The editor variables: with `git config -e`, the editor rewrites the config file.
 GCE_EDITOR = re.compile(r"(?:git_editor|editor|visual)=")
 # Variables that make git run a program or read another config when set before the command.
@@ -392,15 +399,48 @@ def runs_value(assigned, pattern):
     return any(pattern.match(a) and a.partition("=")[2].strip("'\"") not in GCE_INERT for a in assigned)
 
 
+def bare_assignment(words):
+    return bool(words) and all(re.match(r"[A-Za-z_]\w*=", w) for w in words)
+
+
 def exported_env(segs):
     """The lower-case assignments a segment of the line exports (`export GIT_PAGER=x`, `declare -x`): they reach a git command
-    of any other segment."""
-    out = []
+    of any other segment. `export NAME` takes the value of a `NAME=v` segment of the line, and after `set -a` (or `-o allexport`)
+    every later `NAME=v` segment exports."""
+    out, known = [], {}
+    for words, _, _ in segs:
+        if bare_assignment(words):
+            for w in words:
+                known[w.partition("=")[0].lower()] = w.lower()
+    allexport = False
     for words, first, _ in segs:
+        if allexport and bare_assignment(words):
+            out += [w.lower() for w in words if GCE_ENV.match(w.lower()) or GCE_EDITOR.match(w.lower())]
         for i in first:
+            if words[i] == "set" and any(short(w, "a") or (w == "allexport" and words[k - 1] == "-o")
+                                         for k, w in enumerate(words[i + 1:], i + 1)):
+                allexport = True
             if words[i] in ("export", "declare", "typeset"):
-                out += [w.lower() for w in words[i + 1:] if GCE_ENV.match(w.lower()) or GCE_EDITOR.match(w.lower())]
+                named = [w.lower() if "=" in w else known.get(w.lower(), "") for w in words[i + 1:]]
+                out += [w for w in named if GCE_ENV.match(w) or GCE_EDITOR.match(w)]
     return out
+
+
+GCE_VISUAL = re.compile(r"(?:editor|visual)=")
+MESSAGE_GIVEN = {"-F", "--file", "--message", "--no-edit"}
+
+
+def opens_editor(sub, rest):
+    """A git command that starts the editor: it asks for a message, or for a todo list; `-m`, `-F` or `--no-edit` gives the message."""
+    if sub in ("commit", "tag", "merge", "notes", "revert", "cherry-pick"):
+        for w in rest:
+            if w == "--":
+                break
+            if w in MESSAGE_GIVEN or w.startswith(("--message=", "--file=")) or (
+                    sub in ("commit", "tag", "merge", "notes") and w[:1] == "-" and w[1:2] != "-" and ("m" in w or "F" in w)):
+                return False
+        return True
+    return sub == "rebase" and any(w in ("-i", "--interactive", "--continue", "--edit-todo") or short(w, "i") for w in rest)
 
 
 def gitconfig_exec(words, pos, exported=()):
@@ -413,7 +453,13 @@ def gitconfig_exec(words, pos, exported=()):
     assigned = ([low[i] for i in range(max(gits)) if i in posset] + list(exported)) if gits else []
     if runs_value(assigned, GCE_ENV):
         return True
+    editor = runs_value(assigned, GCE_VISUAL)
     for sub, rest, cfgs in git_subs(words, pos, conf=True):
+        if editor and opens_editor(sub, rest):  # EDITOR and VISUAL: git falls back to them for a message or a todo list
+            return True
+        # a template directory holds hooks: the same effect as init.templateDir
+        if sub in ("init", "clone") and any(long(w.partition("=")[0], "--template") for w in rest if w.startswith("--t")):
+            return True
         for c in cfgs:
             key, _, val = c.partition("=")
             if gce_key(key.replace("\x01", "="), val or None):
@@ -894,6 +940,42 @@ def flushes_redis(line):
     return False
 
 
+# Per interpreter (name without its version): the letters of the short options that take the code or a module (`-c`, `-m`, `-pe`),
+# and the options that take the next word as their value.
+INTERP_CODE = {"python": "cm", "pypy": "cm", "perl": "eE", "ruby": "e", "node": "ep", "nodejs": "ep", "php": "r", "lua": "e",
+               "luajit": "e", "osascript": "e", "rscript": "e"}
+INTERP_VALUE = {"python": {"-W", "-X"}, "pypy": {"-W", "-X"}, "perl": {"-I"}, "ruby": {"-I", "-r", "-C"},
+                "node": {"-r", "--require", "--import", "--loader"}, "nodejs": {"-r", "--require", "--import", "--loader"},
+                "php": {"-d"}, "lua": {"-l"}, "luajit": {"-l"}, "osascript": {"-l", "-s"}}
+PWSH_CODE = {"-command", "-c", "-file", "-f", "-encodedcommand", "-e", "-ec", "-encoded"}
+PWSH_VALUE = {"-executionpolicy", "-ep", "-windowstyle", "-w", "-version", "-v", "-inputformat", "-outputformat",
+              "-configurationname", "-workingdirectory", "-wd", "-settingsfile", "-custompipename"}
+
+
+def reads_program(name, args):
+    """Whether an interpreter fed by a pipe reads its program from it: no code or module option (`-c`, `-e`, `-m`), and no script
+    word first (the first word that is no option, skipping an option's value); `-`, `/dev/stdin` and `/dev/fd/0` are stdin."""
+    base = re.sub(r"[0-9.]+$", "", name).lower()
+    shell = base in ("pwsh", "powershell")
+    letters = INTERP_CODE.get(base, "")
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a == "-":
+            return True
+        if a == "--":
+            i += 1
+            break
+        if not a.startswith("-"):
+            break
+        if shell and a.lower() in PWSH_CODE:
+            return args[i + 1:i + 2] == ["-"]
+        if not shell and (a in ("--eval", "--print") or (a[-1] in letters and a[1:].isascii() and a[1:].isalpha())):
+            return False
+        i += 2 if (a.lower() in PWSH_VALUE if shell else a in INTERP_VALUE.get(base, ())) else 1
+    return i >= len(args) or args[i] in ("-", "/dev/stdin", "/dev/fd/0")
+
+
 def runs_download(line):
     """`curl`/`wget` piped into a shell (`curl u | sudo bash`) or handed to one (`bash <(curl u)`, `eval "$(curl u)"`)."""
     parts = re.split(r"([;&|()`])", line.replace("&&", ";").replace("||", ";").replace("|&", "|"))
@@ -908,8 +990,8 @@ def runs_download(line):
         names = [words[i].rsplit("/", 1)[-1] for i in pos]
         if piped and any(RUN_SHELL.fullmatch(n) for n in names):
             return True
-        # An interpreter reading its program from the pipe: no argument, or `-`. `python3 -m json.tool` reads data.
-        if piped and any(RUN_INTERP.fullmatch(words[i].rsplit("/", 1)[-1]) and words[i + 1:i + 2] in ([], ["-"])
+        # An interpreter reading its program from the pipe: no script word, `-` or /dev/stdin. `python3 -m json.tool` reads data.
+        if piped and any(RUN_INTERP.fullmatch(words[i].rsplit("/", 1)[-1]) and reads_program(words[i].rsplit("/", 1)[-1], words[i + 1:])
                          for i in pos):
             return True
         if any(n in FETCHERS for n in names):
@@ -2483,36 +2565,73 @@ def relative(path):
     return path not in ("", "-") and not path.isdigit() and not anchored(path)
 
 
-def enter(entered, words):
-    """The directory entered after a `cd` or `pushd` segment, else `entered`; None after `cd -`, which names an unknown one.
-    A relative operand is read inside an anchored directory entered before."""
-    if words[:1] not in (["cd"], ["pushd"]):
+def enter(entered, seen, words, may_fail=False):
+    """The directories a segment may run in after a `cd`, `pushd` or `popd` (a tuple of candidates), else `entered`.
+    A relative operand is read inside each anchored candidate. `popd`, `cd -`, `cd ~-` and a bare `pushd` name an unknown
+    directory, so every directory entered before is a candidate (none entered before: none known). may_fail: the next
+    command runs even when this one fails (`;`, `||`, a pipe), so the directories before it stay candidates. seen collects
+    every directory entered, in order (a dict)."""
+    if words[:1] not in (["cd"], ["pushd"], ["popd"]):
         return entered
     operands = [w for w in words[1:] if w == "-" or not w.startswith("-")]
-    if not operands:
-        return "~" if words[0] == "cd" else entered
-    dest = operands[0]
-    if dest == "-":
-        return None
-    return entered.rstrip("/") + "/" + dest if entered and anchored(entered) and relative(dest) else dest
+    dest = operands[0] if operands else None
+    if words[0] == "popd" or dest in ("-", "~-") or (dest is None and words[0] == "pushd") or (
+            dest is not None and re.fullmatch(r"[+-]\d+", dest)):
+        new = tuple(itertools.islice(seen, 4))
+    elif dest == "~+":
+        new = entered
+    elif dest is None:
+        new = ("~",)
+    else:
+        new = tuple(dict.fromkeys(d.rstrip("/") + "/" + dest if d and anchored(d) and relative(dest) else dest
+                                  for d in entered or (None,)))
+    for d in new:
+        seen.setdefault(d)
+    # at most 4 candidates, the newest first: a line of thousands of `cd` words must not cost a quadratic scan
+    return tuple(itertools.islice(dict.fromkeys(new + entered), 4)) if may_fail else new[:4]
+
+
+def cd_walk(line):
+    """(segment, its words, the directories it may run in) per segment of a line, split at `;`, `&`, `|`, `(`, `)` and backquotes.
+    A `cd` inside `( )`, `$( )` or backquotes does not carry past the closing one."""
+    parts = re.split(r"([;&|()`])", line)
+    texts, seps = parts[0::2], parts[1::2] + [""]
+    entered, seen, stack, tick = (), {}, [], False
+    for k, seg in enumerate(texts):
+        before = seps[k - 1] if k else ""
+        if before == "(":
+            stack.append(entered)
+        elif before == ")" and stack:
+            entered = stack.pop()
+        elif before == "`":
+            if tick and stack:
+                entered = stack.pop()
+            else:
+                stack.append(entered)
+            tick = not tick
+        words = split_words(seg)
+        # `&&` is two empty-separated `&`; a `&` that follows `>` or `<` (`2>&1`) is no operator
+        j = k
+        while seps[j] == "&" and (texts[j].rstrip().endswith((">", "<")) or (j + 1 < len(texts) and texts[j + 1][:1] == ">")):
+            j += 1
+        and_next = seps[j] == "&" and j + 1 < len(texts) and not texts[j + 1].strip() and seps[j + 1] == "&"
+        entered = enter(entered, seen, words, not and_next)
+        yield seg, words, entered
 
 
 def entered_redirects(line):
-    """The redirect targets of a line, a relative one joined to the directory a `cd` or `pushd` before it entered."""
-    out, entered = [], None
-    for seg in re.split(r"[;&|()`]", line):
-        entered = enter(entered, split_words(seg))
+    """The redirect targets of a line, a relative one joined to the directories a `cd` or `pushd` before it may have entered."""
+    out = []
+    for seg, _, dirs in cd_walk(line):
         found = redirect_targets(seg)
-        out += [entered.rstrip("/") + "/" + w for w in found if entered and anchored(entered) and relative(w)]
+        out += [d.rstrip("/") + "/" + w for d in dirs if anchored(d) for w in found if relative(w)]
     return out
 
 
 def operand_targets(line):
     """(word, command) per operand written, moved or removed; `mv`'s source too, and `git-other` for a pathspec commit."""
-    out, entered = [], None
-    for seg in re.split(r"[;&|()`]", line):
-        words = split_words(seg)
-        entered = enter(entered, words)  # an archive extracted without a directory option lands in the directory entered
+    out = []
+    for seg, words, dirs in cd_walk(line):  # an archive extracted without a directory option lands in a directory entered
         before = len(out)
         if len(words) < 2:
             continue
@@ -2520,9 +2639,9 @@ def operand_targets(line):
         for i in pos:
             name = words[i].rsplit("/", 1)[-1]
             ops = [w for w in words[i + 1:] if not w.startswith("-")]
-            if entered and (name == "unzip" and not opt_values(words[i + 1:], "d") or name in TAR_NAMES and tar_extracts(
+            if dirs and (name == "unzip" and not opt_values(words[i + 1:], "d") or name in TAR_NAMES and tar_extracts(
                     words[i + 1:]) and not tar_dirs(words[i + 1:])):
-                out.append((entered, "dir:" + name))
+                out += [(d, "dir:" + name) for d in dirs]
             if name in WRITE_BIN and name != "mkdir":
                 plain, tdirs = ops, []
                 if name in MODES:  # their options; any other dash word is a symbolic mode (`chmod -x f`)
@@ -2554,8 +2673,10 @@ def operand_targets(line):
             staged_only = sub == "restore" and {"--staged", "-S"} & set(rest) and not {"--worktree", "-W"} & set(rest)
             if sub in GIT_WRITE and sub != "add" and not staged_only:
                 out += [(w, "git" if sub in GIT_PATHS else "git-other") for w in rest if not w.startswith("-")]
-        if entered and anchored(entered):  # a relative path is read in the directory entered
-            out += [(entered.rstrip("/") + "/" + w, n) for w, n in out[before:] if relative(w) and w != entered]
+        joined = out[before:]  # a relative path is read in each directory entered
+        for d in dirs:
+            if anchored(d):
+                out += [(d.rstrip("/") + "/" + w, n) for w, n in joined if relative(w) and w != d]
     return out
 
 
