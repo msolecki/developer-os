@@ -494,7 +494,7 @@ it and a `.git` in a subdirectory: a lane that rewrote its worktree's `.git` fil
 subdirectory, could point git at a config of its own. `lanes.py`
 refuses a `lanes.json` with an unknown key, a budget or turn cap that is not a finite number, a `model`
 that is not an alias or model id, a `fast_check` or `check` holding a parenthesis, a comma or a control character, a `fast_check` or `allow` entry that runs git or
-opens any command (a bare `Bash`, a shell, a wrapper or an interpreter with no script after it), an `allow` entry that
+opens any command (a bare `Bash`, a shell, a wrapper or an interpreter with no script after it, a package runner such as `pnpm exec`, `uv run`, `poetry run`, `bundle exec` or `mise x` with nothing or a shell or code flag after it, a `*` in any word), an `allow` entry that
 is not one tool rule, or a file rule with an absolute, `~` or `..` path; its prompt allows only the lane's
 paths and commits in the worktree, and its report starts with a final status and lists what is not
 started, what is not verified and If-X-then-Y contingencies. The status table reads
@@ -503,7 +503,9 @@ call from the event stream, the time since its log or last commit changed, the r
 line, the lane's commits, any changed file outside its owned paths, and a `LANES.md`, `lanes.json` or
 prompt whose hash differs from the one recorded at launch; it flags a lane with no worktree at its path. `lanes.py` runs git with `core.fsmonitor` and
 hooks off, starts every lane with `core.hooksPath` forced to `/dev/null` through `GIT_CONFIG_*` (so its allowed
-`git commit` runs no hook a lane wrote; the lane still runs the fast check itself), reads a `pids.txt` line only when it holds a lane name, a numeric PID and a UUID session id,
+`git commit` runs no hook a lane wrote; the lane still runs the fast check itself; at integrate, before a lane merges,
+`lanes.py` runs the main checkout's own `pre-commit` hook, if it has one, in a scratch worktree `.worktrees/<run>/_hook` at the lane's tip with HEAD moved back to the base so the lane's changes are
+staged, and refuses the lane on a non-zero exit, or before running it when the lane changed a file the hook reads), reads a `pids.txt` line only when it holds a lane name, a numeric PID and a UUID session id,
 and marks a lane whose worktree `.git` file no longer points into the repository's own `.git/worktrees`,
 without running git there. The budget is checked after a response, so a
 lane can pass it; a lane cut off by it is marked. A finished lane with no report or a `CONTINUING` one

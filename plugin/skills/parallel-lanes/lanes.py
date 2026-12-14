@@ -24,13 +24,15 @@ DENY = ["Makefile", ".husky/**", ".githooks/**", ".claude/**"]
 GIT_DENY = [".git", ".git/**", "**/.git", "**/.git/**"]
 # First words that run a command or program text they are given (`find -exec`, `awk '...'`).
 WRAPPERS = re.compile(r"env|xargs|exec|eval|command|builtin|nohup|sudo|doas|time|timeout|nice|watch|script|busybox"
-                      r"|find|[gmn]?awk|nix-shell|parallel|setsid|strace|corepack")
+                      r"|find|[gmn]?awk|nix-shell|parallel|setsid|strace|corepack|caffeinate|arch|stdbuf|direnv|unbuffer|chroot"
+                      r"|ionice|taskset|numactl|runuser|su|flock|systemd-run|chrt|nsenter|unshare")
 # Allowed only with a script, module or package after it (`sh check.sh`, `python3 -m venv`), never with -c/-e.
 INTERPRETERS = re.compile(r"(ba|z|da|k|mk|a|c|tc)?sh|fish|python[0-9.]*|pypy[0-9.]*|node(js)?|deno|bun|bunx|perl"
                           r"|ruby|php|lua(jit)?|osascript|pwsh|powershell|tclsh|wish|r|rscript|npx|pnpx|uvx|pipx")
 # Package managers that run an arbitrary package or binary through one of these subcommands.
 RUNNER_SUBS = {"npm": {"exec", "x"}, "pnpm": {"exec", "dlx"}, "yarn": {"exec", "dlx"}, "bun": {"x", "run"},
-               "uv": {"run", "tool"}, "pipx": {"run"}, "deno": {"run", "task", "x"}}
+               "uv": {"run", "tool"}, "pipx": {"run"}, "deno": {"run", "task", "x"}, "poetry": {"run"}, "pipenv": {"run"},
+               "bundle": {"exec"}, "mise": {"x", "exec"}, "nix": {"develop", "run", "shell"}}
 # Specifiers deno downloads and runs: a lane must name a local script.
 REMOTE_SPECS = ("http:", "https:", "npm:", "jsr:")
 # Interpreter subcommands that run program text, the equivalent of `node -e`.
@@ -46,6 +48,15 @@ LANE = r"[a-z0-9][a-z0-9-]*"
 RUN = r"[A-Za-z0-9][A-Za-z0-9_-]*"
 # Not a lane name (those start with [a-z0-9]), so it never collides with a lane's worktree.
 INTEGRATE = "_integrate"
+# The scratch worktree the base's pre-commit hook runs in at Integrate; like INTEGRATE, never a lane's name.
+HOOK_TREE = "_hook"
+# Files a pre-commit hook reads from the tree it runs in (one path component each): a lane that changed one would
+# run its own rules, so its diff is refused when the project has a hook.
+HOOK_CONFIG = re.compile(r"\.pre-commit-config\.ya?ml|\.?lefthook(-local)?\.(ya?ml|json|toml)|\.lintstagedrc.*"
+                         r"|lint-staged\.config\..*|\.gitleaks\.toml|\.gitleaksignore|\.secrets\.baseline|\.husky|\.githooks")
+# Variables that would point the hook's git at another repository or index than its scratch worktree.
+HOOK_ENV_DROP = {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_OBJECT_DIRECTORY",
+                 "GIT_NAMESPACE"}
 # A model alias (sonnet, opus) or a full model id; never a word that reads as an option.
 MODEL = r"[a-z0-9][a-z0-9.\[\]-]*"
 SESSION = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
@@ -112,8 +123,9 @@ def runner_subs(words, i, subs):
 def opens_any_command(command):
     """True when a command prefix lets its rule run any command: a shell, a wrapper or an interpreter without a script."""
     words = command.replace("'", " ").replace('"', " ").split()
-    if not words or words[0] in ("*", ":*"):
-        return True
+    if not words or words[0] in ("*", ":*") or any("*" in w for w in words):
+        return True  # a `*` in any word opens the rule past what the user read
+
     first = os.path.basename(words[0]).lower()
     if WRAPPERS.fullmatch(first) or "=" in words[0]:
         return True
@@ -121,13 +133,19 @@ def opens_any_command(command):
         if len(words) < 2 or words[1].startswith(":") or "*" in words[1]:
             return True  # `npm:*` alone or `pnpm *:*` (any subcommand)
         for sub in runner_subs(words, 1, RUNNER_SUBS[first]):
-            rest = [w for w in words[sub + 1:] if not w.startswith("-")]
+            tail = words[sub + 1:]
             if words[sub] == "tool":
-                rest = rest[1:] if rest[:1] == ["run"] else ["other"]  # only `uv tool run` runs a package
+                plain = [i for i, w in enumerate(tail) if not w.startswith("-")]
+                if not plain or tail[plain[0]] != "run":
+                    continue  # only `uv tool run` runs a package
+                tail = tail[plain[0] + 1:]
+            rest = [w for w in tail if not w.startswith("-")]
             if first == "deno" and any("://" in w or w.lower().startswith(REMOTE_SPECS) for w in rest):
                 return True  # deno fetches and runs a URL, `npm:` or `jsr:` specifier
             if not rest:
                 return True  # `pnpm exec:*`, `pnpm -r exec:*`, `deno run -A:*`: no package or script after it
+            if opens_any_command(" ".join(tail[next(i for i, w in enumerate(tail) if not w.startswith("-")):])):
+                return True  # `pnpm exec sh`, `uv run python -c`: the runner starts a shell or code of its own
     if not INTERPRETERS.fullmatch(first):
         return False
     if len(words) < 2 or words[1].startswith((":", "*")):
@@ -1108,6 +1126,60 @@ def touched_by_check(root, rel, cfg, lane, tip):
     return None
 
 
+def base_hook(root):
+    """The pre-commit hook the main checkout runs, found as git finds it (core.hooksPath, else <git dir>/hooks), or None.
+    It sits in the main checkout, outside every lane's reach; a file git would not run (not executable) is no hook."""
+    configured = ""
+    try:
+        p = subprocess.run(["git", "-C", root, "config", "--type=path", "--get", "core.hooksPath"], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True, timeout=60)
+        configured = p.stdout.strip() if p.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        pass  # no readable config: git's default hooks directory below
+    if configured:
+        hooks = os.path.join(root, configured)
+    else:
+        common = common_dir(root)
+        if common is None:
+            return None
+        hooks = os.path.join(common, "hooks")
+    path = os.path.join(hooks, "pre-commit")
+    return path if os.path.isfile(path) and os.access(path, os.X_OK) else None
+
+
+def hook_problem(run, root, cfg, name, tip, hook):
+    """Runs the base's pre-commit hook over the lane's changes: why the lane may not merge, or None. The hook runs in a
+    scratch worktree at the lane's tip with HEAD moved back to the base, so the lane's changes are what is staged; the hook
+    file is the main checkout's, never the lane's copy, and git runs there with hooks off."""
+    code, out = git(root, "diff", "--name-only", "-z", cfg["base"], tip)
+    if code != 0:
+        return "cannot read the lane's diff against the base"
+    hits = [p for p in out.split("\0") if p and any(HOOK_CONFIG.fullmatch(part) for part in p.split("/"))]
+    if hits:
+        return "its diff changes %s, configuration the base's pre-commit hook reads" % ", ".join(hits[:5])
+    tree = os.path.join(root, ".worktrees", run_name(run), HOOK_TREE)
+    log = os.path.join(run, "hook-%s.txt" % name)
+    if os.path.lexists(tree):
+        return "%s exists; remove it (git worktree remove --force) and integrate again" % os.path.relpath(tree, root)
+    if git(root, "worktree", "add", "-q", "--detach", tree, tip)[0] != 0:
+        return "git worktree add %s failed" % os.path.relpath(tree, root)
+    try:
+        if not own_tree(tree, root) or git(tree, "reset", "-q", "--soft", cfg["base"])[0] != 0:
+            return "cannot stage the lane's changes in %s" % os.path.relpath(tree, root)
+        env = {k: v for k, v in os.environ.items() if k not in HOOK_ENV_DROP}
+        try:
+            with open(log, "wb") as out:
+                code = subprocess.run([hook], cwd=tree, env=env, stdin=subprocess.DEVNULL, stdout=out,
+                                      stderr=subprocess.STDOUT, timeout=3600).returncode
+        except subprocess.TimeoutExpired:
+            return "pre-commit hook ran over an hour; output in %s" % os.path.relpath(log, root)
+        except (OSError, ValueError, subprocess.SubprocessError) as e:
+            return "pre-commit hook cannot run: %s" % one_line(e, 200)
+        return None if code == 0 else "pre-commit hook exited %d; output in %s" % (code, os.path.relpath(log, root))
+    finally:
+        git(root, "worktree", "remove", "--force", tree)
+
+
 def refusal(run, root, rel, lane, started, changed):
     """Why the lane may not be merged before its check runs, or None."""
     name = lane["name"]
@@ -1142,6 +1214,7 @@ def integrate(run, *names):
     tree = integration_tree(cfg, root, name)
     print(tree)
     started, changed = pids(run), changed_files(run, root)
+    hook = base_hook(root)
     merged_all = True
     for i, lane_name in enumerate(order):
         lane = lanes[lane_name]
@@ -1156,6 +1229,8 @@ def integrate(run, *names):
             continue
         if why is None:
             why = touched_by_check(root, rel, cfg, lane, tip)
+        if why is None and hook:
+            why = hook_problem(run, root, cfg, lane_name, tip, hook)
         if why is None:
             why = run_check(run, root, lane)
         if why is None:

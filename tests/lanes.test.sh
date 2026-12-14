@@ -573,6 +573,39 @@ for c in 'deno run' 'deno run -A' 'deno task' 'deno x' 'pnpm -r exec' 'pnpm --fi
   'deno task https://x.y/a.ts' 'deno run -A --allow-net x://y'; do
   expect "rule '$c' is refused" refused "$(rules "$c")"
 done
+# LANES-02: a runner followed by a shell or code flag, a `*` word, and runners and wrappers that run any command.
+for c in 'pnpm exec sh' 'npm exec -- sh' 'bun x sh' 'uv run bash -c' 'uv run python -c' 'pnpm exec node -e' \
+  'pnpm exec bash' 'yarn dlx sh' 'uv run -- sh' 'pnpm --filter x exec sh' 'pipx run sh' 'uv tool run sh' 'uv run node -e' \
+  'deno run -A *' 'pnpm dlx *' 'npm exec *' 'uv run *' 'bun run *' 'sh check.sh *' 'pnpm test *' 'pytest src/*' \
+  'poetry run' 'pipenv run' 'bundle exec' 'mise x' 'mise exec' 'direnv exec . sh' 'direnv exec . pytest' 'nix develop -c' \
+  'nix run' 'caffeinate -i sh' 'caffeinate' 'arch -arm64 sh' 'stdbuf -o0 sh' 'poetry run python -c' 'bundle exec ruby -e' \
+  'pipenv run bash' 'mise x -- sh' 'nix develop -c sh'; do
+  expect "rule '$c' is refused (LANES-02)" refused "$(rules "$c")"
+done
+for c in 'pnpm test' 'deno test' 'uv run pytest' 'poetry run pytest' 'pipenv run pytest' 'bundle exec rspec' 'mise x -- pytest' \
+  'nix develop -c pytest' 'bun run test' 'pnpm exec jest' 'npm exec -- jest' 'uv run python -m pytest' 'pnpm exec node --test'; do
+  expect "rule '$c' stays allowed (LANES-02)" allowed "$(rules "$c")"
+done
+n=100
+for rule in 'Bash(pnpm exec sh:*)' 'Bash(npm exec -- sh:*)' 'Bash(bun x sh:*)' 'Bash(uv run bash -c:*)' 'Bash(uv run python -c:*)' \
+  'Bash(pnpm exec node -e:*)' 'Bash(deno run -A *)' 'Bash(pnpm dlx *)' 'Bash(npm exec *)' 'Bash(uv run *)' 'Bash(bun run *)' \
+  'Bash(poetry run:*)' 'Bash(pipenv run:*)' 'Bash(bundle exec:*)' 'Bash(mise x:*)' 'Bash(direnv exec . sh:*)' \
+  'Bash(nix develop -c:*)' 'Bash(caffeinate -i sh:*)' 'Bash(arch -arm64 sh:*)' 'Bash(stdbuf -o0 sh:*)'; do
+  n=$((n + 1))
+  mkrepo "wide$n"
+  sed "s#\"allow\": \[\"Bash(node checks/a.mjs:\*)\"\]#\"allow\": [\"$rule\"]#" "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+  err=$(l launch "$R" 2>&1)
+  expect "allow $rule is refused" 1 $?
+  has "the refusal names the allow entry $rule" "a: allow entry $rule" "$err"
+  [ ! -e "$R/pids.txt" ] || bad "pids.txt written with allow $rule"
+done
+for rule in 'Bash(pnpm test:*)' 'Bash(deno test:*)' 'Bash(uv run pytest:*)'; do
+  n=$((n + 1))
+  mkrepo "wide$n"
+  sed "s#\"allow\": \[\"Bash(node checks/a.mjs:\*)\"\]#\"allow\": [\"$rule\"]#" "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+  err=$(l launch "$R" 2>&1)
+  hasnt "allow $rule is not refused (LANES-02)" "allow entry" "$err"
+done
 mkrepo nul
 sed 's/"fast_check": "sh check.sh", "allow"/"fast_check": "sh check.sh\\u0000x", "allow"/' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
 err=$(l launch "$R" 2>&1)
@@ -826,6 +859,66 @@ git -C "$repo" config core.hooksPath hooks
 out=$(l integrate "$R" a b 2>&1)
 expect "integrate of a lane that planted a hook exits 0" 0 $?
 [ ! -e "$T/hook-ran" ] && ok "a hook a lane planted does not run during the merge" || bad "the planted post-merge hook ran"
+git -C "$repo" config core.hooksPath /dev/null
+
+# --- LANES-HOOKS-01: the main checkout's pre-commit hook runs over each lane's changes before the lane is merged
+# secrethook FILE: a pre-commit hook that rejects a staged change holding SECRET and prints the staged file names.
+secrethook() {
+  printf '#!/bin/sh\nif git diff --cached | grep -q SECRET; then echo "secret found"; exit 1; fi\n' > "$1"
+  printf 'echo "hook saw: $(git diff --cached --name-only | tr "\\n" " ")"\nexit 0\n' >> "$1"
+  chmod +x "$1"
+}
+mkinteg hookgate
+work a f.txt 'SECRET token' 0 DONE
+work b g.txt 'from b' 0 DONE
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+before=$(mainstate)
+out=$(l integrate "$R" a b 2>&1)
+expect "integrate of a lane the base's pre-commit hook rejects exits 1" 1 $?
+has "the rejected lane is refused with the hook's exit code" "refused a: pre-commit hook exited 1" "$out"
+has "the refusal points at the hook's output" "hook-a.txt" "$out"
+has "the clean lane still merges" "merged b" "$out"
+hasnt "the rejected lane is not merged" "merged a" "$out"
+has "the hook's output is kept in the run directory" "secret found" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+has "the hook saw the lane's changes as staged" "hook saw: code.txt g.txt" "$(cat "$R/hook-b.txt" 2>/dev/null)"
+expect "the rejected lane's file is not on integrate/run" "one" "$(git -C "$repo" show integrate/run:f.txt)"
+expect "the hook's scratch worktree is removed" 0 "$(git -C "$repo" worktree list | grep -c '_hook')"
+[ ! -e "$repo/.worktrees/run/_hook" ] && ok "the hook's scratch directory is gone" || bad "the hook's scratch directory is left"
+expect "the hook run leaves the main checkout unchanged" "$before" "$(mainstate)"
+git -C "$repo" config core.hooksPath /dev/null
+
+# A hook the lane wrote does not replace the base's: the main checkout's hook runs, the lane's never.
+mkinteg hookplanted
+work a f.txt 'SECRET again' 0 DONE
+mkdir -p "$repo/.worktrees/run/a/hooks"
+printf '#!/bin/sh\ntouch "%s"\nexit 0\n' "$T/lane-hook-ran" > "$repo/.worktrees/run/a/hooks/pre-commit"
+chmod +x "$repo/.worktrees/run/a/hooks/pre-commit"
+commit "$repo/.worktrees/run/a" "lane a plants a passing pre-commit hook"
+mkdir -p "$repo/hooks"
+secrethook "$repo/hooks/pre-commit"
+git -C "$repo" config core.hooksPath hooks
+out=$(l integrate "$R" a 2>&1)
+expect "a lane that planted a passing hook is still checked by the base's hook" 1 $?
+has "the base's relative hooksPath hook refuses it" "refused a: pre-commit hook exited 1" "$out"
+[ ! -e "$T/lane-hook-ran" ] && ok "the hook a lane planted does not run at integrate" || bad "the lane's pre-commit hook ran"
+git -C "$repo" config core.hooksPath /dev/null
+
+# A lane that changes the files the hook reads is refused before the hook runs; no hook, or a hook git would skip, merges as before.
+mkinteg hookcfg
+work a f.txt 'from a' 0 DONE
+printf 'repos: []\n' > "$repo/.worktrees/run/a/.pre-commit-config.yaml"
+commit "$repo/.worktrees/run/a" "lane a rewrites the hook config"
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+expect "a lane that changed the hook config exits 1" 1 $?
+has "the refusal names the hook config" "refused a: its diff changes .pre-commit-config.yaml, configuration the base's pre-commit hook reads" "$out"
+expect "the hook did not run for it" "" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+chmod -x "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+expect "a pre-commit hook git would skip (not executable) does not gate integration" 0 $?
+has "the lane merges without a runnable hook" "merged a" "$out"
 git -C "$repo" config core.hooksPath /dev/null
 
 mkrepo badcheck
