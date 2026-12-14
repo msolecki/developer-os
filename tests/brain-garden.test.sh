@@ -126,6 +126,20 @@ printf 'nothing here\n' > "$T/scan/clean.md"
 expect "secret-scan loop: a path with | and & is printed verbatim" "$odd: line 1: ghp_..." \
   "$(CLAUDE_PLUGIN_ROOT="$R/plugin" sh -c "$loop" sh "$odd" "$T/scan/clean.md" 2>&1)"
 
+# In a Markdown table Obsidian writes the alias pipe as \|: [[folder/note\|alias]] links note, not "note\".
+P=$T/pipe
+mkdir -p "$P/AGENTS/cfo"
+printf -- '---\ntype: reference\nstatus: active\ncreated: %s\nupdated: %s\nproject:\ntags: [x]\nsummary: "x"\n---\n' $d $d > "$P/AGENTS/cfo/profile.md"
+cp "$P/AGENTS/cfo/profile.md" "$P/AGENTS/team.md"
+printf '| cfo | [[cfo/profile\\|cfo]] |\n' >> "$P/AGENTS/team.md"
+expect "an escaped table pipe ends the link target" "./AGENTS/team.md: orphan
+totals: notes 2, orphans 1 (50%), inbox 0" "$(garden "$P")"
+mkdir -p "$P/AGENTS/ceo"
+cp "$P/AGENTS/cfo/profile.md" "$P/AGENTS/ceo/lead.md"
+printf '| ceo | [[ceo/lead\\#Role]] |\n' >> "$P/AGENTS/team.md"
+expect "an escaped heading mark ends the link target" "./AGENTS/team.md: orphan
+totals: notes 3, orphans 1 (33%), inbox 0" "$(garden "$P")"
+
 out=$(python3 -I "$G" "$V" yesterday 2>&1)
 expect "a bad date is a usage error" "2 usage: garden.py <vault> [<today YYYY-MM-DD>]" "$? $out"
 out=$(python3 -I "$G" "$V" 2026-13-45 2>&1)
