@@ -404,15 +404,40 @@ def bare_assignment(words):
     return bool(words) and all(re.match(r"[A-Za-z_]\w*=", w) for w in words)
 
 
+SET_UNKNOWN = ("printf", "read", "readonly", "local", "declare", "typeset", "eval", "mapfile", "readarray", "getopts", "let")
+
+
+def program_name(name):
+    return GCE_ENV.match(name + "=") is not None or GCE_EDITOR.match(name + "=") is not None
+
+
 def exported_env(segs):
     """The lower-case assignments a segment of the line exports (`export GIT_PAGER=x`, `declare -x`): they reach a git command
     of any other segment. `export NAME` takes the value of a `NAME=v` segment of the line, and after `set -a` (or `-o allexport`)
     every later `NAME=v` segment exports."""
-    out, known = [], {}
-    for words, _, _ in segs:
+    out, known, unknown = [], {}, set()
+    # every value assigned to a program variable, not only the last: one that runs something wins over an inert one
+
+    def note(w):
+        low = w.lower()
+        if GCE_ENV.match(low) or GCE_EDITOR.match(low):
+            name = low.partition("=")[0]
+            if name not in known or known[name].partition("=")[2].strip("'\"") in GCE_INERT:
+                known[name] = low
+
+    for words, first, _ in segs:
         if bare_assignment(words):
             for w in words:
-                known[w.partition("=")[0].lower()] = w.lower()
+                note(w)
+        for i in first:
+            if words[i] in SET_UNKNOWN:  # printf -v, read, readonly, local, eval ...: the value is not written in the line
+                for w in words[i + 1:]:
+                    if words[i] == "eval":
+                        unknown.update(n for n in re.findall(r"[a-z_][a-z0-9_]*", w.lower()) if program_name(n))
+                    elif "=" in w:
+                        note(w)
+                    elif program_name(w.lower()):
+                        unknown.add(w.lower())
     allexport = False
     for words, first, _ in segs:
         if allexport and bare_assignment(words):
@@ -422,25 +447,49 @@ def exported_env(segs):
                                          for k, w in enumerate(words[i + 1:], i + 1)):
                 allexport = True
             if words[i] in ("export", "declare", "typeset"):
-                named = [w.lower() if "=" in w else known.get(w.lower(), "") for w in words[i + 1:]]
-                out += [w for w in named if GCE_ENV.match(w) or GCE_EDITOR.match(w)]
+                for w in words[i + 1:]:
+                    low = w.lower()
+                    if "=" in low:
+                        named = [low]
+                    else:
+                        named = [known.get(low, "")] + ([low + "=?"] if low in unknown else [])
+                    out += [n for n in named if GCE_ENV.match(n) or GCE_EDITOR.match(n)]
     return out
 
 
 GCE_VISUAL = re.compile(r"(?:editor|visual)=")
 MESSAGE_GIVEN = {"-F", "--file", "--message", "--no-edit"}
+COMMAND_VALUED = {"commit": "SuCctFm", "tag": "umF", "merge": "mFsXS", "notes": "mFCc"}  # short options that take a value
 
 
 def opens_editor(sub, rest):
     """A git command that starts the editor: it asks for a message, or for a todo list; `-m`, `-F` or `--no-edit` gives the message."""
-    if sub in ("commit", "tag", "merge", "notes", "revert", "cherry-pick"):
+    if sub == "branch":
+        return any(long(w.partition("=")[0], "--edit-description") for w in rest if w.startswith("--ed"))
+    if sub in ("commit", "tag", "merge", "notes", "revert", "cherry-pick", "add"):
+        # a short cluster is read letter by letter up to one that takes a value (`-Smykey` is a key id, not `-m`); `-e` or
+        # `--edit` opens the editor even when a message is given
+        valued, given, skip = COMMAND_VALUED.get(sub, ""), False, False
         for w in rest:
             if w == "--":
                 break
-            if w in MESSAGE_GIVEN or w.startswith(("--message=", "--file=")) or (
-                    sub in ("commit", "tag", "merge", "notes") and w[:1] == "-" and w[1:2] != "-" and ("m" in w or "F" in w)):
-                return False
-        return True
+            if skip:
+                skip = False
+                continue
+            if w in MESSAGE_GIVEN or w.startswith(("--message=", "--file=")):
+                given = True
+            elif w[:1] == "-" and w[1:2] != "-":
+                for n, ch in enumerate(w[1:], 1):
+                    if ch == "e":
+                        return True
+                    if ch in "mF" and sub in ("commit", "tag", "merge", "notes"):
+                        given = True
+                    if ch in valued:
+                        skip = n == len(w) - 1
+                        break
+            elif long(w.partition("=")[0], "--edit"):
+                return True
+        return sub != "add" and not given
     return sub == "rebase" and any(w in ("-i", "--interactive", "--continue", "--edit-todo") or short(w, "i") for w in rest)
 
 
@@ -461,6 +510,16 @@ def gitconfig_exec(words, pos, exported=()):
         # a template directory holds hooks: the same effect as init.templateDir
         if sub in ("init", "clone") and any(long(w.partition("=")[0], "--template") for w in rest if w.startswith("--t")):
             return True
+        if sub == "clone":  # `-c`/`--config` settings are stored in the new repository's config: they run there
+            for n, w in enumerate(rest):
+                if w == "--":
+                    break
+                if w in ("-c", "--config") and n + 1 < len(rest):
+                    cfgs.append(rest[n + 1].lower())
+                elif w.startswith("--config="):
+                    cfgs.append(w[9:].lower())
+                elif w.startswith("-c") and len(w) > 2 and w[2] != "-":
+                    cfgs.append(w[2:].lower())
         for c in cfgs:
             key, _, val = c.partition("=")
             if gce_key(key.replace("\x01", "="), val or None):
@@ -2566,19 +2625,50 @@ def relative(path):
     return path not in ("", "-") and not path.isdigit() and not anchored(path)
 
 
-def enter(entered, seen, words, may_fail=False):
+HOME_WORDS = ("~", "$HOME", "${HOME}", "HOME")
+
+
+def home_dir(d):
+    """The candidate is the home directory or under it."""
+    return d.startswith(HOME_WORDS) or d.startswith(os.path.expanduser("~") + "/") or d == os.path.expanduser("~")
+
+
+def cap_dirs(cands):
+    """At most 4 candidates, the newest first, but the home directory and the ones under it are never evicted by others
+    (a bounded 8 of those under it): a line of thousands of `cd` words must not cost a quadratic scan, nor push `~` out."""
+    uniq = tuple(dict.fromkeys(cands))
+    if len(uniq) <= 4:
+        return uniq
+    homes = [d for d in uniq if home_dir(d)]
+    exact = [d for d in homes if d.rstrip("/") in HOME_WORDS or d == os.path.expanduser("~")]
+    under = [d for d in homes if d not in exact]
+    return tuple(exact[:4] + under[:8] + [d for d in uniq if not home_dir(d)][:4])
+
+
+def cd_words(words):
+    """The words of a `cd`, `pushd` or `popd` past a leading `builtin` or `command` (and its `-p`)."""
+    i = 0
+    while i < len(words) and words[i] in ("builtin", "command"):
+        i += 1
+    while i and i < len(words) and words[i] in ("-p", "--"):
+        i += 1
+    return words[i:]
+
+
+def enter(entered, seen, words, may_fail=False, homes=None):
     """The directories a segment may run in after a `cd`, `pushd` or `popd` (a tuple of candidates), else `entered`.
-    A relative operand is read inside each anchored candidate. `popd`, `cd -`, `cd ~-` and a bare `pushd` name an unknown
-    directory, so every directory entered before is a candidate (none entered before: none known). may_fail: the next
+    A relative operand is read inside each anchored candidate. `popd`, `cd -`, `cd ~-`, `cd $OLDPWD` and a bare `pushd` name an
+    unknown directory, so every directory entered before is a candidate (none entered before: none known). may_fail: the next
     command runs even when this one fails (`;`, `||`, a pipe), so the directories before it stay candidates. seen collects
-    every directory entered, in order (a dict)."""
+    every directory entered, in order (a dict); homes, the first 8 of them at or under the home directory."""
+    words = cd_words(words)
     if words[:1] not in (["cd"], ["pushd"], ["popd"]):
         return entered
     operands = [w for w in words[1:] if w == "-" or not w.startswith("-")]
     dest = operands[0] if operands else None
     if words[0] == "popd" or dest in ("-", "~-") or (dest is None and words[0] == "pushd") or (
-            dest is not None and re.fullmatch(r"[+-]\d+", dest)):
-        new = tuple(itertools.islice(seen, 4))
+            dest is not None and re.fullmatch(r"[+-]\d+|[\"']?\$?\{?OLDPWD\}?[\"']?", dest)):
+        new = tuple(dict.fromkeys(tuple(itertools.islice(seen, 4)) + tuple(homes or ())))
     elif dest == "~+":
         new = entered
     elif dest is None:
@@ -2588,8 +2678,9 @@ def enter(entered, seen, words, may_fail=False):
                                   for d in entered or (None,)))
     for d in new:
         seen.setdefault(d)
-    # at most 4 candidates, the newest first: a line of thousands of `cd` words must not cost a quadratic scan
-    return tuple(itertools.islice(dict.fromkeys(new + entered), 4)) if may_fail else new[:4]
+        if homes is not None and len(homes) < 8 and home_dir(d):
+            homes.setdefault(d)
+    return cap_dirs(new + entered) if may_fail else cap_dirs(new)
 
 
 def cd_walk(line):
@@ -2597,7 +2688,9 @@ def cd_walk(line):
     A `cd` inside `( )`, `$( )` or backquotes does not carry past the closing one."""
     parts = re.split(r"([;&|()`])", line)
     texts, seps = parts[0::2], parts[1::2] + [""]
-    entered, seen, stack, tick = (), {}, [], False
+    # pending: the directories a `&&` chain left behind with each `cd`; when the chain ends, the next command (after `;`, `||`,
+    # a pipe) runs there if a `cd` of it failed. A `cd` after `||` may not run, so it keeps the directories before it.
+    entered, seen, homes, pending, stack, tick = (), {}, {}, (), [], False
     # `&&` is two empty-separated `&`; a `&` that follows `>` or `<` (`2>&1`) is no operator. last[k]: the separator index
     # past such a run from k, filled from the end so a run of thousands of `2>&1` costs one pass, not one per segment.
     last = list(range(len(texts)))
@@ -2607,20 +2700,26 @@ def cd_walk(line):
     for k, seg in enumerate(texts):
         before = seps[k - 1] if k else ""
         if before == "(":
-            stack.append(entered)
+            stack.append((entered, pending))
         elif before == ")" and stack:
-            entered = stack.pop()
+            entered, pending = stack.pop()
         elif before == "`":
             if tick and stack:
-                entered = stack.pop()
+                entered, pending = stack.pop()
             else:
-                stack.append(entered)
+                stack.append((entered, pending))
             tick = not tick
         words = split_words(seg)
         j = last[k]
         and_next = seps[j] == "&" and j + 1 < len(texts) and not texts[j + 1].strip() and seps[j + 1] == "&"
-        entered = enter(entered, seen, words, not and_next)
+        or_before = k >= 2 and before == "|" and not texts[k - 1].strip() and seps[k - 2] == "|"
+        prior = entered
+        entered = enter(entered, seen, words, not and_next or or_before, homes)
+        if and_next and not or_before and entered is not prior:
+            pending = cap_dirs(prior + pending)
         yield seg, words, entered
+        if not and_next and pending and seg.strip():  # the empty text between the two `&` of `&&` is no command
+            entered, pending = cap_dirs(entered + pending), ()
 
 
 def entered_redirects(line):

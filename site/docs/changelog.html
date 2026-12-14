@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@b5e357709cdd">
+<meta name="dos-source" content="CHANGELOG.md@2cde725df243">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -304,6 +304,11 @@ a config-defined <code>hook.&lt;name&gt;.event</code> pre-commit hook is reporte
 killed.</li>
 <li>Guard: a run of thousands of <code>2&gt;&amp;1</code> redirects after a <code>cd</code>, or of unclosed <code>${X:-</code> expansions, no longer runs the
 guard past its timeout (it took up to 95 s, and a timed-out guard asks nothing).</li>
+<li>Guard: five misses closed. A home-directory candidate survives a failed <code>cd</code> in an <code>&amp;&amp;</code> chain, a <code>cd</code> after <code>||</code> and
+the four-candidate cap, and <code>builtin cd</code>, <code>command cd</code> and <code>cd $OLDPWD</code> are read like <code>cd</code>; an exported program
+variable keeps every value assigned to it and counts as running a program when <code>printf -v</code>, <code>read</code>, <code>eval</code> and the
+like set it; <code>EDITOR=</code> before <code>git commit -e</code>, <code>tag -e</code>, <code>add -e</code> or <code>branch --edit-description</code> asks, and <code>-Smykey</code>
+is no <code>-m</code>; <code>git clone -c core.fsmonitor=…</code> asks like <code>git -c</code>.</li>
 <li>CI's hooks job prints its logs at once on a cancel; the audit workflow names an over-cap directory once in
 <code>notCovered</code>; the Counts stage can no longer read stray loop output as a mismatch; the workflow page counts ten
 Python hook scripts (HYG-01).</li>
