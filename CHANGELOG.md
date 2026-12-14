@@ -246,6 +246,18 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   worktree and refuses a lane the hook rejects, or one that changes a known hook config file
   (`.pre-commit-config.yaml`, `lefthook.yml`, `.gitleaks.toml` ...), so a lane's commits get the project's pre-commit
   scan; other files the hook reads at the lane's tip are not screened (LANES-HOOKS-01).
+- Guard, review of that batch: an assignment value with an escaped space or quote or a `${…}` expansion no longer hides
+  the next command; `popd`, `cd -`, a `cd` that may have failed (`;`, `||`) and a `cd` inside a subshell keep the home
+  directory a candidate; `hook.<name>.command` and `git init`/`git clone --template` count as program-running git
+  config; `export NAME` after `NAME=v` and `set -a` carry a git variable; `EDITOR`/`VISUAL` before a git command that
+  opens an editor asks; a download piped to an interpreter with options before stdin (`python3 -u`) asks; a program
+  key with a subsection over 200 characters still asks.
+- parallel-lanes, review of that batch: the allow-rule screen strips quotes and backslashes, sees the program past a
+  runner's options, refuses `bun exec`, `nix run`, `npm exec -c` and more launchers (`cross-env`, `nodemon`, `ssh`,
+  `source` ...); at integrate the base's pre-commit hook runs on every lane commit, not only the net diff, with
+  `GIT_ATTR_SOURCE` at the base, and a lane is refused before the hook when it changes an executable file, a symlink,
+  a path the hook names or a hook config (case-insensitive, renames included); a config-defined `hook.<name>.event`
+  pre-commit hook is reported as not run; a timed-out hook's process group is killed.
 - CI's hooks job prints its logs at once on a cancel; the audit workflow names an over-cap directory once in
   `notCovered`; the Counts stage can no longer read stray loop output as a mismatch; the workflow page counts ten
   Python hook scripts (HYG-01).
