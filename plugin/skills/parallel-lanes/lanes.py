@@ -24,13 +24,15 @@ DENY = ["Makefile", ".husky/**", ".githooks/**", ".claude/**"]
 GIT_DENY = [".git", ".git/**", "**/.git", "**/.git/**"]
 # First words that run a command or program text they are given (`find -exec`, `awk '...'`).
 WRAPPERS = re.compile(r"env|xargs|exec|eval|command|builtin|nohup|sudo|doas|time|timeout|nice|watch|script|busybox"
-                      r"|find|[gmn]?awk|nix-shell|parallel|setsid|strace|corepack")
+                      r"|find|[gmn]?awk|nix-shell|parallel|setsid|strace|corepack|caffeinate|arch|stdbuf|direnv|unbuffer|chroot"
+                      r"|ionice|taskset|numactl|runuser|su|flock|systemd-run|chrt|nsenter|unshare")
 # Allowed only with a script, module or package after it (`sh check.sh`, `python3 -m venv`), never with -c/-e.
 INTERPRETERS = re.compile(r"(ba|z|da|k|mk|a|c|tc)?sh|fish|python[0-9.]*|pypy[0-9.]*|node(js)?|deno|bun|bunx|perl"
                           r"|ruby|php|lua(jit)?|osascript|pwsh|powershell|tclsh|wish|r|rscript|npx|pnpx|uvx|pipx")
 # Package managers that run an arbitrary package or binary through one of these subcommands.
 RUNNER_SUBS = {"npm": {"exec", "x"}, "pnpm": {"exec", "dlx"}, "yarn": {"exec", "dlx"}, "bun": {"x", "run"},
-               "uv": {"run", "tool"}, "pipx": {"run"}, "deno": {"run", "task", "x"}}
+               "uv": {"run", "tool"}, "pipx": {"run"}, "deno": {"run", "task", "x"}, "poetry": {"run"}, "pipenv": {"run"},
+               "bundle": {"exec"}, "mise": {"x", "exec"}, "nix": {"develop", "run", "shell"}}
 # Specifiers deno downloads and runs: a lane must name a local script.
 REMOTE_SPECS = ("http:", "https:", "npm:", "jsr:")
 # Interpreter subcommands that run program text, the equivalent of `node -e`.
@@ -112,8 +114,9 @@ def runner_subs(words, i, subs):
 def opens_any_command(command):
     """True when a command prefix lets its rule run any command: a shell, a wrapper or an interpreter without a script."""
     words = command.replace("'", " ").replace('"', " ").split()
-    if not words or words[0] in ("*", ":*"):
-        return True
+    if not words or words[0] in ("*", ":*") or any("*" in w for w in words):
+        return True  # a `*` in any word opens the rule past what the user read
+
     first = os.path.basename(words[0]).lower()
     if WRAPPERS.fullmatch(first) or "=" in words[0]:
         return True
@@ -121,13 +124,19 @@ def opens_any_command(command):
         if len(words) < 2 or words[1].startswith(":") or "*" in words[1]:
             return True  # `npm:*` alone or `pnpm *:*` (any subcommand)
         for sub in runner_subs(words, 1, RUNNER_SUBS[first]):
-            rest = [w for w in words[sub + 1:] if not w.startswith("-")]
+            tail = words[sub + 1:]
             if words[sub] == "tool":
-                rest = rest[1:] if rest[:1] == ["run"] else ["other"]  # only `uv tool run` runs a package
+                plain = [i for i, w in enumerate(tail) if not w.startswith("-")]
+                if not plain or tail[plain[0]] != "run":
+                    continue  # only `uv tool run` runs a package
+                tail = tail[plain[0] + 1:]
+            rest = [w for w in tail if not w.startswith("-")]
             if first == "deno" and any("://" in w or w.lower().startswith(REMOTE_SPECS) for w in rest):
                 return True  # deno fetches and runs a URL, `npm:` or `jsr:` specifier
             if not rest:
                 return True  # `pnpm exec:*`, `pnpm -r exec:*`, `deno run -A:*`: no package or script after it
+            if opens_any_command(" ".join(tail[next(i for i, w in enumerate(tail) if not w.startswith("-")):])):
+                return True  # `pnpm exec sh`, `uv run python -c`: the runner starts a shell or code of its own
     if not INTERPRETERS.fullmatch(first):
         return False
     if len(words) < 2 or words[1].startswith((":", "*")):

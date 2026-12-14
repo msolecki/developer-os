@@ -573,6 +573,39 @@ for c in 'deno run' 'deno run -A' 'deno task' 'deno x' 'pnpm -r exec' 'pnpm --fi
   'deno task https://x.y/a.ts' 'deno run -A --allow-net x://y'; do
   expect "rule '$c' is refused" refused "$(rules "$c")"
 done
+# LANES-02: a runner followed by a shell or code flag, a `*` word, and runners and wrappers that run any command.
+for c in 'pnpm exec sh' 'npm exec -- sh' 'bun x sh' 'uv run bash -c' 'uv run python -c' 'pnpm exec node -e' \
+  'pnpm exec bash' 'yarn dlx sh' 'uv run -- sh' 'pnpm --filter x exec sh' 'pipx run sh' 'uv tool run sh' 'uv run node -e' \
+  'deno run -A *' 'pnpm dlx *' 'npm exec *' 'uv run *' 'bun run *' 'sh check.sh *' 'pnpm test *' 'pytest src/*' \
+  'poetry run' 'pipenv run' 'bundle exec' 'mise x' 'mise exec' 'direnv exec . sh' 'direnv exec . pytest' 'nix develop -c' \
+  'nix run' 'caffeinate -i sh' 'caffeinate' 'arch -arm64 sh' 'stdbuf -o0 sh' 'poetry run python -c' 'bundle exec ruby -e' \
+  'pipenv run bash' 'mise x -- sh' 'nix develop -c sh'; do
+  expect "rule '$c' is refused (LANES-02)" refused "$(rules "$c")"
+done
+for c in 'pnpm test' 'deno test' 'uv run pytest' 'poetry run pytest' 'pipenv run pytest' 'bundle exec rspec' 'mise x -- pytest' \
+  'nix develop -c pytest' 'bun run test' 'pnpm exec jest' 'npm exec -- jest' 'uv run python -m pytest' 'pnpm exec node --test'; do
+  expect "rule '$c' stays allowed (LANES-02)" allowed "$(rules "$c")"
+done
+n=100
+for rule in 'Bash(pnpm exec sh:*)' 'Bash(npm exec -- sh:*)' 'Bash(bun x sh:*)' 'Bash(uv run bash -c:*)' 'Bash(uv run python -c:*)' \
+  'Bash(pnpm exec node -e:*)' 'Bash(deno run -A *)' 'Bash(pnpm dlx *)' 'Bash(npm exec *)' 'Bash(uv run *)' 'Bash(bun run *)' \
+  'Bash(poetry run:*)' 'Bash(pipenv run:*)' 'Bash(bundle exec:*)' 'Bash(mise x:*)' 'Bash(direnv exec . sh:*)' \
+  'Bash(nix develop -c:*)' 'Bash(caffeinate -i sh:*)' 'Bash(arch -arm64 sh:*)' 'Bash(stdbuf -o0 sh:*)'; do
+  n=$((n + 1))
+  mkrepo "wide$n"
+  sed "s#\"allow\": \[\"Bash(node checks/a.mjs:\*)\"\]#\"allow\": [\"$rule\"]#" "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+  err=$(l launch "$R" 2>&1)
+  expect "allow $rule is refused" 1 $?
+  has "the refusal names the allow entry $rule" "a: allow entry $rule" "$err"
+  [ ! -e "$R/pids.txt" ] || bad "pids.txt written with allow $rule"
+done
+for rule in 'Bash(pnpm test:*)' 'Bash(deno test:*)' 'Bash(uv run pytest:*)'; do
+  n=$((n + 1))
+  mkrepo "wide$n"
+  sed "s#\"allow\": \[\"Bash(node checks/a.mjs:\*)\"\]#\"allow\": [\"$rule\"]#" "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+  err=$(l launch "$R" 2>&1)
+  hasnt "allow $rule is not refused (LANES-02)" "allow entry" "$err"
+done
 mkrepo nul
 sed 's/"fast_check": "sh check.sh", "allow"/"fast_check": "sh check.sh\\u0000x", "allow"/' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
 err=$(l launch "$R" 2>&1)
