@@ -406,7 +406,7 @@ backlog items, in sessions of 5–7 (implement-backlog drops `FEAT-` items from 
 ### plan-status
 
 [Source](../../plugin/skills/plan-status/SKILL.md). Counts, never estimates: done, open and blocked
-in the active plan (a top-level file of the planning location, not `approved/` or `lanes/`) by a
+in the active plan (a top-level file of the planning location, or a plan set: any subdirectory other than `approved/` and `lanes/`, its files counted per file) by a
 stated rule; backlog items per P0–P3 and in exactly one of orphaned (an
 `Owner` older than 7 days), waiting, awaiting you (an `Awaiting` line), claimed or ready; an orphaned `Owner` whose
 worktree is still present gets `worktree present: implement-backlog resumes it`; a backlog bullet that links or names a plan, outside the backlog format, counts as

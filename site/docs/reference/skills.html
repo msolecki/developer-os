@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@4b30b972569d">
+<meta name="dos-source" content="docs/reference/skills.md@a851bb63d53d">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -426,7 +426,7 @@ record commit sets that plan's <code>Status: in progress</code> to <code>Status:
     </ul>
     <h3 id="plan-status">plan-status</h3>
     <p><a href="../../skills/plan-status.html">Source</a>. Counts, never estimates: done, open and blocked
-in the active plan (a top-level file of the planning location, not <code>approved/</code> or <code>lanes/</code>) by a
+in the active plan (a top-level file of the planning location, or a plan set: any subdirectory other than <code>approved/</code> and <code>lanes/</code>, its files counted per file) by a
 stated rule; backlog items per P0–P3 and in exactly one of orphaned (an
 <code>Owner</code> older than 7 days), waiting, awaiting you (an <code>Awaiting</code> line), claimed or ready; an orphaned <code>Owner</code> whose
 worktree is still present gets <code>worktree present: implement-backlog resumes it</code>; a backlog bullet that links or names a plan, outside the backlog format, counts as

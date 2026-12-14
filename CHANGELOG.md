@@ -69,6 +69,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- plan-status reads a plan set, a subdirectory of the planning location other than `approved/` and `lanes/`, as the
+  active plan with its steps counted per file, no longer "no plan" (#223).
 - parallel-lanes refuses an `allow` or `fast_check` rule that opens any command through a letter case (`Sh`, `/bin/SH`,
   `ENV`, `Xargs`), a runner option before the subcommand (`pnpm -r exec`, `npm --prefix . exec`, `pnpm -w dlx`), `deno run`,
   `deno task` or `deno x` with no script after it, `uv tool run`, or `corepack`.
