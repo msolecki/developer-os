@@ -1271,6 +1271,10 @@ SUPPRESSIONS = ("gitleaks:allow", "pragma: allowlist nextline secret", "pragma: 
 # Short markers match as whole words only: `nosec` is a bandit suppression, `nosecret` is not.
 SUPPRESSION_WORDS = re.compile(r"(?<![a-z0-9_])(nosem(?:grep)?|nosec|pragma: ?(?:allow|white)list[ -](?:nextline[ -])?secret)"
                                r"(?![a-z0-9_])")
+# Binary files a lane may add: the secret scan reads them as binary, so only formats that are binary by nature pass.
+BINARY_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".bmp", ".woff", ".woff2", ".ttf", ".otf", ".eot",
+                     ".zip", ".gz", ".tgz", ".pdf")
+SECRET_PATTERN = re.compile(r"A[KS]IA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{36}|xox[baprs]-[A-Za-z0-9-]{10,}")
 # The words before a path that make the hook run the files of a directory (`for f in hooks.d/*.sh`, `run-parts hooks.d`).
 RUNS_DIR = ("sh", "bash", "zsh", "dash", ".", "source", "in", "run-parts")
 
@@ -1379,6 +1383,29 @@ def added_suppression(root, commit):
     return "", ""
 
 
+def added_binary(root, commit, deleted):
+    """(path, why) of the first binary file the commit adds that a secret scan would not read, ("", "") for none, or None when
+    the diff cannot be read in full. git diffs a file with a NUL byte as binary, and `gitleaks git --staged` then scans
+    nearly nothing of it. A binary file passes only under an extension of BINARY_EXTENSIONS and with no secret pattern in
+    its bytes read as text."""
+    code, out, cut = git_bytes(root, DIFF_BYTES, "diff", "--numstat", "--no-renames", "-z", commit + "^", commit)
+    if code != 0 or cut:
+        return None
+    for entry in out.decode("utf-8", "replace").split("\0"):
+        fields = entry.split("\t", 2)
+        if len(fields) != 3 or fields[0] != "-" or fields[1] != "-" or fields[2] in deleted:
+            continue
+        path = fields[2]
+        if os.path.splitext(path)[1].lower() not in BINARY_EXTENSIONS:
+            return path, "a binary file outside the allowed extensions"
+        code, data, cut = git_bytes(root, DIFF_BYTES, "show", "%s:%s" % (commit, path))
+        if code != 0 or cut:
+            return None
+        if SECRET_PATTERN.search(data.decode("latin-1")):
+            return path, "a binary file holding a secret pattern"
+    return "", ""
+
+
 def hook_names(hook_text):
     """(names, dirs): the paths the hook's text names, as whole words: `scripts/scan.sh`, `./scripts/scan.sh` and
     `"$ROOT"/scripts/scan.sh` each give `scripts/scan.sh` (and `scan.sh`), `hooks.d/*.sh` gives `hooks.d`; `pnpm test` names
@@ -1435,6 +1462,11 @@ def hook_screen(root, commits, hook_text, config_text, hook_rel):
                 named.append(p)
         if named:
             return "its diff changes %s, a file the base's pre-commit hook names%s" % (", ".join(named[:5]), where)
+        binary = added_binary(root, commit, {p for _, new, p in changes if new == "000000"})
+        if binary is None:
+            return "cannot read the binary files of commit %s in full" % commit[:10]
+        if binary[1]:
+            return "its diff adds %s (%s), which the secret scan cannot read%s" % (binary[1], binary[0], where)
         found = added_suppression(root, commit)
         if found is None:
             return "cannot read the added lines of commit %s in full" % commit[:10]
