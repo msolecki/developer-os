@@ -1264,6 +1264,21 @@ check ask "$(fx "X='a b' git push --force origin feat")"
 for c in 'X=\"a b\" git status' 'X=\"a b\" ls' 'echo \"a b\" git push --force' 'X=\"a b\" git push origin feat'; do
   check pass "$(fx "$c")"
 done
+# GUARD-07: four ways around the git-config write rule
+for c in 'git config set --value x core.pager CMD' 'git config --value x set core.pager CMD' 'git config set --url x core.pager CMD' \
+  'git config diff.a=b.textconv CMD' 'git config filter.a=b.clean CMD' \
+  'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=diff.a=b.textconv GIT_CONFIG_VALUE_0=x git status' \
+  'git config zz.fsmonitor CMD; git config --rename-section zz core' 'git config --rename-section zz core' \
+  'git config rename-section zz core' 'git config --global --rename-section zz diff.x' \
+  'GIT_EDITOR=/tmp/p git config -e' 'EDITOR=/tmp/p git config --global --edit' 'VISUAL=/tmp/p git config --edit' \
+  'EDITOR=/tmp/p git config edit'; do
+  check ask "$(fx "$c")" "[guard:gitconfig-exec"
+done
+for c in 'git config --get core.editor' 'git config --list' 'git config -l' 'git config -e' 'git config --global --edit' \
+  'git config --rename-section remote.a remote.b' 'git config --rename-section old new' 'git config --get --value x core.pager' \
+  'EDITOR=true git config -e' 'git config rename-section old new' 'git config set --value x user.name y'; do
+  check pass "$(fx "$c")"
+done
 # a pathspec commit writes no file: it keeps the commit reminder; a git write of the path itself asks
 check ctx "$(fx 'git commit -F /tmp/m -- lefthook.yml .mcp.json .claude/settings.json')"
 check ask "$(fx 'git rm --cached -q .husky/pre-commit')" "$hk"

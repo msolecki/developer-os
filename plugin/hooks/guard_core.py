@@ -329,17 +329,23 @@ def git_subs(words, pos=None, where=False, conf=False):
 
 
 # Config keys that make git run a program: a write outlives the command, and `-c` or the environment runs it now.
+SUB = r"\S{1,200}?"  # a subsection name: it may hold `=` and `.`; bounded, so no search backtracks over a long word
 GCE_KEY = (r"core\.(?:fsmonitor|sshcommand|pager|editor|askpass)|sequence\.editor|diff\.external|gpg\.program|credential\.helper"
-           r"|pager\.[^=\s]+|filter\.[^=\s]+\.(?:clean|smudge|process)"
-           r"|include\.path|includeif\.[^=\s]+\.path|credential\.[^=\s]+\.helper|gpg\.[^=\s]+\.program|gpg\.ssh\.defaultkeycommand"
-           r"|diff\.[^=\s]+\.(?:textconv|command)|merge\.[^=\s]+\.driver|core\.gitproxy|core\.alternaterefscommand"
-           r"|remote\.[^=\s]+\.(?:uploadpack|receivepack)|(?:merge|diff)tool\.[^=\s]+\.cmd|interactive\.difffilter")
-GCE_ALIAS = r"(?:alias\.[^=\s]+|submodule\.[^=\s]+\.update)"  # runs a program only with a `!` value
+           r"|pager\.\S{1,200}|filter\.%(s)s\.(?:clean|smudge|process)"
+           r"|include\.path|includeif\.%(s)s\.path|credential\.%(s)s\.helper|gpg\.%(s)s\.program|gpg\.ssh\.defaultkeycommand"
+           r"|diff\.%(s)s\.(?:textconv|command)|merge\.%(s)s\.driver|core\.gitproxy|core\.alternaterefscommand"
+           r"|remote\.%(s)s\.(?:uploadpack|receivepack)|(?:merge|diff)tool\.%(s)s\.cmd|interactive\.difffilter" % {"s": SUB})
+GCE_ALIAS = r"(?:alias\.[^=\s]+|submodule\.%s\.update)" % SUB  # runs a program only with a `!` value
+GCE_SECTIONS = {"core", "sequence", "diff", "gpg", "credential", "pager", "filter", "include", "includeif", "merge", "remote",
+                "mergetool", "difftool", "interactive", "alias", "submodule"}  # sections that hold a GCE_KEY or GCE_ALIAS key
+# The editor variables: with `git config -e`, the editor rewrites the config file.
+GCE_EDITOR = re.compile(r"(?:git_editor|editor|visual)=")
 # Variables that make git run a program or read another config when set before the command.
 GCE_ENV = re.compile(r"git_(?:config_global|config_system|config|ssh|ssh_command|pager|external_diff|askpass|proxy_command)=")
 GCE_INERT = {"", "cat", "less", "more", "true", "false", "/dev/null"}  # values that run nothing: `GIT_PAGER=cat git log`
 # `git config` options that take the next word as their value, and those that only read or remove.
-GCE_VALUE = {"-f", "--file", "--blob", "-t", "--type", "--default", "--comment"}
+GCE_VALUE = {"-f", "--file", "--blob", "-t", "--type", "--default", "--comment", "--value", "--url"}
+GCE_MODE = {"--rename-section", "-e", "--edit"}  # read flags that still need a look at the operands (a rename) or the segment (an edit)
 GCE_READ = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l", "--unset", "--unset-all", "--remove-section",
             "--rename-section", "--get-color", "--get-colorbool", "-e", "--edit"}
 GCE_READ_SUB = {"get", "list", "unset", "edit", "remove-section", "rename-section"}  # `git config <sub>`, only as first operand
@@ -350,6 +356,12 @@ def gce_key(key, value):
     if re.fullmatch(GCE_KEY, key):
         return True
     return re.fullmatch(GCE_ALIAS, key) is not None and (value is None or value.strip("'\"").startswith("!"))
+
+
+def renames_into(old, new):
+    """A section renamed into one that holds a program key (`zz.fsmonitor` under `core`); a rename inside one section is none."""
+    new_section, old_section = new.split(".", 1)[0].lower(), old.split(".", 1)[0].lower()
+    return new_section in GCE_SECTIONS and new_section != old_section
 
 
 def gitconfig_exec(words, pos):
@@ -366,18 +378,29 @@ def gitconfig_exec(words, pos):
                 return True
         if sub != "config":
             continue
-        ops, k = [], 0
+        ops, k, mode = [], 0, None
         while k < len(rest):
             x = rest[k]
             k += 1
             if x in GCE_READ and not ops:  # a mode flag counts only before the key, never inside the value
+                if x in GCE_MODE:
+                    mode = x
+                    continue
                 ops = []
                 break
             if x in GCE_VALUE:
                 k += 1
             elif not x.startswith("-"):
                 ops.append(x)
-        if ops[:1] and ops[0] in GCE_READ_SUB:
+        if mode == "--rename-section" or ops[:1] == ["rename-section"]:
+            names = ops[1:3] if ops[:1] == ["rename-section"] else ops[:2]
+            if len(names) == 2 and renames_into(names[0], names[1]):
+                return True
+        if mode in ("-e", "--edit") or ops[:1] == ["edit"]:
+            if gits and any(i in pos and GCE_EDITOR.match(low[i]) and low[i].partition("=")[2].strip("'\"") not in GCE_INERT
+                            for i in range(max(gits))):  # the editor the assignment names rewrites the config
+                return True
+        if mode or (ops[:1] and ops[0] in GCE_READ_SUB):
             continue
         if ops[:1] == ["set"]:
             ops = ops[1:]
