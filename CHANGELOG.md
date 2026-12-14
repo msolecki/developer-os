@@ -66,6 +66,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the skill runs it beside the gate; without one the item stays open (#189).
 - audit-to-backlog, and the reviewer brief of `workflows/audit.js`, no longer accept the project's whole gate alone as
   a `Check`: it names the test or stage that goes red before the fix (#189).
+- CI installs Claude Code with `npm ci --ignore-scripts` from `scripts/claude-code/package-lock.json`, which pins the
+  package and each native optional package by SHA-512 integrity, like every other CI tool; the Versions stage reads
+  the pin from `scripts/claude-code/package.json` and fails a workflow that installs it any other way (CI-05).
 
 ### Fixed
 

@@ -335,13 +335,16 @@ for v in $(grep -hoE 'os\.environ\.get\("[A-Z_]+"|os\.environ\["[A-Z_]+"|os\.get
 done
 
 # Nothing else ties the Claude Code version CI installs to the one agnix lints against.
-ci=$(sed -n 's/.*@anthropic-ai\/claude-code@\([0-9.]*\).*/\1/p' .github/workflows/check.yml)
+# CI installs the exact version scripts/claude-code/package.json pins, through its lockfile (npm ci).
+ci=$(sed -n 's/.*"@anthropic-ai\/claude-code": "\([0-9.]*\)".*/\1/p' scripts/claude-code/package.json)
 lint=$(sed -n 's/^claude_code = "\(.*\)"$/\1/p' .agnix.toml)
-[ -n "$ci" ] && [ "$ci" = "$lint" ] || fail versions .agnix.toml "claude_code ${lint:-unset} differs from claude-code ${ci:-unset} in .github/workflows/check.yml"
+[ -n "$ci" ] && [ "$ci" = "$lint" ] || fail versions .agnix.toml "claude_code ${lint:-unset} differs from claude-code ${ci:-unset} in scripts/claude-code/package.json"
 # setup-check warns below the release CI tests the plugin on (D35), so its CLAUDE_MIN moves with the pin.
 sc=plugin/skills/setup-check/check.py
 min=$(sed -n 's/^CLAUDE_MIN = (\([0-9]*\), *\([0-9]*\), *\([0-9]*\)).*/\1.\2.\3/p' "$sc")
-[ "$min" = "$ci" ] || fail versions "$sc" "CLAUDE_MIN ${min:-unset} differs from claude-code $ci in .github/workflows/check.yml"
+[ "$min" = "$ci" ] || fail versions "$sc" "CLAUDE_MIN ${min:-unset} differs from claude-code $ci in scripts/claude-code/package.json"
+grep -q 'npm ci .*--prefix scripts/claude-code' .github/workflows/check.yml ||
+  fail versions .github/workflows/check.yml "Claude Code is not installed with npm ci from scripts/claude-code"
 
 # Every agent ends its report contract with the four final statuses that orchestrating skills read.
 for f in plugin/agents/*.md; do

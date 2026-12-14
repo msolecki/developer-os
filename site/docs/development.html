@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@3b42b2c43512">
+<meta name="dos-source" content="docs/development.md@cf00c4499139">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -137,7 +137,7 @@ is downloaded again on every run until the file changes, since a cache key is ne
 errors with exponential backoff for up to 5 minutes per tarball (each try at most 60 s), and the setup step times out after 15
 minutes, because GitHub's release host has answered 504 for minutes at a time (D29).
 It pins its actions to commit SHAs, does not persist credentials, has
-read-only <code>contents</code> permission, installs <code>@anthropic-ai/claude-code@2.1.336</code> (with <code>--ignore-scripts</code>, then only its own <code>install.cjs</code>, which links the native binary, then <code>claude --version</code>),
+read-only <code>contents</code> permission, installs <code>@anthropic-ai/claude-code</code> 2.1.336 with <code>npm ci --ignore-scripts</code> from <code>scripts/claude-code/package-lock.json</code>, which pins it and each native optional package by SHA-512 integrity (then only its own <code>install.cjs</code>, which links the native binary, then <code>claude --version</code>; to move the pin, run <code>npm install --package-lock-only --ignore-scripts @anthropic-ai/claude-code@&lt;version&gt;</code> in <code>scripts/claude-code/</code> and write the exact version back into its <code>package.json</code>; the Versions stage ties it to <code>.agnix.toml</code> and <code>CLAUDE_MIN</code>),
 and, on a pull request, runs <code>gitleaks git</code> over the PR's commits, so a secret added and
 removed inside one PR still fails. The same step fails a PR that changes <code>.gitleaks.toml</code> or
 <code>.gitleaksignore</code> or adds a <code>gitleaks&#58;allow</code> marker; the workflow file itself comes from the PR, so

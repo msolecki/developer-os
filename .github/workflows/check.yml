@@ -71,13 +71,15 @@ jobs:
         with:
           path: ~/.cache/dos-tools
           key: ${{ steps.tools-cache.outputs.cache-primary-key }}
-      # --ignore-scripts skips every dependency's lifecycle script; only Claude Code's own postinstall,
-      # which links its native binary, runs, by name. npm's cache is not kept: nothing here would check it.
+      # npm ci installs from scripts/claude-code/package-lock.json, which pins Claude Code and each native
+      # optional package by SHA-512 integrity. --ignore-scripts skips every lifecycle script; only Claude Code's
+      # own postinstall, which links its native binary, runs, by name. npm's cache is not kept: nothing here would check it.
       - name: Install Claude Code
         run: |
-          npm install -g --ignore-scripts --fetch-retries=5 @anthropic-ai/claude-code@2.1.336
-          node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"
-          claude --version
+          npm ci --ignore-scripts --fetch-retries=5 --prefix scripts/claude-code
+          node scripts/claude-code/node_modules/@anthropic-ai/claude-code/install.cjs
+          echo "$GITHUB_WORKSPACE/scripts/claude-code/node_modules/.bin" >> "$GITHUB_PATH"
+          scripts/claude-code/node_modules/.bin/claude --version
       # skill-scanner: static security scan of the skills, run by scripts/check.sh (D32); policy in .skill-scanner.yaml.
       # The release and every dependency come from scripts/skill-scanner-requirements.txt, each pinned by hash and
       # installed only as a wheel, into a virtual environment of its own; only its entry point goes on PATH, so
