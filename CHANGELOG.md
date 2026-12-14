@@ -266,6 +266,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `trufflehog:ignore` or `secretlint-disable` is refused before the hook runs.
 - Guard: a run of thousands of `2>&1` redirects after a `cd`, or of unclosed `${X:-` expansions, no longer runs the
   guard past its timeout (it took up to 95 s, and a timed-out guard asks nothing).
+- Guard: five misses closed. A home-directory candidate survives a failed `cd` in an `&&` chain, a `cd` after `||` and
+  the four-candidate cap, and `builtin cd`, `command cd` and `cd $OLDPWD` are read like `cd`; an exported program
+  variable keeps every value assigned to it and counts as running a program when `printf -v`, `read`, `eval` and the
+  like set it; `EDITOR=` before `git commit -e`, `tag -e`, `add -e` or `branch --edit-description` asks, and `-Smykey`
+  is no `-m`; `git clone -c core.fsmonitor=…` asks like `git -c`.
 - CI's hooks job prints its logs at once on a cancel; the audit workflow names an over-cap directory once in
   `notCovered`; the Counts stage can no longer read stray loop output as a mismatch; the workflow page counts ten
   Python hook scripts (HYG-01).

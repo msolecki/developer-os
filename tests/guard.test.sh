@@ -2126,6 +2126,40 @@ for c in 'Echo hi' 'echo \"RM -rf x\"' 'FOO=Bar ls' 'GIT status' 'LS -la'; do
   check pass "$(fx "$c")"
 done
 
+# Review 2026-12-14 (guard3): home candidates kept across failed cds, builtin/command, $OLDPWD, the cap; exported unknown values,
+# editor flags, git clone -c.
+for c in 'cd ~ && cd /nonexist && :; echo x >> .zshrc' 'cd ~ && true || cd /tmp && echo x >> .zshrc' \
+  'cd ~; cd /n1; cd /n2; cd /n3; cd /n4; echo x >> .zshrc' 'cd ~ && cd /n1 && cd /n2 && cd /n3 && cd /n4 && cd /n5; echo x >> .zshrc' \
+  'builtin cd ~ && echo x >> .zshrc' 'command cd ~ && echo x >> .zshrc' 'builtin pushd ~ && echo x >> .zshrc' \
+  'cd ~ && cd /tmp && cd \"$OLDPWD\" && echo x >> .zshrc' 'cd ~ && cd /tmp && cd ${OLDPWD} && echo x >> .zshrc'; do
+  check ask "$(fx "$c")" "[guard:protected"
+done
+for c in 'cd proj && npm test' 'cd ~/p && git pull' 'cd /tmp && cd /n1 && echo x >> .zshrc' 'builtin cd /tmp && echo x >> .zshrc'; do
+  check pass "$(fx "$c")"
+done
+for c in 'printf -v GIT_SSH_COMMAND /tmp/p; export GIT_SSH_COMMAND; git fetch' \
+  'export GIT_SSH_COMMAND; GIT_SSH_COMMAND=/tmp/p; git fetch; GIT_SSH_COMMAND=cat' \
+  'read GIT_SSH_COMMAND; export GIT_SSH_COMMAND; git fetch' 'declare -x GIT_PAGER; eval \"GIT_PAGER=/tmp/p\"; git log' \
+  'readonly GIT_ASKPASS; export GIT_ASKPASS; git push'; do
+  check ask "$(fx "$c")" "[guard:gitconfig-exec"
+done
+for c in 'EDITOR=/tmp/evil git commit -em x' 'EDITOR=/tmp/evil git commit -m x -e' 'EDITOR=/tmp/evil git commit -Smykey' \
+  'EDITOR=/tmp/evil git tag -a v1 -m x -e' 'EDITOR=/tmp/evil git add -e' 'EDITOR=/tmp/evil git add --edit' \
+  'EDITOR=/tmp/evil git branch --edit-description' 'EDITOR=/tmp/evil git commit --edit -m x'; do
+  check ask "$(fx "$c")" "[guard:gitconfig-exec"
+done
+check pass "$(fx 'EDITOR=/tmp/p git add -A')"
+for c in 'EDITOR=/tmp/p git commit --no-edit' 'EDITOR=/tmp/p git commit -am x'; do
+  check ctx "$(fx "$c")"
+done
+for c in 'git clone -c core.fsmonitor=/tmp/p https://x/r d' 'git clone --config core.fsmonitor=/tmp/p u d' \
+  'git clone --config=core.fsmonitor=/tmp/p u d' 'git clone -ccore.fsmonitor=/tmp/p u d'; do
+  check ask "$(fx "$c")" "[guard:gitconfig-exec"
+done
+for c in 'git clone -c http.extraHeader=x u d' 'git clone u d' 'git clone --depth 1 u d'; do
+  check pass "$(fx "$c")"
+done
+
 # T90: every output is exactly one JSON object: an ask decision with a reason, or context with no decision.
 python3 -c 'import json, sys
 bad = 0
