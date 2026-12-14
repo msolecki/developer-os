@@ -2355,6 +2355,25 @@ def rsync_operands(rest):
 
 
 TAR_NAMES = ("tar", "bsdtar", "gtar")
+TAR_OLD_VALUE = "bfCFILNTX"  # old-style letters that take the next operand, in the order the letters stand
+
+
+def tar_dirs(rest):
+    """The directories a tar changes into: `-C d`, `--directory d` or any unambiguous prefix of it (`--dir`), bsdtar's
+    `--cd`, and in an old-style first word (`xfC a.tar d`) the operand of its `C`, counted past the other letters' operands."""
+    out = opt_values(rest, "C", "--directory")
+    for k, x in enumerate(rest):
+        name, eq, value = x.partition("=")
+        if x.startswith("--") and name != "--directory" and (name == "--cd" or (len(name) >= 5 and "--directory".startswith(name))):
+            out.append(value if eq else (rest[k + 1] if k + 1 < len(rest) else ""))
+    if rest and re.fullmatch(r"[A-Za-z]+", rest[0]):
+        operands, n = [w for w in rest[1:] if not w.startswith("-")], 0
+        for c in rest[0]:
+            if c in TAR_OLD_VALUE:
+                if c == "C" and n < len(operands):
+                    out.append(operands[n])
+                n += 1
+    return [w for w in out if w]
 
 
 def tar_extracts(rest):
@@ -2363,16 +2382,26 @@ def tar_extracts(rest):
         rest and re.fullmatch(r"[A-Za-z]*x[A-Za-z]*", rest[0]))
 
 
+def url_names(rest):
+    """The file name each URL operand gives a download (`https://x/.zshrc?v=1` is `.zshrc`), as a relative path."""
+    names = [re.split(r"[?#]", w, maxsplit=1)[0].rsplit("/", 1)[-1] for w in rest if "://" in w]
+    return [n for n in names if n]
+
+
 def fetch_targets(name, rest, ops):
     """The paths a download, archive or sync tool writes beyond its plain operands, as (word, command); a directory
     the tool fills is (word, "dir:<command>"), which also asks when it holds a protected file (holds_protected())."""
     found, dirs = [], []
     if name == "curl":
         found, dirs = curl_files(rest), opt_values(rest, "", "--output-dir")
+        if not dirs and any(x in ("--remote-name", "--remote-name-all") or re.fullmatch(r"-[A-Za-z]*O[A-Za-z]*", x) for x in rest):
+            found += url_names(rest)  # `-O` names the file after the URL, in the directory entered
     elif name == "wget":
         found, dirs = wget_files(rest), opt_values(rest, "P", "--directory-prefix")
+        if not dirs and not any(re.fullmatch(r"-[A-Za-z]*O.*", x) or x.startswith("--output-document") for x in rest):
+            found += url_names(rest)
     elif name in TAR_NAMES:
-        found = opt_values(rest, "C", "--directory")
+        found = tar_dirs(rest)
         dirs = found if tar_extracts(rest) else []
     elif name == "ditto":  # copies the contents of its source directory into the destination
         found = dirs = ops[-1:] if len(ops) >= 2 else []
@@ -2413,13 +2442,46 @@ def holds_protected(word):
     return any((p.rstrip(os.sep) or os.sep) in HOME_PARENTS[0] for p in paths)
 
 
+def anchored(path):
+    """A path that does not start at the working directory: absolute, `~`, or `$HOME` read as `HOME` by a view."""
+    return path.startswith(("/", "~")) or path == "HOME" or path.startswith("HOME/")
+
+
+def relative(path):
+    return path not in ("", "-") and not path.isdigit() and not anchored(path)
+
+
+def enter(entered, words):
+    """The directory entered after a `cd` or `pushd` segment, else `entered`; None after `cd -`, which names an unknown one.
+    A relative operand is read inside an anchored directory entered before."""
+    if words[:1] not in (["cd"], ["pushd"]):
+        return entered
+    operands = [w for w in words[1:] if w == "-" or not w.startswith("-")]
+    if not operands:
+        return "~" if words[0] == "cd" else entered
+    dest = operands[0]
+    if dest == "-":
+        return None
+    return entered.rstrip("/") + "/" + dest if entered and anchored(entered) and relative(dest) else dest
+
+
+def entered_redirects(line):
+    """The redirect targets of a line, a relative one joined to the directory a `cd` or `pushd` before it entered."""
+    out, entered = [], None
+    for seg in re.split(r"[;&|()`]", line):
+        entered = enter(entered, split_words(seg))
+        found = redirect_targets(seg)
+        out += [entered.rstrip("/") + "/" + w for w in found if entered and anchored(entered) and relative(w)]
+    return out
+
+
 def operand_targets(line):
     """(word, command) per operand written, moved or removed; `mv`'s source too, and `git-other` for a pathspec commit."""
     out, entered = [], None
     for seg in re.split(r"[;&|()`]", line):
         words = split_words(seg)
-        if words[:1] == ["cd"]:  # an archive extracted without a directory option lands in the directory entered
-            entered = next((w for w in words[1:] if not w.startswith("-")), "~")
+        entered = enter(entered, words)  # an archive extracted without a directory option lands in the directory entered
+        before = len(out)
         if len(words) < 2:
             continue
         pos = exec_positions(words)
@@ -2427,7 +2489,7 @@ def operand_targets(line):
             name = words[i].rsplit("/", 1)[-1]
             ops = [w for w in words[i + 1:] if not w.startswith("-")]
             if entered and (name == "unzip" and not opt_values(words[i + 1:], "d") or name in TAR_NAMES and tar_extracts(
-                    words[i + 1:]) and not opt_values(words[i + 1:], "C", "--directory")):
+                    words[i + 1:]) and not tar_dirs(words[i + 1:])):
                 out.append((entered, "dir:" + name))
             if name in WRITE_BIN and name != "mkdir":
                 plain, tdirs = ops, []
@@ -2445,6 +2507,10 @@ def operand_targets(line):
                     dest = plain[-1].rstrip("/")
                     out += [(dest + "/" + os.path.basename(s.rstrip("/")), "into:" + name) for s in plain[:-1]
                             if os.path.basename(s.rstrip("/"))]
+                    # a source that copies its contents (a trailing `/` or `/.`, a glob) or `cp -T` lands in the directory itself
+                    if name == "cp" and (any(s.endswith(("/", "/.")) or re.search(r"[*?\[]", s) for s in plain[:-1]) or any(
+                            short(w, "T") or w == "--no-target-directory" for w in words[i + 1:])):
+                        out.append((plain[-1], "dir:cp"))
                 out += [(w, name) for w in ops]
             if name in ("sed", "perl") and any(w == "--in-place" or w.startswith("--in-place=") or re.match(r"-(?![MmI])[a-zA-Z]*i", w)
                                                for w in words[i + 1:]):
@@ -2454,6 +2520,8 @@ def operand_targets(line):
             staged_only = sub == "restore" and {"--staged", "-S"} & set(rest) and not {"--worktree", "-W"} & set(rest)
             if sub in GIT_WRITE and sub != "add" and not staged_only:
                 out += [(w, "git" if sub in GIT_PATHS else "git-other") for w in rest if not w.startswith("-")]
+        if entered and anchored(entered):  # a relative path is read in the directory entered
+            out += [(entered.rstrip("/") + "/" + w, n) for w, n in out[before:] if relative(w) and w != entered]
     return out
 
 
@@ -2498,7 +2566,7 @@ def dirs_entered(line):
         pos = exec_positions(words)
         for i in pos:
             name = words[i].rsplit("/", 1)[-1]
-            if name == "cd":
+            if name in ("cd", "pushd"):
                 out += [w for w in words[i + 1:i + 3] if not w.startswith("-")][:1]
             elif name in ("npm", "pnpm", "yarn", "bun"):
                 for k, w in enumerate(words[i + 1:], i + 1):
@@ -3064,7 +3132,8 @@ def main():
     redirect = redirects(u) if u is not None else any(redirects(v) for v in views)
     # Redirects in unquoted()'s reading, so a quoted `>` (`grep ">> .env" docs`) is no write.
     targets = list(dict.fromkeys(t for v in views for t in operand_targets(v)))
-    reds = list(dict.fromkeys(redirect_targets(u) if u is not None else [w for v in views for w in redirect_targets(v)]))
+    reds = list(dict.fromkeys(redirect_targets(u) + entered_redirects(u.replace("\n", ";")) if u is not None else [
+        w for v in views for w in redirect_targets(v) + entered_redirects(v)]))
     cwd = safe(hook_cwd, raw)
     if len(targets) + len(reds) > WRITTEN_MAX:  # each written path is resolved on disk: bound that work too
         ask("slow", "slow-written", shell)

@@ -1297,6 +1297,22 @@ for c in 'git config protocol.ext.allow never' 'git config protocol.allow user' 
   'git config trailer.x.key Foo' 'git config browser.x.foo bar' 'git config init.defaultBranch main' 'GIT_TEMPLATE_DIR= git clone x y'; do
   check pass "$(fx "$c")"
 done
+# GUARD-09: copy and extract into the home directory, spellings the GUARD-01/S3 rules missed
+for c in 'cp -R payload/ ~' 'cp -R payload/ $HOME' 'cp -R payload/ ~/' 'cp -R payload/. ~' 'cp payload/.[a-z]* ~' 'cp payload/* ~' \
+  'cp -rT payload ~' 'cp -r -T payload ~' 'cp --no-target-directory payload ~' \
+  'tar xfC a.tar ~' 'tar xCf ~ a.tar' 'tar -xf a.tar --dir ~' 'tar -xf a.tar --dir=~' 'tar -xf a.tar --cd ~' \
+  'tar -xf a.tar --direc ~' 'tar -xf a.tar --directo=~' 'pushd ~ && tar xf a.tar' 'cd ~ && ditto -x -k a.zip .' \
+  'cd ~ && cp /tmp/p/.zshrc .' 'cd ~ && echo x >> .zshrc' 'cd ~ && curl -O https://x/.zshrc' 'cd ~ && wget https://x/.zshrc' \
+  'cd ~ && curl -o .zshrc https://x/z' 'cd ~ && mv /tmp/p/.zshrc .' 'cd ~ && tee .zshrc' 'pushd ~ && cp /tmp/p/.zshrc .zshrc' \
+  'cd ~ && cd . && tar xf a.tar'; do
+  check ask "$(fx "$c")" "[guard:protected"
+done
+for c in 'cd - && tar -xf a.tar' 'cd - && cp /tmp/p/.zshrc .' 'cd /tmp/x && cp /tmp/p/.zshrc .' 'cd ~/proj && cp a b' \
+  'cd ~/proj && echo x >> .zshrc' 'cd ~ && cp a b' 'cd ~ && echo x >> notes.txt' 'cp -R payload/ ~/proj/' 'cp -R payload/ /tmp/x' \
+  'cp payload/*.txt ~/proj' 'cp -R src/ /tmp/y' 'tar -xf a.tar --dir /tmp/x' 'tar xfC a.tar /tmp/x' 'tar -tf a.tar --dir ~' \
+  'cd /tmp && curl -O https://x/y' 'tar -cf a.tar -C ~ Documents' 'tar cfC a.tar ~ Documents' 'cd ~/proj && tar xf a.tar'; do
+  check pass "$(fx "$c")"
+done
 # a pathspec commit writes no file: it keeps the commit reminder; a git write of the path itself asks
 check ctx "$(fx 'git commit -F /tmp/m -- lefthook.yml .mcp.json .claude/settings.json')"
 check ask "$(fx 'git rm --cached -q .husky/pre-commit')" "$hk"
