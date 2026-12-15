@@ -250,9 +250,10 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False,
         s = re.sub(r"\$\{[^}]*(?:\}|\Z)", lambda m: re.sub(r"\s", "_", m.group(0)), s)
     s = re.sub(r"\$\{IFS[^}]*\}|\$IFS", " ", s)
     # an unclosed one runs to the end: a match that may fail at the end would rescan the rest from every `${`
-    # `${NAME:=v}` of a program variable keeps NAME as a word: it sets NAME (exported_env() reads it)
+    # `${NAME:=v}` of a program variable keeps `NAME=?` as an assignment word: it sets NAME (exported_env() reads it) and the
+    # value stays in command position
     s = re.sub(r"\$\{(\w+):?([-+=?])([^}]*)(?:\}|\Z)",
-               lambda m: (m.group(1) + " " if m.group(2) == "=" and PROGRAM_VAR.search(m.group(1).lower()) else "") + m.group(3), s)
+               lambda m: (m.group(1) + "=? " if m.group(2) == "=" and PROGRAM_VAR.search(m.group(1).lower()) else "") + m.group(3), s)
     s = re.sub(r"\$(?:[1-9@*]|\{[1-9@*]\})", "", s)
     s = re.sub(r"\$'[^']*'", lambda m: re.sub(r"\\\\(?:x([0-9a-fA-F]{1,2})|([0-7]{1,3}))",
                lambda e: chr(int(e.group(1), 16) if e.group(1) else int(e.group(2), 8)), m.group(0)), s)
@@ -409,8 +410,8 @@ def bare_assignment(words):
 SET_UNKNOWN = ("printf", "read", "readonly", "local", "declare", "typeset", "eval", "mapfile", "readarray", "getopts", "let")
 
 
-PROGRAM_VAR = re.compile(r"git_(?:config_global|config_system|config|ssh_command|ssh|pager|external_diff|askpass|proxy_command"
-                         r"|template_dir|exec_path|editor|sequence_editor)(?![a-z0-9_])|(?:editor|visual)(?![a-z0-9_])")
+PROGRAM_VAR = re.compile(r"(?:(?<![a-z0-9_.-])|(?<=-v))(?:git_(?:config_global|config_system|config|ssh_command|ssh|pager|external_diff|askpass|proxy_command"
+                         r"|template_dir|exec_path|editor|sequence_editor)(?![a-z0-9_])|(?:editor|visual)(?![a-z0-9_]))")
 
 
 def program_name(name):
@@ -421,7 +422,7 @@ def exported_env(segs):
     """The lower-case assignments a segment of the line exports (`export GIT_PAGER=x`, `declare -x`): they reach a git command
     of any other segment. `export NAME` takes the value of a `NAME=v` segment of the line, and after `set -a` (or `-o allexport`)
     every later `NAME=v` segment exports."""
-    out, known, unknown = [], {}, set()
+    out, known, unknown, indirect = [], {}, set(), {}
     # every value assigned to a program variable, not only the last: one that runs something wins over an inert one
 
     def note(w):
@@ -436,6 +437,11 @@ def exported_env(segs):
         if bare_assignment(words):
             for w in words:
                 note(w)
+                name, _, value = w.lower().partition("=")
+                held = {m.group(0) for m in PROGRAM_VAR.finditer(value)}
+                if held:  # `N=GIT_SSH_COMMAND; printf -v $N ...`, `V=GIT_SSH_COMMAND=x; export $V`: a name held in a variable
+                    indirect.setdefault(name, set()).update(held)
+                    unknown.update(held)
         else:
             cmd = words[first[0]] if first else ""
             names = set()
@@ -457,28 +463,42 @@ def exported_env(segs):
                     elif program_name(w.lower()):
                         unknown.add(w.lower())
     allexport = False
-    named = dict(mentioned)
+    mention = dict(mentioned)
     for s, (words, first, _) in enumerate(segs):
         if allexport and bare_assignment(words):
             out += [w.lower() for w in words if GCE_ENV.match(w.lower()) or GCE_EDITOR.match(w.lower())]
         elif allexport:  # any other spelling that sets it exports it too: the value is unknown
-            out += [n + "=?" for n in named.get(s, ())]
+            out += [n + "=?" for n in mention.get(s, ())]
         for i in first:
-            if words[i] in ("set", "setopt") and any(
-                    short(w, "a") or (w.lower() in ("allexport", "all_export") and (words[i] == "setopt" or words[k - 1] == "-o"))
-                    for k, w in enumerate(words[i + 1:], i + 1)):
+            if sets_allexport(words, i):
                 allexport = True
-            if words[i] == "local" and any(short(w, "x") for w in words[i + 1:]):
-                out += [w.lower() for w in words[i + 1:] if GCE_ENV.match(w.lower()) or GCE_EDITOR.match(w.lower())]
-            if words[i] in ("export", "declare", "typeset"):
+                if words[i] not in ("set", "setopt", "unsetopt"):  # `bash -a -c "NAME=v; git fetch"`: the string is this segment on
+                    out += [w.lower() for w in words[i + 1:] if GCE_ENV.match(w.lower()) or GCE_EDITOR.match(w.lower())]
+            if words[i] in ("export", "declare", "typeset") or (words[i] == "local" and any(short(w, "x") for w in words[i + 1:])):
                 for w in words[i + 1:]:
                     low = w.lower()
                     if "=" in low:
-                        named = [low]
-                    else:
-                        named = [known.get(low, "")] + ([low + "=?"] if low in unknown else [])
-                    out += [n for n in named if GCE_ENV.match(n) or GCE_EDITOR.match(n)]
+                        vals = [low]
+                    else:  # `export NAME`: the value of a `NAME=v` of the line; a name held in a variable is a name too
+                        vals = [known.get(low, "")] + ([low + "=?"] if low in unknown else []) + [n + "=?" for n in indirect.get(low, ())]
+                    out += [n for n in vals if GCE_ENV.match(n) or GCE_EDITOR.match(n)]
     return out
+
+
+def sets_allexport(words, i):
+    """The command at words[i] turns allexport on: `set -a`, `set -eo allexport`, `setopt a_llexport`, `unsetopt noallexport`,
+    or a shell started with `-a` or `-o allexport` (its `-c` string is read as later segments)."""
+    cmd = words[i]
+    if cmd not in ("set", "setopt", "unsetopt", "bash", "sh", "zsh", "dash", "ksh"):
+        return False
+    for k, w in enumerate(words[i + 1:], i + 1):
+        name = w.lower().replace("_", "")
+        if cmd == "setopt" and name == "allexport" or cmd == "unsetopt" and name == "noallexport":
+            return True
+        if cmd not in ("setopt", "unsetopt") and (short(w, "a") or (
+                name == "allexport" and k - 1 > i and re.fullmatch(r"-[a-zA-Z]*o", words[k - 1]) is not None)):
+            return True
+    return False
 
 
 GCE_VISUAL = re.compile(r"(?:editor|visual)=")
@@ -2672,6 +2692,9 @@ def home_dir(d):
     return d.startswith(HOME_WORDS) or d.startswith(os.path.expanduser("~") + "/") or d == os.path.expanduser("~")
 
 
+OVERFLOWED = "~/.ssh"  # after an eviction a relative write may land in any evicted directory: read it in a protected one, so it asks
+
+
 def cap_dirs(cands):
     """At most 4 candidates, the newest first, but the home directory and the ones under it are never evicted by others
     (a bounded 8 of those under it): a line of thousands of `cd` words must not cost a quadratic scan, nor push `~` out."""
@@ -2687,6 +2710,7 @@ def cap_dirs(cands):
             dropped = [os.path.commonpath([d.rstrip("/") for d in dropped]) or "~"]
         except ValueError:  # mixed relative and absolute spellings: the home directory itself
             dropped = ["~"]
+        dropped.append(OVERFLOWED)
     return tuple(exact[:4] + under[:8] + dropped + [d for d in uniq if not home_dir(d)][:4])
 
 
@@ -2700,6 +2724,15 @@ def cd_words(words):
     return words[i:]
 
 
+UNKNOWN_DIR = re.compile(r"^(?:~(?:-|[+-]?\d)|[+-]\d+$)|(?<!\w)(?:OLDPWD|(?i:dirstack))(?!\w)")
+
+
+def unknown_dir(word):
+    """A directory word that names one from the directory stack or the previous directory: `~-/x`, `~1`, `~+2`, `-1`,
+    `$OLDPWD`, `${OLDPWD:-/}`, `$dirstack[1]` (a view reads the `$` away; the name stays a whole word)."""
+    return UNKNOWN_DIR.search(word) is not None
+
+
 def enter(entered, seen, words, may_fail=False, homes=None):
     """The directories a segment may run in after a `cd`, `pushd` or `popd` (a tuple of candidates), else `entered`.
     A relative operand is read inside each anchored candidate. `popd`, `cd -`, `cd ~-`, `cd $OLDPWD` and a bare `pushd` name an
@@ -2709,10 +2742,10 @@ def enter(entered, seen, words, may_fail=False, homes=None):
     words = cd_words(words)
     if words[:1] not in (["cd"], ["pushd"], ["popd"]):
         return entered
-    operands = [w for w in words[1:] if w == "-" or not w.startswith("-")]
+    operands = [w for w in words[1:] if w == "-" or re.fullmatch(r"-\d+", w) or not w.startswith("-")]
     dest = operands[0] if operands else None
-    if words[0] == "popd" or dest in ("-", "~-") or (dest is None and words[0] == "pushd") or (
-            dest is not None and (re.fullmatch(r"~?[+-]?\d+", dest) and dest[:1] in "~+-" or "OLDPWD" in dest)):
+    if words[0] == "popd" or dest == "-" or (dest is None and words[0] == "pushd") or (
+            dest is not None and unknown_dir(dest)):
         new = tuple(dict.fromkeys(tuple(itertools.islice(seen, 4)) + tuple(homes or ())))
     elif dest == "~+":
         new = entered
@@ -2769,10 +2802,16 @@ def cd_walk(line):
 
 def entered_redirects(line):
     """The redirect targets of a line, a relative one joined to the directories a `cd` or `pushd` before it may have entered."""
-    out = []
+    out, ever = [], {}
     for seg, _, dirs in cd_walk(line):
         found = redirect_targets(seg)
         out += [d.rstrip("/") + "/" + w for d in dirs if anchored(d) for w in found if relative(w)]
+        ever.update(dict.fromkeys(d for d in dirs if anchored(d)))
+        # `~-/f`, `~1/f`: a directory of the stack, any entered before: the rest is read in each
+        for w in found:
+            m = re.match(r"~(?:-|[+-]?\d+)(/.*)?$", w)
+            if m:
+                out += [d.rstrip("/") + (m.group(1) or "") for d in itertools.islice(ever, 16)]
     return out
 
 
