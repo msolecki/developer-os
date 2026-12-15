@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@c9e77c88b332">
+<meta name="dos-source" content="CHANGELOG.md@b9258a37b638">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -118,7 +118,9 @@ the pin from <code>scripts/claude-code/package.json</code> and fails a workflow 
 <li>plan-status reads a plan set, a subdirectory of the planning location other than <code>approved/</code> and <code>lanes/</code>, as the
 active plan with its steps counted per file, no longer &quot;no plan&quot; (#223).</li>
 <li>parallel-lanes integrate refuses a lane that adds a binary file (a NUL byte hides a secret from a staged gitleaks scan)
-outside a short list of image, font and archive extensions, or one of those holding a secret pattern; LANES-03.</li>
+outside a short list of image and font extensions (compressed archives and PDFs are refused), and scans a file under
+one of those extensions, binary or text, raw and with NULs stripped (UTF-16), for AWS, PEM, GitHub, Slack,
+Anthropic, Stripe live, npm and GitLab token shapes; LANES-03.</li>
 <li>parallel-lanes integrate prints a <code>note:</code> naming the pre-commit framework, lint-staged, <code>git stash --keep-index</code>,
 <code>git checkout-index</code> or <code>git checkout -- .</code> when the base's hook runs one, since it copies lane files to disk first;
 the docs say what the name screen does not cover; LANES-04.</li>
@@ -297,9 +299,11 @@ old-style tar flags (<code>tar xfC a.tar ~</code>), <code>--dir</code>/<code>--c
 <code>GIT_SEQUENCE_EDITOR</code> count; <code>uv -q tool run x</code> asks like <code>uv tool run x</code>; a download piped to <code>osascript</code>, <code>pwsh</code>,
 <code>yash</code> and other interpreters asks; <code>git --attr-source</code> and <code>rsync --config</code> take their value (GUARD-10).</li>
 <li>Guard: <code>git clone --conf=&lt;key&gt;=v</code> and <code>-qc &lt;key&gt;=v</code> count as <code>--config</code>; a program variable set by <code>printf -vNAME</code>,
-<code>${NAME:=v}</code>, <code>NAME+=v</code>, <code>for NAME in</code>, <code>local -x</code>, <code>declare -n</code> or, under <code>setopt allexport</code>, any spelling asks;
-<code>cd $OLDPWD/</code>, <code>cd ~1</code>, <code>~+1</code> and <code>~-1</code> read as unknown like <code>cd -</code>; an under-home <code>cd</code> evicted past the cap keeps its
-common ancestor (GUARD-11).</li>
+<code>${NAME:=v}</code> (the command after it keeps command position), <code>NAME+=v</code>, <code>for NAME in</code>, <code>local -x</code>, <code>declare -n</code>, a
+name held in another variable (<code>printf -v $N</code>, <code>export $V</code>) or, under allexport (<code>set -a</code>, <code>set -eo allexport</code>, zsh
+<code>setopt a_llexport</code>, <code>unsetopt noallexport</code>, <code>bash -a -c</code>), any spelling asks; <code>cd $OLDPWD/</code>, <code>cd -1</code>, <code>cd ~1</code>,
+<code>~+1</code>, <code>~-/</code>, <code>$dirstack[1]</code> and redirects to <code>~-/f</code> or <code>~1/f</code> read as unknown like <code>cd -</code>; a relative write after
+the <code>cd</code> candidate cap overflows asks (GUARD-11).</li>
 <li>parallel-lanes: the allow-rule screen refuses a runner followed by a shell or code flag (<code>pnpm exec sh</code>,
 <code>uv run python -c</code>), any <code>*</code> word in a rule, and the runners and wrappers <code>poetry run</code>, <code>pipenv run</code>, <code>bundle exec</code>,
 <code>mise x</code>, <code>nix develop</code>, <code>direnv exec</code>, <code>caffeinate</code>, <code>arch</code>, <code>stdbuf</code> and others; <code>Bash(pnpm test:*)</code> stays

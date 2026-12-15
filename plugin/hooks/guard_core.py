@@ -2705,7 +2705,9 @@ def cap_dirs(cands):
     exact = [d for d in homes if d.rstrip("/") in HOME_WORDS or d == os.path.expanduser("~")]
     under = [d for d in homes if d not in exact]
     dropped = under[8:] + exact[4:]
-    if dropped:  # their common home ancestor stays, so an evicted `~/a/b` still reads `..` from a directory under `~`
+    # their common home ancestor stays, so an evicted `~/a/b` still reads `..` from a directory under `~`; OVERFLOWED
+    # stands for the evicted ones themselves, so a relative write after an overflow asks
+    if dropped:
         try:
             dropped = [os.path.commonpath([d.rstrip("/") for d in dropped]) or "~"]
         except ValueError:  # mixed relative and absolute spellings: the home directory itself

@@ -75,7 +75,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - plan-status reads a plan set, a subdirectory of the planning location other than `approved/` and `lanes/`, as the
   active plan with its steps counted per file, no longer "no plan" (#223).
 - parallel-lanes integrate refuses a lane that adds a binary file (a NUL byte hides a secret from a staged gitleaks scan)
-  outside a short list of image, font and archive extensions, or one of those holding a secret pattern; LANES-03.
+  outside a short list of image and font extensions (compressed archives and PDFs are refused), and scans a file under
+  one of those extensions, binary or text, raw and with NULs stripped (UTF-16), for AWS, PEM, GitHub, Slack,
+  Anthropic, Stripe live, npm and GitLab token shapes; LANES-03.
 - parallel-lanes integrate prints a `note:` naming the pre-commit framework, lint-staged, `git stash --keep-index`,
   `git checkout-index` or `git checkout -- .` when the base's hook runs one, since it copies lane files to disk first;
   the docs say what the name screen does not cover; LANES-04.
@@ -254,9 +256,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `GIT_SEQUENCE_EDITOR` count; `uv -q tool run x` asks like `uv tool run x`; a download piped to `osascript`, `pwsh`,
   `yash` and other interpreters asks; `git --attr-source` and `rsync --config` take their value (GUARD-10).
 - Guard: `git clone --conf=<key>=v` and `-qc <key>=v` count as `--config`; a program variable set by `printf -vNAME`,
-  `${NAME:=v}`, `NAME+=v`, `for NAME in`, `local -x`, `declare -n` or, under `setopt allexport`, any spelling asks;
-  `cd $OLDPWD/`, `cd ~1`, `~+1` and `~-1` read as unknown like `cd -`; an under-home `cd` evicted past the cap keeps its
-  common ancestor (GUARD-11).
+  `${NAME:=v}` (the command after it keeps command position), `NAME+=v`, `for NAME in`, `local -x`, `declare -n`, a
+  name held in another variable (`printf -v $N`, `export $V`) or, under allexport (`set -a`, `set -eo allexport`, zsh
+  `setopt a_llexport`, `unsetopt noallexport`, `bash -a -c`), any spelling asks; `cd $OLDPWD/`, `cd -1`, `cd ~1`,
+  `~+1`, `~-/`, `$dirstack[1]` and redirects to `~-/f` or `~1/f` read as unknown like `cd -`; a relative write after
+  the `cd` candidate cap overflows asks (GUARD-11).
 - parallel-lanes: the allow-rule screen refuses a runner followed by a shell or code flag (`pnpm exec sh`,
   `uv run python -c`), any `*` word in a rule, and the runners and wrappers `poetry run`, `pipenv run`, `bundle exec`,
   `mise x`, `nix develop`, `direnv exec`, `caffeinate`, `arch`, `stdbuf` and others; `Bash(pnpm test:*)` stays
