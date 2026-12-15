@@ -1304,6 +1304,35 @@ out=$(l integrate "$R" a 2>&1)
 has "a png holding a key pattern is refused" "refused a: its diff adds a binary file holding a secret pattern (icon.png)" "$out"
 git -C "$repo" config core.hooksPath /dev/null
 
+# LANES-03 review: a text file under an image extension, other token shapes, UTF-16 keys and compressed formats.
+binrefused() { # NAME FILE WANT CONTENT-COMMAND: one lane adds FILE written by the shell command, integrate output must hold WANT
+  mkinteg "$1"
+  work a f.txt 'from a' 0 DONE
+  (cd "$repo/.worktrees/run/a" && eval "$4")
+  commit "$repo/.worktrees/run/a" "lane a adds $2"
+  git -C "$repo" config --unset core.hooksPath
+  secrethook "$repo/.git/hooks/pre-commit"
+  out=$(l integrate "$R" a 2>&1)
+  has "$1" "$3" "$out"
+  git -C "$repo" config core.hooksPath /dev/null
+}
+secret="refused a: its diff adds a binary file holding a secret pattern"
+binrefused "a text png holding a key is refused" k.png "$secret (k.png)" "printf 'key=%s\n' '$key' > k.png"
+pat="github_pat_""AAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+binrefused "a binary png holding a github_pat token is refused" t.png "$secret (t.png)" "printf '\211PNG\000%s\000' '$pat' > t.png"
+ant="sk-ant-""api03-abcdefghijklmnopqrstuvwxyz"
+binrefused "a binary png holding an sk-ant token is refused" t.png "$secret (t.png)" "printf '\211PNG\000%s\000' '$ant' > t.png"
+live="sk_""live_abcdefghijklmnopqrstuvwx"
+binrefused "a binary png holding a live key is refused" t.png "$secret (t.png)" "printf '\211PNG\000%s\000' '$live' > t.png"
+npmt="npm_""abcdefghijklmnopqrstuvwxyz0123456789"
+binrefused "a binary png holding an npm token is refused" t.png "$secret (t.png)" "printf '\211PNG\000%s\000' '$npmt' > t.png"
+glp="glpat-""abcdefghijklmnopqrst"
+binrefused "a binary png holding a gitlab token is refused" t.png "$secret (t.png)" "printf '\211PNG\000%s\000' '$glp' > t.png"
+binrefused "a utf-16 key in a png is refused" u.png "$secret (u.png)" "printf '\211PNG\000' > u.png; printf '%s' '$key' | iconv -f utf-8 -t utf-16le >> u.png"
+binrefused "a utf-16be key in a png is refused" v.png "$secret (v.png)" "printf '\211PNG\000' > v.png; printf '%s' '$key' | iconv -f utf-8 -t utf-16be >> v.png"
+binrefused "a zip is refused" z.zip "refused a: its diff adds a binary file outside the allowed extensions (z.zip)" "printf 'PK\003\004\000\000' > z.zip"
+binrefused "a pdf is refused" d.pdf "refused a: its diff adds a binary file outside the allowed extensions (d.pdf)" "printf '%%PDF-1.4\000\000' > d.pdf"
+
 # LANES-04: a hook that writes staged files to disk before it runs decides its verdict on lane files; integrate names the kind.
 hookkind() { # NAME TEXT: a base hook holding TEXT after `exit 0`, and integrate's output for one clean lane
   mkinteg "$1"
