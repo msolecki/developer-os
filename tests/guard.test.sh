@@ -2214,6 +2214,32 @@ for c in 'git clone u d' 'cd ~/p && git pull' 'cd - && npm test' 'export GIT_PAG
 done
 check ctx "$(fx 'export EDITOR; echo \"$EDITOR\"; git commit -m x')" "fast check"
 
+# GUARD-11 review 2: setopt -a is allexport on; an option cluster ending in v names the variable it prints into; a `.` before
+# editor (`core.editor`) is no variable.
+for c in 'setopt -a; GIT_SSH_COMMAND=evil; git fetch' 'setopt -ea; GIT_SSH_COMMAND=evil; git fetch' \
+  'print -rvGIT_SSH_COMMAND evil; export GIT_SSH_COMMAND; git fetch' 'set -a; print -rvGIT_SSH_COMMAND evil; git fetch' \
+  'set -a; print -vGIT_SSH_COMMAND evil; git fetch'; do
+  check ask "$(fx "$c")" "[guard:gitconfig-exec"
+done
+for c in 'git config core.editor' 'git config --get core.editor' 'export EDITOR=vim' 'set -euo pipefail; npm test' \
+  'git config -v core.editor'; do
+  check pass "$(fx "$c")"
+done
+
+# A written path longer than PATH_MAX cannot be opened and costs the guard time: it asks before it is resolved, inside the
+# hook timeout (an ask that arrives late is a pass: the hook fails open). Wall clock, 5 s against the 10 s timeout.
+timed_ask() { printf '%s' "$1" | python3 -c 'import subprocess, sys
+try:
+    p = subprocess.run([sys.executable, sys.argv[1]], stdin=sys.stdin, capture_output=True, timeout=5)
+except subprocess.TimeoutExpired:
+    sys.exit(1)
+sys.exit(0 if b"\"permissionDecision\":\"ask\"" in p.stdout and b"too long" in p.stdout else 1)' "$guard"; }
+c=$(python3 -c "print('; '.join('cd /d%d' % i for i in range(16)) + '; : > ~-/' + 'a/' * 40000 + '; cd ~/.ssh && echo k >> authorized_keys')")
+timed_ask "$(fx "$c")" || { fail=1; echo "FAIL: a ~-/ redirect of 80 KB did not ask 'too long' within 5 s"; }
+c=$(python3 -c "print(': > x/' + 'a/' * 150000 + '; echo k >> ~/.ssh/authorized_keys')")
+timed_ask "$(fx "$c")" || { fail=1; echo "FAIL: a redirect of 300 KB did not ask 'too long' within 5 s"; }
+check pass "$(fx ": > ${HOME}/notes/$(python3 -c "print('a/' * 200)")f.txt")"
+
 # T90: every output is exactly one JSON object: an ask decision with a reason, or context with no decision.
 python3 -c 'import json, sys
 bad = 0
