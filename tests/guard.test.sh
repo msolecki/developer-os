@@ -2261,5 +2261,17 @@ for n, line in enumerate(open(sys.argv[1], encoding="utf-8"), 1):
         print("FAIL: output %d (%s) is not one well-formed decision: %s" % (n, kind, text[:200]))
 sys.exit(1 if bad or n < 100 else 0)' "$shapes" || fail=1
 
+# Review round 4: reading the written paths past WRITTEN_SECONDS asks `slow-written` instead of running into the hook timeout
+out=$(python3 -B -c 'import json, sys
+sys.path.insert(0, sys.argv[1])
+import guard_core
+guard_core.WRITTEN_SECONDS = 0
+guard_core.RAW.append(json.dumps({"tool_name": "Bash", "tool_input": {"command": "cd ~ && cp a b"}}).encode())
+try:
+    guard_core.main()
+except SystemExit:
+    pass' "$(dirname "$0")/../plugin/hooks")
+case "$out" in *slow-written*) ;; *) fail=1; echo "FAIL: a written-path read past its deadline does not ask slow-written: $out" ;; esac
+
 [ $fail -eq 0 ] && echo "guard: all passed"
 exit $fail

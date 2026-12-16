@@ -48,6 +48,20 @@ cpu "$(fx "$c")" || { fail=1; echo "FAIL: 20000 2>&1 redirects after a cd took o
 c=$(python3 -c "print('X=\${Y:-a ' * 8000 + 'git status')")
 cpu "$(fx "$c")" || { fail=1; echo "FAIL: 8000 unclosed \${Y:- expansions took over 1 s of CPU"; }
 
+# Review round 4: many `cd`s, several views and 200 `-exec cp a b +` before a protected write stay linear, and it asks
+if [ -n "${CHECK_TEST_COPY:-}" ]; then
+  echo "SKIP 200 -exec cp CPU time: inside tests/check.test.sh"
+else
+  out=$(python3 -c "import json,resource,subprocess,sys
+cds = '; '.join(['cd /a%d' % i for i in range(1, 5)] + ['cd ~/b%d' % i for i in range(1, 9)] + ['cd ~'])
+c = cds + '; echo \"q\" \$\'\\\\t\' \${X:-a}\nfind . ' + '-exec cp a b + ' * 200 + '; echo k >> ~/.ssh/authorized_keys'
+p = subprocess.run([sys.executable, sys.argv[1]], input=json.dumps({'tool_name': 'Bash', 'tool_input': {'command': c}}).encode(),
+                   capture_output=True)
+u = resource.getrusage(resource.RUSAGE_CHILDREN)
+print('slow %.1fs' % (u.ru_utime + u.ru_stime) if u.ru_utime + u.ru_stime > 1 else p.stdout.decode())" "$guard")
+  case "$out" in *'"ask"'*) ;; *) fail=1; echo "FAIL: 200 -exec cp after 13 cds: $out" ;; esac
+fi
+
 # FLOW-36: 10000 double-quoted words stay linear
 if [ -n "${CHECK_TEST_COPY:-}" ]; then
   echo "SKIP 10000 quoted words CPU time: inside tests/check.test.sh"

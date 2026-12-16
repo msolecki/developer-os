@@ -2563,22 +2563,27 @@ def next_after(rest, short_re, long_opt=None):
     return [w for w in out if w]
 
 
-def opt_values(rest, shorts, long_opt=None):
-    """The value of each short option in `shorts` (the next word, or attached as in `-C~/.ssh`; in a cluster that ends
-    with it the next word, and when the rest of the cluster is letters, as `-xCf dir`, both) and of long_opt (`--l v`, `--l=v`)."""
+def opt_hits(rest, shorts, long_opt=None):
+    """(index of the option word, value) per value opt_values() reads; a suffix of rest holds the hits past its start."""
     out = []
     for k, x in enumerate(rest):
         nxt = rest[k + 1] if k + 1 < len(rest) else ""
         if x.startswith("--"):
             if long_opt and x.partition("=")[0] == long_opt:
-                out.append(x.partition("=")[2] or nxt)
+                out.append((k, x.partition("=")[2] or nxt))
         elif len(x) > 1 and x.startswith("-"):
             m = re.match(r"-[A-Za-z]*?([%s])(.*)" % shorts, x) if shorts else None
             if m:
-                out.append(m.group(2) or nxt)
+                out.append((k, m.group(2) or nxt))
                 if m.group(2).isalpha():
-                    out.append(nxt)
-    return [w for w in out if w]
+                    out.append((k, nxt))
+    return [(k, w) for k, w in out if w]
+
+
+def opt_values(rest, shorts, long_opt=None):
+    """The value of each short option in `shorts` (the next word, or attached as in `-C~/.ssh`; in a cluster that ends
+    with it the next word, and when the rest of the cluster is letters, as `-xCf dir`, both) and of long_opt (`--l v`, `--l=v`)."""
+    return [w for _, w in opt_hits(rest, shorts, long_opt)]
 
 
 # rsync options whose value is the next word (`--exclude .git`), and the short options that take one.
@@ -2844,6 +2849,11 @@ def operand_targets(line):
         if len(words) < 2:
             continue
         pos = exec_positions(words)
+        # each later command position reads a suffix of the same words, so its `into:` paths are a subset of an earlier one's
+        # with the same last operand: hundreds of `-exec cp a b +` would otherwise cost positions x words paths
+        into_done, thits = set(), None
+        if DEADLINE[0] and time.monotonic() > DEADLINE[0]:
+            raise TimeoutError("operand_targets")
         for i in pos:
             name = words[i].rsplit("/", 1)[-1]
             ops = [w for w in words[i + 1:] if not w.startswith("-")]
@@ -2856,12 +2866,15 @@ def operand_targets(line):
                     ops = [w for w in words[i + 1:] if not re.fullmatch(r"-[RfvhHLPc]+|--.*", w)][1:]
                 elif name in ("cp", "install", "ln"):
                     # both: a `-t` word can be the value of `-S`/`-B` (a backup suffix), and the last operand is then the target
-                    tdirs = opt_values(words[i + 1:], "t", "--target-directory")
+                    if thits is None:  # once per segment: a position reads the hits past it
+                        thits = opt_hits(words, "t", "--target-directory")
+                    tdirs = [w for k, w in thits if k > i]
                     out += [(w, "dir:" + name) for w in tdirs]
                     ops = tdirs + ops[-1:]
                 elif name == "dd":
                     ops = [w[3:] for w in ops if w.startswith("of=")]
-                if name in ("cp", "mv", "install", "ln") and not tdirs and len(plain) >= 2:
+                if name in ("cp", "mv", "install", "ln") and not tdirs and len(plain) >= 2 and (name, plain[-1]) not in into_done:
+                    into_done.add((name, plain[-1]))
                     # the last operand may be a directory: each source lands in it under its own name (`cp x/.zshrc ~`)
                     dest = plain[-1].rstrip("/")
                     out += [(dest + "/" + os.path.basename(s.rstrip("/")), "into:" + name) for s in plain[:-1]
@@ -2881,17 +2894,20 @@ def operand_targets(line):
             staged_only = sub == "restore" and {"--staged", "-S"} & set(rest) and not {"--worktree", "-W"} & set(rest)
             if sub in GIT_WRITE and sub != "add" and not staged_only:
                 out += [(w, "git" if sub in GIT_PATHS else "git-other") for w in rest if not w.startswith("-")]
-        joined = out[before:]  # a relative path is read in each directory entered
+        # a relative path is read in each directory entered; once per distinct path, so repeated commands do not multiply it
+        out[before:] = joined = list(dict.fromkeys(out[before:]))
         for d in dirs:
             if anchored(d):
                 out += [(d.rstrip("/") + "/" + w, n) for w, n in joined if relative(w) and w != d]
     return out
 
 
-def rules_file_written(line):
-    """A command that writes, moves or removes the project's rules file; reading it or a mode change passes."""
+def rules_file_written(line, targets=None):
+    """A command that writes, moves or removes the project's rules file; reading it or a mode change passes.
+    targets: operand_targets(line), when the caller has it already."""
     return any(names_rules(w) for w in redirect_targets(line)) or any(
-        names_rules(w) for w, name in operand_targets(line) if name not in MODES and not name.startswith("into:"))
+        names_rules(w) for w, name in (operand_targets(line) if targets is None else targets)
+        if name not in MODES and not name.startswith("into:"))
 
 
 def bash_path(word):
@@ -3183,6 +3199,8 @@ SCAN_SECONDS = 4  # a backstop for the cost bound: the hook timeout is 10 s
 SCAN_COST = 1500000  # command-position words times words in one view: about a quarter second of scanning
 PATH_MAX = 1024  # bytes of a written path the guard resolves: macOS cannot open a longer one
 WRITTEN_MAX = 2000  # distinct written paths a Bash line may name: each is resolved on disk, about 0.1 s per 2000
+WRITTEN_SECONDS = 7  # from the start of the scan: past it, reading the written paths stops and the command asks
+DEADLINE = [0.0]  # the monotonic time operand_targets() stops at (0: none)
 
 
 # The hook input as main() decoded it, for ask_ids() and mode().
@@ -3499,7 +3517,14 @@ def main():
     u = unquoted(cmd)
     redirect = redirects(u) if u is not None else any(redirects(v) for v in views)
     # Redirects in unquoted()'s reading, so a quoted `>` (`grep ">> .env" docs`) is no write.
-    targets = list(dict.fromkeys(t for v in views for t in operand_targets(v)))
+    DEADLINE[0] = began + WRITTEN_SECONDS
+    try:
+        per_view = [operand_targets(v) for v in views]
+    except TimeoutError:  # a crafted line that outlasts the hook timeout would run unchecked: ask instead
+        ask("slow", "slow-written", shell)
+        return
+    DEADLINE[0] = 0.0  # later checks call it inside safe(), where a raise would read as no hit
+    targets = list(dict.fromkeys(t for ts in per_view for t in ts))
     reds = list(dict.fromkeys(redirect_targets(u) + entered_redirects(u.replace("\n", ";")) if u is not None else [
         w for v in views for w in redirect_targets(v) + entered_redirects(v)]))
     cwd = safe(hook_cwd, raw)
@@ -3508,7 +3533,7 @@ def main():
     if len(targets) + len(reds) > WRITTEN_MAX or any(len(t if isinstance(t, str) else t[0]) > PATH_MAX for t in targets + reds):
         ask("slow", "slow-written", shell)
         return
-    if any(rules_file_written(v) for v in views):
+    if any(rules_file_written(v, ts) for v, ts in zip(views, per_view)):
         ask("rules", "rules", shell)
     elif kind := safe(protected_written, targets, reds):
         ask(kind, kind, shell)
