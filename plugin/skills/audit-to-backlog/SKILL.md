@@ -1,6 +1,6 @@
 ---
 name: audit-to-backlog
-description: Run parallel specialist reviews of a repository with file-and-line evidence and write a deduplicated, implementation-ready backlog; missing practices are project-baseline. Use when the user wants a code audit turned into tasks or a full multi-agent review of the whole application, for example "audit this repo", "audit the code", "scan the repo and build a backlog".
+description: Run parallel specialist reviews of a repository with file-and-line evidence and write a deduplicated, implementation-ready backlog; missing practices are project-baseline. Use when the user wants a code audit or a full multi-agent review of the whole application turned into tasks, for example "audit this repo", "audit the code", "scan the repo and build a backlog".
 license: MIT
 compatibility: "Claude Code"
 argument-hint: "[path | --diff <ref>] [--perspectives security,correctness,types,performance,tests,data,infra,arch,ui,a11y]"

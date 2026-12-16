@@ -55,7 +55,7 @@ when dispatched; the "on request" rows are not dispatched by any skill.
 | dependency-upgrader | project-baseline, project-init | One dispatch per dependency, for at most the three furthest behind, after the user says yes to the upgrade question; its steps go into the backlog item's Fix and its estimate into Size. project-init turns that question into one numbered item |
 | docs-writer | docs-sync | Approved items that span more than three docs, when none of those docs has uncommitted changes. The brief holds only the approved items with evidence; the skill then compares the diff with the items hunk by hunk |
 | frontend-reviewer | audit-to-backlog | The ui and a11y perspectives, in one brief, skipped without a user interface |
-| implementer | implement-backlog | Every delegate, one per item, with `model: "sonnet"` for S and M items and the session's model for L items and items marked hard; the brief follows implement-backlog's `references/brief.md` |
+| implementer | implement-backlog, the main session under `rules/parallel.md` | Every delegate, one per item, with `model: "sonnet"` for S and M items and the session's model for L items and items marked hard; the brief follows implement-backlog's `references/brief.md`. `rules/parallel.md` sends it a lane that runs as a subagent, docs-writer's included when the lane must commit inside its worktree |
 | infra-reviewer | code-review, audit-to-backlog | code-review: a diff that touches IaC or a CI workflow. audit-to-backlog: the infra perspective, skipped without either |
 | performance-engineer | audit-to-backlog | The performance perspective; when the data perspective also runs, the brief says so |
 | qa-expert | none | No skill dispatches it; use it on request |
