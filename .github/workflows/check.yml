@@ -189,7 +189,8 @@ jobs:
           all=
           rest=
           reported=
-          # shellcheck disable=SC2329  # run through finish, by the EXIT trap below
+          # SC2329 (shellcheck 0.11+) and SC2317 (older, as on the runner image) are one finding: a function only a trap runs.
+          # shellcheck disable=SC2317,SC2329  # run through finish, by the EXIT trap below
           report() {
             [ -z "$reported" ] || return 0
             reported=1
@@ -203,7 +204,7 @@ jobs:
             [ -z "$failed" ] || echo "::error::failed or did not finish:$failed"
             return 0
           }
-          # shellcheck disable=SC2329  # run by the EXIT trap below
+          # shellcheck disable=SC2317,SC2329  # run by the EXIT trap below
           finish() {
             rc=$1
             report
