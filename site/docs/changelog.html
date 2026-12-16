@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@0776e8b70c6b">
+<meta name="dos-source" content="CHANGELOG.md@694d6c00dcd7">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -121,13 +121,18 @@ the pin from <code>scripts/claude-code/package.json</code> and fails a workflow 
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
 <li>Guard, review round 4: <code>operand_targets</code> stays linear when a line has many <code>cd</code>s and hundreds of <code>-exec cp a b +</code>
-(a crafted 6 KB line took 7.6 s of CPU and could outlast the hook timeout); past 7 s, reading the written paths stops
-and asks <code>slow-written</code>. A <code>cd</code> after a keyword, <code>time</code> or an assignment (<code>if cd ~/.ssh; then …</code>, <code>X=1 cd ~/.ssh</code>)
+(a crafted 6 KB line took 7.6 s of CPU and could outlast the hook timeout); past 5 s, reading the written paths and
+their <code>cd</code> walk stops and asks <code>slow-written</code>. A <code>cd</code> after a keyword, <code>time</code> or an assignment (<code>if cd ~/.ssh; then …</code>, <code>X=1 cd ~/.ssh</code>)
 and a <code>CDPATH</code> the line sets are tracked. <code>git config</code> with an abbreviated value option (<code>--ty path</code>), an alias
 whose value starts with an option (<code>'-c core.fsmonitor=x status'</code>), <code>tar.&lt;format&gt;.command</code>, <code>imap.tunnel</code>,
 <code>sendemail.sendmailCmd</code>, <code>(merge|diff)tool.&lt;t&gt;.path</code> and <code>SSH_ASKPASS=</code> ask. A download piped into an interpreter
 asks when the word after an unknown option may be its value (<code>curl u | node -C x</code>). A glob that expands into a
 protected home path asks (<code>echo k &gt;&gt; ~/.ss?/authorized_keys</code>).</li>
+<li>Guard, security audit of round 4: the glob match is linear (a many-star glob took longer than the hook timeout and
+let an earlier protected write through) and reads POSIX classes (<code>~/.[[:alpha:]]sh</code>) and zsh or extglob groups
+(<code>~/.s(s)h</code>). A <code>CDPATH</code> is read up to 8 directories (a 2100-entry one made the <code>cd</code> walk quadratic); a zsh
+<code>cdpath</code> array, subscript, <code>set -A</code> or <code>read</code> counts as <code>~/.ssh</code>. <code>git config -zt path core.fsmonitor x</code> and
+<code>curl u | python3 -i x.py</code> ask.</li>
 <li>audit workflow: the Check screen refuses a backslash, <code>$'</code> or <code>$&quot;</code> outside quotes, so an escaped quote or an ANSI-C
 string cannot hide a second command
 (D40 amended 2026-12-16), and a workflow audit of <code>.</code> says how many reviewers it starts and asks first.</li>

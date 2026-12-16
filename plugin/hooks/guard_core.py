@@ -386,8 +386,14 @@ GCE_VALUE_LONG = sorted(x for x in GCE_VALUE if x.startswith("--"))
 
 
 def gce_value(x):
-    """A `git config` option that takes the next word: one of GCE_VALUE, or a long one abbreviated (`--ty`, `--fil`)."""
-    return x in GCE_VALUE or (x.startswith("--") and "=" not in x and len(x) >= 3 and any(o.startswith(x) for o in GCE_VALUE_LONG))
+    """A `git config` option that takes the next word: one of GCE_VALUE, a long one abbreviated (`--ty`, `--fil`), or a
+    short cluster whose first value letter is its last (`-zt`, `-zf`; in `-zfout` the value is attached)."""
+    if x in GCE_VALUE or (x.startswith("--") and "=" not in x and len(x) >= 3 and any(o.startswith(x) for o in GCE_VALUE_LONG)):
+        return True
+    if re.fullmatch(r"-[A-Za-z]+", x):
+        at = next((k for k, ch in enumerate(x) if ch in "ft"), None)
+        return at == len(x) - 1
+    return False
 
 
 def alias_runs(value):
@@ -1110,7 +1116,9 @@ INTERP_VALUE = {"python": {"-W", "-X"}, "pypy": {"-W", "-X"}, "perl": {"-I"}, "r
                 "php": {"-d"}, "lua": {"-l"}, "luajit": {"-l"}, "osascript": {"-l", "-s"}}
 # The short options known to take no value, per interpreter: any other option may take the next word (`node -C x`,
 # `ruby -E UTF-8`, `python3 --check-hash-based-pycs default`), so a word right after one may be no script.
-INTERP_FLAGS = {"python": "bBdEhiIOPqRsSuvVx", "pypy": "bBdEhiIOPqRsSuvVx", "perl": "acnpslwtTUW", "ruby": "acdlnpsSvwWy"}
+INTERP_FLAGS = {"python": "bBdEhIOPqRsSuvVx", "pypy": "bBdEhIOPqRsSuvVx", "perl": "acnpslwtTUW", "ruby": "acdlnpsSvwWy"}
+# python's `-i` reads stdin as a program after the script or `-c` ends, also when stdin is no terminal
+INTERP_STDIN = {"python": "i", "pypy": "i"}
 PWSH_CODE = {"-command", "-c", "-file", "-f", "-encodedcommand", "-e", "-ec", "-encoded"}
 PWSH_VALUE = {"-executionpolicy", "-ep", "-windowstyle", "-w", "-version", "-v", "-inputformat", "-outputformat",
               "-configurationname", "-workingdirectory", "-wd", "-settingsfile", "-custompipename"}
@@ -1137,6 +1145,9 @@ def reads_program(name, args):
             break
         if shell and a.lower() in PWSH_CODE:
             return args[i + 1:i + 2] == ["-"]
+        # `-i`, `-ic x`, `-ui`: letters before the first that takes a value (`-ci` is the code `i`)
+        if not shell and a[1:2] != "-" and set(re.split(r"[%s]" % (letters + "WX"), a[1:])[0]) & set(INTERP_STDIN.get(base, "")):
+            return True
         if not shell and (a in ("--eval", "--print") or (a[-1] in letters and a[1:].isascii() and a[1:].isalpha())):
             return False
         if a.lower() in PWSH_VALUE if shell else a in INTERP_VALUE.get(base, ()):
@@ -2260,47 +2271,118 @@ def protected(path):
     return "rules" if any(p.endswith(os.sep + RULES_FILE.replace("/", os.sep)) for p in paths) else None
 
 
-GLOB = re.compile(r"[*?\[]")
+GLOB = re.compile(r"[*?\[(]")  # `(`: a zsh group (`~/.s(sh)`) or a bash extglob (`~/.s@(s)h`)
 GLOB_PARTS = {}
+STAR = None  # a glob unit that matches any run of characters
+GLOB_CLASSES = {"alpha": str.isalpha, "upper": str.isalpha, "lower": str.isalpha, "digit": str.isdigit,
+                "alnum": str.isalnum, "space": str.isspace, "blank": lambda c: c in " \t",
+                "xdigit": lambda c: c in "0123456789abcdef", "print": str.isprintable,
+                "punct": lambda c: c.isprintable() and not c.isalnum() and not c.isspace(),
+                "graph": lambda c: c.isprintable() and not c.isspace(), "cntrl": lambda c: not c.isprintable()}
+# upper and lower read as alpha: both sides are lower case, and macOS volumes ignore case
 
 
-def glob_part(part):
-    """One path component of a glob as a compiled regex: `*`, `?` and a `[...]` class (`[!...]` negated); a `[` with no
-    closing `]` is literal."""
-    if part not in GLOB_PARTS:
-        GLOB_PARTS[part] = glob_regex(part)
+def glob_bracket(part, i):
+    """The bracket expression at part[i] (a `[`) as (negated, members, end index), else None (no closing `]`: a literal `[`).
+    A member is a character, a (low, high) range or a class test; `[:name:]`, `[=x=]` and `[.x.]` are one member each."""
+    k, members, n = i + 1, [], len(part)
+    negated = part[k:k + 1] in ("!", "^")
+    k += negated
+    first = True
+    while k < n and (part[k] != "]" or first):
+        first = False
+        if part[k] == "[" and part[k + 1:k + 2] in (":", "=", "."):
+            close = part.find(part[k + 1] + "]", k + 2)
+            if close > 0:
+                name = part[k + 2:close]
+                members.append(GLOB_CLASSES.get(name, lambda c: True) if part[k + 1] == ":" else name)
+                k = close + 2
+                continue
+        if part[k + 1:k + 2] == "-" and k + 2 < n and part[k + 2] != "]":
+            low, high = part[k], part[k + 2]
+            members.append((low, high) if low <= high else (lambda c: True))  # a reversed range: asks
+            k += 3
+            continue
+        members.append(part[k])
+        k += 1
+    return (negated, members, k) if k < n else None
+
+
+def glob_units(part):
+    """One path component of a glob as (units, the number of units that each take one character): `*` and a group
+    (`(a|b)`, `@(x)`, `!(x)`) are STAR, `?` is "", a bracket expression a (negated, members) pair, else the character.
+    Built once per component; a run of stars is one."""
+    if part in GLOB_PARTS:
+        return GLOB_PARTS[part]
+    units, i, n = [], 0, len(part)
+    while i < n:
+        c = part[i]
+        if c in "@+!?*" and part[i + 1:i + 2] == "(" and ")" in part[i + 2:]:
+            i += 1  # an extglob operator: the group after it reads as STAR
+            continue
+        if c == "(" and ")" in part[i + 1:]:
+            depth, k = 0, i
+            while k < n:
+                depth += {"(": 1, ")": -1}.get(part[k], 0)
+                if depth == 0:
+                    break
+                k += 1
+            i, c = k + 1, "*"  # an unbalanced group runs to the end
+        else:
+            i += 1
+        if c == "*":
+            if not units or units[-1] is not STAR:
+                units.append(STAR)
+        elif c == "?":
+            units.append("")
+        elif c == "[" and glob_bracket(part, i - 1):
+            negated, members, end = glob_bracket(part, i - 1)
+            units.append((negated, members))
+            i = end + 1
+        else:
+            units.append(c)
+    GLOB_PARTS[part] = (units, sum(u is not STAR for u in units))
     return GLOB_PARTS[part]
 
 
-def glob_regex(part):
-    out, i = [], 0
-    while i < len(part):
-        c = part[i]
-        j = part.find("]", i + 2) if c == "[" else -1  # a `]` right after the `[` is part of the class
-        if c == "*":
-            out.append(".*")
-        elif c == "?":
-            out.append(".")
-        elif j > 0:
-            body = part[i + 1:j]
-            out.append("[" + ("^" + body[1:] if body.startswith("!") else body).replace("\\", "\\\\") + "]")
-            i = j
+def glob_unit(u, ch):
+    if isinstance(u, str):
+        return u == "" or u == ch
+    negated, members = u
+    hit = any(m == ch if isinstance(m, str) else m[0] <= ch <= m[1] if isinstance(m, tuple) else m(ch) for m in members)
+    return hit != negated
+
+
+def glob_component(part, text):
+    """Whether one glob component matches text, in time linear in their lengths times the stars (no backtracking regex:
+    `~/******q` must not outlast the hook timeout)."""
+    units, fixed = glob_units(part)
+    if fixed > len(text):
+        return False
+    pi = ti = 0
+    star, mark = -1, 0
+    while ti < len(text):
+        if pi < len(units) and units[pi] is not STAR and glob_unit(units[pi], text[ti]):
+            pi, ti = pi + 1, ti + 1
+        elif pi < len(units) and units[pi] is STAR:
+            star, mark, pi = pi, ti, pi + 1
+        elif star >= 0:
+            mark += 1
+            pi, ti = star + 1, mark
         else:
-            out.append(re.escape(c))
-        i += 1
-    return re.compile("".join(out) + r"\Z", re.S)
+            return False
+    while pi < len(units) and units[pi] is STAR:
+        pi += 1
+    return pi == len(units)
 
 
 def glob_names(pattern, target, whole=False):
     """Whether a glob path names target (a lower-case path) or, unless whole, a path under it: component by component, as
-    the shell expands it (`*` never crosses a `/`). A class the regex engine refuses (`[z-a]`) counts as a match: it asks."""
+    the shell expands it (`*` never crosses a `/`)."""
     parts, want = pattern.split(os.sep), target.rstrip(os.sep).split(os.sep)
     if len(parts) < len(want) or (whole and len(parts) != len(want)):
         return False
-    try:
-        return all(glob_part(p).match(t) is not None if GLOB.search(p) else p == t for p, t in zip(parts, want))
-    except re.error:
-        return True
+    return all(glob_component(p, t) if GLOB.search(p) else p == t for p, t in zip(parts, want))
 
 
 def forms(q):
@@ -2840,16 +2922,25 @@ def cd_words(words):
     return words[i:]
 
 
+CDPATH_MAX = 8  # directories read from CDPATH; past them OVERFLOWED, so a line of thousands cannot cost a quadratic walk
+
+
 def cd_path(line):
-    """The directories a relative `cd` may search first: each CDPATH (zsh: cdpath) the line sets, and the hook's own one.
-    A value the guard cannot read (a variable, a command) stands as OVERFLOWED, so a relative write after it asks."""
-    out = []
-    for m in re.finditer(r"(?i)(?<![\w.-])cdpath\+?=\(?([^\s;&|()`]*)", line):
-        out += [p for p in m.group(1).split(":")] or [""]
+    """The directories a relative `cd` may search first: each CDPATH (zsh: cdpath) the line sets as `NAME=value`, and the
+    hook's own one. A value the guard cannot read (a variable, a command) and any other mention of the name (a zsh array
+    `cdpath=(a b)`, `cdpath[1]=x`, `set -A cdpath x`, `read CDPATH`, `typeset -T`) stand as OVERFLOWED, so a relative
+    write after it asks."""
+    out, unread = [], False
+    for m in re.finditer(r"(?i)(?<![\w.-])cdpath(?![\w.-])(\+?=)?", line):
+        value = line[m.end():] if m.group(1) else "("
+        if value.startswith("("):
+            unread = True
+            continue
+        out += re.match(r"[^\s;&|()`]*", value).group(0).split(":")
     out += [p for p in (os.environ.get("CDPATH") or "").split(":") if p]
-    dirs = [bash_path(p).rstrip("/") or "/" for p in out if p and p != "."]
-    if any(not p or not anchored(bash_path(p)) for p in out if p != "."):
-        dirs.append(OVERFLOWED)
+    dirs = list(dict.fromkeys(bash_path(p).rstrip("/") or "/" for p in out if p and p != "."))
+    if unread or len(dirs) > CDPATH_MAX or any(not p or not anchored(bash_path(p)) for p in out if p != "."):
+        dirs = dirs[:CDPATH_MAX] + [OVERFLOWED]
     return tuple(dict.fromkeys(dirs))
 
 
@@ -2893,10 +2984,16 @@ def enter(entered, seen, words, may_fail=False, homes=None, cdpath=()):
     return cap_dirs(new + entered) if may_fail else cap_dirs(new)
 
 
+# a group glued to the word before it: no `$(`, `<(`, `>(`, `=(` or `a=(`, and no blank, `;`, `&` or redirect inside
+# (`|` is the group's alternation), so `f()`, subshells and arrays stay as they are
+GLOB_GROUP = re.compile(r"(?<=[^\s;&|()`$<>=])[@+!?*]?\([^()\s;&`<>]+\)")
+
+
 def cd_walk(line):
     """(segment, its words, the directories it may run in) per segment of a line, split at `;`, `&`, `|`, `(`, `)` and backquotes.
-    A `cd` inside `( )`, `$( )` or backquotes does not carry past the closing one."""
-    parts = re.split(r"([;&|()`])", line)
+    A `cd` inside `( )`, `$( )` or backquotes does not carry past the closing one. A glob group inside a word (zsh `~/.s(s)h`,
+    bash extglob `~/.s@(s)h`) is read as `*`, not as a subshell. Past DEADLINE, when set, raises TimeoutError."""
+    parts = re.split(r"([;&|()`])", GLOB_GROUP.sub("*", line))
     texts, seps = parts[0::2], parts[1::2] + [""]
     # pending: the directories a `&&` chain left behind with each `cd`; when the chain ends, the next command (after `;`, `||`,
     # a pipe) runs there if a `cd` of it failed. A `cd` after `||` may not run, so it keeps the directories before it.
@@ -2909,6 +3006,8 @@ def cd_walk(line):
         if seps[k] == "&" and (texts[k].rstrip().endswith((">", "<")) or texts[k + 1][:1] == ">"):
             last[k] = last[k + 1]
     for k, seg in enumerate(texts):
+        if DEADLINE[0] and time.monotonic() > DEADLINE[0]:
+            raise TimeoutError("cd_walk")
         before = seps[k - 1] if k else ""
         if before == "(":
             stack.append((entered, pending))
@@ -3306,8 +3405,9 @@ SCAN_SECONDS = 4  # a backstop for the cost bound: the hook timeout is 10 s
 SCAN_COST = 1500000  # command-position words times words in one view: about a quarter second of scanning
 PATH_MAX = 1024  # bytes of a written path the guard resolves: macOS cannot open a longer one
 WRITTEN_MAX = 2000  # distinct written paths a Bash line may name: each is resolved on disk, about 0.1 s per 2000
-WRITTEN_SECONDS = 7  # from the start of the scan: past it, reading the written paths stops and the command asks
-DEADLINE = [0.0]  # the monotonic time operand_targets() stops at (0: none)
+WRITTEN_SECONDS = 5  # from the start of the scan: past it, reading the written paths stops and the command asks; the
+# checks after it (resolving the paths, git) must fit in what is left of the 10 s hook timeout
+DEADLINE = [0.0]  # the monotonic time cd_walk() and operand_targets() stop at (0: none)
 
 
 # The hook input as main() decoded it, for ask_ids() and mode().
@@ -3627,13 +3727,15 @@ def main():
     DEADLINE[0] = began + WRITTEN_SECONDS
     try:
         per_view = [operand_targets(v) for v in views]
+        # a glob group (`>> ~/.(ssh|x)/f`) holds `|` and `(`, which the redirect reader takes for operators: read it as `*`
+        reds = list(dict.fromkeys(redirect_targets(GLOB_GROUP.sub("*", u)) + entered_redirects(u.replace("\n", ";"))
+                                  if u is not None else [
+            w for v in views for w in redirect_targets(GLOB_GROUP.sub("*", v)) + entered_redirects(v)]))
     except TimeoutError:  # a crafted line that outlasts the hook timeout would run unchecked: ask instead
         ask("slow", "slow-written", shell)
         return
     DEADLINE[0] = 0.0  # later checks call it inside safe(), where a raise would read as no hit
     targets = list(dict.fromkeys(t for ts in per_view for t in ts))
-    reds = list(dict.fromkeys(redirect_targets(u) + entered_redirects(u.replace("\n", ";")) if u is not None else [
-        w for v in views for w in redirect_targets(v) + entered_redirects(v)]))
     cwd = safe(hook_cwd, raw)
     # each written path is resolved on disk: bound that work too, by their number and by the length of each (a path over
     # PATH_MAX cannot be opened, and resolving one costs time the hook does not have)

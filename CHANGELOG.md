@@ -78,13 +78,18 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Guard, review round 4: `operand_targets` stays linear when a line has many `cd`s and hundreds of `-exec cp a b +`
-  (a crafted 6 KB line took 7.6 s of CPU and could outlast the hook timeout); past 7 s, reading the written paths stops
-  and asks `slow-written`. A `cd` after a keyword, `time` or an assignment (`if cd ~/.ssh; then …`, `X=1 cd ~/.ssh`)
+  (a crafted 6 KB line took 7.6 s of CPU and could outlast the hook timeout); past 5 s, reading the written paths and
+  their `cd` walk stops and asks `slow-written`. A `cd` after a keyword, `time` or an assignment (`if cd ~/.ssh; then …`, `X=1 cd ~/.ssh`)
   and a `CDPATH` the line sets are tracked. `git config` with an abbreviated value option (`--ty path`), an alias
   whose value starts with an option (`'-c core.fsmonitor=x status'`), `tar.<format>.command`, `imap.tunnel`,
   `sendemail.sendmailCmd`, `(merge|diff)tool.<t>.path` and `SSH_ASKPASS=` ask. A download piped into an interpreter
   asks when the word after an unknown option may be its value (`curl u | node -C x`). A glob that expands into a
   protected home path asks (`echo k >> ~/.ss?/authorized_keys`).
+- Guard, security audit of round 4: the glob match is linear (a many-star glob took longer than the hook timeout and
+  let an earlier protected write through) and reads POSIX classes (`~/.[[:alpha:]]sh`) and zsh or extglob groups
+  (`~/.s(s)h`). A `CDPATH` is read up to 8 directories (a 2100-entry one made the `cd` walk quadratic); a zsh
+  `cdpath` array, subscript, `set -A` or `read` counts as `~/.ssh`. `git config -zt path core.fsmonitor x` and
+  `curl u | python3 -i x.py` ask.
 - audit workflow: the Check screen refuses a backslash, `$'` or `$"` outside quotes, so an escaped quote or an ANSI-C
   string cannot hide a second command
   (D40 amended 2026-12-16), and a workflow audit of `.` says how many reviewers it starts and asks first.

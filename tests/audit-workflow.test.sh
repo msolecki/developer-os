@@ -170,6 +170,7 @@ function eq(got, want, what) {
       "grep \\' README.md; sh /tmp/evil.sh \\'", "grep \\' a; find . -delete \\'", 'grep \\" a; find . -delete \\"',
       // nor an ANSI-C or locale string ($'\'' is one quote to the shell, three to the quote reader)
       "grep $'\\'' x ; sh /tmp/evil.sh ; echo \"'\" #\"", "grep $'a' x", 'grep $"a" x',
+      "grep $'\\'' a; sh /tmp/evil.sh; grep \\' b",
     ]
     for (const c of bad) if (await reachesScout(c)) throw new Error('reached the scout: ' + c)
   })

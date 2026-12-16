@@ -80,6 +80,27 @@ print('slow %.1fs' % (u.ru_utime + u.ru_stime) if u.ru_utime + u.ru_stime > floa
   case "$out" in *'"ask"'*) ;; *) fail=1; echo "FAIL: 200 -exec cp after 13 cds: $out" ;; esac
 fi
 
+# Security audit of round 4: a many-star glob and a CDPATH of 2100 directories walked by 1000 cds, each before a protected
+# write, stay linear (a backtracking glob regex and a quadratic cd walk outlasted the 10 s hook timeout), and both ask
+if [ -n "${CHECK_TEST_COPY:-}" ]; then
+  echo "SKIP glob and CDPATH CPU time: inside tests/check.test.sh"
+else
+  for gen in "'cp /tmp/k ~/.ssh/authorized_keys; echo x > ~/' + '*' * 18 + 'q'" \
+    "'CDPATH=' + ':'.join('/a%d' % i for i in range(2100)) + '; ' + '; '.join('cd x%d' % i for i in range(1000)) + '; echo k >> ~/.ssh/authorized_keys'"; do
+    out=$(python3 -c "import json,resource,subprocess,sys
+c = $gen
+try:
+    p = subprocess.run([sys.executable, sys.argv[1]], input=json.dumps({'tool_name': 'Bash', 'tool_input': {'command': c}}).encode(),
+                       capture_output=True, timeout=30)
+except subprocess.TimeoutExpired:
+    print('timed out')
+    sys.exit()
+u = resource.getrusage(resource.RUSAGE_CHILDREN)
+print('slow %.1fs' % (u.ru_utime + u.ru_stime) if u.ru_utime + u.ru_stime > float(sys.argv[2]) else p.stdout.decode())" "$guard" "$limit")
+    case "$out" in *'"ask"'*) ;; *) fail=1; echo "FAIL: $gen: $out" ;; esac
+  done
+fi
+
 # FLOW-36: 10000 double-quoted words stay linear
 if [ -n "${CHECK_TEST_COPY:-}" ]; then
   echo "SKIP 10000 quoted words CPU time: inside tests/check.test.sh"
