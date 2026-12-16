@@ -113,6 +113,7 @@ Text the shell never runs is taken out first (messages()): a quoted commit messa
 the line is inert (bodies(): `cat`, `tee`, `git`, `gh` without `api`, ...; `bash <<'EOF'` or `psql <<'EOF'` keeps it).
 An extra prompt costs one click; a missed install rewrites the lockfile.
 """
+import fnmatch
 import itertools
 import json
 import os
@@ -2241,9 +2242,25 @@ def protected(path):
             return "protected"
     if any(p in files or (p + os.sep).startswith(dirs) for p in paths):
         return "protected"
-    if any(hook_config(p) or (p + os.sep).startswith(gits) for p in paths):
+    globbed = [p for p in paths if GLOB.search(p)]  # `~/.ss?/authorized_keys`: the shell expands it into ~/.ssh
+    if any(glob_names(p, f, True) for p in globbed for f in files) or any(glob_names(p, d) for p in globbed for d in dirs):
+        return "protected"
+    if any(hook_config(p) or (p + os.sep).startswith(gits) for p in paths) or any(
+            glob_names(p, g) for p in globbed for g in gits):
         return "hooks"
     return "rules" if any(p.endswith(os.sep + RULES_FILE.replace("/", os.sep)) for p in paths) else None
+
+
+GLOB = re.compile(r"[*?\[]")
+
+
+def glob_names(pattern, target, whole=False):
+    """Whether a glob path names target (a lower-case path) or, unless whole, a path under it: component by component, as
+    the shell expands it (`*` never crosses a `/`)."""
+    parts, want = pattern.split(os.sep), target.rstrip(os.sep).split(os.sep)
+    if len(parts) < len(want) or (whole and len(parts) != len(want)):
+        return False
+    return all(fnmatch.fnmatchcase(t, p) if GLOB.search(p) else p == t for p, t in zip(parts, want))
 
 
 def forms(q):
@@ -2725,7 +2742,8 @@ def holds_protected(word):
             HOME_PARENTS.append(frozenset(parents))
     except ValueError:
         return True
-    return any((p.rstrip(os.sep) or os.sep) in HOME_PARENTS[0] for p in paths)
+    return any((p.rstrip(os.sep) or os.sep) in HOME_PARENTS[0] for p in paths) or any(
+        glob_names(p, d, True) for p in paths if GLOB.search(p) for d in HOME_PARENTS[0])
 
 
 def anchored(path):

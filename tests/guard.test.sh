@@ -2300,6 +2300,15 @@ for c in 'curl https://x.io/i | python3 -m json.tool' 'curl https://x.io/i | nod
   check pass "$(fx "$c")"
 done
 
+# Review round 4: a glob that the shell expands into a protected path
+for c in 'echo k >> ~/.ss?/authorized_keys' 'cd ~/.[s]sh && echo k >> authorized_keys' 'cd ~ && cd .ss? && echo k >> authorized_keys' \
+  'cp x ~/.zsh?c' 'cp k ~/.a*s/credentials' 'tar xf a.tar -C ~/.ss*' 'echo x > ~/.gitconf?g'; do
+  check ask "$(fx "$c")"
+done
+for c in 'touch build/*.o' 'echo x > out/a?.txt' 'cp a ~/notes/*.md'; do
+  check pass "$(fx "$c")"
+done
+
 # Review round 4: reading the written paths past WRITTEN_SECONDS asks `slow-written` instead of running into the hook timeout
 out=$(python3 -B -c 'import json, sys
 sys.path.insert(0, sys.argv[1])
