@@ -240,11 +240,14 @@ unsets the caller's repository-location git variables (`GIT_DIR`, `GIT_OBJECT_DI
 limit (`CHECK_TEST_TIMEOUT`, default 400 s per test; `CHECK_SHARD_TIMEOUT`, default 1800 s per shard), exit 142 with a message
 that names the limit. The command runs in a process group of its own and the limit kills the whole group (SIGTERM, then
 SIGKILL 2 s later, and once more after the child is reaped), so a hung test's background children die with it; SIGINT,
-SIGTERM or SIGHUP to the runner's perl process stops the group the same way (exit 130, 143, 129). Factory's sandboxed implementer sets `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES` for
+SIGTERM or SIGHUP to the runner's perl process stops the group the same way, with SIGKILL 1 s later (exit 130, 143, 129),
+so a nested run killed by an outer one's limit ends its own group before the outer SIGKILL ends it. A command that reads the
+terminal stops until the limit, since its group is not the terminal's. Factory's sandboxed implementer sets `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES` for
 the Stop hook's check, which sent every fixture repository's objects to its own repository and failed `tests/guard.test.sh`,
 `tests/brain-index.test.sh` and `tests/brain-vault-commit.test.sh`. `tests/git-env.test.sh` runs `run-scrubbed.sh` on a fixture
 that prints its `GIT_*` variables (none of the scrubbed ones may appear, other variables stay), on one that sleeps past a
-1 s limit (exit 142 and the message), on one that leaves a background child or ignores SIGTERM (exit 142, no child survives), on one that exits 3 (status kept, no message), and on `tests/brain-index.test.sh` with
+1 s limit (exit 142 and the message), on one that leaves a background child or ignores SIGTERM (exit 142, no child survives), on a nested run under an outer
+1 s limit (its grandchild does not survive), on one that exits 3 (status kept, no message), and on `tests/brain-index.test.sh` with
 the variables set.
 
 `tests/state-card.test.sh` runs `state-card.py` in a temporary git repository and checks that it

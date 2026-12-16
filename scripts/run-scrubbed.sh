@@ -6,12 +6,15 @@
 # command runs in a process group of its own; at the limit perl sends the group SIGTERM, and SIGKILL 2 s later, so a
 # descendant of a hung test dies with it (the group gets SIGKILL once the child is reaped, too). A command killed by
 # the limit exits 142 and the message below names it. SIGINT, SIGTERM or SIGHUP to the perl process stops the group
-# the same way and exits 130, 143 or 129.
+# the same way, with SIGKILL 1 s later, and exits 130, 143 or 129: a nested run (a test that calls this script) killed
+# by an outer one reaches its own group before the outer SIGKILL, 2 s after its SIGTERM, ends it. The shell execs perl,
+# so the outer run's child is the inner perl itself, not a shell that dies first and lets the outer SIGKILL it early. A command that reads
+# the terminal stops (SIGTTIN) until the limit, since its group is not the terminal's: run such a command directly.
 limit=$1
 shift
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR \
   GIT_NAMESPACE GIT_PREFIX GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
-perl -e '
+exec perl -e '
   my $limit = shift;
   my $pid = fork;
   die "fork: $!\n" unless defined $pid;
@@ -30,7 +33,7 @@ perl -e '
       return if $sig;
       $sig = $num{$name};
       kill "TERM", -$pid;
-      alarm 2;
+      alarm 1;
     };
   }
   alarm $limit;
@@ -39,9 +42,6 @@ perl -e '
   my $st = $?;
   if ($late || $sig) { kill "KILL", -$pid; }
   exit 128 + $sig if $sig;
-  exit 142 if $late;
+  if ($late) { print STDERR "@ARGV: killed after $limit s (SIGALRM)\n"; exit 142; }
   exit($st & 127 ? 128 + ($st & 127) : $st >> 8);
 ' "$limit" "$@"
-rc=$?
-[ "$rc" -ne 142 ] || echo "$*: killed after $limit s (SIGALRM)" >&2
-exit "$rc"

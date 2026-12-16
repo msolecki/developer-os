@@ -80,8 +80,7 @@ for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
   perl -e 'select(undef, undef, undef, 0.1)'
 done
 sigchild=$(cat "$tmp/sig.pid" 2>/dev/null)
-perlpid=$(pgrep -P "$runner" | head -n 1)
-[ -z "$perlpid" ] || kill -TERM "$perlpid"
+kill -TERM "$runner"  # the script execs perl: the runner's pid is the perl process
 wait "$runner"
 check "a SIGTERM to the runner exits 143" "$?" 143
 alive=0
@@ -92,6 +91,20 @@ for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
 done
 check "a SIGTERM to the runner stops the command's group" "$alive" 0
 [ -z "$sigchild" ] || kill -9 "$sigchild" 2>/dev/null
+
+# A nested run killed by an outer one's limit still ends its own group: its grace (1 s) ends before the outer SIGKILL (2 s).
+printf '%s\n' '(trap "" TERM; exec sleep 30) >/dev/null 2>&1 & echo $! > "$1"; sleep 30' > "$tmp/inner.test.sh"
+out=$(sh "$run" 1 sh "$run" 60 sh "$tmp/inner.test.sh" "$tmp/inner.pid" 2>&1)
+check "an outer limit over a nested run exits 142" "$?" 142
+inner=$(cat "$tmp/inner.pid" 2>/dev/null)
+alive=0
+for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+  kill -0 "$inner" 2>/dev/null || { alive=0; break; }
+  alive=1
+  perl -e 'select(undef, undef, undef, 0.1)'
+done
+check "a grandchild of a nested run does not survive the outer limit" "$alive" 0
+[ -z "$inner" ] || kill -9 "$inner" 2>/dev/null
 
 # 3. A real test passes under the caller's variables.
 out=$(set_git_env; sh "$run" 300 sh "$here/brain-index.test.sh" 2>&1)
