@@ -287,6 +287,15 @@ def split_words(seg):
     return words
 
 
+# Compiled once: these run per word of every view, where a pattern string costs a cache lookup each time.
+SHELL_RE = re.compile(SHELL)
+SHELL_C = re.compile(r"-[a-zA-Z]*c[a-zA-Z]*")
+ASSIGN_WORD = re.compile(r"[A-Za-z_]\w*=.*")
+GIT_WORD = re.compile(r"(^|/)git$")
+PM_WORD = re.compile(r"(^|/)(npm|pnpm|yarn|bun)$")
+NO_VERIFY = re.compile(r"--no-veri(f|fy)?")
+
+
 def starts(words):
     """Indices of the words in command position, so a mention (`grep -rn "git add"`) is no command."""
     out, at, pre, value, shell = [], False, None, False, False
@@ -297,7 +306,7 @@ def starts(words):
         if value:  # an option's value, or the command when a view dropped it (`xargs -I{} rm`); either may come next
             value = False
         elif (x.rsplit("/", 1)[-1].lower() in PRECMD and (here or x in ("-exec", "-execdir"))) or (here and x in KEYWORDS) or (
-                shell and re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", x)):
+                shell and SHELL_C.fullmatch(x)):
             at, pre = True, x.rsplit("/", 1)[-1].lower()
         elif here and pre and x.startswith("-"):
             at = not (pre == "command" and x in ("-v", "-V"))
@@ -305,8 +314,8 @@ def starts(words):
         elif here and pre in POSITIONAL:
             pre = "-"  # the operand is taken; a `--` may still follow
         else:
-            at, pre = here and re.fullmatch(r"[A-Za-z_]\w*=.*", x) is not None, None
-        shell = shell or re.search(SHELL, x.lower()) is not None  # a shell word before a later `-c`
+            at, pre = here and ASSIGN_WORD.fullmatch(x) is not None, None
+        shell = shell or SHELL_RE.search(x.lower()) is not None  # a shell word before a later `-c`
     return out
 
 
@@ -329,7 +338,7 @@ def config_env_key(spec):
 def git_subs(words, pos=None, where=False, conf=False):
     """(subcommand, the words after it[, the `-C` dirs with where][, the `-c` settings with conf]) per `git` past its options."""
     for i, w in enumerate(words):
-        if (pos is not None and i not in pos) or not re.search(r"(^|/)git$", w):
+        if (pos is not None and i not in pos) or not GIT_WORD.search(w):
             continue
         j, dirs, cfgs = i + 1, [], []  # by index: slicing per option is quadratic on `git -c a=b -c a=b ...`
         while j < len(words) and words[j].startswith("-"):
@@ -1527,12 +1536,13 @@ def scan(line):
             yield hit
         hookspath = False
         for i, x in enumerate(words):
-            bypass = re.fullmatch(r"--no-veri(f|fy)?", x) or x in ("HUSKY=0", "LEFTHOOK=0") or x.startswith("SKIP=")
-            if (bypass and (i in at or loose or hooked)) or re.search(r"core\.hookspath=", x.lower()):
+            bypass = NO_VERIFY.fullmatch(x) or x in ("HUSKY=0", "LEFTHOOK=0") or x.startswith("SKIP=")
+            low = x.lower()
+            if (bypass and (i in at or loose or hooked)) or "core.hookspath=" in low:
                 bypassed = True
-            elif re.search(r"core\.hookspath$", x.lower()):  # `git config core.hooksPath x`: it outlives the command
+            elif low.endswith("core.hookspath"):  # `git config core.hooksPath x`: it outlives the command
                 hookspath = True
-            if re.search(r"(^|/)git$", x) and (i in at or loose):
+            if GIT_WORD.search(x) and (i in at or loose):
                 git = True
             if skip:
                 skip = False
@@ -1550,7 +1560,7 @@ def scan(line):
                 sub, upd = True, x in PM_UPDATE and not pmops and not (pm == "bun" and x == "upgrade")
             if pm and not x.startswith("-"):
                 pmops += 1
-            if re.search(r"(^|/)(npm|pnpm|yarn|bun)$", x) and (i in at or loose):
+            if PM_WORD.search(x) and (i in at or loose):
                 pm, pmops = x.rsplit("/", 1)[-1], 0
             if git and re.match(r"remote\.[^=]*\.push=\+", x.lower()):
                 force = True
