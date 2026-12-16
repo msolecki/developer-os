@@ -39,6 +39,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `rules/parallel.md` gives a lane that runs as a subagent to the implementer agent, not general-purpose, and has the
+  session that merges, rebases or runs codegen read a changed file again: general-purpose lane agents on the
+  session's model hit "File has not been read yet" up to 50 times each in one run. The docs-writer agent and the
+  agent docs name implementer for such a lane too. audit-to-backlog's description also names a full multi-agent
+  review of the whole application turned into tasks.
 - `scripts/site-hashes.py` works on the repository it lives in, whatever the current directory, so a run from
   another checkout no longer rewrites that tree; `--root DIR` names another tree.
 - The docs-writer agent counts on disk any number it writes before "hooks", "skills" or "agents", and runs the

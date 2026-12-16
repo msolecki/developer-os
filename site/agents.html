@@ -28,7 +28,7 @@
 <meta name="dos-source" content="plugin/agents/database-reviewer.md@fc78942eb32e">
 <meta name="dos-source" content="plugin/agents/dependency-upgrader.md@768e27029cc1">
 <meta name="dos-source" content="plugin/agents/infra-reviewer.md@e35ea2de8602">
-<meta name="dos-source" content="plugin/agents/docs-writer.md@00845753bb17">
+<meta name="dos-source" content="plugin/agents/docs-writer.md@e9703f987803">
 <meta name="dos-source" content="plugin/agents/architecture-reviewer.md@98cb9d9fe3b1">
 <meta name="dos-source" content="plugin/agents/frontend-reviewer.md@5a7c2f66e412">
 <meta name="dos-source" content="plugin/agents/implementer.md@0ab4c38687f1">
@@ -184,7 +184,7 @@
     <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/agents/dependency-upgrader.md">Read dependency-upgrader.md on GitHub</a></p>
 
     <h2 id="docs-writer">docs-writer</h2>
-    <p>Writes or updates the documentation a named change needs: a doc made false by the code, a missing reference section, a README or runbook entry. Use it after a feature lands without docs, or to apply the drift items a docs-sync report lists. It never commits, also under <code>isolation: worktree</code>: the caller copies its files out and removes the worktree, and a lane that must commit uses a general-purpose agent.</p>
+    <p>Writes or updates the documentation a named change needs: a doc made false by the code, a missing reference section, a README or runbook entry. Use it after a feature lands without docs, or to apply the drift items a docs-sync report lists. It never commits, also under <code>isolation: worktree</code>: the caller copies its files out and removes the worktree, and a lane that must commit uses <code>developer-os:implementer</code>.</p>
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
       <div class="fact"><dt>Turn cap</dt><dd>100</dd></div>
