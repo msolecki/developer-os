@@ -2740,14 +2740,30 @@ def cap_dirs(cands):
     return tuple(exact[:4] + under[:8] + dropped + [d for d in uniq if not home_dir(d)][:4])
 
 
+CD_PREFIX = {"builtin", "command", "time", "noglob", "nocorrect"} | KEYWORDS
+
+
 def cd_words(words):
-    """The words of a `cd`, `pushd` or `popd` past a leading `builtin` or `command` (and its `-p`)."""
+    """The words of a `cd`, `pushd` or `popd` past what may come before it in the same command: a keyword (`if cd x`),
+    `builtin`, `command` or `time` (and their `-p`), and assignments (`X=1 cd x`, `CDPATH=~ cd x`)."""
     i = 0
-    while i < len(words) and words[i] in ("builtin", "command"):
-        i += 1
-    while i and i < len(words) and words[i] in ("-p", "--"):
+    while i < len(words) and (words[i] in CD_PREFIX or re.fullmatch(r"[A-Za-z_]\w*\+?=.*", words[i]) or (
+            i and words[i] in ("-p", "--"))):
         i += 1
     return words[i:]
+
+
+def cd_path(line):
+    """The directories a relative `cd` may search first: each CDPATH (zsh: cdpath) the line sets, and the hook's own one.
+    A value the guard cannot read (a variable, a command) stands as OVERFLOWED, so a relative write after it asks."""
+    out = []
+    for m in re.finditer(r"(?i)(?<![\w.-])cdpath\+?=\(?([^\s;&|()`]*)", line):
+        out += [p for p in m.group(1).split(":")] or [""]
+    out += [p for p in (os.environ.get("CDPATH") or "").split(":") if p]
+    dirs = [bash_path(p).rstrip("/") or "/" for p in out if p and p != "."]
+    if any(not p or not anchored(bash_path(p)) for p in out if p != "."):
+        dirs.append(OVERFLOWED)
+    return tuple(dict.fromkeys(dirs))
 
 
 UNKNOWN_DIR = re.compile(r"^(?:~(?:-|[+-]?\d)|[+-]\d+$)|(?<!\w)(?:OLDPWD|(?i:dirstack))(?!\w)")
@@ -2759,12 +2775,13 @@ def unknown_dir(word):
     return UNKNOWN_DIR.search(word) is not None
 
 
-def enter(entered, seen, words, may_fail=False, homes=None):
+def enter(entered, seen, words, may_fail=False, homes=None, cdpath=()):
     """The directories a segment may run in after a `cd`, `pushd` or `popd` (a tuple of candidates), else `entered`.
     A relative operand is read inside each anchored candidate. `popd`, `cd -`, `cd ~-`, `cd $OLDPWD` and a bare `pushd` name an
     unknown directory, so every directory entered before is a candidate (none entered before: none known). may_fail: the next
     command runs even when this one fails (`;`, `||`, a pipe), so the directories before it stay candidates. seen collects
-    every directory entered, in order (a dict); homes, the first 8 of them at or under the home directory."""
+    every directory entered, in order (a dict); homes, the first 8 of them at or under the home directory. cdpath:
+    cd_path() of the line, where a relative operand other than `.`, `..`, `./x` and `../x` is looked up first."""
     words = cd_words(words)
     if words[:1] not in (["cd"], ["pushd"], ["popd"]):
         return entered
@@ -2780,6 +2797,8 @@ def enter(entered, seen, words, may_fail=False, homes=None):
     else:
         new = tuple(dict.fromkeys(d.rstrip("/") + "/" + dest if d and anchored(d) and relative(dest) else dest
                                   for d in entered or (None,)))
+        if cdpath and relative(dest) and dest not in (".", "..") and not dest.startswith(("./", "../")):
+            new = tuple(dict.fromkeys(tuple(c if c == OVERFLOWED else c.rstrip("/") + "/" + dest for c in cdpath) + new))
     for d in new:
         seen.setdefault(d)
         if homes is not None and len(homes) < 8 and home_dir(d):
@@ -2795,6 +2814,7 @@ def cd_walk(line):
     # pending: the directories a `&&` chain left behind with each `cd`; when the chain ends, the next command (after `;`, `||`,
     # a pipe) runs there if a `cd` of it failed. A `cd` after `||` may not run, so it keeps the directories before it.
     entered, seen, homes, pending, stack, tick = (), {}, {}, (), [], False
+    cdpath = cd_path(line) if re.search(r"(?i)cdpath", line) or os.environ.get("CDPATH") else ()
     # `&&` is two empty-separated `&`; a `&` that follows `>` or `<` (`2>&1`) is no operator. last[k]: the separator index
     # past such a run from k, filled from the end so a run of thousands of `2>&1` costs one pass, not one per segment.
     last = list(range(len(texts)))
@@ -2818,7 +2838,7 @@ def cd_walk(line):
         and_next = seps[j] == "&" and j + 1 < len(texts) and not texts[j + 1].strip() and seps[j + 1] == "&"
         or_before = k >= 2 and before == "|" and not texts[k - 1].strip() and seps[k - 2] == "|"
         prior = entered
-        entered = enter(entered, seen, words, not and_next or or_before, homes)
+        entered = enter(entered, seen, words, not and_next or or_before, homes, cdpath)
         if and_next and not or_before and entered is not prior:
             pending = cap_dirs(prior + pending)
         yield seg, words, entered

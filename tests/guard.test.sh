@@ -2261,6 +2261,19 @@ for n, line in enumerate(open(sys.argv[1], encoding="utf-8"), 1):
         print("FAIL: output %d (%s) is not one well-formed decision: %s" % (n, kind, text[:200]))
 sys.exit(1 if bad or n < 100 else 0)' "$shapes" || fail=1
 
+# Review round 4: a cd after a keyword, `time`, an assignment or under CDPATH is still tracked
+for c in 'if cd ~/.ssh; then echo k >> authorized_keys; fi' 'while cd ~/.ssh; do echo k >> authorized_keys; break; done' \
+  'cd ~ && time cd .ssh && echo k >> authorized_keys' 'X=1 cd ~/.ssh && echo k >> authorized_keys' \
+  'CDPATH=~ cd .ssh && echo k >> authorized_keys' 'export CDPATH=~; cd .ssh; echo k >> authorized_keys' \
+  'CDPATH=$HOME cd .claude && echo {} > settings.json' 'CDPATH=$X cd .ssh && echo k >> authorized_keys' \
+  'if cd ~; then tar xf /tmp/a.tar; fi' '! cd ~/.ssh || echo k >> authorized_keys'; do
+  check ask "$(fx "$c")"
+done
+for c in 'if cd /tmp; then echo x >> notes.txt; fi' 'X=1 cd src && echo x >> notes.txt' 'CDPATH=/tmp cd w && echo x > a.txt' \
+  'time cd build && make'; do
+  check pass "$(fx "$c")"
+done
+
 # Review round 4: reading the written paths past WRITTEN_SECONDS asks `slow-written` instead of running into the hook timeout
 out=$(python3 -B -c 'import json, sys
 sys.path.insert(0, sys.argv[1])
