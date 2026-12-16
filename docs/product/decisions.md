@@ -865,6 +865,12 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   expected test are printed when the step ends, also on cancel, and a test without a pass marker (failed, hung, never
   started) fails the step. In the `hooks` legs `CHECK_TEST_COPY=1` skips the CPU-time cases of
   `tests/guard-cpu.test.sh`; the `check` job measures them.
+- **Amended 2026-12-16:** the `check` job installs Claude Code with `npm ci --ignore-scripts` from the committed
+  `scripts/claude-code/package-lock.json` (SHA-512 integrity for the package and each native optional package), then
+  runs only its own `install.cjs`; the Versions stage reads the pin from `scripts/claude-code/package.json`, ties it to
+  `.agnix.toml` and `CLAUDE_MIN`, and fails when the workflow stops using `npm ci`. Dependabot does not bump it, since
+  a bump moves those two with it. A test that bounds a hook's speed measures its CPU time (`RUSAGE_CHILDREN`), not wall
+  time: the tests run side by side, and a wall-clock limit failed on a loaded `macos-15-intel` leg.
 
 ## D30. The project's vault notes load at session start
 

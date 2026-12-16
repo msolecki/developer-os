@@ -72,6 +72,20 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Guard, review round 4: `operand_targets` stays linear when a line has many `cd`s and hundreds of `-exec cp a b +`
+  (a crafted 6 KB line took 7.6 s of CPU and could outlast the hook timeout); past 7 s, reading the written paths stops
+  and asks `slow-written`. A `cd` after a keyword, `time` or an assignment (`if cd ~/.ssh; then …`, `X=1 cd ~/.ssh`)
+  and a `CDPATH` the line sets are tracked. `git config` with an abbreviated value option (`--ty path`), an alias
+  whose value starts with an option (`'-c core.fsmonitor=x status'`), `tar.<format>.command`, `imap.tunnel`,
+  `sendemail.sendmailCmd`, `(merge|diff)tool.<t>.path` and `SSH_ASKPASS=` ask. A download piped into an interpreter
+  asks when the word after an unknown option may be its value (`curl u | node -C x`). A glob that expands into a
+  protected home path asks (`echo k >> ~/.ss?/authorized_keys`).
+- audit workflow: the Check screen refuses a backslash outside quotes, so an escaped quote cannot hide a second command
+  (D40 amended 2026-12-16), and a workflow audit of `.` says how many reviewers it starts and asks first.
+- `scripts/run-scrubbed.sh`: a run stopped by a signal kills its group 1 s later (was 2 s), so a nested run killed by
+  an outer limit ends its own children first.
+- CI: the patterns speed test measures CPU time (a loaded `macos-15-intel` leg failed its 1 s wall-clock limit), and the
+  pull request adds no literal gitleaks allow marker (D29 amended 2026-12-16).
 - plan-status reads a plan set, a subdirectory of the planning location other than `approved/` and `lanes/`, as the
   active plan with its steps counted per file, no longer "no plan" (#223).
 - parallel-lanes integrate refuses a lane that adds a binary file (a NUL byte hides a secret from a staged gitleaks scan)

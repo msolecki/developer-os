@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/functional-spec.md@8c05de612795">
+<meta name="dos-source" content="docs/product/functional-spec.md@11232f276011">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -181,8 +181,8 @@ examples in <code>references/&lt;lang&gt;.md</code> beside the skill; web-framew
         <thead><tr><th scope="col">Agent</th><th scope="col">Model</th><th scope="col">Tools</th><th scope="col">Edits files</th><th scope="col">Used by</th></tr></thead>
         <tbody>
           <tr><td><a href="../../agents.html#code-reviewer">code-reviewer</a></td><td>sonnet</td><td>Read, Bash, Glob, Grep, Skill</td><td>No</td><td>code-review, implement-backlog and pr-cycle (through code-review), audit-to-backlog (correctness, and tests with a testing brief)</td></tr>
-          <tr><td><a href="../../agents.html#security-auditor">security-auditor</a></td><td>opus</td><td>Read, Grep, Glob, Bash</td><td>No</td><td>code-review (auth or input-handling diffs), audit-to-backlog (security)</td></tr>
-          <tr><td><a href="../../agents.html#performance-engineer">performance-engineer</a></td><td>sonnet</td><td>Read, Bash, Glob, Grep</td><td>No</td><td>audit-to-backlog (performance)</td></tr>
+          <tr><td><a href="../../agents.html#security-auditor">security-auditor</a></td><td>opus</td><td>Read, Grep, Glob, Bash, Skill</td><td>No</td><td>code-review (auth or input-handling diffs), audit-to-backlog (security)</td></tr>
+          <tr><td><a href="../../agents.html#performance-engineer">performance-engineer</a></td><td>sonnet</td><td>Read, Bash, Glob, Grep, Skill</td><td>No</td><td>audit-to-backlog (performance)</td></tr>
           <tr><td><a href="../../agents.html#qa-expert">qa-expert</a></td><td>sonnet</td><td>Read, Grep, Glob, Bash, Write, Edit, Skill</td><td>Tests only, and only when asked</td><td>On request (writes tests when asked)</td></tr>
           <tr><td><a href="../../agents.html#implementer">implementer</a></td><td>sonnet</td><td>Read, Grep, Glob, Bash, Edit, Write, Skill</td><td>Yes, inside its worktree; commits there only</td><td>implement-backlog (every delegate)</td></tr>
           <tr><td><a href="../../agents.html#frontend-reviewer">frontend-reviewer</a></td><td>sonnet</td><td>Read, Grep, Glob, Skill</td><td>No</td><td>audit-to-backlog (ui, a11y)</td></tr>
@@ -190,7 +190,7 @@ examples in <code>references/&lt;lang&gt;.md</code> beside the skill; web-framew
           <tr><td><a href="../../agents.html#research-analyst">research-analyst</a></td><td>sonnet</td><td>Read, Grep, Glob, WebFetch, WebSearch</td><td>No</td><td>bug-triage (library or vendor behaviour behind a hypothesis); on request</td></tr>
           <tr><td><a href="../../agents.html#scout">scout</a></td><td>sonnet</td><td>Read, Grep, Glob, Bash</td><td>No</td><td>session-retro, docs-sync, brain-search, brain-capture and project-init (searching and collecting instead of a general-purpose agent); skill-usage runs as a forked scout; on request</td></tr>
           <tr><td><a href="../../agents.html#verifier">verifier</a></td><td>sonnet (opus for P0 and security findings from code-review)</td><td>Read, Grep, Glob</td><td>No</td><td>code-review, audit-to-backlog and project-init (P0, P1 and up to five P2 correctness findings; answers <code>CONFIRMED</code>, <code>REFUTED</code> or <code>UNDECIDED</code>, then a claim-by-claim ledger ending with <code>claims_checked: &lt;n&gt;</code>, judging only the input shape the claim names; the only agent on an untrusted head)</td></tr>
-          <tr><td><a href="../../agents.html#database-reviewer">database-reviewer</a></td><td>sonnet</td><td>Read, Bash, Glob, Grep</td><td>No</td><td>audit-to-backlog (data), code-review (migration, schema or query diffs); never connects to a database</td></tr>
+          <tr><td><a href="../../agents.html#database-reviewer">database-reviewer</a></td><td>sonnet</td><td>Read, Bash, Glob, Grep, Skill</td><td>No</td><td>audit-to-backlog (data), code-review (migration, schema or query diffs); never connects to a database</td></tr>
           <tr><td><a href="../../agents.html#dependency-upgrader">dependency-upgrader</a></td><td>sonnet</td><td>Read, Grep, Glob, Bash, WebFetch, WebSearch</td><td>No; installs nothing</td><td>project-baseline and project-init (the three dependencies furthest behind); on request</td></tr>
           <tr><td><a href="../../agents.html#docs-writer">docs-writer</a></td><td>sonnet</td><td>Read, Grep, Glob, Bash, Edit, Write</td><td>Documentation only; never commits, also under <code>isolation: worktree</code> (the caller copies its files out)</td><td>docs-sync (approved items spanning more than three docs); on request</td></tr>
           <tr><td><a href="../../agents.html#infra-reviewer">infra-reviewer</a></td><td>sonnet</td><td>Read, Bash, Glob, Grep, Skill</td><td>No; calls no cloud API</td><td>audit-to-backlog (infra), code-review (IaC or CI diffs)</td></tr>

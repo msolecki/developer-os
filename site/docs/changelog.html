@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@f28fa627722c">
+<meta name="dos-source" content="CHANGELOG.md@4251d1a0e7aa">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -115,6 +115,20 @@ the pin from <code>scripts/claude-code/package.json</code> and fails a workflow 
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>Guard, review round 4: <code>operand_targets</code> stays linear when a line has many <code>cd</code>s and hundreds of <code>-exec cp a b +</code>
+(a crafted 6 KB line took 7.6 s of CPU and could outlast the hook timeout); past 7 s, reading the written paths stops
+and asks <code>slow-written</code>. A <code>cd</code> after a keyword, <code>time</code> or an assignment (<code>if cd ~/.ssh; then …</code>, <code>X=1 cd ~/.ssh</code>)
+and a <code>CDPATH</code> the line sets are tracked. <code>git config</code> with an abbreviated value option (<code>--ty path</code>), an alias
+whose value starts with an option (<code>'-c core.fsmonitor=x status'</code>), <code>tar.&lt;format&gt;.command</code>, <code>imap.tunnel</code>,
+<code>sendemail.sendmailCmd</code>, <code>(merge|diff)tool.&lt;t&gt;.path</code> and <code>SSH_ASKPASS=</code> ask. A download piped into an interpreter
+asks when the word after an unknown option may be its value (<code>curl u | node -C x</code>). A glob that expands into a
+protected home path asks (<code>echo k &gt;&gt; ~/.ss?/authorized_keys</code>).</li>
+<li>audit workflow: the Check screen refuses a backslash outside quotes, so an escaped quote cannot hide a second command
+(D40 amended 2026-12-16), and a workflow audit of <code>.</code> says how many reviewers it starts and asks first.</li>
+<li><code>scripts/run-scrubbed.sh</code>: a run stopped by a signal kills its group 1 s later (was 2 s), so a nested run killed by
+an outer limit ends its own children first.</li>
+<li>CI: the patterns speed test measures CPU time (a loaded <code>macos-15-intel</code> leg failed its 1 s wall-clock limit), and the
+pull request adds no literal gitleaks allow marker (D29 amended 2026-12-16).</li>
 <li>plan-status reads a plan set, a subdirectory of the planning location other than <code>approved/</code> and <code>lanes/</code>, as the
 active plan with its steps counted per file, no longer &quot;no plan&quot; (#223).</li>
 <li>parallel-lanes integrate refuses a lane that adds a binary file (a NUL byte hides a secret from a staged gitleaks scan)

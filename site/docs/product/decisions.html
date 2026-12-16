@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@73f845d8670a">
+<meta name="dos-source" content="docs/product/decisions.md@7fa878331ced">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -901,6 +901,12 @@ is a named failure with its log and not a job cancelled at <code>timeout-minutes
 expected test are printed when the step ends, also on cancel, and a test without a pass marker (failed, hung, never
 started) fails the step. In the <code>hooks</code> legs <code>CHECK_TEST_COPY=1</code> skips the CPU-time cases of
 <code>tests/guard-cpu.test.sh</code>; the <code>check</code> job measures them.</li>
+<li><strong>Amended 2026-12-16:</strong> the <code>check</code> job installs Claude Code with <code>npm ci --ignore-scripts</code> from the committed
+<code>scripts/claude-code/package-lock.json</code> (SHA-512 integrity for the package and each native optional package), then
+runs only its own <code>install.cjs</code>; the Versions stage reads the pin from <code>scripts/claude-code/package.json</code>, ties it to
+<code>.agnix.toml</code> and <code>CLAUDE_MIN</code>, and fails when the workflow stops using <code>npm ci</code>. Dependabot does not bump it, since
+a bump moves those two with it. A test that bounds a hook's speed measures its CPU time (<code>RUSAGE_CHILDREN</code>), not wall
+time: the tests run side by side, and a wall-clock limit failed on a loaded <code>macos-15-intel</code> leg.</li>
     </ul>
     <h2 id="d30-the-projects-vault-notes-load-at-session-start">D30. The project's vault notes load at session start</h2>
     <ul>

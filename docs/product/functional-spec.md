@@ -150,8 +150,8 @@ Dispatched by skills or by the main agent. All treat code, diffs, PR text and fe
 | Agent | Model | Tools | Edits files | Used by |
 |---|---|---|---|---|
 | [code-reviewer](../../plugin/agents/code-reviewer.md) | sonnet | Read, Bash, Glob, Grep, Skill | No | code-review, implement-backlog and pr-cycle (through code-review), audit-to-backlog (correctness, and tests with a testing brief) |
-| [security-auditor](../../plugin/agents/security-auditor.md) | opus | Read, Grep, Glob, Bash | No | code-review (auth or input-handling diffs), audit-to-backlog (security) |
-| [performance-engineer](../../plugin/agents/performance-engineer.md) | sonnet | Read, Bash, Glob, Grep | No | audit-to-backlog (performance) |
+| [security-auditor](../../plugin/agents/security-auditor.md) | opus | Read, Grep, Glob, Bash, Skill | No | code-review (auth or input-handling diffs), audit-to-backlog (security) |
+| [performance-engineer](../../plugin/agents/performance-engineer.md) | sonnet | Read, Bash, Glob, Grep, Skill | No | audit-to-backlog (performance) |
 | [qa-expert](../../plugin/agents/qa-expert.md) | sonnet | Read, Grep, Glob, Bash, Write, Edit, Skill | Tests only, and only when asked | On request (writes tests when asked) |
 | [implementer](../../plugin/agents/implementer.md) | sonnet | Read, Grep, Glob, Bash, Edit, Write, Skill | Yes, inside its worktree; commits there only | implement-backlog (every delegate) |
 | [frontend-reviewer](../../plugin/agents/frontend-reviewer.md) | sonnet | Read, Grep, Glob, Skill | No | audit-to-backlog (ui, a11y) |
@@ -159,7 +159,7 @@ Dispatched by skills or by the main agent. All treat code, diffs, PR text and fe
 | [research-analyst](../../plugin/agents/research-analyst.md) | sonnet | Read, Grep, Glob, WebFetch, WebSearch | No | bug-triage (library or vendor behaviour behind a hypothesis); on request |
 | [scout](../../plugin/agents/scout.md) | sonnet | Read, Grep, Glob, Bash | No | session-retro, docs-sync, brain-search, brain-capture and project-init (searching and collecting instead of a general-purpose agent); skill-usage runs as a forked scout; on request |
 | [verifier](../../plugin/agents/verifier.md) | sonnet (opus for P0 and security findings from code-review) | Read, Grep, Glob | No | code-review, audit-to-backlog and project-init (P0, P1 and up to five P2 correctness findings; answers `CONFIRMED`, `REFUTED` or `UNDECIDED`, then a claim-by-claim ledger ending with `claims_checked: <n>`, judging only the input shape the claim names; the only agent on an untrusted head) |
-| [database-reviewer](../../plugin/agents/database-reviewer.md) | sonnet | Read, Bash, Glob, Grep | No | audit-to-backlog (data), code-review (migration, schema or query diffs); never connects to a database |
+| [database-reviewer](../../plugin/agents/database-reviewer.md) | sonnet | Read, Bash, Glob, Grep, Skill | No | audit-to-backlog (data), code-review (migration, schema or query diffs); never connects to a database |
 | [dependency-upgrader](../../plugin/agents/dependency-upgrader.md) | sonnet | Read, Grep, Glob, Bash, WebFetch, WebSearch | No; installs nothing | project-baseline and project-init (the three dependencies furthest behind); on request |
 | [docs-writer](../../plugin/agents/docs-writer.md) | sonnet | Read, Grep, Glob, Bash, Edit, Write | Documentation only; never commits, also under `isolation: worktree` (the caller copies its files out) | docs-sync (approved items spanning more than three docs); on request |
 | [infra-reviewer](../../plugin/agents/infra-reviewer.md) | sonnet | Read, Bash, Glob, Grep, Skill | No; calls no cloud API | audit-to-backlog (infra), code-review (IaC or CI diffs) |
