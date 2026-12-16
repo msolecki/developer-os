@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@b9258a37b638">
+<meta name="dos-source" content="CHANGELOG.md@b3108ddcedd8">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -301,9 +301,10 @@ old-style tar flags (<code>tar xfC a.tar ~</code>), <code>--dir</code>/<code>--c
 <li>Guard: <code>git clone --conf=&lt;key&gt;=v</code> and <code>-qc &lt;key&gt;=v</code> count as <code>--config</code>; a program variable set by <code>printf -vNAME</code>,
 <code>${NAME:=v}</code> (the command after it keeps command position), <code>NAME+=v</code>, <code>for NAME in</code>, <code>local -x</code>, <code>declare -n</code>, a
 name held in another variable (<code>printf -v $N</code>, <code>export $V</code>) or, under allexport (<code>set -a</code>, <code>set -eo allexport</code>, zsh
-<code>setopt a_llexport</code>, <code>unsetopt noallexport</code>, <code>bash -a -c</code>), any spelling asks; <code>cd $OLDPWD/</code>, <code>cd -1</code>, <code>cd ~1</code>,
-<code>~+1</code>, <code>~-/</code>, <code>$dirstack[1]</code> and redirects to <code>~-/f</code> or <code>~1/f</code> read as unknown like <code>cd -</code>; a relative write after
-the <code>cd</code> candidate cap overflows asks (GUARD-11).</li>
+<code>setopt -a</code>, <code>setopt a_llexport</code>, <code>unsetopt noallexport</code>, <code>bash -a -c</code>), any spelling asks; <code>cd $OLDPWD/</code>, <code>cd -1</code>,
+<code>cd ~1</code>, <code>~+1</code>, <code>~-/</code>, <code>$dirstack[1]</code> and redirects to <code>~-/f</code> or <code>~1/f</code> read as unknown like <code>cd -</code>; a relative write
+after the <code>cd</code> candidate cap overflows asks; a written path over 1024 bytes asks <code>slow</code> before it is resolved
+(GUARD-11).</li>
 <li>parallel-lanes: the allow-rule screen refuses a runner followed by a shell or code flag (<code>pnpm exec sh</code>,
 <code>uv run python -c</code>), any <code>*</code> word in a rule, and the runners and wrappers <code>poetry run</code>, <code>pipenv run</code>, <code>bundle exec</code>,
 <code>mise x</code>, <code>nix develop</code>, <code>direnv exec</code>, <code>caffeinate</code>, <code>arch</code>, <code>stdbuf</code> and others; <code>Bash(pnpm test:*)</code> stays

@@ -3182,7 +3182,7 @@ LOG_BYTES = 1 << 20
 SCAN_SECONDS = 4  # a backstop for the cost bound: the hook timeout is 10 s
 SCAN_COST = 1500000  # command-position words times words in one view: about a quarter second of scanning
 PATH_MAX = 1024  # bytes of a written path the guard resolves: macOS cannot open a longer one
-WRITTEN_MAX = 2000 # distinct written paths a Bash line may name: each is resolved on disk, about 0.1 s per 2000
+WRITTEN_MAX = 2000  # distinct written paths a Bash line may name: each is resolved on disk, about 0.1 s per 2000
 
 
 # The hook input as main() decoded it, for ask_ids() and mode().

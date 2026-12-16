@@ -258,9 +258,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Guard: `git clone --conf=<key>=v` and `-qc <key>=v` count as `--config`; a program variable set by `printf -vNAME`,
   `${NAME:=v}` (the command after it keeps command position), `NAME+=v`, `for NAME in`, `local -x`, `declare -n`, a
   name held in another variable (`printf -v $N`, `export $V`) or, under allexport (`set -a`, `set -eo allexport`, zsh
-  `setopt a_llexport`, `unsetopt noallexport`, `bash -a -c`), any spelling asks; `cd $OLDPWD/`, `cd -1`, `cd ~1`,
-  `~+1`, `~-/`, `$dirstack[1]` and redirects to `~-/f` or `~1/f` read as unknown like `cd -`; a relative write after
-  the `cd` candidate cap overflows asks (GUARD-11).
+  `setopt -a`, `setopt a_llexport`, `unsetopt noallexport`, `bash -a -c`), any spelling asks; `cd $OLDPWD/`, `cd -1`,
+  `cd ~1`, `~+1`, `~-/`, `$dirstack[1]` and redirects to `~-/f` or `~1/f` read as unknown like `cd -`; a relative write
+  after the `cd` candidate cap overflows asks; a written path over 1024 bytes asks `slow` before it is resolved
+  (GUARD-11).
 - parallel-lanes: the allow-rule screen refuses a runner followed by a shell or code flag (`pnpm exec sh`,
   `uv run python -c`), any `*` word in a rule, and the runners and wrappers `poetry run`, `pipenv run`, `bundle exec`,
   `mise x`, `nix develop`, `direnv exec`, `caffeinate`, `arch`, `stdbuf` and others; `Bash(pnpm test:*)` stays
