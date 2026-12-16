@@ -2295,7 +2295,8 @@ def glob_bracket(part, i):
             close = part.find(part[k + 1] + "]", k + 2)
             if close > 0:
                 name = part[k + 2:close]
-                members.append(GLOB_CLASSES.get(name, lambda c: True) if part[k + 1] == ":" else name)
+                # a class by name; `[=x=]` and `[.x.]` the character, or any one for a multi-character name (`[.hyphen.]`)
+                members.append(GLOB_CLASSES.get(name, lambda c: True) if part[k + 1] == ":" or len(name) != 1 else name)
                 k = close + 2
                 continue
         if part[k + 1:k + 2] == "-" and k + 2 < n and part[k + 2] != "]":
@@ -2923,6 +2924,8 @@ def cd_words(words):
 
 
 CDPATH_MAX = 8  # directories read from CDPATH; past them OVERFLOWED, so a line of thousands cannot cost a quadratic walk
+CDPATH_NAME = re.compile(r"(?i)(?<![\w.-])cdpath(?![\w.-])(\+?=)?")
+CDPATH_VALUE = re.compile(r"[^\s;&|()`]*")
 
 
 def cd_path(line):
@@ -2931,12 +2934,11 @@ def cd_path(line):
     `cdpath=(a b)`, `cdpath[1]=x`, `set -A cdpath x`, `read CDPATH`, `typeset -T`) stand as OVERFLOWED, so a relative
     write after it asks."""
     out, unread = [], False
-    for m in re.finditer(r"(?i)(?<![\w.-])cdpath(?![\w.-])(\+?=)?", line):
-        value = line[m.end():] if m.group(1) else "("
-        if value.startswith("("):
+    for m in CDPATH_NAME.finditer(line):
+        if not m.group(1) or line.startswith("(", m.end()):  # matched in place: a slice per mention is quadratic
             unread = True
             continue
-        out += re.match(r"[^\s;&|()`]*", value).group(0).split(":")
+        out += CDPATH_VALUE.match(line, m.end()).group(0).split(":")
     out += [p for p in (os.environ.get("CDPATH") or "").split(":") if p]
     dirs = list(dict.fromkeys(bash_path(p).rstrip("/") or "/" for p in out if p and p != "."))
     if unread or len(dirs) > CDPATH_MAX or any(not p or not anchored(bash_path(p)) for p in out if p != "."):

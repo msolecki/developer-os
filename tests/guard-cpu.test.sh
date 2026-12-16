@@ -99,6 +99,14 @@ u = resource.getrusage(resource.RUSAGE_CHILDREN)
 print('slow %.1fs' % (u.ru_utime + u.ru_stime) if u.ru_utime + u.ru_stime > float(sys.argv[2]) else p.stdout.decode())" "$guard" "$limit")
     case "$out" in *'"ask"'*) ;; *) fail=1; echo "FAIL: $gen: $out" ;; esac
   done
+  # 300000 CDPATH mentions: each is read in place (a slice of the rest of the line per mention took 6 s)
+  python3 -B -c 'import sys, time
+sys.path.insert(0, sys.argv[1])
+import guard_core
+t = time.process_time()
+guard_core.cd_path("cd ~; " + "CDPATH=a;" * 300000)
+sys.exit(time.process_time() - t > float(sys.argv[2]))' "$(dirname "$0")/../plugin/hooks" "$limit" ||
+    { fail=1; echo "FAIL: cd_path over 300000 CDPATH mentions took over $limit s of CPU"; }
 fi
 
 # FLOW-36: 10000 double-quoted words stay linear

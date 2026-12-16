@@ -2326,6 +2326,7 @@ case "$out" in *slow-written*) ;; *) fail=1; echo "FAIL: a written-path read pas
 for c in 'echo k >> ~/.[[:alpha:]]sh/authorized_keys' 'cp k ~/.[[:lower:]]sh/authorized_keys' 'tar xf a.tar -C ~/.[[:alpha:]]sh' \
   'cd ~/.s[[:alpha:]]h && echo k >> authorized_keys' 'cp k ~/.s(sh)/authorized_keys' 'cd ~/.s(s)h && echo k >> authorized_keys' \
   'cp k ~/.s@(s)h/authorized_keys' 'echo k >> ~/.(ssh|x)/authorized_keys' 'echo k >> ~/.s(sh)/authorized_keys' \
+  'echo k >> ~/.[[.hyphen.]]sh/authorized_keys' \
   'cdpath=(/tmp ~); cd .ssh && echo k >> authorized_keys' 'cdpath[1]=~; cd .ssh && echo k >> authorized_keys' \
   'set -A cdpath ~; cd .ssh && echo k >> authorized_keys' 'read CDPATH <<< ~; cd .ssh && echo k >> authorized_keys' \
   'typeset -T CDPATH cdpath; cdpath=(/tmp ~); cd .ssh && echo k >> authorized_keys' \
