@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@3885b8346255">
+<meta name="dos-source" content="docs/product/decisions.md@73f845d8670a">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -1200,6 +1200,10 @@ repository (a leading <code>/</code> or <code>~</code>, or a <code>..</code> seg
 brief tells the scout to confirm a script is tracked (<code>git ls-files --error-unmatch</code>), read it and every file it
 calls, and report blocked on network use, writes outside the repository, installs or git changes, the criteria of
 implement-backlog's <code>references/triage.md</code>.</li>
+<li><strong>Amended 2026-12-16:</strong> the screen also refuses a backslash outside quotes: an escaped quote (<code>\'</code>) is no quote to
+the shell, so it could open a span for the quote reader and hide a <code>;</code> and a second command. Before a workflow run
+with scope <code>.</code>, the skill says how many reviewers it starts (groups times directories plus one) and asks, since the
+split multiplies them by up to 13.</li>
 <li><strong>Amended 2026-12-11:</strong> a scope of <code>.</code> is split: each reviewer group runs once per top-level directory (the
 caller's <code>dirs</code> argument, else a scout lists them) and once for the files in the repository root, and the findings
 merge as before; one reviewer given the whole repository stopped at the branch diff. A reviewer whose <code>notRead</code> names

@@ -199,7 +199,22 @@ const SORT_SHORT = /^-[bcCdfghiMnRrsuVz]*(?:[kt].*)?$/
 const SORT_LONG = /^--(?:numeric-sort|general-numeric-sort|human-numeric-sort|version-sort|month-sort|random-sort|reverse|unique|stable|check|ignore-case|ignore-leading-blanks|dictionary-order|zero-terminated|key=|field-separator=)/
 const UNIQ_VALUE = ['-f', '-s', '-w', '--skip-fields', '--skip-chars', '--check-chars']
 
+// A backslash outside quotes, read as the shell reads quotes: an escaped quote (`\'`) would open a span for the regex
+// below and hide a `;` from it, so the screen refuses one rather than model escapes.
+function unquotedBackslash(cmd) {
+  let q = ''
+  for (let k = 0; k < cmd.length; k++) {
+    const c = cmd[k]
+    if (q === "'") { if (c === "'") q = '' }
+    else if (q === '"') { if (c === '\\') k++; else if (c === '"') q = '' }
+    else if (c === '\\') return true
+    else if (c === "'" || c === '"') q = c
+  }
+  return false
+}
+
 function notAllowed(cmd) {
+  if (unquotedBackslash(cmd)) return 'a backslash outside quotes'
   // The shell drops quotes, so a quoted word keeps its text (`'-c'` is -c); only its separators are blanked, so a `|`
   // in a grep pattern is no pipe.
   const bare = cmd.replace(/'([^']*)'|"((?:[^"\\]|\\.)*)"/g, (_m, a, b) => (a !== undefined ? a : b).replace(/[\s;&|<>()'"]/g, '_'))

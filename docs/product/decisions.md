@@ -1164,6 +1164,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   brief tells the scout to confirm a script is tracked (`git ls-files --error-unmatch`), read it and every file it
   calls, and report blocked on network use, writes outside the repository, installs or git changes, the criteria of
   implement-backlog's `references/triage.md`.
+- **Amended 2026-12-16:** the screen also refuses a backslash outside quotes: an escaped quote (`\'`) is no quote to
+  the shell, so it could open a span for the quote reader and hide a `;` and a second command. Before a workflow run
+  with scope `.`, the skill says how many reviewers it starts (groups times directories plus one) and asks, since the
+  split multiplies them by up to 13.
 - **Amended 2026-12-11:** a scope of `.` is split: each reviewer group runs once per top-level directory (the
   caller's `dirs` argument, else a scout lists them) and once for the files in the repository root, and the findings
   merge as before; one reviewer given the whole repository stopped at the branch diff. A reviewer whose `notRead` names

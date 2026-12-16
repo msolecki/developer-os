@@ -166,6 +166,8 @@ function eq(got, want, what) {
       // S5: shell expansion in a runner operand escapes the repository
       'sh $HOME/other/scripts/deploy.sh', 'python3 ${HOME}/x.py', 'sh ${OLDPWD}/x.sh', 'sh \\/tmp/x.sh',
       'sh {/tmp/x.sh,}', 'sh tests/\\../\\../\\../\\../tmp/x.sh', 'sh tests/*.sh', 'sh tests/x?.sh', 'python3 -I $HOME/x.py',
+      // Review round 4: an escaped quote outside quotes is no quote, so it cannot hide a second command
+      "grep \\' README.md; sh /tmp/evil.sh \\'", "grep \\' a; find . -delete \\'", 'grep \\" a; find . -delete \\"',
     ]
     for (const c of bad) if (await reachesScout(c)) throw new Error('reached the scout: ' + c)
   })
@@ -178,6 +180,7 @@ function eq(got, want, what) {
       'sort a', 'sort -u a', 'grep x a | sort -u', 'uniq -c a', 'grep x a | uniq', 'python3 -I scripts/x.py a',
       'sort -nk2 a', 'sort -t , -k 2 a', 'sort --numeric-sort --reverse a', 'uniq -f 1 a', 'uniq -s 3 a',
       "grep -q 'a; b' a", 'grep -q "it\'s" a', "grep -q 'a<b' a", "grep -q '(x)' a",
+      'grep -q "a\\.b" a', "grep -q 'a\\b' a", 'grep -q "say \\"hi\\"" a',
     ]
     for (const c of good) if (!(await reachesScout(c))) throw new Error('screened out: ' + c)
   })
