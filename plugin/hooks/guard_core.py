@@ -113,7 +113,6 @@ Text the shell never runs is taken out first (messages()): a quoted commit messa
 the line is inert (bodies(): `cat`, `tee`, `git`, `gh` without `api`, ...; `bash <<'EOF'` or `psql <<'EOF'` keeps it).
 An extra prompt costs one click; a missed install rewrites the lockfile.
 """
-import fnmatch
 import itertools
 import json
 import os
@@ -2252,15 +2251,46 @@ def protected(path):
 
 
 GLOB = re.compile(r"[*?\[]")
+GLOB_PARTS = {}
+
+
+def glob_part(part):
+    """One path component of a glob as a compiled regex: `*`, `?` and a `[...]` class (`[!...]` negated); a `[` with no
+    closing `]` is literal."""
+    if part not in GLOB_PARTS:
+        GLOB_PARTS[part] = glob_regex(part)
+    return GLOB_PARTS[part]
+
+
+def glob_regex(part):
+    out, i = [], 0
+    while i < len(part):
+        c = part[i]
+        j = part.find("]", i + 2) if c == "[" else -1  # a `]` right after the `[` is part of the class
+        if c == "*":
+            out.append(".*")
+        elif c == "?":
+            out.append(".")
+        elif j > 0:
+            body = part[i + 1:j]
+            out.append("[" + ("^" + body[1:] if body.startswith("!") else body).replace("\\", "\\\\") + "]")
+            i = j
+        else:
+            out.append(re.escape(c))
+        i += 1
+    return re.compile("".join(out) + r"\Z", re.S)
 
 
 def glob_names(pattern, target, whole=False):
     """Whether a glob path names target (a lower-case path) or, unless whole, a path under it: component by component, as
-    the shell expands it (`*` never crosses a `/`)."""
+    the shell expands it (`*` never crosses a `/`). A class the regex engine refuses (`[z-a]`) counts as a match: it asks."""
     parts, want = pattern.split(os.sep), target.rstrip(os.sep).split(os.sep)
     if len(parts) < len(want) or (whole and len(parts) != len(want)):
         return False
-    return all(fnmatch.fnmatchcase(t, p) if GLOB.search(p) else p == t for p, t in zip(parts, want))
+    try:
+        return all(glob_part(p).match(t) is not None if GLOB.search(p) else p == t for p, t in zip(parts, want))
+    except re.error:
+        return True
 
 
 def forms(q):
