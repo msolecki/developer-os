@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/agents.md@220d8bb363f8">
+<meta name="dos-source" content="docs/reference/agents.md@fbf841066830">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -95,7 +95,7 @@ when dispatched; the "on request" rows are not dispatched by any skill.</p>
           <tr><td>dependency-upgrader</td><td>project-baseline, project-init</td><td>One dispatch per dependency, for at most the three furthest behind, after the user says yes to the upgrade question; its steps go into the backlog item's Fix and its estimate into Size. project-init turns that question into one numbered item</td></tr>
           <tr><td>docs-writer</td><td>docs-sync</td><td>Approved items that span more than three docs, when none of those docs has uncommitted changes. The brief holds only the approved items with evidence; the skill then compares the diff with the items hunk by hunk</td></tr>
           <tr><td>frontend-reviewer</td><td>audit-to-backlog</td><td>The ui and a11y perspectives, in one brief, skipped without a user interface</td></tr>
-          <tr><td>implementer</td><td>implement-backlog</td><td>Every delegate, one per item, with <code>model: &quot;sonnet&quot;</code> for S and M items and the session's model for L items and items marked hard; the brief follows implement-backlog's <code>references/brief.md</code></td></tr>
+          <tr><td>implementer</td><td>implement-backlog, the main session under <code>rules/parallel.md</code></td><td>Every delegate, one per item, with <code>model: &quot;sonnet&quot;</code> for S and M items and the session's model for L items and items marked hard; the brief follows implement-backlog's <code>references/brief.md</code>. <code>rules/parallel.md</code> sends it a lane that runs as a subagent, docs-writer's included when the lane must commit inside its worktree</td></tr>
           <tr><td>infra-reviewer</td><td>code-review, audit-to-backlog</td><td>code-review: a diff that touches IaC or a CI workflow. audit-to-backlog: the infra perspective, skipped without either</td></tr>
           <tr><td>performance-engineer</td><td>audit-to-backlog</td><td>The performance perspective; when the data perspective also runs, the brief says so</td></tr>
           <tr><td>qa-expert</td><td>none</td><td>No skill dispatches it; use it on request</td></tr>

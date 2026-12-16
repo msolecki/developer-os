@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@7fa878331ced">
+<meta name="dos-source" content="docs/product/decisions.md@50a0b88e160d">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -1353,6 +1353,7 @@ here before reversing a rule.</p>
           <tr><td>2026-12-10</td><td>repeat-failure adds the error text to the key of a git <code>cherry-pick</code>, <code>rebase</code>, <code>revert</code>, <code>merge</code> or <code>am</code> step with <code>--continue</code> or <code>--skip</code> (D26 amended)</td><td><code>repeat-failure.py</code></td><td>A cherry-pick sequence that stopped on a new commit's conflict at every run was counted as one repeated failure (#204)</td></tr>
           <tr><td>2026-12-11</td><td>One brain-search reminder per session at the first Agent or Workflow dispatch or plan write under <code>docs/plans/</code>, with a vault and no brain-search run yet (D30 amended)</td><td><code>brain-nudge.py</code>, <code>patterns.py</code></td><td>The core rule's vault lookup before a large task was skipped and a failure a vault note described cost a fix-and-rerun cycle (#215)</td></tr>
           <tr><td>2026-12-11</td><td>implement-backlog triage counts a bare test id whose test file exists or the item creates, failing only because the named test is not written yet, as red; the audit workflow's reviewer brief asks for the guarded form</td><td><code>implement-backlog</code>, <code>audit-to-backlog</code> workflow</td><td>Every node-id <code>Check</code> of an audit read as broken, so the orchestrator overrode triage by hand for 19 of 19 items (#216)</td></tr>
+          <tr><td>2026-12-16</td><td>A lane that runs as a subagent goes to <code>developer-os:implementer</code>, never <code>general-purpose</code>; the session that merges, rebases or runs codegen reads each changed file again before editing it</td><td><code>plugin/rules/parallel.md</code>, <code>docs-writer</code></td><td>General-purpose lane agents on the session's model hit "File has not been read yet" up to 50 times each in one run; integration stays with the orchestrator, since implementer never merges or rebases (#222)</td></tr>
         </tbody>
       </table>
     </div>

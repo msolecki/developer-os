@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/rules.md@fef45d215306">
+<meta name="dos-source" content="docs/reference/rules.md@17d9b9033527">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,16 +44,16 @@
 
   <main id="main" class="prose">
     <h1 id="rules-reference">Rules reference</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/rules.md">docs/reference/rules.md</a></span><span>Verified 2026-12-10</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/rules.md">docs/reference/rules.md</a></span><span>Verified 2026-12-16</span></p>
     <p>The plugin ships three rule files in <code>plugin/rules/</code>: <code>core.md</code>, <code>parallel.md</code> and <code>delegate.md</code>. Each is plain Markdown that a <code>SessionStart</code> or <code>SubagentStart</code> hook prints into the context of a session or a subagent. This page maps what each file governs, who receives it, how big it may be and how a contributor changes it. It is a map of the rules, not a copy of their text; read the files for the wording. Hook input and output are in <a href="hooks.html">hooks.md</a>, the load model in <a href="../architecture/overview.html#2-load-model">overview.md, Load model</a>, and the one-table summary of the core rules in <a href="../product/functional-spec.html#1-always-on-core-rules">functional-spec.md, Always on: core rules</a>.</p>
     <h2 id="the-rule-files">The rule files</h2>
-    <p>Sizes were measured with <code>wc -c</code> on 2026-12-10.</p>
+    <p>Sizes were measured with <code>wc -c</code> on 2026-12-16.</p>
     <div class="table-wrap">
       <table>
         <thead><tr><th scope="col">File</th><th scope="col">Governs</th><th scope="col">Loaded by</th><th scope="col">Receives it</th><th scope="col">Budget</th><th scope="col">Size</th><th scope="col">Switch</th></tr></thead>
         <tbody>
           <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/core.md">core.md</a></td><td>Security, workflow, communication and stack defaults for every task</td><td><code>SessionStart</code>, no matcher: startup, resume, clear, compact and fork</td><td>The main session</td><td>7100 bytes (<code>CORE_CAP</code> in <code>scripts/check-budget.py</code>)</td><td>6691 bytes</td><td>None; disable the plugin or override a rule in <code>~/.claude/CLAUDE.md</code></td></tr>
-          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/parallel.md">parallel.md</a></td><td>Running several agents or sessions in git worktrees</td><td><code>SessionStart</code> on startup, clear, compact, resume and fork, through <code>parallel-rules.py</code>, only when the repository has two or more live worktrees</td><td>The main session</td><td>1800 bytes (<code>CAP</code> in <code>parallel-rules.py</code>)</td><td>1436 bytes</td><td><code>DEVELOPER_OS_PARALLEL_RULES=off</code> or the plugin option <code>parallel_rules</code> set to <code>false</code></td></tr>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/parallel.md">parallel.md</a></td><td>Running several agents or sessions in git worktrees</td><td><code>SessionStart</code> on startup, clear, compact, resume and fork, through <code>parallel-rules.py</code>, only when the repository has two or more live worktrees</td><td>The main session</td><td>1800 bytes (<code>CAP</code> in <code>parallel-rules.py</code>)</td><td>1726 bytes</td><td><code>DEVELOPER_OS_PARALLEL_RULES=off</code> or the plugin option <code>parallel_rules</code> set to <code>false</code></td></tr>
           <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/delegate.md">delegate.md</a></td><td>The work of a subagent that can change files</td><td><code>SubagentStart</code>, through <code>subagent-rules.py</code>, for every agent except a read-only one</td><td>A subagent, never the main session</td><td>1200 bytes (<code>CAP</code> in <code>subagent-rules.py</code>)</td><td>1105 bytes</td><td><code>DEVELOPER_OS_DELEGATE_RULES=off</code> or the plugin option <code>delegate_rules</code> set to <code>false</code></td></tr>
         </tbody>
       </table>
@@ -114,12 +114,14 @@
 <li>Follow the project's existing stack and add a framework or service only with an explicit decision.</li>
     </ul>
     <h2 id="parallelmd">parallel.md</h2>
-    <p>The file is one flat list of seven rules under the heading "developer-os parallel-agent rules".</p>
+    <p>The file is one flat list of nine rules under the heading "developer-os parallel-agent rules".</p>
     <ul>
 <li>Run every parallel agent in its own git worktree.</li>
 <li>Re-run <code>git status</code> right before the first edit, and follow the core rule in a shared checkout.</li>
 <li>Do not use <code>git stash</code> in a lane, because worktrees share one stash.</li>
 <li>Let one orchestrator own push and integrate; lanes commit inside their worktree and stop.</li>
+<li>Dispatch a lane that runs as a subagent as <code>developer-os:implementer</code>, not <code>general-purpose</code>, with a <code>Check</code> in its brief, or <code>Manual:</code> for a docs lane.</li>
+<li>Have the session that merges, rebases or runs codegen read each changed file again before editing it.</li>
 <li>State which worktree each agent gets before dispatching.</li>
 <li>Use the project's per-worktree resources (ports, compose project name, environment file) and release them with its cleanup command.</li>
 <li>Integrate lanes in their own worktree and branch, run the full suite there, and resume an interrupted lane only through parallel-lanes' Resume mode.</li>

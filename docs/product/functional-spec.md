@@ -153,7 +153,7 @@ Dispatched by skills or by the main agent. All treat code, diffs, PR text and fe
 | [security-auditor](../../plugin/agents/security-auditor.md) | opus | Read, Grep, Glob, Bash, Skill | No | code-review (auth or input-handling diffs), audit-to-backlog (security) |
 | [performance-engineer](../../plugin/agents/performance-engineer.md) | sonnet | Read, Bash, Glob, Grep, Skill | No | audit-to-backlog (performance) |
 | [qa-expert](../../plugin/agents/qa-expert.md) | sonnet | Read, Grep, Glob, Bash, Write, Edit, Skill | Tests only, and only when asked | On request (writes tests when asked) |
-| [implementer](../../plugin/agents/implementer.md) | sonnet | Read, Grep, Glob, Bash, Edit, Write, Skill | Yes, inside its worktree; commits there only | implement-backlog (every delegate) |
+| [implementer](../../plugin/agents/implementer.md) | sonnet | Read, Grep, Glob, Bash, Edit, Write, Skill | Yes, inside its worktree; commits there only | implement-backlog (every delegate); a lane that runs as a subagent (`rules/parallel.md`) |
 | [frontend-reviewer](../../plugin/agents/frontend-reviewer.md) | sonnet | Read, Grep, Glob, Skill | No | audit-to-backlog (ui, a11y) |
 | [architecture-reviewer](../../plugin/agents/architecture-reviewer.md) | sonnet | Read, Grep, Glob, Skill | No | audit-to-backlog (types, arch, dead code) |
 | [research-analyst](../../plugin/agents/research-analyst.md) | sonnet | Read, Grep, Glob, WebFetch, WebSearch | No | bug-triage (library or vendor behaviour behind a hypothesis); on request |
