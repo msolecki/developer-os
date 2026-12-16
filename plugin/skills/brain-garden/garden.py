@@ -129,7 +129,7 @@ def garden(vault, today):
             s = re.sub(r"`[^`]*`", "", line)   # inline code is an example, not a link
             while (i := s.find("[[")) >= 0:
                 s = s[i + 2:]
-                t = re.split(r"[\]|#]", s, maxsplit=1)[0]
+                t = re.split(r"\\?[\]|#]", s, maxsplit=1)[0]   # \| is the alias pipe escaped in a table
                 t = strip_md(t.rsplit("/", 1)[-1].strip(" \t"))
                 if t == "":
                     continue

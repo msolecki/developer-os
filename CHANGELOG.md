@@ -71,6 +71,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- brain-garden reads `[[folder/note\|alias]]`, the alias pipe Obsidian escapes inside a Markdown table, as a link to
+  `note` (likewise an escaped `\#` heading mark or `\]`), so a table of links no longer reports a broken link and
+  orphans every linked note. The secret pattern
+  matches `sk-` and `[sr]k_(live|test)_` only at the start of the text or after a non-alphanumeric character, so note
+  names such as `verify-task-premises-against-commits` are no longer reported as secrets (#221).
 - implement-backlog triage counts a bare test id (`pytest tests/x.py::test_new` exiting 4 with "not found") as red,
   not a broken `Check`, when its test file exists or the item creates it and only the named test is missing; the
   audit workflow's reviewer brief now asks for the guarded `test -f … && grep -q … && <test>` form, as

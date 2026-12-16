@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@223e508f0bb0">
+<meta name="dos-source" content="CHANGELOG.md@9357fede0cad">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -82,10 +82,11 @@ session across both; <code>DEVELOPER_OS_BRAIN_INDEX=off</code> turns it off (D30
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
-<li><code>rules/parallel.md</code> gives lanes and integrations to the implementer agent, not general-purpose, and has a changed
-file read again after a merge, rebase or codegen: general-purpose lane agents on the session's model hit "File has
-not been read yet" up to 50 times each in one run. audit-to-backlog's description also names a full multi-agent
-review of the whole application.</li>
+<li><code>rules/parallel.md</code> gives a lane that runs as a subagent to the implementer agent, not general-purpose, and has the
+session that merges, rebases or runs codegen read a changed file again: general-purpose lane agents on the
+session's model hit "File has not been read yet" up to 50 times each in one run. The docs-writer agent and the
+agent docs name implementer for such a lane too. audit-to-backlog's description also names a full multi-agent
+review of the whole application turned into tasks.</li>
 <li><code>scripts/site-hashes.py</code> works on the repository it lives in, whatever the current directory, so a run from
 another checkout no longer rewrites that tree; <code>--root DIR</code> names another tree.</li>
 <li>The docs-writer agent counts on disk any number it writes before "hooks", "skills" or "agents", and runs the
@@ -114,6 +115,11 @@ a <code>Check</code>: it names the test or stage that goes red before the fix (#
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>brain-garden reads <code>[[folder/note\|alias]]</code>, the alias pipe Obsidian escapes inside a Markdown table, as a link to
+<code>note</code> (likewise an escaped <code>\#</code> heading mark or <code>\]</code>), so a table of links no longer reports a broken link and
+orphans every linked note. The secret pattern
+matches <code>sk-</code> and <code>[sr]k_(live|test)_</code> only at the start of the text or after a non-alphanumeric character, so note
+names such as <code>verify-task-premises-against-commits</code> are no longer reported as secrets (#221).</li>
 <li>implement-backlog triage counts a bare test id (<code>pytest tests/x.py::test_new</code> exiting 4 with &quot;not found&quot;) as red,
 not a broken <code>Check</code>, when its test file exists or the item creates it and only the named test is missing; the
 audit workflow's reviewer brief now asks for the guarded <code>test -f … &amp;&amp; grep -q … &amp;&amp; &lt;test&gt;</code> form, as

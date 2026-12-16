@@ -39,6 +39,14 @@ print(harvest.redact(sys.stdin.read().strip()))' "$R" 2>&1)
 done
 expect "ordinary assignment stays clean" "no match
 exit=0" "$(scan 'token_count = 3' "$S")"
+# sk- inside a word is a note name, not a key: [[verify-task-premises-against-commits]].
+expect "sk- inside a word stays clean" "no match
+exit=0" "$(scan '[[verify-ta''sk-premises-against-commits]] and [[client-a''sk-for-instructions-before-x]]' "$S")"
+sk="s""k-$(printf 'proj%s' 'ABCDEFGHIJKLMNOPQRSTUV')"
+expect "sk- key after a space" "line 1: sk-p...
+exit=1" "$(scan "key $sk" "$S")"
+expect "sk- key after a quote" "line 1: sk-p...
+exit=1" "$(scan "OPENAI_KEY='$sk'" "$S")"
 
 same=$(python3 -I -B -c 'import sys
 sys.path[:0] = [sys.argv[1] + "/plugin/hooks", sys.argv[1] + "/plugin/skills/brain-capture"]
