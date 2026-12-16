@@ -253,7 +253,7 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False,
     # `${NAME:=v}` of a program variable keeps `NAME=?` as an assignment word: it sets NAME (exported_env() reads it) and the
     # value stays in command position
     s = re.sub(r"\$\{(\w+):?([-+=?])([^}]*)(?:\}|\Z)",
-               lambda m: (m.group(1) + "=? " if m.group(2) == "=" and PROGRAM_VAR.search(m.group(1).lower()) else "") + m.group(3), s)
+               lambda m: (m.group(1) + "=? " if m.group(2) == "=" and program_vars(m.group(1).lower()) else "") + m.group(3), s)
     s = re.sub(r"\$(?:[1-9@*]|\{[1-9@*]\})", "", s)
     s = re.sub(r"\$'[^']*'", lambda m: re.sub(r"\\\\(?:x([0-9a-fA-F]{1,2})|([0-7]{1,3}))",
                lambda e: chr(int(e.group(1), 16) if e.group(1) else int(e.group(2), 8)), m.group(0)), s)
@@ -410,8 +410,21 @@ def bare_assignment(words):
 SET_UNKNOWN = ("printf", "read", "readonly", "local", "declare", "typeset", "eval", "mapfile", "readarray", "getopts", "let")
 
 
-PROGRAM_VAR = re.compile(r"(?:(?<![a-z0-9_.-])|(?<=-v))(?:git_(?:config_global|config_system|config|ssh_command|ssh|pager|external_diff|askpass|proxy_command"
-                         r"|template_dir|exec_path|editor|sequence_editor)(?![a-z0-9_])|(?:editor|visual)(?![a-z0-9_]))")
+PROGRAM_VAR_RAW = re.compile(r"git_(?:config_global|config_system|config|ssh_command|ssh|pager|external_diff|askpass|proxy_command"
+                             r"|template_dir|exec_path|editor|sequence_editor)(?![a-z0-9_])|(?:editor|visual)(?![a-z0-9_])")
+OPTION_CLUSTER_V = re.compile(r"(?:^|[^a-z0-9_.-])-[a-z]*v$")
+
+
+def program_vars(text):
+    """The program variable names in lower-case text: one at a word start, or right after an option cluster ending in `v`
+    (`print -rvGIT_SSH_COMMAND`); a `.`, `-`, letter or digit before it (`core.editor`) makes it part of another word."""
+    out = []
+    for m in PROGRAM_VAR_RAW.finditer(text):
+        start = m.start()
+        if start == 0 or text[start - 1] not in "abcdefghijklmnopqrstuvwxyz0123456789_.-" or OPTION_CLUSTER_V.search(
+                text[max(0, start - 64):start]):
+            out.append(m.group(0))
+    return out
 
 
 def program_name(name):
@@ -438,7 +451,7 @@ def exported_env(segs):
             for w in words:
                 note(w)
                 name, _, value = w.lower().partition("=")
-                held = {m.group(0) for m in PROGRAM_VAR.finditer(value)}
+                held = set(program_vars(value))
                 if held:  # `N=GIT_SSH_COMMAND; printf -v $N ...`, `V=GIT_SSH_COMMAND=x; export $V`: a name held in a variable
                     indirect.setdefault(name, set()).update(held)
                     unknown.update(held)
@@ -449,7 +462,7 @@ def exported_env(segs):
                 low = w.lower()
                 if ("git_" in low or "editor" in low or "visual" in low) and not (
                         cmd in ("export", "unset", "declare", "typeset") and "=" not in w and not w.startswith("-")):
-                    names.update(m.group(0) for m in PROGRAM_VAR.finditer(low))
+                    names.update(program_vars(low))
             if names:
                 mentioned.append((s, names))
                 unknown.update(names)  # `printf -vNAME`, `${NAME:=v}`, `NAME+=v`, `for NAME in`, `declare -n`, `print -v`
@@ -494,6 +507,8 @@ def sets_allexport(words, i):
     for k, w in enumerate(words[i + 1:], i + 1):
         name = w.lower().replace("_", "")
         if cmd == "setopt" and name == "allexport" or cmd == "unsetopt" and name == "noallexport":
+            return True
+        if cmd == "setopt" and short(w, "a"):  # zsh `setopt -a`: allexport on
             return True
         if cmd not in ("setopt", "unsetopt") and (short(w, "a") or (
                 name == "allexport" and k - 1 > i and re.fullmatch(r"-[a-zA-Z]*o", words[k - 1]) is not None)):
@@ -2164,14 +2179,18 @@ def hook_config(p):
     parts = p.split(os.sep)
     if parts[-1] in HOOK_FILES or any(d in HOOK_DIRS for d in parts):
         return True
+    count = len(parts)
+    hooks_at = count - 1 - parts[::-1].index("hooks") if "hooks" in parts else -1
     for k, part in enumerate(parts):
-        rest = parts[k + 1:]
-        if part == ".git" and (rest in (["config"], ["config.worktree"]) or rest[:1] == ["hooks"] or (
-                len(rest) == 3 and rest[0] == "worktrees" and rest[2] == "config.worktree")):
+        if part != ".git":
+            continue
+        n = count - k - 1  # the parts after this `.git`: only slices of at most four are taken, so the work stays linear
+        nxt = parts[k + 1] if n else None
+        if (n == 1 and nxt in ("config", "config.worktree")) or nxt == "hooks" or (
+                n == 3 and nxt == "worktrees" and parts[-1] == "config.worktree"):
             return True
         # A submodule's git dir (nested names too): its config and hooks run at the next submodule commit or `git status`.
-        if part == ".git" and rest[:1] == ["modules"] and len(rest) > 2 and (
-                "hooks" in rest[1:] or rest[-1] in ("config", "config.worktree")):
+        if nxt == "modules" and n > 2 and (parts[-1] in ("config", "config.worktree") or hooks_at >= k + 2):
             return True
     return False
 
@@ -3162,7 +3181,8 @@ def safe(check, *args):
 LOG_BYTES = 1 << 20
 SCAN_SECONDS = 4  # a backstop for the cost bound: the hook timeout is 10 s
 SCAN_COST = 1500000  # command-position words times words in one view: about a quarter second of scanning
-WRITTEN_MAX = 2000  # distinct written paths a Bash line may name: each is resolved on disk, about 0.1 s per 2000
+PATH_MAX = 1024  # bytes of a written path the guard resolves: macOS cannot open a longer one
+WRITTEN_MAX = 2000 # distinct written paths a Bash line may name: each is resolved on disk, about 0.1 s per 2000
 
 
 # The hook input as main() decoded it, for ask_ids() and mode().
@@ -3483,7 +3503,9 @@ def main():
     reds = list(dict.fromkeys(redirect_targets(u) + entered_redirects(u.replace("\n", ";")) if u is not None else [
         w for v in views for w in redirect_targets(v) + entered_redirects(v)]))
     cwd = safe(hook_cwd, raw)
-    if len(targets) + len(reds) > WRITTEN_MAX:  # each written path is resolved on disk: bound that work too
+    # each written path is resolved on disk: bound that work too, by their number and by the length of each (a path over
+    # PATH_MAX cannot be opened, and resolving one costs time the hook does not have)
+    if len(targets) + len(reds) > WRITTEN_MAX or any(len(t if isinstance(t, str) else t[0]) > PATH_MAX for t in targets + reds):
         ask("slow", "slow-written", shell)
         return
     if any(rules_file_written(v) for v in views):

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@4bd2eed0325a">
+<meta name="dos-source" content="docs/reference/hooks.md@725146cc18da">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -467,7 +467,7 @@ an <code>id</code> and <code>ran</code> lines).</p>
           <tr><td><code>publish</code></td><td><code>npm-publish</code> (npm, pnpm and yarn), <code>npm-unpublish</code>, <code>npm-deprecate</code>, <code>cargo-publish</code>, <code>twine-upload</code>, <code>gem-push</code>, <code>gh-repo-delete</code>, <code>gh-release-create</code>, <code>gh-release-delete</code>, <code>gh-pr-merge</code>, <code>gh-api-delete</code>, <code>gh-workflow-run</code>, <code>gh-run-rerun</code>, <code>gh-secret</code>, <code>gh-variable</code>, <code>gh-pr-approve</code>, <code>gh-repo-visibility</code>, <code>gh-deploy-key-write</code>, <code>gh-api-write</code>, <code>gh-api-approve</code>, <code>gh-api-graphql</code></td></tr>
           <tr><td><code>remote-code</code></td><td><code>curl-pipe-shell</code></td></tr>
           <tr><td><code>project</code></td><td><code>project-command</code>, <code>project-path</code></td></tr>
-          <tr><td><code>slow</code></td><td><code>slow</code>: the command was too large to scan inside the hook timeout, so the guard asks instead of letting the hook time out; <code>slow-written</code>: the command names more than 2000 written paths, each resolved on disk</td></tr>
+          <tr><td><code>slow</code></td><td><code>slow</code>: the command was too large to scan inside the hook timeout, so the guard asks instead of letting the hook time out; <code>slow-written</code>: the command names more than 2000 written paths, each resolved on disk, or one longer than 1024 bytes (more than PATH_MAX)</td></tr>
         </tbody>
       </table>
     </div>

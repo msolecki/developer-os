@@ -501,7 +501,7 @@ an `id` and `ran` lines).
 | `publish` | `npm-publish` (npm, pnpm and yarn), `npm-unpublish`, `npm-deprecate`, `cargo-publish`, `twine-upload`, `gem-push`, `gh-repo-delete`, `gh-release-create`, `gh-release-delete`, `gh-pr-merge`, `gh-api-delete`, `gh-workflow-run`, `gh-run-rerun`, `gh-secret`, `gh-variable`, `gh-pr-approve`, `gh-repo-visibility`, `gh-deploy-key-write`, `gh-api-write`, `gh-api-approve`, `gh-api-graphql` |
 | `remote-code` | `curl-pipe-shell` |
 | `project` | `project-command`, `project-path` |
-| `slow` | `slow`: the command was too large to scan inside the hook timeout, so the guard asks instead of letting the hook time out; `slow-written`: the command names more than 2000 written paths, each resolved on disk |
+| `slow` | `slow`: the command was too large to scan inside the hook timeout, so the guard asks instead of letting the hook time out; `slow-written`: the command names more than 2000 written paths, each resolved on disk, or one longer than 1024 bytes (more than PATH_MAX) |
 
 Asks per rule, most frequent first:
 
