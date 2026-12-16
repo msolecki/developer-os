@@ -355,22 +355,35 @@ GCE_KEY = (r"core\.(?:fsmonitor|sshcommand|pager|editor|askpass)|sequence\.edito
            r"|pager\.\S{1,200}|filter\.%(s)s\.(?:clean|smudge|process)"
            r"|include\.path|includeif\.%(s)s\.path|credential\.%(s)s\.helper|gpg\.%(s)s\.program|gpg\.ssh\.defaultkeycommand"
            r"|diff\.%(s)s\.(?:textconv|command)|merge\.%(s)s\.driver|core\.gitproxy|core\.alternaterefscommand"
-           r"|remote\.%(s)s\.(?:uploadpack|receivepack)|(?:merge|diff)tool\.%(s)s\.cmd|interactive\.difffilter"
+           r"|remote\.%(s)s\.(?:uploadpack|receivepack)|(?:merge|diff)tool\.%(s)s\.(?:cmd|path)|interactive\.difffilter"
            r"|init\.templatedir|uploadpack\.packobjectshook|trailer\.%(s)s\.(?:cmd|command)"
-           r"|sendemail\.(?:tocmd|cccmd|headercmd|smtpserver)|(?:browser|man)\.%(s)s\.(?:cmd|path)|hook\.%(s)s\.command" % {"s": SUB})
-GCE_ALIAS = r"(?:alias\.[^=\s]+|submodule\.%s\.update)" % SUB  # runs a program only with a `!` value
+           r"|sendemail\.(?:%(s)s\.)?(?:tocmd|cccmd|headercmd|smtpserver|sendmailcmd)|(?:browser|man)\.%(s)s\.(?:cmd|path)"
+           r"|hook\.%(s)s\.command|tar\.%(s)s\.command|imap\.tunnel" % {"s": SUB})
+# runs a program with a `!` value, or with a value that starts with git options (`-c core.fsmonitor=x status`)
+GCE_ALIAS = r"(?:alias\.[^=\s]+|submodule\.%s\.update)" % SUB
 GCE_VALUE_KEY = r"protocol\.(?:ext\.)?allow"  # runs a program (an `ext::` remote) only with the value `always`
 GCE_SECTIONS = {"core", "sequence", "diff", "gpg", "credential", "pager", "filter", "include", "includeif", "merge", "remote",
                 "mergetool", "difftool", "interactive", "alias", "submodule", "init", "uploadpack", "trailer", "sendemail",
-                "browser", "man", "protocol", "hook"}  # sections that hold a key of GCE_KEY, GCE_ALIAS or GCE_VALUE_KEY
+                "browser", "man", "protocol", "hook", "tar", "imap"}  # sections that hold a key of GCE_KEY, GCE_ALIAS or GCE_VALUE_KEY
 # The editor variables: with `git config -e`, the editor rewrites the config file.
 GCE_EDITOR = re.compile(r"(?:git_editor|editor|visual)=")
 # Variables that make git run a program or read another config when set before the command.
-GCE_ENV = re.compile(r"git_(?:config_global|config_system|config|ssh|ssh_command|pager|external_diff|askpass|proxy_command"
-                     r"|template_dir|exec_path|editor|sequence_editor)=")
+GCE_ENV = re.compile(r"(?:git_(?:config_global|config_system|config|ssh|ssh_command|pager|external_diff|askpass|proxy_command"
+                     r"|template_dir|exec_path|editor|sequence_editor)|ssh_askpass)=")
 GCE_INERT = {"", ":", "cat", "less", "more", "true", "false", "/dev/null"}  # values that run nothing: `GIT_PAGER=cat git log`
 # `git config` options that take the next word as their value, and those that only read or remove.
 GCE_VALUE = {"-f", "--file", "--blob", "-t", "--type", "--default", "--comment", "--value", "--url"}
+GCE_VALUE_LONG = sorted(x for x in GCE_VALUE if x.startswith("--"))
+
+
+def gce_value(x):
+    """A `git config` option that takes the next word: one of GCE_VALUE, or a long one abbreviated (`--ty`, `--fil`)."""
+    return x in GCE_VALUE or (x.startswith("--") and "=" not in x and len(x) >= 3 and any(o.startswith(x) for o in GCE_VALUE_LONG))
+
+
+def alias_runs(value):
+    """An alias value that runs a program: `!` runs a shell command, a leading option (`-c core.fsmonitor=x`) sets one."""
+    return value is None or value.strip("'\"").startswith(("!", "-"))
 GCE_MODE = {"--rename-section", "-e", "--edit"}  # read flags that still need a look at the operands (a rename) or the segment (an edit)
 GCE_READ = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l", "--unset", "--unset-all", "--remove-section",
             "--rename-section", "--get-color", "--get-colorbool", "-e", "--edit"}
@@ -378,17 +391,17 @@ GCE_READ_SUB = {"get", "list", "unset", "edit", "remove-section", "rename-sectio
 
 
 def gce_key(key, value):
-    """A lower-case config key (and its value, None when unknown) that makes git run a program; an alias only with `!`.
+    """A lower-case config key (and its value, None when unknown) that makes git run a program; an alias per alias_runs().
     SUB is bounded, so a key is also tried with its subsection cut to one letter: a padded name must not slip past."""
     parts = key.split(".")
     short = "%s.s.%s" % (parts[0], parts[-1]) if len(parts) >= 3 else key
     if (key.startswith("pager.") and len(key) > 6) or re.fullmatch(GCE_KEY, key) or re.fullmatch(GCE_KEY, short):
         return True
-    if short != key and re.fullmatch(GCE_ALIAS, short) and (value is None or value.strip("'\"").startswith("!")):
+    if short != key and re.fullmatch(GCE_ALIAS, short) and alias_runs(value):
         return True
     if re.fullmatch(GCE_VALUE_KEY, key):
         return value is None or value.strip("'\"").lower() == "always"
-    return re.fullmatch(GCE_ALIAS, key) is not None and (value is None or value.strip("'\"").startswith("!"))
+    return re.fullmatch(GCE_ALIAS, key) is not None and alias_runs(value)
 
 
 def renames_into(old, new):
@@ -600,7 +613,7 @@ def gitconfig_exec(words, pos, exported=()):
                 return True
         if sub != "config":
             continue
-        ops, k, mode = [], 0, None
+        ops, k, mode, after = [], 0, None, {}  # after: the word right after each operand, an option included
         while k < len(rest):
             x = rest[k]
             k += 1
@@ -610,10 +623,11 @@ def gitconfig_exec(words, pos, exported=()):
                     continue
                 ops = []
                 break
-            if x in GCE_VALUE:
+            if gce_value(x):
                 k += 1
             elif not x.startswith("-"):
                 ops.append(x)
+                after.setdefault(len(ops) - 1, rest[k] if k < len(rest) else None)
         if mode == "--rename-section" or ops[:1] == ["rename-section"]:
             names = ops[1:3] if ops[:1] == ["rename-section"] else ops[:2]
             if len(names) == 2 and renames_into(names[0], names[1]):
@@ -623,9 +637,13 @@ def gitconfig_exec(words, pos, exported=()):
                 return True
         if mode or (ops[:1] and ops[0] in GCE_READ_SUB):
             continue
-        if ops[:1] == ["set"]:
-            ops = ops[1:]
+        key_at = 1 if ops[:1] == ["set"] else 0
+        ops = ops[key_at:]
         if len(ops) >= 2 and gce_key(ops[0].lower(), ops[1]):
+            return True
+        # an alias value that starts with an option (`alias.st '-c core.fsmonitor=x status'`): the loop drops the option word
+        nxt = after.get(key_at)
+        if ops and nxt and nxt.startswith("-") and re.fullmatch(GCE_ALIAS, ops[0].lower()) and alias_runs(nxt):
             return True
     values = {}  # one pass: a line padded with GIT_CONFIG_KEY_<n> words must not cost a scan per key
     for w in low:
@@ -639,7 +657,7 @@ def gitconfig_exec(words, pos, exported=()):
                 return True
         # a run past SUB's bound is a padded subsection the bounded search cannot see: unknown, so it asks
         elif w.startswith("git_config_parameters=") and (re.search(r"[^\s'\"]{201}", w) or re.search(r"[='\"](?:%s)['\"]?=" % GCE_KEY, w) or re.search(
-                r"[='\"]%s['\"]?=['\"]?!" % GCE_ALIAS, w) or re.search(
+                r"[='\"]%s['\"]?=['\"]?[!-]" % GCE_ALIAS, w) or re.search(
                 r"[='\"]%s['\"]?=['\"]?always" % GCE_VALUE_KEY, w)):
             return True
     return False

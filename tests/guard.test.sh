@@ -2274,6 +2274,21 @@ for c in 'if cd /tmp; then echo x >> notes.txt; fi' 'X=1 cd src && echo x >> not
   check pass "$(fx "$c")"
 done
 
+# Review round 4: abbreviated value options, an alias value that starts with an option, tar/imap/sendmail/tool-path keys
+for c in 'git config --ty path core.fsmonitor ./evil' 'git config --fil ~/.gitconfig core.fsmonitor ./evil' \
+  'git config --comm x core.fsmonitor ./evil' 'git config --ty path alias.st \"!./evil\"' 'git config set --ty path core.editor ./e' \
+  "git config --global alias.st '-c core.fsmonitor=./x status'" 'git config alias.st \"--exec-path=/tmp/x status\"' \
+  "git -c 'alias.zz=-c core.editor=./e commit' zz" "GIT_CONFIG_PARAMETERS=\\\"'alias.st'='-c core.fsmonitor=./x status'\\\" git st" \
+  'git config tar.tar.gz.command ./evil' 'git -c tar.tgz.command=./evil archive --format=tgz HEAD' 'git config imap.tunnel ./t' \
+  'git config sendemail.sendmailcmd ./s' 'git config sendemail.work.smtpserver ./s' 'git config mergetool.m.path ./m' \
+  'git config --rename-section zz tar' 'SSH_ASKPASS=./x git fetch https://h/r'; do
+  check ask "$(fx "$c")"
+done
+for c in 'git config alias.co checkout' 'git config --type bool core.bare' 'git config --ty bool --get core.bare' \
+  'git config tar.umask 022' 'SSH_ASKPASS= git fetch'; do
+  check pass "$(fx "$c")"
+done
+
 # Review round 4: reading the written paths past WRITTEN_SECONDS asks `slow-written` instead of running into the hook timeout
 out=$(python3 -B -c 'import json, sys
 sys.path.insert(0, sys.argv[1])
