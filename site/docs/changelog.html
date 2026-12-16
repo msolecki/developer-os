@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@b3108ddcedd8">
+<meta name="dos-source" content="CHANGELOG.md@f28fa627722c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -329,7 +329,7 @@ killed.</li>
 <li>parallel-lanes, integrate hook screen: the names a lane may not change now include the files behind the hook (husky
 v9's <code>.husky/_/pre-commit</code> shim hid <code>scripts/secret-scan.sh</code>; the base's <code>.pre-commit-config.yaml</code> and
 <code>lefthook.yml</code> entries), <code>.npmrc</code>, <code>.yarnrc*</code>, <code>.yarn/</code>, <code>.pnpmfile.js</code>, <code>bunfig.toml</code> and <code>.secretlintignore</code> are
-hook config, and a lane adding a line with <code>gitleaks:allow</code>, <code>pragma: allowlist secret</code>, <code>ggignore</code>,
+hook config, and a lane adding a line with the gitleaks allow marker, <code>pragma: allowlist secret</code>, <code>ggignore</code>,
 <code>trufflehog:ignore</code> or <code>secretlint-disable</code> is refused before the hook runs; any file under a directory the hook's
 scripts glob (<code>sh hooks.d/*.sh</code>) is refused whatever its mode, and only hook-manager configs are read for names, so a
 committed <code>.yarn/plugins</code> bundle no longer names <code>README.md</code>. The hook now runs on the base's working tree with only

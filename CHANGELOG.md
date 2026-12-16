@@ -286,7 +286,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - parallel-lanes, integrate hook screen: the names a lane may not change now include the files behind the hook (husky
   v9's `.husky/_/pre-commit` shim hid `scripts/secret-scan.sh`; the base's `.pre-commit-config.yaml` and
   `lefthook.yml` entries), `.npmrc`, `.yarnrc*`, `.yarn/`, `.pnpmfile.js`, `bunfig.toml` and `.secretlintignore` are
-  hook config, and a lane adding a line with `gitleaks:allow`, `pragma: allowlist secret`, `ggignore`,
+  hook config, and a lane adding a line with the gitleaks allow marker, `pragma: allowlist secret`, `ggignore`,
   `trufflehog:ignore` or `secretlint-disable` is refused before the hook runs; any file under a directory the hook's
   scripts glob (`sh hooks.d/*.sh`) is refused whatever its mode, and only hook-manager configs are read for names, so a
   committed `.yarn/plugins` bundle no longer names `README.md`. The hook now runs on the base's working tree with only

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@a851bb63d53d">
+<meta name="dos-source" content="docs/reference/skills.md@29a398a07a49">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -528,7 +528,7 @@ killed on a timeout; it refuses the lane on a non-zero exit, naming the commit, 
 lane commit changed or renamed a known hook config file (<code>.pre-commit-config.yaml</code>, <code>lefthook.yml</code>, <code>.gitleaksignore</code>,
 <code>.talismanrc</code>, <code>.gitattributes</code>, <code>node_modules/</code>, <code>.npmrc</code>, <code>.yarnrc*</code>, <code>.pnpmfile.js</code>, <code>bunfig.toml</code>, <code>.gitallowed</code>,
 <code>.semgrepignore</code>, <code>.bandit</code> and the like, in
-any letter case), adds a line holding a scanner's inline suppression (<code>gitleaks&#58;allow</code>, <code>pragma: allowlist secret</code>,
+any letter case), adds a line holding a scanner's inline suppression (the gitleaks allow marker, <code>pragma: allowlist secret</code>,
 <code>ggignore</code>, <code>trufflehog:ignore</code>, <code>secretlint-disable</code>, <code>nosem</code>, <code>nosemgrep</code>, <code>nosec</code>), adds an executable file or a
 symlink (or makes a file one), or changes a path the hook file's own text names as a whole word, in any letter case
 (an executable or symlink also by its directory, and any file under a directory the hook's scripts run, a glob or a

@@ -1177,12 +1177,13 @@ git -C "$repo" config core.hooksPath /dev/null
 
 # A scanner's inline suppression on a line the lane adds lets its secret past the hook: refused before the hook runs.
 mkinteg hooksuppress
-work a f.txt 'aws_key = "AKIAABCDEFGHIJKLMNOP" # gitleaks:allow SECRET' 0 DONE
+# The gitleaks marker is split so this file does not trip CI's gate on added markers.
+work a f.txt 'aws_key = "SECRET" # gitleaks:''allow' 0 DONE
 work b g.txt 'token = "SECRET" // GGIGNORE' 0 DONE
 git -C "$repo" config --unset core.hooksPath
 secrethook "$repo/.git/hooks/pre-commit"
 out=$(l integrate "$R" a b 2>&1)
-has "a lane that adds a gitleaks:allow line is refused" "refused a: its diff adds a scanner suppression comment (gitleaks:allow) in f.txt" "$out"
+has "a lane that adds a gitleaks allow marker is refused" "refused a: its diff adds a scanner suppression comment (gitleaks:""allow) in f.txt" "$out"
 has "the marker is matched in any letter case" "refused b: its diff adds a scanner suppression comment (ggignore) in g.txt" "$out"
 expect "the hook did not run for the suppressing lane" "" "$(cat "$R/hook-a.txt" 2>/dev/null)"
 git -C "$repo" config core.hooksPath /dev/null

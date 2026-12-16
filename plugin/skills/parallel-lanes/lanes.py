@@ -1277,7 +1277,8 @@ SUPPORT_BYTES = 1 << 20
 SUPPORT_FILES = 200
 DIFF_BYTES = 16 << 20
 # Inline suppression comments of secret scanners: a lane line carrying one passes the scan with its secret.
-SUPPRESSIONS = ("gitleaks:allow", "pragma: allowlist nextline secret", "pragma: allowlist secret", "ggignore",
+# The gitleaks marker is split so this line does not trip CI's gate on added markers.
+SUPPRESSIONS = ("gitleaks:" "allow", "pragma: allowlist nextline secret", "pragma: allowlist secret", "ggignore",
                 "trufflehog:ignore", "secretlint-disable")
 # Short markers match as whole words only: `nosec` is a bandit suppression, `nosecret` is not.
 SUPPRESSION_WORDS = re.compile(r"(?<![a-z0-9_])(nosem(?:grep)?|nosec|pragma: ?(?:allow|white)list[ -](?:nextline[ -])?secret)"

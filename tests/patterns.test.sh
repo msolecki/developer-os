@@ -145,13 +145,14 @@ edit ".github/workflows/ci.yml" '          echo "${{ github.event.comment.body }
 check "a line inside a run block" "$(result 'github.event')" fire
 
 # HOOKS-05: a long line of repeated `curl ` (240 KB, no pipe) must not make the curl | sh rule quadratic.
-check "a 240 KB line of curl finishes in under 1 s" "$(python3 -c 'import json, subprocess, sys, time
+# CPU time of the hook, not wall time: a loaded CI runner (tests run in parallel) stretches wall time only.
+check "a 240 KB line of curl takes under 1 s of CPU" "$(python3 -c 'import json, resource, subprocess, sys
 d = json.dumps({"session_id": "slow1", "cwd": "/work/app", "tool_name": "Write",
                 "tool_input": {"file_path": "/work/app/scripts/big.sh", "content": "curl " * 40000}})
 env = {"PATH": sys.argv[2], "CLAUDE_PLUGIN_DATA": sys.argv[3]}
-t = time.time()
 subprocess.run(["python3", sys.argv[1]], input=d.encode(), env=env, capture_output=True, timeout=60)
-print("fast" if time.time() - t < 1 else "slow %.1fs" % (time.time() - t))' "$hook" "$PATH" "$tmp/data")" fast
+u = resource.getrusage(resource.RUSAGE_CHILDREN)
+print("fast" if u.ru_utime + u.ru_stime < 1 else "slow %.1fs" % (u.ru_utime + u.ru_stime))' "$hook" "$PATH" "$tmp/data")" fast
 
 # MultiEdit: every new_string against every old_string.
 fresh; run "$(input "$sid" MultiEdit src/a.py 'x = eval(data)' 'x = 1')"
