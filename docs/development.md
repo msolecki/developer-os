@@ -247,7 +247,7 @@ the Stop hook's check, which sent every fixture repository's objects to its own 
 `tests/brain-index.test.sh` and `tests/brain-vault-commit.test.sh`. `tests/git-env.test.sh` runs `run-scrubbed.sh` on a fixture
 that prints its `GIT_*` variables (none of the scrubbed ones may appear, other variables stay), on one that sleeps past a
 1 s limit (exit 142 and the message), on one that leaves a background child or ignores SIGTERM (exit 142, no child survives), on a nested run under an outer
-1 s limit (its grandchild does not survive), on one that exits 3 (status kept, no message), and on `tests/brain-index.test.sh` with
+3 s limit (the fixture started, its grandchild does not survive), on one that exits 3 (status kept, no message), and on `tests/brain-index.test.sh` with
 the variables set.
 
 `tests/state-card.test.sh` runs `state-card.py` in a temporary git repository and checks that it
@@ -270,7 +270,7 @@ directory cannot be used;
 `tests/parallel-rules.test.sh` runs `parallel-rules.py` outside git, in a repository with one worktree and with two
 (from either worktree), and expects `parallel.md` only with two, and silence with its off switch and on bad input;
 `tests/guard.test.sh` feeds command fixtures to `guard.py` and expects `ask` or silence;
-`tests/guard-cpu.test.sh` holds the guard's CPU-time limits (2000 `-c` words, 3000 `git -c` pairs, 10000 quoted words, and the ordinary-call and 300-line `--body` budgets as ratios to a calibration workload), split out so only it runs alone; the hook tests run the hooks
+`tests/guard-cpu.test.sh` holds the guard's CPU-time limits (2000 `-c` words, 3000 `git -c` pairs, 10000 quoted words and the other linear-input cases, each within 1 s or 25 times the calibration workload, whichever is more, and the ordinary-call and 300-line `--body` budgets as ratios to a calibration workload), split out so only it runs alone; the hook tests run the hooks
 with `DEVELOPER_OS_HOOK_TRACE=1` and fail on any stderr, so a crash cannot pass as a silent pass (a crash also
 appends a line to `errors.jsonl` in the plugin data directory, next to the guard's `asks.jsonl`);
 `tests/repeat-failure.test.sh` feeds failed tool calls to `repeat-failure.py` and expects the reminder at every third failure of the same call and the ask-the-user escalation from the sixth;

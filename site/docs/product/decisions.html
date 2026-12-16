@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@50a0b88e160d">
+<meta name="dos-source" content="docs/product/decisions.md@a8f41a53380e">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -906,7 +906,9 @@ started) fails the step. In the <code>hooks</code> legs <code>CHECK_TEST_COPY=1<
 runs only its own <code>install.cjs</code>; the Versions stage reads the pin from <code>scripts/claude-code/package.json</code>, ties it to
 <code>.agnix.toml</code> and <code>CLAUDE_MIN</code>, and fails when the workflow stops using <code>npm ci</code>. Dependabot does not bump it, since
 a bump moves those two with it. A test that bounds a hook's speed measures its CPU time (<code>RUSAGE_CHILDREN</code>), not wall
-time: the tests run side by side, and a wall-clock limit failed on a loaded <code>macos-15-intel</code> leg.</li>
+time: the tests run side by side, and a wall-clock limit failed on a loaded <code>macos-15-intel</code> leg. The linear-input
+cases of <code>tests/guard-cpu.test.sh</code> allow 1 s or 25 times its calibration workload, whichever is more: the <code>check</code>
+job measured 0.4 s cases at 1.1 s; a quadratic case costs tens of seconds.</li>
     </ul>
     <h2 id="d30-the-projects-vault-notes-load-at-session-start">D30. The project's vault notes load at session start</h2>
     <ul>
@@ -1206,10 +1208,12 @@ repository (a leading <code>/</code> or <code>~</code>, or a <code>..</code> seg
 brief tells the scout to confirm a script is tracked (<code>git ls-files --error-unmatch</code>), read it and every file it
 calls, and report blocked on network use, writes outside the repository, installs or git changes, the criteria of
 implement-backlog's <code>references/triage.md</code>.</li>
-<li><strong>Amended 2026-12-16:</strong> the screen also refuses a backslash outside quotes: an escaped quote (<code>\'</code>) is no quote to
-the shell, so it could open a span for the quote reader and hide a <code>;</code> and a second command. Before a workflow run
-with scope <code>.</code>, the skill says how many reviewers it starts (groups times directories plus one) and asks, since the
-split multiplies them by up to 13.</li>
+<li><strong>Amended 2026-12-16:</strong> the screen also refuses a backslash, <code>$'</code> or <code>$&quot;</code> outside quotes: an escaped quote (<code>\'</code>) is
+no quote to the shell and an ANSI-C string (<code>$'\''</code>) is one, so either could make the quote reader open or close a
+span where the shell does not and hide a <code>;</code> and a second command. Before a workflow run with scope <code>.</code>, the skill
+says how many reviewers it starts (the reviewer groups times the number of top-level directories plus one, for the
+root files) and asks, since
+the split multiplies them by up to 13.</li>
 <li><strong>Amended 2026-12-11:</strong> a scope of <code>.</code> is split: each reviewer group runs once per top-level directory (the
 caller's <code>dirs</code> argument, else a scout lists them) and once for the files in the repository root, and the findings
 merge as before; one reviewer given the whole repository stopped at the branch diff. A reviewer whose <code>notRead</code> names

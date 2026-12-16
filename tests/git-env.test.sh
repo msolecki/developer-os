@@ -80,6 +80,7 @@ for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
   perl -e 'select(undef, undef, undef, 0.1)'
 done
 sigchild=$(cat "$tmp/sig.pid" 2>/dev/null)
+check "the signal fixture started within 2 s" "$([ -n "$sigchild" ] && echo 1 || echo 0)" 1
 kill -TERM "$runner"  # the script execs perl: the runner's pid is the perl process
 wait "$runner"
 check "a SIGTERM to the runner exits 143" "$?" 143
@@ -92,11 +93,14 @@ done
 check "a SIGTERM to the runner stops the command's group" "$alive" 0
 [ -z "$sigchild" ] || kill -9 "$sigchild" 2>/dev/null
 
-# A nested run killed by an outer one's limit still ends its own group: its grace (1 s) ends before the outer SIGKILL (2 s).
+# A nested run killed by an outer one's limit (3 s, so the fixture starts first) still ends its own group: its grace
+# (1 s) ends before the outer SIGKILL (2 s).
 printf '%s\n' '(trap "" TERM; exec sleep 30) >/dev/null 2>&1 & echo $! > "$1"; sleep 30' > "$tmp/inner.test.sh"
-out=$(sh "$run" 1 sh "$run" 60 sh "$tmp/inner.test.sh" "$tmp/inner.pid" 2>&1)
+out=$(sh "$run" 3 sh "$run" 60 sh "$tmp/inner.test.sh" "$tmp/inner.pid" 2>&1)
 check "an outer limit over a nested run exits 142" "$?" 142
 inner=$(cat "$tmp/inner.pid" 2>/dev/null)
+# without this, a fixture that had not started before the limit would pass the check below with nothing to kill
+check "the nested fixture started before the outer limit" "$([ -n "$inner" ] && echo 1 || echo 0)" 1
 alive=0
 for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
   kill -0 "$inner" 2>/dev/null || { alive=0; break; }

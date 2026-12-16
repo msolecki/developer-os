@@ -8,7 +8,8 @@
 # the limit exits 142 and the message below names it. SIGINT, SIGTERM or SIGHUP to the perl process stops the group
 # the same way, with SIGKILL 1 s later, and exits 130, 143 or 129: a nested run (a test that calls this script) killed
 # by an outer one reaches its own group before the outer SIGKILL, 2 s after its SIGTERM, ends it. The shell execs perl,
-# so the outer run's child is the inner perl itself, not a shell that dies first and lets the outer SIGKILL it early. A command that reads
+# so the outer run's child is the inner perl itself, not a shell that dies first and lets the outer SIGKILL it early.
+# The limit message comes from the run whose limit fired, not from an outer run whose command exited 142. A command that reads
 # the terminal stops (SIGTTIN) until the limit, since its group is not the terminal's: run such a command directly.
 limit=$1
 shift
