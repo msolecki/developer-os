@@ -184,7 +184,7 @@
     <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/agents/dependency-upgrader.md">Read dependency-upgrader.md on GitHub</a></p>
 
     <h2 id="docs-writer">docs-writer</h2>
-    <p>Writes or updates the documentation a named change needs: a doc made false by the code, a missing reference section, a README or runbook entry. Use it after a feature lands without docs, or to apply the drift items a docs-sync report lists. It never commits, also under <code>isolation: worktree</code>: the caller copies its files out and removes the worktree, and a lane that must commit uses a general-purpose agent.</p>
+    <p>Writes or updates the documentation a named change needs: a doc made false by the code, a missing reference section, a README or runbook entry. Use it after a feature lands without docs, or to apply the drift items a docs-sync report lists. It never commits, also under <code>isolation: worktree</code>: the caller copies its files out and removes the worktree, and a lane that must commit uses <code>developer-os:implementer</code>.</p>
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
       <div class="fact"><dt>Turn cap</dt><dd>100</dd></div>
