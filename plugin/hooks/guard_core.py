@@ -1099,6 +1099,9 @@ INTERP_CODE = {"python": "cm", "pypy": "cm", "perl": "eE", "ruby": "e", "node": 
 INTERP_VALUE = {"python": {"-W", "-X"}, "pypy": {"-W", "-X"}, "perl": {"-I"}, "ruby": {"-I", "-r", "-C"},
                 "node": {"-r", "--require", "--import", "--loader"}, "nodejs": {"-r", "--require", "--import", "--loader"},
                 "php": {"-d"}, "lua": {"-l"}, "luajit": {"-l"}, "osascript": {"-l", "-s"}}
+# The short options known to take no value, per interpreter: any other option may take the next word (`node -C x`,
+# `ruby -E UTF-8`, `python3 --check-hash-based-pycs default`), so a word right after one may be no script.
+INTERP_FLAGS = {"python": "bBdEhiIOPqRsSuvVx", "pypy": "bBdEhiIOPqRsSuvVx", "perl": "acnpslwtTUW", "ruby": "acdlnpsSvwWy"}
 PWSH_CODE = {"-command", "-c", "-file", "-f", "-encodedcommand", "-e", "-ec", "-encoded"}
 PWSH_VALUE = {"-executionpolicy", "-ep", "-windowstyle", "-w", "-version", "-v", "-inputformat", "-outputformat",
               "-configurationname", "-workingdirectory", "-wd", "-settingsfile", "-custompipename"}
@@ -1106,17 +1109,20 @@ PWSH_VALUE = {"-executionpolicy", "-ep", "-windowstyle", "-w", "-version", "-v",
 
 def reads_program(name, args):
     """Whether an interpreter fed by a pipe reads its program from it: no code or module option (`-c`, `-e`, `-m`), and no script
-    word first (the first word that is no option, skipping an option's value); `-`, `/dev/stdin` and `/dev/fd/0` are stdin."""
+    word first (the first word that is no option, skipping an option's value); `-`, `/dev/stdin` and `/dev/fd/0` are stdin.
+    A word right after an option not known to take no value (INTERP_FLAGS, a `--name=value`) may be that option's value, so
+    the program may still come from the pipe."""
     base = re.sub(r"[0-9.]+$", "", name).lower()
     shell = base in ("pwsh", "powershell")
-    letters = INTERP_CODE.get(base, "")
-    i = 0
+    letters, flags = INTERP_CODE.get(base, ""), INTERP_FLAGS.get(base, "")
+    i, maybe_value = 0, False
     while i < len(args):
         a = args[i]
         if a == "-":
             return True
         if a == "--":
             i += 1
+            maybe_value = False
             break
         if not a.startswith("-"):
             break
@@ -1124,8 +1130,13 @@ def reads_program(name, args):
             return args[i + 1:i + 2] == ["-"]
         if not shell and (a in ("--eval", "--print") or (a[-1] in letters and a[1:].isascii() and a[1:].isalpha())):
             return False
-        i += 2 if (a.lower() in PWSH_VALUE if shell else a in INTERP_VALUE.get(base, ())) else 1
-    return i >= len(args) or args[i] in ("-", "/dev/stdin", "/dev/fd/0")
+        if a.lower() in PWSH_VALUE if shell else a in INTERP_VALUE.get(base, ()):
+            i, maybe_value = i + 2, False
+        else:
+            i += 1
+            maybe_value = not shell and not (a.startswith("--") and "=" in a) and not (
+                a[1:2] != "-" and a[1:] and all(c in flags for c in a[1:]))
+    return i >= len(args) or args[i] in ("-", "/dev/stdin", "/dev/fd/0") or maybe_value
 
 
 def runs_download(line):
