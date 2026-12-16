@@ -85,7 +85,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `sendemail.sendmailCmd`, `(merge|diff)tool.<t>.path` and `SSH_ASKPASS=` ask. A download piped into an interpreter
   asks when the word after an unknown option may be its value (`curl u | node -C x`). A glob that expands into a
   protected home path asks (`echo k >> ~/.ss?/authorized_keys`).
-- audit workflow: the Check screen refuses a backslash outside quotes, so an escaped quote cannot hide a second command
+- audit workflow: the Check screen refuses a backslash, `$'` or `$"` outside quotes, so an escaped quote or an ANSI-C
+  string cannot hide a second command
   (D40 amended 2026-12-16), and a workflow audit of `.` says how many reviewers it starts and asks first.
 - `scripts/run-scrubbed.sh`: a run stopped by a signal kills its group 1 s later (was 2 s), so a nested run killed by
   an outer limit ends its own children first.

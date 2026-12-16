@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@758230940bc1">
+<meta name="dos-source" content="CHANGELOG.md@0776e8b70c6b">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -128,7 +128,8 @@ whose value starts with an option (<code>'-c core.fsmonitor=x status'</code>), <
 <code>sendemail.sendmailCmd</code>, <code>(merge|diff)tool.&lt;t&gt;.path</code> and <code>SSH_ASKPASS=</code> ask. A download piped into an interpreter
 asks when the word after an unknown option may be its value (<code>curl u | node -C x</code>). A glob that expands into a
 protected home path asks (<code>echo k &gt;&gt; ~/.ss?/authorized_keys</code>).</li>
-<li>audit workflow: the Check screen refuses a backslash outside quotes, so an escaped quote cannot hide a second command
+<li>audit workflow: the Check screen refuses a backslash, <code>$'</code> or <code>$&quot;</code> outside quotes, so an escaped quote or an ANSI-C
+string cannot hide a second command
 (D40 amended 2026-12-16), and a workflow audit of <code>.</code> says how many reviewers it starts and asks first.</li>
 <li><code>scripts/run-scrubbed.sh</code>: a run stopped by a signal kills its group 1 s later (was 2 s), so a nested run killed by
 an outer limit ends its own children first.</li>
