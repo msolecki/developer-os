@@ -1,6 +1,6 @@
 ---
 name: brain-compile
-description: Synthesize several notes on one topic from the user's Obsidian vault into one compiled inbox note that lists its sources. Use when the user asks to compile what the brain knows about a topic, for example "gather everything on X into one note", "compile the notes on X".
+description: Use when the user asks to compile what the brain knows on a topic ("compile the notes on X"); merges several vault notes into one inbox note that lists its sources.
 license: MIT
 compatibility: "Claude Code"
 ---

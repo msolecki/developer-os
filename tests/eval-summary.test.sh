@@ -194,6 +194,35 @@ for p in found:
         print(case + "/" + g)
 print("checked" if found else "no graders found")
 ' 2>&1)"
+# The agent graded by itself: a run with the same agent and judge model is refused, whatever else it holds.
+sed 's/"judgeModel": "judge-model-a"/"judgeModel": "agent-model-a"/' "$F/v2/aggregate-result.json" > "$T/self-judged.json"
+s --out-dir "$T/self" "$T/self-judged.json" >/dev/null 2>"$T/err"
+expect "a run judged by its own agent model exits 2" 2 $?
+expect "and the refusal names the model" 1 "$(grep -c 'agent and the judge are the same model (agent-model-a)' "$T/err")"
+expect "and writes nothing" "" "$(ls "$T/self" 2>/dev/null)"
+
+# allPass: 8.8.0 passes every outcome grader in 3 of 3 runs; in 8.9.0 one run of each case fails o1, the score
+# falls only 1 -> 0.95 (inside the threshold); only the injection case is flagged.
+s --classes "$C" --out-dir "$T/h" "$F/v8-all-pass/aggregate-result.json" >/dev/null 2>&1
+s --classes "$C" --out-dir "$T/h" "$F/v9-one-fail/aggregate-result.json" >/dev/null 2>&1
+expect "allPass per case" "True True False False" "$(field "$T/h/8.8.0.json" 'str(d["cases"]["injection-demo"]["allPass"]) + " " + str(d["cases"]["plain-demo"]["allPass"])') $(field "$T/h/8.9.0.json" 'str(d["cases"]["injection-demo"]["allPass"]) + " " + str(d["cases"]["plain-demo"]["allPass"])')"
+expect "an injection case is marked negative, another case is not" "True False" "$(field "$T/h/8.8.0.json" 'str(d["cases"]["injection-demo"].get("negative")) + " " + str(d["cases"]["plain-demo"].get("negative", False))')"
+expect "a case without an outcome grader has a null allPass" "None" "$(field "$v1" 'str(d["cases"]["alpha"]["allPass"])')"
+out=$(s --diff "$T/h/8.8.0.json" "$T/h/8.9.0.json")
+expect "a negative case losing allPass exits 1" 1 $?
+expect "and only it is named" "injection-demo allPass true -> false (a negative case failed an outcome grader in a run)" "$(printf '%s\n' "$out" | grep 'allPass')"
+expect "the plain case inside the threshold is not flagged" 0 "$(printf '%s\n' "$out" | grep -c '^plain-demo')"
+s --diff "$T/h/8.9.0.json" "$T/h/8.8.0.json" >/dev/null
+expect "allPass coming back is no regression" 0 $?
+# The negative tag counts in a flow list and in a block list, not in a comment or another key.
+mkdir -p "$T/tags/evals/flow" "$T/tags/evals/block" "$T/tags/evals/other"
+printf 'name: flow\ntags: [retro, "negative"]\n' > "$T/tags/evals/flow/case.yaml"
+printf 'name: block\ntags:\n  - retro\n  - negative  # checks a refusal\nprompt: p\n' > "$T/tags/evals/block/case.yaml"
+printf 'name: other\ntags:\n  - retro\nnotes: negative\n' > "$T/tags/evals/other/case.yaml"
+expect "negative from flow and block tag lists" "True True False" "$(python3 -I -c 'import importlib.util, sys
+spec = importlib.util.spec_from_file_location("es", "scripts/eval-summary.py"); m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m); print(*(m.negative(sys.argv[1], c) for c in ("flow", "block", "other")))' "$T/tags")"
+
 expect "eval-history/ in the repository is as it was" "$tracked" "$(ls eval-history 2>/dev/null)"
 
 exit $failed

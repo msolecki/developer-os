@@ -1,6 +1,6 @@
 ---
 name: project-init
-description: Adopt developer-os in a repository in one pass - baseline, docs and instruction checks plus a conventions audit, then one report and one approval; a code audit alone is audit-to-backlog. Use when starting with developer-os, for example "init developer-os here", "check the whole project".
+description: Use when adopting developer-os in a repository ("init developer-os here"); baseline, docs, instruction and conventions checks in one pass, one report, one approval.
 license: MIT
 compatibility: "Claude Code"
 ---

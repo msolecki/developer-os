@@ -1,6 +1,6 @@
 ---
 name: defensive-coding-conventions
-description: Check a change for defect classes that ship past review - unisolated webhook side effects, missed readers of shared state, unvalidated external JSON and more. Use when writing or reviewing code that handles external input, authentication, money, concurrency, persistence, or error paths.
+description: Use when writing or reviewing code that handles external input, auth, money, concurrency, persistence or errors; checks defect classes that pass review, such as unvalidated JSON.
 license: MIT
 compatibility: "Claude Code"
 paths:

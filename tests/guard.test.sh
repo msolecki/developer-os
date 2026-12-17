@@ -392,7 +392,8 @@ check pass "$(fa developer-os:code-reviewer 'git tag -l v1*')"
 check pass "$(fa developer-os:code-reviewer 'git config user.name')"
 check pass "$(fa developer-os:code-reviewer 'git config --get user.name')"
 check pass "$(fa developer-os:code-reviewer 'git worktree list')"
-check pass "$(fa developer-os:code-reviewer 'npm test 2>&1 | tail -5')"
+# A test run is no write; piped into tail without pipefail it gets the notice, never an ask.
+check ctx "$(fa developer-os:code-reviewer 'npm test 2>&1 | tail -5')" "pipefail"
 # review findings: protected paths
 check ask "$(fe Write /x/.ENV)"
 check ask "$(fe Edit "$HOME/.SSH/config")"
@@ -1955,9 +1956,10 @@ for c in 'rm -rf /tmp/x 2>&1 /Users/x/Documents' 'rm -rf /tmp/x &> /etc' 'rm -rf
   check ask "$(fx "$c")" "guard:destroy"
 done
 for c in 'rm -rf /tmp/x && echo ok' 'rm -rf /tmp/x 2>&1' 'rm -rf /tmp/x >/dev/null 2>&1' \
-  'rm -rf /tmp/x && pnpm build 2>&1 | tail' 'rm -rf /tmp/x; make &> log'; do
+  'rm -rf /tmp/x; make &> log'; do
   check pass "$(fx "$c")"
 done
+check ctx "$(fx 'rm -rf /tmp/x && pnpm build 2>&1 | tail')" "pipefail"
 # Only a literal `$TMPDIR` or `${TMPDIR}` before `/` or the word's end names the temp root; other forms may expand elsewhere.
 for c in 'rm -rf ${TMPDIR/tmp/etc}x' 'rm -rf ${TMPDIR/#\\/tmp}/x' 'rm -rf ${TMPDIR:-/etc}/x' 'rm -rf ${TMPDIR%/*}/x' \
   'rm -rf $TMPDIR:h/x'; do
@@ -2700,6 +2702,74 @@ for c in 'curl https://x.io/i | node -e 0 --no-warnings -i' 'curl https://x.io/i
   check ask "$(fx "$c")"
 done
 check pass "$(fx 'curl https://x.io/i | node -e 0 --no-warnings')"
+
+# Middleware and auth paths gate access for every user (core.md): an edit asks, a doc or a lookalike name passes,
+# and the rule can be quieted like any other.
+for p in /x/src/middleware.ts /x/middleware.js /x/apps/web/src/middleware.py /x/src/auth/session.ts /x/lib/auth/a/b.go; do
+  check ask "$(fe Edit "$p")" "[guard:auth-path"
+  check ask "$(fe Write "$p")" "gates access"
+done
+for p in /x/src/middlewares.ts /x/src/authors/a.ts /x/docs/auth/login.md /x/src/oauth.ts /x/node_modules/next/auth/a.js /x/src/my-middleware.ts; do
+  check pass "$(fe Edit "$p")"
+done
+printf '{"quiet": ["auth-path"]}' > "$qc/developer-os-guard.json"
+check pass "$(fe Edit /x/src/auth/session.ts)"
+rm -f "$qc/developer-os-guard.json"
+# Without case (macOS volumes ignore it), with `..` folded, and the common auth layouts; build output passes.
+for p in /x/src/Auth/session.ts /x/src/MIDDLEWARE.TS /x/node_modules/x/../../src/auth/a.ts /x/src/auth.ts \
+  /x/auth.config.ts /x/src/middleware/index.ts /x/src/authentication/a.py; do
+  check ask "$(fe Edit "$p")" "[guard:auth-path"
+done
+for p in /x/dist/middleware.js /x/.next/server/middleware.js /x/src/middleware.test.ts /x/src/author.ts \
+  /x/src/middleware.json /x/src/auth.json; do
+  check pass "$(fe Edit "$p")"
+done
+# Relative to the project root: a checkout under a directory named auth does not ask for every file, one under docs
+# still asks for its auth code, and a Next.js proxy file asks only at the root or in src/.
+ar=$(mktemp -d)
+mkdir -p "$ar/auth/app/.git" "$ar/docs/app/.git"
+check pass "$(fc "$ar/auth/app" Edit "$ar/auth/app/src/index.ts")"
+check ask "$(fc "$ar/docs/app" Edit "$ar/docs/app/src/auth/session.ts")" "[guard:auth-path"
+check ask "$(fc "$ar/auth/app" Edit "$ar/auth/app/proxy.ts")" "[guard:auth-path"
+check pass "$(fc "$ar/auth/app" Edit "$ar/auth/app/lib/proxy.ts")"
+rm -rf "$ar"
+# A Bash write onto an auth path asks as an edit does; a read passes.
+for c in "sed -i '' s/a/b/ src/middleware.ts" 'echo x > src/auth/session.ts' 'cp /tmp/m.ts src/middleware.ts' \
+  'printf x | tee src/auth/a.ts'; do
+  check ask "$(fx "$c")" "[guard:auth-path"
+done
+for c in 'cat src/auth/session.ts' 'grep -rn token src/middleware.ts' 'echo x > docs/auth/login.md'; do
+  check pass "$(fx "$c")"
+done
+
+# A test or lint run piped into tail, head or grep without pipefail: a notice, never an ask (core.md, Judge a gate).
+for c in 'pnpm test | tail -20' 'npm run lint 2>&1 | grep error' 'pytest -q | tail -5' 'bash scripts/check.sh 2>&1 | tail -3' \
+  'cargo test | grep FAILED' 'go test ./... | head' 'npx vitest run | tail' 'make check | tail -1'; do
+  check ctx "$(fx "$c")" "pipefail"
+done
+for c in 'set -o pipefail; pnpm test | tail -20' 'pnpm test > /tmp/t.log 2>&1; tail -5 /tmp/t.log' 'git log | head' \
+  'pnpm test' 'cat test.log | tail' 'grep -rn pytest docs | head' 'set -euo pipefail; pnpm test | tail -20'; do
+  check pass "$(fx "$c")"
+done
+# Only setting pipefail counts, not a mention or turning it off.
+for c in 'set +o pipefail; pnpm test | tail' 'echo pipefail; pnpm test | tail'; do
+  check ctx "$(fx "$c")" "pipefail"
+done
+# A gate inside a quoted commit message is no run: the commit reminder only.
+out=$(fx 'git commit -m \"a; pnpm test | tail\"' | python3 "$guard" 2>/dev/null)
+case $out in *pipefail*) fail=1; echo "FAIL: pipefail notice for a quoted commit message" ;; esac
+# Many descriptor duplications stay fast: the search is linear (it was exponential in the number of 2>&1).
+c='pnpm test'; i=0
+while [ $i -lt 30 ]; do c="$c 2>&1"; i=$((i + 1)); done
+t0=$(date +%s)
+check pass "$(fx "$c")"
+[ $(($(date +%s) - t0)) -le 3 ] || { fail=1; echo "FAIL: 30 x 2>&1 took over 3 s"; }
+# A long run without spaces after a gate stays fast too: a script path is bounded, not \S*.
+slow=$(python3 -I -c 'import sys, time
+sys.path.insert(0, sys.argv[1]); import guard_core
+t = time.monotonic(); guard_core.piped_gate("; pnpm test " + "a;" * 50000); print(time.monotonic() - t > 1)' \
+  "$(dirname "$guard")")
+[ "$slow" = False ] || { fail=1; echo "FAIL: the pipefail search took over 1 s on a 100 KB line without spaces"; }
 
 [ $fail -eq 0 ] && echo "guard: all passed"
 exit $fail

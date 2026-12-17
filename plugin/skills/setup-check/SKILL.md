@@ -1,6 +1,6 @@
 ---
 name: setup-check
-description: Check this machine for what developer-os needs (python3, rg, jq, gh login, git, vault path, auto memory, Claude Code) and give the fix for each gap. Read-only. Use when the user asks to check the setup, for example "check my developer-os setup", "why do the hooks not run".
+description: Use when the user asks to check the setup ("why do the hooks not run"); checks python3, rg, jq, gh login, git, the vault path, core rules and Claude Code, with a fix per gap. Read-only.
 license: MIT
 compatibility: "Claude Code"
 allowed-tools: Bash(python3 -I "${CLAUDE_SKILL_DIR}/check.py" *)
@@ -41,6 +41,8 @@ Show every line as printed, then one fix per line that is not `ok`. Name the ins
 | `claude` missing | The `claude` command is not on `PATH`, so parallel-lanes cannot start a lane. | Add the Claude Code CLI to `PATH`. |
 | `claude` older than 2.1.336 | Nothing at once: CI tests developer-os on Claude Code 2.1.336, so an older release may lack a hook field, a skill field or a `claude plugin` check the plugin relies on. | Update Claude Code. |
 | `hook errors` warn | A hook crashed in the last 7 days and failed open, so it skipped its work for that call; the line gives the count per hook with the error class and `file:line`. | Rerun the action with `DEVELOPER_OS_HOOK_TRACE=1` set to see the traceback, and report it with the line. |
+
+Then check one thing no script can see, your own context: the core rules load as SessionStart hook output whose first line is `# developer-os core rules`. Say whether that heading is in this session's context (answer from what you were given, not from this file). Without it, no rule of the plugin applies in this session: the plugin is not enabled, hooks are off (`disableAllHooks` in a settings file, or a managed policy), or the session started before the plugin was installed; the fix is `/plugin` to enable it, `/hooks` to see what is registered, and a new session.
 
 If every line is `ok` and the user asked why a hook does not run, say what the script cannot see: whether the plugin is enabled (`/plugin`), which hooks are registered (`/hooks`), and that a `DEVELOPER_OS_<HOOK>=off` variable turns one hook off.
 

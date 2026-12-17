@@ -1,6 +1,6 @@
 ---
 name: merge-when-green
-description: Wait for a PR's CI to go green, merge it, then delete its branches and worktree. Use when the user wants a PR merged once CI passes, for example "merge when green", "merge and clean up", "merge it after CI".
+description: Use when the user wants a PR merged once CI passes ("merge when green", "merge it after CI"); waits for green CI, merges, then deletes its branches and worktree.
 license: MIT
 compatibility: "Claude Code"
 argument-hint: "<PR url or number> [more...]"

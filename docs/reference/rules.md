@@ -29,9 +29,7 @@ The file has four top-level sections. Each bullet below is one line of what the 
 ### Security and change constraints
 
 - Change authentication or middleware only on an explicit request.
-- Ask before a dependency install.
-- Never delete or skip tests to make a build pass.
-- Copy no configuration of an external repository into `~/.claude` unread.
+- Ask before any dependency install (a bare `npm install` or `pip install -r` too), never delete, skip or weaken a test to make a build pass, and copy no external repository's configuration into `~/.claude` (or `$CLAUDE_CONFIG_DIR`) unread; the guard asks before most of these, and its ask is a stop.
 
 Validation, two tiers:
 
@@ -114,9 +112,9 @@ Three independent caps apply, one per file. The `core.md` cap is a byte count of
 
 - `core.md` is over 7100 bytes.
 - `parallel.md` is over the `CAP` of `parallel-rules.py`, or `delegate.md` is over the `CAP` of `subagent-rules.py`.
-- A `CAP` in `parallel-rules.py`, `state-card.py`, `brain-index.py` or `subagent-rules.py` is over 10,000, Claude Code's character limit on one hook's output.
+- A `CAP` in `parallel-rules.py`, `state-card.py`, `brain-index.py`, `subagent-rules.py` or `notices.py` is missing or over 10,000, Claude Code's character limit on one hook's output.
 
-On a pass it prints the most a session loads with a token estimate. That total counts the core rules, the capped hook outputs, and the skill and agent descriptions; it leaves out `delegate.md`, which costs its bytes per subagent spawn instead ([decisions.md, D10](../product/decisions.md#d10-fixed-per-session-budget)). The stages are listed in [development.md, The check](../development.md#the-check).
+On a pass it prints the most a session loads with a token estimate. That total counts the core rules, the capped hook outputs (`notices.py`'s too), the longest output style, and the skill and agent descriptions, and a warning follows when the listed skill descriptions total over 8000 characters; it leaves out `delegate.md`, which costs its bytes per subagent spawn instead ([decisions.md, D10](../product/decisions.md#d10-fixed-per-session-budget)). The stages are listed in [development.md, The check](../development.md#the-check).
 
 ## Overriding the rules
 

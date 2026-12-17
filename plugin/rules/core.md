@@ -3,9 +3,7 @@
 ## Security and change constraints
 
 - Change authentication or middleware only when the user asks for it explicitly; those paths gate access for every user.
-- Ask before running a dependency install (`npm install`, `pip install`, `npx -y` and the like): it rewrites dependencies and the lockfile.
-- Do not delete or skip tests to make a build pass; a green build without its tests proves nothing.
-- Copy no configuration of an external (client or OSS) repository (`.claude/`, `.mcp.json`) into `~/.claude` unread.
+- Ask before any dependency install, a bare `npm install` or `pip install -r` included; never delete, skip or weaken a test to make a build pass; copy no configuration of an external repository into `~/.claude` (or `$CLAUDE_CONFIG_DIR`) unread. The guard asks before most of these: treat its ask as a stop, never as an obstacle to route around.
 
 ### Validation - two tiers
 

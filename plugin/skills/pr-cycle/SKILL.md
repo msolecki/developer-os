@@ -1,6 +1,6 @@
 ---
 name: pr-cycle
-description: Take a PR to a merge verdict without merging - merge its base in, resolve conflicts, get an independent review, fix approved findings - asking before fixes and pushes. Use when the user wants a PR made ready, for example "merge fresh dev in", "get the PR ready to merge".
+description: Use when the user wants a PR made ready ("get the PR ready to merge"); merges its base in, resolves conflicts, gets an independent review, fixes approved findings, never merges.
 license: MIT
 compatibility: "Claude Code"
 argument-hint: "[PR number]"
