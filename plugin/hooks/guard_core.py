@@ -406,6 +406,8 @@ def git_subs(words, pos=None, where=False, conf=False):
                 yield words[j], words[j + 1:], cfgs
             else:
                 yield (words[j], words[j + 1:], dirs) if where else (words[j], words[j + 1:])
+        elif conf and cfgs:  # options only (`git -c core.pager=cat -`, a quoted value cut at a `;`): the settings still count
+            yield "", [], cfgs
 
 
 # Config keys that make git run a program: a write outlives the command, and `-c` or the environment runs it now.
@@ -466,10 +468,19 @@ GCE_READ = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-
 GCE_READ_SUB = {"get", "list", "unset", "edit", "remove-section", "rename-section"}  # `git config <sub>`, only as first operand
 
 
+QUOTED_SEP = re.compile(r"'[^']*[;&|$`\n][^']*'|\"[^\"]*[;&|$`\n][^\"]*\"")
+
+
+def inert_value(value):
+    """Whether a value (as the views read it, quotes dropped) is an inert one. The views split a line at a `;`, `&` or `|` even
+    inside quotes, so `'cat;/tmp/p'` reads `cat`: a line with a quoted separator, `$`, backquote or newline reads no value as inert."""
+    return not LINE["quotedsep"] and value.strip("'\"").lower() in GCE_INERT
+
+
 def gce_key(key, value):
     """A lower-case config key (and its value, None when unknown) that makes git run a program; an alias per alias_runs().
     SUB is bounded, so a key is also tried with its subsection cut to one letter: a padded name must not slip past."""
-    if value is not None and value.strip("'\"").lower() in GCE_INERT and re.fullmatch(GCE_INERT_KEY, key):
+    if value is not None and inert_value(value) and re.fullmatch(GCE_INERT_KEY, key):
         return False
     parts = key.split(".")
     short = "%s.s.%s" % (parts[0], parts[-1]) if len(parts) >= 3 else key
@@ -491,7 +502,7 @@ def renames_into(old, new):
 
 def runs_value(assigned, pattern):
     """Whether an assignment (`name=value`, lower case) matches pattern with a value that runs something."""
-    return any(pattern.match(a) and a.partition("=")[2].strip("'\"") not in GCE_INERT for a in assigned)
+    return any(pattern.match(a) and not inert_value(a.partition("=")[2]) for a in assigned)
 
 
 def bare_assignment(words):
@@ -504,19 +515,21 @@ SET_UNKNOWN = ("printf", "read", "readonly", "local", "declare", "typeset", "eva
 PROGRAM_VAR_RAW = re.compile(r"git_(?:config_global|config_system|config|ssh_command|ssh|pager|external_diff|askpass|proxy_command"
                              r"|template_dir|exec_path|editor|sequence_editor)(?![a-z0-9_])|(?:editor|visual)(?![a-z0-9_])")
 OPTION_CLUSTER_V = re.compile(r"-[a-z]*v")
-PROGRAM_VAR_WORD = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_.-")
+PROGRAM_VAR_RUN = re.compile(r"[a-z0-9_.-]+")
 
 
 def program_vars(text):
     """The program variable names in lower-case text: one at a word start, or right after an option cluster ending in `v`
     (`print -rvGIT_SSH_COMMAND`); a `.`, `-`, letter or digit before it (`core.editor`) makes it part of another word."""
     out = []
+    runs = PROGRAM_VAR_RUN.finditer(text)  # each word start is found once: the walk stays linear in the text
+    run = next(runs, None)
     for m in PROGRAM_VAR_RAW.finditer(text):
         start = m.start()
-        begin = start
-        while begin > 0 and text[begin - 1] in PROGRAM_VAR_WORD:  # the whole word before the name, however long
-            begin -= 1
-        if begin == start or OPTION_CLUSTER_V.fullmatch(text[begin:start]):
+        while run is not None and run.end() <= start:
+            run = next(runs, None)
+        begin = run.start() if run is not None and run.start() <= start else start
+        if begin == start or (start - begin <= 200 and OPTION_CLUSTER_V.fullmatch(text, begin, start)):
             out.append(m.group(0))
     return out
 
@@ -526,6 +539,8 @@ def program_name(name):
 
 
 RESETTABLE = re.compile(r"[^()`&|{}]*")  # no subshell, group, pipe or `&&`/`||`: every segment runs in this shell, in order
+# The views ignore quotes and escapes, so a `set +a` inside a string, or a shell redefined (`alias set=:`, `enable -n set`), is no reset.
+RESET_SPOOF = re.compile(r"""['"\\#]|<<|(?<![\w.-])(?:enable|disable|alias|builtin|function|unalias|unset|shopt|trap)(?![\w.-])""")
 CONDITIONAL = re.compile(r"(?<![\w.-])(?:if|then|else|elif|while|until|do|for|case|select|function)(?![\w.-])")
 
 
@@ -549,7 +564,7 @@ def exported_env(segs, resets=False):
         low = w.lower()
         if GCE_ENV.match(low) or GCE_EDITOR.match(low):
             name = low.partition("=")[0]
-            if name not in known or known[name].partition("=")[2].strip("'\"") in GCE_INERT:
+            if name not in known or inert_value(known[name].partition("=")[2]):
                 known[name] = low
 
     mentioned = []  # (segment index, names): a program variable named by any spelling but a plain `NAME=v` or an export of it
@@ -599,8 +614,8 @@ def exported_env(segs, resets=False):
         for i in first:
             # `SHELLOPTS=allexport bash -c ...` and `export SHELLOPTS=allexport` start a shell, or the later ones, with allexport on
             effect = allexport_effect(words, i)
-            if effect == "off" and resets and words[i] in ("set", "setopt", "unsetopt"):
-                allexport = False  # `set +a`, `setopt noallexport`: later segments are not exported
+            if effect == "off" and resets and words in (["set", "+a"], ["set", "+o", "allexport"]):
+                allexport = False  # only the plain segment `set +a`: `setopt` is zsh's, and a shell may not be zsh; `set +a -Z` is no reset
             if effect == "on" or (shellopts and words[i] in SHELL_NAMES + ("export", "declare", "typeset")):
                 allexport = True
                 if words[i] not in ("set", "setopt", "unsetopt", "export", "declare", "typeset"):  # `bash -a -c "NAME=v; git fetch"`: the string is this segment on
@@ -644,8 +659,8 @@ def allexport_effect(words, i):
         prev = words[k - 1] if k - 1 > i else ""
         flag = OPTION_NAME_FLAG.fullmatch(prev)
         if not zsh and not ended:
-            if prev in OPTION_VALUE:  # `bash -O extglob -a -c ...`: the value of an option is no option
-                continue
+            if prev in OPTION_VALUE or (prev.startswith("--") and len(prev) > 2 and "=" not in prev and not flag):
+                continue  # `bash -O extglob -a -c ...`, `zsh --emulate sh -a -c ...`: a long option may take the next word
             if w == "--" or (not flag and not w.startswith(("-", "+"))):
                 ended = True
         if ended and (cmd in SHELL_NAMES):
@@ -1365,7 +1380,7 @@ def drops_tests(words, pos=None):
 
 # Facts about the Bash line that a view no longer shows (it drops `$`), set by main() before the scan.
 LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True, "pushcfg": True,
-        "substvar": True}
+        "substvar": True, "quotedsep": True, "spoof": True}
 # Only `$TMPDIR`/`${TMPDIR}` before `/` or the word's end name the temp root; `${TMPDIR:-x}` is any other expansion.
 TMPDIR_REF = re.compile(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s'\";&|()<>`]|\\[\"ntr]|$)")
 # A push whose own command holds `$` or a backquote: the views drop `$`, so its refspec cannot be read.
@@ -1668,7 +1683,8 @@ def scan(line):
     elif find_xargs_rm(segs) or RM_LISTED.search(line):
         yield "destroy"
     env_clean = ENV_CLEAN.search(line) is not None
-    exported = exported_env(segs, RESETTABLE.fullmatch(line) is not None and not CONDITIONAL.search(line))
+    exported = exported_env(segs, RESETTABLE.fullmatch(line) is not None and not CONDITIONAL.search(line)
+                            and not LINE["spoof"] and not RESET_SPOOF.search(line))
     for words, first, pos in segs:
         pm = sub = upd = git = push = force = skip = False
         pmops = 0  # operands after the package manager word, past option values
@@ -3036,6 +3052,7 @@ def home_dir(d):
 OVERFLOWED = "~/.ssh"  # after an eviction a relative write may land in any evicted directory: read it in a protected one, so it asks
 EVICT_CHECKS = 16  # evicted directories read one by one for a protected file; past it, an eviction counts as unsafe
 EVICTED = {}
+EVICT_FILES = ("config", "config.worktree", "hooks/x", "settings.json", "settings.local.json")
 
 
 def evicted_unsafe(lost, more=False):
@@ -3048,7 +3065,12 @@ def evicted_unsafe(lost, more=False):
             return True
         if d not in EVICTED:
             p = bash_path(d).rstrip("/") or "/"
-            EVICTED[d] = bool(protected(p + "/x") or holds_protected(p))
+            parts = [c for c in p.split("/") if c not in ("", ".", "..")]
+            # a dot directory (`.git`, `.claude`, `.ssh`) or a hook, module or worktree directory: a relative write lands in a
+            # protected file (`hooks/pre-commit`, `config`, `settings.json`), and `protected()` of the bare directory misses it
+            EVICTED[d] = bool(any(c.startswith(".") or c in ("hooks", "modules", "worktrees") for c in parts)
+                              or protected(p + "/x") or holds_protected(p)
+                              or any(protected(p + "/" + n) for n in EVICT_FILES))
         if EVICTED[d]:
             return True
     return False
@@ -3910,6 +3932,8 @@ def main():
     # Read after messages(): a commit message that names push.default is no config the push reads.
     LINE["pushcfg"] = re.search(r"push\.default", cmd, re.I) is not None
     LINE["substvar"] = GCE_SUBST.search(cmd) is not None
+    LINE["quotedsep"] = QUOTED_SEP.search(cmd) is not None
+    LINE["spoof"] = RESET_SPOOF.search(cmd) is not None  # the views mask quotes: read them on the raw line
     # Quotes are not tracked: an extra ask costs one click, a missed install rewrites the lockfile.
     one = joined(cmd)
     views = list(dict.fromkeys([

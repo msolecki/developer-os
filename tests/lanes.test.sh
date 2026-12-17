@@ -1351,6 +1351,19 @@ out=$(l integrate "$R" a 2>&1)
 has "a clean text lockfile still merges" "merged a" "$out"
 hasnt "a clean text lockfile is not called a secret" "secret pattern" "$out"
 git -C "$repo" config core.hooksPath /dev/null
+# Review round 1, A6: a submodule gitlink (mode 160000) is no file to read; adding or bumping one is not "cannot read the changed files"
+mkinteg gitlink
+work a f.txt 'from a' 0 DONE
+git init -q "$repo/.worktrees/run/a/sub"
+git -C "$repo/.worktrees/run/a/sub" commit -q --allow-empty -m "sub"
+git -C "$repo/.worktrees/run/a" add sub 2>/dev/null
+git -C "$repo/.worktrees/run/a" commit -q -m "lane a adds a submodule"
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+hasnt "a submodule gitlink is not an unreadable file" "cannot read the changed files" "$out"
+has "a lane that adds a submodule gitlink merges" "merged a" "$out"
+git -C "$repo" config core.hooksPath /dev/null
 # ... a commit with more changed files than SCAN_FILES_MAX is refused, not partly read
 mkinteg scancap
 work a f.txt 'from a' 0 DONE

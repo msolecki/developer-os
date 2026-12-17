@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@ac870ba3f009">
+<meta name="dos-source" content="CHANGELOG.md@92dff222f63c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -127,7 +127,7 @@ the pin from <code>scripts/claude-code/package.json</code> and fails a workflow 
 the home directory.</li>
 <li>Guard, GUARD-13: allexport is read by its polarity, so <code>set +o noallexport</code>, <code>setopt +o noallexport</code>, <code>unsetopt +a</code>,
 <code>unsetopt +o allexport</code>, <code>zsh +o noallexport -c …</code>, <code>SHELLOPTS=allexport bash -c …</code> and <code>export SHELLOPTS=allexport</code>
-ask like <code>set -a</code>; <code>setopt noallexport</code> and <code>unsetopt allexport</code> stay off. <code>readonly -x GIT_SSH_COMMAND=…</code>,
+ask like <code>set -a</code>. <code>readonly -x GIT_SSH_COMMAND=…</code>,
 <code>export $V=…</code> with <code>V=GIT_SSH_COMMAND</code>, <code>export ${A}_COMMAND=…</code> with <code>A=GIT_SSH</code> and <code>set -a; printf -v $N …</code> with
 <code>N=GIT_SSH_COMMAND</code> ask too. A <code>${NAME:=v}</code> in the middle of a word (<code>r${GIT_ASKPASS:=m} -rf ~</code>,
 <code>git pu${VISUAL:=sh} -f origin x</code>) and zsh's <code>${GIT_PAGER::=rm} -rf ~</code> read as the value they assign. A directory of the stack named in an operand (<code>cd ~/.ssh; cd /tmp; cp x ~1/authorized_keys</code>)
@@ -136,8 +136,17 @@ entries (<code>cd -</code> and <code>~-/f</code> after 8 or 17 <code>cd</code>s 
 path counts as a home path, and a dropped candidate that may hold a protected file or hook directory
 (<code>cd /w/p/.git/hooks; cd /n1; …; cd /n4; echo k &gt;&gt; pre-commit</code>) makes a relative write ask. Three false asks are gone:
 a relative write after <code>cd ~/p1; …; cd ~/p10</code> (project directories only) passes, <code>-a</code> after the script of a shell
-(<code>bash script.sh -a</code>) is its argument, and <code>set +a</code>, <code>setopt noallexport</code> and <code>unsetopt allexport</code> end allexport on a line of plain <code>;</code> segments (not in a
-subshell, after <code>||</code>, or among <code>set</code>'s positional parameters).</li>
+(<code>bash script.sh -a</code>) is its argument, and a segment that is exactly <code>set +a</code> (or <code>set +o allexport</code>) ends allexport on a
+line of plain <code>;</code> segments (no <code>( )</code>, <code>{ }</code>, pipe, <code>&amp;&amp;</code>, <code>||</code>, or <code>if</code>, loop or <code>case</code>) that holds no quote, backslash,
+<code>#</code>, here-document, <code>enable</code>, <code>disable</code>, <code>alias</code>, <code>builtin</code>, <code>function</code>, <code>unalias</code>, <code>unset</code>, <code>shopt</code> or <code>trap</code>;
+<code>setopt noallexport</code> and <code>unsetopt allexport</code> never end it (the shell may be bash).</li>
+<li>Guard, review round 1 of the GUARD batch: the program-variable scan is linear (<code>X=</code> plus <code>editor.</code> 12000 times took 11 s
+and let the hook time out); an inert value (<code>core.pager=cat</code>) is inert only on a line with no quoted <code>;</code>, <code>&amp;</code>, <code>|</code>, <code>$</code>,
+backquote or newline, so <code>git config core.pager 'cat;/tmp/p'</code> and <code>git -c 'core.pager=cat -; sh x' log</code> ask again (a changed
+contract: the relaxed <code>pass</code> is kept only for the whole value); a dropped directory whose path has a dot component
+(<code>.git</code>, <code>.claude</code>) or <code>hooks</code>, <code>modules</code>, <code>worktrees</code>, or that holds <code>config</code>, <code>hooks/x</code> or <code>settings.json</code>, makes a
+relative write ask; <code>zsh --emulate sh -a -c '…'</code> asks (a long option may take the next word as its value);
+parallel-lanes integrate no longer refuses a commit that adds or bumps a submodule gitlink.</li>
 <li>parallel-lanes, GUARD-13: integrate reads every file a lane commit changes for a token pattern, not only binary files and
 the extensions a path-based scanner skips, so a secret in <code>package-lock.json</code>, <code>m.bin</code> or <code>s.gltf</code> is refused before the
 hook runs; a commit that changes more than 1000 files is refused.</li>

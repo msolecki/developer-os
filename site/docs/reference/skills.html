@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@007826a4d31d">
+<meta name="dos-source" content="docs/reference/skills.md@f364d4f433a5">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -531,7 +531,7 @@ lane commit changed or renamed a known hook config file (<code>.pre-commit-confi
 any letter case), adds a line holding a scanner's inline suppression (the gitleaks allow marker, <code>pragma: allowlist secret</code>,
 <code>ggignore</code>, <code>trufflehog:ignore</code>, <code>secretlint-disable</code>, <code>nosem</code>, <code>nosemgrep</code>, <code>nosec</code>), changes a file whose bytes hold a token
 pattern (every changed file is read, a lockfile, <code>.bin</code> or <code>.gltf</code> too, which a path-based scanner skips; more than 1000 files in a
-commit is refused), adds an executable file or a
+commit is refused; a submodule gitlink holds no file bytes and is not read, so adding or bumping one is no refusal), adds an executable file or a
 symlink (or makes a file one), or changes a path the hook file's own text names as a whole word, in any letter case
 (an executable or symlink also by its directory, and any file under a directory the hook's scripts run, a glob or a
 trailing <code>/</code> after <code>sh</code>, <code>bash</code>, <code>.</code>, <code>source</code> or <code>for … in</code>, or the operand of <code>run-parts</code>, as in

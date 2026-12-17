@@ -84,7 +84,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the home directory.
 - Guard, GUARD-13: allexport is read by its polarity, so `set +o noallexport`, `setopt +o noallexport`, `unsetopt +a`,
   `unsetopt +o allexport`, `zsh +o noallexport -c …`, `SHELLOPTS=allexport bash -c …` and `export SHELLOPTS=allexport`
-  ask like `set -a`; `setopt noallexport` and `unsetopt allexport` stay off. `readonly -x GIT_SSH_COMMAND=…`,
+  ask like `set -a`. `readonly -x GIT_SSH_COMMAND=…`,
   `export $V=…` with `V=GIT_SSH_COMMAND`, `export ${A}_COMMAND=…` with `A=GIT_SSH` and `set -a; printf -v $N …` with
   `N=GIT_SSH_COMMAND` ask too. A `${NAME:=v}` in the middle of a word (`r${GIT_ASKPASS:=m} -rf ~`,
   `git pu${VISUAL:=sh} -f origin x`) and zsh's `${GIT_PAGER::=rm} -rf ~` read as the value they assign. A directory of the stack named in an operand (`cd ~/.ssh; cd /tmp; cp x ~1/authorized_keys`)
@@ -93,8 +93,17 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   path counts as a home path, and a dropped candidate that may hold a protected file or hook directory
   (`cd /w/p/.git/hooks; cd /n1; …; cd /n4; echo k >> pre-commit`) makes a relative write ask. Three false asks are gone:
   a relative write after `cd ~/p1; …; cd ~/p10` (project directories only) passes, `-a` after the script of a shell
-  (`bash script.sh -a`) is its argument, and `set +a`, `setopt noallexport` and `unsetopt allexport` end allexport on a line of plain `;` segments (not in a
-  subshell, after `||`, or among `set`'s positional parameters).
+  (`bash script.sh -a`) is its argument, and a segment that is exactly `set +a` (or `set +o allexport`) ends allexport on a
+  line of plain `;` segments (no `( )`, `{ }`, pipe, `&&`, `||`, or `if`, loop or `case`) that holds no quote, backslash,
+  `#`, here-document, `enable`, `disable`, `alias`, `builtin`, `function`, `unalias`, `unset`, `shopt` or `trap`;
+  `setopt noallexport` and `unsetopt allexport` never end it (the shell may be bash).
+- Guard, review round 1 of the GUARD batch: the program-variable scan is linear (`X=` plus `editor.` 12000 times took 11 s
+  and let the hook time out); an inert value (`core.pager=cat`) is inert only on a line with no quoted `;`, `&`, `|`, `$`,
+  backquote or newline, so `git config core.pager 'cat;/tmp/p'` and `git -c 'core.pager=cat -; sh x' log` ask again (a changed
+  contract: the relaxed `pass` is kept only for the whole value); a dropped directory whose path has a dot component
+  (`.git`, `.claude`) or `hooks`, `modules`, `worktrees`, or that holds `config`, `hooks/x` or `settings.json`, makes a
+  relative write ask; `zsh --emulate sh -a -c '…'` asks (a long option may take the next word as its value);
+  parallel-lanes integrate no longer refuses a commit that adds or bumps a submodule gitlink.
 - parallel-lanes, GUARD-13: integrate reads every file a lane commit changes for a token pattern, not only binary files and
   the extensions a path-based scanner skips, so a secret in `package-lock.json`, `m.bin` or `s.gltf` is refused before the
   hook runs; a commit that changes more than 1000 files is refused.

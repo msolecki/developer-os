@@ -2368,9 +2368,13 @@ done
 # or the `-c` string is its argument; `set +a`, `setopt noallexport` and `unsetopt allexport` end allexport.
 p10=$(python3 -c "print('; '.join('cd ~/p%d; make > out.log' % i for i in range(1, 11)))")
 p10t=$(python3 -c "print('; '.join('cd ~/p%d; make 2>&1 | tee out.log' % i for i in range(1, 11)))")
-for c in "$p10" "$p10t" 'bash script.sh -a; GIT_SSH_COMMAND=x; git fetch' 'set -a; set +a; GIT_SSH_COMMAND=x; git fetch' \
-  'setopt allexport; setopt noallexport; GIT_SSH_COMMAND=x; git fetch' 'set -a; unsetopt allexport; GIT_SSH_COMMAND=x; git fetch'; do
+for c in "$p10" "$p10t" 'bash script.sh -a; GIT_SSH_COMMAND=x; git fetch' 'set -a; set +a; GIT_SSH_COMMAND=x; git fetch'; do
   check pass "$(fx "$c")"
+done
+# Contract changed in review round 1 (A4): `setopt noallexport` and `unsetopt allexport` no longer end allexport (the shell may be bash,
+# which has no setopt, so the export stays on); they passed before.
+for c in 'setopt allexport; setopt noallexport; GIT_SSH_COMMAND=x; git fetch' 'set -a; unsetopt allexport; GIT_SSH_COMMAND=x; git fetch'; do
+  check ask "$(fx "$c")"
 done
 for c in 'set +a; set -a; GIT_SSH_COMMAND=x; git fetch' 'bash -a script.sh; GIT_SSH_COMMAND=evil; git fetch' \
   'bash -a -c \"GIT_SSH_COMMAND=evil; git fetch\"' \
@@ -2488,6 +2492,61 @@ for c in 'echo x > out/[[:digit:]].txt' 'cp a ~/notes/(a|b).md' 'f() { cd src &&
   '(cd src && make) > out.txt' 'diff <(ls a) <(ls b) > out.txt'; do
   check pass "$(fx "$c")"
 done
+
+# Review round 1, A1: a program-variable scan is linear in the line (a quadratic one passes the 10 s hook timeout, which fails open)
+timed_ask2() { printf '%s' "$1" | python3 -c 'import subprocess, sys, time
+began = time.monotonic()
+try:
+    p = subprocess.run([sys.executable, sys.argv[1]], stdin=sys.stdin, capture_output=True, timeout=20)
+except subprocess.TimeoutExpired:
+    sys.exit(1)
+took = time.monotonic() - began
+ok = b"\"permissionDecision\":\"ask\"" in p.stdout and took < 2
+if not ok:
+    print("%.1f s: %s" % (took, p.stdout[:200].decode()))
+sys.exit(0 if ok else 1)' "$guard"; }
+c=$(python3 -c "print('X=' + 'editor.' * 12000 + '; GIT_SSH_COMMAND=evil git fetch')")
+timed_ask2 "$(fx "$c")" || { fail=1; echo "FAIL: an 84 KB editor. line did not ask within 2 s"; }
+c=$(python3 -c "print('X=' + 'editor.' * 6000 + '; GIT_SSH_COMMAND=evil git fetch')")
+timed_ask2 "$(fx "$c")" || { fail=1; echo "FAIL: a 42 KB editor. line did not ask within 2 s"; }
+c=$(python3 -c "print(': ' + 'visual-' * 14000 + '; GIT_SSH_COMMAND=/tmp/p git fetch')")
+timed_ask2 "$(fx "$c")" || { fail=1; echo "FAIL: a 98 KB visual- line did not ask within 2 s"; }
+
+# Review round 1, A2: an inert value is the whole value; a quoted value that carries a separator or a substitution asks
+for c in "git config core.pager 'cat;/tmp/p'" "git config pager.log 'false; touch /tmp/pwn'" "git config core.pager 'cat \$(/tmp/p)'" \
+  'git config core.pager \"cat \`/tmp/p\`\"' "git config core.pager 'cat&/tmp/p'" "git config core.fsmonitor 'false;/tmp/p'" \
+  "git config --global core.editor 'true; sh /tmp/p'" "git config sequence.editor 'true|sh'" "git config set core.pager 'cat;/tmp/p'" \
+  "git -c 'core.pager=cat -; sh x' log" 'git -c \"core.pager=cat;sh\" log'; do
+  check ask "$(fx "$c")"
+done
+for c in 'git -c core.pager=cat log' 'git config pager.log false' 'GIT_PAGER=cat git log' "git config core.pager 'cat'" 'git config core.pager \"less\"'; do
+  check pass "$(fx "$c")"
+done
+
+# Review round 1, A3: an evicted directory that is a dot directory (or holds hooks) stays tracked as protected
+n9='cd ~/n1; cd ~/n2; cd ~/n3; cd ~/n4; cd ~/n5; cd ~/n6; cd ~/n7; cd ~/n8; cd ~/n9'
+for c in "cd ~/proj/.git; $n9; echo k >> hooks/pre-commit" "cd ~/proj/.git; $n9; echo k >> config" \
+  "cd ~/proj/.claude; $n9; echo x >> settings.json" \
+  'cd /w/p/.git; cd /n1; cd /n2; cd /n3; cd /n4; cp /tmp/p hooks/pre-commit' \
+  'cd /w/p/.claude; cd /n1; cd /n2; cd /n3; cd /n4; echo x >> settings.json'; do
+  check ask "$(fx "$c")"
+done
+check pass "$(fx 'cd ~/p1; make > out.log; cd ~/p2; cd ~/p3; cd ~/p4; cd ~/p5; cd ~/p6; cd ~/p7; cd ~/p8; cd ~/p9; cd ~/p10; echo k >> out.log')"
+
+# Review round 1, A4: a `set +a` reset is read only when it is the plain segment; any quote, escape or shell-altering word asks
+for c in 'set -a; echo \"x; set +a\"; GIT_SSH_COMMAND=evil; git fetch' "set -a; echo 'x; set +a'; GIT_SSH_COMMAND=evil; git fetch" \
+  'set -a; echo \\; set +a; GIT_SSH_COMMAND=evil; git fetch' "set -a; bash -c 'set +a'; GIT_SSH_COMMAND=evil; git fetch" \
+  'set -a; enable -n set; set +a; GIT_SSH_COMMAND=evil; git fetch' 'set -a; disable set; set +a; GIT_SSH_COMMAND=evil; git fetch' \
+  'set -a; setopt noallexport; GIT_SSH_COMMAND=evil; git fetch' 'set -a; unsetopt allexport; GIT_SSH_COMMAND=evil; git fetch' \
+  'set -a; set - +a; GIT_SSH_COMMAND=evil; git fetch' 'set -a; set +a -Z; GIT_SSH_COMMAND=evil; git fetch' \
+  'alias set=:\nset -a; set +a; GIT_SSH_COMMAND=evil; git fetch'; do
+  check ask "$(fx "$c")"
+done
+check pass "$(fx 'set -a; set +a; GIT_SSH_COMMAND=x; git fetch')"
+
+# Review round 1, A5: a long shell option may take the next word as its value; `-a` after it is still an option
+check ask "$(fx "zsh --emulate sh -a -c 'GIT_SSH_COMMAND=/tmp/p; git fetch'")"
+check pass "$(fx 'bash script.sh -a; GIT_SSH_COMMAND=x; git fetch')"
 
 [ $fail -eq 0 ] && echo "guard: all passed"
 exit $fail

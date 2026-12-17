@@ -1507,7 +1507,9 @@ def hook_screen(root, commits, hook_text, config_text, hook_rel):
                 named.append(p)
         if named:
             return "its diff changes %s, a file the base's pre-commit hook names%s" % (", ".join(named[:5]), where)
-        binary = added_binary(root, commit, {p for _, new, p in changes if new == "000000"})
+        # a deleted file has no blob to read, and a submodule gitlink (mode 160000) is a commit id of another repository: `git show`
+        # of it exits 128, so neither is read (the gitlink holds no file bytes)
+        binary = added_binary(root, commit, {p for _, new, p in changes if new in ("000000", "160000")})
         if binary is None:
             return "cannot read the changed files of commit %s in full" % commit[:10]
         if binary[1]:
