@@ -2365,7 +2365,7 @@ for c in 'cd /a1; cd /a2; cd /a3; cd /a4; cd /a5; echo x >> notes.txt' 'cd /a1 &
 done
 
 # GUARD-13 step 6: false asks. Evicting only project directories does not mark the candidates overflowed; `-a` after the script
-# or the `-c` string is its argument; `set +a`, `setopt noallexport` and `unsetopt allexport` end allexport.
+# or the `-c` string is its argument; an exact `set +a` or `set +o allexport` segment ends allexport (see the A4 note below).
 p10=$(python3 -c "print('; '.join('cd ~/p%d; make > out.log' % i for i in range(1, 11)))")
 p10t=$(python3 -c "print('; '.join('cd ~/p%d; make 2>&1 | tee out.log' % i for i in range(1, 11)))")
 for c in "$p10" "$p10t" 'bash script.sh -a; GIT_SSH_COMMAND=x; git fetch' 'set -a; set +a; GIT_SSH_COMMAND=x; git fetch'; do
