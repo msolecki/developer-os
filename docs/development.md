@@ -99,7 +99,7 @@ and `main` rulesets (repository settings; no workflow or script changes a rulese
 drop does not block a merge.
 Before the check it puts agnix on `PATH` for the agnix stage (`agent-sh/agnix` v0.61.0, `--strict`, target `claude-code`),
 a static lint of skills, hooks and manifests configured in `.agnix.toml`; every rule disabled there carries its reason.
-It puts gitleaks (v8.30.1), ripgrep (15.1.0; `tests/conventions-probes.test.sh` and `tests/project-baseline-probes.test.sh` run it), actionlint (1.7.12) and zizmor (1.33.1, both for the Workflow audit stage) there too. Each of the five is a release
+It puts gitleaks (v8.30.1), ripgrep (15.1.0; `tests/conventions-probes.test.sh`, `tests/project-baseline-probes.test.sh` and `tests/instruction-review-probes.test.sh` run it), actionlint (1.7.12) and zizmor (1.33.1, both for the Workflow audit stage) there too. Each of the five is a release
 tarball pinned by its SHA-256 in the workflow and checked on every run. The tarballs are kept in an
 `actions/cache` entry keyed by the workflow file, so a run downloads them only after the file changes; a corrupt entry
 is downloaded again on every run until the file changes, since a cache key is never overwritten. `curl` retries transient
@@ -308,8 +308,11 @@ named); `tests/audit-workflow.test.sh` runs `plugin/workflows/audit.js` with stu
 expects the merge of one finding found twice, a finding whose `Check` exits 0 dropped as done, `lastIds` numbering and
 sessions of at most six items;
 `tests/conventions-probes.test.sh` runs the `rg` probes on the `Probes:` lines of the conventions skills against
-positive and negative snippets, and `tests/project-baseline-probes.test.sh` runs the two `rg` probes of
-project-baseline against a fixture workflow; an `rg` error fails the case instead of reading as a miss, and without
+positive and negative snippets, `tests/project-baseline-probes.test.sh` runs the two `rg` probes of
+project-baseline against a fixture workflow, and `tests/instruction-review-probes.test.sh` runs the history probe of
+instruction-review's `references/history.md` against fixture briefings (hits, a nested rules file, a line ending in
+the provenance marker and one with it mid-line, a plain number, a doc outside the briefings, clean briefings, an
+unreadable briefing that only stderr tells from a clean run); an `rg` error fails the case instead of reading as a miss, and without
 `rg` on `PATH` they skip locally and fail when `CI` is set;
 `tests/skill-usage.test.sh` runs skill-usage's `usage.py` against synthetic transcripts (a model call, the same call
 repeated in one file and in a resumed transcript, a typed command, a quoted pattern, a `wireToolInputs` copy, an extra

@@ -32,7 +32,7 @@ The template is used by `project-init` and `docs-sync`. `project-init` copies th
 
 ### AGENTS.md
 
-The file is a skeleton of HTML comments under fixed headings. The opening comment states the rules for the file: include only project-specific information, test every line with "would deleting this make the agent produce errors?", keep history out, name models by alias, and stay under 100 lines. `CLAUDE.md` only imports this file, so edits go here.
+The file is a skeleton of HTML comments under fixed headings. The opening comment states the rules for the file: include only project-specific information, test every line with "would deleting this make the agent produce errors?", keep history out (a line with the provenance marker stays), name models by alias, cap output length only when a format or UI requires it, write an approval gate that allows targeted edits, keep every path in project agents and skills real, and stay under 100 lines. `CLAUDE.md` only imports this file, so edits go here.
 
 The first lines point to `_Context.md` and, for a project with a UI, to `DESIGN.md`. Two optional comments name the `Backlog:` paths (the default is `TODO.md` and `TODO-done.md`) and the `Plans:` and `Specs:` locations (the default is `docs/plans/`, git-ignored, and a proposal of `docs/specs/`).
 

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/templates.md@01a8bae912d7">
+<meta name="dos-source" content="docs/reference/templates.md@afb54278b0f2">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -70,7 +70,7 @@
       </table>
     </div>
     <h3 id="agentsmd">AGENTS.md</h3>
-    <p>The file is a skeleton of HTML comments under fixed headings. The opening comment states the rules for the file: include only project-specific information, test every line with "would deleting this make the agent produce errors?", keep history out, name models by alias, and stay under 100 lines. <code>CLAUDE.md</code> only imports this file, so edits go here.</p>
+    <p>The file is a skeleton of HTML comments under fixed headings. The opening comment states the rules for the file: include only project-specific information, test every line with "would deleting this make the agent produce errors?", keep history out (a line with the provenance marker stays), name models by alias, cap output length only when a format or UI requires it, write an approval gate that allows targeted edits, keep every path in project agents and skills real, and stay under 100 lines. <code>CLAUDE.md</code> only imports this file, so edits go here.</p>
     <p>The first lines point to <code>_Context.md</code> and, for a project with a UI, to <code>DESIGN.md</code>. Two optional comments name the <code>Backlog:</code> paths (the default is <code>TODO.md</code> and <code>TODO-done.md</code>) and the <code>Plans:</code> and <code>Specs:</code> locations (the default is <code>docs/plans/</code>, git-ignored, and a proposal of <code>docs/specs/</code>).</p>
     <p>The sections, in order, are <code>## Project purpose</code>, <code>## Commands</code>, <code>## Likely agent mistakes here</code>, <code>## Stack</code>, <code>## Architecture</code>, <code>## Project-specific conventions</code>, <code>## Dependency policy</code>, <code>## Anti-patterns (do NOT)</code>, <code>## Invariants</code> and <code>## Documentation</code>. The mistakes section holds at most three mistakes an agent made in this repository, each with its evidence; docs-sync proposes them from git history. The <code>## Documentation</code> section ends with the sync rule line: behavior change means a docs update in the same commit.</p>
     <p>The 100-line limit is the one <code>docs-sync</code> states in its standard and <code>instruction-review</code> applies when it proposes a diff.</p>
@@ -89,7 +89,7 @@
     </ul>
     <p>docs-sync checks the first two paths with <code>git check-ignore</code> and lists a missing entry under Missing.</p>
     <h3 id="claudesettingsjson">.claude/settings.json</h3>
-    <p>The file holds an <code>extraKnownMarketplaces</code> entry named <code>developer-os</code> with a GitHub source (<code>msolecki/developer-os</code>) and <code>"developer-os@developer-os": true</code> under <code>enabledPlugins</code>. A teammate who trusts the folder is offered the plugin. project-init never copies the file. It proposes one <code>[settings]</code> item that creates the file, or, when the file exists, adds only the missing keys and keeps every other key.</p>
+    <p>The file holds an <code>extraKnownMarketplaces</code> entry named <code>developer-os</code> with a GitHub source (<code>msolecki/developer-os</code>) and <code>&quot;developer-os@developer-os&quot;: true</code> under <code>enabledPlugins</code>. A teammate who trusts the folder is offered the plugin. project-init never copies the file. It proposes one <code>[settings]</code> item that creates the file, or, when the file exists, adds only the missing keys and keeps every other key.</p>
     <h3 id="docs-skeleton">docs/ skeleton</h3>
     <p>Every file under <code>docs/</code> carries the frontmatter <code>status</code>, <code>owner</code> and <code>last-verified</code>, the docs standard of docs-sync.</p>
     <ul>
