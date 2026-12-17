@@ -3115,6 +3115,16 @@ def cd_walk(line):
             entered, pending = cap_dirs(entered + pending), ()
 
 
+STACK_WORD = re.compile(r"(?:~(?:-|[+-]?\d+)|OLDPWD)(/.*)?$")  # a view reads `$OLDPWD` as `OLDPWD`
+
+
+def stack_targets(word, ever):
+    """`~-/f`, `~1/f`, `$OLDPWD/f`: a directory of the stack, any entered before: the rest of the word read in each.
+    (`~-/authorized_keys` and `$OLDPWD/authorized_keys` already asked: a relative word is read inside every directory entered.)"""
+    m = STACK_WORD.match(word)
+    return [d.rstrip("/") + (m.group(1) or "") for d in itertools.islice(ever, 16)] if m else []
+
+
 def entered_redirects(line):
     """The redirect targets of a line, a relative one joined to the directories a `cd` or `pushd` before it may have entered."""
     out, ever = [], {}
@@ -3122,19 +3132,17 @@ def entered_redirects(line):
         found = redirect_targets(seg)
         out += [d.rstrip("/") + "/" + w for d in dirs if anchored(d) for w in found if relative(w)]
         ever.update(dict.fromkeys(d for d in dirs if anchored(d)))
-        # `~-/f`, `~1/f`: a directory of the stack, any entered before: the rest is read in each
         for w in found:
-            m = re.match(r"~(?:-|[+-]?\d+)(/.*)?$", w)
-            if m:
-                out += [d.rstrip("/") + (m.group(1) or "") for d in itertools.islice(ever, 16)]
+            out += stack_targets(w, ever)
     return out
 
 
 def operand_targets(line):
     """(word, command) per operand written, moved or removed; `mv`'s source too, and `git-other` for a pathspec commit."""
-    out = []
+    out, ever = [], {}
     for seg, words, dirs in cd_walk(line):  # an archive extracted without a directory option lands in a directory entered
         before = len(out)
+        ever.update(dict.fromkeys(d for d in dirs if anchored(d)))
         if len(words) < 2:
             continue
         pos = exec_positions(words)
@@ -3188,6 +3196,8 @@ def operand_targets(line):
         for d in dirs:
             if anchored(d):
                 out += [(d.rstrip("/") + "/" + w, n) for w, n in joined if relative(w) and w != d]
+        for w, n in joined:
+            out += [(t, n) for t in stack_targets(w, ever)]
     return out
 
 

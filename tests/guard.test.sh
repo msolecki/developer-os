@@ -2310,6 +2310,14 @@ for c in 'echo ${HOME:=x}' 'echo a${EDITOR_NOT:=b}'; do
   check pass "$(fx "$c")"
 done
 
+# GUARD-13 step 4: a directory of the stack named in an operand (`~1/f`, `~-/f`), as in a redirect
+for c in 'cd ~/.ssh; cd /tmp; cp x ~1/authorized_keys' 'cd ~/.ssh; cd /tmp; cp x ~1/config' 'cd ~/.ssh; cd /tmp; cp x ~-/y'; do
+  check ask "$(fx "$c")"
+done
+for c in 'cd /tmp/a; cd /tmp/b; cp x ~1/y' 'cd /tmp/a; cd /tmp/b; cp x ~-/y' 'cd /tmp/a; cd /tmp/b; echo k >> \"$OLDPWD/y\"'; do
+  check pass "$(fx "$c")"
+done
+
 # T90: every output is exactly one JSON object: an ask decision with a reason, or context with no decision.
 python3 -c 'import json, sys
 bad = 0

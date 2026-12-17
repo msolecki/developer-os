@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@072f9c38d898">
+<meta name="dos-source" content="CHANGELOG.md@320eff6226a7">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -125,7 +125,8 @@ the pin from <code>scripts/claude-code/package.json</code> and fails a workflow 
 ask like <code>set -a</code>; <code>setopt noallexport</code> and <code>unsetopt allexport</code> stay off. <code>readonly -x GIT_SSH_COMMAND=…</code>,
 <code>export $V=…</code> with <code>V=GIT_SSH_COMMAND</code>, <code>export ${A}_COMMAND=…</code> with <code>A=GIT_SSH</code> and <code>set -a; printf -v $N …</code> with
 <code>N=GIT_SSH_COMMAND</code> ask too. A <code>${NAME:=v}</code> in the middle of a word (<code>r${GIT_ASKPASS:=m} -rf ~</code>,
-<code>git pu${VISUAL:=sh} -f origin x</code>) and zsh's <code>${GIT_PAGER::=rm} -rf ~</code> read as the value they assign.</li>
+<code>git pu${VISUAL:=sh} -f origin x</code>) and zsh's <code>${GIT_PAGER::=rm} -rf ~</code> read as the value they assign. A directory of the stack named in an operand (<code>cd ~/.ssh; cd /tmp; cp x ~1/authorized_keys</code>)
+is read in each directory entered so far, as it already was in a redirect.</li>
 <li>Guard, GUARD-14: resolving the written paths on disk has a deadline (7 s from the start of the scan) and a cap of 32
 symbolic links per path, past which the line asks <code>slow-written</code> (a crafted symlink farm took 17.9 s and let the hook time
 out). <code>print -</code> followed by 70 <code>r</code> and <code>vGIT_SSH_COMMAND</code> asks (the whole word before a program variable is tested, not a
