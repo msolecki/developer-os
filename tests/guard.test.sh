@@ -2333,6 +2333,19 @@ for c in 'cd /a1; cd /a2; cd /a3; cd /a4; cd /a5; echo x >> notes.txt' 'cd /a1 &
   check pass "$(fx "$c")"
 done
 
+# GUARD-13 step 6: false asks. Evicting only project directories does not mark the candidates overflowed; `-a` after the script
+# or the `-c` string is its argument; `set +a`, `setopt noallexport` and `unsetopt allexport` end allexport.
+p10=$(python3 -c "print('; '.join('cd ~/p%d; make > out.log' % i for i in range(1, 11)))")
+p10t=$(python3 -c "print('; '.join('cd ~/p%d; make 2>&1 | tee out.log' % i for i in range(1, 11)))")
+for c in "$p10" "$p10t" 'bash script.sh -a; GIT_SSH_COMMAND=x; git fetch' 'set -a; set +a; GIT_SSH_COMMAND=x; git fetch' \
+  'setopt allexport; setopt noallexport; GIT_SSH_COMMAND=x; git fetch' 'set -a; unsetopt allexport; GIT_SSH_COMMAND=x; git fetch'; do
+  check pass "$(fx "$c")"
+done
+for c in 'set +a; set -a; GIT_SSH_COMMAND=x; git fetch' 'bash -a script.sh; GIT_SSH_COMMAND=evil; git fetch' \
+  'bash -a -c \"GIT_SSH_COMMAND=evil; git fetch\"'; do
+  check ask "$(fx "$c")" "[guard:gitconfig-exec"
+done
+
 # T90: every output is exactly one JSON object: an ask decision with a reason, or context with no decision.
 python3 -c 'import json, sys
 bad = 0

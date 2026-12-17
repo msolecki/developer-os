@@ -575,7 +575,10 @@ def exported_env(segs):
         shellopts = not bare_assignment(words) and any(SHELLOPTS_ALLEXPORT.match(w) for w in words)
         for i in first:
             # `SHELLOPTS=allexport bash -c ...` and `export SHELLOPTS=allexport` start a shell, or the later ones, with allexport on
-            if allexport_effect(words, i) == "on" or (shellopts and words[i] in SHELL_NAMES + ("export", "declare", "typeset")):
+            effect = allexport_effect(words, i)
+            if effect == "off" and words[i] in ("set", "setopt", "unsetopt"):  # `set +a`, `setopt noallexport`: later segments are not exported
+                allexport = False
+            if effect == "on" or (shellopts and words[i] in SHELL_NAMES + ("export", "declare", "typeset")):
                 allexport = True
                 if words[i] not in ("set", "setopt", "unsetopt", "export", "declare", "typeset"):  # `bash -a -c "NAME=v; git fetch"`: the string is this segment on
                     out += [w.lower() for w in words[i + 1:] if GCE_ENV.match(w.lower()) or GCE_EDITOR.match(w.lower())]
@@ -614,6 +617,8 @@ def allexport_effect(words, i):
     for k, w in enumerate(words[i + 1:], i + 1):
         name = w.lower().replace("_", "")
         flag = OPTION_NAME_FLAG.fullmatch(words[k - 1]) if k - 1 > i else None
+        if cmd in SHELL_NAMES and not flag and not w.startswith(("-", "+")):
+            break  # the script or the `-c` string: what follows is its arguments (`bash script.sh -a`)
         if name in ("allexport", "noallexport") and (flag or zsh):
             plus = flag is not None and flag.group(1) == "+"  # a bare name is `-o name`
             on = ((name == "noallexport") == plus) != flip  # `-o allexport`, `+o noallexport`, `unsetopt +o allexport`: on
@@ -3010,13 +3015,16 @@ def cap_dirs(cands):
     under = [d for d in homes if d not in exact]
     dropped = under[8:] + exact[4:]
     # their common home ancestor stays, so an evicted `~/a/b` still reads `..` from a directory under `~`; OVERFLOWED
-    # stands for the evicted ones themselves, so a relative write after an overflow asks
+    # stands for the evicted ones themselves when one may be or hold a protected file (`~/.ssh`), so a relative write
+    # after it asks; evicting only project directories (`cd ~/p1; make > out.log` over many projects) does not
     if dropped:
+        unsafe = evicted_unsafe(dropped)
         try:
             dropped = [os.path.commonpath([d.rstrip("/") for d in dropped]) or "~"]
         except ValueError:  # mixed relative and absolute spellings: the home directory itself
             dropped = ["~"]
-        dropped.append(OVERFLOWED)
+        if unsafe:
+            dropped.append(OVERFLOWED)
     others = [d for d in uniq if not home_dir(d)]
     kept = exact[:4] + under[:8] + dropped + others[:4]
     if len(others) > 4 and OVERFLOWED not in kept and evicted_unsafe(others[4:]):
