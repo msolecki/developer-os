@@ -1,6 +1,6 @@
 ---
 name: plan-status
-description: Report measured open, done and blocked counts from the active plan and backlog, and list open decisions as numbered A/B/C questions. Read-only. Use when the user asks where the work stands, for example "what is the status", "what is left", "where do we stand".
+description: Use when the user asks where the work stands ("what is left", "where do we stand"); measured open, done and blocked counts from the plan and backlog, open decisions as A/B/C. Read-only.
 license: MIT
 compatibility: "Claude Code"
 disallowed-tools: Edit, Write, NotebookEdit

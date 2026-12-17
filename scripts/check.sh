@@ -277,6 +277,14 @@ files 'evals/*' | ruby -e '
   graders = Dir.glob("evals/*/graders/*.md").map { |g| File.basename(g, ".md") }.uniq
   JSON.parse(File.read("evals/grader-classes.json"))["names"].values.flatten.each do |n|
     abort "evals: evals/grader-classes.json: #{n} names no grader file in evals/*/graders/" unless graders.include?(n)
+  end
+  # A release case is a baseline only if it fails when its skill breaks: a warning, since a mutation run is paid
+  # (scripts/eval-mutate.py prints the diff and the command for free).
+  mutation = File.read("evals/README.md").scan(/^\| `([^`]+)` \|.*\| ([^|]*) \|$/).to_h
+  cases.sort.each do |c|
+    y = YAML.safe_load(File.read("evals/#{c}/case.yaml"))
+    next unless Array(y["tags"]).include?("release") && !mutation[c].to_s.include?("detected")
+    warn "warning: evals: #{c} is tagged release, but its Mutation column in evals/README.md does not say detected; run scripts/eval-mutate.py #{c}"
   end'
 # The eval runner compiles grader regexes as JavaScript RegExp, so node checks them.
 if command -v node >/dev/null 2>&1; then
@@ -500,7 +508,7 @@ done
 # The hooks matrix job in check.yml lists its tests by hand; a test in neither that list nor this one (the tests the
 # check job alone runs, with the tools or the minutes the matrix legs lack) would never run on macOS or Python 3.8.
 matrix=$(sed -n '/^ *for t in /,/; do$/p' .github/workflows/check.yml | sed 's/^ *for t in //; s/; do$//; s/\\//g' | tr -s ' \n' '  ')
-check_only=" audit-workflow check check-agents check-budget check-eval-graders check-hooks check-imports check-release check-shard check-site check-skill-refs check-swallow conventions-probes eval-summary git-env instruction-review-probes og-render project-baseline-probes site-page "
+check_only=" audit-workflow check check-agents check-budget check-eval-graders check-hooks check-imports check-release check-shard check-site check-skill-refs check-swallow conventions-probes eval-mutate eval-summary git-env instruction-review-probes og-render project-baseline-probes site-page "
 for t in tests/*.test.sh; do
   [ -e "$t" ] || continue
   name=${t#tests/}; name=${name%.test.sh}
@@ -514,6 +522,15 @@ done
 if awk -v h="## [$version]" 'index($0, h) == 1 { f = 1 } END { exit (f ? 0 : 1) }' CHANGELOG.md; then
   [ -f "eval-history/$version.json" ] || [ -s "eval-history/$version.skip" ] ||
     fail eval-history "eval-history/$version.json" "release $version has no eval-history/$version.json or non-empty eval-history/$version.skip"
+  # Three releases in a row with only a .skip leave no baseline to --diff against; an `override: <reason>` line in
+  # the newest .skip lets one more through, on the record.
+  skips=0
+  for v in $(sed -n 's/^## \[\([0-9][0-9A-Za-z.+-]*\)\].*/\1/p' CHANGELOG.md | head -n 3); do
+    if [ ! -f "eval-history/$v.json" ] && [ -s "eval-history/$v.skip" ]; then skips=$((skips + 1)); fi
+  done
+  if [ "$skips" -ge 3 ] && ! grep -qE '^override: [^[:space:]]' "eval-history/$version.skip"; then
+    fail eval-history "eval-history/$version.skip" "the last three releases have only a .skip; run the release eval suite (evals/README.md#release-baseline) or add a line \"override: <reason>\""
+  fi
 fi
 
 # D10, the per-session budget.

@@ -147,6 +147,7 @@ REASONS = {
     "noverify": "This skips the repository's git hooks (--no-verify, commit -n, HUSKY=0, LEFTHOOK=0, SKIP=, core.hooksPath).",
     "infra": "This destroys infrastructure or data, or deploys to production; git cannot bring it back.",
     "tests": "This skips, focuses or removes a test; do not delete or skip tests to make a build pass.",
+    "auth": "This file gates access for every user (middleware or auth code); change it only when the user asked for it explicitly.",
     "vault": "This writes what looks like a secret (a key, token, password or credential URL) into the knowledge vault; redact it first.",
     "exfil": "This URL carries what looks like a secret or encoded data (a key, a long query, a base64 or hex run), and the fetch sends it to that host; check what it holds first.",
 }
@@ -162,6 +163,17 @@ SECRET = re.compile(r"-----BEGIN|A[KS]IA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|
 INSTALL = {"i", "in", "ins", "inst", "insta", "instal", "install", "isnt", "isnta", "isntal", "isntall", "it", "add", "a",
            "update", "up", "upgrade", "remove", "rm", "uninstall", "un"}
 COMMIT = "Run the fast check first if you have not (core rules)."
+# A middleware file or anything under an auth/ directory, outside dependencies; documentation passes (DOC_PATH).
+AUTH_PATH = re.compile(r"^(?!(?:.*/)?(?:node_modules|vendor|\.venv)/)(?:.*/)?(?:middleware\.[A-Za-z0-9]+|auth/.+)$")
+# A test, lint or check run in command position piped into a filter: the line's exit status is the filter's.
+GATE = (r"(?:(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+(?:test|lint|check|typecheck|build)\b|(?:npx|bunx|pnpm\s+exec|pnpm\s+dlx)\s+"
+        r"(?:vitest|jest|eslint|tsc|playwright)\b|py\.?test\b|python3?\s+-m\s+(?:pytest|unittest)\b|(?:go|cargo)\s+test\b"
+        r"|make\s+(?:test|check|lint)\b|(?:ba)?sh\s+\S*check\S*\.sh\b|\S*/check\.sh\b|(?:vitest|jest|eslint|ruff|mypy|tsc)\b)")
+PIPED_GATE = re.compile(r"(?:^|[;&(\n])\s*(?:[A-Za-z_]\w*=\S*\s+)*" + GATE
+                        + r"(?:[0-9]?[<>]&[0-9-]?|&>|[^;&|\n])*\|&?\s*(?:tail|head|grep)\b")
+PIPE = ("developer-os guard, not asked: this pipes a test, lint or check run into tail, head or grep without"
+        " `set -o pipefail`, so the line's exit status is the filter's; add `set -o pipefail;` or redirect the run to a"
+        " file and read its summary line (core rules).")
 READ_ONLY = {"code-reviewer", "database-reviewer", "dependency-upgrader", "infra-reviewer", "performance-engineer", "scout",
              "security-auditor"}
 # Agents with Edit and Write whose prompts allow only read-only git (implementer: also WRITER_GIT, as it commits in its
@@ -3682,6 +3694,8 @@ def main():
             ask("worktree", "worktree-" + scope, name)
         elif safe(project_path, cwd, path) and loud("project", "project-path"):
             ask("project", "project-path", name)
+        elif AUTH_PATH.search(path) and not DOC_PATH.search(path) and loud("auth", "auth-path"):
+            ask("auth", "auth-path", name)
         elif safe(out_of_scope, agent(raw), cwd, path) and loud("scope", "scope-" + agent(raw)):
             ask("scope", "scope-" + agent(raw), name)
         if not ASKED:
@@ -3765,4 +3779,7 @@ def main():
     elif safe(npx_fetches, cwd, views) and loud("npx", "npx-download"):
         ask("npx", "npx-download", shell)
     if not ASKED:
-        context([COMMIT] if any(commits(v) for v in views) else [])
+        extra = [COMMIT] if any(commits(v) for v in views) else []
+        if "pipefail" not in cmd and PIPED_GATE.search(cmd):
+            extra.append(PIPE)
+        context(extra)

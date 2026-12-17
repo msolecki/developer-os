@@ -1,6 +1,6 @@
 ---
 name: implement-backlog
-description: Implement backlog items in small validated batches with an independent review, committing only green work; free-form tasks are parallel-lanes. Use when the user asks to execute a backlog, for example "implement the backlog", "apply the audit fixes", "fix everything with multiple agents".
+description: Use when the user asks to execute a backlog ("implement the backlog", "apply the audit fixes"); small validated batches with an independent review, committing only green work.
 license: MIT
 compatibility: "Claude Code"
 argument-hint: "[category | task ID | --batch N]"

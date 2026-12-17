@@ -16,13 +16,17 @@ base() {
   printf 'CAP, MAX_NOTES = 3000, 25\n' > "$T/plugin/hooks/brain-index.py"
   printf 'delegate\n' > "$T/plugin/rules/delegate.md"
   printf 'CAP = 1200\n' > "$T/plugin/hooks/subagent-rules.py"
+  printf 'CAP = 1000\n' > "$T/plugin/hooks/notices.py"
+  mkdir -p "$T/plugin/output-styles"
+  printf 'style\n' > "$T/plugin/output-styles/a.md"
+  printf 'longer style\n' > "$T/plugin/output-styles/b.md"
   printf -- '---\nname: scout\ndescription: Find facts.\ntools: Read\n---\n' > "$T/plugin/agents/scout.md"
   printf -- "---\nname: a\ndescription: 'It''s ten.'\n---\n" > "$T/plugin/skills/a/SKILL.md"
   printf -- '---\nname: b\ndescription: Hidden skill.\ndisable-model-invocation: true\n---\n' > "$T/plugin/skills/b/SKILL.md"
 }
 # expect NAME WANT(pass|fail) TEXT: runs the script on the fixture, then resets it.
 expect() {
-  out=$(python3 "$script" "$T" 2>&1) && got=pass || got=fail
+  out=$(python3 "$script" "$T" ${warn:-} 2>&1) && got=pass || got=fail
   case $out in *"$3"*) ;; *) got="$got without '$3'" ;; esac
   if [ "$got" = "$2" ]; then echo "ok   check-budget: $1"; else echo "FAIL check-budget: $1: expected $2, got $got" >&2; printf '%s\n' "$out" >&2; failed=1; fi
   base
@@ -30,8 +34,18 @@ expect() {
 long() { python3 -c "import sys; print('x' * int(sys.argv[1]))" "$1"; }
 
 base
-# 5 + 1800 + 1024 + 3000 (state card and brain index on compact) + 9 + 11 descriptions; the hidden skill is not counted.
-expect "the base fixture passes and prints the budget" pass "budget: a session loads at most 5849 characters, about 1462 tokens"
+# 5 + 1800 + 1024 + 3000 (state card and brain index on compact) + 1000 notices + 13 (the longest output style)
+# + 9 + 11 descriptions; the hidden skill is not counted.
+expect "the base fixture passes and prints the budget" pass "budget: a session loads at most 6862 characters, about 1715 tokens"
+expect "notices and the longest output style are counted" pass "notices <= 1000, output style <= 13,"
+printf 'LIMIT = 10\n' > "$T/plugin/hooks/notices.py"
+expect "notices.py without CAP fails" fail "size: plugin/hooks/notices.py: no module-level CAP"
+warn="--skill-warn 8"
+expect "skill descriptions over --skill-warn warn and still pass" pass "warning: budget: skill descriptions total 9 characters, over 8"
+warn="--skill-warn 9"
+out=$(python3 "$script" "$T" $warn 2>&1)
+case $out in *warning*) echo "FAIL check-budget: a total equal to --skill-warn warns" >&2; failed=1 ;; *) echo "ok   check-budget: a total equal to --skill-warn does not warn" ;; esac
+warn=
 long 7101 > "$T/plugin/rules/core.md"
 expect "core.md over 7100 bytes fails" fail "size: plugin/rules/core.md: 7102 bytes, limit 7100"
 long 1800 > "$T/plugin/rules/parallel.md"

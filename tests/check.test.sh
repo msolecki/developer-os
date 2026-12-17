@@ -542,6 +542,16 @@ run "a hooks matrix list that drops a test" fail "hooks-matrix: .github/workflow
 rm "$r"/eval-history/*.skip
 run "a released version without eval-history" fail "eval-history: eval-history/"
 
+# The three newest releases, each with only a .skip: no baseline left to compare with.
+skip3() { for v in $(sed -n 's/^## \[\([0-9][0-9A-Za-z.+-]*\)\].*/\1/p' "$r/CHANGELOG.md" | head -n 3); do
+  rm -f "$r/eval-history/$v.json"; echo "no run" > "$r/eval-history/$v.skip"; done; }
+skip3
+run "three releases in a row with only a .skip" fail "the last three releases have only a .skip"
+skip3
+v=$(jq -r .version "$r/plugin/.claude-plugin/plugin.json")
+printf 'no run\noverride: the eval sandbox cannot run on the release machine\n' > "$r/eval-history/$v.skip"
+run "an override line in the newest .skip lets three through" pass
+
 # One character over 90% of 12000 (10800) keeps the total under 12000: a warning, then the Site stage fails.
 padskills 10801
 run "skill descriptions over 90% of 12000 warn" fail "warning: skills: descriptions total 10801 is over 90%"

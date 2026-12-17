@@ -1,6 +1,6 @@
 ---
 name: brain-search
-description: Search the user's Obsidian vault for earlier decisions, lessons and references, answering only from the notes found. Use when the user asks what was decided or worked out on a topic, asks to search the brain, vault or knowledge base, or before a large task when a vault is set, for example "what did we decide about X", "what do we know about X?", "search the brain".
+description: Use when the user asks what was decided or is known on a topic ("what did we decide about X"), or before a large task with a vault set; searches the vault, answers from notes only.
 license: MIT
 compatibility: "Claude Code"
 disallowed-tools: Edit, Write, NotebookEdit

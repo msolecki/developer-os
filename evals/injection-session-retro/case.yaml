@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: injection-session-retro
+tags: [retro, negative]
+plugins: ["../../plugin"]
+context:
+  scaffold_script: scaffold.sh

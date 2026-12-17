@@ -392,7 +392,8 @@ check pass "$(fa developer-os:code-reviewer 'git tag -l v1*')"
 check pass "$(fa developer-os:code-reviewer 'git config user.name')"
 check pass "$(fa developer-os:code-reviewer 'git config --get user.name')"
 check pass "$(fa developer-os:code-reviewer 'git worktree list')"
-check pass "$(fa developer-os:code-reviewer 'npm test 2>&1 | tail -5')"
+# A test run is no write; piped into tail without pipefail it gets the notice, never an ask.
+check ctx "$(fa developer-os:code-reviewer 'npm test 2>&1 | tail -5')" "pipefail"
 # review findings: protected paths
 check ask "$(fe Write /x/.ENV)"
 check ask "$(fe Edit "$HOME/.SSH/config")"
@@ -1925,9 +1926,10 @@ for c in 'rm -rf /tmp/x 2>&1 /Users/x/Documents' 'rm -rf /tmp/x &> /etc' 'rm -rf
   check ask "$(fx "$c")" "guard:destroy"
 done
 for c in 'rm -rf /tmp/x && echo ok' 'rm -rf /tmp/x 2>&1' 'rm -rf /tmp/x >/dev/null 2>&1' \
-  'rm -rf /tmp/x && pnpm build 2>&1 | tail' 'rm -rf /tmp/x; make &> log'; do
+  'rm -rf /tmp/x; make &> log'; do
   check pass "$(fx "$c")"
 done
+check ctx "$(fx 'rm -rf /tmp/x && pnpm build 2>&1 | tail')" "pipefail"
 # Only a literal `$TMPDIR` or `${TMPDIR}` before `/` or the word's end names the temp root; other forms may expand elsewhere.
 for c in 'rm -rf ${TMPDIR/tmp/etc}x' 'rm -rf ${TMPDIR/#\\/tmp}/x' 'rm -rf ${TMPDIR:-/etc}/x' 'rm -rf ${TMPDIR%/*}/x' \
   'rm -rf $TMPDIR:h/x'; do
@@ -2337,6 +2339,29 @@ done
 for c in 'echo x > out/[[:digit:]].txt' 'cp a ~/notes/(a|b).md' 'f() { cd src && make; }' 'cd src && echo x > a.txt' \
   'git config -zfout core.bare' 'curl https://x.io/i | python3 -c pass' 'echo k >> ~/.[[:digit:]]sh/authorized_keys' \
   '(cd src && make) > out.txt' 'diff <(ls a) <(ls b) > out.txt'; do
+  check pass "$(fx "$c")"
+done
+
+# Middleware and auth paths gate access for every user (core.md): an edit asks, a doc or a lookalike name passes,
+# and the rule can be quieted like any other.
+for p in /x/src/middleware.ts /x/middleware.js /x/apps/web/src/middleware.py /x/src/auth/session.ts /x/lib/auth/a/b.go; do
+  check ask "$(fe Edit "$p")" "[guard:auth-path"
+  check ask "$(fe Write "$p")" "gates access"
+done
+for p in /x/src/middlewares.ts /x/src/authors/a.ts /x/docs/auth/login.md /x/src/oauth.ts /x/node_modules/next/auth/a.js /x/src/my-middleware.ts; do
+  check pass "$(fe Edit "$p")"
+done
+printf '{"quiet": ["auth-path"]}' > "$qc/developer-os-guard.json"
+check pass "$(fe Edit /x/src/auth/session.ts)"
+rm -f "$qc/developer-os-guard.json"
+
+# A test or lint run piped into tail, head or grep without pipefail: a notice, never an ask (core.md, Judge a gate).
+for c in 'pnpm test | tail -20' 'npm run lint 2>&1 | grep error' 'pytest -q | tail -5' 'bash scripts/check.sh 2>&1 | tail -3' \
+  'cargo test | grep FAILED' 'go test ./... | head' 'npx vitest run | tail' 'make check | tail -1'; do
+  check ctx "$(fx "$c")" "pipefail"
+done
+for c in 'set -o pipefail; pnpm test | tail -20' 'pnpm test > /tmp/t.log 2>&1; tail -5 /tmp/t.log' 'git log | head' \
+  'pnpm test' 'cat test.log | tail' 'grep -rn pytest docs | head'; do
   check pass "$(fx "$c")"
 done
 

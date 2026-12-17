@@ -20,6 +20,7 @@ CHANGELOG = "https://msolecki.github.io/developer-os/docs/changelog.html"
 INBOX_DAYS, INBOX_EVERY, GARDEN_DAYS = 7, 7, 30
 EXPIRE_SOON = 7
 MAX_NOTES = 1000
+CAP = 1000  # characters of the notices; scripts/check-budget.py counts it in the session budget (D10)
 DATE = r"([0-9]{4}-[0-9]{2}-[0-9]{2})"
 
 
@@ -139,9 +140,9 @@ def main():
             writes["garden"] = today.isoformat()
 
     if notes:
-        msg = "\n".join(notes)
-        context = ("developer-os showed the user these notices at session start; act on one only if the user "
-                   "asks:\n" + msg)
+        lead = "developer-os showed the user these notices at session start; act on one only if the user asks:\n"
+        msg = "\n".join(notes)[:CAP - len(lead)]
+        context = lead + msg
         sys.stdout.write(json.dumps({"systemMessage": msg,
                                      "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}))
         sys.stdout.flush()

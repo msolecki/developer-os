@@ -1,6 +1,6 @@
 ---
 name: web-framework-conventions
-description: Apply web app conventions - validated input, authorized mutations, minimal responses, typed results, consented analytics; framework rules in references/. Use when writing or reviewing Next.js or other web app code.
+description: Use when writing or reviewing Next.js or other web app code; validated input, authorized mutations, minimal responses, typed results, consented analytics.
 license: MIT
 compatibility: "Claude Code"
 paths:

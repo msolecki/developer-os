@@ -11,9 +11,9 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _uid
 
-USAGE = ("usage: usage.py [--all] [--typed | --listing | --source | --preloaded | --asks | --vault <dir>]"
+USAGE = ("usage: usage.py [--all] [--typed | --listing | --source | --preloaded | --asks | --outcomes | --vault <dir>]"
          " [<extra config dir> ...]")
-MODES = ("--typed", "--listing", "--source", "--preloaded", "--asks")
+MODES = ("--typed", "--listing", "--source", "--preloaded", "--asks", "--outcomes")
 UUID_TS = re.compile(r'"uuid":"([0-9a-f-]+)","timestamp":"([0-9]{4}-[0-9]{2}-[0-9]{2})')
 AGENT = re.compile(r'"name":"(?:Agent|Task)","input":\{.*?"subagent_type":"([A-Za-z0-9:_.-]+)"')
 READ = re.compile(r'"name":"Read","input":\{"file_path":"((?:[^"\\]|\\.)*)"')
@@ -194,6 +194,86 @@ def source(scan):
     return ["%s %d %d %d %d" % (n, *stats[n]) for n in sorted(stats)]
 
 
+CORRECTION = re.compile(r"(?i)^\W*(?:no|nie|nope|wrong|źle|zle)\b")
+REVERT = re.compile(r"(?:^|[;&|(\n])\s*git(?:\s+-C\s+\S+)?\s+revert\b")
+PR_CHECKS = re.compile(r"(?:^|[;&|(\n])\s*gh\s+pr\s+checks\b")
+CHECK_FAILED = re.compile(r"(?i)\bfail(?:ed|ing|ure)?\b|\berror\b")
+
+
+def user_text(msg):
+    """A typed prompt's text, or None for a tool result, a meta line or a typed command."""
+    content = msg.get("content") if isinstance(msg, dict) else None
+    if isinstance(content, list):
+        if any(isinstance(c, dict) and c.get("type") == "tool_result" for c in content):
+            return None
+        content = "\n".join(c.get("text", "") for c in content if isinstance(c, dict) and c.get("type") == "text")
+    if not isinstance(content, str) or "<command-name>" in content or content.startswith("<"):
+        return None
+    return content
+
+
+def outcomes(roots, every):
+    """Per skill: the user's next prompt after its call starting with a correction (no, nie, wrong, źle), `git revert`
+    runs after it in the same transcript, and the first `gh pr checks` after it: [corrected, reverts, first passed,
+    first seen]. Context beside the call counts, never a target; records are keyed by uuid, so a resumed copy counts
+    once."""
+    stats, seen = {}, set()
+    for root in roots:
+        for path in transcripts(root):
+            current, awaiting, pending, checked = None, False, {}, set()
+            try:
+                fh = open(path, encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            with fh:
+                for line in fh:
+                    try:
+                        rec = json.loads(line)
+                    except ValueError:
+                        continue
+                    if not isinstance(rec, dict) or rec.get("isMeta") is True:
+                        continue
+                    uid, msg = rec.get("uuid"), rec.get("message")
+                    new = isinstance(uid, str) and uid not in seen
+                    if isinstance(uid, str):
+                        seen.add(uid)
+                    content = msg.get("content") if isinstance(msg, dict) else None
+                    for c in content if isinstance(content, list) else []:
+                        if not isinstance(c, dict):
+                            continue
+                        if c.get("type") == "tool_use" and isinstance(c.get("input"), dict):
+                            inp = c["input"]
+                            if c.get("name") == "Skill" and isinstance(inp.get("skill"), str):
+                                name = inp["skill"] if every else (inp["skill"][len("developer-os:"):]
+                                                                    if inp["skill"].startswith("developer-os:") else None)
+                                if name and SKILL_NAME.fullmatch(name):
+                                    current, awaiting = name, True
+                                    stats.setdefault(name, [0, 0, 0, 0])
+                            elif c.get("name") == "Bash" and current and isinstance(inp.get("command"), str):
+                                if REVERT.search(inp["command"]) and new:
+                                    stats[current][1] += 1
+                                if PR_CHECKS.search(inp["command"]) and current not in checked:
+                                    pending[c.get("id")] = current
+                        elif c.get("type") == "tool_result" and c.get("tool_use_id") in pending:
+                            name = pending.pop(c.get("tool_use_id"))
+                            if name in checked:
+                                continue
+                            checked.add(name)
+                            body = c.get("content")
+                            text = body if isinstance(body, str) else "\n".join(
+                                b.get("text", "") for b in body or [] if isinstance(b, dict))
+                            if new:
+                                stats[name][2] += 0 if CHECK_FAILED.search(text) or c.get("is_error") else 1
+                                stats[name][3] += 1
+                    if rec.get("type") == "user" and awaiting and current:
+                        text = user_text(msg)
+                        if text is not None:
+                            awaiting = False
+                            if new and CORRECTION.match(text):
+                                stats[current][0] += 1
+    return ["%s %d %d %d/%d" % (n, s[0], s[1], s[2], s[3]) for n, s in sorted(stats.items())]
+
+
 def agent_skills(root):
     out = {}
     for f in sorted(glob.glob(os.path.join(root, "agents", "*.md"))):
@@ -347,6 +427,8 @@ def main(argv):
     day = today()
     if mode == "--asks":
         lines = asks(configs, day)
+    elif mode == "--outcomes":
+        lines = outcomes([os.path.join(d, "projects") for d in configs], every)
     else:
         # --listing and --preloaded report only the last 30 days: a day of margin on the file's mtime, UTC midnight
         floor = (datetime.datetime.combine(day - datetime.timedelta(days=31), datetime.time.min,

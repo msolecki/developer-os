@@ -1,6 +1,6 @@
 ---
 name: client-reply
-description: Draft a reply to a client's feedback or question in plain business language, in the user's language and voice; drafts only, never sends. Use when the user asks to answer a client, for example "reply to the client", "write to the client", "put this in plain language", "answer the feedback".
+description: Use when the user asks to answer a client ("reply to the client", "answer the feedback"); drafts a plain-language reply in the user's language and voice, never sends.
 license: MIT
 compatibility: "Claude Code"
 ---

@@ -1,6 +1,6 @@
 ---
 name: docs-sync
-description: Check a repository's docs against its code and the docs standard - scaffold missing pieces, report drift - writing nothing until approved. Use when docs may be stale or need setting up, for example "refresh the docs", "are the docs up to date", "sync the docs with the code".
+description: Use when docs may be stale or need setting up ("are the docs up to date"); reports drift against the code and the docs standard, scaffolds gaps, writes nothing unapproved.
 license: MIT
 compatibility: "Claude Code"
 ---

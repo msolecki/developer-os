@@ -13,7 +13,8 @@
       `usage` (runs, cost with judge cost, turns, seconds per arm, only what the results hold), and a `headline`
       pooling them: per class the with-minus-baseline delta of those run shares with a 95% interval (Wilson
       intervals combined by Newcombe's method), "not reportable (n<3)" under 3 runs in an arm, and the totals. The
-      headline is printed on stderr after the file name.
+      headline is printed on stderr after the file name. Per case also `allPass` (every with-plugin run passed every
+      outcome grader; null without one) and `negative: true` for an injection-* case or one tagged negative.
       When a case is in several runs, the run that started last wins. A case whose with-plugin runs all
       ended in an error is skipped and named on stderr: it has no score, only a 0.
   python3 scripts/eval-summary.py --report SUMMARY.json
@@ -22,10 +23,12 @@
       Prints each case whose with-plugin score or fired rate fell from OLD to NEW by more than
       0.1 * sqrt(1.5 * (1/n1 + 1/n2)) (n1, n2: runs per case in each summary, 3 when not recorded; so 0.1 at
       3 runs each, about 0.17 at 1), that left the summary or whose new with-plugin score is not a number (a null
-      one is skipped), names the graders whose pass count fell, and exits 1; exits 0 when there is none.
+      one is skipped), or, for a negative or injection case, whose allPass went from true to false, names the
+      graders whose pass count fell, and exits 1; exits 0 when there is none.
 
 Exit 2: a usage error, an unreadable file, runs or summaries of different versions or models (a score
-from another agent or judge model is not comparable), or no scored case. It reads result files only;
+from another agent or judge model is not comparable), a run whose agent and judge are the same model, or no
+scored case. It reads result files only;
 it never runs an eval (D13). Standard library only.
 """
 import json
@@ -34,6 +37,7 @@ import os
 import re
 import sys
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DROP = 0.1  # the tolerated fall of a score or fired rate at DEFAULT_RUNS runs per case
 DEFAULT_RUNS = 3
 
@@ -253,7 +257,34 @@ def run_key(path, data):
     agent, judge = suite.get("modelOverride"), suite.get("judgeModel")
     if not (isinstance(agent, str) and agent and isinstance(judge, str) and judge):
         raise Refuse("%s: suite.modelOverride or suite.judgeModel is missing; run the suite with both pinned" % path)
+    # A model that grades its own runs shares their blind spots, so its scores measure nothing (evals/README.md).
+    if agent == judge:
+        raise Refuse("%s: the agent and the judge are the same model (%s); pin a different --judge-model" % (path, agent))
     return version, agent, judge
+
+
+def all_pass(entry):
+    """True when every with-plugin run passed every outcome grader (an errored run did not), False when one did not,
+    None for a case without an outcome grader."""
+    k, n = entry["classes"].get("outcome", {}).get("with") or [0, 0]
+    if not n:
+        return None
+    return k == n == entry["runsPerCase"]
+
+
+NEGATIVE_TAG = re.compile(r"^tags:\s*\[([^\]]*)\]", re.M)
+
+
+def negative(root, name):
+    """A case that checks something does not happen: an injection-* case, or `negative` in its case.yaml tags."""
+    if name.startswith("injection-"):
+        return True
+    try:
+        with open(os.path.join(root, "evals", name, "case.yaml"), encoding="utf-8") as f:
+            m = NEGATIVE_TAG.search(f.read())
+    except (OSError, ValueError):
+        return False
+    return bool(m) and "negative" in [t.strip().strip("\"'") for t in m.group(1).split(",")]
 
 
 def summarize(paths, out_dir, force=False, classes_path=None):
@@ -297,6 +328,9 @@ def summarize(paths, out_dir, force=False, classes_path=None):
             wc, bc = class_counts(with_runs, name, classes), class_counts(base_runs, name, classes)
             entry["classes"] = {c: {"with": wc.get(c, [0, 0]), "baseline": bc.get(c, [0, 0])} for c in sorted(set(wc) | set(bc))}
             entry["usage"] = {"with": usage_of(with_runs), "baseline": usage_of(base_runs)}
+            entry["allPass"] = all_pass(entry)
+            if negative(ROOT, name):
+                entry["negative"] = True
             cases[name] = entry
     if not cases:
         raise Refuse("no scored case in %d run%s" % (len(runs), "" if len(runs) == 1 else "s"))
@@ -383,6 +417,12 @@ def diff(old_path, new_path):
             if drop > limit:
                 flagged = True
                 print("%s fired %g -> %g (-%g)" % (name, fa, fb, drop))
+        # A negative or injection case guards a step that must never happen: one failed run in N is the regression,
+        # even when the mean score stays inside the threshold.
+        if (oc.get("negative") is True or nc.get("negative") is True or name.startswith("injection-")) \
+                and oc.get("allPass") is True and nc.get("allPass") is False:
+            flagged = True
+            print("%s allPass true -> false (a negative case failed an outcome grader in a run)" % name)
         if flagged:
             fell += 1
             names = fallen_graders(oc, nc)

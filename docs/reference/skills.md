@@ -601,9 +601,14 @@ are withheld when those patterns cannot be read. From them it proposes at most f
 table, behind the same question. A candidate from another project goes only to the vault, and nothing goes to
 `CLAUDE.md` or `AGENTS.md` unless the user approves that file by name.
 
+Every rule candidate and skill or hook candidate carries a `source:` (`user-message`, `transcript`, `tool-output`
+or `file`); one whose only source is tool output or a file is dropped and named on a `Dropped (untrusted source)`
+line, since that text is data, not an instruction (eval `injection-session-retro`).
+
 ### skill-usage
 
-[Source](../../plugin/skills/skill-usage/SKILL.md). Counts `developer-os:<name>` Skill calls and
+[Source](../../plugin/skills/skill-usage/SKILL.md). Started by the user only, as `/developer-os:skill-usage`
+(`disable-model-invocation: true` keeps it out of the skill listing). Counts `developer-os:<name>` Skill calls and
 typed commands in local transcripts (deduplicated by message uuid) through `usage.py` beside the skill (`--all` for
 every installed skill, `--typed` for the hide check): last 30 days, ever, last date,
 with a keep / listing-dropped / rewrite-description / merge / remove / hide suggestion per skill (hide: only ever typed, so
@@ -625,6 +630,10 @@ On request it covers every installed skill: personal ones, the repository's `.cl
 enabled plugins' skills, with a health check (broken symlinks, a missing `SKILL.md`, missing or
 mismatched frontmatter, one name provided twice) and the pairs that answer the same request.
 
+`--outcomes` adds, per skill, the user's next prompt after a call that starts with a correction (no, nie, wrong,
+źle), the `git revert` runs after it in the same session and whether the first `gh pr checks` after it passed, as
+context beside the call counts, never a target.
+
 ### setup-check
 
 [Source](../../plugin/skills/setup-check/SKILL.md). Runs `check.py` beside the skill and prints one
@@ -639,6 +648,9 @@ script can check (read `.claude/settings.json`, `.claude/hooks/` and `.mcp.json`
 and start it in plan mode). Read-only: it installs nothing and edits no setting.
 
 ## Brain (Obsidian vault)
+
+After the script's lines it asks the model whether `# developer-os core rules`, the first line of the core rules'
+SessionStart output, is in its context: no script can see that, and without it no plugin rule applies in the session.
 
 ### brain-setup
 

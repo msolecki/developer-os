@@ -1,6 +1,6 @@
 ---
 name: typescript-conventions
-description: Apply TypeScript type-safety rules - strict mode, no new any, no as on external data, reasoned @ts-expect-error, no floating promises, exhaustive unions. Use when writing or reviewing TypeScript files.
+description: Use when writing or reviewing TypeScript; strict mode, no new any, no as on external data, reasoned @ts-expect-error, no floating promises, exhaustive unions.
 license: MIT
 compatibility: "Claude Code"
 paths:
