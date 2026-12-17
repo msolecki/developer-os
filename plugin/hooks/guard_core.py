@@ -1247,7 +1247,19 @@ INTERP_VALUE = {"python": {"-W", "-X"}, "pypy": {"-W", "-X"}, "perl": {"-I"}, "r
 # `ruby -E UTF-8`, `python3 --check-hash-based-pycs default`), so a word right after one may be no script.
 INTERP_FLAGS = {"python": "bBdEhIOPqRsSuvVx", "pypy": "bBdEhIOPqRsSuvVx", "perl": "acnpslwtTUW", "ruby": "acdlnpsSvwWy"}
 # python's `-i` reads stdin as a program after the script or `-c` ends, also when stdin is no terminal
-INTERP_STDIN = {"python": "i", "pypy": "i"}
+# (node's `-i`/`--interactive` does the same after `-e`/`-p` code)
+INTERP_STDIN = {"python": "i", "pypy": "i", "node": "i", "nodejs": "i"}
+
+
+def node_interactive_after(base, args, j):
+    """Whether node's own options from args[j] on, up to the first script word or `--`, hold `-i` or `--interactive`;
+    a code option's value is skipped (`-p 1 -i`)."""
+    while j < len(args) and args[j].startswith("-") and args[j] not in ("-", "--"):
+        a = args[j]
+        if a == "--interactive" or (a[1:2] != "-" and "i" in re.split(r"[ep]", a[1:])[0]):
+            return True
+        j += 2 if a in INTERP_VALUE.get(base, ()) or a in ("--eval", "--print") or (a[1:2] != "-" and a[-1] in "ep") else 1
+    return False
 PWSH_CODE = {"-command", "-c", "-file", "-f", "-encodedcommand", "-e", "-ec", "-encoded"}
 PWSH_VALUE = {"-executionpolicy", "-ep", "-windowstyle", "-w", "-version", "-v", "-inputformat", "-outputformat",
               "-configurationname", "-workingdirectory", "-wd", "-settingsfile", "-custompipename"}
@@ -1277,8 +1289,10 @@ def reads_program(name, args):
         # `-i`, `-ic x`, `-ui`: letters before the first that takes a value (`-ci` is the code `i`)
         if not shell and a[1:2] != "-" and set(re.split(r"[%s]" % (letters + "WX"), a[1:])[0]) & set(INTERP_STDIN.get(base, "")):
             return True
+        if not shell and a == "--interactive" and base in ("node", "nodejs"):
+            return True
         if not shell and (a in ("--eval", "--print") or (a[-1] in letters and a[1:].isascii() and a[1:].isalpha())):
-            return False
+            return base in ("node", "nodejs") and node_interactive_after(base, args, i + 2)
         if a.lower() in PWSH_VALUE if shell else a in INTERP_VALUE.get(base, ()):
             i, maybe_value = i + 2, False
         else:

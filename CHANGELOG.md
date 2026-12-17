@@ -115,6 +115,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (`~/.s(s)h`). A `CDPATH` is read up to 8 directories (a 2100-entry one made the `cd` walk quadratic); a zsh
   `cdpath` array, subscript, `set -A` or `read` counts as `~/.ssh`. `git config -zt path core.fsmonitor x` and
   `curl u | python3 -i x.py` ask.
+- Guard, GUARD-15: a download piped into `node -i -e 0`, `node -ie 0`, `node --interactive -e 0` or `node -p 1 -i` asks
+  (node's `-i` enters the REPL on stdin after `-e`/`-p` code); `node -e 0` and `node x.js -i` still pass.
 - audit workflow: the Check screen refuses a backslash, `$'` or `$"` outside quotes, so an escaped quote or an ANSI-C
   string cannot hide a second command
   (D40 amended 2026-12-16), and a workflow audit of `.` says how many reviewers it starts and asks first.

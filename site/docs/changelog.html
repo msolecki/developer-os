@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@5b78f83a0cb6">
+<meta name="dos-source" content="CHANGELOG.md@ac870ba3f009">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -158,6 +158,8 @@ let an earlier protected write through) and reads POSIX classes (<code>~/.[[:alp
 (<code>~/.s(s)h</code>). A <code>CDPATH</code> is read up to 8 directories (a 2100-entry one made the <code>cd</code> walk quadratic); a zsh
 <code>cdpath</code> array, subscript, <code>set -A</code> or <code>read</code> counts as <code>~/.ssh</code>. <code>git config -zt path core.fsmonitor x</code> and
 <code>curl u | python3 -i x.py</code> ask.</li>
+<li>Guard, GUARD-15: a download piped into <code>node -i -e 0</code>, <code>node -ie 0</code>, <code>node --interactive -e 0</code> or <code>node -p 1 -i</code> asks
+(node's <code>-i</code> enters the REPL on stdin after <code>-e</code>/<code>-p</code> code); <code>node -e 0</code> and <code>node x.js -i</code> still pass.</li>
 <li>audit workflow: the Check screen refuses a backslash, <code>$'</code> or <code>$&quot;</code> outside quotes, so an escaped quote or an ANSI-C
 string cannot hide a second command
 (D40 amended 2026-12-16), and a workflow audit of <code>.</code> says how many reviewers it starts and asks first.</li>
