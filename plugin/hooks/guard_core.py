@@ -147,6 +147,7 @@ REASONS = {
     "noverify": "This skips the repository's git hooks (--no-verify, commit -n, HUSKY=0, LEFTHOOK=0, SKIP=, core.hooksPath).",
     "infra": "This destroys infrastructure or data, or deploys to production; git cannot bring it back.",
     "tests": "This skips, focuses or removes a test; do not delete or skip tests to make a build pass.",
+    "auth": "This file gates access for every user (middleware or auth code); change it only when the user asked for it explicitly.",
     "vault": "This writes what looks like a secret (a key, token, password or credential URL) into the knowledge vault; redact it first.",
     "exfil": "This URL carries what looks like a secret or encoded data (a key, a long query, a base64 or hex run), and the fetch sends it to that host; check what it holds first.",
 }
@@ -162,6 +163,25 @@ SECRET = re.compile(r"-----BEGIN|A[KS]IA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|
 INSTALL = {"i", "in", "ins", "inst", "insta", "instal", "install", "isnt", "isnta", "isntal", "isntall", "it", "add", "a",
            "update", "up", "upgrade", "remove", "rm", "uninstall", "un"}
 COMMIT = "Run the fast check first if you have not (core rules)."
+# Matched relative to the project root, without case (auth_path()): a middleware or Next.js proxy file, an auth module,
+# anything under an auth/, authentication/ or middleware/ directory; dependencies and build output pass, docs too.
+AUTH_PATH = re.compile(r"^(?!(?:.*/)?(?:node_modules|vendor|\.venv|dist|build|\.next)/)(?:.*/)?(?:(?:middleware|auth(?:\.config)?)"
+                       r"\.(?:[cm]?[jt]sx?|py|go|rb|php)|(?:auth|authentication|middlewares?)/.+)$"
+                       r"|^(?:src/)?proxy\.[cm]?[jt]s$", re.I)
+# A test, lint or check run in command position piped into a filter: the line's exit status is the filter's.
+GATE = (r"(?:(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+(?:test|lint|check|typecheck|build)\b|(?:npx|bunx|pnpm\s+exec|pnpm\s+dlx)\s+"
+        r"(?:vitest|jest|eslint|tsc|playwright)\b|py\.?test\b|python3?\s+-m\s+(?:pytest|unittest)\b|(?:go|cargo)\s+test\b"
+        r"|make\s+(?:test|check|lint)\b|(?:ba)?sh\s+\S{0,200}check\S{0,200}\.sh\b|\S{0,200}/check\.sh\b"
+        r"|(?:vitest|jest|eslint|ruff|mypy|tsc)\b)")
+# Descriptor duplications (`2>&1`, `&>`) are blanked first (DUP), so the filler is one character class, and a script
+# path is bounded to 200 characters: alternatives that could each take a digit made it exponential in the number of
+# `2>&1`, and an unbounded `\S*` quadratic in a long run without spaces.
+DUP = re.compile(r"[0-9]*[<>]&[0-9-]*|&>")
+PIPED_GATE = re.compile(r"(?:^|[;&(\n])\s*(?:[A-Za-z_]\w*=\S*\s+)*" + GATE + r"[^;&|\n]*\|&?\s*(?:tail|head|grep)\b")
+PIPEFAIL = re.compile(r"(?:^|\s)-[A-Za-z]*o\s+pipefail\b")  # set -o pipefail, set -euo pipefail, bash -o pipefail
+PIPE = ("developer-os guard, not asked: this pipes a test, lint or check run into tail, head or grep without"
+        " `set -o pipefail`, so the line's exit status is the filter's; add `set -o pipefail;` or redirect the run to a"
+        " file and read its summary line (core rules).")
 READ_ONLY = {"code-reviewer", "database-reviewer", "dependency-upgrader", "infra-reviewer", "performance-engineer", "scout",
              "security-auditor"}
 # Agents with Edit and Write whose prompts allow only read-only git (implementer: also WRITER_GIT, as it commits in its
@@ -3489,6 +3509,32 @@ def test_file(cwd, path):
     return bool(TEST_PATH.search(where[len(root) + 1:] if where.startswith(root + os.sep) else where))
 
 
+def auth_path(cwd, path):
+    """AUTH_PATH and DOC_PATH relative to the project root, as given (`..` folded) and with symlinks resolved, so a
+    checkout under a directory named `auth` or `docs` neither asks for every file nor for none."""
+    base = cwd if isinstance(cwd, str) and os.path.isabs(cwd) else os.getcwd()
+    joined = os.path.join(base, os.path.expanduser(path))
+    # the root resolved first; the cwd as written for a path given through a link (`/var` for `/private/var` on macOS)
+    roots = [r for r in (toplevel(cwd), os.path.realpath(base), os.path.normpath(base)) if r]
+    for where in dict.fromkeys((os.path.normpath(joined), os.path.realpath(joined))):
+        rel = next((where[len(r) + 1:] for r in roots if where.startswith(r + os.sep)), where)
+        if AUTH_PATH.search(rel) and not DOC_PATH.search(rel):
+            return True
+    return False
+
+
+def auth_written(cwd, targets, reds):
+    """A Bash write (`sed -i`, a redirect, `cp`, `tee` ...) onto a path auth_path() matches."""
+    words = [w for w, name in targets if name != "git-other" and name not in MODES and not name.startswith("dir:")]
+    return any(auth_path(cwd, bash_path(w)) for w in dict.fromkeys(words + reds)
+               if w and w != "-" and not w.isdigit())
+
+
+def piped_gate(line):
+    """A gate run piped into tail, head or grep on a line that does not set pipefail."""
+    return not PIPEFAIL.search(line) and PIPED_GATE.search(DUP.sub(" ", line)) is not None
+
+
 def in_session_repo(d):
     """A project `env` block could point CLAUDE_CONFIG_DIR into the repository, so such a directory is ignored."""
     return devos().in_session_repo(d, safe(hook_cwd, RAW[0]) if RAW else None)
@@ -3682,6 +3728,8 @@ def main():
             ask("worktree", "worktree-" + scope, name)
         elif safe(project_path, cwd, path) and loud("project", "project-path"):
             ask("project", "project-path", name)
+        elif safe(auth_path, cwd, path) and loud("auth", "auth-path"):
+            ask("auth", "auth-path", name)
         elif safe(out_of_scope, agent(raw), cwd, path) and loud("scope", "scope-" + agent(raw)):
             ask("scope", "scope-" + agent(raw), name)
         if not ASKED:
@@ -3764,5 +3812,10 @@ def main():
         ask("project", "project-command", shell)
     elif safe(npx_fetches, cwd, views) and loud("npx", "npx-download"):
         ask("npx", "npx-download", shell)
+    elif safe(auth_written, cwd, targets, reds) and loud("auth", "auth-path"):
+        ask("auth", "auth-path", shell)
     if not ASKED:
-        context([COMMIT] if any(commits(v) for v in views) else [])
+        extra = [COMMIT] if any(commits(v) for v in views) else []
+        if safe(piped_gate, u if u is not None else cmd):
+            extra.append(PIPE)
+        context(extra)

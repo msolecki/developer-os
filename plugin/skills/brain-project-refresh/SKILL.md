@@ -1,6 +1,6 @@
 ---
 name: brain-project-refresh
-description: Bring the current repository's project hub note in the user's Obsidian vault up to date - drifted claims, moved paths, missing links - shown as a diff and applied only after approval. Use when the user asks to refresh or update the project note, for example "refresh the project note", "update the brain for this repo", "is the project hub up to date".
+description: Use when the user asks to refresh the project note ("update the brain for this repo"); diffs the repo's vault hub note against the code and applies only approved edits.
 license: MIT
 compatibility: "Claude Code"
 ---

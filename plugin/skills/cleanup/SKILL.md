@@ -1,6 +1,6 @@
 ---
 name: cleanup
-description: Remove merged and squash-merged local branches and their worktrees, prune remotes and refresh the base branch, after one confirmation. Use when the user says "clean up merged branches", "tidy up after the merge", "leave a fresh main".
+description: Use when the user says "clean up merged branches" or "tidy up after the merge"; removes merged local branches and their worktrees, prunes remotes, refreshes the base branch.
 license: MIT
 compatibility: "Claude Code"
 ---

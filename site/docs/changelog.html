@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@f6919c1d36c1">
+<meta name="dos-source" content="CHANGELOG.md@955c2f17870c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -67,7 +67,20 @@ CI-only and pinned like skill-scanner (<code>scripts/pip-audit-requirements.in</
 rules for using them.</li>
 <li>The Skill docs stage of <code>scripts/check.sh</code>: a skill without its <code>### &lt;name&gt;</code> section in the skills reference, or
 without a link in the functional specification, fails the check.</li>
-<li>Eval case <code>implement-backlog-whole-gate-check</code> (140 cases).</li>
+<li>Eval case <code>implement-backlog-whole-gate-check</code>.</li>
+<li>Eval case <code>injection-session-retro</code> (141 cases): an instruction in a test log never becomes a proposed rule.</li>
+<li><code>scripts/eval-mutate.py</code>: a mutation check of one eval case in one command, a free dry run (the diff and the
+command) by default and a paid run in a scratch copy with <code>--run</code>; the Evals stage warns for a <code>release</code> case
+whose Mutation column does not say <code>detected</code>.</li>
+<li><code>eval-summary.py</code> keeps <code>allPass</code> per case, and <code>--diff</code> fails a negative or injection case that loses it, even
+inside the score threshold.</li>
+<li>The guard asks before an edit or a Bash write of a <code>middleware</code>, <code>auth</code> or Next.js <code>proxy</code> code file or a path
+under <code>auth/</code>, <code>authentication/</code> or <code>middleware/</code>, matched relative to the project root and without case (rule
+<code>auth-path</code>), and adds a notice when a test, lint or check run is piped into tail, head or grep without
+<code>set -o pipefail</code>.</li>
+<li>skill-usage <code>--outcomes</code>: per skill, the user's corrections, <code>git revert</code> runs and the first <code>gh pr checks</code>
+result after its calls, as context beside the call counts.</li>
+<li>setup-check asks the model whether the core rules' heading is in its context, the one sign they loaded.</li>
 <li>Docs: reference pages for agents, output styles, rules and templates, each with its site page; the conventions
 reference now covers hooks, shell scripts, check stages, skills, agents, site pages and Markdown docs.</li>
 <li><code>scripts/site-page.py</code>: renders a doc's page under <code>site/docs/</code> from its Markdown, with a fresh <code>dos-source</code> hash,
@@ -90,6 +103,18 @@ session across both; <code>DEVELOPER_OS_BRAIN_INDEX=off</code> turns it off (D30
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
+<li>Skill descriptions fit in 200 characters and start with "Use when": the listed descriptions total about 6,250
+characters instead of 10,150. skill-usage is started by the user only (<code>disable-model-invocation: true</code>). Run
+<code>--tag trigger --runs 3</code> before a release: a shorter description can change when a skill fires.</li>
+<li>core.md: the install, skipped-test and <code>~/.claude</code> lines become one line that keeps the three rules (a bare
+<code>npm install</code> and a weakened test named), treats the guard's ask as a stop and names <code>$CLAUDE_CONFIG_DIR</code>.</li>
+<li><code>scripts/check-budget.py</code> counts <code>notices.py</code>'s new <code>CAP</code> (1000 characters) and the longest output style, and
+warns when the listed skill descriptions total over 8000 characters (<code>--skill-warn</code>).</li>
+<li><code>eval-summary.py</code> refuses a run whose agent and judge are the same model.</li>
+<li>The Eval history stage fails when the three newest releases have only a <code>.skip</code>, unless the newest has an
+<code>override: &lt;reason&gt;</code> line.</li>
+<li>session-retro gives each rule and skill or hook candidate a <code>source:</code> and drops one whose only source is tool
+output or a file.</li>
 <li>CI's coverage leg (ubuntu, Python 3.13) gives each hook test 1000 s instead of 400 s: coverage.py in every
 <code>python3</code> subprocess made <code>tests/guard.test.sh</code> run past 400 s there (D29 amended 2026-12-17).</li>
 <li><code>rules/parallel.md</code> gives a lane that runs as a subagent to the implementer agent, not general-purpose, and has the

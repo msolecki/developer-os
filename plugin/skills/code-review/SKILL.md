@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: Review a PR, diff, commit or working-tree change against the project's conventions, rate findings P0–P3 with a merge verdict, and use an independent reviewer for this session's code. Use when the user asks to review code, for example "review my changes", "review the last commit"; not /code-review.
+description: Use when the user asks to review code ("review my changes", "review the last commit"; not /code-review); P0-P3 findings, a merge verdict, an independent reviewer for own code.
 license: MIT
 compatibility: "Claude Code"
 ---

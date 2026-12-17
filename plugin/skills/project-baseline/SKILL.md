@@ -1,6 +1,6 @@
 ---
 name: project-baseline
-description: Check a repository for baseline engineering practices (secret scanning, coverage floor, pinned CI actions and more) and propose each missing one as a backlog item; not a code audit. Use when starting work in a repository or asked what it is missing, for example "what is the repo missing", "project baseline".
+description: Use when starting in a repository or asked what it lacks ("what is the repo missing"); checks baseline practices (secret scanning, coverage floor, pinned CI), proposes backlog items.
 license: MIT
 compatibility: "Claude Code"
 ---

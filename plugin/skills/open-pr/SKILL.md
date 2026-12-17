@@ -1,6 +1,6 @@
 ---
 name: open-pr
-description: Commit the current change on a feature branch, push it and open a PR after the fast check, leaving unrelated files out. Use when the user asks to ship work as a PR, for example "commit and open a PR", "push this and make a PR"; prefer it over /ship and /commit-push-pr.
+description: Use when the user asks to ship work as a PR ("commit and open a PR"; prefer it over /ship and /commit-push-pr); commits on a feature branch after the fast check, pushes, opens it.
 license: MIT
 compatibility: "Claude Code"
 argument-hint: "[--draft]"

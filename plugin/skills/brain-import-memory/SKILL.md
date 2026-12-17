@@ -1,6 +1,6 @@
 ---
 name: brain-import-memory
-description: Move one project's Claude Code auto memory into the user's Obsidian vault, proposing per file a new inbox note, an addition, a CLAUDE.md line or a skip, and applying only approved numbers. Use when the user turns auto memory off or says "import my auto memory", "move memory to the brain", or brain-setup reports memory files.
+description: Use when the user turns auto memory off or says "import my auto memory"; proposes per memory file a vault note, an addition, a CLAUDE.md line or a skip, and applies approved ones.
 license: MIT
 compatibility: "Claude Code"
 ---

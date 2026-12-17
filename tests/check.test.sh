@@ -44,6 +44,15 @@ run() {
   fi
   reset
 }
+# runnot NAME TEXT: check.sh passes in the copy and TEXT does not appear in its output.
+runnot() {
+  if mine; then
+    out=$(cd "$r" && PATH="${runpath:-$PATH}" CHECK_TEST_RUN_TESTS="${runtests:-}" bash scripts/check.sh 2>&1) && got=pass || got=fail
+    case $out in *"$2"*) got="$got with '$2'" ;; esac
+    if [ "$got" = pass ]; then echo "ok   $1"; else echo "FAIL $1: expected pass without '$2', got $got" >&2; printf '%s\n' "$out" | tail -5 >&2; failed=1; fi
+  fi
+  reset
+}
 edit() { sed "$2" "$r/$1" > "$tmp/x" && mv "$tmp/x" "$r/$1"; }
 
 # The budget cases pad to exact sizes, never relying on the real tree's headroom (CI run 47663584956).
@@ -110,7 +119,9 @@ g reset -q --hard origin/development && g update-ref -d refs/remotes/origin/deve
 # The decisions.md edit is its last-verified line, which changes no site hash. The rules edit keeps core.md's size,
 # so the published session-cost figure (Budget figure stage) still holds.
 g update-ref refs/remotes/origin/development HEAD
-edit plugin/rules/core.md 's/Ask before running/ASK before running/'
+edit plugin/rules/core.md 's/Show only failures/SHOW only failures/'
+# The edit must change core.md, or the case would pass for want of a rules change (a removed line once did).
+g diff --quiet HEAD -- plugin/rules/core.md && { echo "FAIL setup: the core.md edit changed nothing" >&2; failed=1; }
 g commit -qam rules
 if mine; then
   out=$(cd "$r" && GITHUB_BASE_REF=development bash scripts/check.sh 2>&1) && got=pass || got=fail
@@ -166,6 +177,13 @@ run "an eval grader without a type" fail "evals: evals/spec-no-implementation/gr
 
 edit evals/README.md '/^| `spec-no-implementation` |/d'
 run "an eval case without a README row" fail "evals: evals/spec-no-implementation: no row in evals/README.md"
+
+# A release case whose Mutation column does not say detected warns and still passes; an escaped pipe inside that
+# column does not cut it short.
+edit evals/README.md '/^| `brain-capture-redacts` |/s/| detected −0.25 (3 runs, 2026-11-09;/| not run (/'
+run "a release case without a detected mutation warns" pass "brain-capture-redacts is tagged release, but its Mutation column"
+edit evals/README.md '/^| `brain-capture-redacts` |/s/(3 runs, 2026-11-09;/(3 runs \\| 2026-11-09;/'
+runnot "an escaped pipe in the Mutation column keeps detected" "brain-capture-redacts is tagged release"
 
 edit evals/grader-classes.json 's/"outcome": \["absolute-instant"/"outcome": ["zzz-orphan", "absolute-instant"/'
 run "a grader class name that no grader file carries" fail "evals: evals/grader-classes.json: zzz-orphan names no grader"
@@ -541,6 +559,16 @@ run "a hooks matrix list that drops a test" fail "hooks-matrix: .github/workflow
 
 rm "$r"/eval-history/*.skip
 run "a released version without eval-history" fail "eval-history: eval-history/"
+
+# The three newest releases, each with only a .skip: no baseline left to compare with.
+skip3() { for v in $(sed -n 's/^## \[\([0-9][0-9A-Za-z.+-]*\)\].*/\1/p' "$r/CHANGELOG.md" | head -n 3); do
+  rm -f "$r/eval-history/$v.json"; echo "no run" > "$r/eval-history/$v.skip"; done; }
+skip3
+run "three releases in a row with only a .skip" fail "the last three releases have only a .skip"
+skip3
+v=$(jq -r .version "$r/plugin/.claude-plugin/plugin.json")
+printf 'no run\noverride: the eval sandbox cannot run on the release machine\n' > "$r/eval-history/$v.skip"
+run "an override line in the newest .skip lets three through" pass
 
 # One character over 90% of 12000 (10800) keeps the total under 12000: a warning, then the Site stage fails.
 padskills 10801

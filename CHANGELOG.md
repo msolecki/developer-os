@@ -24,7 +24,20 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   rules for using them.
 - The Skill docs stage of `scripts/check.sh`: a skill without its `### <name>` section in the skills reference, or
   without a link in the functional specification, fails the check.
-- Eval case `implement-backlog-whole-gate-check` (140 cases).
+- Eval case `implement-backlog-whole-gate-check`.
+- Eval case `injection-session-retro` (141 cases): an instruction in a test log never becomes a proposed rule.
+- `scripts/eval-mutate.py`: a mutation check of one eval case in one command, a free dry run (the diff and the
+  command) by default and a paid run in a scratch copy with `--run`; the Evals stage warns for a `release` case
+  whose Mutation column does not say `detected`.
+- `eval-summary.py` keeps `allPass` per case, and `--diff` fails a negative or injection case that loses it, even
+  inside the score threshold.
+- The guard asks before an edit or a Bash write of a `middleware`, `auth` or Next.js `proxy` code file or a path
+  under `auth/`, `authentication/` or `middleware/`, matched relative to the project root and without case (rule
+  `auth-path`), and adds a notice when a test, lint or check run is piped into tail, head or grep without
+  `set -o pipefail`.
+- skill-usage `--outcomes`: per skill, the user's corrections, `git revert` runs and the first `gh pr checks`
+  result after its calls, as context beside the call counts.
+- setup-check asks the model whether the core rules' heading is in its context, the one sign they loaded.
 - Docs: reference pages for agents, output styles, rules and templates, each with its site page; the conventions
   reference now covers hooks, shell scripts, check stages, skills, agents, site pages and Markdown docs.
 - `scripts/site-page.py`: renders a doc's page under `site/docs/` from its Markdown, with a fresh `dos-source` hash,
@@ -47,6 +60,18 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Skill descriptions fit in 200 characters and start with "Use when": the listed descriptions total about 6,250
+  characters instead of 10,150. skill-usage is started by the user only (`disable-model-invocation: true`). Run
+  `--tag trigger --runs 3` before a release: a shorter description can change when a skill fires.
+- core.md: the install, skipped-test and `~/.claude` lines become one line that keeps the three rules (a bare
+  `npm install` and a weakened test named), treats the guard's ask as a stop and names `$CLAUDE_CONFIG_DIR`.
+- `scripts/check-budget.py` counts `notices.py`'s new `CAP` (1000 characters) and the longest output style, and
+  warns when the listed skill descriptions total over 8000 characters (`--skill-warn`).
+- `eval-summary.py` refuses a run whose agent and judge are the same model.
+- The Eval history stage fails when the three newest releases have only a `.skip`, unless the newest has an
+  `override: <reason>` line.
+- session-retro gives each rule and skill or hook candidate a `source:` and drops one whose only source is tool
+  output or a file.
 - CI's coverage leg (ubuntu, Python 3.13) gives each hook test 1000 s instead of 400 s: coverage.py in every
   `python3` subprocess made `tests/guard.test.sh` run past 400 s there (D29 amended 2026-12-17).
 

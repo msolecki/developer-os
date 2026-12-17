@@ -1,6 +1,6 @@
 ---
 name: brain-review
-description: Review the inbox of the user's Obsidian vault - summarize captured notes, then promote, merge, reject or supersede only the notes the user names. Use when the user asks to review or triage the brain inbox, for example "review the brain inbox", "what is in the inbox".
+description: Use when the user asks to review or triage the brain inbox ("review the brain inbox"); summarizes the inbox notes, then promotes, merges or rejects only the ones named.
 license: MIT
 compatibility: "Claude Code"
 ---

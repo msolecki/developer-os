@@ -1,6 +1,6 @@
 ---
 name: brain-capture
-description: Save a decision, lesson or reference from this session as an inbox note in the user's Obsidian vault, or as an approved addition to an existing note, with secrets redacted. Use when the user says "capture", "remember this", "save this to the brain", or a session produced a lesson worth keeping.
+description: Use when the user says "capture" or "remember this", or a session produced a lesson worth keeping; saves a decision or lesson as a redacted inbox note in the Obsidian vault.
 license: MIT
 compatibility: "Claude Code"
 ---

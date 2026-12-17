@@ -3,7 +3,11 @@
 
 Run from the repository root (or name it); docs/development.md, the Session budget stage, lists the caps.
 Claude Code caps each hook's output at 10,000 characters on its own, even when several hooks run for one event (D30).
-subagent-rules.py loads into subagents and notices.py has no cap, so the printed session total leaves both out.
+subagent-rules.py loads into subagents, so the printed session total leaves it out; it counts notices.py's CAP and
+the longest output style (a session runs at most one).
+
+check-budget.py [ROOT] [--skill-warn N]: a warning, not a failure, when the model-visible skill descriptions total
+more than N characters (default SKILL_WARN, about 1% of a 200k-token context).
 """
 import ast
 import glob
@@ -13,6 +17,7 @@ import sys
 HOOK_LIMIT = 10000
 CORE_CAP = 7100
 AGENT_CAP = 450
+SKILL_WARN = 8000
 
 
 def cap(path):
@@ -61,7 +66,7 @@ def description(path, errs):
     return len(d)
 
 
-def main(root):
+def main(root, skill_warn=SKILL_WARN):
     os.chdir(root)
     errs = []
     core = os.path.getsize("plugin/rules/core.md")
@@ -69,7 +74,7 @@ def main(root):
         errs.append("size: plugin/rules/core.md: %d bytes, limit %d; move a conditional rule out (see rules/parallel.md)"
                     % (core, CORE_CAP))
     caps = {}
-    for hook in ("parallel-rules", "state-card", "brain-index", "subagent-rules"):
+    for hook in ("parallel-rules", "state-card", "brain-index", "subagent-rules", "notices"):
         p = "plugin/hooks/%s.py" % hook
         caps[hook] = cap(p)
         if caps[hook] is None:
@@ -93,17 +98,35 @@ def main(root):
     for p in sorted(glob.glob("plugin/skills/*/SKILL.md")):
         if frontmatter(p).get("disable-model-invocation") != "true":
             skills += description(p, errs)
+    style = max([os.path.getsize(p) for p in glob.glob("plugin/output-styles/*.md")] or [0])
     for e in errs:
         print(e, file=sys.stderr)
     if errs:
         return 1
-    session = core + caps["parallel-rules"] + caps["state-card"] + caps["brain-index"] + skills + agents
+    session = (core + caps["parallel-rules"] + caps["state-card"] + caps["brain-index"] + caps["notices"] + style
+               + skills + agents)
     print("budget: a session loads at most %d characters, about %d tokens: core rules %d bytes (cap %d), parallel rules"
-          " <= %d, state card <= %d, brain index <= %d, skill descriptions %d, agent descriptions %d; notices.py not"
-          " counted" % (session, session // 4, core, CORE_CAP, caps["parallel-rules"], caps["state-card"],
-                        caps["brain-index"], skills, agents), file=sys.stderr)
+          " <= %d, state card <= %d, brain index <= %d, notices <= %d, output style <= %d, skill descriptions %d, agent"
+          " descriptions %d" % (session, session // 4, core, CORE_CAP, caps["parallel-rules"], caps["state-card"],
+                                caps["brain-index"], caps["notices"], style, skills, agents), file=sys.stderr)
+    if skills > skill_warn:
+        print("warning: budget: skill descriptions total %d characters, over %d (about 1%% of a 200k-token context);"
+              " give manual skills disable-model-invocation: true or shorten a description" % (skills, skill_warn),
+              file=sys.stderr)
     return 0
 
 
+def args(argv):
+    root, warn, k = ".", SKILL_WARN, 0
+    while k < len(argv):
+        if argv[k] == "--skill-warn" and k + 1 < len(argv) and argv[k + 1].isdigit():
+            warn, k = int(argv[k + 1]), k + 2
+        elif not argv[k].startswith("--"):
+            root, k = argv[k], k + 1
+        else:
+            sys.exit("usage: check-budget.py [ROOT] [--skill-warn N]")
+    return root, warn
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "."))
+    sys.exit(main(*args(sys.argv[1:])))

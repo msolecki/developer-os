@@ -3,6 +3,7 @@ name: skill-usage
 description: Report how often each skill fired in local Claude Code history (last 30 days, last use) with a keep/merge/rewrite-description/remove verdict. Read-only. Use when the user asks which skills are used or never trigger ("skill stats", "check all my skills"); developer-os skills by default, every installed skill with a health check on request.
 license: MIT
 compatibility: "Claude Code"
+disable-model-invocation: true
 context: fork
 agent: developer-os:scout
 background: false
@@ -62,11 +63,13 @@ Run the script once more per line, with the extra config directories as in step 
 ```bash
 python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/skill-usage/usage.py" --source
 python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/skill-usage/usage.py" --asks
+python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/skill-usage/usage.py" --outcomes
 python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/skill-usage/usage.py" --vault "<vault>"
 ```
 
 - **Trigger source** (`--source`: name, user, hook, model, nudged; all time): calls the user typed, calls made after a hook's added context named the skill (before the user's next prompt), calls the model made on its own, and the hook requests. Report the follow-through of each hook-requested skill as hook calls of nudged.
 - **Guard asks** (`--asks`: rule, asks 30d, asks ever, approved/tracked): the guard hook's ask log, one row per rule, most asks first. Approved/tracked counts the asks that ran after the user's answer, from the `ran` lines older guard versions wrote; the guard no longer writes them, so newer asks show `n/a`.
+- **Outcomes** (`--outcomes`: name, corrected, reverts, first `gh pr checks` passed/seen; all time): per skill, the user's next prompt after its call that starts with a correction (no, nie, wrong, źle; not "no problem"), the `git revert` runs after it in the same session, and whether the first finished `gh pr checks` after each call passed, read from the status column (a run with a pending check waits for the next one). Show them beside the call counts as context for the verdicts, never as a target: a skill is not better for fewer corrections, and the counts are heuristics over transcripts.
 - **Vault** (`--vault`: `vault-reads` reads 30d, reads ever, sessions 30d, sessions ever; `vault-list` sessions in the last 30 days given the brain-index list, those of them that read a vault note, and the notes they read that were on the list and off it; `brain-search` calls in the last 30 days and the 30 before; `inbox` notes waiting in `_inbox/`): report the read-through (sessions that read a vault note, and the share of listed sessions that did), whether the notes read came from the list, and the capture-to-review ratio, brain-capture calls to brain-review calls in the last 30 days from step 2, with the inbox count.
 
 Name the decision each measure feeds (`docs/product/decisions.md` in the developer-os repository): the guard asks per rule feed D6 (a rule that asks often is a candidate to narrow or to quiet), the session-retro follow-through feeds D7, the listing column feeds D10, and the brain-search trend, the vault read-through and the on/off-list split feed D30's "Revisit when" (many reads off the list mean the list shows the wrong notes). End with: "Nothing was changed."

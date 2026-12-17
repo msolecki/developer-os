@@ -1,6 +1,6 @@
 ---
 name: brain-setup
-description: Create the user's Obsidian knowledge vault from the developer-os template, or connect an existing one by adding only what is missing, then point Claude Code at it after the user approves the diff. Use when the user sets up developer-os, has no `Brain vault:` line yet, or says "set up the vault", "create a vault", "connect my vault", "setup brain".
+description: Use when the user sets up developer-os, has no `Brain vault:` line or says "connect my vault"; creates or connects the Obsidian vault, pointing Claude Code at it after approval.
 license: MIT
 compatibility: "Claude Code"
 ---

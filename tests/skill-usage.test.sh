@@ -40,7 +40,7 @@ expect "--all counts every skill name once" \
   "$(CLAUDE_CONFIG_DIR=$T python3 -I "$U" --all)"
 
 expect "a missing directory is not an error" "0" "$(CLAUDE_CONFIG_DIR=$T/none python3 -I "$U"; echo "$?")"
-usage="usage: usage.py [--all] [--typed | --listing | --source | --preloaded | --asks | --vault <dir>] [<extra config dir> ...]"
+usage="usage: usage.py [--all] [--typed | --listing | --source | --preloaded | --asks | --outcomes | --vault <dir>] [<extra config dir> ...]"
 out=$(python3 -I "$U" --bogus 2>&1)
 expect "an unknown flag is a usage error" "2 $usage" "$? $out"
 out=$(python3 -I "$U" --listing --source 2>&1)
@@ -199,5 +199,54 @@ expect "--listing skips a transcript last written before the window" "" "$(CLAUD
 expect "the all-time default reads that transcript" "spec 1 1 $today" "$(CLAUDE_CONFIG_DIR=$T/mt python3 -I "$U")"
 touch "$T/mt/projects/p/old.jsonl"
 expect "--listing reads a recently written transcript" "spec 1 1" "$(CLAUDE_CONFIG_DIR=$T/mt python3 -I "$U" --listing)"
+
+# --outcomes: open-pr is corrected ("nie, ...") after its turn, its commit is reverted and its first `gh pr checks`
+# fails (a later pass does not count); fix-pr's first checks pass and "now merge it" is no correction. A tool result
+# and a typed command between are not the user's answer; a resumed copy of the file counts once.
+mkdir -p "$T/out/projects/p"
+sk() { printf '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:%s"}}]},"uuid":"%s","timestamp":"2020-06-01T10:00:00.000Z"}\n' "$1" "$2"; }
+sh_() { printf '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"%s","name":"Bash","input":{"command":"%s"}}]},"uuid":"%s","timestamp":"2020-06-01T10:00:00.000Z"}\n' "$1" "$2" "$3"; }
+res() { printf '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"%s","content":"%s"}]},"uuid":"%s","timestamp":"2020-06-01T10:00:00.000Z"}\n' "$1" "$2" "$3"; }
+say() { printf '{"type":"user","message":{"role":"user","content":"%s"},"uuid":"%s","timestamp":"2020-06-01T10:00:00.000Z"}\n' "$1" "$2"; }
+{
+  sk open-pr 8888-0001
+  sh_ t1 'gh pr checks 12' 8888-0002
+  res t1 'test\tfail\t1m\nlint\tpass\t10s' 8888-0003
+  sh_ t2 'gh pr checks 12' 8888-0004
+  res t2 'test\tpass\t1m' 8888-0005
+  printf '%s\n' '{"type":"user","message":{"content":"<command-name>/clear</command-name>"},"uuid":"8888-0006","timestamp":"2020-06-01T10:00:00.000Z"}'
+  say 'nie, to nie ten branch' 8888-0007
+  sh_ t3 'git revert --no-edit HEAD' 8888-0008
+  say 'no' 8888-0009
+  sk fix-pr 8888-0010
+  sh_ t4 'gh pr checks 12' 8888-0011
+  res t4 'test\tpass\t1m' 8888-0012
+  say 'now merge it' 8888-0013
+} > "$T/out/projects/p/o.jsonl"
+cp "$T/out/projects/p/o.jsonl" "$T/out/projects/p/resumed.jsonl"
+expect "--outcomes: corrections, reverts and the first gh pr checks per skill" "$(printf 'fix-pr 0 0 1/1\nopen-pr 1 1 0/1')" \
+  "$(CLAUDE_CONFIG_DIR=$T/out python3 -I "$U" --outcomes)"
+expect "--outcomes prints no transcript text" 0 "$(CLAUDE_CONFIG_DIR=$T/out python3 -I "$U" --outcomes | grep -c -e branch -e merge)"
+
+# --outcomes reads the status column: a pending run waits for the next one, a passing check named error-handling-tests
+# or no-fail-fast is a pass, "no problem" is no correction, a second call of the skill gets its own first run, and a
+# tool call and result without ids are not paired.
+mkdir -p "$T/out2/projects/p"
+{
+  sk pr-cycle 9999-0001
+  sh_ c1 'gh pr checks 3' 9999-0002
+  res c1 'build\tpending\t0\nlint\tpass\t1s' 9999-0003
+  sh_ c2 'gh pr checks 3' 9999-0004
+  res c2 'error-handling-tests\tpass\t1m\nno-fail-fast\tpass\t2s' 9999-0005
+  say 'no problem, thanks' 9999-0006
+  sk pr-cycle 9999-0007
+  sh_ c3 'gh pr checks 3' 9999-0008
+  res c3 'test\tfail\t1m' 9999-0009
+  sk spec 9999-0010
+  printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"gh pr checks 3"}}]},"uuid":"9999-0011","timestamp":"2020-06-01T10:00:00.000Z"}'
+  printf '%s\n' '{"type":"user","message":{"content":[{"type":"tool_result","content":"test\tpass\t1m"}]},"uuid":"9999-0012","timestamp":"2020-06-01T10:00:00.000Z"}'
+} > "$T/out2/projects/p/o.jsonl"
+expect "--outcomes reads check status, not names, and waits out pending" "$(printf 'pr-cycle 0 0 1/2\nspec 0 0 0/0')" \
+  "$(CLAUDE_CONFIG_DIR=$T/out2 python3 -I "$U" --outcomes)"
 
 exit "$failed"

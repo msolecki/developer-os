@@ -1,6 +1,6 @@
 ---
 name: bug-triage
-description: Triage a defect or incident - set severity, reproduce it, rank evidence-backed hypotheses, find the root cause, and propose mitigation, fix and regression test. Use when the user reports a bug or incident, for example "we have a bug in production", "diagnose this bug", "why does this crash".
+description: Use when the user reports a bug or incident ("diagnose this bug", "why does this crash"); severity, reproduction, ranked hypotheses, root cause, fix and regression test.
 license: MIT
 compatibility: "Claude Code"
 ---

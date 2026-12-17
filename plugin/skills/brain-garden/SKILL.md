@@ -1,6 +1,6 @@
 ---
 name: brain-garden
-description: Report stale, broken-link, frontmatter, duplicate and orphan notes in the user's Obsidian vault with proposed fixes, changing nothing without approval. Use when the user asks to garden or check the health of the brain or vault, for example "clean up the vault", "find broken links in the brain".
+description: Use when the user asks to garden or health-check the brain ("clean up the vault"); reports stale, broken-link, duplicate and orphan notes with fixes, changing nothing unapproved.
 license: MIT
 compatibility: "Claude Code"
 ---

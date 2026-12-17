@@ -1,6 +1,6 @@
 ---
 name: spec
-description: Plan a feature before any code - research the repository, interview the user, write a spec with acceptance criteria and a step plan for a fresh session. Use when the user wants to plan a change larger than a quick fix, for example "plan this feature", "write a spec", "how should we build X", "design X before we code it", "break this feature into steps".
+description: Use when the user wants to plan a change larger than a quick fix ("write a spec", "plan this feature"); researches the repo, interviews the user, writes a spec with acceptance criteria.
 license: MIT
 compatibility: "Claude Code"
 argument-hint: "[feature description]"

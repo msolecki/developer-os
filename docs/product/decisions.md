@@ -447,6 +447,13 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-08 (T47):** a pull request that changes `plugin/rules/*.md` also changes this file, with a
   Rules history row or an amendment; the Rules decisions stage fails it otherwise. A local run has no pull request
   and skips the stage.
+- **Amended 2026-12-17:** the printed total adds `notices.py`'s `CAP` (1000 characters) and the longest output
+  style, and a warning follows when the listed skill descriptions total over 8000 characters, about 1% of a
+  200k-token context, where the listing starts dropping descriptions. skill-usage sets
+  `disable-model-invocation: true`, and every other description fits in 200 characters, "Use when" first.
+  core.md's install, skipped-test and `~/.claude` lines became one line that keeps all three rules and treats the
+  guard's ask as a stop; the guard covers only part of them (a bare `npm install`, a test removed by an Edit and most
+  of `~/.claude` pass it), so the prose stays.
 
 ## D11. Plans are local
 
@@ -480,6 +487,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   non-empty `eval-history/<version>.skip`. Released is read from the changelog, not from a tag, so the stage works
   in CI, where a pull request has no tag; the release eval therefore runs on the release branch, before its merge.
   0.3.1 has a `.skip`: it was released before the rule, and no baseline run was made.
+- **Amended 2026-12-17:** the Eval history stage also fails when the three newest releases each have only a
+  `.skip`, unless the newest `.skip` has a line `override: <reason>`. `eval-summary.py` refuses a run whose agent
+  and judge are the same model, keeps `allPass` per case, and `--diff` fails a negative or injection case whose
+  `allPass` falls, even inside the score threshold. `scripts/eval-mutate.py` makes a mutation check one command
+  (a free dry run by default), and the Evals stage warns for a `release` case not yet `detected`.
 
 ## D14. `development` is the default and install branch (superseded by D20)
 
@@ -1327,3 +1339,6 @@ here before reversing a rule.
 | 2026-12-11 | One brain-search reminder per session at the first Agent or Workflow dispatch or plan write under `docs/plans/`, with a vault and no brain-search run yet (D30 amended) | `brain-nudge.py`, `patterns.py` | The core rule's vault lookup before a large task was skipped and a failure a vault note described cost a fix-and-rerun cycle (#215) |
 | 2026-12-11 | implement-backlog triage counts a bare test id whose test file exists or the item creates, failing only because the named test is not written yet, as red; the audit workflow's reviewer brief asks for the guarded form | `implement-backlog`, `audit-to-backlog` workflow | Every node-id `Check` of an audit read as broken, so the orchestrator overrode triage by hand for 19 of 19 items (#216) |
 | 2026-12-16 | A lane that runs as a subagent goes to `developer-os:implementer`, never `general-purpose`; the session that merges, rebases or runs codegen reads each changed file again before editing it | `plugin/rules/parallel.md`, `docs-writer` | General-purpose lane agents on the session's model hit "File has not been read yet" up to 50 times each in one run; integration stays with the orchestrator, since implementer never merges or rebases (#222) |
+| 2026-12-17 | core.md's install, skipped-test and `~/.claude` lines become one line that keeps the three rules, names a bare `npm install` and `pip install -r`, adds a weakened test, treats the guard's ask as a stop and names `$CLAUDE_CONFIG_DIR` (D10 amended) | `plugin/rules/core.md` | Three lines said one thing in every session; the guard covers only part of it (a bare install, a test removed by an Edit and most of `~/.claude` pass it), so the prose stays; the config path ignored `$CLAUDE_CONFIG_DIR` |
+| 2026-12-17 | The guard asks before an edit or a Bash write of a `middleware`, `auth` or Next.js `proxy` code file or of a path under `auth/`, `authentication/` or `middleware/`, relative to the project root and without case (rule `auth-path`, quietable), and adds a notice when a test or lint run is piped into tail, head or grep without pipefail | `guard_core.py` | core.md's middleware and auth rule and its pipefail rule were prose only |
+| 2026-12-17 | session-retro gives each rule and skill or hook candidate a `source:` and drops one whose only source is tool output or a file | `session-retro` | An instruction planted in a test log could become a proposed rule (eval `injection-session-retro`) |
