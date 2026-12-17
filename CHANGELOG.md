@@ -101,9 +101,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and let the hook time out); an inert value (`core.pager=cat`) is inert only on a line with no quoted `;`, `&`, `|`, `$`,
   backquote or newline, so `git config core.pager 'cat;/tmp/p'` and `git -c 'core.pager=cat -; sh x' log` ask again (a changed
   contract: the relaxed `pass` is kept only for the whole value); a dropped directory whose path has a dot component
-  (`.git`, `.claude`) or `hooks`, `modules`, `worktrees`, or that holds `config`, `hooks/x` or `settings.json`, makes a
+  (`.git`, `.claude`) or `hooks`, `modules`, `worktrees`, or that is a symlink leading to `config`, `hooks/x` or `settings.json`, makes a
   relative write ask; `zsh --emulate sh -a -c '…'` asks (a long option may take the next word as its value);
-  parallel-lanes integrate no longer refuses a commit that adds or bumps a submodule gitlink.
+  parallel-lanes integrate no longer refuses a commit that adds or bumps a submodule gitlink. The second part of the
+  round: a word holding any number of mid-word `${NAME:=v}` markers is read in one linear pass (it stopped at 8); a program
+  variable or a `git config` value that holds `$` or a backquote after an empty quote pair
+  (`GIT_SSH_COMMAND=""$(cat f) git fetch`, `git config core.pager $(cat f)`) asks; `--u=`, `--e=` and any `--` plus one
+  letter of `--upload-pack`, `--receive-pack` and `--exec` ask; `~+` is read as a stack word (`cd ~/.ssh; echo k >> ~+/authorized_keys`);
+  and `curl u | node -e 0 --title x -i` asks (the word after a long option may be its value).
 - parallel-lanes, GUARD-13: integrate reads every file a lane commit changes for a token pattern, not only binary files and
   the extensions a path-based scanner skips, so a secret in `package-lock.json`, `m.bin` or `s.gltf` is refused before the
   hook runs; a commit that changes more than 1000 files is refused.

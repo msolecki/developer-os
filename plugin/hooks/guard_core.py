@@ -299,11 +299,11 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False,
     s = re.sub(r"\$\{(\w+):{0,2}([-+=?])([^}]*)(?:\}|\Z)", lambda m: (
         (m.group(3) + "\x01" + m.group(1) + "\x01" if m.start() and not re.match(r"[\s;&|(`]", m.string[m.start() - 1])
          else m.group(1) + "=? " + m.group(3)) if m.group(2) == "=" and program_vars(m.group(1).lower()) else m.group(3)), s)
-    for _ in range(8):
-        if "\x01" not in s:
-            break
-        s = re.sub(r"(?<![^\s;&|()`])([^\s;&|()`\x01]*)\x01(\w+)\x01([^\s;&|()`]*)", lambda m: m.group(1) + m.group(3) + " " + m.group(2) + "=? ", s)
-    s = s.replace("\x01", "")
+    if "\x01" in s:  # one linear pass: every marker of a word comes out of it, and `NAME=?` follows the word once per marker
+        s = re.sub(r"(?<![^\s;&|()`])[^\s;&|()`\x01]*(?:\x01\w+\x01[^\s;&|()`\x01]*)+",
+                   lambda m: re.sub(r"\x01\w+\x01", "", m.group(0)) + "".join(
+                       " %s=? " % n for n in re.findall(r"\x01(\w+)\x01", m.group(0))), s)
+    s = s.replace("\x01", "")  # a marker left over (none can be) is dropped, never kept in a word
     s = re.sub(r"\$(?:[1-9@*]|\{[1-9@*]\})", "", s)
     s = re.sub(r"\$'[^']*'", lambda m: re.sub(r"\\\\(?:x([0-9a-fA-F]{1,2})|([0-7]{1,3}))",
                lambda e: chr(int(e.group(1), 16) if e.group(1) else int(e.group(2), 8)), m.group(0)), s)
@@ -439,10 +439,14 @@ GCE_INERT_KEY = r"core\.(?:pager|editor|askpass|sshcommand|fsmonitor)|sequence\.
 GCE_PACK_OPTS = ("--upload-pack", "--receive-pack", "--exec")
 GCE_PACK_SUBS = {"clone", "fetch", "pull", "ls-remote", "push", "archive", "send-pack", "fetch-pack"}
 # A program variable assigned a value that starts with `$` or a backquote: the views drop the `$`, so the value reads as empty.
-GCE_SUBST = re.compile(r"(?i)(?<![\w.-])(?:%s|%s)[\"']?[$`]" % (
+# The `$` or backquote may follow an empty quote pair or other text (`X=""$(cat f)`): anywhere in the next 200 characters of the word,
+# and a longer word asks too (bounded, so a line of many names stays linear). A config key also takes its value after a space
+# (`git config core.pager $(cat f)`).
+GCE_SUBST_TAIL = r"(?:[^\s;&|]{0,200}?[$`]|[^\s;&|]{201})"
+GCE_SUBST = re.compile(r"(?i)(?<![\w.-])(?:(?:%s)=|(?:%s)(?:=|\s+))%s" % (
     r"git_(?:config_global|config_system|config|ssh|ssh_command|pager|external_diff|askpass|proxy_command"
-    r"|template_dir|exec_path|editor|sequence_editor)=|ssh_askpass=", r"(?:editor|visual)=|(?:%s)=" % GCE_INERT_KEY.replace(
-        r"\S{1,200}", r"[\w-]+")))
+    r"|template_dir|exec_path|editor|sequence_editor)|ssh_askpass|(?:editor|visual)",
+    GCE_INERT_KEY.replace(r"\S{1,200}", r"[\w-]+"), GCE_SUBST_TAIL))
 # `git config` options that take the next word as their value, and those that only read or remove.
 GCE_VALUE = {"-f", "--file", "--blob", "-t", "--type", "--default", "--comment", "--value", "--url"}
 GCE_VALUE_LONG = sorted(x for x in GCE_VALUE if x.startswith("--"))
@@ -741,7 +745,9 @@ def gitconfig_exec(words, pos, exported=()):
             for w in rest:
                 if w == "--":
                     break
-                if w.startswith("--") and any(long(w.partition("=")[0], o) for o in GCE_PACK_OPTS):
+                # git takes any unique prefix (`--u`, `--e`), so `--` and one letter is enough: an extra ask costs a click
+                if w.startswith("--") and any(len(w.partition("=")[0]) >= 3 and o.startswith(w.partition("=")[0])
+                                              for o in GCE_PACK_OPTS):
                     return True
         if sub == "clone":  # `-c`/`--config` settings are stored in the new repository's config: they run there
             for n, w in enumerate(rest):
@@ -1273,7 +1279,9 @@ def node_interactive_after(base, args, j):
         a = args[j]
         if a == "--interactive" or (a[1:2] != "-" and "i" in re.split(r"[ep]", a[1:])[0]):
             return True
-        j += 2 if a in INTERP_VALUE.get(base, ()) or a in ("--eval", "--print") or (a[1:2] != "-" and a[-1] in "ep") else 1
+        # a long option without `=` may take the next word as its value (`--title x -i`): that word is no script, so read on past it
+        j += 2 if a in INTERP_VALUE.get(base, ()) or a in ("--eval", "--print") or (a[1:2] != "-" and a[-1] in "ep") or (
+            a.startswith("--") and "=" not in a) else 1
     return False
 PWSH_CODE = {"-command", "-c", "-file", "-f", "-encodedcommand", "-e", "-ec", "-encoded"}
 PWSH_VALUE = {"-executionpolicy", "-ep", "-windowstyle", "-w", "-version", "-v", "-inputformat", "-outputformat",
@@ -3052,7 +3060,7 @@ def home_dir(d):
 OVERFLOWED = "~/.ssh"  # after an eviction a relative write may land in any evicted directory: read it in a protected one, so it asks
 EVICT_CHECKS = 16  # evicted directories read one by one for a protected file; past it, an eviction counts as unsafe
 EVICTED = {}
-EVICT_FILES = ("config", "config.worktree", "hooks/x", "settings.json", "settings.local.json")
+EVICT_FILES = ("config", "config.worktree", "hooks/x", "settings.json", "settings.local.json")  # probed under a symlinked directory
 
 
 def evicted_unsafe(lost, more=False):
@@ -3070,7 +3078,8 @@ def evicted_unsafe(lost, more=False):
             # protected file (`hooks/pre-commit`, `config`, `settings.json`), and `protected()` of the bare directory misses it
             EVICTED[d] = bool(any(c.startswith(".") or c in ("hooks", "modules", "worktrees") for c in parts)
                               or protected(p + "/x") or holds_protected(p)
-                              or any(protected(p + "/" + n) for n in EVICT_FILES))
+                              or (os.path.islink(os.path.expanduser(p))  # a link may lead to `.git`: the probes follow it
+                                  and any(protected(p + "/" + n) for n in EVICT_FILES)))
         if EVICTED[d]:
             return True
     return False
@@ -3243,7 +3252,7 @@ def cd_walk(line):
             entered, pending = cap_dirs(entered + pending), ()
 
 
-STACK_WORD = re.compile(r"(?:~(?:-|[+-]?\d+)|OLDPWD)(/.*)?$")  # a view reads `$OLDPWD` as `OLDPWD`
+STACK_WORD = re.compile(r"(?:~(?:[+-]|[+-]?\d+)|OLDPWD)(/.*)?$")  # a view reads `$OLDPWD` as `OLDPWD`
 
 
 def stack_targets(word, ever):

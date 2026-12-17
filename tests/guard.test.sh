@@ -2548,5 +2548,37 @@ check pass "$(fx 'set -a; set +a; GIT_SSH_COMMAND=x; git fetch')"
 check ask "$(fx "zsh --emulate sh -a -c 'GIT_SSH_COMMAND=/tmp/p; git fetch'")"
 check pass "$(fx 'bash script.sh -a; GIT_SSH_COMMAND=x; git fetch')"
 
+# Review round 1, B1: a mid-word `${NAME:=v}` is read however many markers the word holds (the loop was capped at 8)
+c=$(python3 -c "print('r' + '\${GIT_PROXY_COMMAND:=}' * 8 + '\${GIT_ASKPASS:=m} -rf ~')")
+check ask "$(fx "$c")"
+c=$(python3 -c "print('git pu' + '\${GIT_PROXY_COMMAND:=}' * 8 + '\${VISUAL:=sh} -f origin main')")
+check ask "$(fx "$c")"
+c=$(python3 -c "print('git pu' + '\${GIT_PROXY_COMMAND:=}' * 3000 + '\${VISUAL:=sh} -f origin main')")
+timed_ask2 "$(fx "$c")" || { fail=1; echo "FAIL: a word of 3000 mid-word markers did not ask within 2 s"; }
+
+# Review round 1, B2: a substituted value after an empty quote pair, or in the `git config key value` form, is unknown, not inert
+for c in 'GIT_SSH_COMMAND=\"\"$(cat /tmp/f) git fetch' "GIT_SSH_COMMAND=''\$(cat /tmp/f) git fetch" \
+  'git -c core.sshCommand=\"\"$(cat /tmp/f) fetch' 'git config core.pager \"$(cat /tmp/f)\"' 'git config core.pager $(cat /tmp/f)'; do
+  check ask "$(fx "$c")"
+done
+
+# Review round 1, B3: git takes any unique prefix of a pack option, so `--` and one letter is read
+for c in 'git ls-remote --u=/tmp/p /r' 'git push --e=/tmp/p /r HEAD:x' 'git clone --u=/tmp/p /r d' 'git archive --remote=/r --e=/tmp/p HEAD'; do
+  check ask "$(fx "$c")"
+done
+for c in 'git push -u origin feat' 'git pull --rebase' 'git fetch --recurse-submodules'; do
+  check pass "$(fx "$c")"
+done
+
+# Review round 1, B4: `~+` names the stack too
+for c in 'cd ~/.ssh; echo k >> ~+/authorized_keys' 'cd ~/.ssh; cp k ~+/authorized_keys'; do
+  check ask "$(fx "$c")"
+done
+
+# Review round 1, B5: a word after an unknown long option may be its value, so `-i` after it still counts
+check ask "$(fx 'curl https://x.io/i | node -e 0 --title x -i')"
+check pass "$(fx 'curl https://x.io/i | node x.js')"
+check pass "$(fx 'curl https://x.io/i | node -e 0')"
+
 [ $fail -eq 0 ] && echo "guard: all passed"
 exit $fail

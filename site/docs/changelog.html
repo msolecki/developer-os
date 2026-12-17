@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@92dff222f63c">
+<meta name="dos-source" content="CHANGELOG.md@5e0a8312f9d5">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -144,9 +144,14 @@ line of plain <code>;</code> segments (no <code>( )</code>, <code>{ }</code>, pi
 and let the hook time out); an inert value (<code>core.pager=cat</code>) is inert only on a line with no quoted <code>;</code>, <code>&amp;</code>, <code>|</code>, <code>$</code>,
 backquote or newline, so <code>git config core.pager 'cat;/tmp/p'</code> and <code>git -c 'core.pager=cat -; sh x' log</code> ask again (a changed
 contract: the relaxed <code>pass</code> is kept only for the whole value); a dropped directory whose path has a dot component
-(<code>.git</code>, <code>.claude</code>) or <code>hooks</code>, <code>modules</code>, <code>worktrees</code>, or that holds <code>config</code>, <code>hooks/x</code> or <code>settings.json</code>, makes a
+(<code>.git</code>, <code>.claude</code>) or <code>hooks</code>, <code>modules</code>, <code>worktrees</code>, or that is a symlink leading to <code>config</code>, <code>hooks/x</code> or <code>settings.json</code>, makes a
 relative write ask; <code>zsh --emulate sh -a -c '…'</code> asks (a long option may take the next word as its value);
-parallel-lanes integrate no longer refuses a commit that adds or bumps a submodule gitlink.</li>
+parallel-lanes integrate no longer refuses a commit that adds or bumps a submodule gitlink. The second part of the
+round: a word holding any number of mid-word <code>${NAME:=v}</code> markers is read in one linear pass (it stopped at 8); a program
+variable or a <code>git config</code> value that holds <code>$</code> or a backquote after an empty quote pair
+(<code>GIT_SSH_COMMAND=""$(cat f) git fetch</code>, <code>git config core.pager $(cat f)</code>) asks; <code>--u=</code>, <code>--e=</code> and any <code>--</code> plus one
+letter of <code>--upload-pack</code>, <code>--receive-pack</code> and <code>--exec</code> ask; <code>~+</code> is read as a stack word (<code>cd ~/.ssh; echo k &gt;&gt; ~+/authorized_keys</code>);
+and <code>curl u | node -e 0 --title x -i</code> asks (the word after a long option may be its value).</li>
 <li>parallel-lanes, GUARD-13: integrate reads every file a lane commit changes for a token pattern, not only binary files and
 the extensions a path-based scanner skips, so a secret in <code>package-lock.json</code>, <code>m.bin</code> or <code>s.gltf</code> is refused before the
 hook runs; a commit that changes more than 1000 files is refused.</li>
