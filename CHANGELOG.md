@@ -77,6 +77,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Guard, GUARD-14: resolving the written paths on disk has a deadline (7 s from the start of the scan) and a cap of 32
+  symbolic links per path, past which the line asks `slow-written` (a crafted symlink farm took 17.9 s and let the hook time
+  out). `print -` followed by 70 `r` and `vGIT_SSH_COMMAND` asks (the whole word before a program variable is tested, not a
+  64-character window), and `setopt -1a` / `unsetopt -1a` count as allexport (zsh option letters include digits).
 - Guard, review round 4: `operand_targets` stays linear when a line has many `cd`s and hundreds of `-exec cp a b +`
   (a crafted 6 KB line took 7.6 s of CPU and could outlast the hook timeout); past 5 s, reading the written paths and
   their `cd` walk stops and asks `slow-written`. A `cd` after a keyword, `time` or an assignment (`if cd ~/.ssh; then …`, `X=1 cd ~/.ssh`)

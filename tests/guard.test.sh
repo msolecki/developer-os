@@ -2240,6 +2240,48 @@ c=$(python3 -c "print(': > x/' + 'a/' * 150000 + '; echo k >> ~/.ssh/authorized_
 timed_ask "$(fx "$c")" || { fail=1; echo "FAIL: a redirect of 300 KB did not ask 'too long' within 5 s"; }
 check pass "$(fx ": > ${HOME}/notes/$(python3 -c "print('a/' * 200)")f.txt")"
 
+# GUARD-14: a symlink farm (a 200-deep tree, 105 links down into it, 105 links back up) costs realpath seconds a path: a path
+# through more than 32 links asks `slow` within 10 s, however long the farm takes to resolve. The fixture lives in a temp dir.
+python3 -c 'import json, os, shutil, subprocess, sys, tempfile, time
+root = os.path.realpath(tempfile.mkdtemp())
+try:
+    deep = root + "/" + "/".join(["a"] * 200)
+    os.makedirs(deep)
+    for i in range(105):
+        os.symlink("/".join(["a"] * 200), "%s/L%d" % (root, i))
+        os.symlink("/".join([".."] * 200), "%s/M%d" % (deep, i))
+    reds = [": > %s/%sf%d" % (root, "".join("L%d/M%d/" % (i, i) for i in range(105)), n) for n in range(9)]
+    cmd = "; ".join(reds) + "; cd ~/.ssh && echo k >> authorized_keys"
+    assert len(cmd) > 8000
+    began = time.monotonic()
+    p = subprocess.run([sys.executable, sys.argv[1]], input=json.dumps({"tool_name": "Bash", "cwd": root,
+        "tool_input": {"command": cmd, "description": "x"}}).encode(), capture_output=True, timeout=30)
+    took = time.monotonic() - began
+    ok = b"\"permissionDecision\":\"ask\"" in p.stdout and b"too long" in p.stdout and took < 10
+    if not ok:
+        print("%.1f s: %s" % (took, p.stdout[:300].decode()))
+    sys.exit(0 if ok else 1)
+finally:
+    shutil.rmtree(root, ignore_errors=True)' "$guard" || { fail=1; echo "FAIL: a symlink-farm line did not ask 'too long' within 10 s"; }
+# ... and the deadline for the written-path checks (CHECK_SECONDS) asks slow-written once passed
+out=$(python3 -B -c 'import json, sys
+sys.path.insert(0, sys.argv[1])
+import guard_core
+guard_core.CHECK_SECONDS = -1
+guard_core.RAW.append(json.dumps({"tool_name": "Bash", "tool_input": {"command": "cd ~ && cp a b"}}).encode())
+try:
+    guard_core.main()
+except SystemExit:
+    pass' "$(dirname "$0")/../plugin/hooks")
+case "$out" in *slow-written*) ;; *) fail=1; echo "FAIL: a written-path check past CHECK_SECONDS does not ask slow-written: $out" ;; esac
+# GUARD-14: an option cluster of any length before a program variable, and zsh option letters that hold digits
+for c in "print -$(python3 -c "print('r' * 70)")vGIT_SSH_COMMAND evil; export GIT_SSH_COMMAND; git fetch" \
+  'setopt -1a; GIT_SSH_COMMAND=evil; git fetch' 'setopt -a1; GIT_SSH_COMMAND=evil; git fetch' \
+  'unsetopt -1a; GIT_SSH_COMMAND=evil; git fetch'; do
+  check ask "$(fx "$c")" "[guard:gitconfig-exec"
+done
+check pass "$(fx 'git config core.editor; setopt -1; GIT_SSH_COMMAND=evil; echo x')"
+
 # T90: every output is exactly one JSON object: an ask decision with a reason, or context with no decision.
 python3 -c 'import json, sys
 bad = 0

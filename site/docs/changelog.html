@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@694d6c00dcd7">
+<meta name="dos-source" content="CHANGELOG.md@8b667b4822b7">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -120,6 +120,10 @@ the pin from <code>scripts/claude-code/package.json</code> and fails a workflow 
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>Guard, GUARD-14: resolving the written paths on disk has a deadline (7 s from the start of the scan) and a cap of 32
+symbolic links per path, past which the line asks <code>slow-written</code> (a crafted symlink farm took 17.9 s and let the hook time
+out). <code>print -</code> followed by 70 <code>r</code> and <code>vGIT_SSH_COMMAND</code> asks (the whole word before a program variable is tested, not a
+64-character window), and <code>setopt -1a</code> / <code>unsetopt -1a</code> count as allexport (zsh option letters include digits).</li>
 <li>Guard, review round 4: <code>operand_targets</code> stays linear when a line has many <code>cd</code>s and hundreds of <code>-exec cp a b +</code>
 (a crafted 6 KB line took 7.6 s of CPU and could outlast the hook timeout); past 5 s, reading the written paths and
 their <code>cd</code> walk stops and asks <code>slow-written</code>. A <code>cd</code> after a keyword, <code>time</code> or an assignment (<code>if cd ~/.ssh; then …</code>, <code>X=1 cd ~/.ssh</code>)

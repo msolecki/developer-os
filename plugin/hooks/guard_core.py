@@ -198,6 +198,48 @@ PRE_VALUE.update(gtimeout=PRE_VALUE["timeout"], gnice=PRE_VALUE["nice"], gstdbuf
 # Flags that make a formatter, linter or test runner rewrite files (`prettier --write`, `eslint --fix`).
 FIX_FLAGS = {"--write", "--fix", "--update-snapshots", "--updateSnapshot"}
 TEST_RUNNERS = {"test", "jest", "vitest", "playwright"}
+class Slow(Exception):
+    """The written-path checks ran past their deadline or met a link chain too long to follow: the line asks `slow`."""
+
+
+HOPS_MAX = 32  # symlinks one path may pass through while the written-path checks resolve it
+CHECK_DEADLINE = [0.0]  # the monotonic time resolve() gives up at (0: not armed, plain os.path.realpath)
+
+
+def resolve(p):
+    """os.path.realpath; while the written-path checks run (CHECK_DEADLINE armed) it counts the links it follows and raises
+    Slow past HOPS_MAX or past the deadline, since realpath has no hop cap and a crafted symlink farm costs seconds a path."""
+    if not CHECK_DEADLINE[0]:
+        return os.path.realpath(p)
+    if time.monotonic() > CHECK_DEADLINE[0]:
+        raise Slow("deadline")
+    p = str(os.fspath(p))
+    pending = list(reversed(p.split("/") if os.path.isabs(p) else (os.getcwd() + "/" + p).split("/")))
+    cur, hops = "/", 0
+    while pending:
+        name = pending.pop()
+        if name in ("", "."):
+            continue
+        if name == "..":
+            cur = os.path.dirname(cur)
+            continue
+        nxt = os.path.join(cur, name)
+        try:
+            link = os.readlink(nxt)
+        except OSError:
+            cur = nxt
+            continue
+        hops += 1
+        if hops > HOPS_MAX:
+            raise Slow("hops")
+        if time.monotonic() > CHECK_DEADLINE[0]:
+            raise Slow("deadline")
+        if link.startswith("/"):
+            cur = "/"
+        pending.extend(reversed(link.split("/")))
+    return cur
+
+
 # A view reads `$TMPDIR` as `TMPDIR`. ponytail: a relative directory literally named TMPDIR also counts as temp.
 TEMP = ("/tmp/", "/private/tmp/", "/var/folders/", "TMPDIR/")
 
@@ -208,8 +250,8 @@ def session_temp():
     if not os.path.isabs(t):
         return ()
     here = (os.path.expanduser("~"), os.getcwd())
-    inside = [os.path.normpath(p) + "/" for p in here] + [os.path.realpath(p) + "/" for p in here]
-    dirs = {os.path.normpath(t).rstrip("/") + "/", os.path.realpath(t).rstrip("/") + "/"}
+    inside = [os.path.normpath(p) + "/" for p in here] + [resolve(p) + "/" for p in here]
+    dirs = {os.path.normpath(t).rstrip("/") + "/", resolve(t).rstrip("/") + "/"}
     return tuple(d for d in dirs if d != "/" and not any(p.startswith(d) for p in inside))
 
 
@@ -440,7 +482,8 @@ SET_UNKNOWN = ("printf", "read", "readonly", "local", "declare", "typeset", "eva
 
 PROGRAM_VAR_RAW = re.compile(r"git_(?:config_global|config_system|config|ssh_command|ssh|pager|external_diff|askpass|proxy_command"
                              r"|template_dir|exec_path|editor|sequence_editor)(?![a-z0-9_])|(?:editor|visual)(?![a-z0-9_])")
-OPTION_CLUSTER_V = re.compile(r"(?:^|[^a-z0-9_.-])-[a-z]*v$")
+OPTION_CLUSTER_V = re.compile(r"-[a-z]*v")
+PROGRAM_VAR_WORD = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_.-")
 
 
 def program_vars(text):
@@ -449,8 +492,10 @@ def program_vars(text):
     out = []
     for m in PROGRAM_VAR_RAW.finditer(text):
         start = m.start()
-        if start == 0 or text[start - 1] not in "abcdefghijklmnopqrstuvwxyz0123456789_.-" or OPTION_CLUSTER_V.search(
-                text[max(0, start - 64):start]):
+        begin = start
+        while begin > 0 and text[begin - 1] in PROGRAM_VAR_WORD:  # the whole word before the name, however long
+            begin -= 1
+        if begin == start or OPTION_CLUSTER_V.fullmatch(text[begin:start]):
             out.append(m.group(0))
     return out
 
@@ -536,7 +581,7 @@ def sets_allexport(words, i):
         name = w.lower().replace("_", "")
         if cmd == "setopt" and name == "allexport" or cmd == "unsetopt" and name == "noallexport":
             return True
-        if cmd == "setopt" and short(w, "a"):  # zsh `setopt -a`: allexport on
+        if cmd in ("setopt", "unsetopt") and re.fullmatch(r"-[0-9a-zA-Z]*a[0-9a-zA-Z]*", w):  # zsh `setopt -1a`: option letters hold digits
             return True
         if cmd not in ("setopt", "unsetopt") and (short(w, "a") or (
                 name == "allexport" and k - 1 > i and re.fullmatch(r"-[a-zA-Z]*o", words[k - 1]) is not None)):
@@ -1239,11 +1284,11 @@ REDIRECT_WORD = re.compile(r"\d*(?:>>?|<<?|>\||<>)&?|&>>?")
 
 def temp_roots():
     """A project `env` block reaches the hook, so $TMPDIR counts only inside /tmp, /var/tmp or /var/folders."""
-    roots = {os.path.realpath(r) for r in ("/tmp", "/var/tmp")}
+    roots = {resolve(r) for r in ("/tmp", "/var/tmp")}
     t = os.environ.get("TMPDIR") or ""
     if os.path.isabs(t):
-        r = os.path.realpath(t).rstrip("/")
-        trusted = roots | {os.path.realpath("/var/folders")}
+        r = resolve(t).rstrip("/")
+        trusted = roots | {resolve("/var/folders")}
         if any(r.startswith(b.rstrip("/") + "/") for b in trusted):
             roots.add(r)
     return roots - {"/"}
@@ -1254,7 +1299,7 @@ def disposable(op):
     if not op or LINE["vars"] or re.search(r"[*?\[\]~]|(^|/)\.\.(/|$)", op):
         return False
     cwd = LINE["cwd"]
-    here = os.path.realpath(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd) else None
+    here = resolve(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd) else None
     if op == "TMPDIR" or op.startswith("TMPDIR/"):
         t = os.environ.get("TMPDIR") or ""
         if not (LINE["tmpdir"] and os.path.isabs(t)):
@@ -1266,7 +1311,7 @@ def disposable(op):
         p = os.path.join(here, op)
     else:
         return False
-    real, roots = os.path.realpath(p), temp_roots()
+    real, roots = resolve(p), temp_roots()
     if real in roots or (here and (here + "/").startswith(real.rstrip("/") + "/")):  # a root, cwd or above it
         return False
     inside = bool(here) and real.startswith(here + "/")
@@ -2388,7 +2433,7 @@ def glob_names(pattern, target, whole=False):
 
 def forms(q):
     """A path as written (`~` expanded, made absolute) and with its links resolved, both lower case."""
-    return {os.path.abspath(os.path.expanduser(q)).lower(), os.path.realpath(os.path.expanduser(q)).lower()}
+    return {os.path.abspath(os.path.expanduser(q)).lower(), resolve(os.path.expanduser(q)).lower()}
 
 
 HOME_CONFIG = []
@@ -2419,7 +2464,7 @@ def toplevel(cwd):
     """The nearest directory at or above an absolute cwd that holds `.git`, symlinks resolved, or None."""
     if not isinstance(cwd, str) or not os.path.isabs(cwd) or not os.path.isdir(cwd):
         return None
-    d = os.path.realpath(cwd)
+    d = resolve(cwd)
     for _ in range(64):
         if os.path.lexists(os.path.join(d, ".git")):
             return d
@@ -2432,7 +2477,7 @@ def toplevel(cwd):
 
 def target(cwd, path):
     """file_path as an absolute path with symlinks resolved; a relative one starts at cwd."""
-    return os.path.realpath(os.path.join(cwd, os.path.expanduser(path)))
+    return resolve(os.path.join(cwd, os.path.expanduser(path)))
 
 
 def other_worktree(cwd, path, plans=True):
@@ -2551,7 +2596,7 @@ def linked(cwd):
         out = raw.decode("utf-8", "replace")
         paths = [line[9:] for line in out.splitlines() if line.startswith("worktree ")]
     # Compared without case, as protected() does: on a macOS volume `MAIN/a.txt` is the main checkout's file.
-    trees = [os.path.realpath(p).lower() for p in paths]
+    trees = [resolve(p).lower() for p in paths]
     if top.lower() in trees:  # a submodule's `.git` is a file too
         LINKED[cwd] = (top.lower(), trees)
     return LINKED[cwd]
@@ -2568,7 +2613,7 @@ def project_rules(cwd):
     """(project root, command rules, path rules) from RULES_FILE; anything malformed voids the whole file."""
     none = (None, [], [])
     try:
-        root = toplevel(cwd) or (os.path.realpath(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd) else None)
+        root = toplevel(cwd) or (resolve(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd) else None)
         if not root:
             return none
         path = os.path.join(root, RULES_FILE)
@@ -2636,7 +2681,7 @@ def project_path(cwd, path):
     if not globs:
         return False
     root = root.lower()
-    for t in {target(cwd, path), os.path.abspath(os.path.join(os.path.realpath(cwd), os.path.expanduser(path)))}:
+    for t in {target(cwd, path), os.path.abspath(os.path.join(resolve(cwd), os.path.expanduser(path)))}:
         t = t.lower()
         if t.startswith(root + os.sep) and len(t) < 4096:
             rel = t[len(root) + 1:].replace(os.sep, "/")
@@ -3265,7 +3310,7 @@ def npx_local(bases, spec):
     if any(d and os.access(os.path.join(d, binary), os.X_OK) for d in os.environ.get("PATH", "").split(os.pathsep)):
         return True
     for base in bases[:1] + bases[1:][-7:]:  # cwd and the latest `cd` targets bound the disk work
-        d = os.path.realpath(base)
+        d = resolve(base)
         for _ in range(64):
             modules = os.path.join(d, "node_modules")
             if os.path.lexists(os.path.join(modules, ".bin", binary)) or os.path.isdir(os.path.join(modules, name)):
@@ -3395,9 +3440,11 @@ def npx_fetches(cwd, views):
 
 
 def safe(check, *args):
-    """A check that reads the disk or runs git: any failure counts as no hit (fail open)."""
+    """A check that reads the disk or runs git: any failure counts as no hit (fail open); Slow is the slow ask."""
     try:
         return check(*args)
+    except Slow:
+        raise
     except Exception:
         return False
 
@@ -3409,6 +3456,7 @@ PATH_MAX = 1024  # bytes of a written path the guard resolves: macOS cannot open
 WRITTEN_MAX = 2000  # distinct written paths a Bash line may name: each is resolved on disk, about 0.1 s per 2000
 WRITTEN_SECONDS = 5  # from the start of the scan: past it, reading the written paths stops and the command asks; the
 # checks after it (resolving the paths, git) must fit in what is left of the 10 s hook timeout
+CHECK_SECONDS = 7  # from the start of the scan: past it, resolving the written paths stops and the command asks
 DEADLINE = [0.0]  # the monotonic time cd_walk() and operand_targets() stop at (0: none)
 
 
@@ -3485,7 +3533,7 @@ def test_file(cwd, path):
     """TEST_PATH relative to the project root, so a checkout under a directory named `tests` is not all tests."""
     base = cwd if isinstance(cwd, str) and os.path.isabs(cwd) else os.getcwd()
     where = target(base, path)
-    root = toplevel(cwd) or os.path.realpath(base)
+    root = toplevel(cwd) or resolve(base)
     return bool(TEST_PATH.search(where[len(root) + 1:] if where.startswith(root + os.sep) else where))
 
 
@@ -3497,7 +3545,7 @@ def in_session_repo(d):
 def vault_path():
     """The vault directory as notices.py reads it, never from the project; None when unset."""
     v = devos().vault_path(safe(hook_cwd, RAW[0]) if RAW else None)  # the hook's cwd, from its input
-    return os.path.realpath(v) if v else None
+    return resolve(v) if v else None
 
 
 def vault_secret(tool, inp, cwd, path):
@@ -3744,25 +3792,32 @@ def main():
     if len(targets) + len(reds) > WRITTEN_MAX or any(len(t if isinstance(t, str) else t[0]) > PATH_MAX for t in targets + reds):
         ask("slow", "slow-written", shell)
         return
-    if any(rules_file_written(v, ts) for v, ts in zip(views, per_view)):
-        ask("rules", "rules", shell)
-    elif kind := safe(protected_written, targets, reds):
-        ask(kind, kind, shell)
-    elif safe(worktree_written, cwd, targets, reds, views) and loud("worktree", "worktree-bash"):
-        ask("worktree", "worktree-bash", shell)
-    elif safe(stashes, cwd, views) and loud("stash"):
-        ask("stash", "stash", shell)
-    elif read_only(raw) and (redirect or any(writes(v) for v in views)) and loud("readonly"):
-        ask("readonly", tool=shell)
-    elif read_only(raw) and (out := sent(views, u, cmd)) and loud(*out):
-        ask(*out, tool=shell)
-    elif agent(raw) in WRITERS and any(writer_git(v, agent(raw)) for v in views) and loud("agentgit", "agentgit-" + agent(raw)):
-        ask("agentgit", "agentgit-" + agent(raw), shell)
-    elif safe(delegate, raw, cwd) and any(delegate_git(v) for v in views) and loud("delegate"):
-        ask("delegate", "delegate", shell)
-    elif safe(project_command, cwd, views) and loud("project", "project-command"):
-        ask("project", "project-command", shell)
-    elif safe(npx_fetches, cwd, views) and loud("npx", "npx-download"):
-        ask("npx", "npx-download", shell)
+    CHECK_DEADLINE[0] = began + CHECK_SECONDS
+    try:
+        if any(rules_file_written(v, ts) for v, ts in zip(views, per_view)):
+            ask("rules", "rules", shell)
+        elif kind := safe(protected_written, targets, reds):
+            ask(kind, kind, shell)
+        elif safe(worktree_written, cwd, targets, reds, views) and loud("worktree", "worktree-bash"):
+            ask("worktree", "worktree-bash", shell)
+        elif safe(stashes, cwd, views) and loud("stash"):
+            ask("stash", "stash", shell)
+        elif read_only(raw) and (redirect or any(writes(v) for v in views)) and loud("readonly"):
+            ask("readonly", tool=shell)
+        elif read_only(raw) and (out := sent(views, u, cmd)) and loud(*out):
+            ask(*out, tool=shell)
+        elif agent(raw) in WRITERS and any(writer_git(v, agent(raw)) for v in views) and loud("agentgit", "agentgit-" + agent(raw)):
+            ask("agentgit", "agentgit-" + agent(raw), shell)
+        elif safe(delegate, raw, cwd) and any(delegate_git(v) for v in views) and loud("delegate"):
+            ask("delegate", "delegate", shell)
+        elif safe(project_command, cwd, views) and loud("project", "project-command"):
+            ask("project", "project-command", shell)
+        elif safe(npx_fetches, cwd, views) and loud("npx", "npx-download"):
+            ask("npx", "npx-download", shell)
+    except Slow:  # a link chain or a path walk the hook has no time for would run unchecked at the timeout: ask instead
+        ask("slow", "slow-written", shell)
+        return
+    finally:
+        CHECK_DEADLINE[0] = 0.0
     if not ASKED:
         context([COMMIT] if any(commits(v) for v in views) else [])

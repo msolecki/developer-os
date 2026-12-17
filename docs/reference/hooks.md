@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-11
+last-verified: 2026-12-17
 ---
 
 # Hooks reference
@@ -502,7 +502,7 @@ an `id` and `ran` lines).
 | `publish` | `npm-publish` (npm, pnpm and yarn), `npm-unpublish`, `npm-deprecate`, `cargo-publish`, `twine-upload`, `gem-push`, `gh-repo-delete`, `gh-release-create`, `gh-release-delete`, `gh-pr-merge`, `gh-api-delete`, `gh-workflow-run`, `gh-run-rerun`, `gh-secret`, `gh-variable`, `gh-pr-approve`, `gh-repo-visibility`, `gh-deploy-key-write`, `gh-api-write`, `gh-api-approve`, `gh-api-graphql` |
 | `remote-code` | `curl-pipe-shell` |
 | `project` | `project-command`, `project-path` |
-| `slow` | `slow`: the command was too large to scan inside the hook timeout, so the guard asks instead of letting the hook time out; `slow-written`: the command names more than 2000 written paths, each resolved on disk, or one longer than 1024 bytes (more than PATH_MAX), or reading its written paths (their `cd` walk included) runs past 5 s from the start of the scan |
+| `slow` | `slow`: the command was too large to scan inside the hook timeout, so the guard asks instead of letting the hook time out; `slow-written`: the command names more than 2000 written paths, each resolved on disk, or one longer than 1024 bytes (more than PATH_MAX), or reading its written paths (their `cd` walk included) runs past 5 s from the start of the scan, or resolving them on disk runs past 7 s from the start of the scan or follows more than 32 symbolic links in one path |
 
 Asks per rule, most frequent first:
 

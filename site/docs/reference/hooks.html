@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@416f5821a8d5">
+<meta name="dos-source" content="docs/reference/hooks.md@64febb724641">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="hooks-reference">Hooks reference</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/hooks.md">docs/reference/hooks.md</a></span><span>Verified 2026-12-11</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/hooks.md">docs/reference/hooks.md</a></span><span>Verified 2026-12-17</span></p>
     <p>Defined in <code>plugin/hooks/hooks.json</code>. Commands run with <code>${CLAUDE_PLUGIN_ROOT}</code> set to the installed
 <code>plugin/</code> directory; each has a 10-second timeout. There are 11 hooks: one <code>cat</code> and ten runs of ten
 Python 3 scripts as <code>python3 &quot;${CLAUDE_PLUGIN_ROOT}/hooks/&lt;script&gt;.py&quot;</code> (<code>guard.py</code> runs on <code>PreToolUse</code> only). The scripts use the
@@ -468,7 +468,7 @@ an <code>id</code> and <code>ran</code> lines).</p>
           <tr><td><code>publish</code></td><td><code>npm-publish</code> (npm, pnpm and yarn), <code>npm-unpublish</code>, <code>npm-deprecate</code>, <code>cargo-publish</code>, <code>twine-upload</code>, <code>gem-push</code>, <code>gh-repo-delete</code>, <code>gh-release-create</code>, <code>gh-release-delete</code>, <code>gh-pr-merge</code>, <code>gh-api-delete</code>, <code>gh-workflow-run</code>, <code>gh-run-rerun</code>, <code>gh-secret</code>, <code>gh-variable</code>, <code>gh-pr-approve</code>, <code>gh-repo-visibility</code>, <code>gh-deploy-key-write</code>, <code>gh-api-write</code>, <code>gh-api-approve</code>, <code>gh-api-graphql</code></td></tr>
           <tr><td><code>remote-code</code></td><td><code>curl-pipe-shell</code></td></tr>
           <tr><td><code>project</code></td><td><code>project-command</code>, <code>project-path</code></td></tr>
-          <tr><td><code>slow</code></td><td><code>slow</code>: the command was too large to scan inside the hook timeout, so the guard asks instead of letting the hook time out; <code>slow-written</code>: the command names more than 2000 written paths, each resolved on disk, or one longer than 1024 bytes (more than PATH_MAX), or reading its written paths (their <code>cd</code> walk included) runs past 5 s from the start of the scan</td></tr>
+          <tr><td><code>slow</code></td><td><code>slow</code>: the command was too large to scan inside the hook timeout, so the guard asks instead of letting the hook time out; <code>slow-written</code>: the command names more than 2000 written paths, each resolved on disk, or one longer than 1024 bytes (more than PATH_MAX), or reading its written paths (their <code>cd</code> walk included) runs past 5 s from the start of the scan, or resolving them on disk runs past 7 s from the start of the scan or follows more than 32 symbolic links in one path</td></tr>
         </tbody>
       </table>
     </div>
