@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@219ce624ae0d">
+<meta name="dos-source" content="CHANGELOG.md@1104fe6f2a63">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -152,23 +152,26 @@ variable or a <code>git config</code> value that holds <code>$</code> or a backq
 (<code>GIT_SSH_COMMAND=""$(cat f) git fetch</code>, <code>git config core.pager $(cat f)</code>) asks; <code>--u=</code>, <code>--e=</code> and any <code>--</code> plus one
 letter of <code>--upload-pack</code>, <code>--receive-pack</code> and <code>--exec</code> ask; <code>~+</code> is read as a stack word (<code>cd ~/.ssh; echo k &gt;&gt; ~+/authorized_keys</code>);
 and <code>curl u | node -e 0 --title x -i</code> asks (the word after a long option may be its value).</li>
-<li>Guard, review round 2 of the GUARD batch: an inert value (<code>cat</code>, <code>true</code>, <code>/dev/null</code> …) is inert only on a line with no
-backslash, no quote left open, and no quoted span holding <code>;</code>, <code>&amp;</code>, <code>|</code>, <code>$</code>, a backquote, <code>&lt;</code>, <code>&gt;</code>, a bracket, a newline
-or a tab (the line is decoded first, and the quotes are walked once, left to right), so <code>git config core.pager cat\;sh</code>,
-<code>cat\ /tmp/p</code>, <code>'cat &gt;&gt;~/.zshrc'</code>, <code>'cat&lt;TAB&gt;x'</code> and <code>git -c core.sshCommand=cat\;/tmp/p fetch</code> ask again; a tab or a
-newline before <code>$(…)</code> in a <code>git config</code> value asks. <code>bash --norc|--posix|--login|--noprofile -a -c …</code>,
-<code>zsh --no-rcs -a -c …</code>, <code>bash 2&gt;/dev/null -a -c …</code> and <code>bash $Z -a -c …</code> ask again: only <code>--rcfile</code>, <code>--init-file</code> and
-<code>--emulate</code> take the next word, a redirect ends no options, and a <code>$</code> on the line stops a word being read as the script
-name. <code>set -a; GIT_SSH_COMMAND=cat; set +a; GIT_SSH_COMMAND=/tmp/p; git fetch</code> asks (a changed contract: <code>set -a; set +a;
+<li>Guard, review round 2 of the GUARD batch: an inert value (<code>cat</code>, <code>true</code>, <code>/dev/null</code> …) is inert only on a line where
+no word, read as the shell reads quotes and escapes on the decoded line, starts with an inert value and goes on (a <code>;</code>,
+<code>&amp;</code>, <code>|</code>, <code>&lt;</code>, <code>&gt;</code> or bracket kept in it by a quote or a backslash, a space, a tab or a newline), so
+<code>git config core.pager cat\;sh</code>, <code>cat\ /tmp/p</code>, <code>'cat /tmp/p'</code>, <code>'less +!/tmp/p'</code>, <code>'cat &gt;&gt;~/.zshrc'</code>, a quoted tab or
+newline and <code>git -c core.sshCommand=cat\;/tmp/p fetch</code> ask again, while other quoted text
+(<code>GIT_PAGER=cat git log --format='%an &lt;%ae&gt;'</code>) passes; an open quote or a line over 20000 characters reads no value as
+inert; a tab or a newline before <code>$(…)</code> in a <code>git config</code> value asks. <code>bash --norc|--posix|--login|--noprofile -a -c …</code>,
+<code>zsh --no-rcs -a -c …</code>, <code>bash 2&gt;/dev/null -a -c …</code>, <code>bash $Z -a -c …</code> and <code>bash $TMPDIR -a -c …</code> ask again: only
+<code>--rcfile</code>, <code>--init-file</code> and <code>--emulate</code> take the next word, a redirect ends no options, and a <code>$</code> or backquote on the
+line stops a word being read as the script name. <code>set -a; GIT_SSH_COMMAND=cat; set +a; GIT_SSH_COMMAND=/tmp/p; git fetch</code> asks (a changed contract: <code>set -a; set +a;
 GIT_SSH_COMMAND=x; git fetch</code> passed, no reset is read now). After an eviction a <code>..</code> write under the home directory
-(<code>cd ~/Documents; cd ~/Desktop; cd ~/x/n1; …; echo k &gt;&gt; ../.zshrc</code>) asks, as does a write after a directory the line spells
+(<code>cd ~/Documents; cd ~/Desktop; cd ~/x/n1; …; echo k &gt;&gt; ../.zshrc</code>, also <code>&gt;&gt;../.zshrc</code> and <code>.'.'/.zshrc</code>) asks, as does a write after a directory the line spells
 with a quote, a backslash or a <code>$</code> (<code>cd ~/'.ssh'; …</code>, <code>cd ~/proj/$G; …</code>); a dot directory that is no protected one
 (<code>.worktrees</code>, <code>.next</code>, <code>node_modules/.bin</code>) no longer asks (a false ask of round 1), and the protected names are <code>.git</code>,
 <code>.claude</code>, <code>.ssh</code>, <code>.husky</code>, <code>.githooks</code>, <code>.config</code>, <code>.aws</code>, <code>.gnupg</code> and the shell rc files. The links of an evicted
-directory are resolved under the hop cap and a deadline (a chain past it asks). The quote walk is linear (an unclosed quote
-plus 110000 <code>;</code> took 5.7 s), <code>held_names</code> reads each word once and stops at a work cap (a past-the-cap word reads as naming a
-program variable), an option cluster before a program variable is read without the 200-character cap (<code>print -</code> plus 199 <code>r</code> and
-<code>vGIT_SSH_COMMAND</code> asks), and <code>curl u | node -e 0 --no-warnings -i</code> asks (a flag that takes no value does not hide <code>-i</code>).</li>
+directory are resolved under the hop cap and a deadline (a chain past it asks). The inert-value check is bounded (the regex it
+replaces took 5.7 s on an unclosed quote plus 110000 <code>;</code>), <code>held_names</code> reads each word once and stops at a work cap (a past-the-cap word reads as naming a
+program variable) and the words after a repeated <code>eval</code>, <code>export</code> or <code>printf</code> are read once per segment (1100 <code>eval</code>s took
+2 s), an option cluster before a program variable is read without the 200-character cap (<code>print -</code> plus 199 <code>r</code> and
+<code>vGIT_SSH_COMMAND</code> asks), the <code>-rf</code> cluster matches that took a quadratic regex (<code>-</code> plus 100000 <code>r</code>: 27 s) are linear, and <code>curl u | node</code> -e 0 --no-warnings -i</code> asks (a flag that takes no value does not hide <code>-i</code>).</li>
 <li>parallel-lanes, GUARD-13: integrate reads every file a lane commit changes for a token pattern, not only binary files and
 the extensions a path-based scanner skips, so a secret in <code>package-lock.json</code>, <code>m.bin</code> or <code>s.gltf</code> is refused before the
 hook runs; a commit that changes more than 1000 files is refused.</li>
