@@ -472,12 +472,32 @@ GCE_READ = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-
 GCE_READ_SUB = {"get", "list", "unset", "edit", "remove-section", "rename-section"}  # `git config <sub>`, only as first operand
 
 
-QUOTED_SEP = re.compile(r"'[^']*[;&|$`\n][^']*'|\"[^\"]*[;&|$`\n][^\"]*\"")
+QUOTE_SPAN = re.compile(r"""\\|'[^']*'|"[^"]*"|['"]""")  # one walk, left to right, as the shell reads quotes: linear
+IN_QUOTE = frozenset(";&|$`<>()\n\t")
+
+
+def decoded(cmd):
+    """The command as the shell reads it: the hook's JSON string escapes (`\\t`, `\\n`, `\\\\`) undone; cmd when it is no JSON string."""
+    try:
+        return json.loads('"%s"' % cmd)
+    except ValueError:
+        return cmd
+
+
+def odd_quoting(text):
+    """Whether the decoded line holds any backslash, a quote left open, or a quoted span with a separator, `$`, backquote,
+    redirect, bracket, newline or tab in it: the views split a line at a `;`, `&` or `|` even inside quotes and drop quotes and
+    escapes, so what they read as one word (`'cat;/tmp/p'`, `cat\\;sh`, `'cat >>~/.zshrc'`) is not what the shell runs."""
+    for m in QUOTE_SPAN.finditer(text):
+        span = m.group(0)
+        if len(span) == 1 or not IN_QUOTE.isdisjoint(span):
+            return True
+    return False
 
 
 def inert_value(value):
-    """Whether a value (as the views read it, quotes dropped) is an inert one. The views split a line at a `;`, `&` or `|` even
-    inside quotes, so `'cat;/tmp/p'` reads `cat`: a line with a quoted separator, `$`, backquote or newline reads no value as inert."""
+    """Whether a value (as the views read it, quotes dropped) is an inert one: a line with odd quoting (odd_quoting()) reads no
+    value as inert."""
     return not LINE["quotedsep"] and value.strip("'\"").lower() in GCE_INERT
 
 
@@ -518,7 +538,7 @@ SET_UNKNOWN = ("printf", "read", "readonly", "local", "declare", "typeset", "eva
 
 PROGRAM_VAR_RAW = re.compile(r"git_(?:config_global|config_system|config|ssh_command|ssh|pager|external_diff|askpass|proxy_command"
                              r"|template_dir|exec_path|editor|sequence_editor)(?![a-z0-9_])|(?:editor|visual)(?![a-z0-9_])")
-OPTION_CLUSTER_V = re.compile(r"-[a-z]*v")
+OPTION_CLUSTER = re.compile(r"-[a-z]*")
 PROGRAM_VAR_RUN = re.compile(r"[a-z0-9_.-]+")
 
 
@@ -527,13 +547,20 @@ def program_vars(text):
     (`print -rvGIT_SSH_COMMAND`); a `.`, `-`, letter or digit before it (`core.editor`) makes it part of another word."""
     out = []
     runs = PROGRAM_VAR_RUN.finditer(text)  # each word start is found once: the walk stays linear in the text
-    run = next(runs, None)
+    run, cluster_end, cluster_of = next(runs, None), -1, None
     for m in PROGRAM_VAR_RAW.finditer(text):
         start = m.start()
         while run is not None and run.end() <= start:
             run = next(runs, None)
         begin = run.start() if run is not None and run.start() <= start else start
-        if begin == start or (start - begin <= 200 and OPTION_CLUSTER_V.fullmatch(text, begin, start)):
+        if begin == start:
+            out.append(m.group(0))
+            continue
+        if cluster_of is not run:  # the option cluster `-rv` a run starts with, read once per run: no length cap, no rescan
+            cluster_of = run
+            cluster = OPTION_CLUSTER.match(text, run.start())
+            cluster_end = cluster.end() if cluster else -1
+        if start <= cluster_end and text[start - 1] == "v" and start - 1 > begin:  # `-[a-z]*v` then the name
             out.append(m.group(0))
     return out
 
@@ -542,26 +569,30 @@ def program_name(name):
     return GCE_ENV.match(name + "=") is not None or GCE_EDITOR.match(name + "=") is not None
 
 
-RESETTABLE = re.compile(r"[^()`&|{}]*")  # no subshell, group, pipe or `&&`/`||`: every segment runs in this shell, in order
-# The views ignore quotes and escapes, so a `set +a` inside a string, or a shell redefined (`alias set=:`, `enable -n set`), is no reset.
-RESET_SPOOF = re.compile(r"""['"\\#]|<<|(?<![\w.-])(?:enable|disable|alias|builtin|function|unalias|unset|shopt|trap)(?![\w.-])""")
-CONDITIONAL = re.compile(r"(?<![\w.-])(?:if|then|else|elif|while|until|do|for|case|select|function)(?![\w.-])")
-
-
-def exported_env(segs, resets=False):
+def exported_env(segs):
     """The lower-case assignments a segment of the line exports (`export GIT_PAGER=x`, `declare -x`): they reach a git command
     of any other segment. `export NAME` takes the value of a `NAME=v` segment of the line, and after `set -a` (or `-o allexport`)
-    every later `NAME=v` segment exports. resets: the line is a plain `;` chain, so a `set +a` ends allexport for what follows
-    (inside `( )`, after `||` or in a branch it may not, and allexport stays on)."""
+    every later `NAME=v` segment exports; nothing turns it off again (`set +a` does not drop the export attribute)."""
     out, known, unknown, indirect, raws = [], {}, set(), {}, {}
     # every value assigned to a program variable, not only the last: one that runs something wins over an inert one
 
+    held_memo, held_work = {}, [HELD_WORK]
+
     def held_names(name):
-        """The program variables a word names through a variable: `$V` holding `GIT_SSH_COMMAND`, `${A}_COMMAND` with A=GIT_SSH."""
+        """The program variables a word names through a variable: `$V` holding `GIT_SSH_COMMAND`, `${A}_COMMAND` with A=GIT_SSH.
+        Each distinct word is read once, and the reads of one line are capped at HELD_WORK key tests: past the cap a word reads
+        as naming a program variable (the line asks when a git command runs), so the work of a long line stays bounded."""
+        got = held_memo.get(name)
+        if got is not None:
+            return got
+        held_work[0] -= len(raws)
+        if held_work[0] < 0:
+            return {"git_ssh_command"}
         got = set(indirect.get(name, ()))
         for k, v in raws.items():
             if name.startswith(k) and len(name) > len(k) and program_name((v + name[len(k):])[:200]):
                 got.add((v + name[len(k):])[:200])
+        held_memo[name] = got
         return got
 
     def note(w):
@@ -618,8 +649,7 @@ def exported_env(segs, resets=False):
         for i in first:
             # `SHELLOPTS=allexport bash -c ...` and `export SHELLOPTS=allexport` start a shell, or the later ones, with allexport on
             effect = allexport_effect(words, i)
-            if effect == "off" and resets and words in (["set", "+a"], ["set", "+o", "allexport"]):
-                allexport = False  # only the plain segment `set +a`: `setopt` is zsh's, and a shell may not be zsh; `set +a -Z` is no reset
+            # No `set +a` ends allexport: a name assigned under it keeps its export attribute (`set -a; X=cat; set +a; X=/tmp/p`)
             if effect == "on" or (shellopts and words[i] in SHELL_NAMES + ("export", "declare", "typeset")):
                 allexport = True
                 if words[i] not in ("set", "setopt", "unsetopt", "export", "declare", "typeset"):  # `bash -a -c "NAME=v; git fetch"`: the string is this segment on
@@ -638,10 +668,12 @@ def exported_env(segs, resets=False):
 
 
 RAWS_MAX = 64  # variables whose values exported_env() keeps to join with a tail
+HELD_WORK = 200000  # key tests held_names() makes for one line
 SHELL_NAMES = ("bash", "sh", "zsh", "dash", "ksh")
 ALLEXPORT_CLUSTER = re.compile(r"([-+])[0-9a-zA-Z]*a[0-9a-zA-Z]*")  # zsh `setopt -1a`: option letters hold digits
 OPTION_NAME_FLAG = re.compile(r"([-+])[0-9a-zA-Z]*o")
-OPTION_VALUE = {"-O", "+O", "--rcfile", "--init-file"}  # a shell option whose value is the next word (`-o` has its own reading)
+OPTION_VALUE = {"-O", "+O", "--rcfile", "--init-file", "--emulate"}  # a shell option whose value is the next word (`-o` has its own reading)
+REDIRECT_WORD = re.compile(r"(?:\d*|&)(?:>>?|<<?<?|>&|<&|>\|)")  # a redirect operator, with or without its target attached
 SHELLOPTS_ALLEXPORT = re.compile(r"(?i)shellopts\+?=[^=]*allexport")
 
 
@@ -658,14 +690,23 @@ def allexport_effect(words, i):
     flip = cmd == "unsetopt"  # `unsetopt X` is `setopt` of the opposite
     effect = None
     ended = False  # past the options: the script or `-c` string of a shell, or the positional parameters of `set`
+    target = False  # the word is the target of the redirect before it (`2> /dev/null`)
     for k, w in enumerate(words[i + 1:], i + 1):
         name = w.lower().replace("_", "")
         prev = words[k - 1] if k - 1 > i else ""
         flag = OPTION_NAME_FLAG.fullmatch(prev)
         if not zsh and not ended:
-            if prev in OPTION_VALUE or (prev.startswith("--") and len(prev) > 2 and "=" not in prev and not flag):
-                continue  # `bash -O extglob -a -c ...`, `zsh --emulate sh -a -c ...`: a long option may take the next word
-            if w == "--" or (not flag and not w.startswith(("-", "+"))):
+            if target:
+                target = False
+                continue
+            if prev in OPTION_VALUE:
+                continue  # `bash -O extglob -a -c ...`, `zsh --emulate sh -a -c ...`: these options take the next word
+            redirect = REDIRECT_WORD.match(w)
+            if redirect:  # a redirect is no script name and ends no options: `bash 2>/dev/null -a -c ...`
+                target = redirect.end() == len(w)
+                continue
+            # `$Z -a -c`: a word with a `$` on the line may expand to options, so no word is taken for the script name
+            if w == "--" or (not flag and not w.startswith(("-", "+")) and not LINE["vars"]):
                 ended = True
         if ended and (cmd in SHELL_NAMES):
             break  # `bash script.sh -a`: an argument of the script
@@ -1275,11 +1316,18 @@ INTERP_STDIN = {"python": "i", "pypy": "i", "node": "i", "nodejs": "i"}
 def node_interactive_after(base, args, j):
     """Whether node's own options from args[j] on, up to the first script word or `--`, hold `-i` or `--interactive`;
     a code option's value is skipped (`-p 1 -i`)."""
+    def interactive(a):
+        return a == "--interactive" or (a[:1] == "-" and a[1:2] != "-" and "i" in re.split(r"[ep]", a[1:])[0])
+
     while j < len(args) and args[j].startswith("-") and args[j] not in ("-", "--"):
         a = args[j]
-        if a == "--interactive" or (a[1:2] != "-" and "i" in re.split(r"[ep]", a[1:])[0]):
+        if interactive(a):
             return True
-        # a long option without `=` may take the next word as its value (`--title x -i`): that word is no script, so read on past it
+        # a long option without `=` may take the next word as its value (`--title x -i`): that word is no script, so read on past
+        # it; a word that is itself `-i` is read too (`--no-warnings -i`: the flag takes no value)
+        if a.startswith("--") and "=" not in a and a not in INTERP_VALUE.get(base, ()) and a not in ("--eval", "--print") and (
+                interactive(args[j + 1]) if j + 1 < len(args) else False):
+            return True
         j += 2 if a in INTERP_VALUE.get(base, ()) or a in ("--eval", "--print") or (a[1:2] != "-" and a[-1] in "ep") or (
             a.startswith("--") and "=" not in a) else 1
     return False
@@ -1388,7 +1436,7 @@ def drops_tests(words, pos=None):
 
 # Facts about the Bash line that a view no longer shows (it drops `$`), set by main() before the scan.
 LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True, "pushcfg": True,
-        "substvar": True, "quotedsep": True, "spoof": True}
+        "substvar": True, "quotedsep": True, "dotdot": True, "cdword": True}
 # Only `$TMPDIR`/`${TMPDIR}` before `/` or the word's end name the temp root; `${TMPDIR:-x}` is any other expansion.
 TMPDIR_REF = re.compile(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s'\";&|()<>`]|\\[\"ntr]|$)")
 # A push whose own command holds `$` or a backquote: the views drop `$`, so its refspec cannot be read.
@@ -1691,8 +1739,7 @@ def scan(line):
     elif find_xargs_rm(segs) or RM_LISTED.search(line):
         yield "destroy"
     env_clean = ENV_CLEAN.search(line) is not None
-    exported = exported_env(segs, RESETTABLE.fullmatch(line) is not None and not CONDITIONAL.search(line)
-                            and not LINE["spoof"] and not RESET_SPOOF.search(line))
+    exported = exported_env(segs)
     for words, first, pos in segs:
         pm = sub = upd = git = push = force = skip = False
         pmops = 0  # operands after the package manager word, past option values
@@ -3063,26 +3110,46 @@ EVICTED = {}
 EVICT_FILES = ("config", "config.worktree", "hooks/x", "settings.json", "settings.local.json")  # probed under a symlinked directory
 
 
+PROTECTED_DOTS = {".git", ".claude", ".ssh", ".husky", ".githooks", ".config", ".aws", ".gnupg"} | set(SHELL_RC)
+EVICT_SECONDS = 1.5  # what evicted_unsafe() may spend resolving links when the written-path checks have not armed CHECK_DEADLINE
+DOTDOT = re.compile(r"""(?:^|[\s='"/:])\.\.(?:/|[\s;&|()'"]|$)""")  # a `..` path word: it may leave an evicted directory
+# a `cd` or `pushd` operand written with a quote, a backslash or a `$`: the views read it without them, so an evicted directory
+# may hold a name (`~/'.ssh'`, `~/proj/$G`) the line spells another way
+CD_QUOTED = re.compile(r"""(?:^|[\s;&|()`])(?:cd|pushd)\s+(?:-\S*\s+)*[^;&|\s]*['"\\$]""")
+
+
 def evicted_unsafe(lost, more=False):
     """Whether a relative write may land in a protected place through a directory that was dropped from the candidates: a
-    relative one (it may be `.git/hooks`), one that is or holds a protected file or a hook directory, or too many to read."""
-    if more or len(lost) > EVICT_CHECKS:
+    relative one (it may be `.git/hooks`), one that is or holds a protected file, a protected dot directory or a hook
+    directory, one the line spells with a quote, backslash or `$`, any directory under the home directory when the line holds
+    a `..`, or too many to read. The links are resolved under the hop cap and a deadline; past them the directory is unsafe."""
+    if more or len(lost) > EVICT_CHECKS or LINE["cdword"]:
         return True
-    for d in lost:
-        if d == OVERFLOWED or not anchored(d):
-            return True
-        if d not in EVICTED:
-            p = bash_path(d).rstrip("/") or "/"
-            parts = [c for c in p.split("/") if c not in ("", ".", "..")]
-            # a dot directory (`.git`, `.claude`, `.ssh`) or a hook, module or worktree directory: a relative write lands in a
-            # protected file (`hooks/pre-commit`, `config`, `settings.json`), and `protected()` of the bare directory misses it
-            EVICTED[d] = bool(any(c.startswith(".") or c in ("hooks", "modules", "worktrees") for c in parts)
-                              or protected(p + "/x") or holds_protected(p)
-                              or (os.path.islink(os.path.expanduser(p))  # a link may lead to `.git`: the probes follow it
-                                  and any(protected(p + "/" + n) for n in EVICT_FILES)))
-        if EVICTED[d]:
-            return True
-    return False
+    armed = CHECK_DEADLINE[0]
+    if not armed:
+        CHECK_DEADLINE[0] = time.monotonic() + EVICT_SECONDS
+    try:
+        for d in lost:
+            if d == OVERFLOWED or not anchored(d):
+                return True
+            if d not in EVICTED:
+                p = bash_path(d).rstrip("/") or "/"
+                parts = [c for c in p.split("/") if c not in ("", ".", "..")]
+                # a protected dot directory (`.git`, `.claude`, `.ssh`) or a hook, module or worktree directory: a relative write
+                # lands in a protected file (`hooks/pre-commit`, `config`, `settings.json`), and `protected()` of the bare
+                # directory misses it; any other dot directory (`.next`, `.worktrees`, `.bin`) holds no such file
+                EVICTED[d] = bool(any(c.lower() in PROTECTED_DOTS or c in ("hooks", "modules", "worktrees") for c in parts)
+                                  or protected(p + "/x") or holds_protected(p)
+                                  or (os.path.islink(os.path.expanduser(p))  # a link may lead to `.git`: the probes follow it
+                                      and any(protected(p + "/" + n) for n in EVICT_FILES)))
+            if EVICTED[d] or (LINE["dotdot"] and home_dir(d)):  # `..` out of a directory under `~` may reach `~/.zshrc`
+                return True
+        return False
+    except Slow:  # a link chain or a walk past the budget: unknown, so unsafe
+        return True
+    finally:
+        if not armed:
+            CHECK_DEADLINE[0] = 0.0
 
 
 def touch(seen, dirs):
@@ -3940,9 +4007,11 @@ def main():
     cmd = messages(cmd)
     # Read after messages(): a commit message that names push.default is no config the push reads.
     LINE["pushcfg"] = re.search(r"push\.default", cmd, re.I) is not None
-    LINE["substvar"] = GCE_SUBST.search(cmd) is not None
-    LINE["quotedsep"] = QUOTED_SEP.search(cmd) is not None
-    LINE["spoof"] = RESET_SPOOF.search(cmd) is not None  # the views mask quotes: read them on the raw line
+    plain = decoded(cmd)  # a tab or newline in the line is `\t` or `\n` in cmd
+    LINE["substvar"] = GCE_SUBST.search(cmd) is not None or GCE_SUBST.search(plain) is not None
+    LINE["quotedsep"] = odd_quoting(plain)
+    LINE["dotdot"] = DOTDOT.search(plain) is not None
+    LINE["cdword"] = CD_QUOTED.search(plain) is not None
     # Quotes are not tracked: an extra ask costs one click, a missed install rewrites the lockfile.
     one = joined(cmd)
     views = list(dict.fromkeys([
