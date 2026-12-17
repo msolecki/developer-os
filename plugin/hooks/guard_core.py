@@ -2963,16 +2963,45 @@ HOME_WORDS = ("~", "$HOME", "${HOME}", "HOME")
 
 
 def home_dir(d):
-    """The candidate is the home directory or under it."""
+    """The candidate is the home directory or under it (`//Users/x/.ssh` and `~/a/../.ssh` too: the path is normalized first)."""
+    d = os.path.normpath(d) if d else d
+    if d.startswith("//"):  # POSIX keeps exactly two leading slashes; the system reads them as one
+        d = "/" + d.lstrip("/")
     return d.startswith(HOME_WORDS) or d.startswith(os.path.expanduser("~") + "/") or d == os.path.expanduser("~")
 
 
 OVERFLOWED = "~/.ssh"  # after an eviction a relative write may land in any evicted directory: read it in a protected one, so it asks
+EVICT_CHECKS = 16  # evicted directories read one by one for a protected file; past it, an eviction counts as unsafe
+EVICTED = {}
+
+
+def evicted_unsafe(lost, more=False):
+    """Whether a relative write may land in a protected place through a directory that was dropped from the candidates: a
+    relative one (it may be `.git/hooks`), one that is or holds a protected file or a hook directory, or too many to read."""
+    if more or len(lost) > EVICT_CHECKS:
+        return True
+    for d in lost:
+        if d == OVERFLOWED or not anchored(d):
+            return True
+        if d not in EVICTED:
+            p = bash_path(d).rstrip("/") or "/"
+            EVICTED[d] = bool(protected(p + "/x") or holds_protected(p))
+        if EVICTED[d]:
+            return True
+    return False
+
+
+def touch(seen, dirs):
+    """Record dirs in seen (a dict) as the newest, in order; a directory entered again moves to the end."""
+    for d in dirs:
+        seen.pop(d, None)
+        seen[d] = None
 
 
 def cap_dirs(cands):
     """At most 4 candidates, the newest first, but the home directory and the ones under it are never evicted by others
-    (a bounded 8 of those under it): a line of thousands of `cd` words must not cost a quadratic scan, nor push `~` out."""
+    (a bounded 8 of those under it): a line of thousands of `cd` words must not cost a quadratic scan, nor push `~` out.
+    OVERFLOWED joins the result when any candidate that may hold a protected file was dropped."""
     uniq = tuple(dict.fromkeys(cands))
     if len(uniq) <= 4:
         return uniq
@@ -2988,7 +3017,11 @@ def cap_dirs(cands):
         except ValueError:  # mixed relative and absolute spellings: the home directory itself
             dropped = ["~"]
         dropped.append(OVERFLOWED)
-    return tuple(exact[:4] + under[:8] + dropped + [d for d in uniq if not home_dir(d)][:4])
+    others = [d for d in uniq if not home_dir(d)]
+    kept = exact[:4] + under[:8] + dropped + others[:4]
+    if len(others) > 4 and OVERFLOWED not in kept and evicted_unsafe(others[4:]):
+        kept.append(OVERFLOWED)
+    return tuple(kept)
 
 
 CD_PREFIX = {"builtin", "command", "time", "noglob", "nocorrect"} | KEYWORDS
@@ -3050,7 +3083,14 @@ def enter(entered, seen, words, may_fail=False, homes=None, cdpath=()):
     dest = operands[0] if operands else None
     if words[0] == "popd" or dest == "-" or (dest is None and words[0] == "pushd") or (
             dest is not None and unknown_dir(dest)):
-        new = tuple(dict.fromkeys(tuple(itertools.islice(seen, 4)) + tuple(homes or ())))
+        # the 4 newest entered and the first 8 under the home directory; a dropped one that may hold a protected file marks the
+        # candidates OVERFLOWED
+        new = tuple(dict.fromkeys(tuple(itertools.islice(reversed(seen), 4)) + tuple(homes or ())))
+        older = list(itertools.islice(itertools.islice(reversed(seen), 4, None), EVICT_CHECKS + 1))
+        lost = [d for d in older if d not in new]
+        if len(older) > EVICT_CHECKS or lost and evicted_unsafe(lost):
+            new += (OVERFLOWED,)
+        return cap_dirs(new + entered) if may_fail else cap_dirs(new)
     elif dest == "~+":
         new = entered
     elif dest is None:
@@ -3060,8 +3100,8 @@ def enter(entered, seen, words, may_fail=False, homes=None, cdpath=()):
                                   for d in entered or (None,)))
         if cdpath and relative(dest) and dest not in (".", "..") and not dest.startswith(("./", "../")):
             new = tuple(dict.fromkeys(tuple(c if c == OVERFLOWED else c.rstrip("/") + "/" + dest for c in cdpath) + new))
+    touch(seen, new)
     for d in new:
-        seen.setdefault(d)
         if homes is not None and len(homes) < 8 and home_dir(d):
             homes.setdefault(d)
     return cap_dirs(new + entered) if may_fail else cap_dirs(new)
@@ -3122,7 +3162,13 @@ def stack_targets(word, ever):
     """`~-/f`, `~1/f`, `$OLDPWD/f`: a directory of the stack, any entered before: the rest of the word read in each.
     (`~-/authorized_keys` and `$OLDPWD/authorized_keys` already asked: a relative word is read inside every directory entered.)"""
     m = STACK_WORD.match(word)
-    return [d.rstrip("/") + (m.group(1) or "") for d in itertools.islice(ever, 16)] if m else []
+    if not m:
+        return []
+    dirs = list(itertools.islice(reversed(ever), 16))  # the newest 16
+    older = list(itertools.islice(itertools.islice(reversed(ever), 16, None), EVICT_CHECKS + 1))
+    if len(older) > EVICT_CHECKS or older and evicted_unsafe(older):
+        dirs.append(OVERFLOWED)
+    return [d.rstrip("/") + (m.group(1) or "") for d in dirs]
 
 
 def entered_redirects(line):
@@ -3131,7 +3177,7 @@ def entered_redirects(line):
     for seg, _, dirs in cd_walk(line):
         found = redirect_targets(seg)
         out += [d.rstrip("/") + "/" + w for d in dirs if anchored(d) for w in found if relative(w)]
-        ever.update(dict.fromkeys(d for d in dirs if anchored(d)))
+        touch(ever, [d for d in dirs if anchored(d)])
         for w in found:
             out += stack_targets(w, ever)
     return out
@@ -3142,7 +3188,7 @@ def operand_targets(line):
     out, ever = [], {}
     for seg, words, dirs in cd_walk(line):  # an archive extracted without a directory option lands in a directory entered
         before = len(out)
-        ever.update(dict.fromkeys(d for d in dirs if anchored(d)))
+        touch(ever, [d for d in dirs if anchored(d)])
         if len(words) < 2:
             continue
         pos = exec_positions(words)

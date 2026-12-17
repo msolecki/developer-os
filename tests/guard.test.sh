@@ -2318,6 +2318,21 @@ for c in 'cd /tmp/a; cd /tmp/b; cp x ~1/y' 'cd /tmp/a; cd /tmp/b; cp x ~-/y' 'cd
   check pass "$(fx "$c")"
 done
 
+# GUARD-13 step 5: the dir stack keeps its newest entries, a `//` home path is a home path, and any eviction that may hide a
+# protected directory marks the candidates overflowed
+h8=$(python3 -c "print(' && '.join('cd ~/h%d' % i for i in range(8)))")
+h17=$(python3 -c "print(' && '.join('cd /h%d' % i for i in range(17)))")
+for c in "$h8 && cd ~/.ssh && cd /n1 && cd - && echo k >> authorized_keys" \
+  "$h17 && cd ~/.ssh && cd /n1 && echo k >> ~-/authorized_keys" "$h17 && cd ~/.ssh && cd /n1 && cp x ~1/authorized_keys" \
+  "cd /$HOME/.ssh; cd /n1; cd /n2; cd /n3; cd /n4; echo k >> authorized_keys" \
+  'cd /w/p/.git/hooks; cd /n1; cd /n2; cd /n3; cd /n4; echo k >> pre-commit'; do
+  check ask "$(fx "$c")"
+done
+for c in 'cd /a1; cd /a2; cd /a3; cd /a4; cd /a5; echo x >> notes.txt' 'cd /a1 && cd /a2 && cd /a3 && cd /a4 && cd /a5 && echo x >> notes.txt' \
+  'cd ~/p && git pull'; do
+  check pass "$(fx "$c")"
+done
+
 # T90: every output is exactly one JSON object: an ask decision with a reason, or context with no decision.
 python3 -c 'import json, sys
 bad = 0
