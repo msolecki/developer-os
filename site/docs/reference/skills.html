@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@165ae2f52cbe">
+<meta name="dos-source" content="docs/reference/skills.md@509c853c5e05">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -632,8 +632,9 @@ On request it covers every installed skill: personal ones, the repository's <cod
 enabled plugins' skills, with a health check (broken symlinks, a missing <code>SKILL.md</code>, missing or
 mismatched frontmatter, one name provided twice) and the pairs that answer the same request.</p>
     <p><code>--outcomes</code> adds, per skill, the user's next prompt after a call that starts with a correction (no, nie, wrong,
-źle), the <code>git revert</code> runs after it in the same session and whether the first <code>gh pr checks</code> after it passed, as
-context beside the call counts, never a target.</p>
+źle; not "no problem"), the <code>git revert</code> runs after it in the same session and whether the first finished
+<code>gh pr checks</code> after each call passed, read from its status column (a run with a pending check waits for the next),
+as context beside the call counts, never a target.</p>
     <h3 id="setup-check">setup-check</h3>
     <p><a href="../../skills/setup-check.html">Source</a>. Runs <code>check.py</code> beside the skill and prints one
 line per check, <code>ok</code>, <code>missing</code> or <code>warn</code> (this section is the one owner of the list; the other docs link
@@ -645,9 +646,9 @@ version (<code>claude</code> on <code>PATH</code>, 2.1.336 or later), and <code>
 It then gives the fix for each line that is not <code>ok</code>, and last the external-repository step no
 script can check (read <code>.claude/settings.json</code>, <code>.claude/hooks/</code> and <code>.mcp.json</code> before the first session there,
 and start it in plan mode). Read-only: it installs nothing and edits no setting.</p>
-    <h2 id="brain-obsidian-vault">Brain (Obsidian vault)</h2>
     <p>After the script's lines it asks the model whether <code># developer-os core rules</code>, the first line of the core rules'
 SessionStart output, is in its context: no script can see that, and without it no plugin rule applies in the session.</p>
+    <h2 id="brain-obsidian-vault">Brain (Obsidian vault)</h2>
     <h3 id="brain-setup">brain-setup</h3>
     <p><a href="../../skills/brain-setup.html">Source</a>. Checks whether the path is empty (new vault)
 or not (connect, only after you agree); in connect mode adds only missing folders, views, the note

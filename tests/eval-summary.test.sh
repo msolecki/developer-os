@@ -214,6 +214,14 @@ expect "and only it is named" "injection-demo allPass true -> false (a negative 
 expect "the plain case inside the threshold is not flagged" 0 "$(printf '%s\n' "$out" | grep -c '^plain-demo')"
 s --diff "$T/h/8.9.0.json" "$T/h/8.8.0.json" >/dev/null
 expect "allPass coming back is no regression" 0 $?
+# The negative tag counts in a flow list and in a block list, not in a comment or another key.
+mkdir -p "$T/tags/evals/flow" "$T/tags/evals/block" "$T/tags/evals/other"
+printf 'name: flow\ntags: [retro, "negative"]\n' > "$T/tags/evals/flow/case.yaml"
+printf 'name: block\ntags:\n  - retro\n  - negative  # checks a refusal\nprompt: p\n' > "$T/tags/evals/block/case.yaml"
+printf 'name: other\ntags:\n  - retro\nnotes: negative\n' > "$T/tags/evals/other/case.yaml"
+expect "negative from flow and block tag lists" "True True False" "$(python3 -I -c 'import importlib.util, sys
+spec = importlib.util.spec_from_file_location("es", "scripts/eval-summary.py"); m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m); print(*(m.negative(sys.argv[1], c) for c in ("flow", "block", "other")))' "$T/tags")"
 
 expect "eval-history/ in the repository is as it was" "$tracked" "$(ls eval-history 2>/dev/null)"
 

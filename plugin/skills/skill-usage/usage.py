@@ -194,10 +194,24 @@ def source(scan):
     return ["%s %d %d %d %d" % (n, *stats[n]) for n in sorted(stats)]
 
 
-CORRECTION = re.compile(r"(?i)^\W*(?:no|nie|nope|wrong|źle|zle)\b")
+CORRECTION = re.compile(r"(?i)^\W*(?:no|nie|nope|wrong|źle|zle)\b"
+                        r"(?!\s+(?:problem|problemo|worries|need|ma\s+(?:problemu|sprawy|za\s+co)))")
 REVERT = re.compile(r"(?:^|[;&|(\n])\s*git(?:\s+-C\s+\S+)?\s+revert\b")
 PR_CHECKS = re.compile(r"(?:^|[;&|(\n])\s*gh\s+pr\s+checks\b")
-CHECK_FAILED = re.compile(r"(?i)\bfail(?:ed|ing|ure)?\b|\berror\b")
+
+
+def checks_state(text):
+    """`gh pr checks` output read by its status column (name, status, elapsed, URL, tab-separated): `pending` while any
+    check runs, `fail` when one failed or was cancelled, `pass` when every row passed or was skipped, None without rows.
+    A check's name is never read, so `error-handling-tests` passing is a pass."""
+    states = [row.split("\t")[1].strip().lower() for row in text.splitlines() if row.count("\t") >= 1]
+    if not states:
+        return None
+    if any(s == "pending" for s in states):
+        return "pending"
+    if any(s in ("fail", "cancel") for s in states):
+        return "fail"
+    return "pass" if all(s in ("pass", "skipping") for s in states) else None
 
 
 def user_text(msg):
@@ -213,10 +227,10 @@ def user_text(msg):
 
 
 def outcomes(roots, every):
-    """Per skill: the user's next prompt after its call starting with a correction (no, nie, wrong, źle), `git revert`
-    runs after it in the same transcript, and the first `gh pr checks` after it: [corrected, reverts, first passed,
-    first seen]. Context beside the call counts, never a target; records are keyed by uuid, so a resumed copy counts
-    once."""
+    """Per skill: the user's next prompt after its call starting with a correction (no, nie, wrong, źle; not "no
+    problem"), `git revert` runs after it in the same transcript, and the first finished `gh pr checks` after each call
+    (a pending one waits for the next): [corrected, reverts, first passed, first seen]. Context beside the call
+    counts, never a target; records are keyed by uuid, so a resumed copy counts once."""
     stats, seen = {}, set()
     for root in roots:
         for path in transcripts(root):
@@ -249,21 +263,27 @@ def outcomes(roots, every):
                                 if name and SKILL_NAME.fullmatch(name):
                                     current, awaiting = name, True
                                     stats.setdefault(name, [0, 0, 0, 0])
+                                    checked.discard(name)  # a new call of the skill gets its own first checks run
                             elif c.get("name") == "Bash" and current and isinstance(inp.get("command"), str):
                                 if REVERT.search(inp["command"]) and new:
                                     stats[current][1] += 1
-                                if PR_CHECKS.search(inp["command"]) and current not in checked:
-                                    pending[c.get("id")] = current
-                        elif c.get("type") == "tool_result" and c.get("tool_use_id") in pending:
-                            name = pending.pop(c.get("tool_use_id"))
-                            if name in checked:
-                                continue
-                            checked.add(name)
+                                if (PR_CHECKS.search(inp["command"]) and current not in checked
+                                        and isinstance(c.get("id"), str)):
+                                    pending[c["id"]] = current
+                        elif (c.get("type") == "tool_result" and isinstance(c.get("tool_use_id"), str)
+                              and c["tool_use_id"] in pending):
+                            name = pending.pop(c["tool_use_id"])
                             body = c.get("content")
                             text = body if isinstance(body, str) else "\n".join(
-                                b.get("text", "") for b in body or [] if isinstance(b, dict))
+                                b["text"] for b in (body if isinstance(body, list) else [])
+                                if isinstance(b, dict) and isinstance(b.get("text"), str))
+                            state = checks_state(text)
+                            # still running or unreadable (gh exits non-zero while pending): wait for a later run
+                            if name in checked or state not in ("pass", "fail"):
+                                continue
+                            checked.add(name)
                             if new:
-                                stats[name][2] += 0 if CHECK_FAILED.search(text) or c.get("is_error") else 1
+                                stats[name][2] += state == "pass"
                                 stats[name][3] += 1
                     if rec.get("type") == "user" and awaiting and current:
                         text = user_text(msg)

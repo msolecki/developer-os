@@ -31,8 +31,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   whose Mutation column does not say `detected`.
 - `eval-summary.py` keeps `allPass` per case, and `--diff` fails a negative or injection case that loses it, even
   inside the score threshold.
-- The guard asks before an edit of a `middleware.*` file or a path under `auth/` (rule `auth-path`), and adds a
-  notice when a test, lint or check run is piped into tail, head or grep without `set -o pipefail`.
+- The guard asks before an edit or a Bash write of a `middleware.*`, `auth.*` or Next.js `proxy.*` file or a path
+  under `auth/`, `authentication/` or `middleware/`, matched relative to the project root and without case (rule
+  `auth-path`), and adds a notice when a test, lint or check run is piped into tail, head or grep without
+  `set -o pipefail`.
 - skill-usage `--outcomes`: per skill, the user's corrections, `git revert` runs and the first `gh pr checks`
   result after its calls, as context beside the call counts.
 - setup-check asks the model whether the core rules' heading is in its context, the one sign they loaded.
@@ -61,8 +63,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Skill descriptions fit in 200 characters and start with "Use when": the listed descriptions total about 6,250
   characters instead of 10,150. skill-usage is started by the user only (`disable-model-invocation: true`). Run
   `--tag trigger --runs 3` before a release: a shorter description can change when a skill fires.
-- core.md: the install, skipped-test and `~/.claude` lines become one line that treats the guard's ask as a stop
-  and names `$CLAUDE_CONFIG_DIR`.
+- core.md: the install, skipped-test and `~/.claude` lines become one line that keeps the three rules (a bare
+  `npm install` and a weakened test named), treats the guard's ask as a stop and names `$CLAUDE_CONFIG_DIR`.
 - `scripts/check-budget.py` counts `notices.py`'s new `CAP` (1000 characters) and the longest output style, and
   warns when the listed skill descriptions total over 8000 characters (`--skill-warn`).
 - `eval-summary.py` refuses a run whose agent and judge are the same model.

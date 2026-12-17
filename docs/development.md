@@ -397,9 +397,10 @@ and a warning on stderr for a partial run; it also expects the outcome, format a
 interval, "not reportable (n<3)" under three runs per arm, cost, turns and time with absent fields named) and fails
 when an eval grader has no class in `evals/grader-classes.json`; it expects exit 2 for a run judged by its own agent
 model, an `allPass` per case, and exit 1 when a negative or injection case loses `allPass` inside the score threshold.
-`tests/eval-mutate.test.sh` runs `scripts/eval-mutate.py` dry runs (brain-capture's step 4, a `core-*` case, `--file
-core.md`) and expects the diff and the paid command without a run and an unchanged tree, and exit 2 for a pattern
-that matches nothing, an unknown case, a file outside `plugin/` or an invalid pattern.
+`tests/eval-mutate.test.sh` copies `scripts/eval-mutate.py` into a fixture tree of its own and runs dry runs there
+(the longest matching skill, `--file`, a `core-*` case, `--file core.md`); it expects the diff and the paid command
+without a run and an unchanged tree, and exit 2 for a pattern that matches nothing or only empty text, an unknown
+case, a file outside `plugin/` or an invalid pattern.
 After changing a hook, run its test from the repository root, for example `sh tests/guard.test.sh`,
 and add a fixture for the case you changed.
 

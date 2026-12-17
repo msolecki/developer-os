@@ -631,8 +631,9 @@ enabled plugins' skills, with a health check (broken symlinks, a missing `SKILL.
 mismatched frontmatter, one name provided twice) and the pairs that answer the same request.
 
 `--outcomes` adds, per skill, the user's next prompt after a call that starts with a correction (no, nie, wrong,
-źle), the `git revert` runs after it in the same session and whether the first `gh pr checks` after it passed, as
-context beside the call counts, never a target.
+źle; not "no problem"), the `git revert` runs after it in the same session and whether the first finished
+`gh pr checks` after each call passed, read from its status column (a run with a pending check waits for the next),
+as context beside the call counts, never a target.
 
 ### setup-check
 
@@ -647,10 +648,10 @@ It then gives the fix for each line that is not `ok`, and last the external-repo
 script can check (read `.claude/settings.json`, `.claude/hooks/` and `.mcp.json` before the first session there,
 and start it in plan mode). Read-only: it installs nothing and edits no setting.
 
-## Brain (Obsidian vault)
-
 After the script's lines it asks the model whether `# developer-os core rules`, the first line of the core rules'
 SessionStart output, is in its context: no script can see that, and without it no plugin rule applies in the session.
+
+## Brain (Obsidian vault)
 
 ### brain-setup
 

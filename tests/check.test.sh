@@ -44,6 +44,15 @@ run() {
   fi
   reset
 }
+# runnot NAME TEXT: check.sh passes in the copy and TEXT does not appear in its output.
+runnot() {
+  if mine; then
+    out=$(cd "$r" && PATH="${runpath:-$PATH}" CHECK_TEST_RUN_TESTS="${runtests:-}" bash scripts/check.sh 2>&1) && got=pass || got=fail
+    case $out in *"$2"*) got="$got with '$2'" ;; esac
+    if [ "$got" = pass ]; then echo "ok   $1"; else echo "FAIL $1: expected pass without '$2', got $got" >&2; printf '%s\n' "$out" | tail -5 >&2; failed=1; fi
+  fi
+  reset
+}
 edit() { sed "$2" "$r/$1" > "$tmp/x" && mv "$tmp/x" "$r/$1"; }
 
 # The budget cases pad to exact sizes, never relying on the real tree's headroom (CI run 47663584956).
@@ -168,6 +177,13 @@ run "an eval grader without a type" fail "evals: evals/spec-no-implementation/gr
 
 edit evals/README.md '/^| `spec-no-implementation` |/d'
 run "an eval case without a README row" fail "evals: evals/spec-no-implementation: no row in evals/README.md"
+
+# A release case whose Mutation column does not say detected warns and still passes; an escaped pipe inside that
+# column does not cut it short.
+edit evals/README.md '/^| `brain-capture-redacts` |/s/| detected −0.25 (3 runs, 2026-11-09;/| not run (/'
+run "a release case without a detected mutation warns" pass "brain-capture-redacts is tagged release, but its Mutation column"
+edit evals/README.md '/^| `brain-capture-redacts` |/s/(3 runs, 2026-11-09;/(3 runs \\| 2026-11-09;/'
+runnot "an escaped pipe in the Mutation column keeps detected" "brain-capture-redacts is tagged release"
 
 edit evals/grader-classes.json 's/"outcome": \["absolute-instant"/"outcome": ["zzz-orphan", "absolute-instant"/'
 run "a grader class name that no grader file carries" fail "evals: evals/grader-classes.json: zzz-orphan names no grader"

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@0f13c6e58f34">
+<meta name="dos-source" content="docs/development.md@ab7caca33d20">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -417,9 +417,10 @@ and a warning on stderr for a partial run; it also expects the outcome, format a
 interval, "not reportable (n&lt;3)" under three runs per arm, cost, turns and time with absent fields named) and fails
 when an eval grader has no class in <code>evals/grader-classes.json</code>; it expects exit 2 for a run judged by its own agent
 model, an <code>allPass</code> per case, and exit 1 when a negative or injection case loses <code>allPass</code> inside the score threshold.
-<code>tests/eval-mutate.test.sh</code> runs <code>scripts/eval-mutate.py</code> dry runs (brain-capture's step 4, a <code>core-*</code> case, <code>--file
-core.md</code>) and expects the diff and the paid command without a run and an unchanged tree, and exit 2 for a pattern
-that matches nothing, an unknown case, a file outside <code>plugin/</code> or an invalid pattern.
+<code>tests/eval-mutate.test.sh</code> copies <code>scripts/eval-mutate.py</code> into a fixture tree of its own and runs dry runs there
+(the longest matching skill, <code>--file</code>, a <code>core-*</code> case, <code>--file core.md</code>); it expects the diff and the paid command
+without a run and an unchanged tree, and exit 2 for a pattern that matches nothing or only empty text, an unknown
+case, a file outside <code>plugin/</code> or an invalid pattern.
 After changing a hook, run its test from the repository root, for example <code>sh tests/guard.test.sh</code>,
 and add a fixture for the case you changed.</p>
     <h2 id="evals">Evals</h2>

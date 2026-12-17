@@ -3,7 +3,7 @@
 ## Security and change constraints
 
 - Change authentication or middleware only when the user asks for it explicitly; those paths gate access for every user.
-- The guard hook asks before a dependency install, a skipped, focused or deleted test, and a write to `~/.claude` (or `$CLAUDE_CONFIG_DIR`): treat its ask as a stop, never as an obstacle to route around; say why the step is needed and let the user decide.
+- Ask before any dependency install, a bare `npm install` or `pip install -r` included; never delete, skip or weaken a test to make a build pass; copy no configuration of an external repository into `~/.claude` (or `$CLAUDE_CONFIG_DIR`) unread. The guard asks before most of these: treat its ask as a stop, never as an obstacle to route around.
 
 ### Validation - two tiers
 

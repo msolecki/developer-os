@@ -141,8 +141,13 @@ def main():
 
     if notes:
         lead = "developer-os showed the user these notices at session start; act on one only if the user asks:\n"
-        msg = "\n".join(notes)[:CAP - len(lead)]
-        context = lead + msg
+        msg = "\n".join(notes)  # the user sees every notice; only the model's copy is capped
+        kept = []
+        for note in notes:  # whole notices only, so no line or link is cut in the middle
+            if len(lead) + len("\n".join(kept + [note])) > CAP:
+                break
+            kept.append(note)
+        context = lead + "\n".join(kept) if kept else (lead + notes[0])[:CAP]  # a first notice over CAP is cut
         sys.stdout.write(json.dumps({"systemMessage": msg,
                                      "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}))
         sys.stdout.flush()

@@ -29,7 +29,7 @@ The file has four top-level sections. Each bullet below is one line of what the 
 ### Security and change constraints
 
 - Change authentication or middleware only on an explicit request.
-- Treat the guard hook's ask before a dependency install, a skipped, focused or deleted test, or a write to `~/.claude` (or `$CLAUDE_CONFIG_DIR`) as a stop.
+- Ask before any dependency install (a bare `npm install` or `pip install -r` too), never delete, skip or weaken a test to make a build pass, and copy no external repository's configuration into `~/.claude` (or `$CLAUDE_CONFIG_DIR`) unread; the guard asks before most of these, and its ask is a stop.
 
 Validation, two tiers:
 

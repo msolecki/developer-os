@@ -2354,6 +2354,31 @@ done
 printf '{"quiet": ["auth-path"]}' > "$qc/developer-os-guard.json"
 check pass "$(fe Edit /x/src/auth/session.ts)"
 rm -f "$qc/developer-os-guard.json"
+# Without case (macOS volumes ignore it), with `..` folded, and the common auth layouts; build output passes.
+for p in /x/src/Auth/session.ts /x/src/MIDDLEWARE.TS /x/node_modules/x/../../src/auth/a.ts /x/src/auth.ts \
+  /x/auth.config.ts /x/src/middleware/index.ts /x/src/authentication/a.py; do
+  check ask "$(fe Edit "$p")" "[guard:auth-path"
+done
+for p in /x/dist/middleware.js /x/.next/server/middleware.js /x/src/middleware.test.ts /x/src/author.ts; do
+  check pass "$(fe Edit "$p")"
+done
+# Relative to the project root: a checkout under a directory named auth does not ask for every file, one under docs
+# still asks for its auth code, and a Next.js proxy file asks only at the root or in src/.
+ar=$(mktemp -d)
+mkdir -p "$ar/auth/app/.git" "$ar/docs/app/.git"
+check pass "$(fc "$ar/auth/app" Edit "$ar/auth/app/src/index.ts")"
+check ask "$(fc "$ar/docs/app" Edit "$ar/docs/app/src/auth/session.ts")" "[guard:auth-path"
+check ask "$(fc "$ar/auth/app" Edit "$ar/auth/app/proxy.ts")" "[guard:auth-path"
+check pass "$(fc "$ar/auth/app" Edit "$ar/auth/app/lib/proxy.ts")"
+rm -rf "$ar"
+# A Bash write onto an auth path asks as an edit does; a read passes.
+for c in "sed -i '' s/a/b/ src/middleware.ts" 'echo x > src/auth/session.ts' 'cp /tmp/m.ts src/middleware.ts' \
+  'printf x | tee src/auth/a.ts'; do
+  check ask "$(fx "$c")" "[guard:auth-path"
+done
+for c in 'cat src/auth/session.ts' 'grep -rn token src/middleware.ts' 'echo x > docs/auth/login.md'; do
+  check pass "$(fx "$c")"
+done
 
 # A test or lint run piped into tail, head or grep without pipefail: a notice, never an ask (core.md, Judge a gate).
 for c in 'pnpm test | tail -20' 'npm run lint 2>&1 | grep error' 'pytest -q | tail -5' 'bash scripts/check.sh 2>&1 | tail -3' \
@@ -2361,9 +2386,22 @@ for c in 'pnpm test | tail -20' 'npm run lint 2>&1 | grep error' 'pytest -q | ta
   check ctx "$(fx "$c")" "pipefail"
 done
 for c in 'set -o pipefail; pnpm test | tail -20' 'pnpm test > /tmp/t.log 2>&1; tail -5 /tmp/t.log' 'git log | head' \
-  'pnpm test' 'cat test.log | tail' 'grep -rn pytest docs | head'; do
+  'pnpm test' 'cat test.log | tail' 'grep -rn pytest docs | head' 'set -euo pipefail; pnpm test | tail -20'; do
   check pass "$(fx "$c")"
 done
+# Only setting pipefail counts, not a mention or turning it off.
+for c in 'set +o pipefail; pnpm test | tail' 'echo pipefail; pnpm test | tail'; do
+  check ctx "$(fx "$c")" "pipefail"
+done
+# A gate inside a quoted commit message is no run: the commit reminder only.
+out=$(fx 'git commit -m \"a; pnpm test | tail\"' | python3 "$guard" 2>/dev/null)
+case $out in *pipefail*) fail=1; echo "FAIL: pipefail notice for a quoted commit message" ;; esac
+# Many descriptor duplications stay fast: the search is linear (it was exponential in the number of 2>&1).
+c='pnpm test'; i=0
+while [ $i -lt 30 ]; do c="$c 2>&1"; i=$((i + 1)); done
+t0=$(date +%s)
+check pass "$(fx "$c")"
+[ $(($(date +%s) - t0)) -le 3 ] || { fail=1; echo "FAIL: 30 x 2>&1 took over 3 s"; }
 
 [ $fail -eq 0 ] && echo "guard: all passed"
 exit $fail

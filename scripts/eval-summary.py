@@ -272,7 +272,8 @@ def all_pass(entry):
     return k == n == entry["runsPerCase"]
 
 
-NEGATIVE_TAG = re.compile(r"^tags:\s*\[([^\]]*)\]", re.M)
+# `tags:` as a flow list (`[a, b]`) or a block list (`- a` lines below it); no YAML parser in the standard library.
+TAGS = re.compile(r"^tags:[ \t]*(?:\[([^\]]*)\]|\n((?:[ \t]*-[ \t]*[^\n]*\n?)+))", re.M)
 
 
 def negative(root, name):
@@ -281,10 +282,14 @@ def negative(root, name):
         return True
     try:
         with open(os.path.join(root, "evals", name, "case.yaml"), encoding="utf-8") as f:
-            m = NEGATIVE_TAG.search(f.read())
+            m = TAGS.search(f.read())
     except (OSError, ValueError):
         return False
-    return bool(m) and "negative" in [t.strip().strip("\"'") for t in m.group(1).split(",")]
+    if not m:
+        return False
+    tags = m.group(1).split(",") if m.group(1) is not None else [t.split("-", 1)[1] for t in m.group(2).splitlines()
+                                                                   if "-" in t]
+    return "negative" in [t.split("#", 1)[0].strip().strip("\"'") for t in tags]
 
 
 def summarize(paths, out_dir, force=False, classes_path=None):

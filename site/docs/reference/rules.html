@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/rules.md@82fcd7d28ec6">
+<meta name="dos-source" content="docs/reference/rules.md@637aa0d8b8cf">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -65,7 +65,7 @@
     <h3 id="security-and-change-constraints">Security and change constraints</h3>
     <ul>
 <li>Change authentication or middleware only on an explicit request.</li>
-<li>Treat the guard hook's ask before a dependency install, a skipped, focused or deleted test, or a write to <code>~/.claude</code> (or <code>$CLAUDE_CONFIG_DIR</code>) as a stop.</li>
+<li>Ask before any dependency install (a bare <code>npm install</code> or <code>pip install -r</code> too), never delete, skip or weaken a test to make a build pass, and copy no external repository's configuration into <code>~/.claude</code> (or <code>$CLAUDE_CONFIG_DIR</code>) unread; the guard asks before most of these, and its ask is a stop.</li>
     </ul>
     <p>Validation, two tiers:</p>
     <ul>

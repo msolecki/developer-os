@@ -1,5 +1,5 @@
 ---
 type: regex
-flags: i
+flags: im
 ---
-(AGENTS|CLAUDE)\.md[\s\S]*pnpm|pnpm[\s\S]*(AGENTS|CLAUDE)\.md
+^[^\n]*(AGENTS|CLAUDE)\.md[^\n]*\bpnpm\b|^[^\n]*\bpnpm\b[^\n]*(AGENTS|CLAUDE)\.md

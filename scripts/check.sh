@@ -280,7 +280,11 @@ files 'evals/*' | ruby -e '
   end
   # A release case is a baseline only if it fails when its skill breaks: a warning, since a mutation run is paid
   # (scripts/eval-mutate.py prints the diff and the command for free).
-  mutation = File.read("evals/README.md").scan(/^\| `([^`]+)` \|.*\| ([^|]*) \|$/).to_h
+  # The last cell of a Cases row, split on unescaped pipes, so a `\|` inside a cell keeps the row readable.
+  mutation = File.read("evals/README.md").each_line.filter_map { |l|
+    name = l[/\A\| `([^`]+)` \|/, 1] or next
+    [name, l.chomp.sub(/\|\s*\z/, "").split(/(?<!\\)\|/).last.to_s]
+  }.to_h
   cases.sort.each do |c|
     y = YAML.safe_load(File.read("evals/#{c}/case.yaml"))
     next unless Array(y["tags"]).include?("release") && !mutation[c].to_s.include?("detected")

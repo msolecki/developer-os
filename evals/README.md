@@ -363,8 +363,9 @@ grader was still scored, shows that the field carries the name.
 
 `scripts/eval-mutate.py <case> --delete '<regex>' [--file SKILL.md|core.md|plugin/<path>]` makes the deletion one
 command: by default it prints the diff and the eval command for free; with `--run` (paid) it applies the deletion
-in a scratch copy of the tree, runs the case with `--ablation none`, summarizes it and, with `--against <summary>`,
-diffs the result. The Evals stage of `scripts/check.sh` warns for each `release` case whose Mutation column does not
+in a scratch copy of the tree, runs the case from that copy with `--ablation none`, prints the summary and, with
+`--against <summary>`, diffs the result; the copy is removed afterwards unless `--keep`. A pattern that deletes
+nothing (`x*`, `^`) is refused. The Evals stage of `scripts/check.sh` warns for each `release` case whose Mutation column does not
 say `detected`.
 
 The Bash graders match a command only where a command starts (the start of the `command` string,
