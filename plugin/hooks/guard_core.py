@@ -321,7 +321,7 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False,
 
 def short(x, c):
     """A short-flag cluster such as `-fdx` that contains the letter c."""
-    return re.fullmatch(r"-[a-zA-Z]*%s[a-zA-Z]*" % c, x) is not None
+    return re.fullmatch(r"-[a-zA-Z]+", x) is not None and c in x[1:]  # linear: `-[a-z]*c[a-z]*` is quadratic on a long miss
 
 
 def split_words(seg):
@@ -656,7 +656,6 @@ def exported_env(segs):
 RAWS_MAX = 64  # variables whose values exported_env() keeps to join with a tail
 HELD_WORK = 200000  # key tests held_names() makes for one line
 SHELL_NAMES = ("bash", "sh", "zsh", "dash", "ksh")
-ALLEXPORT_CLUSTER = re.compile(r"([-+])[0-9a-zA-Z]*a[0-9a-zA-Z]*")  # zsh `setopt -1a`: option letters hold digits
 OPTION_NAME_FLAG = re.compile(r"([-+])[0-9a-zA-Z]*o")
 SHELLOPTS_ALLEXPORT = re.compile(r"(?i)shellopts\+?=[^=]*allexport")
 
@@ -680,7 +679,7 @@ def allexport_effect(words, i):
             plus = flag is not None and flag.group(1) == "+"  # a bare name is `-o name`
             if ((name == "noallexport") == plus) != flip:  # `-o allexport`, `+o noallexport`, `unsetopt +o allexport`: on
                 return "on"
-        elif (cluster := ALLEXPORT_CLUSTER.fullmatch(w)) and (cluster.group(1) == "-" or flip):
+        elif re.fullmatch(r"[-+][0-9a-zA-Z]+", w) and "a" in w[1:] and (w[0] == "-" or flip):
             return "on"
     return None
 
@@ -3067,11 +3066,15 @@ HOME_WORDS = ("~", "$HOME", "${HOME}", "HOME")
 
 
 def home_dir(d):
-    """The candidate is the home directory or under it (`/$HOME/.ssh` and `~/a/../.ssh` too: the path is normalized first)."""
-    d = os.path.normpath(d) if d else d
-    if d.startswith("//"):  # POSIX keeps exactly two leading slashes; the system reads them as one
-        d = "/" + d.lstrip("/")
-    return d.startswith(HOME_WORDS) or d.startswith(os.path.expanduser("~") + "/") or d == os.path.expanduser("~")
+    """The candidate is the home directory or under it, by its raw spelling (`~/../u/p` stays a home candidate, as it was
+    in the base) or once normalized (`/./` or `//` before the home path)."""
+    home = os.path.expanduser("~")
+    for c in (d, os.path.normpath(d) if d else d):
+        if c.startswith("//"):  # POSIX keeps exactly two leading slashes; the system reads them as one
+            c = "/" + c.lstrip("/")
+        if c.startswith(HOME_WORDS) or c.startswith(home + "/") or c == home:
+            return True
+    return False
 
 
 OVERFLOWED = "~/.ssh"  # after an eviction a relative write may land in any evicted directory: read it in a protected one, so it asks
@@ -3180,7 +3183,8 @@ def enter(entered, seen, words, may_fail=False, homes=None, cdpath=()):
     elif dest is None:
         new = ("~",)
     else:
-        new = tuple(dict.fromkeys(d.rstrip("/") + "/" + dest if d and anchored(d) and relative(dest) else dest
+        new = tuple(dict.fromkeys(d if d == OVERFLOWED and relative(dest) else
+                                  d.rstrip("/") + "/" + dest if d and anchored(d) and relative(dest) else dest
                                   for d in entered or (None,)))
         if cdpath and relative(dest) and dest not in (".", "..") and not dest.startswith(("./", "../")):
             new = tuple(dict.fromkeys(tuple(c if c == OVERFLOWED else c.rstrip("/") + "/" + dest for c in cdpath) + new))
@@ -3251,7 +3255,7 @@ def stack_targets(word, ever):
     dirs = list(itertools.islice(reversed(ever), 16))  # the newest 16
     if next(itertools.islice(reversed(ever), 16, None), None) is not None:  # an older one is dropped
         dirs.append(OVERFLOWED)
-    return [d.rstrip("/") + (m.group(1) or "") for d in dirs]
+    return [OVERFLOWED + "/x" if d == OVERFLOWED else d.rstrip("/") + (m.group(1) or "") for d in dirs]
 
 
 def entered_redirects(line):
@@ -3259,7 +3263,8 @@ def entered_redirects(line):
     out, ever = [], {}
     for seg, _, dirs in cd_walk(line):
         found = redirect_targets(seg)
-        out += [d.rstrip("/") + "/" + w for d in dirs if anchored(d) for w in found if relative(w)]
+        out += [OVERFLOWED + "/x" if d == OVERFLOWED else d.rstrip("/") + "/" + w
+                for d in dirs if anchored(d) for w in found if relative(w)]
         touch(ever, [d for d in dirs if anchored(d)])
         for w in found:
             out += stack_targets(w, ever)
@@ -3324,7 +3329,8 @@ def operand_targets(line):
         out[before:] = joined = list(dict.fromkeys(out[before:]))
         for d in dirs:
             if anchored(d):
-                out += [(d.rstrip("/") + "/" + w, n) for w, n in joined if relative(w) and w != d]
+                out += [(OVERFLOWED + "/x" if d == OVERFLOWED else d.rstrip("/") + "/" + w, n)
+                        for w, n in joined if relative(w) and w != d]
         for w, n in joined:
             out += [(t, n) for t in stack_targets(w, ever)]
     return out
@@ -3343,6 +3349,8 @@ def bash_path(word):
     `HOME/x` is a relative directory named HOME."""
     if not LINE["vars"]:
         return word
+    if re.match(r"[~^=]HOME(/|$)", word):  # the view dropped the `$` of a zsh `$~HOME`, `$^HOME`, `$=HOME`
+        word = word[1:]
     return "~/" + word[5:] if word.startswith("HOME/") else "~" if word == "HOME" else word
 
 
@@ -3921,7 +3929,7 @@ def main():
         return
     # What the views lose (they drop `$`); `cd` is read from the views below, where `\n` and quotes no longer hide it.
     LINE.update(cwd=safe(hook_cwd, raw), tmpdir=TMPDIR_REF.search(cmd) is not None,
-                vars=re.search(r"\$[{(A-Za-z_0-9@*#?!]|`", TMPDIR_REF.sub("", cmd)) is not None,
+                vars=re.search(r"[$`]", TMPDIR_REF.sub("", cmd)) is not None,
                 pushvar=PUSH_VAR.search(cmd.replace("\\\\\\n", " ")) is not None)
     cmd = messages(cmd)
     # Read after messages(): a commit message that names push.default is no config the push reads.
