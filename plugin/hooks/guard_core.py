@@ -432,21 +432,19 @@ GCE_EDITOR = re.compile(r"(?:git_editor|editor|visual)=")
 GCE_ENV = re.compile(r"(?:git_(?:config_global|config_system|config|ssh|ssh_command|pager|external_diff|askpass|proxy_command"
                      r"|template_dir|exec_path|editor|sequence_editor)|ssh_askpass)=")
 GCE_INERT = {"", ":", "cat", "less", "more", "true", "false", "/dev/null"}  # values that run nothing: `GIT_PAGER=cat git log`
-# Keys whose value is the program itself, so GCE_INERT applies (`-c core.pager=cat`); a path, a name or a prefix (include.path,
-# credential.helper, init.templateDir) is no such value.
-GCE_INERT_KEY = r"core\.(?:pager|editor|askpass|sshcommand|fsmonitor)|sequence\.editor|diff\.external|pager\.\S{1,200}"
 # Options that name a program git runs on the remote's behalf, and the commands that take them.
 GCE_PACK_OPTS = ("--upload-pack", "--receive-pack", "--exec")
 GCE_PACK_SUBS = {"clone", "fetch", "pull", "ls-remote", "push", "archive", "send-pack", "fetch-pack"}
 # A program variable assigned a value that starts with `$` or a backquote: the views drop the `$`, so the value reads as empty.
 # The `$` or backquote may follow an empty quote pair or other text (`X=""$(cat f)`): anywhere in the next 200 characters of the word,
-# and a longer word asks too (bounded, so a line of many names stays linear). A config key also takes its value after a space
-# (`git config core.pager $(cat f)`).
+# and a longer word asks too (bounded, so a line of many names stays linear). A program config key takes its value after a space
+# too (`git config core.pager $(cat f)`): the views drop the `$`, so no value is read and the key alone would not ask. (A program
+# key asks with any value once its value is read: gce_key().)
 GCE_SUBST_TAIL = r"(?:[^\s;&|]{0,200}?[$`]|[^\s;&|]{201})"
+GCE_PROGRAM_KEY = r"core\.(?:pager|editor|askpass|sshcommand|fsmonitor)|sequence\.editor|diff\.external|pager\.[\w-]+"
 GCE_SUBST = re.compile(r"(?i)(?<![\w.-])(?:(?:%s)=|(?:%s)(?:=|\s+))%s" % (
     r"git_(?:config_global|config_system|config|ssh|ssh_command|pager|external_diff|askpass|proxy_command"
-    r"|template_dir|exec_path|editor|sequence_editor)|ssh_askpass|(?:editor|visual)",
-    GCE_INERT_KEY.replace(r"\S{1,200}", r"[\w-]+"), GCE_SUBST_TAIL))
+    r"|template_dir|exec_path|editor|sequence_editor)|ssh_askpass|(?:editor|visual)", GCE_PROGRAM_KEY, GCE_SUBST_TAIL))
 # `git config` options that take the next word as their value, and those that only read or remove.
 GCE_VALUE = {"-f", "--file", "--blob", "-t", "--type", "--default", "--comment", "--value", "--url"}
 GCE_VALUE_LONG = sorted(x for x in GCE_VALUE if x.startswith("--"))
@@ -472,10 +470,6 @@ GCE_READ = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-
 GCE_READ_SUB = {"get", "list", "unset", "edit", "remove-section", "rename-section"}  # `git config <sub>`, only as first operand
 
 
-INERT_LEAD = re.compile(r"[^\s;&|<>()$`\\\"']*")
-DISGUISE_MAX = 20000  # characters of a line that disguised() reads token by token; a longer one reads no value as inert
-
-
 def decoded(cmd):
     """The command as the shell reads it: the hook's JSON string escapes (`\\t`, `\\n`, `\\\\`) undone; None when it is no JSON string."""
     try:
@@ -484,43 +478,14 @@ def decoded(cmd):
         return None
 
 
-def disguised(text):
-    """Whether the decoded line holds a word (read as the shell reads quotes and escapes) that a view reads as an inert value
-    followed by something else: the views split at a `;`, `&` or `|` even inside quotes and drop quotes and escapes, so
-    `'cat;/tmp/p'`, `cat\\;sh`, `cat\\ /tmp/p`, `'cat >>~/.zshrc'` and `'less +!/tmp/p'` read as `cat` or `less`. A line that is
-    too long to read, or has a quote left open, counts as disguised."""
-    import shlex
-    if len(text) > DISGUISE_MAX:
-        return True
-    try:  # punctuation_chars splits an unquoted `;`, `&`, `|`, `<`, `>`, `(` or `)` off its word; a quoted or escaped one stays in it
-        words = list(shlex.shlex(text, posix=True, punctuation_chars=True))
-    except ValueError:
-        return True
-    for w in words:
-        if all(c in ";&|<>()" for c in w):
-            continue
-        for v in {w, w.partition("=")[2]}:  # a `NAME=value` or `key=value` word holds its value after the first `=`
-            lead = INERT_LEAD.match(v).group(0)
-            if v != lead and (lead.lower() in GCE_INERT if lead else v[:1] in ";&|<>()" or v[:1].isspace()):
-                return True
-    return False
-
-
 def inert_value(value):
-    """Whether a value (as the views read it, quotes dropped) is an inert one; a line that disguises one (disguised()) reads
-    no value as inert."""
-    if value.strip("'\"").lower() not in GCE_INERT:
-        return False
-    if LINE["quotedsep"] is None:
-        LINE["quotedsep"] = disguised(LINE["plain"])
-    return not LINE["quotedsep"]
+    """Whether a program variable's value (as the views read it, quotes dropped) is an inert one."""
+    return value.strip("'\"").lower() in GCE_INERT
 
 
 def gce_key(key, value):
     """A lower-case config key (and its value, None when unknown) that makes git run a program; an alias per alias_runs().
     SUB is bounded, so a key is also tried with its subsection cut to one letter: a padded name must not slip past."""
-    if value is not None and inert_value(value) and re.fullmatch(GCE_INERT_KEY, key):
-        return False
     parts = key.split(".")
     short = "%s.s.%s" % (parts[0], parts[-1]) if len(parts) >= 3 else key
     if (key.startswith("pager.") and len(key) > 6) or re.fullmatch(GCE_KEY, key) or re.fullmatch(GCE_KEY, short):
@@ -693,57 +658,31 @@ HELD_WORK = 200000  # key tests held_names() makes for one line
 SHELL_NAMES = ("bash", "sh", "zsh", "dash", "ksh")
 ALLEXPORT_CLUSTER = re.compile(r"([-+])[0-9a-zA-Z]*a[0-9a-zA-Z]*")  # zsh `setopt -1a`: option letters hold digits
 OPTION_NAME_FLAG = re.compile(r"([-+])[0-9a-zA-Z]*o")
-OPTION_VALUE = {"-O", "+O", "--rcfile", "--init-file", "--emulate"}  # a shell option whose value is the next word (`-o` has its own reading)
-SHELL_REDIRECT = re.compile(r"(?:\d*|&)(?:>>?|<<?<?|>&|<&|>\|)")  # a redirect operator, with or without its target attached
 SHELLOPTS_ALLEXPORT = re.compile(r"(?i)shellopts\+?=[^=]*allexport")
 
 
 def allexport_effect(words, i):
-    """What the command at words[i] does to allexport: "on", "off" or None (nothing, or not a command that sets it). `set -a`,
-    `set -eo allexport`, `set +o noallexport`, `setopt a_llexport`, `unsetopt noallexport`, `unsetopt +a` and a shell started
-    with `-a` or `-o allexport` (its `-c` string is read as later segments) turn it on; `set +a`, `setopt noallexport` and
-    `unsetopt allexport` turn it off. The last one on the command wins. `unsetopt -a` reads as on: zsh takes it as off, and an
-    ask is the safe side of a doubt."""
+    """Whether the command at words[i] turns allexport on: "on" or None. Every word after the command counts, wherever it stands
+    (no word ends the options): `set -a`, `set -eo allexport`, `set +o noallexport`, `setopt a_llexport`, `unsetopt noallexport`,
+    `unsetopt +a`, `-a` in any single-dash cluster of a shell, `-o allexport`, `--allexport`; a shell's `-c` string is read as
+    later segments. Nothing turns it off. `unsetopt -a` reads as on: zsh takes it as off, and an ask is the safe side of a doubt."""
     cmd = words[i]
     zsh = cmd in ("setopt", "unsetopt")
     if not zsh and cmd not in SHELL_NAMES and cmd != "set":
         return None
     flip = cmd == "unsetopt"  # `unsetopt X` is `setopt` of the opposite
-    effect = None
-    ended = False  # past the options: the script or `-c` string of a shell, or the positional parameters of `set`
-    target = False  # the word is the target of the redirect before it (`2> /dev/null`)
     for k, w in enumerate(words[i + 1:], i + 1):
         name = w.lower().replace("_", "")
-        prev = words[k - 1] if k - 1 > i else ""
-        flag = OPTION_NAME_FLAG.fullmatch(prev)
-        if not zsh and not ended:
-            if target:
-                target = False
-                continue
-            if prev in OPTION_VALUE:
-                continue  # `bash -O extglob -a -c ...`, `zsh --emulate sh -a -c ...`: these options take the next word
-            redirect = SHELL_REDIRECT.match(w)
-            if redirect:  # a redirect is no script name and ends no options: `bash 2>/dev/null -a -c ...`
-                target = redirect.end() == len(w)
-                continue
-            # `$Z -a -c`: a word with a `$` or backquote on the line may expand to options (`$TMPDIR` too), so no word is
-            # taken for the script name
-            if w == "--" or (not flag and not w.startswith(("-", "+")) and not LINE["dollar"]):
-                ended = True
-        if ended and (cmd in SHELL_NAMES):
-            break  # `bash script.sh -a`: an argument of the script
+        flag = OPTION_NAME_FLAG.fullmatch(words[k - 1] if k - 1 > i else "")
+        if name == "--allexport":
+            return "on"
         if name in ("allexport", "noallexport") and (flag or zsh):
             plus = flag is not None and flag.group(1) == "+"  # a bare name is `-o name`
-            on = ((name == "noallexport") == plus) != flip  # `-o allexport`, `+o noallexport`, `unsetopt +o allexport`: on
-            if on or not ended:
-                effect = "on" if on else "off"
-            continue
-        cluster = ALLEXPORT_CLUSTER.fullmatch(w)
-        if cluster:
-            on = cluster.group(1) == "-" or flip
-            if on or not ended:  # a `+a` among the positional parameters of `set` is no reset; a `-a` there still asks
-                effect = "on" if on else "off"
-    return effect
+            if ((name == "noallexport") == plus) != flip:  # `-o allexport`, `+o noallexport`, `unsetopt +o allexport`: on
+                return "on"
+        elif (cluster := ALLEXPORT_CLUSTER.fullmatch(w)) and (cluster.group(1) == "-" or flip):
+            return "on"
+    return None
 
 
 GCE_VISUAL = re.compile(r"(?:editor|visual)=")
@@ -1467,8 +1406,7 @@ def drops_tests(words, pos=None):
 
 # Facts about the Bash line that a view no longer shows (it drops `$`), set by main() before the scan.
 LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True, "pushcfg": True,
-        "substvar": True, "quotedsep": True, "dotdot": True, "cdword": True,
-        "plain": "", "dollar": True}
+        "substvar": True}
 # Only `$TMPDIR`/`${TMPDIR}` before `/` or the word's end name the temp root; `${TMPDIR:-x}` is any other expansion.
 TMPDIR_REF = re.compile(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s'\";&|()<>`]|\\[\"ntr]|$)")
 # A push whose own command holds `$` or a backquote: the views drop `$`, so its refspec cannot be read.
@@ -3137,52 +3075,6 @@ def home_dir(d):
 
 
 OVERFLOWED = "~/.ssh"  # after an eviction a relative write may land in any evicted directory: read it in a protected one, so it asks
-EVICT_CHECKS = 16  # evicted directories read one by one for a protected file; past it, an eviction counts as unsafe
-EVICTED = {}
-EVICT_FILES = ("config", "config.worktree", "hooks/x", "settings.json", "settings.local.json")  # probed under a symlinked directory
-
-
-PROTECTED_DOTS = {".git", ".claude", ".ssh", ".husky", ".githooks", ".config", ".aws", ".gnupg"} | set(SHELL_RC)
-EVICT_SECONDS = 1.5  # what evicted_unsafe() may spend resolving links when the written-path checks have not armed CHECK_DEADLINE
-QUOTES = re.compile(r"""['"\\]""")  # dropped before DOTDOT reads the line: `.'.'/x` and `.\./x` are `../x`
-DOTDOT = re.compile(r"(?<![\w.])\.\.(?![\w.])")  # a `..` path word (`>>../x` too): it may leave an evicted directory
-# a `cd` or `pushd` operand written with a quote, a backslash or a `$`: the views read it without them, so an evicted directory
-# may hold a name (`~/'.ssh'`, `~/proj/$G`) the line spells another way
-CD_QUOTED = re.compile(r"""(?:^|[\s;&|()`])(?:cd|pushd)\s+(?:-\S*\s+)*[^;&|\s]*['"\\$]""")
-
-
-def evicted_unsafe(lost, more=False):
-    """Whether a relative write may land in a protected place through a directory that was dropped from the candidates: a
-    relative one (it may be `.git/hooks`), one that is or holds a protected file, a protected dot directory or a hook
-    directory, one the line spells with a quote, backslash or `$`, any directory under the home directory when the line holds
-    a `..`, or too many to read. The links are resolved under the hop cap and a deadline; past them the directory is unsafe."""
-    if more or len(lost) > EVICT_CHECKS or LINE["cdword"]:
-        return True
-    armed = CHECK_DEADLINE[0]
-    if not armed:
-        CHECK_DEADLINE[0] = time.monotonic() + EVICT_SECONDS
-    try:
-        for d in lost:
-            if d == OVERFLOWED or not anchored(d):
-                return True
-            if d not in EVICTED:
-                p = bash_path(d).rstrip("/") or "/"
-                parts = [c for c in p.split("/") if c not in ("", ".", "..")]
-                # a protected dot directory (`.git`, `.claude`, `.ssh`) or a hook, module or worktree directory: a relative write
-                # lands in a protected file (`hooks/pre-commit`, `config`, `settings.json`), and `protected()` of the bare
-                # directory misses it; any other dot directory (`.next`, `.worktrees`, `.bin`) holds no such file
-                EVICTED[d] = bool(any(c.lower() in PROTECTED_DOTS or c in ("hooks", "modules", "worktrees") for c in parts)
-                                  or protected(p + "/x") or holds_protected(p)
-                                  or (os.path.islink(os.path.expanduser(p))  # a link may lead to `.git`: the probes follow it
-                                      and any(protected(p + "/" + n) for n in EVICT_FILES)))
-            if EVICTED[d] or (LINE["dotdot"] and home_dir(d)):  # `..` out of a directory under `~` may reach `~/.zshrc`
-                return True
-        return False
-    except Slow:  # a link chain or a walk past the budget: unknown, so unsafe
-        return True
-    finally:
-        if not armed:
-            CHECK_DEADLINE[0] = 0.0
 
 
 def touch(seen, dirs):
@@ -3195,7 +3087,7 @@ def touch(seen, dirs):
 def cap_dirs(cands):
     """At most 4 candidates, the newest first, but the home directory and the ones under it are never evicted by others
     (a bounded 8 of those under it): a line of thousands of `cd` words must not cost a quadratic scan, nor push `~` out.
-    OVERFLOWED joins the result when any candidate that may hold a protected file was dropped."""
+    OVERFLOWED joins the result when any candidate was dropped: a relative write may land in an evicted directory."""
     uniq = tuple(dict.fromkeys(cands))
     if len(uniq) <= 4:
         return uniq
@@ -3204,19 +3096,16 @@ def cap_dirs(cands):
     under = [d for d in homes if d not in exact]
     dropped = under[8:] + exact[4:]
     # their common home ancestor stays, so an evicted `~/a/b` still reads `..` from a directory under `~`; OVERFLOWED
-    # stands for the evicted ones themselves when one may be or hold a protected file (`~/.ssh`), so a relative write
-    # after it asks; evicting only project directories (`cd ~/p1; make > out.log` over many projects) does not
+    # stands for the evicted ones themselves, so a relative write after an eviction asks
     if dropped:
-        unsafe = evicted_unsafe(dropped)
         try:
             dropped = [os.path.commonpath([d.rstrip("/") for d in dropped]) or "~"]
         except ValueError:  # mixed relative and absolute spellings: the home directory itself
             dropped = ["~"]
-        if unsafe:
-            dropped.append(OVERFLOWED)
+        dropped.append(OVERFLOWED)
     others = [d for d in uniq if not home_dir(d)]
     kept = exact[:4] + under[:8] + dropped + others[:4]
-    if len(others) > 4 and OVERFLOWED not in kept and evicted_unsafe(others[4:]):
+    if len(others) > 4 and OVERFLOWED not in kept:
         kept.append(OVERFLOWED)
     return tuple(kept)
 
@@ -3280,12 +3169,10 @@ def enter(entered, seen, words, may_fail=False, homes=None, cdpath=()):
     dest = operands[0] if operands else None
     if words[0] == "popd" or dest == "-" or (dest is None and words[0] == "pushd") or (
             dest is not None and unknown_dir(dest)):
-        # the 4 newest entered and the first 8 under the home directory; a dropped one that may hold a protected file marks the
-        # candidates OVERFLOWED
+        # the 4 newest entered and the first 8 under the home directory; any dropped one marks the candidates OVERFLOWED
         new = tuple(dict.fromkeys(tuple(itertools.islice(reversed(seen), 4)) + tuple(homes or ())))
-        older = list(itertools.islice(itertools.islice(reversed(seen), 4, None), EVICT_CHECKS + 1))
-        lost = [d for d in older if d not in new]
-        if len(older) > EVICT_CHECKS or lost and evicted_unsafe(lost):
+        older = itertools.islice(itertools.islice(reversed(seen), 4, None), len(new) + 1)  # past len(new) one is dropped
+        if any(d not in new for d in older):
             new += (OVERFLOWED,)
         return cap_dirs(new + entered) if may_fail else cap_dirs(new)
     elif dest == "~+":
@@ -3362,8 +3249,7 @@ def stack_targets(word, ever):
     if not m:
         return []
     dirs = list(itertools.islice(reversed(ever), 16))  # the newest 16
-    older = list(itertools.islice(itertools.islice(reversed(ever), 16, None), EVICT_CHECKS + 1))
-    if len(older) > EVICT_CHECKS or older and evicted_unsafe(older):
+    if next(itertools.islice(reversed(ever), 16, None), None) is not None:  # an older one is dropped
         dirs.append(OVERFLOWED)
     return [d.rstrip("/") + (m.group(1) or "") for d in dirs]
 
@@ -4041,12 +3927,8 @@ def main():
     # Read after messages(): a commit message that names push.default is no config the push reads.
     LINE["pushcfg"] = re.search(r"push\.default", cmd, re.I) is not None
     plain = decoded(cmd)  # a tab or newline in the line is `\t` or `\n` in cmd
-    # quotedsep: read when a value looks inert (disguised()); a line that is no JSON string reads no value as inert
-    LINE.update(plain=plain or "", quotedsep=None if plain is not None else True, dollar="$" in cmd or "`" in cmd)
     plain = cmd if plain is None else plain
     LINE["substvar"] = GCE_SUBST.search(cmd) is not None or GCE_SUBST.search(plain) is not None
-    LINE["dotdot"] = DOTDOT.search(QUOTES.sub("", plain)) is not None
-    LINE["cdword"] = CD_QUOTED.search(plain) is not None
     # Quotes are not tracked: an extra ask costs one click, a missed install rewrites the lockfile.
     one = joined(cmd)
     views = list(dict.fromkeys([
