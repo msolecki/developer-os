@@ -77,6 +77,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Guard, GUARD-12 and GUARD-16: a program variable whose value is a command substitution or a variable
+  (`GIT_SSH_COMMAND=$(cat f) git fetch`) asks instead of reading as empty, and `--upload-pack`, `--receive-pack`,
+  `--exec` and `clone -u` ask like a program key; `git -c core.pager=cat log` and `git config pager.log false` pass
+  (the inert values of a program variable also hold for the program keys), and a bare word `HOME` is no longer read as
+  the home directory.
 - Guard, GUARD-13: allexport is read by its polarity, so `set +o noallexport`, `setopt +o noallexport`, `unsetopt +a`,
   `unsetopt +o allexport`, `zsh +o noallexport -c …`, `SHELLOPTS=allexport bash -c …` and `export SHELLOPTS=allexport`
   ask like `set -a`; `setopt noallexport` and `unsetopt allexport` stay off. `readonly -x GIT_SSH_COMMAND=…`,

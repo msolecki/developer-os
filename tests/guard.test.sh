@@ -1207,6 +1207,37 @@ for c in 'git config user.name x' 'git config --get core.editor' 'git config --g
   'echo core.editor vim' 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=x git status'; do
   check pass "$(fx "$c")"
 done
+# GUARD-12: a program variable set from a substitution or a variable is unknown, not inert; an option that names a program
+# git runs for the remote (--upload-pack, --receive-pack, --exec, clone -u) asks like a program key
+for c in 'GIT_SSH_COMMAND=$(cat /tmp/f) git fetch' 'export GIT_SSH_COMMAND=`cat f`; git fetch' 'GIT_SSH_COMMAND=$X git fetch' \
+  'GIT_SSH_COMMAND=\"$(cat /tmp/f)\" git fetch' 'GIT_PAGER=$(echo sh) git log' 'git -c core.pager=$(echo sh) log' \
+  'git clone -u /tmp/p /repo d' 'git clone -qu /tmp/p /repo d' 'git clone --upload-pack=/tmp/p /repo d' 'git clone --upload-pack /tmp/p /repo d' \
+  'git fetch --upload-pack=/tmp/p' 'git fetch --upload-pack /tmp/p' 'git pull --upload-pack=/tmp/p' \
+  'git ls-remote --upload-pack=/tmp/p' 'git ls-remote --upload-pack /tmp/p' \
+  'git push --receive-pack=/tmp/p' 'git push --receive-pack /tmp/p' 'git push origin feat --exec=/tmp/p' \
+  'git archive --remote=r --exec=/tmp/p HEAD' 'git archive --remote=r --exec /tmp/p HEAD'; do
+  check ask "$(fx "$c")" "[guard:gitconfig-exec"
+done
+for c in 'GIT_PAGER=cat git log' 'git clone u d' 'git clone -b main u d' 'git clone -qb main u d' 'git fetch origin' 'git ls-remote origin' \
+  'git push -u origin feat' 'git archive HEAD' 'git fetch -- --upload-pack=x'; do
+  check pass "$(fx "$c")"
+done
+# GUARD-16: the inert values of a program variable are inert for the program keys too; a shell or a path still asks
+for c in 'git -c core.pager=sh log' 'git config pager.log sh' 'git -c core.askpass=sh fetch' 'git -c core.pager= log' \
+  'git -c credential.helper=cat fetch' 'git config include.path cat'; do
+  check ask "$(fx "$c")" "[guard:gitconfig-exec"
+done
+for c in 'git -c core.pager=cat log' 'git -c core.pager=less log' 'git -c core.askpass=true fetch' 'git config pager.log false' \
+  'git config core.pager cat'; do
+  check pass "$(fx "$c")"
+done
+# a bare word HOME is a relative directory; only `$HOME` and `~` are home
+for c in 'cp x/.zshrc $HOME' 'cp x/.zshrc ${HOME}/' 'echo k >> $HOME/.zshrc'; do
+  check ask "$(fx "$c")"
+done
+for c in 'cp x/.zshrc HOME' 'cp x/.zshrc HOME/' 'echo k >> HOME/.zshrc'; do
+  check pass "$(fx "$c")"
+done
 # S3: a copy, move, link or archive into a directory that holds protected home files asks; project and temp ones pass
 for c in 'cp x/.zshrc ~' 'cp -R payload/.claude ~/' 'mv payload/.ssh ~/' 'ditto payload ~' 'bsdtar -xf a.tar -C ~' \
   'gtar -xf a.tar -C ~' 'cd ~ && tar -xf /tmp/a.tar' 'cd ~ && unzip /tmp/a.zip' 'cp x/.zshrc $HOME' 'ln -s x/.zshrc ~' \

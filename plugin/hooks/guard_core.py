@@ -430,6 +430,17 @@ GCE_EDITOR = re.compile(r"(?:git_editor|editor|visual)=")
 GCE_ENV = re.compile(r"(?:git_(?:config_global|config_system|config|ssh|ssh_command|pager|external_diff|askpass|proxy_command"
                      r"|template_dir|exec_path|editor|sequence_editor)|ssh_askpass)=")
 GCE_INERT = {"", ":", "cat", "less", "more", "true", "false", "/dev/null"}  # values that run nothing: `GIT_PAGER=cat git log`
+# Keys whose value is the program itself, so GCE_INERT applies (`-c core.pager=cat`); a path, a name or a prefix (include.path,
+# credential.helper, init.templateDir) is no such value.
+GCE_INERT_KEY = r"core\.(?:pager|editor|askpass|sshcommand|fsmonitor)|sequence\.editor|diff\.external|pager\.\S{1,200}"
+# Options that name a program git runs on the remote's behalf, and the commands that take them.
+GCE_PACK_OPTS = ("--upload-pack", "--receive-pack", "--exec")
+GCE_PACK_SUBS = {"clone", "fetch", "pull", "ls-remote", "push", "archive", "send-pack", "fetch-pack"}
+# A program variable assigned a value that starts with `$` or a backquote: the views drop the `$`, so the value reads as empty.
+GCE_SUBST = re.compile(r"(?i)(?<![\w.-])(?:%s|%s)[\"']?[$`]" % (
+    r"git_(?:config_global|config_system|config|ssh|ssh_command|pager|external_diff|askpass|proxy_command"
+    r"|template_dir|exec_path|editor|sequence_editor)=|ssh_askpass=", r"(?:editor|visual)=|(?:%s)=" % GCE_INERT_KEY.replace(
+        r"\S{1,200}", r"[\w-]+")))
 # `git config` options that take the next word as their value, and those that only read or remove.
 GCE_VALUE = {"-f", "--file", "--blob", "-t", "--type", "--default", "--comment", "--value", "--url"}
 GCE_VALUE_LONG = sorted(x for x in GCE_VALUE if x.startswith("--"))
@@ -458,6 +469,8 @@ GCE_READ_SUB = {"get", "list", "unset", "edit", "remove-section", "rename-sectio
 def gce_key(key, value):
     """A lower-case config key (and its value, None when unknown) that makes git run a program; an alias per alias_runs().
     SUB is bounded, so a key is also tried with its subsection cut to one letter: a padded name must not slip past."""
+    if value is not None and value.strip("'\"").lower() in GCE_INERT and re.fullmatch(GCE_INERT_KEY, key):
+        return False
     parts = key.split(".")
     short = "%s.s.%s" % (parts[0], parts[-1]) if len(parts) >= 3 else key
     if (key.startswith("pager.") and len(key) > 6) or re.fullmatch(GCE_KEY, key) or re.fullmatch(GCE_KEY, short):
@@ -699,7 +712,7 @@ def gitconfig_exec(words, pos, exported=()):
     posset = set(pos or ())
     # the assignments before a git command, and the exported ones
     assigned = ([low[i] for i in range(max(gits)) if i in posset] + list(exported)) if gits else []
-    if runs_value(assigned, GCE_ENV):
+    if runs_value(assigned, GCE_ENV) or (gits and LINE["substvar"]):  # `GIT_SSH_COMMAND=$(cat f) git fetch`: unknown, not inert
         return True
     editor = runs_value(assigned, GCE_VISUAL)
     for sub, rest, cfgs in git_subs(words, pos, conf=True):
@@ -708,6 +721,13 @@ def gitconfig_exec(words, pos, exported=()):
         # a template directory holds hooks: the same effect as init.templateDir
         if sub in ("init", "clone") and any(long(w.partition("=")[0], "--template") for w in rest if w.startswith("--t")):
             return True
+        # git runs the value of these as a local program on the remote's behalf: `--upload-pack=/tmp/p`, `--exec /tmp/p`
+        if sub in GCE_PACK_SUBS:
+            for w in rest:
+                if w == "--":
+                    break
+                if w.startswith("--") and any(long(w.partition("=")[0], o) for o in GCE_PACK_OPTS):
+                    return True
         if sub == "clone":  # `-c`/`--config` settings are stored in the new repository's config: they run there
             for n, w in enumerate(rest):
                 if w == "--":
@@ -721,13 +741,15 @@ def gitconfig_exec(words, pos, exported=()):
                             cfgs.append(rest[n + 1].lower())
                 elif w[:1] == "-" and len(w) > 1:  # a short cluster: `-qc key=v`, `-qckey=v`; `-b`, `-o`, `-u`, `-j` take the rest
                     for k, ch in enumerate(w[1:], 1):
+                        if ch == "u":  # `-u /tmp/p` is `--upload-pack`: git runs the value as a local program
+                            return True
                         if ch == "c":
                             if k + 1 < len(w):
                                 cfgs.append(w[k + 1:].lower())
                             elif n + 1 < len(rest):
                                 cfgs.append(rest[n + 1].lower())
                             break
-                        if ch in "obuj":
+                        if ch in "obj":
                             break
         for c in cfgs:
             key, _, val = c.partition("=")
@@ -1328,7 +1350,8 @@ def drops_tests(words, pos=None):
 
 
 # Facts about the Bash line that a view no longer shows (it drops `$`), set by main() before the scan.
-LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True, "pushcfg": True}
+LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True, "pushcfg": True,
+        "substvar": True}
 # Only `$TMPDIR`/`${TMPDIR}` before `/` or the word's end name the temp root; `${TMPDIR:-x}` is any other expansion.
 TMPDIR_REF = re.compile(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s'\";&|()<>`]|\\[\"ntr]|$)")
 # A push whose own command holds `$` or a backquote: the views drop `$`, so its refspec cannot be read.
@@ -3285,7 +3308,10 @@ def rules_file_written(line, targets=None):
 
 
 def bash_path(word):
-    """A view reads `$HOME/x` as `HOME/x`, i.e. `~/x`. ponytail: a relative directory named HOME counts as home."""
+    """A view reads `$HOME/x` as `HOME/x`, i.e. `~/x`. Only a line with a `$` or a backquote can hold that: without one,
+    `HOME/x` is a relative directory named HOME."""
+    if not LINE["vars"]:
+        return word
     return "~/" + word[5:] if word.startswith("HOME/") else "~" if word == "HOME" else word
 
 
@@ -3869,6 +3895,7 @@ def main():
     cmd = messages(cmd)
     # Read after messages(): a commit message that names push.default is no config the push reads.
     LINE["pushcfg"] = re.search(r"push\.default", cmd, re.I) is not None
+    LINE["substvar"] = GCE_SUBST.search(cmd) is not None
     # Quotes are not tracked: an extra ask costs one click, a missed install rewrites the lockfile.
     one = joined(cmd)
     views = list(dict.fromkeys([
