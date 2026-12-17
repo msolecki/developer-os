@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@8d213f047e4f">
+<meta name="dos-source" content="CHANGELOG.md@65bad54153d3">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -153,6 +153,9 @@ the pin from <code>scripts/claude-code/package.json</code> and fails a workflow 
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>Guard, GUARD-18: a single-quoted part of a redirect or <code>cd</code> target is read as part of the path, so
+<code>echo k &gt;&gt; ~/'.ssh'/authorized_keys</code>, <code>echo x &gt; '.git/hooks/pre-commit'</code> and <code>cd ~/'.ssh'; echo k &gt;&gt; authorized_keys</code>
+ask like their unquoted forms; a <code>&gt;</code> inside single quotes is still no redirect.</li>
 <li>Guard, GUARD-19: every short-option cluster test is linear, so a 100 KB word such as <code>sh -ccc…c1</code> or
 <code>git commit -nnn…n1</code> is read in well under a second instead of running past the 10 s hook timeout, which fails open.</li>
 <li>Guard: a chain of command positions (<code>eval eval … x</code>) is scanned in linear time, since the install, infra, publish

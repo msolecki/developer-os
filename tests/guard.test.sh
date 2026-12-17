@@ -2821,5 +2821,15 @@ for c in "zsh --no-all-export -c 'GIT_SSH_COMMAND=/tmp/p; git fetch'" 'emulate s
   check pass "$(fx "$c")"
 done
 
+# GUARD-18: a single-quoted part of a redirect or `cd` target is part of the path, so it cannot hide a protected file
+for c in "echo k >> ~/'.ssh'/authorized_keys" "echo x >> ~/'.zshrc'" "echo x > '.git/hooks/pre-commit'" \
+  "echo x > .git/'hooks'/pre-commit" "cd ~/'.ssh'; echo k >> authorized_keys" \
+  "cd ~/proj/'.git'/hooks; echo k > pre-commit"; do
+  check ask "$(fx "$c")"
+done
+for c in "echo 'a > b' > out.txt" "echo 'x >> ~/.ssh/authorized_keys' > notes.txt" "grep -n '<<' f > out.txt"; do
+  check pass "$(fx "$c")"
+done
+
 [ $fail -eq 0 ] && echo "guard: all passed"
 exit $fail
