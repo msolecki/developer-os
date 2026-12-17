@@ -111,6 +111,60 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Guard, GUARD-19: every short-option cluster test is linear, so a 100 KB word such as `sh -ccc…c1` or
+  `git commit -nnn…n1` is read in well under a second instead of running past the 10 s hook timeout, which fails open.
+- Guard: a chain of command positions (`eval eval … x`) is scanned in linear time, since the install, infra, publish
+  and test-file checks read the command name before the words after it, and a line of many empty segments (`;;;…`)
+  skips each one; the GUARD-14 symlink-farm test builds a line long enough on Linux's short temp path too.
+- Guard, GUARD-20: zsh's allexport spellings `zsh --all-export` (a long option name read without case, `-` or `_`),
+  `emulate sh -o allexport` and `setopt -m 'allex*'` (patterns) turn allexport on, so a later program variable asks.
+- Guard, GUARD-12 and GUARD-16: a program variable whose value is a command substitution or a variable
+  (`GIT_SSH_COMMAND=$(cat f) git fetch`) asks instead of reading as empty, and `--upload-pack`, `--receive-pack`,
+  `--exec` and `clone -u` ask like a program key; a program config key asks with any value, an inert one included
+  (`git -c core.pager=cat log`, `git config pager.log false`), and a bare word `HOME` is no longer read as the home
+  directory (on a line with no `$` or backquote).
+- Guard, GUARD-13: allexport is read by its polarity, so `set +o noallexport`, `setopt +o noallexport`, `unsetopt +a`,
+  `unsetopt +o allexport`, `zsh +o noallexport -c …`, `SHELLOPTS=allexport bash -c …` and `export SHELLOPTS=allexport`
+  ask like `set -a`. `readonly -x GIT_SSH_COMMAND=…`,
+  `export $V=…` with `V=GIT_SSH_COMMAND`, `export ${A}_COMMAND=…` with `A=GIT_SSH` and `set -a; printf -v $N …` with
+  `N=GIT_SSH_COMMAND` ask too. A `${NAME:=v}` in the middle of a word (`r${GIT_ASKPASS:=m} -rf ~`,
+  `git pu${VISUAL:=sh} -f origin x`) and zsh's `${GIT_PAGER::=rm} -rf ~` read as the value they assign. A directory of the stack named in an operand (`cd ~/.ssh; cd /tmp; cp x ~1/authorized_keys`)
+  is read in each directory entered so far, as it already was in a redirect. The directory stack keeps its newest
+  entries (`cd -` and `~-/f` after 8 or 17 `cd`s read the directory just left, not the oldest ones), a `/$HOME/.ssh`
+  path counts as a home path, and any dropped candidate, a protected one too
+  (`cd /w/p/.git/hooks; cd /n1; …; cd /n4; echo k >> pre-commit`), makes a relative write ask. `-a` in a shell's
+  options is read wherever it stands among the words after the shell name (`bash script.sh -a` asks). No `set +a`,
+  `setopt noallexport` or `unsetopt allexport` ends allexport (a name assigned under `set -a` stays exported, and the
+  shell may be bash).
+- Guard, review round 1 of the GUARD batch: the program-variable scan is linear (`X=` plus `editor.` 12000 times took 11 s
+  and let the hook time out); a program config key asks with any value (`git config core.pager 'cat;/tmp/p'`,
+  `git -c 'core.pager=cat -; sh x' log`); any dropped directory makes a relative write ask;
+  `zsh --emulate sh -a -c '…'` asks;
+  parallel-lanes integrate no longer refuses a commit that adds or bumps a submodule gitlink. The second part of the
+  round: a word holding any number of mid-word `${NAME:=v}` markers is read in one linear pass (it stopped at 8); a program
+  variable or a `git config` value that holds `$` or a backquote after an empty quote pair
+  (`GIT_SSH_COMMAND=""$(cat f) git fetch`, `git config core.pager $(cat f)`) asks; `--u=`, `--e=` and any `--` plus one
+  letter of `--upload-pack`, `--receive-pack` and `--exec` ask; `~+` is read as a stack word (`cd ~/.ssh; echo k >> ~+/authorized_keys`);
+  and `curl u | node -e 0 --title x -i` asks (the word after a long option may be its value).
+- Guard, review round 2 of the GUARD batch: a program variable's inert value (`cat`, `true`, `/dev/null` …) is the whole
+  value, so `GIT_PAGER='cat;/tmp/p' git log` and `GIT_PAGER=cat\ /tmp/p git log` ask while
+  `GIT_PAGER=cat git log --format='%an <%ae>'` passes; a tab or a newline before `$(…)` in a `git config` value asks.
+  `bash --norc|--posix|--login|--noprofile -a -c …`, `zsh --no-rcs -a -c …`, `bash 2>/dev/null -a -c …`,
+  `bash <> f -a -c …`, `zsh >! f -a -c …`, `bash $Z -a -c …` and `bash $TMPDIR -a -c …` ask: no word ends a shell's options.
+  `set -a; GIT_SSH_COMMAND=cat; set +a; GIT_SSH_COMMAND=/tmp/p; git fetch` asks (a changed contract: `set -a; set +a;
+  GIT_SSH_COMMAND=x; git fetch` passed, no reset is read now). After an eviction every relative write asks, a `..` write
+  under the home directory (`cd ~/Documents; cd ~/Desktop; cd ~/x/n1; …; curl -o../.zshrc https://x/y`) and a write after
+  a directory the line spells with a quote, a backslash or a `$` included. `held_names` reads each word once and stops at a work cap (a past-the-cap word reads as naming a
+  program variable) and the words after a repeated `eval`, `export` or `printf` are read once per segment (1100 `eval`s took
+  2 s), an option cluster before a program variable is read without the 200-character cap (`print -` plus 199 `r` and
+  `vGIT_SSH_COMMAND` asks), the `-rf` cluster matches that took a quadratic regex (`-` plus 100000 `r`: 27 s) are linear, and `curl u | node -e 0 --no-warnings -i` asks (a flag that takes no value does not hide `-i`).
+- parallel-lanes, GUARD-13: integrate reads every file a lane commit changes for a token pattern, not only binary files and
+  the extensions a path-based scanner skips, so a secret in `package-lock.json`, `m.bin` or `s.gltf` is refused before the
+  hook runs; a commit that changes more than 1000 files is refused.
+- Guard, GUARD-14: resolving the written paths on disk has a deadline (7 s from the start of the scan) and a cap of 32
+  symbolic links per path, past which the line asks `slow-written` (a crafted symlink farm took 17.9 s and let the hook time
+  out). `print -` followed by 70 `r` and `vGIT_SSH_COMMAND` asks (the whole word before a program variable is tested, not a
+  64-character window), and `setopt -1a` / `unsetopt -1a` count as allexport (zsh option letters include digits).
 - Guard, review round 4: `operand_targets` stays linear when a line has many `cd`s and hundreds of `-exec cp a b +`
   (a crafted 6 KB line took 7.6 s of CPU and could outlast the hook timeout); past 5 s, reading the written paths and
   their `cd` walk stops and asks `slow-written`. A `cd` after a keyword, `time` or an assignment (`if cd ~/.ssh; then …`, `X=1 cd ~/.ssh`)
@@ -124,6 +178,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (`~/.s(s)h`). A `CDPATH` is read up to 8 directories (a 2100-entry one made the `cd` walk quadratic); a zsh
   `cdpath` array, subscript, `set -A` or `read` counts as `~/.ssh`. `git config -zt path core.fsmonitor x` and
   `curl u | python3 -i x.py` ask.
+- Guard, GUARD-15: a download piped into `node -i -e 0`, `node -ie 0`, `node --interactive -e 0` or `node -p 1 -i` asks
+  (node's `-i` enters the REPL on stdin after `-e`/`-p` code); `node -e 0` and `node x.js -i` still pass.
 - audit workflow: the Check screen refuses a backslash, `$'` or `$"` outside quotes, so an escaped quote or an ANSI-C
   string cannot hide a second command
   (D40 amended 2026-12-16), and a workflow audit of `.` says how many reviewers it starts and asks first.

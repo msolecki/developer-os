@@ -218,6 +218,48 @@ PRE_VALUE.update(gtimeout=PRE_VALUE["timeout"], gnice=PRE_VALUE["nice"], gstdbuf
 # Flags that make a formatter, linter or test runner rewrite files (`prettier --write`, `eslint --fix`).
 FIX_FLAGS = {"--write", "--fix", "--update-snapshots", "--updateSnapshot"}
 TEST_RUNNERS = {"test", "jest", "vitest", "playwright"}
+class Slow(Exception):
+    """The written-path checks ran past their deadline or met a link chain too long to follow: the line asks `slow`."""
+
+
+HOPS_MAX = 32  # symlinks one path may pass through while the written-path checks resolve it
+CHECK_DEADLINE = [0.0]  # the monotonic time resolve() gives up at (0: not armed, plain os.path.realpath)
+
+
+def resolve(p):
+    """os.path.realpath; while the written-path checks run (CHECK_DEADLINE armed) it counts the links it follows and raises
+    Slow past HOPS_MAX or past the deadline, since realpath has no hop cap and a crafted symlink farm costs seconds a path."""
+    if not CHECK_DEADLINE[0]:
+        return os.path.realpath(p)
+    if time.monotonic() > CHECK_DEADLINE[0]:
+        raise Slow("deadline")
+    p = str(os.fspath(p))
+    pending = list(reversed(p.split("/") if os.path.isabs(p) else (os.getcwd() + "/" + p).split("/")))
+    cur, hops = "/", 0
+    while pending:
+        name = pending.pop()
+        if name in ("", "."):
+            continue
+        if name == "..":
+            cur = os.path.dirname(cur)
+            continue
+        nxt = os.path.join(cur, name)
+        try:
+            link = os.readlink(nxt)
+        except OSError:
+            cur = nxt
+            continue
+        hops += 1
+        if hops > HOPS_MAX:
+            raise Slow("hops")
+        if time.monotonic() > CHECK_DEADLINE[0]:
+            raise Slow("deadline")
+        if link.startswith("/"):
+            cur = "/"
+        pending.extend(reversed(link.split("/")))
+    return cur
+
+
 # A view reads `$TMPDIR` as `TMPDIR`. ponytail: a relative directory literally named TMPDIR also counts as temp.
 TEMP = ("/tmp/", "/private/tmp/", "/var/folders/", "TMPDIR/")
 
@@ -228,8 +270,8 @@ def session_temp():
     if not os.path.isabs(t):
         return ()
     here = (os.path.expanduser("~"), os.getcwd())
-    inside = [os.path.normpath(p) + "/" for p in here] + [os.path.realpath(p) + "/" for p in here]
-    dirs = {os.path.normpath(t).rstrip("/") + "/", os.path.realpath(t).rstrip("/") + "/"}
+    inside = [os.path.normpath(p) + "/" for p in here] + [resolve(p) + "/" for p in here]
+    dirs = {os.path.normpath(t).rstrip("/") + "/", resolve(t).rstrip("/") + "/"}
     return tuple(d for d in dirs if d != "/" and not any(p.startswith(d) for p in inside))
 
 
@@ -272,8 +314,16 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False,
     # an unclosed one runs to the end: a match that may fail at the end would rescan the rest from every `${`
     # `${NAME:=v}` of a program variable keeps `NAME=?` as an assignment word: it sets NAME (exported_env() reads it) and the
     # value stays in command position
-    s = re.sub(r"\$\{(\w+):?([-+=?])([^}]*)(?:\}|\Z)",
-               lambda m: (m.group(1) + "=? " if m.group(2) == "=" and program_vars(m.group(1).lower()) else "") + m.group(3), s)
+    # `NAME=? ` goes before the value at a word start; in the middle of a word (`r${NAME:=m} -rf`) the value stays in its word and
+    # `NAME=?` follows the word as a word of its own (a \x01 mark moves there below)
+    s = re.sub(r"\$\{(\w+):{0,2}([-+=?])([^}]*)(?:\}|\Z)", lambda m: (
+        (m.group(3) + "\x01" + m.group(1) + "\x01" if m.start() and not re.match(r"[\s;&|(`]", m.string[m.start() - 1])
+         else m.group(1) + "=? " + m.group(3)) if m.group(2) == "=" and program_vars(m.group(1).lower()) else m.group(3)), s)
+    if "\x01" in s:  # one linear pass: every marker of a word comes out of it, and `NAME=?` follows the word once per marker
+        s = re.sub(r"(?<![^\s;&|()`])[^\s;&|()`\x01]*(?:\x01\w+\x01[^\s;&|()`\x01]*)+",
+                   lambda m: re.sub(r"\x01\w+\x01", "", m.group(0)) + "".join(
+                       " %s=? " % n for n in re.findall(r"\x01(\w+)\x01", m.group(0))), s)
+    s = s.replace("\x01", "")  # a marker left over (none can be) is dropped, never kept in a word
     s = re.sub(r"\$(?:[1-9@*]|\{[1-9@*]\})", "", s)
     s = re.sub(r"\$'[^']*'", lambda m: re.sub(r"\\\\(?:x([0-9a-fA-F]{1,2})|([0-7]{1,3}))",
                lambda e: chr(int(e.group(1), 16) if e.group(1) else int(e.group(2), 8)), m.group(0)), s)
@@ -291,13 +341,18 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False,
 
 def short(x, c):
     """A short-flag cluster such as `-fdx` that contains the letter c."""
-    return re.fullmatch(r"-[a-zA-Z]*%s[a-zA-Z]*" % c, x) is not None
+    return re.fullmatch(r"-[a-zA-Z]+", x) is not None and c in x[1:]  # linear: `-[a-z]*c[a-z]*` is quadratic on a long miss
+
+
+WORD_GAP = re.compile(r"[ \t\n]+")
 
 
 def split_words(seg):
     """The words of a segment, each command-position word lower case: APFS and NTFS run `RM`, `GIT` and `/bin/Rm` as the
     real binary, so every name check below compares a lower-case name. An environment assignment keeps its case."""
-    words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+    if not seg.strip(" \t\n"):  # a line of many empty segments (`;;;…`) calls this once per segment
+        return []
+    words = [w for w in WORD_GAP.split(seg) if w]
     if seg != seg.lower():  # the common line has no capital: no second pass
         for i in exec_positions(words):
             w = words[i]
@@ -309,7 +364,6 @@ def split_words(seg):
 
 # Compiled once: these run per word of every view, where a pattern string costs a cache lookup each time.
 SHELL_RE = re.compile(SHELL)
-SHELL_C = re.compile(r"-[a-zA-Z]*c[a-zA-Z]*")
 ASSIGN_WORD = re.compile(r"[A-Za-z_]\w*=.*")
 GIT_WORD = re.compile(r"(^|/)git$")
 PM_WORD = re.compile(r"(^|/)(npm|pnpm|yarn|bun)$")
@@ -318,6 +372,8 @@ NO_VERIFY = re.compile(r"--no-veri(f|fy)?")
 
 def starts(words):
     """Indices of the words in command position, so a mention (`grep -rn "git add"`) is no command."""
+    if not words:
+        return []
     out, at, pre, value, shell = [], False, None, False, False
     for i, x in enumerate(words):
         here = at or i == 0
@@ -326,7 +382,7 @@ def starts(words):
         if value:  # an option's value, or the command when a view dropped it (`xargs -I{} rm`); either may come next
             value = False
         elif (x.rsplit("/", 1)[-1].lower() in PRECMD and (here or x in ("-exec", "-execdir"))) or (here and x in KEYWORDS) or (
-                shell and SHELL_C.fullmatch(x)):
+                shell and short(x, "c")):
             at, pre = True, x.rsplit("/", 1)[-1].lower()
         elif here and pre and x.startswith("-"):
             at = not (pre == "command" and x in ("-v", "-V"))
@@ -376,6 +432,8 @@ def git_subs(words, pos=None, where=False, conf=False):
                 yield words[j], words[j + 1:], cfgs
             else:
                 yield (words[j], words[j + 1:], dirs) if where else (words[j], words[j + 1:])
+        elif conf and cfgs:  # options only (`git -c core.pager=cat -`, a quoted value cut at a `;`): the settings still count
+            yield "", [], cfgs
 
 
 # Config keys that make git run a program: a write outlives the command, and `-c` or the environment runs it now.
@@ -400,6 +458,19 @@ GCE_EDITOR = re.compile(r"(?:git_editor|editor|visual)=")
 GCE_ENV = re.compile(r"(?:git_(?:config_global|config_system|config|ssh|ssh_command|pager|external_diff|askpass|proxy_command"
                      r"|template_dir|exec_path|editor|sequence_editor)|ssh_askpass)=")
 GCE_INERT = {"", ":", "cat", "less", "more", "true", "false", "/dev/null"}  # values that run nothing: `GIT_PAGER=cat git log`
+# Options that name a program git runs on the remote's behalf, and the commands that take them.
+GCE_PACK_OPTS = ("--upload-pack", "--receive-pack", "--exec")
+GCE_PACK_SUBS = {"clone", "fetch", "pull", "ls-remote", "push", "archive", "send-pack", "fetch-pack"}
+# A program variable assigned a value that starts with `$` or a backquote: the views drop the `$`, so the value reads as empty.
+# The `$` or backquote may follow an empty quote pair or other text (`X=""$(cat f)`): anywhere in the next 200 characters of the word,
+# and a longer word asks too (bounded, so a line of many names stays linear). A program config key takes its value after a space
+# too (`git config core.pager $(cat f)`): the views drop the `$`, so no value is read and the key alone would not ask. (A program
+# key asks with any value once its value is read: gce_key().)
+GCE_SUBST_TAIL = r"(?:[^\s;&|]{0,200}?[$`]|[^\s;&|]{201})"
+GCE_PROGRAM_KEY = r"core\.(?:pager|editor|askpass|sshcommand|fsmonitor)|sequence\.editor|diff\.external|pager\.[\w-]+"
+GCE_SUBST = re.compile(r"(?i)(?<![\w.-])(?:(?:%s)=|(?:%s)(?:=|\s+))%s" % (
+    r"git_(?:config_global|config_system|config|ssh|ssh_command|pager|external_diff|askpass|proxy_command"
+    r"|template_dir|exec_path|editor|sequence_editor)|ssh_askpass|(?:editor|visual)", GCE_PROGRAM_KEY, GCE_SUBST_TAIL))
 # `git config` options that take the next word as their value, and those that only read or remove.
 GCE_VALUE = {"-f", "--file", "--blob", "-t", "--type", "--default", "--comment", "--value", "--url"}
 GCE_VALUE_LONG = sorted(x for x in GCE_VALUE if x.startswith("--"))
@@ -425,6 +496,19 @@ GCE_READ = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-
 GCE_READ_SUB = {"get", "list", "unset", "edit", "remove-section", "rename-section"}  # `git config <sub>`, only as first operand
 
 
+def decoded(cmd):
+    """The command as the shell reads it: the hook's JSON string escapes (`\\t`, `\\n`, `\\\\`) undone; None when it is no JSON string."""
+    try:
+        return json.loads('"%s"' % cmd)
+    except ValueError:
+        return None
+
+
+def inert_value(value):
+    """Whether a program variable's value (as the views read it, quotes dropped) is an inert one."""
+    return value.strip("'\"").lower() in GCE_INERT
+
+
 def gce_key(key, value):
     """A lower-case config key (and its value, None when unknown) that makes git run a program; an alias per alias_runs().
     SUB is bounded, so a key is also tried with its subsection cut to one letter: a padded name must not slip past."""
@@ -448,7 +532,7 @@ def renames_into(old, new):
 
 def runs_value(assigned, pattern):
     """Whether an assignment (`name=value`, lower case) matches pattern with a value that runs something."""
-    return any(pattern.match(a) and a.partition("=")[2].strip("'\"") not in GCE_INERT for a in assigned)
+    return any(pattern.match(a) and not inert_value(a.partition("=")[2]) for a in assigned)
 
 
 def bare_assignment(words):
@@ -460,17 +544,29 @@ SET_UNKNOWN = ("printf", "read", "readonly", "local", "declare", "typeset", "eva
 
 PROGRAM_VAR_RAW = re.compile(r"git_(?:config_global|config_system|config|ssh_command|ssh|pager|external_diff|askpass|proxy_command"
                              r"|template_dir|exec_path|editor|sequence_editor)(?![a-z0-9_])|(?:editor|visual)(?![a-z0-9_])")
-OPTION_CLUSTER_V = re.compile(r"(?:^|[^a-z0-9_.-])-[a-z]*v$")
+OPTION_CLUSTER = re.compile(r"-[a-z]*")
+PROGRAM_VAR_RUN = re.compile(r"[a-z0-9_.-]+")
 
 
 def program_vars(text):
     """The program variable names in lower-case text: one at a word start, or right after an option cluster ending in `v`
     (`print -rvGIT_SSH_COMMAND`); a `.`, `-`, letter or digit before it (`core.editor`) makes it part of another word."""
     out = []
+    runs = PROGRAM_VAR_RUN.finditer(text)  # each word start is found once: the walk stays linear in the text
+    run, cluster_end, cluster_of = next(runs, None), -1, None
     for m in PROGRAM_VAR_RAW.finditer(text):
         start = m.start()
-        if start == 0 or text[start - 1] not in "abcdefghijklmnopqrstuvwxyz0123456789_.-" or OPTION_CLUSTER_V.search(
-                text[max(0, start - 64):start]):
+        while run is not None and run.end() <= start:
+            run = next(runs, None)
+        begin = run.start() if run is not None and run.start() <= start else start
+        if begin == start:
+            out.append(m.group(0))
+            continue
+        if cluster_of is not run:  # the option cluster `-rv` a run starts with, read once per run: no length cap, no rescan
+            cluster_of = run
+            cluster = OPTION_CLUSTER.match(text, run.start())
+            cluster_end = cluster.end() if cluster else -1
+        if start <= cluster_end and text[start - 1] == "v" and start - 1 > begin:  # `-[a-z]*v` then the name
             out.append(m.group(0))
     return out
 
@@ -482,15 +578,34 @@ def program_name(name):
 def exported_env(segs):
     """The lower-case assignments a segment of the line exports (`export GIT_PAGER=x`, `declare -x`): they reach a git command
     of any other segment. `export NAME` takes the value of a `NAME=v` segment of the line, and after `set -a` (or `-o allexport`)
-    every later `NAME=v` segment exports."""
-    out, known, unknown, indirect = [], {}, set(), {}
+    every later `NAME=v` segment exports; nothing turns it off again (`set +a` does not drop the export attribute)."""
+    out, known, unknown, indirect, raws = [], {}, set(), {}, {}
     # every value assigned to a program variable, not only the last: one that runs something wins over an inert one
+
+    held_memo, held_work = {}, [HELD_WORK]
+
+    def held_names(name):
+        """The program variables a word names through a variable: `$V` holding `GIT_SSH_COMMAND`, `${A}_COMMAND` with A=GIT_SSH.
+        Each distinct word is read once, and the reads of one line are capped at HELD_WORK key tests: past the cap a word reads
+        as naming a program variable (the line asks when a git command runs), so the work of a long line stays bounded."""
+        got = held_memo.get(name)
+        if got is not None:
+            return got
+        held_work[0] -= len(raws)
+        if held_work[0] < 0:
+            return {"git_ssh_command"}
+        got = set(indirect.get(name, ()))
+        for k, v in raws.items():
+            if name.startswith(k) and len(name) > len(k) and program_name((v + name[len(k):])[:200]):
+                got.add((v + name[len(k):])[:200])
+        held_memo[name] = got
+        return got
 
     def note(w):
         low = w.lower()
         if GCE_ENV.match(low) or GCE_EDITOR.match(low):
             name = low.partition("=")[0]
-            if name not in known or known[name].partition("=")[2].strip("'\"") in GCE_INERT:
+            if name not in known or inert_value(known[name].partition("=")[2]):
                 known[name] = low
 
     mentioned = []  # (segment index, names): a program variable named by any spelling but a plain `NAME=v` or an export of it
@@ -499,6 +614,8 @@ def exported_env(segs):
             for w in words:
                 note(w)
                 name, _, value = w.lower().partition("=")
+                if len(raws) < RAWS_MAX:
+                    raws[name] = value[:200]
                 held = set(program_vars(value))
                 if held:  # `N=GIT_SSH_COMMAND; printf -v $N ...`, `V=GIT_SSH_COMMAND=x; export $V`: a name held in a variable
                     indirect.setdefault(name, set()).update(held)
@@ -514,8 +631,10 @@ def exported_env(segs):
             if names:
                 mentioned.append((s, names))
                 unknown.update(names)  # `printf -vNAME`, `${NAME:=v}`, `NAME+=v`, `for NAME in`, `declare -n`, `print -v`
+        read = set()  # a later position of the same command word reads a suffix of the first one's words: once is enough
         for i in first:
-            if words[i] in SET_UNKNOWN:  # printf -v, read, readonly, local, eval ...: the value is not written in the line
+            if words[i] in SET_UNKNOWN and words[i] not in read:  # printf -v, read, readonly, local, eval ...: the value is not written in the line
+                read.add(words[i])
                 for w in words[i + 1:]:
                     if words[i] == "eval":
                         unknown.update(n for n in re.findall(r"[a-z_][a-z0-9_]*", w.lower()) if program_name(n))
@@ -530,38 +649,69 @@ def exported_env(segs):
             out += [w.lower() for w in words if GCE_ENV.match(w.lower()) or GCE_EDITOR.match(w.lower())]
         elif allexport:  # any other spelling that sets it exports it too: the value is unknown
             out += [n + "=?" for n in mention.get(s, ())]
+            read = set()
+            for i in first:
+                if (words[i] in SET_UNKNOWN or words[i] == "print") and words[i] not in read:  # `printf -v $N ...` with N holding a program variable's name
+                    read.add(words[i])
+                    for w in words[i + 1:]:
+                        out += [n + "=?" for n in held_names(w.lower().partition("=")[0])]
+        shellopts = not bare_assignment(words) and any(SHELLOPTS_ALLEXPORT.match(w) for w in words)
+        exporting = set()  # an `export` word is read once per segment: a later one reads a suffix of the first one's words
         for i in first:
-            if sets_allexport(words, i):
+            # `SHELLOPTS=allexport bash -c ...` and `export SHELLOPTS=allexport` start a shell, or the later ones, with allexport on
+            effect = allexport_effect(words, i)
+            # No `set +a` ends allexport: a name assigned under it keeps its export attribute (`set -a; X=cat; set +a; X=/tmp/p`)
+            if effect == "on" or (shellopts and words[i] in SHELL_NAMES + ("export", "declare", "typeset")):
                 allexport = True
-                if words[i] not in ("set", "setopt", "unsetopt"):  # `bash -a -c "NAME=v; git fetch"`: the string is this segment on
+                if words[i] not in ("set", "setopt", "unsetopt", "export", "declare", "typeset"):  # `bash -a -c "NAME=v; git fetch"`: the string is this segment on
                     out += [w.lower() for w in words[i + 1:] if GCE_ENV.match(w.lower()) or GCE_EDITOR.match(w.lower())]
-            if words[i] in ("export", "declare", "typeset") or (words[i] == "local" and any(short(w, "x") for w in words[i + 1:])):
+            if words[i] not in exporting and (words[i] in ("export", "declare", "typeset") or (
+                    words[i] in ("local", "readonly") and any(short(w, "x") for w in words[i + 1:]))):
+                exporting.add(words[i])
                 for w in words[i + 1:]:
                     low = w.lower()
                     if "=" in low:
-                        vals = [low]
+                        name, _, value = low.partition("=")
+                        vals = [low] + [n + "=" + value for n in held_names(name)]
                     else:  # `export NAME`: the value of a `NAME=v` of the line; a name held in a variable is a name too
-                        vals = [known.get(low, "")] + ([low + "=?"] if low in unknown else []) + [n + "=?" for n in indirect.get(low, ())]
+                        vals = [known.get(low, "")] + ([low + "=?"] if low in unknown else []) + [n + "=?" for n in held_names(low)]
                     out += [n for n in vals if GCE_ENV.match(n) or GCE_EDITOR.match(n)]
     return out
 
 
-def sets_allexport(words, i):
-    """The command at words[i] turns allexport on: `set -a`, `set -eo allexport`, `setopt a_llexport`, `unsetopt noallexport`,
-    or a shell started with `-a` or `-o allexport` (its `-c` string is read as later segments)."""
+RAWS_MAX = 64  # variables whose values exported_env() keeps to join with a tail
+HELD_WORK = 200000  # key tests held_names() makes for one line
+SHELL_NAMES = ("bash", "sh", "zsh", "dash", "ksh")
+OPTION_NAME_FLAG = re.compile(r"([-+])[0-9a-zA-Z]*o")
+SHELLOPTS_ALLEXPORT = re.compile(r"(?i)shellopts\+?=[^=]*allexport")
+
+
+def allexport_effect(words, i):
+    """Whether the command at words[i] turns allexport on: "on" or None. Every word after the command counts, wherever it stands
+    (no word ends the options): `set -a`, `set -eo allexport`, `set +o noallexport`, `setopt a_llexport`, `unsetopt noallexport`,
+    `unsetopt +a`, `-a` in any single-dash cluster of a shell, `-o allexport`, `emulate sh -o allexport`, `--allexport` (zsh
+    reads a long name without case, `-` or `_`: `--All-Export`); a shell's `-c` string is read as later segments. `setopt -m`
+    and `unsetopt -m` take patterns (`setopt -m 'allex*'`), so they read as on. Nothing turns it off. `unsetopt -a` reads as
+    on: zsh takes it as off, and an ask is the safe side of a doubt."""
     cmd = words[i]
-    if cmd not in ("set", "setopt", "unsetopt", "bash", "sh", "zsh", "dash", "ksh"):
-        return False
+    zsh = cmd in ("setopt", "unsetopt")
+    if not zsh and cmd not in SHELL_NAMES and cmd not in ("set", "emulate"):
+        return None
+    flip = cmd == "unsetopt"  # `unsetopt X` is `setopt` of the opposite
     for k, w in enumerate(words[i + 1:], i + 1):
         name = w.lower().replace("_", "")
-        if cmd == "setopt" and name == "allexport" or cmd == "unsetopt" and name == "noallexport":
-            return True
-        if cmd == "setopt" and short(w, "a"):  # zsh `setopt -a`: allexport on
-            return True
-        if cmd not in ("setopt", "unsetopt") and (short(w, "a") or (
-                name == "allexport" and k - 1 > i and re.fullmatch(r"-[a-zA-Z]*o", words[k - 1]) is not None)):
-            return True
-    return False
+        flag = OPTION_NAME_FLAG.fullmatch(words[k - 1] if k - 1 > i else "")
+        if w.startswith("--") and name[2:].replace("-", "") == "allexport":
+            return "on"
+        if zsh and short(w, "m"):
+            return "on"
+        if name in ("allexport", "noallexport") and (flag or zsh):
+            plus = flag is not None and flag.group(1) == "+"  # a bare name is `-o name`
+            if ((name == "noallexport") == plus) != flip:  # `-o allexport`, `+o noallexport`, `unsetopt +o allexport`: on
+                return "on"
+        elif re.fullmatch(r"[-+][0-9a-zA-Z]+", w) and "a" in w[1:] and (w[0] == "-" or flip):
+            return "on"
+    return None
 
 
 GCE_VISUAL = re.compile(r"(?:editor|visual)=")
@@ -612,7 +762,7 @@ def gitconfig_exec(words, pos, exported=()):
     posset = set(pos or ())
     # the assignments before a git command, and the exported ones
     assigned = ([low[i] for i in range(max(gits)) if i in posset] + list(exported)) if gits else []
-    if runs_value(assigned, GCE_ENV):
+    if runs_value(assigned, GCE_ENV) or (gits and LINE["substvar"]):  # `GIT_SSH_COMMAND=$(cat f) git fetch`: unknown, not inert
         return True
     editor = runs_value(assigned, GCE_VISUAL)
     for sub, rest, cfgs in git_subs(words, pos, conf=True):
@@ -621,6 +771,15 @@ def gitconfig_exec(words, pos, exported=()):
         # a template directory holds hooks: the same effect as init.templateDir
         if sub in ("init", "clone") and any(long(w.partition("=")[0], "--template") for w in rest if w.startswith("--t")):
             return True
+        # git runs the value of these as a local program on the remote's behalf: `--upload-pack=/tmp/p`, `--exec /tmp/p`
+        if sub in GCE_PACK_SUBS:
+            for w in rest:
+                if w == "--":
+                    break
+                # git takes any unique prefix (`--u`, `--e`), so `--` and one letter is enough: an extra ask costs a click
+                if w.startswith("--") and any(len(w.partition("=")[0]) >= 3 and o.startswith(w.partition("=")[0])
+                                              for o in GCE_PACK_OPTS):
+                    return True
         if sub == "clone":  # `-c`/`--config` settings are stored in the new repository's config: they run there
             for n, w in enumerate(rest):
                 if w == "--":
@@ -634,13 +793,15 @@ def gitconfig_exec(words, pos, exported=()):
                             cfgs.append(rest[n + 1].lower())
                 elif w[:1] == "-" and len(w) > 1:  # a short cluster: `-qc key=v`, `-qckey=v`; `-b`, `-o`, `-u`, `-j` take the rest
                     for k, ch in enumerate(w[1:], 1):
+                        if ch == "u":  # `-u /tmp/p` is `--upload-pack`: git runs the value as a local program
+                            return True
                         if ch == "c":
                             if k + 1 < len(w):
                                 cfgs.append(w[k + 1:].lower())
                             elif n + 1 < len(rest):
                                 cfgs.append(rest[n + 1].lower())
                             break
-                        if ch in "obuj":
+                        if ch in "obj":
                             break
         for c in cfgs:
             key, _, val = c.partition("=")
@@ -775,7 +936,7 @@ def execs_rm(words, k):
     if base == "rm":
         return True
     return RUN_SHELL.fullmatch(base) is not None and any(
-        re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", x) for x in words[k + 1:k + 4]) and any(
+        short(x, "c") for x in words[k + 1:k + 4]) and any(
         w.rsplit("/", 1)[-1] == "rm" for w in words[k + 1:])
 
 
@@ -792,6 +953,8 @@ PKG_VALUE = {"-r", "--requirement", "-c", "--constraint"}
 UPDATE_ALL = {"poetry", "cargo", "composer", "bundle"}
 # npm, pnpm, yarn and bun subcommands that update every dependency when no package follows (`pnpm up`).
 PM_UPDATE = {"update", "up", "upgrade"}
+# The only command names installs() can return for, `python…` aside.
+INSTALL_NAMES = {"npx"} | UPDATE_ALL | {m for m, _ in PKG}
 
 
 def project_only(pkgs):
@@ -806,7 +969,11 @@ LOCAL_PROJECT = re.compile(r"\.(\[[\w,.-]*\])?/?")
 def installs(words, pos=None):
     """The ask-log rule for a package install or whole-project update in command position; `pip install -e .` is none."""
     for i in starts(words) if pos is None else pos:
-        name, rest = words[i].rsplit("/", 1)[-1], words[i + 1:]
+        name = words[i].rsplit("/", 1)[-1]
+        # The name first: reading the rest of the words for every position is quadratic on a chain (`eval eval … x`).
+        if name not in INSTALL_NAMES and not re.fullmatch(r"python[\d.]*", name):
+            continue
+        rest = words[i + 1:]
         ops = [x for k, x in enumerate(rest) if not x.startswith("-") and (k == 0 or rest[k - 1] not in PKG_VALUE)]
         if name == "npx" and ops and any(x in ("-y", "--yes") for x in rest):
             return "install"
@@ -842,6 +1009,7 @@ INFRA = [(t, s, f) for t in ("terraform", "tofu") for s, f in (
     ("kubectl", ("delete",), None), ("helm", ("uninstall",), None), ("helm", ("delete",), None), ("vercel", (), {"--prod"}),
     ("pulumi", ("destroy",), None), ("pulumi", ("down",), None), ("cdk", ("destroy",), None),
     ("prisma", ("db", "push"), {"--force-reset"})]
+INFRA_NAMES = {cmd for cmd, _, _ in INFRA}
 # Words that run the next word as the command (`npx prisma`, `pnpm exec prisma`, `php artisan`, `bundle exec rails`).
 RUNNERS = {"npx", "bunx", "pnpx", "pnpm", "yarn", "bun", "php", "bundle", "exec", "dlx"}
 # Options whose value is the next word, so it does not split a subcommand (`docker compose -f a.yml down`).
@@ -856,7 +1024,7 @@ def infra(words, pos=None):
             i += 1
             while i < len(words) and words[i].startswith("-"):
                 i += 1
-        if i >= len(words):
+        if i >= len(words) or words[i].rsplit("/", 1)[-1] not in INFRA_NAMES:  # the name first: see installs()
             continue
         name, rest = words[i].rsplit("/", 1)[-1], words[i + 1:]
         ops = [x for k, x in enumerate(rest) if not x.startswith("-") and (k == 0 or rest[k - 1] not in INFRA_VALUE)]
@@ -898,6 +1066,8 @@ CLI_VALUE = {"docker": {"-H", "--host", "-c", "--context", "--config", "-l", "--
              "gcloud": {"--project", "--zone", "--region", "--format", "--filter", "--account", "--configuration"}}
 # Commands whose dry run changes nothing, so it passes.
 DRY_RUN = {"npm", "pnpm", "yarn", "cargo", "aws"}
+# The only command names classes() can return for, `python…` aside: CLASSES and the checks written out in it.
+CLASS_NAMES = {cmd for cmd, _, _, _ in CLASSES} | {"yarn", "aws", "gsutil", "gcloud", "gh", "az", "redis-cli"}
 DB_CLIENTS = {"psql", "mysql", "mariadb", "sqlite3"}
 # Commands that run a given command elsewhere (`docker exec db psql`, `ssh host "psql ..."`).
 REMOTE = {"docker", "podman", "nerdctl", "docker-compose", "kubectl", "oc", "ssh"}
@@ -1006,6 +1176,8 @@ RUN_MAYBE = {"-p", "-e", "-v"}
 
 def exec_positions(words, pos=None):
     """Command positions plus what a RUN_FORMS runner runs, checked as a runner in turn (`dotenv -- pnpm exec rm`)."""
+    if not words:
+        return []
     out = list(starts(words) if pos is None else pos)
     dash, nxt = len(words), [0] * (len(words) + 1)  # nxt[k]: the first `--` at or after k, by one backward pass
     nxt[-1] = dash
@@ -1048,10 +1220,22 @@ def exec_positions(words, pos=None):
     return sorted(out)
 
 
+LETTER_CLUSTER = re.compile(r"-[a-zA-Z]+")
+
+
+def cluster_has(x, letters):
+    """A short-option cluster of letters with one of `letters` in it (`-rf`, `-vR`). One linear fullmatch and a character
+    test: `-[a-zA-Z]*[rR][a-zA-Z]*` backtracks quadratically on a long word of `r`s that ends in another character."""
+    return LETTER_CLUSTER.fullmatch(x) is not None and any(c in x for c in letters)
+
+
 def classes(words, pos=None):
     """(REASONS key, rule name) for a CLASSES, cloud or redis command; a DRY_RUN dry run and `--help` pass."""
     for i in run_positions(words, pos):
-        name, rest = words[i].rsplit("/", 1)[-1], words[i + 1:]
+        name = words[i].rsplit("/", 1)[-1]
+        if name not in CLASS_NAMES and not re.fullmatch(r"python[0-9.]*", name):  # the name first: see installs()
+            continue
+        rest = words[i + 1:]
         values = CLI_VALUE.get(name, ())
         # `--help` as a flag of its own prints help; as the value of an option (`--body --help`) it is text.
         if any(x == "--help" and (k == 0 or rest[k - 1] not in values) for k, x in enumerate(rest)):
@@ -1077,7 +1261,7 @@ def classes(words, pos=None):
             return "cloud", "aws-s3-sync-delete"
         if name == "aws" and ops[1:2] and re.match(r"(batch-)?(delete|terminate)-", ops[1]):
             return "cloud", "aws-delete"
-        recursive = any(re.fullmatch(r"-[a-zA-Z]*[rR][a-zA-Z]*|--recursive", x) for x in rest)
+        recursive = any(x == "--recursive" or cluster_has(x, "rR") for x in rest)
         if name == "gsutil" and ("rb" in ops or ("rm" in ops and recursive)):
             return "cloud", "gsutil-rm"
         if name == "gcloud" and ops[:2] == ["storage", "rm"] and recursive:
@@ -1138,7 +1322,28 @@ INTERP_VALUE = {"python": {"-W", "-X"}, "pypy": {"-W", "-X"}, "perl": {"-I"}, "r
 # `ruby -E UTF-8`, `python3 --check-hash-based-pycs default`), so a word right after one may be no script.
 INTERP_FLAGS = {"python": "bBdEhIOPqRsSuvVx", "pypy": "bBdEhIOPqRsSuvVx", "perl": "acnpslwtTUW", "ruby": "acdlnpsSvwWy"}
 # python's `-i` reads stdin as a program after the script or `-c` ends, also when stdin is no terminal
-INTERP_STDIN = {"python": "i", "pypy": "i"}
+# (node's `-i`/`--interactive` does the same after `-e`/`-p` code)
+INTERP_STDIN = {"python": "i", "pypy": "i", "node": "i", "nodejs": "i"}
+
+
+def node_interactive_after(base, args, j):
+    """Whether node's own options from args[j] on, up to the first script word or `--`, hold `-i` or `--interactive`;
+    a code option's value is skipped (`-p 1 -i`)."""
+    def interactive(a):
+        return a == "--interactive" or (a[:1] == "-" and a[1:2] != "-" and "i" in re.split(r"[ep]", a[1:])[0])
+
+    while j < len(args) and args[j].startswith("-") and args[j] not in ("-", "--"):
+        a = args[j]
+        if interactive(a):
+            return True
+        # a long option without `=` may take the next word as its value (`--title x -i`): that word is no script, so read on past
+        # it; a word that is itself `-i` is read too (`--no-warnings -i`: the flag takes no value)
+        if a.startswith("--") and "=" not in a and a not in INTERP_VALUE.get(base, ()) and a not in ("--eval", "--print") and (
+                interactive(args[j + 1]) if j + 1 < len(args) else False):
+            return True
+        j += 2 if a in INTERP_VALUE.get(base, ()) or a in ("--eval", "--print") or (a[1:2] != "-" and a[-1] in "ep") or (
+            a.startswith("--") and "=" not in a) else 1
+    return False
 PWSH_CODE = {"-command", "-c", "-file", "-f", "-encodedcommand", "-e", "-ec", "-encoded"}
 PWSH_VALUE = {"-executionpolicy", "-ep", "-windowstyle", "-w", "-version", "-v", "-inputformat", "-outputformat",
               "-configurationname", "-workingdirectory", "-wd", "-settingsfile", "-custompipename"}
@@ -1168,8 +1373,10 @@ def reads_program(name, args):
         # `-i`, `-ic x`, `-ui`: letters before the first that takes a value (`-ci` is the code `i`)
         if not shell and a[1:2] != "-" and set(re.split(r"[%s]" % (letters + "WX"), a[1:])[0]) & set(INTERP_STDIN.get(base, "")):
             return True
+        if not shell and a == "--interactive" and base in ("node", "nodejs"):
+            return True
         if not shell and (a in ("--eval", "--print") or (a[-1] in letters and a[1:].isascii() and a[1:].isalpha())):
-            return False
+            return base in ("node", "nodejs") and node_interactive_after(base, args, i + 2)
         if a.lower() in PWSH_VALUE if shell else a in INTERP_VALUE.get(base, ()):
             i, maybe_value = i + 2, False
         else:
@@ -1202,7 +1409,7 @@ def runs_download(line):
             runner = any(RUN_SHELL.fullmatch(n) or n in ("eval", "source", ".")
                          for n in [before[i].rsplit("/", 1)[-1] for i in starts(before)])
             # `$(curl u)` or a backquoted `` `curl u` `` handed to a shell's -c, `eval` or `<(...)`.
-            if delim in ("(", "`") and runner and (last.endswith("<") or last == "eval" or re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", last)):
+            if delim in ("(", "`") and runner and (last.endswith("<") or last == "eval" or short(last, "c")):
                 return True
             piped = True
         before = words
@@ -1230,6 +1437,8 @@ def drops_tests(words, pos=None):
     pos = starts(words) if pos is None else pos
     for i in pos:
         name = words[i].rsplit("/", 1)[-1]
+        if name not in ("rm", "mv"):  # the name first: see installs()
+            continue
         args = [w for w in words[i + 1:] if not w.startswith("-") and not scratch(w)]
         if name == "rm" and any(TEST_PATH.search(a) for a in args):
             return True
@@ -1241,7 +1450,8 @@ def drops_tests(words, pos=None):
 
 
 # Facts about the Bash line that a view no longer shows (it drops `$`), set by main() before the scan.
-LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True, "pushcfg": True}
+LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True, "pushcfg": True,
+        "substvar": True}
 # Only `$TMPDIR`/`${TMPDIR}` before `/` or the word's end name the temp root; `${TMPDIR:-x}` is any other expansion.
 TMPDIR_REF = re.compile(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s'\";&|()<>`]|\\[\"ntr]|$)")
 # A push whose own command holds `$` or a backquote: the views drop `$`, so its refspec cannot be read.
@@ -1259,11 +1469,11 @@ REDIRECT_WORD = re.compile(r"\d*(?:>>?|<<?|>\||<>)&?|&>>?")
 
 def temp_roots():
     """A project `env` block reaches the hook, so $TMPDIR counts only inside /tmp, /var/tmp or /var/folders."""
-    roots = {os.path.realpath(r) for r in ("/tmp", "/var/tmp")}
+    roots = {resolve(r) for r in ("/tmp", "/var/tmp")}
     t = os.environ.get("TMPDIR") or ""
     if os.path.isabs(t):
-        r = os.path.realpath(t).rstrip("/")
-        trusted = roots | {os.path.realpath("/var/folders")}
+        r = resolve(t).rstrip("/")
+        trusted = roots | {resolve("/var/folders")}
         if any(r.startswith(b.rstrip("/") + "/") for b in trusted):
             roots.add(r)
     return roots - {"/"}
@@ -1274,7 +1484,7 @@ def disposable(op):
     if not op or LINE["vars"] or re.search(r"[*?\[\]~]|(^|/)\.\.(/|$)", op):
         return False
     cwd = LINE["cwd"]
-    here = os.path.realpath(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd) else None
+    here = resolve(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd) else None
     if op == "TMPDIR" or op.startswith("TMPDIR/"):
         t = os.environ.get("TMPDIR") or ""
         if not (LINE["tmpdir"] and os.path.isabs(t)):
@@ -1286,7 +1496,7 @@ def disposable(op):
         p = os.path.join(here, op)
     else:
         return False
-    real, roots = os.path.realpath(p), temp_roots()
+    real, roots = resolve(p), temp_roots()
     if real in roots or (here and (here + "/").startswith(real.rstrip("/") + "/")):  # a root, cwd or above it
         return False
     inside = bool(here) and real.startswith(here + "/")
@@ -1335,8 +1545,8 @@ def removes(words, at, fed, closed=False):
             elif REDIRECT_WORD.match(x):
                 skip = REDIRECT_WORD.fullmatch(x) is not None  # the operator alone: its target is the next word
             elif not ended and x.startswith("-") and len(x) > 1:
-                rec = rec or long(x, "--recursive") or re.fullmatch(r"-[a-zA-Z]*[rR][a-zA-Z]*", x) is not None
-                rmf = rmf or long(x, "--force") or re.fullmatch(r"-[a-zA-Z]*f[a-zA-Z]*", x) is not None
+                rec = rec or long(x, "--recursive") or cluster_has(x, "rR")
+                rmf = rmf or long(x, "--force") or cluster_has(x, "f")
             else:
                 ops.append(x)
         fed_ops = any(w.rsplit("/", 1)[-1] in FEEDERS for w in words[:i])
@@ -1597,7 +1807,7 @@ def scan(line):
                 force = True
             if git and x == "push" and (i == 0 or words[i - 1] != "stash"):
                 push = True
-            elif push and (x in ("--force", "--mirror") or re.fullmatch(r"-[a-zA-Z]*f[a-zA-Z]*", x) or x.startswith("+")):
+            elif push and (x in ("--force", "--mirror") or cluster_has(x, "f") or x.startswith("+")):
                 force = True
         if gitconfig_exec(words, cmd, exported):
             yield "gitconfig", "gitconfig-exec"
@@ -1607,7 +1817,7 @@ def scan(line):
             yield "noverify", "noverify-push" if push else "noverify"
         if sub and upd:  # `pnpm up`, `npm update --save`: no package followed, so every dependency moves
             yield "install", "install-update"
-        if any(sub == "commit" and any(re.fullmatch(r"-[a-zA-Z]*n[a-zA-Z]*", x) for x in rest)
+        if any(sub == "commit" and any(short(x, "n") for x in rest)
                for sub, rest in git_subs(words, None if loose else at)):
             yield "noverify"
         if force:
@@ -2408,7 +2618,7 @@ def glob_names(pattern, target, whole=False):
 
 def forms(q):
     """A path as written (`~` expanded, made absolute) and with its links resolved, both lower case."""
-    return {os.path.abspath(os.path.expanduser(q)).lower(), os.path.realpath(os.path.expanduser(q)).lower()}
+    return {os.path.abspath(os.path.expanduser(q)).lower(), resolve(os.path.expanduser(q)).lower()}
 
 
 HOME_CONFIG = []
@@ -2439,7 +2649,7 @@ def toplevel(cwd):
     """The nearest directory at or above an absolute cwd that holds `.git`, symlinks resolved, or None."""
     if not isinstance(cwd, str) or not os.path.isabs(cwd) or not os.path.isdir(cwd):
         return None
-    d = os.path.realpath(cwd)
+    d = resolve(cwd)
     for _ in range(64):
         if os.path.lexists(os.path.join(d, ".git")):
             return d
@@ -2452,7 +2662,7 @@ def toplevel(cwd):
 
 def target(cwd, path):
     """file_path as an absolute path with symlinks resolved; a relative one starts at cwd."""
-    return os.path.realpath(os.path.join(cwd, os.path.expanduser(path)))
+    return resolve(os.path.join(cwd, os.path.expanduser(path)))
 
 
 def other_worktree(cwd, path, plans=True):
@@ -2571,7 +2781,7 @@ def linked(cwd):
         out = raw.decode("utf-8", "replace")
         paths = [line[9:] for line in out.splitlines() if line.startswith("worktree ")]
     # Compared without case, as protected() does: on a macOS volume `MAIN/a.txt` is the main checkout's file.
-    trees = [os.path.realpath(p).lower() for p in paths]
+    trees = [resolve(p).lower() for p in paths]
     if top.lower() in trees:  # a submodule's `.git` is a file too
         LINKED[cwd] = (top.lower(), trees)
     return LINKED[cwd]
@@ -2588,7 +2798,7 @@ def project_rules(cwd):
     """(project root, command rules, path rules) from RULES_FILE; anything malformed voids the whole file."""
     none = (None, [], [])
     try:
-        root = toplevel(cwd) or (os.path.realpath(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd) else None)
+        root = toplevel(cwd) or (resolve(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd) else None)
         if not root:
             return none
         path = os.path.join(root, RULES_FILE)
@@ -2656,7 +2866,7 @@ def project_path(cwd, path):
     if not globs:
         return False
     root = root.lower()
-    for t in {target(cwd, path), os.path.abspath(os.path.join(os.path.realpath(cwd), os.path.expanduser(path)))}:
+    for t in {target(cwd, path), os.path.abspath(os.path.join(resolve(cwd), os.path.expanduser(path)))}:
         t = t.lower()
         if t.startswith(root + os.sep) and len(t) < 4096:
             rel = t[len(root) + 1:].replace(os.sep, "/")
@@ -2902,16 +3112,31 @@ HOME_WORDS = ("~", "$HOME", "${HOME}", "HOME")
 
 
 def home_dir(d):
-    """The candidate is the home directory or under it."""
-    return d.startswith(HOME_WORDS) or d.startswith(os.path.expanduser("~") + "/") or d == os.path.expanduser("~")
+    """The candidate is the home directory or under it, by its raw spelling (`~/../u/p` stays a home candidate, as it was
+    in the base) or once normalized (`/./` or `//` before the home path)."""
+    home = os.path.expanduser("~")
+    for c in (d, os.path.normpath(d) if d else d):
+        if c.startswith("//"):  # POSIX keeps exactly two leading slashes; the system reads them as one
+            c = "/" + c.lstrip("/")
+        if c.startswith(HOME_WORDS) or c.startswith(home + "/") or c == home:
+            return True
+    return False
 
 
 OVERFLOWED = "~/.ssh"  # after an eviction a relative write may land in any evicted directory: read it in a protected one, so it asks
 
 
+def touch(seen, dirs):
+    """Record dirs in seen (a dict) as the newest, in order; a directory entered again moves to the end."""
+    for d in dirs:
+        seen.pop(d, None)
+        seen[d] = None
+
+
 def cap_dirs(cands):
     """At most 4 candidates, the newest first, but the home directory and the ones under it are never evicted by others
-    (a bounded 8 of those under it): a line of thousands of `cd` words must not cost a quadratic scan, nor push `~` out."""
+    (a bounded 8 of those under it): a line of thousands of `cd` words must not cost a quadratic scan, nor push `~` out.
+    OVERFLOWED joins the result when any candidate was dropped: a relative write may land in an evicted directory."""
     uniq = tuple(dict.fromkeys(cands))
     if len(uniq) <= 4:
         return uniq
@@ -2920,14 +3145,18 @@ def cap_dirs(cands):
     under = [d for d in homes if d not in exact]
     dropped = under[8:] + exact[4:]
     # their common home ancestor stays, so an evicted `~/a/b` still reads `..` from a directory under `~`; OVERFLOWED
-    # stands for the evicted ones themselves, so a relative write after an overflow asks
+    # stands for the evicted ones themselves, so a relative write after an eviction asks
     if dropped:
         try:
             dropped = [os.path.commonpath([d.rstrip("/") for d in dropped]) or "~"]
         except ValueError:  # mixed relative and absolute spellings: the home directory itself
             dropped = ["~"]
         dropped.append(OVERFLOWED)
-    return tuple(exact[:4] + under[:8] + dropped + [d for d in uniq if not home_dir(d)][:4])
+    others = [d for d in uniq if not home_dir(d)]
+    kept = exact[:4] + under[:8] + dropped + others[:4]
+    if len(others) > 4 and OVERFLOWED not in kept:
+        kept.append(OVERFLOWED)
+    return tuple(kept)
 
 
 CD_PREFIX = {"builtin", "command", "time", "noglob", "nocorrect"} | KEYWORDS
@@ -2989,18 +3218,24 @@ def enter(entered, seen, words, may_fail=False, homes=None, cdpath=()):
     dest = operands[0] if operands else None
     if words[0] == "popd" or dest == "-" or (dest is None and words[0] == "pushd") or (
             dest is not None and unknown_dir(dest)):
-        new = tuple(dict.fromkeys(tuple(itertools.islice(seen, 4)) + tuple(homes or ())))
+        # the 4 newest entered and the first 8 under the home directory; any dropped one marks the candidates OVERFLOWED
+        new = tuple(dict.fromkeys(tuple(itertools.islice(reversed(seen), 4)) + tuple(homes or ())))
+        older = itertools.islice(itertools.islice(reversed(seen), 4, None), len(new) + 1)  # past len(new) one is dropped
+        if any(d not in new for d in older):
+            new += (OVERFLOWED,)
+        return cap_dirs(new + entered) if may_fail else cap_dirs(new)
     elif dest == "~+":
         new = entered
     elif dest is None:
         new = ("~",)
     else:
-        new = tuple(dict.fromkeys(d.rstrip("/") + "/" + dest if d and anchored(d) and relative(dest) else dest
+        new = tuple(dict.fromkeys(d if d == OVERFLOWED and relative(dest) else
+                                  d.rstrip("/") + "/" + dest if d and anchored(d) and relative(dest) else dest
                                   for d in entered or (None,)))
         if cdpath and relative(dest) and dest not in (".", "..") and not dest.startswith(("./", "../")):
             new = tuple(dict.fromkeys(tuple(c if c == OVERFLOWED else c.rstrip("/") + "/" + dest for c in cdpath) + new))
+    touch(seen, new)
     for d in new:
-        seen.setdefault(d)
         if homes is not None and len(homes) < 8 and home_dir(d):
             homes.setdefault(d)
     return cap_dirs(new + entered) if may_fail else cap_dirs(new)
@@ -3054,26 +3289,40 @@ def cd_walk(line):
             entered, pending = cap_dirs(entered + pending), ()
 
 
+STACK_WORD = re.compile(r"(?:~(?:[+-]|[+-]?\d+)|OLDPWD)(/.*)?$")  # a view reads `$OLDPWD` as `OLDPWD`
+
+
+def stack_targets(word, ever):
+    """`~-/f`, `~1/f`, `$OLDPWD/f`: a directory of the stack, any entered before: the rest of the word read in each.
+    (`~-/authorized_keys` and `$OLDPWD/authorized_keys` already asked: a relative word is read inside every directory entered.)"""
+    m = STACK_WORD.match(word)
+    if not m:
+        return []
+    dirs = list(itertools.islice(reversed(ever), 16))  # the newest 16
+    if next(itertools.islice(reversed(ever), 16, None), None) is not None:  # an older one is dropped
+        dirs.append(OVERFLOWED)
+    return [OVERFLOWED + "/x" if d == OVERFLOWED else d.rstrip("/") + (m.group(1) or "") for d in dirs]
+
+
 def entered_redirects(line):
     """The redirect targets of a line, a relative one joined to the directories a `cd` or `pushd` before it may have entered."""
     out, ever = [], {}
     for seg, _, dirs in cd_walk(line):
         found = redirect_targets(seg)
-        out += [d.rstrip("/") + "/" + w for d in dirs if anchored(d) for w in found if relative(w)]
-        ever.update(dict.fromkeys(d for d in dirs if anchored(d)))
-        # `~-/f`, `~1/f`: a directory of the stack, any entered before: the rest is read in each
+        out += [OVERFLOWED + "/x" if d == OVERFLOWED else d.rstrip("/") + "/" + w
+                for d in dirs if anchored(d) for w in found if relative(w)]
+        touch(ever, [d for d in dirs if anchored(d)])
         for w in found:
-            m = re.match(r"~(?:-|[+-]?\d+)(/.*)?$", w)
-            if m:
-                out += [d.rstrip("/") + (m.group(1) or "") for d in itertools.islice(ever, 16)]
+            out += stack_targets(w, ever)
     return out
 
 
 def operand_targets(line):
     """(word, command) per operand written, moved or removed; `mv`'s source too, and `git-other` for a pathspec commit."""
-    out = []
+    out, ever = [], {}
     for seg, words, dirs in cd_walk(line):  # an archive extracted without a directory option lands in a directory entered
         before = len(out)
+        touch(ever, [d for d in dirs if anchored(d)])
         if len(words) < 2:
             continue
         pos = exec_positions(words)
@@ -3126,7 +3375,10 @@ def operand_targets(line):
         out[before:] = joined = list(dict.fromkeys(out[before:]))
         for d in dirs:
             if anchored(d):
-                out += [(d.rstrip("/") + "/" + w, n) for w, n in joined if relative(w) and w != d]
+                out += [(OVERFLOWED + "/x" if d == OVERFLOWED else d.rstrip("/") + "/" + w, n)
+                        for w, n in joined if relative(w) and w != d]
+        for w, n in joined:
+            out += [(t, n) for t in stack_targets(w, ever)]
     return out
 
 
@@ -3139,7 +3391,12 @@ def rules_file_written(line, targets=None):
 
 
 def bash_path(word):
-    """A view reads `$HOME/x` as `HOME/x`, i.e. `~/x`. ponytail: a relative directory named HOME counts as home."""
+    """A view reads `$HOME/x` as `HOME/x`, i.e. `~/x`. Only a line with a `$` or a backquote can hold that: without one,
+    `HOME/x` is a relative directory named HOME."""
+    if not LINE["vars"]:
+        return word
+    if re.match(r"[~^=]HOME(/|$)", word):  # the view dropped the `$` of a zsh `$~HOME`, `$^HOME`, `$=HOME`
+        word = word[1:]
     return "~/" + word[5:] if word.startswith("HOME/") else "~" if word == "HOME" else word
 
 
@@ -3285,7 +3542,7 @@ def npx_local(bases, spec):
     if any(d and os.access(os.path.join(d, binary), os.X_OK) for d in os.environ.get("PATH", "").split(os.pathsep)):
         return True
     for base in bases[:1] + bases[1:][-7:]:  # cwd and the latest `cd` targets bound the disk work
-        d = os.path.realpath(base)
+        d = resolve(base)
         for _ in range(64):
             modules = os.path.join(d, "node_modules")
             if os.path.lexists(os.path.join(modules, ".bin", binary)) or os.path.isdir(os.path.join(modules, name)):
@@ -3415,9 +3672,11 @@ def npx_fetches(cwd, views):
 
 
 def safe(check, *args):
-    """A check that reads the disk or runs git: any failure counts as no hit (fail open)."""
+    """A check that reads the disk or runs git: any failure counts as no hit (fail open); Slow is the slow ask."""
     try:
         return check(*args)
+    except Slow:
+        raise
     except Exception:
         return False
 
@@ -3429,6 +3688,7 @@ PATH_MAX = 1024  # bytes of a written path the guard resolves: macOS cannot open
 WRITTEN_MAX = 2000  # distinct written paths a Bash line may name: each is resolved on disk, about 0.1 s per 2000
 WRITTEN_SECONDS = 5  # from the start of the scan: past it, reading the written paths stops and the command asks; the
 # checks after it (resolving the paths, git) must fit in what is left of the 10 s hook timeout
+CHECK_SECONDS = 7  # from the start of the scan: past it, resolving the written paths stops and the command asks
 DEADLINE = [0.0]  # the monotonic time cd_walk() and operand_targets() stop at (0: none)
 
 
@@ -3505,7 +3765,7 @@ def test_file(cwd, path):
     """TEST_PATH relative to the project root, so a checkout under a directory named `tests` is not all tests."""
     base = cwd if isinstance(cwd, str) and os.path.isabs(cwd) else os.getcwd()
     where = target(base, path)
-    root = toplevel(cwd) or os.path.realpath(base)
+    root = toplevel(cwd) or resolve(base)
     return bool(TEST_PATH.search(where[len(root) + 1:] if where.startswith(root + os.sep) else where))
 
 
@@ -3543,7 +3803,7 @@ def in_session_repo(d):
 def vault_path():
     """The vault directory as notices.py reads it, never from the project; None when unset."""
     v = devos().vault_path(safe(hook_cwd, RAW[0]) if RAW else None)  # the hook's cwd, from its input
-    return os.path.realpath(v) if v else None
+    return resolve(v) if v else None
 
 
 def vault_secret(tool, inp, cwd, path):
@@ -3743,11 +4003,14 @@ def main():
         return
     # What the views lose (they drop `$`); `cd` is read from the views below, where `\n` and quotes no longer hide it.
     LINE.update(cwd=safe(hook_cwd, raw), tmpdir=TMPDIR_REF.search(cmd) is not None,
-                vars=re.search(r"\$[{(A-Za-z_0-9@*#?!]|`", TMPDIR_REF.sub("", cmd)) is not None,
+                vars=re.search(r"[$`]", TMPDIR_REF.sub("", cmd)) is not None,
                 pushvar=PUSH_VAR.search(cmd.replace("\\\\\\n", " ")) is not None)
     cmd = messages(cmd)
     # Read after messages(): a commit message that names push.default is no config the push reads.
     LINE["pushcfg"] = re.search(r"push\.default", cmd, re.I) is not None
+    plain = decoded(cmd)  # a tab or newline in the line is `\t` or `\n` in cmd
+    plain = cmd if plain is None else plain
+    LINE["substvar"] = GCE_SUBST.search(cmd) is not None or GCE_SUBST.search(plain) is not None
     # Quotes are not tracked: an extra ask costs one click, a missed install rewrites the lockfile.
     one = joined(cmd)
     views = list(dict.fromkeys([
@@ -3792,28 +4055,35 @@ def main():
     if len(targets) + len(reds) > WRITTEN_MAX or any(len(t if isinstance(t, str) else t[0]) > PATH_MAX for t in targets + reds):
         ask("slow", "slow-written", shell)
         return
-    if any(rules_file_written(v, ts) for v, ts in zip(views, per_view)):
-        ask("rules", "rules", shell)
-    elif kind := safe(protected_written, targets, reds):
-        ask(kind, kind, shell)
-    elif safe(worktree_written, cwd, targets, reds, views) and loud("worktree", "worktree-bash"):
-        ask("worktree", "worktree-bash", shell)
-    elif safe(stashes, cwd, views) and loud("stash"):
-        ask("stash", "stash", shell)
-    elif read_only(raw) and (redirect or any(writes(v) for v in views)) and loud("readonly"):
-        ask("readonly", tool=shell)
-    elif read_only(raw) and (out := sent(views, u, cmd)) and loud(*out):
-        ask(*out, tool=shell)
-    elif agent(raw) in WRITERS and any(writer_git(v, agent(raw)) for v in views) and loud("agentgit", "agentgit-" + agent(raw)):
-        ask("agentgit", "agentgit-" + agent(raw), shell)
-    elif safe(delegate, raw, cwd) and any(delegate_git(v) for v in views) and loud("delegate"):
-        ask("delegate", "delegate", shell)
-    elif safe(project_command, cwd, views) and loud("project", "project-command"):
-        ask("project", "project-command", shell)
-    elif safe(npx_fetches, cwd, views) and loud("npx", "npx-download"):
-        ask("npx", "npx-download", shell)
-    elif safe(auth_written, cwd, targets, reds) and loud("auth", "auth-path"):
-        ask("auth", "auth-path", shell)
+    CHECK_DEADLINE[0] = began + CHECK_SECONDS
+    try:
+        if any(rules_file_written(v, ts) for v, ts in zip(views, per_view)):
+            ask("rules", "rules", shell)
+        elif kind := safe(protected_written, targets, reds):
+            ask(kind, kind, shell)
+        elif safe(worktree_written, cwd, targets, reds, views) and loud("worktree", "worktree-bash"):
+            ask("worktree", "worktree-bash", shell)
+        elif safe(stashes, cwd, views) and loud("stash"):
+            ask("stash", "stash", shell)
+        elif read_only(raw) and (redirect or any(writes(v) for v in views)) and loud("readonly"):
+            ask("readonly", tool=shell)
+        elif read_only(raw) and (out := sent(views, u, cmd)) and loud(*out):
+            ask(*out, tool=shell)
+        elif agent(raw) in WRITERS and any(writer_git(v, agent(raw)) for v in views) and loud("agentgit", "agentgit-" + agent(raw)):
+            ask("agentgit", "agentgit-" + agent(raw), shell)
+        elif safe(delegate, raw, cwd) and any(delegate_git(v) for v in views) and loud("delegate"):
+            ask("delegate", "delegate", shell)
+        elif safe(project_command, cwd, views) and loud("project", "project-command"):
+            ask("project", "project-command", shell)
+        elif safe(npx_fetches, cwd, views) and loud("npx", "npx-download"):
+            ask("npx", "npx-download", shell)
+        elif safe(auth_written, cwd, targets, reds) and loud("auth", "auth-path"):
+            ask("auth", "auth-path", shell)
+    except Slow:  # a link chain or a path walk the hook has no time for would run unchecked at the timeout: ask instead
+        ask("slow", "slow-written", shell)
+        return
+    finally:
+        CHECK_DEADLINE[0] = 0.0
     if not ASKED:
         extra = [COMMIT] if any(commits(v) for v in views) else []
         if safe(piped_gate, u if u is not None else cmd):
