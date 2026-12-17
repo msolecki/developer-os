@@ -1286,7 +1286,10 @@ SUPPRESSION_WORDS = re.compile(r"(?<![a-z0-9_])(nosem(?:grep)?|nosec|pragma: ?(?
 # Binary files a lane may add: the secret scan reads them as binary, so only formats that are binary by nature pass.
 BINARY_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".bmp", ".woff", ".woff2", ".ttf", ".otf", ".eot")
 # Extensions a path-based scanner skips (gitleaks' default allowlist): a text file under one is scanned by integrate too.
-SKIPPED_EXTENSIONS = BINARY_EXTENSIONS + (".jpe", ".svg", ".tif", ".tiff", ".pdf")
+SKIPPED_EXTENSIONS = BINARY_EXTENSIONS + (".jpe", ".svg", ".tif", ".tiff", ".pdf", ".bin", ".gltf")
+# Changed files of one commit that integrate reads for the secret scan: a path scanner also skips lockfiles and vendored
+# directories by name, so every text file is read, and a commit with more is refused.
+SCAN_FILES_MAX = 1000
 # Best effort: well-known token shapes only, not entropy. Each alternative starts with a class or a split so this file stays clean.
 SECRET_PATTERN = re.compile(r"A[KS]IA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{36}|xox[baprs]-[A-Za-z0-9-]{10,}"
                             r"|[g]ithub_pat_[A-Za-z0-9_]{22,}|[s]k-ant-[A-Za-z0-9_-]{20,}|[sr]k_live_[A-Za-z0-9]{16,}"
@@ -1406,13 +1409,15 @@ def added_suppression(root, commit):
 
 
 def added_binary(root, commit, deleted):
-    """(path, why) of the first binary file the commit adds that a secret scan would not read, ("", "") for none, or None when
+    """(path, why) of the first file the commit adds that a secret scan would not read, ("", "") for none, or None when
     the diff cannot be read in full. git diffs a file with a NUL byte as binary, and `gitleaks git --staged` then scans
-    nearly nothing of it. A binary file passes only under an extension of BINARY_EXTENSIONS and with no secret pattern in
-    its bytes read as text."""
+    nearly nothing of it; it also skips by path (lockfiles, `*.bin`, `*.gltf`, images). A binary file passes only under an
+    extension of BINARY_EXTENSIONS, and every file passes only with no secret pattern in its bytes read as text. A commit
+    that changes more than SCAN_FILES_MAX files is refused: reading them all costs a git process each."""
     code, out, cut = git_bytes(root, DIFF_BYTES, "diff", "--numstat", "--no-renames", "-z", commit + "^", commit)
     if code != 0 or cut:
         return None
+    read = 0
     for entry in out.decode("utf-8", "replace").split("\0"):
         fields = entry.split("\t", 2)
         if len(fields) != 3 or fields[2] in deleted:
@@ -1422,14 +1427,16 @@ def added_binary(root, commit, deleted):
         binary = fields[0] == "-" and fields[1] == "-"
         if binary and ext not in BINARY_EXTENSIONS:
             return path, "a binary file outside the allowed extensions"
-        if not binary and ext not in SKIPPED_EXTENSIONS:
-            continue
+        read += 1
+        if read > SCAN_FILES_MAX:
+            return path, "more than %d changed files to read for the secret scan" % SCAN_FILES_MAX
         code, data, cut = git_bytes(root, DIFF_BYTES, "show", "%s:%s" % (commit, path))
         if code != 0 or cut:
             return None
         # NULs stripped also reads UTF-16 text of either byte order.
         if any(SECRET_PATTERN.search(view.decode("latin-1")) for view in (data, data.replace(b"\0", b""))):
-            return path, "a binary file holding a secret pattern"
+            return path, "a binary file holding a secret pattern" if binary or ext in SKIPPED_EXTENSIONS else \
+                "a text file holding a secret pattern"
     return "", ""
 
 
@@ -1502,7 +1509,7 @@ def hook_screen(root, commits, hook_text, config_text, hook_rel):
             return "its diff changes %s, a file the base's pre-commit hook names%s" % (", ".join(named[:5]), where)
         binary = added_binary(root, commit, {p for _, new, p in changes if new == "000000"})
         if binary is None:
-            return "cannot read the binary files of commit %s in full" % commit[:10]
+            return "cannot read the changed files of commit %s in full" % commit[:10]
         if binary[1]:
             return "its diff adds %s (%s), which the secret scan cannot read%s" % (binary[1], binary[0], where)
         found = added_suppression(root, commit)

@@ -518,7 +518,9 @@ lane commit changed or renamed a known hook config file (`.pre-commit-config.yam
 `.talismanrc`, `.gitattributes`, `node_modules/`, `.npmrc`, `.yarnrc*`, `.pnpmfile.js`, `bunfig.toml`, `.gitallowed`,
 `.semgrepignore`, `.bandit` and the like, in
 any letter case), adds a line holding a scanner's inline suppression (the gitleaks allow marker, `pragma: allowlist secret`,
-`ggignore`, `trufflehog:ignore`, `secretlint-disable`, `nosem`, `nosemgrep`, `nosec`), adds an executable file or a
+`ggignore`, `trufflehog:ignore`, `secretlint-disable`, `nosem`, `nosemgrep`, `nosec`), changes a file whose bytes hold a token
+pattern (every changed file is read, a lockfile, `.bin` or `.gltf` too, which a path-based scanner skips; more than 1000 files in a
+commit is refused), adds an executable file or a
 symlink (or makes a file one), or changes a path the hook file's own text names as a whole word, in any letter case
 (an executable or symlink also by its directory, and any file under a directory the hook's scripts run, a glob or a
 trailing `/` after `sh`, `bash`, `.`, `source` or `for … in`, or the operand of `run-parts`, as in

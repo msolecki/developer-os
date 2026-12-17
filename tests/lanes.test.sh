@@ -1334,6 +1334,37 @@ binrefused "a utf-16be key in a png is refused" v.png "$secret (v.png)" "printf 
 binrefused "a zip is refused" z.zip "refused a: its diff adds a binary file outside the allowed extensions (z.zip)" "printf 'PK\003\004\000\000' > z.zip"
 binrefused "a pdf is refused" d.pdf "refused a: its diff adds a binary file outside the allowed extensions (d.pdf)" "printf '%%PDF-1.4\000\000' > d.pdf"
 
+# GUARD-13: a path scanner (gitleaks' allowlist) skips lockfiles, `*.bin` and `*.gltf` by name, so every changed text file is read.
+binrefused "a text package-lock.json holding a key is refused" package-lock.json \
+  "refused a: its diff adds a text file holding a secret pattern (package-lock.json)" "printf '{\"k\": \"%s\"}\n' '$key' > package-lock.json"
+binrefused "a text m.bin holding a key is refused" m.bin "$secret (m.bin)" "printf 'key=%s\n' '$key' > m.bin"
+binrefused "a text s.gltf holding a key is refused" s.gltf "$secret (s.gltf)" "printf 'key=%s\n' '$key' > s.gltf"
+binrefused "a text notes.lock holding a key is refused" notes.lock \
+  "refused a: its diff adds a text file holding a secret pattern (notes.lock)" "printf 'key=%s\n' '$key' > notes.lock"
+mkinteg lockclean
+work a f.txt 'from a' 0 DONE
+printf 'plain=1\n' > "$repo/.worktrees/run/a/notes.lock"
+commit "$repo/.worktrees/run/a" "lane a adds a clean lockfile"
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+has "a clean text lockfile still merges" "merged a" "$out"
+hasnt "a clean text lockfile is not called a secret" "secret pattern" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+# ... a commit with more changed files than SCAN_FILES_MAX is refused, not partly read
+mkinteg scancap
+work a f.txt 'from a' 0 DONE
+printf 'one\n' > "$repo/.worktrees/run/a/o1.txt"
+printf 'two\n' > "$repo/.worktrees/run/a/o2.txt"
+commit "$repo/.worktrees/run/a" "lane a adds two files"
+out=$(python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+m.SCAN_FILES_MAX = 1
+cfg, root, rel = m.load(sys.argv[2])
+tip = m.git(root, "rev-parse", "refs/heads/lanes/run/a")[1].strip()
+print(m.added_binary(root, tip, set()))' "$lanes" "$R" 2>&1)
+has "a commit past the file cap is refused" "more than 1 changed files to read for the secret scan" "$out"
+
 # LANES-04: a hook that writes staged files to disk before it runs decides its verdict on lane files; integrate names the kind.
 hookkind() { # NAME TEXT: a base hook holding TEXT after `exit 0`, and integrate's output for one clean lane
   mkinteg "$1"

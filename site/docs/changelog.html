@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@49b5f20466d7">
+<meta name="dos-source" content="CHANGELOG.md@c5873412e02f">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -131,7 +131,11 @@ entries (<code>cd -</code> and <code>~-/f</code> after 8 or 17 <code>cd</code>s 
 path counts as a home path, and a dropped candidate that may hold a protected file or hook directory
 (<code>cd /w/p/.git/hooks; cd /n1; …; cd /n4; echo k &gt;&gt; pre-commit</code>) makes a relative write ask. Three false asks are gone:
 a relative write after <code>cd ~/p1; …; cd ~/p10</code> (project directories only) passes, <code>-a</code> after the script of a shell
-(<code>bash script.sh -a</code>) is its argument, and <code>set +a</code>, <code>setopt noallexport</code> and <code>unsetopt allexport</code> end allexport.</li>
+(<code>bash script.sh -a</code>) is its argument, and <code>set +a</code>, <code>setopt noallexport</code> and <code>unsetopt allexport</code> end allexport on a line of plain <code>;</code> segments (not in a
+subshell, after <code>||</code>, or among <code>set</code>'s positional parameters).</li>
+<li>parallel-lanes, GUARD-13: integrate reads every file a lane commit changes for a token pattern, not only binary files and
+the extensions a path-based scanner skips, so a secret in <code>package-lock.json</code>, <code>m.bin</code> or <code>s.gltf</code> is refused before the
+hook runs; a commit that changes more than 1000 files is refused.</li>
 <li>Guard, GUARD-14: resolving the written paths on disk has a deadline (7 s from the start of the scan) and a cap of 32
 symbolic links per path, past which the line asks <code>slow-written</code> (a crafted symlink farm took 17.9 s and let the hook time
 out). <code>print -</code> followed by 70 <code>r</code> and <code>vGIT_SSH_COMMAND</code> asks (the whole word before a program variable is tested, not a
