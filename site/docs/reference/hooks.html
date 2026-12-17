@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@732f74b6ddae">
+<meta name="dos-source" content="docs/reference/hooks.md@219a52512238">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -84,7 +84,7 @@ and a missing or other value leaves it on.</p>
           <tr><td>Command</td><td><code>cat &quot;${CLAUDE_PLUGIN_ROOT}/rules/core.md&quot; &amp;&amp; { python3 -c '&lt;version is 3.8 or later&gt;' &gt;/dev/null 2&gt;&amp;1 || echo '&lt;warning&gt;'; }</code>, timeout 10 s</td><td><code>python3 &quot;${CLAUDE_PLUGIN_ROOT}/hooks/state-card.py&quot;</code>, timeout 10 s</td></tr>
           <tr><td>Input</td><td>none</td><td>the hook JSON on stdin; uses <code>source</code>, <code>cwd</code> (when set) and <code>session_id</code></td></tr>
           <tr><td>Output</td><td>stdout becomes session context</td><td>stdout becomes session context</td></tr>
-          <tr><td>Limit</td><td>Claude Code caps each hook's output at 10,000 characters on its own; <code>scripts/check-budget.py</code> caps <code>core.md</code> at 7100 bytes and checks each hook's <code>CAP</code> (<code>parallel-rules.py</code>, <code>state-card.py</code>, <code>brain-index.py</code>) against 10,000 (D30)</td><td></td></tr>
+          <tr><td>Limit</td><td>Claude Code caps each hook's output at 10,000 characters on its own; <code>scripts/check-budget.py</code> caps <code>core.md</code> at 7100 bytes and checks each hook's <code>CAP</code> (<code>parallel-rules.py</code>, <code>state-card.py</code>, <code>brain-index.py</code>, <code>subagent-rules.py</code>, <code>notices.py</code>) against 10,000 (D30)</td><td></td></tr>
           <tr><td>Off switch</td><td>disable the plugin; override single rules in <code>~/.claude/CLAUDE.md</code></td><td>disable the plugin</td></tr>
         </tbody>
       </table>
@@ -624,7 +624,7 @@ script reads the file's modification time with <code>stat</code> and runs no oth
           <tr><td><code>CLAUDE_CODE_ENTRYPOINT</code></td><td>capture-nudge, notices</td><td>Set by Claude Code but not in its documentation, so it may change without notice; <code>sdk-*</code> skips the hook</td></tr>
           <tr><td><code>CLAUDE_PLUGIN_DATA</code></td><td>brain-nudge, capture-nudge, guard, notices, patterns, repeat-failure, state-card</td><td>Set by Claude Code; root of the marker directories, the compaction counters and the guard's ask and crash logs, kept across plugin updates</td></tr>
           <tr><td><code>CLAUDE_CONFIG_DIR</code></td><td>notices, brain-index, patterns, brain-nudge, guard, and every hook with an on/off option</td><td>Where the user-level config lives (default <code>~/.claude</code>): notices, brain-index, patterns and brain-nudge read the <code>brain_vault</code> option from its <code>settings.json</code> and the <code>Brain vault:</code> line from its <code>CLAUDE.md</code>; the hooks read their on/off options from its <code>settings.json</code>; a directory inside the session's repository is ignored by all of them (<code>_devos.in_session_repo()</code>, compared without case); guard reads its quiet file and the vault path there and protects the same files under it</td></tr>
-          <tr><td><code>CLAUDE_PLUGIN_ROOT</code></td><td>hooks.json, notices, parallel-rules</td><td>Set by Claude Code; plugin install path</td></tr>
+          <tr><td><code>CLAUDE_PLUGIN_ROOT</code></td><td>hooks.json, notices, parallel-rules, subagent-rules</td><td>Set by Claude Code; plugin install path</td></tr>
           <tr><td><code>CDPATH</code></td><td>guard</td><td>The shell's own; a relative <code>cd</code> operand in a Bash line is also read in each of its directories (the first 8; past them it counts as <code>~/.ssh</code>), so a write after it lands there</td></tr>
           <tr><td><code>TMPDIR</code></td><td>brain-nudge, capture-nudge, guard, notices, patterns, repeat-failure, state-card</td><td>Root of the marker directories and the ask log when <code>CLAUDE_PLUGIN_DATA</code> is unset (default <code>/tmp</code>)</td></tr>
         </tbody>

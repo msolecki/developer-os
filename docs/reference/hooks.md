@@ -47,7 +47,7 @@ The core rules and the state card are separate `SessionStart` entries that run i
 | Command | `cat "${CLAUDE_PLUGIN_ROOT}/rules/core.md" && { python3 -c '<version is 3.8 or later>' >/dev/null 2>&1 \|\| echo '<warning>'; }`, timeout 10 s | `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/state-card.py"`, timeout 10 s |
 | Input | none | the hook JSON on stdin; uses `source`, `cwd` (when set) and `session_id` |
 | Output | stdout becomes session context | stdout becomes session context |
-| Limit | Claude Code caps each hook's output at 10,000 characters on its own; `scripts/check-budget.py` caps `core.md` at 7100 bytes and checks each hook's `CAP` (`parallel-rules.py`, `state-card.py`, `brain-index.py`) against 10,000 (D30) | |
+| Limit | Claude Code caps each hook's output at 10,000 characters on its own; `scripts/check-budget.py` caps `core.md` at 7100 bytes and checks each hook's `CAP` (`parallel-rules.py`, `state-card.py`, `brain-index.py`, `subagent-rules.py`, `notices.py`) against 10,000 (D30) | |
 | Off switch | disable the plugin; override single rules in `~/.claude/CLAUDE.md` | disable the plugin |
 
 **Core rules:** prints `plugin/rules/core.md` on every source; it does not depend on Python.
@@ -699,7 +699,7 @@ A switch marked with an option name is also turned off by that plugin option set
 | `CLAUDE_CODE_ENTRYPOINT` | capture-nudge, notices | Set by Claude Code but not in its documentation, so it may change without notice; `sdk-*` skips the hook |
 | `CLAUDE_PLUGIN_DATA` | brain-nudge, capture-nudge, guard, notices, patterns, repeat-failure, state-card | Set by Claude Code; root of the marker directories, the compaction counters and the guard's ask and crash logs, kept across plugin updates |
 | `CLAUDE_CONFIG_DIR` | notices, brain-index, patterns, brain-nudge, guard, and every hook with an on/off option | Where the user-level config lives (default `~/.claude`): notices, brain-index, patterns and brain-nudge read the `brain_vault` option from its `settings.json` and the `Brain vault:` line from its `CLAUDE.md`; the hooks read their on/off options from its `settings.json`; a directory inside the session's repository is ignored by all of them (`_devos.in_session_repo()`, compared without case); guard reads its quiet file and the vault path there and protects the same files under it |
-| `CLAUDE_PLUGIN_ROOT` | hooks.json, notices, parallel-rules | Set by Claude Code; plugin install path |
+| `CLAUDE_PLUGIN_ROOT` | hooks.json, notices, parallel-rules, subagent-rules | Set by Claude Code; plugin install path |
 | `CDPATH` | guard | The shell's own; a relative `cd` operand in a Bash line is also read in each of its directories (the first 8; past them it counts as `~/.ssh`), so a write after it lands there |
 | `TMPDIR` | brain-nudge, capture-nudge, guard, notices, patterns, repeat-failure, state-card | Root of the marker directories and the ask log when `CLAUDE_PLUGIN_DATA` is unset (default `/tmp`) |
 

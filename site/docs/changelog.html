@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@8d213f047e4f">
+<meta name="dos-source" content="CHANGELOG.md@a9ce4f085537">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -322,7 +322,11 @@ page whose <code>&lt;main&gt;</code> holds an svg or style it would drop.</li>
 longer takes one full check run per file.</li>
 <li><code>scripts/run-scrubbed.sh</code> runs the command in a process group of its own and kills the whole group at the time
 limit (still exit 142), so a hung test's background children no longer survive it.</li>
-<li><code>evals/README.md</code> states the release subset's saved cost against the full suite of 840 sessions, not 834.</li>
+<li><code>evals/README.md</code> states the release subset's saved cost against the full suite of 846 sessions, not 834.</li>
+<li>Docs caught up with this release's changes: the README's hook table names patterns' vault notes at an edit, the
+functional spec the guard's <code>auth-path</code> rule and pipefail notice, skill-usage <code>--outcomes</code> and setup-check's
+core-rules question, the agents reference the implementer's and scout's new rules, and the parallel-lanes and
+implement-backlog pages the lane hooks, the vault-notes line and the <code>exit=</code> quote.</li>
 <li>The audit workflow splits a scope of <code>.</code> into one reviewer per group and top-level directory (plus the root files),
 and reports a perspective whose reviewer left a whole directory unread in <code>notCovered</code> as <code>partial: &lt;dirs&gt; not read</code>.</li>
 <li>security-auditor, database-reviewer and performance-engineer have the <code>Skill</code> tool, so the conventions skills the

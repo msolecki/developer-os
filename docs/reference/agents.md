@@ -87,7 +87,7 @@ Writing: docs-writer, implementer and qa-expert. They have Bash and a file-writi
 
 - docs-writer edits documentation files only, never `CLAUDE.md` or `AGENTS.md` unless the prompt names them, and never commits, also under `isolation: worktree`, where the caller copies the files out.
 - qa-expert writes tests only when the prompt asks for them, and never edits production code.
-- implementer works only in the worktree its brief names, commits there with explicit paths, and never pushes, merges, rebases, switches branches or stashes.
+- implementer works only in the worktree its brief names, commits there with explicit paths, and never pushes, merges, rebases, switches branches or stashes. Before the change it sees the `Check` fail: a "no such file" or "no tests found" for a file the step creates counts as red, and so does a "not found" for a test id whose file lacks the test the step adds, or a name-filtered vitest or jest `-t` run that exits 0 with all tests skipped. An `L` item without an approved plan gets a plan only, returned in the body of its `REVIEW` report.
 
 How the hooks treat each group:
 
@@ -108,10 +108,10 @@ the contract is enforced and read.
 - Every reviewer agent (an agent with an `## Output contract` that writes out the severity scale) carries one backlog-items clause word for word, so audit-to-backlog gets the same fields from each: category ID, `Where`, `Problem`, `Evidence`, `Fix`, `Size`, `Done when` and `Check`.
 - A dispatching skill sends a report without a status line back once. audit-to-backlog treats a second miss as `BLOCKED` with `Unblock owner: orchestrator`; code-review makes the verdict `COMMENT` naming the blocker for any report that does not start with `DONE`.
 - verifier's second line is its answer. `UNDECIDED` is a complete answer and goes with `DONE`; the caller keeps the finding with an `Unverified:` line and does not retry.
-- scout returns everything inline, after the status line, as a list with a `file:line` or URL for each fact, then one `Not found:` line.
+- scout returns everything inline, after the status line, as a list with a `file:line` or URL for each fact, then one `Not found:` line. A label the brief defines as a lookup on counts or fields (a verdict table with its conditions) is not a judgment: scout applies it and reports the label.
 - research-analyst leads with the answer, labels an uncited claim `ASSUMPTION:` and ends with what it could not establish.
-- implementer reports the commit sha, the changed files and the `Check` output before and after, then anything left undone and every deviation from the brief.
-- docs-writer reports one line per changed file with its code evidence, then open questions and the `git status --short --ignored` state of its edits.
+- implementer reports the commit sha, the changed files and the `Check` output before and after, then anything left undone and every deviation from the brief. For every check it claims, it quotes the `exit=` line the command printed or the check's own summary line, never a background notification's exit code.
+- docs-writer reports one line per changed file with its code evidence, then open questions and the `git status --short --ignored` state of its edits. It treats a count in prose as a claim: counted on disk, or replaced by the names, and it runs the project's docs check after its edits and reports the result.
 - frontend-reviewer labels each finding MEASURED or INFERRED, as performance-engineer does.
 
 ## Model overrides

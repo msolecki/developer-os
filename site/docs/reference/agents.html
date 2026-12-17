@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/agents.md@fbf841066830">
+<meta name="dos-source" content="docs/reference/agents.md@6f89ce0ec43f">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -123,7 +123,7 @@ contract (audit-to-backlog). The same holds for searching and collecting, which 
     <ul>
 <li>docs-writer edits documentation files only, never <code>CLAUDE.md</code> or <code>AGENTS.md</code> unless the prompt names them, and never commits, also under <code>isolation: worktree</code>, where the caller copies the files out.</li>
 <li>qa-expert writes tests only when the prompt asks for them, and never edits production code.</li>
-<li>implementer works only in the worktree its brief names, commits there with explicit paths, and never pushes, merges, rebases, switches branches or stashes.</li>
+<li>implementer works only in the worktree its brief names, commits there with explicit paths, and never pushes, merges, rebases, switches branches or stashes. Before the change it sees the <code>Check</code> fail: a "no such file" or "no tests found" for a file the step creates counts as red, and so does a "not found" for a test id whose file lacks the test the step adds, or a name-filtered vitest or jest <code>-t</code> run that exits 0 with all tests skipped. An <code>L</code> item without an approved plan gets a plan only, returned in the body of its <code>REVIEW</code> report.</li>
     </ul>
     <p>How the hooks treat each group:</p>
     <ul>
@@ -142,10 +142,10 @@ the contract is enforced and read.</p>
 <li>Every reviewer agent (an agent with an <code>## Output contract</code> that writes out the severity scale) carries one backlog-items clause word for word, so audit-to-backlog gets the same fields from each: category ID, <code>Where</code>, <code>Problem</code>, <code>Evidence</code>, <code>Fix</code>, <code>Size</code>, <code>Done when</code> and <code>Check</code>.</li>
 <li>A dispatching skill sends a report without a status line back once. audit-to-backlog treats a second miss as <code>BLOCKED</code> with <code>Unblock owner: orchestrator</code>; code-review makes the verdict <code>COMMENT</code> naming the blocker for any report that does not start with <code>DONE</code>.</li>
 <li>verifier's second line is its answer. <code>UNDECIDED</code> is a complete answer and goes with <code>DONE</code>; the caller keeps the finding with an <code>Unverified:</code> line and does not retry.</li>
-<li>scout returns everything inline, after the status line, as a list with a <code>file:line</code> or URL for each fact, then one <code>Not found:</code> line.</li>
+<li>scout returns everything inline, after the status line, as a list with a <code>file:line</code> or URL for each fact, then one <code>Not found:</code> line. A label the brief defines as a lookup on counts or fields (a verdict table with its conditions) is not a judgment: scout applies it and reports the label.</li>
 <li>research-analyst leads with the answer, labels an uncited claim <code>ASSUMPTION:</code> and ends with what it could not establish.</li>
-<li>implementer reports the commit sha, the changed files and the <code>Check</code> output before and after, then anything left undone and every deviation from the brief.</li>
-<li>docs-writer reports one line per changed file with its code evidence, then open questions and the <code>git status --short --ignored</code> state of its edits.</li>
+<li>implementer reports the commit sha, the changed files and the <code>Check</code> output before and after, then anything left undone and every deviation from the brief. For every check it claims, it quotes the <code>exit=</code> line the command printed or the check's own summary line, never a background notification's exit code.</li>
+<li>docs-writer reports one line per changed file with its code evidence, then open questions and the <code>git status --short --ignored</code> state of its edits. It treats a count in prose as a claim: counted on disk, or replaced by the names, and it runs the project's docs check after its edits and reports the result.</li>
 <li>frontend-reviewer labels each finding MEASURED or INFERRED, as performance-engineer does.</li>
     </ul>
     <h2 id="model-overrides">Model overrides</h2>
