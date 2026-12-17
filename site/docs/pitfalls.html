@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/pitfalls.md@5005415c2c77">
+<meta name="dos-source" content="docs/pitfalls.md@db44f8d1f6c9">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -78,7 +78,7 @@ fail open (D6).</li>
     <ul>
 <li><strong>Where:</strong> <code>plugin/hooks/guard_core.py</code>, the <code>view</code> step</li>
 <li><strong>Looks like:</strong> a false positive when a line that hands text to a shell mentions <code>pnpm add</code>.</li>
-<li><strong>Why it is deliberate:</strong> without it, <code>sh -c "pnpm add zod"</code> would pass. An extra prompt costs one
+<li><strong>Why it is deliberate:</strong> without it, <code>sh -c &quot;pnpm add zod&quot;</code> would pass. An extra prompt costs one
 click; a missed install rewrites the lockfile.</li>
 <li><strong>Breaks if changed:</strong> installs wrapped in <code>sh -c</code> or <code>bash -lc</code> slip through.</li>
     </ul>
@@ -112,7 +112,7 @@ repository grows every session's context.</li>
     <h2 id="output-styles-need-the-plugin-prefix">Output styles need the plugin prefix</h2>
     <ul>
 <li><strong>Where:</strong> Claude Code settings, <code>outputStyle</code></li>
-<li><strong>Looks like:</strong> <code>"outputStyle": "architect"</code> should work.</li>
+<li><strong>Looks like:</strong> <code>&quot;outputStyle&quot;: &quot;architect&quot;</code> should work.</li>
 <li><strong>Why it is deliberate:</strong> plugin styles are namespaced; the bare name silently falls back to the
 default style.</li>
 <li><strong>Breaks if changed:</strong> nothing in this repository; documentation that drops the prefix misleads.</li>
@@ -123,7 +123,7 @@ default style.</li>
 <li><strong>Looks like:</strong> a needless fallback to <code>../../vault-template</code>.</li>
 <li><strong>Why it is deliberate:</strong> <code>${CLAUDE_PLUGIN_ROOT}</code> may be substituted in the skill text, but it is
 not set in the Bash environment, so commands must use an absolute path.</li>
-<li><strong>Breaks if changed:</strong> <code>cp -R "$CLAUDE_PLUGIN_ROOT/vault-template/."</code> copies from <code>/vault-template</code>.</li>
+<li><strong>Breaks if changed:</strong> <code>cp -R &quot;$CLAUDE_PLUGIN_ROOT/vault-template/.&quot;</code> copies from <code>/vault-template</code>.</li>
     </ul>
     <h2 id="eval-fixtures-switch-off-the-global-excludes-file">Eval fixtures switch off the global excludes file</h2>
     <ul>
@@ -156,7 +156,7 @@ is silently left out of commits.</li>
 <li><strong>Where:</strong> <code>plugin/hooks/guard_core.py</code>, <code>SECRET = re.compile(</code></li>
 <li><strong>Looks like:</strong> a regex that could be split into named parts or built from a list.</li>
 <li><strong>Why it is deliberate:</strong> <code>plugin/skills/brain-capture/secret_scan.py</code> and <code>plugin/skills/session-retro/harvest.py</code>
-parse this definition from the file's text, so it stays one <code>re.compile(</code> of raw <code>r"..."</code> literals with optional
+parse this definition from the file's text, so it stays one <code>re.compile(</code> of raw <code>r&quot;...&quot;</code> literals with optional
 <code>re.&lt;FLAG&gt;</code> flags. The scan prints the first 4 characters of a match, so each alternative starts with a fixed prefix
 (<code>Bearer</code>, <code>glpat-</code>), not with secret characters. The <code>sk-</code> and <code>[sr]k_(live|test)_</code> prefixes need the start of
 the text or a non-alphanumeric character before them, so a note name such as <code>verify-task-premises-against-commits</code> stays clean;
@@ -176,8 +176,8 @@ every tool call and <code>_devos</code> imports <code>subprocess</code>.</li>
     </ul>
     <h2 id="checkshs-shard-trap-expands-an-empty-safe-array">check.sh's shard trap expands an empty-safe array</h2>
     <ul>
-<li><strong>Where:</strong> <code>scripts/check.sh</code>, <code>${pids[@]+"${pids[@]}"}</code> in the SIGINT/SIGTERM trap</li>
-<li><strong>Looks like:</strong> a needlessly convoluted <code>"${pids[@]}"</code>.</li>
+<li><strong>Where:</strong> <code>scripts/check.sh</code>, <code>${pids[@]+&quot;${pids[@]}&quot;}</code> in the SIGINT/SIGTERM trap</li>
+<li><strong>Looks like:</strong> a needlessly convoluted <code>&quot;${pids[@]}&quot;</code>.</li>
 <li><strong>Why it is deliberate:</strong> macOS bash 3.2 under <code>set -u</code> fails on an empty array, and the signal can land before
 the first shard starts.</li>
 <li><strong>Breaks if changed:</strong> an interrupted run on macOS exits with "unbound variable" and leaves shards running.</li>
@@ -192,7 +192,7 @@ the first shard starts.</li>
     </ul>
     <h2 id="tests-bound-cpu-time-as-a-ratio-not-in-milliseconds">Tests bound CPU time as a ratio, not in milliseconds</h2>
     <ul>
-<li><strong>Where:</strong> <code>tests/guard.test.sh</code>, the cost cases (<code>resource.getrusage(RUSAGE_CHILDREN)</code>)</li>
+<li><strong>Where:</strong> <code>tests/guard-cpu.test.sh</code>, the cost cases (<code>resource.getrusage(RUSAGE_CHILDREN)</code>)</li>
 <li><strong>Looks like:</strong> an overbuilt timing test that a millisecond cap would replace.</li>
 <li><strong>Why it is deliberate:</strong> a millisecond cap failed on a slower CI runner with the guard unchanged; the test
 compares the guard's CPU time with a fixed pure-Python workload on the same machine, keeps each side's fastest of

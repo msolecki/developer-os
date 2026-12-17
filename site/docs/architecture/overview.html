@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/architecture/overview.md@4abe834f32d6">
+<meta name="dos-source" content="docs/architecture/overview.md@fd4b19f9abf4">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="architecture-overview">Architecture overview</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/architecture/overview.md">docs/architecture/overview.md</a></span><span>Verified 2026-12-08</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/architecture/overview.md">docs/architecture/overview.md</a></span><span>Verified 2026-12-10</span></p>
     <p>developer-os has no process of its own. Its architecture is what Claude Code loads, when, and what
     the agent then reads and writes on the user's behalf.</p>
     <h2 id="1-repository-layout">1. Repository layout</h2>
@@ -57,6 +57,7 @@ plugin/                           the installed payload
   SURFACE.txt                     public names, checked against the disk
   hooks/hooks.json                11 hooks, 10-second timeouts
   hooks/_devos.py                 helpers shared by the hooks other than guard.py
+  hooks/_notes.py                 note frontmatter and date parsing shared by notices.py and _vault.py
   hooks/_vault.py                 vault reading shared by brain-index.py, patterns.py and brain-nudge.py
   hooks/parallel-rules.py         SessionStart: parallel.md in a repository with several worktrees
   hooks/state-card.py             SessionStart: state card after compaction, resume or fork
@@ -65,7 +66,7 @@ plugin/                           the installed payload
   hooks/subagent-rules.py         SubagentStart: delegate.md for a subagent that can edit files
   hooks/guard.py                  PreToolUse guard for Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch
   hooks/guard_core.py             the guard's rules, imported by guard.py so its bytecode is cached
-  hooks/brain-nudge.py            PreToolUse on Agent and Workflow: one brain-search reminder per session
+  hooks/brain-nudge.py            PreToolUse on Agent, Task and Workflow: one brain-search reminder per session
   hooks/patterns.py              PostToolUse: a note when an edit adds a risky construct or touches a vault note's area
   hooks/repeat-failure.py         PostToolUseFailure: stop retrying a call that failed 3 times
   hooks/capture-nudge.py          Stop hook: session wrap-up nudge
@@ -120,7 +121,7 @@ site/                             public documentation site, published by .githu
       .arch-svg .sm { font-size: 12px; }
     </style>
 <div class="table-wrap wide-fig"><svg class="arch-svg" role="img" aria-labelledby="arch-seq-title" viewBox="0 0 1355 850" style="display:block;width:100%;min-width:1000px;height:auto">
-<title id="arch-seq-title">Hook pipeline: Claude Code runs cat core.md, parallel-rules.py in a repository with more than one worktree, after compact, resume or fork state-card.py, on startup notices.py and on startup, clear or compact brain-index.py on SessionStart, subagent-rules.py on SubagentStart, guard.py on PreToolUse for every Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch call, brain-nudge.py on PreToolUse for every Agent and Workflow call, patterns.py on PostToolUse after every Edit, Write, MultiEdit and NotebookEdit call, repeat-failure.py on PostToolUseFailure, and capture-nudge.py on Stop</title>
+<title id="arch-seq-title">Hook pipeline: Claude Code runs cat core.md, parallel-rules.py in a repository with more than one worktree, after compact, resume or fork state-card.py, on startup notices.py and on startup, clear or compact brain-index.py on SessionStart, subagent-rules.py on SubagentStart, guard.py on PreToolUse for every Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch call, brain-nudge.py on PreToolUse for every Agent, Task and Workflow call, patterns.py on PostToolUse after every Edit, Write, MultiEdit and NotebookEdit call, repeat-failure.py on PostToolUseFailure, and capture-nudge.py on Stop</title>
 <defs><marker id="arch-seq-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="head" d="M0 0L10 5L0 10z"/></marker></defs>
 <line class="life" x1="80" y1="64" x2="80" y2="840"/>
 <rect class="box" x="5" y="14" width="150" height="50" rx="6"/>
@@ -163,7 +164,7 @@ site/                             public documentation site, published by .githu
 <text class="sm" x="285" y="281" text-anchor="middle">nothing (a read-only agent),</text>
 <line class="edge" x1="80" y1="365" x2="681" y2="365" marker-end="url(#arch-seq-arrow)"/>
 <text class="sm" x="382" y="341" text-anchor="middle">every Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit, WebFetch call (guard);</text>
-<text class="sm" x="382" y="357" text-anchor="middle">every Agent and Workflow call (brain-nudge)</text>
+<text class="sm" x="382" y="357" text-anchor="middle">every Agent, Task and Workflow call (brain-nudge)</text>
 <line class="edge dash" x1="685" y1="425" x2="84" y2="425" marker-end="url(#arch-seq-arrow)"/>
 <text class="sm" x="382" y="417" text-anchor="middle">additionalContext (fast-check reminder on git commit; brain-search reminder once per session)</text>
 <text class="sm" x="382" y="401" text-anchor="middle">{"permissionDecision":"ask", reason} or</text>

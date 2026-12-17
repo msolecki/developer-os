@@ -96,7 +96,10 @@ def main():
         return 0
 
     # "<byte offset> <calls up to it> <calls at the last nudge or retro>"; an empty marker (older release) is spent.
-    marker = os.path.join(_devos.data_base(), "capture-nudge", sid)
+    marker_dir = _devos.data_dir("capture-nudge")
+    if not marker_dir:
+        return 0
+    marker = os.path.join(marker_dir, sid)
     offset = n = base = 0
     if os.path.exists(marker):
         m = MARKER.fullmatch(_devos.read_regular(marker, 64, links=False).strip())
@@ -132,12 +135,8 @@ def main():
                 monitors.append(line)
 
     def save(count_base):
-        marker_dir = _devos.data_dir("capture-nudge")
-        if not marker_dir:
-            return False
-        with open(marker_dir + "/" + sid, "w", encoding="utf-8") as f:
+        with open(marker, "w", encoding="utf-8") as f:
             f.write("%d %d %d\n" % (end, n, count_base))
-        return True
 
     if n - base < minimum:
         # A retro started by hand spends the marker like a nudge, so the session is not asked twice.
@@ -172,15 +171,8 @@ def main():
         if m and m.group(2) > cutoff and m.group(1) not in finished:
             return 0
 
-    if not save(n):
-        return 0
-    marker_dir = os.path.dirname(marker)
-    for entry in os.scandir(marker_dir):
-        try:
-            if entry.is_file(follow_symlinks=False) and now - entry.stat(follow_symlinks=False).st_mtime >= 8 * 86400:
-                os.remove(entry.path)
-        except OSError:
-            pass  # a file another session removed or holds; the next run prunes it
+    save(n)
+    _devos.prune(marker_dir)
 
     # additionalContext, unlike exit 2 or decision "block", continues the turn without a hook error label.
     msg = ("developer-os: this session made %d tool calls. Run the developer-os:session-retro skill: "

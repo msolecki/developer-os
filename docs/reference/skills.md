@@ -237,7 +237,8 @@ runs brain-search on the audited area first and reads the top note.
 - **Trust check:** the head is untrusted when it is a fork or its author is not an owner, member or
   collaborator, or either read of its author or head fails; an untrusted head is fetched, not checked out, until you say yes.
   Without a PR number it looks up the branch's PR and, when it is open, runs the full path (trust check, threads, PR
-  body, mergeable). It passes code-review an `Untrusted head` line for an untrusted head you did not approve, a
+  body, mergeable); with no open PR it takes the base from the integration branch `AGENTS.md` or `_Context.md`
+  names, else the `origin/HEAD` target, else asks. It passes code-review an `Untrusted head` line for an untrusted head you did not approve, a
   `Trusted head` line only when both trust reads succeeded and found it trusted or you approved running it (code-review
   then skips its own trust read), and neither line when it made no trust read (no open PR, no `gh`).
 - **Purpose check:** when the base changed files the PR also changes, gives an update, rework or
@@ -362,7 +363,8 @@ backlog items, in sessions of 5–7 (implement-backlog drops `FEAT-` items from 
   exists (for a `FEAT-`, `BASE-` or `PLAN-` item, its parent directory), its `Check` fails
   now (exit 126 or 127, a grep exit 2 or a "no such file" or "no tests found" message is a broken
   `Check`, so the item is stale, unless only the named test is missing from a test file that exists or
-  the item creates: then it is red; a failure on authentication, quota or a missing secret blocks the
+  the item creates, or a name-filtered vitest or jest `-t` run exits 0 with all tests skipped: then it is
+  red; a failure on authentication, quota or a missing secret blocks the
   item for you; a `Check` that is the whole gate, such as `bash scripts/check.sh` or a bare `pnpm test`,
   proves nothing either way, so the item is triaged on its `Evidence` and is stale when a cited claim no
   longer holds), no open pull request touches its files (skipped when `gh` is
@@ -404,7 +406,7 @@ backlog items, in sessions of 5–7 (implement-backlog drops `FEAT-` items from 
 ### plan-status
 
 [Source](../../plugin/skills/plan-status/SKILL.md). Counts, never estimates: done, open and blocked
-in the active plan (a top-level file of the planning location, not `approved/` or `lanes/`) by a
+in the active plan (a top-level file of the planning location, or a plan set: any subdirectory other than `approved/` and `lanes/`, its files counted per file) by a
 stated rule; backlog items per P0–P3 and in exactly one of orphaned (an
 `Owner` older than 7 days), waiting, awaiting you (an `Awaiting` line), claimed or ready; an orphaned `Owner` whose
 worktree is still present gets `worktree present: implement-backlog resumes it`; a backlog bullet that links or names a plan, outside the backlog format, counts as
@@ -492,7 +494,7 @@ it and a `.git` in a subdirectory: a lane that rewrote its worktree's `.git` fil
 subdirectory, could point git at a config of its own. `lanes.py`
 refuses a `lanes.json` with an unknown key, a budget or turn cap that is not a finite number, a `model`
 that is not an alias or model id, a `fast_check` or `check` holding a parenthesis, a comma or a control character, a `fast_check` or `allow` entry that runs git or
-opens any command (a bare `Bash`, a shell, a wrapper or an interpreter with no script after it), an `allow` entry that
+opens any command (a bare `Bash`, a shell, a wrapper or an interpreter with no script after it, a package runner such as `pnpm exec`, `uv run`, `poetry run`, `bundle exec` or `mise x` with nothing or a shell or code flag after it, a `*` in any word), an `allow` entry that
 is not one tool rule, or a file rule with an absolute, `~` or `..` path; its prompt allows only the lane's
 paths and commits in the worktree, and its report starts with a final status and lists what is not
 started, what is not verified and If-X-then-Y contingencies. The status table reads
@@ -500,7 +502,35 @@ the PIDs, the `EXIT=` line and the result in each log, what the lane spent (Cost
 call from the event stream, the time since its log or last commit changed, the report's first
 line, the lane's commits, any changed file outside its owned paths, and a `LANES.md`, `lanes.json` or
 prompt whose hash differs from the one recorded at launch; it flags a lane with no worktree at its path. `lanes.py` runs git with `core.fsmonitor` and
-hooks off, reads a `pids.txt` line only when it holds a lane name, a numeric PID and a UUID session id,
+hooks off, starts every lane with `core.hooksPath` forced to `/dev/null` through `GIT_CONFIG_*` (so its allowed
+`git commit` runs no hook a lane wrote; the lane still runs the fast check itself; at integrate, before a lane merges,
+`lanes.py` runs the main checkout's own `pre-commit` hook, if it has one, once per lane commit (oldest first, so a
+secret committed and deleted later is caught) in one scratch worktree `.worktrees/<run>/_hook`, each time with the
+working tree at the base commit (every file the hook runs is the base's), HEAD at the commit's first parent and the
+index at the commit's tree, so its changes are staged and scanners that read the staged diff judge the lane's content
+(a linter or a secret scanner that reads working-tree files checks the base's version, and a file the lane adds is not
+on disk, so such a scanner is no gate here; the pre-commit framework, lint-staged and any hook that runs
+`git stash --keep-index`, `git checkout -- .` or `git checkout-index` copy staged files into the tree, so for them
+lane files can run and the file screen below is the only, best-effort, control), with `GIT_ATTR_SOURCE` set to the base (git 2.40 or
+newer; older git ignores it) so a lane's `.gitattributes` cannot blind the diff, in its own process group that is
+killed on a timeout; it refuses the lane on a non-zero exit, naming the commit, or before running the hook when a
+lane commit changed or renamed a known hook config file (`.pre-commit-config.yaml`, `lefthook.yml`, `.gitleaksignore`,
+`.talismanrc`, `.gitattributes`, `node_modules/`, `.npmrc`, `.yarnrc*`, `.pnpmfile.js`, `bunfig.toml`, `.gitallowed`,
+`.semgrepignore`, `.bandit` and the like, in
+any letter case), adds a line holding a scanner's inline suppression (the gitleaks allow marker, `pragma: allowlist secret`,
+`ggignore`, `trufflehog:ignore`, `secretlint-disable`, `nosem`, `nosemgrep`, `nosec`), adds an executable file or a
+symlink (or makes a file one), or changes a path the hook file's own text names as a whole word, in any letter case
+(an executable or symlink also by its directory, and any file under a directory the hook's scripts run, a glob or a
+trailing `/` after `sh`, `bash`, `.`, `source` or `for … in`, or the operand of `run-parts`, as in
+`for f in hooks.d/*.sh`; `npm test` names no `test/` file and `eslint "src/**/*.ts"` no `src/` directory; the text is the hook file's plus that of the files behind
+it, read from the base commit and the main checkout, never the lane: the hook file's directory and, under `.husky/`,
+its parent, so husky v9's `.husky/_/pre-commit` shim also names what `.husky/pre-commit` runs, and the base's
+hook-manager configs (`.pre-commit-config.yaml`, `lefthook.yml`, `.lintstagedrc*`), whose globs name no directory,
+bounded to 1 MiB and 200 files, a lane being refused when a bound is hit; package-manager settings and `.yarn/` are refused but not read). The hook runs in a fresh tree without ignored files
+(no `node_modules`, no `.venv`), so a hook that needs installed dependencies refuses every lane; run it by hand or
+answer in Needs you. A pre-commit hook defined in git config (`hook.<name>.event`, git 2.54+) is not run; integrate
+prints a note. Files a hook reads that none of these screens cover, such as `lint-staged` in `package.json`, stay for
+a read of the diff), reads a `pids.txt` line only when it holds a lane name, a numeric PID and a UUID session id,
 and marks a lane whose worktree `.git` file no longer points into the repository's own `.git/worktrees`,
 without running git there. The budget is checked after a response, so a
 lane can pass it; a lane cut off by it is marked. A finished lane with no report or a `CONTINUING` one

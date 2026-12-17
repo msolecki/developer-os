@@ -154,7 +154,7 @@ promise it makes.
 
 ## Tests bound CPU time as a ratio, not in milliseconds
 
-- **Where:** `tests/guard.test.sh`, the cost cases (`resource.getrusage(RUSAGE_CHILDREN)`)
+- **Where:** `tests/guard-cpu.test.sh`, the cost cases (`resource.getrusage(RUSAGE_CHILDREN)`)
 - **Looks like:** an overbuilt timing test that a millisecond cap would replace.
 - **Why it is deliberate:** a millisecond cap failed on a slower CI runner with the guard unchanged; the test
   compares the guard's CPU time with a fixed pure-Python workload on the same machine, keeps each side's fastest of

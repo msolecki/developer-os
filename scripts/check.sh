@@ -335,13 +335,16 @@ for v in $(grep -hoE 'os\.environ\.get\("[A-Z_]+"|os\.environ\["[A-Z_]+"|os\.get
 done
 
 # Nothing else ties the Claude Code version CI installs to the one agnix lints against.
-ci=$(sed -n 's/.*@anthropic-ai\/claude-code@\([0-9.]*\).*/\1/p' .github/workflows/check.yml)
+# CI installs the exact version scripts/claude-code/package.json pins, through its lockfile (npm ci).
+ci=$(sed -n 's/.*"@anthropic-ai\/claude-code": "\([0-9.]*\)".*/\1/p' scripts/claude-code/package.json)
 lint=$(sed -n 's/^claude_code = "\(.*\)"$/\1/p' .agnix.toml)
-[ -n "$ci" ] && [ "$ci" = "$lint" ] || fail versions .agnix.toml "claude_code ${lint:-unset} differs from claude-code ${ci:-unset} in .github/workflows/check.yml"
+[ -n "$ci" ] && [ "$ci" = "$lint" ] || fail versions .agnix.toml "claude_code ${lint:-unset} differs from claude-code ${ci:-unset} in scripts/claude-code/package.json"
 # setup-check warns below the release CI tests the plugin on (D35), so its CLAUDE_MIN moves with the pin.
 sc=plugin/skills/setup-check/check.py
 min=$(sed -n 's/^CLAUDE_MIN = (\([0-9]*\), *\([0-9]*\), *\([0-9]*\)).*/\1.\2.\3/p' "$sc")
-[ "$min" = "$ci" ] || fail versions "$sc" "CLAUDE_MIN ${min:-unset} differs from claude-code $ci in .github/workflows/check.yml"
+[ "$min" = "$ci" ] || fail versions "$sc" "CLAUDE_MIN ${min:-unset} differs from claude-code $ci in scripts/claude-code/package.json"
+grep -q 'npm ci .*--prefix scripts/claude-code' .github/workflows/check.yml ||
+  fail versions .github/workflows/check.yml "Claude Code is not installed with npm ci from scripts/claude-code"
 
 # Every agent ends its report contract with the four final statuses that orchestrating skills read.
 for f in plugin/agents/*.md; do
@@ -415,7 +418,10 @@ skills=$(surface | grep -c '^skill '); brain=$(surface | grep -c '^skill brain-'
 styles=$(surface | grep -c '^output-style '); hooks=$(jq '[.hooks[][].hooks[]] | length' plugin/hooks/hooks.json)
 hookscripts=$(grep -o '\${CLAUDE_PLUGIN_ROOT}/hooks/[^"\\[:space:]]*\.py' plugin/hooks/hooks.json | sort -u | wc -l | tr -d ' ')
 cases=$(find evals -mindepth 2 -maxdepth 2 -name case.yaml | wc -l | tr -d ' ')
-files README.md plugin/README.md 'docs/*.md' evals/README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md 'site/*.html' | ruby -e '
+# Every mismatch is collected and reported at once: one stale count per run took eight runs to clear (PR #219).
+# The loop writes a mismatch to descriptor 3, which the substitution captures; its stdout goes to stderr, so any other
+# output there cannot become a bogus mismatch.
+mismatches=$(files README.md plugin/README.md 'docs/*.md' evals/README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md 'site/*.html' | ruby -e '
   units = %w[zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen]
   tens = %w[twenty thirty forty fifty sixty seventy eighty ninety]
   num = "(?:#{tens.join("|")})(?:-(?:#{units[1, 9].join("|")}))?|#{units.join("|")}"
@@ -451,8 +457,9 @@ files README.md plugin/README.md 'docs/*.md' evals/README.md CHANGELOG.md CONTRI
       skills) want=$skills ;; "brain skills") want=$brain ;; agents) want=$agents ;; "output styles") want=$styles ;;
       hooks) want=$hooks ;; "hook scripts") want=$hookscripts ;; *cases) want=$cases ;;
     esac
-    [ "$n" = "$want" ] || fail counts "${hit%:*}" "says $n $kind, the repository has $want"
-  done
+    [ "$n" = "$want" ] || echo "counts: ${hit%:*}: says $n $kind, the repository has $want" >&3
+  done 3>&1 >&2)
+if [ -n "$mismatches" ]; then printf '%s\n' "$mismatches" >&2; exit 1; fi
 # The landing page names the current release ("at release X"); a release that does not update it leaves it stale.
 version=$(jq -r .version plugin/.claude-plugin/plugin.json)
 named=$(grep -o 'at release [0-9][0-9A-Za-z.+-]*[0-9A-Za-z]' site/index.html | head -n 1 | sed 's/^at release //') || true
@@ -493,7 +500,7 @@ done
 # The hooks matrix job in check.yml lists its tests by hand; a test in neither that list nor this one (the tests the
 # check job alone runs, with the tools or the minutes the matrix legs lack) would never run on macOS or Python 3.8.
 matrix=$(sed -n '/^ *for t in /,/; do$/p' .github/workflows/check.yml | sed 's/^ *for t in //; s/; do$//; s/\\//g' | tr -s ' \n' '  ')
-check_only=" audit-workflow check check-agents check-budget check-eval-graders check-hooks check-imports check-release check-shard check-site check-skill-refs check-swallow conventions-probes eval-summary git-env project-baseline-probes site-page "
+check_only=" audit-workflow check check-agents check-budget check-eval-graders check-hooks check-imports check-release check-shard check-site check-skill-refs check-swallow conventions-probes eval-summary git-env og-render project-baseline-probes site-page "
 for t in tests/*.test.sh; do
   [ -e "$t" ] || continue
   name=${t#tests/}; name=${name%.test.sh}
@@ -656,7 +663,7 @@ files 'site/*.html' 'site/*.js' | ruby -rdigest -e '
 # Skill and agent pages are summaries, so the hash alone would pass a page that lacks its source's change.
 python3 scripts/check-site.py "$base" || fail site site "a skill or agent page differs from its source above"
 
-# tests/guard.test.sh runs first and alone: it limits the guard's CPU time, which other processes on the same CPUs inflate.
+# tests/guard-cpu.test.sh runs first and alone: it limits the guard's CPU time, which other processes on the same CPUs inflate.
 cpus=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
 if [ -z "${CHECK_TEST_COPY:-}" ] || [ -n "${CHECK_TEST_RUN_TESTS:-}" ]; then
   tests=() rest=()
@@ -673,7 +680,7 @@ if [ -z "${CHECK_TEST_COPY:-}" ] || [ -n "${CHECK_TEST_RUN_TESTS:-}" ]; then
   # Stop hook, which gives the whole check 850 s, never waits for it (scripts/run-scrubbed.sh, tests/git-env.test.sh).
   one='sh scripts/run-scrubbed.sh "${CHECK_TEST_TIMEOUT:-400}" sh "$2" > "$1/${2##*/}.log" 2>&1 || : > "$1/${2##*/}.failed"'
   for t in "${tests[@]}"; do
-    if [ "$t" = tests/guard.test.sh ]; then sh -c "$one" sh "$tlogs" "$t"; else rest+=("$t"); fi
+    if [ "$t" = tests/guard-cpu.test.sh ]; then sh -c "$one" sh "$tlogs" "$t"; else rest+=("$t"); fi
   done
   if [ ${#rest[@]} -gt 0 ]; then
     printf '%s\0' "${rest[@]}" | xargs -0 -n 1 -P "$cpus" sh -c "$one" sh "$tlogs"

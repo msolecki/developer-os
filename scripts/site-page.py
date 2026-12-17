@@ -12,7 +12,9 @@ It renders the Markdown the docs use: headings with GitHub-style ids (" - " give
 numbered lists with nested items, pipe tables, fenced code, block quotes, inline code, bold, italic and links. A
 link to a doc becomes its page, to a skill, agent or output style its site page, to any other file its GitHub URL
 on main. Not rendered: mermaid diagrams, raw HTML, ids on table rows, custom classes; edit such pages by hand
-(docs/architecture/overview.md, docs/glossary.md). Check the result with git diff and bash scripts/check.sh.
+(docs/architecture/overview.md, docs/glossary.md). It refuses, writing nothing, a source with a mermaid diagram or a
+fenced block inside a list item, and an existing page whose <main> holds markup it never writes (svg, style, ...).
+A raw `"` in code is written as &quot;. Check the result with git diff and bash scripts/check.sh.
 """
 import hashlib
 import html
@@ -35,6 +37,11 @@ def safe(s):
     for a, b in ENTITIES:
         s = s.replace(a, b)
     return s
+
+
+def code_text(s):
+    """Code as HTML text: a raw `"` becomes &quot;, so `href="x"` in code is not read as a link by the Site stage."""
+    return safe(html.escape(s, quote=False)).replace('"', "&quot;")
 
 
 def slug(text):
@@ -84,7 +91,7 @@ def spans(src, text):
         out.append("\x00%d\x00" % (len(codes) - 1))
     s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", "".join(out))
     return re.sub(r"\x00(\d+)\x00",
-                  lambda m: "<code>%s</code>" % safe(html.escape(codes[int(m.group(1))], quote=False)), s)
+                  lambda m: "<code>%s</code>" % code_text(codes[int(m.group(1))]), s)
 
 
 def inline(src, text):
@@ -168,7 +175,7 @@ def render(src, body, meta):
             j = i + 1
             while not lines[j].startswith("```"):
                 j += 1
-            out.append("    <pre><code>%s</code></pre>" % safe(html.escape("\n".join(lines[i + 1:j]), quote=False)))
+            out.append("    <pre><code>%s</code></pre>" % code_text("\n".join(lines[i + 1:j])))
             i = j + 1
         elif ln.startswith("|"):
             head, rows, i = cells(ln), [], i + 2
@@ -200,6 +207,25 @@ def render(src, body, meta):
     return out
 
 
+RENDERED_TAGS = {"main", "h1", "h2", "h3", "h4", "p", "ul", "ol", "li", "a", "code", "pre", "strong", "em", "table",
+                 "thead", "tbody", "tr", "th", "td", "div", "blockquote", "nav", "span"}
+
+
+def refuse_unrenderable(src, raw, tmpl):
+    """Exit when regenerating would lose what the page or its source holds beyond what render() writes."""
+    if re.search(r"^```+\s*mermaid", raw, re.M):
+        raise SystemExit("site-page: %s holds a mermaid diagram, which is not rendered; edit its page by hand" % src)
+    if re.search(r"^[ \t]+```", raw, re.M):
+        raise SystemExit("site-page: %s holds a fenced code block inside a list item, which renders as an empty "
+                         "<code></code>; edit its page by hand" % src)
+    main = re.search(r'<main id="main" class="prose">.*?</main>', tmpl, re.S)
+    extra = sorted({t for t in re.findall(r"<([a-zA-Z][a-zA-Z0-9]*)", main.group(0) if main else "")
+                    if t.lower() not in RENDERED_TAGS})
+    if extra:
+        raise SystemExit("site-page: the existing page for %s holds <%s> outside the template, which regenerating "
+                         "would drop; edit it by hand" % (src, ">, <".join(extra)))
+
+
 def pagination(page):
     entries = re.findall(r"\['([^']+\.html)', '([^']+)'\]", pathlib.Path("site/assets/site.js").read_text())
     paths = [e[0] for e in entries]
@@ -228,6 +254,7 @@ def main(args):
     page = src[:-3] + ".html"
     dest = pathlib.Path("site", page)
     depth = page.count("/")
+    refuse_unrenderable(src, raw, dest.read_text(encoding="utf-8") if dest.is_file() else "")
     if dest.is_file():
         tmpl = dest.read_text(encoding="utf-8")
         foot = re.search(r"[ ]*<nav class=\"doc-foot\".*?</nav>", tmpl, re.S)

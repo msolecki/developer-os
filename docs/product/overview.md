@@ -28,9 +28,9 @@ A Claude Code plugin, installed from this repository as a plugin marketplace, th
    conventions skills, fourteen agents (eleven specialists, an implementer, a collector and a verifier), four output styles and small hooks, among them a guard on Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch.
 
 The plugin is Markdown and JSON plus ten Python 3 hook scripts (standard library only). There is no server, database,
-stored index, binary or network call in the plugin's hooks. Two skill scripts start other programs: setup-check runs
-`gh auth status`, which asks GitHub whether the login works, and parallel-lanes starts the `claude -p` lanes
-the user approved.
+stored index, binary or network call in the plugin's hooks. Six skill scripts start other programs, only on your behalf: `git` in brain-capture,
+brain-garden, docs-sync, session-retro and parallel-lanes, `gh auth status` (which asks GitHub whether the login
+works) and version checks in setup-check, and the `claude -p` lanes you approved in parallel-lanes.
 
 ## Who it is for
 

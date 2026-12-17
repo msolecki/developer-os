@@ -88,6 +88,8 @@ while IFS='~' read -r label path text; do
   check "silent: $label" "$(result x)" silent
 done <<'EOF'
 yaml.load with SafeLoader~src/conf.py~cfg = yaml.load(stream, Loader=yaml.SafeLoader)
+yaml.load with a nested call and SafeLoader~src/conf.py~cfg = yaml.load(open(p), Loader=yaml.SafeLoader)
+yaml.load with a method call and CSafeLoader~src/conf.py~cfg = yaml.load(f.read(), Loader=yaml.CSafeLoader)
 yaml.safe_load~src/conf.py~cfg = yaml.safe_load(stream)
 ast.literal_eval~src/a.py~x = ast.literal_eval(data)
 a method named eval~src/a.py~x = model.eval()
@@ -141,6 +143,16 @@ edit "src/a.py" "- run: echo \${{ github.event.issue.title }}"
 check "the workflow pattern needs a workflow path" "$(result x)" silent
 edit ".github/workflows/ci.yml" '          echo "${{ github.event.comment.body }}"'
 check "a line inside a run block" "$(result 'github.event')" fire
+
+# HOOKS-05: a long line of repeated `curl ` (240 KB, no pipe) must not make the curl | sh rule quadratic.
+# CPU time of the hook, not wall time: a loaded CI runner (tests run in parallel) stretches wall time only.
+check "a 240 KB line of curl takes under 1 s of CPU" "$(python3 -c 'import json, resource, subprocess, sys
+d = json.dumps({"session_id": "slow1", "cwd": "/work/app", "tool_name": "Write",
+                "tool_input": {"file_path": "/work/app/scripts/big.sh", "content": "curl " * 40000}})
+env = {"PATH": sys.argv[2], "CLAUDE_PLUGIN_DATA": sys.argv[3]}
+subprocess.run(["python3", sys.argv[1]], input=d.encode(), env=env, capture_output=True, timeout=60)
+u = resource.getrusage(resource.RUSAGE_CHILDREN)
+print("fast" if u.ru_utime + u.ru_stime < 1 else "slow %.1fs" % (u.ru_utime + u.ru_stime))' "$hook" "$PATH" "$tmp/data")" fast
 
 # MultiEdit: every new_string against every old_string.
 fresh; run "$(input "$sid" MultiEdit src/a.py 'x = eval(data)' 'x = 1')"
@@ -212,12 +224,12 @@ check "nothing written through the link" "$(ls "$tmp/elsewhere")" ""
 fresh; mkdir -p "$tmp/data/patterns" && printf '{"x":' > "$tmp/data/patterns/$sid"
 run "$(input "$sid" Edit src/a.py 'x = eval(data)')"
 check "a truncated state file is reset" "$(result 'eval(')" fire
-# T18: a data directory that cannot be made raises.
+# HOOKS-15: a data directory that cannot be made (T18) is no crash, as in the other hooks: silent, nothing traced.
 fresh; run "$(input "$sid" Edit src/a.py 'x = eval(data)')" CLAUDE_PLUGIN_DATA=/dev/null/x
-check "a crash: exit 0, no output" "$code ${out:-none}" "0 none"
-check "a crash: traceback on stderr" "$(grep -c '^NotADirectoryError' "$tmp/stderr")" 1
+check "an unwritable data dir: exit 0, no output" "$code ${out:-none}" "0 none"
+check "an unwritable data dir: no traceback on stderr" "$(wc -c < "$tmp/stderr" | tr -d ' ')" 0
 fresh; run "$(input "$sid" Edit src/a.py 'x = eval(data)')" CLAUDE_PLUGIN_DATA=/dev/null/x DEVELOPER_OS_HOOK_TRACE=
-check "a crash without the trace: nothing on stderr" "$(wc -c < "$tmp/stderr" | tr -d ' ')" 0
+check "an unwritable data dir without the trace: nothing on stderr" "$(wc -c < "$tmp/stderr" | tr -d ' ')" 0
 # A crash with a writable data directory leaves one errors.jsonl line, as the other hooks do: a state path that
 # is a directory makes the final rename raise.
 fresh; mkdir -p "$tmp/crash-data/patterns/$sid"

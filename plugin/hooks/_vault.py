@@ -181,16 +181,7 @@ def search_nudge(data, why):
         os.close(os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600))
     except FileExistsError:
         return ""  # a parallel dispatch of the same session wrote it first and gave the reminder
-    now = time.time()
-    try:
-        for entry in os.scandir(marker_dir):
-            try:
-                if entry.is_file(follow_symlinks=False) and now - entry.stat(follow_symlinks=False).st_mtime >= 8 * 86400:
-                    os.remove(entry.path)
-            except OSError:
-                pass  # a file another session removed or holds; the next run prunes it
-    except OSError:
-        pass  # the marker is written, so the reminder below must still be given
+    _devos.prune(marker_dir)
     if found:
         return ""
     return ("developer-os: %s starts a large task and this session has not run brain-search. Run the "

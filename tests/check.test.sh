@@ -12,7 +12,7 @@ case $shard in
 esac
 if [ "$k" -lt 1 ] || [ "$k" -gt "$n" ]; then echo "check: CHECK_TEST_SHARD=$shard is not K/N with 1 <= K <= N" >&2; exit 1; fi
 i=0 ran=0
-# Each copy skips Script tests (`runtests` re-enables) and skill-scanner; guard.test.sh skips its CPU limit (shared CPUs).
+# Each copy skips Script tests (`runtests` re-enables) and skill-scanner; guard-cpu.test.sh skips its CPU limit (shared CPUs).
 export CHECK_TEST_COPY=1
 # A copy has no origin/<base>: a CI pull request's GITHUB_BASE_REF would fail every case at the Rules decisions stage.
 unset GITHUB_BASE_REF
@@ -212,6 +212,16 @@ run "an agent audit.js names that does not exist" fail "references: plugin/workf
 
 perl -pi -e 's/^## \[Unreleased\]$/$&\n\nShips 99 skills./' "$r/CHANGELOG.md"
 run "a stale count in the Unreleased section of CHANGELOG.md" fail "counts: CHANGELOG.md"
+
+perl -pi -e 's/^## \[Unreleased\]$/$&\n\nShips 99 skills./' "$r/CHANGELOG.md"
+printf '\nShips 98 agents.\n' >> "$r/README.md"
+if mine; then
+  out=$(cd "$r" && bash scripts/check.sh 2>&1) && got=pass || got=fail
+  case $out in *"counts: CHANGELOG.md:"*"says 99 skills"*) ;; *) got="$got without the CHANGELOG.md count" ;; esac
+  case $out in *"counts: README.md:"*"says 98 agents"*) ;; *) got="$got without the README.md count" ;; esac
+  if [ "$got" = fail ]; then echo "ok   two wrong counts in different files fail the Counts stage with both named"; else echo "FAIL two wrong counts in different files: got $got" >&2; printf '%s\n' "$out" | tail -5 >&2; failed=1; fi
+fi
+reset
 
 jq '.hook = {}' "$r/plugin/.claude-plugin/plugin.json" > "$tmp/x" && mv "$tmp/x" "$r/plugin/.claude-plugin/plugin.json"
 run "a misspelled plugin.json key" fail "Unknown field 'hook'"
@@ -635,6 +645,9 @@ run "the agnix Claude Code version differs from CI's" fail "versions: .agnix.tom
 
 edit plugin/skills/setup-check/check.py 's/^CLAUDE_MIN = (2, 1, 336)/CLAUDE_MIN = (2, 1, 335)/'
 run "setup-check's CLAUDE_MIN differs from CI's Claude Code" fail "versions: plugin/skills/setup-check/check.py: CLAUDE_MIN 2.1.335 differs"
+
+edit .github/workflows/check.yml 's/npm ci --ignore-scripts/npm install -g --ignore-scripts/'
+run "CI installs Claude Code without the lockfile" fail "versions: .github/workflows/check.yml: Claude Code is not installed with npm ci"
 
 # reset keeps ignored files (docs/superpowers/ is in .gitignore), so this case removes its own.
 mkdir -p "$r/docs/superpowers/plans"

@@ -113,6 +113,33 @@ has "existing page keeps its pagination" "$old" '<a href="kept.html">Kept link</
 has "existing page gets its text" "$old" '<p>Kept words.</p>'
 has "existing page gets a fresh hash" "$old" "docs/reference/old.md@$(hash docs/reference/old.md)\""
 
+# A raw quote in code is written as &quot;, so the Site stage does not read href="..." in code as a link.
+printf -- '---\nstatus: current\nowner: t\nlast-verified: 2026-01-02\n---\n\n# Quotes\n\nA chip `<a href="skills/x.html">` here.\n\n```\n<a href="y.html">\n```\n' > "$T/docs/reference/quotes.md"
+cp "$T/site/docs/reference/old.html" "$T/site/docs/reference/quotes.html"
+python3 "$page" --root "$T" docs/reference/quotes.md >/dev/null
+q="$T/site/docs/reference/quotes.html"
+has "inline code writes a quote as &quot;" "$q" '<code>&lt;a href=&quot;skills/x.html&quot;&gt;</code>'
+has "a code block writes a quote as &quot;" "$q" '&lt;a href=&quot;y.html&quot;&gt;'
+grep -qF '<code><a href="' "$q" || grep -qF '&lt;a href="' "$q" &&
+  { echo "FAIL a raw quote survives in code" >&2; failed=1; } || echo "ok   no raw href quote survives in code"
+
+# A page with content the renderer cannot write, or a source it cannot render, is refused, not overwritten.
+for kind in svg mermaid fence; do
+  printf -- '---\nstatus: current\nowner: t\nlast-verified: 2026-01-02\n---\n\n# Hand %s\n\nWords.\n' "$kind" > "$T/docs/reference/hand-$kind.md"
+  cp "$T/site/docs/reference/old.html" "$T/site/docs/reference/hand-$kind.html"
+done
+sed 's|<h1 id="old">Old</h1>|<h1 id="old">Old</h1><svg viewBox="0 0 1 1"><path d="M0 0"/></svg>|' "$T/site/docs/reference/hand-svg.html" > "$T/x" && mv "$T/x" "$T/site/docs/reference/hand-svg.html"
+printf '\n```mermaid\ngraph TD\n```\n' >> "$T/docs/reference/hand-mermaid.md"
+printf '\n1. Step\n\n   ```\n   code\n   ```\n' >> "$T/docs/reference/hand-fence.md"
+for kind in svg mermaid fence; do
+  before=$(cat "$T/site/docs/reference/hand-$kind.html")
+  out=$(python3 "$page" --root "$T" "docs/reference/hand-$kind.md" 2>&1) &&
+    { echo "FAIL a $kind page is refused" >&2; failed=1; } || echo "ok   a $kind page is refused"
+  case $out in *"edit"*"by hand"*) echo "ok   the $kind refusal says to edit by hand" ;; *) echo "FAIL the $kind refusal: $out" >&2; failed=1 ;; esac
+  [ "$before" = "$(cat "$T/site/docs/reference/hand-$kind.html")" ] &&
+    echo "ok   the refused $kind page is untouched" || { echo "FAIL the refused $kind page changed" >&2; failed=1; }
+done
+
 cp "$T/docs/reference/old.md" "$T/docs/reference/missing.md"
 python3 "$page" --root "$T" docs/reference/missing.md "Missing." >/dev/null 2>&1 &&
   { echo "FAIL a page missing from NAV fails" >&2; failed=1; } || echo "ok   a page missing from NAV fails"

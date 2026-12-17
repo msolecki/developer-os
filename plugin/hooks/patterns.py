@@ -5,7 +5,6 @@ import json
 import os
 import re
 import sys
-import time
 
 MAX_INPUT = 4 << 20   # bytes of hook input; a larger edit is not scanned
 MAX_TEXT = 256 << 10  # characters of added or replaced text scanned
@@ -36,7 +35,7 @@ RULES = (
      "call the function directly, or run the program with an argument list (subprocess.run([...]), execFile)"),
     ("pickle.load", PY, r"\bpickle\.loads?\(", "runs code stored in the data it reads",
      "use json for data from outside the process"),
-    ("yaml.load(", PY, r"\byaml\.load\((?![^)]{0,200}Safe)", "builds arbitrary objects from the document without a safe loader",
+    ("yaml.load(", PY, r"\byaml\.load\((?![^\n]{0,200}Safe)", "builds arbitrary objects from the document without a safe loader",
      "yaml.safe_load(...) or Loader=yaml.SafeLoader"),
     ("verify=False", PY, r"\bverify\s*=\s*False\b", "turns TLS certificate checks off",
      "keep verification on and pass the CA bundle path for a private CA"),
@@ -49,7 +48,7 @@ RULES = (
     ("${{ github.event.", YAML, RUN_LINE + r"github\.event\.",
      "pastes event text into a run: script, so a title or branch name can inject commands",
      "pass it through env: and read \"$VAR\" in the script"),
-    ("curl | sh", SH, r"\b(?:curl|wget)\b[^\n|]*\|[ \t]*(?:sudo[ \t]+)?(?:ba|z|da|k)?sh\b", "runs a download without a look at it",
+    ("curl | sh", SH, r"\b(?:curl|wget)\b[^\n|]{0,300}\|[ \t]*(?:sudo[ \t]+)?(?:ba|z|da|k)?sh\b", "runs a download without a look at it",
      "download to a file, check a pinned version or checksum, then run it"),
     # `regex.exec(` and `db.exec(` are no shell: only execSync and a call through the module object count.
     ("child_process.exec", JS, r"\bexecSync\(|\bchild_process\.exec\(", "hands the command line to a shell, so input can inject commands",
@@ -73,8 +72,8 @@ VENDORED = re.compile(r"(^|/)(node_modules|vendor|third_party|bower_components|s
 # The test paths of hooks/guard_core.py.
 TEST_PATH = re.compile(r"(^|/)(tests?|__tests__|specs?)(/|$)|\.(test|spec|cy)\.[^/]+$|(^|/)test_[^/]*\.py$|_test\.go$")
 WORKFLOW = re.compile(r"(^|/)\.github/workflows/[^/]+$")
-# A task plan: not the state card (.devos-state.md) and not the backlog files (#215).
-PLAN = re.compile(r"(^|/)docs/plans/(?!\.)(?!backlog(?:-done)?\.md$)[^/]+\.md$")
+# A task plan: not the state card (.devos-state.md) and not a backlog file, which _devos.backlog_paths() names (#215).
+PLAN = re.compile(r"(^|/)docs/plans/(?!\.)[^/]+\.md$")
 
 
 def texts(tool, args):
@@ -191,7 +190,9 @@ def main():
     sid = data.get("session_id")
     tool = data.get("tool_name")
     args = data.get("tool_input")
-    if not (isinstance(sid, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", sid)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import _devos
+    if not (_devos.valid_sid(sid)
             and tool in ("Edit", "Write", "MultiEdit", "NotebookEdit") and isinstance(args, dict)):
         return 0
     if tool == "NotebookEdit" and (args.get("cell_type") == "markdown" or args.get("edit_mode") == "delete"):
@@ -216,8 +217,6 @@ def main():
             added, replaced = texts(tool, args)
             hits = [r for r in rules if len(r[2].findall(added)) > len(r[2].findall(replaced))]
 
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import _devos
     if _devos.uid() is None:
         return 0
     # The vault reminder follows brain-index's switch: both name the project's notes.
@@ -225,14 +224,8 @@ def main():
         and not _devos.off("DEVELOPER_OS_BRAIN_INDEX", "brain_index")
     if not hits and not notes_on:
         return 0
-    state_dir = _devos.data_base() + "/patterns"
-    old = os.umask(0o077)
-    try:
-        os.makedirs(state_dir, exist_ok=True)
-    finally:
-        os.umask(old)
-    # owned_dir() reads lstat, so a symlinked directory is no directory of ours.
-    if not (_devos.owned_dir(state_dir) and _devos.owned_dir(os.path.dirname(state_dir))):
+    state_dir = _devos.data_dir("patterns")  # None for an unwritable, foreign or symlinked directory
+    if not state_dir:
         return 0
     state = state_dir + "/" + sid
     if os.path.islink(state):
@@ -275,7 +268,9 @@ def main():
                     break
         except Exception:
             _devos.crashed("patterns")  # the vault part fails open; the pattern lines above still print
-    if notes_on and PLAN.search(rel):
+    # rel is absolute when the edit lies outside cwd (a subdirectory session): then a backlog path ends it.
+    if notes_on and PLAN.search(rel) and not any(
+            rel.lower() == p or rel.lower().endswith("/" + p) for p in _devos.backlog_paths(cwd)):
         try:
             import _vault
             nudge = _vault.search_nudge(data, "the plan " + shown)
@@ -289,13 +284,7 @@ def main():
     if not lines:
         return 0
 
-    now = time.time()
-    for entry in os.scandir(state_dir):
-        try:
-            if entry.is_file(follow_symlinks=False) and now - entry.stat(follow_symlinks=False).st_mtime >= 8 * 86400:
-                os.remove(entry.path)
-        except OSError:
-            pass  # a file another session removed or holds; the next run prunes it
+    _devos.prune(state_dir)
 
     sys.stdout.write(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
                                                         "additionalContext": "\n".join(lines)}}))

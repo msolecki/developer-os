@@ -114,6 +114,31 @@ del os.getuid
 sys.argv = sys.argv[1:]
 runpy.run_path(sys.argv[0], run_name="__main__")' "$U" --asks 2>&1)"
 
+# --asks reads the per-user /tmp guard log only from this user's own real directories and regular files, and prints
+# no control character of a rule.
+me=$(id -u)
+mkdir -p "$T/noask" "$T/tmp2/developer-os-$me/guard" "$T/tmp3/developer-os-$me" "$T/elsewhere"
+printf '%s\n' '{"ts":"'"$today"'T10:00:00Z","reason":"x","rule":"own\nrule","tool":"Edit"}' > "$T/tmp2/developer-os-$me/guard/asks.jsonl"
+expect "--asks reads the user's own /tmp guard log and replaces control characters of a rule" "own?rule 1 1 n/a" \
+  "$(CLAUDE_CONFIG_DIR=$T/noask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp2 python3 -I "$U" --asks)"
+printf '%s\n' '{"ts":"'"$today"'T10:00:00Z","reason":"x","rule":"planted","tool":"Edit"}' > "$T/elsewhere/asks.jsonl"
+ln -s "$T/elsewhere" "$T/tmp3/developer-os-$me/guard"
+expect "--asks ignores a symlinked guard directory" "" \
+  "$(CLAUDE_CONFIG_DIR=$T/noask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp3 python3 -I "$U" --asks)"
+mkdir -p "$T/tmp4/developer-os-$me/guard"
+ln -s "$T/elsewhere/asks.jsonl" "$T/tmp4/developer-os-$me/guard/asks.jsonl"
+expect "--asks ignores a log that is a symlink, not a regular file" "" \
+  "$(CLAUDE_CONFIG_DIR=$T/noask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp4 python3 -I "$U" --asks)"
+other=$((me + 1))
+mkdir -p "$T/tmp5/developer-os-$other/guard"
+cp "$T/tmp2/developer-os-$me/guard/asks.jsonl" "$T/tmp5/developer-os-$other/guard/asks.jsonl"
+expect "--asks ignores a guard directory owned by another user" "" \
+  "$(CLAUDE_CONFIG_DIR=$T/noask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp5 python3 -I -c 'import os, runpy, sys
+real = os.getuid
+os.getuid = lambda: real() + 1
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")' "$U" --asks 2>&1)"
+
 # --vault: Reads of vault notes and the sessions that made them, the brain-search trend and the inbox size.
 mkdir -p "$T/vault/_inbox" "$T/vault/DEV" "$T/vlt/projects/p"
 : > "$T/vault/_inbox/a.md"; : > "$T/vault/_inbox/b.md"; : > "$T/vault/DEV/x.md"
@@ -147,5 +172,32 @@ printf '%s\n' '{"sessionId":"s1","message":{"content":[{"type":"tool_use","name"
 expect "--vault vault-list counts a note read off the list" \
   "$(printf 'vault-reads 5 5 3 3\nvault-list 2 1 2 1\nbrain-search 1 1\ninbox 2')" \
   "$(CLAUDE_CONFIG_DIR=$T/vlt python3 -I "$U" --vault "$T/vault")"
+expect "--all --vault counts the plugin-prefixed brain-search call" \
+  "$(printf 'vault-reads 5 5 3 3\nvault-list 2 1 2 1\nbrain-search 1 1\ninbox 2')" \
+  "$(CLAUDE_CONFIG_DIR=$T/vlt python3 -I "$U" --all --vault "$T/vault")"
+
+# The 30-day window includes the day exactly 30 days back and excludes the 31st.
+day30=$(python3 -c 'import datetime as d; print(d.datetime.now(d.timezone.utc).date() - d.timedelta(days=30))')
+day31=$(python3 -c 'import datetime as d; print(d.datetime.now(d.timezone.utc).date() - d.timedelta(days=31))')
+mkdir -p "$T/edge/projects/p"
+{
+  printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:edge30"}}]},"uuid":"6666-0001","timestamp":"'"$day30"'T10:00:00.000Z"}'
+  printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:edge31"}}]},"uuid":"6666-0002","timestamp":"'"$day31"'T10:00:00.000Z"}'
+} > "$T/edge/projects/p/h.jsonl"
+expect "the 30d column counts a call 30 days ago and not one 31 days ago" \
+  "$(printf 'edge30 1 1 %s\nedge31 0 1 %s' "$day30" "$day31")" \
+  "$(CLAUDE_CONFIG_DIR=$T/edge python3 -I "$U")"
+
+# --listing and --preloaded read no transcript last written before the 30-day window; the all-time modes read it.
+mkdir -p "$T/mt/projects/p"
+{
+  printf '%s\n' '{"attachment":{"type":"skill_listing","content":"- developer-os:spec"},"type":"attachment","uuid":"7777-0001","timestamp":"'"$today"'T09:00:00.000Z"}'
+  printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:spec"}}]},"uuid":"7777-0002","timestamp":"'"$today"'T10:00:00.000Z"}'
+} > "$T/mt/projects/p/old.jsonl"
+touch -t 202001010000 "$T/mt/projects/p/old.jsonl"
+expect "--listing skips a transcript last written before the window" "" "$(CLAUDE_CONFIG_DIR=$T/mt python3 -I "$U" --listing)"
+expect "the all-time default reads that transcript" "spec 1 1 $today" "$(CLAUDE_CONFIG_DIR=$T/mt python3 -I "$U")"
+touch "$T/mt/projects/p/old.jsonl"
+expect "--listing reads a recently written transcript" "spec 1 1" "$(CLAUDE_CONFIG_DIR=$T/mt python3 -I "$U" --listing)"
 
 exit "$failed"

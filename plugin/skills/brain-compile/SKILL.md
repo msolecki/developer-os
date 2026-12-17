@@ -15,7 +15,7 @@ Use a vault path the user or the calling skill gave you in this conversation (re
 
 ## 2. Find the source notes
 
-Look for an earlier compiled note on this topic outside `_archive/` (`find "$V" -iname '<topic>-compiled*.md' -not -path '*/templates/*' -not -path '*/_archive/*'`), in `_inbox/` or filed in a topic folder. Remember it as `E`; steps 3 and 4 use it.
+Look for an earlier compiled note on this topic outside `_archive/` (`find "$V" -iname '<topic>-compiled*.md' -not -path '*/templates/*' -not -path '*/_archive/*'`), in `_inbox/` or filed in a topic folder. Remember it as `E`; steps 3 and 4 use it. With more than one earlier compiled note (for example `<topic>-compiled.md` and `<topic>-compiled-2.md`), `E` is the one with the latest `updated` date; name the others as earlier compiles in the summary, or ask which one is `E` when the dates tie or are missing.
 
 Sources are only `status: active` notes: those in topic folders, and those in `_inbox/` with `status: active` (a capture the user approved, D4). Skip `status: inbox` notes, `_archive/`, `templates/`, `_views/`, `_reports/`, and notes tagged `compiled`.
 

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/agents.md@9a678daf8e0b">
+<meta name="dos-source" content="docs/reference/agents.md@fbf841066830">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -57,17 +57,17 @@ changes to add an agent. The product summary of each agent (its role, tools and 
         <tbody>
           <tr><td><a href="../../agents.html#architecture-reviewer">architecture-reviewer</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Grep, Glob, Skill</td><td>none</td><td>none</td></tr>
           <tr><td><a href="../../agents.html#code-reviewer">code-reviewer</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Bash, Glob, Grep, Skill</td><td><code>developer-os:defensive-coding-conventions</code></td><td>none</td></tr>
-          <tr><td><a href="../../agents.html#database-reviewer">database-reviewer</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Bash, Glob, Grep</td><td>none</td><td>none</td></tr>
+          <tr><td><a href="../../agents.html#database-reviewer">database-reviewer</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Bash, Glob, Grep, Skill</td><td>none</td><td>none</td></tr>
           <tr><td><a href="../../agents.html#dependency-upgrader">dependency-upgrader</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Grep, Glob, Bash, WebFetch, WebSearch</td><td>none</td><td>none</td></tr>
           <tr><td><a href="../../agents.html#docs-writer">docs-writer</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Grep, Glob, Bash, Edit, Write</td><td>none</td><td>none</td></tr>
           <tr><td><a href="../../agents.html#frontend-reviewer">frontend-reviewer</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Grep, Glob, Skill</td><td>none</td><td>none</td></tr>
           <tr><td><a href="../../agents.html#implementer">implementer</a></td><td>sonnet</td><td>default</td><td>150</td><td>Read, Grep, Glob, Bash, Edit, Write, Skill</td><td><code>developer-os:defensive-coding-conventions</code>, <code>developer-os:testing-conventions</code></td><td>none</td></tr>
           <tr><td><a href="../../agents.html#infra-reviewer">infra-reviewer</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Bash, Glob, Grep, Skill</td><td><code>developer-os:monitoring-conventions</code></td><td>none</td></tr>
-          <tr><td><a href="../../agents.html#performance-engineer">performance-engineer</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Bash, Glob, Grep</td><td>none</td><td>none</td></tr>
+          <tr><td><a href="../../agents.html#performance-engineer">performance-engineer</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Bash, Glob, Grep, Skill</td><td>none</td><td>none</td></tr>
           <tr><td><a href="../../agents.html#qa-expert">qa-expert</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Grep, Glob, Bash, Write, Edit, Skill</td><td><code>developer-os:testing-conventions</code></td><td>none</td></tr>
           <tr><td><a href="../../agents.html#research-analyst">research-analyst</a></td><td>sonnet</td><td>default</td><td>100</td><td>Read, Grep, Glob, WebFetch, WebSearch</td><td>none</td><td>none</td></tr>
           <tr><td><a href="../../agents.html#scout">scout</a></td><td>sonnet</td><td>low</td><td>60</td><td>Read, Grep, Glob, Bash</td><td>none</td><td>none</td></tr>
-          <tr><td><a href="../../agents.html#security-auditor">security-auditor</a></td><td>opus</td><td>high</td><td>100</td><td>Read, Grep, Glob, Bash</td><td><code>developer-os:defensive-coding-conventions</code></td><td>none</td></tr>
+          <tr><td><a href="../../agents.html#security-auditor">security-auditor</a></td><td>opus</td><td>high</td><td>100</td><td>Read, Grep, Glob, Bash, Skill</td><td><code>developer-os:defensive-coding-conventions</code></td><td>none</td></tr>
           <tr><td><a href="../../agents.html#verifier">verifier</a></td><td>sonnet</td><td>high</td><td>40</td><td>Read, Grep, Glob</td><td>none</td><td><code>omitClaudeMd: true</code></td></tr>
         </tbody>
       </table>
@@ -95,7 +95,7 @@ when dispatched; the "on request" rows are not dispatched by any skill.</p>
           <tr><td>dependency-upgrader</td><td>project-baseline, project-init</td><td>One dispatch per dependency, for at most the three furthest behind, after the user says yes to the upgrade question; its steps go into the backlog item's Fix and its estimate into Size. project-init turns that question into one numbered item</td></tr>
           <tr><td>docs-writer</td><td>docs-sync</td><td>Approved items that span more than three docs, when none of those docs has uncommitted changes. The brief holds only the approved items with evidence; the skill then compares the diff with the items hunk by hunk</td></tr>
           <tr><td>frontend-reviewer</td><td>audit-to-backlog</td><td>The ui and a11y perspectives, in one brief, skipped without a user interface</td></tr>
-          <tr><td>implementer</td><td>implement-backlog, the main session under <code>rules/parallel.md</code></td><td>Every delegate, one per item, with <code>model: "sonnet"</code> for S and M items and the session's model for L items and items marked hard; the brief follows implement-backlog's <code>references/brief.md</code>. <code>rules/parallel.md</code> sends it a lane that runs as a subagent, docs-writer's included when the lane must commit inside its worktree</td></tr>
+          <tr><td>implementer</td><td>implement-backlog, the main session under <code>rules/parallel.md</code></td><td>Every delegate, one per item, with <code>model: &quot;sonnet&quot;</code> for S and M items and the session's model for L items and items marked hard; the brief follows implement-backlog's <code>references/brief.md</code>. <code>rules/parallel.md</code> sends it a lane that runs as a subagent, docs-writer's included when the lane must commit inside its worktree</td></tr>
           <tr><td>infra-reviewer</td><td>code-review, audit-to-backlog</td><td>code-review: a diff that touches IaC or a CI workflow. audit-to-backlog: the infra perspective, skipped without either</td></tr>
           <tr><td>performance-engineer</td><td>audit-to-backlog</td><td>The performance perspective; when the data perspective also runs, the brief says so</td></tr>
           <tr><td>qa-expert</td><td>none</td><td>No skill dispatches it; use it on request</td></tr>
@@ -109,7 +109,10 @@ when dispatched; the "on request" rows are not dispatched by any skill.</p>
     <p>The audit workflow script, <a href="https://github.com/msolecki/developer-os/blob/main/plugin/workflows/audit.js">plugin/workflows/audit.js</a>, dispatches the same review
 agents, scout and verifier for audit-to-backlog when it runs as a workflow. Scout runs each reviewer-written <code>Check</code>
 that passed the script's read-only allowlist; that is the one exception to its read-only commands, stated in both
-scout's contract and the script's brief.</p>
+scout's contract and the script's brief. For a scope of <code>.</code> the script dispatches each review agent once per top-level
+directory (and once for the root files), asking scout to list the directories when the caller passes no <code>dirs</code>. At
+most 12 directories get reviewers; the others, and names with a character outside <code>[A-Za-z0-9._@+/-]</code>, are named in
+<code>notCovered</code>.</p>
     <p>The review skills never send a perspective to a general-purpose agent: it runs on the session's model with no review
 contract (audit-to-backlog). The same holds for searching and collecting, which goes to scout.</p>
     <h2 id="read-only-and-writing-agents">Read-only and writing agents</h2>
@@ -163,7 +166,7 @@ they are read and written.</p>
 <li>Give it a <code>## Final status</code> section with the four statuses. A reviewer agent that writes out the severity scale also needs the shared backlog-items clause and the same P0-P3 wording as the glossary.</li>
 <li>Put the agent in the guard's agent sets in <code>plugin/hooks/guard_core.py</code>: an agent with Bash and no file-writing tool belongs in <code>READ_ONLY</code>, and one with Bash and a file-writing tool in <code>WRITERS</code>. The docstring's list of read-only agents must match <code>READ_ONLY</code>. For a writing agent, define its role in <code>out_of_scope()</code>.</li>
 <li>Add <code>agent &lt;name&gt;</code> to <code>plugin/SURFACE.txt</code>.</li>
-<li>Add the agent's section to <code>site/agents.html</code>: an <code>&lt;h2 id="&lt;name&gt;"&gt;</code> with Tools, Model and Turn cap facts that equal the frontmatter, and its chip on the landing page (<code>agents.html#&lt;name&gt;</code>).</li>
+<li>Add the agent's section to <code>site/agents.html</code>: an <code>&lt;h2 id=&quot;&lt;name&gt;&quot;&gt;</code> with Tools, Model and Turn cap facts that equal the frontmatter, and its chip on the landing page (<code>agents.html#&lt;name&gt;</code>).</li>
 <li>Update the agent table in <a href="../product/functional-spec.html#3-agents">functional-spec.md</a> and this page. Counts written as digits or as a number word before "agents" or "subagents" must match the disk; the Counts stage reports any that do not.</li>
 <li>Run <code>bash scripts/check.sh</code>. The Agents, Surface, Chips, Counts, Session budget, References and Site stages cover the steps above.</li>
     </ol>

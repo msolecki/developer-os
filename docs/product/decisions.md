@@ -830,7 +830,7 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Date:** 2026-11-16
 - **Decision:** `scripts/check.sh` runs `tests/check.test.sh` in CI as one shard per CPU, side by side, each in its own
   copy of the repository; every case still runs on every push. Inside those copies `tests/guard.test.sh` skips its
-  CPU-time limit, since shards side by side share the CPUs; the top-level run still measures it. The YAML stage parses all files in one process. CI keeps
+  CPU-time limit (since 2026-12-11 in `tests/guard-cpu.test.sh`), since shards side by side share the CPUs; the top-level run still measures it. The YAML stage parses all files in one process. CI keeps
   one job and one `check` status, and its timeout drops from 45 to 25 minutes. The agnix, gitleaks and ripgrep
   tarballs live in an `actions/cache` entry keyed by the workflow file; each is still checked against its pinned
   SHA-256 on every run (D18), and ripgrep comes from its release instead of `apt-get`. A cache key is never
@@ -853,6 +853,26 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   for arm64 macOS, hence the Intel image for 3.8. The `check` job keeps its name and image, so the ruleset still
   requires only it; `hooks` is the exception to the previous amendment, because the point is other images. Its
   actions are pinned by commit SHA like the others.
+- **Amended 2026-12-11:** each `hooks` leg runs `tests/guard.test.sh` first and alone (its CPU-time limits), then the
+  other tests side by side, one per CPU, each into its own log that is printed afterwards with every failure named,
+  as `scripts/check.sh` runs them; the legs summed the 24 tests one after another before. The coverage leg keeps
+  working: coverage.py writes one data file per process (`parallel = True`), and `coverage combine` reads them all.
+  Only the guard's CPU-time limits need that isolation, so they moved from `tests/guard.test.sh` (about 65 s of the
+  local check's serial time) to `tests/guard-cpu.test.sh`; it alone runs first (in `scripts/check.sh` and in the
+  `hooks` legs) and `tests/guard.test.sh` joins the side-by-side pool.
+- **Amended 2026-12-12:** each `hooks` test runs under `scripts/run-scrubbed.sh` with a 400 s limit, so a hung test
+  is a named failure with its log and not a job cancelled at `timeout-minutes` with nothing printed; the logs of every
+  expected test are printed when the step ends, also on cancel, and a test without a pass marker (failed, hung, never
+  started) fails the step. In the `hooks` legs `CHECK_TEST_COPY=1` skips the CPU-time cases of
+  `tests/guard-cpu.test.sh`; the `check` job measures them.
+- **Amended 2026-12-16:** the `check` job installs Claude Code with `npm ci --ignore-scripts` from the committed
+  `scripts/claude-code/package-lock.json` (SHA-512 integrity for the package and each native optional package), then
+  runs only its own `install.cjs`; the Versions stage reads the pin from `scripts/claude-code/package.json`, ties it to
+  `.agnix.toml` and `CLAUDE_MIN`, and fails when the workflow stops using `npm ci`. Dependabot does not bump it, since
+  a bump moves those two with it. A test that bounds a hook's speed measures its CPU time (`RUSAGE_CHILDREN`), not wall
+  time: the tests run side by side, and a wall-clock limit failed on a loaded `macos-15-intel` leg. The linear-input
+  cases of `tests/guard-cpu.test.sh` allow 1 s or 25 times its calibration workload, whichever is more: the `check`
+  job measured 0.4 s cases at 1.1 s; a quadratic case costs tens of seconds.
 
 ## D30. The project's vault notes load at session start
 
@@ -1110,6 +1130,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   a note when no tag is visible); the release procedure tags with `git tag -s` and verifies it with `git tag -v`, and
   `release.yml` requires an annotated tag but cannot verify the signature, since the runner holds no key.
 - **Amended 2026-12-10:** the one-branch part is superseded by D42; the tag-pinned install and the release checks stay.
+- **Amended 2026-12-11:** `CODEOWNERS` also owns the gate: `/.github/`, `/scripts/`, `/.skill-scanner.yaml`,
+  `/.agnix.toml` and `/.gitleaks.toml`, so a change that weakens CI or a gate config needs the maintainer's review
+  once the rulesets require code-owner review (a GitHub setting, not in the repository). Amended 2026-12-12: `/tests/`
+  too, since the gate's tests pin what the gate enforces.
 
 ## D40. audit-to-backlog has an opt-in Workflow variant
 
@@ -1142,6 +1166,22 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `claims_checked` and `shapeTraced`; a REFUTED answer with fewer ledger lines than claims, or one that traced another
   input shape, is re-verified once as code-review does, and a second shallow answer keeps the finding with an
   `Unverified:` line.
+- **Amended 2026-12-11:** the screen also refuses an unquoted `<` (a here-string, input redirection or process
+  substitution) and an unquoted `(` (a subshell, `=(`), and a runner operand that is not a relative path inside the
+  repository (a leading `/` or `~`, or a `..` segment, so `/dev/stdin`, `/tmp/x.sh` and `../evil.js` fail). The Check
+  brief tells the scout to confirm a script is tracked (`git ls-files --error-unmatch`), read it and every file it
+  calls, and report blocked on network use, writes outside the repository, installs or git changes, the criteria of
+  implement-backlog's `references/triage.md`.
+- **Amended 2026-12-16:** the screen also refuses a backslash, `$'` or `$"` outside quotes: an escaped quote (`\'`) is
+  no quote to the shell and an ANSI-C string (`$'\''`) is one, so either could make the quote reader open or close a
+  span where the shell does not and hide a `;` and a second command. Before a workflow run with scope `.`, the skill
+  says how many reviewers it starts (the reviewer groups times the number of top-level directories plus one, for the
+  root files) and asks, since
+  the split multiplies them by up to 13.
+- **Amended 2026-12-11:** a scope of `.` is split: each reviewer group runs once per top-level directory (the
+  caller's `dirs` argument, else a scout lists them) and once for the files in the repository root, and the findings
+  merge as before; one reviewer given the whole repository stopped at the branch diff. A reviewer whose `notRead` names
+  a whole directory (`dir/`, `dir/**`) puts its perspective in `notCovered` as `partial: <dirs> not read`.
 
 ## D41. lanes.py reads the kernel's process table where `ps` cannot run
 

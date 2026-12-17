@@ -116,6 +116,10 @@ in_repo() { (cd "$tmp/repo/sub" && HOME=$tmp/home CLAUDE_CONFIG_DIR=$tmp/repo/cf
 check "config dir in the session repo: vault ignored" "$(in_repo 'print(_devos.vault_path())')" None
 check "config dir in the session repo: off option ignored" "$(in_repo "$off")" False
 check "config dir in the session repo: named by in_session_repo" "$(in_repo 'print(_devos.in_session_repo(os.environ["CLAUDE_CONFIG_DIR"]))')" True
+# GUARD-04: a macOS volume ignores case, so the repository in capitals is the same directory.
+check "config dir in the session repo, spelled in capitals: named by in_session_repo" \
+  "$(in_repo 'import re
+print(_devos.in_session_repo(re.sub(r"[a-z]", lambda m: m.group().upper(), os.environ["CLAUDE_CONFIG_DIR"])))')" True
 mkdir -p "$tmp/home/.claude" && printf 'Brain vault: %s\n' "$tmp/vault-a" > "$tmp/home/.claude/CLAUDE.md"
 check "config dir in the session repo: the user-level one is read" "$(in_repo 'print(_devos.vault_path())')" "$tmp/vault-a"
 check "config dir outside the session repo is read" \
@@ -162,7 +166,7 @@ check "missing module: exit 0, no output" \
 dups=$(grep -lE '^def (field|owned_dir|option|vault_path|head|git)\(' "$hooks"/*.py | grep -vE '/(_devos|guard|guard_core|patterns)\.py$' || true)
 check "no copied helper outside _devos.py" "$dups" ""
 
-# The guard keeps its own vault_path() (it does not load _devos.py): both read the same vault from the same config.
+# guard_core.vault_path() delegates to _devos.vault_path(): both read the same vault from the same config.
 vb=$tmp/vb && mkdir -p "$vb/opt" "$vb/md" "$vb/cfg"
 both() {
   CLAUDE_CONFIG_DIR=$vb/cfg HOOKS=$hooks python3 -I -c 'import os, sys
@@ -181,7 +185,79 @@ printf 'Brain vault: %s/none\n' "$vb" > "$vb/cfg/CLAUDE.md"
 check "vault_path copies agree: a missing directory is None" "$(both)" "True None"
 rm -f "$vb/cfg/settings.json" "$vb/cfg/CLAUDE.md"
 check "vault_path copies agree: no config is None" "$(both)" "True None"
+# HOOKS-10: one reader of the `Backlog:` rule: backticks, `./` and case are dropped; absolute and `..` entries refused; the defaults stay.
+mkdir -p "$vb/bl"
+printf 'Backlog: `Docs/Plans/Tasks.md`, ./notes/b.md , /etc/x.md, ../up.md, a/../b.md\n' > "$vb/bl/CLAUDE.md"
+check "backlog_paths: normalised entries and the defaults" \
+  "$(D=$vb/bl py 'print(sorted(_devos.backlog_paths(os.environ["D"])))')" \
+  "['docs/plans/backlog-done.md', 'docs/plans/backlog.md', 'docs/plans/tasks.md', 'notes/b.md']"
+check "backlog_paths: no file gives the defaults" "$(D=$vb/none py 'print(sorted(_devos.backlog_paths(os.environ["D"])))')" \
+  "['docs/plans/backlog-done.md', 'docs/plans/backlog.md']"
+mkdir -p "$vb/blf" && mkfifo "$vb/blf/AGENTS.md"
+check "backlog_paths: a FIFO AGENTS.md is refused without blocking" \
+  "$(D=$vb/blf py 'import signal
+signal.alarm(5)
+print(len(_devos.backlog_paths(os.environ["D"])))')" 2
+# HOOKS-09: a FIFO planted as CLAUDE.md or settings.json blocks a plain open() until the hook timeout; both copies refuse it.
+mkdir -p "$vb/fifo" && mkfifo "$vb/fifo/CLAUDE.md" "$vb/fifo/settings.json"
+check "guard vault_path: a FIFO CLAUDE.md or settings.json is refused without blocking" \
+  "$(CLAUDE_CONFIG_DIR=$vb/fifo HOOKS=$hooks python3 -I -c 'import os, signal, sys
+signal.alarm(5)
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.environ["HOOKS"])
+import guard_core
+print(guard_core.vault_path())')" None
+check "guard vault_path: the hook input cwd decides whether the config dir is inside the repository" \
+  "$(mkdir -p "$vb/repo/.git" "$vb/repo/cfg" "$vb/other" && printf 'Brain vault: %s\n' "$vb/md" > "$vb/repo/cfg/CLAUDE.md" &&
+    CLAUDE_CONFIG_DIR=$vb/repo/cfg HOME=$vb/nohome HOOKS=$hooks C=$vb/repo python3 -I -c 'import os, sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.environ["HOOKS"])
+import _devos
+print(_devos.vault_path(os.environ["C"]), _devos.vault_path(os.environ["C"] + "/..") is not None)')" "None True"
 [ -d "$hooks/__pycache__" ] && [ -n "$(find "$hooks/__pycache__" -name '_devos*' -newer "$tmp/f" 2>/dev/null)" ] && r=yes || r=no
 check "running the helpers writes no bytecode into the plugin" "$r" no
+
+# PRUNE-01: prune(dir, days=8) removes regular files older than the limit; links, directories and young files stay; a
+# missing or unreadable directory raises nothing. repeat-failure.py prunes its state dir with this helper too (HOOKS-16).
+mkdir -p "$tmp/pr/sub" && : > "$tmp/pr/old" && : > "$tmp/pr/young" && : > "$tmp/pr/mid" && ln -s "$tmp/f" "$tmp/pr/oldlink"
+touch -t 202001010000 "$tmp/pr/old"
+touch -t 202001010000 "$tmp/pr/sub"
+check "prune: an old file goes, a young file, a directory and a link stay" \
+  "$(D=$tmp/pr py '_devos.prune(os.environ["D"]); print(sorted(os.listdir(os.environ["D"])))')" "['mid', 'oldlink', 'sub', 'young']"
+check "prune: days=7 takes a file 7.5 days old, the default 8 keeps it" \
+  "$(D=$tmp/pr py 'import time
+for n in ("a", "b"):
+    open(os.path.join(os.environ["D"], n), "w").close()
+    os.utime(os.path.join(os.environ["D"], n), (time.time() - 7.5 * 86400,) * 2)
+_devos.prune(os.environ["D"]); kept = os.path.exists(os.path.join(os.environ["D"], "a"))
+_devos.prune(os.environ["D"], days=7); print(kept, os.path.exists(os.path.join(os.environ["D"], "a")))')" "True False"
+check "prune: a missing directory and a plain file raise nothing" \
+  "$(T=$tmp F=$tmp/f py '_devos.prune(os.environ["T"] + "/none"); _devos.prune(os.environ["F"]); print("ok")' 2>&1)" "ok"
+
+# HOOKS-06: crashed() rotates errors.jsonl at ERRORS_BYTES: the full file becomes errors.jsonl.1, a fresh one holds the record.
+mkdir -p "$tmp/rot" && head -c 65536 /dev/zero | tr '\0' 'x' > "$tmp/rot/errors.jsonl"
+CLAUDE_PLUGIN_DATA=$tmp/rot py '
+try:
+    raise ValueError("x")
+except ValueError:
+    _devos.crashed("x")'
+check "crashed: a full errors.jsonl moves to errors.jsonl.1 whole" "$(wc -c < "$tmp/rot/errors.jsonl.1" | tr -d ' ')" 65536
+check "crashed: the new errors.jsonl holds one record" "$(wc -l < "$tmp/rot/errors.jsonl" | tr -d ' ') $(grep -c '"hook":"x"' "$tmp/rot/errors.jsonl")" "1 1"
+
+# HOOKS-07: a planted errors.jsonl link is not written through (O_NOFOLLOW) and a FIFO there does not block (O_NONBLOCK).
+crash='import signal
+signal.alarm(5)
+try:
+    raise ValueError("x")
+except ValueError:
+    try:
+        _devos.crashed("x"); print("returned")
+    except OSError:
+        print("returned")'
+mkdir -p "$tmp/lnk" && : > "$tmp/outside" && ln -s "$tmp/outside" "$tmp/lnk/errors.jsonl"
+check "crashed: a symlinked errors.jsonl is not written through" \
+  "$(CLAUDE_PLUGIN_DATA=$tmp/lnk py "$crash") $(wc -c < "$tmp/outside" | tr -d ' ')" "returned 0"
+mkdir -p "$tmp/fif" && mkfifo "$tmp/fif/errors.jsonl"
+check "crashed: a FIFO errors.jsonl returns without blocking" "$(CLAUDE_PLUGIN_DATA=$tmp/fif py "$crash")" returned
 
 [ "$failed" -eq 0 ] && echo PASS || { echo "FAIL"; exit 1; }

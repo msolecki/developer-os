@@ -81,20 +81,12 @@ def newest_plan(tracked):
     """Newest untracked plan of the last 7 days with a plain name (no byte can carry text into the card)."""
     if os.path.islink("docs") or os.path.islink("docs/plans") or not os.path.isdir("docs/plans"):
         return ""
-    skip = set(tracked)
-    for name in ("AGENTS.md", "CLAUDE.md"):
-        try:
-            text = _devos.read_regular(name, 65536)
-        except OSError:
-            continue
-        for m in re.finditer(r"^Backlog:[ \t]*(.*)$", text, re.M):
-            for p in m.group(1).split(","):
-                p = p.strip()
-                skip.add(p[2:] if p.startswith("./") else p)
+    skip, backlogs = set(tracked), _devos.backlog_paths(".")
     plans = []
     for name in os.listdir("docs/plans"):
         path = "docs/plans/" + name
-        if re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*\.md", name) and path not in skip and os.path.isfile(path) and fresh(path):
+        if re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*\.md", name) and path not in skip and path.lower() not in backlogs \
+                and os.path.isfile(path) and fresh(path):
             plans.append((os.stat(path).st_mtime, path))
     return max(plans)[1] if plans else ""
 
