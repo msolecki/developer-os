@@ -165,15 +165,17 @@ INSTALL = {"i", "in", "ins", "inst", "insta", "instal", "install", "isnt", "isnt
 COMMIT = "Run the fast check first if you have not (core rules)."
 # Matched relative to the project root, without case (auth_path()): a middleware or Next.js proxy file, an auth module,
 # anything under an auth/, authentication/ or middleware/ directory; dependencies and build output pass, docs too.
-AUTH_PATH = re.compile(r"^(?!(?:.*/)?(?:node_modules|vendor|\.venv|dist|build|\.next)/)(?:.*/)?(?:middleware\.[a-z0-9]+"
-                       r"|auth(?:\.config)?\.(?:[cm]?[jt]sx?|py|go|rb|php)|(?:auth|authentication|middlewares?)/.+)$"
+AUTH_PATH = re.compile(r"^(?!(?:.*/)?(?:node_modules|vendor|\.venv|dist|build|\.next)/)(?:.*/)?(?:(?:middleware|auth(?:\.config)?)"
+                       r"\.(?:[cm]?[jt]sx?|py|go|rb|php)|(?:auth|authentication|middlewares?)/.+)$"
                        r"|^(?:src/)?proxy\.[cm]?[jt]s$", re.I)
 # A test, lint or check run in command position piped into a filter: the line's exit status is the filter's.
 GATE = (r"(?:(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+(?:test|lint|check|typecheck|build)\b|(?:npx|bunx|pnpm\s+exec|pnpm\s+dlx)\s+"
         r"(?:vitest|jest|eslint|tsc|playwright)\b|py\.?test\b|python3?\s+-m\s+(?:pytest|unittest)\b|(?:go|cargo)\s+test\b"
-        r"|make\s+(?:test|check|lint)\b|(?:ba)?sh\s+\S*check\S*\.sh\b|\S*/check\.sh\b|(?:vitest|jest|eslint|ruff|mypy|tsc)\b)")
-# Descriptor duplications (`2>&1`, `&>`) are blanked first (DUP), so the filler is one character class and the search
-# stays linear: alternatives that could each take a digit made it exponential in the number of `2>&1`.
+        r"|make\s+(?:test|check|lint)\b|(?:ba)?sh\s+\S{0,200}check\S{0,200}\.sh\b|\S{0,200}/check\.sh\b"
+        r"|(?:vitest|jest|eslint|ruff|mypy|tsc)\b)")
+# Descriptor duplications (`2>&1`, `&>`) are blanked first (DUP), so the filler is one character class, and a script
+# path is bounded to 200 characters: alternatives that could each take a digit made it exponential in the number of
+# `2>&1`, and an unbounded `\S*` quadratic in a long run without spaces.
 DUP = re.compile(r"[0-9]*[<>]&[0-9-]*|&>")
 PIPED_GATE = re.compile(r"(?:^|[;&(\n])\s*(?:[A-Za-z_]\w*=\S*\s+)*" + GATE + r"[^;&|\n]*\|&?\s*(?:tail|head|grep)\b")
 PIPEFAIL = re.compile(r"(?:^|\s)-[A-Za-z]*o\s+pipefail\b")  # set -o pipefail, set -euo pipefail, bash -o pipefail

@@ -31,7 +31,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   whose Mutation column does not say `detected`.
 - `eval-summary.py` keeps `allPass` per case, and `--diff` fails a negative or injection case that loses it, even
   inside the score threshold.
-- The guard asks before an edit or a Bash write of a `middleware.*`, `auth.*` or Next.js `proxy.*` file or a path
+- The guard asks before an edit or a Bash write of a `middleware`, `auth` or Next.js `proxy` code file or a path
   under `auth/`, `authentication/` or `middleware/`, matched relative to the project root and without case (rule
   `auth-path`), and adds a notice when a test, lint or check run is piped into tail, head or grep without
   `set -o pipefail`.

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@ce1e815242b4">
+<meta name="dos-source" content="CHANGELOG.md@955c2f17870c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -74,7 +74,7 @@ command) by default and a paid run in a scratch copy with <code>--run</code>; th
 whose Mutation column does not say <code>detected</code>.</li>
 <li><code>eval-summary.py</code> keeps <code>allPass</code> per case, and <code>--diff</code> fails a negative or injection case that loses it, even
 inside the score threshold.</li>
-<li>The guard asks before an edit or a Bash write of a <code>middleware.*</code>, <code>auth.*</code> or Next.js <code>proxy.*</code> file or a path
+<li>The guard asks before an edit or a Bash write of a <code>middleware</code>, <code>auth</code> or Next.js <code>proxy</code> code file or a path
 under <code>auth/</code>, <code>authentication/</code> or <code>middleware/</code>, matched relative to the project root and without case (rule
 <code>auth-path</code>), and adds a notice when a test, lint or check run is piped into tail, head or grep without
 <code>set -o pipefail</code>.</li>

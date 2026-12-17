@@ -2359,7 +2359,8 @@ for p in /x/src/Auth/session.ts /x/src/MIDDLEWARE.TS /x/node_modules/x/../../src
   /x/auth.config.ts /x/src/middleware/index.ts /x/src/authentication/a.py; do
   check ask "$(fe Edit "$p")" "[guard:auth-path"
 done
-for p in /x/dist/middleware.js /x/.next/server/middleware.js /x/src/middleware.test.ts /x/src/author.ts; do
+for p in /x/dist/middleware.js /x/.next/server/middleware.js /x/src/middleware.test.ts /x/src/author.ts \
+  /x/src/middleware.json /x/src/auth.json; do
   check pass "$(fe Edit "$p")"
 done
 # Relative to the project root: a checkout under a directory named auth does not ask for every file, one under docs
@@ -2402,6 +2403,12 @@ while [ $i -lt 30 ]; do c="$c 2>&1"; i=$((i + 1)); done
 t0=$(date +%s)
 check pass "$(fx "$c")"
 [ $(($(date +%s) - t0)) -le 3 ] || { fail=1; echo "FAIL: 30 x 2>&1 took over 3 s"; }
+# A long run without spaces after a gate stays fast too: a script path is bounded, not \S*.
+slow=$(python3 -I -c 'import sys, time
+sys.path.insert(0, sys.argv[1]); import guard_core
+t = time.monotonic(); guard_core.piped_gate("; pnpm test " + "a;" * 50000); print(time.monotonic() - t > 1)' \
+  "$(dirname "$guard")")
+[ "$slow" = False ] || { fail=1; echo "FAIL: the pipefail search took over 1 s on a 100 KB line without spaces"; }
 
 [ $fail -eq 0 ] && echo "guard: all passed"
 exit $fail
