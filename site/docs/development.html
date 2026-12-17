@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@0755759ac12d">
+<meta name="dos-source" content="docs/development.md@da0c6eb9876b">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -330,8 +330,9 @@ sessions of at most six items;
 <code>tests/conventions-probes.test.sh</code> runs the <code>rg</code> probes on the <code>Probes:</code> lines of the conventions skills against
 positive and negative snippets, <code>tests/project-baseline-probes.test.sh</code> runs the two <code>rg</code> probes of
 project-baseline against a fixture workflow, and <code>tests/instruction-review-probes.test.sh</code> runs the history probe of
-instruction-review's <code>references/history.md</code> against fixture briefings (hits, a line with the provenance marker, a doc
-outside the briefings, clean briefings); an <code>rg</code> error fails the case instead of reading as a miss, and without
+instruction-review's <code>references/history.md</code> against fixture briefings (hits, a nested rules file, a line ending in
+the provenance marker and one with it mid-line, a plain number, a doc outside the briefings, clean briefings, an
+unreadable briefing that only stderr tells from a clean run); an <code>rg</code> error fails the case instead of reading as a miss, and without
 <code>rg</code> on <code>PATH</code> they skip locally and fail when <code>CI</code> is set;
 <code>tests/skill-usage.test.sh</code> runs skill-usage's <code>usage.py</code> against synthetic transcripts (a model call, the same call
 repeated in one file and in a resumed transcript, a typed command, a quoted pattern, a <code>wireToolInputs</code> copy, an extra

@@ -310,8 +310,9 @@ sessions of at most six items;
 `tests/conventions-probes.test.sh` runs the `rg` probes on the `Probes:` lines of the conventions skills against
 positive and negative snippets, `tests/project-baseline-probes.test.sh` runs the two `rg` probes of
 project-baseline against a fixture workflow, and `tests/instruction-review-probes.test.sh` runs the history probe of
-instruction-review's `references/history.md` against fixture briefings (hits, a line with the provenance marker, a doc
-outside the briefings, clean briefings); an `rg` error fails the case instead of reading as a miss, and without
+instruction-review's `references/history.md` against fixture briefings (hits, a nested rules file, a line ending in
+the provenance marker and one with it mid-line, a plain number, a doc outside the briefings, clean briefings, an
+unreadable briefing that only stderr tells from a clean run); an `rg` error fails the case instead of reading as a miss, and without
 `rg` on `PATH` they skip locally and fail when `CI` is set;
 `tests/skill-usage.test.sh` runs skill-usage's `usage.py` against synthetic transcripts (a model call, the same call
 repeated in one file and in a resumed transcript, a typed command, a quoted pattern, a `wireToolInputs` copy, an extra
