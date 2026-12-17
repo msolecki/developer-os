@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@a8f41a53380e">
+<meta name="dos-source" content="docs/product/decisions.md@e93ccf967002">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -909,6 +909,11 @@ a bump moves those two with it. A test that bounds a hook's speed measures its C
 time: the tests run side by side, and a wall-clock limit failed on a loaded <code>macos-15-intel</code> leg. The linear-input
 cases of <code>tests/guard-cpu.test.sh</code> allow 1 s or 25 times its calibration workload, whichever is more: the <code>check</code>
 job measured 0.4 s cases at 1.1 s; a quadratic case costs tens of seconds.</li>
+<li><strong>Amended 2026-12-17:</strong> the coverage leg (ubuntu, Python 3.13) gives each test 1000 s instead of 400 s. coverage.py
+starts in every <code>python3</code> subprocess there, and <code>tests/guard.test.sh</code>, about 1000 of them, took 300 to over 400 s on
+that leg against about 90 s on the others; the push run of 2059fc87 was killed at 400 s while the pull-request run of
+the same commit passed. The other legs keep 400 s, so a hang still fails there within minutes. The <code>hooks</code> job's
+<code>timeout-minutes</code> goes from 20 to 25, so a test hung on the coverage leg is still named by its own limit.</li>
     </ul>
     <h2 id="d30-the-projects-vault-notes-load-at-session-start">D30. The project's vault notes load at session start</h2>
     <ul>

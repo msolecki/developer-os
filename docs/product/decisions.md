@@ -873,6 +873,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   time: the tests run side by side, and a wall-clock limit failed on a loaded `macos-15-intel` leg. The linear-input
   cases of `tests/guard-cpu.test.sh` allow 1 s or 25 times its calibration workload, whichever is more: the `check`
   job measured 0.4 s cases at 1.1 s; a quadratic case costs tens of seconds.
+- **Amended 2026-12-17:** the coverage leg (ubuntu, Python 3.13) gives each test 1000 s instead of 400 s. coverage.py
+  starts in every `python3` subprocess there, and `tests/guard.test.sh`, about 1000 of them, took 300 to over 400 s on
+  that leg against about 90 s on the others; the push run of 2059fc87 was killed at 400 s while the pull-request run of
+  the same commit passed. The other legs keep 400 s, so a hang still fails there within minutes. The `hooks` job's
+  `timeout-minutes` goes from 20 to 25, so a test hung on the coverage leg is still named by its own limit.
 
 ## D30. The project's vault notes load at session start
 
