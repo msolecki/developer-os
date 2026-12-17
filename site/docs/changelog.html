@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@f8369b5ba56f">
+<meta name="dos-source" content="CHANGELOG.md@f6919c1d36c1">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -49,6 +49,12 @@
     <h2 id="unreleased">[Unreleased]</h2>
     <h3 id="unreleased-added">Added</h3>
 <ul>
+<li>instruction-review's history definition has an <code>rg</code> probe for commit hashes, ISO dates and past-change phrasing in
+a project's <code>AGENTS.md</code>, <code>CLAUDE.md</code>, <code>.claude/rules/</code>, agents and skills; instruction-review and docs-sync run it,
+and a line ending in <code>&lt;!-- provenance --&gt;</code> is skipped. Each hit is a warning to judge, not a check failure;
+<code>tests/instruction-review-probes.test.sh</code> covers it.</li>
+<li>The project template's <code>AGENTS.md</code> guidance: cap output length only when a format or UI requires it, an approval
+gate that allows targeted edits, and paths in project agents and skills that must exist.</li>
 <li><code>.github/CODEOWNERS</code> also owns <code>/.github/</code>, <code>/scripts/</code>, <code>/.skill-scanner.yaml</code>, <code>/.agnix.toml</code> and
 <code>/.gitleaks.toml</code>, so a change to CI or a gate config is reviewed by the maintainer (D39 amended 2026-12-11).</li>
 <li><code>.claude/settings.json</code>, the tracked project settings for agents that run in this repository: <code>permissions.deny</code>

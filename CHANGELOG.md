@@ -6,6 +6,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- instruction-review's history definition has an `rg` probe for commit hashes, ISO dates and past-change phrasing in
+  a project's `AGENTS.md`, `CLAUDE.md`, `.claude/rules/`, agents and skills; instruction-review and docs-sync run it,
+  and a line ending in `<!-- provenance -->` is skipped. Each hit is a warning to judge, not a check failure;
+  `tests/instruction-review-probes.test.sh` covers it.
+- The project template's `AGENTS.md` guidance: cap output length only when a format or UI requires it, an approval
+  gate that allows targeted edits, and paths in project agents and skills that must exist.
 - `.github/CODEOWNERS` also owns `/.github/`, `/scripts/`, `/.skill-scanner.yaml`, `/.agnix.toml` and
   `/.gitleaks.toml`, so a change to CI or a gate config is reviewed by the maintainer (D39 amended 2026-12-11).
 - `.claude/settings.json`, the tracked project settings for agents that run in this repository: `permissions.deny`
