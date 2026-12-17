@@ -84,7 +84,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `N=GIT_SSH_COMMAND` ask too. A `${NAME:=v}` in the middle of a word (`r${GIT_ASKPASS:=m} -rf ~`,
   `git pu${VISUAL:=sh} -f origin x`) and zsh's `${GIT_PAGER::=rm} -rf ~` read as the value they assign. A directory of the stack named in an operand (`cd ~/.ssh; cd /tmp; cp x ~1/authorized_keys`)
   is read in each directory entered so far, as it already was in a redirect. The directory stack keeps its newest
-  entries (`cd -` and `~-/f` after 8 or 17 `cd`s read the directory just left, not the oldest ones), a `//Users/x/.ssh`
+  entries (`cd -` and `~-/f` after 8 or 17 `cd`s read the directory just left, not the oldest ones), a `/$HOME/.ssh`
   path counts as a home path, and a dropped candidate that may hold a protected file or hook directory
   (`cd /w/p/.git/hooks; cd /n1; …; cd /n4; echo k >> pre-commit`) makes a relative write ask. Three false asks are gone:
   a relative write after `cd ~/p1; …; cd ~/p10` (project directories only) passes, `-a` after the script of a shell

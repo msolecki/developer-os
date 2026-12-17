@@ -2989,7 +2989,7 @@ HOME_WORDS = ("~", "$HOME", "${HOME}", "HOME")
 
 
 def home_dir(d):
-    """The candidate is the home directory or under it (`//Users/x/.ssh` and `~/a/../.ssh` too: the path is normalized first)."""
+    """The candidate is the home directory or under it (`/$HOME/.ssh` and `~/a/../.ssh` too: the path is normalized first)."""
     d = os.path.normpath(d) if d else d
     if d.startswith("//"):  # POSIX keeps exactly two leading slashes; the system reads them as one
         d = "/" + d.lstrip("/")
