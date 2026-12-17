@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@bb6ade89a010">
+<meta name="dos-source" content="CHANGELOG.md@ae7ac3eec100">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -153,6 +153,10 @@ the pin from <code>scripts/claude-code/package.json</code> and fails a workflow 
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>Guard, GUARD-19: every short-option cluster test is linear, so a 100 KB word such as <code>sh -ccc…c1</code> or
+<code>git commit -nnn…n1</code> is read in well under a second instead of running past the 10 s hook timeout, which fails open.</li>
+<li>Guard, GUARD-20: zsh's allexport spellings <code>zsh --all-export</code> (a long option name read without case, <code>-</code> or <code>_</code>),
+<code>emulate sh -o allexport</code> and <code>setopt -m 'allex*'</code> (patterns) turn allexport on, so a later program variable asks.</li>
 <li>Guard, GUARD-12 and GUARD-16: a program variable whose value is a command substitution or a variable
 (<code>GIT_SSH_COMMAND=$(cat f) git fetch</code>) asks instead of reading as empty, and <code>--upload-pack</code>, <code>--receive-pack</code>,
 <code>--exec</code> and <code>clone -u</code> ask like a program key; a program config key asks with any value, an inert one included

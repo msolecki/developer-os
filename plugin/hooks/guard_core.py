@@ -359,7 +359,6 @@ def split_words(seg):
 
 # Compiled once: these run per word of every view, where a pattern string costs a cache lookup each time.
 SHELL_RE = re.compile(SHELL)
-SHELL_C = re.compile(r"-[a-zA-Z]*c[a-zA-Z]*")
 ASSIGN_WORD = re.compile(r"[A-Za-z_]\w*=.*")
 GIT_WORD = re.compile(r"(^|/)git$")
 PM_WORD = re.compile(r"(^|/)(npm|pnpm|yarn|bun)$")
@@ -376,7 +375,7 @@ def starts(words):
         if value:  # an option's value, or the command when a view dropped it (`xargs -I{} rm`); either may come next
             value = False
         elif (x.rsplit("/", 1)[-1].lower() in PRECMD and (here or x in ("-exec", "-execdir"))) or (here and x in KEYWORDS) or (
-                shell and SHELL_C.fullmatch(x)):
+                shell and short(x, "c")):
             at, pre = True, x.rsplit("/", 1)[-1].lower()
         elif here and pre and x.startswith("-"):
             at = not (pre == "command" and x in ("-v", "-V"))
@@ -683,17 +682,21 @@ SHELLOPTS_ALLEXPORT = re.compile(r"(?i)shellopts\+?=[^=]*allexport")
 def allexport_effect(words, i):
     """Whether the command at words[i] turns allexport on: "on" or None. Every word after the command counts, wherever it stands
     (no word ends the options): `set -a`, `set -eo allexport`, `set +o noallexport`, `setopt a_llexport`, `unsetopt noallexport`,
-    `unsetopt +a`, `-a` in any single-dash cluster of a shell, `-o allexport`, `--allexport`; a shell's `-c` string is read as
-    later segments. Nothing turns it off. `unsetopt -a` reads as on: zsh takes it as off, and an ask is the safe side of a doubt."""
+    `unsetopt +a`, `-a` in any single-dash cluster of a shell, `-o allexport`, `emulate sh -o allexport`, `--allexport` (zsh
+    reads a long name without case, `-` or `_`: `--All-Export`); a shell's `-c` string is read as later segments. `setopt -m`
+    and `unsetopt -m` take patterns (`setopt -m 'allex*'`), so they read as on. Nothing turns it off. `unsetopt -a` reads as
+    on: zsh takes it as off, and an ask is the safe side of a doubt."""
     cmd = words[i]
     zsh = cmd in ("setopt", "unsetopt")
-    if not zsh and cmd not in SHELL_NAMES and cmd != "set":
+    if not zsh and cmd not in SHELL_NAMES and cmd not in ("set", "emulate"):
         return None
     flip = cmd == "unsetopt"  # `unsetopt X` is `setopt` of the opposite
     for k, w in enumerate(words[i + 1:], i + 1):
         name = w.lower().replace("_", "")
         flag = OPTION_NAME_FLAG.fullmatch(words[k - 1] if k - 1 > i else "")
-        if name == "--allexport":
+        if w.startswith("--") and name[2:].replace("-", "") == "allexport":
+            return "on"
+        if zsh and short(w, "m"):
             return "on"
         if name in ("allexport", "noallexport") and (flag or zsh):
             plus = flag is not None and flag.group(1) == "+"  # a bare name is `-o name`
@@ -926,7 +929,7 @@ def execs_rm(words, k):
     if base == "rm":
         return True
     return RUN_SHELL.fullmatch(base) is not None and any(
-        re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", x) for x in words[k + 1:k + 4]) and any(
+        short(x, "c") for x in words[k + 1:k + 4]) and any(
         w.rsplit("/", 1)[-1] == "rm" for w in words[k + 1:])
 
 
@@ -1385,7 +1388,7 @@ def runs_download(line):
             runner = any(RUN_SHELL.fullmatch(n) or n in ("eval", "source", ".")
                          for n in [before[i].rsplit("/", 1)[-1] for i in starts(before)])
             # `$(curl u)` or a backquoted `` `curl u` `` handed to a shell's -c, `eval` or `<(...)`.
-            if delim in ("(", "`") and runner and (last.endswith("<") or last == "eval" or re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", last)):
+            if delim in ("(", "`") and runner and (last.endswith("<") or last == "eval" or short(last, "c")):
                 return True
             piped = True
         before = words
@@ -1791,7 +1794,7 @@ def scan(line):
             yield "noverify", "noverify-push" if push else "noverify"
         if sub and upd:  # `pnpm up`, `npm update --save`: no package followed, so every dependency moves
             yield "install", "install-update"
-        if any(sub == "commit" and any(re.fullmatch(r"-[a-zA-Z]*n[a-zA-Z]*", x) for x in rest)
+        if any(sub == "commit" and any(short(x, "n") for x in rest)
                for sub, rest in git_subs(words, None if loose else at)):
             yield "noverify"
         if force:

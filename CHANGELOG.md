@@ -111,6 +111,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Guard, GUARD-19: every short-option cluster test is linear, so a 100 KB word such as `sh -ccc…c1` or
+  `git commit -nnn…n1` is read in well under a second instead of running past the 10 s hook timeout, which fails open.
+- Guard, GUARD-20: zsh's allexport spellings `zsh --all-export` (a long option name read without case, `-` or `_`),
+  `emulate sh -o allexport` and `setopt -m 'allex*'` (patterns) turn allexport on, so a later program variable asks.
 - Guard, GUARD-12 and GUARD-16: a program variable whose value is a command substitution or a variable
   (`GIT_SSH_COMMAND=$(cat f) git fetch`) asks instead of reading as empty, and `--upload-pack`, `--receive-pack`,
   `--exec` and `clone -u` ask like a program key; a program config key asks with any value, an inert one included
