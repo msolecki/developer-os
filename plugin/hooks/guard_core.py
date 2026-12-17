@@ -555,10 +555,12 @@ def exported_env(segs):
             out += [w.lower() for w in words if GCE_ENV.match(w.lower()) or GCE_EDITOR.match(w.lower())]
         elif allexport:  # any other spelling that sets it exports it too: the value is unknown
             out += [n + "=?" for n in mention.get(s, ())]
+        shellopts = not bare_assignment(words) and any(SHELLOPTS_ALLEXPORT.match(w) for w in words)
         for i in first:
-            if sets_allexport(words, i):
+            # `SHELLOPTS=allexport bash -c ...` and `export SHELLOPTS=allexport` start a shell, or the later ones, with allexport on
+            if allexport_effect(words, i) == "on" or (shellopts and words[i] in SHELL_NAMES + ("export", "declare", "typeset")):
                 allexport = True
-                if words[i] not in ("set", "setopt", "unsetopt"):  # `bash -a -c "NAME=v; git fetch"`: the string is this segment on
+                if words[i] not in ("set", "setopt", "unsetopt", "export", "declare", "typeset"):  # `bash -a -c "NAME=v; git fetch"`: the string is this segment on
                     out += [w.lower() for w in words[i + 1:] if GCE_ENV.match(w.lower()) or GCE_EDITOR.match(w.lower())]
             if words[i] in ("export", "declare", "typeset") or (words[i] == "local" and any(short(w, "x") for w in words[i + 1:])):
                 for w in words[i + 1:]:
@@ -571,22 +573,36 @@ def exported_env(segs):
     return out
 
 
-def sets_allexport(words, i):
-    """The command at words[i] turns allexport on: `set -a`, `set -eo allexport`, `setopt a_llexport`, `unsetopt noallexport`,
-    or a shell started with `-a` or `-o allexport` (its `-c` string is read as later segments)."""
+SHELL_NAMES = ("bash", "sh", "zsh", "dash", "ksh")
+ALLEXPORT_CLUSTER = re.compile(r"([-+])[0-9a-zA-Z]*a[0-9a-zA-Z]*")  # zsh `setopt -1a`: option letters hold digits
+OPTION_NAME_FLAG = re.compile(r"([-+])[0-9a-zA-Z]*o")
+SHELLOPTS_ALLEXPORT = re.compile(r"(?i)shellopts\+?=[^=]*allexport")
+
+
+def allexport_effect(words, i):
+    """What the command at words[i] does to allexport: "on", "off" or None (nothing, or not a command that sets it). `set -a`,
+    `set -eo allexport`, `set +o noallexport`, `setopt a_llexport`, `unsetopt noallexport`, `unsetopt +a` and a shell started
+    with `-a` or `-o allexport` (its `-c` string is read as later segments) turn it on; `set +a`, `setopt noallexport` and
+    `unsetopt allexport` turn it off. The last one on the command wins. `unsetopt -a` reads as on: zsh takes it as off, and an
+    ask is the safe side of a doubt."""
     cmd = words[i]
-    if cmd not in ("set", "setopt", "unsetopt", "bash", "sh", "zsh", "dash", "ksh"):
-        return False
+    zsh = cmd in ("setopt", "unsetopt")
+    if not zsh and cmd not in SHELL_NAMES and cmd != "set":
+        return None
+    flip = cmd == "unsetopt"  # `unsetopt X` is `setopt` of the opposite
+    effect = None
     for k, w in enumerate(words[i + 1:], i + 1):
         name = w.lower().replace("_", "")
-        if cmd == "setopt" and name == "allexport" or cmd == "unsetopt" and name == "noallexport":
-            return True
-        if cmd in ("setopt", "unsetopt") and re.fullmatch(r"-[0-9a-zA-Z]*a[0-9a-zA-Z]*", w):  # zsh `setopt -1a`: option letters hold digits
-            return True
-        if cmd not in ("setopt", "unsetopt") and (short(w, "a") or (
-                name == "allexport" and k - 1 > i and re.fullmatch(r"-[a-zA-Z]*o", words[k - 1]) is not None)):
-            return True
-    return False
+        flag = OPTION_NAME_FLAG.fullmatch(words[k - 1]) if k - 1 > i else None
+        if name in ("allexport", "noallexport") and (flag or zsh):
+            plus = flag is not None and flag.group(1) == "+"  # a bare name is `-o name`
+            on = ((name == "noallexport") == plus) != flip  # `-o allexport`, `+o noallexport`, `unsetopt +o allexport`: on
+            effect = "on" if on else "off"
+            continue
+        cluster = ALLEXPORT_CLUSTER.fullmatch(w)
+        if cluster:
+            effect = "off" if cluster.group(1) == "+" and not flip else "on"
+    return effect
 
 
 GCE_VISUAL = re.compile(r"(?:editor|visual)=")

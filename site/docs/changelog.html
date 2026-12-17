@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@8b667b4822b7">
+<meta name="dos-source" content="CHANGELOG.md@9e26754d00b9">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -120,6 +120,9 @@ the pin from <code>scripts/claude-code/package.json</code> and fails a workflow 
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>Guard, GUARD-13: allexport is read by its polarity, so <code>set +o noallexport</code>, <code>setopt +o noallexport</code>, <code>unsetopt +a</code>,
+<code>unsetopt +o allexport</code>, <code>zsh +o noallexport -c …</code>, <code>SHELLOPTS=allexport bash -c …</code> and <code>export SHELLOPTS=allexport</code>
+ask like <code>set -a</code>; <code>setopt noallexport</code> and <code>unsetopt allexport</code> stay off.</li>
 <li>Guard, GUARD-14: resolving the written paths on disk has a deadline (7 s from the start of the scan) and a cap of 32
 symbolic links per path, past which the line asks <code>slow-written</code> (a crafted symlink farm took 17.9 s and let the hook time
 out). <code>print -</code> followed by 70 <code>r</code> and <code>vGIT_SSH_COMMAND</code> asks (the whole word before a program variable is tested, not a

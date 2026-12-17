@@ -2282,6 +2282,17 @@ for c in "print -$(python3 -c "print('r' * 70)")vGIT_SSH_COMMAND evil; export GI
 done
 check pass "$(fx 'git config core.editor; setopt -1; GIT_SSH_COMMAND=evil; echo x')"
 
+# GUARD-13 step 1: allexport by its polarity (`+o noallexport` is on, `unsetopt +a` is on) and through SHELLOPTS
+for c in 'set +o noallexport; GIT_SSH_COMMAND=evil; git fetch' 'setopt +o noallexport; GIT_SSH_COMMAND=evil; git fetch' \
+  'unsetopt +a; GIT_SSH_COMMAND=evil; git fetch' 'unsetopt +o allexport; GIT_SSH_COMMAND=evil; git fetch' \
+  'zsh +o noallexport -c \"GIT_SSH_COMMAND=evil; git fetch\"' 'SHELLOPTS=allexport bash -c \"GIT_SSH_COMMAND=evil; git fetch\"' \
+  'export SHELLOPTS=allexport; GIT_SSH_COMMAND=evil; git fetch'; do
+  check ask "$(fx "$c")" "[guard:gitconfig-exec"
+done
+for c in 'setopt noallexport; GIT_SSH_COMMAND=x; git fetch' "SHELLOPTS=errexit bash -c 'echo hi'" 'set -e; npm test'; do
+  check pass "$(fx "$c")"
+done
+
 # T90: every output is exactly one JSON object: an ask decision with a reason, or context with no decision.
 python3 -c 'import json, sys
 bad = 0
