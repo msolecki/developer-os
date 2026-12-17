@@ -2293,6 +2293,15 @@ for c in 'setopt noallexport; GIT_SSH_COMMAND=x; git fetch' "SHELLOPTS=errexit b
   check pass "$(fx "$c")"
 done
 
+# GUARD-13 step 2: export spellings: readonly -x, a name held in a variable, a name joined from a held prefix
+for c in 'readonly -x GIT_SSH_COMMAND=evil; git fetch' 'V=GIT_SSH_COMMAND; export $V=evil; git fetch' \
+  'A=GIT_SSH; export ${A}_COMMAND=evil; git fetch' 'set -a; N=GIT_SSH_COMMAND; printf -v $N evil; git fetch'; do
+  check ask "$(fx "$c")" "[guard:gitconfig-exec"
+done
+for c in 'readonly FOO=1; git fetch' 'V=FOO; export $V=1; git fetch' 'readonly -p; git log'; do
+  check pass "$(fx "$c")"
+done
+
 # T90: every output is exactly one JSON object: an ask decision with a reason, or context with no decision.
 python3 -c 'import json, sys
 bad = 0

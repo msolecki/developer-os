@@ -508,8 +508,16 @@ def exported_env(segs):
     """The lower-case assignments a segment of the line exports (`export GIT_PAGER=x`, `declare -x`): they reach a git command
     of any other segment. `export NAME` takes the value of a `NAME=v` segment of the line, and after `set -a` (or `-o allexport`)
     every later `NAME=v` segment exports."""
-    out, known, unknown, indirect = [], {}, set(), {}
+    out, known, unknown, indirect, raws = [], {}, set(), {}, {}
     # every value assigned to a program variable, not only the last: one that runs something wins over an inert one
+
+    def held_names(name):
+        """The program variables a word names through a variable: `$V` holding `GIT_SSH_COMMAND`, `${A}_COMMAND` with A=GIT_SSH."""
+        got = set(indirect.get(name, ()))
+        for k, v in raws.items():
+            if name.startswith(k) and len(name) > len(k) and program_name((v + name[len(k):])[:200]):
+                got.add((v + name[len(k):])[:200])
+        return got
 
     def note(w):
         low = w.lower()
@@ -524,6 +532,8 @@ def exported_env(segs):
             for w in words:
                 note(w)
                 name, _, value = w.lower().partition("=")
+                if len(raws) < RAWS_MAX:
+                    raws[name] = value[:200]
                 held = set(program_vars(value))
                 if held:  # `N=GIT_SSH_COMMAND; printf -v $N ...`, `V=GIT_SSH_COMMAND=x; export $V`: a name held in a variable
                     indirect.setdefault(name, set()).update(held)
@@ -555,6 +565,10 @@ def exported_env(segs):
             out += [w.lower() for w in words if GCE_ENV.match(w.lower()) or GCE_EDITOR.match(w.lower())]
         elif allexport:  # any other spelling that sets it exports it too: the value is unknown
             out += [n + "=?" for n in mention.get(s, ())]
+            for i in first:
+                if words[i] in SET_UNKNOWN or words[i] == "print":  # `printf -v $N ...` with N holding a program variable's name
+                    for w in words[i + 1:]:
+                        out += [n + "=?" for n in held_names(w.lower().partition("=")[0])]
         shellopts = not bare_assignment(words) and any(SHELLOPTS_ALLEXPORT.match(w) for w in words)
         for i in first:
             # `SHELLOPTS=allexport bash -c ...` and `export SHELLOPTS=allexport` start a shell, or the later ones, with allexport on
@@ -562,17 +576,20 @@ def exported_env(segs):
                 allexport = True
                 if words[i] not in ("set", "setopt", "unsetopt", "export", "declare", "typeset"):  # `bash -a -c "NAME=v; git fetch"`: the string is this segment on
                     out += [w.lower() for w in words[i + 1:] if GCE_ENV.match(w.lower()) or GCE_EDITOR.match(w.lower())]
-            if words[i] in ("export", "declare", "typeset") or (words[i] == "local" and any(short(w, "x") for w in words[i + 1:])):
+            if words[i] in ("export", "declare", "typeset") or (
+                    words[i] in ("local", "readonly") and any(short(w, "x") for w in words[i + 1:])):
                 for w in words[i + 1:]:
                     low = w.lower()
                     if "=" in low:
-                        vals = [low]
+                        name, _, value = low.partition("=")
+                        vals = [low] + [n + "=" + value for n in held_names(name)]
                     else:  # `export NAME`: the value of a `NAME=v` of the line; a name held in a variable is a name too
                         vals = [known.get(low, "")] + ([low + "=?"] if low in unknown else []) + [n + "=?" for n in indirect.get(low, ())]
                     out += [n for n in vals if GCE_ENV.match(n) or GCE_EDITOR.match(n)]
     return out
 
 
+RAWS_MAX = 64  # variables whose values exported_env() keeps to join with a tail
 SHELL_NAMES = ("bash", "sh", "zsh", "dash", "ksh")
 ALLEXPORT_CLUSTER = re.compile(r"([-+])[0-9a-zA-Z]*a[0-9a-zA-Z]*")  # zsh `setopt -1a`: option letters hold digits
 OPTION_NAME_FLAG = re.compile(r"([-+])[0-9a-zA-Z]*o")
