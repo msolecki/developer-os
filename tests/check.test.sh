@@ -110,7 +110,9 @@ g reset -q --hard origin/development && g update-ref -d refs/remotes/origin/deve
 # The decisions.md edit is its last-verified line, which changes no site hash. The rules edit keeps core.md's size,
 # so the published session-cost figure (Budget figure stage) still holds.
 g update-ref refs/remotes/origin/development HEAD
-edit plugin/rules/core.md 's/Ask before running/ASK before running/'
+edit plugin/rules/core.md 's/Show only failures/SHOW only failures/'
+# The edit must change core.md, or the case would pass for want of a rules change (a removed line once did).
+g diff --quiet HEAD -- plugin/rules/core.md && { echo "FAIL setup: the core.md edit changed nothing" >&2; failed=1; }
 g commit -qam rules
 if mine; then
   out=$(cd "$r" && GITHUB_BASE_REF=development bash scripts/check.sh 2>&1) && got=pass || got=fail
