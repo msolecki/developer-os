@@ -295,10 +295,15 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False,
     # `${NAME:=v}` of a program variable keeps `NAME=?` as an assignment word: it sets NAME (exported_env() reads it) and the
     # value stays in command position
     # `NAME=? ` goes before the value at a word start; in the middle of a word (`r${NAME:=m} -rf`) the value stays in its word and
-    # `NAME=?` follows it as a word of its own
+    # `NAME=?` follows the word as a word of its own (a \x01 mark moves there below)
     s = re.sub(r"\$\{(\w+):{0,2}([-+=?])([^}]*)(?:\}|\Z)", lambda m: (
-        (m.group(3) + " " + m.group(1) + "=? " if m.start() and not re.match(r"[\s;&|(`]", m.string[m.start() - 1])
+        (m.group(3) + "\x01" + m.group(1) + "\x01" if m.start() and not re.match(r"[\s;&|(`]", m.string[m.start() - 1])
          else m.group(1) + "=? " + m.group(3)) if m.group(2) == "=" and program_vars(m.group(1).lower()) else m.group(3)), s)
+    for _ in range(8):
+        if "\x01" not in s:
+            break
+        s = re.sub(r"(?<![^\s;&|()`])([^\s;&|()`\x01]*)\x01(\w+)\x01([^\s;&|()`]*)", lambda m: m.group(1) + m.group(3) + " " + m.group(2) + "=? ", s)
+    s = s.replace("\x01", "")
     s = re.sub(r"\$(?:[1-9@*]|\{[1-9@*]\})", "", s)
     s = re.sub(r"\$'[^']*'", lambda m: re.sub(r"\\\\(?:x([0-9a-fA-F]{1,2})|([0-7]{1,3}))",
                lambda e: chr(int(e.group(1), 16) if e.group(1) else int(e.group(2), 8)), m.group(0)), s)
@@ -507,10 +512,15 @@ def program_name(name):
     return GCE_ENV.match(name + "=") is not None or GCE_EDITOR.match(name + "=") is not None
 
 
-def exported_env(segs):
+RESETTABLE = re.compile(r"[^()`&|{}]*")  # no subshell, group, pipe or `&&`/`||`: every segment runs in this shell, in order
+CONDITIONAL = re.compile(r"(?<![\w.-])(?:if|then|else|elif|while|until|do|for|case|select|function)(?![\w.-])")
+
+
+def exported_env(segs, resets=False):
     """The lower-case assignments a segment of the line exports (`export GIT_PAGER=x`, `declare -x`): they reach a git command
     of any other segment. `export NAME` takes the value of a `NAME=v` segment of the line, and after `set -a` (or `-o allexport`)
-    every later `NAME=v` segment exports."""
+    every later `NAME=v` segment exports. resets: the line is a plain `;` chain, so a `set +a` ends allexport for what follows
+    (inside `( )`, after `||` or in a branch it may not, and allexport stays on)."""
     out, known, unknown, indirect, raws = [], {}, set(), {}, {}
     # every value assigned to a program variable, not only the last: one that runs something wins over an inert one
 
@@ -576,8 +586,8 @@ def exported_env(segs):
         for i in first:
             # `SHELLOPTS=allexport bash -c ...` and `export SHELLOPTS=allexport` start a shell, or the later ones, with allexport on
             effect = allexport_effect(words, i)
-            if effect == "off" and words[i] in ("set", "setopt", "unsetopt"):  # `set +a`, `setopt noallexport`: later segments are not exported
-                allexport = False
+            if effect == "off" and resets and words[i] in ("set", "setopt", "unsetopt"):
+                allexport = False  # `set +a`, `setopt noallexport`: later segments are not exported
             if effect == "on" or (shellopts and words[i] in SHELL_NAMES + ("export", "declare", "typeset")):
                 allexport = True
                 if words[i] not in ("set", "setopt", "unsetopt", "export", "declare", "typeset"):  # `bash -a -c "NAME=v; git fetch"`: the string is this segment on
@@ -590,7 +600,7 @@ def exported_env(segs):
                         name, _, value = low.partition("=")
                         vals = [low] + [n + "=" + value for n in held_names(name)]
                     else:  # `export NAME`: the value of a `NAME=v` of the line; a name held in a variable is a name too
-                        vals = [known.get(low, "")] + ([low + "=?"] if low in unknown else []) + [n + "=?" for n in indirect.get(low, ())]
+                        vals = [known.get(low, "")] + ([low + "=?"] if low in unknown else []) + [n + "=?" for n in held_names(low)]
                     out += [n for n in vals if GCE_ENV.match(n) or GCE_EDITOR.match(n)]
     return out
 
@@ -599,6 +609,7 @@ RAWS_MAX = 64  # variables whose values exported_env() keeps to join with a tail
 SHELL_NAMES = ("bash", "sh", "zsh", "dash", "ksh")
 ALLEXPORT_CLUSTER = re.compile(r"([-+])[0-9a-zA-Z]*a[0-9a-zA-Z]*")  # zsh `setopt -1a`: option letters hold digits
 OPTION_NAME_FLAG = re.compile(r"([-+])[0-9a-zA-Z]*o")
+OPTION_VALUE = {"-O", "+O", "--rcfile", "--init-file"}  # a shell option whose value is the next word (`-o` has its own reading)
 SHELLOPTS_ALLEXPORT = re.compile(r"(?i)shellopts\+?=[^=]*allexport")
 
 
@@ -614,19 +625,29 @@ def allexport_effect(words, i):
         return None
     flip = cmd == "unsetopt"  # `unsetopt X` is `setopt` of the opposite
     effect = None
+    ended = False  # past the options: the script or `-c` string of a shell, or the positional parameters of `set`
     for k, w in enumerate(words[i + 1:], i + 1):
         name = w.lower().replace("_", "")
-        flag = OPTION_NAME_FLAG.fullmatch(words[k - 1]) if k - 1 > i else None
-        if cmd in SHELL_NAMES and not flag and not w.startswith(("-", "+")):
-            break  # the script or the `-c` string: what follows is its arguments (`bash script.sh -a`)
+        prev = words[k - 1] if k - 1 > i else ""
+        flag = OPTION_NAME_FLAG.fullmatch(prev)
+        if not zsh and not ended:
+            if prev in OPTION_VALUE:  # `bash -O extglob -a -c ...`: the value of an option is no option
+                continue
+            if w == "--" or (not flag and not w.startswith(("-", "+"))):
+                ended = True
+        if ended and (cmd in SHELL_NAMES):
+            break  # `bash script.sh -a`: an argument of the script
         if name in ("allexport", "noallexport") and (flag or zsh):
             plus = flag is not None and flag.group(1) == "+"  # a bare name is `-o name`
             on = ((name == "noallexport") == plus) != flip  # `-o allexport`, `+o noallexport`, `unsetopt +o allexport`: on
-            effect = "on" if on else "off"
+            if on or not ended:
+                effect = "on" if on else "off"
             continue
         cluster = ALLEXPORT_CLUSTER.fullmatch(w)
         if cluster:
-            effect = "off" if cluster.group(1) == "+" and not flip else "on"
+            on = cluster.group(1) == "-" or flip
+            if on or not ended:  # a `+a` among the positional parameters of `set` is no reset; a `-a` there still asks
+                effect = "on" if on else "off"
     return effect
 
 
@@ -1610,7 +1631,7 @@ def scan(line):
     elif find_xargs_rm(segs) or RM_LISTED.search(line):
         yield "destroy"
     env_clean = ENV_CLEAN.search(line) is not None
-    exported = exported_env(segs)
+    exported = exported_env(segs, RESETTABLE.fullmatch(line) is not None and not CONDITIONAL.search(line))
     for words, first, pos in segs:
         pm = sub = upd = git = push = force = skip = False
         pmops = 0  # operands after the package manager word, past option values

@@ -2342,8 +2342,14 @@ for c in "$p10" "$p10t" 'bash script.sh -a; GIT_SSH_COMMAND=x; git fetch' 'set -
   check pass "$(fx "$c")"
 done
 for c in 'set +a; set -a; GIT_SSH_COMMAND=x; git fetch' 'bash -a script.sh; GIT_SSH_COMMAND=evil; git fetch' \
-  'bash -a -c \"GIT_SSH_COMMAND=evil; git fetch\"'; do
-  check ask "$(fx "$c")" "[guard:gitconfig-exec"
+  'bash -a -c \"GIT_SSH_COMMAND=evil; git fetch\"' \
+  'set -a; set -- +a; GIT_SSH_COMMAND=evil; git fetch' 'set -a; set x +a; GIT_SSH_COMMAND=evil; git fetch' \
+  'bash -O extglob -a -c \"GIT_SSH_COMMAND=evil; git fetch\"' 'bash --rcfile f -a -c \"GIT_SSH_COMMAND=evil; git fetch\"' \
+  'set -a; (set +a); GIT_SSH_COMMAND=evil; git fetch' 'set -a; true || set +a; GIT_SSH_COMMAND=evil; git fetch' \
+  'git p${VISUAL:=u}sh -f origin x' 'r${GIT_ASKPASS:=}m -rf ~' \
+  'A=GIT_SSH; GIT_SSH_COMMAND=evil; export ${A}_COMMAND; git fetch' \
+  'cd ~/.ssh && cd /tmp && echo k >> \"$OLDPWD/authorized_keys\"' 'cd ~/.ssh && cd /tmp && cp x $OLDPWD/authorized_keys'; do
+  check ask "$(fx "$c")"
 done
 
 # T90: every output is exactly one JSON object: an ask decision with a reason, or context with no decision.
