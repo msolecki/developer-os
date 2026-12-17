@@ -41,6 +41,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- CI's coverage leg (ubuntu, Python 3.13) gives each hook test 1000 s instead of 400 s: coverage.py in every
+  `python3` subprocess made `tests/guard.test.sh` run past 400 s there (D29 amended 2026-12-17).
+
 - `rules/parallel.md` gives a lane that runs as a subagent to the implementer agent, not general-purpose, and has the
   session that merges, rebases or runs codegen read a changed file again: general-purpose lane agents on the
   session's model hit "File has not been read yet" up to 50 times each in one run. The docs-writer agent and the
