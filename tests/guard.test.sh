@@ -2274,8 +2274,10 @@ check pass "$(fx ": > ${HOME}/notes/$(python3 -c "print('a/' * 200)")f.txt")"
 
 # GUARD-14: a symlink farm (a 200-deep tree, 105 links down into it, 105 links back up) costs realpath seconds a path: a path
 # through more than 32 links asks `slow` within 10 s, however long the farm takes to resolve. The fixture lives in a temp dir.
+# The farm sits 64 characters below the temp dir, so the line passes 8000 characters on Linux's short /tmp as on macOS.
 python3 -c 'import json, os, shutil, subprocess, sys, tempfile, time
-root = os.path.realpath(tempfile.mkdtemp())
+top = os.path.realpath(tempfile.mkdtemp())
+root = top + "/" + "p" * 64
 try:
     deep = root + "/" + "/".join(["a"] * 200)
     os.makedirs(deep)
@@ -2294,7 +2296,7 @@ try:
         print("%.1f s: %s" % (took, p.stdout[:300].decode()))
     sys.exit(0 if ok else 1)
 finally:
-    shutil.rmtree(root, ignore_errors=True)' "$guard" || { fail=1; echo "FAIL: a symlink-farm line did not ask 'too long' within 10 s"; }
+    shutil.rmtree(top, ignore_errors=True)' "$guard" || { fail=1; echo "FAIL: a symlink-farm line did not ask 'too long' within 10 s"; }
 # ... and the deadline for the written-path checks (CHECK_SECONDS) asks slow-written once passed
 out=$(python3 -B -c 'import json, sys
 sys.path.insert(0, sys.argv[1])
@@ -2783,6 +2785,28 @@ done
 for c in 'sh -c \"rm -rf /\"' 'git commit -nm x' 'find . -exec sh -c \"rm -f x\" _ {} \\;'; do
   check ask "$(fx "$c")"
 done
+# A chain of command positions just under SCAN_COST (`eval eval … true`) is scanned in linear time: each per-position check
+# reads the command name before the words after it (it took 0.8 s in-process, 2.4–3.4 s on a CI runner with startup).
+# A chain of a name a check does read (`npx npx …`) stays bounded by SCAN_COST alone.
+slow=$(python3 -I -c 'import sys, time
+sys.path.insert(0, sys.argv[1]); import guard_core
+held = "set -a; " + "; ".join("v%d=GIT_SSH" % i for i in range(64)) + "; " + "eval " * 1100 + " ".join(
+    "v%d_COMMAND" % i for i in range(64))
+for line in ("eval " * 1200 + "true", held):
+    assert guard_core.scan_cost(line) < guard_core.SCAN_COST
+    t = time.monotonic(); list(guard_core.scan(line))
+    if time.monotonic() - t > 0.3:
+        print(line[:12]); break' "$(dirname "$guard")")
+[ -z "$slow" ] || { fail=1; echo "FAIL: a 1200-position chain took over 0.3 s to scan: $slow"; }
+# Each name a gated check compares with (`name == "x"`) is in its gate set, so a new branch cannot sit behind the gate unseen.
+missing=$(python3 -I -c 'import inspect, re, sys
+sys.path.insert(0, sys.argv[1]); import guard_core as g
+gates = {g.classes: g.CLASS_NAMES, g.installs: g.INSTALL_NAMES, g.infra: g.INFRA_NAMES, g.drops_tests: {"rm", "mv"}}
+for fn, names in gates.items():
+    for n in re.findall(r"\bname == \"([^\"]+)\"", inspect.getsource(fn)):
+        if n not in names:
+            print(fn.__name__, n)' "$(dirname "$guard")")
+[ -z "$missing" ] || { fail=1; echo "FAIL: a name a gated check compares with is not in its gate set: $missing"; }
 
 # GUARD-20: zsh reads a long option name without case, `-` or `_`, `emulate -o` sets an option, and `setopt -m` takes
 # patterns, so each of these turns allexport on

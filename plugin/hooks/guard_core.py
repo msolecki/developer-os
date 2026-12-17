@@ -344,10 +344,15 @@ def short(x, c):
     return re.fullmatch(r"-[a-zA-Z]+", x) is not None and c in x[1:]  # linear: `-[a-z]*c[a-z]*` is quadratic on a long miss
 
 
+WORD_GAP = re.compile(r"[ \t\n]+")
+
+
 def split_words(seg):
     """The words of a segment, each command-position word lower case: APFS and NTFS run `RM`, `GIT` and `/bin/Rm` as the
     real binary, so every name check below compares a lower-case name. An environment assignment keeps its case."""
-    words = [w for w in re.split(r"[ \t\n]+", seg) if w]
+    if not seg.strip(" \t\n"):  # a line of many empty segments (`;;;…`) calls this once per segment
+        return []
+    words = [w for w in WORD_GAP.split(seg) if w]
     if seg != seg.lower():  # the common line has no capital: no second pass
         for i in exec_positions(words):
             w = words[i]
@@ -367,6 +372,8 @@ NO_VERIFY = re.compile(r"--no-veri(f|fy)?")
 
 def starts(words):
     """Indices of the words in command position, so a mention (`grep -rn "git add"`) is no command."""
+    if not words:
+        return []
     out, at, pre, value, shell = [], False, None, False, False
     for i, x in enumerate(words):
         here = at or i == 0
@@ -946,6 +953,8 @@ PKG_VALUE = {"-r", "--requirement", "-c", "--constraint"}
 UPDATE_ALL = {"poetry", "cargo", "composer", "bundle"}
 # npm, pnpm, yarn and bun subcommands that update every dependency when no package follows (`pnpm up`).
 PM_UPDATE = {"update", "up", "upgrade"}
+# The only command names installs() can return for, `python…` aside.
+INSTALL_NAMES = {"npx"} | UPDATE_ALL | {m for m, _ in PKG}
 
 
 def project_only(pkgs):
@@ -960,7 +969,11 @@ LOCAL_PROJECT = re.compile(r"\.(\[[\w,.-]*\])?/?")
 def installs(words, pos=None):
     """The ask-log rule for a package install or whole-project update in command position; `pip install -e .` is none."""
     for i in starts(words) if pos is None else pos:
-        name, rest = words[i].rsplit("/", 1)[-1], words[i + 1:]
+        name = words[i].rsplit("/", 1)[-1]
+        # The name first: reading the rest of the words for every position is quadratic on a chain (`eval eval … x`).
+        if name not in INSTALL_NAMES and not re.fullmatch(r"python[\d.]*", name):
+            continue
+        rest = words[i + 1:]
         ops = [x for k, x in enumerate(rest) if not x.startswith("-") and (k == 0 or rest[k - 1] not in PKG_VALUE)]
         if name == "npx" and ops and any(x in ("-y", "--yes") for x in rest):
             return "install"
@@ -996,6 +1009,7 @@ INFRA = [(t, s, f) for t in ("terraform", "tofu") for s, f in (
     ("kubectl", ("delete",), None), ("helm", ("uninstall",), None), ("helm", ("delete",), None), ("vercel", (), {"--prod"}),
     ("pulumi", ("destroy",), None), ("pulumi", ("down",), None), ("cdk", ("destroy",), None),
     ("prisma", ("db", "push"), {"--force-reset"})]
+INFRA_NAMES = {cmd for cmd, _, _ in INFRA}
 # Words that run the next word as the command (`npx prisma`, `pnpm exec prisma`, `php artisan`, `bundle exec rails`).
 RUNNERS = {"npx", "bunx", "pnpx", "pnpm", "yarn", "bun", "php", "bundle", "exec", "dlx"}
 # Options whose value is the next word, so it does not split a subcommand (`docker compose -f a.yml down`).
@@ -1010,7 +1024,7 @@ def infra(words, pos=None):
             i += 1
             while i < len(words) and words[i].startswith("-"):
                 i += 1
-        if i >= len(words):
+        if i >= len(words) or words[i].rsplit("/", 1)[-1] not in INFRA_NAMES:  # the name first: see installs()
             continue
         name, rest = words[i].rsplit("/", 1)[-1], words[i + 1:]
         ops = [x for k, x in enumerate(rest) if not x.startswith("-") and (k == 0 or rest[k - 1] not in INFRA_VALUE)]
@@ -1052,6 +1066,8 @@ CLI_VALUE = {"docker": {"-H", "--host", "-c", "--context", "--config", "-l", "--
              "gcloud": {"--project", "--zone", "--region", "--format", "--filter", "--account", "--configuration"}}
 # Commands whose dry run changes nothing, so it passes.
 DRY_RUN = {"npm", "pnpm", "yarn", "cargo", "aws"}
+# The only command names classes() can return for, `python…` aside: CLASSES and the checks written out in it.
+CLASS_NAMES = {cmd for cmd, _, _, _ in CLASSES} | {"yarn", "aws", "gsutil", "gcloud", "gh", "az", "redis-cli"}
 DB_CLIENTS = {"psql", "mysql", "mariadb", "sqlite3"}
 # Commands that run a given command elsewhere (`docker exec db psql`, `ssh host "psql ..."`).
 REMOTE = {"docker", "podman", "nerdctl", "docker-compose", "kubectl", "oc", "ssh"}
@@ -1160,6 +1176,8 @@ RUN_MAYBE = {"-p", "-e", "-v"}
 
 def exec_positions(words, pos=None):
     """Command positions plus what a RUN_FORMS runner runs, checked as a runner in turn (`dotenv -- pnpm exec rm`)."""
+    if not words:
+        return []
     out = list(starts(words) if pos is None else pos)
     dash, nxt = len(words), [0] * (len(words) + 1)  # nxt[k]: the first `--` at or after k, by one backward pass
     nxt[-1] = dash
@@ -1214,7 +1232,10 @@ def cluster_has(x, letters):
 def classes(words, pos=None):
     """(REASONS key, rule name) for a CLASSES, cloud or redis command; a DRY_RUN dry run and `--help` pass."""
     for i in run_positions(words, pos):
-        name, rest = words[i].rsplit("/", 1)[-1], words[i + 1:]
+        name = words[i].rsplit("/", 1)[-1]
+        if name not in CLASS_NAMES and not re.fullmatch(r"python[0-9.]*", name):  # the name first: see installs()
+            continue
+        rest = words[i + 1:]
         values = CLI_VALUE.get(name, ())
         # `--help` as a flag of its own prints help; as the value of an option (`--body --help`) it is text.
         if any(x == "--help" and (k == 0 or rest[k - 1] not in values) for k, x in enumerate(rest)):
@@ -1416,6 +1437,8 @@ def drops_tests(words, pos=None):
     pos = starts(words) if pos is None else pos
     for i in pos:
         name = words[i].rsplit("/", 1)[-1]
+        if name not in ("rm", "mv"):  # the name first: see installs()
+            continue
         args = [w for w in words[i + 1:] if not w.startswith("-") and not scratch(w)]
         if name == "rm" and any(TEST_PATH.search(a) for a in args):
             return True

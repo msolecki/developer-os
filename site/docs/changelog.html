@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@ae7ac3eec100">
+<meta name="dos-source" content="CHANGELOG.md@8d213f047e4f">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -155,6 +155,9 @@ the pin from <code>scripts/claude-code/package.json</code> and fails a workflow 
 <ul>
 <li>Guard, GUARD-19: every short-option cluster test is linear, so a 100 KB word such as <code>sh -ccc…c1</code> or
 <code>git commit -nnn…n1</code> is read in well under a second instead of running past the 10 s hook timeout, which fails open.</li>
+<li>Guard: a chain of command positions (<code>eval eval … x</code>) is scanned in linear time, since the install, infra, publish
+and test-file checks read the command name before the words after it, and a line of many empty segments (<code>;;;…</code>)
+skips each one; the GUARD-14 symlink-farm test builds a line long enough on Linux's short temp path too.</li>
 <li>Guard, GUARD-20: zsh's allexport spellings <code>zsh --all-export</code> (a long option name read without case, <code>-</code> or <code>_</code>),
 <code>emulate sh -o allexport</code> and <code>setopt -m 'allex*'</code> (patterns) turn allexport on, so a later program variable asks.</li>
 <li>Guard, GUARD-12 and GUARD-16: a program variable whose value is a command substitution or a variable

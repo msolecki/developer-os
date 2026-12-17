@@ -113,6 +113,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Guard, GUARD-19: every short-option cluster test is linear, so a 100 KB word such as `sh -ccc…c1` or
   `git commit -nnn…n1` is read in well under a second instead of running past the 10 s hook timeout, which fails open.
+- Guard: a chain of command positions (`eval eval … x`) is scanned in linear time, since the install, infra, publish
+  and test-file checks read the command name before the words after it, and a line of many empty segments (`;;;…`)
+  skips each one; the GUARD-14 symlink-farm test builds a line long enough on Linux's short temp path too.
 - Guard, GUARD-20: zsh's allexport spellings `zsh --all-export` (a long option name read without case, `-` or `_`),
   `emulate sh -o allexport` and `setopt -m 'allex*'` (patterns) turn allexport on, so a later program variable asks.
 - Guard, GUARD-12 and GUARD-16: a program variable whose value is a command substitution or a variable
