@@ -294,8 +294,11 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False,
     # an unclosed one runs to the end: a match that may fail at the end would rescan the rest from every `${`
     # `${NAME:=v}` of a program variable keeps `NAME=?` as an assignment word: it sets NAME (exported_env() reads it) and the
     # value stays in command position
-    s = re.sub(r"\$\{(\w+):?([-+=?])([^}]*)(?:\}|\Z)",
-               lambda m: (m.group(1) + "=? " if m.group(2) == "=" and program_vars(m.group(1).lower()) else "") + m.group(3), s)
+    # `NAME=? ` goes before the value at a word start; in the middle of a word (`r${NAME:=m} -rf`) the value stays in its word and
+    # `NAME=?` follows it as a word of its own
+    s = re.sub(r"\$\{(\w+):{0,2}([-+=?])([^}]*)(?:\}|\Z)", lambda m: (
+        (m.group(3) + " " + m.group(1) + "=? " if m.start() and not re.match(r"[\s;&|(`]", m.string[m.start() - 1])
+         else m.group(1) + "=? " + m.group(3)) if m.group(2) == "=" and program_vars(m.group(1).lower()) else m.group(3)), s)
     s = re.sub(r"\$(?:[1-9@*]|\{[1-9@*]\})", "", s)
     s = re.sub(r"\$'[^']*'", lambda m: re.sub(r"\\\\(?:x([0-9a-fA-F]{1,2})|([0-7]{1,3}))",
                lambda e: chr(int(e.group(1), 16) if e.group(1) else int(e.group(2), 8)), m.group(0)), s)

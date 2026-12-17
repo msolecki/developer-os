@@ -81,7 +81,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `unsetopt +o allexport`, `zsh +o noallexport -c …`, `SHELLOPTS=allexport bash -c …` and `export SHELLOPTS=allexport`
   ask like `set -a`; `setopt noallexport` and `unsetopt allexport` stay off. `readonly -x GIT_SSH_COMMAND=…`,
   `export $V=…` with `V=GIT_SSH_COMMAND`, `export ${A}_COMMAND=…` with `A=GIT_SSH` and `set -a; printf -v $N …` with
-  `N=GIT_SSH_COMMAND` ask too.
+  `N=GIT_SSH_COMMAND` ask too. A `${NAME:=v}` in the middle of a word (`r${GIT_ASKPASS:=m} -rf ~`,
+  `git pu${VISUAL:=sh} -f origin x`) and zsh's `${GIT_PAGER::=rm} -rf ~` read as the value they assign.
 - Guard, GUARD-14: resolving the written paths on disk has a deadline (7 s from the start of the scan) and a cap of 32
   symbolic links per path, past which the line asks `slow-written` (a crafted symlink farm took 17.9 s and let the hook time
   out). `print -` followed by 70 `r` and `vGIT_SSH_COMMAND` asks (the whole word before a program variable is tested, not a

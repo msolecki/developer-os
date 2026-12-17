@@ -2302,6 +2302,14 @@ for c in 'readonly FOO=1; git fetch' 'V=FOO; export $V=1; git fetch' 'readonly -
   check pass "$(fx "$c")"
 done
 
+# GUARD-13 step 3: ${NAME:=v} in the middle of a word, and zsh ${NAME::=v}
+for c in 'r${GIT_ASKPASS:=m} -rf ~' 'git pu${VISUAL:=sh} -f origin x' '${GIT_PAGER::=rm} -rf ~'; do
+  check ask "$(fx "$c")"
+done
+for c in 'echo ${HOME:=x}' 'echo a${EDITOR_NOT:=b}'; do
+  check pass "$(fx "$c")"
+done
+
 # T90: every output is exactly one JSON object: an ask decision with a reason, or context with no decision.
 python3 -c 'import json, sys
 bad = 0
