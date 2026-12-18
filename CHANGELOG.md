@@ -4,8 +4,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-18
+
 ### Added
 
+- `.github/workflows/no-ai-attribution.yml`: a pull request fails its `no-ai-attribution` job when a commit message
+  or the pull request's description carries an AI attribution line (a Claude or Anthropic `Co-authored-by` trailer, a
+  "Generated with Claude" line, a Claude Code link or the robot emoji). It is not a required check (D29 amended
+  2026-12-18).
 - instruction-review's history definition has an `rg` probe for commit hashes, ISO dates and past-change phrasing in
   a project's `AGENTS.md`, `CLAUDE.md`, `.claude/rules/`, agents and skills; instruction-review and docs-sync run it,
   and a line ending in `<!-- provenance -->` is skipped. Each hit is a warning to judge, not a check failure;
@@ -60,6 +66,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Hook changes: `_devos.py`, `brain-index.py`, `capture-nudge.py`, `guard_core.py`, `hooks.json`, `notices.py`,
+  `patterns.py`, `repeat-failure.py` and `state-card.py` changed since 0.4.0, and `_notes.py`, `_vault.py` and
+  `brain-nudge.py` are new; the Added, Changed, Fixed and Security entries in this section say how.
 - Skill descriptions fit in 200 characters and start with "Use when": the listed descriptions total about 6,250
   characters instead of 10,150. skill-usage is started by the user only (`disable-model-invocation: true`). Run
   `--tag trigger --runs 3` before a release: a shorter description can change when a skill fires.
