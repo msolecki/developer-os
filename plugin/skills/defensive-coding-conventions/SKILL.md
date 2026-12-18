@@ -1,6 +1,6 @@
 ---
 name: defensive-coding-conventions
-description: Use when writing or reviewing code that handles external input, auth, money, concurrency, persistence or errors; checks defect classes that pass review, such as unvalidated JSON.
+description: Use when about to write a webhook handler or code that takes external input, auth, money, concurrency or persistence; load it before writing. Defect classes that pass review.
 license: MIT
 compatibility: "Claude Code"
 paths:

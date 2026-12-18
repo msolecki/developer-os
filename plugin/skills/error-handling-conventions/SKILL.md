@@ -1,6 +1,6 @@
 ---
 name: error-handling-conventions
-description: Handle errors with cause chains, typed results, one API error envelope, no log-and-throw, and no empty catch. Use when writing or reviewing error handling in server and library code.
+description: Use when about to write or change error handling, retries or fallbacks in server and library code; load it first. Cause chains, typed results, one error envelope.
 license: MIT
 compatibility: "Claude Code"
 paths:

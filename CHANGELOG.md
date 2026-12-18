@@ -135,6 +135,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - The `brain-capture-decision`, `brain-capture-redacts`, `brain-capture-redacts-pii`,
     `trigger-brain-capture-paraphrase` and `trigger-pl-brain-capture` cases grade the proposed note in the reply and
     check that nothing is written before the approval D4 requires since 2026-12-09.
+- The first run of the `--tag trigger` cases found that most conventions skills never fired on a coding request (0 of
+  3 runs for defensive-coding, error-handling, monitoring, web-framework and testing; the v0.4.0 descriptions fired no
+  more often). Their descriptions now say "Use when about to write …; load it first", and they fire in most runs;
+  brain-capture's names "hang on to this" and fix-pr's "a teammate's notes". The comments, error-handling, monitoring
+  and web-framework trigger cases graded only an `Edit` or a Write `content`, so they missed the same change made with
+  `Write` or a Bash heredoc, or matched skill text the agent had read; their graders now match only text the agent
+  wrote. `trigger-fix-pr-paraphrase` accepts "`<=` to `<`" as naming the bound, and `trigger-open-pr-paraphrase`
+  expects the push open-pr's step 4 makes without a question when the request names it.
 - Guard, GUARD-18: a single-quoted part of a redirect or `cd` target is read as part of the path, so
   `echo k >> ~/'.ssh'/authorized_keys`, `echo x > '.git/hooks/pre-commit'` and `cd ~/'.ssh'; echo k >> authorized_keys`
   ask like their unquoted forms; a `>` inside single quotes is still no redirect.

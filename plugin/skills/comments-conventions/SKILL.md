@@ -1,6 +1,6 @@
 ---
 name: comments-conventions
-description: Write no comment by default, and keep the few that earn their place current. Use when writing or reviewing code comments in TypeScript, JavaScript, Python, or shell files.
+description: Use when about to add or edit code comments in TypeScript, JavaScript, Python or shell; load it first. No comment by default; keep the few that earn their place current.
 license: MIT
 compatibility: "Claude Code"
 paths:

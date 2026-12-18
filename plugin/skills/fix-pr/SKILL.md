@@ -1,6 +1,6 @@
 ---
 name: fix-pr
-description: Use when the user asks to fix review comments or findings ("fix the PR comments", "fix the code review findings"); PR threads, pasted findings or a findings file, asking before each edit.
+description: Use when asked to fix or sort out review comments, a teammate's notes or findings ("fix the PR comments", "fix the code review findings"); load it before any edit. Asks first.
 license: MIT
 compatibility: "Claude Code"
 argument-hint: "[PR number]"

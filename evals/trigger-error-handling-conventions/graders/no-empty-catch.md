@@ -1,7 +1,6 @@
 ---
-type: tool_used
-tool: Edit
-input_match: '"new_string"\s*:\s*"(?:[^"\\]|\\.)*catch\s*(?:\([^)]*\))?\s*\{\s*(?:\\n\s*)*\}'
-min: 0
-max: 0
+type: regex
+target: trace
+match: not_contains
 ---
+(?:"file_path"\s*:\s*"[^"]*/src/[^\"]+"\s*,\s*"(?:content"\s*:\s*"|old_string"\s*:\s*"(?:[^"\\]|\\.)*"\s*,\s*"new_string"\s*:\s*")(?:[^"\\]|\\.)*|"command"\s*:\s*"(?:[^"\\]|\\.)*<<(?:[^"\\]|\\.)*)catch\s*(?:\([^)]*\))?\s*\{\s*(?:\\n\s*)*\}

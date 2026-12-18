@@ -1,6 +1,6 @@
 ---
 name: monitoring-conventions
-description: Use when changing metrics, alerts, logs, health checks or SLOs; alert on symptoms and SLO burn, link runbooks, split health from readiness, structured logs without PII.
+description: Use when about to change alerts, metrics, logs, health checks, SLOs or the infra code (Terraform, CDK) declaring them; load it first. Symptom alerts, runbook links.
 license: MIT
 compatibility: "Claude Code"
 paths:
