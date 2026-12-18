@@ -137,7 +137,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     check that nothing is written before the approval D4 requires since 2026-12-09.
 - The first run of the `--tag trigger` cases found that most conventions skills never fired on a coding request (0 of
   3 runs for defensive-coding, error-handling, monitoring, web-framework and testing; the v0.4.0 descriptions fired no
-  more often). Their descriptions now say "Use when about to write …; load it first", and they fire in most runs;
+  more often). Their descriptions now say "Use when about to write …; load it first"; the trigger suite then passed 23 of 26 cases
+  (run 2026-12-18T12-19-39-295Z), the misses a skill firing in 1 or 2 of 3 runs;
   brain-capture's names "hang on to this" and fix-pr's "a teammate's notes". The comments, error-handling, monitoring
   and web-framework trigger cases graded only an `Edit` or a Write `content`, so they missed the same change made with
   `Write` or a Bash heredoc, or matched skill text the agent had read; their graders now match only text the agent
