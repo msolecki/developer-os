@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@af0da687b892">
+<meta name="dos-source" content="CHANGELOG.md@311e6658e893">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -163,6 +163,21 @@ the pin from <code>scripts/claude-code/package.json</code> and fails a workflow 
 </ul>
     <h3 id="050-fixed">Fixed</h3>
 <ul>
+<li>The release eval of 0.5.0 found five weak cases; each is fixed at its cause:
+<ul>
+<li>fix-pr's description names "fix the code review findings" and a findings file again, and parallel-lanes' names
+"integrate the lanes": the shorter descriptions had stopped both skills from firing on those requests.</li>
+<li><code>plugin/workflows/audit.js</code> is named <code>audit-workflow</code>: as <code>audit-to-backlog</code> it shadowed the skill of that name,
+so invoking the skill loaded the workflow stub instead of <code>SKILL.md</code>. audit-to-backlog's report names the backlog
+path and gives each top finding its ID, priority and <code>file:line</code>.</li>
+<li>implement-backlog skips the fast-forward when the batch ran on its base itself, and a run started on a protected
+branch never checks it out again (a run fast-forwarded <code>main</code>); its report gives one line per item, an L item
+stopped at its plan as <code>&lt;ID&gt; · REVIEW</code>.</li>
+<li>brain-capture puts <code>[REDACTED]</code> where the value stood instead of dropping it.</li>
+<li>The <code>brain-capture-decision</code>, <code>brain-capture-redacts</code> and <code>brain-capture-redacts-pii</code> cases grade the proposed
+note in the reply and check that nothing is written before the approval D4 requires since 2026-12-09.</li>
+</ul>
+</li>
 <li>Guard, GUARD-18: a single-quoted part of a redirect or <code>cd</code> target is read as part of the path, so
 <code>echo k &gt;&gt; ~/'.ssh'/authorized_keys</code>, <code>echo x &gt; '.git/hooks/pre-commit'</code> and <code>cd ~/'.ssh'; echo k &gt;&gt; authorized_keys</code>
 ask like their unquoted forms; a <code>&gt;</code> inside single quotes is still no redirect.</li>

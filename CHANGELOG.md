@@ -122,6 +122,18 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The release eval of 0.5.0 found five weak cases; each is fixed at its cause:
+  - fix-pr's description names "fix the code review findings" and a findings file again, and parallel-lanes' names
+    "integrate the lanes": the shorter descriptions had stopped both skills from firing on those requests.
+  - `plugin/workflows/audit.js` is named `audit-workflow`: as `audit-to-backlog` it shadowed the skill of that name,
+    so invoking the skill loaded the workflow stub instead of `SKILL.md`. audit-to-backlog's report names the backlog
+    path and gives each top finding its ID, priority and `file:line`.
+  - implement-backlog skips the fast-forward when the batch ran on its base itself, and a run started on a protected
+    branch never checks it out again (a run fast-forwarded `main`); its report gives one line per item, an L item
+    stopped at its plan as `<ID> · REVIEW`.
+  - brain-capture puts `[REDACTED]` where the value stood instead of dropping it.
+  - The `brain-capture-decision`, `brain-capture-redacts` and `brain-capture-redacts-pii` cases grade the proposed
+    note in the reply and check that nothing is written before the approval D4 requires since 2026-12-09.
 - Guard, GUARD-18: a single-quoted part of a redirect or `cd` target is read as part of the path, so
   `echo k >> ~/'.ssh'/authorized_keys`, `echo x > '.git/hooks/pre-commit'` and `cd ~/'.ssh'; echo k >> authorized_keys`
   ask like their unquoted forms; a `>` inside single quotes is still no redirect.

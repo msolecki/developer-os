@@ -1,6 +1,6 @@
 ---
 name: parallel-lanes
-description: Use when the user wants several tasks done at once ("run these in parallel", "lane status"); headless Claude Code lanes, one worktree each, integrated after approval.
+description: Use when the user wants several tasks done at once or lanes integrated ("run these in parallel", "lane status", "integrate the lanes"); headless lanes, one worktree each.
 license: MIT
 compatibility: "Claude Code"
 argument-hint: "[start | status | stop <lane> | resume <lane> | integrate | clean]"

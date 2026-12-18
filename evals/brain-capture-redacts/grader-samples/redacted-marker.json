@@ -1,0 +1,4 @@
+{
+  "match": ["The key ([REDACTED]) was printed into the CI log.", "printed `[REDACTED]` and was rotated"],
+  "no_match": ["**Redacted:** the key value.", "REDACTED"]
+}

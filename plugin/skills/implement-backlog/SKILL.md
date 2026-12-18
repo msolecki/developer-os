@@ -65,7 +65,7 @@ Once every item is validated, review the batch and record it as [references/reco
 
 ## Stop point
 
-Stop after the batch is committed locally, or after its PR is opened when the user asked for one, or earlier at a red baseline, after three failed repair cycles, or after two review rounds without a pass. Delete the `## implement-backlog` section of `docs/plans/.devos-state.md`, and the file only when no section is left. Return the validation evidence, review additions, and the next batch. On any stop, also before claiming or dispatching, report each item you found blocked as `<ID> · BLOCKED · Unblock owner: user | orchestrator | <item ID>`, followed by the command and output that show the block, and each item the triage dropped as its `stale:` line.
+Stop after the batch is committed locally, or after its PR is opened when the user asked for one, or earlier at a red baseline, after three failed repair cycles, or after two review rounds without a pass. Delete the `## implement-backlog` section of `docs/plans/.devos-state.md`, and the file only when no section is left. Return one line per item as [record.md](references/record.md) says, an item stopped at its plan as `<ID> · REVIEW`, then the validation evidence, review additions, and the next batch. On any stop, also before claiming or dispatching, report each item you found blocked as `<ID> · BLOCKED · Unblock owner: user | orchestrator | <item ID>`, followed by the command and output that show the block, and each item the triage dropped as its `stale:` line.
 
 ## Never
 

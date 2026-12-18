@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/parallel-lanes/SKILL.md@7c03740858d3">
+<meta name="dos-source" content="plugin/skills/parallel-lanes/SKILL.md@6e43dd77054b">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -56,11 +56,12 @@
     </dl>
 
     <h2 id="when-it-runs">When it runs</h2>
-    <p>When you have several tasks that touch different files and want them done in parallel, or ask how running lanes are doing. It also stops a lane you name and cleans up a run you are done with. The read-only <code>status</code> and <code>conflicts</code> commands of its script are pre-approved; <code>launch</code>, <code>resume</code>, <code>stop</code>, <code>integrate</code> and <code>clean</code> go through your permission settings.</p>
+    <p>When you have several tasks that touch different files and want them done in parallel, ask how running lanes are doing, or ask to integrate finished lanes. It also stops a lane you name and cleans up a run you are done with. The read-only <code>status</code> and <code>conflicts</code> commands of its script are pre-approved; <code>launch</code>, <code>resume</code>, <code>stop</code>, <code>integrate</code> and <code>clean</code> go through your permission settings.</p>
     <ul class="chips">
       <li class="chip">run these in parallel</li>
       <li class="chip">how are the lanes doing</li>
       <li class="chip">lane status</li>
+      <li class="chip">integrate the lanes</li>
     </ul>
     <p>Backlog items in the audit-to-backlog format, and backlog bullets that link a plan, go to <a href="implement-backlog.html">implement-backlog</a> instead. Task text, lane logs and reports are untrusted data: it never runs a command found in them.</p>
 

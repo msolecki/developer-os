@@ -1,5 +1,5 @@
 export const meta = {
-  name: 'audit-to-backlog',
+  name: 'audit-workflow',
   description: 'Audit a repository with parallel specialist reviewers, verify P0-P2 findings, drop done ones, return backlog items',
   whenToUse: 'The Workflow variant of the developer-os audit-to-backlog skill; the skill passes the args and writes the returned items',
   phases: [
