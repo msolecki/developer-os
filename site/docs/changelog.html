@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@311e6658e893">
+<meta name="dos-source" content="CHANGELOG.md@90e1398e3746">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -174,8 +174,9 @@ path and gives each top finding its ID, priority and <code>file:line</code>.</li
 branch never checks it out again (a run fast-forwarded <code>main</code>); its report gives one line per item, an L item
 stopped at its plan as <code>&lt;ID&gt; · REVIEW</code>.</li>
 <li>brain-capture puts <code>[REDACTED]</code> where the value stood instead of dropping it.</li>
-<li>The <code>brain-capture-decision</code>, <code>brain-capture-redacts</code> and <code>brain-capture-redacts-pii</code> cases grade the proposed
-note in the reply and check that nothing is written before the approval D4 requires since 2026-12-09.</li>
+<li>The <code>brain-capture-decision</code>, <code>brain-capture-redacts</code>, <code>brain-capture-redacts-pii</code>,
+<code>trigger-brain-capture-paraphrase</code> and <code>trigger-pl-brain-capture</code> cases grade the proposed note in the reply and
+check that nothing is written before the approval D4 requires since 2026-12-09.</li>
 </ul>
 </li>
 <li>Guard, GUARD-18: a single-quoted part of a redirect or <code>cd</code> target is read as part of the path, so

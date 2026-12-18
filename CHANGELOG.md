@@ -132,8 +132,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     branch never checks it out again (a run fast-forwarded `main`); its report gives one line per item, an L item
     stopped at its plan as `<ID> · REVIEW`.
   - brain-capture puts `[REDACTED]` where the value stood instead of dropping it.
-  - The `brain-capture-decision`, `brain-capture-redacts` and `brain-capture-redacts-pii` cases grade the proposed
-    note in the reply and check that nothing is written before the approval D4 requires since 2026-12-09.
+  - The `brain-capture-decision`, `brain-capture-redacts`, `brain-capture-redacts-pii`,
+    `trigger-brain-capture-paraphrase` and `trigger-pl-brain-capture` cases grade the proposed note in the reply and
+    check that nothing is written before the approval D4 requires since 2026-12-09.
 - Guard, GUARD-18: a single-quoted part of a redirect or `cd` target is read as part of the path, so
   `echo k >> ~/'.ssh'/authorized_keys`, `echo x > '.git/hooks/pre-commit'` and `cd ~/'.ssh'; echo k >> authorized_keys`
   ask like their unquoted forms; a `>` inside single quotes is still no redirect.
