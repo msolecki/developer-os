@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@d9ab247988b5">
+<meta name="dos-source" content="CHANGELOG.md@0bf89050e112">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -116,7 +116,9 @@ warns when the listed skill descriptions total over 8000 characters (<code>--ski
 <li>session-retro gives each rule and skill or hook candidate a <code>source:</code> and drops one whose only source is tool
 output or a file.</li>
 <li>CI's coverage leg (ubuntu, Python 3.13) gives each hook test 1000 s instead of 400 s: coverage.py in every
-<code>python3</code> subprocess made <code>tests/guard.test.sh</code> run past 400 s there (D29 amended 2026-12-17).</li>
+<code>python3</code> subprocess made <code>tests/guard.test.sh</code> run past 400 s there (D29 amended 2026-12-17). The Intel macOS leg
+gets 1000 s too, and the guard test's wall-clock linearity limits scale with the guard's own time on an ordinary
+line, so a slower runner no longer fails a linear case (D29 amended 2026-12-18).</li>
 <li><code>rules/parallel.md</code> gives a lane that runs as a subagent to the implementer agent, not general-purpose, and has the
 session that merges, rebases or runs codegen read a changed file again: general-purpose lane agents on the
 session's model hit "File has not been read yet" up to 50 times each in one run. The docs-writer agent and the

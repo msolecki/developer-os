@@ -183,10 +183,12 @@ jobs:
           # every expected test are printed in order when the step ends, also when it is cancelled (EXIT, TERM and INT
           # traps); a test without an .ok marker (failed, hung, never started) is named. The coverage data files
           # are per process (parallel = True in scripts/coveragerc), so `coverage combine` reads them all.
-          # The limit is 400 s, and 1000 s on the coverage leg: coverage.py starts in every python3 subprocess there, and
-          # tests/guard.test.sh (about 1000 of them) took 300 to over 400 s on that leg, against about 90 s on the others.
+          # The limit is 400 s, and 1000 s on the coverage leg and the Intel macOS leg: coverage.py starts in every python3
+          # subprocess on the first, and tests/guard.test.sh (about 1000 of them) took 300 to over 400 s on both, against
+          # about 90 s on the others.
           TEST_LIMIT=400
           [ -z "${DOS_COVERAGE_PTH:-}" ] || TEST_LIMIT=1000
+          [ "$(uname -s)-$(uname -m)" != Darwin-x86_64 ] || TEST_LIMIT=1000
           export TEST_LIMIT
           logs=$(mktemp -d)
           cpus=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)

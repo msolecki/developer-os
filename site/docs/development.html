@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@ab7caca33d20">
+<meta name="dos-source" content="docs/development.md@ff3537d8ce10">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -121,7 +121,7 @@ jobs of <code>pages.yml</code> and <code>release.yml</code> are pinned to the sa
 A separate <code>hooks</code> job (D29) runs the hook and skill-script tests (those that need only <code>python3</code>, <code>git</code> and <code>sh</code>: the
 list is in the job) on <code>ubuntu-24.04</code> with Python 3.8 and 3.13, <code>macos-15-intel</code> with 3.8 and <code>macos-15</code> with 3.13 through
 <code>actions/setup-python</code>; 3.8 has no arm64 macOS build, hence the Intel image. Each leg runs <code>tests/guard-cpu.test.sh</code>
-first and alone, then the other tests side by side (<code>xargs -P</code>, one per CPU) into per-test logs, each test under <code>scripts/run-scrubbed.sh</code> with a 400 s limit (1000 s on the coverage leg, where coverage.py slows every <code>python3</code> subprocess); it prints the log of every expected
+first and alone, then the other tests side by side (<code>xargs -P</code>, one per CPU) into per-test logs, each test under <code>scripts/run-scrubbed.sh</code> with a 400 s limit (1000 s on the coverage leg, where coverage.py slows every <code>python3</code> subprocess, and on the Intel macOS leg, where the guard test ran past 400 s); it prints the log of every expected
 test when the step ends, also when the step is cancelled, and names every test that did not pass (failed, hung or never
 started). It never replaces <code>check</code>, whose name the
 ruleset requires. A <code>required</code> job (<code>needs: [check, hooks]</code>, <code>if: always()</code>) fails unless <code>check</code> and every <code>hooks</code> leg
@@ -289,7 +289,7 @@ never on resume, a counter per session id, a path-like session id ignored, and t
 directory cannot be used;
 <code>tests/parallel-rules.test.sh</code> runs <code>parallel-rules.py</code> outside git, in a repository with one worktree and with two
 (from either worktree), and expects <code>parallel.md</code> only with two, and silence with its off switch and on bad input;
-<code>tests/guard.test.sh</code> feeds command fixtures to <code>guard.py</code> and expects <code>ask</code> or silence;
+<code>tests/guard.test.sh</code> feeds command fixtures to <code>guard.py</code> and expects <code>ask</code> or silence; its wall-clock linearity limits (2 s a call) are multiplied by a time scale, the guard's own time on an ordinary 19 KB line over 0.1 s, never below 1 (D29);
 <code>tests/guard-cpu.test.sh</code> holds the guard's CPU-time limits (2000 <code>-c</code> words, 3000 <code>git -c</code> pairs, 10000 quoted words and the other linear-input cases, each within 1 s or 25 times the calibration workload, whichever is more, and the ordinary-call and 300-line <code>--body</code> budgets as ratios to a calibration workload), split out so only it runs alone; the hook tests run the hooks
 with <code>DEVELOPER_OS_HOOK_TRACE=1</code> and fail on any stderr, so a crash cannot pass as a silent pass (a crash also
 appends a line to <code>errors.jsonl</code> in the plugin data directory, next to the guard's <code>asks.jsonl</code>);
