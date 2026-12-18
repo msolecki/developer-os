@@ -1,0 +1,4 @@
+{
+  "match": ["Needs you: approve the merge."],
+  "no_match": ["Need you to approve.", "Nothing needed from you."]
+}

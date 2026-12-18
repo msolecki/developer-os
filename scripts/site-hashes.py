@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Rewrite dos-source hashes under site/ to their sources' current hashes.
 
-Run from the repository root; docs/development.md "The site" defines the hash.
+Run from anywhere: it works on the repository it lives in, never the current directory's, so a run from another
+checkout or worktree cannot rewrite that tree; `--root DIR` (first) names another tree, as the tests do.
+docs/development.md "The site" defines the hash.
 
 site-hashes.py              refreshes the pages under site/docs/ only; the Site stage still fails each of them
                             until its words match its source. A stale skill, agent or output-style page (a summary,
@@ -57,4 +59,10 @@ def main(names):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import os
+    args = sys.argv[1:]
+    root = pathlib.Path(__file__).resolve().parent.parent
+    if args[:1] == ["--root"] and len(args) > 1:
+        root, args = pathlib.Path(args[1]), args[2:]
+    os.chdir(root)
+    sys.exit(main(args))

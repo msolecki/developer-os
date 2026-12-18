@@ -54,6 +54,27 @@ check "a literal --data falls back to CLAUDE_PLUGIN_DATA" "$(line 'hook errors')
 out=$(env -i PATH="$bin" HOME="$tmp/home" CLAUDE_CONFIG_DIR="$cfg" "$py" -I "$script" --data '${CLAUDE_PLUGIN_DATA}' 2>/dev/null)
 check "a literal --data without CLAUDE_PLUGIN_DATA is unknown, not ok" "$(line 'hook errors' | cut -d' ' -f1,4)" "warn unknown:"
 rm -rf "$tmp/data"
+# hook_errors window, rotation, aggregation and owner guard. ts DAYS: an absolute UTC instant DAYS from now.
+ts() { "$py" -c 'import sys, time; print(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + float(sys.argv[1]) * 86400)))' "$1"; }
+entry() { printf '{"ts":"%s","hook":"%s","error":"E","at":"f.py:%s"}\n' "$(ts "$1")" "$2" "$3"; }
+mkdir -p "$tmp/data"
+{ entry -8 old 1; entry 1 future 2; } > "$tmp/data/errors.jsonl"
+run
+check "entries older than 7 days or in the future are ignored" "$(line 'hook errors')" "ok hook errors: no crash logged in the last 7 days"
+{ entry -6 dup 3; printf 'not json\n'; entry -8 old 1; } > "$tmp/data/errors.jsonl.1"
+{ entry -1 dup 3; entry -9 old 1; } > "$tmp/data/errors.jsonl"
+run
+check "equal crashes in errors.jsonl.1 and errors.jsonl are summed, a malformed line is skipped" "$(line 'hook errors')" "warn hook errors: dup E at f.py:3 x2"
+rm "$tmp/data/errors.jsonl.1"
+{ entry -1 h1 1; entry -1 h1 1; entry -1 h1 1; entry -1 h2 1; entry -1 h2 1; entry -1 h3 1; entry -1 h4 1; entry -1 h5 1; entry -1 h6 1; } > "$tmp/data/errors.jsonl"
+run
+check "only the five most frequent hooks are shown, most frequent first" "$(line 'hook errors')" "warn hook errors: h1 E at f.py:1 x3; h2 E at f.py:1 x2; h3 E at f.py:1 x1; h4 E at f.py:1 x1; h5 E at f.py:1 x1"
+mv "$tmp/data" "$tmp/realdata"
+ln -s "$tmp/realdata" "$tmp/data"
+run
+check "a symlinked data directory reads as no crash log" "$(line 'hook errors')" "ok hook errors: no crash log"
+rm "$tmp/data"
+rm -rf "$tmp/realdata"
 run
 check "python3 line names the version" "$(line python3)" "ok python3: 3.11.4"
 check "git with a vendor suffix is ok" "$(line git)" "ok git: 2.39.5"
@@ -214,6 +235,12 @@ run
 check "a hanging gh auth status exits 0" "$code" 0
 check "a hanging gh auth status warns" "$(line 'gh auth')" "warn gh auth: not logged in"
 check "the checks after it still print" "$(status claude)" ok
+tools
+
+# A hanging `--version` is a timeout, not a missing tool.
+stub claude 'while :; do :; done'
+run
+check "a hanging claude --version warns" "$(line claude)" "warn claude: timed out after 5s"
 tools
 
 mkdir -p "$tmp/home/.claude"

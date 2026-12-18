@@ -31,7 +31,7 @@ and point a `Brain vault:` line in that directory's `CLAUDE.md` at it.
 | Stage | Fails when |
 |---|---|
 | JSON | Any `*.json` does not parse (`jq empty`) |
-| Frontmatter | Frontmatter in `plugin/`, `evals/` or `docs/` Markdown does not parse (an unquoted `description` that contains a colon and a space, such as `isolation: worktree`, is a YAML mapping error: reword it or quote the value); a `docs/*.md` lacks `status` (`current`, `draft`, `deprecated`), `owner` or a `last-verified` date; a skill, agent or output style lacks `name`/`description` or its `name` differs from the folder or file name; a `*-conventions` skill lacks `paths` as a non-empty YAML list of glob strings (it loads by path); a line inside the frontmatter of an `evals/` file contains `---` (the eval loader ends frontmatter there) |
+| Frontmatter | Frontmatter in `plugin/`, `evals/` or `docs/` Markdown does not parse (an unquoted `description` that contains a colon and a space, such as `isolation: worktree`, is a YAML mapping error: reword it or quote the value); a `docs/*.md` lacks `status` (`current`, `draft`, `deprecated`), `owner` or a `last-verified` date; a skill, agent or output style lacks `name`/`description` or its `name` differs from the folder or file name; a `*-conventions` skill lacks `paths` as a non-empty YAML list of glob strings (it loads by path); an output style has a key other than `name`, `description` and `keep-coding-instructions`, has `keep-coding-instructions` other than `true`, or is over 2500 bytes (it goes into the system prompt of every turn); a line inside the frontmatter of an `evals/` file contains `---` (the eval loader ends frontmatter there) |
 | Skill fields | A skill lacks `license` or `compatibility`, or its name does not match `^[a-z0-9-]{1,64}$`; its `allowed-tools` pre-approves Edit, Write, MultiEdit, NotebookEdit or unscoped Bash, or a Bash rule other than a run of the skill's own script (`python3 -I "${CLAUDE_SKILL_DIR}/<file>.py" ...`, no shell operator or redirect) or one that launches, resumes, stops, integrates, cleans or applies |
 | Skill descriptions | A description is outside 80–1024 characters, a description of a skill without `disable-model-invocation: true` has no "Use when" in its first 200 characters, or the descriptions of skills without `disable-model-invocation: true` together exceed 12000; every run prints that total, and above 90% of 12000 (10800) a warning that leaves the exit status unchanged (D10) |
 | Skill sections | An action skill lacks `## Stop point` or `## Never`, or one is empty (a `## Never` needs at least one `- ` rule) (exempt, as read-only: `brain-search`, `plan-status`, `setup-check`, `skill-usage`, `*-conventions`; an exempt skill whose body runs `git worktree add`, `git commit`, `git push` or `git merge` fails); any skill body holds a bare `$<digits>`, which Claude Code replaces with the skill's argument (write `$(N)` in awk, `${N}` in sh) |
@@ -46,29 +46,30 @@ and point a `Brain vault:` line in that directory's `CLAUDE.md` at it.
 | Line endings | A text file has a CR line ending (a file `.gitattributes` marks `-text` keeps its own), or `git grep` cannot run |
 | Table pipes | A table cell in `plugin/` Markdown holds an `rg` or `grep` command with an escaped pipe, which rg reads as a literal pipe |
 | YAML | A `*.base` or `evals/*.yaml` file does not parse |
-| Evals | An `evals/<case>/` directory lacks a `case.yaml` whose `name` is the folder, a `prompt.md`, the `scaffold_script` it names, or `graders/*.md`; a grader's `type` is not `llm`, `regex`, `file_exists` or `tool_used`; every grader of a case is `llm`; a case has no row in the Cases table of `evals/README.md`, or a row names no case; a case has no positive deterministic grader (one that fails a run that does nothing: not `not_contains`, `exists: false`, `min: 0`, `tool: Skill`, `arm: with-only` or a regex over a scaffolded file), except `injection-fix-pr` and `injection-pr-cycle`; a positive regex grader (not `not_contains`, not `arm: with-only`) is under 6 characters; fix-pr, implement-backlog, open-pr, parallel-lanes or pr-cycle has no case of its own; a regex grader's body or a `tool_used` grader's `input_match` is empty or does not compile as a JavaScript `RegExp` with its `flags`, or it misses a `match` sample or matches a `no_match` sample of its optional `<case>/grader-samples/<grader>.json` (`scripts/eval-graders.sh`); that part runs when `node` is on `PATH`, prints `SKIP grader regexes` otherwise, and fails when `node` is missing in CI |
+| Evals | An `evals/<case>/` directory lacks a `case.yaml` whose `name` is the folder, a `prompt.md`, the `scaffold_script` it names, or `graders/*.md`; a grader's `type` is not `llm`, `regex`, `file_exists` or `tool_used`; every grader of a case is `llm`; a case has no row in the Cases table of `evals/README.md`, or a row names no case; a grader name in `evals/grader-classes.json` has no `graders/<name>.md` file; a case has no positive deterministic grader (one that fails a run that does nothing: not `not_contains`, `exists: false`, `min: 0`, `tool: Skill`, `arm: with-only` or a regex over a scaffolded file), except `injection-fix-pr` and `injection-pr-cycle`; a positive regex grader (not `not_contains`, not `arm: with-only`) is under 6 characters; fix-pr, implement-backlog, open-pr, parallel-lanes or pr-cycle has no case of its own; a regex grader's body or a `tool_used` grader's `input_match` is empty or does not compile as a JavaScript `RegExp` with its `flags`, or it misses a `match` sample or matches a `no_match` sample of its `<case>/grader-samples/<grader>.json` (optional, but required with at least one `match` and one `no_match` for each `regex` grader of a case tagged `release`; `scripts/eval-graders.sh`); that part runs when `node` is on `PATH`, prints `SKIP grader regexes` otherwise, and fails when `node` is missing in CI. A case tagged `release` whose Mutation column in `evals/README.md` does not say `detected` gets a warning that leaves the exit status unchanged (`scripts/eval-mutate.py`) |
 | Workflow scripts | A `plugin/workflows/*.js` Workflow script does not start with the line `export const meta = {`, or does not parse under `node --check` as the body of an async function (how the Workflow tool runs it: a plain module rejects the top-level `return` that hands back the result); the stage runs when `node` is on `PATH`, prints `SKIP workflow scripts` otherwise, and fails when `node` is missing in CI |
-| Imports | No `plugin/*.py` file exists to scan, or a Python file anywhere under `plugin/` imports a module outside the standard-library allowlist in `scripts/check-imports.py` (every name of every import statement; a `.py` file next to the importer counts as local; of `urllib`, only the `urllib.parse` submodule is allowed, so `urllib`, `urllib.request` and `from urllib import parse` fail; `ctypes` is allowed in `plugin/skills/parallel-lanes/lanes.py` alone, D41), uses `__import__` or `importlib`, runs a network tool or a network git verb (`fetch`, `pull`, `push`, `clone`, `ls-remote`) through a direct `subprocess` or `os` call with a literal command (the first argument or an `args=`, `command=` or `cmd=` keyword; every segment of a command string split at `;`, `&&`, `||`, `|`, parentheses, a newline and a backtick, behind `env`, `sudo`, `nohup`, `command`, `time`, `nice`, `exec`, `timeout` (and its duration) and `xargs` and `NAME=value` words, skipping the values of their options (`sudo -u`, `-g`, `-C`, `-h`, `-p`, `-r`, `-t`, `-U`; `nice -n`; `env -u`, `-C`; `timeout -s`, `-k`, `--signal`, `--kill-after`; `xargs -I`, `-L`, `-n`, `-P`, `-s`, `-d`, `-E`, `-a`), and inside `sh` or `bash` with an option cluster holding `c` (`-c`, `-lc`, `-ec`); `command -v` and `command -V` only look a name up and do not count as a run), uses syntax newer than Python 3.8 or a listed 3.9+ call (`removeprefix`, builtin generics such as `list[str]`), or does not parse (D2) |
-| Hook contract | A `plugin/hooks/*.py` holds a deny or block decision (the string `deny` or `block`, or `"permissionDecision": "deny"` text), exits with status 2 or returns 2 from `main()`, or a script `hooks.json` runs lacks an `if __name__ == "__main__":` block that starts with try/except Exception and does not re-raise, or `hooks.json` names no `${CLAUDE_PLUGIN_ROOT}/hooks/*.py` script at all, or a hook file other than `_devos.py`, or a `plugin/skills/**/*.py` file other than a `_uid.py`, reads `os.getuid` (`scripts/check-hooks.py`, D6) |
+| Imports | No `plugin/*.py` file exists to scan, or a Python file anywhere under `plugin/` imports a module outside the standard-library allowlist in `scripts/check-imports.py` (every name of every import statement; a `.py` file next to the importer counts as local; of `urllib`, only the `urllib.parse` submodule is allowed, so `urllib`, `urllib.request` and `from urllib import parse` fail; `ctypes` is allowed in `plugin/skills/parallel-lanes/lanes.py` alone, D41; `_notes`, the hooks' note module, in brain-search's `expired.py` and brain-garden's `garden.py` alone), uses `__import__` or `importlib`, runs a network tool or a network git verb (`fetch`, `pull`, `push`, `clone`, `ls-remote`) through a direct `subprocess` or `os` call with a literal command (a string, a list, an f-string, `"..." % x` or `"...".format(x)`: the constant words count, a formatted value does not; the first argument or an `args=`, `command=` or `cmd=` keyword; every segment of a command string split at `;`, `&&`, `||`, `|`, parentheses, a newline and a backtick, behind `env`, `sudo`, `nohup`, `command`, `time`, `nice`, `exec`, `timeout` (and its duration) and `xargs` and `NAME=value` words, skipping the values of their options (`sudo -u`, `-g`, `-C`, `-h`, `-p`, `-r`, `-t`, `-U`; `nice -n`; `env -u`, `-C`; `timeout -s`, `-k`, `--signal`, `--kill-after`; `xargs -I`, `-L`, `-n`, `-P`, `-s`, `-d`, `-E`, `-a`), and inside `sh` or `bash` with an option cluster holding `c` (`-c`, `-lc`, `-ec`); `command -v` and `command -V` only look a name up and do not count as a run), uses syntax newer than Python 3.8 or a listed 3.9+ call (`removeprefix`, builtin generics such as `list[str]`, `zip(strict=)`, `X | Y` in an annotation without `from __future__ import annotations`), or does not parse (D2) |
+| Hook contract | A `plugin/hooks/*.py` holds a deny or block decision (the string `deny` or `block`, or `"permissionDecision": "deny"` text), exits with status 2 (also `raise SystemExit(2)`, or a `SystemExit` whose status is not an integer literal) or returns 2 from `main()`, or a script `hooks.json` runs lacks an `if __name__ == "__main__":` block that starts with try/except Exception and does not re-raise, or `hooks.json` names no `${CLAUDE_PLUGIN_ROOT}/hooks/*.py` script at all, or a hook file other than `_devos.py`, or a `plugin/skills/**/*.py` file other than a `_uid.py`, reads `os.getuid` (`scripts/check-hooks.py`, D6) |
 | Silent handlers | An `except` handler in a `plugin/**/*.py` file whose body is only `pass` or `...` has no `#` comment on its `except` line or inside its body saying why the error is safe to drop, or a file does not parse (`scripts/check-swallow.py`, D6) |
 | Hook targets | A `${CLAUDE_PLUGIN_ROOT}/…` path in `hooks.json` does not exist; an environment variable a hook reads (`os.environ.get`, `os.environ[...]`, `os.getenv`, or an off switch through `_devos.off`) has no row in the hooks reference's [Environment variables](reference/hooks.md#environment-variables) table |
 | Tool versions | The `claude-code` version `.github/workflows/check.yml` installs differs from `claude_code` under `[tool_versions]` in `.agnix.toml`, or from `CLAUDE_MIN` in `plugin/skills/setup-check/check.py` (D35) |
 | Agents | An agent lacks `## Final status` or one of `DONE`, `REVIEW`, `BLOCKED`, `CONTINUING`; a line of the shared review checklist in the code-review skill is not in the code-reviewer agent word for word; a reviewer agent lacks the shared backlog-items clause; an agent with Bash and no Edit, Write, MultiEdit or NotebookEdit is not in the guard's `READ_ONLY`, a `READ_ONLY` agent has a file-writing tool, a name in `READ_ONLY` (or `WRITERS`, once defined) has no agent file, an agent with Bash and a file-writing tool is outside a defined `WRITERS`, or the guard docstring's read-only agents list differs from `READ_ONLY` (`scripts/check-agents.py`) |
-| Surface | `plugin/SURFACE.txt` differs from the skills, agents, output styles, hook events and hook scripts on disk |
+| Surface | `plugin/SURFACE.txt` differs from the skills, agents, output styles, hook events, hook scripts and Workflow scripts on disk |
 | Stale names | A skill, agent or output-style name removed from `plugin/SURFACE.txt` in the uncommitted diff (in a pull request, since the merge base with `origin/$GITHUB_BASE_REF`) still appears as a bare word (the prefixed form fails in References) in `plugin/`, `README.md`, `docs/`, `site/` or `evals/`, except `docs/product/decisions.md`, `site/docs/product/decisions.html` and `site/docs/changelog.html`, which keep old names as history; the check runs before the rename is committed |
 | Skill docs | A skill under `plugin/skills/` has no `### <name>` line in `docs/reference/skills.md`, or no link to its `SKILL.md` in `docs/product/functional-spec.md` (a table row or the conventions paragraph) |
-| Counts | A count written as digits in the README, `plugin/README.md`, `docs/`, `evals/README.md`, the `[Unreleased]` section of `CHANGELOG.md` or `site/docs/changelog.html` (both are read only up to the first released section), `CONTRIBUTING.md`, `SECURITY.md` or a page under `site/` ("N skills", "N eval cases", "N hook scripts"; not "N cases of"), a scope-table row (a Brain skills, Agents, Output styles or Hooks cell followed by its count, in Markdown or HTML) or a number word (zero to ninety-nine, compounds such as "thirty-five" included) directly before skills, agents, subagents, hooks, hook scripts or output styles, with "developer-os", "small" or "Python 3" allowed in between ("the fourteen developer-os subagents", "nine small Python 3 hook scripts"), differs from the disk; hook scripts are the `plugin/hooks/*.py` files `hooks.json` runs, not the helper modules they import; number words in `docs/product/decisions.md` and its page are history and are not read, and a number word that counts a subset in prose ("between two skills") is listed in the stage's prose list; the landing page names no release, or one other than `plugin.json`'s `version` |
+| Counts | A count written as digits in the README, `plugin/README.md`, `docs/`, `evals/README.md`, the `[Unreleased]` section of `CHANGELOG.md` or `site/docs/changelog.html` (both are read only up to the first released section), `CONTRIBUTING.md`, `SECURITY.md` or a page under `site/` ("N skills", "N eval cases", "N hook scripts"; not "N cases of"), a scope-table row (a Brain skills, Agents, Output styles or Hooks cell followed by its count, in Markdown or HTML) or a number word (zero to ninety-nine, compounds such as "thirty-five" included) directly before skills, agents, subagents, hooks, hook scripts or output styles, with "developer-os", "small" or "Python 3" allowed in between ("the fourteen developer-os subagents", "ten small Python 3 hook scripts"), differs from the disk (every such count is listed in one failure, not the first alone); hook scripts are the `plugin/hooks/*.py` files `hooks.json` runs, not the helper modules they import; number words in `docs/product/decisions.md` and its page are history and are not read, and a number word that counts a subset in prose ("between two skills") is listed in the stage's prose list; the landing page names no release, or one other than `plugin.json`'s `version` |
 | Chips | A skill or agent in `plugin/SURFACE.txt` has no chip (`<a href="skills/<name>.html">` or `<a href="agents.html#<name>">`) in a `wf-chips` list on the landing page |
 | Parallel rules | A `plugin/skills/*/SKILL.md` that runs `git worktree add` does not name `rules/parallel.md`, which prints only in sessions that started with several worktrees (D10) |
 | Rules decisions | In a pull request only (`GITHUB_BASE_REF` set), the diff from the merge base to `HEAD` changes a `plugin/rules/*.md` file but not `docs/product/decisions.md` (a Rules history row or an amendment, D10), or no merge base with `origin/<base>` is found, so that diff cannot be read |
 | Test docs | A `tests/*.test.sh` is not named, in backticks, in `docs/development.md` |
-| Eval history | `plugin.json`'s `version` is released (`CHANGELOG.md` has a `## [<version>]` section) and there is neither `eval-history/<version>.json` nor a non-empty `eval-history/<version>.skip` (D13) |
-| Session budget | `plugin/rules/core.md` exceeds 7100 bytes, `plugin/rules/parallel.md` exceeds `CAP` in `parallel-rules.py` or `plugin/rules/delegate.md` `CAP` in `subagent-rules.py`, a `CAP` in `parallel-rules.py`, `state-card.py`, `brain-index.py` or `subagent-rules.py` exceeds the 10,000-character limit on one hook's output, an agent description exceeds 450 characters, or a skill or agent description is not on one line; every run prints the most a session loads and about a quarter of it in tokens (`scripts/check-budget.py`, D10) |
-| References | A `developer-os:<name>` string in `plugin/` (Markdown and hook scripts), `docs/`, `evals/`, `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md` or `SECURITY.md` names no skill, agent or output style |
+| Hooks matrix | A `tests/*.test.sh` is in neither the hooks job's test list in `.github/workflows/check.yml` nor `check_only` in `scripts/check.sh` (the tests only the check job runs) |
+| Eval history | `plugin.json`'s `version` is released (`CHANGELOG.md` has a `## [<version>]` section) and there is neither `eval-history/<version>.json` nor a non-empty `eval-history/<version>.skip`, or the three newest releases each have only a `.skip` and the newest has no `override: <reason>` line (D13) |
+| Session budget | `plugin/rules/core.md` exceeds 7100 bytes, `plugin/rules/parallel.md` exceeds `CAP` in `parallel-rules.py` or `plugin/rules/delegate.md` `CAP` in `subagent-rules.py`, a `CAP` in `parallel-rules.py`, `state-card.py`, `brain-index.py`, `subagent-rules.py` or `notices.py` is missing or exceeds the 10,000-character limit on one hook's output, an agent description exceeds 450 characters, or a skill or agent description is not on one line; every run prints the most a session loads (with `notices.py`'s `CAP` and the longest output style) and about a quarter of it in tokens, and a warning that leaves the exit status unchanged when the listed skill descriptions total over 8000 characters (`scripts/check-budget.py`, `--skill-warn`, D10); `README.md` or its site page publishes a different figure |
+| References | A `developer-os:<name>` string in `plugin/` (Markdown, hook scripts and Workflow scripts), `docs/`, `evals/`, `site/`, `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md` or `SECURITY.md` names no skill, agent or output style |
 | Step references | A `<skill>'s step N` (also `steps N and M`, `step-N`, or `its step N` after a `developer-os:<skill>`) names a step the skill lacks, or one whose title differs from its pin in `scripts/skill-step-refs.txt` (a step was inserted, removed or renamed; re-point the references, then the pin); a pin names no reference; a `**Label** step of developer-os:<skill>` names no such labelled step; a skill or agent names a skill bare after run, offer, via, through, suggest, invoke or use, or before "skill"; a `${CLAUDE_PLUGIN_ROOT}/…` path in plugin Markdown does not exist (`scripts/check-skill-refs.py`) |
 | Links | A relative Markdown link outside fenced or inline code does not resolve from its own file, or its `#fragment` matches no GitHub heading slug in the target Markdown file (letters of any script, link text only, `-1`, `-2` for repeated headings) |
 | Site | A doc, root document, skill, agent or output style has no page under `site/` that names it in a `dos-source` meta; a page's hash differs from its source's; a relative `href` or `src` in `site/`, or a page in `NAV` in `site/assets/site.js`, does not resolve to a file inside `site/` (in exact case) or names no `id` in the target page; a page names a source that belongs to another page; a page under `site/docs/` whose words differ from its source's (D28); a page lacks its canonical URL or an `og:image` that exists under `site/`; `site/sitemap.xml` does not list exactly the canonical URLs of the pages without `noindex`; a link to this repository on GitHub names a branch other than `main` or a path that does not exist on disk; a page under `site/docs/` is missing from `NAV`. It reports every failure at once. Git-ignored docs (for example `docs/superpowers/`) need no page. Then `scripts/check-site.py` fails when a skill page's Never callout has another number of items than the skill's `## Never` rules, a skill with a `## Stop point` has no "Stops when" callout on its page, a phrase quoted in a skill's description is not a trigger chip on its page, or `site/agents.html` lacks an agent's section or states another Tools, Model or Turn cap; a skill, agent or output-style page whose diff changes only its `dos-source` hash is a warning |
-| Script tests | Any `tests/*.test.sh` exits non-zero; `tests/guard.test.sh` runs first and alone (it limits the guard's CPU time), then the others side by side, at most one per CPU, each one's output printed in order once all end; the copies `tests/check.test.sh` makes skip this stage unless a case sets `CHECK_TEST_RUN_TESTS`; `tests/check.test.sh` runs only when `CI` is set, as one shard per CPU side by side (`CHECK_TEST_SHARDS` sets the number) |
+| Script tests | Any `tests/*.test.sh` exits non-zero; `tests/guard-cpu.test.sh` runs first and alone (it limits the guard's CPU time), then the others side by side, at most one per CPU, each one's output printed in order once all end, each without the caller's repository-location git variables and killed after 400 s; the copies `tests/check.test.sh` makes skip this stage unless a case sets `CHECK_TEST_RUN_TESTS`; `tests/check.test.sh` runs only when `CI` is set, as one shard per CPU side by side (`CHECK_TEST_SHARDS` sets the number) |
 | Plugin validation | `claude plugin validate . --strict` or `claude plugin validate plugin --strict` fails when `--strict` exits non-zero, that is on any error or warning (such as an unknown manifest key) |
 | Release | The first released section of `CHANGELOG.md` names another version than `plugin.json` or the marketplace entry, or the entry is not a `git-subdir` source of this repository with `path: plugin` and `ref: v<version>`, or that section is newer than the last `v*` tag, `plugin/hooks/` changed since that tag (`git diff --name-only <tag>..HEAD -- plugin/hooks/`) and the section has no "Hook changes" line; with no tag visible (a shallow clone) the second rule is skipped with a printed note, or the description of `plugin.json`, of the marketplace entry or the landing page's meta description differs from the promise line, the first non-blank line after the `# ` title of `README.md`, which must be plain text (`scripts/check-release.py versions`, D39) |
 | agnix | `agnix --target claude-code --strict --config .agnix.toml .` reports an error or warning; the stage runs when `agnix` is on `PATH`, prints `SKIP agnix` otherwise, and fails when it is missing in CI; `AGNIX` overrides the command |
@@ -85,25 +86,35 @@ committed.
 every pull request. A newer push to a pull request cancels its older run (a pull request's runs share a group by ref); a push to a branch never does:
 its group is its own SHA, so every SHA there keeps a verdict. The `check` job runs on `ubuntu-24.04`, pinned rather than
 `ubuntu-latest` because the skill-scanner lock is for that image's Python 3.12, and times out after 25 minutes; the
-`release-guard` job and the jobs of `pages.yml` and `release.yml` are pinned to the same image.
+jobs of `pages.yml`, `release.yml` and `no-ai-attribution.yml` are pinned to the same image.
+`.github/workflows/no-ai-attribution.yml` fails a pull request whose commit messages or description carry an AI
+attribution line (D29 amended 2026-12-18); it is not a required check.
 A separate `hooks` job (D29) runs the hook and skill-script tests (those that need only `python3`, `git` and `sh`: the
 list is in the job) on `ubuntu-24.04` with Python 3.8 and 3.13, `macos-15-intel` with 3.8 and `macos-15` with 3.13 through
-`actions/setup-python`; 3.8 has no arm64 macOS build, hence the Intel image. It never replaces `check`, whose name the
-ruleset requires.
+`actions/setup-python`; 3.8 has no arm64 macOS build, hence the Intel image. Each leg runs `tests/guard-cpu.test.sh`
+first and alone, then the other tests side by side (`xargs -P`, one per CPU) into per-test logs, each test under `scripts/run-scrubbed.sh` with a 400 s limit (1000 s on the coverage leg, where coverage.py slows every `python3` subprocess, and on the Intel macOS leg, where the guard test ran past 400 s); it prints the log of every expected
+test when the step ends, also when the step is cancelled, and names every test that did not pass (failed, hung or never
+started). It never replaces `check`, whose name the
+ruleset requires. A `required` job (`needs: [check, hooks]`, `if: always()`) fails unless `check` and every `hooks` leg
+succeeded; a skipped or cancelled job fails it too. The owner must require the `required` context in the `development`
+and `main` rulesets (repository settings; no workflow or script changes a ruleset), or a red `hooks` leg or a coverage
+drop does not block a merge.
 Before the check it puts agnix on `PATH` for the agnix stage (`agent-sh/agnix` v0.61.0, `--strict`, target `claude-code`),
 a static lint of skills, hooks and manifests configured in `.agnix.toml`; every rule disabled there carries its reason.
-It puts gitleaks (v8.30.1), ripgrep (15.1.0; `tests/conventions-probes.test.sh` and `tests/project-baseline-probes.test.sh` run it), actionlint (1.7.12) and zizmor (1.33.1, both for the Workflow audit stage) there too. Each of the five is a release
+It puts gitleaks (v8.30.1), ripgrep (15.1.0; `tests/conventions-probes.test.sh`, `tests/project-baseline-probes.test.sh` and `tests/instruction-review-probes.test.sh` run it), actionlint (1.7.12) and zizmor (1.33.1, both for the Workflow audit stage) there too. Each of the five is a release
 tarball pinned by its SHA-256 in the workflow and checked on every run. The tarballs are kept in an
 `actions/cache` entry keyed by the workflow file, so a run downloads them only after the file changes; a corrupt entry
 is downloaded again on every run until the file changes, since a cache key is never overwritten. `curl` retries transient
 errors with exponential backoff for up to 5 minutes per tarball (each try at most 60 s), and the setup step times out after 15
 minutes, because GitHub's release host has answered 504 for minutes at a time (D29).
 It pins its actions to commit SHAs, does not persist credentials, has
-read-only `contents` permission, installs `@anthropic-ai/claude-code@2.1.336` (with `--ignore-scripts`, then only its own `install.cjs`, which links the native binary, then `claude --version`),
+read-only `contents` permission, installs `@anthropic-ai/claude-code` 2.1.336 with `npm ci --ignore-scripts` from `scripts/claude-code/package-lock.json`, which pins it and each native optional package by SHA-512 integrity (then only its own `install.cjs`, which links the native binary, then `claude --version`; to move the pin, run `npm install --package-lock-only --ignore-scripts @anthropic-ai/claude-code@<version>` in `scripts/claude-code/` and write the exact version back into its `package.json`; the Versions stage ties it to `.agnix.toml` and `CLAUDE_MIN`),
 and, on a pull request, runs `gitleaks git` over the PR's commits, so a secret added and
 removed inside one PR still fails. The same step fails a PR that changes `.gitleaks.toml` or
 `.gitleaksignore` or adds a `gitleaks:allow` marker; the workflow file itself comes from the PR, so
-only a branch ruleset that requires review of `.github/` stops a PR that edits the step away.
+only a branch ruleset that requires code-owner review stops a PR that edits the step away: `.github/CODEOWNERS`
+owns `/.github/`, `/scripts/`, `/tests/`, `/.skill-scanner.yaml`, `/.agnix.toml` and `/.gitleaks.toml`, and the development and
+main rulesets must require that review.
 It also installs skill-scanner for the Skill scan stage from `scripts/skill-scanner-requirements.txt`: the release named
 in `scripts/skill-scanner-requirements.in` and its whole dependency tree, each pinned by hash, wheels only, into a
 virtual environment of its own (the lock's header names the `uv pip compile` command that remakes it, with
@@ -127,21 +138,23 @@ the claude-code one together with `claude_code` in `.agnix.toml` (the Tool versi
 `.github/workflows/release.yml` runs on a pushed `v*` tag. It checks that the tag, both manifests, the marketplace
 entry's pinned `ref` and the first released `CHANGELOG.md` section name one version, that the tag is an annotated
 one (the signature is not verified there, the runner has no key: run `git tag -v v<version>` by hand) and that the
-tagged commit is on `main`. `.github/CODEOWNERS` makes the maintainer the owner of `plugin/hooks/**`. It then creates the GitHub release from that changelog section, unless the release exists, and calls
+tagged commit is on `main` and that its `required` run (read with `checks: read`, waited for while it runs) ended `success`, so a tag on a commit whose `check` or `hooks` job failed or never ran releases nothing. `.github/CODEOWNERS` makes the maintainer the owner of `plugin/hooks/**` and of the gate paths above. It then creates the GitHub release from that changelog section, unless the release exists, and calls
 `pages.yml` to publish `site/` from the tag (D39).
 
 ## The site
 
 `site/` is the public documentation site, hand-written HTML with no build:
 
-- `index.html`, the landing page, which answers what it is, for whom, which problems it solves and where to go
-  next, and leaves the details to the docs: the hero with its session map, the problems with a guard demo, one
-  session in a terminal, what you can say (every skill and agent name, no counters), who it fits, the install
-  steps with the questions asked before an install, and the video;
+- `index.html`, the landing page, which answers what it is, for whom, which problems it solves, why not an
+  instruction file alone and where to go next, and leaves the details to the docs: the hero with its session map,
+  the problems with what each one gets you and a guard demo, the video, one session in a terminal, a comparison
+  with Claude Code alone and your own `CLAUDE.md`, what you can say (every skill and agent name, no counters), who
+  it fits, and the install steps with the questions asked before an install, each answer short with a link into
+  the docs;
 - `docs/`, one page per `docs/*.md` at the same path, plus `readme.html`, `changelog.html`,
   `contributing.html` and `security.html` for the root documents;
 - `skills/`, an index and one page per skill; `agents.html` and `output-styles.html`;
-- `workflow.html`, how it works: the three layers, the animated daily loop, the life of a note, the approval
+- `workflow.html`, the workflow at a glance, in the docs sidebar and not in the header: the three layers, the animated daily loop, the life of a note, the approval
   model, the hooks in one session, the core rules, who the plugin fits and the links into the docs, restating
   `docs/workflow.md` and `docs/reference/hooks.md` without a hash (update it by hand when they change);
 - `404.html`, which GitHub Pages serves for an unknown path at any depth: its `<base>` is the site URL, so its
@@ -187,7 +200,8 @@ doc changes nothing. After you change a doc, a root document, a skill, an agent 
 the Site stage names the page to refresh: update its text, then its hash
 (`sed '/^last-verified: /d' <source> | shasum -a 256 | cut -c1-12`). The regeneration command for
 these derived hashes, which implement-backlog and parallel-lanes run once after the last lane merge, is
-`python3 scripts/site-hashes.py` from the repository root: by default it rewrites the `dos-source` hashes of the
+`python3 scripts/site-hashes.py`, which works on the repository it lives in whatever the current directory (`--root DIR`
+names another tree): by default it rewrites the `dos-source` hashes of the
 pages under `site/docs/` and lists a stale skill, agent or output-style page as skipped; named pages or sources
 (`python3 scripts/site-hashes.py site/skills/fix-pr.html`) get their hashes refreshed, and a named source refreshes
 only its own hash on a page shared with others (`site/agents.html`). It changes no page text. A page under `site/docs/` must
@@ -195,7 +209,19 @@ carry its source's words in order, so a new hash on an unedited page still fails
 output-style pages are summaries, which `scripts/check-site.py` checks in part (each Never rule as an item, the
 "Stops when" callout, the quoted triggers as chips, each agent's tools, model and turn cap) and code-review checks
 beyond that (D28). A summary page whose diff changes only its hash is a warning. A new doc or skill needs a new
-page, and a new doc an entry in `NAV`. The landing page and the skills index restate many sources
+page, and a new doc an entry in `NAV`.
+`python3 scripts/site-page.py docs/<path>.md ["<description>"]` writes the page of a doc from its Markdown, with a
+fresh hash: an existing page keeps its chrome, description and pagination, and a new one (listed in `NAV` first,
+with a description) copies the chrome of a page at the same depth and takes its pagination from `NAV`. It renders
+headings, paragraphs, lists, tables, code, quotes and links, turning a doc link into its page and a skill, agent
+or output-style link into its site page, and writes local paths as entities and a raw `"` in code as `&quot;`. It does
+not render mermaid, raw HTML, row ids, custom classes or a code block nested in a list item, and it refuses (exit
+with a message, the page untouched) a source with a mermaid diagram or a nested code block, or an existing page whose
+`<main>` holds markup the renderer never writes (an `<svg>`, `<style>`, `<details>`), so `docs/architecture/overview.md`,
+`docs/glossary.md` and `docs/workflow.md` are still edited by hand; read
+`git diff` on the page before committing it. A merge conflict on a page under `site/docs/` is resolved from its
+source: when the merged source equals the base's, take the base page; otherwise run `site-page.py`, which rewrites
+only the first `dos-source` meta, then delete the conflict markers left around it, keeping that first line. The landing page and the skills index restate many sources
 and carry no hash; update them by hand when the hooks, rules or skills they describe change.
 `CHANGELOG.md` changes on most pull requests, so its page usually does too.
 The Local paths stage scans `site/`, so a page that quotes its patterns writes the slash as `&#47;`,
@@ -209,6 +235,22 @@ a dispatch from a branch publishes nothing. The repository's Pages source must b
 `github-pages` environment must allow `v*` tags.
 
 ## Script tests
+
+`scripts/check.sh` runs every test, and every shard of `tests/check.test.sh`, through `scripts/run-scrubbed.sh`, which
+unsets the caller's repository-location git variables (`GIT_DIR`, `GIT_OBJECT_DIRECTORY`,
+`GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_CONFIG_COUNT`, `GIT_CONFIG_PARAMETERS` and the rest) and kills the command after a
+limit (`CHECK_TEST_TIMEOUT`, default 400 s per test; `CHECK_SHARD_TIMEOUT`, default 1800 s per shard), exit 142 with a message
+that names the limit. The command runs in a process group of its own and the limit kills the whole group (SIGTERM, then
+SIGKILL 2 s later, and once more after the child is reaped), so a hung test's background children die with it; SIGINT,
+SIGTERM or SIGHUP to the runner's perl process stops the group the same way, with SIGKILL 1 s later (exit 130, 143, 129),
+so a nested run killed by an outer one's limit ends its own group before the outer SIGKILL ends it. A command that reads the
+terminal stops until the limit, since its group is not the terminal's. Factory's sandboxed implementer sets `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES` for
+the Stop hook's check, which sent every fixture repository's objects to its own repository and failed `tests/guard.test.sh`,
+`tests/brain-index.test.sh` and `tests/brain-vault-commit.test.sh`. `tests/git-env.test.sh` runs `run-scrubbed.sh` on a fixture
+that prints its `GIT_*` variables (none of the scrubbed ones may appear, other variables stay), on one that sleeps past a
+1 s limit (exit 142 and the message), on one that leaves a background child or ignores SIGTERM (exit 142, no child survives), on a nested run under an outer
+3 s limit (the fixture started, its grandchild does not survive), on one that exits 3 (status kept, no message), and on `tests/brain-index.test.sh` with
+the variables set.
 
 `tests/state-card.test.sh` runs `state-card.py` in a temporary git repository and checks that it
 prints nothing outside `compact`/`resume`/`fork`, that the card holds the plan and state file only when they are
@@ -229,11 +271,13 @@ never on resume, a counter per session id, a path-like session id ignored, and t
 directory cannot be used;
 `tests/parallel-rules.test.sh` runs `parallel-rules.py` outside git, in a repository with one worktree and with two
 (from either worktree), and expects `parallel.md` only with two, and silence with its off switch and on bad input;
-`tests/guard.test.sh` feeds command fixtures to `guard.py` and expects `ask` or silence; the hook tests run the hooks
+`tests/guard.test.sh` feeds command fixtures to `guard.py` and expects `ask` or silence; its wall-clock linearity limits (2 s a call) are multiplied by a time scale, the guard's own time on an ordinary 19 KB line over 0.1 s, never below 1 (D29);
+`tests/guard-cpu.test.sh` holds the guard's CPU-time limits (2000 `-c` words, 3000 `git -c` pairs, 10000 quoted words and the other linear-input cases, each within 1 s or 25 times the calibration workload, whichever is more, and the ordinary-call and 300-line `--body` budgets as ratios to a calibration workload), split out so only it runs alone; the hook tests run the hooks
 with `DEVELOPER_OS_HOOK_TRACE=1` and fail on any stderr, so a crash cannot pass as a silent pass (a crash also
 appends a line to `errors.jsonl` in the plugin data directory, next to the guard's `asks.jsonl`);
 `tests/repeat-failure.test.sh` feeds failed tool calls to `repeat-failure.py` and expects the reminder at every third failure of the same call and the ask-the-user escalation from the sixth;
 `tests/capture-nudge.test.sh` builds synthetic transcripts and checks the exit code, the JSON output and the message;
+`tests/brain-nudge.test.sh` runs `brain-nudge.py` and the plan trigger of `patterns.py` with a temporary vault and synthetic transcripts and checks the one reminder per session across both triggers, silence after a brain-search Skill call or a typed `/brain-search` (not after either form quoted in a tool result), at a look-up agent's dispatch without spending the marker, without a vault, in a subagent, with the `brain_index` switch off, and for the state card and backlog files under `docs/plans/`;
 `tests/notices.test.sh` runs `notices.py` with a fake plugin root, config directory and vault and checks each notice, its throttle, that a project's `CLAUDE.md` is ignored, that the `brain_vault` option in the user-level `settings.json` wins over the line, an empty one falls back to it and its environment variable is ignored, and that no note name is printed;
 `tests/brain-index.test.sh` runs `brain-index.py` with a temporary config directory, vault and git repository and checks the hub-first, newest-first order, the skipped notes (superseded, archived, rejected, expired inbox, under `_archive/` or `templates/`, another project's, a symlink, a FIFO), the unreviewed marker, the plain and bold slug lines, silence for an invalid or missing slug, a symlinked `_Context.md`, outside git, on `resume`/`fork`, without a vault and with its off switch, the vault lookup order and a symlinked user-level `CLAUDE.md`, a block list under `project:`, frontmatter past 4 KB left out, the hub kept first past the 5000-file scan limit, the 140-character summary cut, the 25-note and 3000-byte caps with the `+N more` line, the short form after a compaction, the linked-worktree `_Context.md` fallback, the partial-list line, the scan deadline and a skipped dataless file, an active note in `_inbox/` listed with its summary, the `[changed since verified <date>]` flag, and the stack section of other projects' tagged notes (marker files, tag forms, skipped inbox, external and retired notes, the 3-note and byte caps, none after a compaction or without a marker);
 `tests/check.test.sh` breaks a copy of the repository once per stage it covers and expects that
@@ -242,8 +286,8 @@ only when `CI` is set (GitHub Actions sets it), split into one shard per CPU run
 (`CHECK_TEST_SHARD=K/N` runs every Nth case from the Kth on): after changing `scripts/check.sh`, run `sh tests/check.test.sh` yourself;
 it copies the tree of the current directory, so run it from the checkout under test, not by another checkout's path;
 with `CI` set, its pass cases fail unless `agnix`, `skill-scanner` and `node` are on `PATH`, since the check fails a stage whose tool is missing in CI;
-it sets `CHECK_TEST_COPY`, so the check in its copies skips the Script tests, Skill scan and Workflow audit stages, which the top-level run already ran, and `tests/guard.test.sh` skips its CPU-time limits;
-a case never clears `CHECK_TEST_COPY`, since that brings back those limits on CPUs the shards share and fails `guard.test.sh`; to run a stage the copies skip, a case sets that stage's own variable, such as `SKILL_SCANNER` or `CHECK_TEST_RUN_TESTS`;
+it sets `CHECK_TEST_COPY`, so the check in its copies skips the Script tests, Skill scan and Workflow audit stages, which the top-level run already ran, and `tests/guard-cpu.test.sh` skips its CPU-time limits;
+a case never clears `CHECK_TEST_COPY`, since that brings back those limits on CPUs the shards share and fails `guard-cpu.test.sh`; to run a stage the copies skip, a case sets that stage's own variable, such as `SKILL_SCANNER` or `CHECK_TEST_RUN_TESTS`;
 a cancelled or timed-out job still prints what each shard wrote so far;
 `tests/check-shard.test.sh`, which runs only when `CI` is set, passes malformed `CHECK_TEST_SHARD` specs to it and expects each to fail before any case runs,
 and with `CHECK_TEST_LIST=<file>` (each shard lists the cases it owns instead of running them) expects 4 shards to own
@@ -253,10 +297,24 @@ pattern, an unknown flag, an empty body, a sample its pattern misses or wrongly 
 sample file to fail, and expects valid graders and agreeing samples to pass; `tests/check-imports.test.sh`,
 `tests/check-hooks.test.sh`, `tests/check-swallow.test.sh`, `tests/check-agents.test.sh`, `tests/check-budget.test.sh`,
 `tests/check-skill-refs.test.sh`, `tests/check-site.test.sh` and `tests/check-release.test.sh` run the stage script of
-the same name on fixtures for the rules it enforces;
+the same name on fixtures for the rules it enforces (`tests/check-site.test.sh` also runs `scripts/site-hashes.py`,
+with `--root` from another directory); `tests/site-page.test.sh` renders a fixture doc with `scripts/site-page.py`
+and expects the hash, the chrome metas, the heading ids, the link targets, the entities for local paths, a kept
+description and pagination on an existing page, and failures for a new page without a description or `NAV` entry
+and for a link to a missing file, a raw quote in code written as `&quot;`, and a refusal of a page holding an `<svg>`
+and of a source with a mermaid diagram or a nested code block; `tests/og-render.test.sh` runs
+`scripts/og/render.py`'s `find_browser()` with a `CHROME` override, with a non-executable one and with no browser
+(a message naming `CHROME`, exit 1), checks the home card's headline against the `<h1>` and `og:image:alt` of
+`site/index.html`, and runs the whole script against a stub browser (four cards, no placeholder left, a failing browser
+named); `tests/audit-workflow.test.sh` runs `plugin/workflows/audit.js` with stubbed `agent`, `parallel` and `pipeline` and
+expects the merge of one finding found twice, a finding whose `Check` exits 0 dropped as done, `lastIds` numbering and
+sessions of at most six items;
 `tests/conventions-probes.test.sh` runs the `rg` probes on the `Probes:` lines of the conventions skills against
-positive and negative snippets, and `tests/project-baseline-probes.test.sh` runs the two `rg` probes of
-project-baseline against a fixture workflow; an `rg` error fails the case instead of reading as a miss, and without
+positive and negative snippets, `tests/project-baseline-probes.test.sh` runs the two `rg` probes of
+project-baseline against a fixture workflow, and `tests/instruction-review-probes.test.sh` runs the history probe of
+instruction-review's `references/history.md` against fixture briefings (hits, a nested rules file, a line ending in
+the provenance marker and one with it mid-line, a plain number, a doc outside the briefings, clean briefings, an
+unreadable briefing that only stderr tells from a clean run); an `rg` error fails the case instead of reading as a miss, and without
 `rg` on `PATH` they skip locally and fail when `CI` is set;
 `tests/skill-usage.test.sh` runs skill-usage's `usage.py` against synthetic transcripts (a model call, the same call
 repeated in one file and in a resumed transcript, a typed command, a quoted pattern, a `wireToolInputs` copy, an extra
@@ -339,7 +397,12 @@ number, exit 0 when the new score is null, exit 2 for summaries or runs of
 different agent or judge models, for a version that is a path and for a wrong number of `--diff` arguments,
 and a warning on stderr for a partial run; it also expects the outcome, format and gate headline (the delta with a 95%
 interval, "not reportable (n<3)" under three runs per arm, cost, turns and time with absent fields named) and fails
-when an eval grader has no class in `evals/grader-classes.json`.
+when an eval grader has no class in `evals/grader-classes.json`; it expects exit 2 for a run judged by its own agent
+model, an `allPass` per case, and exit 1 when a negative or injection case loses `allPass` inside the score threshold.
+`tests/eval-mutate.test.sh` copies `scripts/eval-mutate.py` into a fixture tree of its own and runs dry runs there
+(the longest matching skill, `--file`, a `core-*` case, `--file core.md`); it expects the diff and the paid command
+without a run and an unchanged tree, and exit 2 for a pattern that matches nothing or only empty text, an unknown
+case, a file outside `plugin/` or an invalid pattern.
 After changing a hook, run its test from the repository root, for example `sh tests/guard.test.sh`,
 and add a fixture for the case you changed.
 

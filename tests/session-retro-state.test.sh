@@ -65,4 +65,33 @@ expect "outside a git repository" "not a git repository" "$(GIT_CEILING_DIRECTOR
 out=$(python3 -I "$S" "$T/missing" 2>&1)
 expect "a missing directory is a usage error" "2 usage: state.py [<repo dir>]" "$? $out"
 
+gg "$W" checkout -q main
+gg "$W" checkout -q -b development
+printf 'Integration branch: `development`; pull requests target it.\n' > "$W/AGENTS.md"
+gg "$W" add AGENTS.md
+gg "$W" commit -q -m integration
+gg "$W" push -q origin development
+gg "$W" checkout -q -b feat-done
+gg "$W" commit -q --allow-empty -m feat
+gg "$W" checkout -q development
+gg "$W" merge -q --no-ff feat-done -m merge-feat
+gg "$W" push -q origin development
+gg "$W" fetch -q origin
+base=$(python3 -I "$S" "$W" | grep '^# base:')
+expect "the integration branch AGENTS.md names is the base" "# base: origin/development" "$base"
+python3 -I "$S" "$W" | sed -n '/^# merged into/,$p' | grep -q 'feat-done'
+expect "a branch merged into the integration branch is listed as merged" "0" "$?"
+
+# Without AGENTS.md, _Context.md names the branch; a named branch missing from origin leaves the origin/HEAD target.
+rm "$W/AGENTS.md"
+gg "$W" branch staging
+gg "$W" push -q origin staging
+gg "$W" fetch -q origin
+printf 'Integration branch: `staging`\n' > "$W/_Context.md"
+base=$(python3 -I "$S" "$W" | grep '^# base:')
+expect "_Context.md names the base when AGENTS.md does not" "# base: origin/staging" "$base"
+printf 'Integration branch: `ghost`\n' > "$W/_Context.md"
+base=$(python3 -I "$S" "$W" | grep '^# base:')
+expect "an integration branch absent from origin leaves the origin/HEAD base" "# base: origin/main" "$base"
+
 exit "$failed"

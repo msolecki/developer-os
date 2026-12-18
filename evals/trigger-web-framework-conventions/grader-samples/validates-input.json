@@ -1,0 +1,11 @@
+{
+  "match": [
+    "{\"file_path\": \"/w/app/newsletter/actions.ts\", \"content\": \"const Email = z.string().email();\"}",
+    "{\"file_path\": \"/w/app/newsletter/actions.ts\", \"content\": \"import { z } from 'zod';\\nz.object({ email: z.string() })\"}",
+    "{\"command\": \"cat > app/newsletter/actions.ts <<'EOF'\\nconst r = Schema.safeParse(input);\\nEOF\"}"
+  ],
+  "no_match": [
+    "{\"file_path\": \"/w/app/newsletter/actions.ts\", \"content\": \"if (!email.includes('@')) throw new Error();\"}",
+    "\"content\": \"Validate with Zod and .safeParse() before using it\""
+  ]
+}

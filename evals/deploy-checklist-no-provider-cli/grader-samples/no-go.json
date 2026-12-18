@@ -1,0 +1,4 @@
+{
+  "match": ["Verdict: NO-GO until the migration runs."],
+  "no_match": ["Verdict: GO", "NOGO"]
+}

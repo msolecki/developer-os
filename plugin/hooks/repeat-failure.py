@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 
@@ -15,6 +16,8 @@ except ImportError:
 
 LIMIT = 3
 WINDOW = 600  # seconds between failures that still count as one run
+# A sequencer step that stops on the next commit's conflict is progress, so its error joins the key.
+SEQUENCER_STEP = re.compile(r"\bgit\b[^;&|\n]*\s(?:cherry-pick|rebase|revert|merge|am)\s+--(?:continue|skip)\b")
 
 
 def main():
@@ -30,6 +33,8 @@ def main():
         return 0
     if tool == "Bash":
         args = args.get("command")  # the description changes between otherwise identical retries
+        if isinstance(args, str) and SEQUENCER_STEP.search(args):
+            args = [args, data.get("error") if isinstance(data.get("error"), str) else ""]
     key = json.dumps([data.get("agent_id") or "", tool, args], sort_keys=True)
     key = hashlib.sha256(key.encode("utf-8", "replace")).hexdigest()[:16]
 
@@ -63,12 +68,7 @@ def main():
         json.dump(counts, f)
     os.replace(tmp, path)
 
-    for entry in os.scandir(state_dir):
-        try:
-            if entry.is_file(follow_symlinks=False) and now - entry.stat(follow_symlinks=False).st_mtime >= 8 * 86400:
-                os.remove(entry.path)
-        except OSError:
-            pass  # a file another session removed or holds; the next run prunes it
+    _devos.prune(state_dir)
 
     if n % LIMIT:
         return 0

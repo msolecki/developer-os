@@ -3,8 +3,8 @@ import json
 import os
 import re
 import stat
-import subprocess
 import sys
+import time
 
 SID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 
@@ -59,6 +59,20 @@ def data_dir(name):
         os.umask(old)
 
 
+def prune(d, days=8):
+    """Remove the regular files in d (links and directories stay) not modified for DAYS days; never raises."""
+    now = time.time()
+    try:
+        for entry in os.scandir(d):
+            try:
+                if entry.is_file(follow_symlinks=False) and now - entry.stat(follow_symlinks=False).st_mtime >= days * 86400:
+                    os.remove(entry.path)
+            except OSError:
+                pass  # a file another session removed or holds; the next run prunes it
+    except OSError:
+        pass  # no directory to prune: the caller's work is already done
+
+
 def read_regular(path, size, links=True):
     """A FIFO or device would block open() until the hook timeout; links=False also refuses a symlink."""
     if not stat.S_ISREG((os.stat if links else os.lstat)(path).st_mode):
@@ -67,8 +81,53 @@ def read_regular(path, size, links=True):
         return f.read(size).decode("utf-8", "replace")
 
 
-def _config_dir():
-    return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+def in_session_repo(d, cwd=None):
+    """d lies inside the repository of the session's cwd (the hook's working directory unless given): a project `env`
+    block can point CLAUDE_CONFIG_DIR there. Read from the `.git` entries, no git process."""
+    try:
+        here = cwd if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd) else os.getcwd()
+        top = os.path.realpath(here)
+        for _ in range(64):
+            if os.path.lexists(os.path.join(top, ".git")):
+                # Without case: a macOS volume ignores it, so `REPO/cfg` is `repo/cfg`.
+                return (os.path.realpath(d) + os.sep).lower().startswith((top + os.sep).lower())
+            up = os.path.dirname(top)
+            if up == top:
+                break
+            top = up
+    except (OSError, ValueError):
+        pass  # a cwd that cannot be resolved names no repository: the directory counts as outside it (fail open)
+    return False
+
+
+BACKLOG_DEFAULT = ("docs/plans/backlog.md", "docs/plans/backlog-done.md")
+
+
+def backlog_paths(root):
+    """The backlog files of the project at root, lower case and relative to it: the two default names and the entries of
+    the `Backlog:` lines of its AGENTS.md and CLAUDE.md (backticks and a leading `./` dropped; an absolute path or one
+    with `..` is refused). The one reader of that rule: the guard, the state card and the plan reminder compare against it."""
+    out = set(BACKLOG_DEFAULT)
+    for name in ("AGENTS.md", "CLAUDE.md"):
+        try:
+            text = read_regular(os.path.join(root, name), 65536)
+        except (OSError, ValueError):
+            continue
+        for line in re.findall(r"^Backlog:[ \t]*(.*)$", text, re.M):
+            for q in line.split(","):
+                p = q.strip().strip("`").strip().lower()
+                p = p[2:] if p.startswith("./") else p
+                if p and not p.startswith("/") and ".." not in p.split("/"):
+                    out.add(p)
+    return out
+
+
+def _config_dir(cwd=None):
+    """CLAUDE_CONFIG_DIR unless it lies inside the session's repository, else ~/.claude."""
+    config = os.environ.get("CLAUDE_CONFIG_DIR")
+    if config and not in_session_repo(config, cwd):
+        return config
+    return os.path.expanduser("~/.claude")
 
 
 def _option(config, name="brain_vault"):
@@ -93,9 +152,10 @@ def off(env, name=None):
     return v is False or (isinstance(v, str) and v.strip().lower() == "false")
 
 
-def vault_path():
-    """From the user-level settings.json, else the user-level CLAUDE.md, never from the project."""
-    config = _config_dir()
+def vault_path(cwd=None):
+    """From the user-level settings.json, else the user-level CLAUDE.md, never from the project; cwd is the session's
+    working directory when the hook input names one (in_session_repo), else the hook's own."""
+    config = _config_dir(cwd)
     v = _option(config)
     v = v.strip() if isinstance(v, str) else ""
     if not v:
@@ -148,6 +208,7 @@ def crashed(hook):
 
 def run_git(*args, timeout=3):
     """No stdin and no fsmonitor, so neither a prompt nor a configured daemon can stall the hook."""
+    import subprocess  # here, not at the top: a hook that never runs git skips about 8-10 ms of import
     try:
         r = subprocess.run(("git", "-c", "core.fsmonitor=false") + args, stdin=subprocess.DEVNULL,
                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=timeout)

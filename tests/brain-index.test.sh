@@ -8,6 +8,9 @@ failed=0
 # The fixture repository ignores the developer's git config and home (T90).
 mkdir -p "$tmp/home"
 export HOME="$tmp/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+# A caller's repository-location variables (a sandboxed worker sets GIT_OBJECT_DIRECTORY and
+# GIT_ALTERNATE_OBJECT_DIRECTORIES) would send the fixture repository's objects to the caller's repository.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX GIT_CONFIG_COUNT
 
 ago() { date -v-"$1"d +%F 2>/dev/null || date -d "$1 days ago" +%F; }
 ahead() { date -v+"$1"d +%F 2>/dev/null || date -d "$1 days" +%F; }
@@ -113,6 +116,46 @@ printf 'Purpose: lane.\n' > "$tmp/lane/_Context.md"
 run startup "$tmp/lane"
 check "a worktree's own _Context.md wins, even without a slug" "$out" ""
 git -C "$tmp/repo" worktree remove --force "$tmp/lane" >/dev/null 2>&1
+
+# The notes that match the branch's work come right after the hub, ahead of newer ones.
+gitc() { git -C "$tmp/repo" -c user.name=t -c user.email=t@example.com "$@" >/dev/null 2>&1; }
+base=$(git -C "$tmp/repo" rev-parse --abbrev-ref HEAD)
+note DEV/webhook-retry-limits.md demo-app active "$(ago 20)" "Retry a failed delivery at most five times." "tags: [payments]\n"
+note DEV/payout-rounding.md demo-app active "$(ago 25)" "Round payouts half up." "tags: [payouts]\n"
+note _inbox/webhook-draft.md demo-app inbox "$(ago 10)" "Unreviewed webhook retry draft."
+run
+check "on the base branch, clean tree: newest first" "$(printf '%s\n' "$out" | sed -n 4p | cut -c1-13)" "DEV/newest.md"
+check "no branch match: header unchanged" "$(printf '%s\n' "$out" | sed -n 1p)" "## Project knowledge in the vault (demo-app)"
+gitc checkout -b feat/webhook-retry
+mkdir -p "$tmp/repo/src/webhook"
+printf 'x\n' > "$tmp/repo/src/webhook/retry.ts"
+gitc add src/webhook/retry.ts
+gitc commit -m retry
+run
+check "branch match: header says so" "$(printf '%s\n' "$out" | sed -n 1p)" "## Project knowledge in the vault (demo-app), notes matching this branch first"
+check "branch match: the matched note follows the hub" "$(printf '%s\n' "$out" | sed -n 4p | cut -c1-27)" "DEV/webhook-retry-limits.md"
+check "branch match: an unreviewed note ranks by its path only" "$(printf '%s\n' "$out" | sed -n 5p | cut -c1-24)" "_inbox/webhook-draft.md "
+check "branch match: an unmatched older note stays behind newer ones" "$([ "$(printf '%s\n' "$out" | grep -n 'payout-rounding' | cut -d: -f1)" -gt "$(printf '%s\n' "$out" | grep -n 'DEV/newest.md' | cut -d: -f1)" ] && echo yes || echo no)" yes
+run compact
+check "compact keeps the branch order" "$(printf '%s\n' "$out" | sed -n 1p)$(printf '%s\n' "$out" | sed -n 4p | cut -c1-27)" "## Project knowledge in the vault (demo-app), after compaction, notes matching this branch firstDEV/webhook-retry-limits.md"
+got=$(HOOK=$hook REPO=$tmp/repo python3 -I -c 'import importlib.util, os, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("brain_index", os.environ["HOOK"])
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+print(sorted(m.work_terms(os.environ["REPO"])))
+m.WORK_SECONDS = -1
+print(sorted(m.work_terms(os.environ["REPO"])))')
+check "work words from the branch and its commit; none once the git deadline is spent" "$got" "$(printf "['retry', 'webhook']\n[]")"
+gitc checkout "$base"
+printf 'y\n' > "$tmp/repo/payout.ts"
+gitc add payout.ts
+gitc commit -m payout
+printf 'z\n' >> "$tmp/repo/payout.ts"
+run
+check "uncommitted change on the base branch ranks its note" "$(printf '%s\n' "$out" | sed -n 4p | cut -c1-23)" "DEV/payout-rounding.md "
+printf 'y\n' > "$tmp/repo/payout.ts"
+gitc branch -D feat/webhook-retry
+rm -f "$tmp/vault/DEV/webhook-retry-limits.md" "$tmp/vault/DEV/payout-rounding.md" "$tmp/vault/_inbox/webhook-draft.md"
 run startup "$tmp/repo" DEVELOPER_OS_BRAIN_INDEX=off
 check "off switch is silent" "$out" ""
 mkdir -p "$tmp/off"
@@ -160,6 +203,33 @@ ctx 'Vault project slug: no-notes'
 run
 check "slug with no notes: silent" "$out" ""
 
+# A repository that lost its slug line while the vault has a hub named after its directory: say so, no note text.
+note PROJECTS/repo.md other active "$(ago 1)" "Hub named after the directory."
+ctx 'Purpose: demo.'
+run
+check "lost slug, hub by directory name: warning" "$(has 'No `Vault project slug:` line')" yes
+check "lost slug: names the hub and the line to add" "$(has 'PROJECTS/repo.md')$(has 'Vault project slug: repo')" yesyes
+check "lost slug: no note summary" "$(has 'Hub named after')" no
+check "lost slug: two lines" "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" 2
+rm -f "$tmp/repo/_Context.md"
+run
+check "no _Context.md, hub by directory name: warning" "$(has 'Vault project slug: repo')" yes
+ctx 'Vault project slug: Demo_App'
+run
+check "invalid slug, hub by directory name: warning" "$(has 'Vault project slug: repo')" yes
+ctx 'Vault project slug: no-notes'
+run
+check "a valid slug without notes: no warning" "$out" ""
+ln -s "$tmp/vault/PROJECTS/repo.md" "$tmp/vault/PROJECTS/linked-hub.md"
+rm -f "$tmp/vault/PROJECTS/repo.md"
+ln -s "$tmp/vault/PROJECTS/demo-app.md" "$tmp/vault/PROJECTS/repo.md"
+ctx 'Purpose: demo.'
+run
+check "a symlinked hub: no warning" "$out" ""
+rm -f "$tmp/vault/PROJECTS/repo.md" "$tmp/vault/PROJECTS/linked-hub.md"
+run
+check "no hub by directory name: silent" "$out" ""
+
 ctx 'Vault project slug: demo-app'
 mkdir -p "$tmp/vault2/DEV"
 printf -- '---\nstatus: active\nproject: demo-app\nsummary: In vault two.\n---\n' > "$tmp/vault2/DEV/two.md"
@@ -190,7 +260,10 @@ run
 check "a block list under project: counts" "$(has 'DEV/block.md')" yes
 check "a list under another key does not count" "$(has 'DEV/block-other.md')" no
 check "frontmatter past 4 KB is not read" "$(has 'DEV/long-front.md')" no
-rm -f "$tmp/vault/DEV/block.md" "$tmp/vault/DEV/block-other.md" "$tmp/vault/DEV/long-front.md"
+printf -- '---\nstatus: active\nproject:\n  - other-app\nsee-also:\n  - demo-app\nsummary: Hyphenated key after a block list.\n---\n' > "$tmp/vault/DEV/block-hyphen.md"
+run
+check "a hyphenated key after a block list does not leak into project" "$(has 'DEV/block-hyphen.md')" no
+rm -f "$tmp/vault/DEV/block.md" "$tmp/vault/DEV/block-other.md" "$tmp/vault/DEV/long-front.md" "$tmp/vault/DEV/block-hyphen.md"
 
 mkdir -p "$tmp/vault/AAA"
 i=0
@@ -205,7 +278,8 @@ got=$(HOOK=$hook VAULT=$tmp/vault python3 -I -c 'import importlib.util, os, sys
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("brain_index", os.environ["HOOK"])
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-m.SCAN_SECONDS = -1
+import _vault
+_vault.SCAN_SECONDS = -1
 found, partial = m.notes(os.environ["VAULT"], "demo-app")
 print(sorted(n[2] for n in found), partial)')
 check "the deadline keeps the hub and marks the list partial" "$got" "['PROJECTS/demo-app.md'] True"
@@ -214,9 +288,10 @@ got=$(HOOK=$hook VAULT=$tmp/vault python3 -I -c 'import importlib.util, os, sys
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("brain_index", os.environ["HOOK"])
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+import _vault
 real = os.lstat
 class Dataless:
-    st_flags, st_mode = m.SF_DATALESS, 0o100644
+    st_flags, st_mode = _vault.SF_DATALESS, 0o100644
 os.lstat = lambda p, *a, **k: Dataless() if str(p).endswith("DEV/newest.md") else real(p, *a, **k)
 found, partial = m.notes(os.environ["VAULT"], "demo-app")
 print("DEV/newest.md" in [n[2] for n in found], "DEV/older.md" in [n[2] for n in found])')
@@ -284,7 +359,6 @@ note DEV/py-venv.md other-app active "$(ago 1)" "Python only." "tags: [python]\n
 note DEV/ts-block.md other-app active "$(ago 5)" "Block list tags." "tags:\n  - typescript\n"
 note DEV/ts-superseded.md other-app superseded "$(ago 1)" "Replaced." "tags: [typescript]\n"
 note DEV/ts-external.md other-app active "$(ago 1)" "Imported." "tags: [typescript]\norigin: external\n"
-note _inbox/ts-draft.md other-app active "$(ago 1)" "Draft in the inbox folder." "tags: [typescript]\n"
 note DEV/ts-waiting.md other-app inbox "$(ago 1)" "Inbox status." "tags: [typescript]\n"
 note DEV/ts-own.md demo-app active "$(ago 6)" "Own note, tagged." "tags: [typescript]\n"
 cfg3 startup "$tmp/repo2/web"
@@ -293,7 +367,7 @@ check "cross-project: tag match listed with its summary" "$(printf '%s\n' "$out"
 check "cross-project: a note with no project listed" "$(has 'DEV/node-cache.md — Cross-project note, no project.')" yes
 check "cross-project: block-list tags match" "$(has 'DEV/ts-block.md')" yes
 check "cross-project: another stack skipped" "$(has 'py-venv')" no
-check "cross-project: superseded, external, inbox folder and inbox status skipped" "$(has 'ts-superseded')$(has 'ts-external')$(has 'ts-draft')$(has 'ts-waiting')" nononono
+check "cross-project: superseded, external and inbox status skipped" "$(has 'ts-superseded')$(has 'ts-external')$(has 'ts-waiting')" nonono
 check "cross-project: own note listed once, in the project block" "$(lines 'DEV/ts-own.md')" 1
 check "cross-project: own notes come before the section" "$([ "$(printf '%s\n' "$out" | grep -n 'ts-own.md' | cut -d: -f1)" -lt "$(printf '%s\n' "$out" | grep -n 'Same stack' | cut -d: -f1)" ] && echo yes || echo no)" yes
 check "cross-project: newest first" "$(printf '%s\n' "$out" | grep -A1 'Same stack' | tail -n 1 | cut -c1-17)" "DEV/node-cache.md"
@@ -316,6 +390,15 @@ check "cross-project only: header and section" "$(has '## Project knowledge in t
 rm -f "$vault"/DEV/*.md
 cfg3 startup "$tmp/repo2"
 check "nothing for the project and the stack: silent" "$out" ""
+# BRAIN-02, D24 amended: an approved capture (status: active) still in _inbox/ is a filed note for the stack section;
+# an unreviewed one (status: inbox, origin: external) stays out.
+note _inbox/node-approved.md '' active "$(ago 2)" "Approved lesson, still in the inbox folder." "tags: [node]\n"
+note _inbox/node-pending.md '' inbox "$(ago 1)" "Waiting for review." "tags: [node]\n"
+note _inbox/node-imported.md '' active "$(ago 1)" "Imported." "tags: [node]\norigin: external\n"
+cfg3 startup "$tmp/repo2"
+check "cross-project: an active _inbox/ note with empty project is listed with its summary" "$(has 'Same stack, other projects')$(printf '%s\n' "$out" | grep -c '^_inbox/node-approved.md — Approved lesson, still in the inbox folder.$')" "yes1"
+check "cross-project: an unreviewed _inbox/ note stays out" "$(has 'node-pending')$(has 'node-imported')" nono
+rm -f "$vault"/_inbox/*.md
 unset vault
 
 # A CRLF user-level CLAUDE.md still names the vault (T14).

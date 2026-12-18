@@ -121,8 +121,10 @@ def main(argv):
             else:
                 if kind[0] == "M":
                     changed[status[j + 1]] = status[j + 1]
+                elif kind[0] == "D":
+                    changed[status[j + 1]] = None
                 j += 2
-        renamed_from = {new: old for old, new in changed.items() if new != old}
+        renamed_from = {new: old for old, new in changed.items() if new is not None and new != old}
         if docs:  # arguments are relative to the current directory; the listing below is relative to the root
             docs = [os.path.relpath(os.path.join(os.getcwd(), d), root).replace(os.sep, "/") for d in docs]
         else:
@@ -161,6 +163,10 @@ def main(argv):
                         if touched is None:
                             touched = "new"
                     if touched == "new" or no in touched:
+                        continue
+                    if changed[path] is None:
+                        print("%s:%d\t%s\tremoved\t%s deleted" % (doc, no, m.group(0), path))
+                        findings += 1
                         continue
                     if path not in cache:
                         cache[path] = hunks(root, base, head, path, changed[path])

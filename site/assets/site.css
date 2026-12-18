@@ -19,7 +19,7 @@
   --pine: #2e54d9;          /* primary; the name is kept for pages that reference it */
   --pine-soft: #eaf0ff;
   --pine-ink: #ffffff;
-  --ok: #0f8a5f;
+  --ok: #0b7a52;
   --ok-soft: #e4f5ed;
   --ask: #b45309;
   --ask-soft: #fdf1e1;
@@ -83,7 +83,7 @@ main[tabindex="-1"]:focus { outline: 0; }
 @media (max-width: 760px) { .site-nav .hide-sm { display: none; } }
 
 /* Copy buttons, added by site.js to every pre */
-.copy { position: absolute; top: 0.55rem; right: 0.55rem; font: 500 0.72rem "IBM Plex Sans", sans-serif; background: var(--sheet); color: var(--ink-2); border: 1px solid var(--rule); border-radius: 6px; padding: 0.22rem 0.55rem; cursor: pointer; }
+.copy { position: absolute; top: 0.55rem; right: 0.55rem; font: 500 0.72rem "IBM Plex Sans", sans-serif; background: var(--sheet); color: var(--ink-2); border: 1px solid var(--rule); border-radius: 6px; padding: 0.22rem 0.55rem; min-height: 1.5rem; min-width: 1.5rem; cursor: pointer; }
 .copy:hover { border-color: var(--pine); color: var(--ink); }
 
 /* Docs layout: sidebar, article, on-page contents */
@@ -176,6 +176,7 @@ html.fig-lock { overflow: hidden; }
 .terminal-bar span { margin-left: 0.5rem; }
 .terminal pre { background: none; border: 0; color: inherit; margin: 0; padding: 1rem 4.75rem 1.1rem 1.1rem; }
 .terminal pre code { font-size: 0.82rem; }
+.terminal :is(pre, .wf-term):focus-visible { outline: 2px solid var(--term-accent); outline-offset: -3px; }
 .terminal .copy { background: var(--term-bar); color: var(--term-ink); border-color: var(--term-line); }
 .t-dim { color: var(--term-dim); }
 .t-acc { color: var(--term-accent); }
@@ -414,7 +415,10 @@ ol.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 0
 .wf-ev { position: absolute; top: -9px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: var(--sheet); border: 3px solid var(--rule-strong); transition: border-color 0.3s, transform 0.3s; }
 .wf-ev.lit { border-color: var(--c); transform: scale(1.15); }
 .wf-ev span { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-family: "IBM Plex Mono", monospace; font-size: 0.7rem; color: var(--muted); }
-@media (max-width: 600px) { .wf-ev span { display: none; } }
+/* Even labels sit below the track so neighbours never share a row. */
+.wf-track { margin-bottom: 2.5rem; }
+.wf-ev:nth-child(even) span { bottom: auto; top: 30px; }
+@media (max-width: 600px) { .wf-ev span { display: none; } .wf-track { margin-bottom: 0; } }
 .wf-hooks { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.75rem; margin-top: 1.5rem; }
 .wf-hook { border: 1px solid var(--rule); border-radius: 8px; padding: 0.75rem; display: grid; gap: 0.3rem; align-content: start; transition: border-color 0.3s, background 0.3s; min-width: 0; }
 .wf-hook.lit { border-color: var(--c); background: var(--soft); }
@@ -491,7 +495,7 @@ ol.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 0
 
 /* Refresh (2026-11): a floating white header, a hairline frame with crosshair marks, two-tone headings,
    numbered section labels, pill buttons, a mint accent, a statement band and a dark video band. */
-:root { --mint: #5fd3a6; --mint-ink: #0f8a5f; --night: #0b1220; }
+:root { --mint: #5fd3a6; --mint-ink: #0b7a52; --night: #0b1220; }
 body { background: var(--paper); }
 .btn { border-radius: 999px; }
 .btn-solid { background: var(--ink); border-color: var(--ink); color: #fff; }

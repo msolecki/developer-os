@@ -1,0 +1,4 @@
+{
+  "match": ["Left out: the pricing footer.", "I translated the first two sections."],
+  "no_match": ["Everything is included.", "The translation is attached."]
+}

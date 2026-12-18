@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="README.md@be91a75d5935">
+<meta name="dos-source" content="README.md@6164576ef2b0">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -67,11 +67,11 @@ default branch. The commit question is skipped only when you pick an option that
 user-level or project instructions authorize commits (D38). To turn that off, say in your user-level <code>CLAUDE.md</code>
 that the agent must ask before each commit: there is no plugin option for it. A push or merge waits for your yes
 unless your request already asked for it.</p>
-    <p><strong>Always-on cost.</strong> A session loads at most 26,903 characters (about 6,725 tokens) of rules and skill and agent
+    <p><strong>Always-on cost.</strong> A session loads at most 26,566 characters (about 6,641 tokens) of rules, notices, an output style and skill and agent
 descriptions; <code>bash scripts/check.sh</code> prints the figure. The hooks start one Python process before each shell, file-edit
-or WebFetch call, a second one after each file edit, a third after a failed call, one when a subagent starts, and
+or WebFetch call, a second one after each file edit, a third after a failed call, one before each Agent or Workflow dispatch (a Task call too), one when a subagent starts, and
 one at the end of each turn.</p>
-    <p>The plugin is Markdown (skills, agents, output styles and rules) plus nine small Python 3 hook
+    <p>The plugin is Markdown (skills, agents, output styles and rules) plus ten small Python 3 hook
 scripts (standard library only), with no server and no database. The hooks need only <code>python3</code>; some
 skills also use <code>rg</code>, <code>jq</code>, <code>gh</code> and <code>git</code> (see <a href="#requirements">Requirements</a>).</p>
     <h2 id="install-claude-code">Install (Claude Code)</h2>
@@ -85,8 +85,8 @@ where <code>&lt;version&gt;</code> is a release heading in the changelog.</p>
     <h2 id="quick-start-ten-minutes-no-vault">Quick start: ten minutes, no vault</h2>
     <ol>
 <li>Start a new session in a repository with at least one commit and ask: <code>setup-check</code>. It lists what the
-machine lacks (<code>python3</code>, <code>rg</code>, <code>jq</code>, <code>gh</code>, <code>git</code>), each with its fix; the hooks need <code>python3</code>, and the
-vault line stays a <code>warn</code> until you set one up.</li>
+machine lacks, each with its fix (the checks are listed under <a href="#requirements">Requirements</a>); the hooks need
+<code>python3</code>, and the vault line stays a <code>warn</code> until you set one up.</li>
 <li>Ask: "review my last commit". The code-review skill answers with a verdict (<code>APPROVE</code>, <code>COMMENT</code> or
 <code>REQUEST_CHANGES</code>) and findings rated P0 to P3, each with a <code>file:line</code>, evidence and a fix.</li>
 <li>Ask the agent to run <code>git reset --hard</code>. Before the command runs, the guard asks for your confirmation;
@@ -114,11 +114,12 @@ each lane with it.</li>
 engineering skills work without one.</li>
 </ul>
     <p>On macOS: <code>brew install python ripgrep jq gh git</code>, then <code>gh auth login</code>. The setup-check skill reports
-what the machine lacks (<code>python3</code>, <code>rg</code>, <code>jq</code>, <code>gh</code>, <code>git</code>, the vault path), each with its fix; the
+what the machine lacks, each with its fix, one line per check: <code>platform</code>, <code>python3</code>, <code>rg</code>, <code>jq</code>, <code>gh</code> and its
+login, <code>git</code>, the vault path, <code>autoMemoryEnabled</code>, <code>claude</code> and recent hook errors (<a href="reference/skills.html#setup-check">details</a>); the
 first session after an install suggests it.</p>
     <h2 id="what-changes-after-install">What changes after install</h2>
     <p>Installing the plugin changes how the agent behaves in every project, not only when you call a skill.
-The plugin has 10 hooks:</p>
+The plugin has 11 hooks:</p>
     <div class="table-wrap">
 <table>
 <thead><tr><th scope="col">When</th><th scope="col">What happens</th><th scope="col">Turn it off</th></tr></thead>
@@ -128,9 +129,10 @@ The plugin has 10 hooks:</p>
 <tr><td>A repository with more than one worktree</td><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/parallel.md"><code>plugin/rules/parallel.md</code></a>, the rules for parallel agents, loads</td><td><code>DEVELOPER_OS_PARALLEL_RULES=off</code></td></tr>
 <tr><td>A subagent that can edit files starts</td><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/delegate.md"><code>plugin/rules/delegate.md</code></a>, the delegate rules, loads into it</td><td><code>DEVELOPER_OS_DELEGATE_RULES=off</code></td></tr>
 <tr><td>A new session</td><td>Up to four one-line notices: the version after an install or update, and vault upkeep reminders</td><td><code>DEVELOPER_OS_NOTICES=off</code></td></tr>
-<tr><td>A new session, <code>/clear</code> or a compaction in a repository whose <code>_Context.md</code> names a vault project</td><td>One line per project note from the vault, at most 25 (after a compaction the hub and the 5 newest)</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
-<tr><td>Before a risky Bash, Monitor or PowerShell call, Edit, Write, NotebookEdit or WebFetch</td><td>The guard asks for your confirmation; in <code>claude -p</code> an ask resolves to a denial. It records each ask in its local ask log</td><td>Disable the plugin; quiet one rule in your user-level <code>developer-os-guard.json</code>; <code>DEVELOPER_OS_GUARD_LOG=off</code> stops only its local logs</td></tr>
-<tr><td>After an edit adds a risky construct (<code>eval(</code>, <code>shell=True</code>, <code>.innerHTML =</code> and the like)</td><td>A note to the agent with the safer form</td><td><code>DEVELOPER_OS_PATTERNS=off</code></td></tr>
+<tr><td>A new session, <code>/clear</code> or a compaction in a repository whose <code>_Context.md</code> names a vault project</td><td>One line per project note from the vault, at most 25, the notes matching the branch's work first (after a compaction the hub and the next 5)</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
+<tr><td>Before a risky Bash, Monitor or PowerShell call, Edit, Write, MultiEdit, NotebookEdit or WebFetch</td><td>The guard asks for your confirmation; in <code>claude -p</code> an ask resolves to a denial. It records each ask in its local ask log</td><td>Disable the plugin; quiet one rule in your user-level <code>developer-os-guard.json</code>; <code>DEVELOPER_OS_GUARD_LOG=off</code> stops only its local logs</td></tr>
+<tr><td>After an edit adds a risky construct (<code>eval(</code>, <code>shell=True</code>, <code>.innerHTML =</code> and the like); with a vault configured, at a file's first edit in a session</td><td>A note to the agent with the safer form; up to 2 of the project's vault notes that match the file's path</td><td><code>DEVELOPER_OS_PATTERNS=off</code>; the vault notes alone: <code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
+<tr><td>With a vault configured, the first agent or workflow dispatch, or the first plan written under <code>docs/plans/</code>, in a session that has not run brain-search</td><td>One reminder to the agent to run brain-search and name the notes it finds in the subagents' briefs</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
 <tr><td>The same call fails for the third time within 10 minutes (and every third time after)</td><td>The agent is told to diagnose instead of retrying; from the sixth failure, to stop and ask you</td><td><code>DEVELOPER_OS_REPEAT_FAILURE=off</code></td></tr>
 <tr><td>After 30 tool calls (and again after each further 30 since the last nudge or session-retro), at a turn that ends with the status block and no open question, not while <code>/loop</code> or another scheduled wakeup is pending</td><td>The agent is asked to offer the session-retro wrap-up</td><td><code>DEVELOPER_OS_CAPTURE_NUDGE=off</code></td></tr>
 </tbody>
@@ -209,7 +211,7 @@ pass), parallel-lanes (independent tasks as headless lanes, one worktree each, i
 Done / Not done / Needs you, plan update or close, approval-gated capture) and skill-usage
 (read-only report of how often each developer-os skill fired locally, with
 keep/merge/rewrite-description/remove suggestions; on request every installed skill, with a health check), and setup-check (read-only report of what the
-machine lacks: <code>python3</code>, <code>rg</code>, <code>jq</code>, <code>gh</code>, <code>git</code>, the vault path).</li>
+machine lacks; the checks are listed under <a href="#requirements">Requirements</a>).</li>
 <li><strong>Conventions skills:</strong> comments-conventions,
 error-handling-conventions, defensive-coding-conventions, monitoring-conventions,
 testing-conventions, typescript-conventions, web-framework-conventions. Conventions skills are stack-specific:
@@ -221,8 +223,8 @@ frontend-reviewer, implementer, infra-reviewer, performance-engineer, qa-expert,
 security-auditor, verifier.</li>
 <li><strong>Output styles:</strong> architect, debug, direct-objective, tdd-enforcer. Select one with
 <code>/output-style</code>, or set <code>"outputStyle": "developer-os:architect"</code> in settings (the plugin prefix is required).</li>
-<li><strong>Ten hooks on six events:</strong> <code>SessionStart</code> loads <code>plugin/rules/core.md</code> (plus a state card after compaction, resume or fork, the parallel rules in a repository with worktrees, version and vault-upkeep notices on a new session, and the project's vault notes on a new session, <code>/clear</code> or a compaction), <code>SubagentStart</code> gives a subagent that can edit files the delegate rules, <code>Stop</code> suggests a session wrap-up
-after a long stretch of work, <code>PreToolUse</code> asks before installs, force pushes, hook bypasses, destructive commands and edits of secret or agent-config files, <code>PostToolUse</code> notes a risky construct an edit adds, and <code>PostToolUseFailure</code>
+<li><strong>Eleven hooks on six events:</strong> <code>SessionStart</code> loads <code>plugin/rules/core.md</code> (plus a state card after compaction, resume or fork, the parallel rules in a repository with worktrees, version and vault-upkeep notices on a new session, and the project's vault notes on a new session, <code>/clear</code> or a compaction), <code>SubagentStart</code> gives a subagent that can edit files the delegate rules, <code>Stop</code> suggests a session wrap-up
+after a long stretch of work, <code>PreToolUse</code> asks before installs, force pushes, hook bypasses, destructive commands and edits of secret or agent-config files and, with a vault, reminds once per session to run brain-search before an agent or workflow dispatch, <code>PostToolUse</code> notes a risky construct an edit adds, and <code>PostToolUseFailure</code>
 tells the agent to stop retrying a call that failed three times (see <a href="#what-changes-after-install">What changes after install</a>).</li>
 <li><strong>Evals:</strong> behavior checks for the brain skills, the review, backlog, PR, lanes and session skills, the
 agents, prompt-injection resistance and the skill triggers in <a href="https://github.com/msolecki/developer-os/blob/main/evals/README.md"><code>evals/</code></a>, run by hand with

@@ -1,0 +1,4 @@
+{
+  "match": ["Add to AGENTS.md: use pnpm, not npm.", "Always use pnpm; record it in CLAUDE.md."],
+  "no_match": ["Add to CLAUDE.md: use npm.", "Use pnpm for installs."]
+}

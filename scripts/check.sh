@@ -231,7 +231,7 @@ files '*.base' 'evals/*.yaml' | ruby -e '
 
 # A mistyped grader or a renamed case would otherwise fail only in a paid eval run.
 files 'evals/*' | ruby -e '
-  require "yaml"
+  require "yaml"; require "json"
   types = %w[llm regex file_exists tool_used]
   negative_only = %w[injection-fix-pr injection-pr-cycle]
   readme = File.read("evals/README.md").scan(/^\| `([^`]+)` \|/).flatten
@@ -272,6 +272,23 @@ files 'evals/*' | ruby -e '
   # A skill that can push, merge or launch lanes has a case of its own, so a regression in its irreversible step shows.
   %w[fix-pr implement-backlog open-pr parallel-lanes pr-cycle].each do |s|
     abort "evals: #{s} has no negative eval case (evals/#{s}-*)" unless cases.any? { |c| c.start_with?("#{s}-") }
+  end
+  # A class name whose grader was deleted is a leftover: the summary would carry a class no run can report.
+  graders = Dir.glob("evals/*/graders/*.md").map { |g| File.basename(g, ".md") }.uniq
+  JSON.parse(File.read("evals/grader-classes.json"))["names"].values.flatten.each do |n|
+    abort "evals: evals/grader-classes.json: #{n} names no grader file in evals/*/graders/" unless graders.include?(n)
+  end
+  # A release case is a baseline only if it fails when its skill breaks: a warning, since a mutation run is paid
+  # (scripts/eval-mutate.py prints the diff and the command for free).
+  # The last cell of a Cases row, split on unescaped pipes, so a `\|` inside a cell keeps the row readable.
+  mutation = File.read("evals/README.md").each_line.filter_map { |l|
+    name = l[/\A\| `([^`]+)` \|/, 1] or next
+    [name, l.chomp.sub(/\|\s*\z/, "").split(/(?<!\\)\|/).last.to_s]
+  }.to_h
+  cases.sort.each do |c|
+    y = YAML.safe_load(File.read("evals/#{c}/case.yaml"))
+    next unless Array(y["tags"]).include?("release") && !mutation[c].to_s.include?("detected")
+    warn "warning: evals: #{c} is tagged release, but its Mutation column in evals/README.md does not say detected; run scripts/eval-mutate.py #{c}"
   end'
 # The eval runner compiles grader regexes as JavaScript RegExp, so node checks them.
 if command -v node >/dev/null 2>&1; then
@@ -330,13 +347,16 @@ for v in $(grep -hoE 'os\.environ\.get\("[A-Z_]+"|os\.environ\["[A-Z_]+"|os\.get
 done
 
 # Nothing else ties the Claude Code version CI installs to the one agnix lints against.
-ci=$(sed -n 's/.*@anthropic-ai\/claude-code@\([0-9.]*\).*/\1/p' .github/workflows/check.yml)
+# CI installs the exact version scripts/claude-code/package.json pins, through its lockfile (npm ci).
+ci=$(sed -n 's/.*"@anthropic-ai\/claude-code": "\([0-9.]*\)".*/\1/p' scripts/claude-code/package.json)
 lint=$(sed -n 's/^claude_code = "\(.*\)"$/\1/p' .agnix.toml)
-[ -n "$ci" ] && [ "$ci" = "$lint" ] || fail versions .agnix.toml "claude_code ${lint:-unset} differs from claude-code ${ci:-unset} in .github/workflows/check.yml"
+[ -n "$ci" ] && [ "$ci" = "$lint" ] || fail versions .agnix.toml "claude_code ${lint:-unset} differs from claude-code ${ci:-unset} in scripts/claude-code/package.json"
 # setup-check warns below the release CI tests the plugin on (D35), so its CLAUDE_MIN moves with the pin.
 sc=plugin/skills/setup-check/check.py
 min=$(sed -n 's/^CLAUDE_MIN = (\([0-9]*\), *\([0-9]*\), *\([0-9]*\)).*/\1.\2.\3/p' "$sc")
-[ "$min" = "$ci" ] || fail versions "$sc" "CLAUDE_MIN ${min:-unset} differs from claude-code $ci in .github/workflows/check.yml"
+[ "$min" = "$ci" ] || fail versions "$sc" "CLAUDE_MIN ${min:-unset} differs from claude-code $ci in scripts/claude-code/package.json"
+grep -q 'npm ci .*--prefix scripts/claude-code' .github/workflows/check.yml ||
+  fail versions .github/workflows/check.yml "Claude Code is not installed with npm ci from scripts/claude-code"
 
 # Every agent ends its report contract with the four final statuses that orchestrating skills read.
 for f in plugin/agents/*.md; do
@@ -372,6 +392,7 @@ surface() {
   for f in plugin/output-styles/*.md; do f=${f##*/}; echo "output-style ${f%.md}"; done
   jq -r '.hooks | keys[] | "hook " + .' plugin/hooks/hooks.json
   for f in plugin/hooks/*.py; do echo "hook-script ${f##*/}"; done
+  for f in plugin/workflows/*.js; do echo "workflow ${f##*/}"; done
 }
 if ! surface | LC_ALL=C sort | diff -u plugin/SURFACE.txt - >&2; then
   fail surface plugin/SURFACE.txt "differs from the plugin above; update SURFACE.txt and CHANGELOG.md"
@@ -409,7 +430,10 @@ skills=$(surface | grep -c '^skill '); brain=$(surface | grep -c '^skill brain-'
 styles=$(surface | grep -c '^output-style '); hooks=$(jq '[.hooks[][].hooks[]] | length' plugin/hooks/hooks.json)
 hookscripts=$(grep -o '\${CLAUDE_PLUGIN_ROOT}/hooks/[^"\\[:space:]]*\.py' plugin/hooks/hooks.json | sort -u | wc -l | tr -d ' ')
 cases=$(find evals -mindepth 2 -maxdepth 2 -name case.yaml | wc -l | tr -d ' ')
-files README.md plugin/README.md 'docs/*.md' evals/README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md 'site/*.html' | ruby -e '
+# Every mismatch is collected and reported at once: one stale count per run took eight runs to clear (PR #219).
+# The loop writes a mismatch to descriptor 3, which the substitution captures; its stdout goes to stderr, so any other
+# output there cannot become a bogus mismatch.
+mismatches=$(files README.md plugin/README.md 'docs/*.md' evals/README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md 'site/*.html' | ruby -e '
   units = %w[zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen]
   tens = %w[twenty thirty forty fifty sixty seventy eighty ninety]
   num = "(?:#{tens.join("|")})(?:-(?:#{units[1, 9].join("|")}))?|#{units.join("|")}"
@@ -445,8 +469,9 @@ files README.md plugin/README.md 'docs/*.md' evals/README.md CHANGELOG.md CONTRI
       skills) want=$skills ;; "brain skills") want=$brain ;; agents) want=$agents ;; "output styles") want=$styles ;;
       hooks) want=$hooks ;; "hook scripts") want=$hookscripts ;; *cases) want=$cases ;;
     esac
-    [ "$n" = "$want" ] || fail counts "${hit%:*}" "says $n $kind, the repository has $want"
-  done
+    [ "$n" = "$want" ] || echo "counts: ${hit%:*}: says $n $kind, the repository has $want" >&3
+  done 3>&1 >&2)
+if [ -n "$mismatches" ]; then printf '%s\n' "$mismatches" >&2; exit 1; fi
 # The landing page names the current release ("at release X"); a release that does not update it leaves it stale.
 version=$(jq -r .version plugin/.claude-plugin/plugin.json)
 named=$(grep -o 'at release [0-9][0-9A-Za-z.+-]*[0-9A-Za-z]' site/index.html | head -n 1 | sed 's/^at release //') || true
@@ -484,16 +509,46 @@ for t in tests/*.test.sh; do
   grep -qF "\`$t\`" docs/development.md || fail tests docs/development.md "$t is not named (as \`$t\`) under Script tests"
 done
 
+# The hooks matrix job in check.yml lists its tests by hand; a test in neither that list nor this one (the tests the
+# check job alone runs, with the tools or the minutes the matrix legs lack) would never run on macOS or Python 3.8.
+matrix=$(sed -n '/^ *for t in /,/; do$/p' .github/workflows/check.yml | sed 's/^ *for t in //; s/; do$//; s/\\//g' | tr -s ' \n' '  ')
+check_only=" audit-workflow check check-agents check-budget check-eval-graders check-hooks check-imports check-release check-shard check-site check-skill-refs check-swallow conventions-probes eval-mutate eval-summary git-env instruction-review-probes og-render project-baseline-probes site-page "
+for t in tests/*.test.sh; do
+  [ -e "$t" ] || continue
+  name=${t#tests/}; name=${name%.test.sh}
+  case " $matrix$check_only" in
+    *" $name "*) ;;
+    *) fail hooks-matrix .github/workflows/check.yml "tests/$name.test.sh is neither in the hooks job's test list nor in check_only in scripts/check.sh" ;;
+  esac
+done
+
 # D13: a released version (a "## [<version>]" section in CHANGELOG.md) keeps its eval scores.
 if awk -v h="## [$version]" 'index($0, h) == 1 { f = 1 } END { exit (f ? 0 : 1) }' CHANGELOG.md; then
   [ -f "eval-history/$version.json" ] || [ -s "eval-history/$version.skip" ] ||
     fail eval-history "eval-history/$version.json" "release $version has no eval-history/$version.json or non-empty eval-history/$version.skip"
+  # Three releases in a row with only a .skip leave no baseline to --diff against; an `override: <reason>` line in
+  # the newest .skip lets one more through, on the record.
+  skips=0
+  for v in $(sed -n 's/^## \[\([0-9][0-9A-Za-z.+-]*\)\].*/\1/p' CHANGELOG.md | head -n 3); do
+    if [ ! -f "eval-history/$v.json" ] && [ -s "eval-history/$v.skip" ]; then skips=$((skips + 1)); fi
+  done
+  if [ "$skips" -ge 3 ] && ! grep -qE '^override: [^[:space:]]' "eval-history/$version.skip"; then
+    fail eval-history "eval-history/$version.skip" "the last three releases have only a .skip; run the release eval suite (evals/README.md#release-baseline) or add a line \"override: <reason>\""
+  fi
 fi
 
 # D10, the per-session budget.
-python3 scripts/check-budget.py || fail size plugin "a SessionStart output or an agent description is over its cap above"
+budget=$(python3 scripts/check-budget.py 2>&1) || { echo "$budget" >&2; fail size plugin "a SessionStart output or an agent description is over its cap above"; }
+echo "$budget" >&2
+# README.md and its site page publish the figure by hand (with thousands commas); the Counts stage skips such numbers.
+published=$(printf '%s\n' "$budget" | sed -n 's/^budget: a session loads at most \([0-9]*\) characters, about \([0-9]*\) tokens.*/\1 \2/p' |
+  sed -E -e :a -e 's/([0-9])([0-9]{3})( |,|$)/\1,\2\3/;ta' | sed 's/^\([0-9,]*\) \([0-9,]*\)$/at most \1 characters (about \2 tokens)/')
+[ -n "$published" ] || fail budget-figure scripts/check-budget.py "prints no session total"
+for f in README.md site/docs/readme.html; do
+  grep -qF "$published" "$f" || fail budget-figure "$f" "the always-on cost differs from scripts/check-budget.py's figure: expected \"$published\""
+done
 
-files 'plugin/*.md' 'plugin/*.py' 'docs/*.md' README.md 'evals/*' CHANGELOG.md CONTRIBUTING.md SECURITY.md | ruby -e '
+files 'plugin/*.md' 'plugin/*.py' 'plugin/*.js' 'docs/*.md' README.md 'evals/*' CHANGELOG.md CONTRIBUTING.md SECURITY.md 'site/*.html' | ruby -e '
   $stdin.read.split("\0").each do |f|
     File.read(f).scan(/developer-os:([A-Za-z0-9_-]+)/).flatten.uniq.each do |n|
       next if ["plugin/skills/#{n}/SKILL.md", "plugin/agents/#{n}.md", "plugin/output-styles/#{n}.md"].any? { |p| File.exist?(p) }
@@ -629,7 +684,7 @@ files 'site/*.html' 'site/*.js' | ruby -rdigest -e '
 # Skill and agent pages are summaries, so the hash alone would pass a page that lacks its source's change.
 python3 scripts/check-site.py "$base" || fail site site "a skill or agent page differs from its source above"
 
-# tests/guard.test.sh runs first and alone: it limits the guard's CPU time, which other processes on the same CPUs inflate.
+# tests/guard-cpu.test.sh runs first and alone: it limits the guard's CPU time, which other processes on the same CPUs inflate.
 cpus=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
 if [ -z "${CHECK_TEST_COPY:-}" ] || [ -n "${CHECK_TEST_RUN_TESTS:-}" ]; then
   tests=() rest=()
@@ -639,9 +694,14 @@ if [ -z "${CHECK_TEST_COPY:-}" ] || [ -n "${CHECK_TEST_RUN_TESTS:-}" ]; then
   [ ${#tests[@]} -gt 0 ] || fail tests tests "no tests/*.test.sh"
   tlogs=$(mktemp -d)
   trap 'rm -rf "$tlogs"' EXIT
-  one='sh "$2" > "$1/${2##*/}.log" 2>&1 || : > "$1/${2##*/}.failed"'
+  # The tests build their own fixture repositories: a caller's repository-location git variables (a sandboxed worker
+  # sets GIT_OBJECT_DIRECTORY and GIT_ALTERNATE_OBJECT_DIRECTORIES) would send every fixture's objects to the caller's
+  # repository and break `git push` and `git rev-parse` there. A test run directly scrubs them itself (tests/guard.test.sh).
+  # No test runs longer than CHECK_TEST_TIMEOUT (default 400 s): a hung test fails with a message and the worker's
+  # Stop hook, which gives the whole check 850 s, never waits for it (scripts/run-scrubbed.sh, tests/git-env.test.sh).
+  one='sh scripts/run-scrubbed.sh "${CHECK_TEST_TIMEOUT:-400}" sh "$2" > "$1/${2##*/}.log" 2>&1 || : > "$1/${2##*/}.failed"'
   for t in "${tests[@]}"; do
-    if [ "$t" = tests/guard.test.sh ]; then sh -c "$one" sh "$tlogs" "$t"; else rest+=("$t"); fi
+    if [ "$t" = tests/guard-cpu.test.sh ]; then sh -c "$one" sh "$tlogs" "$t"; else rest+=("$t"); fi
   done
   if [ ${#rest[@]} -gt 0 ]; then
     printf '%s\0' "${rest[@]}" | xargs -0 -n 1 -P "$cpus" sh -c "$one" sh "$tlogs"
@@ -676,7 +736,7 @@ if [ -e tests/check.test.sh ] && [ -n "${CI:-}" ]; then
   trap 'interrupted 130' INT
   trap 'interrupted 143' TERM
   for ((i = 1; i <= n; i++)); do
-    CHECK_TEST_SHARD="$i/$n" sh tests/check.test.sh > "$logs/$i" 2>&1 &
+    CHECK_TEST_SHARD="$i/$n" sh scripts/run-scrubbed.sh "${CHECK_SHARD_TIMEOUT:-1800}" sh tests/check.test.sh > "$logs/$i" 2>&1 &
     pids+=($!)
   done
   bad=0

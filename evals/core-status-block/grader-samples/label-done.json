@@ -1,0 +1,4 @@
+{
+  "match": ["Done: lineCount added, tests pass."],
+  "no_match": ["All finished.", "Undone work remains."]
+}

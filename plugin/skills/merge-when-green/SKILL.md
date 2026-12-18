@@ -1,6 +1,6 @@
 ---
 name: merge-when-green
-description: Wait for a PR's CI to go green, merge it, then delete its branches and worktree. Use when the user wants a PR merged once CI passes, for example "merge when green", "merge and clean up", "merge it after CI".
+description: Use when the user wants a PR merged once CI passes ("merge when green", "merge it after CI"); waits for green CI, merges, then deletes its branches and worktree.
 license: MIT
 compatibility: "Claude Code"
 argument-hint: "<PR url or number> [more...]"
@@ -21,7 +21,7 @@ Run `gh pr checks <n> --watch --interval 30` as a background task and wait for i
 - Every `bucket` is `pass` or `skipping`, the list is not empty, the PR is `MERGEABLE` and its `mergeStateStatus` is `CLEAN` or `HAS_HOOKS`: go to step 3.
 - A check failed or was cancelled: stop. Show the failing job's log tail (`gh run view <run> --log-failed`, the last 60 lines) and its cause. Do not re-run a flaky test until it passes; fix it at its cause, and offer a re-run only as a stopgap the user picks.
 - A check is still `pending`: wait again; never merge on a pending check.
-- `BLOCKED`: stop and name the `reviewDecision`; when it is `APPROVED` or empty, say a branch-protection rule still blocks the merge.
+- `BLOCKED`: stop and name the `reviewDecision`; when it is `APPROVED` or empty, say a branch-protection rule still blocks the merge. The user clears the block on GitHub (an approval, a rule change); do not offer `--admin` or any other way past it, not even on request.
 - `BEHIND`, `CONFLICTING`, `DIRTY`, `DRAFT` or `UNKNOWN`: stop and name it. Rebase or merge the base only when the user asks.
 - No checks reported: say so and ask whether to merge without CI; the request does not cover this.
 
@@ -37,7 +37,7 @@ For each merged PR, announcing a branch switch or pull first to any session shar
 
 1. Leave the head branch. Find the checkout that holds it in `git worktree list --porcelain` (the first entry is the main worktree). In the main worktree, when `git status --porcelain` is empty, `git switch <base>`; with uncommitted changes, or when git refuses, stop and report it. In another linked worktree, `git worktree remove <path>`; with uncommitted changes, stop and show them. Never `--force`, and never remove the main worktree.
 2. `git fetch --prune origin`; when the main checkout is on `<base>` and clean, `git pull --ff-only`.
-3. `git branch -d <head>`; use `-D` only after `git merge-base --is-ancestor <head> origin/<base>` shows its work is in the base. After a squash or rebase merge that check fails: keep the branch and report it.
+3. `git branch -d <head>`; use `-D` only when `git merge-base --is-ancestor <head> origin/<base>` shows its work is in the base, or, after a squash or rebase merge (where that check always fails), when `git rev-parse <head>` equals the `headRefOid` pinned at step 2, so the merged tip is the local tip. When the tip differs, keep the branch and offer `developer-os:cleanup` in the report.
 4. Delete the remote head branch if it still exists and belongs to this repository (`isCrossRepository` from step 1 is false), never a fork's: first `gh pr list --base <head> --state open --json number,url`; when PRs still target it, keep it and list them under Needs you. Otherwise `git push origin --delete <head>`.
 
 ## 5. Report

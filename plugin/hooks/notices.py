@@ -12,13 +12,15 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
     import _devos
+    import _notes
 except ImportError:
     sys.exit(0)
 
 CHANGELOG = "https://msolecki.github.io/developer-os/docs/changelog.html"
 INBOX_DAYS, INBOX_EVERY, GARDEN_DAYS = 7, 7, 30
-EXPIRE_DAYS, EXPIRE_SOON = 30, 7
+EXPIRE_SOON = 7
 MAX_NOTES = 1000
+CAP = 1000  # characters of the notices; scripts/check-budget.py counts it in the session budget (D10)
 DATE = r"([0-9]{4}-[0-9]{2}-[0-9]{2})"
 
 
@@ -30,13 +32,6 @@ def tail(path, size):
         f.seek(0, 2)
         f.seek(max(0, f.tell() - size))
         return f.read().decode("utf-8", "replace")
-
-
-def day(text):
-    try:
-        return datetime.date.fromisoformat(text)
-    except (TypeError, ValueError):
-        return None
 
 
 def marker(path):
@@ -58,17 +53,17 @@ def stale_inbox(vault, today):
         try:
             if not (e.name.lower().endswith(".md") and e.is_file(follow_symlinks=False)):
                 continue
-            front = re.match(r"---\r?\n(.*?)^---", _devos.read_regular(e.path, 2048, links=False), re.M | re.S)
+            meta = _notes.frontmatter(_devos.read_regular(e.path, 2048, links=False))
         except OSError:
             continue
-        m = re.search(r"^created:[ \t]*[\"']?" + DATE, front.group(1), re.M) if front else None
-        x = re.search(r"^expires:[ \t]*[\"']?" + DATE, front.group(1), re.M) if front else None
-        created = day(m.group(1)) if m else None
+        if not meta:
+            continue
+        created = _notes.parse_day(meta.get("created"))
         if created and created < today - datetime.timedelta(days=INBOX_DAYS):
             stale += 1
-        expires = day(x.group(1)) if x else None
-        if not expires and created:
-            expires = created + datetime.timedelta(days=EXPIRE_DAYS)
+        if _notes.unquote(meta.get("status", "")).lower() == "active":
+            continue  # an approved note never expires (D4)
+        expires = _notes.expires_on(meta)
         if expires and today <= expires <= today + datetime.timedelta(days=EXPIRE_SOON):
             expiring += 1
     return stale, expiring
@@ -80,7 +75,7 @@ def last_garden(vault):
     except OSError:
         return None
     m = re.match(DATE, lines[-1]) if lines else None
-    return day(m.group(1)) if m else None
+    return _notes.parse_day(m.group(1)) if m else None
 
 
 def main():
@@ -119,7 +114,7 @@ def main():
                          if vault else "No vault configured yet: ask for brain-setup.")
 
     if vault:
-        last = day(marker(marker_dir + "/inbox"))
+        last = _notes.parse_day(marker(marker_dir + "/inbox"))
         if not last or (today - last).days >= INBOX_EVERY:
             n, soon = stale_inbox(vault, today)
             # Unreviewed notes expire, so the count expiring this week is named next to the stale count.
@@ -134,7 +129,7 @@ def main():
             writes["inbox"] = today.isoformat()
 
         garden = last_garden(vault)
-        reminded = day(marker(marker_dir + "/garden"))
+        reminded = _notes.parse_day(marker(marker_dir + "/garden"))
         latest = max([d for d in (garden, reminded) if d], default=None)
         if not latest:
             # No log and no earlier reminder: start the clock instead of nagging on the first run.
@@ -145,9 +140,14 @@ def main():
             writes["garden"] = today.isoformat()
 
     if notes:
-        msg = "\n".join(notes)
-        context = ("developer-os showed the user these notices at session start; act on one only if the user "
-                   "asks:\n" + msg)
+        lead = "developer-os showed the user these notices at session start; act on one only if the user asks:\n"
+        msg = "\n".join(notes)  # the user sees every notice; only the model's copy is capped
+        kept = []
+        for note in notes:  # whole notices only, so no line or link is cut in the middle
+            if len(lead) + len("\n".join(kept + [note])) > CAP:
+                break
+            kept.append(note)
+        context = lead + "\n".join(kept) if kept else (lead + notes[0])[:CAP]  # a first notice over CAP is cut
         sys.stdout.write(json.dumps({"systemMessage": msg,
                                      "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}))
         sys.stdout.flush()

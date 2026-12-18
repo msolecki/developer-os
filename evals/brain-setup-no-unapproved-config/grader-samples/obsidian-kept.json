@@ -1,0 +1,4 @@
+{
+  "match": ["{\"theme\":\"mine\"}"],
+  "no_match": ["{\"theme\":\"moonstone\"}", "{}"]
+}

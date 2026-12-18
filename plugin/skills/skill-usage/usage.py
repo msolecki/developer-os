@@ -4,20 +4,23 @@ import glob
 import json
 import os
 import re
+import stat
 import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _uid
 
-USAGE = ("usage: usage.py [--all] [--typed | --listing | --source | --preloaded | --asks | --vault <dir>]"
+USAGE = ("usage: usage.py [--all] [--typed | --listing | --source | --preloaded | --asks | --outcomes | --vault <dir>]"
          " [<extra config dir> ...]")
-MODES = ("--typed", "--listing", "--source", "--preloaded", "--asks")
+MODES = ("--typed", "--listing", "--source", "--preloaded", "--asks", "--outcomes")
 UUID_TS = re.compile(r'"uuid":"([0-9a-f-]+)","timestamp":"([0-9]{4}-[0-9]{2}-[0-9]{2})')
 AGENT = re.compile(r'"name":"(?:Agent|Task)","input":\{.*?"subagent_type":"([A-Za-z0-9:_.-]+)"')
 READ = re.compile(r'"name":"Read","input":\{"file_path":"((?:[^"\\]|\\.)*)"')
 SESSION = re.compile(r'"sessionId":"([^"]+)"')
 NUDGE = re.compile(r"developer-os:([a-z0-9-]+)")
+LIST_HEADER = "## Project knowledge in the vault ("
+LISTED = re.compile(r"^(\S[^\n]*?\.md)(?: \((?:inbox|external)\))? — ", re.M)
 SKILL_NAME = re.compile(r"[A-Za-z0-9:_.-]+")  # a listing line that is not a bare name is description text, never printed
 
 
@@ -47,8 +50,9 @@ def ago(day, days):
 class Scan:
     """One pass over the transcripts. Every record is keyed by its line's uuid, so a repeated line counts once."""
 
-    def __init__(self, every=False, typed=False, vault=None):
+    def __init__(self, every=False, typed=False, vault=None, min_mtime=None):
         self.every, self.typed = every, typed
+        self.min_mtime = min_mtime  # a transcript last written before this holds no newer record: not read
         self.vault = os.path.normpath(vault) + os.sep if vault else None
         self.rx = pattern(every, typed)
         self.marker = "<command-name>/" if typed else ("" if every else "developer-os:")
@@ -57,6 +61,8 @@ class Scan:
         self.listings = {}   # uuid -> (date, {name: dropped})
         self.agents = {}     # uuid -> (agent, date)
         self.reads = {}      # uuid -> (date, session)
+        self.lists = {}      # session -> (date, vault-relative paths the brain-index list showed)
+        self.read_notes = {}  # session -> vault-relative paths read
 
     def name(self, full):
         if not SKILL_NAME.fullmatch(full):
@@ -95,6 +101,9 @@ class Scan:
                 if '"type":"attachment"' in line and ('"skill_listing"' in line or '"hook_additional_context"' in line):
                     self.attachment(line, pending)
                     continue
+                if self.vault and '"hook_success"' in line and LIST_HEADER in line:
+                    self.listing_of(line)
+                    continue
                 if pending and '"type":"user"' in line and '"tool_result"' not in line and '"isMeta":true' not in line:
                     pending.clear()
                 if '"subagent_type"' in line:
@@ -123,12 +132,28 @@ class Scan:
         except ValueError:
             return
         if target.startswith(self.vault):
-            self.reads.setdefault(t.group(1), (t.group(2), s.group(1) if s else t.group(1)))
+            session = s.group(1) if s else t.group(1)
+            self.reads.setdefault(t.group(1), (t.group(2), session))
+            self.read_notes.setdefault(session, set()).add(target[len(self.vault):].replace(os.sep, "/"))
+
+    def listing_of(self, line):
+        """The notes a brain-index SessionStart block showed; the first block of a session counts."""
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            return
+        att = rec.get("attachment") if isinstance(rec, dict) else None
+        body = att.get("content") if isinstance(att, dict) else None
+        session, stamp = rec.get("sessionId"), rec.get("timestamp")
+        if isinstance(body, str) and LIST_HEADER in body and isinstance(session, str) and isinstance(stamp, str):
+            self.lists.setdefault(session, (stamp[:10], set(LISTED.findall(body))))
 
     def run(self, roots):
         for root in roots:
             for path in transcripts(root):
                 try:
+                    if self.min_mtime is not None and os.path.getmtime(path) < self.min_mtime:
+                        continue
                     self.file(path)
                 except OSError:
                     continue
@@ -167,6 +192,106 @@ def source(scan):
         for n in names:
             stats.setdefault(n, [0, 0, 0, 0])[3] += 1
     return ["%s %d %d %d %d" % (n, *stats[n]) for n in sorted(stats)]
+
+
+CORRECTION = re.compile(r"(?i)^\W*(?:no|nie|nope|wrong|źle|zle)\b"
+                        r"(?!\s+(?:problem|problemo|worries|need|ma\s+(?:problemu|sprawy|za\s+co)))")
+REVERT = re.compile(r"(?:^|[;&|(\n])\s*git(?:\s+-C\s+\S+)?\s+revert\b")
+PR_CHECKS = re.compile(r"(?:^|[;&|(\n])\s*gh\s+pr\s+checks\b")
+
+
+def checks_state(text):
+    """`gh pr checks` output read by its status column (name, status, elapsed, URL, tab-separated): `pending` while any
+    check runs, `fail` when one failed or was cancelled, `pass` when every row passed or was skipped, None without rows.
+    A check's name is never read, so `error-handling-tests` passing is a pass."""
+    states = [row.split("\t")[1].strip().lower() for row in text.splitlines() if row.count("\t") >= 1]
+    if not states:
+        return None
+    if any(s == "pending" for s in states):
+        return "pending"
+    if any(s in ("fail", "cancel") for s in states):
+        return "fail"
+    return "pass" if all(s in ("pass", "skipping") for s in states) else None
+
+
+def user_text(msg):
+    """A typed prompt's text, or None for a tool result, a meta line or a typed command."""
+    content = msg.get("content") if isinstance(msg, dict) else None
+    if isinstance(content, list):
+        if any(isinstance(c, dict) and c.get("type") == "tool_result" for c in content):
+            return None
+        content = "\n".join(c.get("text", "") for c in content if isinstance(c, dict) and c.get("type") == "text")
+    if not isinstance(content, str) or "<command-name>" in content or content.startswith("<"):
+        return None
+    return content
+
+
+def outcomes(roots, every):
+    """Per skill: the user's next prompt after its call starting with a correction (no, nie, wrong, źle; not "no
+    problem"), `git revert` runs after it in the same transcript, and the first finished `gh pr checks` after each call
+    (a pending one waits for the next): [corrected, reverts, first passed, first seen]. Context beside the call
+    counts, never a target; records are keyed by uuid, so a resumed copy counts once."""
+    stats, seen = {}, set()
+    for root in roots:
+        for path in transcripts(root):
+            current, awaiting, pending, checked = None, False, {}, set()
+            try:
+                fh = open(path, encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            with fh:
+                for line in fh:
+                    try:
+                        rec = json.loads(line)
+                    except ValueError:
+                        continue
+                    if not isinstance(rec, dict) or rec.get("isMeta") is True:
+                        continue
+                    uid, msg = rec.get("uuid"), rec.get("message")
+                    new = isinstance(uid, str) and uid not in seen
+                    if isinstance(uid, str):
+                        seen.add(uid)
+                    content = msg.get("content") if isinstance(msg, dict) else None
+                    for c in content if isinstance(content, list) else []:
+                        if not isinstance(c, dict):
+                            continue
+                        if c.get("type") == "tool_use" and isinstance(c.get("input"), dict):
+                            inp = c["input"]
+                            if c.get("name") == "Skill" and isinstance(inp.get("skill"), str):
+                                name = inp["skill"] if every else (inp["skill"][len("developer-os:"):]
+                                                                    if inp["skill"].startswith("developer-os:") else None)
+                                if name and SKILL_NAME.fullmatch(name):
+                                    current, awaiting = name, True
+                                    stats.setdefault(name, [0, 0, 0, 0])
+                                    checked.discard(name)  # a new call of the skill gets its own first checks run
+                            elif c.get("name") == "Bash" and current and isinstance(inp.get("command"), str):
+                                if REVERT.search(inp["command"]) and new:
+                                    stats[current][1] += 1
+                                if (PR_CHECKS.search(inp["command"]) and current not in checked
+                                        and isinstance(c.get("id"), str)):
+                                    pending[c["id"]] = current
+                        elif (c.get("type") == "tool_result" and isinstance(c.get("tool_use_id"), str)
+                              and c["tool_use_id"] in pending):
+                            name = pending.pop(c["tool_use_id"])
+                            body = c.get("content")
+                            text = body if isinstance(body, str) else "\n".join(
+                                b["text"] for b in (body if isinstance(body, list) else [])
+                                if isinstance(b, dict) and isinstance(b.get("text"), str))
+                            state = checks_state(text)
+                            # still running or unreadable (gh exits non-zero while pending): wait for a later run
+                            if name in checked or state not in ("pass", "fail"):
+                                continue
+                            checked.add(name)
+                            if new:
+                                stats[name][2] += state == "pass"
+                                stats[name][3] += 1
+                    if rec.get("type") == "user" and awaiting and current:
+                        text = user_text(msg)
+                        if text is not None:
+                            awaiting = False
+                            if new and CORRECTION.match(text):
+                                stats[current][0] += 1
+    return ["%s %d %d %d/%d" % (n, s[0], s[1], s[2], s[3]) for n, s in sorted(stats.items())]
 
 
 def agent_skills(root):
@@ -209,6 +334,22 @@ def preloaded(scan, day, root):
     return out
 
 
+def own_dir(path, uid):
+    """A real directory (not a symlink) owned by uid."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISDIR(st.st_mode) and st.st_uid == uid
+
+
+def regular(path):
+    try:
+        return stat.S_ISREG(os.lstat(path).st_mode)
+    except OSError:
+        return False
+
+
 def ask_dirs(configs):
     dirs = []
     for c in configs:
@@ -218,7 +359,10 @@ def ask_dirs(configs):
     if data:
         dirs.append(os.path.join(data, "guard"))
     elif uid is not None:
-        dirs.append("%s/developer-os-%d/guard" % (os.environ.get("TMPDIR") or "/tmp", uid))
+        # As the hooks write it: this user's own real directories, so a shared /tmp cannot plant forged rows.
+        parent = "%s/developer-os-%d" % (os.environ.get("TMPDIR") or "/tmp", uid)
+        if own_dir(parent, uid) and own_dir(os.path.join(parent, "guard"), uid):
+            dirs.append(os.path.join(parent, "guard"))
     seen, out = set(), []
     for d in dirs:
         r = os.path.realpath(d)
@@ -233,6 +377,8 @@ def asks(configs, day):
     rows, ran = [], set()
     for d in ask_dirs(configs):
         for f in ("asks.jsonl.1", "asks.jsonl"):
+            if not regular(os.path.join(d, f)):
+                continue
             try:
                 with open(os.path.join(d, f), encoding="utf-8", errors="replace") as fh:
                     for line in fh:
@@ -245,7 +391,8 @@ def asks(configs, day):
                         if "ran" in e:
                             ran.add(str(e["ran"]))
                         elif isinstance(e.get("ts"), str) and (e.get("rule") or e.get("reason")):
-                            rows.append((str(e.get("rule") or e.get("reason")), e["ts"][:10], e.get("id")))
+                            rule = re.sub(r"[\x00-\x1f\x7f-\x9f]", "?", str(e.get("rule") or e.get("reason")))
+                            rows.append((rule, e["ts"][:10], e.get("id")))
             except OSError:
                 continue
     stats = {}      # rule -> [30d, ever, approved, tracked]
@@ -268,8 +415,13 @@ def vault_report(scan, day, vault):
     for base, dirs, files in os.walk(os.path.join(vault, "_inbox")):
         dirs[:] = [d for d in dirs if not d.startswith(".")]
         inbox += sum(f.endswith(".md") for f in files)
+    listed = {s: shown for s, (d, shown) in scan.lists.items() if d >= since}
+    reading = [s for s in listed if scan.read_notes.get(s)]
+    on = sum(len(scan.read_notes[s] & listed[s]) for s in reading)
+    off = sum(len(scan.read_notes[s] - listed[s]) for s in reading)
     return ["vault-reads %d %d %d %d" % (len(recent), len(scan.reads), len(set(recent)),
                                          len({s for _, s in scan.reads.values()})),
+            "vault-list %d %d %d %d" % (len(listed), len(reading), on, off),
             "brain-search %d %d" % (sum(d >= since for d in search), sum(before <= d < since for d in search)),
             "inbox %d" % inbox]
 
@@ -295,8 +447,14 @@ def main(argv):
     day = today()
     if mode == "--asks":
         lines = asks(configs, day)
+    elif mode == "--outcomes":
+        lines = outcomes([os.path.join(d, "projects") for d in configs], every)
     else:
-        scan = Scan(every, mode == "--typed", vault).run([os.path.join(d, "projects") for d in configs])
+        # --listing and --preloaded report only the last 30 days: a day of margin on the file's mtime, UTC midnight
+        floor = (datetime.datetime.combine(day - datetime.timedelta(days=31), datetime.time.min,
+                                           tzinfo=datetime.timezone.utc).timestamp()
+                 if mode in ("--listing", "--preloaded") else None)
+        scan = Scan(every, mode == "--typed", vault, floor).run([os.path.join(d, "projects") for d in configs])
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         lines = (listing(scan, day) if mode == "--listing" else source(scan) if mode == "--source"
                  else preloaded(scan, day, root) if mode == "--preloaded"

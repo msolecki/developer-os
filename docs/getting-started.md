@@ -30,8 +30,8 @@ Start a new session, then:
 - `/plugin` lists developer-os as installed and enabled.
 - `/hooks` lists the plugin's hooks under `SessionStart`, `SubagentStart`, `PreToolUse`, `PostToolUse`,
   `PostToolUseFailure` and `Stop`.
-- Ask: `setup-check`. It prints one line per check (`python3`, `rg`, `jq`, `gh`, `git`, the vault
-  path, auto memory, the `claude` command) with `ok`, `missing` or `warn`, and the fix for each gap.
+- Ask: `setup-check`. It prints one line per check (the list is in the
+  [skills reference](reference/skills.md#setup-check)) with `ok`, `missing` or `warn`, and the fix for each gap.
   It changes nothing. Without a vault, the vault line is a `warn`; that is expected.
 
 If something is off, see [Troubleshooting](#troubleshooting).
@@ -60,8 +60,7 @@ cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/pl
 
 `-n` keeps any file that already exists. Then run the docs-sync skill: it reports what the copy left unfilled
 (placeholders, the `EXAMPLE-01` backlog item) as residue. Without the copy, project-init offers to copy the
-missing files and docs-sync proposes them one by one, and `setup-check` reports what the machine itself lacks (`python3`, `rg`, `jq`,
-`gh`, the vault path). Then ask Claude Code to run `project-init` in that
+missing files and docs-sync proposes them one by one, and `setup-check` reports what the machine itself lacks. Then ask Claude Code to run `project-init` in that
 repository. It detects the stack, runs project-baseline, docs-sync and instruction-review, audits
 the code against the conventions that apply, and gives one numbered report. It writes nothing until
 you approve items from that one report.

@@ -98,4 +98,38 @@ code=$(cd "$r" && python3 -I "$M" --base -x 2> /dev/null; echo $?)
 expect "option-shaped base exits 2" 2 "$code"
 code=$(cd "$r" && python3 -I "$M" --base no-such-ref 2> /dev/null; echo $?)
 expect "unknown base exits 2" 2 "$code"
+
+git -C "$r" rm -q src/b.py
+git -C "$r" commit -qm "delete b"
+got=$(cd "$r" && python3 -I "$M" --base "$base" --head HEAD | grep 'src/b.py'; echo "exit=$?")
+expect "a reference into a deleted file is reported as removed" "docs/x.md:6	src/b.py:2	removed	src/b.py deleted
+exit=0" "$got"
+code=$(cd "$r" && python3 -I "$M" --base "$base" --head HEAD > /dev/null; echo $?)
+expect "a deleted file's reference exits 1" 1 "$code"
+
+# A range is checked in full up to 500 lines past its start; a longer one counts as its first line alone.
+r2=$T/repo2
+mkdir -p "$r2/src" "$r2/docs"
+git init -q "$r2"
+git -C "$r2" config core.hooksPath /dev/null
+seq 1 10 | sed 's/^/a/' > "$r2/src/a.py"
+printf '%s\n' \
+  'Huge `src/a.py:1-100000`.' \
+  'Edge `src/a.py:1-501`.' \
+  'Over `src/a.py:1-502`.' \
+  'Outside `../../etc/hosts.conf:3`.' > "$r2/docs/cap.md"
+printf 'Outside doc `src/a.py:1`.\n' > "$T/outside.md"
+git -C "$r2" add -A
+git -C "$r2" commit -qm base
+base2=$(git -C "$r2" rev-parse HEAD)
+{ echo new1; echo new2; cat "$r2/src/a.py"; } > "$T/a2.py"
+cp "$T/a2.py" "$r2/src/a.py"
+want="docs/cap.md:1	src/a.py:1-100000	moved	src/a.py:3
+docs/cap.md:2	src/a.py:1-501	moved	src/a.py:3-503
+docs/cap.md:3	src/a.py:1-502	moved	src/a.py:3
+checked 3 references in 1 docs; 3 moved, changed or removed"
+got=$(cd "$r2" && python3 -I "$M" --base "$base2" docs/cap.md)
+expect "a range past MAX_RANGE is checked as its first line, 501 is not; a reference out of the repository is not counted" "$want" "$got"
+got=$(cd "$r2" && python3 -I "$M" --base "$base2" ../outside.md)
+expect "a doc outside the repository is skipped, not read" "checked 0 references in 1 docs; 0 moved, changed or removed" "$got"
 exit $failed

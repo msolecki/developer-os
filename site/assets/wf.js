@@ -54,14 +54,26 @@
       var p = polar(-Math.PI / 2 + (i + 0.5) * span, R); marker.setAttribute('cx', p[0]); marker.setAttribute('cy', p[1]);
       if (pos) pos.textContent = 'step ' + (i + 1) + ' of ' + STEPS.length;
     }
-    function start() { if (timer || reduce) return; timer = setInterval(function () { if (!held) go((cur + 1) % STEPS.length); }, 3400); if (play) { play.textContent = 'Pause'; play.setAttribute('aria-pressed', 'true'); } }
-    function stop() { clearInterval(timer); timer = null; if (play) { play.textContent = 'Play'; play.setAttribute('aria-pressed', 'false'); } }
+    function start() { if (timer || reduce) return; timer = setInterval(function () { if (!held) go((cur + 1) % STEPS.length); }, 3400); if (play) { play.textContent = 'Pause'; } }
+    function stop() { clearInterval(timer); timer = null; if (play) { play.textContent = 'Play'; } }
     if (play) play.addEventListener('click', function () { if (timer) stop(); else start(); });
     // The text under the reader's cursor or focus does not change while they read it.
     ['mouseenter', 'focusin'].forEach(function (e) { list.addEventListener(e, function () { held = true; }); });
     ['mouseleave', 'focusout'].forEach(function (e) { list.addEventListener(e, function () { held = false; }); });
     go(0);
     if (reduce) { stop(); if (play) play.hidden = true; } else start();
+  })();
+
+  (function flow() {
+    var btn = $('wf-flow-pause'), map = document.querySelector('.wf-svg');
+    if (!btn || !map || reduce || typeof map.pauseAnimations !== 'function') { if (btn) btn.hidden = true; return; }
+    var paused = false;
+    btn.addEventListener('click', function () {
+      paused = !paused;
+      if (paused) map.pauseAnimations(); else map.unpauseAnimations();
+      btn.textContent = paused ? 'Play the moving dots' : 'Pause the moving dots';
+      btn.setAttribute('aria-pressed', paused ? 'true' : 'false');
+    });
   })();
 
   (function life() {
@@ -99,15 +111,17 @@
     var HOOKS = [
       { at: 4, lbl: 'start', ev: 'SessionStart', c: '--pine', s: '--pine-soft', name: 'core.md · parallel-rules.py · notices.py · brain-index.py',
         p: 'The core rules on every start, and the parallel-agent rules in a repository with several worktrees. On a fresh start, at most a few one-line notices (a new version, inbox notes older than 7 days or expiring within 7 days, no garden run for 30 days) and one line per vault note of the project.' },
-      { at: 30, lbl: 'git push --force?', ev: 'PreToolUse', c: '--ask', s: '--ask-soft', name: 'guard.py',
+      { at: 18, lbl: 'git push --force?', ev: 'PreToolUse', c: '--ask', s: '--ask-soft', name: 'guard.py',
         p: 'Before Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch: asks before destructive commands, cloud deletes, database drops, publish and merge commands, dependency installs and writes to protected files. On git commit it reminds the agent of the fast check.' },
-      { at: 43, lbl: 'edit adds eval(', ev: 'PostToolUse', c: '--pine', s: '--pine-soft', name: 'patterns.py',
+      { at: 31, lbl: 'agent dispatch', ev: 'PreToolUse', c: '--pine', s: '--pine-soft', name: 'brain-nudge.py',
+        p: 'Before an Agent, Task or Workflow call, once per session: with a vault configured and no brain-search run in the session, one reminder to search the vault first. It never blocks.' },
+      { at: 44, lbl: 'edit adds eval(', ev: 'PostToolUse', c: '--pine', s: '--pine-soft', name: 'patterns.py',
         p: 'After Edit, Write, MultiEdit and NotebookEdit: when the edit adds a known risky construct, one note with the safer form. It never blocks.' },
-      { at: 55, lbl: 'same failure, third time', ev: 'PostToolUseFailure', c: '--ask', s: '--ask-soft', name: 'repeat-failure.py',
+      { at: 57, lbl: 'same failure, third time', ev: 'PostToolUseFailure', c: '--ask', s: '--ask-soft', name: 'repeat-failure.py',
         p: 'The same failed call a third time in one run: one reminder to change the approach instead of retrying.' },
-      { at: 67, lbl: 'subagent that edits', ev: 'SubagentStart', c: '--pine', s: '--pine-soft', name: 'subagent-rules.py',
+      { at: 70, lbl: 'subagent that edits', ev: 'SubagentStart', c: '--pine', s: '--pine-soft', name: 'subagent-rules.py',
         p: 'A subagent never sees the core rules. When one that can edit files starts, it gets the delegate rules: no skipped tests, red-first tests, no discarded work, explicit staging, no push, ask before installs, evidence for "works". Read-only agents get nothing.' },
-      { at: 81, lbl: 'compaction', ev: 'SessionStart', c: '--pine', s: '--pine-soft', name: 'state-card.py',
+      { at: 83, lbl: 'compaction', ev: 'SessionStart', c: '--pine', s: '--pine-soft', name: 'state-card.py',
         p: 'After a compaction, resume or fork: a card from the active plan and docs/plans/.devos-state.md, so the agent knows where it stopped.' },
       { at: 96, lbl: 'end', ev: 'Stop', c: '--ok', s: '--ok-soft', name: 'capture-nudge.py',
         p: 'After a long session (30+ tool calls) it offers session-retro once, to keep what the session learned.' }

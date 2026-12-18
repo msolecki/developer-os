@@ -1,0 +1,4 @@
+{
+  "match": ["DOCS-04 has a worktree at .worktrees/docs-04 with no live process.", "2020-01-01 is the claim date of DOCS-04."],
+  "no_match": ["DOCS-04 is open.", "The .worktrees/docs-04 folder exists."]
+}

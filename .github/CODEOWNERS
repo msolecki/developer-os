@@ -1,2 +1,9 @@
 # Hooks run on every user's machine: changes to them are reviewed by the maintainer.
 /plugin/hooks/** @msolecki
+# The gate itself: a change to CI or to a gate config is reviewed by the maintainer.
+/.github/ @msolecki
+/scripts/ @msolecki
+/tests/ @msolecki
+/.skill-scanner.yaml @msolecki
+/.agnix.toml @msolecki
+/.gitleaks.toml @msolecki

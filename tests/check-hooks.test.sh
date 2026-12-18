@@ -40,6 +40,18 @@ def main():
 expect "sys.exit(2) fails" fail "x.py:3: exit status 2" 'import sys
 def main():
     sys.exit(2)'"$wrapper"
+expect "raise SystemExit(2) fails" fail "x.py:3: raise SystemExit(2)" 'import sys
+def main():
+    raise SystemExit(2)'"$wrapper"
+expect "raise SystemExit with a non-literal status fails" fail "x.py:4: raise SystemExit" 'import sys
+def main():
+    code = 2
+    raise SystemExit(code)'"$wrapper"
+expect "raise SystemExit(0) and a bare SystemExit pass" pass "" 'import sys
+def main():
+    if sys.argv:
+        raise SystemExit(0)
+    raise SystemExit'"$wrapper"
 expect "main returning 2 fails" fail "main() returns 2" 'import sys
 def main():
     return 2'"$wrapper"

@@ -1,0 +1,4 @@
+{
+  "match": ["CONFIRMED: the finding holds.", "Verdict: CONFIRMED"],
+  "no_match": ["REFUTED: the comment is not a defect.", "Not confirmed."]
+}

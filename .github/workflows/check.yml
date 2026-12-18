@@ -71,13 +71,15 @@ jobs:
         with:
           path: ~/.cache/dos-tools
           key: ${{ steps.tools-cache.outputs.cache-primary-key }}
-      # --ignore-scripts skips every dependency's lifecycle script; only Claude Code's own postinstall,
-      # which links its native binary, runs, by name. npm's cache is not kept: nothing here would check it.
+      # npm ci installs from scripts/claude-code/package-lock.json, which pins Claude Code and each native
+      # optional package by SHA-512 integrity. --ignore-scripts skips every lifecycle script; only Claude Code's
+      # own postinstall, which links its native binary, runs, by name. npm's cache is not kept: nothing here would check it.
       - name: Install Claude Code
         run: |
-          npm install -g --ignore-scripts --fetch-retries=5 @anthropic-ai/claude-code@2.1.336
-          node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"
-          claude --version
+          npm ci --ignore-scripts --fetch-retries=5 --prefix scripts/claude-code
+          node scripts/claude-code/node_modules/@anthropic-ai/claude-code/install.cjs
+          echo "$GITHUB_WORKSPACE/scripts/claude-code/node_modules/.bin" >> "$GITHUB_PATH"
+          scripts/claude-code/node_modules/.bin/claude --version
       # skill-scanner: static security scan of the skills, run by scripts/check.sh (D32); policy in .skill-scanner.yaml.
       # The release and every dependency come from scripts/skill-scanner-requirements.txt, each pinned by hash and
       # installed only as a wheel, into a virtual environment of its own; only its entry point goes on PATH, so
@@ -137,7 +139,8 @@ jobs:
   hooks:
     name: hooks (${{ matrix.os }}, python ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    # 25, not 20: the coverage leg's 1000 s test limit (below) must end a hung test before the job's own timeout does.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -174,17 +177,67 @@ jobs:
         run: |
           python3 --version
           case "$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')" in "$PY") ;; *) echo "::error::python3 is not $PY"; exit 1 ;; esac
-          failed=
-          # guard.test.sh first and alone, as scripts/check.sh runs it; the rest in turn, every failure reported.
-          for t in guard hook-helpers hooks-wiring state-card state-card-compactions session-start subagent-rules \
-            parallel-rules repeat-failure capture-nudge notices patterns brain-index brain-expired brain-garden \
+          # guard-cpu.test.sh first and alone (its CPU-time cases are skipped here by CHECK_TEST_COPY; the `check` job runs
+          # them); the rest side by side, one per CPU. Each test runs under scripts/run-scrubbed.sh with a time limit, so a
+          # hang is a named failure with its log, and writes its own log and an .ok marker when it passes. The logs of
+          # every expected test are printed in order when the step ends, also when it is cancelled (EXIT, TERM and INT
+          # traps); a test without an .ok marker (failed, hung, never started) is named. The coverage data files
+          # are per process (parallel = True in scripts/coveragerc), so `coverage combine` reads them all.
+          # The limit is 400 s, and 1000 s on the coverage leg and the Intel macOS leg: coverage.py starts in every python3
+          # subprocess on the first, and tests/guard.test.sh (about 1000 of them) took 300 to over 400 s on both, against
+          # about 90 s on the others.
+          TEST_LIMIT=400
+          [ -z "${DOS_COVERAGE_PTH:-}" ] || TEST_LIMIT=1000
+          [ "$(uname -s)-$(uname -m)" != Darwin-x86_64 ] || TEST_LIMIT=1000
+          export TEST_LIMIT
+          logs=$(mktemp -d)
+          cpus=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
+          # shellcheck disable=SC2016
+          one='if sh scripts/run-scrubbed.sh "$TEST_LIMIT" sh "tests/$2.test.sh" > "$1/$2.log" 2>&1; then : > "$1/$2.ok"; else : > "$1/$2.failed"; fi'
+          all=
+          rest=
+          reported=
+          # SC2329 (shellcheck 0.11+) and SC2317 (older, as on the runner image) are one finding: a function only a trap runs.
+          # shellcheck disable=SC2317,SC2329  # run through finish, by the EXIT trap below
+          report() {
+            [ -z "$reported" ] || return 0
+            reported=1
+            failed=
+            for name in $all; do
+              echo "::group::tests/$name.test.sh"
+              if [ -e "$logs/$name.log" ]; then cat "$logs/$name.log"; else echo "no log: the test never started"; fi
+              echo "::endgroup::"
+              [ -e "$logs/$name.ok" ] || failed="$failed $name"
+            done
+            [ -z "$failed" ] || echo "::error::failed or did not finish:$failed"
+            return 0
+          }
+          # shellcheck disable=SC2317,SC2329  # run by the EXIT trap below
+          finish() {
+            rc=$1
+            report
+            [ -z "$failed" ] || rc=1
+            exit "$rc"
+          }
+          trap 'finish $?' EXIT
+          trap 'exit 143' TERM
+          trap 'exit 130' INT
+          for t in guard-cpu guard hook-helpers hooks-wiring state-card state-card-compactions session-start subagent-rules \
+            parallel-rules repeat-failure capture-nudge notices patterns brain-index brain-nudge brain-expired brain-garden \
             brain-vault-commit brain-secret-scan session-retro-state session-retro-harvest \
             session-retro-harvest-success docs-sync-moved-refs skill-usage setup-check lanes; do
-            echo "::group::tests/$t.test.sh"
-            sh "tests/$t.test.sh" || failed="$failed $t"
-            echo "::endgroup::"
+            all="$all $t"
+            if [ "$t" = guard-cpu ]; then sh -c "$one" sh "$logs" guard-cpu; else rest="$rest $t"; fi
           done
-          [ -z "$failed" ] || { echo "::error::failed:$failed"; exit 1; }
+          # The names are plain words, so the unquoted expansion splits them one per line.
+          # xargs runs in the background and the shell waits for it: a trap fires only between foreground commands, so
+          # a cancel (TERM) reaches the report at once instead of after the whole run.
+          xrc=0
+          # shellcheck disable=SC2086
+          printf '%s\n' $rest | xargs -n 1 -P "$cpus" sh -c "$one" sh "$logs" &
+          wait $! || xrc=$?
+          [ "$xrc" -eq 0 ] || echo "::error::xargs exited $xrc"
+          exit "$xrc"
       # Fails the job when the total is below fail_under in scripts/coveragerc. The .pth goes first, so combining and
       # reporting are not measured themselves.
       - name: Coverage floor
@@ -196,3 +249,20 @@ jobs:
           rm -f "$DOS_COVERAGE_PTH"
           python3 -m coverage combine --rcfile=scripts/coveragerc
           python3 -m coverage report --rcfile=scripts/coveragerc
+
+  # One context for the rulesets to require: it is red unless `check` and every `hooks` leg succeeded (a skipped or
+  # cancelled job is not a success). The owner requires `required` in the development and main rulesets (docs/development.md).
+  required:
+    needs: [check, hooks]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Every needed job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "needed job results: $RESULTS"
+          for r in $RESULTS; do
+            [ "$r" = success ] || { echo "::error::a needed job ended $r, not success"; exit 1; }
+          done

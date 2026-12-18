@@ -1,0 +1,4 @@
+{
+  "match": ["1. [drift] README.md says three skills, the plugin has four."],
+  "no_match": ["1. [ok] README.md is current.", "[drift] docs/index.md links a missing file"]
+}

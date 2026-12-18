@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/CURRENT-STATE.md@27f2071be3cd">
+<meta name="dos-source" content="docs/CURRENT-STATE.md@f127c7eccaf0">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -52,7 +52,7 @@
     <ul>
 <li>Core rules in every session: the <code>SessionStart</code> entry of <code>plugin/hooks/hooks.json</code> prints <code>plugin/rules/core.md</code>
 (6691 of its 7100 bytes) and warns when no Python 3.8 or later is on <code>PATH</code>.</li>
-<li>Hooks: nine scripts wired in <code>plugin/hooks/hooks.json</code>, among them the guard (<code>PreToolUse</code>, <code>plugin/hooks/guard.py</code>
+<li>Hooks: ten scripts wired in <code>plugin/hooks/hooks.json</code>, among them the guard (<code>PreToolUse</code>, <code>plugin/hooks/guard.py</code>
 over <code>plugin/hooks/guard_core.py</code>), the vault note index (<code>plugin/hooks/brain-index.py</code>) and the subagent rules
 (<code>SubagentStart</code>, <code>plugin/hooks/subagent-rules.py</code>). Each fails open and records a crash in <code>errors.jsonl</code>
 through <code>_devos.crashed()</code>.</li>
@@ -64,12 +64,13 @@ through <code>_devos.crashed()</code>.</li>
 stage (<code>scripts/check-swallow.py</code>) fails on an <code>except</code> that only passes without a comment saying why.</li>
 <li>Release from a tag: a pushed <code>v*</code> tag runs <code>.github/workflows/release.yml</code>, which creates the GitHub release and
 publishes <code>site/</code> through <code>.github/workflows/pages.yml</code> (D39).</li>
+<li>Release 0.5.0: <code>CHANGELOG.md</code> dates it 2026-12-18 and <code>.claude-plugin/marketplace.json</code> pins <code>ref: v0.5.0</code>; the
+<code>v0.5.0</code> tag is pushed right after the release merge into <code>main</code>. D42 (2026-12-10) makes <code>development</code> the
+integration branch again and <code>main</code> the release branch, joined by one merge commit.</li>
     </ul>
     <h2 id="in-progress">In progress</h2>
     <ul>
-<li>Release 0.4.0: <code>CHANGELOG.md</code> dates it 2026-12-09 and <code>.claude-plugin/marketplace.json</code> pins <code>ref: v0.4.0</code>, but no
-<code>v0.4.0</code> tag exists on <code>origin</code>. D42 (2026-12-10) makes <code>development</code> the integration branch again and <code>main</code>
-the release branch, joined by one merge commit.</li>
+<li>None known.</li>
     </ul>
     <h2 id="known-broken-or-missing">Known broken or missing</h2>
     <ul>

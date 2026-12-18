@@ -78,6 +78,19 @@ check "fresh install with a vault states upkeep is manual" "$(has 'does not run 
 check "stale inbox notes counted, links and undated notes skipped" "$(has 'Vault: 2 inbox notes older than 7 days. Ask for brain-review.')" yes
 check "no vault file name in the output" "$(has secret-client-name)" no
 check "first run with no garden log does not nag" "$(has brain-garden.)" no
+
+# CAP bounds only the model's copy, cut between whole notices; the user still sees every notice.
+rm -rf "$tmp/data"
+out=$(printf '{"session_id":"s","hook_event_name":"SessionStart","source":"startup"}' | env -i PATH="$PATH" \
+  HOME="$tmp/home" CLAUDE_PLUGIN_ROOT="$tmp/root" CLAUDE_PLUGIN_DATA="$tmp/data" CLAUDE_CONFIG_DIR="$tmp/config" \
+  python3 -c 'import importlib.util, sys
+spec = importlib.util.spec_from_file_location("notices", sys.argv[1]); m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m); m.CAP = 300; m.main()' "$hook" 2>"$tmp/stderr")
+quiet "capped run"
+check "a capped context keeps whole notices within CAP, the message keeps all" "$(python3 -c 'import json, sys
+d = json.loads(sys.argv[1]); ctx = d["hookSpecificOutput"]["additionalContext"]; msg = d["systemMessage"].split("\n")
+kept = ctx.split("\n")[1:]
+print(len(ctx) <= 300, len(msg) > len(kept) >= 1, all(k in msg for k in kept))' "$out")" "True True True"
 check "garden clock started" "$(cat "$tmp/data/notices/garden")" "$(date +%F)"
 
 run
@@ -187,6 +200,12 @@ rm "$tmp/vault3/_inbox/c"*.md "$tmp/vault3/_inbox/gone.md"
 rm -rf "$tmp/data"
 run
 check "expiring notes alone still give a notice" "$(has 'Vault: 1 inbox note expiring within 7 days. Ask for brain-review.')" yes
+# An approved note (status: active) has no expiry (D4): never counted as expiring, still counted as old.
+printf -- '---\nstatus: active\ncreated: %s\n---\n' "$(ago 25)" > "$tmp/vault3/_inbox/approved.md"
+rm -rf "$tmp/data"
+run
+check "an active note without expires counts as old, not as expiring" "$(has 'Vault: 1 inbox note older than 7 days, 1 expiring within 7 days. Ask')" yes
+rm "$tmp/vault3/_inbox/approved.md"
 rm -f "$tmp/config/settings.json"
 
 rm -rf "$tmp/data"

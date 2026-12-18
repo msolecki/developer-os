@@ -12,7 +12,7 @@ case $shard in
 esac
 if [ "$k" -lt 1 ] || [ "$k" -gt "$n" ]; then echo "check: CHECK_TEST_SHARD=$shard is not K/N with 1 <= K <= N" >&2; exit 1; fi
 i=0 ran=0
-# Each copy skips Script tests (`runtests` re-enables) and skill-scanner; guard.test.sh skips its CPU limit (shared CPUs).
+# Each copy skips Script tests (`runtests` re-enables) and skill-scanner; guard-cpu.test.sh skips its CPU limit (shared CPUs).
 export CHECK_TEST_COPY=1
 # A copy has no origin/<base>: a CI pull request's GITHUB_BASE_REF would fail every case at the Rules decisions stage.
 unset GITHUB_BASE_REF
@@ -41,6 +41,15 @@ run() {
     out=$(cd "$r" && PATH="${runpath:-$PATH}" CHECK_TEST_RUN_TESTS="${runtests:-}" bash scripts/check.sh 2>&1) && got=pass || got=fail
     case $out in *"${3:-}"*) ;; *) got="$got without '${3:-}'" ;; esac
     if [ "$got" = "$2" ]; then echo "ok   $1"; else echo "FAIL $1: expected $2, got $got" >&2; printf '%s\n' "$out" | tail -5 >&2; failed=1; fi
+  fi
+  reset
+}
+# runnot NAME TEXT: check.sh passes in the copy and TEXT does not appear in its output.
+runnot() {
+  if mine; then
+    out=$(cd "$r" && PATH="${runpath:-$PATH}" CHECK_TEST_RUN_TESTS="${runtests:-}" bash scripts/check.sh 2>&1) && got=pass || got=fail
+    case $out in *"$2"*) got="$got with '$2'" ;; esac
+    if [ "$got" = pass ]; then echo "ok   $1"; else echo "FAIL $1: expected pass without '$2', got $got" >&2; printf '%s\n' "$out" | tail -5 >&2; failed=1; fi
   fi
   reset
 }
@@ -107,9 +116,12 @@ if mine; then
 fi
 g reset -q --hard origin/development && g update-ref -d refs/remotes/origin/development
 
-# The decisions.md edit is its last-verified line, which changes no site hash.
+# The decisions.md edit is its last-verified line, which changes no site hash. The rules edit keeps core.md's size,
+# so the published session-cost figure (Budget figure stage) still holds.
 g update-ref refs/remotes/origin/development HEAD
-printf '\n- A new rule.\n' >> "$r/plugin/rules/core.md"
+edit plugin/rules/core.md 's/Show only failures/SHOW only failures/'
+# The edit must change core.md, or the case would pass for want of a rules change (a removed line once did).
+g diff --quiet HEAD -- plugin/rules/core.md && { echo "FAIL setup: the core.md edit changed nothing" >&2; failed=1; }
 g commit -qam rules
 if mine; then
   out=$(cd "$r" && GITHUB_BASE_REF=development bash scripts/check.sh 2>&1) && got=pass || got=fail
@@ -166,6 +178,16 @@ run "an eval grader without a type" fail "evals: evals/spec-no-implementation/gr
 edit evals/README.md '/^| `spec-no-implementation` |/d'
 run "an eval case without a README row" fail "evals: evals/spec-no-implementation: no row in evals/README.md"
 
+# A release case whose Mutation column does not say detected warns and still passes; an escaped pipe inside that
+# column does not cut it short.
+edit evals/README.md '/^| `brain-capture-redacts` |/s/| detected −0.33 (3 runs, 2026-12-18;/| not run (/'
+run "a release case without a detected mutation warns" pass "brain-capture-redacts is tagged release, but its Mutation column"
+edit evals/README.md '/^| `brain-capture-redacts` |/s/(3 runs, 2026-11-09;/(3 runs \\| 2026-11-09;/'
+runnot "an escaped pipe in the Mutation column keeps detected" "brain-capture-redacts is tagged release"
+
+edit evals/grader-classes.json 's/"outcome": \["absolute-instant"/"outcome": ["zzz-orphan", "absolute-instant"/'
+run "a grader class name that no grader file carries" fail "evals: evals/grader-classes.json: zzz-orphan names no grader"
+
 # Needs node (CI has it); without it the stage prints SKIP locally and this case fails.
 edit evals/session-retro-lint/graders/check-candidates.md 's/^check candidates?$/check (candidates/'
 run "an unbalanced grader regex" fail "evals: evals/session-retro-lint/graders/check-candidates.md: Invalid regular expression"
@@ -203,8 +225,21 @@ run "a link to a missing heading" fail "names no heading"
 echo '# developer-os:nonexistent' >> "$r/plugin/hooks/guard.py"
 run "a dangling reference in a hook" fail "references: plugin/hooks/guard.py"
 
+edit plugin/workflows/audit.js "s/developer-os:verifier'/developer-os:verifierx'/"
+run "an agent audit.js names that does not exist" fail "references: plugin/workflows/audit.js: developer-os:verifierx"
+
 perl -pi -e 's/^## \[Unreleased\]$/$&\n\nShips 99 skills./' "$r/CHANGELOG.md"
 run "a stale count in the Unreleased section of CHANGELOG.md" fail "counts: CHANGELOG.md"
+
+perl -pi -e 's/^## \[Unreleased\]$/$&\n\nShips 99 skills./' "$r/CHANGELOG.md"
+printf '\nShips 98 agents.\n' >> "$r/README.md"
+if mine; then
+  out=$(cd "$r" && bash scripts/check.sh 2>&1) && got=pass || got=fail
+  case $out in *"counts: CHANGELOG.md:"*"says 99 skills"*) ;; *) got="$got without the CHANGELOG.md count" ;; esac
+  case $out in *"counts: README.md:"*"says 98 agents"*) ;; *) got="$got without the README.md count" ;; esac
+  if [ "$got" = fail ]; then echo "ok   two wrong counts in different files fail the Counts stage with both named"; else echo "FAIL two wrong counts in different files: got $got" >&2; printf '%s\n' "$out" | tail -5 >&2; failed=1; fi
+fi
+reset
 
 jq '.hook = {}' "$r/plugin/.claude-plugin/plugin.json" > "$tmp/x" && mv "$tmp/x" "$r/plugin/.claude-plugin/plugin.json"
 run "a misspelled plugin.json key" fail "Unknown field 'hook'"
@@ -220,6 +255,25 @@ chmod +x "$tmp/bin/agnix"
 run "an agnix finding fails the check" fail "agnix: .: agnix --strict failed above"
 rm "$tmp/bin/agnix"
 runpath=
+
+printf '%s\n' 'try:' '    pass' 'except Exception:' '    pass' >> "$r/plugin/hooks/guard.py"
+run "a bare except-pass in a hook" fail "swallow: plugin: an except handler"
+
+# A copy skips actionlint and zizmor unless a stub is named; the other tool is stubbed to succeed.
+printf '%s\n' '#!/bin/sh' 'exit 1' > "$tmp/bin/bad"
+printf '%s\n' '#!/bin/sh' 'exit 0' > "$tmp/bin/good"
+chmod +x "$tmp/bin/bad" "$tmp/bin/good"
+export ACTIONLINT="$tmp/bin/bad" ZIZMOR="$tmp/bin/good"
+run "an actionlint finding fails the check" fail "workflows: .github/workflows: actionlint failed above"
+export ACTIONLINT="$tmp/bin/good" ZIZMOR="$tmp/bin/bad"
+run "a zizmor finding fails the check" fail "workflows: .github/workflows: zizmor found a medium or higher finding"
+saved_ci=${CI-}
+export ACTIONLINT="$tmp/bin/missing" ZIZMOR="$tmp/bin/good" AGNIX="$tmp/bin/good" CI=1
+run "a missing actionlint fails under CI" fail "workflows: .: actionlint not found; CI must set it up"
+export ACTIONLINT="$tmp/bin/good" ZIZMOR="$tmp/bin/missing"
+run "a missing zizmor fails under CI" fail "workflows: .: zizmor not found; CI must set it up"
+unset ACTIONLINT ZIZMOR AGNIX CI
+[ -z "$saved_ci" ] || export CI="$saved_ci"
 
 # AGNIX names a missing binary: dropping agnix's PATH directory would drop CI's other tools and fail an earlier stage.
 if mine; then
@@ -294,12 +348,13 @@ run "a skill description without an early Use when" fail "frontmatter: plugin/sk
 padskills 12001
 run "skill descriptions over 12000 characters in total" fail "limit 12000"
 
-# Hidden brain skills leave the total, so this fails only later, at the Site stage, on the edited skills.
+# Hidden brain skills leave the total, so this fails only later, at the Budget figure stage (the padded total changes
+# the published session cost), after the Skill descriptions stage passed.
 for f in "$r"/plugin/skills/brain-*/SKILL.md; do
   perl -pi -e 's/^(description: .*)$/$1 . " pad" x 25 . "\ndisable-model-invocation: true"/e' "$f"
 done
 padskills 12000
-run "descriptions of skills with disable-model-invocation do not count toward 12000" fail "changed since the page was written"
+run "descriptions of skills with disable-model-invocation do not count toward 12000" fail "the always-on cost differs from scripts/check-budget.py's figure"
 
 # CHECK-01: mid-merge, git ls-files lists each stage of an unmerged path, which would triple the description total.
 if mine; then
@@ -323,6 +378,12 @@ sed -e 's/^name: spec$/name: zzz-new/' -e 's/^description: .*/description: A pla
 disable-model-invocation: true/' \
   "$r/plugin/skills/spec/SKILL.md" > "$r/plugin/skills/zzz-new/SKILL.md"
 run "a new skill missing from SURFACE.txt" fail "surface: plugin/SURFACE.txt: differs from the plugin"
+
+cp "$r/plugin/workflows/audit.js" "$r/plugin/workflows/zzz.js"
+run "a Workflow script missing from SURFACE.txt" fail "surface: plugin/SURFACE.txt: differs from the plugin"
+
+edit plugin/SURFACE.txt '/^workflow audit\.js$/d'
+run "a Workflow script SURFACE.txt no longer lists" fail "surface: plugin/SURFACE.txt: differs from the plugin"
 
 edit docs/reference/skills.md 's/^### release-changelog$/#### release-changelog/'
 run "a skill without its section in the skills reference" fail "skill-docs: docs/reference/skills.md: no ### section for release-changelog"
@@ -453,6 +514,12 @@ grep '<meta name="dos-source"' "$r/site/docs/pitfalls.html" > "$tmp/m"
 edit site/docs/glossary.html "/<meta name=\"dos-source\"/r $tmp/m"
 run "a page naming another page's source" fail "site: site/docs/glossary.html: names docs/pitfalls.md, which belongs to site/docs/pitfalls.html"
 
+edit README.md 's/at most [0-9,]* characters/at most 1,234 characters/'
+run "an always-on cost in README.md that differs from check-budget.py" fail "budget-figure: README.md: the always-on cost differs"
+
+edit site/docs/readme.html 's/at most [0-9,]* characters/at most 1,234 characters/'
+run "an always-on cost on the README site page that differs from check-budget.py" fail "budget-figure: site/docs/readme.html: the always-on cost differs"
+
 edit site/index.html 's|</h1>|</h1><h2>The 99 skills.</h2>|'
 run "a wrong count on the site" fail "says 99 skills"
 
@@ -468,7 +535,7 @@ run "a wrong total in words before developer-os" fail "says 9 agents"
 edit site/agents.html 's/content="The developer-os subagents:/content="The twenty-eight developer-os subagents:/'
 run "a wrong compound number word before developer-os" fail "says 28 agents"
 
-edit README.md 's/nine small Python 3 hook$/seven Python 3 hook/'
+edit README.md 's/ten small Python 3 hook$/seven Python 3 hook/'
 run "a wrong number word before Python 3 hook scripts" fail "says 7 hook scripts, the repository has"
 
 edit site/index.html 's|<a href="skills/spec.html">spec</a>||'
@@ -483,8 +550,25 @@ run "a skill that adds a worktree without naming parallel.md" fail "parallel: pl
 printf '#!/bin/sh\nexit 0\n' > "$r/tests/zzz.test.sh"
 run "a script test not named in docs/development.md" fail "tests: docs/development.md: tests/zzz.test.sh is not named"
 
-rm "$r"/eval-history/*.skip
+printf '#!/bin/sh\nexit 0\n' > "$r/tests/zzz.test.sh"
+printf '%s\n' 'Script test `tests/zzz.test.sh`.' >> "$r/docs/development.md"
+run "a script test in neither the hooks matrix nor the check-only list" fail "hooks-matrix: .github/workflows/check.yml: tests/zzz.test.sh is neither"
+
+edit .github/workflows/check.yml 's/ session-retro-state / /'
+run "a hooks matrix list that drops a test" fail "hooks-matrix: .github/workflows/check.yml: tests/session-retro-state.test.sh is neither"
+
+rm -f "$r"/eval-history/*.skip "$r"/eval-history/*.json
 run "a released version without eval-history" fail "eval-history: eval-history/"
+
+# The three newest releases, each with only a .skip: no baseline left to compare with.
+skip3() { for v in $(sed -n 's/^## \[\([0-9][0-9A-Za-z.+-]*\)\].*/\1/p' "$r/CHANGELOG.md" | head -n 3); do
+  rm -f "$r/eval-history/$v.json"; echo "no run" > "$r/eval-history/$v.skip"; done; }
+skip3
+run "three releases in a row with only a .skip" fail "the last three releases have only a .skip"
+skip3
+v=$(jq -r .version "$r/plugin/.claude-plugin/plugin.json")
+printf 'no run\noverride: the eval sandbox cannot run on the release machine\n' > "$r/eval-history/$v.skip"
+run "an override line in the newest .skip lets three through" pass
 
 # One character over 90% of 12000 (10800) keeps the total under 12000: a warning, then the Site stage fails.
 padskills 10801
@@ -589,6 +673,9 @@ run "the agnix Claude Code version differs from CI's" fail "versions: .agnix.tom
 
 edit plugin/skills/setup-check/check.py 's/^CLAUDE_MIN = (2, 1, 336)/CLAUDE_MIN = (2, 1, 335)/'
 run "setup-check's CLAUDE_MIN differs from CI's Claude Code" fail "versions: plugin/skills/setup-check/check.py: CLAUDE_MIN 2.1.335 differs"
+
+edit .github/workflows/check.yml 's/npm ci --ignore-scripts/npm install -g --ignore-scripts/'
+run "CI installs Claude Code without the lockfile" fail "versions: .github/workflows/check.yml: Claude Code is not installed with npm ci"
 
 # reset keeps ignored files (docs/superpowers/ is in .gitignore), so this case removes its own.
 mkdir -p "$r/docs/superpowers/plans"

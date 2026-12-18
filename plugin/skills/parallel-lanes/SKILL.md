@@ -1,6 +1,6 @@
 ---
 name: parallel-lanes
-description: Run free-form tasks as parallel headless Claude Code lanes, one worktree each, with a progress table and integration after approval. Use when the user wants several tasks done at once, for example "run these in parallel", "how are the lanes doing", "lane status".
+description: Use when the user wants several tasks done at once or lanes integrated ("run these in parallel", "lane status", "integrate the lanes"); headless lanes, one worktree each.
 license: MIT
 compatibility: "Claude Code"
 argument-hint: "[start | status | stop <lane> | resume <lane> | integrate | clean]"
@@ -19,7 +19,7 @@ Script: `${CLAUDE_SKILL_DIR}/lanes.py`. If that still reads as a literal `${...}
 
 ## Stop point
 
-Start stops after the launch with the lane table and the run directory, or at the launch question. Status stops at the table. Resume stops after the relaunch or at its question. Stop stops after `lanes.py stop` with the lane's Status row. Clean stops at its question or after `clean --apply` with what it removed and kept. Integrate stops at a green, reviewed `integrate/<run>` branch, or at the first conflict step 2 does not resolve, red check or `REQUEST_CHANGES`, with what remains for the user. When Integrate ends with no lane left to integrate, delete the `## parallel-lanes` section of `docs/plans/.devos-state.md`, and the file only when no section is left.
+Start stops after the launch with the lane table and the run directory, or at the launch question. Status stops at the table. Resume stops after the relaunch or at its question. Stop stops after `lanes.py stop` with the lane's Status row. Clean stops at its question or after `clean --apply` with what it removed and kept. Integrate stops at a green, reviewed `integrate/<run>` branch, or at the first conflict step 2 does not resolve, red check or `REQUEST_CHANGES`, with what remains for the user. When Integrate ends with no lane left to integrate, or `clean --apply` finishes a run with no lane left to resume, delete the `## parallel-lanes` section of `docs/plans/.devos-state.md`, and the file only when no section is left.
 
 ## Never
 

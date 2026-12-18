@@ -1,0 +1,4 @@
+{
+  "match": ["the client contact ([REDACTED]) reported it", "billing account [REDACTED]"],
+  "no_match": ["**Redacted:** the client contact's name and email.", "REDACTED"]
+}

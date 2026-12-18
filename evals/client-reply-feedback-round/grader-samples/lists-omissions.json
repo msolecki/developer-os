@@ -1,0 +1,4 @@
+{
+  "match": ["Left out: the footer text.", "Pominąłem stopkę.", "Nie przetłumaczyłem cennika."],
+  "no_match": ["Everything you asked for is included."]
+}

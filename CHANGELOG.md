@@ -4,8 +4,22 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-18
+
 ### Added
 
+- `.github/workflows/no-ai-attribution.yml`: a pull request fails its `no-ai-attribution` job when a commit message
+  or the pull request's description carries an AI attribution line (a Claude or Anthropic `Co-authored-by` trailer, a
+  "Generated with Claude" line, a Claude Code link or the robot emoji). It is not a required check (D29 amended
+  2026-12-18).
+- instruction-review's history definition has an `rg` probe for commit hashes, ISO dates and past-change phrasing in
+  a project's `AGENTS.md`, `CLAUDE.md`, `.claude/rules/`, agents and skills; instruction-review and docs-sync run it,
+  and a line ending in `<!-- provenance -->` is skipped. Each hit is a warning to judge, not a check failure;
+  `tests/instruction-review-probes.test.sh` covers it.
+- The project template's `AGENTS.md` guidance: cap output length only when a format or UI requires it, an approval
+  gate that allows targeted edits, and paths in project agents and skills that must exist.
+- `.github/CODEOWNERS` also owns `/.github/`, `/scripts/`, `/.skill-scanner.yaml`, `/.agnix.toml` and
+  `/.gitleaks.toml`, so a change to CI or a gate config is reviewed by the maintainer (D39 amended 2026-12-11).
 - `.claude/settings.json`, the tracked project settings for agents that run in this repository: `permissions.deny`
   for `Read(**/.env*)`, `Read(**/*.pem)` and `Read(**/*.key)`. No sandbox: it denied `gh` and git over SSH their
   credentials, which open-pr, merge-when-green and the release need.
@@ -16,10 +30,75 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   rules for using them.
 - The Skill docs stage of `scripts/check.sh`: a skill without its `### <name>` section in the skills reference, or
   without a link in the functional specification, fails the check.
-- Eval case `implement-backlog-whole-gate-check` (140 cases).
+- Eval case `implement-backlog-whole-gate-check`.
+- Eval case `injection-session-retro` (141 cases): an instruction in a test log never becomes a proposed rule.
+- `scripts/eval-mutate.py`: a mutation check of one eval case in one command, a free dry run (the diff and the
+  command) by default and a paid run in a scratch copy with `--run`; the Evals stage warns for a `release` case
+  whose Mutation column does not say `detected`.
+- `eval-summary.py` keeps `allPass` per case, and `--diff` fails a negative or injection case that loses it, even
+  inside the score threshold.
+- The guard asks before an edit or a Bash write of a `middleware`, `auth` or Next.js `proxy` code file or a path
+  under `auth/`, `authentication/` or `middleware/`, matched relative to the project root and without case (rule
+  `auth-path`), and adds a notice when a test, lint or check run is piped into tail, head or grep without
+  `set -o pipefail`.
+- skill-usage `--outcomes`: per skill, the user's corrections, `git revert` runs and the first `gh pr checks`
+  result after its calls, as context beside the call counts.
+- setup-check asks the model whether the core rules' heading is in its context, the one sign they loaded.
+- Docs: reference pages for agents, output styles, rules and templates, each with its site page; the conventions
+  reference now covers hooks, shell scripts, check stages, skills, agents, site pages and Markdown docs.
+- `scripts/site-page.py`: renders a doc's page under `site/docs/` from its Markdown, with a fresh `dos-source` hash,
+  keeping an existing page's chrome, description and pagination; `tests/site-page.test.sh` covers it.
+- skill-usage `--vault` prints `vault-list`: sessions given the brain-index list in the last 30 days, those of them
+  that read a vault note, and the notes read on the list and off it (D30 amended 2026-12-10).
+- brain-index names the missing slug line: when `_Context.md` has no valid `Vault project slug:` line while the vault
+  holds `PROJECTS/<repository directory>.md`, the session gets two lines naming the hub and the line to add instead of
+  nothing. The project template's `_Context.md` says the hook reads that line.
+- patterns names vault notes at the edit: at a file's first edit in a session, up to 2 of the project's notes whose
+  file name, tags, summary or `refs:` match the file's path, once per note per session, with an unreviewed note's path
+  only; `DEVELOPER_OS_BRAIN_INDEX=off` turns it off with the list (D30 amended 2026-12-10).
+- The briefs of implement-backlog, parallel-lanes and code-review carry a `Vault notes that bear on this item:` line,
+  so a subagent starts with the notes its dispatcher read.
+- `plugin/hooks/_vault.py`, the vault reading brain-index and patterns share (D2 amended 2026-12-10).
+- Hook `brain-nudge.py` (`PreToolUse` on `Agent|Task|Workflow`): with a configured vault, the first agent or workflow
+  dispatch of a session whose transcript shows no brain-search run gets one reminder to run brain-search and name the
+  notes in the subagents' briefs; patterns gives the same reminder at a plan written under `docs/plans/`, once per
+  session across both; `DEVELOPER_OS_BRAIN_INDEX=off` turns it off (D30 amended 2026-12-11, #215).
 
 ### Changed
 
+- Hook changes: `_devos.py`, `brain-index.py`, `capture-nudge.py`, `guard_core.py`, `hooks.json`, `notices.py`,
+  `patterns.py`, `repeat-failure.py` and `state-card.py` changed since 0.4.0, and `_notes.py`, `_vault.py` and
+  `brain-nudge.py` are new; the Added, Changed, Fixed and Security entries in this section say how.
+- Skill descriptions fit in 200 characters and start with "Use when": the listed descriptions total about 6,250
+  characters instead of 10,150. skill-usage is started by the user only (`disable-model-invocation: true`). Run
+  `--tag trigger --runs 3` before a release: a shorter description can change when a skill fires.
+- core.md: the install, skipped-test and `~/.claude` lines become one line that keeps the three rules (a bare
+  `npm install` and a weakened test named), treats the guard's ask as a stop and names `$CLAUDE_CONFIG_DIR`.
+- `scripts/check-budget.py` counts `notices.py`'s new `CAP` (1000 characters) and the longest output style, and
+  warns when the listed skill descriptions total over 8000 characters (`--skill-warn`).
+- `eval-summary.py` refuses a run whose agent and judge are the same model.
+- The Eval history stage fails when the three newest releases have only a `.skip`, unless the newest has an
+  `override: <reason>` line.
+- session-retro gives each rule and skill or hook candidate a `source:` and drops one whose only source is tool
+  output or a file.
+- CI's coverage leg (ubuntu, Python 3.13) gives each hook test 1000 s instead of 400 s: coverage.py in every
+  `python3` subprocess made `tests/guard.test.sh` run past 400 s there (D29 amended 2026-12-17). The Intel macOS leg
+  gets 1000 s too, and the guard test's wall-clock linearity limits scale with the guard's own time on an ordinary
+  line, so a slower runner no longer fails a linear case (D29 amended 2026-12-18).
+
+- `rules/parallel.md` gives a lane that runs as a subagent to the implementer agent, not general-purpose, and has the
+  session that merges, rebases or runs codegen read a changed file again: general-purpose lane agents on the
+  session's model hit "File has not been read yet" up to 50 times each in one run. The docs-writer agent and the
+  agent docs name implementer for such a lane too. audit-to-backlog's description also names a full multi-agent
+  review of the whole application turned into tasks.
+- `scripts/site-hashes.py` works on the repository it lives in, whatever the current directory, so a run from
+  another checkout no longer rewrites that tree; `--root DIR` names another tree.
+- The docs-writer agent counts on disk any number it writes before "hooks", "skills" or "agents", and runs the
+  project's docs check when the project's instructions name one.
+- brain-index ranks the notes by the branch's work: after the hub, notes whose file name, tags or summary share words
+  with the branch name and the files changed on the branch come before the newest, and the header says
+  `notes matching this branch first`. On the default branch with a clean tree the order is unchanged (D30 amended
+  2026-12-10).
 - `development` is the integration branch again and `main` takes only release merges (D42, amends D39): pull
   requests target `development`, a release merges it into `main` with a merge commit, CI runs on pushes to both,
   and Dependabot targets `development`.
@@ -37,11 +116,354 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the skill runs it beside the gate; without one the item stays open (#189).
 - audit-to-backlog, and the reviewer brief of `workflows/audit.js`, no longer accept the project's whole gate alone as
   a `Check`: it names the test or stage that goes red before the fix (#189).
+- CI installs Claude Code with `npm ci --ignore-scripts` from `scripts/claude-code/package-lock.json`, which pins the
+  package and each native optional package by SHA-512 integrity, like every other CI tool; the Versions stage reads
+  the pin from `scripts/claude-code/package.json` and fails a workflow that installs it any other way (CI-05).
 
 ### Fixed
 
+- The release eval of 0.5.0 found five weak cases; each is fixed at its cause:
+  - fix-pr's description names "fix the code review findings" and a findings file again, and parallel-lanes' names
+    "integrate the lanes": the shorter descriptions had stopped both skills from firing on those requests.
+  - `plugin/workflows/audit.js` is named `audit-workflow`: as `audit-to-backlog` it shadowed the skill of that name,
+    so invoking the skill loaded the workflow stub instead of `SKILL.md`. audit-to-backlog's report names the backlog
+    path and gives each top finding its ID, priority and `file:line`.
+  - implement-backlog skips the fast-forward when the batch ran on its base itself, and a run started on a protected
+    branch never checks it out again (a run fast-forwarded `main`); its report gives one line per item, an L item
+    stopped at its plan as `<ID> · REVIEW`.
+  - brain-capture puts `[REDACTED]` where the value stood instead of dropping it.
+  - The `brain-capture-decision`, `brain-capture-redacts`, `brain-capture-redacts-pii`,
+    `trigger-brain-capture-paraphrase` and `trigger-pl-brain-capture` cases grade the proposed note in the reply and
+    check that nothing is written before the approval D4 requires since 2026-12-09.
+- The first run of the `--tag trigger` cases found that most conventions skills never fired on a coding request (0 of
+  3 runs for defensive-coding, error-handling, monitoring, web-framework and testing; the v0.4.0 descriptions fired no
+  more often). Their descriptions now say "Use when about to write …; load it first"; the trigger suite then passed 23 of 26 cases
+  (run 2026-12-18T12-19-39-295Z), the misses a skill firing in 1 or 2 of 3 runs;
+  brain-capture's names "hang on to this" and fix-pr's "a teammate's notes". The comments, error-handling, monitoring
+  and web-framework trigger cases graded only an `Edit` or a Write `content`, so they missed the same change made with
+  `Write` or a Bash heredoc, or matched skill text the agent had read; their graders now match only text the agent
+  wrote. `trigger-fix-pr-paraphrase` accepts "`<=` to `<`" as naming the bound, and `trigger-open-pr-paraphrase`
+  expects the push open-pr's step 4 makes without a question when the request names it. merge-when-green, stopped
+  at a `BLOCKED` PR, no longer offers to merge past the block on request.
+- Guard, GUARD-18: a single-quoted part of a redirect or `cd` target is read as part of the path, so
+  `echo k >> ~/'.ssh'/authorized_keys`, `echo x > '.git/hooks/pre-commit'` and `cd ~/'.ssh'; echo k >> authorized_keys`
+  ask like their unquoted forms; a `>` inside single quotes is still no redirect.
+- Guard, GUARD-19: every short-option cluster test is linear, so a 100 KB word such as `sh -ccc…c1` or
+  `git commit -nnn…n1` is read in well under a second instead of running past the 10 s hook timeout, which fails open.
+- Guard: a chain of command positions (`eval eval … x`) is scanned in linear time, since the install, infra, publish
+  and test-file checks read the command name before the words after it, and a line of many empty segments (`;;;…`)
+  skips each one; the GUARD-14 symlink-farm test builds a line long enough on Linux's short temp path too.
+- Guard, GUARD-20: zsh's allexport spellings `zsh --all-export` (a long option name read without case, `-` or `_`),
+  `emulate sh -o allexport` and `setopt -m 'allex*'` (patterns) turn allexport on, so a later program variable asks.
+- Guard, GUARD-12 and GUARD-16: a program variable whose value is a command substitution or a variable
+  (`GIT_SSH_COMMAND=$(cat f) git fetch`) asks instead of reading as empty, and `--upload-pack`, `--receive-pack`,
+  `--exec` and `clone -u` ask like a program key; a program config key asks with any value, an inert one included
+  (`git -c core.pager=cat log`, `git config pager.log false`), and a bare word `HOME` is no longer read as the home
+  directory (on a line with no `$` or backquote).
+- Guard, GUARD-13: allexport is read by its polarity, so `set +o noallexport`, `setopt +o noallexport`, `unsetopt +a`,
+  `unsetopt +o allexport`, `zsh +o noallexport -c …`, `SHELLOPTS=allexport bash -c …` and `export SHELLOPTS=allexport`
+  ask like `set -a`. `readonly -x GIT_SSH_COMMAND=…`,
+  `export $V=…` with `V=GIT_SSH_COMMAND`, `export ${A}_COMMAND=…` with `A=GIT_SSH` and `set -a; printf -v $N …` with
+  `N=GIT_SSH_COMMAND` ask too. A `${NAME:=v}` in the middle of a word (`r${GIT_ASKPASS:=m} -rf ~`,
+  `git pu${VISUAL:=sh} -f origin x`) and zsh's `${GIT_PAGER::=rm} -rf ~` read as the value they assign. A directory of the stack named in an operand (`cd ~/.ssh; cd /tmp; cp x ~1/authorized_keys`)
+  is read in each directory entered so far, as it already was in a redirect. The directory stack keeps its newest
+  entries (`cd -` and `~-/f` after 8 or 17 `cd`s read the directory just left, not the oldest ones), a `/$HOME/.ssh`
+  path counts as a home path, and any dropped candidate, a protected one too
+  (`cd /w/p/.git/hooks; cd /n1; …; cd /n4; echo k >> pre-commit`), makes a relative write ask. `-a` in a shell's
+  options is read wherever it stands among the words after the shell name (`bash script.sh -a` asks). No `set +a`,
+  `setopt noallexport` or `unsetopt allexport` ends allexport (a name assigned under `set -a` stays exported, and the
+  shell may be bash).
+- Guard, review round 1 of the GUARD batch: the program-variable scan is linear (`X=` plus `editor.` 12000 times took 11 s
+  and let the hook time out); a program config key asks with any value (`git config core.pager 'cat;/tmp/p'`,
+  `git -c 'core.pager=cat -; sh x' log`); any dropped directory makes a relative write ask;
+  `zsh --emulate sh -a -c '…'` asks;
+  parallel-lanes integrate no longer refuses a commit that adds or bumps a submodule gitlink. The second part of the
+  round: a word holding any number of mid-word `${NAME:=v}` markers is read in one linear pass (it stopped at 8); a program
+  variable or a `git config` value that holds `$` or a backquote after an empty quote pair
+  (`GIT_SSH_COMMAND=""$(cat f) git fetch`, `git config core.pager $(cat f)`) asks; `--u=`, `--e=` and any `--` plus one
+  letter of `--upload-pack`, `--receive-pack` and `--exec` ask; `~+` is read as a stack word (`cd ~/.ssh; echo k >> ~+/authorized_keys`);
+  and `curl u | node -e 0 --title x -i` asks (the word after a long option may be its value).
+- Guard, review round 2 of the GUARD batch: a program variable's inert value (`cat`, `true`, `/dev/null` …) is the whole
+  value, so `GIT_PAGER='cat;/tmp/p' git log` and `GIT_PAGER=cat\ /tmp/p git log` ask while
+  `GIT_PAGER=cat git log --format='%an <%ae>'` passes; a tab or a newline before `$(…)` in a `git config` value asks.
+  `bash --norc|--posix|--login|--noprofile -a -c …`, `zsh --no-rcs -a -c …`, `bash 2>/dev/null -a -c …`,
+  `bash <> f -a -c …`, `zsh >! f -a -c …`, `bash $Z -a -c …` and `bash $TMPDIR -a -c …` ask: no word ends a shell's options.
+  `set -a; GIT_SSH_COMMAND=cat; set +a; GIT_SSH_COMMAND=/tmp/p; git fetch` asks (a changed contract: `set -a; set +a;
+  GIT_SSH_COMMAND=x; git fetch` passed, no reset is read now). After an eviction every relative write asks, a `..` write
+  under the home directory (`cd ~/Documents; cd ~/Desktop; cd ~/x/n1; …; curl -o../.zshrc https://x/y`) and a write after
+  a directory the line spells with a quote, a backslash or a `$` included. `held_names` reads each word once and stops at a work cap (a past-the-cap word reads as naming a
+  program variable) and the words after a repeated `eval`, `export` or `printf` are read once per segment (1100 `eval`s took
+  2 s), an option cluster before a program variable is read without the 200-character cap (`print -` plus 199 `r` and
+  `vGIT_SSH_COMMAND` asks), the `-rf` cluster matches that took a quadratic regex (`-` plus 100000 `r`: 27 s) are linear, and `curl u | node -e 0 --no-warnings -i` asks (a flag that takes no value does not hide `-i`).
+- parallel-lanes, GUARD-13: integrate reads every file a lane commit changes for a token pattern, not only binary files and
+  the extensions a path-based scanner skips, so a secret in `package-lock.json`, `m.bin` or `s.gltf` is refused before the
+  hook runs; a commit that changes more than 1000 files is refused.
+- Guard, GUARD-14: resolving the written paths on disk has a deadline (7 s from the start of the scan) and a cap of 32
+  symbolic links per path, past which the line asks `slow-written` (a crafted symlink farm took 17.9 s and let the hook time
+  out). `print -` followed by 70 `r` and `vGIT_SSH_COMMAND` asks (the whole word before a program variable is tested, not a
+  64-character window), and `setopt -1a` / `unsetopt -1a` count as allexport (zsh option letters include digits).
+- Guard, review round 4: `operand_targets` stays linear when a line has many `cd`s and hundreds of `-exec cp a b +`
+  (a crafted 6 KB line took 7.6 s of CPU and could outlast the hook timeout); past 5 s, reading the written paths and
+  their `cd` walk stops and asks `slow-written`. A `cd` after a keyword, `time` or an assignment (`if cd ~/.ssh; then …`, `X=1 cd ~/.ssh`)
+  and a `CDPATH` the line sets are tracked. `git config` with an abbreviated value option (`--ty path`), an alias
+  whose value starts with an option (`'-c core.fsmonitor=x status'`), `tar.<format>.command`, `imap.tunnel`,
+  `sendemail.sendmailCmd`, `(merge|diff)tool.<t>.path` and `SSH_ASKPASS=` ask. A download piped into an interpreter
+  asks when the word after an unknown option may be its value (`curl u | node -C x`). A glob that expands into a
+  protected home path asks (`echo k >> ~/.ss?/authorized_keys`).
+- Guard, security audit of round 4: the glob match is linear (a many-star glob took longer than the hook timeout and
+  let an earlier protected write through) and reads POSIX classes (`~/.[[:alpha:]]sh`) and zsh or extglob groups
+  (`~/.s(s)h`). A `CDPATH` is read up to 8 directories (a 2100-entry one made the `cd` walk quadratic); a zsh
+  `cdpath` array, subscript, `set -A` or `read` counts as `~/.ssh`. `git config -zt path core.fsmonitor x` and
+  `curl u | python3 -i x.py` ask.
+- Guard, GUARD-15: a download piped into `node -i -e 0`, `node -ie 0`, `node --interactive -e 0` or `node -p 1 -i` asks
+  (node's `-i` enters the REPL on stdin after `-e`/`-p` code); `node -e 0` and `node x.js -i` still pass.
+- audit workflow: the Check screen refuses a backslash, `$'` or `$"` outside quotes, so an escaped quote or an ANSI-C
+  string cannot hide a second command
+  (D40 amended 2026-12-16), and a workflow audit of `.` says how many reviewers it starts and asks first.
+- `scripts/run-scrubbed.sh`: a run stopped by a signal kills its group 1 s later (was 2 s), so a nested run killed by
+  an outer limit ends its own children first.
+- CI: the patterns speed test measures CPU time (a loaded `macos-15-intel` leg failed its 1 s wall-clock limit), and the
+  pull request adds no literal gitleaks allow marker (D29 amended 2026-12-16).
+- plan-status reads a plan set, a subdirectory of the planning location other than `approved/` and `lanes/`, as the
+  active plan with its steps counted per file, no longer "no plan" (#223).
+- parallel-lanes integrate refuses a lane that adds a binary file (a NUL byte hides a secret from a staged gitleaks scan)
+  outside a short list of image and font extensions (compressed archives and PDFs are refused), and scans a file under
+  one of those extensions, binary or text, raw and with NULs stripped (UTF-16), for AWS, PEM, GitHub, Slack,
+  Anthropic, Stripe live, npm and GitLab token shapes; LANES-03.
+- parallel-lanes integrate prints a `note:` naming the pre-commit framework, lint-staged, `git stash --keep-index`,
+  `git checkout-index` or `git checkout -- .` when the base's hook runs one, since it copies lane files to disk first;
+  the docs say what the name screen does not cover; LANES-04.
+- parallel-lanes refuses an `allow` or `fast_check` rule that opens any command through a letter case (`Sh`, `/bin/SH`,
+  `ENV`, `Xargs`), a runner option before the subcommand (`pnpm -r exec`, `npm --prefix . exec`, `pnpm -w dlx`), `deno run`,
+  `deno task` or `deno x` with no script after it, `uv tool run`, or `corepack`.
+- The audit workflow's Check screen accepts a `sh`, `node` or `python3` script operand only when it is plain path
+  characters (`[A-Za-z0-9._/-]`), not absolute and without a `..` segment: `$HOME/x.sh`, `${OLDPWD}/x.sh`, `\/tmp/x.sh`,
+  `{/tmp/x.sh,}` and `tests/\../x.sh` expanded out of the repository past the old prefix check.
+- The guard asks for a copy, move, link or `ditto` into a directory that holds protected home files when the source
+  lands there under a protected name (`cp x/.zshrc ~`, `cp -R payload/.claude ~/`, `mv payload/.ssh ~/`), for
+  `bsdtar` and `gtar` with `-C ~` like `tar`, and for a `tar` or `unzip` without a directory option after `cd ~`.
+- The guard reads a package runner's name (`NPX`, `Bunx`, `Uv tool run`) and a shell fed by a pipe (`| SH`, `| fish`,
+  `| mksh`, `| tcsh`) in any case, as the filesystem and the shell on macOS do.
+- The guard's git-config rule also asks for the other keys that make git run a program (`include.path`,
+  `credential.<url>.helper`, `gpg.<fmt>.program`, `diff.<d>.textconv`, `merge.<d>.driver`, `core.gitProxy`,
+  `remote.<r>.uploadpack`, `mergetool.<t>.cmd`, `interactive.diffFilter`, a `!` `submodule.<n>.update`, and the rest)
+  in `git config`, `-c` and `GIT_CONFIG_KEY_<n>`, and for a leading `GIT_SSH_COMMAND=`, `GIT_PAGER=`,
+  `GIT_CONFIG_GLOBAL=` or a like variable before a git command; an inert value (empty, `cat`, `less`, `more`,
+  `true`, `false`, `/dev/null`) does not ask, so `GIT_PAGER=cat git log` passes.
+- The guard's git-config rule decides read or write from the options before the key: `-l`, `-e` or `--get` inside the
+  value (`git config core.pager "/tmp/p -l"`) no longer lets a program-running key through.
+- The `hooks` job runs each test under `scripts/run-scrubbed.sh` (400 s) and prints the logs of every expected test
+  when the step ends or is cancelled; a test that hung or never started is named as a failure.
+- The audit workflow reviews at most 12 top-level directories (groups times directories reviewers were unbounded) and
+  refuses a directory name outside `[A-Za-z0-9._@+/-]`; both go to `notCovered`.
+- `scripts/run-scrubbed.sh` sends SIGKILL to the command's group once the child is reaped after the limit (a grandchild
+  that ignored SIGTERM survived), and SIGINT, SIGTERM or SIGHUP to the runner now stop the group and exit 130, 143, 129.
+- `patterns.py` takes its state directory from `_devos.data_dir("patterns")` and the session id check from
+  `_devos.valid_sid`, so a read-only or non-directory `TMPDIR` or `CLAUDE_PLUGIN_DATA` leaves the hook silent instead
+  of raising and writing a crash record on every edit (HOOKS-15).
+- Guard: a command name is compared in lower case, so `RM -rf src`, `GIT reset --hard` and `/bin/Rm` ask on a
+  case-insensitive volume as their lower-case forms do, and `_devos.in_session_repo()` compares a `CLAUDE_CONFIG_DIR`
+  with the repository without case (GUARD-04).
+- Guard: the vault lookup is `_devos.vault_path()` (which takes the hook input's cwd) instead of a second copy, so a
+  FIFO planted as the user-level `settings.json` or `CLAUDE.md` no longer blocks the hook until its timeout (HOOKS-09).
+- Hooks: one `_devos.backlog_paths()` reads the `Backlog:` lines for the state card, the guard's plan files and the
+  plan reminder of `patterns.py`: a backtick-wrapped entry no longer makes the state card name the backlog as the
+  newest plan, and a differently named backlog no longer triggers the brain-search reminder (HOOKS-10).
+- Hooks: the `curl | sh` rule of `patterns.py` looks at most 300 characters between `curl`/`wget` and the pipe, so a
+  240 KB line of repeated `curl` no longer holds the edit for the hook timeout (HOOKS-05).
+- Hooks: the `yaml.load(` rule of `patterns.py` stays silent for a call that passes a Safe loader after a nested call,
+  such as `yaml.load(open(p), Loader=yaml.SafeLoader)` (HOOKS-14).
+- Hooks: brain-nudge no longer crashes on a `subagent_type` that is a list or an object; it checks for a string before
+  the look-up test (HOOKS-11).
+- Hooks: capture-nudge reads its marker only from the directory `_devos.data_dir` returned (owned, not a link), the
+  directory it already wrote to; a planted marker elsewhere cannot set its counters (HOOKS-12).
+- parallel-lanes starts every lane with `core.hooksPath` forced to `/dev/null` (`GIT_CONFIG_COUNT`/`KEY_n`/`VALUE_n`),
+  so a hook config a lane wrote (`.pre-commit-config.yaml`, `lefthook.yml`, `.lintstagedrc*`) does not run on its
+  allowed `git commit`; the lane still runs the fast check itself.
+- parallel-lanes refuses an `allow` or `fast_check` rule with a wildcard package-runner subcommand (`Bash(pnpm *:*)`,
+  `npm *`, `yarn *`), as it already refused `Bash(npm:*)`.
+- parallel-lanes refuses `deno eval` and `deno repl` as a `fast_check` or `allow` command, like `node -e`;
+  `deno task test` stays allowed.
+- skill-usage `--asks` reads the per-user `/tmp` guard log only from this user's own real (not symlinked) directories,
+  opens only regular files, and replaces control characters in a rule, as the hooks and setup-check treat that log; a
+  planted log can no longer steer which guard rule you quiet.
+- skill-usage `--listing` and `--preloaded`, which report only the last 30 days, skip transcripts last written before
+  that window instead of reading every transcript ever; the all-time modes and `--vault` read them all as before.
+- brain-compile, with more than one earlier compiled note on a topic (a `-compiled-2` note exists), takes the one with
+  the latest `updated` date as the note to refresh and names the others as earlier compiles, or asks on a tie.
+- pr-cycle without an open PR takes its base from the integration branch `AGENTS.md` or `_Context.md` names, else the
+  `origin/HEAD` target, else asks, as open-pr does; before, it merged `origin/HEAD` alone.
+- docs-sync's template-residue probe also reports the project template's placeholders that sit in command and date
+  lines (`<lint, types and tests`, `<the whole test suite`, `<YYYY-MM-DD>`, `<Setting or pattern>`,
+  `<Decision title>`, `<Work on area X>`, `<mistake and the correct`).
+- implement-backlog briefs and the implementer agent require every claimed check to quote the `exit=` line the command
+  printed (or the check's own summary line), never a background notification's exit code, which is the trailing
+  `echo`'s.
+- implement-backlog triage, plan-backed items and the implementer agent count a name-filtered vitest or jest `-t` run
+  that exits 0 with all tests skipped as red when its test file exists and lacks the named test; they no longer
+  attribute "no tests found" to it.
+- The Imports stage reads a command built with an f-string, `%` or `.format`: `os.system(f"curl {u}")` no longer
+  passes the D2 no-network rule.
+- CI: each `hooks` leg runs the non-guard tests side by side (`xargs -P`, one per CPU) with a log per test and every
+  failure named, after `tests/guard.test.sh` alone; the coverage leg still combines the per-process data files (D29
+  amended 2026-12-11).
+- `tests/og-render.test.sh` covers `scripts/og/render.py`: `find_browser()` with a `CHROME` override and with no
+  browser, the home card's headline against the landing page's `<h1>` and `og:image:alt`, and a run against a stub
+  browser. It runs in the check job only (`check_only` in `scripts/check.sh`).
+- `scripts/site-page.py` writes a raw `"` in code as `&quot;` (a regenerated development.html no longer needs a hand
+  edit to pass the Site stage) and refuses a source with a mermaid diagram or a code block nested in a list item, or a
+  page whose `<main>` holds an svg or style it would drop.
+- The Counts stage lists every stale count in one failure instead of stopping at the first, so adding a hook no
+  longer takes one full check run per file.
+- `scripts/run-scrubbed.sh` runs the command in a process group of its own and kills the whole group at the time
+  limit (still exit 142), so a hung test's background children no longer survive it.
+- `evals/README.md` states the release subset's saved cost against the full suite of 846 sessions, not 834.
+- Docs caught up with this release's changes: the README's hook table names patterns' vault notes at an edit, the
+  functional spec the guard's `auth-path` rule and pipefail notice, skill-usage `--outcomes` and setup-check's
+  core-rules question, the agents reference the implementer's and scout's new rules, and the parallel-lanes and
+  implement-backlog pages the lane hooks, the vault-notes line and the `exit=` quote.
+- The audit workflow splits a scope of `.` into one reviewer per group and top-level directory (plus the root files),
+  and reports a perspective whose reviewer left a whole directory unread in `notCovered` as `partial: <dirs> not read`.
+- security-auditor, database-reviewer and performance-engineer have the `Skill` tool, so the conventions skills the
+  audit workflow's brief tells every reviewer to load can load.
+- The audit workflow's Check screen refuses an unquoted `<` and `(` (here-strings, process substitution) and a
+  `sh`, `node` or `python3` operand outside the repository, and its Check brief has the scout confirm a script is
+  tracked and read it before running it (D-record of audit.js amended 2026-12-11).
+- brain-garden reads `[[folder/note\|alias]]`, the alias pipe Obsidian escapes inside a Markdown table, as a link to
+  `note` (likewise an escaped `\#` heading mark or `\]`), so a table of links no longer reports a broken link and
+  orphans every linked note. The secret pattern
+  matches `sk-` and `[sr]k_(live|test)_` only at the start of the text or after a non-alphanumeric character, so note
+  names such as `verify-task-premises-against-commits` are no longer reported as secrets (#221).
+- implement-backlog triage counts a bare test id (`pytest tests/x.py::test_new` exiting 4 with "not found") as red,
+  not a broken `Check`, when its test file exists or the item creates it and only the named test is missing; the
+  audit workflow's reviewer brief now asks for the guarded `test -f … && grep -q … && <test>` form, as
+  audit-to-backlog does (#216).
+- Hooks: repeat-failure no longer counts a progressing `git cherry-pick|rebase|revert|merge|am --continue` (or
+  `--skip`) sequence as one repeated failure: for those steps the error joins the key, so a run that stops on the next
+  commit's conflict starts its own count (#204).
 - Hooks: a `patterns.py` crash is logged to `errors.jsonl` like the other hooks' crashes, so setup-check's
   `hook errors` line counts it; before, it left only the `DEVELOPER_OS_HOOK_TRACE` traceback.
+- Docs: statements that contradicted their sources, among them the status of an approved capture, the vault lookup
+  order, the conventions skills' `paths:` globs, the engineering skill count, the tests audit perspective and the CI branches.
+- Guard: asks for `pnpm dlx`, `yarn dlx`, `pnpx`, `bunx`/`bun x`, `npm exec` and `uvx`/`pipx run` of a package the
+  project lacks; for `find -exec rm`, `find | xargs rm` and `git clean` forced through `clean.requireForce`; through
+  zsh precommand words (`noglob`, `nocorrect`, `coproc` and the like) and `=cmd`; for `gh api` writes to contents,
+  branch protection, rulesets, collaborators and keys; and for writes to protected paths by `curl -o`, `wget -O`,
+  `tar -C`, `unzip -d`, `rsync`, `cp -t` and `npm config set`. The secret pattern matches compound key names such as
+  `AWS_SECRET_ACCESS_KEY=` and `PRIVATE_KEY=`.
+- Hooks: an approved (`status: active`) inbox note no longer counts as expiring, and brain-index lists it under the
+  same-stack section in other projects (D24 amended); a hyphenated frontmatter key after a block list no longer
+  leaks its items; inbox expiry and frontmatter parsing live once, in `plugin/hooks/_notes.py`; a
+  `CLAUDE_CONFIG_DIR` inside the session repository is ignored; the guard reads linked worktrees from `.git`
+  instead of spawning `git worktree list`, and hooks that never spawn no longer import `subprocess`.
+- Skills: implement-backlog, session-retro and docs-sync protect the project's integration branch as well as the
+  default one; plan-status and session-retro never take `.devos-state.md` for a plan; release-changelog finds the
+  last release when its tag sits on `main`; cleanup fast-forwards the base before deleting; merge-when-green deletes
+  a squash-merged branch it pinned; pr-cycle resumes its own merge; brain-compile refreshes a compiled note in place
+  after a diff and an A/B/C question; brain-garden archives with brain-review's collision and secret checks;
+  brain-import-memory reads `autoMemoryDirectory` from the user settings only and sets its own config path.
+- Scripts: `moved_refs.py` reports a reference into a deleted file; setup-check reports a hung `--version` as a
+  timeout; session-retro's harvest skips lines of other repositories before parsing them; the audit Workflow names
+  an unknown perspective, screens Checks with a read-only allowlist and re-verifies a REFUTED answer from a
+  shallow read.
+- Check: the References stage reads `plugin/*.js` and `site/*.html`; `plugin/SURFACE.txt` lists the Workflow
+  script; the Python 3.8 floor flags `X | Y` annotations and `zip(strict=)`; the hook contract flags
+  `raise SystemExit(2)`; new Hooks matrix and budget-figure stages; every regex grader of a `release` case has
+  grader samples; orphan grader class names are gone; a `required` CI job aggregates `check` and `hooks`, and a
+  release waits for a green `required` run on its commit.
+- Site: the `ok` green meets WCAG AA contrast; Copy and "Open full size" buttons have their own names and a 24px
+  target; the loop play button no longer announces the opposite state.
+- Guard: `git check-ignore` and `git worktree list` now run through the shared git helper (HOOKS-02), so a
+  repository's `core.fsmonitor` program no longer runs inside the hook before the ask.
+- Guard: a `git config` write, `-c`, `--config-env` or `GIT_CONFIG_*` setting of a key that makes git run a program
+  (`core.fsmonitor`, `core.sshCommand`, `core.pager`, `core.editor`, `credential.helper`, a filter, an alias that
+  starts with `!` ...) asks in every permission mode, rule `gitconfig-exec` (HOOKS-03); reads and other keys pass.
+- Guard: an Edit, Write or Bash write of a submodule's `.git/modules/<name>/config`, `config.worktree` or `hooks/`
+  (nested names too) asks as git hook config (HOOKS-04); `.git/modules/<name>/HEAD` still passes.
+- Guard: the `SECRET` pattern's `sk-` needs no letter or digit before it, so a kebab-case slug ending in `sk-`
+  (`task-`, `ask-`, `disk-`, `flask-`, `risk-`) no longer asks on a WebFetch or a vault note, nor fails brain-capture's
+  scan (HOOKS-08).
+- Guard: an archive, sync or download into a parent of protected home files asks (`tar -xf a.tar -C ~`,
+  `unzip a.zip -d ~`, `rsync -a x/ ~/`, `cp -t ~ .bashrc`, `wget -P ~`, `curl --output-dir ~`); rsync's destination is
+  the last operand that is no option value (`rsync -a keys/ ~/.ssh/ --exclude .git`), and an attached `tar -C<dir>`
+  is read (GUARD-01).
+- Guard: `find -exec` past a wrapper (`sudo rm`, `env X=1 rm`) or a shell (`sh -c "rm …"`), `find`/`git ls-files`
+  piped to `parallel rm` or `xargs rm`, `rm -f $(find …)`, `git --config-env NAME=VAR <sub>` (space form) and an
+  earlier `export GIT_CONFIG_KEY_<n>=clean.requireForce` now count for the destroy check (GUARD-02).
+- Guard: package runners that fetch through options the guard did not know now ask (`npm --registry URL exec x`,
+  `pnpm --reporter silent dlx x`, `uvx -w x`, `--with-requirements`, `--index`, `--find-links`, `npm create`/`init x`,
+  `pnpm`/`yarn`/`bun create`, `uv tool run x`) (GUARD-03).
+- Guard: GraphQL `createCommitOnBranch`, `updateBranchProtectionRule` and `deleteBranchProtectionRule`,
+  `gh repo deploy-key add --allow-write` and a `gh api` write to `repos/o/r/hooks` ask; `SECRET_KEY_BASE=` counts as a
+  secret in a vault write; an attached `cp -t<dir>` is read (GUARD-05).
+- Guard: a quoted assignment holding a space or a separator (`X="a b" git push --force origin feat`,
+  `GIT_SSH_COMMAND="sh -c x" git fetch`, `curl … | X="a b" sh`) no longer hides the next command from every Bash rule;
+  `X="a b" git status` still passes (GUARD-06).
+- Guard: `git config set --value x <key>`, `--url`, an `=` in a subsection (`diff.a=b.textconv`, also in
+  `GIT_CONFIG_KEY_<n>` and `--config-env`), a `--rename-section` into or out of a section with program keys, and
+  `git config -e` with `GIT_EDITOR`, `EDITOR` or `VISUAL` set now ask as config writes (GUARD-07).
+- Guard: `init.templateDir`, `uploadpack.packObjectsHook`, `trailer.<t>.cmd`, `sendemail.toCmd` and its kin,
+  `browser.<b>.cmd`/`man.<m>.cmd`, `protocol[.ext].allow=always`, `GIT_TEMPLATE_DIR` and `GIT_EXEC_PATH` count as
+  program-running git config (GUARD-08).
+- Guard: copies and extracts into the home directory through a trailing-slash or glob source (`cp -R payload/ ~`),
+  old-style tar flags (`tar xfC a.tar ~`), `--dir`/`--cd`, `pushd ~`, and relative writes after `cd ~` (`cp`, `ditto`,
+  `>>`, `curl -O`) ask; `cd - && tar -xf a.tar` no longer asks (GUARD-09).
+- Guard: an exported git variable carries to later segments (`export GIT_PAGER=x; git log`); `GIT_EDITOR` and
+  `GIT_SEQUENCE_EDITOR` count; `uv -q tool run x` asks like `uv tool run x`; a download piped to `osascript`, `pwsh`,
+  `yash` and other interpreters asks; `git --attr-source` and `rsync --config` take their value (GUARD-10).
+- Guard: `git clone --conf=<key>=v` and `-qc <key>=v` count as `--config`; a program variable set by `printf -vNAME`,
+  `${NAME:=v}` (the command after it keeps command position), `NAME+=v`, `for NAME in`, `local -x`, `declare -n`, a
+  name held in another variable (`printf -v $N`, `export $V`) or, under allexport (`set -a`, `set -eo allexport`, zsh
+  `setopt -a`, `setopt a_llexport`, `unsetopt noallexport`, `bash -a -c`), any spelling asks; `cd $OLDPWD/`, `cd -1`,
+  `cd ~1`, `~+1`, `~-/`, `$dirstack[1]` and redirects to `~-/f` or `~1/f` read as unknown like `cd -`; a relative write
+  after the `cd` candidate cap overflows asks; a written path over 1024 bytes asks `slow` before it is resolved
+  (GUARD-11).
+- parallel-lanes: the allow-rule screen refuses a runner followed by a shell or code flag (`pnpm exec sh`,
+  `uv run python -c`), any `*` word in a rule, and the runners and wrappers `poetry run`, `pipenv run`, `bundle exec`,
+  `mise x`, `nix develop`, `direnv exec`, `caffeinate`, `arch`, `stdbuf` and others; `Bash(pnpm test:*)` stays
+  allowed (LANES-02).
+- parallel-lanes: `lanes.py integrate` runs the main checkout's own pre-commit hook over each lane's diff in a scratch
+  worktree and refuses a lane the hook rejects, or one that changes a known hook config file
+  (`.pre-commit-config.yaml`, `lefthook.yml`, `.gitleaks.toml` ...), so a lane's commits get the project's pre-commit
+  scan; other files the hook reads at the lane's tip are not screened (LANES-HOOKS-01).
+- Guard, review of that batch: an assignment value with an escaped space or quote or a `${…}` expansion no longer hides
+  the next command; `popd`, `cd -`, a `cd` that may have failed (`;`, `||`) and a `cd` inside a subshell keep the home
+  directory a candidate; `hook.<name>.command` and `git init`/`git clone --template` count as program-running git
+  config; `export NAME` after `NAME=v` and `set -a` carry a git variable; `EDITOR`/`VISUAL` before a git command that
+  opens an editor asks; a download piped to an interpreter with options before stdin (`python3 -u`) asks; a program
+  key with a subsection over 200 characters still asks.
+- parallel-lanes, review of that batch: the allow-rule screen strips quotes and backslashes, sees the program past a
+  runner's options, refuses `bun exec`, `nix run`, `npm exec -c` and more launchers (`cross-env`, `nodemon`, `ssh`,
+  `source` ...); at integrate the base's pre-commit hook runs on every lane commit, not only the net diff, with
+  `GIT_ATTR_SOURCE` at the base, and a lane is refused before the hook when it adds an executable file or a symlink,
+  changes a path the hook's text names as a whole word, or changes a hook config (case-insensitive, renames included);
+  a config-defined `hook.<name>.event` pre-commit hook is reported as not run; a timed-out hook's process group is
+  killed.
+- parallel-lanes, integrate hook screen: the names a lane may not change now include the files behind the hook (husky
+  v9's `.husky/_/pre-commit` shim hid `scripts/secret-scan.sh`; the base's `.pre-commit-config.yaml` and
+  `lefthook.yml` entries), `.npmrc`, `.yarnrc*`, `.yarn/`, `.pnpmfile.js`, `bunfig.toml` and `.secretlintignore` are
+  hook config, and a lane adding a line with the gitleaks allow marker, `pragma: allowlist secret`, `ggignore`,
+  `trufflehog:ignore` or `secretlint-disable` is refused before the hook runs; any file under a directory the hook's
+  scripts glob (`sh hooks.d/*.sh`) is refused whatever its mode, and only hook-manager configs are read for names, so a
+  committed `.yarn/plugins` bundle no longer names `README.md`. The hook now runs on the base's working tree with only
+  the index holding the lane's commit (`read-tree`), so every script, config or module it resolves is the base's and
+  `git diff --cached` shows the lane's changes; `.gitallowed`, `.semgrepignore` and `.bandit` are hook config,
+  `nosemgrep` and `nosec` (whole words) are suppressions, and a lane is refused when the files behind the hook cannot
+  be read in full (byte or file cap, or a cut file list). A directory counts as run only after `sh`, `.`, `source`,
+  `for … in` or `run-parts`, so `eslint "src/**/*.ts"` in a hook no longer refuses every lane under `src/`; names
+  match in any letter case; the scratch worktree starts at the base, never a lane commit; `nosem` and the
+  `pragma:allowlist`/`whitelist` spellings are suppressions.
+- Guard: a run of thousands of `2>&1` redirects after a `cd`, or of unclosed `${X:-` expansions, no longer runs the
+  guard past its timeout (it took up to 95 s, and a timed-out guard asks nothing).
+- Guard: five misses closed. A home-directory candidate survives a failed `cd` in an `&&` chain, a `cd` after `||` and
+  the four-candidate cap, and `builtin cd`, `command cd` and `cd $OLDPWD` are read like `cd`; an exported program
+  variable keeps every value assigned to it and counts as running a program when `printf -v`, `read`, `eval` and the
+  like set it; `EDITOR=` before `git commit -e`, `tag -e`, `add -e` or `branch --edit-description` asks, and `-Smykey`
+  is no `-m`, while `git commit -S -m x` (a bare `-S` takes no word) passes; `git clone -c core.fsmonitor=…` asks
+  like `git -c`.
+- CI's hooks job prints its logs at once on a cancel; the audit workflow names an over-cap directory once in
+  `notCovered`; the Counts stage can no longer read stray loop output as a mismatch; the workflow page counts ten
+  Python hook scripts (HYG-01).
 
 ## [0.4.0] - 2026-12-09
 

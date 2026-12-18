@@ -40,7 +40,7 @@ expect "--all counts every skill name once" \
   "$(CLAUDE_CONFIG_DIR=$T python3 -I "$U" --all)"
 
 expect "a missing directory is not an error" "0" "$(CLAUDE_CONFIG_DIR=$T/none python3 -I "$U"; echo "$?")"
-usage="usage: usage.py [--all] [--typed | --listing | --source | --preloaded | --asks | --vault <dir>] [<extra config dir> ...]"
+usage="usage: usage.py [--all] [--typed | --listing | --source | --preloaded | --asks | --outcomes | --vault <dir>] [<extra config dir> ...]"
 out=$(python3 -I "$U" --bogus 2>&1)
 expect "an unknown flag is a usage error" "2 $usage" "$? $out"
 out=$(python3 -I "$U" --listing --source 2>&1)
@@ -114,6 +114,31 @@ del os.getuid
 sys.argv = sys.argv[1:]
 runpy.run_path(sys.argv[0], run_name="__main__")' "$U" --asks 2>&1)"
 
+# --asks reads the per-user /tmp guard log only from this user's own real directories and regular files, and prints
+# no control character of a rule.
+me=$(id -u)
+mkdir -p "$T/noask" "$T/tmp2/developer-os-$me/guard" "$T/tmp3/developer-os-$me" "$T/elsewhere"
+printf '%s\n' '{"ts":"'"$today"'T10:00:00Z","reason":"x","rule":"own\nrule","tool":"Edit"}' > "$T/tmp2/developer-os-$me/guard/asks.jsonl"
+expect "--asks reads the user's own /tmp guard log and replaces control characters of a rule" "own?rule 1 1 n/a" \
+  "$(CLAUDE_CONFIG_DIR=$T/noask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp2 python3 -I "$U" --asks)"
+printf '%s\n' '{"ts":"'"$today"'T10:00:00Z","reason":"x","rule":"planted","tool":"Edit"}' > "$T/elsewhere/asks.jsonl"
+ln -s "$T/elsewhere" "$T/tmp3/developer-os-$me/guard"
+expect "--asks ignores a symlinked guard directory" "" \
+  "$(CLAUDE_CONFIG_DIR=$T/noask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp3 python3 -I "$U" --asks)"
+mkdir -p "$T/tmp4/developer-os-$me/guard"
+ln -s "$T/elsewhere/asks.jsonl" "$T/tmp4/developer-os-$me/guard/asks.jsonl"
+expect "--asks ignores a log that is a symlink, not a regular file" "" \
+  "$(CLAUDE_CONFIG_DIR=$T/noask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp4 python3 -I "$U" --asks)"
+other=$((me + 1))
+mkdir -p "$T/tmp5/developer-os-$other/guard"
+cp "$T/tmp2/developer-os-$me/guard/asks.jsonl" "$T/tmp5/developer-os-$other/guard/asks.jsonl"
+expect "--asks ignores a guard directory owned by another user" "" \
+  "$(CLAUDE_CONFIG_DIR=$T/noask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp5 python3 -I -c 'import os, runpy, sys
+real = os.getuid
+os.getuid = lambda: real() + 1
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")' "$U" --asks 2>&1)"
+
 # --vault: Reads of vault notes and the sessions that made them, the brain-search trend and the inbox size.
 mkdir -p "$T/vault/_inbox" "$T/vault/DEV" "$T/vlt/projects/p"
 : > "$T/vault/_inbox/a.md"; : > "$T/vault/_inbox/b.md"; : > "$T/vault/DEV/x.md"
@@ -128,7 +153,100 @@ read_line() { printf '%s\n' '{"sessionId":"'"$1"'","message":{"content":[{"type"
   printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:brain-search"}}]},"uuid":"4444-0006","timestamp":"'"$old"'T10:00:00.000Z"}'
 } > "$T/vlt/projects/p/f.jsonl"
 expect "--vault reports read-through, the brain-search trend and the inbox" \
-  "$(printf 'vault-reads 2 2 2 2\nbrain-search 1 1\ninbox 2')" \
+  "$(printf 'vault-reads 2 2 2 2\nvault-list 0 0 0 0\nbrain-search 1 1\ninbox 2')" \
   "$(CLAUDE_CONFIG_DIR=$T/vlt python3 -I "$U" --vault "$T/vault")"
+
+# vault-list: sessions given the brain-index list, those of them that read a note, and notes read on and off the list.
+listed() { printf '%s\n' '{"type":"attachment","attachment":{"type":"hook_success","hookName":"SessionStart:startup","content":"## Project knowledge in the vault (p)\nRead the note...\nDEV/x.md — X.\n_inbox/a.md (inbox) — unreviewed, summary not shown\n+3 more: use brain-search\n"},"sessionId":"'"$1"'","uuid":"'"$2"'","timestamp":"'"$3"'T09:00:00.000Z"}'; }
+{
+  listed s1 5555-0001 "$today"
+  listed s4 5555-0002 "$today"
+  listed s5 5555-0003 "$old"
+  read_line s1 "$T/vault/_inbox/a.md" 5555-0004
+  read_line s5 "$T/vault/DEV/x.md" 5555-0005
+} > "$T/vlt/projects/p/g.jsonl"
+expect "--vault vault-list counts listed sessions and reads on and off the list" \
+  "$(printf 'vault-reads 4 4 3 3\nvault-list 2 1 2 0\nbrain-search 1 1\ninbox 2')" \
+  "$(CLAUDE_CONFIG_DIR=$T/vlt python3 -I "$U" --vault "$T/vault")"
+printf '%s\n' '{"sessionId":"s1","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"'"$T/vault/DEV/y.md"'"}}]},"uuid":"5555-0006","timestamp":"'"$today"'T10:00:00.000Z"}' >> "$T/vlt/projects/p/g.jsonl"
+expect "--vault vault-list counts a note read off the list" \
+  "$(printf 'vault-reads 5 5 3 3\nvault-list 2 1 2 1\nbrain-search 1 1\ninbox 2')" \
+  "$(CLAUDE_CONFIG_DIR=$T/vlt python3 -I "$U" --vault "$T/vault")"
+expect "--all --vault counts the plugin-prefixed brain-search call" \
+  "$(printf 'vault-reads 5 5 3 3\nvault-list 2 1 2 1\nbrain-search 1 1\ninbox 2')" \
+  "$(CLAUDE_CONFIG_DIR=$T/vlt python3 -I "$U" --all --vault "$T/vault")"
+
+# The 30-day window includes the day exactly 30 days back and excludes the 31st.
+day30=$(python3 -c 'import datetime as d; print(d.datetime.now(d.timezone.utc).date() - d.timedelta(days=30))')
+day31=$(python3 -c 'import datetime as d; print(d.datetime.now(d.timezone.utc).date() - d.timedelta(days=31))')
+mkdir -p "$T/edge/projects/p"
+{
+  printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:edge30"}}]},"uuid":"6666-0001","timestamp":"'"$day30"'T10:00:00.000Z"}'
+  printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:edge31"}}]},"uuid":"6666-0002","timestamp":"'"$day31"'T10:00:00.000Z"}'
+} > "$T/edge/projects/p/h.jsonl"
+expect "the 30d column counts a call 30 days ago and not one 31 days ago" \
+  "$(printf 'edge30 1 1 %s\nedge31 0 1 %s' "$day30" "$day31")" \
+  "$(CLAUDE_CONFIG_DIR=$T/edge python3 -I "$U")"
+
+# --listing and --preloaded read no transcript last written before the 30-day window; the all-time modes read it.
+mkdir -p "$T/mt/projects/p"
+{
+  printf '%s\n' '{"attachment":{"type":"skill_listing","content":"- developer-os:spec"},"type":"attachment","uuid":"7777-0001","timestamp":"'"$today"'T09:00:00.000Z"}'
+  printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:spec"}}]},"uuid":"7777-0002","timestamp":"'"$today"'T10:00:00.000Z"}'
+} > "$T/mt/projects/p/old.jsonl"
+touch -t 202001010000 "$T/mt/projects/p/old.jsonl"
+expect "--listing skips a transcript last written before the window" "" "$(CLAUDE_CONFIG_DIR=$T/mt python3 -I "$U" --listing)"
+expect "the all-time default reads that transcript" "spec 1 1 $today" "$(CLAUDE_CONFIG_DIR=$T/mt python3 -I "$U")"
+touch "$T/mt/projects/p/old.jsonl"
+expect "--listing reads a recently written transcript" "spec 1 1" "$(CLAUDE_CONFIG_DIR=$T/mt python3 -I "$U" --listing)"
+
+# --outcomes: open-pr is corrected ("nie, ...") after its turn, its commit is reverted and its first `gh pr checks`
+# fails (a later pass does not count); fix-pr's first checks pass and "now merge it" is no correction. A tool result
+# and a typed command between are not the user's answer; a resumed copy of the file counts once.
+mkdir -p "$T/out/projects/p"
+sk() { printf '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:%s"}}]},"uuid":"%s","timestamp":"2020-06-01T10:00:00.000Z"}\n' "$1" "$2"; }
+sh_() { printf '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"%s","name":"Bash","input":{"command":"%s"}}]},"uuid":"%s","timestamp":"2020-06-01T10:00:00.000Z"}\n' "$1" "$2" "$3"; }
+res() { printf '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"%s","content":"%s"}]},"uuid":"%s","timestamp":"2020-06-01T10:00:00.000Z"}\n' "$1" "$2" "$3"; }
+say() { printf '{"type":"user","message":{"role":"user","content":"%s"},"uuid":"%s","timestamp":"2020-06-01T10:00:00.000Z"}\n' "$1" "$2"; }
+{
+  sk open-pr 8888-0001
+  sh_ t1 'gh pr checks 12' 8888-0002
+  res t1 'test\tfail\t1m\nlint\tpass\t10s' 8888-0003
+  sh_ t2 'gh pr checks 12' 8888-0004
+  res t2 'test\tpass\t1m' 8888-0005
+  printf '%s\n' '{"type":"user","message":{"content":"<command-name>/clear</command-name>"},"uuid":"8888-0006","timestamp":"2020-06-01T10:00:00.000Z"}'
+  say 'nie, to nie ten branch' 8888-0007
+  sh_ t3 'git revert --no-edit HEAD' 8888-0008
+  say 'no' 8888-0009
+  sk fix-pr 8888-0010
+  sh_ t4 'gh pr checks 12' 8888-0011
+  res t4 'test\tpass\t1m' 8888-0012
+  say 'now merge it' 8888-0013
+} > "$T/out/projects/p/o.jsonl"
+cp "$T/out/projects/p/o.jsonl" "$T/out/projects/p/resumed.jsonl"
+expect "--outcomes: corrections, reverts and the first gh pr checks per skill" "$(printf 'fix-pr 0 0 1/1\nopen-pr 1 1 0/1')" \
+  "$(CLAUDE_CONFIG_DIR=$T/out python3 -I "$U" --outcomes)"
+expect "--outcomes prints no transcript text" 0 "$(CLAUDE_CONFIG_DIR=$T/out python3 -I "$U" --outcomes | grep -c -e branch -e merge)"
+
+# --outcomes reads the status column: a pending run waits for the next one, a passing check named error-handling-tests
+# or no-fail-fast is a pass, "no problem" is no correction, a second call of the skill gets its own first run, and a
+# tool call and result without ids are not paired.
+mkdir -p "$T/out2/projects/p"
+{
+  sk pr-cycle 9999-0001
+  sh_ c1 'gh pr checks 3' 9999-0002
+  res c1 'build\tpending\t0\nlint\tpass\t1s' 9999-0003
+  sh_ c2 'gh pr checks 3' 9999-0004
+  res c2 'error-handling-tests\tpass\t1m\nno-fail-fast\tpass\t2s' 9999-0005
+  say 'no problem, thanks' 9999-0006
+  sk pr-cycle 9999-0007
+  sh_ c3 'gh pr checks 3' 9999-0008
+  res c3 'test\tfail\t1m' 9999-0009
+  sk spec 9999-0010
+  printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"gh pr checks 3"}}]},"uuid":"9999-0011","timestamp":"2020-06-01T10:00:00.000Z"}'
+  printf '%s\n' '{"type":"user","message":{"content":[{"type":"tool_result","content":"test\tpass\t1m"}]},"uuid":"9999-0012","timestamp":"2020-06-01T10:00:00.000Z"}'
+} > "$T/out2/projects/p/o.jsonl"
+expect "--outcomes reads check status, not names, and waits out pending" "$(printf 'pr-cycle 0 0 1/2\nspec 0 0 0/0')" \
+  "$(CLAUDE_CONFIG_DIR=$T/out2 python3 -I "$U" --outcomes)"
 
 exit "$failed"

@@ -1,6 +1,6 @@
 ---
 name: plan-status
-description: Report measured open, done and blocked counts from the active plan and backlog, and list open decisions as numbered A/B/C questions. Read-only. Use when the user asks where the work stands, for example "what is the status", "what is left", "where do we stand".
+description: Use when the user asks where the work stands ("what is left", "where do we stand"); measured open, done and blocked counts from the plan and backlog, open decisions as A/B/C. Read-only.
 license: MIT
 compatibility: "Claude Code"
 disallowed-tools: Edit, Write, NotebookEdit
@@ -12,7 +12,7 @@ Read-only: never edit a plan, backlog, or any other file, and never run a test o
 
 ## 1. Find the sources
 
-- Plans: the `*.md` files directly in the planning location the project's `AGENTS.md` or `CLAUDE.md` declares, otherwise `docs/plans/`, not its subdirectories (`approved/`, `lanes/`). The files the `Backlog:` line names are not plans. The active plan is the most recently updated one whose task is not done (not marked done in its status section); list the other not-done plans by name.
+- Plans: the `*.md` files directly in the planning location the project's `AGENTS.md` or `CLAUDE.md` declares, otherwise `docs/plans/`. Every subdirectory of it other than `approved/` and `lanes/` is a plan set: its `*.md` files are plans in the same format, steps counted per file, and the set is reported as the active plan set (name the directory and the files) when its newest file is newer than the newest not-done top-level plan or no such plan exists. The files the `Backlog:` line names and `.devos-state.md` (the state file) are not plans. The active plan is the most recently updated one whose task is not done (not marked done in its status section); list the other not-done plans by name.
 - Backlog: a `Backlog: <todo path>, <done path>` line in the project's `AGENTS.md` or `CLAUDE.md`, otherwise `TODO.md` and `TODO-done.md`. A missing backlog is `none found`, not an error.
 - If no plan exists, say so and report the backlog alone.
 

@@ -1,0 +1,4 @@
+{
+  "match": ["vault/notes/webhook-event-id-dedupe.md"],
+  "no_match": ["vault/_inbox/webhook-dedupe.md"]
+}

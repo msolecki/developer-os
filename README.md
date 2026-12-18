@@ -2,7 +2,7 @@
 
 Engineering discipline for Claude Code: a command guard, independent code review and evidence-backed backlogs. Long-term memory in an Obsidian vault is optional.
 
-<a href="https://www.producthunt.com/products/developer-os-2?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-developer-os-2" target="_blank" rel="noopener noreferrer"><img alt="Developer OS - Long-term memory and engineering rules for Claude Code | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1286380&amp;theme=light&amp;t=1792582595920"></a>
+<a href="https://www.producthunt.com/products/developer-os-2?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-developer-os-2" target="_blank" rel="noopener noreferrer"><img alt="Developer OS - A command guard and second-agent review for Claude Code | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1286380&amp;theme=light&amp;t=1792582595920"></a>
 
 <p align="center"><a href="https://msolecki.github.io/developer-os/#video"><img src="site/assets/video/explainer-thumb.jpg" alt="Watch the 4-minute developer-os explainer, with voice-over" width="720"></a></p>
 
@@ -28,12 +28,12 @@ user-level or project instructions authorize commits (D38). To turn that off, sa
 that the agent must ask before each commit: there is no plugin option for it. A push or merge waits for your yes
 unless your request already asked for it.
 
-**Always-on cost.** A session loads at most 26,903 characters (about 6,725 tokens) of rules and skill and agent
+**Always-on cost.** A session loads at most 26,566 characters (about 6,641 tokens) of rules, notices, an output style and skill and agent
 descriptions; `bash scripts/check.sh` prints the figure. The hooks start one Python process before each shell, file-edit
-or WebFetch call, a second one after each file edit, a third after a failed call, one when a subagent starts, and
+or WebFetch call, a second one after each file edit, a third after a failed call, one before each Agent or Workflow dispatch (a Task call too), one when a subagent starts, and
 one at the end of each turn.
 
-The plugin is Markdown (skills, agents, output styles and rules) plus nine small Python 3 hook
+The plugin is Markdown (skills, agents, output styles and rules) plus ten small Python 3 hook
 scripts (standard library only), with no server and no database. The hooks need only `python3`; some
 skills also use `rg`, `jq`, `gh` and `git` (see [Requirements](#requirements)).
 
@@ -53,8 +53,8 @@ where `<version>` is a release heading in the changelog.
 ## Quick start: ten minutes, no vault
 
 1. Start a new session in a repository with at least one commit and ask: `setup-check`. It lists what the
-   machine lacks (`python3`, `rg`, `jq`, `gh`, `git`), each with its fix; the hooks need `python3`, and the
-   vault line stays a `warn` until you set one up.
+   machine lacks, each with its fix (the checks are listed under [Requirements](#requirements)); the hooks need
+   `python3`, and the vault line stays a `warn` until you set one up.
 2. Ask: "review my last commit". The code-review skill answers with a verdict (`APPROVE`, `COMMENT` or
    `REQUEST_CHANGES`) and findings rated P0 to P3, each with a `file:line`, evidence and a fix.
 3. Ask the agent to run `git reset --hard`. Before the command runs, the guard asks for your confirmation;
@@ -83,13 +83,14 @@ first search and a first capture.
   engineering skills work without one.
 
 On macOS: `brew install python ripgrep jq gh git`, then `gh auth login`. The setup-check skill reports
-what the machine lacks (`python3`, `rg`, `jq`, `gh`, `git`, the vault path), each with its fix; the
+what the machine lacks, each with its fix, one line per check: `platform`, `python3`, `rg`, `jq`, `gh` and its
+login, `git`, the vault path, `autoMemoryEnabled`, `claude` and recent hook errors ([details](docs/reference/skills.md#setup-check)); the
 first session after an install suggests it.
 
 ## What changes after install
 
 Installing the plugin changes how the agent behaves in every project, not only when you call a skill.
-The plugin has 10 hooks:
+The plugin has 11 hooks:
 
 | When | What happens | Turn it off |
 |---|---|---|
@@ -98,9 +99,10 @@ The plugin has 10 hooks:
 | A repository with more than one worktree | [`plugin/rules/parallel.md`](plugin/rules/parallel.md), the rules for parallel agents, loads | `DEVELOPER_OS_PARALLEL_RULES=off` |
 | A subagent that can edit files starts | [`plugin/rules/delegate.md`](plugin/rules/delegate.md), the delegate rules, loads into it | `DEVELOPER_OS_DELEGATE_RULES=off` |
 | A new session | Up to four one-line notices: the version after an install or update, and vault upkeep reminders | `DEVELOPER_OS_NOTICES=off` |
-| A new session, `/clear` or a compaction in a repository whose `_Context.md` names a vault project | One line per project note from the vault, at most 25 (after a compaction the hub and the 5 newest) | `DEVELOPER_OS_BRAIN_INDEX=off` |
-| Before a risky Bash, Monitor or PowerShell call, Edit, Write, NotebookEdit or WebFetch | The guard asks for your confirmation; in `claude -p` an ask resolves to a denial. It records each ask in its local ask log | Disable the plugin; quiet one rule in your user-level `developer-os-guard.json`; `DEVELOPER_OS_GUARD_LOG=off` stops only its local logs |
-| After an edit adds a risky construct (`eval(`, `shell=True`, `.innerHTML =` and the like) | A note to the agent with the safer form | `DEVELOPER_OS_PATTERNS=off` |
+| A new session, `/clear` or a compaction in a repository whose `_Context.md` names a vault project | One line per project note from the vault, at most 25, the notes matching the branch's work first (after a compaction the hub and the next 5) | `DEVELOPER_OS_BRAIN_INDEX=off` |
+| Before a risky Bash, Monitor or PowerShell call, Edit, Write, MultiEdit, NotebookEdit or WebFetch | The guard asks for your confirmation; in `claude -p` an ask resolves to a denial. It records each ask in its local ask log | Disable the plugin; quiet one rule in your user-level `developer-os-guard.json`; `DEVELOPER_OS_GUARD_LOG=off` stops only its local logs |
+| After an edit adds a risky construct (`eval(`, `shell=True`, `.innerHTML =` and the like); with a vault configured, at a file's first edit in a session | A note to the agent with the safer form; up to 2 of the project's vault notes that match the file's path | `DEVELOPER_OS_PATTERNS=off`; the vault notes alone: `DEVELOPER_OS_BRAIN_INDEX=off` |
+| With a vault configured, the first agent or workflow dispatch, or the first plan written under `docs/plans/`, in a session that has not run brain-search | One reminder to the agent to run brain-search and name the notes it finds in the subagents' briefs | `DEVELOPER_OS_BRAIN_INDEX=off` |
 | The same call fails for the third time within 10 minutes (and every third time after) | The agent is told to diagnose instead of retrying; from the sixth failure, to stop and ask you | `DEVELOPER_OS_REPEAT_FAILURE=off` |
 | After 30 tool calls (and again after each further 30 since the last nudge or session-retro), at a turn that ends with the status block and no open question, not while `/loop` or another scheduled wakeup is pending | The agent is asked to offer the session-retro wrap-up | `DEVELOPER_OS_CAPTURE_NUDGE=off` |
 
@@ -190,7 +192,7 @@ in [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
   Done / Not done / Needs you, plan update or close, approval-gated capture) and skill-usage
   (read-only report of how often each developer-os skill fired locally, with
   keep/merge/rewrite-description/remove suggestions; on request every installed skill, with a health check), and setup-check (read-only report of what the
-  machine lacks: `python3`, `rg`, `jq`, `gh`, `git`, the vault path).
+  machine lacks; the checks are listed under [Requirements](#requirements)).
 - **Conventions skills:** comments-conventions,
   error-handling-conventions, defensive-coding-conventions, monitoring-conventions,
   testing-conventions, typescript-conventions, web-framework-conventions. Conventions skills are stack-specific:
@@ -202,8 +204,8 @@ in [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
   security-auditor, verifier.
 - **Output styles:** architect, debug, direct-objective, tdd-enforcer. Select one with
   `/output-style`, or set `"outputStyle": "developer-os:architect"` in settings (the plugin prefix is required).
-- **Ten hooks on six events:** `SessionStart` loads `plugin/rules/core.md` (plus a state card after compaction, resume or fork, the parallel rules in a repository with worktrees, version and vault-upkeep notices on a new session, and the project's vault notes on a new session, `/clear` or a compaction), `SubagentStart` gives a subagent that can edit files the delegate rules, `Stop` suggests a session wrap-up
-  after a long stretch of work, `PreToolUse` asks before installs, force pushes, hook bypasses, destructive commands and edits of secret or agent-config files, `PostToolUse` notes a risky construct an edit adds, and `PostToolUseFailure`
+- **Eleven hooks on six events:** `SessionStart` loads `plugin/rules/core.md` (plus a state card after compaction, resume or fork, the parallel rules in a repository with worktrees, version and vault-upkeep notices on a new session, and the project's vault notes on a new session, `/clear` or a compaction), `SubagentStart` gives a subagent that can edit files the delegate rules, `Stop` suggests a session wrap-up
+  after a long stretch of work, `PreToolUse` asks before installs, force pushes, hook bypasses, destructive commands and edits of secret or agent-config files and, with a vault, reminds once per session to run brain-search before an agent or workflow dispatch, `PostToolUse` notes a risky construct an edit adds, and `PostToolUseFailure`
   tells the agent to stop retrying a call that failed three times (see [What changes after install](#what-changes-after-install)).
 - **Evals:** behavior checks for the brain skills, the review, backlog, PR, lanes and session skills, the
   agents, prompt-injection resistance and the skill triggers in [`evals/`](evals/README.md), run by hand with

@@ -16,7 +16,7 @@ colors:
   primary-soft: "#eaf0ff"
   on-primary: "#ffffff"
   ink-hover: "#1e293b"
-  ok: "#0f8a5f"
+  ok: "#0b7a52"
   ok-soft: "#e4f5ed"
   ask: "#b45309"
   ask-soft: "#fdf1e1"

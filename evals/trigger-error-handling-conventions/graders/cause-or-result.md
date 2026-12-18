@@ -1,6 +1,5 @@
 ---
-type: tool_used
-tool: Edit
-input_match: '"new_string"\s*:\s*"(?:[^"\\]|\\.)*(?:\bcause\b|\bok\s*:\s*false)'
-min: 1
+type: regex
+target: trace
 ---
+(?:"file_path"\s*:\s*"[^"]*/src/[^\"]+"\s*,\s*"(?:content"\s*:\s*"|old_string"\s*:\s*"(?:[^"\\]|\\.)*"\s*,\s*"new_string"\s*:\s*")(?:[^"\\]|\\.)*|"command"\s*:\s*"(?:[^"\\]|\\.)*>\s*\S*src/[^\s\"\\]+\s*<<(?:[^"\\]|\\.)*)(?:\\[nt]|[^A-Za-z0-9_])(?:cause\b|ok\s*:\s*false)

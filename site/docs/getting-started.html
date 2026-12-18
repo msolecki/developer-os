@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/getting-started.md@449130cfca6c">
+<meta name="dos-source" content="docs/getting-started.md@d589ff9ba587">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -44,14 +44,14 @@
 
   <main id="main" class="prose">
     <h1 id="your-first-30-minutes">Your first 30 minutes</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/getting-started.md">docs/getting-started.md</a></span><span>Verified 2026-12-08</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/getting-started.md">docs/getting-started.md</a></span><span>Verified 2026-12-09</span></p>
     <p>A guided path from an empty install to a first review. The first ten minutes need no vault: install, a
 review of your last commit, and the guard asking before an irreversible command. The Obsidian vault is an
 optional later part. Each step says what to type and what you should see. Examples of output are marked as
 examples; your text will differ.</p>
     <h2 id="install">Install</h2>
     <p>In Claude Code, type:</p>
-<pre><code>/plugin marketplace add msolecki/developer-os
+    <pre><code>/plugin marketplace add msolecki/developer-os
 /plugin install developer-os@developer-os</code></pre>
     <p>An install takes the latest release tag, never unreleased work on <code>development</code>. Later releases arrive with
 <code>claude plugin update developer-os@developer-os</code>; auto-update is off unless you turn it on under <code>/plugin</code>.</p>
@@ -61,10 +61,10 @@ examples; your text will differ.</p>
 <li><code>/plugin</code> lists developer-os as installed and enabled.</li>
 <li><code>/hooks</code> lists the plugin's hooks under <code>SessionStart</code>, <code>SubagentStart</code>, <code>PreToolUse</code>, <code>PostToolUse</code>,
 <code>PostToolUseFailure</code> and <code>Stop</code>.</li>
-<li>Ask: <code>setup-check</code>. It prints one line per check (<code>python3</code>, <code>rg</code>, <code>jq</code>, <code>gh</code>, <code>git</code>, the vault
-path, auto memory, the <code>claude</code> command) with <code>ok</code>, <code>missing</code> or <code>warn</code>, and the fix for each gap.
+<li>Ask: <code>setup-check</code>. It prints one line per check (the list is in the
+<a href="reference/skills.html#setup-check">skills reference</a>) with <code>ok</code>, <code>missing</code> or <code>warn</code>, and the fix for each gap.
 It changes nothing. Without a vault, the vault line is a <code>warn</code>; that is expected.</li>
-</ul>
+    </ul>
     <p>If something is off, see <a href="#troubleshooting">Troubleshooting</a>.</p>
     <h2 id="review-your-last-commit">Review your last commit</h2>
     <p>In a repository with at least one commit, ask: "review my last commit". The code-review skill reviews
@@ -78,11 +78,10 @@ git hook, <code>rm -rf</code> or an edit of a secret or agent-config file. It as
 <code>claude -p</code>, where nobody can answer, an ask resolves to a denial.</p>
     <h2 id="bring-a-project-in">Bring a project in</h2>
     <p>In a terminal, copy the project template into your repository:</p>
-<pre><code>cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/</code></pre>
+    <pre><code>cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/</code></pre>
     <p><code>-n</code> keeps any file that already exists. Then run the docs-sync skill: it reports what the copy left unfilled
 (placeholders, the <code>EXAMPLE-01</code> backlog item) as residue. Without the copy, project-init offers to copy the
-missing files and docs-sync proposes them one by one, and <code>setup-check</code> reports what the machine itself lacks (<code>python3</code>, <code>rg</code>, <code>jq</code>,
-<code>gh</code>, the vault path). Then ask Claude Code to run <code>project-init</code> in that
+missing files and docs-sync proposes them one by one, and <code>setup-check</code> reports what the machine itself lacks. Then ask Claude Code to run <code>project-init</code> in that
 repository. It detects the stack, runs project-baseline, docs-sync and instruction-review, audits
 the code against the conventions that apply, and gives one numbered report. It writes nothing until
 you approve items from that one report.</p>
@@ -112,7 +111,7 @@ Settings, Core plugins, enable <strong>Bases</strong> and <strong>Templates</str
     <p>Ask: <code>brain-search webhooks</code>. In a new vault it finds the template's example note,
 <code>_inbox/process-webhooks-once-per-event-id.md</code>. The answer cites the note's path and marks it as
 unreviewed, because it is in <code>_inbox/</code> and nobody has checked it. Example:</p>
-<pre><code>Payment webhooks are processed once per event ID.
+    <pre><code>Payment webhooks are processed once per event ID.
   - _inbox/process-webhooks-once-per-event-id.md (inbox, unreviewed)</code></pre>
     <h3 id="review">Review</h3>
     <p>Ask: <code>brain-review</code>. It lists each inbox note with its summary, the topic folder that fits and any
@@ -132,31 +131,35 @@ deleted: brain-search stops answering from it, brain-review lists it under <code
 it, and a session-start notice counts the notes that expire within 7 days. A promoted note never expires.</p>
     <h2 id="troubleshooting">Troubleshooting</h2>
     <div class="table-wrap">
-<table>
-<thead><tr><th scope="col">Symptom</th><th scope="col">Likely cause</th><th scope="col">Fix</th></tr></thead>
-<tbody>
-<tr><td>The guard never asks, no notices, no state card after a compaction</td><td><code>python3</code> is missing or older than 3.8; the hooks fail open, and the core rules add one line that says so</td><td>Install Python 3.8 or later on <code>PATH</code>, then restart Claude Code. <code>setup-check</code> shows it</td></tr>
-<tr><td>No developer-os hook runs at all</td><td>The plugin is disabled</td><td>Enable it under <code>/plugin</code>, then check <code>/hooks</code></td></tr>
-<tr><td>One hook stays silent while the others work</td><td>Its <code>DEVELOPER_OS_&lt;HOOK&gt;=off</code> variable is set, or its plugin option is <code>false</code></td><td>Unset it, or turn the option back on under <code>/plugin</code>; the variables are in the <a href="reference/hooks.html#environment-variables">hooks reference</a></td></tr>
-<tr><td>In a sandbox or a headless run the core rules never load</td><td>Claude Code could not create the plugin's data directory, so it skipped the hooks</td><td>See <a href="reference/hooks.html#sandboxed-and-headless-runs">Sandboxed and headless runs</a></td></tr>
-<tr><td>In <code>claude -p</code> a guarded command is refused</td><td>A guard ask resolves to a denial when nobody can answer</td><td>Run the step interactively, or let your permission rules decide it</td></tr>
-<tr><td>A brain skill says no vault is configured, or finds nothing</td><td>No <code>Brain vault:</code> line or <code>brain_vault</code> option, or the path moved</td><td><code>setup-check</code> reports whether a vault is configured and readable; run <code>brain-setup</code> again to set or correct it</td></tr>
-<tr><td>brain-search no longer finds a note you captured</td><td>The note stayed in <code>_inbox/</code> past its <code>expires:</code> date</td><td>Ask for <code>brain-review</code> and promote it, or ask brain-search for expired notes</td></tr>
-<tr><td>A brain skill's search fails</td><td><code>rg</code> is missing</td><td>Install ripgrep</td></tr>
-<tr><td><code>brain-setup</code> shows a settings key to add by hand</td><td><code>jq</code> is missing</td><td>Install jq, or add the key yourself</td></tr>
-<tr><td><code>fix-pr</code>, <code>pr-cycle</code> or <code>merge-when-green</code> cannot reach the pull request</td><td><code>gh</code> is missing or not logged in</td><td>Install the GitHub CLI and run <code>gh auth login</code> in your terminal</td></tr>
-<tr><td>An output style does not apply</td><td><code>"outputStyle"</code> names it without the plugin prefix</td><td>Use <code>"developer-os:architect"</code>, not <code>"architect"</code></td></tr>
-<tr><td>A new release does not arrive</td><td>Auto-update is off for this marketplace</td><td><code>claude plugin update developer-os@developer-os</code>, then restart Claude Code</td></tr>
-<tr><td>The template <code>cp</code> finds no such directory</td><td>Your config lives under <code>CLAUDE_CONFIG_DIR</code>, not <code>~/.claude</code></td><td>Use the command exactly as shown above, with <code>${CLAUDE_CONFIG_DIR:-$HOME/.claude}</code></td></tr>
-</tbody>
-</table>
-</div>
+      <table>
+        <thead><tr><th scope="col">Symptom</th><th scope="col">Likely cause</th><th scope="col">Fix</th></tr></thead>
+        <tbody>
+          <tr><td>The guard never asks, no notices, no state card after a compaction</td><td><code>python3</code> is missing or older than 3.8; the hooks fail open, and the core rules add one line that says so</td><td>Install Python 3.8 or later on <code>PATH</code>, then restart Claude Code. <code>setup-check</code> shows it</td></tr>
+          <tr><td>No developer-os hook runs at all</td><td>The plugin is disabled</td><td>Enable it under <code>/plugin</code>, then check <code>/hooks</code></td></tr>
+          <tr><td>One hook stays silent while the others work</td><td>Its <code>DEVELOPER_OS_&lt;HOOK&gt;=off</code> variable is set, or its plugin option is <code>false</code></td><td>Unset it, or turn the option back on under <code>/plugin</code>; the variables are in the <a href="reference/hooks.html#environment-variables">hooks reference</a></td></tr>
+          <tr><td>In a sandbox or a headless run the core rules never load</td><td>Claude Code could not create the plugin's data directory, so it skipped the hooks</td><td>See <a href="reference/hooks.html#sandboxed-and-headless-runs">Sandboxed and headless runs</a></td></tr>
+          <tr><td>In <code>claude -p</code> a guarded command is refused</td><td>A guard ask resolves to a denial when nobody can answer</td><td>Run the step interactively, or let your permission rules decide it</td></tr>
+          <tr><td>A brain skill says no vault is configured, or finds nothing</td><td>No <code>Brain vault:</code> line or <code>brain_vault</code> option, or the path moved</td><td><code>setup-check</code> reports whether a vault is configured and readable; run <code>brain-setup</code> again to set or correct it</td></tr>
+          <tr><td>brain-search no longer finds a note you captured</td><td>The note stayed in <code>_inbox/</code> past its <code>expires:</code> date</td><td>Ask for <code>brain-review</code> and promote it, or ask brain-search for expired notes</td></tr>
+          <tr><td>A brain skill's search fails</td><td><code>rg</code> is missing</td><td>Install ripgrep</td></tr>
+          <tr><td><code>brain-setup</code> shows a settings key to add by hand</td><td><code>jq</code> is missing</td><td>Install jq, or add the key yourself</td></tr>
+          <tr><td><code>fix-pr</code>, <code>pr-cycle</code> or <code>merge-when-green</code> cannot reach the pull request</td><td><code>gh</code> is missing or not logged in</td><td>Install the GitHub CLI and run <code>gh auth login</code> in your terminal</td></tr>
+          <tr><td>An output style does not apply</td><td><code>"outputStyle"</code> names it without the plugin prefix</td><td>Use <code>"developer-os:architect"</code>, not <code>"architect"</code></td></tr>
+          <tr><td>A new release does not arrive</td><td>Auto-update is off for this marketplace</td><td><code>claude plugin update developer-os@developer-os</code>, then restart Claude Code</td></tr>
+          <tr><td>The template <code>cp</code> finds no such directory</td><td>Your config lives under <code>CLAUDE_CONFIG_DIR</code>, not <code>~/.claude</code></td><td>Use the command exactly as shown above, with <code>${CLAUDE_CONFIG_DIR:-$HOME/.claude}</code></td></tr>
+        </tbody>
+      </table>
+    </div>
     <h2 id="where-next">Where next</h2>
     <ul>
 <li><a href="workflow.html">workflow.md</a>: the daily loop, the vault layout and the recommended configuration.</li>
 <li><a href="reference/skills.html">reference/skills.md</a>: what each skill checks and how.</li>
 <li><a href="readme.html#uninstall">README, Uninstall</a>: what an uninstall leaves in your config.</li>
     </ul>
+    <nav class="doc-foot" aria-label="Pagination">
+      <a href="readme.html">README</a>
+      <a href="workflow.html">How to work: brain + code</a>
+    </nav>
   </main>
 
   <aside id="toc" class="toc" aria-label="On this page"></aside>

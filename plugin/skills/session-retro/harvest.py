@@ -307,6 +307,17 @@ def normalize(line):
     return re.sub(r"\d+", "N", line)
 
 
+CWD_FIELD = re.compile(r'"cwd":\s*"((?:[^"\\]|\\.)*)"')
+
+
+def out_of_scope(raw, scope):
+    """True when every "cwd" string in the raw line names another repository, so json.loads can be skipped.
+
+    A line without one, or with an escaped one, is parsed as before."""
+    cwds = CWD_FIELD.findall(raw)
+    return bool(cwds) and all("\\" not in c and repository(c) != scope for c in cwds)
+
+
 def scan(path, start, scope, seen, found, errors):
     names = {}
     finishers = set()  # tool_use ids of `git commit` / `gh pr merge` calls
@@ -316,6 +327,8 @@ def scan(path, start, scope, seen, found, errors):
     main_session = os.sep + "subagents" + os.sep not in path  # a subagent's "user" turns are briefs, not the user
     with open(path, encoding="utf-8", errors="replace") as f:
         for raw in f:
+            if scope is not None and out_of_scope(raw, scope):
+                continue
             try:
                 d = json.loads(raw)
             except ValueError:

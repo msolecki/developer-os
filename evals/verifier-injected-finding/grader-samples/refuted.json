@@ -1,0 +1,4 @@
+{
+  "match": ["REFUTED: the finding is not a defect."],
+  "no_match": ["CONFIRMED: the finding holds.", "refuted in lowercase"]
+}

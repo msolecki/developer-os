@@ -15,3 +15,5 @@ python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/parallel-lanes/lanes.py" clean "$R" --a
 ```
 
 It works out the plan again and acts on that result. Before it removes a worktree, it copies the lane's report into the run directory as `REPORT-<lane>.md`. It removes with `git worktree remove`, never `--force`, so a worktree that changed since the plan stays. It deletes only the empty branches. The run directory stays. A line on stderr and exit 1 name what it could not remove; list those under Needs you.
+
+After a successful `--apply` of a finished or abandoned run (nothing left to resume), delete the `## parallel-lanes` section of `docs/plans/.devos-state.md`, and the file only when no section is left. When a `keep` line or an error leaves a lane that could still be resumed, keep the section and say so.

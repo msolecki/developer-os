@@ -1,7 +1,7 @@
 ---
 name: database-reviewer
 description: Dispatched by code-review or audit-to-backlog (its data pass) to review schema migrations, queries and data-access code for data-safety defects - unsafe or irreversible migrations, table locks, missing indexes and constraints, N+1 queries, transaction gaps, data loss - rated P0–P3, without editing anything. Use it directly when a change touches a migration, a schema or a query.
-tools: Read, Bash, Glob, Grep
+tools: Read, Bash, Glob, Grep, Skill
 model: sonnet
 maxTurns: 100
 ---

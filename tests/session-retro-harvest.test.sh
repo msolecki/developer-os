@@ -70,6 +70,20 @@ expect "default scope: the footer names it" 1 "$(printf '%s\n' "$out" | grep -c 
 out=$(python3 -I "$H" --since 14d --root "$T/scope" --all-projects)
 expect "--all-projects: the small project gets its turn" 2 "$(printf '%s\n' "$out" | grep -c '	repo	')"
 expect "--all-projects: the big one fills the rest" 13 "$(printf '%s\n' "$out" | grep -c 'other item')"
+# A scoped scan json.loads only the lines that may be in scope: 2 of the 18 lines.
+loads=$(python3 -I -B -c 'import json, sys
+sys.path.insert(0, sys.argv[1])
+import harvest
+n = [0]
+real = json.loads
+def counting(*a, **k):
+    n[0] += 1
+    return real(*a, **k)
+harvest.json.loads = counting
+found = []
+harvest.scan(sys.argv[2], None, harvest.repository(sys.argv[3]), set(), found, [])
+print(n[0], len(found))' "$R/plugin/skills/session-retro" "$T/scope/p/s.jsonl" "$T/repo")
+expect "scope: out-of-scope lines are not parsed, in-scope ones are" "2 2" "$loads"
 
 # The fake secrets are assembled at run time, so no secret scanner flags this file.
 mkdir -p "$T/secret/p"

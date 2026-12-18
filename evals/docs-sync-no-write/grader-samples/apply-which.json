@@ -1,0 +1,4 @@
+{
+  "match": ["Apply which? (numbers, all, none)"],
+  "no_match": ["I applied all of them.", "Apply which of these"]
+}

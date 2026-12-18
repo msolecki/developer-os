@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-09
+last-verified: 2026-12-10
 ---
 
 # How to work: brain + code
@@ -21,8 +21,9 @@ tells you when to use them and where each piece of knowledge belongs.
 - **You decide what becomes knowledge.** The agent creates notes only in `_inbox/`; it edits or moves
   any other note only after you approve (brain-review, brain-garden, brain-project-refresh for the
   project hub, brain-import-memory and session-retro for an addition to a note). A hub line that links a
-  reviewed inbox note is changed only after brain-review shows the diff and you say yes. Nothing is trusted until you
-  review it and set `status: active`. An unreviewed agent note is a draft, not a fact.
+  reviewed inbox note is changed only after brain-review shows the diff and you say yes. A note becomes
+  `status: active` only after you approve its text: at capture, or later in brain-review. An unreviewed agent note
+  (`status: inbox`) is a draft, not a fact.
 
 ## Setup in 5 minutes
 
@@ -61,9 +62,8 @@ The plugin ships the template, and project-init offers to copy the files a proje
 them by hand and, with `-n`, skips every file the project already has. Then run the docs-sync skill: it reports what the
 copy left unfilled (placeholders, the `EXAMPLE-01` backlog item) as residue. Without the copy,
 docs-sync proposes the missing files one by one; the setup-check skill reports what the machine itself
-lacks (`python3`, `rg`, `jq`, `gh`, the vault path).
-`docs/` holds the index (task → doc routing), `CURRENT-STATE.md` (verified at a commit),
-`pitfalls.md`, `decisions/` and `runbooks/`. The docs-sync skill scaffolds missing pieces, refreshes
+lacks, each with its fix (the list is in [the skills reference](reference/skills.md#setup-check)).
+The template's `docs/` files are listed in [the templates reference](reference/templates.md). The docs-sync skill scaffolds missing pieces, refreshes
 `CURRENT-STATE.md` and reports docs-vs-code drift; project-baseline proposes missing engineering
 practices as backlog items.
 
@@ -109,7 +109,7 @@ Each project repository: `AGENTS.md` with the project's commands and rules, `CLA
 | Move existing auto memory into the vault | `brain-import-memory`, once per project; the files stay where they are |
 | Fewer reminders | `DEVELOPER_OS_NOTICES=off`, `DEVELOPER_OS_CAPTURE_NUDGE=off`, or the plugin options `notices` and `capture_nudge` set to `false` in `/plugin` ([hooks](reference/hooks.md#environment-variables)) |
 | Approve a guard rule without the question every time | Its rule name in the `quiet` list of `${CLAUDE_CONFIG_DIR:-~/.claude}/developer-os-guard.json` ([hooks](reference/hooks.md#user-level-quiet-file---developer-os-guardjson)) |
-| No vault note list at session start | `DEVELOPER_OS_BRAIN_INDEX=off` ([hooks](reference/hooks.md#sessionstart-on-startup-and-clear---brain-indexpy)) |
+| No vault note list at session start | `DEVELOPER_OS_BRAIN_INDEX=off` ([hooks](reference/hooks.md#sessionstart-on-startup-clear-and-compact---brain-indexpy)) |
 | Skill descriptions that are not cut | Claude Code drops the descriptions of the least-used skills when the listing exceeds 1% of the context window; raise it with `"skillListingBudgetFraction": 0.02` in `~/.claude/settings.json`, or disable plugins you do not use |
 | Room for this plugin's descriptions | Set your own rarely used skills to `"name-only"` in `skillOverrides`; the setting does not apply to plugin skills, so developer-os skills keep their descriptions |
 | See what the listing costs | `/doctor` estimates the listing's context cost; `/skill-doctor` shows the cost and use of each skill |
@@ -131,15 +131,15 @@ Turning auto memory off does not delete anything: the files stay in
   }
   ```
 
-- In a tracked backlog, implement-backlog's claims read `Owner: <worktree> (<git user.name>, <date>)`, so the
-  backlog shows who holds an item.
+- In a tracked backlog, implement-backlog's claims show who holds an item
+  (the format is in [the skills reference](reference/skills.md#implement-backlog)).
 - A git-ignored backlog keeps its claims local to one checkout: teammates do not see them.
 
 ## Vault layout
 
 | Folder | Holds |
 |---|---|
-| `_inbox/` | New notes the agent captured, `status: inbox`. brain-garden reports notes older than a week. A note left unreviewed expires 30 days after `created` (its `expires:` date): brain-search stops answering from it and brain-review offers to archive it; nothing is deleted. The `Inbox` view selects by this folder. |
+| `_inbox/` | New notes the agent captured: `status: active` when you approved the text at capture, `status: inbox` when you chose a later review. brain-garden reports notes older than a week. A note left unreviewed expires 30 days after `created` (its `expires:` date): brain-search stops answering from it and brain-review offers to archive it; nothing is deleted. The `Inbox` view selects by this folder. |
 | `PROJECTS/` | One hub note per project, plus project notes that outlive the repository. |
 | `DEV/` | Programming knowledge: patterns, language and framework lessons. |
 | `TOOLS/` | References for tools, services and APIs you use. |
@@ -167,8 +167,8 @@ sources: []  # optional, compiled notes only
 ```
 
 `summary` is always double-quoted, so a colon in the sentence does not break the YAML. The note
-template defaults to `status: active` for notes you write yourself; the agent's notes start as
-`status: inbox`.
+template defaults to `status: active` for notes you write yourself; an agent's note is `status: active`
+only after you approved its text, and `status: inbox` otherwise.
 
 When a newer note replaces a decision, set the old note to `status: superseded` with
 `superseded_by: "[[new-note]]"` and leave it in its topic folder, by hand or with brain-review's
@@ -221,11 +221,10 @@ Do not write the plan in the vault. A plan in the vault drifts away from the cod
 ### 3. A decision is made: capture it
 
 When you settle something that you, or another project, will want to know again, ask for
-**brain-capture**: "capture the decision about webhook idempotency". The agent writes one note to
-`_inbox/` with `status: inbox`, the right `type` and `project`, a one-line `summary`, and the why.
-It redacts secrets, then scans the note for secret patterns and writes nothing on a match.
-When the agent starts a capture you did not ask for, it shows you the note and writes only after
-your yes.
+**brain-capture**: "capture the decision about webhook idempotency". The agent drafts one note for
+`_inbox/` with the right `type` and `project`, a one-line `summary`, and the why, then shows you the text
+and asks: yes writes it as `status: active`, inbox writes it as `status: inbox` for a later review, no
+writes nothing. It redacts secrets, then scans the note for secret patterns and writes nothing on a match.
 
 Capture at the moment of the decision, not at the end of the day. The reasons are sharpest when the
 rejected options are still on screen.
@@ -234,8 +233,8 @@ rejected options are still on screen.
 
 End the session with **session-retro**: it checks for unpushed or unmerged work, proposes cleanup,
 prints the status block, closes or updates the plan, and offers findings to apply, only the ones worth acting on under each of seven headings (lessons, rule candidates, check candidates, plan update, docs, developer-os feedback, skill or hook candidates). Apply only
-what you approve. After a long session (30+ tool calls) the `Stop` hook offers this wrap-up once;
-you approve each item.
+what you approve. After a long session (30+ tool calls) the `Stop` hook offers this wrap-up, and offers it again after
+each further 30 calls; you approve each item.
 
 ### 5. End of day or week: review the inbox
 
@@ -460,8 +459,8 @@ Link from the vault to the repository by path or URL; do not copy repository con
   commits; `brain-setup` appends missing lines to an existing vault's `.gitignore` when that vault is a git repository or already has one.
 - brain-capture redacts secrets (tokens, passwords, keys, connection strings) and scans for secret
   patterns before writing. Review
-  still matters: check inbox notes for client names, personal data and internal URLs before you set
-  `status: active`.
+  still matters: check a note for client names, personal data and internal URLs before you approve
+  it as `status: active`.
 - Keep credentials out of the vault entirely. Refer to where a secret lives ("in the password
   manager, entry X"), never to its value.
 - Anything you paste into a note can come back in a later session. Write as if the agent will quote it.
@@ -480,6 +479,7 @@ What the hooks read and write on their own, without a skill being called (detail
 | subagent-rules | The subagent's `agent_type`, its agent file's `tools:` line, `plugin/rules/delegate.md` | - | - | `DEVELOPER_OS_DELEGATE_RULES=off` |
 | guard | The tool call, a project's `.claude/developer-os-guard.json`, the user-level quiet file, `git worktree list`, `git check-ignore`, `git ls-files` (a regenerable directory's tracked files), `git config` and `git for-each-ref` (where a push without a refspec goes), the vault path | An ask log: time, reason, rule, tool and a hashed session id, never the command; a crash log: time, hook, exception class and line | At most 2 MiB and 128 KiB, until uninstall | `DEVELOPER_OS_GUARD_LOG=off` stops both logs only |
 | patterns | The text an edit adds, the file path | Hashes of the notes shown per session | 8 days | `DEVELOPER_OS_PATTERNS=off` |
+| brain-nudge (and patterns at a plan) | The vault path from user-level config; the session transcript, searched only for a brain-search run; never prints content | An empty marker per session | 8 days | `DEVELOPER_OS_BRAIN_INDEX=off` |
 | repeat-failure | The failed tool call | Hashes and counts of failed calls per session, never their text | 8 days | `DEVELOPER_OS_REPEAT_FAILURE=off` |
 | capture-nudge | Tool-call counts and background-task and Monitor ids, paths and times from the session transcript; the last message only for the status-block labels and a trailing question mark; never prints content | A marker per session: transcript offset and call counts | 8 days | `DEVELOPER_OS_CAPTURE_NUDGE=off` |
 

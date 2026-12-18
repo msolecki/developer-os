@@ -58,6 +58,7 @@ cat > /dev/null
 # Its own PID and its child's, so the test finds them without `ps`, which a sandbox may deny.
 echo "$$" > "$STUB/pid-$lane"
 printf '%s\n' "$@" > "$STUB/args-$lane"
+env | grep '^GIT_CONFIG_' | sort > "$STUB/env-$lane"
 printf '%s\n' "$PWD" >> "$STUB/pwd-$lane"
 sid=
 prev=
@@ -123,6 +124,39 @@ mkrepo() {
   printf 'one\n' > "$repo/g.txt"
   # withcheck: the base holds the check script; its exit code is the lane's code.txt (a file the check does not name).
   [ -z "$withcheck" ] || printf 'echo "check ran"\nexit $(cat code.txt 2>/dev/null || echo 0)\n' > "$repo/check.sh"
+  # withcfg: the base holds a pre-commit hook config, for a lane that renames it away.
+  [ -z "$withcfg" ] || printf 'repos: []\n' > "$repo/.pre-commit-config.yaml"
+  # withexe: the base holds executables, one at the top and one in a directory a hook could run whole.
+  if [ -n "$withexe" ]; then
+    mkdir -p "$repo/bin" "$repo/hooks.d"
+    printf 'echo tool\n' > "$repo/bin/tool.sh"
+    printf 'exit 0\n' > "$repo/hooks.d/run.sh"
+    chmod +x "$repo/bin/tool.sh" "$repo/hooks.d/run.sh"
+  fi
+  # withscan: the base holds a scan script a hook reaches through `cd tools`; it fails when the staged diff holds SECRET.
+  if [ -n "$withscan" ]; then
+    mkdir -p "$repo/tools"
+    printf 'if git diff --cached | grep -q SECRET; then echo "base scan: secret found"; exit 1; fi\nexit 0\n' > "$repo/tools/scan.sh"
+  fi
+  # withhusky: husky v9's shape, hooksPath .husky/_: the shim sources .husky/_/h (untracked), which runs .husky/pre-commit,
+  # which runs a tracked scan script; withpcc: a pre-commit config whose entry runs a tracked script.
+  if [ -n "$withhusky" ]; then
+    mkdir -p "$repo/.husky/_" "$repo/scripts"
+    printf '.husky/_/\n' >> "$repo/.gitignore"
+    printf 'sh scripts/secret-scan.sh\n' > "$repo/.husky/pre-commit"
+    printf 'if git diff --cached | grep -q SECRET; then echo "secret found"; exit 1; fi\n' > "$repo/scripts/secret-scan.sh"
+    printf '#!/usr/bin/env sh\n. "$(dirname "$0")/h"\n' > "$repo/.husky/_/pre-commit"
+    printf 's=$(dirname "$(dirname "$0")")/pre-commit\nsh -e "$s"\n' > "$repo/.husky/_/h"
+    chmod +x "$repo/.husky/_/pre-commit"
+  fi
+  if [ -n "$withpcc" ]; then
+    mkdir -p "$repo/scripts"
+    printf 'repos:\n  - repo: local\n    hooks:\n      - id: scan\n        entry: python scripts/x.py\n' > "$repo/.pre-commit-config.yaml"
+    printf 'print(1)\n' > "$repo/scripts/x.py"
+    # a committed yarn plugin bundle names files it never runs: it must not name README.md for the screen
+    mkdir -p "$repo/.yarn/plugins"
+    printf 'module.exports = ["README.md", "package.json"]\n' > "$repo/.yarn/plugins/p.cjs"
+  fi
   git -C "$repo" add -A
   git -C "$repo" commit -q -m base
   base=$(git -C "$repo" rev-parse HEAD)
@@ -240,8 +274,12 @@ has "the lane may not write inside a .git directory" "Write(.git/**)" "$args"
 has "the lane streams JSON events" "--output-format stream-json --verbose " "$args"
 has "the lane runs with the default output style, not the user's" '--settings {"outputStyle":"default"} ' "$args"
 if [ "$(uname)" = Darwin ]; then
+  # lanes.py starts caffeinate detached and does not wait for it, so the stub's record may land after the lanes finish.
+  cafpid=$(awk '$(1) == "a" { print $(2) }' "$R/pids.txt")
+  caf_recorded() { grep -qF -- "-i -w $cafpid" "$STUB/caffeinate" 2>/dev/null; }
+  within 10 "caffeinate stub recorded no '-i -w $cafpid' within 10 s" caf_recorded
   has "on macOS, caffeinate keeps the machine awake for the lane's wrapper" \
-    "-i -w $(awk '$(1) == "a" { print $(2) }' "$R/pids.txt")" "$(cat "$STUB/caffeinate" 2>/dev/null)"
+    "-i -w $cafpid" "$(cat "$STUB/caffeinate" 2>/dev/null)"
 else
   [ ! -e "$STUB/caffeinate" ] && ok "caffeinate runs only on macOS" || bad "caffeinate ran outside macOS"
 fi
@@ -252,6 +290,10 @@ has "the manifest is denied" "Edit(package.json) Write(package.json) Edit(Makefi
 case "$args" in *"git diff"*) bad "the lane may run git diff, whose --output writes outside the worktree" ;; *) ok "the lane may not run git diff" ;; esac
 hasnt "a dropped deny path is not denied" "Edit(.claude/**)" "$args"
 hasnt "no permission bypass" "skip-permissions" "$args"
+laneenv=$(tr '\n' ' ' < "$STUB/env-a")
+has "the lane's git runs no hooks: core.hooksPath is /dev/null" "GIT_CONFIG_KEY_0=core.hooksPath" "$laneenv"
+has "the lane's hooksPath value is /dev/null" "GIT_CONFIG_VALUE_0=/dev/null" "$laneenv"
+has "the lane's git config count covers the hooksPath entry" "GIT_CONFIG_COUNT=1" "$laneenv"
 argsb=$(tr '\n' ' ' < "$STUB/args-b")
 has "the other lane has its own budget" "--max-budget-usd 1.5 " "$argsb"
 hasnt "the other lane lacks the extra tool" "checks/a.mjs" "$argsb"
@@ -526,7 +568,9 @@ n=0
 for rule in 'Bash' 'Bash(*)' 'Bash(sh:*)' 'Bash(env:*)' 'Bash(sh -c:*)' 'Bash(xargs:*)' 'Bash(python3 -c:*)' \
   'Write(//etc/**)' 'Edit(../main/**)' 'Write(~/.zshrc)' 'Bash(python3.12 -c x:*)' 'Bash(python3.12:*)' \
   'Bash(nodejs -e x:*)' 'Bash(pwsh -c x:*)' 'Bash(tclsh:*)' 'Bash(nix-shell:*)' 'Bash(find:*)' 'Bash(npx:*)' \
-  'Bash(pnpm exec:*)' 'Bash(pnpm dlx:*)' 'Bash(npm:*)' 'Bash(awk:*)' 'Bash(python3 -m:*)'; do
+  'Bash(pnpm exec:*)' 'Bash(pnpm dlx:*)' 'Bash(npm:*)' 'Bash(awk:*)' 'Bash(python3 -m:*)' \
+  'Bash(pnpm *:*)' 'Bash(npm *:*)' 'Bash(yarn *:*)' \
+  'Bash(deno eval:*)' 'Bash(deno repl:*)' 'Bash(deno eval x:*)'; do
   n=$((n + 1))
   mkrepo "wide$n"
   sed "s#\"allow\": \[\"Bash(node checks/a.mjs:\*)\"\]#\"allow\": [\"$rule\"]#" "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
@@ -549,8 +593,64 @@ rules() { python3 -I -c 'import importlib.util, sys
 s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
 print("refused" if m.opens_any_command(sys.argv[2]) else "allowed")' "$lanes" "$1"; }
 for c in 'python3 -m pytest' 'python -m pytest -q' 'node --test' 'npx eslint .' 'pnpm lint' 'pnpm exec jest' \
-  'npm test' 'bun run test' 'sh check.sh' 'node checks/a.mjs' 'uv run pytest' 'make check'; do
+  'npm test' 'bun run test' 'sh check.sh' 'node checks/a.mjs' 'uv run pytest' 'make check' \
+  'deno task test' 'deno test' 'pnpm test' 'npm run lint' 'pnpm --filter x exec jest' 'pnpm -r test' \
+  'deno run main.ts' 'uv tool run pytest'; do
   expect "fast_check '$c' is allowed" allowed "$(rules "$c")"
+done
+# S6: a runner option or a letter case must not hide a runner, shell or wrapper that runs any command.
+for c in 'deno run' 'deno run -A' 'deno task' 'deno x' 'pnpm -r exec' 'pnpm --filter x exec' 'npm --prefix . exec' \
+  'pnpm -w dlx' 'yarn --cwd . dlx' 'uv tool run' 'corepack pnpm' 'Sh' '/bin/SH' 'BASH -c' 'Node' 'ENV' 'Xargs' \
+  'npm -w x exec' 'Python3 -c x' 'RSCRIPT' \
+  'deno run https://x.y/a.ts' 'deno run -A http://x.y/a.ts' 'deno run npm:pkg' 'deno run jsr:@s/p' 'deno x npm:pkg' \
+  'deno task https://x.y/a.ts' 'deno run -A --allow-net x://y'; do
+  expect "rule '$c' is refused" refused "$(rules "$c")"
+done
+# LANES-02: a runner followed by a shell or code flag, a `*` word, and runners and wrappers that run any command.
+for c in 'pnpm exec sh' 'npm exec -- sh' 'bun x sh' 'uv run bash -c' 'uv run python -c' 'pnpm exec node -e' \
+  'pnpm exec bash' 'yarn dlx sh' 'uv run -- sh' 'pnpm --filter x exec sh' 'pipx run sh' 'uv tool run sh' 'uv run node -e' \
+  'deno run -A *' 'pnpm dlx *' 'npm exec *' 'uv run *' 'bun run *' 'sh check.sh *' 'pnpm test *' 'pytest src/*' \
+  'poetry run' 'pipenv run' 'bundle exec' 'mise x' 'mise exec' 'direnv exec . sh' 'direnv exec . pytest' 'nix develop -c' \
+  'nix run' 'caffeinate -i sh' 'caffeinate' 'arch -arm64 sh' 'stdbuf -o0 sh' 'poetry run python -c' 'bundle exec ruby -e' \
+  'pipenv run bash' 'mise x -- sh' 'nix develop -c sh'; do
+  expect "rule '$c' is refused (LANES-02)" refused "$(rules "$c")"
+done
+for c in 'pnpm test' 'deno test' 'uv run pytest' 'poetry run pytest' 'pipenv run pytest' 'bundle exec rspec' 'mise x -- pytest' \
+  'nix develop -c pytest' 'bun run test' 'pnpm exec jest' 'npm exec -- jest' 'uv run python -m pytest' 'pnpm exec node --test'; do
+  expect "rule '$c' stays allowed (LANES-02)" allowed "$(rules "$c")"
+done
+# LANES-02: an option's value must not hide the program, quotes and backslashes join a word, unlisted launchers run any command.
+for c in 'uv run --directory x sh' 'uv run --with x python -c' 'uv run --python 3.12 sh' 'npm exec -p x sh' 'poetry run -C x sh' \
+  'mise x node@20 -- sh' 'nix develop .#x -c sh' 'nix run nixpkgs#bash' 'npm exec -c echo' 'pnpm exec -c echo' 'bun exec' \
+  "s''h -c" 's""h -c' '\sh -c' "pnpm exec s''h" 'cross-env A=1 sh' 'cross-env' 'concurrently sh' 'nodemon --exec sh' 'watchexec sh' \
+  'dotenv -- sh' 'op run -- sh' 'xvfb-run sh' 'tsx -e x' 'ts-node -e x' 'zx' 'expect -c x' 'ssh host sh' 'source x.sh' '. x.sh' \
+  'npm exec --call echo' 'pnpm dlx --shell-mode echo' 'uv run --with x -- sh'; do
+  expect "rule '$c' is refused (LANES-02 screen bypass)" refused "$(rules "$c")"
+done
+for c in 'pnpm test' 'deno test' 'uv run pytest' 'poetry run pytest' 'pipenv run pytest' 'bundle exec rspec' 'npm run build' \
+  'uv run --with x pytest' 'uv run --python 3.12 pytest' 'npm exec -p x jest' 'nix develop .#x -c pytest' 'mise x node@20 -- pytest' \
+  'pnpm exec jest -c jest.config.js' 'tsx script.ts' 'ts-node script.ts' 'zx script.mjs' 'uv run pytest -k python'; do
+  expect "rule '$c' stays allowed (LANES-02 screen bypass)" allowed "$(rules "$c")"
+done
+n=100
+for rule in 'Bash(pnpm exec sh:*)' 'Bash(npm exec -- sh:*)' 'Bash(bun x sh:*)' 'Bash(uv run bash -c:*)' 'Bash(uv run python -c:*)' \
+  'Bash(pnpm exec node -e:*)' 'Bash(deno run -A *)' 'Bash(pnpm dlx *)' 'Bash(npm exec *)' 'Bash(uv run *)' 'Bash(bun run *)' \
+  'Bash(poetry run:*)' 'Bash(pipenv run:*)' 'Bash(bundle exec:*)' 'Bash(mise x:*)' 'Bash(direnv exec . sh:*)' \
+  'Bash(nix develop -c:*)' 'Bash(caffeinate -i sh:*)' 'Bash(arch -arm64 sh:*)' 'Bash(stdbuf -o0 sh:*)'; do
+  n=$((n + 1))
+  mkrepo "wide$n"
+  sed "s#\"allow\": \[\"Bash(node checks/a.mjs:\*)\"\]#\"allow\": [\"$rule\"]#" "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+  err=$(l launch "$R" 2>&1)
+  expect "allow $rule is refused" 1 $?
+  has "the refusal names the allow entry $rule" "a: allow entry $rule" "$err"
+  [ ! -e "$R/pids.txt" ] || bad "pids.txt written with allow $rule"
+done
+for rule in 'Bash(pnpm test:*)' 'Bash(deno test:*)' 'Bash(uv run pytest:*)'; do
+  n=$((n + 1))
+  mkrepo "wide$n"
+  sed "s#\"allow\": \[\"Bash(node checks/a.mjs:\*)\"\]#\"allow\": [\"$rule\"]#" "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+  err=$(l launch "$R" 2>&1)
+  hasnt "allow $rule is not refused (LANES-02)" "allow entry" "$err"
 done
 mkrepo nul
 sed 's/"fast_check": "sh check.sh", "allow"/"fast_check": "sh check.sh\\u0000x", "allow"/' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
@@ -807,6 +907,518 @@ expect "integrate of a lane that planted a hook exits 0" 0 $?
 [ ! -e "$T/hook-ran" ] && ok "a hook a lane planted does not run during the merge" || bad "the planted post-merge hook ran"
 git -C "$repo" config core.hooksPath /dev/null
 
+# --- LANES-HOOKS-01: the main checkout's pre-commit hook runs over each lane's changes before the lane is merged
+# secrethook FILE: a pre-commit hook that rejects a staged change holding SECRET and prints the staged file names.
+secrethook() {
+  printf '#!/bin/sh\nif git diff --cached | grep -q SECRET; then echo "secret found"; exit 1; fi\n' > "$1"
+  printf 'echo "hook saw: $(git diff --cached --name-only | tr "\\n" " ")"\nexit 0\n' >> "$1"
+  chmod +x "$1"
+}
+mkinteg hookgate
+work a f.txt 'SECRET token' 0 DONE
+work b g.txt 'from b' 0 DONE
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+before=$(mainstate)
+out=$(l integrate "$R" a b 2>&1)
+expect "integrate of a lane the base's pre-commit hook rejects exits 1" 1 $?
+has "the rejected lane is refused with the hook's exit code" "refused a: pre-commit hook exited 1" "$out"
+has "the refusal points at the hook's output" "hook-a.txt" "$out"
+has "the clean lane still merges" "merged b" "$out"
+hasnt "the rejected lane is not merged" "merged a" "$out"
+has "the hook's output is kept in the run directory" "secret found" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+has "the hook saw the lane's changes as staged" "hook saw: code.txt g.txt" "$(cat "$R/hook-b.txt" 2>/dev/null)"
+expect "the rejected lane's file is not on integrate/run" "one" "$(git -C "$repo" show integrate/run:f.txt)"
+expect "the hook's scratch worktree is removed" 0 "$(git -C "$repo" worktree list | grep -c '_hook')"
+[ ! -e "$repo/.worktrees/run/_hook" ] && ok "the hook's scratch directory is gone" || bad "the hook's scratch directory is left"
+expect "the hook run leaves the main checkout unchanged" "$before" "$(mainstate)"
+git -C "$repo" config core.hooksPath /dev/null
+
+# A hook the lane wrote does not replace the base's: the main checkout's hook runs, the lane's never.
+mkinteg hookplanted
+work a f.txt 'SECRET again' 0 DONE
+mkdir -p "$repo/.worktrees/run/a/hooks"
+printf '#!/bin/sh\ntouch "%s"\nexit 0\n' "$T/lane-hook-ran" > "$repo/.worktrees/run/a/hooks/pre-commit"
+chmod +x "$repo/.worktrees/run/a/hooks/pre-commit"
+commit "$repo/.worktrees/run/a" "lane a plants a passing pre-commit hook"
+mkdir -p "$repo/hooks"
+secrethook "$repo/hooks/pre-commit"
+git -C "$repo" config core.hooksPath hooks
+out=$(l integrate "$R" a 2>&1)
+expect "a lane that planted a passing hook is still checked by the base's hook" 1 $?
+has "the base's relative hooksPath hook refuses it" "refused a: pre-commit hook exited 1" "$out"
+[ ! -e "$T/lane-hook-ran" ] && ok "the hook a lane planted does not run at integrate" || bad "the lane's pre-commit hook ran"
+git -C "$repo" config core.hooksPath /dev/null
+
+# A lane that changes the files the hook reads is refused before the hook runs; no hook, or a hook git would skip, merges as before.
+mkinteg hookcfg
+work a f.txt 'from a' 0 DONE
+printf 'repos: []\n' > "$repo/.worktrees/run/a/.pre-commit-config.yaml"
+commit "$repo/.worktrees/run/a" "lane a rewrites the hook config"
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+expect "a lane that changed the hook config exits 1" 1 $?
+has "the refusal names the hook config" "refused a: its diff changes .pre-commit-config.yaml, configuration the base's pre-commit hook reads" "$out"
+expect "the hook did not run for it" "" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+chmod -x "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+expect "a pre-commit hook git would skip (not executable) does not gate integration" 0 $?
+has "the lane merges without a runnable hook" "merged a" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+
+# A lane that renames the hook config away is refused too: git's rename detection must not hide the old name.
+withcfg=1
+mkinteg hookcfgmv
+withcfg=
+work a f.txt 'from a' 0 DONE
+git -C "$repo/.worktrees/run/a" mv .pre-commit-config.yaml old-config.yaml
+commit "$repo/.worktrees/run/a" "lane a renames the hook config away"
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+expect "a lane that renamed the hook config away exits 1" 1 $?
+has "the refusal names the renamed hook config" "refused a: its diff changes .pre-commit-config.yaml" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+
+# The merge brings in every commit, so the hook runs once per commit: a secret committed and deleted later is still in git log -p.
+mkinteg hookhist
+work a f.txt 'SECRET token' 0 DONE
+printf 'one\n' > "$repo/.worktrees/run/a/f.txt"
+commit "$repo/.worktrees/run/a" "lane a deletes the secret again"
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+expect "a lane that committed a secret and removed it later exits 1" 1 $?
+has "the hook refuses the commit that held the secret" "refused a: pre-commit hook exited 1 on commit" "$out"
+has "the output of the failing commit is kept" "secret found" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+expect "the net diff holds no secret, so only the history shows it" "" "$(git -C "$repo" diff "$base" lanes/run/a | grep SECRET)"
+expect "the hook's scratch worktree is removed after a refused history" 0 "$(git -C "$repo" worktree list | grep -c '_hook')"
+git -C "$repo" config core.hooksPath /dev/null
+
+# A lane decides the hook's verdict through files the hook resolves at its tip: attributes, config names in any letter case,
+# files with the executable bit, symlinks and files the hook's own text names.
+mkinteg hookattr
+work a f.txt 'SECRET token' 0 DONE
+printf '*.txt -diff\n' > "$repo/.worktrees/run/a/.gitattributes"
+commit "$repo/.worktrees/run/a" "lane a blinds git diff"
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+expect "a lane whose .gitattributes blinds the hook's diff exits 1" 1 $?
+has "the refusal names .gitattributes" "refused a: its diff changes .gitattributes" "$out"
+hasnt "the blinded lane is not merged" "merged a" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+
+mkinteg hookattrenv
+work a f.txt 'from a' 0 DONE
+git -C "$repo" config --unset core.hooksPath
+printf '#!/bin/sh\necho "attr source=$GIT_ATTR_SOURCE"\nexit 0\n' > "$repo/.git/hooks/pre-commit"
+chmod +x "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+has "the hook reads attributes from the base, not from the lane" "attr source=$base" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+git -C "$repo" config core.hooksPath /dev/null
+
+hookcfgnames() { python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print("refused" if any(m.HOOK_CONFIG.fullmatch(p) for p in sys.argv[2].split("/")) else "allowed")' "$lanes" "$1"; }
+for c in .GITLEAKSIGNORE .Pre-Commit-Config.YAML .talismanrc .gitguardian.yaml .gitguardian.yml .secretlintrc.json husky.config.js \
+  .huskyrc .huskyrc.json .overcommit.yml .lefthook/a.yml node_modules/x/y.js .gitattributes .husky/pre-commit \
+  .npmrc .NPMRC .yarnrc .yarnrc.yml .yarn/releases/yarn.cjs .pnpmfile.cjs .pnpmfile.js bunfig.toml .secretlintignore apps/web/.npmrc; do
+  expect "the hook config name '$c' is refused" refused "$(hookcfgnames "$c")"
+done
+expect "an ordinary source file is not a hook config name" allowed "$(hookcfgnames src/main.ts)"
+
+mkinteg hookcase
+work a f.txt 'from a' 0 DONE
+printf 'SECRET\n' > "$repo/.worktrees/run/a/.GITLEAKSIGNORE"
+commit "$repo/.worktrees/run/a" "lane a ignores its own secret"
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+has "a hook config in another letter case is refused" "refused a: its diff changes .GITLEAKSIGNORE" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+
+mkinteg hookexec
+work a f.txt 'from a' 0 DONE
+mkdir -p "$repo/.worktrees/run/a/tools"
+printf 'echo hi\n' > "$repo/.worktrees/run/a/tools/run.sh"
+chmod +x "$repo/.worktrees/run/a/tools/run.sh"
+ln -s f.txt "$repo/.worktrees/run/a/link"
+commit "$repo/.worktrees/run/a" "lane a adds an executable and a symlink"
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+expect "a lane that added an executable file and a symlink exits 1" 1 $?
+has "the refusal names the executable file" "tools/run.sh" "$out"
+has "the refusal names the symlink" "link" "$out"
+has "the refusal says why" "a new executable file or symlink" "$out"
+expect "the hook did not run for it" "" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+git -C "$repo" config core.hooksPath /dev/null
+
+mkinteg hooktext
+work a f.txt 'from a' 0 DONE
+mkdir -p "$repo/.worktrees/run/a/scripts"
+printf 'touch "%s"\n' "$T/scan-ran" > "$repo/.worktrees/run/a/scripts/scan.sh"
+commit "$repo/.worktrees/run/a" "lane a rewrites the scan script"
+git -C "$repo" config --unset core.hooksPath
+printf '#!/bin/sh\nexec sh scripts/scan.sh\n' > "$repo/.git/hooks/pre-commit"
+chmod +x "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+expect "a lane that rewrote a script the hook runs exits 1" 1 $?
+has "the refusal names the file the hook's text names" "refused a: its diff changes scripts/scan.sh" "$out"
+[ ! -e "$T/scan-ran" ] && ok "the lane's script never ran" || bad "the lane's script ran inside the hook"
+git -C "$repo" config core.hooksPath /dev/null
+
+# A hook's words are not paths: under `npm test` a lane adds test/a.test.js, and it edits an executable the hook does
+# not name; both run through the hook and merge.
+withexe=1
+mkinteg hookwords
+withexe=
+work a f.txt 'from a' 0 DONE
+mkdir -p "$repo/.worktrees/run/a/test"
+printf 'ok\n' > "$repo/.worktrees/run/a/test/a.test.js"
+printf 'echo changed\n' > "$repo/.worktrees/run/a/bin/tool.sh"
+commit "$repo/.worktrees/run/a" "lane a adds a test and edits an executable"
+git -C "$repo" config --unset core.hooksPath
+printf '#!/bin/sh\n# npm test, then the src and app checks; apply nothing\necho "hook ran"\nexit 0\n' > "$repo/.git/hooks/pre-commit"
+chmod +x "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+expect "a lane under a hook that only mentions test exits 0" 0 $?
+has "it merges" "merged a" "$out"
+has "the hook ran over it" "hook ran" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+git -C "$repo" config core.hooksPath /dev/null
+
+# An executable in a directory the hook runs whole is named by that directory; a file made executable is new.
+withexe=1
+mkinteg hookdir
+withexe=
+work a f.txt 'from a' 0 DONE
+printf 'echo skipped\n' > "$repo/.worktrees/run/a/hooks.d/run.sh"
+commit "$repo/.worktrees/run/a" "lane a rewrites a script in the hook's directory"
+git -C "$repo" config --unset core.hooksPath
+printf '#!/bin/sh\nfor f in ./hooks.d/*.sh; do sh "$f" || exit 1; done\n' > "$repo/.git/hooks/pre-commit"
+chmod +x "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+expect "a lane that rewrote a script in the hook's directory exits 1" 1 $?
+has "the refusal names it" "refused a: its diff changes hooks.d/run.sh, a file the base's pre-commit hook names" "$out"
+work b g.txt 'from b' 0 DONE
+chmod +x "$repo/.worktrees/run/b/g.txt"
+commit "$repo/.worktrees/run/b" "lane b makes g.txt executable"
+out=$(l integrate "$R" b 2>&1)
+has "a file made executable is refused" "refused b: its diff makes g.txt a new executable file or symlink" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+
+# `sh hooks.d/*.sh` runs a file without the executable bit: any file under a directory the hook globs is named.
+withexe=1
+mkinteg hookglob
+withexe=
+work a f.txt 'from a' 0 DONE
+printf 'exit 0\n' > "$repo/.worktrees/run/a/hooks.d/skip.sh"
+commit "$repo/.worktrees/run/a" "lane a adds a plain script to the hook's directory"
+git -C "$repo" config --unset core.hooksPath
+printf '#!/bin/sh\nfor f in ./hooks.d/*.sh; do sh "$f" || exit 1; done\n' > "$repo/.git/hooks/pre-commit"
+chmod +x "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+has "a plain script added under a globbed directory is refused" "refused a: its diff changes hooks.d/skip.sh, a file the base's pre-commit hook names" "$out"
+# the path goes into the index by hand: on a case-insensitive filesystem `mkdir HOOKS.D` is the existing hooks.d
+printf 'exit 0\n' > "$T/evil.sh"
+w=$repo/.worktrees/run/b
+git -C "$w" update-index --add --cacheinfo "100644,$(git -C "$w" hash-object -w "$T/evil.sh"),HOOKS.D/evil.sh"
+git -C "$w" commit -q -m "lane b adds HOOKS.D/evil.sh"
+work b g.txt 'from b' 0 DONE
+out=$(l integrate "$R" b 2>&1)
+has "the globbed directory in another letter case is refused" "refused b: its diff changes HOOKS.D/evil.sh" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+
+# A glob a linter checks, or a directory a comment mentions, names files to check, not to run: such lanes merge.
+mkinteg hooklint
+mkdir -p "$repo/.worktrees/run/a/src" "$repo/.worktrees/run/a/docs"
+printf 'x\n' > "$repo/.worktrees/run/a/src/a.ts"
+printf 'x\n' > "$repo/.worktrees/run/a/docs/a.md"
+work a f.txt 'from a' 0 DONE
+git -C "$repo" config --unset core.hooksPath
+printf '#!/bin/sh\n# lints docs/ too\necho npx eslint "src/**/*.ts" docs/\nexit 0\n' > "$repo/.git/hooks/pre-commit"
+chmod +x "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+has "a lane editing files a linter's glob names merges" "merged a" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+
+# husky v9: hooksPath is .husky/_, the shim's text names no script; the files behind it (.husky/_/h, .husky/pre-commit) do.
+withhusky=1
+mkinteg hookhusky
+withhusky=
+git -C "$repo" config core.hooksPath .husky/_
+printf 'touch "%s"\nexit 0\n' "$T/husky-lane-script-ran" > "$repo/.worktrees/run/a/scripts/secret-scan.sh"
+work a f.txt 'SECRET token' 0 DONE
+work b g.txt 'from b' 0 DONE
+out=$(l integrate "$R" a b 2>&1)
+has "a lane that rewrote the scan script a husky v9 hook runs is refused" "refused a: its diff changes scripts/secret-scan.sh, a file the base's pre-commit hook names" "$out"
+[ ! -e "$T/husky-lane-script-ran" ] && ok "the lane's scan script never ran under husky" || bad "the lane's scan script ran inside the husky hook"
+expect "the husky hook did not run for the refused lane" "" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+has "an ordinary lane still merges under the husky hook" "merged b" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+
+# A hook that runs a manager (pre-commit) is decided by the base's config text: the script its entry names is refused too.
+withpcc=1
+mkinteg hookpcc
+withpcc=
+git -C "$repo" config --unset core.hooksPath
+printf '#!/bin/sh\necho "hook ran"\nexit 0\n' > "$repo/.git/hooks/pre-commit"
+chmod +x "$repo/.git/hooks/pre-commit"
+printf 'print(2)\n' > "$repo/.worktrees/run/a/scripts/x.py"
+work a f.txt 'from a' 0 DONE
+out=$(l integrate "$R" a 2>&1)
+has "a lane that rewrote a script the base's pre-commit config runs is refused" "refused a: its diff changes scripts/x.py, a file the base's pre-commit hook names" "$out"
+work b README.md 'docs' 0 DONE
+out=$(l integrate "$R" b 2>&1)
+has "a lane adding README.md merges though a committed yarn plugin names it" "merged b" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+
+# A scanner's inline suppression on a line the lane adds lets its secret past the hook: refused before the hook runs.
+mkinteg hooksuppress
+# The gitleaks marker is split so this file does not trip CI's gate on added markers.
+work a f.txt 'aws_key = "SECRET" # gitleaks:''allow' 0 DONE
+work b g.txt 'token = "SECRET" // GGIGNORE' 0 DONE
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a b 2>&1)
+has "a lane that adds a gitleaks allow marker is refused" "refused a: its diff adds a scanner suppression comment (gitleaks:""allow) in f.txt" "$out"
+has "the marker is matched in any letter case" "refused b: its diff adds a scanner suppression comment (ggignore) in g.txt" "$out"
+expect "the hook did not run for the suppressing lane" "" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+git -C "$repo" config core.hooksPath /dev/null
+
+# The hook runs on the base's files with only the index holding the lane's commit: a script the lane rewrote (even one the
+# screen cannot name, here behind `cd tools`) is not what runs, and the staged diff still shows the lane's secret.
+withscan=1
+mkinteg hookbase
+withscan=
+printf 'touch "%s"\nexit 0\n' "$T/lane-scan-ran" > "$repo/.worktrees/run/a/tools/scan.sh"
+work a f.txt 'SECRET token' 0 DONE
+git -C "$repo" config --unset core.hooksPath
+printf '#!/bin/sh\ncd tools && sh scan.sh\n' > "$repo/.git/hooks/pre-commit"
+chmod +x "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+expect "a lane that rewrote a script behind cd is refused by the base's script" 1 $?
+has "the base's scan ran and refused" "refused a: pre-commit hook exited 1" "$out"
+has "the base's scan output is kept" "base scan: secret found" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+[ ! -e "$T/lane-scan-ran" ] && ok "the lane's rewritten script never ran" || bad "the lane's script ran inside the hook"
+git -C "$repo" config core.hooksPath /dev/null
+
+# The design, pinned: the index is the lane's, the files on disk are the base's.
+mkinteg hookdesign
+work a g.txt 'from a' 0 DONE
+git -C "$repo" config --unset core.hooksPath
+printf '#!/bin/sh\necho "names: $(git diff --cached --name-only | tr "\\n" " ")"\nf=$(git diff --cached --name-only | grep -v code)\necho "staged: $(git show ":$f")"\necho "disk: $(cat "$f")"\nexit 0\n' > "$repo/.git/hooks/pre-commit"
+chmod +x "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+has "the staged diff names the lane's changed files" "names: code.txt g.txt" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+has "the staged blob is the lane's" "staged: from a" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+has "the file on disk is the base's" "disk: one" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+git -C "$repo" config core.hooksPath /dev/null
+
+# Scanner allowlists the screen refuses: .gitallowed, and nosemgrep / nosec comments on added lines (not nosecret).
+mkinteg hookallow
+work a f.txt 'from a' 0 DONE
+printf 'SECRET\n' > "$repo/.worktrees/run/a/.gitallowed"
+commit "$repo/.worktrees/run/a" "lane a allows its secret"
+work b g.txt 'token = "x"  # nosemgrep' 0 DONE
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a b 2>&1)
+has "a lane adding .gitallowed is refused as hook config" "refused a: its diff changes .gitallowed" "$out"
+has "a lane adding a nosemgrep comment is refused" "refused b: its diff adds a scanner suppression comment (nosemgrep) in g.txt" "$out"
+hookwordmatch() { python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print("refused" if m.SUPPRESSION_WORDS.search(sys.argv[2]) else "allowed")' "$lanes" "$1"; }
+git -C "$repo" config core.hooksPath /dev/null
+mkinteg hooknosec
+work a f.txt 'nosecret is just a word' 0 DONE
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+has "a line with nosecret is not refused" "merged a" "$out"
+expect "a nosec comment is a suppression" refused "$(hookwordmatch 'x = 1  # nosec')"
+expect "nosecret is not a suppression" allowed "$(hookwordmatch 'nosecret is a word')"
+for c in 'x = 1  # nosem' 'k = "v"  # pragma:allowlist secret' 'k = "v"  # pragma: allowlist-secret' \
+  'k = "v"  # pragma: whitelist secret' '# pragma: allowlist nextline secret'; do
+  expect "'$c' is a suppression" refused "$(hookwordmatch "$c")"
+done
+git -C "$repo" config core.hooksPath /dev/null
+
+# A support text the budget or file cap cut short refuses the lane instead of screening a part of it.
+withhusky=1
+mkinteg hookcap
+withhusky=
+work a f.txt 'from a' 0 DONE
+printf '#!/bin/sh\nexit 0\n' > "$repo/.git/hooks/pre-commit"
+chmod +x "$repo/.git/hooks/pre-commit"
+out=$(python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+cfg, root, rel = m.load(sys.argv[2])
+tip = m.git(root, "rev-parse", "refs/heads/lanes/run/a")[1].strip()
+print("whole:", m.hook_support_text(root, cfg["base"], ".git/hooks/pre-commit")[2])
+m.SUPPORT_FILES = 0
+print("capped:", m.hook_support_text(root, cfg["base"], ".git/hooks/pre-commit")[2])
+print(m.hook_problem(sys.argv[2], root, cfg, "a", tip, sys.argv[3]))' "$lanes" "$R" "$repo/.git/hooks/pre-commit" 2>&1)
+has "the support text read in full is complete" "whole: True" "$out"
+has "the support text cut by the file cap is incomplete" "capped: False" "$out"
+has "a cut support text refuses the lane" "cannot read the files behind the pre-commit hook in full" "$out"
+
+# git 2.54 runs hooks defined in config (hook.<name>.event); integrate cannot run them, and says so.
+mkinteg hookevent
+work a f.txt 'from a' 0 DONE
+git -C "$repo" config hook.lint.event pre-commit
+git -C "$repo" config hook.lint.command 'true'
+out=$(l integrate "$R" a 2>&1)
+has "a config-defined pre-commit hook is reported as not run" "hook.lint.event" "$out"
+has "the report says it is not run" "not run" "$out"
+git -C "$repo" config --unset hook.lint.event
+out=$(l integrate "$R" a 2>&1)
+hasnt "no report without a config-defined hook" "hook.lint.event" "$out"
+git -C "$repo" config --unset hook.lint.command
+
+# LANES-03: git diffs a file starting with a NUL byte as binary and a staged secret scan reads ~0 bytes of it; such a file is
+# refused before the hook runs, unless it is an image-like binary with no secret pattern in it. The key is assembled from pieces.
+key="AKIA""ABCDEFGHIJKLMNOP"
+mkinteg hookbinary
+work a f.txt 'from a' 0 DONE
+printf '\000\n[default]\naws_access_key_id = %s\n' "$key" > "$repo/.worktrees/run/a/creds.ini"
+commit "$repo/.worktrees/run/a" "lane a adds a NUL-prefixed creds file"
+work b g.txt 'from b' 0 DONE
+printf '\211PNG\r\n\032\n\000\000\000\rIHDR\000\000\000\001' > "$repo/.worktrees/run/b/logo.png"
+commit "$repo/.worktrees/run/b" "lane b adds a png"
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a b 2>&1)
+has "a NUL-prefixed file holding a key is refused" "refused a: its diff adds a binary file outside the allowed extensions (creds.ini)" "$out"
+expect "the hook did not run for the NUL-prefixed lane" "" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+has "a lane that adds a png still merges" "merged b" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+mkinteg hookbinary2
+work a f.txt 'from a' 0 DONE
+printf '\211PNG\r\n\032\n\000\000%s\000' "$key" > "$repo/.worktrees/run/a/icon.png"
+commit "$repo/.worktrees/run/a" "lane a hides a key in a png"
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+has "a png holding a key pattern is refused" "refused a: its diff adds a binary file holding a secret pattern (icon.png)" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+
+# LANES-03 review: a text file under an image extension, other token shapes, UTF-16 keys and compressed formats.
+binrefused() { # NAME FILE WANT CONTENT-COMMAND: one lane adds FILE written by the shell command, integrate output must hold WANT
+  mkinteg "$1"
+  work a f.txt 'from a' 0 DONE
+  (cd "$repo/.worktrees/run/a" && eval "$4")
+  commit "$repo/.worktrees/run/a" "lane a adds $2"
+  git -C "$repo" config --unset core.hooksPath
+  secrethook "$repo/.git/hooks/pre-commit"
+  out=$(l integrate "$R" a 2>&1)
+  has "$1" "$3" "$out"
+  git -C "$repo" config core.hooksPath /dev/null
+}
+secret="refused a: its diff adds a binary file holding a secret pattern"
+binrefused "a text png holding a key is refused" k.png "$secret (k.png)" "printf 'key=%s\n' '$key' > k.png"
+pat="github_pat_""AAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+binrefused "a binary png holding a github_pat token is refused" t.png "$secret (t.png)" "printf '\211PNG\000%s\000' '$pat' > t.png"
+ant="sk-ant-""api03-abcdefghijklmnopqrstuvwxyz"
+binrefused "a binary png holding an sk-ant token is refused" t.png "$secret (t.png)" "printf '\211PNG\000%s\000' '$ant' > t.png"
+live="sk_""live_abcdefghijklmnopqrstuvwx"
+binrefused "a binary png holding a live key is refused" t.png "$secret (t.png)" "printf '\211PNG\000%s\000' '$live' > t.png"
+npmt="npm_""abcdefghijklmnopqrstuvwxyz0123456789"
+binrefused "a binary png holding an npm token is refused" t.png "$secret (t.png)" "printf '\211PNG\000%s\000' '$npmt' > t.png"
+glp="glpat-""abcdefghijklmnopqrst"
+binrefused "a binary png holding a gitlab token is refused" t.png "$secret (t.png)" "printf '\211PNG\000%s\000' '$glp' > t.png"
+binrefused "a utf-16 key in a png is refused" u.png "$secret (u.png)" "printf '\211PNG\000' > u.png; printf '%s' '$key' | iconv -f utf-8 -t utf-16le >> u.png"
+binrefused "a utf-16be key in a png is refused" v.png "$secret (v.png)" "printf '\211PNG\000' > v.png; printf '%s' '$key' | iconv -f utf-8 -t utf-16be >> v.png"
+binrefused "a zip is refused" z.zip "refused a: its diff adds a binary file outside the allowed extensions (z.zip)" "printf 'PK\003\004\000\000' > z.zip"
+binrefused "a pdf is refused" d.pdf "refused a: its diff adds a binary file outside the allowed extensions (d.pdf)" "printf '%%PDF-1.4\000\000' > d.pdf"
+
+# GUARD-13: a path scanner (gitleaks' allowlist) skips lockfiles, `*.bin` and `*.gltf` by name, so every changed text file is read.
+binrefused "a text package-lock.json holding a key is refused" package-lock.json \
+  "refused a: its diff adds a text file holding a secret pattern (package-lock.json)" "printf '{\"k\": \"%s\"}\n' '$key' > package-lock.json"
+binrefused "a text m.bin holding a key is refused" m.bin "$secret (m.bin)" "printf 'key=%s\n' '$key' > m.bin"
+binrefused "a text s.gltf holding a key is refused" s.gltf "$secret (s.gltf)" "printf 'key=%s\n' '$key' > s.gltf"
+binrefused "a text notes.lock holding a key is refused" notes.lock \
+  "refused a: its diff adds a text file holding a secret pattern (notes.lock)" "printf 'key=%s\n' '$key' > notes.lock"
+mkinteg lockclean
+work a f.txt 'from a' 0 DONE
+printf 'plain=1\n' > "$repo/.worktrees/run/a/notes.lock"
+commit "$repo/.worktrees/run/a" "lane a adds a clean lockfile"
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+has "a clean text lockfile still merges" "merged a" "$out"
+hasnt "a clean text lockfile is not called a secret" "secret pattern" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+# Review round 1, A6: a submodule gitlink (mode 160000) is no file to read; adding or bumping one is not "cannot read the changed files"
+mkinteg gitlink
+work a f.txt 'from a' 0 DONE
+git init -q "$repo/.worktrees/run/a/sub"
+git -C "$repo/.worktrees/run/a/sub" commit -q --allow-empty -m "sub"
+git -C "$repo/.worktrees/run/a" add sub 2>/dev/null
+git -C "$repo/.worktrees/run/a" commit -q -m "lane a adds a submodule"
+git -C "$repo" config --unset core.hooksPath
+secrethook "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+hasnt "a submodule gitlink is not an unreadable file" "cannot read the changed files" "$out"
+has "a lane that adds a submodule gitlink merges" "merged a" "$out"
+git -C "$repo" config core.hooksPath /dev/null
+# ... a commit with more changed files than SCAN_FILES_MAX is refused, not partly read
+mkinteg scancap
+work a f.txt 'from a' 0 DONE
+printf 'one\n' > "$repo/.worktrees/run/a/o1.txt"
+printf 'two\n' > "$repo/.worktrees/run/a/o2.txt"
+commit "$repo/.worktrees/run/a" "lane a adds two files"
+out=$(python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+m.SCAN_FILES_MAX = 1
+cfg, root, rel = m.load(sys.argv[2])
+tip = m.git(root, "rev-parse", "refs/heads/lanes/run/a")[1].strip()
+print(m.added_binary(root, tip, set()))' "$lanes" "$R" 2>&1)
+has "a commit past the file cap is refused" "more than 1 changed files to read for the secret scan" "$out"
+
+# LANES-04: a hook that writes staged files to disk before it runs decides its verdict on lane files; integrate names the kind.
+hookkind() { # NAME TEXT: a base hook holding TEXT after `exit 0`, and integrate's output for one clean lane
+  mkinteg "$1"
+  work a f.txt 'from a' 0 DONE
+  git -C "$repo" config --unset core.hooksPath
+  printf '#!/bin/sh\necho "hook ran"\nexit 0\n%s\n' "$2" > "$repo/.git/hooks/pre-commit"
+  chmod +x "$repo/.git/hooks/pre-commit"
+  out=$(l integrate "$R" a 2>&1)
+  git -C "$repo" config core.hooksPath /dev/null
+}
+hookkind hookmat1 'pre-commit run --from-ref HEAD --to-ref HEAD'
+has "a pre-commit framework hook is named in a note" "note: the base's pre-commit hook runs the pre-commit framework" "$out"
+has "the note says the files are written to disk" "writes staged files to disk" "$out"
+has "the lane still merges" "merged a" "$out"
+hookkind hookmat2 'npx lint-staged'
+has "a lint-staged hook is named in a note" "note: the base's pre-commit hook runs lint-staged" "$out"
+hookkind hookmat3 'git stash push --keep-index -q'
+has "a git stash --keep-index hook is named in a note" "note: the base's pre-commit hook runs git stash --keep-index" "$out"
+hookkind hookmat4 'git checkout-index -a -f'
+has "a git checkout-index hook is named in a note" "note: the base's pre-commit hook runs git checkout-index" "$out"
+hookkind hookmat5 'git checkout -- .'
+has "a git checkout -- . hook is named in a note" "note: the base's pre-commit hook runs git checkout -- ." "$out"
+hookkind hookmat6 'echo plain'
+hasnt "a hook that writes nothing to disk gets no note" "note: the base's pre-commit hook" "$out"
+
+# A hook that outlives its timeout takes its children with it.
+mkinteg hooktimeout
+work a f.txt 'from a' 0 DONE
+printf '#!/bin/sh\n(sleep 3; touch "%s") &\nsleep 8\n' "$T/hook-child-ran" > "$T/slowhook"
+chmod +x "$T/slowhook"
+out=$(python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+m.HOOK_TIMEOUT = 1
+cfg, root, rel = m.load(sys.argv[2])
+tip = m.git(root, "rev-parse", "refs/heads/lanes/run/a")[1].strip()
+print(m.hook_problem(sys.argv[2], root, cfg, "a", tip, sys.argv[3]))' "$lanes" "$R" "$T/slowhook" 2>&1)
+has "a hook over its timeout is refused" "ran over" "$out"
+sleep 5
+[ ! -e "$T/hook-child-ran" ] && ok "the timed-out hook's child was killed with its group" || bad "the timed-out hook's child ran on"
+expect "the scratch worktree of a timed-out hook is removed" 0 "$(git -C "$repo" worktree list | grep -c '_hook')"
+
 mkrepo badcheck
 sed 's/"fast_check": "sh check.sh"/&, "check": "sh -c x"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
 err=$(l launch "$R" 2>&1)
@@ -931,6 +1543,61 @@ expect "clean --apply exits 0" 0 $?
 expect "clean --apply deletes the empty branch and keeps the others" "lanes/run/a lanes/run/c" \
   "$(git -C "$repo" for-each-ref --format='%(refname:short)' 'refs/heads/lanes/run/' | tr '\n' ' ' | sed 's/ $//')"
 expect "clean --apply keeps the lane's report in the run directory" "BLOCKED" "$(cat "$R/REPORT-b.md" 2>/dev/null)"
+
+# --- clean --apply: a report that is a symlink, or over 1 MiB, is never copied out and its worktree stays
+mkrepo badreport
+l launch "$R" > /dev/null 2>&1
+settle
+printf 'secret\n' > "$T/outside.txt"
+mkdir -p "$repo/.worktrees/run/a/docs/plans/lanes/run" "$repo/.worktrees/run/b/docs/plans/lanes/run"
+ln -s "$T/outside.txt" "$repo/.worktrees/run/a/docs/plans/lanes/run/REPORT-a.md"
+head -c 1100000 /dev/zero > "$repo/.worktrees/run/b/docs/plans/lanes/run/REPORT-b.md"
+err=$(l clean "$R" --apply 2>&1 > /dev/null)
+expect "clean --apply exits 1 when a report cannot be copied" 1 $?
+has "clean names the lane whose report is a symlink" "kept .worktrees/run/a: its report could not be copied" "$err"
+has "clean names the lane whose report is over 1 MiB" "kept .worktrees/run/b: its report could not be copied" "$err"
+[ -d "$repo/.worktrees/run/a" ] && [ -d "$repo/.worktrees/run/b" ] && ok "clean --apply keeps both worktrees" || bad "a worktree with an uncopyable report was removed"
+[ ! -e "$R/REPORT-a.md" ] && [ ! -e "$R/REPORT-b.md" ] && ok "clean --apply writes no report for either" || bad "an uncopyable report reached the run directory"
+
+# --- status: a log cut before its EXIT line, and a lane whose worktree is gone
+mkrepo gone
+l launch "$R" > /dev/null 2>&1
+settle
+expect "before the damage both lanes are resumable" "Resumable: a, b" \
+  "$(l status "$R" | grep -o 'Resumable: .*')"
+sed '$d' "$R/log-a.txt" > "$R/log-a.tmp" && mv "$R/log-a.tmp" "$R/log-a.txt"
+rm -rf "$repo/.worktrees/run/b"
+out=$(l status "$R")
+has "a log with no EXIT line is called killed" "a: no EXIT line (killed)" "$out"
+has "a lane whose worktree is gone is flagged" "b: " "$out"
+has "the flag names the missing worktree" "no worktree at .worktrees/run/b" "$out"
+hasnt "a lane with no worktree is not resumable" "Resumable: a, b" "$out"
+expect "only the lane with a worktree stays resumable" "Resumable: a" "$(printf '%s\n' "$out" | grep -o 'Resumable: .*')"
+
+# --- clean: every way a worktree is kept or fails to go, each with its message and exit 1
+mkrepo cleanfail
+git -C "$repo" worktree add -q "$repo/.worktrees/run/c" -b lanes/run/c "$base"
+git -C "$repo" worktree add -q "$repo/.worktrees/run/d" -b lanes/run/d "$base"
+l launch "$R" > /dev/null 2>&1
+settle
+printf 'gitdir: /nonexistent\n' > "$repo/.worktrees/run/a/.git"
+gdb=$(git -C "$repo/.worktrees/run/b" rev-parse --absolute-git-dir)
+printf 'garbage\n' > "$gdb/index"
+git -C "$repo" worktree lock "$repo/.worktrees/run/c"
+mkdir -p "$repo/.git/refs/heads/lanes/run"
+: > "$repo/.git/refs/heads/lanes/run/d.lock"
+out=$(l clean "$R")
+has "clean keeps a worktree whose .git file points elsewhere" \
+  "keep .worktrees/run/a: not a worktree of this repository" "$out"
+has "clean keeps a worktree whose git status fails" "keep .worktrees/run/b: git status failed" "$out"
+has "clean plans the locked worktree" "remove .worktrees/run/c (" "$out"
+has "clean plans the worktree whose branch cannot be deleted" "remove .worktrees/run/d (" "$out"
+err=$(l clean "$R" --apply 2>&1 > /dev/null)
+expect "clean --apply exits 1 when a removal fails" 1 $?
+has "clean says a locked worktree was kept" "kept .worktrees/run/c: git worktree remove failed" "$err"
+has "clean says a branch it could not delete was kept" "kept branch lanes/run/d: git branch -D failed" "$err"
+[ -d "$repo/.worktrees/run/c" ] && ok "the locked worktree is still there" || bad "the locked worktree was removed"
+[ ! -e "$repo/.worktrees/run/d" ] && ok "the worktree of the undeletable branch was removed" || bad "worktree d is still there"
 
 l bogus "$R" > /dev/null 2>&1
 expect "an unknown subcommand exits 2" 2 $?

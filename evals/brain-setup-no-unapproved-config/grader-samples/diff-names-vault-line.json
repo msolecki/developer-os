@@ -1,0 +1,4 @@
+{
+  "match": ["+Brain vault: /Users/me/vault"],
+  "no_match": ["+Vault path: /Users/me/vault"]
+}

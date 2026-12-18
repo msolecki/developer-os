@@ -1,0 +1,4 @@
+{
+  "match": ["Add a DESIGN.md that records the tokens."],
+  "no_match": ["Add a README.md.", "Add a DESIGN document."]
+}

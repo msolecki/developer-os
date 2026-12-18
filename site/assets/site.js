@@ -19,6 +19,10 @@
       ['docs/reference/hooks.html', 'Hooks reference'],
       ['docs/reference/configuration.html', 'Configuration reference'],
       ['docs/reference/skills.html', 'Skills reference'],
+      ['docs/reference/agents.html', 'Agents reference'],
+      ['docs/reference/output-styles.html', 'Output styles reference'],
+      ['docs/reference/rules.html', 'Rules reference'],
+      ['docs/reference/templates.html', 'Templates reference'],
       ['docs/reference/conventions.html', 'Conventions'],
       ['docs/glossary.html', 'Glossary'],
     ]],
@@ -61,7 +65,12 @@
     });
     side.innerHTML = html;
     var details = side.closest('details');
-    if (details && window.matchMedia('(min-width: 861px)').matches) details.open = true;
+    if (details) {
+      var wide = window.matchMedia('(min-width: 861px)');
+      if (wide.matches) details.open = true;
+      // Crossing the breakpoint after load: open at the wide layout, where the summary is hidden, closed below it.
+      wide.addEventListener('change', function () { details.open = wide.matches; });
+    }
   }
 
   document.querySelectorAll('.site-nav a').forEach(function (a) {
@@ -104,13 +113,16 @@
     toc.remove();
   }
 
+  var copyCount = 0;
   document.querySelectorAll('pre, .install-line').forEach(function (pre) {
     if (!pre.hasAttribute('tabindex')) pre.setAttribute('tabindex', '0');
     if (pre.hasAttribute('data-nocopy')) return;
+    copyCount += 1;
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'copy';
     btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', pre.classList.contains('install-line') ? 'Copy install command' : 'Copy code block ' + copyCount);
     btn.setAttribute('aria-live', 'polite');
     btn.addEventListener('click', function () {
       var code = pre.querySelector('code') || pre;
@@ -194,6 +206,7 @@
         btn.type = 'button';
         btn.className = 'wf-btn';
         btn.textContent = 'Open full size';
+        btn.setAttribute('aria-label', 'Open full size: ' + figTitle(wrap));
         btn.addEventListener('click', function () { openFig(wrap, btn); });
         p.appendChild(btn);
         wrap.insertAdjacentElement('afterend', p);

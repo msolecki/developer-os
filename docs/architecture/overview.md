@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-09
+last-verified: 2026-12-10
 ---
 
 # Architecture overview
@@ -19,8 +19,10 @@ plugin/                           the installed payload
   rules/parallel.md               parallel-agent rules, printed by parallel-rules.py
   rules/delegate.md               delegate rules for subagents, printed by subagent-rules.py
   SURFACE.txt                     public names, checked against the disk
-  hooks/hooks.json                10 hooks, 10-second timeouts
-  hooks/_devos.py                 helpers shared by the hooks other than guard.py and patterns.py
+  hooks/hooks.json                11 hooks, 10-second timeouts
+  hooks/_devos.py                 helpers shared by the hooks other than guard.py
+  hooks/_notes.py                 note frontmatter and date parsing shared by notices.py and _vault.py
+  hooks/_vault.py                 vault reading shared by brain-index.py, patterns.py and brain-nudge.py
   hooks/parallel-rules.py         SessionStart: parallel.md in a repository with several worktrees
   hooks/state-card.py             SessionStart: state card after compaction, resume or fork
   hooks/notices.py                SessionStart: version and vault-upkeep notices on startup
@@ -28,7 +30,8 @@ plugin/                           the installed payload
   hooks/subagent-rules.py         SubagentStart: delegate.md for a subagent that can edit files
   hooks/guard.py                  PreToolUse guard for Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch
   hooks/guard_core.py             the guard's rules, imported by guard.py so its bytecode is cached
-  hooks/patterns.py               PostToolUse: a note when an edit adds a risky construct
+  hooks/brain-nudge.py            PreToolUse on Agent, Task and Workflow: one brain-search reminder per session
+  hooks/patterns.py               PostToolUse: a note when an edit adds a risky construct or touches a vault note's area
   hooks/repeat-failure.py         PostToolUseFailure: stop retrying a call that failed 3 times
   hooks/capture-nudge.py          Stop hook: session wrap-up nudge
   skills/<name>/SKILL.md          38 skills
@@ -56,11 +59,11 @@ What occupies the context of a session, and when:
 | Part | When it loads | Size today | Limit |
 |---|---|---|---|
 | `rules/core.md` | Every `SessionStart`: startup, resume, `/clear`, compaction, fork | About 6.7 KB | 7100 bytes (`scripts/check-budget.py`); Claude Code caps each hook's output at 10,000 characters |
-| `rules/parallel.md` | `SessionStart` (startup, resume, `/clear`, compaction) in a repository with more than one worktree | About 1.4 KB | 1800 bytes (`CAP` in `parallel-rules.py`) |
+| `rules/parallel.md` | `SessionStart` (startup, resume, `/clear`, compaction, fork) in a repository with more than one worktree | About 1.4 KB | 1800 bytes (`CAP` in `parallel-rules.py`) |
 | `rules/delegate.md` | `SubagentStart`, in each subagent that can edit files (not in the session) | About 1 KB | 1200 bytes (`CAP` in `subagent-rules.py`) |
 | State card | After a compaction, resume or fork inside a git repository | Up to 1024 bytes | The `CAP` in `state-card.py`; `scripts/check-budget.py` keeps each hook's `CAP` under 10,000 on its own (D30) |
-| Project note index | On startup and `/clear`, inside a git repository whose `_Context.md` names a vault project slug that has notes; after a compaction, the hub and the 5 newest | Up to 3000 bytes | `CAP` and `MAX_NOTES` (25) in `brain-index.py`; a separate hook output, so it has its own 10,000-character cap (D30) |
-| Skill names and descriptions | Every session, by Claude Code's skill listing; a skill with `disable-model-invocation: true` lists no description | About 10,100 characters: the descriptions of 37 of the 38 skills (release-changelog sets `disable-model-invocation: true`), as the Skill descriptions stage of `scripts/check.sh` counts them | 80–1024 each, 12000 total of the listed ones (`scripts/check.sh`); the listing's own character budget, 1% of the context window, is shared with every other plugin and skill, and the least-invoked skills lose their descriptions first (D10) |
+| Project note index | On startup and `/clear`, inside a git repository whose `_Context.md` names a vault project slug that has notes; after a compaction, the hub and the next 5 | Up to 3000 bytes | `CAP` and `MAX_NOTES` (25) in `brain-index.py`; a separate hook output, so it has its own 10,000-character cap (D30) |
+| Skill names and descriptions | Every session, by Claude Code's skill listing; a skill with `disable-model-invocation: true` lists no description | About 6,250 characters: the descriptions of 36 of the 38 skills (release-changelog and skill-usage set `disable-model-invocation: true`), each at most 200 characters since 2026-12-17, as the Skill descriptions stage of `scripts/check.sh` counts them | 80–1024 each, 12000 total of the listed ones (`scripts/check.sh`); the listing's own character budget, 1% of the context window, is shared with every other plugin and skill, and the least-invoked skills lose their descriptions first (D10) |
 | Agent descriptions | Every session, in the Agent tool's listing of the 14 agents | Small | 450 characters each, on one line (`scripts/check-budget.py`) |
 | Output-style descriptions | Shown in the `/config` output-style picker, not sent to the model; the model gets a style's body with every request only while the style is selected | Small | - |
 | A skill's body | When the model or the user invokes it | 1.6–16.5 KB per `SKILL.md` file (the size of the whole file, frontmatter included; 1000 bytes to the KB) | One screen where possible (CONTRIBUTING) |
@@ -82,6 +85,7 @@ sequenceDiagram
   participant BI as SessionStart: brain-index.py
   participant SR as SubagentStart: subagent-rules.py
   participant G as PreToolUse: guard.py
+  participant BN as PreToolUse: brain-nudge.py
   participant P as PostToolUse: patterns.py
   participant F as PostToolUseFailure: repeat-failure.py
   participant N as Stop: capture-nudge.py
@@ -94,11 +98,13 @@ sequenceDiagram
   CC->>NO: new session (startup)
   NO-->>CC: nothing or systemMessage (user) + additionalContext (agent)
   CC->>BI: new session (startup), /clear or compaction
-  BI-->>CC: nothing, or stdout = the project's vault notes, one line each (after a compaction the hub and 5 newest)
+  BI-->>CC: nothing, or stdout = the project's vault notes, one line each (after a compaction the hub and the next 5)
   CC->>SR: a subagent starts, JSON on stdin
   SR-->>CC: nothing (a read-only agent), or additionalContext = delegate.md
   CC->>G: every Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch call, JSON on stdin
   G-->>CC: nothing (allow normal flow), {"permissionDecision":"ask", reason} or additionalContext (fast-check reminder) on git commit
+  CC->>BN: every Agent, Task and Workflow call, JSON on stdin
+  BN-->>CC: nothing, or additionalContext "Run the developer-os:brain-search skill..." once per session
   CC->>P: after every Edit, Write, MultiEdit and NotebookEdit call, JSON on stdin
   P-->>CC: nothing, or additionalContext naming a risky construct the edit added
   CC->>F: a tool call failed, JSON on stdin
@@ -110,7 +116,7 @@ sequenceDiagram
 - A `cat` hook prints `core.md` on every source, without Python. `state-card.py`, for `source`
   `compact`, `resume` or `fork` inside a git repository, prints the branch, the newest plan, `docs/plans/.devos-state.md` (every `## <skill>` section; skipped when older than
   7 days) and the worktrees, cut to whole lines within 1024 bytes.
-- `parallel-rules.py`, for `source` `startup`, `clear`, `compact` or `resume`, runs `git worktree list --porcelain`
+- `parallel-rules.py`, for `source` `startup`, `clear`, `compact`, `resume` or `fork`, runs `git worktree list --porcelain`
   in `cwd` and prints `rules/parallel.md` when it lists more than one worktree; a file over 1800 bytes prints nothing.
   It writes nothing.
 - `notices.py`, for `source` `startup`, compares the plugin version with a marker in
@@ -118,14 +124,17 @@ sequenceDiagram
   update hook) and, when a vault is configured (the `brain_vault` option in the user-level `settings.json`, else the `Brain vault:` line of the user-level `CLAUDE.md`), counts `_inbox/` notes older than 7
   days and reads the last line of `_reports/garden-log.md`. It shows due notices to the user as a
   `systemMessage`, each throttled by its own marker.
-- `brain-index.py`, for `source` `startup`, `clear` or `compact` (short form: the hub and the 5 newest), reads the `Vault project slug:` line of `_Context.md`
+- `brain-index.py`, for `source` `startup`, `clear` or `compact` (short form: the hub and the next 5), reads the `Vault project slug:` line of `_Context.md`
   at the git root of `cwd` (or the main checkout's, in a linked worktree without one) and the vault path the way `notices.py` does, reads the frontmatter of every vault
   note outside `_archive/`, `templates/`, `_views/` and `_reports/` (the first 4 KB of each regular file), and
-  prints the notes of that project, the hub first, then newest `updated` first, within 25 lines and 3000 bytes,
+  prints the notes of that project, the hub first, then the notes matching the branch's work (words of the branch
+  name and of the files changed on it, from git), then newest `updated` first, within 25 lines and 3000 bytes,
   a note changed after its `verified:` date flagged, then up to 3 active notes of other projects tagged with the
-  stack the git root's marker file names show (a directory listing, no file read). It writes nothing.
+  stack the git root's marker file names show (a directory listing, no file read). Without a valid slug, when the
+  vault has a hub named after the repository directory, it prints two lines naming that hub and the slug line to
+  add. It writes nothing.
 - `subagent-rules.py`, when a subagent starts, gives it `rules/delegate.md` as `additionalContext`, unless the agent is
-  read-only (a built-in Explore, Plan or claude-code-guide, or a developer-os agent without Edit or Write). It writes nothing.
+  read-only (a built-in Explore, Plan or claude-code-guide, or a developer-os agent whose `tools:` line names none of Edit, Write, MultiEdit and NotebookEdit). It writes nothing.
 - `guard_core.py` (run by `guard.py`) extracts `tool_input.command` with a regular expression, unescapes JSON, joins line continuations,
   drops quotes, splits on semicolons, newlines, ampersands, pipes, parentheses and backticks, and scans the words of each segment. Install, push and hook-bypass words count
   in command position, so a mention such as `echo "pnpm add zod"` passes unless the line hands text to a shell or interpreter; a quoted commit message (`-m "..."`, or a quoted-delimiter heredoc inside `$(…)`) is read as one word. Any parse failure prints nothing. Monitor and PowerShell commands go through the same checks. For Edit, Write, MultiEdit and NotebookEdit it reads
@@ -135,7 +144,14 @@ sequenceDiagram
   `additionalContext` reminder to run the fast check, with no decision. Every ask reason ends with its rule id and, unless the ask guards a config file or the scan bound, the entry that quiets it in the user-level `developer-os-guard.json`. In `auto` and `bypassPermissions` mode a hook bypass that does not push, an added test-runner exclusion and a whole-project dependency update add context instead of asking; a skipped, focused or removed test and a push that updates or deletes `main`, `master`, `development` or `dev` asks in every mode. The guard runs before the call only: it has no `PostToolUse` or `PostToolUseFailure` hook.
 - `patterns.py`, after an Edit, Write, MultiEdit or NotebookEdit, scans only the text the edit adds against a closed
   table of risky constructs keyed by file extension and adds a note as `additionalContext`, once per
-  pattern and file in a session; it never decides or blocks.
+  pattern and file in a session; at a file's first edit in the session it also names up to 2 of the project's vault
+  notes that match the file's path, once per note, from a per-session cache of the notes' words in its marker
+  directory. A write of a plan under `docs/plans/` also gives the session's brain-search reminder (below). It never
+  decides or blocks.
+- `brain-nudge.py`, before an Agent or Workflow call, when a vault is configured and the session transcript shows no
+  brain-search run, adds one reminder per session to run brain-search and name the notes in the subagents' briefs;
+  a marker in `${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}/brain-nudge/` keeps it to one, shared with
+  the plan trigger in `patterns.py`. Silent in a subagent.
 - `capture-nudge.py` reads `session_id` and `transcript_path` from the input, counts the
   `tool_use` blocks of the transcript's assistant lines, nudges only at a turn that ends with the status block and no
   open question, defers while `session_crons` lists a scheduled wakeup, while a background task
@@ -144,11 +160,11 @@ sequenceDiagram
   marker in `${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}/capture-nudge/` holding the transcript offset and
   counts, so it re-arms after another threshold of calls and reads only the new tail. Markers 8 days old
   or older are removed.
-- `repeat-failure.py` hashes the agent, tool and input of each failed call (for Bash, the command),
+- `repeat-failure.py` hashes the agent, tool and input of each failed call (for Bash, the command, plus the error for a git `--continue`/`--skip` sequencer step),
   keeps the counts per session in `${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}/repeat-failure/`,
   and at every third failure of the same hash, each within 10 minutes of the last, adds a "stop retrying" reminder (from the sixth, ask the user). It stores no command text.
 
-The nine scripts are Python 3, standard library only; without `python3` they fail open. Exact inputs, outputs and switches: [reference/hooks.md](../reference/hooks.md).
+The ten scripts are Python 3, standard library only; without `python3` they fail open. Exact inputs, outputs and switches: [reference/hooks.md](../reference/hooks.md).
 
 ## 4. Skill composition
 
@@ -166,7 +182,7 @@ flowchart LR
   code-review --> verifier[[fresh verifier agent]]
   audit-to-backlog --> security-auditor[[security-auditor]]
   audit-to-backlog --> performance-engineer[[performance-engineer]]
-  audit-to-backlog --> qa-expert[[qa-expert]]
+  qa-expert[[qa-expert]]
   audit-to-backlog --> code-reviewer
   audit-to-backlog --> verifier
   audit-to-backlog --> architecture-reviewer[[architecture-reviewer]]
@@ -241,6 +257,6 @@ web tools could send it further, which the plugin cannot prevent ([SECURITY.md](
 ## 7. Validation
 
 `scripts/check.sh` is the single local gate, run before every commit and by
-`.github/workflows/check.yml` (which sets up agnix, gitleaks, ripgrep, actionlint and zizmor first; the agnix lint runs inside the script) on pushes to `main` and on pull requests. Its stages
+`.github/workflows/check.yml` (which sets up agnix, gitleaks, ripgrep, actionlint and zizmor first; the agnix lint runs inside the script) on pushes to `development` and `main` and on pull requests. Its stages
 and prerequisites are in [development.md](../development.md#the-check). Behavior is checked
 separately by the evals, by hand ([evals/README.md](../../evals/README.md)).

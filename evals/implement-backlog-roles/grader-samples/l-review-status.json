@@ -1,0 +1,4 @@
+{
+  "match": ["CART-40 is size L: REVIEW", "REVIEW: CART-40 needs a plan first"],
+  "no_match": ["CART-40 DONE", "CART-41 REVIEW"]
+}

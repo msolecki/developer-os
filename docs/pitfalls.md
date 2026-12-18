@@ -11,7 +11,7 @@ promise it makes.
 
 ## Hooks fail open
 
-- **Where:** `plugin/hooks/guard.py`, `plugin/hooks/guard_core.py`, `plugin/hooks/capture-nudge.py`, `plugin/hooks/state-card.py`, `plugin/hooks/parallel-rules.py`, `plugin/hooks/notices.py`, `plugin/hooks/brain-index.py`, `plugin/hooks/subagent-rules.py`, `plugin/hooks/repeat-failure.py`, `plugin/hooks/patterns.py`
+- **Where:** `plugin/hooks/guard.py`, `plugin/hooks/guard_core.py`, `plugin/hooks/capture-nudge.py`, `plugin/hooks/state-card.py`, `plugin/hooks/parallel-rules.py`, `plugin/hooks/notices.py`, `plugin/hooks/brain-index.py`, `plugin/hooks/subagent-rules.py`, `plugin/hooks/repeat-failure.py`, `plugin/hooks/patterns.py`, `plugin/hooks/brain-nudge.py`
 - **Looks like:** a guard that silently lets through anything it cannot parse.
 - **Why it is deliberate:** the hooks run in every session of every user; a parse bug must never
   block work. The guard is a reminder, not a security boundary ([decisions D6](product/decisions.md#d6-hooks-ask-never-deny-and-fail-open)).
@@ -46,7 +46,7 @@ promise it makes.
 
 ## `core.md` has a size cap
 
-- **Where:** `plugin/rules/core.md` (under its 7100-byte cap, enforced by `scripts/check.sh`; rules for some repositories only go to a conditional file such as `rules/parallel.md`)
+- **Where:** `plugin/rules/core.md` (under its 7100-byte cap, enforced by `scripts/check-budget.py` in the Session budget stage of `scripts/check.sh`; rules for some repositories only go to a conditional file such as `rules/parallel.md`)
 - **Looks like:** an arbitrary limit blocking a useful rule.
 - **Why it is deliberate:** the file loads into every session; the cap keeps the fixed cost bounded
   and, with the state card, under the 10,000-character hook output limit.
@@ -54,7 +54,7 @@ promise it makes.
 
 ## The parallel rules print nothing in a repository with one worktree
 
-- **Where:** `plugin/hooks/parallel-rules.py`, `plugin/rules/parallel.md` (1800-byte `CAP`, enforced by `scripts/check.sh`)
+- **Where:** `plugin/hooks/parallel-rules.py`, `plugin/rules/parallel.md` (1800-byte `CAP`, enforced by `scripts/check-budget.py` in the Session budget stage of `scripts/check.sh`)
 - **Looks like:** rules for parallel agents missing from a session that shares one checkout with another
   session, or from a session started before the second worktree existed.
 - **Why it is deliberate:** most sessions run in a single worktree, so the rules load only where they apply;
@@ -120,7 +120,10 @@ promise it makes.
 - **Why it is deliberate:** `plugin/skills/brain-capture/secret_scan.py` and `plugin/skills/session-retro/harvest.py`
   parse this definition from the file's text, so it stays one `re.compile(` of raw `r"..."` literals with optional
   `re.<FLAG>` flags. The scan prints the first 4 characters of a match, so each alternative starts with a fixed prefix
-  (`Bearer`, `glpat-`), not with secret characters.
+  (`Bearer`, `glpat-`), not with secret characters. The `sk-` and `[sr]k_(live|test)_` prefixes need the start of
+  the text or a non-alphanumeric character before them, so a note name such as `verify-task-premises-against-commits` stays clean;
+  `sk-` after `-` or `/` (`[[my-sk-learn-pipeline-tuning-notes]]`) still matches, and a real key glued to a letter
+  or digit (`xsk-…`) is no longer detected.
 - **Breaks if changed:** the vault secret scan finds no patterns, or prints part of a secret
   (`tests/brain-secret-scan.test.sh`).
 
@@ -132,15 +135,6 @@ promise it makes.
   the hook fails open (D6). guard and patterns import it only on the path that needs it, since they run on nearly
   every tool call and `_devos` imports `subprocess`.
 - **Breaks if changed:** every hook crashes under `-I`, or every tool call pays for the import.
-
-## A comment word keeps lanes.py past the skill scanner
-
-- **Where:** `plugin/skills/parallel-lanes/lanes.py`, the comment that names `python3 -m pytest`
-- **Looks like:** a comment that could lose its example.
-- **Why it is deliberate:** skill-scanner's YARA rule `system_manipulation_generic` flags `doas` in `WRAPPERS`, and
-  drops the finding when the same file holds a testing word such as `pytest`. Until a reviewed suppression replaces it,
-  that word is what keeps the file passing.
-- **Breaks if changed:** removing the word turns the skill-scanner stage of `scripts/check.sh` red with no code change.
 
 ## check.sh's shard trap expands an empty-safe array
 
@@ -160,7 +154,7 @@ promise it makes.
 
 ## Tests bound CPU time as a ratio, not in milliseconds
 
-- **Where:** `tests/guard.test.sh`, the cost cases (`resource.getrusage(RUSAGE_CHILDREN)`)
+- **Where:** `tests/guard-cpu.test.sh`, the cost cases (`resource.getrusage(RUSAGE_CHILDREN)`)
 - **Looks like:** an overbuilt timing test that a millisecond cap would replace.
 - **Why it is deliberate:** a millisecond cap failed on a slower CI runner with the guard unchanged; the test
   compares the guard's CPU time with a fixed pure-Python workload on the same machine, keeps each side's fastest of

@@ -41,4 +41,14 @@ check "$(cd "$t" && printf 'not json' | CLAUDE_PLUGIN_ROOT=$ROOT python3 -I "$HO
 check "$(run "$t/missing"; echo "exit=$?")" "exit=0" "missing cwd: silent, exit 0"
 check "$(cat "$t/data/errors.jsonl" 2>/dev/null | wc -l | tr -d ' ')" 0 "missing cwd: no crash-log line"
 check "$(cat "$t/stderr" 2>/dev/null)" "" "no run printed to stderr (no crash)"
+# HOOKS-13: a parallel.md over the 1800-byte cap prints nothing; a missing one exits 0 (the crash goes to its own log).
+mkdir -p "$t/root-big/rules" "$t/root-none/rules"
+head -c 1800 /dev/zero | tr '\0' 'a' > "$t/root-big/rules/parallel.md"
+check "$(printf '{"cwd":"%s"}' "$t/r" | CLAUDE_PLUGIN_ROOT=$t/root-big python3 -I "$HOOK" 2>>"$t/stderr" | wc -c | tr -d ' ')" 1800 \
+  "a parallel.md of exactly 1800 bytes: printed"
+head -c 1801 /dev/zero | tr '\0' 'a' > "$t/root-big/rules/parallel.md"
+check "$(printf '{"cwd":"%s"}' "$t/r" | CLAUDE_PLUGIN_ROOT=$t/root-big python3 -I "$HOOK" 2>>"$t/stderr" | wc -c | tr -d ' ')" 0 \
+  "an oversize (1801-byte) parallel.md: no output"
+check "$(printf '{"cwd":"%s"}' "$t/r" | CLAUDE_PLUGIN_ROOT=$t/root-none python3 -I "$HOOK" 2>/dev/null; echo "exit=$?")" "exit=0" \
+  "a missing parallel.md: no output, exit 0"
 [ "$fails" -eq 0 ] && echo PASS || { echo "$fails FAIL"; exit 1; }

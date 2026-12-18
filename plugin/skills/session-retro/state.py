@@ -1,5 +1,6 @@
 """Prints the git state session-retro checks, read-only; without a base the branch sections are skipped (a bare `--merged` compares HEAD)."""
 import os
+import re
 import subprocess
 import sys
 
@@ -13,6 +14,20 @@ def git(repo, *args):
     except (OSError, subprocess.SubprocessError) as e:
         return 1, str(e)
     return p.returncode, p.stdout.rstrip("\n")
+
+
+def integration_branch(repo):
+    """The branch an `Integration branch: `<name>`` line of AGENTS.md or _Context.md names, else ''."""
+    for name in ("AGENTS.md", "_Context.md"):
+        try:
+            with open(os.path.join(repo, name), encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except OSError:
+            continue
+        m = re.search(r"[Ii]ntegration branch:?\s*`([A-Za-z0-9._/-]+)`", text)
+        if m:
+            return m.group(1)
+    return ""
 
 
 def state(repo):
@@ -32,6 +47,9 @@ def state(repo):
             "none" if has_upstream else "no upstream")
     code, base = git(repo, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
     base = base if code == 0 and base else ""
+    integration = integration_branch(repo)
+    if integration and git(repo, "rev-parse", "--verify", "-q", "refs/remotes/origin/" + integration)[0] == 0:
+        base = "origin/" + integration
     out.append("# base: " + (base or "unset"))
     if base:
         section("not merged into " + base, git(repo, "branch", "--no-merged", base))

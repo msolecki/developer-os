@@ -1,6 +1,6 @@
 ---
 name: deploy-checklist
-description: Produce a repository-specific deployment checklist with a GO/NO-GO verdict, covering validation, migrations, flags, monitoring, communication and rollback. Use when the user plans a deployment or release, for example "we are deploying to production", "deploy checklist", "can we deploy".
+description: Use when the user plans a deployment ("deploy checklist", "can we deploy"); a repository-specific checklist with a GO/NO-GO verdict, migrations, flags, monitoring, rollback.
 license: MIT
 compatibility: "Claude Code"
 ---

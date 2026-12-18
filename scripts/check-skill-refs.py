@@ -69,7 +69,8 @@ def main(root):
     used = set()
     errs = []
     bare = re.compile(r"(?<![\w:/.-])`?(%s)`?(?![\w-])" % "|".join(re.escape(s) for s in skills))
-    files = sorted(glob.glob("plugin/**/*.md", recursive=True) + glob.glob("plugin/**/*.py", recursive=True))
+    files = sorted(glob.glob("plugin/**/*.md", recursive=True) + glob.glob("plugin/**/*.py", recursive=True)
+                   + glob.glob("plugin/**/*.js", recursive=True))
     for f in files:
         own = f.split("/")[2] if f.startswith("plugin/skills/") else None
         is_md = f.endswith(".md")

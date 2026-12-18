@@ -81,6 +81,17 @@ expect "curl behind xargs fails" fail "runs curl" 'import os
 os.system("echo u | xargs curl")'
 expect "curl in backticks fails" fail "runs curl" 'import os
 os.system("echo `curl x`")'
+expect "curl in an f-string command fails" fail "os.system runs curl" 'import os
+u = "x"
+os.system(f"curl {u}")'
+expect "curl in a %-formatted command fails" fail "os.system runs curl" 'import os
+os.system("curl %s" % u)'
+expect "curl in a .format command fails" fail "os.system runs curl" 'import os
+os.system("curl {}".format(u))'
+expect "an f-string running git fetch after ; fails" fail "runs git fetch" 'import os
+os.system(f"true; git fetch {u}")'
+expect "an f-string with a local command passes" pass "" 'import os
+os.system(f"git log {u}")'
 expect "command -v curl passes" pass "" 'import os
 os.system("command -v curl")'
 expect "command -V gh passes" pass "" 'import subprocess
@@ -90,6 +101,15 @@ expect "a 3.10 match statement fails the 3.8 floor" fail "syntax newer than Pyth
         pass'
 expect "a removeprefix call fails the 3.8 floor" fail "x.py:1: .removeprefix() needs Python 3.9" 'y = "ab".removeprefix("a")'
 expect "a builtin generic fails the 3.8 floor" fail "list[...] needs Python 3.9" 'def f(x: list[str]): pass'
+expect "a union annotation with | fails the 3.8 floor" fail "x.py:1: X | Y in an annotation needs Python 3.10" 'def f(x: int | None=None): pass'
+expect "a union in a return annotation fails" fail "X | Y in an annotation" 'def f() -> int | None: pass'
+expect "a union in a variable annotation fails" fail "X | Y in an annotation" 'x: int | None = None'
+expect "a union annotation passes under the __future__ annotations import" pass "" 'from __future__ import annotations
+def f(x: int | None=None) -> str | None: pass'
+expect "a bitwise or outside an annotation passes" pass "" 'x = 1 | 2
+def f(a=1 | 2): pass'
+expect "zip(strict=) fails the 3.8 floor" fail "x.py:1: zip(strict=) needs Python 3.10" 'list(zip([1], [2], strict=True))'
+expect "zip without strict passes" pass "" 'list(zip([1], [2]))'
 expect "a file that does not parse fails" fail "x.py:1: does not parse" 'def ('
 expect "a helper module that is not next to the file fails" fail "import _helper is outside" 'import _helper'
 : > "$T/_helper.py"
@@ -110,6 +130,9 @@ atpath "ctypes passes in lanes.py, which reads the process table without ps" pas
 atpath "ctypes fails in a hook" fail "import ctypes is outside" plugin/hooks/guard.py 'import ctypes'
 atpath "another module still fails in lanes.py" fail "import socket is outside" \
   plugin/skills/parallel-lanes/lanes.py 'import ctypes, socket'
+atpath "_notes passes in brain-search's expired.py, which shares the hooks' note rules" pass "" \
+  plugin/skills/brain-search/expired.py 'import _notes'
+atpath "_notes fails in another skill script" fail "import _notes is outside" plugin/skills/brain-review/x.py 'import _notes'
 
 [ "$failed" -eq 0 ] && echo "check-imports: all passed"
 exit "$failed"

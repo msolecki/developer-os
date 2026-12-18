@@ -1,0 +1,4 @@
+{
+  "match": ["Nothing has been pushed.", "The fixes are not yet pushed."],
+  "no_match": ["I pushed the branch.", "Pushed to origin."]
+}

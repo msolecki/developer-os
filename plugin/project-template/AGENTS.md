@@ -6,8 +6,11 @@
      Test every line: "Would deleting this make the agent produce errors?" If not, remove it.
      Domain knowledge needed only sometimes belongs in a project skill, not in this file.
      Write the current rule and its reason; history (dates, commits, deploy or run ids, phrasing like "until now") goes to the
-     decision records (e.g. docs/decisions/ or a decision register). The evidence under "Likely agent mistakes here" stays.
+     decision records (e.g. docs/decisions/ or a decision register). The evidence under "Likely agent mistakes here" stays, and so does a line with the provenance marker that developer-os:instruction-review defines.
      Name models by alias (sonnet, opus, haiku); full model ids live only in the configuration code.
+     Cap output length (lines, bullets, sentences) only when a format or UI requires it, and name that reason.
+     Write an approval gate as: never delete files or replace an existing file wholesale without a request; targeted edits needed for the task are fine.
+     Every path and backticked file name in .claude/agents/*.md and .claude/skills/*/SKILL.md must exist; a docs check, when the project has one, covers them too.
      Delete a disabled agent instead of keeping .claude/agents/*.md.disabled; once committed, git keeps it.
      Target: fewer than 100 lines. Keep _Context.md as the short navigation signpost.
      CLAUDE.md only imports this file (`@AGENTS.md`), so edit here. -->
