@@ -557,7 +557,7 @@ run "a script test in neither the hooks matrix nor the check-only list" fail "ho
 edit .github/workflows/check.yml 's/ session-retro-state / /'
 run "a hooks matrix list that drops a test" fail "hooks-matrix: .github/workflows/check.yml: tests/session-retro-state.test.sh is neither"
 
-rm "$r"/eval-history/*.skip
+rm -f "$r"/eval-history/*.skip "$r"/eval-history/*.json
 run "a released version without eval-history" fail "eval-history: eval-history/"
 
 # The three newest releases, each with only a .skip: no baseline left to compare with.
