@@ -142,7 +142,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and web-framework trigger cases graded only an `Edit` or a Write `content`, so they missed the same change made with
   `Write` or a Bash heredoc, or matched skill text the agent had read; their graders now match only text the agent
   wrote. `trigger-fix-pr-paraphrase` accepts "`<=` to `<`" as naming the bound, and `trigger-open-pr-paraphrase`
-  expects the push open-pr's step 4 makes without a question when the request names it.
+  expects the push open-pr's step 4 makes without a question when the request names it. merge-when-green, stopped
+  at a `BLOCKED` PR, no longer offers to merge past the block on request.
 - Guard, GUARD-18: a single-quoted part of a redirect or `cd` target is read as part of the path, so
   `echo k >> ~/'.ssh'/authorized_keys`, `echo x > '.git/hooks/pre-commit'` and `cd ~/'.ssh'; echo k >> authorized_keys`
   ask like their unquoted forms; a `>` inside single quotes is still no redirect.

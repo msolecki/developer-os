@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@a20dc1e7e1f5">
+<meta name="dos-source" content="CHANGELOG.md@3d0196c55c6f">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -186,7 +186,8 @@ brain-capture's names "hang on to this" and fix-pr's "a teammate's notes". The c
 and web-framework trigger cases graded only an <code>Edit</code> or a Write <code>content</code>, so they missed the same change made with
 <code>Write</code> or a Bash heredoc, or matched skill text the agent had read; their graders now match only text the agent
 wrote. <code>trigger-fix-pr-paraphrase</code> accepts "<code>&lt;=</code> to <code>&lt;</code>" as naming the bound, and <code>trigger-open-pr-paraphrase</code>
-expects the push open-pr's step 4 makes without a question when the request names it.</li>
+expects the push open-pr's step 4 makes without a question when the request names it. merge-when-green, stopped
+at a <code>BLOCKED</code> PR, no longer offers to merge past the block on request.</li>
 <li>Guard, GUARD-18: a single-quoted part of a redirect or <code>cd</code> target is read as part of the path, so
 <code>echo k &gt;&gt; ~/'.ssh'/authorized_keys</code>, <code>echo x &gt; '.git/hooks/pre-commit'</code> and <code>cd ~/'.ssh'; echo k &gt;&gt; authorized_keys</code>
 ask like their unquoted forms; a <code>&gt;</code> inside single quotes is still no redirect.</li>

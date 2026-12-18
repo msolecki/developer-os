@@ -1,6 +1,6 @@
 ---
 name: testing-conventions
-description: Use when about to write tests or cover code with tests (*.test.*, *.spec.*, *_test.go, test_*.py, tests/, e2e/); load it first. Pin the contract, absolute-instant fixtures.
+description: Use when about to write tests or cover code with tests (*.test.*, *.spec.*, *_test.go, test_*.py, tests/, e2e/); load it first, also to review tests. Pin the contract, absolute-instant fixtures.
 license: MIT
 compatibility: "Claude Code"
 paths:

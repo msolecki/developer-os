@@ -1,6 +1,6 @@
 ---
 name: defensive-coding-conventions
-description: Use when about to write a webhook handler or code that takes external input, auth, money, concurrency or persistence; load it before writing. Defect classes that pass review.
+description: Use when about to write or review a webhook handler or code that takes external input, auth, money, concurrency or persistence; load it first. Defect classes that pass review.
 license: MIT
 compatibility: "Claude Code"
 paths:

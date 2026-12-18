@@ -1,6 +1,6 @@
 ---
 name: error-handling-conventions
-description: Use when about to write or change error handling, retries or fallbacks in server and library code; load it first. Cause chains, typed results, one error envelope.
+description: Use when about to write, change or review error handling, retries or fallbacks in server and library code; load it first. Cause chains, typed results, one error envelope.
 license: MIT
 compatibility: "Claude Code"
 paths:

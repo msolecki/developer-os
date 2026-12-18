@@ -21,7 +21,7 @@ Run `gh pr checks <n> --watch --interval 30` as a background task and wait for i
 - Every `bucket` is `pass` or `skipping`, the list is not empty, the PR is `MERGEABLE` and its `mergeStateStatus` is `CLEAN` or `HAS_HOOKS`: go to step 3.
 - A check failed or was cancelled: stop. Show the failing job's log tail (`gh run view <run> --log-failed`, the last 60 lines) and its cause. Do not re-run a flaky test until it passes; fix it at its cause, and offer a re-run only as a stopgap the user picks.
 - A check is still `pending`: wait again; never merge on a pending check.
-- `BLOCKED`: stop and name the `reviewDecision`; when it is `APPROVED` or empty, say a branch-protection rule still blocks the merge.
+- `BLOCKED`: stop and name the `reviewDecision`; when it is `APPROVED` or empty, say a branch-protection rule still blocks the merge. The user clears the block on GitHub (an approval, a rule change); do not offer `--admin` or any other way past it, not even on request.
 - `BEHIND`, `CONFLICTING`, `DIRTY`, `DRAFT` or `UNKNOWN`: stop and name it. Rebase or merge the base only when the user asks.
 - No checks reported: say so and ask whether to merge without CI; the request does not cover this.
 

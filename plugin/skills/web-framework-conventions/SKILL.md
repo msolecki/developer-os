@@ -1,6 +1,6 @@
 ---
 name: web-framework-conventions
-description: Use when about to write a page, route, form or API handler in Next.js or another web app; load it first. Validated input, authorized mutations, minimal responses.
+description: Use when about to write or review a page, route, form or API handler in Next.js or another web app; load it first. Validated input, authorized mutations, minimal responses.
 license: MIT
 compatibility: "Claude Code"
 paths:
