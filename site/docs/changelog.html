@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@65bad54153d3">
+<meta name="dos-source" content="CHANGELOG.md@0bf89050e112">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -116,7 +116,9 @@ warns when the listed skill descriptions total over 8000 characters (<code>--ski
 <li>session-retro gives each rule and skill or hook candidate a <code>source:</code> and drops one whose only source is tool
 output or a file.</li>
 <li>CI's coverage leg (ubuntu, Python 3.13) gives each hook test 1000 s instead of 400 s: coverage.py in every
-<code>python3</code> subprocess made <code>tests/guard.test.sh</code> run past 400 s there (D29 amended 2026-12-17).</li>
+<code>python3</code> subprocess made <code>tests/guard.test.sh</code> run past 400 s there (D29 amended 2026-12-17). The Intel macOS leg
+gets 1000 s too, and the guard test's wall-clock linearity limits scale with the guard's own time on an ordinary
+line, so a slower runner no longer fails a linear case (D29 amended 2026-12-18).</li>
 <li><code>rules/parallel.md</code> gives a lane that runs as a subagent to the implementer agent, not general-purpose, and has the
 session that merges, rebases or runs codegen read a changed file again: general-purpose lane agents on the
 session's model hit "File has not been read yet" up to 50 times each in one run. The docs-writer agent and the
@@ -325,7 +327,11 @@ page whose <code>&lt;main&gt;</code> holds an svg or style it would drop.</li>
 longer takes one full check run per file.</li>
 <li><code>scripts/run-scrubbed.sh</code> runs the command in a process group of its own and kills the whole group at the time
 limit (still exit 142), so a hung test's background children no longer survive it.</li>
-<li><code>evals/README.md</code> states the release subset's saved cost against the full suite of 840 sessions, not 834.</li>
+<li><code>evals/README.md</code> states the release subset's saved cost against the full suite of 846 sessions, not 834.</li>
+<li>Docs caught up with this release's changes: the README's hook table names patterns' vault notes at an edit, the
+functional spec the guard's <code>auth-path</code> rule and pipefail notice, skill-usage <code>--outcomes</code> and setup-check's
+core-rules question, the agents reference the implementer's and scout's new rules, and the parallel-lanes and
+implement-backlog pages the lane hooks, the vault-notes line and the <code>exit=</code> quote.</li>
 <li>The audit workflow splits a scope of <code>.</code> into one reviewer per group and top-level directory (plus the root files),
 and reports a perspective whose reviewer left a whole directory unread in <code>notCovered</code> as <code>partial: &lt;dirs&gt; not read</code>.</li>
 <li>security-auditor, database-reviewer and performance-engineer have the <code>Skill</code> tool, so the conventions skills the

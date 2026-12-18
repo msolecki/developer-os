@@ -73,7 +73,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - session-retro gives each rule and skill or hook candidate a `source:` and drops one whose only source is tool
   output or a file.
 - CI's coverage leg (ubuntu, Python 3.13) gives each hook test 1000 s instead of 400 s: coverage.py in every
-  `python3` subprocess made `tests/guard.test.sh` run past 400 s there (D29 amended 2026-12-17).
+  `python3` subprocess made `tests/guard.test.sh` run past 400 s there (D29 amended 2026-12-17). The Intel macOS leg
+  gets 1000 s too, and the guard test's wall-clock linearity limits scale with the guard's own time on an ordinary
+  line, so a slower runner no longer fails a linear case (D29 amended 2026-12-18).
 
 - `rules/parallel.md` gives a lane that runs as a subagent to the implementer agent, not general-purpose, and has the
   session that merges, rebases or runs codegen read a changed file again: general-purpose lane agents on the
@@ -283,7 +285,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   longer takes one full check run per file.
 - `scripts/run-scrubbed.sh` runs the command in a process group of its own and kills the whole group at the time
   limit (still exit 142), so a hung test's background children no longer survive it.
-- `evals/README.md` states the release subset's saved cost against the full suite of 840 sessions, not 834.
+- `evals/README.md` states the release subset's saved cost against the full suite of 846 sessions, not 834.
+- Docs caught up with this release's changes: the README's hook table names patterns' vault notes at an edit, the
+  functional spec the guard's `auth-path` rule and pipefail notice, skill-usage `--outcomes` and setup-check's
+  core-rules question, the agents reference the implementer's and scout's new rules, and the parallel-lanes and
+  implement-backlog pages the lane hooks, the vault-notes line and the `exit=` quote.
 - The audit workflow splits a scope of `.` into one reviewer per group and top-level directory (plus the root files),
   and reports a perspective whose reviewer left a whole directory unread in `notCovered` as `partial: <dirs> not read`.
 - security-auditor, database-reviewer and performance-engineer have the `Skill` tool, so the conventions skills the

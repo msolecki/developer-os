@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@1423e18d9a06">
+<meta name="dos-source" content="docs/product/decisions.md@130a8205451f">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -926,6 +926,12 @@ starts in every <code>python3</code> subprocess there, and <code>tests/guard.tes
 that leg against about 90 s on the others; the push run of 2059fc87 was killed at 400 s while the pull-request run of
 the same commit passed. The other legs keep 400 s, so a hang still fails there within minutes. The <code>hooks</code> job's
 <code>timeout-minutes</code> goes from 20 to 25, so a test hung on the coverage leg is still named by its own limit.</li>
+<li><strong>Amended 2026-12-18:</strong> the Intel macOS leg (Python 3.8) gets 1000 s too: <code>tests/guard.test.sh</code> was killed at 400 s
+there on the push run of 4676381d (run 50260390028) and on the pull-request run of #229 (run 50261333752), over a guard
+that passes on the other legs in about 90 s. The wall-clock linearity limits of <code>tests/guard.test.sh</code> (2 s a call,
+3 s for 30 redirects, 1 s and 0.3 s in-process) are multiplied by a time scale, the guard's own time on an ordinary 19 KB line over 0.1 s and never
+below 1, because the coverage leg and the Intel leg ran a 0.2 s case in 2.0 to 2.2 s; a quadratic case stays many
+times over its scaled limit. The limits tied to the 10 s hook timeout (5 s, 10 s) stay fixed.</li>
     </ul>
     <h2 id="d30-the-projects-vault-notes-load-at-session-start">D30. The project's vault notes load at session start</h2>
     <ul>

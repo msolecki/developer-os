@@ -890,6 +890,12 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   that leg against about 90 s on the others; the push run of 2059fc87 was killed at 400 s while the pull-request run of
   the same commit passed. The other legs keep 400 s, so a hang still fails there within minutes. The `hooks` job's
   `timeout-minutes` goes from 20 to 25, so a test hung on the coverage leg is still named by its own limit.
+- **Amended 2026-12-18:** the Intel macOS leg (Python 3.8) gets 1000 s too: `tests/guard.test.sh` was killed at 400 s
+  there on the push run of 4676381d (run 50260390028) and on the pull-request run of #229 (run 50261333752), over a guard
+  that passes on the other legs in about 90 s. The wall-clock linearity limits of `tests/guard.test.sh` (2 s a call,
+  3 s for 30 redirects, 1 s and 0.3 s in-process) are multiplied by a time scale, the guard's own time on an ordinary 19 KB line over 0.1 s and never
+  below 1, because the coverage leg and the Intel leg ran a 0.2 s case in 2.0 to 2.2 s; a quadratic case stays many
+  times over its scaled limit. The limits tied to the 10 s hook timeout (5 s, 10 s) stay fixed.
 
 ## D30. The project's vault notes load at session start
 
