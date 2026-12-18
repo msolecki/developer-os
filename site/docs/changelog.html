@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@eb4521212b61">
+<meta name="dos-source" content="CHANGELOG.md@d411c721db23">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -47,6 +47,11 @@
     <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/CHANGELOG.md">CHANGELOG.md</a></span></p>
     <p>This project follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>.</p>
     <h2 id="unreleased">[Unreleased]</h2>
+    <h3 id="unreleased-fixed">Fixed</h3>
+<ul>
+<li>The 240 KB curl case of <code>tests/patterns.test.sh</code> scales its 1 s CPU limit by the hook's own time on a small file,
+as the guard's linearity cases do; a fixed limit failed the Intel macOS leg at 1.1 s (D29 amended 2026-12-18).</li>
+</ul>
     <h2 id="050---2026-12-18">[0.5.0] - 2026-12-18</h2>
     <h3 id="050-added">Added</h3>
 <ul>

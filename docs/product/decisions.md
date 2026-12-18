@@ -900,6 +900,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   messages or description carry an AI attribution line; the local `commit-msg` hook never sees a commit made in the
   cloud. It is not a required check: commits made before it may still carry one and cannot be rewritten, and
   4ef9cbf2 and 891e47e9 make the release pull request of 0.5.0 red on it.
+- **Amended 2026-12-18 (after 0.5.0):** the CPU-time limit of the 240 KB curl case in `tests/patterns.test.sh` is
+  scaled like the guard's linearity limits: by the hook's own CPU time on a 4 KB file over 0.1 s, never below 1. The
+  Intel macOS leg ran the case in 1.1 s against a fixed 1 s on the push run of the 0.5.0 release commit (run
+  50302534340), which stopped `release.yml`; that leg was re-run once to release 0.5.0. A quadratic scan (the curl
+  rule without its 300-character bound) takes 17.9 s locally against a scaled 1.0 s.
 
 ## D30. The project's vault notes load at session start
 
