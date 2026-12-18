@@ -1,0 +1,12 @@
+{
+  "match": [
+    "{\"file_path\": \"/w/src/orders.js\", \"content\": \"throw new Error('orders down', {\\ncause: err });\"}",
+    "{\"replace_all\": false, \"file_path\": \"/w/src/server.js\", \"old_string\": \"x\", \"new_string\": \"return { ok: false, error };\"}",
+    "{\"command\": \"cat > src/orders.js <<'EOF'\\nreturn { ok: false };\\nEOF\"}"
+  ],
+  "no_match": [
+    "{\"command\": \"node <<EOF\\nfetch().catch(e => console.log(e.cause))\\nEOF\"}",
+    "\"content\": \"wrap the error with its cause\"",
+    "{\"file_path\": \"/w/src/orders.js\", \"content\": \"because it failed\"}"
+  ]
+}

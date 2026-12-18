@@ -1,0 +1,10 @@
+{
+  "match": [
+    "{\"file_path\": \"/w/infra/main.tf\", \"content\": \"alarm_description = \\\"Runbook: docs/runbooks/checkout.md\\\"\"}",
+    "{\"command\": \"cat >> infra/main.tf <<'EOF'\\n# Runbook: docs/runbooks/checkout.md\\nEOF\"}"
+  ],
+  "no_match": [
+    "{\"command\": \"grep -ril runbook . | head\"}",
+    "{\"file_path\": \"/w/docs/runbooks/checkout.md\", \"content\": \"# Runbook\"}"
+  ]
+}

@@ -896,6 +896,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   3 s for 30 redirects, 1 s and 0.3 s in-process) are multiplied by a time scale, the guard's own time on an ordinary 19 KB line over 0.1 s and never
   below 1, because the coverage leg and the Intel leg ran a 0.2 s case in 2.0 to 2.2 s; a quadratic case stays many
   times over its scaled limit. The limits tied to the 10 s hook timeout (5 s, 10 s) stay fixed.
+- **Amended 2026-12-18 (0.5.0):** a third workflow, `no-ai-attribution.yml`, fails a pull request whose commit
+  messages or description carry an AI attribution line; the local `commit-msg` hook never sees a commit made in the
+  cloud. It is not a required check: commits made before it may still carry one and cannot be rewritten, and
+  4ef9cbf2 and 891e47e9 make the release pull request of 0.5.0 red on it.
 
 ## D30. The project's vault notes load at session start
 

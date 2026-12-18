@@ -180,7 +180,7 @@ run "an eval case without a README row" fail "evals: evals/spec-no-implementatio
 
 # A release case whose Mutation column does not say detected warns and still passes; an escaped pipe inside that
 # column does not cut it short.
-edit evals/README.md '/^| `brain-capture-redacts` |/s/| detected −0.25 (3 runs, 2026-11-09;/| not run (/'
+edit evals/README.md '/^| `brain-capture-redacts` |/s/| detected −0.33 (3 runs, 2026-12-18;/| not run (/'
 run "a release case without a detected mutation warns" pass "brain-capture-redacts is tagged release, but its Mutation column"
 edit evals/README.md '/^| `brain-capture-redacts` |/s/(3 runs, 2026-11-09;/(3 runs \\| 2026-11-09;/'
 runnot "an escaped pipe in the Mutation column keeps detected" "brain-capture-redacts is tagged release"
@@ -557,7 +557,7 @@ run "a script test in neither the hooks matrix nor the check-only list" fail "ho
 edit .github/workflows/check.yml 's/ session-retro-state / /'
 run "a hooks matrix list that drops a test" fail "hooks-matrix: .github/workflows/check.yml: tests/session-retro-state.test.sh is neither"
 
-rm "$r"/eval-history/*.skip
+rm -f "$r"/eval-history/*.skip "$r"/eval-history/*.json
 run "a released version without eval-history" fail "eval-history: eval-history/"
 
 # The three newest releases, each with only a .skip: no baseline left to compare with.

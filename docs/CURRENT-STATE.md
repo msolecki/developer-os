@@ -28,9 +28,9 @@ What is true at that commit, checked against the code. Entry points are cited by
 - Release from a tag: a pushed `v*` tag runs `.github/workflows/release.yml`, which creates the GitHub release and
   publishes `site/` through `.github/workflows/pages.yml` (D39).
 
-- Release 0.4.0: `CHANGELOG.md` dates it 2026-12-09, `.claude-plugin/marketplace.json` pins `ref: v0.4.0`, and the
-  `v0.4.0` tag is on `origin` (checked 2026-12-10). D42 (2026-12-10) makes `development` the integration branch again
-  and `main` the release branch, joined by one merge commit.
+- Release 0.5.0: `CHANGELOG.md` dates it 2026-12-18 and `.claude-plugin/marketplace.json` pins `ref: v0.5.0`; the
+  `v0.5.0` tag is pushed right after the release merge into `main`. D42 (2026-12-10) makes `development` the
+  integration branch again and `main` the release branch, joined by one merge commit.
 
 ## In progress
 

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@ff3537d8ce10">
+<meta name="dos-source" content="docs/development.md@a7c1b17ad99b">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -117,7 +117,9 @@ committed.</p>
 every pull request. A newer push to a pull request cancels its older run (a pull request's runs share a group by ref); a push to a branch never does:
 its group is its own SHA, so every SHA there keeps a verdict. The <code>check</code> job runs on <code>ubuntu-24.04</code>, pinned rather than
 <code>ubuntu-latest</code> because the skill-scanner lock is for that image's Python 3.12, and times out after 25 minutes; the
-jobs of <code>pages.yml</code> and <code>release.yml</code> are pinned to the same image.
+jobs of <code>pages.yml</code>, <code>release.yml</code> and <code>no-ai-attribution.yml</code> are pinned to the same image.
+<code>.github/workflows/no-ai-attribution.yml</code> fails a pull request whose commit messages or description carry an AI
+attribution line (D29 amended 2026-12-18); it is not a required check.
 A separate <code>hooks</code> job (D29) runs the hook and skill-script tests (those that need only <code>python3</code>, <code>git</code> and <code>sh</code>: the
 list is in the job) on <code>ubuntu-24.04</code> with Python 3.8 and 3.13, <code>macos-15-intel</code> with 3.8 and <code>macos-15</code> with 3.13 through
 <code>actions/setup-python</code>; 3.8 has no arm64 macOS build, hence the Intel image. Each leg runs <code>tests/guard-cpu.test.sh</code>

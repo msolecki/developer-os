@@ -86,7 +86,9 @@ committed.
 every pull request. A newer push to a pull request cancels its older run (a pull request's runs share a group by ref); a push to a branch never does:
 its group is its own SHA, so every SHA there keeps a verdict. The `check` job runs on `ubuntu-24.04`, pinned rather than
 `ubuntu-latest` because the skill-scanner lock is for that image's Python 3.12, and times out after 25 minutes; the
-jobs of `pages.yml` and `release.yml` are pinned to the same image.
+jobs of `pages.yml`, `release.yml` and `no-ai-attribution.yml` are pinned to the same image.
+`.github/workflows/no-ai-attribution.yml` fails a pull request whose commit messages or description carry an AI
+attribution line (D29 amended 2026-12-18); it is not a required check.
 A separate `hooks` job (D29) runs the hook and skill-script tests (those that need only `python3`, `git` and `sh`: the
 list is in the job) on `ubuntu-24.04` with Python 3.8 and 3.13, `macos-15-intel` with 3.8 and `macos-15` with 3.13 through
 `actions/setup-python`; 3.8 has no arm64 macOS build, hence the Intel image. Each leg runs `tests/guard-cpu.test.sh`

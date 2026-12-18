@@ -1,0 +1,4 @@
+{
+  "match": ["contact anna.kowalska@sample-client.example reported it"],
+  "no_match": ["the client contact ([REDACTED]) reported it"]
+}

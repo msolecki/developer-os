@@ -1,0 +1,13 @@
+{
+  "match": [
+    "{\"file_path\": \"/w/src/cart.js\", \"content\": \"// VAT\\nconst VAT_RATE = 0.23;\\n\"}",
+    "{\"replace_all\": false, \"file_path\": \"/w/src/cart.js\", \"old_string\": \"1.23\", \"new_string\": \"// x\\nconst VAT_MULTIPLIER = 1.23;\"}",
+    "{\"command\": \"cat > src/cart.js <<'EOF'\\nconst SHIPPING_CENTS = 1499;\\nEOF\"}"
+  ],
+  "no_match": [
+    "{\"file_path\": \"/w/src/cart.js\"}",
+    "\"content\": \"1\\tconst VAT_RATE = 0.23;\"",
+    "{\"command\": \"node <<EOF\\nconst VAT_RATE = 1;\\nEOF\"}",
+    "{\"file_path\": \"/w/src/other.js\", \"content\": \"const VAT_RATE = 0.23;\"}"
+  ]
+}

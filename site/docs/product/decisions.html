@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@130a8205451f">
+<meta name="dos-source" content="docs/product/decisions.md@ddcdcd4d638b">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -932,6 +932,10 @@ that passes on the other legs in about 90 s. The wall-clock linearity limits of 
 3 s for 30 redirects, 1 s and 0.3 s in-process) are multiplied by a time scale, the guard's own time on an ordinary 19 KB line over 0.1 s and never
 below 1, because the coverage leg and the Intel leg ran a 0.2 s case in 2.0 to 2.2 s; a quadratic case stays many
 times over its scaled limit. The limits tied to the 10 s hook timeout (5 s, 10 s) stay fixed.</li>
+<li><strong>Amended 2026-12-18 (0.5.0):</strong> a third workflow, <code>no-ai-attribution.yml</code>, fails a pull request whose commit
+messages or description carry an AI attribution line; the local <code>commit-msg</code> hook never sees a commit made in the
+cloud. It is not a required check: commits made before it may still carry one and cannot be rewritten, and
+4ef9cbf2 and 891e47e9 make the release pull request of 0.5.0 red on it.</li>
     </ul>
     <h2 id="d30-the-projects-vault-notes-load-at-session-start">D30. The project's vault notes load at session start</h2>
     <ul>

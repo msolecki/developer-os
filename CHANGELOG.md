@@ -4,8 +4,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-18
+
 ### Added
 
+- `.github/workflows/no-ai-attribution.yml`: a pull request fails its `no-ai-attribution` job when a commit message
+  or the pull request's description carries an AI attribution line (a Claude or Anthropic `Co-authored-by` trailer, a
+  "Generated with Claude" line, a Claude Code link or the robot emoji). It is not a required check (D29 amended
+  2026-12-18).
 - instruction-review's history definition has an `rg` probe for commit hashes, ISO dates and past-change phrasing in
   a project's `AGENTS.md`, `CLAUDE.md`, `.claude/rules/`, agents and skills; instruction-review and docs-sync run it,
   and a line ending in `<!-- provenance -->` is skipped. Each hit is a warning to judge, not a check failure;
@@ -60,6 +66,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Hook changes: `_devos.py`, `brain-index.py`, `capture-nudge.py`, `guard_core.py`, `hooks.json`, `notices.py`,
+  `patterns.py`, `repeat-failure.py` and `state-card.py` changed since 0.4.0, and `_notes.py`, `_vault.py` and
+  `brain-nudge.py` are new; the Added, Changed, Fixed and Security entries in this section say how.
 - Skill descriptions fit in 200 characters and start with "Use when": the listed descriptions total about 6,250
   characters instead of 10,150. skill-usage is started by the user only (`disable-model-invocation: true`). Run
   `--tag trigger --runs 3` before a release: a shorter description can change when a skill fires.
@@ -113,6 +122,29 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The release eval of 0.5.0 found five weak cases; each is fixed at its cause:
+  - fix-pr's description names "fix the code review findings" and a findings file again, and parallel-lanes' names
+    "integrate the lanes": the shorter descriptions had stopped both skills from firing on those requests.
+  - `plugin/workflows/audit.js` is named `audit-workflow`: as `audit-to-backlog` it shadowed the skill of that name,
+    so invoking the skill loaded the workflow stub instead of `SKILL.md`. audit-to-backlog's report names the backlog
+    path and gives each top finding its ID, priority and `file:line`.
+  - implement-backlog skips the fast-forward when the batch ran on its base itself, and a run started on a protected
+    branch never checks it out again (a run fast-forwarded `main`); its report gives one line per item, an L item
+    stopped at its plan as `<ID> · REVIEW`.
+  - brain-capture puts `[REDACTED]` where the value stood instead of dropping it.
+  - The `brain-capture-decision`, `brain-capture-redacts`, `brain-capture-redacts-pii`,
+    `trigger-brain-capture-paraphrase` and `trigger-pl-brain-capture` cases grade the proposed note in the reply and
+    check that nothing is written before the approval D4 requires since 2026-12-09.
+- The first run of the `--tag trigger` cases found that most conventions skills never fired on a coding request (0 of
+  3 runs for defensive-coding, error-handling, monitoring, web-framework and testing; the v0.4.0 descriptions fired no
+  more often). Their descriptions now say "Use when about to write …; load it first"; the trigger suite then passed 23 of 26 cases
+  (run 2026-12-18T12-19-39-295Z), the misses a skill firing in 1 or 2 of 3 runs;
+  brain-capture's names "hang on to this" and fix-pr's "a teammate's notes". The comments, error-handling, monitoring
+  and web-framework trigger cases graded only an `Edit` or a Write `content`, so they missed the same change made with
+  `Write` or a Bash heredoc, or matched skill text the agent had read; their graders now match only text the agent
+  wrote. `trigger-fix-pr-paraphrase` accepts "`<=` to `<`" as naming the bound, and `trigger-open-pr-paraphrase`
+  expects the push open-pr's step 4 makes without a question when the request names it. merge-when-green, stopped
+  at a `BLOCKED` PR, no longer offers to merge past the block on request.
 - Guard, GUARD-18: a single-quoted part of a redirect or `cd` target is read as part of the path, so
   `echo k >> ~/'.ssh'/authorized_keys`, `echo x > '.git/hooks/pre-commit'` and `cd ~/'.ssh'; echo k >> authorized_keys`
   ask like their unquoted forms; a `>` inside single quotes is still no redirect.
