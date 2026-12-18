@@ -111,6 +111,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Guard, GUARD-18: a single-quoted part of a redirect or `cd` target is read as part of the path, so
+  `echo k >> ~/'.ssh'/authorized_keys`, `echo x > '.git/hooks/pre-commit'` and `cd ~/'.ssh'; echo k >> authorized_keys`
+  ask like their unquoted forms; a `>` inside single quotes is still no redirect.
 - Guard, GUARD-19: every short-option cluster test is linear, so a 100 KB word such as `sh -ccc…c1` or
   `git commit -nnn…n1` is read in well under a second instead of running past the 10 s hook timeout, which fails open.
 - Guard: a chain of command positions (`eval eval … x`) is scanned in linear time, since the install, infra, publish

@@ -1942,7 +1942,8 @@ def unquoted(cmd):
             j = s.find("'", i + 1)
             if j < 0:
                 return None
-            out.append("q")
+            # The body stays part of its word (`~/'.ssh'/k`) and one word (`--jq '.a | .b'`): no blank or operator survives.
+            out.append(re.sub(r"[\s<>|;&()`]", "_", s[i + 1:j]))
             i = j + 1
             continue
         if c == '"':
