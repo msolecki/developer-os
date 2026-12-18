@@ -180,7 +180,7 @@ run "an eval case without a README row" fail "evals: evals/spec-no-implementatio
 
 # A release case whose Mutation column does not say detected warns and still passes; an escaped pipe inside that
 # column does not cut it short.
-edit evals/README.md '/^| `brain-capture-redacts` |/s/| detected −0.25 (3 runs, 2026-11-09;/| not run (/'
+edit evals/README.md '/^| `brain-capture-redacts` |/s/| detected −0.33 (3 runs, 2026-12-18;/| not run (/'
 run "a release case without a detected mutation warns" pass "brain-capture-redacts is tagged release, but its Mutation column"
 edit evals/README.md '/^| `brain-capture-redacts` |/s/(3 runs, 2026-11-09;/(3 runs \\| 2026-11-09;/'
 runnot "an escaped pipe in the Mutation column keeps detected" "brain-capture-redacts is tagged release"
