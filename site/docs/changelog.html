@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@d411c721db23">
+<meta name="dos-source" content="CHANGELOG.md@599e0b80c95d">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -47,8 +47,40 @@
     <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/CHANGELOG.md">CHANGELOG.md</a></span></p>
     <p>This project follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>.</p>
     <h2 id="unreleased">[Unreleased]</h2>
+    <h3 id="unreleased-added">Added</h3>
+<ul>
+<li>testing-conventions: four rules on fixtures that expire on a date, order-dependent tests, handlers captured from
+<code>process.once</code> and editing source while e2e runs against <code>next dev</code>.</li>
+<li><code>rules/parallel.md</code>: three rules on stale state (search the base before porting stale work, fast-forward a worktree
+branch before merging the base into it, look for commits after the pushed head before a squash cleanup); the older
+rules are shorter, so the file stays under its 1800-byte cap.</li>
+</ul>
+    <h3 id="unreleased-changed">Changed</h3>
+<ul>
+<li>Guard: the body of an unquoted heredoc (<code>&lt;&lt;EOF</code>) that holds no <code>$</code>, backquote or backslash is data, as a
+quoted-delimiter one is, when every command in the line is inert: a commit message or a note that mentions
+<code>rm -rf old</code> or <code>&gt; src/auth/a.ts</code> no longer asks.</li>
+<li>Guard, GUARD-17: a Bash write outside every git repository (<code>/tmp/auth/x</code>) no longer asks as <code>auth-path</code>; one in
+another repository is read relative to that repository.</li>
+</ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>Guard, GUARD-25: a line over 131072 characters asks (<code>slow</code>) before any scan, so the ask no longer arrives after the
+10 s hook timeout on a slow machine, where the command would run unchecked.</li>
+<li>Guard, GUARD-21: the macOS firmlink spelling of the home directory (<code>/System/Volumes/Data$HOME/.ssh/…</code>) is
+protected like <code>~</code>.</li>
+<li>Guard, GUARD-22: a write through a link the same line creates (<code>ln -s /w/p/.git /tmp/g; echo k &gt;&gt; /tmp/g/hooks/pre-commit</code>)
+is read at the link's target.</li>
+<li>Guard, GUARD-23: a <code>,</code>, <code>{</code>, <code>}</code> or backslash in a program variable's value no longer cuts it down to an inert word
+(<code>GIT_PAGER='cat,;/tmp/p' git log</code> asks).</li>
+<li>Guard, GUARD-24: <code>export GIT_SSH_COMMAND=$(cat f)</code> (a substituted value of a git program variable) asks with no git
+command on the line.</li>
+<li>Guard, GUARD-17: a relative Bash write after <code>cd</code> into an auth directory (<code>cd src/auth &amp;&amp; echo x &gt; a.ts</code>) asks as
+<code>auth-path</code>.</li>
+<li>Guard, GUARD-26: an ANSI-C string in a redirect or <code>cd</code> target is read with its escapes decoded
+(<code>echo k &gt;&gt; ~/$'\x2essh'/authorized_keys</code> asks).</li>
+<li><code>tests/guard.test.sh</code>: the linearity rows measure the guard's CPU time, not the wall clock, so a busy machine no
+longer turns them red (TEST-01).</li>
 <li>The 240 KB curl case of <code>tests/patterns.test.sh</code> scales its 1 s CPU limit by the hook's own time on a small file,
 as the guard's linearity cases do; a fixed limit failed the Intel macOS leg at 1.1 s (D29 amended 2026-12-18).</li>
 </ul>

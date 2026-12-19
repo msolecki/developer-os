@@ -4,8 +4,40 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- testing-conventions: four rules on fixtures that expire on a date, order-dependent tests, handlers captured from
+  `process.once` and editing source while e2e runs against `next dev`.
+- `rules/parallel.md`: three rules on stale state (search the base before porting stale work, fast-forward a worktree
+  branch before merging the base into it, look for commits after the pushed head before a squash cleanup); the older
+  rules are shorter, so the file stays under its 1800-byte cap.
+
+### Changed
+
+- Guard: the body of an unquoted heredoc (`<<EOF`) that holds no `$`, backquote or backslash is data, as a
+  quoted-delimiter one is, when every command in the line is inert: a commit message or a note that mentions
+  `rm -rf old` or `> src/auth/a.ts` no longer asks.
+- Guard, GUARD-17: a Bash write outside every git repository (`/tmp/auth/x`) no longer asks as `auth-path`; one in
+  another repository is read relative to that repository.
+
 ### Fixed
 
+- Guard, GUARD-25: a line over 131072 characters asks (`slow`) before any scan, so the ask no longer arrives after the
+  10 s hook timeout on a slow machine, where the command would run unchecked.
+- Guard, GUARD-21: the macOS firmlink spelling of the home directory (`/System/Volumes/Data$HOME/.ssh/…`) is
+  protected like `~`.
+- Guard, GUARD-22: a write through a link the same line creates (`ln -s /w/p/.git /tmp/g; echo k >> /tmp/g/hooks/pre-commit`)
+  is read at the link's target.
+- Guard, GUARD-23: a `,`, `{`, `}` or backslash in a program variable's value no longer cuts it down to an inert word
+  (`GIT_PAGER='cat,;/tmp/p' git log` asks).
+- Guard, GUARD-24: `export GIT_SSH_COMMAND=$(cat f)` (a substituted value of a git program variable) asks with no git
+  command on the line.
+- Guard, GUARD-17: a relative Bash write after `cd` into an auth directory (`cd src/auth && echo x > a.ts`) asks as
+  `auth-path`.
+- Guard, GUARD-26: an ANSI-C string in a redirect or `cd` target is read with its escapes decoded
+  (`echo k >> ~/$'\x2essh'/authorized_keys` asks).
+- `tests/guard.test.sh`: the linearity rows measure the guard's CPU time, not the wall clock, so a busy machine no
+  longer turns them red (TEST-01).
 - The 240 KB curl case of `tests/patterns.test.sh` scales its 1 s CPU limit by the hook's own time on a small file,
   as the guard's linearity cases do; a fixed limit failed the Intel macOS leg at 1.1 s (D29 amended 2026-12-18).
 
