@@ -109,7 +109,7 @@ line holds a shell, an interpreter, a remote or another command that may run tex
 zod" | sh`, `ssh host "npm i x"`), where every word counts. A newline inside quotes does not end a command (joined()).
 Text the shell never runs is taken out first (messages()): a quoted commit message (`-m "..."`, or `-m "$(cat <<'EOF'
 ... EOF\\n)"`), the quoted text options of `git tag`, `stash`, `merge`, `log`, `notes` and `gh pr`, `issue`,
-`release` (`--title`, `--body`, `--notes`, `--grep`), and the body of a quoted-delimiter heredoc when every command in
+`release` (`--title`, `--body`, `--notes`, `--grep`), and the body of a heredoc the shell does not expand when every command in
 the line is inert (bodies(): `cat`, `tee`, `git`, `gh` without `api`, ...; `bash <<'EOF'` or `psql <<'EOF'` keeps it).
 An extra prompt costs one click; a missed install rewrites the lockfile.
 """
@@ -299,14 +299,15 @@ def command(raw):
 # command holds the quotes as `\"` (still JSON-escaped), and each alternative starts with its own character.
 # A shell backslash is `\\` in it, so an escaped character is `\\` and the character (`\\ `, `\\\"`, `\\\\`), read in pairs: each
 # alternative starts with its own next characters, so the match never backtracks over a backslash run.
-QUOTED_ASSIGN = re.compile(r"""(^|[\s;&|(`])([A-Za-z_]\w*\+?=)((?:[^\s;&|()<>`"'\\]|\\\\(?:\\"|\\\\|[^\\])"""
+QUOTED_ASSIGN = re.compile(r"""(^|[\s;&|(`"'])([A-Za-z_]\w*\+?=)((?:[^\s;&|()<>`"'\\]|\\\\(?:\\"|\\\\|[^\\])"""
                            r"""|\\"(?:[^\\]|\\\\(?:\\"|\\\\|[^\\])|\\(?![\\"]))*\\"|'[^']*'|\\(?![\\"]))*)""")
 
 
 def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False, mask=False):
     """The command as the words the shell runs: `np""m`, `npm${IFS}i`, `np${X:-m}`, `$'-\\x66'`, `{-f,}` read plainly.
     mask: a quoted assignment value keeps one word (`X="a b" git push` reads `X=a_b git push`), so the command after it
-    keeps its command position; the plain views read `b` there."""
+    keeps its command position; the plain views read `b` there. A `,`, `{` or `}` of the value stays a character of it too:
+    `GIT_PAGER='cat,;/tmp/p'` must not read as `cat`."""
     s = cmd
     if mask:  # a parameter expansion with a default (`X=${Y:-a b} git push`) is one word; an unclosed one runs to the end
         s = re.sub(r"\$\{[^}]*(?:\}|\Z)", lambda m: re.sub(r"\s", "_", m.group(0)), s)
@@ -325,14 +326,14 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False,
                        " %s=? " % n for n in re.findall(r"\x01(\w+)\x01", m.group(0))), s)
     s = s.replace("\x01", "")  # a marker left over (none can be) is dropped, never kept in a word
     s = re.sub(r"\$(?:[1-9@*]|\{[1-9@*]\})", "", s)
-    s = re.sub(r"\$'[^']*'", lambda m: re.sub(r"\\\\(?:x([0-9a-fA-F]{1,2})|([0-7]{1,3}))",
-               lambda e: chr(int(e.group(1), 16) if e.group(1) else int(e.group(2), 8)), m.group(0)), s)
+    s = re.sub(r"\$'[^']*'", lambda m: re.sub(r"\\\\(?:x([0-9a-fA-F]{1,2})|([0-7]{1,3})|u([0-9a-fA-F]{1,4})|U0{0,4}([0-9a-fA-F]{1,4}))",
+               lambda e: chr(int(e.group(2), 8) if e.group(2) else int(e.group(1) or e.group(3) or e.group(4), 16)), m.group(0)), s)
     # One pass over the JSON escape pairs, so the shell's `\rm` (JSON `\\rm`) is not read as `\r` + `m`.
     esc = {None: " ", "n": newline, "r": " ", "t": " "}  # None: a backslash-newline continuation
     s = re.sub(r"(\\\\\\n)|\\\\([nrt])|\\(.)", lambda m: " " if m.group(1) else (
         (esc[m.group(2)] if shell_ws else m.group(0)) if m.group(2) else esc.get(m.group(3), m.group(0))), s)
     if mask:
-        s = QUOTED_ASSIGN.sub(lambda m: m.group(1) + m.group(2) + re.sub(r"[\s;&|()`<>]", "_", m.group(3)), s)
+        s = QUOTED_ASSIGN.sub(lambda m: m.group(1) + m.group(2) + re.sub(r"[\s;&|()`<>,{}]", "_", m.group(3)), s)
     s = re.sub("[\"']", " " if quotes_to_space else "", s)
     s = re.sub(r"[\\${}]", "", s)
     s = re.sub(r"(^|[\s;&|(`])=(?=[A-Za-z_])", r"\1", s)  # zsh `=rm` expands to the path of rm
@@ -754,6 +755,16 @@ def opens_editor(sub, rest):
     return sub == "rebase" and any(w in ("-i", "--interactive", "--continue", "--edit-todo") or short(w, "i") for w in rest)
 
 
+def exports_program(words, pos):
+    """`export GIT_SSH_COMMAND=...` or `declare -x`: with a substituted value (LINE["substvar"]) it asks with no git command on
+    the line, since a sourced or persistent shell keeps it. EDITOR and VISUAL wait for a git command that opens them."""
+    for i in pos:
+        rest = words[i + 1:]
+        if words[i] == "export" or (words[i] in ("declare", "typeset", "local", "readonly") and any(short(w, "x") for w in rest)):
+            return any(GCE_ENV.match(w.lower()) for w in rest)  # a later position reads a suffix of these words
+    return False
+
+
 def gitconfig_exec(words, pos, exported=()):
     """A `git config` write, a `-c`/`--config-env` setting or a GIT_CONFIG_* variable naming a key from GCE_KEY.
     exported: the assignments an earlier or later segment exports (exported_env())."""
@@ -763,6 +774,8 @@ def gitconfig_exec(words, pos, exported=()):
     # the assignments before a git command, and the exported ones
     assigned = ([low[i] for i in range(max(gits)) if i in posset] + list(exported)) if gits else []
     if runs_value(assigned, GCE_ENV) or (gits and LINE["substvar"]):  # `GIT_SSH_COMMAND=$(cat f) git fetch`: unknown, not inert
+        return True
+    if LINE["substvar"] and exports_program(words, pos or ()):
         return True
     editor = runs_value(assigned, GCE_VISUAL)
     for sub, rest, cfgs in git_subs(words, pos, conf=True):
@@ -1922,6 +1935,24 @@ def git_writes(sub, rest):
     return False
 
 
+ANSI_C = re.compile(r"\\(?:x([0-9a-fA-F]{1,2})|u([0-9a-fA-F]{1,4})|U([0-9a-fA-F]{1,8})|([0-7]{1,3})|c(.)|(.))", re.S)
+ANSI_C_BODY = re.compile(r"(?:[^\\']|\\.)*", re.S)
+ANSI_C_CHAR = {"a": "\a", "b": "\b", "e": "\x1b", "E": "\x1b", "f": "\f", "n": "\n", "r": "\r", "t": "\t", "v": "\v"}
+
+
+def ansi_c(body):
+    """The text of a `$'...'` body, its escapes decoded."""
+    def char(m):
+        hexa = m.group(1) or m.group(2) or m.group(3)
+        if hexa or m.group(4):
+            code = int(hexa, 16) if hexa else int(m.group(4), 8) & 255
+            return chr(code) if code <= 0x10ffff and not 0xd800 <= code < 0xe000 else "?"
+        if m.group(5):
+            return chr(ord(m.group(5)) & 31)
+        return ANSI_C_CHAR.get(m.group(6), m.group(6))
+    return ANSI_C.sub(char, body)
+
+
 def unquoted(cmd):
     """The command with quoted text unable to redirect; None when quoting is unclear, so the caller checks every view."""
     try:
@@ -1937,6 +1968,16 @@ def unquoted(cmd):
         if c == "\\":
             out.append(s[i:i + 2])
             i += 2
+            continue
+        if c == "$" and s[i + 1:i + 2] == "$":  # the shell's pid: the quote after it is a plain one
+            i += 2
+            continue
+        if c == "$" and s[i + 1:i + 2] == "'":  # `$'.ssh'`, `$'\x2essh'`: its text is part of the word, as below
+            j = ANSI_C_BODY.match(s, i + 2).end()
+            if j >= len(s):
+                return None
+            out.append(re.sub(r"[\s<>|;&()`]", "_", ansi_c(s[i + 2:j])))
+            i = j + 1
             continue
         if c == "'":
             j = s.find("'", i + 1)
@@ -2065,7 +2106,8 @@ HEREDOC_OP = re.compile(r"<<(-?)[ \t]*(?:'(\w+)'|\"(\w+)\"|\\?(\w+))")
 
 
 def bodies(s):
-    """Quoted-delimiter heredoc bodies removed when every command is INERT; anything unclear leaves the command as is."""
+    """Heredoc bodies removed when every command is INERT: a quoted delimiter, or an unquoted one whose body holds nothing the
+    shell expands (`$`, a backquote, a backslash); anything unclear leaves the command as is."""
     if "<<" not in s:
         return s
     cuts, pending, stack, i, n = [], [], [], 0, len(s)
@@ -2106,14 +2148,14 @@ def bodies(s):
             continue
         elif s.startswith("<<", i):
             m = HEREDOC_OP.match(s, i)
-            if not m or m.group(4):  # an unquoted delimiter: the body is expanded, so it stays
+            if not m:
                 return s
-            pending.append((m.group(1), m.group(2) or m.group(3)))
+            pending.append((m.group(1), m.group(2) or m.group(3) or m.group(4), m.group(4) is not None))
             i = m.end()
             continue
         elif c == "\n" and pending:
             i += 1
-            for tabs, delim in pending:
+            for tabs, delim, expands in pending:
                 j = i
                 while True:
                     e = s.find("\n", j)
@@ -2123,6 +2165,8 @@ def bodies(s):
                     if e >= n:
                         return s
                     j = e + 1
+                if expands and re.search(r"[$`\\]", s[i:e]):  # an unquoted delimiter: the shell expands this body, so it stays
+                    return s
                 cuts.append((i, e))  # the body and the delimiter line; the newline after it stays
                 i = e + 1
             pending = []
@@ -2622,6 +2666,16 @@ def forms(q):
     return {os.path.abspath(os.path.expanduser(q)).lower(), resolve(os.path.expanduser(q)).lower()}
 
 
+FIRMLINK = "/System/Volumes/Data"  # macOS: the same files as under `/`, and realpath keeps this spelling
+FIRMLINK_HOME = re.compile(r"(?i)/+System/+Volumes/+Data/*HOME(?=/|$)")  # `/System/Volumes/Data$HOME/x` as a view reads it
+
+
+def home_forms():
+    """forms("~") and each one below FIRMLINK, so every match against a home path (globs and parents too) sees both."""
+    homes = forms("~")
+    return homes | {FIRMLINK.lower() + h for h in homes}
+
+
 HOME_CONFIG = []
 
 
@@ -2629,9 +2683,10 @@ def home_config():
     """(files, dir prefixes, git config prefixes), built once; each prefix ends in os.sep, so `~/.sshx` is not `~/.ssh`."""
     if HOME_CONFIG:
         return HOME_CONFIG[0]
-    homes = forms("~")
+    homes = home_forms()
     other = os.environ.get("CLAUDE_CONFIG_DIR")
     configs = forms(other) if other else set()
+    configs |= {FIRMLINK.lower() + c for c in configs}
     files = [os.path.join(h, f) for h in homes for f in (".claude.json", ".npmrc", ".pypirc", ".git-credentials", ".netrc",
                                                          ".pgpass", os.path.join(".docker", "config.json")) + SHELL_RC]
     dirs = [os.path.join(h, d) for h in homes for d in (".ssh", ".aws", ".gnupg", ".kube", ".azure", os.path.join(".config", "gh"),
@@ -3083,7 +3138,7 @@ def holds_protected(word):
         paths = forms(word)
         if not HOME_PARENTS:
             files, dirs, gits = home_config()
-            homes = forms("~")
+            homes = home_forms()
             parents = set()
             for a in list(files) + [d.rstrip(os.sep) for d in dirs + gits]:
                 if any(a.startswith(h + os.sep) for h in homes):
@@ -3119,6 +3174,10 @@ def home_dir(d):
     for c in (d, os.path.normpath(d) if d else d):
         if c.startswith("//"):  # POSIX keeps exactly two leading slashes; the system reads them as one
             c = "/" + c.lstrip("/")
+        if c.lower().startswith(FIRMLINK.lower() + "/"):
+            c = c[len(FIRMLINK):]
+        if FIRMLINK_HOME.match(c):
+            return True
         if c.startswith(HOME_WORDS) or c.startswith(home + "/") or c == home:
             return True
     return False
@@ -3235,6 +3294,8 @@ def enter(entered, seen, words, may_fail=False, homes=None, cdpath=()):
                                   for d in entered or (None,)))
         if cdpath and relative(dest) and dest not in (".", "..") and not dest.startswith(("./", "../")):
             new = tuple(dict.fromkeys(tuple(c if c == OVERFLOWED else c.rstrip("/") + "/" + dest for c in cdpath) + new))
+    # no directory lies deeper than PATH_MAX; joining on would cost a quadratic walk (`cd a; cd a; ...`)
+    new = tuple(dict.fromkeys(OVERFLOWED if d and len(d) > PATH_MAX else d for d in new))
     touch(seen, new)
     for d in new:
         if homes is not None and len(homes) < 8 and home_dir(d):
@@ -3247,15 +3308,16 @@ def enter(entered, seen, words, may_fail=False, homes=None, cdpath=()):
 GLOB_GROUP = re.compile(r"(?<=[^\s;&|()`$<>=])[@+!?*]?\([^()\s;&`<>]+\)")
 
 
-def cd_walk(line):
+def cd_walk(line, start=()):
     """(segment, its words, the directories it may run in) per segment of a line, split at `;`, `&`, `|`, `(`, `)` and backquotes.
     A `cd` inside `( )`, `$( )` or backquotes does not carry past the closing one. A glob group inside a word (zsh `~/.s(s)h`,
-    bash extglob `~/.s@(s)h`) is read as `*`, not as a subshell. Past DEADLINE, when set, raises TimeoutError."""
+    bash extglob `~/.s@(s)h`) is read as `*`, not as a subshell. start: the directories the line starts in. Past
+    DEADLINE, when set, raises TimeoutError."""
     parts = re.split(r"([;&|()`])", GLOB_GROUP.sub("*", line))
     texts, seps = parts[0::2], parts[1::2] + [""]
     # pending: the directories a `&&` chain left behind with each `cd`; when the chain ends, the next command (after `;`, `||`,
     # a pipe) runs there if a `cd` of it failed. A `cd` after `||` may not run, so it keeps the directories before it.
-    entered, seen, homes, pending, stack, tick = (), {}, {}, (), [], False
+    entered, seen, homes, pending, stack, tick = start, dict.fromkeys(start), {}, (), [], False
     cdpath = cd_path(line) if re.search(r"(?i)cdpath", line) or os.environ.get("CDPATH") else ()
     # `&&` is two empty-separated `&`; a `&` that follows `>` or `<` (`2>&1`) is no operator. last[k]: the separator index
     # past such a run from k, filled from the end so a run of thousands of `2>&1` costs one pass, not one per segment.
@@ -3305,10 +3367,10 @@ def stack_targets(word, ever):
     return [OVERFLOWED + "/x" if d == OVERFLOWED else d.rstrip("/") + (m.group(1) or "") for d in dirs]
 
 
-def entered_redirects(line):
+def entered_redirects(line, start=()):
     """The redirect targets of a line, a relative one joined to the directories a `cd` or `pushd` before it may have entered."""
     out, ever = [], {}
-    for seg, _, dirs in cd_walk(line):
+    for seg, _, dirs in cd_walk(line, start):
         found = redirect_targets(seg)
         out += [OVERFLOWED + "/x" if d == OVERFLOWED else d.rstrip("/") + "/" + w
                 for d in dirs if anchored(d) for w in found if relative(w)]
@@ -3318,10 +3380,10 @@ def entered_redirects(line):
     return out
 
 
-def operand_targets(line):
+def operand_targets(line, start=()):
     """(word, command) per operand written, moved or removed; `mv`'s source too, and `git-other` for a pathspec commit."""
     out, ever = [], {}
-    for seg, words, dirs in cd_walk(line):  # an archive extracted without a directory option lands in a directory entered
+    for seg, words, dirs in cd_walk(line, start):  # an archive extracted without a directory option lands in a directory entered
         before = len(out)
         touch(ever, [d for d in dirs if anchored(d)])
         if len(words) < 2:
@@ -3383,6 +3445,79 @@ def operand_targets(line):
     return out
 
 
+SEPARATOR = re.compile(r"[;&|()`]")
+ROOTED_MAX = 4000  # separators of a line read a second time from the hook's directory (a `cd` or a link on it)
+LINKS_MAX = 256  # links one line may create: each is compared with every written path
+
+
+def whole(word):
+    """A written word of a line as a path: `~` and `$HOME` expanded, `..` folded; as given when it holds a NUL byte."""
+    try:
+        return os.path.normpath(os.path.expanduser(bash_path(word)))
+    except ValueError:
+        return word
+
+
+def line_links(line, start):
+    """{link: its target} per link an `ln` or `cp -s`/`-l` of the line creates, read in every directory the line may be in."""
+    links = {}
+    for _, words, dirs in cd_walk(line, start):
+        for i in exec_positions(words):
+            name, rest = words[i].rsplit("/", 1)[-1], words[i + 1:]
+            if name not in ("ln", "cp") or (name == "cp" and not any(
+                    short(w, "s") or short(w, "l") or (len(w) > 4 and "--symbolic-link".startswith(w)) or w == "--link" for w in rest)):
+                continue
+            soft = any(short(w, "s") or (len(w) > 3 and "--symbolic-link".startswith(w)) for w in rest)
+            into = opt_values(rest, "t", "--target-directory")
+            ops = [w for w in rest if not w.startswith("-") and w not in into]
+            if into:
+                pairs = [(s, d.rstrip("/") + "/" + os.path.basename(s.rstrip("/"))) for s in ops for d in into]
+            elif len(ops) == 1:
+                pairs = [(ops[0], os.path.basename(ops[0].rstrip("/")))]
+            else:  # the last operand is the link, or a directory that gets one per source
+                pairs = [(s, ops[-1].rstrip("/") + "/" + os.path.basename(s.rstrip("/"))) for s in ops[:-1]]
+                pairs += [(ops[0], ops[-1])] if len(ops) == 2 else []
+            for d in dirs:
+                if not anchored(d):
+                    continue
+                base = whole(d)
+                for source, link in pairs:
+                    at = os.path.join(base, whole(link))
+                    # a symbolic link reads a relative target from its own directory, a hard link from the current one
+                    links[at] = os.path.normpath(os.path.join(os.path.dirname(at) if soft else base, whole(source)))
+                    if len(links) > LINKS_MAX:
+                        raise TimeoutError("line_links")
+    return links
+
+
+def through_links(links, found):
+    """The (path, command) pairs of found, read again through each link the line creates: `/tmp/g/hooks/x` after
+    `ln -s /w/p/.git /tmp/g` is `/w/p/.git/hooks/x`. Removing, moving or replacing the link itself touches no target."""
+    low = {k.lower(): v for k, v in links.items()}
+    out, queue = {}, [(whole(w), n) for w, n in found if w and w != "-"]
+    while queue:
+        word, name = queue.pop()
+        lower = word.lower()
+        for link, dest in low.items():
+            if lower == link:
+                if name in ("rm", "unlink", "mv", "ln", "into:mv", "into:ln"):
+                    continue
+                new = (dest, name)
+            elif lower.startswith(link + "/"):
+                tail = word[len(link):].lstrip("/")
+                if name == "into:ln" and tail == os.path.basename(dest):  # the same `ln`, its last operand read as a directory
+                    continue
+                new = (dest.rstrip("/") + "/" + tail, name)
+            else:
+                continue
+            if new not in out and len(new[0]) <= PATH_MAX:  # `ln -s a a/b`: a link below itself grows until PATH_MAX
+                out[new] = None
+                queue.append(new)
+                if len(out) > WRITTEN_MAX:
+                    raise TimeoutError("through_links")
+    return list(out)
+
+
 def rules_file_written(line, targets=None):
     """A command that writes, moves or removes the project's rules file; reading it or a mode change passes.
     targets: operand_targets(line), when the caller has it already."""
@@ -3396,6 +3531,7 @@ def bash_path(word):
     `HOME/x` is a relative directory named HOME."""
     if not LINE["vars"]:
         return word
+    word = FIRMLINK_HOME.sub("HOME", word, count=1) if FIRMLINK_HOME.match(word) else word
     if re.match(r"[~^=]HOME(/|$)", word):  # the view dropped the `$` of a zsh `$~HOME`, `$^HOME`, `$=HOME`
         word = word[1:]
     return "~/" + word[5:] if word.startswith("HOME/") else "~" if word == "HOME" else word
@@ -3685,6 +3821,8 @@ def safe(check, *args):
 LOG_BYTES = 1 << 20
 SCAN_SECONDS = 4  # a backstop for the cost bound: the hook timeout is 10 s
 SCAN_COST = 1500000  # command-position words times words in one view: about a quarter second of scanning
+LINE_MAX = 131072  # JSON-escaped characters of a line the guard scans: Linux passes no longer argument to `bash -c`, and
+# scanning one takes seconds on a slow machine
 PATH_MAX = 1024  # bytes of a written path the guard resolves: macOS cannot open a longer one
 WRITTEN_MAX = 2000  # distinct written paths a Bash line may name: each is resolved on disk, about 0.1 s per 2000
 WRITTEN_SECONDS = 5  # from the start of the scan: past it, reading the written paths stops and the command asks; the
@@ -3770,25 +3908,44 @@ def test_file(cwd, path):
     return bool(TEST_PATH.search(where[len(root) + 1:] if where.startswith(root + os.sep) else where))
 
 
-def auth_path(cwd, path):
+def auth_path(cwd, path, outside=True):
     """AUTH_PATH and DOC_PATH relative to the project root, as given (`..` folded) and with symlinks resolved, so a
-    checkout under a directory named `auth` or `docs` neither asks for every file nor for none."""
+    checkout under a directory named `auth` or `docs` neither asks for every file nor for none. outside: a path in no
+    project is matched whole; without it, such a path is read in the repository that holds it, and passes in none."""
     base = cwd if isinstance(cwd, str) and os.path.isabs(cwd) else os.getcwd()
     joined = os.path.join(base, os.path.expanduser(path))
     # the root resolved first; the cwd as written for a path given through a link (`/var` for `/private/var` on macOS)
     roots = [r for r in (toplevel(cwd), os.path.realpath(base), os.path.normpath(base)) if r]
     for where in dict.fromkeys((os.path.normpath(joined), os.path.realpath(joined))):
-        rel = next((where[len(r) + 1:] for r in roots if where.startswith(r + os.sep)), where)
+        rel = next((where[len(r) + 1:] for r in roots if where.startswith(r + os.sep)), None)
+        if rel is None and AUTH_PATH.search(where):
+            rel = where if outside else repo_path(where)
+        if rel is None:
+            continue
         if AUTH_PATH.search(rel) and not DOC_PATH.search(rel):
             return True
     return False
 
 
+def repo_path(where):
+    """An absolute path relative to the git repository that holds it, or None when none does."""
+    d = os.path.dirname(where)
+    while not os.path.isdir(d):
+        d = os.path.dirname(d)
+    root = toplevel(d)
+    full = os.path.join(os.path.realpath(d), os.path.relpath(where, d))
+    return full[len(root) + 1:] if root and full.startswith(root + os.sep) else None
+
+
 def auth_written(cwd, targets, reds):
     """A Bash write (`sed -i`, a redirect, `cp`, `tee` ...) onto a path auth_path() matches."""
     words = [w for w, name in targets if name != "git-other" and name not in MODES and not name.startswith("dir:")]
-    return any(auth_path(cwd, bash_path(w)) for w in dict.fromkeys(words + reds)
+    return any(auth_path(cwd, bash_path(w), outside=False) for w in dict.fromkeys(words + reds)
                if w and w != "-" and not w.isdigit())
+
+
+AUTH_WORD = re.compile(r"auth|middleware|proxy", re.I)
+LINKING = re.compile(r"(?:^|[\s;&|()`/])ln\s|(?:^|[\s;&|()`/])cp\s[^;&|]{0,200}?-(?:[a-zA-Z]{0,20}[sl]|-symb|-link)", re.I)
 
 
 def piped_gate(line):
@@ -4002,6 +4159,9 @@ def main():
     cmd = command(raw)
     if not cmd:
         return
+    if len(cmd) > LINE_MAX:  # before any scan, so the ask cannot arrive after the hook timeout, however slow the machine
+        ask("slow", tool=shell)
+        return
     # What the views lose (they drop `$`); `cd` is read from the views below, where `\n` and quotes no longer hide it.
     LINE.update(cwd=safe(hook_cwd, raw), tmpdir=TMPDIR_REF.search(cmd) is not None,
                 vars=re.search(r"[$`]", TMPDIR_REF.sub("", cmd)) is not None,
@@ -4045,22 +4205,40 @@ def main():
         reds = list(dict.fromkeys(redirect_targets(GLOB_GROUP.sub("*", u)) + entered_redirects(u.replace("\n", ";"))
                                   if u is not None else [
             w for v in views for w in redirect_targets(GLOB_GROUP.sub("*", v)) + entered_redirects(v)]))
+        targets = list(dict.fromkeys(t for ts in per_view for t in ts))
+        cwd = safe(hook_cwd, raw)
+        # The same writes read from the hook's directory, where a relative `cd` or link matters: every path is absolute then.
+        rooted, start = [], (cwd if isinstance(cwd, str) and os.path.isabs(cwd) else safe(os.getcwd) or "/",)
+        linking = any(LINKING.search(v) for v in views)
+        if linking or (LINE["cd"] and any(AUTH_WORD.search(v) for v in views)):
+            if any(len(SEPARATOR.findall(v)) > ROOTED_MAX for v in views):  # a second walk of so many commands takes seconds
+                raise TimeoutError("rooted")
+            rooted = list(dict.fromkeys(
+                [t for v in views for t in operand_targets(v, start)] + [(w, ">") for v in (
+                    [u.replace("\n", ";")] if u is not None else views) for w in entered_redirects(v, start)]))
+        if linking:
+            links = {}
+            for v in views:
+                links.update(line_links(v, start))
+            linked_to = through_links(links, dict.fromkeys(rooted + targets + [(w, ">") for w in reds])) if links else []
+        else:
+            linked_to = []
     except TimeoutError:  # a crafted line that outlasts the hook timeout would run unchecked: ask instead
         ask("slow", "slow-written", shell)
         return
     DEADLINE[0] = 0.0  # later checks call it inside safe(), where a raise would read as no hit
-    targets = list(dict.fromkeys(t for ts in per_view for t in ts))
-    cwd = safe(hook_cwd, raw)
     # each written path is resolved on disk: bound that work too, by their number and by the length of each (a path over
     # PATH_MAX cannot be opened, and resolving one costs time the hook does not have)
-    if len(targets) + len(reds) > WRITTEN_MAX or any(len(t if isinstance(t, str) else t[0]) > PATH_MAX for t in targets + reds):
+    if len(targets) + len(reds) + len(linked_to) > WRITTEN_MAX or len(rooted) > 2 * WRITTEN_MAX or any(
+            len(t if isinstance(t, str) else t[0]) > PATH_MAX for t in targets + reds + rooted):
         ask("slow", "slow-written", shell)
         return
     CHECK_DEADLINE[0] = began + CHECK_SECONDS
     try:
-        if any(rules_file_written(v, ts) for v, ts in zip(views, per_view)):
+        if any(rules_file_written(v, ts) for v, ts in zip(views, per_view)) or any(
+                names_rules(w) for w, name in linked_to if name not in MODES and not name.startswith("into:")):
             ask("rules", "rules", shell)
-        elif kind := safe(protected_written, targets, reds):
+        elif kind := safe(protected_written, targets + linked_to, reds):
             ask(kind, kind, shell)
         elif safe(worktree_written, cwd, targets, reds, views) and loud("worktree", "worktree-bash"):
             ask("worktree", "worktree-bash", shell)
@@ -4078,7 +4256,7 @@ def main():
             ask("project", "project-command", shell)
         elif safe(npx_fetches, cwd, views) and loud("npx", "npx-download"):
             ask("npx", "npx-download", shell)
-        elif safe(auth_written, cwd, targets, reds) and loud("auth", "auth-path"):
+        elif safe(auth_written, cwd, targets + rooted + linked_to, reds) and loud("auth", "auth-path"):
             ask("auth", "auth-path", shell)
     except Slow:  # a link chain or a path walk the hook has no time for would run unchecked at the timeout: ask instead
         ask("slow", "slow-written", shell)

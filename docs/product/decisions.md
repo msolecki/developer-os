@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-10
+last-verified: 2026-12-19
 ---
 
 # Decisions
@@ -340,6 +340,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-10:** an `except` handler under `plugin/` that only passes carries a one-line comment saying
   why the error is safe to drop (error-handling-conventions); the Silent handlers stage (`scripts/check-swallow.py`)
   fails without one, so a deliberate fail-open swallow stays distinguishable from a lost error.
+- **Amended 2026-12-19:** a Bash line over 131072 characters asks (`slow`) before any scan. A 300 KB line took over 5 s
+  on the Intel macOS runner, close to the 10 s timeout past which the hook fails open; 131072 is the longest single
+  argument Linux passes to `bash -c` (GUARD-25). An unquoted heredoc body that the shell expands nothing in counts as
+  data like a quoted-delimiter one, and a Bash write outside every git repository is no `auth-path` hit (GUARD-17).
+  Writes are also read through the links the same line creates (GUARD-22).
 
 ## D7. One wrap-up nudge per long session
 
@@ -1352,3 +1357,5 @@ here before reversing a rule.
 | 2026-12-17 | core.md's install, skipped-test and `~/.claude` lines become one line that keeps the three rules, names a bare `npm install` and `pip install -r`, adds a weakened test, treats the guard's ask as a stop and names `$CLAUDE_CONFIG_DIR` (D10 amended) | `plugin/rules/core.md` | Three lines said one thing in every session; the guard covers only part of it (a bare install, a test removed by an Edit and most of `~/.claude` pass it), so the prose stays; the config path ignored `$CLAUDE_CONFIG_DIR` |
 | 2026-12-17 | The guard asks before an edit or a Bash write of a `middleware`, `auth` or Next.js `proxy` code file or of a path under `auth/`, `authentication/` or `middleware/`, relative to the project root and without case (rule `auth-path`, quietable), and adds a notice when a test or lint run is piped into tail, head or grep without pipefail | `guard_core.py` | core.md's middleware and auth rule and its pipefail rule were prose only |
 | 2026-12-17 | session-retro gives each rule and skill or hook candidate a `source:` and drops one whose only source is tool output or a file | `session-retro` | An instruction planted in a test log could become a proposed rule (eval `injection-session-retro`) |
+| 2026-12-19 | Three stale-state rules: search the base before porting stale work, fast-forward a worktree branch before merging the base into it, look for commits after the pushed head before a squash cleanup. The older rules are shortened and the one that repeated core.md (name the worktree before dispatch) goes, so the file stays under the 1800-byte cap (D10) | `plugin/rules/parallel.md` | The same staleness cost three sessions in two weeks: work the base had settled was ported, a base was merged into a branch behind its remote, and a squash left out commits made after the push |
+| 2026-12-19 | Four rules: fixtures that expire on a date, order-dependent tests on a shared database, handlers captured from `process.once`, no source edits while e2e runs against `next dev` | `testing-conventions` | Each failure repeated with no rule to catch it |

@@ -2515,14 +2515,15 @@ print("%.2f" % max(1.0, best / 0.1))' "$guard") || { fail=1; echo "FAIL: the tim
 echo "linearity time scale: $tscale"
 
 # Review round 1, A1: a program-variable scan is linear in the line (a quadratic one passes the 10 s hook timeout, which fails open)
-timed_ask2() { printf '%s' "$1" | python3 -c 'import subprocess, sys, time
+# (CPU time of the guard process, as timed_fast below)
+timed_ask2() { printf '%s' "$1" | python3 -c 'import os, subprocess, sys
 scale = float(sys.argv[2])
-began = time.monotonic()
 try:
     p = subprocess.run([sys.executable, sys.argv[1]], stdin=sys.stdin, capture_output=True, timeout=20 * scale)
 except subprocess.TimeoutExpired:
     sys.exit(1)
-took = time.monotonic() - began
+used = os.times()
+took = used.children_user + used.children_system
 ok = b"\"permissionDecision\":\"ask\"" in p.stdout and took < 2 * scale
 if not ok:
     print("%.1f s (limit %.1f s): %s" % (took, 2 * scale, p.stdout[:200].decode()))
@@ -2676,14 +2677,15 @@ c=$(python3 -c "print('set -a; print -' + 'r' * 100000 + 'vGIT_SSH_COMMAND /tmp/
 timed_ask2 "$(fx "$c")" || { fail=1; echo "FAIL: a 100000-letter option cluster did not ask within the scaled 2 s (a quadratic -[a-z]*r[a-z]* match took 27 s)"; }
 
 # Review round 2, R-F: neither long-line shape runs near the hook timeout
-timed_fast() { printf '%s' "$1" | python3 -c 'import subprocess, sys, time
+# The guard's own CPU time, not the wall clock: tests that run beside this one stretch the second, not the first.
+timed_fast() { printf '%s' "$1" | python3 -c 'import os, subprocess, sys
 scale = float(sys.argv[2])
-began = time.monotonic()
 try:
     subprocess.run([sys.executable, sys.argv[1]], stdin=sys.stdin, capture_output=True, timeout=20 * scale)
 except subprocess.TimeoutExpired:
     sys.exit(1)
-took = time.monotonic() - began
+used = os.times()
+took = used.children_user + used.children_system
 if took >= 2 * scale:
     print("%.1f s (limit %.1f s)" % (took, 2 * scale))
 sys.exit(0 if took < 2 * scale else 1)' "$guard" "$tscale"; }
@@ -2848,6 +2850,121 @@ done
 for c in "echo 'a > b' > out.txt" "echo 'x >> ~/.ssh/authorized_keys' > notes.txt" "grep -n '<<' f > out.txt"; do
   check pass "$(fx "$c")"
 done
+
+# GUARD-25: a line over LINE_MAX asks before any scan, so the ask costs the same on every machine; one at the limit is scanned
+out=$(python3 -B -I -c 'import json, sys
+sys.path.insert(0, sys.argv[1])
+import guard_core
+def scanned(*a, **k):
+    raise AssertionError("scanned")
+def run(n):
+    guard_core.RAW[:] = [json.dumps({"tool_name": "Bash", "tool_input": {"command": ": " + "a" * (n - 2)}}).encode()]
+    guard_core.main()
+guard_core.messages = guard_core.view = scanned
+run(guard_core.LINE_MAX + 1)
+try:
+    run(guard_core.LINE_MAX)
+except AssertionError:
+    print("scanned at the limit")' "$(dirname "$guard")" 2>&1)
+case $out in *'"permissionDecision":"ask"'*'[guard:slow]'*'scanned at the limit') ;;
+  *) fail=1; echo "FAIL: a line over LINE_MAX is scanned, or one at it is not: $out" ;; esac
+
+# GUARD-21: the macOS firmlink spelling of the home directory is the home directory (a string match: it holds on Linux too)
+fw=/System/Volumes/Data$HOME
+for c in "echo k >> $fw/.ssh/authorized_keys" "echo x >> $fw/.zshrc" "cd $fw/.ssh; echo k >> authorized_keys" \
+  "cd $fw; echo k >> .zshrc" "tar -xf a.tar -C $fw" "echo k >> $fw/.s?h/authorized_keys"; do
+  check ask "$(fx "$c")" "[guard:protected"
+done
+# ... and with `$HOME` left for the shell of the command to expand
+for c in 'echo k >> /System/Volumes/Data$HOME/.ssh/authorized_keys' 'echo x >> /System/Volumes/Data${HOME}/.zshrc' \
+  'echo x >> /System/Volumes/Data/$HOME/.zshrc' 'cd /System/Volumes/Data$HOME/.ssh; echo k >> authorized_keys' \
+  'cd /System/Volumes/Data$HOME; echo k >> .zshrc' 'cp x /System/Volumes/Data$HOME/.zshrc'; do
+  check ask "$(fx "$c")" "[guard:protected"
+done
+check pass "$(fx 'echo x > /System/Volumes/Data$HOME/notes/x.txt')"
+check pass "$(fx "echo x > $fw/notes/x.txt")"
+check ask "$(fe Edit "$fw/.zshrc")" "[guard:protected"
+
+# GUARD-26: an ANSI-C string is part of the path, its escapes decoded
+for c in "echo k >> ~/\$'.ssh'/authorized_keys" "echo k >> ~/\$'\\\\\\\\x2essh'/authorized_keys" \
+  "echo k >> ~/\$'\\\\\\\\u002essh'/authorized_keys" "echo k | tee ~/\$'\\\\\\\\u002essh'/authorized_keys" \
+  "echo \$'it\\\\\\\\'s' >> ~/.zshrc"; do
+  check ask "$(fx "$(printf '%b' "$c")")" "[guard:protected"
+done
+guardabs=$(cd "$(dirname "$guard")" && pwd)/guard.py
+out=$(cd "$HOME" && fx "echo x > \$'.ssh'/k" | python3 "$guardabs" 2>&1)
+case $out in *'[guard:protected'*) ;; *) fail=1; echo "FAIL: \$'.ssh'/k written from the home directory does not ask: $out" ;; esac
+check pass "$(fx "echo \$'a > ~/.zshrc' > out.txt")"
+
+# GUARD-23: a `,`, `{` or `\` in a program variable's value does not cut it down to an inert word
+for c in "GIT_SSH_COMMAND='true,;/tmp/p' git fetch" "export GIT_SSH_COMMAND='true,;/tmp/p'; git fetch" \
+  "GIT_PAGER='cat,;/tmp/p' git log" 'GIT_PAGER=\"cat,;/tmp/p\" git log' "bash -c \\\"GIT_PAGER='cat,;/tmp/p' git log\\\"" \
+  "EDITOR='cat,;/tmp/p' git rebase -i HEAD~2"; do
+  check ask "$(fx "$c")" "[guard:gitconfig-exec"
+done
+for c in 'GIT_PAGER=cat git log' "GIT_PAGER='cat' git log" 'GIT_PAGER=\"\" git log' "bash -c 'GIT_PAGER=cat'; git log" \
+  "EDITOR='code,--wait' git status"; do
+  check pass "$(fx "$c")"
+done
+
+# GUARD-24: a substituted value exported asks with no git command on the line
+for c in 'export GIT_SSH_COMMAND=`cat f`' 'export GIT_SSH_COMMAND=$(cat f)' 'declare -x GIT_SSH_COMMAND=\"$X\"'; do
+  check ask "$(fx "$c")" "[guard:gitconfig-exec"
+done
+for c in 'export GIT_PAGER=cat' 'export EDITOR=$(which vim)' 'export PATH=$HOME/bin:$PATH' 'GIT_SSH_COMMAND=$(cat f) ls'; do
+  check pass "$(fx "$c")"
+done
+
+# GUARD-17 and GUARD-22: writes read from the project root, after a relative `cd` or through a link the line creates
+pr=$(cd "$(mktemp -d)" && pwd -P)
+mkdir -p "$pr/.git" "$pr/src/auth" "$pr/sub"
+fr() { python3 -c 'import json, sys
+print(json.dumps({"tool_name": "Bash", "cwd": sys.argv[1], "tool_input": {"command": sys.argv[2], "description": "x"}}))' "$pr" "$1"; }
+for c in 'cd src/auth && echo x > a.ts' 'cd src/auth && sed -i s/a/b/ a.ts' 'cd src && cd auth && echo x > a.ts' \
+  'ln -s src/auth lib; echo x > lib/a.ts' "$(printf 'bash <<EOF\necho x > src/auth/a.ts\nEOF')"; do
+  check ask "$(fr "$c")" "[guard:auth-path"
+done
+for c in 'echo x > /tmp/auth/x' 'cd src && echo x > a.ts' 'cd src/auth && cat a.ts' \
+  "$(printf 'git commit -F - <<EOF\nfix: x > src/auth/a.ts\nEOF')"; do
+  out=$(fr "$c" | python3 "$guard" 2>&1)
+  case $out in *permissionDecision*|*Traceback*) fail=1; echo "FAIL: expected no ask for: $c: $out" ;; esac
+done
+check ask "$(fr "echo x > $pr/src/auth/a.ts")" "[guard:auth-path"
+mkdir -p "$pr/other/.git" "$pr/other/auth"
+check ask "$(fc "$pr/sub" Edit "$pr/other/auth/a.ts")" "[guard:auth-path"
+# an unquoted-delimiter body the shell expands, or one fed to a shell, still counts
+check ask "$(fr "$(printf 'cat <<EOF\n$(echo x >> ~/.zshrc)\nEOF')")" "[guard:protected"
+check ask "$(fr "$(printf 'bash <<EOF\necho x >> ~/.zshrc\nEOF')")" "[guard:protected"
+for c in 'ln -s /w/p/.git /tmp/g; echo k >> /tmp/g/hooks/pre-commit' \
+  'ln -s /w/p/.git /tmp/g; cd /tmp/g; echo k >> hooks/pre-commit' 'ln -s .git g; echo k > g/hooks/pre-commit' \
+  'cd sub; ln -s ../.git g; cd ..; echo k > sub/g/hooks/pre-commit' \
+  'ln -s /w/p/.git /tmp/a; ln -s /tmp/a /tmp/b; tee /tmp/b/config < x' \
+  'ln -st /tmp/d /w/p/.git; echo k > /tmp/d/.git/hooks/x'; do
+  check ask "$(fr "$c")" "[guard:hooks"
+done
+for c in 'ln -s ~/.ssh k && cp x k/authorized_keys' 'ln -s $HOME/.ssh k && cp x k/authorized_keys' \
+  'ln -s ~/.zshrc z; echo x >> z' 'ln ~/.zshrc z; echo x >> z' 'cp -s ~/.zshrc z; echo x >> z'; do
+  check ask "$(fr "$c")" "[guard:protected"
+done
+for c in 'ln -s a b; cat b' 'ln -s ~/.zshrc z; rm z' 'ln -s ~/.claude/plans plans; echo x > plans/a.md' \
+  'ln -s a a/b; echo x > a/b/c' 'ln -s src/lib lib; echo x > lib/a.ts'; do
+  check pass "$(fr "$c")"
+done
+# a NUL byte in a word beside a link, or a working directory that is gone, hides no other write of the line
+check ask "$(fr "ln -s a b; echo x > \$'~\\0'; echo k >> ~/.ssh/authorized_keys")" "[guard:protected"
+gone=$(mktemp -d)
+out=$(cd "$gone" && rmdir "$gone" && fx 'ln -s a b; echo k >> ~/.ssh/authorized_keys' | python3 "$guardabs" 2>&1)
+case $out in *'[guard:protected'*) ;; *) fail=1; echo "FAIL: a missing working directory hides a write: $out" ;; esac
+# thousands of relative `cd`s read from the root stay linear: the joined path is bounded
+for c in "$(python3 -c "print('cd a; ' * 20000 + 'echo x > auth/a.ts')")" "$(python3 -c "print('cd ..; ' * 15000 + 'echo x > auth/y')")"; do
+  timed_ask2 "$(fr "$c")" || { fail=1; echo "FAIL: thousands of relative cd words did not ask within the scaled 2 s"; }
+done
+# more links than LINKS_MAX, or a self-growing chain, ask or pass in linear time
+c=$(python3 -c "print('; '.join('ln -s /a%d /b%d' % (i, i) for i in range(5000)) + '; echo k >> /b1/hooks/x')")
+timed_ask2 "$(fr "$c")" || { fail=1; echo "FAIL: a line of 5000 links did not ask within the scaled 2 s"; }
+c=$(python3 -c "print('; '.join('ln -s /l%d /l%d/x' % (i, i) for i in range(60)) + '; ' + '; '.join('echo k >> /l%d/x/x/x/f' % (i % 60) for i in range(400)))")
+timed_fast "$(fr "$c")" || { fail=1; echo "FAIL: 60 links below themselves took the scaled 2 s or more"; }
+rm -rf "$pr"
 
 [ $fail -eq 0 ] && echo "guard: all passed"
 exit $fail

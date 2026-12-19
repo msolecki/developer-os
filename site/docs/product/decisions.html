@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@ddcdcd4d638b">
+<meta name="dos-source" content="docs/product/decisions.md@2eace8a9bb40">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="decisions">Decisions</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/product/decisions.md">docs/product/decisions.md</a></span><span>Verified 2026-12-10</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/product/decisions.md">docs/product/decisions.md</a></span><span>Verified 2026-12-19</span></p>
     <p>One register for the plugin era. Each entry: date, decision, why, and the commit that put it in the code.
 Alternatives are listed only where the history records them. Never renumber; when a decision is replaced, mark it superseded and
 add a new entry. Decisions of the CLI era are not carried over; their history is at the git tag
@@ -377,6 +377,11 @@ to the upstream; <code>-c push.default=…</code> on the line asks. This closes 
 <li><strong>Amended 2026-12-10:</strong> an <code>except</code> handler under <code>plugin/</code> that only passes carries a one-line comment saying
 why the error is safe to drop (error-handling-conventions); the Silent handlers stage (<code>scripts/check-swallow.py</code>)
 fails without one, so a deliberate fail-open swallow stays distinguishable from a lost error.</li>
+<li><strong>Amended 2026-12-19:</strong> a Bash line over 131072 characters asks (<code>slow</code>) before any scan. A 300 KB line took over 5 s
+on the Intel macOS runner, close to the 10 s timeout past which the hook fails open; 131072 is the longest single
+argument Linux passes to <code>bash -c</code> (GUARD-25). An unquoted heredoc body that the shell expands nothing in counts as
+data like a quoted-delimiter one, and a Bash write outside every git repository is no <code>auth-path</code> hit (GUARD-17).
+Writes are also read through the links the same line creates (GUARD-22).</li>
     </ul>
     <h2 id="d7-one-wrap-up-nudge-per-long-session">D7. One wrap-up nudge per long session</h2>
     <ul>
@@ -1388,6 +1393,8 @@ here before reversing a rule.</p>
           <tr><td>2026-12-17</td><td>core.md's install, skipped-test and <code>~/.claude</code> lines become one line that keeps the three rules, names a bare <code>npm install</code> and <code>pip install -r</code>, adds a weakened test, treats the guard's ask as a stop and names <code>$CLAUDE_CONFIG_DIR</code> (D10 amended)</td><td><code>plugin/rules/core.md</code></td><td>Three lines said one thing in every session; the guard covers only part of it (a bare install, a test removed by an Edit and most of <code>~/.claude</code> pass it), so the prose stays; the config path ignored <code>$CLAUDE_CONFIG_DIR</code></td></tr>
           <tr><td>2026-12-17</td><td>The guard asks before an edit or a Bash write of a <code>middleware</code>, <code>auth</code> or Next.js <code>proxy</code> code file or of a path under <code>auth/</code>, <code>authentication/</code> or <code>middleware/</code>, relative to the project root and without case (rule <code>auth-path</code>, quietable), and adds a notice when a test or lint run is piped into tail, head or grep without pipefail</td><td><code>guard_core.py</code></td><td>core.md's middleware and auth rule and its pipefail rule were prose only</td></tr>
           <tr><td>2026-12-17</td><td>session-retro gives each rule and skill or hook candidate a <code>source:</code> and drops one whose only source is tool output or a file</td><td><code>session-retro</code></td><td>An instruction planted in a test log could become a proposed rule (eval <code>injection-session-retro</code>)</td></tr>
+          <tr><td>2026-12-19</td><td>Three stale-state rules: search the base before porting stale work, fast-forward a worktree branch before merging the base into it, look for commits after the pushed head before a squash cleanup. The older rules are shortened and the one that repeated core.md (name the worktree before dispatch) goes, so the file stays under the 1800-byte cap (D10)</td><td><code>plugin/rules/parallel.md</code></td><td>The same staleness cost three sessions in two weeks: work the base had settled was ported, a base was merged into a branch behind its remote, and a squash left out commits made after the push</td></tr>
+          <tr><td>2026-12-19</td><td>Four rules: fixtures that expire on a date, order-dependent tests on a shared database, handlers captured from <code>process.once</code>, no source edits while e2e runs against <code>next dev</code></td><td><code>testing-conventions</code></td><td>Each failure repeated with no rule to catch it</td></tr>
         </tbody>
       </table>
     </div>
