@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/testing-conventions/SKILL.md@7324ab0d43e6">
+<meta name="dos-source" content="plugin/skills/testing-conventions/SKILL.md@268e439b79b1">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -69,6 +69,10 @@
     <ul>
       <li><strong>Pin the contract.</strong> A test pins the contract, not current behavior. If a test passes only after you fixed the test, check that you did not encode a bug: a red test may describe the correct contract.</li>
       <li><strong>Absolute instants.</strong> A fixture pins an absolute instant, never a local-time literal. An ambient-timezone fixture hides a contract mismatch until CI runs in a different timezone from your machine.</li>
+      <li><strong>Instants that expire.</strong> An absolute instant that the code compares with the real clock expires on that date: pin the clock (<code>vi.setSystemTime</code>, an injected <code>now</code>) or make it relative to now. When a suite turns red on a date and not on a change, grep the fixtures for dates near today.</li>
+      <li><strong>Order-dependent, not flaky.</strong> A test that fails only in the full run on a shared database is order-dependent: reproduce it with a forced <code>--testSequencer</code> order, fix the leaking suite, confirm under the same order.</li>
+      <li><strong>Handlers from <code>process.once</code>.</strong> A captured <code>process.once</code> handler ignores a second call by itself: assert registration through <code>process.on</code> before testing re-entry.</li>
+      <li><strong>No source edits during e2e.</strong> Do not edit source while e2e runs against a <code>next dev</code> webServer; every save recompiles the server under test.</li>
       <li><strong>Partial mocks.</strong> Mock a module with a partial built on the original (the real module with only the faked member replaced), never an exhaustive hand-written stub. A stub breaks the day the module gains a member, and one new member can break every suite that stubs it.</li>
       <li><strong>Red before the fix.</strong> A regression test must fail on the unfixed code: run it before the fix and see it red. A test only ever seen green may not exercise the bug at all.</li>
       <li><strong>Real boundaries.</strong> Do not fake the boundary that could be wrong. A fake database that returns ready records hides a broken query; test that path against a real test database or the real call.</li>

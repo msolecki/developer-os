@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-16
+last-verified: 2026-12-19
 ---
 
 # Rules reference
@@ -15,7 +15,7 @@ Sizes were measured with `wc -c` on 2026-12-16.
 | File | Governs | Loaded by | Receives it | Budget | Size | Switch |
 |---|---|---|---|---|---|---|
 | [core.md](../../plugin/rules/core.md) | Security, workflow, communication and stack defaults for every task | `SessionStart`, no matcher: startup, resume, clear, compact and fork | The main session | 7100 bytes (`CORE_CAP` in `scripts/check-budget.py`) | 6691 bytes | None; disable the plugin or override a rule in `~/.claude/CLAUDE.md` |
-| [parallel.md](../../plugin/rules/parallel.md) | Running several agents or sessions in git worktrees | `SessionStart` on startup, clear, compact, resume and fork, through `parallel-rules.py`, only when the repository has two or more live worktrees | The main session | 1800 bytes (`CAP` in `parallel-rules.py`) | 1726 bytes | `DEVELOPER_OS_PARALLEL_RULES=off` or the plugin option `parallel_rules` set to `false` |
+| [parallel.md](../../plugin/rules/parallel.md) | Running several agents or sessions in git worktrees | `SessionStart` on startup, clear, compact, resume and fork, through `parallel-rules.py`, only when the repository has two or more live worktrees | The main session | 1800 bytes (`CAP` in `parallel-rules.py`) | 1744 bytes | `DEVELOPER_OS_PARALLEL_RULES=off` or the plugin option `parallel_rules` set to `false` |
 | [delegate.md](../../plugin/rules/delegate.md) | The work of a subagent that can change files | `SubagentStart`, through `subagent-rules.py`, for every agent except a read-only one | A subagent, never the main session | 1200 bytes (`CAP` in `subagent-rules.py`) | 1105 bytes | `DEVELOPER_OS_DELEGATE_RULES=off` or the plugin option `delegate_rules` set to `false` |
 
 The core rules are printed by a `cat` in `hooks.json`, not by a script, so they do not depend on Python. The same command prints a warning when no `python3` 3.8 or later is on `PATH`, because every other hook needs it.
@@ -77,7 +77,7 @@ Parallel agents:
 
 ## parallel.md
 
-The file is one flat list of nine rules under the heading "developer-os parallel-agent rules".
+The file is one flat list of eleven rules under the heading "developer-os parallel-agent rules".
 
 - Run every parallel agent in its own git worktree.
 - Re-run `git status` right before the first edit, and follow the core rule in a shared checkout.
@@ -85,9 +85,11 @@ The file is one flat list of nine rules under the heading "developer-os parallel
 - Let one orchestrator own push and integrate; lanes commit inside their worktree and stop.
 - Dispatch a lane that runs as a subagent as `developer-os:implementer`, not `general-purpose`, with a `Check` in its brief, or `Manual:` for a docs lane.
 - Have the session that merges, rebases or runs codegen read each changed file again before editing it.
-- State which worktree each agent gets before dispatching.
 - Use the project's per-worktree resources (ports, compose project name, environment file) and release them with its cleanup command.
 - Integrate lanes in their own worktree and branch, run the full suite there, and resume an interrupted lane only through parallel-lanes' Resume mode.
+- Before porting stale work, search the base for a commit that already settled it; a conflict whose base side says the opposite means the work is obsolete.
+- Before merging the base into a worktree branch, fetch and fast-forward the branch to its remote.
+- Before cleaning up after a squash merge, check that nothing was committed after the pushed head.
 
 A skill whose body runs `git worktree add` must name `rules/parallel.md`, because the file prints only in a session that started with several worktrees. The Parallel rules stage of `scripts/check.sh` enforces it.
 
