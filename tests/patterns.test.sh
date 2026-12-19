@@ -147,8 +147,8 @@ check "a line inside a run block" "$(result 'github.event')" fire
 # HOOKS-05: a long line of repeated `curl ` (240 KB, no pipe) must not make the curl | sh rule quadratic.
 # CPU time of the hook, not wall time: a loaded CI runner (tests run in parallel) stretches wall time only.
 # The 1 s limit holds on a developer machine (0.13 s there); it is scaled by the hook's own CPU time on a 4 KB file
-# over the 0.1 s it takes on such a machine, never below 1, because the Intel macOS leg ran the case in 1.1 s. A
-# quadratic scan of 40000 words stays many times over the scaled limit (D29 amended 2026-12-18).
+# over 0.1 s (it takes 0.05 to 0.08 s there, mostly interpreter start), never below 1, because the Intel macOS leg ran
+# the case in 1.1 s. A quadratic scan of 40000 words stays many times over the scaled limit (D29 amended 2026-12-18).
 check "a 240 KB line of curl takes under 1 s of CPU, scaled" "$(python3 -c 'import json, resource, subprocess, sys
 env = {"PATH": sys.argv[2], "CLAUDE_PLUGIN_DATA": sys.argv[3]}
 def cpu(content):
