@@ -294,12 +294,14 @@ if (SCOPE === '.') {
   dirs = cleanDirs(A.dirs)
   if (!dirs.length) {
     phase('Review')
-    const listed = await agent([
+    // A stalled agent awaited directly ends the run with its error, so a failure here degrades to one reviewer per group.
+    let listed = null
+    try { listed = await agent([
       'List the top-level directories of the repository in the current directory that hold tracked files (git ls-tree --name-only -d HEAD), one entry each, as plain names without a trailing slash. Leave out vendored or generated directories (node_modules, vendor, dist, build, .git). Read only; change nothing.',
     ].join('\n\n'), {
       label: 'scope:dirs', phase: 'Review', agentType: 'developer-os:scout', model: 'sonnet', effort: 'low',
       schema: { type: 'object', properties: { dirs: { type: 'array', items: { type: 'string' } } }, required: ['dirs'] },
-    })
+    }) } catch (e) { log('Review: the scope scout failed (' + oneLine(e && e.message) + ')') }
     dirs = cleanDirs(listed && listed.dirs)
     if (!dirs.length) log('Review: no top-level directories to split by; each reviewer gets the whole scope')
   }
@@ -436,11 +438,12 @@ if (done.length) log('Verify: dropped as already done: ' + done.map(d => d.id).j
 phase('Merge')
 if (kept.length > 1) {
   const list = kept.map((r, i) => i + '. [' + r.f.severity + '] ' + oneLine(r.f.Where) + ' - ' + oneLine(r.f.title) + ': ' + oneLine(r.f.problem)).join('\n')
-  const dup = await agent([
+  let dup = null
+  try { dup = await agent([
     'Group these audit findings by root cause: two findings are duplicates when they name the same file and the same root cause, so one fix closes both. Return only groups of two or more indexes; leave a finding that has no duplicate out.',
     FENCE_NOTE,
     fence(list, 'audit findings', 'm'),
-  ].join('\n\n'), { label: 'merge:duplicates', phase: 'Merge', schema: DUPLICATES })
+  ].join('\n\n'), { label: 'merge:duplicates', phase: 'Merge', schema: DUPLICATES }) } catch (e) { log('Merge: the duplicate grouping failed (' + oneLine(e && e.message) + '); no grouping') }
   const drop = new Set()
   ;((dup && dup.groups) || []).forEach(g => {
     const idx = g.filter(n => Number.isInteger(n) && n >= 0 && n < kept.length && !drop.has(n))

@@ -513,6 +513,28 @@ function eq(got, want, what) {
     if (!/test -f [^\n]*&& grep -q [^\n]*&& /.test(brief)) throw new Error('the reviewer brief does not give the guarded test -f && grep -q && <test> form')
   })
 
+  // WF-11: a stalled agent awaited directly ends the run with its error; the grouping and the scope scout degrade instead.
+  await t('a throwing duplicate-grouping agent still returns the items', async () => {
+    const { r } = await run({ perspectives: ['correctness'] }, {
+      review: () => report('correctness', [
+        finding({ id: 'COR-01', line: 1, Where: 'a.js:1', problem: 'x' }),
+        finding({ id: 'COR-02', line: 2, Where: 'a.js:2', problem: 'y' }),
+      ]),
+      check: () => red,
+      dup: () => { throw new Error('stalled') },
+    })
+    eq(r.items.length, 2, 'items kept without grouping')
+  })
+
+  await t('a throwing scope scout leaves each reviewer the whole scope', async () => {
+    const { r, calls } = await run({ perspectives: ['correctness'] }, {
+      review: () => report('correctness', []),
+      scope: () => { throw new Error('stalled') },
+    })
+    eq(calls.filter(c => c.opts.label.startsWith('review:')).map(c => c.opts.label), ['review:correctness'], 'labels')
+    eq(Array.isArray(r.items), true, 'the run returned')
+  })
+
   process.exit(failed)
 })()
 JS
