@@ -30,7 +30,7 @@ def expired(vault, folder, today):
             if name.startswith(".") or not name.lower().endswith(".md") or os.path.islink(path):
                 continue
             fm = frontmatter(path)
-            if notes.unquote(fm.get("status", "")) != "inbox":
+            if notes.unquote(fm.get("status", "")).lower() != "inbox":   # the hooks read the status in lower case
                 continue
             end = notes.expires_on(fm)
             if end and today > end:

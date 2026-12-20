@@ -156,7 +156,7 @@ The four example notes link each other. Delete or archive all four together.
 
 ### README.md
 
-[README.md](../../plugin/vault-template/README.md) is the manual setup for someone who does not use brain-setup: copy or merge the folders, enable the Bases and Templates core plugins with `templates` as the Templates folder, add the `Brain vault:` line and the `permissions.additionalDirectories` entry, open the Inbox view, and retire the example notes. It also explains how to mark a note superseded.
+[README.md](../../plugin/vault-template/README.md) is the manual setup for someone who does not use brain-setup: copy or merge the folders (and date the example inbox note today, because an inbox note expires 30 days after `created`), enable the Bases and Templates core plugins with `templates` as the Templates folder, add the `Brain vault:` line and the `permissions.additionalDirectories` entry, open the Inbox view, and retire the example notes. It also explains how to mark a note superseded.
 
 ## How the templates are kept in sync
 

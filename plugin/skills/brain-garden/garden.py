@@ -14,16 +14,12 @@ USAGE = "usage: garden.py <vault> [<today YYYY-MM-DD>]"
 MD = re.compile(r"\.[mM][dD]\Z")
 REQUIRED = ("type", "status", "created", "updated", "project", "tags", "summary")
 valid_date = notes_mod.valid_date
+# The file types Obsidian embeds; a link to one of them (`[[diagram.png]]`) names a file, not a note.
+ATTACHMENTS = frozenset("png jpg jpeg gif bmp svg webp avif mp3 wav m4a ogg flac 3gp webm mp4 ogv mov mkv pdf canvas base".split())
 
 
 def strip_md(name):
     return MD.sub("", name)
-
-
-def val(line):
-    s = re.sub(r"^[^:]*:[ \t]*", "", line, count=1)
-    s = re.sub(r"[ \t]+\Z", "", s)
-    return re.sub(r"^[\"']|[\"']\Z", "", s)
 
 
 def listed(vault):
@@ -55,7 +51,7 @@ def listed(vault):
 
 def garden(vault, today):
     day = datetime.date.fromisoformat(today)
-    inbox_cut, stale_cut = ((day - datetime.timedelta(days=n)).isoformat() for n in (7, 180))
+    inbox_cut, stale_cut = (day - datetime.timedelta(days=n) for n in (7, 180))
     out = []
     live, arch, upd, inb, tgt, sup, sbt, sbf, cmp = set(), set(), {}, set(), set(), set(), {}, {}, {}
     links = []      # [src, target, provenance, superseded_by, sources]
@@ -76,15 +72,17 @@ def garden(vault, today):
         st = ty = cr = up = sm = sb = ex = vf = rf = key = sec = ""
         comp = code = False
         with open(os.path.join(vault, rel), encoding="utf-8", errors="replace", newline="") as fh:
-            lines = fh.read().split("\n")
+            text = fh.read()
+        meta = notes_mod.frontmatter(text)   # the hooks' block: a fence may end in blanks, an unclosed one is none
+        lines = text.split("\n")
         if lines[-1] == "":
             lines.pop()     # the text after the last newline is not a line
         for ln, line in enumerate(lines, 1):
             line = line[:-1] if line.endswith("\r") else line
-            if ln == 1 and line == "---":
+            if ln == 1 and meta is not None and re.match(r"---[ \t]*\Z", line):
                 fm = 1
                 continue
-            if fm == 1 and line == "---":
+            if fm == 1 and re.match(r"---[ \t]*\Z", line):
                 fm = 2
                 continue
             if fm == 1:
@@ -94,9 +92,9 @@ def garden(vault, today):
                     key = m.group(0)[:-1]
                     if key not in has:
                         has.add(key)
-                        v = val(line)
+                        v = notes_mod.unquote(meta.get(key, ""))
                         if key == "status":
-                            st = v
+                            st = v.lower()   # the hooks read the status in lower case
                         elif key == "type":
                             ty = v
                         elif key == "created":
@@ -145,8 +143,9 @@ def garden(vault, today):
                 seen[t.lower()] = link
                 links.append(link)
                 tgt.add(t.lower())
-        if comp and up != "":
-            cmp[f] = up     # a compiled note is out of date once a source is updated after it
+        crd, upd_day = notes_mod.parse_day(cr), notes_mod.parse_day(up)   # dates compare as dates, not as raw text
+        if comp and upd_day:
+            cmp[f] = upd_day     # a compiled note is out of date once a source is updated after it
         if st != "superseded":
             for link in links[nl0:]:
                 link[3] = False     # superseded_by elsewhere is a plain link
@@ -162,7 +161,7 @@ def garden(vault, today):
             arch.add(k)
         else:
             live.add(k)
-            upd[k] = up
+            upd[k] = upd_day
         if rel.startswith("_inbox/"):
             inbox += 1
             inb.add(k)
@@ -176,6 +175,10 @@ def garden(vault, today):
             out.append(f + ": empty summary")
         if "type" in has and not re.match(r"(decision|knowledge|reference|project)\Z", ty):
             out.append(f + ": invalid type")
+        if "created" in has and not crd:
+            out.append(f + ": invalid created: " + cr)
+        if "updated" in has and not upd_day:
+            out.append(f + ": invalid updated: " + up)
         if "expires" in has and not valid_date(ex):
             out.append(f + ": invalid expires: " + ex)
             ex = ""
@@ -190,19 +193,19 @@ def garden(vault, today):
                     out.append(f + ": invalid refs entry: " + e)
         if rel.startswith("_inbox/"):
             if st == "active":   # a capture the user approved (D4, 2026-12-09): valid; brain-review files it
-                if cr != "" and cr < inbox_cut:
-                    out.append(f + ": approved capture in _inbox/ since " + cr + " (> 7 days): file it with brain-review")
+                if crd and crd < inbox_cut:
+                    out.append(f + ": approved capture in _inbox/ since " + crd.isoformat() + " (> 7 days): file it with brain-review")
             elif st != "inbox":
                 out.append(f + ": status: " + st + " in _inbox/")
             else:
-                if cr != "" and cr < inbox_cut:
-                    out.append(f + ": in _inbox/ since " + cr + " (> 7 days)")
+                if crd and crd < inbox_cut:
+                    out.append(f + ": in _inbox/ since " + crd.isoformat() + " (> 7 days)")
                 end = notes_mod.expires_on({"expires": ex, "created": cr})
                 if end and day > end:
-                    out.append(f + ": expired " + (end.isoformat() if ex != "" else "%d days after %s" % (notes_mod.RETENTION_DAYS, cr)))
+                    out.append(f + ": expired " + (end.isoformat() if ex != "" else "%d days after %s" % (notes_mod.RETENTION_DAYS, crd.isoformat())))
         elif st == "active":
-            if up != "" and up < stale_cut:
-                out.append(f + ": stale, updated " + up)
+            if upd_day and upd_day < stale_cut:
+                out.append(f + ": stale, updated " + upd_day.isoformat())
         elif st == "inbox":
             out.append(f + ": status: inbox outside _inbox/")
         elif st == "archived":
@@ -224,8 +227,8 @@ def garden(vault, today):
         if t.lower() in arch:
             if not p:
                 out.append(src + " → [[" + t + "]]: links to archived note (info)")
-        elif "." not in t:
-            out.append(src + " → [[" + t + "]]: no such note")   # a dotted name with no note is an attachment
+        elif "." not in t or t.rpartition(".")[2].lower() not in ATTACHMENTS:   # a name with an attachment extension is no note
+            out.append(src + " → [[" + t + "]]: no such note")
     chains = []
     for n, t in sbt.items():
         if t not in live:
@@ -245,8 +248,8 @@ def garden(vault, today):
             chains.append(sbf[n] + ": superseded_by leads into a cycle")
     out.extend(sorted(chains))
     for src, t, _, _, s in links:
-        if s and src in cmp and t.lower() in upd and upd[t.lower()] > cmp[src]:
-            out.append(src + ": compiled " + cmp[src] + ", source [[" + t + "]] updated " + upd[t.lower()])
+        if s and src in cmp and upd.get(t.lower()) and upd[t.lower()] > cmp[src]:
+            out.append(src + ": compiled " + cmp[src].isoformat() + ", source [[" + t + "]] updated " + upd[t.lower()].isoformat())
     out.extend(src + " → [[" + t + "]]: (waiting for review), but the note is not in _inbox/"
                for src, t in waiting if t.lower() not in inb)
     orphans = [f + ": orphan" for f, k in notes if k not in tgt and k not in sup]   # a superseded note is history

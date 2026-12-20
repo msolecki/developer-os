@@ -86,4 +86,26 @@ init "$T/top"; printf 'n\n' > "$T/top/a.md"
 python3 -I "$C" "$T/top" 'm' .git/HEAD 2>/dev/null; expect "a path under .git is refused" "2" "$?"
 expect "nothing was committed" "$head" "$(git -C "$r" rev-parse HEAD)"
 
+# BRAIN-21: a hook that never ends, or no git at all, ends as `skipped:`, never a hang or a traceback.
+printf 'slow\n' > "$V/DEV/slow.md"
+mkdir -p "$T/slowhooks"; printf '#!/bin/sh\necho $$ > "%s/hookpid"\nsleep 30 &\necho $! > "%s/sleeppid"\nwait\n' "$T" "$T" > "$T/slowhooks/pre-commit"
+chmod +x "$T/slowhooks/pre-commit"
+git -C "$r" config core.hooksPath "$T/slowhooks"
+py=$(command -v python3)
+hang=$("$py" -I -c '
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("vault_commit", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+m.COMMIT_TIMEOUT = 1
+sys.exit(m.main(sys.argv[2:]))' "$C" "$V" 'm' DEV/slow.md 2>&1)
+expect "a hanging commit hook ends as skipped" "skipped: git commit timed out after 1s" "$hang"
+expect "a timed-out commit leaves no index.lock" "absent" "$([ -e "$r/.git/index.lock" ] && echo "present: $r/.git/index.lock" || echo absent)"
+alive=none
+for f in hookpid sleeppid; do kill -0 "$(cat "$T/$f")" 2>/dev/null && alive="$f alive"; done
+expect "the hook's processes are gone" "none" "$alive"
+git -C "$r" config core.hooksPath /dev/null
+expect "a normal commit follows" "committed" "$(vc "$V" 'after timeout' DEV/slow.md)"
+expect "no git on PATH ends as skipped" "skipped: cannot run git: [Errno 2] No such file or directory: 'git'" "$(PATH=/nonexistent "$py" -I "$C" "$V" 'm' DEV/slow.md 2>&1)"
+
 exit "$failed"

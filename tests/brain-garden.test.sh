@@ -140,6 +140,31 @@ printf '| ceo | [[ceo/lead\\#Role]] |\n' >> "$P/AGENTS/team.md"
 expect "an escaped heading mark ends the link target" "./AGENTS/team.md: orphan
 totals: notes 3, orphans 1 (33%), inbox 0" "$(garden "$P")"
 
+# BRAIN-19: the frontmatter block and the status are read as the hooks read them (plugin/hooks/_notes.py).
+F=$T/fm
+mkdir -p "$F/DEV"
+printf -- '---  \ntype: decision\nstatus: Active\ncreated: %s\nupdated: %s\nproject: shop\ntags: [x]\n---\t\n' $d $d > "$F/DEV/spaced.md"
+printf -- '---\ntype: decision\nstatus: active\ncreated: %s\nupdated: %s\nproject: shop\ntags: [x]\nsummary: "x"\n' $d $d > "$F/DEV/unclosed.md"
+expect "a fence with trailing blanks is frontmatter; a status in another case is valid; an unclosed block is none" \
+"./DEV/spaced.md: missing summary
+./DEV/unclosed.md: no frontmatter" "$(garden "$F" | grep -v -e orphan -e totals)"
+
+# BRAIN-15: an unreadable created or updated is reported, not silently never-expiring or never-stale.
+D=$T/dates
+mkdir -p "$D/_inbox" "$D/DEV"
+printf -- '---\ntype: decision\nstatus: inbox\ncreated: 2026-13-45\nupdated: %s\nproject: shop\ntags: [x]\nsummary: "x"\n---\n' $d > "$D/_inbox/bad-created.md"
+printf -- '---\ntype: decision\nstatus: active\ncreated: %s\nupdated: soon\nproject: shop\ntags: [x]\nsummary: "x"\n---\n' $d > "$D/DEV/bad-updated.md"
+printf -- '---\ntype: decision\nstatus: active\ncreated: %s\nupdated: 2025-01-01T09:00:00\nproject: shop\ntags: [x]\nsummary: "x"\n---\n' $d > "$D/DEV/stamped.md"
+expect "an invalid created or updated is reported; a timestamp is compared as a date" "./DEV/bad-updated.md: invalid updated: soon
+./DEV/stamped.md: stale, updated 2025-01-01
+./_inbox/bad-created.md: invalid created: 2026-13-45" "$(garden "$D" | grep -v -e orphan -e totals)"
+
+# R-22: a dot in the name is no attachment; only a known attachment extension is skipped.
+L=$T/dots
+mkdir -p "$L/DEV"
+printf -- '---\ntype: decision\nstatus: active\ncreated: %s\nupdated: %s\nproject: shop\ntags: [x]\nsummary: "x"\n---\n\n[[v1.2-notes]] [[diagram.PNG]] [[spec.pdf]] [[a.b.png]]\n' $d $d > "$L/DEV/hub.md"
+expect "a broken link with a dot is reported; an attachment is not" "./DEV/hub.md → [[v1.2-notes]]: no such note" "$(garden "$L" | grep -v -e orphan -e totals)"
+
 out=$(python3 -I "$G" "$V" yesterday 2>&1)
 expect "a bad date is a usage error" "2 usage: garden.py <vault> [<today YYYY-MM-DD>]" "$? $out"
 out=$(python3 -I "$G" "$V" 2026-13-45 2>&1)
