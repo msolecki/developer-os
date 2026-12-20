@@ -692,6 +692,37 @@ expect "the write limit is longer than the read limit's 60 s (LANES-08)" 1 "$(py
 s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
 print(int(m.WRITE_TIMEOUT > 60 and m.READ_TIMEOUT == 60))' "$lanes")"
 
+# LANES-09: a check's own process group is killed, after a timeout and after a normal exit that left a child behind.
+cat > "$T/runcheck.py" <<'PY'
+import importlib.util, os, sys, time
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+root, script, mode = sys.argv[2], sys.argv[3], sys.argv[4]
+m.CHECK_TIMEOUT = 1
+os.makedirs(os.path.join(root, "r"), exist_ok=True)
+os.makedirs(m.tree_of(root, os.path.join(root, "r"), "a"), exist_ok=True)
+print("result", m.run_check(os.path.join(root, "r"), root, {"name": "a", "check": "sh " + script}))
+pid = int(open(os.path.join(root, "grandchild.pid")).read())
+for _ in range(50):
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        print("grandchild gone")
+        break
+    time.sleep(0.1)
+else:
+    os.kill(pid, 9)
+    print("grandchild alive")
+PY
+mkdir -p "$T/rc/r/.worktrees"
+printf 'sleep 300 &\necho $! > "%s/rc/grandchild.pid"\nsleep 300\n' "$T" > "$T/rc/hang.sh"
+printf 'sleep 300 &\necho $! > "%s/rc/grandchild.pid"\nexit 0\n' "$T" > "$T/rc/leave.sh"
+out=$(python3 -I "$T/runcheck.py" "$lanes" "$T/rc" "$T/rc/hang.sh" hang)
+has "a timed-out check is reported (LANES-09)" "result check ran over an hour" "$out"
+has "a timed-out check's grandchild is killed (LANES-09)" "grandchild gone" "$out"
+out=$(python3 -I "$T/runcheck.py" "$lanes" "$T/rc" "$T/rc/leave.sh" leave)
+has "a passing check is reported (LANES-09)" "result None" "$out"
+has "a child a passing check left behind is killed (LANES-09)" "grandchild gone" "$out"
+
 has "the lane may not write a nested .git directory" "Write(**/.git/**)" "$(tr '\n' ' ' < "$STUB/args-a")"
 
 # --- a plain directory where the lane's worktree should be is refused: the lane would commit on the user's branch

@@ -69,6 +69,7 @@ HOOK_MANAGER = re.compile(r"\.pre-commit-config\.ya?ml|\.?lefthook(-local)?\.(ya
                           r"|lint-staged\.config\..*|\.husky|\.githooks|husky\.config\..*|\.huskyrc.*|\.overcommit\.ya?ml"
                           r"|\.lefthook", re.I)
 HOOK_TIMEOUT = 3600
+CHECK_TIMEOUT = 3600
 # Variables that would point the hook's git at another repository or index than its scratch worktree.
 HOOK_ENV_DROP = {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_OBJECT_DIRECTORY",
                  "GIT_NAMESPACE"}
@@ -1160,8 +1161,18 @@ def run_check(run, root, lane):
     log = os.path.join(run, "check-%s.txt" % name)
     try:
         with open(log, "wb") as out:
-            code = subprocess.run(shlex.split(lane["check"]), cwd=tree_of(root, run, name), stdin=subprocess.DEVNULL,
-                                  stdout=out, stderr=subprocess.STDOUT, timeout=3600).returncode
+            # Its own process group, killed at the end like run_hook's: a check that ran over its time, or left a
+            # background child, would go on working in the lane's worktree.
+            proc = subprocess.Popen(shlex.split(lane["check"]), cwd=tree_of(root, run, name), stdin=subprocess.DEVNULL,
+                                    stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+            try:
+                code = proc.wait(timeout=CHECK_TIMEOUT)
+            finally:
+                try:
+                    os.killpg(proc.pid, SIGKILL)
+                except OSError:
+                    pass  # the group is gone
+                proc.wait()
     except subprocess.TimeoutExpired:
         return "check ran over an hour; output in %s" % os.path.relpath(log, root)
     except (OSError, ValueError, subprocess.SubprocessError) as e:
