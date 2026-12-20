@@ -154,10 +154,14 @@ def promoted(path):
     for root, dirs, files in os.walk(path):
         dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
         for name in sorted(files):
-            seen += 1
-            if seen > MAX_SCAN or time.monotonic() > end:
+            if time.monotonic() > end:
                 return False
-            if not name.endswith(".md") or name in samples or (root == path and name == "README.md"):
+            if not name.endswith(".md"):
+                continue  # an attachment is no note and does not use up the file limit
+            seen += 1
+            if seen > MAX_SCAN:
+                return False
+            if name in samples or (root == path and name == "README.md"):
                 continue
             full = os.path.join(root, name)
             try:

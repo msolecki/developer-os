@@ -210,6 +210,12 @@ check "auto memory already off stays ok with a promoted note" "$(line autoMemory
 printf '{"autoMemoryEnabled": true}\n' > "$cfg/settings.json"
 run
 check "auto memory on warns" "$(status autoMemoryEnabled)" warn
+# Attachments do not use up the scan limit: only notes count toward it.
+mkdir "$tmp/vault/ATT"
+i=0; while [ "$i" -lt 3100 ]; do : > "$tmp/vault/ATT/a$i.png"; i=$((i + 1)); done
+run
+check "3100 attachments before the promoted note do not hide it" "$(status autoMemoryEnabled)" warn
+rm -rf "$tmp/vault/ATT"
 printf '{}\n' > "$cfg/settings.json"
 printf '{"autoMemoryEnabled": false}\n' > "$tmp/project/.claude/settings.json"
 cd "$tmp/project" && run && cd - >/dev/null
