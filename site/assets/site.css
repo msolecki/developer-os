@@ -47,7 +47,10 @@ html { -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1rem/1.65 "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
 a { color: var(--pine); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
-a:focus-visible, button:focus-visible, summary:focus-visible, pre:focus-visible, input:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; border-radius: 4px; }
+/* A link in running text differs from the text around it by more than colour (WCAG 1.4.1); buttons, badges, chips and cards keep their own shape. */
+.prose :where(p, li, td, th, dd, blockquote) a:where(:not(.btn, .badge, .wf-chip, .anchor)), .land :where(p, li, td) a:where(:not(.btn, .badge, .wf-chip)), .small a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+.prose :is(.doc-grid, .lib, .say, .wf-chips, .doc-foot) a, .land :is(.doc-grid, .lib, .say, .wf-chips) a { text-decoration: none; }
+a:focus-visible, button:focus-visible, summary:focus-visible, pre:focus-visible, input:focus-visible, .table-wrap:focus-visible, .wf-scroll:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; border-radius: 4px; }
 h1, h2, h3, h4 { font-family: inherit; font-weight: 600; line-height: 1.2; letter-spacing: -0.015em; color: var(--ink); }
 code, pre, kbd { font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.875em; }
 code { background: var(--code-bg); border: 1px solid var(--rule); padding: 0.05em 0.35em; border-radius: 5px; overflow-wrap: anywhere; }
