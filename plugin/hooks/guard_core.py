@@ -2670,6 +2670,17 @@ FIRMLINK = "/System/Volumes/Data"  # macOS: the same files as under `/`, and rea
 FIRMLINK_HOME = re.compile(r"(?i)/+System/+Volumes/+Data/*HOME(?=/|$)")  # `/System/Volumes/Data$HOME/x` as a view reads it
 
 
+def user_home(home):
+    """The home directory spelled as its parent plus `$USER` or `$LOGNAME`, as a view reads it (no `$`)."""
+    parent = [re.escape(p) for p in os.path.dirname(home).split("/") if p]
+    if not parent:  # `/root`: a bare `/$USER` is no home directory
+        return re.compile(r"(?!)")
+    return re.compile(r"(?i:(?:/+System/+Volumes/+Data)?/+%s)/+(?:USER|LOGNAME)(?=/|$)" % "/+".join(parent))
+
+
+USER_HOME = user_home(os.path.expanduser("~"))
+
+
 def home_forms():
     """forms("~") and each one below FIRMLINK, so every match against a home path (globs and parents too) sees both."""
     homes = forms("~")
@@ -3176,7 +3187,7 @@ def home_dir(d):
             c = "/" + c.lstrip("/")
         if c.lower().startswith(FIRMLINK.lower() + "/"):
             c = c[len(FIRMLINK):]
-        if FIRMLINK_HOME.match(c):
+        if FIRMLINK_HOME.match(c) or USER_HOME.match(c):
             return True
         if c.startswith(HOME_WORDS) or c.startswith(home + "/") or c == home:
             return True
@@ -3532,6 +3543,11 @@ def bash_path(word):
     if not LINE["vars"]:
         return word
     word = FIRMLINK_HOME.sub("HOME", word, count=1) if FIRMLINK_HOME.match(word) else word
+    if word.startswith("/"):  # the name counts where the path with its `.` and `..` folded has it
+        folded = os.path.normpath(word)
+        named = USER_HOME.match(folded)
+        if named:
+            word = "HOME" + folded[named.end():] + ("/" if word.endswith("/") else "")
     if re.match(r"[~^=]HOME(/|$)", word):  # the view dropped the `$` of a zsh `$~HOME`, `$^HOME`, `$=HOME`
         word = word[1:]
     return "~/" + word[5:] if word.startswith("HOME/") else "~" if word == "HOME" else word

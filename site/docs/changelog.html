@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@599e0b80c95d">
+<meta name="dos-source" content="CHANGELOG.md@0f887dccea0a">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -79,6 +79,8 @@ command on the line.</li>
 <code>auth-path</code>.</li>
 <li>Guard, GUARD-26: an ANSI-C string in a redirect or <code>cd</code> target is read with its escapes decoded
 (<code>echo k &gt;&gt; ~/$'\x2essh'/authorized_keys</code> asks).</li>
+<li>Guard, GUARD-27: the home directory spelled with the user's name in a variable (<code>/Users&#47;$USER/.zshrc</code>,
+<code>/home&#47;${LOGNAME}/.ssh/…</code>) is protected like <code>~</code>.</li>
 <li><code>tests/guard.test.sh</code>: the linearity rows measure the guard's CPU time, not the wall clock, so a busy machine no
 longer turns them red (TEST-01).</li>
 <li>The 240 KB curl case of <code>tests/patterns.test.sh</code> scales its 1 s CPU limit by the hook's own time on a small file,
