@@ -34,7 +34,7 @@ Show one table: branch, worktree, class, dirty, last commit. Ask once for the wh
 - A branch held by another live session is skipped.
 Then, in this order (announce a branch switch or pull first to any session sharing the checkout, core rules):
 
-1. When the main checkout is clean, `git switch <base>` if it is on another branch (it may be on a branch in the set), then `git pull --ff-only` as a separate call, so the local base holds the merges: `git branch -d` checks against the local base, not `origin/<base>`. When the main checkout is dirty, say why the base is not refreshed and leave a branch it holds in place.
+1. When the main checkout is clean: if it is on a branch in the set, `git switch <base>` (the confirmation covers that branch's deletion), then `git pull --ff-only` as a separate call; if it is on the base, `git pull --ff-only`; if it is on any other branch, leave it checked out and run `git fetch origin <base>:<base>` instead. The local base then holds the merges: `git branch -d` checks against the local base, not `origin/<base>`. When the main checkout is dirty, say why the base is not refreshed and leave a branch it holds in place.
 2. `git worktree remove <path>` (no `--force`), then `git branch -d <branch>`; `-D` only for a squash-merged branch that passed check 2, re-reading `git rev-parse <branch>` right before the delete and skipping it when the tip moved. Delete a remote branch only when the user asked.
 3. `git worktree prune` for the stale entries step 1 found.
 
