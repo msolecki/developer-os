@@ -27,7 +27,7 @@ non-blocking hook error and the session goes on as if they were absent. The core
 "developer-os: no working python3 3.8 or later on PATH, so the guard and every other developer-os hook are off. Tell
 the user and suggest the setup-check skill.", also when `python3` is older than 3.8 or fails to run. On a platform
 without `os.getuid` (native Windows) the hook state (the compaction counter, the notices markers, the capture-nudge
-marker, the brain-nudge marker, the guard's ask log and error trace, the patterns notes) is off and the hooks still run. Why Python and not `sh`:
+marker, the brain-nudge marker, the guard's ask log and error trace) is off and the hooks still run; `patterns.py` keeps its once-per-session markers there too, so on such a platform it prints nothing at all (neither a pattern line nor a vault note). Why Python and not `sh`:
 [decisions D2](../product/decisions.md#d2-no-runtime-small-hook-scripts-without-dependencies).
 Tests: `tests/session-start.test.sh`, `tests/state-card.test.sh`, `tests/state-card-compactions.test.sh`, `tests/parallel-rules.test.sh`, `tests/notices.test.sh`, `tests/brain-index.test.sh`, `tests/subagent-rules.test.sh`, `tests/guard.test.sh`, `tests/brain-nudge.test.sh`, `tests/patterns.test.sh`, `tests/repeat-failure.test.sh`, `tests/capture-nudge.test.sh`, `tests/hook-helpers.test.sh`, `tests/hooks-wiring.test.sh`.
 
@@ -561,7 +561,9 @@ root and files inside the vault name nothing. The first edit in a repository dir
 2 s and 5000 files, as brain-index) and keeps the project's note words in
 `${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}/patterns/<session_id>.vault.json` beside the markers,
 so later edits in the session read that file and run no git and no scan; a note written during the session is not
-seen until the next one. `DEVELOPER_OS_BRAIN_INDEX=off` (option `brain_index`) turns the reminder off with the list.
+seen until the next one. That cache holds, per note, its vault-relative path, status, origin, a summary cut to
+140 characters (none for an inbox or `origin: external` note), its tag and name words and its `refs:` paths, and is
+removed with the other session files after 8 days. `DEVELOPER_OS_BRAIN_INDEX=off` (option `brain_index`) turns the reminder off with the list.
 The reminder and the pattern lines share the output; an error in the vault part leaves the pattern lines intact.
 
 **A plan starts a large task (#215):** a write or edit of a Markdown file directly under `docs/plans/` (a file of a
