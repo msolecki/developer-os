@@ -122,7 +122,7 @@ function eq(got, want, what) {
     for (let i = 1; i <= 8; i++) fs_.push(finding({ id: 'COR-' + i, severity: 'P2', line: i, Where: 'a.js:' + i, problem: 'p' + i }))
     fs_.push(finding({ id: 'COR-20', severity: 'P1', line: 20, Where: 'a.js:20', problem: 'q' }))
     const { r } = await run({ perspectives: ['correctness'] }, { review: () => report('correctness', fs_), check: () => red })
-    const sessions = (r.backlog.match(/^- Session \d+: .*$/gm) || []).map(l => l.replace(/^- Session \d+: /, '').split(', '))
+    const sessions = (r.backlog.match(/^Session \d+: .*$/gm) || []).map(l => l.replace(/^Session \d+: /, '').split(', '))
     eq(sessions.map(s => s.length), [1, 6, 2], 'session sizes')
     eq(sessions[0], ['COR-01'], 'P1 session first')
   })

@@ -517,7 +517,7 @@ SEVERITIES.forEach(s => {
   const its = items.filter(it => it.severity === s)
   if (its.length) parts.push('## ' + s + '\n\n' + its.map(it => it.markdown).join('\n\n'))
 })
-if (sessions.length) parts.push('## Implementation sessions\n\n' + sessions.map((ids, k) => '- Session ' + (k + 1) + ': ' + ids.join(', ')).join('\n'))
+if (sessions.length) parts.push('## Implementation sessions\n\n' + sessions.map((ids, k) => 'Session ' + (k + 1) + ': ' + ids.join(', ')).join('\n'))
 
 return {
   scope: SCOPE,
