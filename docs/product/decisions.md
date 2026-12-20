@@ -100,6 +100,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `inbox` writes `status: inbox` as before. brain-index and brain-search treat an active note in `_inbox/` as
   reviewed, so the index shows its summary. An approved capture used to stay "unreviewed" until a separate
   brain-review run, so recall ignored what the user had just approved (STRAT-MEM-01, decision 8A).
+- **Amended 2026-12-20:** a `new` note the user approves by number in brain-import-memory is written the same
+  way: `status: active`, `verified:` today, no `expires:`, still only inside `_inbox/`. It used to be written
+  as `inbox` and stopped answering after 30 days although the user had approved its exact text (BRAIN-24).
 
 ## D5. Find the vault through a `Brain vault:` line
 

@@ -757,8 +757,8 @@ listed as unchecked, not changed.
 [Source](../../plugin/skills/brain-import-memory/SKILL.md). Finds the current repository's
 auto-memory folder (`<config>/projects/<path with every non-alphanumeric character as ->/memory/`,
 or `autoMemoryDirectory` from the user-level `settings.json` only, never a project file), or asks which project when it is missing. Reads every
-topic file, searches the vault for each one and labels it: `new` (an inbox note in brain-capture's
-format; files on one topic make one note), `add` (sentences for an existing note, as a diff),
+topic file, searches the vault for each one and labels it: `new` (an `_inbox/` note in brain-capture's
+format, written `status: active` with `verified:` today once the user's number approves it; files on one topic make one note), `add` (sentences for an existing note, as a diff),
 `preference` (a line for the user-level `CLAUDE.md`), `project-rule` (a line for the repository's
 instruction file), `covered` or `skip` (with the reason). A file that contradicts a note shows both
 claims; the newer, better-evidenced one is proposed, otherwise the note stays. Secrets, account IDs,
