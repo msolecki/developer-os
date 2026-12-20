@@ -14,7 +14,7 @@
     { t: 'The plan lives in the repository', who: 'docs/plans/<date>-<task>.md', c: '--pine', s: '--pine-soft',
       d: 'Goal, decisions, steps, next action, updated after each step. The fast check runs before each commit; the guard asks before risky commands.' },
     { t: 'A decision is made: capture it', who: 'brain-capture', c: '--ask', s: '--ask-soft',
-      d: 'One note in _inbox/ with status: inbox, its type, project and a one-line summary. Secrets are redacted; on a secret-pattern match nothing is written.' },
+      d: 'The note is shown first, with its type, project and a one-line summary; it is written to _inbox/ only after you answer yes / inbox / no. Secrets are redacted; on a secret-pattern match nothing is written.' },
     { t: 'End of session', who: 'session-retro · Stop hook', c: '--ask', s: '--ask-soft',
       d: 'Checks for unpushed work, closes or updates the plan, proposes lessons and rules. After 30+ tool calls the Stop hook offers this once.' },
     { t: 'Weekly: review the inbox', who: 'brain-review', c: '--ok', s: '--ok-soft',
@@ -81,7 +81,7 @@
     if (!note || !noteSt || !cap || !old || !oldSt || !oldSb) return;
     var ACTS = {
       capture: { col: 0, s: 'inbox', c: '--ask', old: 'active',
-        txt: 'The agent writes the decision to _inbox/ with status: inbox. It is a draft: brain-search shows it with a warning that nobody has reviewed it yet.' },
+        txt: 'The agent shows the note and asks yes / inbox / no. On inbox it writes the decision to _inbox/ with status: inbox. It is a draft: brain-search shows it with a warning that nobody has reviewed it yet.' },
       keep: { col: 1, s: 'active', c: '--ok', old: 'active',
         txt: 'Keep: the summary is fixed if needed, status becomes active and the note moves to its topic folder. From now on it is trusted knowledge.' },
       merge: { col: 2, s: 'archived', c: '--muted', old: 'active',
@@ -193,8 +193,10 @@
     ] },
     { ch: 'Keeps a decision (vault)', lane: 4, lines: [
       ['you', '> capture the decision: retries back off at 1, 4 and 16 seconds'],
-      ['out', 'Wrote _inbox/retry-backoff-schedule.md'],
-      ['dim', '  type: decision · status: inbox · summary: "Webhook retries back off at 1, 4 and 16 seconds."']
+      ['dim', '  _inbox/retry-backoff-schedule.md · type: decision · summary: "Webhook retries back off at 1, 4 and 16 seconds."'],
+      ['ask', 'Write this note? yes / inbox / no'],
+      ['you', '  inbox'],
+      ['out', 'Wrote _inbox/retry-backoff-schedule.md (status: inbox)']
     ] },
     { ch: 'You decide what stays', lane: 5, lines: [
       ['hook', 'Stop · developer-os: this session made 34 tool calls. Run the developer-os:session-retro skill: propose the wrap-up to the user and apply only what they approve. If nothing qualifies, end your turn with no output.'],
