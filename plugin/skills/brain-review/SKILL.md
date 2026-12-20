@@ -94,7 +94,7 @@ For each note the user explicitly approved, in this order:
 1. Check the note name matches `^[a-z0-9-]+$`. If not, ask the user for a name; do not move it.
 2. Check no other file in the vault has that name, because `[[name]]` links resolve by name, case-insensitively: `find "$V" -iname '<name>.md' -not -path '*/templates/*' -not -path '*/_inbox/*'` must print nothing (this also covers `<FOLDER>/<name>.md`). If it prints a path, ask the user and change nothing.
 3. Move it, paths single-quoted: `mv '/path/to/vault/_inbox/<name>.md' '/path/to/vault/<FOLDER>/<name>.md'`. Keep the file name, so `[[name]]` links still resolve.
-4. Only then set `status: active` and `updated:` to today, and remove the `expires:` line: an active note never expires (Edit). If the note has no frontmatter, first write the full frontmatter from `templates/note.md` with today's date in `created` and `updated` (not the `{{date:...}}` placeholders) and a one-sentence `summary`.
+4. Only then set `status: active` and `updated:` to today, and remove the `expires:` line: an active note never expires (Edit). A note that is already `active` (a move only) keeps `updated` and `verified` as they are: a later `updated` than `verified` makes every session start show `[changed since verified]` for unchanged text. Set `updated` only on a status change or a content edit. If the note has no frontmatter, first write the full frontmatter from `templates/note.md` with today's date in `created` and `updated` (not the `{{date:...}}` placeholders) and a one-sentence `summary`.
 
 ## 5. Merge, reject or supersede only named notes
 
