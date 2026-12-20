@@ -4,7 +4,8 @@ page that lacks the change still fails. Pages under site/docs/ are compared word
 
 Run from the repository root.
 
-check-site.py [BASE] fails on the rules docs/development.md lists under the Site stage, exit 1. With BASE it also
+check-site.py [BASE] fails on the rules docs/development.md lists under the Site stage, exit 1; it also fails when a
+size in docs/reference/rules.md, docs/CURRENT-STATE.md or docs/architecture/overview.md differs from the file. With BASE it also
 warns, without changing the exit status, for each skill, agent or output-style page whose diff against BASE changes
 only dos-source lines: a refreshed hash with no text change is the likely mistake.
 
@@ -126,6 +127,65 @@ def agent_errors(page="site/agents.html"):
     return errs
 
 
+def kb(n):
+    """Bytes as the docs write them: kilobytes of 1000 bytes, one decimal, rounded half up."""
+    tenths = (n + 50) // 100
+    return "%d.%d" % (tenths // 10, tenths % 10)
+
+
+def size_errors():
+    """The sizes docs/reference/rules.md, docs/CURRENT-STATE.md and docs/architecture/overview.md state against the
+    files they describe. A doc that does not exist is skipped; a doc that exists must state each size."""
+    errs = []
+
+    def doc(path):
+        return open(path, encoding="utf-8").read() if os.path.isfile(path) else None
+
+    def sizes(pattern):
+        return [os.path.getsize(p) for p in sorted(glob.glob(pattern))]
+
+    rules = {n: "plugin/rules/%s.md" % n for n in ("core", "parallel", "delegate")}
+    text = doc("docs/reference/rules.md")
+    for name, src in rules.items():
+        if text is None or not os.path.isfile(src):
+            continue
+        row = re.search(r"^\| \[%s\.md\].*$" % name, text, re.M)
+        got = re.findall(r"\| (\d+) bytes(?= \|)", row.group(0)) if row else []  # the Size column follows the Budget one
+        want = os.path.getsize(src)
+        if not got or int(got[-1]) != want:
+            errs.append("docs: docs/reference/rules.md: the %s.md row says %s bytes, %s is %d bytes"
+                        % (name, got[-1] if got else "no size", src, want))
+    text = doc("docs/CURRENT-STATE.md")
+    if text is not None and os.path.isfile(rules["core"]):
+        m = re.search(r"\((\d+) of its \d+ bytes\)", text)
+        want = os.path.getsize(rules["core"])
+        if not m or int(m.group(1)) != want:
+            errs.append("docs: docs/CURRENT-STATE.md: says core.md is %s bytes, %s is %d bytes"
+                        % (m.group(1) if m else "of no size", rules["core"], want))
+    text = doc("docs/architecture/overview.md")
+    if text is None:
+        return errs
+    for name, src in rules.items():
+        if os.path.isfile(src):
+            row = re.search(r"^\| `rules/%s\.md`.*$" % name, text, re.M)
+            m = re.search(r"\| About ([\d.]+) KB \|", row.group(0)) if row else None
+            if not m or m.group(1) != kb(os.path.getsize(src)):
+                errs.append("docs: docs/architecture/overview.md: the rules/%s.md row says %s KB, %s is %s KB"
+                            % (name, m.group(1) if m else "no size", src, kb(os.path.getsize(src))))
+    for label, pattern in (("A skill's body", "plugin/skills/*/SKILL.md"), ("An agent's body", "plugin/agents/*.md"),
+                           ("An output style", "plugin/output-styles/*.md")):
+        found = sizes(pattern)
+        row = re.search(r"^\| %s \|.*$" % re.escape(label), text, re.M)
+        m = re.search(r"\| ([\d.]+)–([\d.]+) KB", row.group(0)) if row else None
+        if not found or not m:
+            continue
+        want = (kb(min(found)), kb(max(found)))
+        if m.groups() != want:
+            errs.append("docs: docs/architecture/overview.md: the %s row says %s–%s KB, %s hold %s–%s KB"
+                        % (label, m.group(1), m.group(2), pattern, want[0], want[1]))
+    return errs
+
+
 def git(*args):
     return subprocess.run(["git", *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False).stdout
 
@@ -168,6 +228,7 @@ def main(argv):
         if os.path.isfile(page):
             errs += skill_errors(src, page)
     errs += agent_errors()
+    errs += size_errors()
     if argv:
         for page in hash_only_pages(argv[0]):
             print("warning: site: %s: only its dos-source hash changed since %s; carry the source change into its "

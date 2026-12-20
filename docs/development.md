@@ -52,7 +52,7 @@ and point a `Brain vault:` line in that directory's `CLAUDE.md` at it.
 | Hook contract | A `plugin/hooks/*.py` holds a deny or block decision (the string `deny` or `block`, or `"permissionDecision": "deny"` text), exits with status 2 (also `raise SystemExit(2)`, or a `SystemExit` whose status is not an integer literal) or returns 2 from `main()`, or a script `hooks.json` runs lacks an `if __name__ == "__main__":` block that starts with try/except Exception and does not re-raise, or `hooks.json` names no `${CLAUDE_PLUGIN_ROOT}/hooks/*.py` script at all, or a hook file other than `_devos.py`, or a `plugin/skills/**/*.py` file other than a `_uid.py`, reads `os.getuid` (`scripts/check-hooks.py`, D6) |
 | Silent handlers | An `except` handler in a `plugin/**/*.py` file whose body is only `pass` or `...` has no `#` comment on its `except` line or inside its body saying why the error is safe to drop, or a file does not parse (`scripts/check-swallow.py`, D6) |
 | Hook targets | A `${CLAUDE_PLUGIN_ROOT}/…` path in `hooks.json` does not exist; an environment variable a hook reads (`os.environ.get`, `os.environ[...]`, `os.getenv`, or an off switch through `_devos.off`) has no row in the hooks reference's [Environment variables](reference/hooks.md#environment-variables) table |
-| Tool versions | The `claude-code` version `.github/workflows/check.yml` installs differs from `claude_code` under `[tool_versions]` in `.agnix.toml`, or from `CLAUDE_MIN` in `plugin/skills/setup-check/check.py` (D35) |
+| Tool versions | The `claude-code` version pinned in `scripts/claude-code/package.json` (the one `.github/workflows/check.yml` installs through its lockfile) differs from `claude_code` under `[tool_versions]` in `.agnix.toml`, or from `CLAUDE_MIN` in `plugin/skills/setup-check/check.py` (D35) |
 | Agents | An agent lacks `## Final status` or one of `DONE`, `REVIEW`, `BLOCKED`, `CONTINUING`; a line of the shared review checklist in the code-review skill is not in the code-reviewer agent word for word; a reviewer agent lacks the shared backlog-items clause; an agent with Bash and no Edit, Write, MultiEdit or NotebookEdit is not in the guard's `READ_ONLY`, a `READ_ONLY` agent has a file-writing tool, a name in `READ_ONLY` (or `WRITERS`, once defined) has no agent file, an agent with Bash and a file-writing tool is outside a defined `WRITERS`, or the guard docstring's read-only agents list differs from `READ_ONLY` (`scripts/check-agents.py`) |
 | Surface | `plugin/SURFACE.txt` differs from the skills, agents, output styles, hook events, hook scripts and Workflow scripts on disk |
 | Stale names | A skill, agent or output-style name removed from `plugin/SURFACE.txt` in the uncommitted diff (in a pull request, since the merge base with `origin/$GITHUB_BASE_REF`) still appears as a bare word (the prefixed form fails in References) in `plugin/`, `README.md`, `docs/`, `site/` or `evals/`, except `docs/product/decisions.md`, `site/docs/product/decisions.html` and `site/docs/changelog.html`, which keep old names as history; the check runs before the rename is committed |
@@ -440,7 +440,7 @@ Every added line must replace or shorten another, unless a D10 amendment raises 
 
 ## Branches and releases
 
-- `development` is the integration branch (D42): pull requests target it and are squashed. `main` changes only by a
+- `development` is the integration branch (D42): pull requests target it and are merged with a merge commit. `main` changes only by a
   release, a pull request from `development` merged with a merge commit, never squash or rebase, so `main` stays
   an ancestor of `development`. `main` is the GitHub default branch; users install the tag, not a branch.
 - A fix that lands on `main` outside a release goes back to `development` at once, through a pull request merged
@@ -463,7 +463,8 @@ Release, by hand:
    scores: `python3 scripts/eval-summary.py evals/results/<run>/aggregate-result.json` writes
    `eval-history/<version>.json` (tracked; an existing one is replaced only with `--force`), and
    `--diff eval-history/<previous>.json eval-history/<version>.json` exits 1 when a
-   case's with-plugin score fell by more than 0.1 or the case is missing from the new summary. Commit it with the
+   case's with-plugin score fell by more than 0.1 at three runs each (a larger fall is tolerated at fewer runs, see
+   the docstring of `scripts/eval-summary.py`) or the case is missing from the new summary. Commit it with the
    release, or, when no run is made, `eval-history/<version>.skip` with one line giving the reason: once
    `CHANGELOG.md` has the `[<version>]` section, the Eval history stage fails without one of them. See
    [evals/README.md](../evals/README.md#release-baseline). In
@@ -483,6 +484,22 @@ Release, by hand:
    release from the changelog section and publishes `site/` from the tag to GitHub Pages, retrying a failed deploy
    once. Confirm both jobs passed (`gh run list --workflow release.yml -L 1`, then `gh run view <id>`); when one
    failed, rerun it (`gh run rerun <id> --failed`).
+
+### Rollback after a bad release
+
+A released tag is never moved or deleted (the `release-tags` ruleset), and the marketplace entry on `main` pins
+`v<version>` of the manifests (`scripts/check-release.py versions` fails on any other `ref`), so a rollback is a new
+release, never an edit of the old one:
+
+1. Release a new patch version through the steps above, from a branch that reverts or fixes the change. Claude Code
+   caches an install by `version`, so an update reaches users only through that new version.
+2. Mark the bad release so nobody picks it: `gh release edit v<bad> --prerelease`. `release.yml` leaves an existing
+   release as it is. Name the fix in the new version's `CHANGELOG.md` section.
+3. When the bad release also published a wrong site, republish an earlier one until the patch is out:
+   `gh workflow run pages.yml --ref v<good>` (`pages.yml` publishes only from a `v*` tag that is on `main`, and a
+   dispatch from a branch publishes nothing). The patch release publishes its own site from its tag.
+4. A user who must stay on a good release meanwhile adds the marketplace at its tag
+   (`/plugin marketplace add msolecki/developer-os#v<good>`).
 
 ## Plans
 

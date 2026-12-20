@@ -1280,6 +1280,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   decision 2026-12-10). A release merged with a merge commit keeps `main` an ancestor of the next release's head.
 - **Alternatives:** keep D39's single branch (rejected by the user: `main` holds only released versions); make `development` the GitHub default branch (rejected: a fresh install would read a
   `marketplace.json` that pins a tag not yet pushed).
+- **Amended 2026-12-20:** feature pull requests into `development` are merged with a merge commit too, not squashed
+  (user decision): #229 and #232 to #236 were, and it is merge-when-green's default. The decision's "still squashed" no
+  longer holds; a release into `main` stays a merge commit, never squash or rebase.
 
 ## Rules history
 
