@@ -274,6 +274,18 @@ took=$(($(date +%s) - start))
 check "a hanging git stays within the budget (${took} s)" "$r" yes
 printf '%s' "$out" | grep -q '^## developer-os state card$' && r=yes || r=no
 check "a hanging git still gives the card" "$r" yes
+# R-45: the same bound counted in calls, not whole seconds: the 6 s budget lets at most 2 of the 3 s timeouts start
+# (3 under a stalled clock), so a load that stretches a second cannot flip it.
+mkdir -p "$tmp/countbin"
+printf '#!/bin/sh\ncase "$*" in *"rev-parse --show-toplevel"*) exec "%s" "$@" ;; esac\necho x >> "%s/hung"\nexec sleep 10\n' \
+  "$(command -v git)" "$tmp" > "$tmp/countbin/git"
+chmod +x "$tmp/countbin/git"
+: > "$tmp/hung"
+printf '{"source":"compact","cwd":"%s"}' "$repo" | env -i PATH="$tmp/countbin:$PATH" HOME="$HOME" CLAUDE_PLUGIN_DATA="$tmp/data" \
+  DEVELOPER_OS_HOOK_TRACE=1 python3 "$hook" >/dev/null 2>&1
+hung=$(wc -l < "$tmp/hung" | tr -d ' ')
+[ "$hung" -ge 1 ] && [ "$hung" -le 3 ] && r=yes || r=no
+check "a hanging git is started at most 3 times ($hung)" "$r" yes
 
 mkdir -p "$tmp/plain"
 run compact "$tmp/plain"
