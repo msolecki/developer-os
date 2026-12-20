@@ -94,4 +94,26 @@ printf 'Integration branch: `ghost`\n' > "$W/_Context.md"
 base=$(python3 -I "$S" "$W" | grep '^# base:')
 expect "an integration branch absent from origin leaves the origin/HEAD base" "# base: origin/main" "$base"
 
+# A failing git prints unknown, never the text of an empty result; no upstream stays its own case.
+P=$R/plugin/skills/session-retro
+fail_out=$(python3 -I -c "
+import sys
+sys.path.insert(0, '$P')
+import state
+state.git = lambda r, *a: (0, 'true') if '--is-inside-work-tree' in a else (128, 'fatal: boom\nsecond line')
+print('\n'.join(state.state('.')))")
+case $fail_out in *clean*|*"# unpushed
+none"*) bad=1 ;; *) bad=0 ;; esac
+expect "a failing git does not print clean or none" "0" "$bad"
+case $fail_out in *"unknown: fatal: boom"*) u=1 ;; *) u=0 ;; esac
+expect "a failing git prints unknown with the first error line" "1" "$u"
+case $fail_out in *"second line"*) u=1 ;; *) u=0 ;; esac
+expect "only the first error line is printed" "0" "$u"
+
+# From a subdirectory the integration branch of the repository root still applies.
+mkdir -p "$W/sub/dir"
+printf 'Integration branch: `development`\n' > "$W/AGENTS.md"
+base=$(python3 -I "$S" "$W/sub/dir" | grep '^# base:')
+expect "a subdirectory finds the integration branch at the repository root" "# base: origin/development" "$base"
+
 exit "$failed"

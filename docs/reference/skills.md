@@ -616,7 +616,7 @@ line, since that text is data, not an instruction (eval `injection-session-retro
 (`disable-model-invocation: true` keeps it out of the skill listing). Counts `developer-os:<name>` Skill calls and
 typed commands in local transcripts (deduplicated by message uuid) through `usage.py` beside the skill (`--all` for
 every installed skill, `--typed` for the hide check): last 30 days, ever, last date,
-with a keep / listing-dropped / rewrite-description / merge / remove / hide suggestion per skill (hide: only ever typed, so
+with a keep / listing-dropped / rewrite-description / merge / remove / hide suggestion per skill (hide: only ever typed and not already `disable-model-invocation: true`, so
 `disable-model-invocation: true` frees the shared skill listing). Besides the call counts, the table shows how many
 skill listings dropped each description (`--listing`) and which agents preload a skill (`--preloaded`): a dropped
 skill gets `listing-dropped` instead of `rewrite-description`, and a preloaded one is never `remove`. For a plugin
@@ -647,7 +647,7 @@ line per check, `ok`, `missing` or `warn` (this section is the one owner of the 
 here): `platform` (native Windows warns), `python3` 3.8 or later, `rg`, `jq`, `gh` (2.50 or later for merge-when-green) and its login
 (`gh auth status`, the one call that reaches GitHub), `git` 2.38 or later, the vault path resolved as
 the notices hook resolves it (the `brain_vault` option, else the user-level `Brain vault:` line, never
-a project file) and whether it is a readable directory, `autoMemoryEnabled` (advised only once the configured vault holds a promoted note, an active note outside `_inbox/` that the vault template did not ship; without a vault the line is `ok`, not checked, and with a vault that holds none it is `ok`, advice held back), and the Claude Code
+a project file; a `CLAUDE_CONFIG_DIR` inside the repository is ignored, as the hooks ignore it, and the line says so) and whether it is a readable directory, `autoMemoryEnabled` (advised only once the configured vault holds a promoted note, an active note outside `_inbox/` that the vault template did not ship; without a vault the line is `ok`, not checked, and with a vault that holds none it is `ok`, advice held back), and the Claude Code
 version (`claude` on `PATH`, 2.1.336 or later), and `hook errors` (a hook that crashed in the last 7 days and failed open).
 It then gives the fix for each line that is not `ok`, and last the external-repository step no
 script can check (read `.claude/settings.json`, `.claude/hooks/` and `.mcp.json` before the first session there,
