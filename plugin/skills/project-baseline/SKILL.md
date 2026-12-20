@@ -82,8 +82,10 @@ One item per missing practice, in audit-to-backlog's shape, filed under its seve
   - Fix: add a gitleaks step to the CI workflow that fails the job on a finding.
   - Size: S
   - Done when: CI fails on a commit that contains a secret.
-  - Check: `rg -q 'gitleaks' .github/workflows/`
+  - Check: `test -d .github/workflows && rg -q 'gitleaks' .github/workflows/`
 ```
+
+A Check over a path guards that the path exists (`test -d <dir> &&`): `rg` exits 2 on a missing path, and triage reads exit 2 as a broken Check, not a missing practice.
 
 ## 5. Report and ask
 
