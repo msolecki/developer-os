@@ -7,10 +7,34 @@ import sys
 USAGE = "usage: vault_commit.py <vault> <message> <path> [<path> ...]"
 COMMIT_TIMEOUT = 60   # seconds: the commit runs the vault's hooks and may wait for a signing prompt
 GIT_TIMEOUT = 10      # seconds: every other git call is a local read or an index write
+TERM_GRACE = 2        # seconds git gets after SIGTERM to remove its lock files before SIGKILL
 
 
 class GitFailed(Exception):
     """git is missing, cannot start or did not finish in time; the message says which."""
+
+
+def signal_group(proc, sig):
+    try:
+        if os.name == "posix":
+            os.killpg(proc.pid, sig)
+        elif sig == signal.SIGKILL:
+            proc.kill()
+        else:
+            proc.terminate()
+    except OSError:
+        pass  # already gone
+
+
+def stop(proc):
+    """SIGTERM first, so git removes its own index.lock; SIGKILL for what is still alive after the grace period."""
+    signal_group(proc, signal.SIGTERM)
+    try:
+        proc.communicate(timeout=TERM_GRACE)
+    except subprocess.TimeoutExpired:
+        pass  # still alive: killed below
+    signal_group(proc, signal.SIGKILL)   # also the hook's children, which outlive git
+    proc.communicate()
 
 
 def git(vault, *args, literal=True, timeout=None):
@@ -26,15 +50,17 @@ def git(vault, *args, literal=True, timeout=None):
     try:
         out, err = proc.communicate(timeout=seconds)
     except subprocess.TimeoutExpired:
+        stop(proc)
+        left = ""
         try:
-            if os.name == "posix":
-                os.killpg(proc.pid, signal.SIGKILL)
-            else:
-                proc.kill()
-        except OSError:
-            pass  # it ended between the timeout and the kill
-        proc.communicate()
-        raise GitFailed("git %s timed out after %ds" % (args[0], seconds))
+            lock = subprocess.run(["git", "-C", vault, "rev-parse", "--path-format=absolute", "--git-path", "index.lock"],
+                                  stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace",
+                                  timeout=GIT_TIMEOUT).stdout.strip()
+            if lock and os.path.lexists(lock):
+                left = "; index.lock remains: " + lock   # never deleted here: another git may own it
+        except (OSError, subprocess.SubprocessError):
+            pass  # the lock path is a hint for the user; the timeout is the finding
+        raise GitFailed("git %s timed out after %ds%s" % (args[0], seconds, left))
     return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
 
 
