@@ -271,7 +271,7 @@ never on resume, a counter per session id, a path-like session id ignored, and t
 directory cannot be used;
 `tests/parallel-rules.test.sh` runs `parallel-rules.py` outside git, in a repository with one worktree and with two
 (from either worktree), and expects `parallel.md` only with two, and silence with its off switch and on bad input;
-`tests/guard.test.sh` feeds command fixtures to `guard.py` and expects `ask` or silence; its wall-clock linearity limits (2 s a call) are multiplied by a time scale, the guard's own time on an ordinary 19 KB line over 0.1 s, never below 1 (D29);
+`tests/guard.test.sh` feeds command fixtures to `guard.py` and expects `ask` or silence; its CPU-time linearity limits (2 s a call) are multiplied by a time scale, the guard's own time on an ordinary 19 KB line over 0.1 s, never below 1 (D29); a fixture on a home path also needs a row run with `HOME=/home/u`, because a Mac's `/Users` hides a fault that only a home below `/home` shows (GUARD-27 passed locally and failed in CI);
 `tests/guard-cpu.test.sh` holds the guard's CPU-time limits (2000 `-c` words, 3000 `git -c` pairs, 10000 quoted words and the other linear-input cases, each within 1 s or 25 times the calibration workload, whichever is more, and the ordinary-call and 300-line `--body` budgets as ratios to a calibration workload), split out so only it runs alone; the hook tests run the hooks
 with `DEVELOPER_OS_HOOK_TRACE=1` and fail on any stderr, so a crash cannot pass as a silent pass (a crash also
 appends a line to `errors.jsonl` in the plugin data directory, next to the guard's `asks.jsonl`);

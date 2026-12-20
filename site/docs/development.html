@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@a7c1b17ad99b">
+<meta name="dos-source" content="docs/development.md@627b4d895991">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -291,7 +291,7 @@ never on resume, a counter per session id, a path-like session id ignored, and t
 directory cannot be used;
 <code>tests/parallel-rules.test.sh</code> runs <code>parallel-rules.py</code> outside git, in a repository with one worktree and with two
 (from either worktree), and expects <code>parallel.md</code> only with two, and silence with its off switch and on bad input;
-<code>tests/guard.test.sh</code> feeds command fixtures to <code>guard.py</code> and expects <code>ask</code> or silence; its wall-clock linearity limits (2 s a call) are multiplied by a time scale, the guard's own time on an ordinary 19 KB line over 0.1 s, never below 1 (D29);
+<code>tests/guard.test.sh</code> feeds command fixtures to <code>guard.py</code> and expects <code>ask</code> or silence; its CPU-time linearity limits (2 s a call) are multiplied by a time scale, the guard's own time on an ordinary 19 KB line over 0.1 s, never below 1 (D29); a fixture on a home path also needs a row run with <code>HOME=/home&#47;u</code>, because a Mac's <code>/Users</code> hides a fault that only a home below <code>/home</code> shows (GUARD-27 passed locally and failed in CI);
 <code>tests/guard-cpu.test.sh</code> holds the guard's CPU-time limits (2000 <code>-c</code> words, 3000 <code>git -c</code> pairs, 10000 quoted words and the other linear-input cases, each within 1 s or 25 times the calibration workload, whichever is more, and the ordinary-call and 300-line <code>--body</code> budgets as ratios to a calibration workload), split out so only it runs alone; the hook tests run the hooks
 with <code>DEVELOPER_OS_HOOK_TRACE=1</code> and fail on any stderr, so a crash cannot pass as a silent pass (a crash also
 appends a line to <code>errors.jsonl</code> in the plugin data directory, next to the guard's <code>asks.jsonl</code>);
