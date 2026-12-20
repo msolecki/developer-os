@@ -118,13 +118,20 @@ totals: notes 1, orphans 1 (100%), inbox 0" "$(garden "$W/vault")"
 fi
 
 # The fake token is assembled at run time, so no secret scanner flags this file.
-loop=$(grep -F 'secret_scan.py" < "$f"' "$R/plugin/skills/brain-garden/SKILL.md" | sed 's/^for f in [^;]*; do/for f in "$@"; do/')
-mkdir -p "$T/scan"
+loop=$(grep -F 'secret_scan.py" < "$f"' "$R/plugin/skills/brain-garden/SKILL.md" | sed "s#V='/path/to/vault'#V='$T/scan'#")
+case $loop in *"V='$T/scan'; find "*) ;; *) echo "FAIL brain-garden: cannot extract the secret-scan loop from SKILL.md" >&2; failed=1;; esac
+mkdir -p "$T/scan/templates" "$T/run"
 odd="$T/scan/a|b&c.md"
-printf 'token ghp_%s\n' "0123456789abcdefghijABCDEFGHIJ0123456789" > "$odd"
+tok="ghp_0123456789abcdefghijABCDEFGHIJ0123456789"
+printf 'token %s\n' "$tok" > "$odd"
 printf 'nothing here\n' > "$T/scan/clean.md"
-expect "secret-scan loop: a path with | and & is printed verbatim" "$odd: line 1: ghp_..." \
-  "$(CLAUDE_PLUGIN_ROOT="$R/plugin" sh -c "$loop" sh "$odd" "$T/scan/clean.md" 2>&1)"
+printf 'token %s\n' "$tok" > "$T/scan/it's.md"
+printf 'token %s\n' "$tok" > "$T/scan/\$(touch pwned).md"
+printf 'token %s\n' "$tok" > "$T/scan/templates/tpl.md"
+scan_out=$(cd "$T/run" && CLAUDE_PLUGIN_ROOT="$R/plugin" bash -c "$loop" 2>&1 | sort)
+expect "secret-scan loop: odd names are printed verbatim, clean and templates/ notes are not" "$(printf '%s\n' "$T/scan/\$(touch pwned).md: line 1: ghp_..." "$odd: line 1: ghp_..." "$T/scan/it's.md: line 1: ghp_..." | sort)" "$scan_out"
+pwned=no; for p in "$T/run/pwned" "$T/scan/pwned" "$R/pwned"; do [ -e "$p" ] && pwned=yes; done
+expect "secret-scan loop: a note named \$(touch pwned) runs nothing" "no" "$pwned"
 
 # In a Markdown table Obsidian writes the alias pipe as \|: [[folder/note\|alias]] links note, not "note\".
 P=$T/pipe
