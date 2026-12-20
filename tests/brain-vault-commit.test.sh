@@ -5,10 +5,8 @@ trap 'rm -rf "$T"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 C=$(cd "$(dirname "$0")/.." && pwd)/plugin/skills/brain-capture/vault_commit.py
-failed=0
-expect() {
-  if [ "$3" = "$2" ]; then echo "ok   vault_commit: $1"; else printf 'FAIL vault_commit: %s: expected\n%s\ngot\n%s\n' "$1" "$2" "$3" >&2; failed=1; fi
-}
+. "$(dirname "$0")/lib.sh" || exit 1
+expect() { assert_eq "vault_commit: $1" "$2" "$3"; }
 vc() { python3 -I "$C" "$@" | sed 's/^committed [0-9a-f]*$/committed/'; }
 init() {
   git init -q "$1"

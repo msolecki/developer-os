@@ -3,7 +3,7 @@
 # Run from the repository root: sh tests/session-retro-harvest.test.sh
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 today=$(date -u +%F)
 R=$(pwd)
 H="$R/plugin/skills/session-retro/harvest.py"
@@ -11,9 +11,7 @@ mkdir -p "$T/projects/p"
 sed "s/@TODAY@/$today/g" tests/fixtures/session-retro/projects/p/s1.jsonl > "$T/projects/p/s1.jsonl"
 h() { python3 -I "$H" --root "$T/projects" --cwd /work/demo "$@"; }
 # expect NAME WANT GOT
-expect() {
-  if [ "$3" = "$2" ]; then echo "ok   session-retro harvest: $1"; else printf 'FAIL session-retro harvest: %s: expected\n%s\ngot\n%s\n' "$1" "$2" "$3" >&2; failed=1; fi
-}
+expect() { assert_eq "session-retro harvest: $1" "$2" "$3"; }
 
 want=$(printf 'rejection\t%s\t1\tdemo\t-\tuse pnpm here, not npm\nrepeated-error\t%s\t3\tdemo\t-\tRead: File does not exist: <path>\nretraction\t%s\t1\tdemo\t-\tYou'"'"'re right, I misread the lockfile.' "$today" "$today" "$today")
 expect "one line per seeded candidate in 14d" "$want" "$(h --since 14d | grep -v '^#')"

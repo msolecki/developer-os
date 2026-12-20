@@ -5,7 +5,7 @@ script="$(pwd)/plugin/skills/setup-check/check.py"
 py=$(command -v python3) || exit 1
 tmp=$(mktemp -d) || exit 1
 trap 'chmod -R u+rwx "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 bin=$tmp/bin
 cfg=$tmp/config
 
@@ -25,9 +25,8 @@ run() {
   out=$(env -i PATH="$bin" HOME="$tmp/home" CLAUDE_CONFIG_DIR="$cfg" CLAUDE_PLUGIN_DATA="$tmp/data" "$@" "$py" -I "$script" 2>/dev/null)
   code=$?
 }
-check() {
-  if [ "$2" = "$3" ]; then echo "ok   setup-check: $1"; else echo "FAIL setup-check: $1: expected $3, got $2" >&2; failed=1; fi
-}
+# check NAME GOT WANT
+check() { assert_eq "setup-check: $1" "$3" "$2"; }
 # line NAME: the output line of one check.
 line() { printf '%s\n' "$out" | grep -e "^[a-z]* $1: "; }
 status() { line "$1" | cut -d' ' -f1; }

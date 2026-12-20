@@ -4,15 +4,14 @@
 hook="$(cd "$(dirname "$0")/.." && pwd)/plugin/hooks/notices.py"
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 
 ago() { date -v-"$1"d +%F 2>/dev/null || date -d "$1 days ago" +%F; }
 version() { mkdir -p "$tmp/root/.claude-plugin"; printf '{"name":"developer-os","version":"%s"}\n' "$1" > "$tmp/root/.claude-plugin/plugin.json"; }
 note() { printf -- '---\ntype: knowledge\nstatus: inbox\ncreated: %s\n---\n' "$2" > "$tmp/vault/_inbox/$1.md"; }
 
-check() {
-  if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected $3, got $2" >&2; failed=1; fi
-}
+# check NAME GOT WANT
+check() { assert_eq "$1" "$3" "$2"; }
 
 # quiet LABEL: fails on any stderr, such as a crash traceback (T18); a case that crashes on purpose sets crash=1 first.
 quiet() {

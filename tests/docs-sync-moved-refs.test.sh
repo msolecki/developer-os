@@ -5,10 +5,8 @@ trap 'rm -rf "$T"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 M=$(pwd)/${MOVED_REFS:-plugin/skills/docs-sync/moved_refs.py}
-failed=0
-expect() {
-  if [ "$3" = "$2" ]; then echo "ok   moved_refs: $1"; else printf 'FAIL moved_refs: %s: expected\n%s\ngot\n%s\n' "$1" "$2" "$3" >&2; failed=1; fi
-}
+. "$(dirname "$0")/lib.sh" || exit 1
+expect() { assert_eq "moved_refs: $1" "$2" "$3"; }
 r=$T/repo
 mkdir -p "$r/src" "$r/docs"
 git init -q "$r"

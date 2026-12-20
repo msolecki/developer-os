@@ -4,7 +4,7 @@
 hook="$(cd "$(dirname "$0")/.." && pwd)/plugin/hooks/capture-nudge.py"
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 
 # calls FILE N: appends N tool_use entries; done_msg FILE [TEXT]: appends a text message, by default the status block.
 calls() {
@@ -41,9 +41,8 @@ run() {
   code=$(outcome $? "$out")
 }
 
-check() {
-  if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected $3, got $2" >&2; failed=1; fi
-}
+# check NAME GOT WANT
+check() { assert_eq "$1" "$3" "$2"; }
 
 transcript "$tmp/long.jsonl" 31
 transcript "$tmp/short.jsonl" 5

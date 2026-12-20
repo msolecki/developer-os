@@ -5,13 +5,12 @@
 # Run from anywhere: sh tests/og-render.test.sh
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 root=$(cd "$(dirname "$0")/.." && pwd)
 og="$root/scripts/og"
 
-check() {
-  if [ "$2" = "$3" ]; then echo "ok   og-render: $1"; else echo "FAIL og-render: $1: expected '$3', got '$2'" >&2; failed=1; fi
-}
+# check NAME GOT WANT
+check() { assert_eq "og-render: $1" "$3" "$2"; }
 
 # py SNIPPET: runs SNIPPET with render.py imported as `render`; prints what the snippet prints.
 py() {

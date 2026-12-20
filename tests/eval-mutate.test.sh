@@ -3,7 +3,7 @@
 # the tree it lives in, so it runs from a fixture tree of its own and no edit of a real skill can break this test.
 # Run: sh tests/eval-mutate.test.sh
 here=$(cd "$(dirname "$0")/.." && pwd) || exit 1
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 t=$(mktemp -d) || exit 1
 trap 'rm -rf "$t"' EXIT
 mkdir -p "$t/scripts" "$t/plugin/skills/demo" "$t/plugin/skills/demo-long" "$t/plugin/rules" "$t/evals/demo-long-case" \
@@ -16,9 +16,7 @@ printf 'name: demo-long-case\n' > "$t/evals/demo-long-case/case.yaml"
 printf 'name: core-x\n' > "$t/evals/core-x/case.yaml"
 m() { python3 -I "$t/scripts/eval-mutate.py" "$@"; }
 # expect NAME WANT GOT
-expect() {
-  if [ "$3" = "$2" ]; then echo "ok   eval-mutate: $1"; else printf 'FAIL eval-mutate: %s: expected\n%s\ngot\n%s\n' "$1" "$2" "$3" >&2; failed=1; fi
-}
+expect() { assert_eq "eval-mutate: $1" "$2" "$3"; }
 before=$(cat "$t/plugin/skills/demo/SKILL.md" "$t/plugin/skills/demo-long/SKILL.md" "$t/plugin/rules/core.md")
 
 # The case's skill is the longest skill folder name the case name starts with.
