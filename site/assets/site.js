@@ -135,6 +135,36 @@
     pre.appendChild(btn);
   });
 
+  // A box that scrolls sideways takes focus and has a name, so the keyboard can scroll it and a screen reader says what it holds.
+  var scrollBoxes = document.querySelectorAll('.table-wrap, .wf-scroll');
+  function scrollName(box) {
+    for (var n = box; n && n.nodeType === 1 && n !== document.body; n = n.parentElement) {
+      for (var e = n.previousElementSibling; e; e = e.previousElementSibling) {
+        if (/^H[1-4]$/.test(e.tagName)) {
+          var copy = e.cloneNode(true);
+          copy.querySelectorAll('.anchor').forEach(function (a) { a.remove(); });
+          return copy.textContent.trim();
+        }
+      }
+    }
+    return box.querySelector('table') ? 'Table' : 'Diagram';
+  }
+  function markScrollBoxes() {
+    scrollBoxes.forEach(function (box) {
+      if (box.scrollWidth > box.clientWidth + 1) {
+        if (box.hasAttribute('data-scroll-set') || !box.hasAttribute('tabindex')) {
+          box.setAttribute('tabindex', '0'); box.setAttribute('data-scroll-set', '');
+          box.setAttribute('role', 'region'); box.setAttribute('aria-label', scrollName(box));
+        }
+      } else if (box.hasAttribute('data-scroll-set')) {
+        ['tabindex', 'role', 'aria-label', 'data-scroll-set'].forEach(function (a) { box.removeAttribute(a); });
+      }
+    });
+  }
+  markScrollBoxes();
+  window.addEventListener('load', markScrollBoxes);
+  window.addEventListener('resize', markScrollBoxes);
+
   document.querySelectorAll('[role="tablist"]').forEach(function (list) {
     var tabs = list.querySelectorAll('[role="tab"]');
     function select(tab) {
