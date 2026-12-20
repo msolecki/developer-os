@@ -702,6 +702,10 @@ run "marketplace and plugin versions differ" fail 'marketplace.json: version 9.9
 perl -pi -e 's/^allowed-tools: .*status \*\)/allowed-tools: Bash(python3 -I "\${CLAUDE_SKILL_DIR}\/lanes.py" *)/' "$r/plugin/skills/parallel-lanes/SKILL.md"
 run "a skill whose allowed-tools pre-approves its lanes.py with a bare *" fail "allowed-tools pre-approves Bash(python3 -I \"\${CLAUDE_SKILL_DIR}/lanes.py\" *)"
 
+# CHECK-14: a case named after the skill but not tagged negative does not satisfy the negative-case rule.
+edit evals/parallel-lanes-check-gates-integrate/case.yaml 's/^tags: \[negative, release\]$/tags: [release]/'
+run "a skill whose only eval case is not tagged negative" fail "evals: parallel-lanes has no negative eval case"
+
 if [ -n "${CHECK_TEST_LIST:-}" ]; then echo "total $i"; exit 0; fi
 if [ "$ran" -eq 0 ]; then echo "check: shard $shard ran no case" >&2; exit 1; fi
 [ "$failed" -eq 0 ] && echo "check: all passed ($ran cases, shard $shard)"

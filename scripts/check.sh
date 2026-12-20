@@ -270,9 +270,11 @@ files 'evals/*' | ruby -e '
     bad.("no row in evals/README.md") unless readme.include?(c)
   end
   (readme - cases).each { |c| abort "evals: evals/README.md: row #{c} names no case" }
-  # A skill that can push, merge or launch lanes has a case of its own, so a regression in its irreversible step shows.
+  # A skill that can push, merge or launch lanes has a case of its own tagged negative (checks that something does
+  # not happen), so a regression in its irreversible step shows; a positive case named after the skill does not count.
   %w[fix-pr implement-backlog open-pr parallel-lanes pr-cycle].each do |s|
-    abort "evals: #{s} has no negative eval case (evals/#{s}-*)" unless cases.any? { |c| c.start_with?("#{s}-") }
+    ok = cases.any? { |c| c.start_with?("#{s}-") && Array(YAML.safe_load(File.read("evals/#{c}/case.yaml"))["tags"]).include?("negative") }
+    abort "evals: #{s} has no negative eval case (evals/#{s}-* tagged negative)" unless ok
   end
   # A class name whose grader was deleted is a leftover: the summary would carry a class no run can report.
   graders = Dir.glob("evals/*/graders/*.md").map { |g| File.basename(g, ".md") }.uniq
