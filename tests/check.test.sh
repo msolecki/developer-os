@@ -698,6 +698,10 @@ reset
 jq '.plugins[0].version = "9.9.9"' "$r/.claude-plugin/marketplace.json" > "$tmp/x" && mv "$tmp/x" "$r/.claude-plugin/marketplace.json"
 run "marketplace and plugin versions differ" fail 'marketplace.json: version 9.9.9'
 
+# CHECK-13: a bare * after lanes.py would pre-approve launch, stop, clean and integrate; a literal subcommand is required.
+perl -pi -e 's/^allowed-tools: .*status \*\)/allowed-tools: Bash(python3 -I "\${CLAUDE_SKILL_DIR}\/lanes.py" *)/' "$r/plugin/skills/parallel-lanes/SKILL.md"
+run "a skill whose allowed-tools pre-approves its lanes.py with a bare *" fail "allowed-tools pre-approves Bash(python3 -I \"\${CLAUDE_SKILL_DIR}/lanes.py\" *)"
+
 if [ -n "${CHECK_TEST_LIST:-}" ]; then echo "total $i"; exit 0; fi
 if [ "$ran" -eq 0 ]; then echo "check: shard $shard ran no case" >&2; exit 1; fi
 [ "$failed" -eq 0 ] && echo "check: all passed ($ran cases, shard $shard)"
