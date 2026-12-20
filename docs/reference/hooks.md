@@ -330,7 +330,7 @@ A Bash `git commit` (`commit` as git's subcommand, after `-C`/`-c` and other glo
 that hits no category prints only context, which reaches the model and leaves the permission flow as is:
 
 ```json
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"Before this commit, run the project's fast check (lint, types, tests of the changed area) if you have not."}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"Run the fast check first if you have not (core rules)."}}
 ```
 
 | Category | Asks for | Passes |

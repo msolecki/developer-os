@@ -2993,5 +2993,17 @@ c=$(python3 -c "print('; '.join('ln -s /l%d /l%d/x' % (i, i) for i in range(60))
 timed_fast "$(fr "$c")" || { fail=1; echo "FAIL: 60 links below themselves took the scaled 2 s or more"; }
 rm -rf "$pr"
 
+# SITE-09: the commit reminder the site's demo and hook text quote is the one the guard prints
+wfjs="$(dirname "$0")/../site/assets/wf.js"
+commit_ctx=$(python3 -c 'import json, sys
+print(json.loads(sys.stdin.read())["hookSpecificOutput"]["additionalContext"])' <<EOF
+$(fx 'git commit -m x' | python3 "$guardabs")
+EOF
+)
+[ -n "$commit_ctx" ] || { fail=1; echo "FAIL: the guard printed no commit reminder to compare with site/assets/wf.js"; }
+[ -z "$commit_ctx" ] || grep -qF -- "$commit_ctx" "$wfjs" || { fail=1; echo "FAIL: site/assets/wf.js does not quote the guard's commit reminder: $commit_ctx"; }
+# UI-06: the page holds the same transcript without scripts
+[ -z "$commit_ctx" ] || grep -qF -- "$commit_ctx" "$(dirname "$0")/../site/index.html" || { fail=1; echo "FAIL: site/index.html does not quote the guard's commit reminder: $commit_ctx"; }
+
 [ $fail -eq 0 ] && echo "guard: all passed"
 exit $fail

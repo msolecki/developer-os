@@ -56,6 +56,22 @@ check "reminder names session-retro and the count" "$r" yes
 [ -f "$tmp/data/capture-nudge/s1" ] && r=yes || r=no
 check "marker created" "$r" yes
 
+# SITE-09: the site's demo quotes this message (with its own count) and does not call the nudge a single offer.
+wfjs="$(cd "$(dirname "$0")/.." && pwd)/site/assets/wf.js"
+quoted=$(printf '%s' "$out" | python3 -c 'import json, re, sys
+msg = json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"]
+print(re.sub(r"made \d+ tool calls", "made 34 tool calls", msg))')
+grep -qF -- "$quoted" "$wfjs" && r=yes || r=no
+check "site/assets/wf.js quotes the Stop reminder" "$r" yes
+grep -qF 'offers this once' "$wfjs" && r=yes || r=no
+check "site/assets/wf.js does not call the Stop reminder once-only" "$r" no
+# UI-06: the same words are in the HTML, which the script only enhances.
+siteroot="$(cd "$(dirname "$0")/.." && pwd)/site"
+grep -qF -- "$quoted" "$siteroot/index.html" && r=yes || r=no
+check "site/index.html quotes the Stop reminder" "$r" yes
+grep -qE 'offers (this|session-retro) once' "$siteroot/workflow.html" && r=yes || r=no
+check "site/workflow.html does not call the Stop reminder once-only" "$r" no
+
 run "$(input s1 "$tmp/long.jsonl")"
 check "second call in the same session" "$code" silent
 
