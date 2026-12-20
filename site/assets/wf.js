@@ -61,8 +61,8 @@
     btn.addEventListener('click', function () {
       paused = !paused;
       if (paused) map.pauseAnimations(); else map.unpauseAnimations();
+      // The label names the action, so it carries the state; aria-pressed would say it twice.
       btn.textContent = paused ? 'Play the moving dots' : 'Pause the moving dots';
-      btn.setAttribute('aria-pressed', paused ? 'true' : 'false');
     });
   })();
 
