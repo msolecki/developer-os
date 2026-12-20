@@ -671,6 +671,27 @@ for key in check fast_check; do
   expect "$key 'node a.js --test' stays allowed (LANES-06)" allowed "$(cmdprob "$key" 'node a.js --test')"
 done
 
+# LANES-08: a mutating git call has a limit of its own and a timeout names the operation and the path. A stub git sleeps
+# 2 s on `worktree` and `rev-parse`; the read limit is 1 s and the write limit 6 s.
+mkdir -p "$T/slowgit" "$T/slowdir"
+printf '#!/bin/sh\nfor a in "$@"; do case $a in worktree | rev-parse) sleep 2; exit 0 ;; esac; done\nexit 0\n' > "$T/slowgit/git"
+chmod +x "$T/slowgit/git"
+cat > "$T/slowgit.py" <<'PY'
+import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+m.READ_TIMEOUT, m.WRITE_TIMEOUT = 1, 6
+print("write", m.git(sys.argv[2], "worktree", "add", "x")[0])
+print("read", m.git(sys.argv[2], "rev-parse", "HEAD")[0])
+PY
+out=$(PATH="$T/slowgit:$PATH" python3 -I "$T/slowgit.py" "$lanes" "$T/slowdir" 2>"$T/slowgit.err")
+has "a mutating git call is not held to the read limit (LANES-08)" "write 0" "$out"
+has "a read that outlives its limit fails (LANES-08)" "read -1" "$out"
+has "a timeout names the operation (LANES-08)" "git rev-parse HEAD timed out after 1 s in $T/slowdir" "$(cat "$T/slowgit.err")"
+hasnt "a call within its limit prints no timeout (LANES-08)" "worktree" "$(cat "$T/slowgit.err")"
+expect "the write limit is longer than the read limit's 60 s (LANES-08)" 1 "$(python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print(int(m.WRITE_TIMEOUT > 60 and m.READ_TIMEOUT == 60))' "$lanes")"
+
 has "the lane may not write a nested .git directory" "Write(**/.git/**)" "$(tr '\n' ' ' < "$STUB/args-a")"
 
 # --- a plain directory where the lane's worktree should be is refused: the lane would commit on the user's branch

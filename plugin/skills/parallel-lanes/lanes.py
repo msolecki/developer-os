@@ -79,6 +79,11 @@ FINAL = ("DONE", "REVIEW", "BLOCKED")
 START = 'p=${1}; shift; claude -p "$@" < "$p"; echo "EXIT=$?"'
 CONTINUE = 'echo "Continue the task; your final report is not written yet." | claude -p "$@"; echo "EXIT=$?"'
 WARN = "⚠"
+# Seconds a git call may take: a read answers fast, but `worktree add` or `merge` on a large repository does not, and a
+# kill half-way leaves a half-made worktree or merge.
+READ_TIMEOUT = 60
+WRITE_TIMEOUT = 900
+WRITING_GIT = {"worktree", "merge", "checkout", "clean", "reset", "read-tree", "branch", "update-ref"}
 
 
 def fail(*lines):
@@ -88,10 +93,15 @@ def fail(*lines):
 
 
 def git(cwd, *args):
-    """Returns (exit code, stdout); (-1, "") when git cannot run there."""
+    """Returns (exit code, stdout); (-1, "") when git cannot run there or timed out (then stderr names the operation)."""
+    limit = WRITE_TIMEOUT if args[:1] and args[0] in WRITING_GIT else READ_TIMEOUT
     try:
         p = subprocess.run(("git",) + GIT_SAFE + ("-C", cwd) + args, stdout=subprocess.PIPE,
-                           stderr=subprocess.DEVNULL, universal_newlines=True, timeout=60)
+                           stderr=subprocess.DEVNULL, universal_newlines=True, timeout=limit)
+    except subprocess.TimeoutExpired:
+        print("git %s timed out after %d s in %s and was killed; inspect that path before running this again"
+              % (" ".join(args[:2]), limit, cwd), file=sys.stderr)
+        return -1, ""
     except (OSError, subprocess.SubprocessError):
         return -1, ""
     return p.returncode, p.stdout
