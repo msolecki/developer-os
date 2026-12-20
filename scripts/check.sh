@@ -221,7 +221,7 @@ files 'plugin/*.md' | ruby -e '
   end'
 
 # One ruby for every file: a process per file cost about 3 s of every check run.
-files '*.base' 'evals/*.yaml' | ruby -e '
+files '*.base' 'evals/*.yaml' '.github/ISSUE_TEMPLATE/*' .skill-scanner.yaml | ruby -e '
   require "date"; require "yaml"
   $stdin.read.split("\0").each do |f|
     YAML.safe_load(File.read(f), permitted_classes: [Date], aliases: true)

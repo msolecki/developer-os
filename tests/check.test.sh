@@ -706,6 +706,13 @@ run "a skill whose allowed-tools pre-approves its lanes.py with a bare *" fail "
 edit evals/parallel-lanes-check-gates-integrate/case.yaml 's/^tags: \[negative, release\]$/tags: [release]/'
 run "a skill whose only eval case is not tagged negative" fail "evals: parallel-lanes has no negative eval case"
 
+# CHECK-15: the issue forms and the skill-scanner policy fail on GitHub, or in the scanner, when they do not parse.
+printf '\nx: [\n' >> "$r/.github/ISSUE_TEMPLATE/bug.yml"
+run "an invalid issue form" fail "yaml: .github/ISSUE_TEMPLATE/bug.yml"
+
+printf '\nx: [\n' >> "$r/.skill-scanner.yaml"
+run "an invalid .skill-scanner.yaml" fail "yaml: .skill-scanner.yaml"
+
 if [ -n "${CHECK_TEST_LIST:-}" ]; then echo "total $i"; exit 0; fi
 if [ "$ran" -eq 0 ]; then echo "check: shard $shard ran no case" >&2; exit 1; fi
 [ "$failed" -eq 0 ] && echo "check: all passed ($ran cases, shard $shard)"
