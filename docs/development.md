@@ -231,7 +231,7 @@ gitleaks allow marker, so a page that quotes it writes its colon as `&#58;`.
 `.github/workflows/pages.yml` publishes `site/` to GitHub Pages. `release.yml` calls it, as its `pages` job, after a
 pushed `v*` tag passes the release checks, so the site always describes a released plugin; a failed deploy is retried
 once. It can also be dispatched by hand from a `v*` tag to republish that release; its job runs only on a `v*` tag, so
-a dispatch from a branch publishes nothing. The repository's Pages source must be "GitHub Actions", and the
+a dispatch from a branch publishes nothing, and one from a tag that is not on `origin/main` fails before the deploy. The repository's Pages source must be "GitHub Actions", and the
 `github-pages` environment must allow `v*` tags.
 
 ## Script tests
@@ -239,7 +239,7 @@ a dispatch from a branch publishes nothing. The repository's Pages source must b
 `scripts/check.sh` runs every test, and every shard of `tests/check.test.sh`, through `scripts/run-scrubbed.sh`, which
 unsets the caller's repository-location git variables (`GIT_DIR`, `GIT_OBJECT_DIRECTORY`,
 `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_CONFIG_COUNT`, `GIT_CONFIG_PARAMETERS` and the rest) and kills the command after a
-limit (`CHECK_TEST_TIMEOUT`, default 400 s per test; `CHECK_SHARD_TIMEOUT`, default 1800 s per shard), exit 142 with a message
+limit (`CHECK_TEST_TIMEOUT`, default 400 s per test; `CHECK_SHARD_TIMEOUT`, default 1800 s per shard, 1200 s in the `check` job, whose own limit is 25 minutes), exit 142 with a message
 that names the limit. The command runs in a process group of its own and the limit kills the whole group (SIGTERM, then
 SIGKILL 2 s later, and once more after the child is reaped), so a hung test's background children die with it; SIGINT,
 SIGTERM or SIGHUP to the runner's perl process stops the group the same way, with SIGKILL 1 s later (exit 130, 143, 129),

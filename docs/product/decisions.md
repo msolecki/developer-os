@@ -1230,6 +1230,14 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   caller's `dirs` argument, else a scout lists them) and once for the files in the repository root, and the findings
   merge as before; one reviewer given the whole repository stopped at the branch diff. A reviewer whose `notRead` names
   a whole directory (`dir/`, `dir/**`) puts its perspective in `notCovered` as `partial: <dirs> not read`.
+- **Amended 2026-12-20:** the screen also refuses an unquoted `{` (brace expansion) and an expanding `$` outside single
+  quotes, also inside double quotes, and, in `rg` and `sort`, an unquoted glob character (`*`, `?`, `[`) in a word whose
+  literal text before it is empty (`''*o` too) or starts with `-`, and any unquoted glob in `uniq`: the word tests
+  see the text as typed, so `rg {--pre,./x.sh}` and `sort f {-o,../out}` passed as read-only and the shell expanded
+  them into an option that runs a program or writes a file. A redirect is looked for outside single quotes only, and
+  `. script` only at the start of a command, so `rg -n foo . | wc -l` and `grep -q 'a => b' f` run; a real redirect
+  is still refused. A throwing duplicate-grouping or scope-scout agent no longer ends the run: the items come back
+  ungrouped, or each reviewer gets the whole scope.
 
 ## D41. lanes.py reads the kernel's process table where `ps` cannot run
 

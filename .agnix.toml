@@ -1,4 +1,5 @@
-# agnix (github.com/agent-sh/agnix) runs in CI only: .github/workflows/check.yml.
+# agnix (github.com/agent-sh/agnix) is run by scripts/check.sh wherever the binary is installed; CI installs it
+# (.github/workflows/check.yml) and fails when it is missing, a local run skips it.
 # Every disabled rule names why it is a false positive for this repository.
 target = "ClaudeCode"
 exclude = [
