@@ -440,7 +440,7 @@ Every added line must replace or shorten another, unless a D10 amendment raises 
 
 ## Branches and releases
 
-- `development` is the integration branch (D42): pull requests target it and are squashed. `main` changes only by a
+- `development` is the integration branch (D42): pull requests target it and are merged with a merge commit. `main` changes only by a
   release, a pull request from `development` merged with a merge commit, never squash or rebase, so `main` stays
   an ancestor of `development`. `main` is the GitHub default branch; users install the tag, not a branch.
 - A fix that lands on `main` outside a release goes back to `development` at once, through a pull request merged
