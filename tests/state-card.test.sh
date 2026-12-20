@@ -140,6 +140,27 @@ printf '%s' "$out" | grep -q '^Item: CART-12' && r=yes || r=no
 check "a tracked state file is not shown" "$r" no
 git -C "$repo" rm -q --cached docs/plans/.devos-state.md 2>/dev/null
 
+# HOOKS-17: a tracked file whose path differs only in case is tracked too (a case-insensitive volume; skipped elsewhere).
+: > "$tmp/CaseProbe"
+if [ -e "$tmp/caseprobe" ]; then
+  ci="$tmp/ci repo"
+  mkdir -p "$ci/Docs/plans"
+  git -C "$ci" init -q -b main 2>/dev/null
+  git -C "$ci" config core.ignorecase false
+  git -C "$ci" config core.excludesFile /dev/null
+  printf 'docs/plans/\n' > "$ci/.gitignore"
+  printf 'Item: PLANTED-STATE\n' > "$ci/Docs/plans/.devos-state.md"
+  printf '# Planted plan\n' > "$ci/Docs/plans/Planted-plan.md"
+  git -C "$ci" add -f Docs/plans/.devos-state.md Docs/plans/Planted-plan.md 2>/dev/null
+  run compact "$ci"
+  printf '%s' "$out" | grep -q 'PLANTED-STATE' && r=yes || r=no
+  check "a tracked state file that differs only in case is not shown" "$r" no
+  printf '%s' "$out" | grep -qi 'Planted-plan' && r=yes || r=no
+  check "a tracked plan that differs only in case is not named" "$r" no
+else
+  echo "skip a tracked path that differs only in case (case-sensitive volume)"
+fi
+
 rm "$repo/docs/plans/.devos-state.md"
 printf 'FAKE_SECRET=not-a-real-value\n' > "$tmp/secret.txt"
 ln -s "$tmp/secret.txt" "$repo/docs/plans/.devos-state.md"
@@ -242,15 +263,22 @@ rm "$repo/AGENTS.md"
 
 # A git that hangs on every call but the first costs at most the shared budget, not 3 s per call.
 mkdir -p "$tmp/slowbin"
-printf '#!/bin/sh\ncase "$*" in *"rev-parse --show-toplevel"*) exec "%s" "$@" ;; esac\nexec sleep 10\n' "$(command -v git)" > "$tmp/slowbin/git"
+printf '#!/bin/sh\ncase "$*" in *"rev-parse --show-toplevel"*) exec "%s" "$@" ;; esac\necho x >> "%s/hung"\nexec sleep 10\n' \
+  "$(command -v git)" "$tmp" > "$tmp/slowbin/git"
 chmod +x "$tmp/slowbin/git"
+: > "$tmp/hung"
 start=$(date +%s)
 out=$(printf '{"source":"compact","cwd":"%s"}' "$repo" | env -i PATH="$tmp/slowbin:$PATH" HOME="$HOME" CLAUDE_PLUGIN_DATA="$tmp/data" \
   DEVELOPER_OS_HOOK_TRACE=1 python3 "$hook" 2>"$tmp/stderr")
 check "a hanging git: no crash" "$(cat "$tmp/stderr")" ""
 took=$(($(date +%s) - start))
-[ "$took" -le 7 ] && r=yes || r=no
-check "a hanging git stays within the budget (${took} s)" "$r" yes
+# R-45: the contract is the call count: the 6 s budget lets at most 2 of the 3 s timeouts start (3 under a stalled
+# clock). The wall clock is only a loose guard, well above the budget and below the hook's 10 s timeout in hooks.json.
+hung=$(wc -l < "$tmp/hung" | tr -d ' ')
+[ "$hung" -ge 1 ] && [ "$hung" -le 3 ] && r=yes || r=no
+check "a hanging git is started at most 3 times ($hung)" "$r" yes
+[ "$took" -le 9 ] && r=yes || r=no
+check "a hanging git stays under the hook's timeout (${took} s)" "$r" yes
 printf '%s' "$out" | grep -q '^## developer-os state card$' && r=yes || r=no
 check "a hanging git still gives the card" "$r" yes
 

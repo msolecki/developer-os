@@ -27,7 +27,7 @@ non-blocking hook error and the session goes on as if they were absent. The core
 "developer-os: no working python3 3.8 or later on PATH, so the guard and every other developer-os hook are off. Tell
 the user and suggest the setup-check skill.", also when `python3` is older than 3.8 or fails to run. On a platform
 without `os.getuid` (native Windows) the hook state (the compaction counter, the notices markers, the capture-nudge
-marker, the brain-nudge marker, the guard's ask log and error trace, the patterns notes) is off and the hooks still run. Why Python and not `sh`:
+marker, the brain-nudge marker, the guard's ask log and error trace) is off and the hooks still run; `patterns.py` keeps its once-per-session markers there too, so on such a platform it prints nothing at all (neither a pattern line nor a vault note). Why Python and not `sh`:
 [decisions D2](../product/decisions.md#d2-no-runtime-small-hook-scripts-without-dependencies).
 Tests: `tests/session-start.test.sh`, `tests/state-card.test.sh`, `tests/state-card-compactions.test.sh`, `tests/parallel-rules.test.sh`, `tests/notices.test.sh`, `tests/brain-index.test.sh`, `tests/subagent-rules.test.sh`, `tests/guard.test.sh`, `tests/brain-nudge.test.sh`, `tests/patterns.test.sh`, `tests/repeat-failure.test.sh`, `tests/capture-nudge.test.sh`, `tests/hook-helpers.test.sh`, `tests/hooks-wiring.test.sh`.
 
@@ -91,7 +91,8 @@ heading and whole lines and ends with `[section cut]`. A section whose `Branch:`
 session's gets its own warning line.
 
 The state file appears only when a local agent could have written it: a regular file, with no
-symlink on its path (`docs`, `docs/plans`, the file), not tracked by git, git-ignored, and changed in
+symlink on its path (`docs`, `docs/plans`, the file), not tracked by git (paths compared NFC-normalized and case-folded, so a tracked
+`Docs/plans/...` counts on a case-insensitive volume; a failed `git ls-files` counts as tracked), git-ignored, and changed in
 the last 7 days (an older file is left over from a finished run). A cloned repository therefore
 cannot plant instructions or a link to a local secret there. Control characters are stripped.
 
@@ -560,7 +561,9 @@ root and files inside the vault name nothing. The first edit in a repository dir
 2 s and 5000 files, as brain-index) and keeps the project's note words in
 `${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}/patterns/<session_id>.vault.json` beside the markers,
 so later edits in the session read that file and run no git and no scan; a note written during the session is not
-seen until the next one. `DEVELOPER_OS_BRAIN_INDEX=off` (option `brain_index`) turns the reminder off with the list.
+seen until the next one. That cache holds, per note, its vault-relative path, status, origin, a summary cut to
+140 characters (none for an inbox or `origin: external` note), its tag and name words and its `refs:` paths, and is
+removed with the other session files after 8 days. `DEVELOPER_OS_BRAIN_INDEX=off` (option `brain_index`) turns the reminder off with the list.
 The reminder and the pattern lines share the output; an error in the vault part leaves the pattern lines intact.
 
 **A plan starts a large task (#215):** a write or edit of a Markdown file directly under `docs/plans/` (a file of a
@@ -695,7 +698,7 @@ A switch marked with an option name is also turned off by that plugin option set
 | `DEVELOPER_OS_HOOK_TRACE` | every hook (`_devos.crashed()`), the guard | `1` prints the traceback of a hook crash to stderr; the hook's output and the guard's decision are unchanged |
 | `DEVELOPER_OS_NOTICES` | notices | `off` disables the version and upkeep notices (option `notices`) |
 | `DEVELOPER_OS_PARALLEL_RULES` | parallel-rules | `off` disables the parallel-agent rules in a repository with several worktrees (option `parallel_rules`) |
-| `DEVELOPER_OS_PATTERNS` | patterns | `off` disables the risky-construct note and the vault notes named at an edit |
+| `DEVELOPER_OS_PATTERNS` | patterns | `off` disables the risky-construct note and the vault notes named at an edit. The only switch of this hook: unlike the other hooks it has no plugin option, so it cannot be set from the plugin settings (only the vault part follows `brain_index`) |
 | `DEVELOPER_OS_REPEAT_FAILURE` | repeat-failure | `off` disables the repeated-failure reminder (option `repeat_failure`) |
 | `CLAUDE_CODE_ENTRYPOINT` | capture-nudge, notices | Set by Claude Code but not in its documentation, so it may change without notice; `sdk-*` skips the hook |
 | `CLAUDE_PLUGIN_DATA` | brain-nudge, capture-nudge, guard, notices, patterns, repeat-failure, state-card | Set by Claude Code; root of the marker directories, the compaction counters and the guard's ask and crash logs, kept across plugin updates |
