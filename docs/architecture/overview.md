@@ -59,16 +59,16 @@ What occupies the context of a session, and when:
 | Part | When it loads | Size today | Limit |
 |---|---|---|---|
 | `rules/core.md` | Every `SessionStart`: startup, resume, `/clear`, compaction, fork | About 6.7 KB | 7100 bytes (`scripts/check-budget.py`); Claude Code caps each hook's output at 10,000 characters |
-| `rules/parallel.md` | `SessionStart` (startup, resume, `/clear`, compaction, fork) in a repository with more than one worktree | About 1.4 KB | 1800 bytes (`CAP` in `parallel-rules.py`) |
-| `rules/delegate.md` | `SubagentStart`, in each subagent that can edit files (not in the session) | About 1 KB | 1200 bytes (`CAP` in `subagent-rules.py`) |
+| `rules/parallel.md` | `SessionStart` (startup, resume, `/clear`, compaction, fork) in a repository with more than one worktree | About 1.7 KB | 1800 bytes (`CAP` in `parallel-rules.py`) |
+| `rules/delegate.md` | `SubagentStart`, in each subagent that can edit files (not in the session) | About 1.1 KB | 1200 bytes (`CAP` in `subagent-rules.py`) |
 | State card | After a compaction, resume or fork inside a git repository | Up to 1024 bytes | The `CAP` in `state-card.py`; `scripts/check-budget.py` keeps each hook's `CAP` under 10,000 on its own (D30) |
 | Project note index | On startup and `/clear`, inside a git repository whose `_Context.md` names a vault project slug that has notes; after a compaction, the hub and the next 5 | Up to 3000 bytes | `CAP` and `MAX_NOTES` (25) in `brain-index.py`; a separate hook output, so it has its own 10,000-character cap (D30) |
 | Skill names and descriptions | Every session, by Claude Code's skill listing; a skill with `disable-model-invocation: true` lists no description | About 6,250 characters: the descriptions of 36 of the 38 skills (release-changelog and skill-usage set `disable-model-invocation: true`), each at most 200 characters since 2026-12-17, as the Skill descriptions stage of `scripts/check.sh` counts them | 80–1024 each, 12000 total of the listed ones (`scripts/check.sh`); the listing's own character budget, 1% of the context window, is shared with every other plugin and skill, and the least-invoked skills lose their descriptions first (D10) |
 | Agent descriptions | Every session, in the Agent tool's listing of the 14 agents | Small | 450 characters each, on one line (`scripts/check-budget.py`) |
 | Output-style descriptions | Shown in the `/config` output-style picker, not sent to the model; the model gets a style's body with every request only while the style is selected | Small | - |
-| A skill's body | When the model or the user invokes it | 1.6–16.5 KB per `SKILL.md` file (the size of the whole file, frontmatter included; 1000 bytes to the KB) | One screen where possible (CONTRIBUTING) |
-| An agent's body | When a skill or the main agent dispatches it, in the subagent's own context | 2.1–7.6 KB per file (the size of the whole file, frontmatter included) | - |
-| An output style | When selected; replaces the default style but keeps coding instructions | 0.6–2.3 KB | 2500 bytes each, only `name`, `description` and `keep-coding-instructions: true` in the frontmatter (Frontmatter stage of `scripts/check.sh`) |
+| A skill's body | When the model or the user invokes it | 1.7–19.9 KB per `SKILL.md` file (the size of the whole file, frontmatter included; 1000 bytes to the KB) | One screen where possible (CONTRIBUTING) |
+| An agent's body | When a skill or the main agent dispatches it, in the subagent's own context | 2.4–7.8 KB per file (the size of the whole file, frontmatter included) | - |
+| An output style | When selected; replaces the default style but keeps coding instructions | 0.6–2.4 KB | 2500 bytes each, only `name`, `description` and `keep-coding-instructions: true` in the frontmatter (Frontmatter stage of `scripts/check.sh`) |
 
 The fixed cost per session is the core rules plus the listings. Everything else is paid only on
 use, which is why conventions live in skills and not in the core rules.

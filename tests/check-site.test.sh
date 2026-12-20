@@ -113,6 +113,28 @@ expect "an agent without its section fails" fail "site: site/agents.html: no <h2
 rm "$T/plugin/agents/scout.md"
 expect "a section for a removed agent fails" fail "section scout has a Tools fact but no plugin/agents/scout.md"
 
+# Sizes: the rules docs state each size of the file they describe (core.md is 100 bytes here, 1750 for parallel.md).
+sizes() {
+  mkdir -p "$T/plugin/rules" "$T/docs/reference" "$T/docs/architecture"
+  printf '%0100d' 0 > "$T/plugin/rules/core.md"
+  printf '%01750d' 0 > "$T/plugin/rules/parallel.md"
+  printf '| [core.md](x) | Governs | Loaded | Main | 7100 bytes (`CORE_CAP`) | %s bytes | None |\n' "${1:-100}" > "$T/docs/reference/rules.md"
+  printf '| [parallel.md](x) | Governs | Loaded | Main | 1800 bytes | 1750 bytes | Off |\n' >> "$T/docs/reference/rules.md"
+  printf 'Works.\n  (%s of its 7100 bytes) and warns.\n' "${2:-100}" > "$T/docs/CURRENT-STATE.md"
+  printf '| `rules/core.md` | Every start | About %s KB | 7100 bytes |\n| `rules/parallel.md` | Start | About %s KB | 1800 bytes |\n' 0.1 "${3:-1.8}" > "$T/docs/architecture/overview.md"
+}
+sizes
+expect "sizes that match the files pass" pass ""
+sizes 99
+expect "a rules.md size that differs from the file fails" fail "docs/reference/rules.md: the core.md row says 99 bytes, plugin/rules/core.md is 100 bytes"
+sizes 100 99
+expect "a CURRENT-STATE size that differs from the file fails" fail "docs/CURRENT-STATE.md: says core.md is 99 bytes, plugin/rules/core.md is 100 bytes"
+sizes 100 100 1.4
+expect "an overview size that differs from the file fails" fail "the rules/parallel.md row says 1.4 KB, plugin/rules/parallel.md is 1.8 KB"
+sizes
+printf '| An agent'"'"'s body | When used | 9.9–9.9 KB per file | - |\n' >> "$T/docs/architecture/overview.md"
+expect "an agent size range that differs from the files fails" fail "the An agent's body row says 9.9–9.9 KB, plugin/agents/*.md hold"
+
 # The hash-only warning reads the diff against the base it is given, working tree included.
 edit site/skills/demo.html 's/@[0-9a-f]*"/@000000000000"/'
 expect "a page whose diff changes only its hash warns" pass "warning: site: site/skills/demo.html: only its dos-source hash changed since HEAD" HEAD

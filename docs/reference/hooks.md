@@ -112,7 +112,7 @@ outside git print nothing, so the session has the rules alone.
 
 ## SessionStart - parallel rules
 
-Matcher `startup|clear|compact|resume|fork` (a fork may run lanes, so it gets the rules like the state card); command `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/parallel-rules.py"`, timeout 10 s. When `cwd` (or the directory the hook runs in) is in a git repository whose `git worktree list` has more than one entry, it prints `plugin/rules/parallel.md`, the rules for parallel agents, and the output becomes session context. With one worktree, or outside git, it prints nothing: those rules then cost no context. The core rules keep two lines on it: every parallel agent gets its own worktree, named before dispatch, and a session sharing a checkout stages explicit paths and tells the other session before a commit or branch switch (that case has one worktree, so the hook stays silent).
+Matcher `startup|clear|compact|resume|fork` (a fork may run lanes, so it gets the rules like the state card); command `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/parallel-rules.py"`, timeout 10 s. When `cwd` (or the directory the hook runs in) is in a git repository whose `git worktree list --porcelain` has more than one live entry (a prunable or missing worktree does not count), it prints `plugin/rules/parallel.md`, the rules for parallel agents, and the output becomes session context. With one worktree, or outside git, it prints nothing: those rules then cost no context. The core rules keep two lines on it: every parallel agent gets its own worktree, named before dispatch, and a session sharing a checkout stages explicit paths and tells the other session before a commit or branch switch (that case has one worktree, so the hook stays silent).
 
 **Limit:** `CAP` in `parallel-rules.py` (1800 bytes); a larger `parallel.md` prints nothing and `scripts/check-budget.py` fails on it. Its git calls take at most 3 s each. **Off switch:** `DEVELOPER_OS_PARALLEL_RULES=off`. **Failure:** every error exits 0 with no output; a `cwd` that does not exist prints nothing.
 
@@ -425,8 +425,8 @@ first layer: an ask that is approved, by the user or by auto mode, still runs th
 then more than 2000 written paths (`slow`), then the write to the project's guard rules file, a write of a protected
 or git hook config file, a write into another worktree, a shared-stash command, then the read-only-agent write and
 egress checks, the writer-agent check, the delegate check, then the project's command rules, then the `npx` download,
-then the commit reminder. For Edit, Write, MultiEdit and NotebookEdit: protected file, skipped test, test-runner config,
-secret in the vault, worktree boundary, project path rule, writer scope. A project rule therefore never replaces a
+then a write to an auth path, then the commit reminder. For Edit, Write, MultiEdit and NotebookEdit: protected file, skipped test, test-runner config,
+secret in the vault, worktree boundary, project path rule, auth path, writer scope. A project rule therefore never replaces a
 built-in reason.
 
 **Reasons:** every reason is a fixed string in `guard_core.py`, and the reasons of the cloud, database, Docker,
