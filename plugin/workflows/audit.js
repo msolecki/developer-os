@@ -174,17 +174,37 @@ function reviewBrief(g, dir) {
   return lines.join('\n')
 }
 
-// Conservative on purpose (a `>` to /dev/null is refused too): a blocked Check costs a note, a run one could cost the machine.
+// Conservative on purpose (a `>` to /dev/null is refused too; a `.` is a source command only at the start of a command): a blocked Check costs a note, a run one could cost the machine.
 const UNSAFE = new RegExp([
-  '\\|\\s*(?:sh|bash|zsh|dash|python3?|node|perl|ruby)\\b', '(?:^|[\\s;&|(])(?:eval|source|exec|xargs)\\s', '(?:^|[\\s;&|(])\\.\\s',
+  '\\|\\s*(?:sh|bash|zsh|dash|python3?|node|perl|ruby)\\b', '(?:^|[\\s;&|(])(?:eval|source|exec|xargs)\\s', '(?:^|[;&|(!\\n])\\s*\\.\\s',
   '\\$\\(', '`', '\\b(?:curl|wget|nc|ncat|ssh|scp|rsync|sudo|npx)\\b',
   '\\bgit\\s+(?:fetch|pull|push|clone|commit|reset|checkout|stash|switch|restore|rebase|merge|clean|rm|mv|tag|branch|config|worktree|apply|am)\\b',
   '(?:^|[\\s;&|(])(?:rm|mv|cp|dd|chmod|chown|tee|truncate|touch|mkdir|ln|install)\\s',
   '\\b(?:npm|pnpm|yarn|bun|pip3?|uv|poetry|cargo|gem|go|brew|composer|bundle)\\s+(?:i|in|install|add|get|update|up|upgrade|remove|rm|uninstall|publish)\\b',
-  '(?:^|[^0-9&])>', '>>', '[0-9&]>', '\\b(?:sed|perl)\\s+(?:-\\S+\\s+)*-\\w*i',
+  '\\b(?:sed|perl)\\s+(?:-\\S+\\s+)*-\\w*i',
   '\\b(?:sh|bash|zsh|dash|python3?|node|perl|ruby)\\s+(?:-\\S+\\s+)*-\\w*[ce]\\b', '\\bgit\\s+-[cC]\\b',
   '\\b(?:npm|pnpm|yarn|bun)\\s+(?:dlx|exec|create|x)\\b',
 ].join('|'))
+
+// A redirect is tested on the text without its single-quoted content (`grep -q 'a => b' f` has none); the stripping
+// follows the shell's quote state, so a `'` inside double quotes opens nothing. Text with a backslash or `$'` outside
+// quotes is left whole: the allowlist refuses it anyway.
+const UNSAFE_REDIR = /(?:^|[^0-9&])>|>>|[0-9&]>/
+function withoutSingleQuoted(cmd) {
+  if (unquotedEscape(cmd)) return cmd
+  let out = ''
+  let q = ''
+  for (let k = 0; k < cmd.length; k++) {
+    const c = cmd[k]
+    if (q === "'") { if (c === "'") { q = ''; out += c } }
+    else if (q === '"') { if (c === '\\') { out += c + (cmd[k + 1] || ''); k++ } else { if (c === '"') q = ''; out += c } }
+    else { if (c === "'" || c === '"') q = c; out += c }
+  }
+  return out
+}
+function screened(cmd) {
+  return UNSAFE.exec(cmd) || UNSAFE_REDIR.exec(withoutSingleQuoted(cmd))
+}
 
 // The allowlist is the first layer, UNSAFE the second: every command of a Check must start with a read-only word, and an
 // interpreter may only run a script path, never `-c` or `-e` code. Quoted text is blanked first, so a `|` in a grep pattern is no separator.
@@ -381,7 +401,7 @@ const records = await pipeline(findings,
     const cmd = unquote(f.Check)
     if (/^Manual:/i.test(cmd)) return { f, check: { outcome: 'manual' } }
     // A reviewer that read untrusted code wrote it; the brief's screen is a second layer, not the only one.
-    const unsafe = UNSAFE.exec(cmd)
+    const unsafe = screened(cmd)
     if (unsafe) return { f, check: { outcome: 'blocked', reason: 'the script screened out "' + unsafe[0].trim() + '"' } }
     const refused = notAllowed(cmd)
     if (refused) return { f, check: { outcome: 'blocked', reason: 'the script screened out ' + refused } }

@@ -187,8 +187,15 @@ function eq(got, want, what) {
       'sort -nk2 a', 'sort -t , -k 2 a', 'sort --numeric-sort --reverse a', 'uniq -f 1 a', 'uniq -s 3 a',
       "grep -q 'a; b' a", 'grep -q "it\'s" a', "grep -q 'a<b' a", "grep -q '(x)' a",
       'grep -q "a\\.b" a', "grep -q 'a\\b' a", 'grep -q "say \\"hi\\"" a', "grep -q '$x' a", 'grep -q "a$" a',
+      // WF-12: a lone `.` operand and a `>` inside single quotes are no source command and no redirect
+      'rg -n foo . | wc -l', "grep -q 'a => b' f",
     ]
     for (const c of good) if (!(await reachesScout(c))) throw new Error('screened out: ' + c)
+  })
+
+  await t('a redirect or a `. script` stays refused beside quotes that hold a quote character or a `>`', async () => {
+    const bad = ['grep -q "it\'s" a > out; echo \'x\'', ". x.sh", "test -f a; . x.sh", "grep -q 'a' a && . x.sh", "grep -q '>' a > out"]
+    for (const c of bad) if (await reachesScout(c)) throw new Error('reached the scout: ' + c)
   })
 
   async function verifyRun(answers) {
