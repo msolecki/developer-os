@@ -5,10 +5,8 @@ T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
 R=$(cd "$(dirname "$0")/.." && pwd)
 G=$R/plugin/skills/brain-garden/garden.py
-failed=0
-expect() {
-  if [ "$3" = "$2" ]; then echo "ok   brain-garden: $1"; else printf 'FAIL brain-garden: %s: expected\n%s\ngot\n%s\n' "$1" "$2" "$3" >&2; failed=1; fi
-}
+. "$(dirname "$0")/lib.sh" || exit 1
+expect() { assert_eq "brain-garden: $1" "$2" "$3"; }
 garden() { python3 -I "$G" "$1" 2026-10-15; }
 
 V=$T/vault

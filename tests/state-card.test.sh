@@ -4,15 +4,14 @@
 hook="$(cd "$(dirname "$0")/.." && pwd)/plugin/hooks/state-card.py"
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 # The fixture repositories ignore the developer's git config (a gpgsign, a hooksPath, a template) and home (T90).
 mkdir -p "$tmp/home"
 export HOME="$tmp/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 
-check() {
-  if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected $3, got $2" >&2; failed=1; fi
-}
+# check NAME GOT WANT
+check() { assert_eq "$1" "$3" "$2"; }
 
 # run SOURCE CWD: sets $out (stdout) and $code; any stderr, such as a crash traceback (T18), fails.
 run() {

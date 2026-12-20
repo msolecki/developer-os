@@ -2,12 +2,10 @@
 # Success kinds of plugin/skills/session-retro/harvest.py: accepted and clean-finish. Run from the repository root.
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 d=$(date -u +%F)
 H=${HARVEST:-plugin/skills/session-retro/harvest.py}
-expect() {
-  if [ "$3" = "$2" ]; then echo "ok   harvest success: $1"; else printf 'FAIL harvest success: %s: expected\n%s\ngot\n%s\n' "$1" "$2" "$3" >&2; failed=1; fi
-}
+expect() { assert_eq "harvest success: $1" "$2" "$3"; }
 u() { printf '{"type":"user","uuid":"%s","timestamp":"%sT10:00:00.000Z","cwd":"/work/demo","message":{"content":%s}}\n' "$1" "$d" "$2"; }
 a() { printf '{"type":"assistant","uuid":"%s","timestamp":"%sT10:00:01.000Z","cwd":"/work/demo","message":{"content":%s}}\n' "$1" "$d" "$2"; }
 commit='[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"git commit -m fix -- src/a.ts"}}]'

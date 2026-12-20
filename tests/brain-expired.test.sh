@@ -4,10 +4,8 @@ T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
 R=$(cd "$(dirname "$0")/.." && pwd)
 E=$R/plugin/skills/brain-search/expired.py
-failed=0
-expect() {
-  if [ "$3" = "$2" ]; then echo "ok   brain-expired: $1"; else printf 'FAIL brain-expired: %s: expected\n%s\ngot\n%s\n' "$1" "$2" "$3" >&2; failed=1; fi
-}
+. "$(dirname "$0")/lib.sh" || exit 1
+expect() { assert_eq "brain-expired: $1" "$2" "$3"; }
 V=$T/vault
 mkdir -p "$V/_inbox" "$V/DEV" "$V/_archive" "$V/templates" "$V/.trash"
 note() {   # path status created [expires]

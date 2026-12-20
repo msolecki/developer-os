@@ -403,6 +403,14 @@ model, an `allPass` per case, and exit 1 when a negative or injection case loses
 (the longest matching skill, `--file`, a `core-*` case, `--file core.md`); it expects the diff and the paid command
 without a run and an unchanged tree, and exit 2 for a pattern that matches nothing or only empty text, an unknown
 case, a file outside `plugin/` or an invalid pattern.
+`tests/lib.sh` is the shared assertion helper, not a test: a test sources it by path (`. "$(dirname "$0")/lib.sh" || exit 1`,
+before any `cd`), calls `assert_eq NAME WANT GOT` through a one-line alias that keeps its own call sites, and ends with
+`exit "$failed"`. The tests with another contract keep their own helper: `tests/guard.test.sh`, `tests/lanes.test.sh`,
+`tests/parallel-rules.test.sh`, `tests/state-card-compactions.test.sh`, `tests/subagent-rules.test.sh`,
+`tests/project-baseline-probes.test.sh` and `tests/instruction-review-probes.test.sh` (a `fails` counter, another
+argument order or output stream), `tests/site-page.test.sh` (it greps a file), `tests/conventions-probes.test.sh` and the
+`expect` of the `check-*` tests (they run a command and compare its pass or fail), and `tests/hooks-wiring.test.sh` and
+`tests/audit-workflow.test.sh` (their assertions are Python and Node).
 After changing a hook, run its test from the repository root, for example `sh tests/guard.test.sh`,
 and add a fixture for the case you changed.
 

@@ -5,10 +5,8 @@ trap 'rm -rf "$T"' EXIT
 T=$(cd "$T" && pwd -P)   # git prints resolved paths (/private/var on macOS)
 R=$(cd "$(dirname "$0")/.." && pwd)
 S=$R/plugin/skills/session-retro/state.py
-failed=0
-expect() {
-  if [ "$3" = "$2" ]; then echo "ok   session-retro-state: $1"; else printf 'FAIL session-retro-state: %s: expected\n%s\ngot\n%s\n' "$1" "$2" "$3" >&2; failed=1; fi
-}
+. "$(dirname "$0")/lib.sh" || exit 1
+expect() { assert_eq "session-retro-state: $1" "$2" "$3"; }
 clean() { sed -e "s|$T|T|g" -e 's/^[0-9a-f]\{7,\} /SHA /' -e 's/  *[0-9a-f]\{7,\} / SHA /'; }
 gg() { r=$1; shift; git -C "$r" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false "$@" >/dev/null 2>&1; }
 

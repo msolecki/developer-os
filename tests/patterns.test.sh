@@ -4,12 +4,11 @@
 hook="$(cd "$(dirname "$0")/.." && pwd)/plugin/hooks/patterns.py"
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 n=0
 
-check() {
-  if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected $3, got $2" >&2; failed=1; fi
-}
+# check NAME GOT WANT
+check() { assert_eq "$1" "$3" "$2"; }
 # input SESSION TOOL PATH NEW [OLD]: PostToolUse JSON for an Edit, Write or one-edit MultiEdit of PATH under /work/app.
 input() {
   python3 -c 'import json, sys
