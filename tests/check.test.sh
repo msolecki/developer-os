@@ -182,7 +182,9 @@ run "an eval case without a README row" fail "evals: evals/spec-no-implementatio
 # column does not cut it short.
 edit evals/README.md '/^| `brain-capture-redacts` |/s/| detected −0.33 (3 runs, 2026-12-18;/| not run (/'
 run "a release case without a detected mutation warns" pass "brain-capture-redacts is tagged release, but its Mutation column"
-edit evals/README.md '/^| `brain-capture-redacts` |/s/(3 runs, 2026-11-09;/(3 runs \\| 2026-11-09;/'
+edit evals/README.md '/^| `brain-capture-redacts` |/s/(3 runs, /(3 runs \\| /'
+# The edit must change the row, or the case would pass whatever the parser does (it once looked for a date that was gone).
+g diff --quiet HEAD -- evals/README.md && { echo "FAIL setup: the escaped-pipe edit changed nothing" >&2; failed=1; }
 runnot "an escaped pipe in the Mutation column keeps detected" "brain-capture-redacts is tagged release"
 
 edit evals/grader-classes.json 's/"outcome": \["absolute-instant"/"outcome": ["zzz-orphan", "absolute-instant"/'
