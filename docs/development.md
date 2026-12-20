@@ -485,6 +485,22 @@ Release, by hand:
    once. Confirm both jobs passed (`gh run list --workflow release.yml -L 1`, then `gh run view <id>`); when one
    failed, rerun it (`gh run rerun <id> --failed`).
 
+### Rollback after a bad release
+
+A released tag is never moved or deleted (the `release-tags` ruleset), and the marketplace entry on `main` pins
+`v<version>` of the manifests (`scripts/check-release.py versions` fails on any other `ref`), so a rollback is a new
+release, never an edit of the old one:
+
+1. Release a new patch version through the steps above, from a branch that reverts or fixes the change. Claude Code
+   caches an install by `version`, so an update reaches users only through that new version.
+2. Mark the bad release so nobody picks it: `gh release edit v<bad> --prerelease`. `release.yml` leaves an existing
+   release as it is. Name the fix in the new version's `CHANGELOG.md` section.
+3. When the bad release also published a wrong site, republish an earlier one until the patch is out:
+   `gh workflow run pages.yml --ref v<good>` (`pages.yml` publishes only from a `v*` tag that is on `main`, and a
+   dispatch from a branch publishes nothing). The patch release publishes its own site from its tag.
+4. A user who must stay on a good release meanwhile adds the marketplace at its tag
+   (`/plugin marketplace add msolecki/developer-os#v<good>`).
+
 ## Plans
 
 `docs/plans/` is git-ignored. Plans for this repository live there while a task runs and are deleted
