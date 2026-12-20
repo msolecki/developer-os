@@ -1012,6 +1012,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   project's instructions name one. It does not delete a head branch that open PRs still target, and it never
   removes the main worktree. pr-finish stays a separate skill (T101): a merge option inside pr-cycle would drop
   pr-cycle's "the user merges" stop point (T64, T21, T22).
+- **Amended 2026-12-20:** merge-when-green keeps the head it read at step 1; when the head read after the CI wait
+  differs (head moved), it shows the new commits with their authors and asks again before the merge, even when the
+  request already asked for the merge, because a commit pushed during the wait would otherwise merge unseen.
 - **Amended 2026-12-09 (superseded by decision 5A):** pr-finish is cut and this decision's rejected alternative is
   taken: `merge-when-green` waits for the PR's CI, merges it (a merge commit, or the method the repository allows)
   and deletes its local and remote branch and its worktree, and `cleanup` removes merged and squash-merged local
