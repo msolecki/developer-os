@@ -225,7 +225,10 @@ def main():
     out.append(("gh",) + gh)
     if gh[0] == "ok":
         code, first = run(["gh", "auth", "status"], timeout=10)
-        out.append(("gh auth", "ok", "logged in") if code == 0 else ("gh auth", "warn", first or "not logged in"))
+        if code == TIMED_OUT:
+            out.append(("gh auth", "warn", "no answer within 10 s"))
+        else:
+            out.append(("gh auth", "ok", "logged in") if code == 0 else ("gh auth", "warn", first or "not logged in"))
     out.append(("git",) + tool("git", GIT_MIN, "; a conflict preview needs `git merge-tree --write-tree`"))
     v = vault(config)
     out.append(("vault", v[0], v[1] + ignored))

@@ -116,6 +116,7 @@ tools
 stub gh 'if [ "$1" = auth ]; then echo "You are not logged into any GitHub hosts" >&2; exit 1; fi; echo "gh version 2.60.0 (2030-01-01)"'
 run
 check "gh without a login warns" "$(status 'gh auth')" warn
+check "a real logged-out gh reports gh's own line, not the timeout message" "$(line 'gh auth' | grep -c 'no answer within')" 0
 check "gh itself is still ok" "$(status gh)" ok
 rm "$bin/gh"
 run
@@ -239,7 +240,7 @@ check "the switch set to 0 does not turn it off" "$(status autoMemoryEnabled)" w
 stub gh 'if [ "$1" = auth ]; then while :; do :; done; fi; echo "gh version 2.60.0 (2030-01-01)"'
 run
 check "a hanging gh auth status exits 0" "$code" 0
-check "a hanging gh auth status warns" "$(line 'gh auth')" "warn gh auth: not logged in"
+check "a hanging gh auth status warns that it gave no answer" "$(line 'gh auth')" "warn gh auth: no answer within 10 s"
 check "the checks after it still print" "$(status claude)" ok
 tools
 
