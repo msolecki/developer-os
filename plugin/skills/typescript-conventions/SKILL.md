@@ -1,6 +1,6 @@
 ---
 name: typescript-conventions
-description: Use when writing or reviewing TypeScript; strict mode, no new any, no as on external data, reasoned @ts-expect-error, no floating promises, exhaustive unions.
+description: Use when about to write, change or review TypeScript (*.ts, *.tsx), even one small function; load it first. Strict mode, no new any, no as on external data, no floating promises.
 license: MIT
 compatibility: "Claude Code"
 paths:

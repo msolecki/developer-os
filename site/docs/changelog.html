@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@0f887dccea0a">
+<meta name="dos-source" content="CHANGELOG.md@60ea1688d91c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -62,9 +62,18 @@ quoted-delimiter one is, when every command in the line is inert: a commit messa
 <code>rm -rf old</code> or <code>&gt; src/auth/a.ts</code> no longer asks.</li>
 <li>Guard, GUARD-17: a Bash write outside every git repository (<code>/tmp/auth/x</code>) no longer asks as <code>auth-path</code>; one in
 another repository is read relative to that repository.</li>
+<li>parallel-lanes: <code>lanes.py integrate</code> runs every lane's gates before it adds the integration worktree and before the
+first merge; when git cannot add the worktree, it names each lane <code>refused</code> or <code>held</code> and leaves no branch behind that
+blocks a rerun.</li>
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>bug-triage and typescript-conventions: their descriptions ask to be loaded first, also for a bug with an obvious cause
+or one small function; bug-triage fired in 0 of 3 eval runs, typescript-conventions in 4 of 6.</li>
+<li>implement-backlog: the closing report opens with one line per item that carries its final-status word, also when the
+batch stops on a question; an item stopped at its plan was reported without <code>REVIEW</code> in 2 of 3 eval runs. An L item's
+plan no longer holds the batch: the other items are reviewed and recorded first, and the plan question comes in that
+report. Without an ignored <code>.worktrees/</code> the batch runs sequentially instead of stopping to ask.</li>
 <li>Guard, GUARD-25: a line over 131072 characters asks (<code>slow</code>) before any scan, so the ask no longer arrives after the
 10 s hook timeout on a slow machine, where the command would run unchecked.</li>
 <li>Guard, GUARD-21: the macOS firmlink spelling of the home directory (<code>/System/Volumes/Data$HOME/.ssh/…</code>) is

@@ -865,6 +865,66 @@ err=$(l integrate "$R" b 2>&1)
 expect "integrate refuses an integration worktree with a merge in progress" 1 $?
 has "the refusal names the merge in progress" "a merge is in progress" "$err"
 
+# --- every lane's gates run before the integration worktree is added: a repository that refuses one still gets the verdicts
+mkinteg integnotree
+work a f.txt 'from a' 0 DONE
+work b g.txt 'from b' 1 DONE
+# A full disk or a read-only .git/worktrees: a stub git that fails `worktree add` of _integrate after creating the branch
+# (a chmod does not stop root).
+mkdir -p "$T/nogit"
+realgit=$(command -v git)
+cat > "$T/nogit/git" <<SH
+#!/bin/sh
+case " \$* " in *" worktree add "*"/_integrate "*) "$realgit" -C "$repo" branch integrate/run "$base"; exit 128 ;; esac
+exec "$realgit" "\$@"
+SH
+chmod +x "$T/nogit/git"
+out=$(PATH="$T/nogit:$PATH" l integrate "$R" a b 2>&1)
+expect "integrate without an integration worktree exits 1" 1 $?
+has "the failure names the worktree it could not add" "_integrate -b integrate/run $base failed" "$out"
+has "a red lane is named although no worktree was added" "refused b: check exited 1" "$out"
+has "a green lane is named as not merged" "held a: its gates passed" "$out"
+git -C "$repo" rev-parse -q --verify refs/heads/integrate/run > /dev/null
+expect "the branch of the failed worktree is gone, so a rerun is not refused" 1 $?
+out=$(l integrate "$R" a b 2>&1)
+has "the rerun merges the green lane" "merged a" "$out"
+has "the rerun refuses the red lane" "refused b: check exited 1" "$out"
+
+# ... and a red lane after a conflict is named as red, not as untried
+mkinteg integconflictred
+work a f.txt 'from a' 0 DONE
+work b g.txt 'from b' 1 DONE
+it="$repo/.worktrees/run/_integrate"
+git -C "$repo" worktree add -q "$it" -b integrate/run "$base"
+printf 'from the integration\n' > "$it/f.txt"
+commit "$it" "integration change"
+out=$(l integrate "$R" a b 2>&1)
+has "a lane that conflicts with the integration branch is named" "conflict a: f.txt" "$out"
+has "the red lane behind the conflict is refused" "refused b: check exited 1" "$out"
+
+# ... and what a lane's check does to the integration branch or worktree stops the run before any merge
+# rogue NAME COMMAND: every lane's check is a script outside the repository that runs COMMAND in the lane's worktree.
+rogue() {
+  mkinteg "$1"
+  work a f.txt 'from a' 0 DONE
+  printf '%s\n' "$2" > "$T/rogue.sh"
+  sed "s|\"check\": \"sh check.sh\"|\"check\": \"sh $T/rogue.sh\"|g" "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+  (cd "$repo" && for f in "$R/LANES.md" "$R/lanes.json" "$R"/prompt-*.md; do echo "$(git hash-object "$f") ${f#"$repo"/}"; done) > "$R/hashes.txt"
+}
+rogue integbranch 'git branch integrate/run'
+out=$(l integrate "$R" a 2>&1)
+expect "a branch that appears during the checks stops integrate" 1 $?
+has "the failure names the branch" "branch integrate/run already exists" "$out"
+git -C "$repo" rev-parse -q --verify refs/heads/integrate/run > /dev/null
+expect "a branch integrate did not create is kept" 0 $?
+rogue integmoved 'git -C ../_integrate commit -q --allow-empty -m rogue'
+it="$repo/.worktrees/run/_integrate"
+git -C "$repo" worktree add -q "$it" -b integrate/run "$base"
+out=$(l integrate "$R" a 2>&1)
+expect "an integration branch that moves during the checks stops integrate" 1 $?
+has "the failure says the worktree changed" "changed while the checks ran" "$out"
+hasnt "nothing merges into it" "merged a" "$out"
+
 # --- a lane whose diff touches a file its check names is refused before the check runs
 mkinteg touched
 work a f.txt 'from a' 0 DONE

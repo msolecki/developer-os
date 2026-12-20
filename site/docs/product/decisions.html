@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@3ddce2bd7a19">
+<meta name="dos-source" content="docs/product/decisions.md@907c3ae0bcaf">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -759,6 +759,11 @@ files unchanged, its <code>lanes.json</code> <code>check</code> exits 0 in its w
 model follows. A lane without <code>check</code> is Manual and never merged by the script. An eval had merged a lane whose
 Check failed into main, in the main checkout, after a failed <code>cd</code>. Evidence: <code>tests/lanes.test.sh</code> integrate
 cases.</li>
+<li><strong>Amended 2026-12-20:</strong> every lane's gates run before the integration worktree is added and before the first merge.
+When git cannot add the worktree, <code>integrate</code> still prints each lane's verdict (<code>refused</code> or <code>held</code>) and deletes the
+branch git had already created; before, the user learned neither which lane was red nor why a rerun failed. The
+checks run lane code, so <code>integrate</code> stops when the integration branch or worktree changed meanwhile. The cost:
+a lane behind a conflict has its check run although it is not merged in that run.</li>
     </ul>
     <h2 id="d24-the-vault-is-the-one-long-term-store-auto-memory-is-off-by-recommendation">D24. The vault is the one long-term store; auto memory is off by recommendation</h2>
     <ul>

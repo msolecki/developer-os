@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@7a67432242a7">
+<meta name="dos-source" content="docs/reference/skills.md@237073637658">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -404,7 +404,7 @@ the batch integrates on <code>batch-&lt;batch&gt;/integrate</code> in <code>.wor
 this machine is offered adopt, re-dispatch or release; integrated worktrees and branches are removed after one
 approval. Its procedures are in <code>references/</code> beside <code>SKILL.md</code>, the merge procedure shared with parallel-lanes
 (<code>parallel-lanes/references/merge.md</code>).</li>
-<li><strong>Awaiting:</strong> a <code>Manual:</code> item whose code landed, and a rejected or unanswered <code>L</code> plan, get an <code>Awaiting:</code> line;
+<li><strong>Awaiting:</strong> a <code>Manual:</code> item whose code landed, and an <code>L</code> plan that waits for the user's decision, get an <code>Awaiting:</code> line;
 such an item is not dispatched until you confirm or amend it, and plan-status counts it as awaiting you. A
 <code>FEAT-</code> item from a spec still in <code>status: draft</code> is dropped.</li>
 <li><strong>While running:</strong> every delegate is the <code>implementer</code> agent, on model <code>sonnet</code> for <code>S</code> and <code>M</code> items; every brief names the worktree (a sequential item's is the batch checkout) and the vault notes that bear on the item, and the delegate may write a test file the
@@ -565,8 +565,9 @@ lane has no access to the run directory and writes its report to a git-ignored f
 worktree. <code>lanes.py integrate &lt;run-dir&gt; &lt;lane&gt;...</code> takes the lanes in the planned order and merges, with
 <code>git merge --no-ff</code> in <code>.worktrees/&lt;run&gt;/_integrate</code> on <code>integrate/&lt;run&gt;</code> only, each lane that has finished,
 reports <code>DONE</code>, is clean at its branch tip, has an unchanged prompt, <code>LANES.md</code> and <code>lanes.json</code>, and whose
-<code>lanes.json</code> <code>check</code> exits 0 in its worktree; a lane without <code>check</code> is Manual. It stops at the first conflict,
-mid-merge. A lane with a file outside its owned paths goes to Needs you. Before the first merge it previews conflicts between the <code>DONE</code> lanes
+<code>lanes.json</code> <code>check</code> exits 0 in its worktree; a lane without <code>check</code> is Manual. Every lane's gates run before the
+worktree is added and before the first merge; when git cannot add it, the script still prints each lane's verdict
+(<code>refused</code> or <code>held</code>). It stops at the first conflict, mid-merge. A lane with a file outside its owned paths goes to Needs you. Before the first merge it previews conflicts between the <code>DONE</code> lanes
 (<code>lanes.py conflicts</code>, git 2.38 or later; it moves no ref and changes no working-tree file, though git stores the trial merge's tree objects) and puts them on a <code>Conflicts:</code> line of the merge
 plan. A conflict only in derived lines takes either side; after the last lane merge it runs the project's
 regeneration command for derived files once (in developer-os, <code>scripts/site-hashes.py</code>). Integration creates
