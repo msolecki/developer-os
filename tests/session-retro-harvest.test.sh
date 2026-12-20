@@ -84,6 +84,17 @@ found = []
 harvest.scan(sys.argv[2], None, harvest.repository(sys.argv[3]), set(), found, [])
 print(n[0], len(found))' "$R/plugin/skills/session-retro" "$T/scope/p/s.jsonl" "$T/repo")
 expect "scope: out-of-scope lines are not parsed, in-scope ones are" "2 2" "$loads"
+# A file that shows only another repository at its start is not read to its end; one that changes in early still counts.
+mkdir -p "$T/late/p"
+{ i=0
+  while [ $i -lt 150 ]; do r "l-$i" "$today" "$T/other" "far item $i"; i=$((i + 1)); done
+  r l-m "$today" "$T/repo" "late main item"
+} > "$T/late/p/s.jsonl"
+out=$(python3 -I "$H" --since 14d --root "$T/late" --cwd "$T/repo")
+expect "scope: a file that starts in another repository is read only at its start" 0 "$(printf '%s\n' "$out" | grep -c 'item')"
+{ r e-1 "$today" "$T/other" "early other item"; r e-2 "$today" "$T/repo" "early main item"; } > "$T/late/p/s.jsonl"
+out=$(python3 -I "$H" --since 14d --root "$T/late" --cwd "$T/repo")
+expect "scope: a session that changes into the repository early is kept" 1 "$(printf '%s\n' "$out" | grep -c 'early main item')"
 
 # The fake secrets are assembled at run time, so no secret scanner flags this file.
 mkdir -p "$T/secret/p"

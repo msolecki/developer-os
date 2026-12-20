@@ -309,7 +309,8 @@ def normalize(line):
     return re.sub(r"\d+", "N", line)
 
 
-CWD_FIELD = re.compile(r'"cwd":\s*"((?:[^"\\]|\\.)*)"')
+PROBE = 100  # a scoped scan gives up on a file after this many lines of other repositories before its first in scope
+CWD_FIELD =re.compile(r'"cwd":\s*"((?:[^"\\]|\\.)*)"')
 
 
 def out_of_scope(raw, scope):
@@ -327,9 +328,17 @@ def scan(path, start, scope, seen, found, errors):
     said = ""  # first line of the assistant's last text, for `accepted`
     opener, finish, troubled = None, None, False  # for `clean-finish`
     main_session = os.sep + "subagents" + os.sep not in path  # a subagent's "user" turns are briefs, not the user
+    entered, strangers = False, 0  # entered: a line of the scoped repository was seen; strangers: lines before it
     with open(path, encoding="utf-8", errors="replace") as f:
         for raw in f:
-            if scope is not None and out_of_scope(raw, scope):
+            if scope is not None and not entered:
+                if out_of_scope(raw, scope):
+                    strangers += 1
+                    if strangers >= PROBE:
+                        break  # the file began in another repository: the rest of it is not read
+                    continue
+                entered = bool(CWD_FIELD.search(raw))
+            elif scope is not None and out_of_scope(raw, scope):
                 continue
             try:
                 d = json.loads(raw)
