@@ -220,10 +220,19 @@ function notAllowed(cmd) {
   // in a grep pattern is no pipe.
   const bare = cmd.replace(/'([^']*)'|"((?:[^"\\]|\\.)*)"/g, (_m, a, b) => (a !== undefined ? a : b).replace(/[\s;&|<>()'"]/g, '_'))
   if (/['"]/.test(bare)) return 'an unbalanced quote'
+  // Expansion happens before the word tests below see anything: `{--pre,x}` and `$O` become options after they pass.
+  // `$` followed by a name, `{`, `(` or a special parameter expands outside single quotes, also inside double quotes.
+  const EXPANDS = /\$[A-Za-z_{(0-9@*#?!$-]/
+  const unq = cmd.replace(/'([^']*)'|"((?:[^"\\]|\\.)*)"/g, (_m, a, b) => (b !== undefined && EXPANDS.test(b) ? '$x' : 'Q'))
+  if (/\{/.test(unq)) return 'a brace expansion ("{") outside quotes'
+  if (EXPANDS.test(unq)) return 'a parameter expansion ("$") outside single quotes'
+  const unqSegs = unq.split(/&&|\|\||[;|&\n]/)
   // An unquoted `<` is a here-string, input redirection or process substitution, and `(` a subshell or `=(`: each feeds code to a program.
   if (/</.test(bare)) return 'an input redirection, here-string or process substitution ("<")'
   if (/\(/.test(bare)) return 'a subshell or process substitution ("(")'
-  for (const seg of bare.split(/&&|\|\||[;|&\n]/)) {
+  const segs = bare.split(/&&|\|\||[;|&\n]/)
+  for (let si = 0; si < segs.length; si++) {
+    const seg = segs[si]
     const words = seg.trim().replace(/^!\s*/, '').split(/\s+/)
     const w = words[0]
     if (!w) continue
@@ -237,6 +246,9 @@ function notAllowed(cmd) {
       return 'the command "' + w + '", which is not on the read-only allowlist'
     }
     // Allowlisted words that can still run a program or write a file through an option or operand.
+    if (['rg', 'sort', 'uniq'].includes(w) && unqSegs[si].trim().replace(/^!\s*/, '').split(/\s+/).slice(1).some(a => /^[*?\[]/.test(a))) {
+      return 'an unquoted glob that starts a word of "' + w + '", which may expand into an option'
+    }
     if (w === 'rg' && args.some(a => /^--(?:pre|hostname-bin)/.test(a))) return '"rg --pre" or "--hostname-bin", which run a program'
     if (w === 'sort' && args.some(a => a.startsWith('-') && a !== '-' && !SORT_SHORT.test(a) && !SORT_LONG.test(a))) {
       return 'a "sort" option that may write a file or run a program'

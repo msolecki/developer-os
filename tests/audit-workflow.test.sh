@@ -171,6 +171,9 @@ function eq(got, want, what) {
       // nor an ANSI-C or locale string ($'\'' is one quote to the shell, three to the quote reader)
       "grep $'\\'' x ; sh /tmp/evil.sh ; echo \"'\" #\"", "grep $'a' x", 'grep $"a" x',
       "grep $'\\'' a; sh /tmp/evil.sh; grep \\' b",
+      // WF-10: brace and parameter expansion hide --pre and -o from the word tests; a leading glob can expand into one
+      'rg {--pre,./x.sh} pat f', 'sort f {-o,../out}', 'rg ${PRE:+--pre=x} pat f', 'sort f $O out', 'sort "$O" f', 'rg "${P}" pat f',
+      'rg [-]-pre=sh x f', 'sort *o f', 'uniq ?x f',
     ]
     for (const c of bad) if (await reachesScout(c)) throw new Error('reached the scout: ' + c)
   })

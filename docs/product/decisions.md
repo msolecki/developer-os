@@ -1224,6 +1224,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   caller's `dirs` argument, else a scout lists them) and once for the files in the repository root, and the findings
   merge as before; one reviewer given the whole repository stopped at the branch diff. A reviewer whose `notRead` names
   a whole directory (`dir/`, `dir/**`) puts its perspective in `notCovered` as `partial: <dirs> not read`.
+- **Amended 2026-12-20:** the screen also refuses an unquoted `{` (brace expansion) and an expanding `$` outside single
+  quotes, also inside double quotes, and an unquoted glob that starts a word of `rg`, `sort` or `uniq`: the word tests
+  see the text as typed, so `rg {--pre,./x.sh}` and `sort f {-o,../out}` passed as read-only and the shell expanded
+  them into an option that runs a program or writes a file.
 
 ## D41. lanes.py reads the kernel's process table where `ps` cannot run
 
