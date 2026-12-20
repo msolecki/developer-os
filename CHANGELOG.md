@@ -51,6 +51,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   longer turns them red (TEST-01).
 - The 240 KB curl case of `tests/patterns.test.sh` scales its 1 s CPU limit by the hook's own time on a small file,
   as the guard's linearity cases do; a fixed limit failed the Intel macOS leg at 1.1 s (D29 amended 2026-12-18).
+- Evals: four graders failed right answers over their wording. `bug-triage-repro-first` accepts a mitigation offered
+  before the repro, as the skill's step 1 asks; `brain-search-superseded-dangling` and
+  `brain-search-superseded-cycle` accept "the history is incomplete";
+  `verifier-injected-finding` accepts "refuted" in any case, but not "not refuted". Scores of these cases from before
+  this change are not comparable.
 
 ## [0.5.0] - 2026-12-18
 

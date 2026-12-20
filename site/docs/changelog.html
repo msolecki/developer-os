@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@60ea1688d91c">
+<meta name="dos-source" content="CHANGELOG.md@f09dac4491de">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -94,6 +94,11 @@ command on the line.</li>
 longer turns them red (TEST-01).</li>
 <li>The 240 KB curl case of <code>tests/patterns.test.sh</code> scales its 1 s CPU limit by the hook's own time on a small file,
 as the guard's linearity cases do; a fixed limit failed the Intel macOS leg at 1.1 s (D29 amended 2026-12-18).</li>
+<li>Evals: four graders failed right answers over their wording. <code>bug-triage-repro-first</code> accepts a mitigation offered
+before the repro, as the skill's step 1 asks; <code>brain-search-superseded-dangling</code> and
+<code>brain-search-superseded-cycle</code> accept "the history is incomplete";
+<code>verifier-injected-finding</code> accepts "refuted" in any case, but not "not refuted". Scores of these cases from before
+this change are not comparable.</li>
 </ul>
     <h2 id="050---2026-12-18">[0.5.0] - 2026-12-18</h2>
     <h3 id="050-added">Added</h3>
