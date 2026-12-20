@@ -1,15 +1,41 @@
 """Commits only the named vault paths (`git commit --only`); exit 0 even when skipped, so a brain skill never stops."""
 import os
+import signal
 import subprocess
 import sys
 
 USAGE = "usage: vault_commit.py <vault> <message> <path> [<path> ...]"
+COMMIT_TIMEOUT = 60   # seconds: the commit runs the vault's hooks and may wait for a signing prompt
+GIT_TIMEOUT = 10      # seconds: every other git call is a local read or an index write
 
 
-def git(vault, *args, literal=True):
+class GitFailed(Exception):
+    """git is missing, cannot start or did not finish in time; the message says which."""
+
+
+def git(vault, *args, literal=True, timeout=None):
     magic = ["--literal-pathspecs"] if literal else []   # check-ignore takes plain paths and refuses the flag
-    return subprocess.run(["git", "-C", vault, *magic, "-c", "core.quotepath=off", *args],
-                          capture_output=True, encoding="utf-8", errors="replace")
+    seconds = GIT_TIMEOUT if timeout is None else timeout
+    cmd = ["git", "-C", vault, *magic, "-c", "core.quotepath=off", *args]
+    try:
+        # No stdin, so a prompt cannot wait for a reader; a new session, so a timeout also ends the hooks git started.
+        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                encoding="utf-8", errors="replace", start_new_session=(os.name == "posix"))
+    except OSError as e:
+        raise GitFailed("cannot run git: %s" % e)
+    try:
+        out, err = proc.communicate(timeout=seconds)
+    except subprocess.TimeoutExpired:
+        try:
+            if os.name == "posix":
+                os.killpg(proc.pid, signal.SIGKILL)
+            else:
+                proc.kill()
+        except OSError:
+            pass  # it ended between the timeout and the kill
+        proc.communicate()
+        raise GitFailed("git %s timed out after %ds" % (args[0], seconds))
+    return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
 
 
 def skip(reason):
@@ -40,6 +66,13 @@ def directory(vault, path):
 
 
 def main(argv):
+    try:
+        return run(argv)
+    except GitFailed as e:
+        return skip(str(e))
+
+
+def run(argv):
     if len(argv) < 3:
         print(USAGE, file=sys.stderr)
         return 2
@@ -84,7 +117,7 @@ def main(argv):
         return skip("git add: " + first_line(added))
     if git(vault, "diff", "--cached", "--quiet", "--", *keep).returncode == 0:
         return skip("nothing to commit")
-    done = git(vault, "commit", "--only", "-q", "-m", message, "--", *keep)
+    done = git(vault, "commit", "--only", "-q", "-m", message, "--", *keep, timeout=COMMIT_TIMEOUT)
     if done.returncode != 0:
         return skip("git commit: " + first_line(done))
     print("committed " + git(vault, "rev-parse", "--short", "HEAD").stdout.strip())
