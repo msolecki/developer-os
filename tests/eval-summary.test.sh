@@ -52,6 +52,12 @@ expect "diff where a case is gone from the new summary exits 1" 1 $?
 expect "diff notes a case that is gone" "delta: not in 9.0.0" "$(printf '%s\n' "$out" | grep '^delta')"
 s --diff "$v1" "$v1" >/dev/null
 expect "diff of a summary with itself exits 0" 0 $?
+s --diff "$v1" "$T/h/9.1.0.json" --case beta >/dev/null
+expect "diff --case names the fallen case and exits 1" 1 $?
+s --diff "$v1" "$T/h/9.1.0.json" --case alpha >/dev/null
+expect "diff --case on a case that did not fall exits 0" 0 $?
+s --diff "$v1" "$T/h/9.1.0.json" --case no-such-case >/dev/null 2>&1
+expect "diff --case on an unknown case exits 2" 2 $?
 
 # Version 9.3.0 to 9.4.0 (3 runs per case, one run for `single`):
 #   trig: scores unchanged at 1 but the skill fired in 1 of 3 runs (one run lacked skill-fired, one failed not-other);

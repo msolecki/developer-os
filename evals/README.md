@@ -68,7 +68,8 @@ claude plugin eval . --eval-dir evals --scaffold --allow-tools Write Edit Bash \
   headline is printed on stderr after the file name, and `eval-summary.py --report eval-history/<version>.json` prints it
   again (an older summary has none). The interval is Newcombe's, built from two Wilson 95% intervals, over runs as
   independent trials; `--classes FILE` replaces `evals/grader-classes.json`. `--diff` reads only the per-case fields, so
-  a summary from before the headline still diffs.
+  a summary from before the headline still diffs. `--diff OLD NEW --case NAME` compares one case only (a one-case
+  mutated run, which `eval-mutate.py --against` passes it, would else read every other case as gone).
   The threshold is `0.1 × sqrt(1.5 × (1/n1 + 1/n2))`, n1 and n2 being the runs per case in the old and the new
   summary (3 when a summary predates `runsPerCase`): 0.1 at 3 runs each, 0.141 at 1 and 3, 0.173 at 1 and 1, 0.087
   at 4 and 4, since the mean of fewer runs is noisier. A fall of exactly the threshold is allowed.
