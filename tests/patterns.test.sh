@@ -295,6 +295,12 @@ runpy.run_path(sys.argv[0], run_name="__main__")' "$hook" 2>"$tmp/stderr")
 code=$?
 check "no os.getuid: silent, no crash" "$(result 'eval(')" silent
 
+# HOOKS-18: the helpers it imports leave no __pycache__ in the (installed) plugin directory.
+cp -R "$(dirname "$hook")" "$tmp/hookcopy"
+rm -rf "$tmp/hookcopy/__pycache__"
+fresh; printf '%s' "$(input "$sid" Edit src/a.py 'x = eval(data)')" | env -i PATH="$PATH" CLAUDE_PLUGIN_DATA="$tmp/data" python3 "$tmp/hookcopy/patterns.py" >/dev/null 2>&1
+check "a run leaves no __pycache__ beside the hook" "$([ -e "$tmp/hookcopy/__pycache__" ] && echo present || echo absent)" absent
+
 # BRAIN-12: an edit of a repository file that matches a project's vault note names that note once per session.
 repo=$tmp/repo
 vault=$tmp/vault

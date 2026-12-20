@@ -6,6 +6,8 @@ import os
 import re
 import sys
 
+sys.dont_write_bytecode = True  # before the first helper import: an installed plugin directory stays free of __pycache__
+
 MAX_INPUT = 4 << 20   # bytes of hook input; a larger edit is not scanned
 MAX_TEXT = 256 << 10  # characters of added or replaced text scanned
 MAX_STATE = 1 << 20
