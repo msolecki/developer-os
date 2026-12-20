@@ -68,7 +68,7 @@ files 'plugin/*.md' 'evals/*.md' 'docs/*.md' | ruby -e '
       at.scan(/Bash\(([^)]*)\)/).flatten.each do |r|
         next if r =~ /\Apython3 -I "\$\{CLAUDE_SKILL_DIR\}\/[\w.-]+\.py"(?: [\w *.=-]*)?\z/ &&
                 r !~ /\blaunch\b|\bresume\b|\bclean\b|\bstop\b|\bintegrate\b|--apply/ &&
-                r !~ /\/lanes\.py"(?: \*.*)?\z/
+                (r !~ /\/lanes\.py"/ || r =~ /\/lanes\.py" [a-z][a-z-]*(?: |\z)/)
         bad.("allowed-tools pre-approves Bash(#{r}), which is not a read-only run of a script of the skill itself; leave it to the permission prompt")
       end
       w = at.gsub(/\w+\([^)]*\)/, "")[/\b(?:Edit|Write|MultiEdit|NotebookEdit|Bash)\b/] and

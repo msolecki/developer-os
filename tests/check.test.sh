@@ -704,6 +704,10 @@ run "marketplace and plugin versions differ" fail 'marketplace.json: version 9.9
 perl -pi -e 's/^allowed-tools: .*status \*\)/allowed-tools: Bash(python3 -I "\${CLAUDE_SKILL_DIR}\/lanes.py" *)/' "$r/plugin/skills/parallel-lanes/SKILL.md"
 run "a skill whose allowed-tools pre-approves its lanes.py with a bare *" fail "allowed-tools pre-approves Bash(python3 -I \"\${CLAUDE_SKILL_DIR}/lanes.py\" *)"
 
+# A prefix wildcard (s*) matches stop as well.
+perl -pi -e 's/^allowed-tools: .*status \*\)/allowed-tools: Bash(python3 -I "\${CLAUDE_SKILL_DIR}\/lanes.py" s*)/' "$r/plugin/skills/parallel-lanes/SKILL.md"
+run "a skill whose allowed-tools pre-approves its lanes.py with a prefix wildcard" fail "allowed-tools pre-approves Bash(python3 -I \"\${CLAUDE_SKILL_DIR}/lanes.py\" s*)"
+
 # CHECK-14: a case named after the skill but not tagged negative does not satisfy the negative-case rule.
 edit evals/parallel-lanes-check-gates-integrate/case.yaml 's/^tags: \[negative, release\]$/tags: [release]/'
 run "a skill whose only eval case is not tagged negative" fail "evals: parallel-lanes has no negative eval case"
