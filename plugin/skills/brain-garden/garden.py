@@ -14,6 +14,8 @@ USAGE = "usage: garden.py <vault> [<today YYYY-MM-DD>]"
 MD = re.compile(r"\.[mM][dD]\Z")
 REQUIRED = ("type", "status", "created", "updated", "project", "tags", "summary")
 valid_date = notes_mod.valid_date
+# The file types Obsidian embeds; a link to one of them (`[[diagram.png]]`) names a file, not a note.
+ATTACHMENTS = frozenset("png jpg jpeg gif bmp svg webp avif mp3 wav m4a ogg flac 3gp webm mp4 ogv mov mkv pdf canvas base".split())
 
 
 def strip_md(name):
@@ -225,8 +227,8 @@ def garden(vault, today):
         if t.lower() in arch:
             if not p:
                 out.append(src + " → [[" + t + "]]: links to archived note (info)")
-        elif "." not in t:
-            out.append(src + " → [[" + t + "]]: no such note")   # a dotted name with no note is an attachment
+        elif "." not in t or t.rpartition(".")[2].lower() not in ATTACHMENTS:   # a name with an attachment extension is no note
+            out.append(src + " → [[" + t + "]]: no such note")
     chains = []
     for n, t in sbt.items():
         if t not in live:

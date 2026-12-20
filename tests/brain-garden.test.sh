@@ -159,6 +159,12 @@ expect "an invalid created or updated is reported; a timestamp is compared as a 
 ./DEV/stamped.md: stale, updated 2025-01-01
 ./_inbox/bad-created.md: invalid created: 2026-13-45" "$(garden "$D" | grep -v -e orphan -e totals)"
 
+# R-22: a dot in the name is no attachment; only a known attachment extension is skipped.
+L=$T/dots
+mkdir -p "$L/DEV"
+printf -- '---\ntype: decision\nstatus: active\ncreated: %s\nupdated: %s\nproject: shop\ntags: [x]\nsummary: "x"\n---\n\n[[v1.2-notes]] [[diagram.PNG]] [[spec.pdf]] [[a.b.png]]\n' $d $d > "$L/DEV/hub.md"
+expect "a broken link with a dot is reported; an attachment is not" "./DEV/hub.md → [[v1.2-notes]]: no such note" "$(garden "$L" | grep -v -e orphan -e totals)"
+
 out=$(python3 -I "$G" "$V" yesterday 2>&1)
 expect "a bad date is a usage error" "2 usage: garden.py <vault> [<today YYYY-MM-DD>]" "$? $out"
 out=$(python3 -I "$G" "$V" 2026-13-45 2>&1)
