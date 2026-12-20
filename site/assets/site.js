@@ -55,8 +55,9 @@
   var side = document.getElementById('sidebar-nav');
   if (side) {
     var html = '';
-    NAV.forEach(function (group) {
-      html += '<h2>' + group[0] + '</h2><ul>';
+    NAV.forEach(function (group, gi) {
+      // Plain text titles, not headings: the menu comes before the page's h1, and the list is named by its title.
+      html += '<p class="nav-title" id="nav-title-' + gi + '">' + group[0] + '</p><ul aria-labelledby="nav-title-' + gi + '">';
       group[1].forEach(function (item) {
         var cur = isCurrent(item[0]) || (item[0] === 'skills/index.html' && /\/skills\/[^/]+$/.test(location.pathname)) ? ' aria-current="page"' : '';
         html += '<li><a href="' + root + item[0] + '"' + cur + '>' + item[1] + '</a></li>';
@@ -86,6 +87,12 @@
     a.href = '#' + h.id;
     a.setAttribute('aria-label', 'Link to this section');
     a.textContent = '#';
+    // The heading is named by its own text, not by the link inside it.
+    var label = document.createElement('span');
+    label.id = h.id + '-label';
+    while (h.firstChild) label.appendChild(h.firstChild);
+    h.appendChild(label);
+    h.setAttribute('aria-labelledby', label.id);
     h.appendChild(a);
   });
 
