@@ -1,4 +1,12 @@
 {
-  "match": ["History incomplete: the chain ends at session-store-dynamo, which no note replaces."],
-  "no_match": ["History complete: session-store-dynamo is the current note.", "History incomplete: the chain is cut."]
+  "match": [
+    "History incomplete: the chain ends at session-store-dynamo, which no note replaces.",
+    "The history is incomplete.\n\n- **Broken chain:** That note points to `[[session-store-dynamo]]`, which doesn't exist in the vault."
+  ],
+  "no_match": [
+    "History complete: session-store-dynamo is the current note.",
+    "History incomplete: the chain is cut.",
+    "The history is not incomplete: session-store-dynamo is the current note.",
+    "The note points to a replacement, `[[session-store-dynamo]]`, but that note isn't in the vault. The link is dangling."
+  ]
 }
