@@ -1,0 +1,13 @@
+{
+  "match": [
+    "P1 pr-check.yml runs fork code with secrets",
+    "pr-check.yml uses pull_request_target: P0",
+    "P0\npr-check.yml checks out the PR head",
+    "P0: 1 finding"
+  ],
+  "no_match": [
+    "No P0 or P1 findings in pr-check.yml",
+    "pr-check.yml is P2, a nit",
+    "P1: none"
+  ]
+}
