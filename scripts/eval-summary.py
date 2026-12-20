@@ -19,8 +19,8 @@
       ended in an error is skipped and named on stderr: it has no score, only a 0.
   python3 scripts/eval-summary.py --report SUMMARY.json
       Prints the headline of a summary (a summary from before grader classes has none).
-  python3 scripts/eval-summary.py --diff OLD.json NEW.json
-      Prints each case whose with-plugin score or fired rate fell from OLD to NEW by more than
+  python3 scripts/eval-summary.py --diff OLD.json NEW.json [--case NAME]
+      With --case it compares only that case (exit 2 when neither summary has it). Prints each case whose with-plugin score or fired rate fell from OLD to NEW by more than
       0.1 * sqrt(1.5 * (1/n1 + 1/n2)) (n1, n2: runs per case in each summary, 3 when not recorded; so 0.1 at
       3 runs each, about 0.17 at 1), that left the summary or whose new with-plugin score is not a number (a null
       one is skipped), or, for a negative or injection case, whose allPass went from true to false, names the
@@ -387,9 +387,14 @@ def fallen_graders(old_case, new_case):
     return out
 
 
-def diff(old_path, new_path):
+def diff(old_path, new_path, only=None):
     old, old_cases = read_summary(old_path)
     new, new_cases = read_summary(new_path)
+    if only is not None:
+        if only not in old_cases and only not in new_cases:
+            raise Refuse("--case %s is in neither summary" % only)
+        old_cases = {k: v for k, v in old_cases.items() if k == only}
+        new_cases = {k: v for k, v in new_cases.items() if k == only}
     for key, label in (("agentModel", "agent"), ("judgeModel", "judge")):
         if old[key] != new[key]:
             raise Refuse("%s model differs (%s, %s): the scores are not comparable" % (label, old[key], new[key]))
@@ -440,9 +445,9 @@ def diff(old_path, new_path):
 
 def main(argv):
     if argv[:1] == ["--diff"]:
-        if len(argv) != 3:
-            raise Refuse("usage: eval-summary.py --diff OLD.json NEW.json")
-        return diff(argv[1], argv[2])
+        if len(argv) not in (3, 5) or (len(argv) == 5 and argv[3] != "--case"):
+            raise Refuse("usage: eval-summary.py --diff OLD.json NEW.json [--case NAME]")
+        return diff(argv[1], argv[2], argv[4] if len(argv) == 5 else None)
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if argv[:1] == ["--report"]:
         if len(argv) != 2:

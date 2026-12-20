@@ -140,7 +140,7 @@ def main(argv):
         with open(new, encoding="utf-8") as f:
             print("# mutated summary:\n" + f.read())
         if against:
-            return subprocess.call(summary + ["--diff", against, new])
+            return subprocess.call(summary + ["--diff", against, new, "--case", case])
         return 0
     finally:
         if opts["keep"]:
