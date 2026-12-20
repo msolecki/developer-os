@@ -289,6 +289,7 @@
       if (rule) {
         line('ask', 'guard asks · ' + REASONS[rule] + ' [guard:' + rule + '; quiet: add "' + rule + '" to "quiet" in ~/.claude/developer-os-guard.json]');
         line('you', '  Allow? yes / no');
+        out.scrollTop = out.scrollHeight;
       } else {
         line('dim', '  No question: the command is on none of the guard\'s lists, so Claude Code\'s own permission rules decide.');
       }

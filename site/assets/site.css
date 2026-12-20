@@ -337,7 +337,7 @@ html.fig-lock { overflow: hidden; }
 .try-cmds button { font: 500 0.82rem "IBM Plex Mono", monospace; color: var(--ink); background: var(--paper); border: 1px solid var(--rule-strong); border-radius: 8px; padding: 0.45rem 0.7rem; cursor: pointer; }
 .try-cmds button:hover { border-color: var(--ask); }
 .try-cmds button[aria-pressed="true"] { border-color: var(--ask); background: var(--ask-soft); }
-.wf-term.try-out { height: 11rem; }
+.wf-term.try-out { height: auto; min-height: 11rem; max-height: 22rem; }
 @media (max-width: 860px) { .try-guard { grid-template-columns: minmax(0, 1fr); padding: 1.1rem; } }
 
 .install-cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 3rem; align-items: start; }
