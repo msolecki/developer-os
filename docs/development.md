@@ -11,8 +11,8 @@ How to change the plugin, check it and ship it. The rules for contributions are 
 
 ## Setup
 
-Prerequisites on `PATH`: `claude` (Claude Code), `python3` (3.8+, for the hooks and their tests), `jq`, `gitleaks`, `rsync`, `ruby` (for its YAML
-parser), `perl` and `shasum` (for `tests/check.test.sh`), `rg` for the skills' own commands, and `node` for the grader
+Prerequisites on `PATH`: `claude` (Claude Code), `python3` (3.8+, for the hooks and their tests), `jq`, `gitleaks`, `rsync`, `ruby` 2.7 or newer (for its YAML
+parser; the check uses `filter_map`), `perl` and `shasum` (for `tests/check.test.sh`), `rg` for the skills' own commands, and `node` for the grader
 regexes of the Evals stage and the Workflow scripts stage (optional locally, where those parts print SKIP without it; required in CI). No install step and no build.
 
 Run the plugin from the working tree without installing it:

@@ -41,7 +41,7 @@ Prerequisites on `PATH`:
 - `jq`
 - `gitleaks`
 - `rsync`
-- `ruby` (for its bundled YAML parser)
+- `ruby` 2.7 or newer (for its bundled YAML parser)
 - `perl` and `shasum` (for `tests/check.test.sh`)
 - `rg` (for the skills' own search commands)
 - `node` (optional locally, for the grader regexes of the Evals stage and the Workflow scripts stage; required in CI)
