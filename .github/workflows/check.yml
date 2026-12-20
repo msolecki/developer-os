@@ -128,7 +128,9 @@ jobs:
           if git diff "$BASE...$HEAD" | grep -E '^\+.*gitleaks:[a]llow'; then
             echo "this pull request adds a gitleaks:allow marker; a maintainer reviews it by hand" >&2; exit 1
           fi
-          gitleaks git --no-banner --redact --log-opts="$BASE..$HEAD" .
+          # --ignore-gitleaks-allow: a marker one commit adds and a later commit of the same pull request removes leaves
+          # no mark in the net diff above, but gitleaks honours it in the commit that adds it.
+          gitleaks git --no-banner --redact --ignore-gitleaks-allow --log-opts="$BASE..$HEAD" .
       # tests/check.test.sh, inside it, runs one shard per CPU side by side.
       - run: scripts/check.sh
 
