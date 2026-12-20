@@ -34,9 +34,14 @@ jobs:
         with:
           path: site
       # One retry: the 0.3.1 deploy failed with "Deployment failed, try again later" and went unnoticed.
+      # deploy-pages waits 600000 ms by default; two such waits do not fit the 15-minute job, so each attempt gets 300000.
       - id: deploy
         continue-on-error: true
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          timeout: 300000
       - id: retry
         if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          timeout: 300000
