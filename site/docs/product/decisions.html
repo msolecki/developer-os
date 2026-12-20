@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@2eace8a9bb40">
+<meta name="dos-source" content="docs/product/decisions.md@3ddce2bd7a19">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -941,6 +941,11 @@ times over its scaled limit. The limits tied to the 10 s hook timeout (5 s, 10 s
 messages or description carry an AI attribution line; the local <code>commit-msg</code> hook never sees a commit made in the
 cloud. It is not a required check: commits made before it may still carry one and cannot be rewritten, and
 4ef9cbf2 and 891e47e9 make the release pull request of 0.5.0 red on it.</li>
+<li><strong>Amended 2026-12-18 (after 0.5.0):</strong> the CPU-time limit of the 240 KB curl case in <code>tests/patterns.test.sh</code> is
+scaled like the guard's linearity limits: by the hook's own CPU time on a 4 KB file over 0.1 s, never below 1. The
+Intel macOS leg ran the case in 1.1 s against a fixed 1 s on the push run of the 0.5.0 release commit (run
+50302534340), which stopped <code>release.yml</code>; that leg was re-run once to release 0.5.0. A quadratic scan (the curl
+rule without its 300-character bound) takes 17.9 s locally against a scaled 1.0 s.</li>
     </ul>
     <h2 id="d30-the-projects-vault-notes-load-at-session-start">D30. The project's vault notes load at session start</h2>
     <ul>

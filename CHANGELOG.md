@@ -38,6 +38,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (`echo k >> ~/$'\x2essh'/authorized_keys` asks).
 - `tests/guard.test.sh`: the linearity rows measure the guard's CPU time, not the wall clock, so a busy machine no
   longer turns them red (TEST-01).
+- The 240 KB curl case of `tests/patterns.test.sh` scales its 1 s CPU limit by the hook's own time on a small file,
+  as the guard's linearity cases do; a fixed limit failed the Intel macOS leg at 1.1 s (D29 amended 2026-12-18).
 
 ## [0.5.0] - 2026-12-18
 
