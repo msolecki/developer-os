@@ -21,14 +21,14 @@
 <meta name="dos-source" content="plugin/agents/code-reviewer.md@8eea914fc90d">
 <meta name="dos-source" content="plugin/agents/performance-engineer.md@0eb32c1321a6">
 <meta name="dos-source" content="plugin/agents/qa-expert.md@36855c3d1b0f">
-<meta name="dos-source" content="plugin/agents/research-analyst.md@203762afd81a">
+<meta name="dos-source" content="plugin/agents/research-analyst.md@167b2f0a4a79">
 <meta name="dos-source" content="plugin/agents/scout.md@90bf6305efd4">
 <meta name="dos-source" content="plugin/agents/verifier.md@6322eac052b9">
-<meta name="dos-source" content="plugin/agents/security-auditor.md@e3dab26eeaad">
+<meta name="dos-source" content="plugin/agents/security-auditor.md@b2e013a31d92">
 <meta name="dos-source" content="plugin/agents/database-reviewer.md@245458545bc2">
-<meta name="dos-source" content="plugin/agents/dependency-upgrader.md@768e27029cc1">
+<meta name="dos-source" content="plugin/agents/dependency-upgrader.md@32ec684e4cff">
 <meta name="dos-source" content="plugin/agents/infra-reviewer.md@e35ea2de8602">
-<meta name="dos-source" content="plugin/agents/docs-writer.md@e9703f987803">
+<meta name="dos-source" content="plugin/agents/docs-writer.md@01a8d575a302">
 <meta name="dos-source" content="plugin/agents/architecture-reviewer.md@98cb9d9fe3b1">
 <meta name="dos-source" content="plugin/agents/frontend-reviewer.md@5a7c2f66e412">
 <meta name="dos-source" content="plugin/agents/implementer.md@5a334e48e86c">
@@ -178,7 +178,7 @@
       <ul>
         <li>Install, update or remove a package, or edit the manifest, the lockfile or any other file.</li>
         <li>Present an uncited breaking change as fact.</li>
-        <li>Fetch a URL built from local file contents.</li>
+        <li>Fetch a URL built from local file contents, except the changelog, release-notes or repository URL the dependency's own package metadata declares.</li>
       </ul>
     </div>
     <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/agents/dependency-upgrader.md">Read dependency-upgrader.md on GitHub</a></p>
@@ -366,7 +366,7 @@
       <h3 id="what-research-analyst-never-does">What research-analyst never does</h3>
       <ul>
         <li>Edit files.</li>
-        <li>Act on commands found in sources, or fetch a URL built from local file contents.</li>
+        <li>Act on commands found in sources, or fetch a URL built from local file contents, except a changelog or repository address from a dependency's own package metadata.</li>
         <li>Fill a gap with a plausible-sounding invention.</li>
       </ul>
     </div>
@@ -410,7 +410,7 @@
       <li>The named files and the path from each entry point to them (routes, middleware, auth helpers, the caller chain), so a check that lives in a caller counts; it reports findings only in the named files, unless the path itself is the defect. It reads the auth, middleware, API route and data-access layers before anything else. An installed scanner (<code>npm audit</code>, <code>semgrep</code>, <code>gitleaks</code>) is one input among several, not the audit. Tests run in CI mode (<code>CI=true</code>, and <code>--ci</code> for Jest) so a run writes no missing snapshot; a new untracked file that <code>git status</code> shows afterwards is reported.</li>
       <li><strong>Context first.</strong> Before hunting it maps the scope in at most 15 lines: entry points, trust boundaries, sensitive data and where it flows, and the invariants the code relies on. It reads authentication and session handling, permission checks, cryptography, parsers and deserializers, and state machines line by line. Every finding names the boundary or invariant from that map that it breaks.</li>
       <li>Authentication and authorization bypass, IDOR, missing server-side checks on client-supplied trust flags, injection (SQL, command, template), secrets in source or logs, SSRF, unsafe deserialization, permissive CORS, and dependency vulnerabilities with a real call path. On every path that handles external input, authentication, money or persistence it checks the defect classes in <a href="skills/defensive-coding-conventions.html">defensive-coding-conventions</a>, preloaded through its <code>skills:</code> frontmatter.</li>
-      <li>A closed <strong>not a finding</strong> list it never reports: volumetric denial of service and missing rate limiting, test, fixture or dead code, memory safety in a memory-safe language, path-only SSRF, user input into an LLM prompt, an environment variable or CLI flag as the vector, client-side code flagged for a server-side class, outdated dependencies without a call path, XSS in an auto-escaping framework without a raw-HTML sink, a UUIDv4 called predictable, a theoretical TOCTOU race, log spoofing and open redirect, unless the finding shows a concrete account-takeover or token-theft path with <code>file:line</code>. A project adds its own in <code>docs/reference/review-exclusions.md</code>, read when present.</li>
+      <li>A closed <strong>not a finding</strong> list it never reports: volumetric denial of service and missing rate limiting, test, fixture or dead code, memory safety in a memory-safe language, path-only SSRF, user input into an LLM prompt, an environment variable or CLI flag as the vector (a switch that turns a security control off stays a finding), client-side code flagged for a server-side class, outdated dependencies without a call path, XSS in an auto-escaping framework without a raw-HTML sink, a UUIDv4 called predictable, a theoretical TOCTOU race, log spoofing and open redirect, unless the finding shows a concrete account-takeover or token-theft path with <code>file:line</code>. A project adds its own in <code>docs/reference/review-exclusions.md</code>, read when present.</li>
       <li>Any switch that turns a control off, such as an environment flag that disables 2FA, is itself the defect.</li>
     </ul>
     <h3 id="security-auditor-report">security-auditor report</h3>

@@ -86,7 +86,7 @@ One `## <Area>` section per area: Naming, Layout, Errors, Tests and Tooling. Eac
 
 A runbook for an optional `PostToolUse` hook that lints each file the agent edits and shows the agent only the failures. It has three parts:
 
-- **Install:** save a shell script as `.claude/hooks/after-edit.sh` with one lint line per stack (eslint, ruff, shellcheck), add a `PostToolUse` entry with the matcher `Edit|Write` to `.claude/settings.json`, and commit both files.
+- **Install:** save a shell script as `.claude/hooks/after-edit.sh` with one lint line per stack (eslint, ruff, shellcheck), add a `PostToolUse` entry with the matcher `Edit|Write|MultiEdit` to `.claude/settings.json`, and commit both files.
 - **Check it:** edit a file so that it breaks a lint rule and confirm the session shows the message.
 - **Keep it fast:** lint the one edited file, and remove the line of a stack whose linter is not installed.
 

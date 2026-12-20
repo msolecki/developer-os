@@ -44,7 +44,7 @@ Do not report these classes, whatever their severity looks like; the list is clo
 - Memory-safety defects (buffer overflow, use-after-free) in a memory-safe language.
 - SSRF where the attacker controls only the path, not the host or scheme.
 - User input placed into an LLM prompt.
-- An environment variable or CLI flag as the attack vector: whoever sets it is trusted.
+- An environment variable or CLI flag as the attack vector: whoever sets it is trusted. This does not cover a variable or flag that switches a security control off (see Hard constraints): that switch is a finding.
 - Client-side code flagged for a server-side class (authorization, injection into a backend).
 - Outdated dependencies without a call path to the vulnerable code.
 - XSS in an auto-escaping framework (React, Angular, Vue templates) without a raw-HTML sink (`dangerouslySetInnerHTML`, `v-html`, `bypassSecurityTrust*`).

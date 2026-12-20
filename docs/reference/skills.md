@@ -797,7 +797,7 @@ exported functions; the configured import alias. Probes are on the skill's `Prob
 
 ### web-framework-conventions
 
-[Source](../../plugin/skills/web-framework-conventions/SKILL.md). Loads for Next.js and other web app code. Input
+[Source](../../plugin/skills/web-framework-conventions/SKILL.md). Loads for Next.js code (its `paths` match Next.js files only). Input
 from forms, APIs and route parameters is schema-validated; every endpoint that changes data re-checks the session and
 ownership, and a page, layout or edge check does not cover it; one server-side data layer authorizes and returns
 minimal fields and alone reads secrets; no secret in a browser-shipped variable (`NEXT_PUBLIC_`, `VITE_`, `PUBLIC_`);
@@ -832,8 +832,9 @@ test or a raised retry.
 
 ### monitoring-conventions
 
-[Source](../../plugin/skills/monitoring-conventions/SKILL.md). Loads for metrics, alerts, logs, health checks,
-SLOs and the infrastructure code that declares them. Alert on symptoms, not causes; page on SLO burn rate where an
+[Source](../../plugin/skills/monitoring-conventions/SKILL.md). Loads for metrics, alerts,
+SLOs and the infrastructure code that declares them (its `paths` match alert, monitoring and infrastructure files, not
+application code; the log and health-check rules apply once it is loaded). Alert on symptoms, not causes; page on SLO burn rate where an
 SLO exists; tune or remove an alert that fired three times without action; a runbook link on every paging alert;
 `/health` without a database query, `/ready` for dependencies; structured log events with a request or trace ID; no
 personal data or secrets in logs; the metric ships with the feature.

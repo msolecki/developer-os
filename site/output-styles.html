@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os agents and output styles">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/output-styles/architect.md@083ae879d2d2">
+<meta name="dos-source" content="plugin/output-styles/architect.md@daedb9c5270a">
 <meta name="dos-source" content="plugin/output-styles/debug.md@71749b3f3a05">
 <meta name="dos-source" content="plugin/output-styles/direct-objective.md@d98e178bba47">
 <meta name="dos-source" content="plugin/output-styles/tdd-enforcer.md@21e96c25dfa8">
@@ -58,7 +58,7 @@
       <div class="fact"><dt>Overridden by</dt><dd>"ASAP" or "quickly" (the template); a running developer-os skill (its steps, format and approval points)</dd></div>
     </dl>
     <h3 id="what-architect-does">What architect does</h3>
-    <p>Before any code it shows these sections in chat, scaled to the request: a trivial change gets no ADR, diagram or risk register, only the choice in one line and a request for approval. After you approve, when the repository has an ADR location, the ADR is written there from the project's decision template, its frontmatter included (<code>status</code>, <code>owner</code>, <code>last-verified</code>), as the next <code>NNNN-slug.md</code>, or as the next entry of the project's decision register when it keeps one.</p>
+    <p>Before any code it shows these sections in chat, scaled to the request: a trivial change gets no ADR, diagram or risk register, only the choice in one line and a request for approval. After you approve, when the repository has an ADR location, the ADR is written there from the project's decision template (when it has none, from the ADR fields above, with the frontmatter <code>status</code>, <code>owner</code>, <code>last-verified</code>), as the next <code>NNNN-slug.md</code>, or as the next entry of the project's decision register when it keeps one.</p>
     <ol>
       <li><strong>ADR.</strong> Date, Status (proposed, accepted or superseded by NNNN), Context, Decision, Consequences (positive, negative, neutral), Alternatives rejected and Revisit when, the shape docs-sync checks.</li>
       <li><strong>Diagram.</strong> A Mermaid <code>flowchart</code> of components and data flow, or a <code>sequenceDiagram</code> for interactions between systems.</li>
