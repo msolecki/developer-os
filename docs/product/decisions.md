@@ -459,6 +459,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   core.md's install, skipped-test and `~/.claude` lines became one line that keeps all three rules and treats the
   guard's ask as a stop; the guard covers only part of them (a bare `npm install`, a test removed by an Edit and most
   of `~/.claude` pass it), so the prose stays.
+- **Amended 2026-12-20 (R-34):** the same total of skill descriptions had two warning thresholds, 8000 in
+  `check-budget.py` and 10800 in the Skill descriptions stage. `check-budget.py` now warns at 10800, 90% of the cap,
+  so there is one figure; the 1% of a 200k-token context that the 2026-12-17 amendment gave as the reason no longer
+  has a warning of its own.
 
 ## D11. Plans are local
 

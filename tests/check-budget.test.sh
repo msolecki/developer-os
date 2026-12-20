@@ -46,6 +46,12 @@ warn="--skill-warn 9"
 out=$(python3 "$script" "$T" $warn 2>&1)
 case $out in *warning*) echo "FAIL check-budget: a total equal to --skill-warn warns" >&2; failed=1 ;; *) echo "ok   check-budget: a total equal to --skill-warn does not warn" ;; esac
 warn=
+# R-34: one threshold for the same total, 90% of the 12000 cap, which scripts/check.sh warns at too.
+printf -- '---\nname: a\ndescription: %s\n---\n' "$(long 10800)" > "$T/plugin/skills/a/SKILL.md"
+out=$(python3 "$script" "$T" 2>&1)
+case $out in *warning*) echo "FAIL check-budget: a total of 10800 warns by default" >&2; failed=1 ;; *) echo "ok   check-budget: a total of 10800 does not warn by default" ;; esac
+printf -- '---\nname: a\ndescription: %s\n---\n' "$(long 10801)" > "$T/plugin/skills/a/SKILL.md"
+expect "a total of 10801 warns by default" pass "warning: budget: skill descriptions total 10801 characters, over 10800"
 long 7101 > "$T/plugin/rules/core.md"
 expect "core.md over 7100 bytes fails" fail "size: plugin/rules/core.md: 7102 bytes, limit 7100"
 long 1800 > "$T/plugin/rules/parallel.md"

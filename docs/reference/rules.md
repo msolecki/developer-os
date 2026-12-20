@@ -116,7 +116,7 @@ Three independent caps apply, one per file. The `core.md` cap is a byte count of
 - `parallel.md` is over the `CAP` of `parallel-rules.py`, or `delegate.md` is over the `CAP` of `subagent-rules.py`.
 - A `CAP` in `parallel-rules.py`, `state-card.py`, `brain-index.py`, `subagent-rules.py` or `notices.py` is missing or over 10,000, Claude Code's character limit on one hook's output.
 
-On a pass it prints the most a session loads with a token estimate. That total counts the core rules, the capped hook outputs (`notices.py`'s too), the longest output style, and the skill and agent descriptions, and a warning follows when the listed skill descriptions total over 8000 characters; it leaves out `delegate.md`, which costs its bytes per subagent spawn instead ([decisions.md, D10](../product/decisions.md#d10-fixed-per-session-budget)). The stages are listed in [development.md, The check](../development.md#the-check).
+On a pass it prints the most a session loads with a token estimate. That total counts the core rules, the capped hook outputs (`notices.py`'s too), the longest output style, and the skill and agent descriptions, and a warning follows when the listed skill descriptions total over 10800 characters (90% of the 12000 cap); it leaves out `delegate.md`, which costs its bytes per subagent spawn instead ([decisions.md, D10](../product/decisions.md#d10-fixed-per-session-budget)). The stages are listed in [development.md, The check](../development.md#the-check).
 
 ## Overriding the rules
 
