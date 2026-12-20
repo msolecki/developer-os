@@ -7,7 +7,7 @@ subagent-rules.py loads into subagents, so the printed session total leaves it o
 the longest output style (a session runs at most one).
 
 check-budget.py [ROOT] [--skill-warn N]: a warning, not a failure, when the model-visible skill descriptions total
-more than N characters (default SKILL_WARN, about 1% of a 200k-token context).
+more than N characters (default SKILL_WARN, 90% of the 12000 cap scripts/check.sh enforces).
 """
 import ast
 import glob
@@ -17,7 +17,7 @@ import sys
 HOOK_LIMIT = 10000
 CORE_CAP = 7100
 AGENT_CAP = 450
-SKILL_WARN = 8000
+SKILL_WARN = 10800  # 90% of the 12000 cap; scripts/check.sh warns at the same figure
 
 
 def cap(path):
@@ -110,7 +110,7 @@ def main(root, skill_warn=SKILL_WARN):
           " descriptions %d" % (session, session // 4, core, CORE_CAP, caps["parallel-rules"], caps["state-card"],
                                 caps["brain-index"], caps["notices"], style, skills, agents), file=sys.stderr)
     if skills > skill_warn:
-        print("warning: budget: skill descriptions total %d characters, over %d (about 1%% of a 200k-token context);"
+        print("warning: budget: skill descriptions total %d characters, over %d (90%% of the 12000 cap);"
               " give manual skills disable-model-invocation: true or shorten a description" % (skills, skill_warn),
               file=sys.stderr)
     return 0

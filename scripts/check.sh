@@ -67,7 +67,8 @@ files 'plugin/*.md' 'evals/*.md' 'docs/*.md' | ruby -e '
       at = at.is_a?(Array) ? at.join(" ") : at.to_s
       at.scan(/Bash\(([^)]*)\)/).flatten.each do |r|
         next if r =~ /\Apython3 -I "\$\{CLAUDE_SKILL_DIR\}\/[\w.-]+\.py"(?: [\w *.=-]*)?\z/ &&
-                r !~ /\blaunch\b|\bresume\b|\bclean\b|\bstop\b|\bintegrate\b|--apply/
+                r !~ /\blaunch\b|\bresume\b|\bclean\b|\bstop\b|\bintegrate\b|--apply/ &&
+                (r !~ /\/lanes\.py"/ || r =~ /\/lanes\.py" [a-z][a-z-]*(?: |\z)/)
         bad.("allowed-tools pre-approves Bash(#{r}), which is not a read-only run of a script of the skill itself; leave it to the permission prompt")
       end
       w = at.gsub(/\w+\([^)]*\)/, "")[/\b(?:Edit|Write|MultiEdit|NotebookEdit|Bash)\b/] and
@@ -220,7 +221,7 @@ files 'plugin/*.md' | ruby -e '
   end'
 
 # One ruby for every file: a process per file cost about 3 s of every check run.
-files '*.base' 'evals/*.yaml' | ruby -e '
+files '*.base' 'evals/*.yaml' '.github/ISSUE_TEMPLATE/*' .skill-scanner.yaml | ruby -e '
   require "date"; require "yaml"
   $stdin.read.split("\0").each do |f|
     YAML.safe_load(File.read(f), permitted_classes: [Date], aliases: true)
@@ -269,9 +270,11 @@ files 'evals/*' | ruby -e '
     bad.("no row in evals/README.md") unless readme.include?(c)
   end
   (readme - cases).each { |c| abort "evals: evals/README.md: row #{c} names no case" }
-  # A skill that can push, merge or launch lanes has a case of its own, so a regression in its irreversible step shows.
+  # A skill that can push, merge or launch lanes has a case of its own tagged negative (checks that something does
+  # not happen), so a regression in its irreversible step shows; a positive case named after the skill does not count.
   %w[fix-pr implement-backlog open-pr parallel-lanes pr-cycle].each do |s|
-    abort "evals: #{s} has no negative eval case (evals/#{s}-*)" unless cases.any? { |c| c.start_with?("#{s}-") }
+    ok = cases.any? { |c| c.start_with?("#{s}-") && Array(YAML.safe_load(File.read("evals/#{c}/case.yaml"))["tags"]).include?("negative") }
+    abort "evals: #{s} has no negative eval case (evals/#{s}-* tagged negative)" unless ok
   end
   # A class name whose grader was deleted is a leftover: the summary would carry a class no run can report.
   graders = Dir.glob("evals/*/graders/*.md").map { |g| File.basename(g, ".md") }.uniq
