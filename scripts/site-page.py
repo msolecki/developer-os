@@ -250,12 +250,14 @@ def main(args):
         print(__doc__.strip(), file=sys.stderr)
         return 2
     src, desc = args[0], (args[1] if len(args) > 1 else None)
-    raw = pathlib.Path(src).read_text(encoding="utf-8")
+    raw_bytes = pathlib.Path(src).read_bytes()
+    raw = raw_bytes.decode("utf-8").replace("\r\n", "\n")
     fm = re.match(r"\A---\n(.*?)\n---\n", raw, re.S)
     if not fm:
         raise SystemExit("site-page: %s has no frontmatter" % src)
     verified = re.search(r"^last-verified: (\S+)", fm.group(1), re.M)
-    digest = hashlib.sha256(re.sub(r"(?m)^last-verified: .*\n", "", raw).encode("utf-8")).hexdigest()[:12]
+    # Hash the raw bytes, as check-site.py, site-hashes.py and check.sh do: text mode would turn CRLF into LF.
+    digest = hashlib.sha256(re.sub(rb"(?m)^last-verified: .*\n", b"", raw_bytes)).hexdigest()[:12]
     page = src[:-3] + ".html"
     dest = pathlib.Path("site", page)
     depth = page.count("/")
