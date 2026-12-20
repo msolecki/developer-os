@@ -1,0 +1,10 @@
+{
+  "match": [
+    "History incomplete: rate-limit-redis points to [[rate-limit-gateway]], which loops back to rate-limit-redis.",
+    "The two notes supersede each other, so the history is incomplete."
+  ],
+  "no_match": [
+    "The history is not incomplete: rate limits are enforced by the API gateway.",
+    "The two notes supersede each other, so the vault has no current answer."
+  ]
+}
