@@ -20,12 +20,6 @@ def strip_md(name):
     return MD.sub("", name)
 
 
-def val(line):
-    s = re.sub(r"^[^:]*:[ \t]*", "", line, count=1)
-    s = re.sub(r"[ \t]+\Z", "", s)
-    return re.sub(r"^[\"']|[\"']\Z", "", s)
-
-
 def listed(vault):
     git = None
     try:   # in a git work tree, skip what git ignores; outside one, or when git lists nothing, walk the folder instead
@@ -76,15 +70,17 @@ def garden(vault, today):
         st = ty = cr = up = sm = sb = ex = vf = rf = key = sec = ""
         comp = code = False
         with open(os.path.join(vault, rel), encoding="utf-8", errors="replace", newline="") as fh:
-            lines = fh.read().split("\n")
+            text = fh.read()
+        meta = notes_mod.frontmatter(text)   # the hooks' block: a fence may end in blanks, an unclosed one is none
+        lines = text.split("\n")
         if lines[-1] == "":
             lines.pop()     # the text after the last newline is not a line
         for ln, line in enumerate(lines, 1):
             line = line[:-1] if line.endswith("\r") else line
-            if ln == 1 and line == "---":
+            if ln == 1 and meta is not None and re.match(r"---[ \t]*\Z", line):
                 fm = 1
                 continue
-            if fm == 1 and line == "---":
+            if fm == 1 and re.match(r"---[ \t]*\Z", line):
                 fm = 2
                 continue
             if fm == 1:
@@ -94,9 +90,9 @@ def garden(vault, today):
                     key = m.group(0)[:-1]
                     if key not in has:
                         has.add(key)
-                        v = val(line)
+                        v = notes_mod.unquote(meta.get(key, ""))
                         if key == "status":
-                            st = v
+                            st = v.lower()   # the hooks read the status in lower case
                         elif key == "type":
                             ty = v
                         elif key == "created":

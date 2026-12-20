@@ -140,6 +140,15 @@ printf '| ceo | [[ceo/lead\\#Role]] |\n' >> "$P/AGENTS/team.md"
 expect "an escaped heading mark ends the link target" "./AGENTS/team.md: orphan
 totals: notes 3, orphans 1 (33%), inbox 0" "$(garden "$P")"
 
+# BRAIN-19: the frontmatter block and the status are read as the hooks read them (plugin/hooks/_notes.py).
+F=$T/fm
+mkdir -p "$F/DEV"
+printf -- '---  \ntype: decision\nstatus: Active\ncreated: %s\nupdated: %s\nproject: shop\ntags: [x]\n---\t\n' $d $d > "$F/DEV/spaced.md"
+printf -- '---\ntype: decision\nstatus: active\ncreated: %s\nupdated: %s\nproject: shop\ntags: [x]\nsummary: "x"\n' $d $d > "$F/DEV/unclosed.md"
+expect "a fence with trailing blanks is frontmatter; a status in another case is valid; an unclosed block is none" \
+"./DEV/spaced.md: missing summary
+./DEV/unclosed.md: no frontmatter" "$(garden "$F" | grep -v -e orphan -e totals)"
+
 out=$(python3 -I "$G" "$V" yesterday 2>&1)
 expect "a bad date is a usage error" "2 usage: garden.py <vault> [<today YYYY-MM-DD>]" "$? $out"
 out=$(python3 -I "$G" "$V" 2026-13-45 2>&1)

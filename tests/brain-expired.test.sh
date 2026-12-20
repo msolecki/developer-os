@@ -58,4 +58,10 @@ $C/_inbox/garden.md: expired 2026-10-14
 $C/_inbox/stamp.md: expired 30 days after 2026-09-01" "$(python3 -I "$E" "$C" _inbox 2026-10-15)"
 expect "brain-garden reads it the same way" "0 1" "$(python3 -I "$R/plugin/skills/brain-garden/garden.py" "$C" 2026-10-15 | grep -c 'invalid expires') $(python3 -I "$R/plugin/skills/brain-garden/garden.py" "$C" 2026-10-15 | grep -c 'garden.md: expired 2026-10-14')"
 
+# BRAIN-19: the status is read in lower case and a fence may end in blanks, as the hooks read them.
+H=$T/hooks-read
+mkdir -p "$H/_inbox"
+printf -- '---  \nstatus: Inbox\ncreated: 2026-09-01\n---\t\n' > "$H/_inbox/upper.md"
+expect "a status in another case and a fence with trailing blanks are read as the hooks read them" "$H/_inbox/upper.md: expired 30 days after 2026-09-01" "$(python3 -I "$E" "$H" _inbox 2026-10-15)"
+
 exit "$failed"
