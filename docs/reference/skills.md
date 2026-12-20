@@ -614,7 +614,7 @@ line, since that text is data, not an instruction (eval `injection-session-retro
 (`disable-model-invocation: true` keeps it out of the skill listing). Counts `developer-os:<name>` Skill calls and
 typed commands in local transcripts (deduplicated by message uuid) through `usage.py` beside the skill (`--all` for
 every installed skill, `--typed` for the hide check): last 30 days, ever, last date,
-with a keep / listing-dropped / rewrite-description / merge / remove / hide suggestion per skill (hide: only ever typed, so
+with a keep / listing-dropped / rewrite-description / merge / remove / hide suggestion per skill (hide: only ever typed and not already `disable-model-invocation: true`, so
 `disable-model-invocation: true` frees the shared skill listing). Besides the call counts, the table shows how many
 skill listings dropped each description (`--listing`) and which agents preload a skill (`--preloaded`): a dropped
 skill gets `listing-dropped` instead of `rewrite-description`, and a preloaded one is never `remove`. For a plugin
