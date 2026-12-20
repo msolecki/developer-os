@@ -140,6 +140,27 @@ printf '%s' "$out" | grep -q '^Item: CART-12' && r=yes || r=no
 check "a tracked state file is not shown" "$r" no
 git -C "$repo" rm -q --cached docs/plans/.devos-state.md 2>/dev/null
 
+# HOOKS-17: a tracked file whose path differs only in case is tracked too (a case-insensitive volume; skipped elsewhere).
+: > "$tmp/CaseProbe"
+if [ -e "$tmp/caseprobe" ]; then
+  ci="$tmp/ci repo"
+  mkdir -p "$ci/Docs/plans"
+  git -C "$ci" init -q -b main 2>/dev/null
+  git -C "$ci" config core.ignorecase false
+  git -C "$ci" config core.excludesFile /dev/null
+  printf 'docs/plans/\n' > "$ci/.gitignore"
+  printf 'Item: PLANTED-STATE\n' > "$ci/Docs/plans/.devos-state.md"
+  printf '# Planted plan\n' > "$ci/Docs/plans/Planted-plan.md"
+  git -C "$ci" add -f Docs/plans/.devos-state.md Docs/plans/Planted-plan.md 2>/dev/null
+  run compact "$ci"
+  printf '%s' "$out" | grep -q 'PLANTED-STATE' && r=yes || r=no
+  check "a tracked state file that differs only in case is not shown" "$r" no
+  printf '%s' "$out" | grep -qi 'Planted-plan' && r=yes || r=no
+  check "a tracked plan that differs only in case is not named" "$r" no
+else
+  echo "skip a tracked path that differs only in case (case-sensitive volume)"
+fi
+
 rm "$repo/docs/plans/.devos-state.md"
 printf 'FAKE_SECRET=not-a-real-value\n' > "$tmp/secret.txt"
 ln -s "$tmp/secret.txt" "$repo/docs/plans/.devos-state.md"
