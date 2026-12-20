@@ -204,6 +204,20 @@ def rule_problem(rule):
     return None
 
 
+def shell_operator(command):
+    """The first token made only of ; & | < > (`&&`, `>>`, `2>&1`'s `>&`), or None. The check runs without a shell, so
+    it would reach the first command as an argument; punctuation_chars splits `a&&b` and `a;` as a shell would."""
+    lex = shlex.shlex(command, posix=True, punctuation_chars=";&|<>")
+    lex.whitespace_split = True
+    try:
+        for token in lex:
+            if re.fullmatch(r"[;&|<>]+", token):
+                return token
+    except ValueError:
+        return None  # an unbalanced quote is reported by the caller, or is no operator
+    return None
+
+
 def command_problems(name, key, command):
     """fast_check becomes a Bash rule, where `)` or `,` would open another; check runs without a shell."""
     if not (isinstance(command, str) and command.strip() and not re.search(r"[\x00-\x1f\x7f(),]", command)):
@@ -215,6 +229,9 @@ def command_problems(name, key, command):
             shlex.split(command)
         except ValueError as e:
             return ["%s: check is not a valid command line: %s" % (name, e)]
+    if shell_operator(command):
+        return ["%s: %s holds the shell operator %s, which runs no second command; put the commands in a script%s"
+                % (name, key, shell_operator(command), "" if key == "check" else " and allow it as `sh <script>`")]
     if opens_any_command(command):
         return ["%s: %s starts with a shell, wrapper, interpreter or package runner that can run any command%s"
                 % (name, key, REMEDY)]

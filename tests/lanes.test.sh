@@ -659,6 +659,18 @@ expect "a NUL byte in fast_check is refused" 1 $?
 has "the refusal names the control character" "control characters" "$err"
 [ ! -e "$R/pids.txt" ] && ok "nothing starts with a NUL byte" || bad "pids.txt written with a NUL byte"
 
+# LANES-06: the check runs without a shell, so an operator would reach the first command as an argument.
+cmdprob() { python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print("refused" if m.command_problems("l", sys.argv[2], sys.argv[3]) else "allowed")' "$lanes" "$1" "$2"; }
+for key in check fast_check; do
+  for c in 'node a.js && node b.js' 'node a.js || node b.js' 'node a.js | cat' 'node a.js ; node b.js' 'node a.js;' \
+    'node a.js > out' 'node a.js >> out' 'node a.js < in' 'node a.js &' 'node a.js&&node b.js'; do
+    expect "$key '$c' is refused (LANES-06)" refused "$(cmdprob "$key" "$c")"
+  done
+  expect "$key 'node a.js --test' stays allowed (LANES-06)" allowed "$(cmdprob "$key" 'node a.js --test')"
+done
+
 has "the lane may not write a nested .git directory" "Write(**/.git/**)" "$(tr '\n' ' ' < "$STUB/args-a")"
 
 # --- a plain directory where the lane's worktree should be is refused: the lane would commit on the user's branch
