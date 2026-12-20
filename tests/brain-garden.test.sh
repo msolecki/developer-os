@@ -149,6 +149,16 @@ expect "a fence with trailing blanks is frontmatter; a status in another case is
 "./DEV/spaced.md: missing summary
 ./DEV/unclosed.md: no frontmatter" "$(garden "$F" | grep -v -e orphan -e totals)"
 
+# BRAIN-15: an unreadable created or updated is reported, not silently never-expiring or never-stale.
+D=$T/dates
+mkdir -p "$D/_inbox" "$D/DEV"
+printf -- '---\ntype: decision\nstatus: inbox\ncreated: 2026-13-45\nupdated: %s\nproject: shop\ntags: [x]\nsummary: "x"\n---\n' $d > "$D/_inbox/bad-created.md"
+printf -- '---\ntype: decision\nstatus: active\ncreated: %s\nupdated: soon\nproject: shop\ntags: [x]\nsummary: "x"\n---\n' $d > "$D/DEV/bad-updated.md"
+printf -- '---\ntype: decision\nstatus: active\ncreated: %s\nupdated: 2025-01-01T09:00:00\nproject: shop\ntags: [x]\nsummary: "x"\n---\n' $d > "$D/DEV/stamped.md"
+expect "an invalid created or updated is reported; a timestamp is compared as a date" "./DEV/bad-updated.md: invalid updated: soon
+./DEV/stamped.md: stale, updated 2025-01-01
+./_inbox/bad-created.md: invalid created: 2026-13-45" "$(garden "$D" | grep -v -e orphan -e totals)"
+
 out=$(python3 -I "$G" "$V" yesterday 2>&1)
 expect "a bad date is a usage error" "2 usage: garden.py <vault> [<today YYYY-MM-DD>]" "$? $out"
 out=$(python3 -I "$G" "$V" 2026-13-45 2>&1)

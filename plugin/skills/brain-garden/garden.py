@@ -49,7 +49,7 @@ def listed(vault):
 
 def garden(vault, today):
     day = datetime.date.fromisoformat(today)
-    inbox_cut, stale_cut = ((day - datetime.timedelta(days=n)).isoformat() for n in (7, 180))
+    inbox_cut, stale_cut = (day - datetime.timedelta(days=n) for n in (7, 180))
     out = []
     live, arch, upd, inb, tgt, sup, sbt, sbf, cmp = set(), set(), {}, set(), set(), set(), {}, {}, {}
     links = []      # [src, target, provenance, superseded_by, sources]
@@ -141,8 +141,9 @@ def garden(vault, today):
                 seen[t.lower()] = link
                 links.append(link)
                 tgt.add(t.lower())
-        if comp and up != "":
-            cmp[f] = up     # a compiled note is out of date once a source is updated after it
+        crd, upd_day = notes_mod.parse_day(cr), notes_mod.parse_day(up)   # dates compare as dates, not as raw text
+        if comp and upd_day:
+            cmp[f] = upd_day     # a compiled note is out of date once a source is updated after it
         if st != "superseded":
             for link in links[nl0:]:
                 link[3] = False     # superseded_by elsewhere is a plain link
@@ -158,7 +159,7 @@ def garden(vault, today):
             arch.add(k)
         else:
             live.add(k)
-            upd[k] = up
+            upd[k] = upd_day
         if rel.startswith("_inbox/"):
             inbox += 1
             inb.add(k)
@@ -172,6 +173,10 @@ def garden(vault, today):
             out.append(f + ": empty summary")
         if "type" in has and not re.match(r"(decision|knowledge|reference|project)\Z", ty):
             out.append(f + ": invalid type")
+        if "created" in has and not crd:
+            out.append(f + ": invalid created: " + cr)
+        if "updated" in has and not upd_day:
+            out.append(f + ": invalid updated: " + up)
         if "expires" in has and not valid_date(ex):
             out.append(f + ": invalid expires: " + ex)
             ex = ""
@@ -186,19 +191,19 @@ def garden(vault, today):
                     out.append(f + ": invalid refs entry: " + e)
         if rel.startswith("_inbox/"):
             if st == "active":   # a capture the user approved (D4, 2026-12-09): valid; brain-review files it
-                if cr != "" and cr < inbox_cut:
-                    out.append(f + ": approved capture in _inbox/ since " + cr + " (> 7 days): file it with brain-review")
+                if crd and crd < inbox_cut:
+                    out.append(f + ": approved capture in _inbox/ since " + crd.isoformat() + " (> 7 days): file it with brain-review")
             elif st != "inbox":
                 out.append(f + ": status: " + st + " in _inbox/")
             else:
-                if cr != "" and cr < inbox_cut:
-                    out.append(f + ": in _inbox/ since " + cr + " (> 7 days)")
+                if crd and crd < inbox_cut:
+                    out.append(f + ": in _inbox/ since " + crd.isoformat() + " (> 7 days)")
                 end = notes_mod.expires_on({"expires": ex, "created": cr})
                 if end and day > end:
-                    out.append(f + ": expired " + (end.isoformat() if ex != "" else "%d days after %s" % (notes_mod.RETENTION_DAYS, cr)))
+                    out.append(f + ": expired " + (end.isoformat() if ex != "" else "%d days after %s" % (notes_mod.RETENTION_DAYS, crd.isoformat())))
         elif st == "active":
-            if up != "" and up < stale_cut:
-                out.append(f + ": stale, updated " + up)
+            if upd_day and upd_day < stale_cut:
+                out.append(f + ": stale, updated " + upd_day.isoformat())
         elif st == "inbox":
             out.append(f + ": status: inbox outside _inbox/")
         elif st == "archived":
@@ -241,8 +246,8 @@ def garden(vault, today):
             chains.append(sbf[n] + ": superseded_by leads into a cycle")
     out.extend(sorted(chains))
     for src, t, _, _, s in links:
-        if s and src in cmp and t.lower() in upd and upd[t.lower()] > cmp[src]:
-            out.append(src + ": compiled " + cmp[src] + ", source [[" + t + "]] updated " + upd[t.lower()])
+        if s and src in cmp and upd.get(t.lower()) and upd[t.lower()] > cmp[src]:
+            out.append(src + ": compiled " + cmp[src].isoformat() + ", source [[" + t + "]] updated " + upd[t.lower()].isoformat())
     out.extend(src + " → [[" + t + "]]: (waiting for review), but the note is not in _inbox/"
                for src, t in waiting if t.lower() not in inb)
     orphans = [f + ": orphan" for f, k in notes if k not in tgt and k not in sup]   # a superseded note is history
