@@ -723,6 +723,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   model follows. A lane without `check` is Manual and never merged by the script. An eval had merged a lane whose
   Check failed into main, in the main checkout, after a failed `cd`. Evidence: `tests/lanes.test.sh` integrate
   cases.
+- **Amended 2026-12-20:** every lane's gates run before the integration worktree is added and before the first merge.
+  When git cannot add the worktree, `integrate` still prints each lane's verdict (`refused` or `held`) and deletes the
+  branch git had already created; before, the user learned neither which lane was red nor why a rerun failed. The
+  checks run lane code, so `integrate` stops when the integration branch or worktree changed meanwhile. The cost:
+  a lane behind a conflict has its check run although it is not merged in that run.
 
 ## D24. The vault is the one long-term store; auto memory is off by recommendation
 

@@ -19,9 +19,16 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `rm -rf old` or `> src/auth/a.ts` no longer asks.
 - Guard, GUARD-17: a Bash write outside every git repository (`/tmp/auth/x`) no longer asks as `auth-path`; one in
   another repository is read relative to that repository.
+- parallel-lanes: `lanes.py integrate` runs every lane's gates before it adds the integration worktree and before the
+  first merge; when git cannot add the worktree, it names each lane `refused` or `held` and leaves no branch behind that
+  blocks a rerun.
 
 ### Fixed
 
+- bug-triage and typescript-conventions: their descriptions ask to be loaded first, also for a bug with an obvious cause
+  or one small function; bug-triage fired in 0 of 3 eval runs, typescript-conventions in 4 of 6.
+- implement-backlog: the closing report opens with one line per item that carries its final-status word, also when the
+  batch stops on a question; an item stopped at its plan was reported without `REVIEW` in 2 of 3 eval runs.
 - Guard, GUARD-25: a line over 131072 characters asks (`slow`) before any scan, so the ask no longer arrives after the
   10 s hook timeout on a slow machine, where the command would run unchecked.
 - Guard, GUARD-21: the macOS firmlink spelling of the home directory (`/System/Volumes/Data$HOME/.ssh/…`) is

@@ -554,8 +554,9 @@ lane has no access to the run directory and writes its report to a git-ignored f
 worktree. `lanes.py integrate <run-dir> <lane>...` takes the lanes in the planned order and merges, with
 `git merge --no-ff` in `.worktrees/<run>/_integrate` on `integrate/<run>` only, each lane that has finished,
 reports `DONE`, is clean at its branch tip, has an unchanged prompt, `LANES.md` and `lanes.json`, and whose
-`lanes.json` `check` exits 0 in its worktree; a lane without `check` is Manual. It stops at the first conflict,
-mid-merge. A lane with a file outside its owned paths goes to Needs you. Before the first merge it previews conflicts between the `DONE` lanes
+`lanes.json` `check` exits 0 in its worktree; a lane without `check` is Manual. Every lane's gates run before the
+worktree is added and before the first merge; when git cannot add it, the script still prints each lane's verdict
+(`refused` or `held`). It stops at the first conflict, mid-merge. A lane with a file outside its owned paths goes to Needs you. Before the first merge it previews conflicts between the `DONE` lanes
 (`lanes.py conflicts`, git 2.38 or later; it moves no ref and changes no working-tree file, though git stores the trial merge's tree objects) and puts them on a `Conflicts:` line of the merge
 plan. A conflict only in derived lines takes either side; after the last lane merge it runs the project's
 regeneration command for derived files once (in developer-os, `scripts/site-hashes.py`). Integration creates

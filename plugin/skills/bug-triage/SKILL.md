@@ -1,6 +1,6 @@
 ---
 name: bug-triage
-description: Use when the user reports a bug or incident ("diagnose this bug", "why does this crash"); severity, reproduction, ranked hypotheses, root cause, fix and regression test.
+description: Use when the user reports a bug, a wrong result or an incident ("diagnose this bug", "why does this crash"); load it first, before reading the code, also when the cause looks obvious. A failing repro, ranked hypotheses, root cause, fix.
 license: MIT
 compatibility: "Claude Code"
 ---

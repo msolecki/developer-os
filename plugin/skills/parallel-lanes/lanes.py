@@ -1071,7 +1071,8 @@ def own_tree(tree, root):
 
 
 def integration_tree(cfg, root, name):
-    """.worktrees/<run>/_integrate, added at the base or reused when clean, on its branch and descended from the base."""
+    """.worktrees/<run>/_integrate when it exists, is clean, on its branch and descended from the base; None when it is
+    still to be added (add_integration_tree)."""
     tree = os.path.join(root, ".worktrees", name, INTEGRATE)
     branch = "integrate/" + name
     if os.path.lexists(tree):
@@ -1089,12 +1090,21 @@ def integration_tree(cfg, root, name):
         return tree
     if git(root, "rev-parse", "--verify", "-q", "refs/heads/" + branch)[0] == 0:
         fail("branch %s already exists" % branch)
+    return None
+
+
+def add_integration_tree(cfg, root, name):
+    """(the new integration worktree at the base, None), or (None, why git did not add it)."""
+    tree = os.path.join(root, ".worktrees", name, INTEGRATE)
+    branch = "integrate/" + name
     if git(root, "worktree", "add", "-q", tree, "-b", branch, cfg["base"])[0] != 0:
-        fail("git worktree add %s -b %s %s failed" % (tree, branch, cfg["base"]))
+        # git creates the branch before the worktree: without this a rerun stops at "already exists".
+        git(root, "update-ref", "-d", "refs/heads/" + branch, cfg["base"])
+        return None, "git worktree add %s -b %s %s failed" % (tree, branch, cfg["base"])
     code, head = git(tree, "rev-parse", "HEAD")
     if code != 0 or head.strip() != cfg["base"] or not own_tree(tree, root):
-        fail("%s: HEAD is not the base commit %s" % (tree, cfg["base"]))
-    return tree
+        return None, "%s: HEAD is not the base commit %s" % (tree, cfg["base"])
+    return tree, None
 
 
 def lane_state(root, run, lane):
@@ -1543,6 +1553,45 @@ def refusal(run, root, rel, lane, started, changed):
     return None
 
 
+def hook_notes(root, cfg, hook):
+    """`note:` lines on what the pre-commit gate does not cover, read before any lane code runs."""
+    notes = []
+    # git 2.54+ runs hooks defined in config too; integrate runs only the hook file, so it says what it does not run.
+    for line in git(root, "config", "--get-regexp", r"^hook\..*\.event$")[1].splitlines():
+        key, _, event = line.partition(" ")
+        if event.strip() == "pre-commit":
+            notes.append("note: %s=pre-commit is a config-defined hook that is not run here; run it by hand over each lane" % key)
+    for kind in materialising_kinds(base_hook_texts(root, cfg["base"], hook)) if hook else []:
+        notes.append("note: the base's pre-commit hook runs %s, which writes staged files to disk before it runs; a lane file it "
+                     "then runs decides its verdict, and only the name screen guards that: read the lane's diff" % kind)
+    return notes
+
+
+def gates(run, root, rel, cfg, lane, started, changed, hook, tree):
+    """(the commit to merge, None), or (None, why the lane is refused). A lane already merged into `tree` skips its check."""
+    why = refusal(run, root, rel, lane, started, changed)
+    if why is not None:
+        return None, why
+    tip, why = lane_state(root, run, lane)
+    if why is not None:
+        return None, why
+    if tip == cfg["base"]:
+        return None, "no commit past the base"
+    if tree is not None and git(tree, "merge-base", "--is-ancestor", tip, "HEAD")[0] == 0:
+        return tip, None
+    why = touched_by_check(root, rel, cfg, lane, tip)
+    if why is None and hook:
+        why = hook_problem(run, root, cfg, lane["name"], tip, hook)
+    if why is None:
+        why = run_check(run, root, lane)
+    if why is None:
+        # The check runs the lane's own scripts: what merges must be the commit it checked, in a clean tree.
+        after, why = lane_state(root, run, lane)
+        if why is None and after != tip:
+            why = "the branch moved while its check ran"
+    return (None, why) if why else (tip, None)
+
+
 def integrate(run, *names):
     """Merges the finished, checked lanes into the integration worktree only; stops at the first conflict, mid-merge."""
     cfg, root, rel = load(run)
@@ -1555,45 +1604,33 @@ def integrate(run, *names):
     if len(set(order)) != len(order):
         fail("a lane is named twice")
     tree = integration_tree(cfg, root, name)
-    print(tree)
+    head = git(tree, "rev-parse", "HEAD")[1] if tree else None
     started, changed = pids(run), changed_files(run, root)
     hook = base_hook(root)
-    # git 2.54+ runs hooks defined in config too; integrate runs only the hook file, so it says what it does not run.
-    for line in git(root, "config", "--get-regexp", r"^hook\..*\.event$")[1].splitlines():
-        key, _, event = line.partition(" ")
-        if event.strip() == "pre-commit":
-            print("note: %s=pre-commit is a config-defined hook that is not run here; run it by hand over each lane" % key)
-    if hook:
-        texts = base_hook_texts(root, cfg["base"], hook)
-        for kind in materialising_kinds(texts):
-            print("note: the base's pre-commit hook runs %s, which writes staged files to disk before it runs; a lane file it "
-                  "then runs decides its verdict, and only the name screen guards that: read the lane's diff" % kind)
+    notes = hook_notes(root, cfg, hook)
+    # Every lane's gates run before the worktree is added and before the first merge: when git cannot add the worktree (a
+    # sandbox that keeps .git/worktrees read-only), the user still learns which lanes are red.
+    verdicts = {n: gates(run, root, rel, cfg, lanes[n], started, changed, hook, tree) for n in order}
+    # The checks ran lane code: the integration branch and worktree must be as they were before it.
+    if integration_tree(cfg, root, name) != tree or tree and git(tree, "rev-parse", "HEAD")[1] != head:
+        fail("%s changed while the checks ran; inspect it" % os.path.join(root, ".worktrees", name, INTEGRATE))
+    if tree is None:
+        tree, problem = add_integration_tree(cfg, root, name)
+        if problem:
+            for n in order:
+                why = verdicts[n][1]
+                print("refused %s: %s" % (n, why) if why else "held %s: its gates passed" % n, flush=True)
+            fail(problem)
+    print("\n".join([tree] + notes))
     merged_all = True
     for i, lane_name in enumerate(order):
-        lane = lanes[lane_name]
-        why = refusal(run, root, rel, lane, started, changed)
-        tip = None
-        if why is None:
-            tip, why = lane_state(root, run, lane)
-        if why is None and tip == cfg["base"]:
-            why = "no commit past the base"
-        if why is None and git(tree, "merge-base", "--is-ancestor", tip, "HEAD")[0] == 0:
-            print("merged %s (already)" % lane_name)
-            continue
-        if why is None:
-            why = touched_by_check(root, rel, cfg, lane, tip)
-        if why is None and hook:
-            why = hook_problem(run, root, cfg, lane_name, tip, hook)
-        if why is None:
-            why = run_check(run, root, lane)
-        if why is None:
-            # The check runs the lane's own scripts: what merges must be the commit it checked, in a clean tree.
-            after, why = lane_state(root, run, lane)
-            if why is None and after != tip:
-                why = "the branch moved while its check ran"
+        tip, why = verdicts[lane_name]
         if why is not None:
             print("refused %s: %s" % (lane_name, why))
             merged_all = False
+            continue
+        if git(tree, "merge-base", "--is-ancestor", tip, "HEAD")[0] == 0:
+            print("merged %s (already)" % lane_name)
             continue
         code, _ = git(tree, "merge", "--no-ff", "--no-edit", "-m",
                       "Merge lane %s (%s)" % (lane_name, branch_of(run, lane_name)), tip)
@@ -1602,7 +1639,8 @@ def integrate(run, *names):
             files = ", ".join(out.split())
             print("conflict %s: %s" % (lane_name, files or "git merge failed (exit %d)" % code))
             for rest in order[i + 1:]:
-                print("not tried %s" % rest)
+                why = verdicts[rest][1]
+                print("refused %s: %s" % (rest, why) if why else "not tried %s" % rest)
             sys.exit(1)
         print("merged %s" % lane_name)
     if not merged_all:
