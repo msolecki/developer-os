@@ -239,7 +239,7 @@ a dispatch from a branch publishes nothing. The repository's Pages source must b
 `scripts/check.sh` runs every test, and every shard of `tests/check.test.sh`, through `scripts/run-scrubbed.sh`, which
 unsets the caller's repository-location git variables (`GIT_DIR`, `GIT_OBJECT_DIRECTORY`,
 `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_CONFIG_COUNT`, `GIT_CONFIG_PARAMETERS` and the rest) and kills the command after a
-limit (`CHECK_TEST_TIMEOUT`, default 400 s per test; `CHECK_SHARD_TIMEOUT`, default 1800 s per shard), exit 142 with a message
+limit (`CHECK_TEST_TIMEOUT`, default 400 s per test; `CHECK_SHARD_TIMEOUT`, default 1800 s per shard, 1200 s in the `check` job, whose own limit is 25 minutes), exit 142 with a message
 that names the limit. The command runs in a process group of its own and the limit kills the whole group (SIGTERM, then
 SIGKILL 2 s later, and once more after the child is reaped), so a hung test's background children die with it; SIGINT,
 SIGTERM or SIGHUP to the runner's perl process stops the group the same way, with SIGKILL 1 s later (exit 130, 143, 129),
