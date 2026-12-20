@@ -31,7 +31,7 @@
 <meta name="dos-source" content="plugin/agents/docs-writer.md@e9703f987803">
 <meta name="dos-source" content="plugin/agents/architecture-reviewer.md@98cb9d9fe3b1">
 <meta name="dos-source" content="plugin/agents/frontend-reviewer.md@5a7c2f66e412">
-<meta name="dos-source" content="plugin/agents/implementer.md@3c12e5ef2889">
+<meta name="dos-source" content="plugin/agents/implementer.md@5a334e48e86c">
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css">
 </head>
@@ -261,7 +261,7 @@
       <ul>
         <li>Work or commit outside its worktree, or stage with <code>git add -A</code> or <code>.</code> instead of explicit paths.</li>
         <li>Push, merge, rebase, switch branches, <code>git stash</code>, or discard changes with <code>git checkout --</code> or <code>git restore</code>.</li>
-        <li>Install a dependency, or edit the backlog, an existing file the <code>Check</code> runs (a test, a script) or any file the brief says not to touch; a test file the <code>Check</code> requires and the item creates is its to write.</li>
+        <li>Install a dependency, or edit the backlog, an existing file the <code>Check</code> runs (a test, a script) unless the item's <code>Where</code> names it, or any file the brief says not to touch; a test file the <code>Check</code> requires and the item creates is its to write.</li>
         <li>Retry in another shape a command a hook or the classifier refused; it reports it.</li>
       </ul>
     </div>
