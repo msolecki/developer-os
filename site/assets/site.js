@@ -113,6 +113,13 @@
     toc.remove();
   }
 
+  // One status region says the result of a copy: a live region on the button itself is often not announced when only its text changes.
+  var copyStatus = document.createElement('div');
+  copyStatus.className = 'sr-only';
+  copyStatus.setAttribute('role', 'status');
+  document.body.appendChild(copyStatus);
+  function say(msg) { copyStatus.textContent = ''; setTimeout(function () { copyStatus.textContent = msg; }, 50); }
+
   var copyCount = 0;
   document.querySelectorAll('pre, .install-line').forEach(function (pre) {
     if (!pre.hasAttribute('tabindex')) pre.setAttribute('tabindex', '0');
@@ -123,14 +130,13 @@
     btn.className = 'copy';
     btn.textContent = 'Copy';
     btn.setAttribute('aria-label', pre.classList.contains('install-line') ? 'Copy install command' : 'Copy code block ' + copyCount);
-    btn.setAttribute('aria-live', 'polite');
     btn.addEventListener('click', function () {
       var code = pre.querySelector('code') || pre;
-      if (!navigator.clipboard) { btn.textContent = 'Select and copy'; return; }
+      if (!navigator.clipboard) { btn.textContent = 'Select and copy'; say('Copying is not available here; select the text and copy it'); return; }
       navigator.clipboard.writeText(code.textContent.replace(/\n$/, '')).then(function () {
-        btn.textContent = 'Copied';
+        btn.textContent = 'Copied'; say('Copied');
         setTimeout(function () { btn.textContent = 'Copy'; }, 1600);
-      }, function () { btn.textContent = 'Select and copy'; });
+      }, function () { btn.textContent = 'Select and copy'; say('Copying failed; select the text and copy it'); });
     });
     pre.appendChild(btn);
   });
