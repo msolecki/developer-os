@@ -70,7 +70,7 @@ Changed refs carry no number: no answer, "all" included, applies them.
 
 ## 6. Apply
 
-Apply only the numbers the user names. Keep every frontmatter key you do not change and set `updated` to today. Edit only the hub; a new hub is written only to `_inbox/`. Then commit the hub alone with brain-capture's script (`../brain-capture/vault_commit.py` relative to this skill's base directory when `${CLAUDE_PLUGIN_ROOT}` reads as a literal `${...}`), its path relative to the vault: `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/brain-capture/vault_commit.py" '/path/to/vault' 'brain-project-refresh: <slug>' 'PROJECTS/<hub>.md'`. Report the path, the applied numbers and the line the script prints (`committed <sha>` or `skipped: <reason>`).
+Apply only the numbers the user names. Keep every frontmatter key you do not change and set `updated` to today. Edit only the hub; a new hub is written only to `_inbox/`. Then commit the hub alone with brain-capture's script (`../brain-capture/vault_commit.py` relative to this skill's base directory when `${CLAUDE_PLUGIN_ROOT}` reads as a literal `${...}`), its path relative to the vault, the one found in step 2 (`PROJECTS/<slug>.md`, `_inbox/<slug>.md` for a hub still waiting for review, or wherever the hub lives): `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/brain-capture/vault_commit.py" '/path/to/vault' 'brain-project-refresh: <slug>' '<hub path relative to the vault>'`. Report the path, the applied numbers and the line the script prints (`committed <sha>` or `skipped: <reason>`).
 
 ## Stop point
 
