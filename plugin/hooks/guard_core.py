@@ -2667,7 +2667,8 @@ def forms(q):
 
 
 FIRMLINK = "/System/Volumes/Data"  # macOS: the same files as under `/`, and realpath keeps this spelling
-FIRMLINK_HOME = re.compile(r"(?i)/+System/+Volumes/+Data/*HOME(?=/|$)")  # `/System/Volumes/Data$HOME/x` as a view reads it
+# `/System/Volumes/Data$HOME/x` as a view reads it; HOME in its own case only: a lower-case `home` there is a directory
+FIRMLINK_HOME = re.compile(r"(?i:/+System/+Volumes/+Data)/*HOME(?=/|$)")
 
 
 def user_home(home):

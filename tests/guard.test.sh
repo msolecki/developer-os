@@ -2902,6 +2902,9 @@ for p in "$up" "/System/Volumes/Data$up"; do
 done
 check pass "$(fx "echo x > $up/USER/.zshrc")"
 check pass "$(fx 'echo x > /srv/data/$USER/.zshrc')"
+# a home below /home (Linux) is not read as the firmlinked `$HOME`, on macOS too
+out=$(fx 'echo x >> /System/Volumes/Data/home/$USER/.zshrc' | HOME=/home/u python3 "$guard" 2>&1)
+case $out in *'[guard:protected'*) ;; *) fail=1; echo "FAIL: a firmlinked /home/\$USER does not ask: $out" ;; esac
 out=$(python3 -B -I -c 'import sys
 sys.path.insert(0, sys.argv[1])
 from guard_core import user_home
