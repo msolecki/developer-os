@@ -118,12 +118,12 @@ edit site/skills/demo.html 's/@[0-9a-f]*"/@000000000000"/'
 expect "a page whose diff changes only its hash warns" pass "warning: site: site/skills/demo.html: only its dos-source hash changed since HEAD" HEAD
 edit site/skills/demo.html 's/@[0-9a-f]*"/@000000000000"/'
 edit site/skills/demo.html 's/The report is shown./The report is printed./'
-out=$(cd "$T" && python3 "$check" HEAD 2>&1)
-case $out in *warning*) echo "FAIL check-site: a page with a text change does not warn" >&2; failed=1 ;; *) echo "ok   check-site: a page with a text change does not warn" ;; esac
+out=$(cd "$T" && python3 "$check" HEAD 2>&1); rc=$?
+case $rc:$out in 0:*warning*) echo "FAIL check-site: a page with a text change does not warn" >&2; failed=1 ;; 0:*) echo "ok   check-site: a page with a text change does not warn" ;; *) echo "FAIL check-site: a page with a text change: exit $rc: $out" >&2; failed=1 ;; esac
 base
 edit site/docs/guide.html 's/@[0-9a-f]*"/@000000000000"/'
-out=$(cd "$T" && python3 "$check" HEAD 2>&1)
-case $out in *warning*) echo "FAIL check-site: a site/docs page is left to the word comparison" >&2; failed=1 ;; *) echo "ok   check-site: a site/docs page is left to the word comparison" ;; esac
+out=$(cd "$T" && python3 "$check" HEAD 2>&1); rc=$?
+case $rc:$out in 0:*warning*) echo "FAIL check-site: a site/docs page is left to the word comparison" >&2; failed=1 ;; 0:*) echo "ok   check-site: a site/docs page is left to the word comparison" ;; *) echo "FAIL check-site: a site/docs page: exit $rc: $out" >&2; failed=1 ;; esac
 base
 
 old=$(hash plugin/skills/demo/SKILL.md)
@@ -132,8 +132,8 @@ printf -- '- Deploy.\n' >> "$T/plugin/skills/demo/SKILL.md"
 g commit -qam more
 got=$(cd "$T" && python3 "$check" since plugin/skills/demo/SKILL.md "$old")
 if [ "$got" = "$first" ]; then echo "ok   check-site: since names the commit with the page's hash"; else echo "FAIL check-site: since: expected $first, got '$got'" >&2; failed=1; fi
-got=$(cd "$T" && python3 "$check" since plugin/skills/demo/SKILL.md 000000000000)
-if [ -z "$got" ]; then echo "ok   check-site: since prints nothing for an unknown hash"; else echo "FAIL check-site: since: expected nothing, got '$got'" >&2; failed=1; fi
+got=$(cd "$T" && python3 "$check" since plugin/skills/demo/SKILL.md 000000000000 2>&1); rc=$?
+if [ "$rc" = 0 ] && [ -z "$got" ]; then echo "ok   check-site: since prints nothing for an unknown hash"; else echo "FAIL check-site: since: expected nothing, got '$got'" >&2; failed=1; fi
 base
 
 echo 'More.' >> "$T/docs/guide.md"

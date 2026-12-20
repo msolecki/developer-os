@@ -76,7 +76,7 @@ def target(src, link):
     return GH + kind + "/main/" + rel.replace(" ", "%20") + frag
 
 
-def spans(src, text):
+def spans(text):
     """Inline Markdown without links: code, bold, italic."""
     codes, out = [], []
     for p in re.split(r"(``.+?``|`[^`]*`)", text):
@@ -96,11 +96,14 @@ def spans(src, text):
 
 def inline(src, text):
     out, pos = [], 0
-    for m in re.finditer(r"\[((?:[^\[\]`]|`[^`]*`)+)\]\(([^)\s]+)\)", text):
-        out.append(spans(src, text[pos:m.start()]))
-        out.append('<a href="%s">%s</a>' % (target(src, m.group(2)), spans(src, m.group(1))))
+    # A code span is matched first, so link syntax inside it is skipped and stays text.
+    for m in re.finditer(r"(``.+?``|`[^`]*`)|\[((?:[^\[\]`]|`[^`]*`)+)\]\(([^)\s]+)\)", text):
+        if m.group(1):
+            continue
+        out.append(spans(text[pos:m.start()]))
+        out.append('<a href="%s">%s</a>' % (target(src, m.group(3)), spans(m.group(2))))
         pos = m.end()
-    out.append(spans(src, text[pos:]))
+    out.append(spans(text[pos:]))
     return "".join(out)
 
 
@@ -173,8 +176,10 @@ def render(src, body, meta):
             i += 1
         elif ln.startswith("```"):
             j = i + 1
-            while not lines[j].startswith("```"):
+            while j < len(lines) and not lines[j].startswith("```"):
                 j += 1
+            if j >= len(lines):
+                raise SystemExit("site-page: %s has an unterminated code fence opened at line %d" % (src, i + 1))
             out.append("    <pre><code>%s</code></pre>" % code_text("\n".join(lines[i + 1:j])))
             i = j + 1
         elif ln.startswith("|"):
@@ -245,12 +250,14 @@ def main(args):
         print(__doc__.strip(), file=sys.stderr)
         return 2
     src, desc = args[0], (args[1] if len(args) > 1 else None)
-    raw = pathlib.Path(src).read_text(encoding="utf-8")
+    raw_bytes = pathlib.Path(src).read_bytes()
+    raw = raw_bytes.decode("utf-8").replace("\r\n", "\n")
     fm = re.match(r"\A---\n(.*?)\n---\n", raw, re.S)
     if not fm:
         raise SystemExit("site-page: %s has no frontmatter" % src)
     verified = re.search(r"^last-verified: (\S+)", fm.group(1), re.M)
-    digest = hashlib.sha256(re.sub(r"(?m)^last-verified: .*\n", "", raw).encode("utf-8")).hexdigest()[:12]
+    # Hash the raw bytes, as check-site.py, site-hashes.py and check.sh do: text mode would turn CRLF into LF.
+    digest = hashlib.sha256(re.sub(rb"(?m)^last-verified: .*\n", b"", raw_bytes)).hexdigest()[:12]
     page = src[:-3] + ".html"
     dest = pathlib.Path("site", page)
     depth = page.count("/")
@@ -270,7 +277,10 @@ def main(args):
     if desc is None:
         desc = html.unescape(re.search(r'<meta name="description" content="([^"]*)"', tmpl).group(1))
     body = raw[fm.end():]
-    title = re.search(r"^# (.*)$", body, re.M).group(1)
+    h1 = re.search(r"^# (.*)$", body, re.M)
+    if not h1:
+        raise SystemExit("site-page: %s has no H1 heading" % src)
+    title = h1.group(1)
     meta = '    <p class="doc-meta"><span>Source: <a href="%sblob/main/%s">%s</a></span>%s</p>' % (
         GH, src, src, "<span>Verified %s</span>" % verified.group(1) if verified else "")
     main_html = '<main id="main" class="prose">\n%s\n%s\n  </main>' % ("\n".join(render(src, body, meta)), foot)
