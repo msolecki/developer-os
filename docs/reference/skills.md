@@ -283,7 +283,8 @@ listed under Needs you and never deleted; remote branches are deleted only when 
 
 [Source](../../plugin/skills/fix-pr/SKILL.md). Works through unresolved review threads (GraphQL
 `reviewThreads`, `isResolved: false`, paginated) and findings pasted, named in a file or picked in a
-code-review answer, also when the PR has threads. Flags authors who are not
+code-review answer, also when the PR has threads. It stops before any edit when the PR is `MERGED` or `CLOSED` (not in
+working-tree mode). Flags authors who are not
 collaborators, reads the referenced code for each thread and decides fix or justified no-change,
 runs the narrowest test after each fix and the fast check before each commit, sends its fix
 commits through code-review (a new P0 or P1 goes back to the fix step, for at most two rounds; a
