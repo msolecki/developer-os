@@ -8,6 +8,8 @@ python3 -I "${CLAUDE_SKILL_DIR}/harvest.py" --since 14d
 
 It prints one tab-separated line per candidate from past session transcripts (`kind date count project session snippet`, the session as the first 8 characters of its id) and a `# window` footer that names the scope. At most 15 per kind: the highest count, then the newest, in turn from each project.
 
+Limit: the repository of a session is found from the `.git` on disk at its working directory, so a session that ran in a worktree since removed, outside the repository's directory, counts as another repository and is left out unless you pass `--all-projects`.
+
 Failure kinds:
 - `rejection`: the user rejected a tool call; snippet: the user's reason, else the tool.
 - `interjection`: the user interrupted; snippet: what they said next.
