@@ -14,6 +14,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- code-review: the fix question puts the answer users give most first: A) fix every finding, P3 included
+  (recommended) B) P0 to P2 C) P0 and P1 D) stop; with only P3 findings open it asks A or D. In one week of use the
+  answer was typed out as "fix everything" 23 times.
+- Agents: code-reviewer, security-auditor, database-reviewer, infra-reviewer, performance-engineer and scout say they
+  have no Write or Edit tool and return the report in their last message; implementer gets `Monitor`. In one week 64
+  reviewer sessions called Write and 20 implementer sessions called Monitor, and each call failed.
 - Guard: the body of an unquoted heredoc (`<<EOF`) that holds no `$`, backquote or backslash is data, as a
   quoted-delimiter one is, when every command in the line is inert: a commit message or a note that mentions
   `rm -rf old` or `> src/auth/a.ts` no longer asks.

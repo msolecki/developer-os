@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@237073637658">
+<meta name="dos-source" content="docs/reference/skills.md@40ae6cb22a40">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -258,7 +258,8 @@ that tries to disprove them, on <code>opus</code> for a P0 or security finding; 
 <li><strong>Output:</strong> <code>APPROVE</code>, <code>COMMENT</code> or <code>REQUEST_CHANGES</code>, findings P0–P3 with <code>file:line</code>, Disputed,
 and Evidence checked for a clean <code>APPROVE</code>.</li>
 <li><strong>Ends with Stop point and Never:</strong> it edits, stages, commits and pushes nothing; when you asked for the review
-directly, A or B hands the picked findings to fix-pr as approval of their edits and commits.</li>
+directly, it asks A) every finding, P3 included (recommended) B) P0 to P2 C) P0 and P1 D) stop; A, B or C hands the
+picked findings to fix-pr as approval of their edits and commits.</li>
     </ul>
     <h3 id="pr-cycle">pr-cycle</h3>
     <p><a href="../../skills/pr-cycle.html">Source</a>. Takes a PR to a merge verdict.</p>

@@ -228,7 +228,8 @@ runs brain-search on the audited area first and reads the top note.
 - **Output:** `APPROVE`, `COMMENT` or `REQUEST_CHANGES`, findings P0–P3 with `file:line`, Disputed,
   and Evidence checked for a clean `APPROVE`.
 - **Ends with Stop point and Never:** it edits, stages, commits and pushes nothing; when you asked for the review
-  directly, A or B hands the picked findings to fix-pr as approval of their edits and commits.
+  directly, it asks A) every finding, P3 included (recommended) B) P0 to P2 C) P0 and P1 D) stop; A, B or C hands the
+  picked findings to fix-pr as approval of their edits and commits.
 
 ### pr-cycle
 
