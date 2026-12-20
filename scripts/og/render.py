@@ -86,6 +86,7 @@ def main():
             src = Path(tmp) / f"{name}.html"
             src.write_text(page, encoding="utf-8")
             dest = out / f"{name}.png"
+            dest.unlink(missing_ok=True)
             cmd = [
                 browser, "--headless", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
                 "--window-size=1200,630", "--virtual-time-budget=3000",

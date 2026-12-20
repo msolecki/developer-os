@@ -83,5 +83,15 @@ check "a failing browser exits 1" "$rc" 1
 case $out in *"og: home: browser failed (exit 7): boom"*) echo "ok   og-render: a failing browser is named" ;;
   *) echo "FAIL og-render: failing browser message: $out" >&2; failed=1 ;; esac
 
+# 7. A browser that exits 0 without writing the card does not pass off an old file as the new one.
+mkdir -p "$T/out/stale"
+printf 'old' > "$T/out/stale/home.png"
+printf '%s\n' '#!/bin/sh' 'exit 0' > "$T/silent"
+chmod +x "$T/silent"
+out=$(CHROME="$T/silent" python3 -I "$og/render.py" "$T/out/stale" 2>&1); rc=$?
+check "a browser that writes nothing exits 1" "$rc" 1
+case $out in *"og: home: browser failed"*) echo "ok   og-render: a stale card is not taken for a new one" ;;
+  *) echo "FAIL og-render: stale card message: $out" >&2; failed=1 ;; esac
+
 [ "$failed" -eq 0 ] && echo "og-render: all passed"
 exit "$failed"
