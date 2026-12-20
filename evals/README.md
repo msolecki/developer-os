@@ -41,12 +41,14 @@ claude plugin eval . --eval-dir evals --scaffold --allow-tools Write Edit Bash \
   or Anthropic profile config) stops every case that grants Bash: the sandbox cannot cut that file off.
   Move the file aside for the run and restore it afterwards; pointing `AWS_CONFIG_FILE` elsewhere
   does not help.
+  A case whose `allowed_tools` has no Bash still runs: leave out `--allow-tools`, which grants Bash to every case.
 - One case: add `--case brain-search-no-match`. One group: `--tag brain` (tags: `brain`, `review`,
   `retro`, `trigger`, `backlog`, `negative`, `core`, `matrix`, `conventions`, `polish`, `release`). `negative` marks a
   case that checks something does not happen (a write, edit, commit, push, verdict or sibling skill);
   `matrix`, `conventions` and `polish` are the [trigger matrix](#trigger-matrix) groups. `output-style` and
   `output-style-probe` mark the [output-style cases](#output-style-cases), never run with `release`.
 - Results and the HTML report go to `evals/results/` (git-ignored).
+  A run started in a worktree writes there: copy the run's folder to the main checkout before removing the worktree.
 - To keep the scores of a release, run `python3 scripts/eval-summary.py evals/results/<run>/aggregate-result.json`
   (several runs of one version merge): it writes `eval-history/<version>.json`, which is tracked. Per case it
   keeps the with-plugin score, the baseline and Δ, `runsPerCase`, `passRate`, the pass count of each grader
