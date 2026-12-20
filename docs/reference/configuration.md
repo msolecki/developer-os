@@ -31,7 +31,7 @@ file and a project one optional file of guard rules. This page lists every one o
 | `DEVELOPER_OS_HOOK_TRACE` | Shell environment | Every hook, through `_devos.crashed()`, and the `PreToolUse` guard; `1` prints a crash's traceback to stderr ([hooks.md](hooks.md#environment-variables)) | The user, or a hook test |
 | `DEVELOPER_OS_PARALLEL_RULES` | Shell environment | The `SessionStart` parallel-rules hook; `off` disables the parallel-agent rules ([hooks.md](hooks.md#sessionstart---parallel-rules)) | The user |
 | `DEVELOPER_OS_NOTICES` | Shell environment | The `SessionStart` notices hook; `off` disables the version and upkeep notices ([hooks.md](hooks.md#sessionstart-on-startup---noticespy)) | The user |
-| `DEVELOPER_OS_PATTERNS` | Shell environment | The `PostToolUse` patterns hook; `off` disables the risky-construct note ([hooks.md](hooks.md#environment-variables)) | The user |
+| `DEVELOPER_OS_PATTERNS` | Shell environment | The `PostToolUse` patterns hook; `off` disables the risky-construct note; the only switch of this hook, with no plugin option, unlike the other hooks ([hooks.md](hooks.md#environment-variables)) | The user |
 | `DEVELOPER_OS_REPEAT_FAILURE` | Shell environment | The `PostToolUseFailure` hook; `off` disables the repeated-failure reminder ([hooks.md](hooks.md#environment-variables)) | The user |
 
 brain-setup and the brain skills' vault lookup resolve the config directory

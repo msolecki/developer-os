@@ -698,7 +698,7 @@ A switch marked with an option name is also turned off by that plugin option set
 | `DEVELOPER_OS_HOOK_TRACE` | every hook (`_devos.crashed()`), the guard | `1` prints the traceback of a hook crash to stderr; the hook's output and the guard's decision are unchanged |
 | `DEVELOPER_OS_NOTICES` | notices | `off` disables the version and upkeep notices (option `notices`) |
 | `DEVELOPER_OS_PARALLEL_RULES` | parallel-rules | `off` disables the parallel-agent rules in a repository with several worktrees (option `parallel_rules`) |
-| `DEVELOPER_OS_PATTERNS` | patterns | `off` disables the risky-construct note and the vault notes named at an edit |
+| `DEVELOPER_OS_PATTERNS` | patterns | `off` disables the risky-construct note and the vault notes named at an edit. The only switch of this hook: unlike the other hooks it has no plugin option, so it cannot be set from the plugin settings (only the vault part follows `brain_index`) |
 | `DEVELOPER_OS_REPEAT_FAILURE` | repeat-failure | `off` disables the repeated-failure reminder (option `repeat_failure`) |
 | `CLAUDE_CODE_ENTRYPOINT` | capture-nudge, notices | Set by Claude Code but not in its documentation, so it may change without notice; `sdk-*` skips the hook |
 | `CLAUDE_PLUGIN_DATA` | brain-nudge, capture-nudge, guard, notices, patterns, repeat-failure, state-card | Set by Claude Code; root of the marker directories, the compaction counters and the guard's ask and crash logs, kept across plugin updates |
