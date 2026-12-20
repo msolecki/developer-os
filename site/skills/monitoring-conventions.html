@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/monitoring-conventions/SKILL.md@fecd39c892bb">
+<meta name="dos-source" content="plugin/skills/monitoring-conventions/SKILL.md@273eb3fdad0c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -50,16 +50,14 @@
     <dl class="facts">
       <div class="fact"><dt>Group</dt><dd>Conventions</dd></div>
       <div class="fact"><dt>Kind</dt><dd>Read-only</dd></div>
-      <div class="fact"><dt>Loads when</dt><dd>Changing metrics, alerts, logs, health checks, SLOs or the infrastructure code that declares them</dd></div>
+      <div class="fact"><dt>Loads when</dt><dd>Changing metrics, alerts, SLOs or the infrastructure code that declares them</dd></div>
     </dl>
 
     <h2 id="when-it-runs">When it runs</h2>
-    <p>When metrics, alerts, logs, health checks or SLOs change, or the infrastructure code that declares them. Claude loads it on its own when a file matching the skill's <code>paths</code> globs is in play or the description matches the task; it never writes anything itself. It matches:</p>
+    <p>When metrics, alerts or SLOs change, or the infrastructure code that declares them. Claude loads it on its own when a file matching the skill's <code>paths</code> globs is in play or the description matches the task; it never writes anything itself. It matches:</p>
     <ul class="chips">
       <li class="chip">metrics</li>
       <li class="chip">alerts</li>
-      <li class="chip">logs</li>
-      <li class="chip">health checks</li>
       <li class="chip">SLOs</li>
       <li class="chip">infrastructure code</li>
     </ul>
