@@ -310,7 +310,7 @@ def normalize(line):
 
 
 PROBE = 100  # a scoped scan gives up on a file after this many lines of other repositories before its first in scope
-CWD_FIELD =re.compile(r'"cwd":\s*"((?:[^"\\]|\\.)*)"')
+CWD_FIELD = re.compile(r'"cwd":\s*"((?:[^"\\]|\\.)*)"')
 
 
 def out_of_scope(raw, scope):
