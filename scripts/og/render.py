@@ -65,6 +65,16 @@ def find_browser():
     sys.exit("og: no Chrome or Chromium found (set CHROME=/path/to/browser)")
 
 
+BROWSER_TIMEOUT = 60  # seconds per card; a card takes about 3 s (virtual-time-budget), OG_TIMEOUT overrides
+
+
+def browser_timeout():
+    try:
+        return float(os.environ.get("OG_TIMEOUT", BROWSER_TIMEOUT))
+    except ValueError:
+        return BROWSER_TIMEOUT
+
+
 def main():
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "site" / "assets" / "og"
     out.mkdir(parents=True, exist_ok=True)
@@ -92,7 +102,11 @@ def main():
                 "--window-size=1200,630", "--virtual-time-budget=3000",
                 f"--screenshot={dest}", src.as_uri(),
             ]
-            r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+            try:
+                r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+                                   timeout=browser_timeout())
+            except subprocess.TimeoutExpired:
+                sys.exit(f"og: {name}: browser timed out after {browser_timeout()} s and was killed")
             if r.returncode != 0 or not dest.is_file():
                 sys.exit(f"og: {name}: browser failed (exit {r.returncode}): {r.stderr.strip()[-400:]}")
             print(f"og: {dest}")

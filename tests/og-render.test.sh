@@ -93,5 +93,17 @@ check "a browser that writes nothing exits 1" "$rc" 1
 case $out in *"og: home: browser failed"*) echo "ok   og-render: a stale card is not taken for a new one" ;;
   *) echo "FAIL og-render: stale card message: $out" >&2; failed=1 ;; esac
 
+# 8. A browser that hangs is killed after OG_TIMEOUT seconds; the run exits 1 naming the card, leaving no process behind.
+printf '%s\n' '#!/bin/sh' 'exec sleep 30' > "$T/hang"
+chmod +x "$T/hang"
+start=$(date +%s)
+out=$(OG_TIMEOUT=1 CHROME="$T/hang" python3 -I "$og/render.py" "$T/out/hang" 2>&1); rc=$?
+elapsed=$(( $(date +%s) - start ))
+check "a hanging browser exits 1" "$rc" 1
+case $out in *"og: home: browser timed out"*) echo "ok   og-render: a hanging browser is named" ;;
+  *) echo "FAIL og-render: timeout message: $out" >&2; failed=1 ;; esac
+[ "$elapsed" -lt 10 ] && echo "ok   og-render: the timeout ends the run quickly" || { echo "FAIL og-render: the run took ${elapsed}s" >&2; failed=1; }
+check "no hung browser is left" "$(pgrep -f "$T/hang" | wc -l | tr -d ' ')" 0
+
 [ "$failed" -eq 0 ] && echo "og-render: all passed"
 exit "$failed"
