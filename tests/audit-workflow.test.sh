@@ -174,6 +174,8 @@ function eq(got, want, what) {
       // WF-10: brace and parameter expansion hide --pre and -o from the word tests; a leading glob can expand into one
       'rg {--pre,./x.sh} pat f', 'sort f {-o,../out}', 'rg ${PRE:+--pre=x} pat f', 'sort f $O out', 'sort "$O" f', 'rg "${P}" pat f',
       'rg [-]-pre=sh x f', 'sort *o f', 'uniq ?x f',
+      // a glob whose literal text before it is empty or starts with `-` can expand into an option; any glob in uniq into an operand
+      'rg -* f', 'rg --p* pat f', 'rg --pr?=./x.sh pat f', "sort ''*o f", 'sort ""?o f', "rg ''[-]-pre=x pat f", 'uniq a*', 'uniq a?',
     ]
     for (const c of bad) if (await reachesScout(c)) throw new Error('reached the scout: ' + c)
   })
@@ -189,6 +191,8 @@ function eq(got, want, what) {
       'grep -q "a\\.b" a', "grep -q 'a\\b' a", 'grep -q "say \\"hi\\"" a', "grep -q '$x' a", 'grep -q "a$" a',
       // WF-12: a lone `.` operand and a `>` inside single quotes are no source command and no redirect
       'rg -n foo . | wc -l', "grep -q 'a => b' f",
+      // WF-10: a glob after a literal prefix, or a quoted glob, stays allowed
+      'rg pat src/*.py', 'sort a*.txt', 'rg "a*" f', "rg -g '*.md' pat", 'cat a*', 'grep -q x *.md',
     ]
     for (const c of good) if (!(await reachesScout(c))) throw new Error('screened out: ' + c)
   })

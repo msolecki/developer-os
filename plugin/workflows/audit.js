@@ -246,7 +246,10 @@ function notAllowed(cmd) {
   const unq = cmd.replace(/'([^']*)'|"((?:[^"\\]|\\.)*)"/g, (_m, a, b) => (b !== undefined && EXPANDS.test(b) ? '$x' : 'Q'))
   if (/\{/.test(unq)) return 'a brace expansion ("{") outside quotes'
   if (EXPANDS.test(unq)) return 'a parameter expansion ("$") outside single quotes'
-  const unqSegs = unq.split(/&&|\|\||[;|&\n]/)
+  // The quoted text as the shell reads it (`''` is empty, `'-'` is `-`), with its glob characters made plain: what is left
+  // of a glob in a word is the literal text before it.
+  const lit = cmd.replace(/'([^']*)'|"((?:[^"\\]|\\.)*)"/g, (_m, a, b) => (a !== undefined ? a : b).replace(/[\s;&|<>()'"*?\[]/g, '_'))
+  const litSegs = lit.split(/&&|\|\||[;|&\n]/)
   // An unquoted `<` is a here-string, input redirection or process substitution, and `(` a subshell or `=(`: each feeds code to a program.
   if (/</.test(bare)) return 'an input redirection, here-string or process substitution ("<")'
   if (/\(/.test(bare)) return 'a subshell or process substitution ("(")'
@@ -266,8 +269,14 @@ function notAllowed(cmd) {
       return 'the command "' + w + '", which is not on the read-only allowlist'
     }
     // Allowlisted words that can still run a program or write a file through an option or operand.
-    if (['rg', 'sort', 'uniq'].includes(w) && unqSegs[si].trim().replace(/^!\s*/, '').split(/\s+/).slice(1).some(a => /^[*?\[]/.test(a))) {
-      return 'an unquoted glob that starts a word of "' + w + '", which may expand into an option'
+    // An unquoted glob expands to file names: with nothing or a `-` before it, a planted file name becomes an option; uniq
+    // takes a second operand as its output file, so any glob is refused there.
+    if (['rg', 'sort', 'uniq'].includes(w)) {
+      const globbed = litSegs[si].trim().replace(/^!\s*/, '').split(/\s+/).slice(1).some(a => {
+        const at = a.search(/[*?\[]/)
+        return at >= 0 && (w === 'uniq' || at === 0 || a.startsWith('-'))
+      })
+      if (globbed) return 'an unquoted glob in "' + w + '" that may expand into an option or an output operand'
     }
     if (w === 'rg' && args.some(a => /^--(?:pre|hostname-bin)/.test(a))) return '"rg --pre" or "--hostname-bin", which run a program'
     if (w === 'sort' && args.some(a => a.startsWith('-') && a !== '-' && !SORT_SHORT.test(a) && !SORT_LONG.test(a))) {

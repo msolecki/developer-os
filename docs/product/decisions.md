@@ -1225,7 +1225,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   merge as before; one reviewer given the whole repository stopped at the branch diff. A reviewer whose `notRead` names
   a whole directory (`dir/`, `dir/**`) puts its perspective in `notCovered` as `partial: <dirs> not read`.
 - **Amended 2026-12-20:** the screen also refuses an unquoted `{` (brace expansion) and an expanding `$` outside single
-  quotes, also inside double quotes, and an unquoted glob that starts a word of `rg`, `sort` or `uniq`: the word tests
+  quotes, also inside double quotes, and, in `rg` and `sort`, an unquoted glob character (`*`, `?`, `[`) in a word whose
+  literal text before it is empty (`''*o` too) or starts with `-`, and any unquoted glob in `uniq`: the word tests
   see the text as typed, so `rg {--pre,./x.sh}` and `sort f {-o,../out}` passed as read-only and the shell expanded
   them into an option that runs a program or writes a file. A redirect is looked for outside single quotes only, and
   `. script` only at the start of a command, so `rg -n foo . | wc -l` and `grep -q 'a => b' f` run; a real redirect
