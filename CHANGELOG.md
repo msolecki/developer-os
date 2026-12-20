@@ -28,7 +28,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - bug-triage and typescript-conventions: their descriptions ask to be loaded first, also for a bug with an obvious cause
   or one small function; bug-triage fired in 0 of 3 eval runs, typescript-conventions in 4 of 6.
 - implement-backlog: the closing report opens with one line per item that carries its final-status word, also when the
-  batch stops on a question; an item stopped at its plan was reported without `REVIEW` in 2 of 3 eval runs.
+  batch stops on a question; an item stopped at its plan was reported without `REVIEW` in 2 of 3 eval runs. An L item's
+  plan no longer holds the batch: the other items are reviewed and recorded first, and the plan question comes in that
+  report. Without an ignored `.worktrees/` the batch runs sequentially instead of stopping to ask.
 - Guard, GUARD-25: a line over 131072 characters asks (`slow`) before any scan, so the ask no longer arrives after the
   10 s hook timeout on a slow machine, where the command would run unchecked.
 - Guard, GUARD-21: the macOS firmlink spelling of the home directory (`/System/Volumes/Data$HOME/.ssh/…`) is

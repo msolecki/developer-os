@@ -383,7 +383,7 @@ backlog items, in sessions of 5–7 (implement-backlog drops `FEAT-` items from 
   this machine is offered adopt, re-dispatch or release; integrated worktrees and branches are removed after one
   approval. Its procedures are in `references/` beside `SKILL.md`, the merge procedure shared with parallel-lanes
   (`parallel-lanes/references/merge.md`).
-- **Awaiting:** a `Manual:` item whose code landed, and a rejected or unanswered `L` plan, get an `Awaiting:` line;
+- **Awaiting:** a `Manual:` item whose code landed, and an `L` plan that waits for the user's decision, get an `Awaiting:` line;
   such an item is not dispatched until you confirm or amend it, and plan-status counts it as awaiting you. A
   `FEAT-` item from a spec still in `status: draft` is dropped.
 - **While running:** every delegate is the `implementer` agent, on model `sonnet` for `S` and `M` items; every brief names the worktree (a sequential item's is the batch checkout) and the vault notes that bear on the item, and the delegate may write a test file the

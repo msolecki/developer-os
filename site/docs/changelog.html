@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@a314cc76d81d">
+<meta name="dos-source" content="CHANGELOG.md@e8ff407b6373">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -71,7 +71,9 @@ blocks a rerun.</li>
 <li>bug-triage and typescript-conventions: their descriptions ask to be loaded first, also for a bug with an obvious cause
 or one small function; bug-triage fired in 0 of 3 eval runs, typescript-conventions in 4 of 6.</li>
 <li>implement-backlog: the closing report opens with one line per item that carries its final-status word, also when the
-batch stops on a question; an item stopped at its plan was reported without <code>REVIEW</code> in 2 of 3 eval runs.</li>
+batch stops on a question; an item stopped at its plan was reported without <code>REVIEW</code> in 2 of 3 eval runs. An L item's
+plan no longer holds the batch: the other items are reviewed and recorded first, and the plan question comes in that
+report. Without an ignored <code>.worktrees/</code> the batch runs sequentially instead of stopping to ask.</li>
 <li>Guard, GUARD-25: a line over 131072 characters asks (<code>slow</code>) before any scan, so the ask no longer arrives after the
 10 s hook timeout on a slow machine, where the command would run unchecked.</li>
 <li>Guard, GUARD-21: the macOS firmlink spelling of the home directory (<code>/System/Volumes/Data$HOME/.ssh/…</code>) is
