@@ -45,6 +45,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `auth-path`.
 - Guard, GUARD-26: an ANSI-C string in a redirect or `cd` target is read with its escapes decoded
   (`echo k >> ~/$'\x2essh'/authorized_keys` asks).
+- Guard, GUARD-27: the home directory spelled with the user's name in a variable (`/Users/$USER/.zshrc`,
+  `/home/${LOGNAME}/.ssh/…`) is protected like `~`.
 - `tests/guard.test.sh`: the linearity rows measure the guard's CPU time, not the wall clock, so a busy machine no
   longer turns them red (TEST-01).
 - The 240 KB curl case of `tests/patterns.test.sh` scales its 1 s CPU limit by the hook's own time on a small file,

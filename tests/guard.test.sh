@@ -2885,6 +2885,33 @@ check pass "$(fx 'echo x > /System/Volumes/Data$HOME/notes/x.txt')"
 check pass "$(fx "echo x > $fw/notes/x.txt")"
 check ask "$(fe Edit "$fw/.zshrc")" "[guard:protected"
 
+# GUARD-27: `$USER` or `$LOGNAME` right below the parent of the home directory is the user's own name (left unexpanded here)
+up=$(dirname "$HOME")
+for p in "$up" "/System/Volumes/Data$up"; do
+  for u in '$USER' '${USER}' '$LOGNAME' '${LOGNAME}' '\"$USER\"'; do
+    check ask "$(fx "echo x >> $p/$u/.zshrc")" "[guard:protected"
+  done
+  for c in "echo k >> $p/\$USER/.ssh/authorized_keys" "echo k >> \\\"$p/\$USER/.ssh/authorized_keys\\\"" \
+    "cd $p/\$USER/.ssh; echo k >> authorized_keys" "cd $p/\$USER; echo k >> .zshrc" "cp x $p/\${USER}/.zshrc" \
+    "tee $p/\$USER/.zshrc < x" "tar -xf a.tar -C $p/\$USER" "tar -xf a.tar -C $p/\$USER/" "echo x >> /tmp/..$p/\$USER/.zshrc" \
+    "echo x >> /.$p/\$USER/.zshrc" "echo x >> $p/\$USER/../\$USER/.zshrc" "cd /tmp/..$p/\$USER; echo x >> .zshrc"; do
+    check ask "$(fx "$c")" "[guard:protected"
+  done
+  check pass "$(fx "echo x > $p/\$USER/notes/x.txt")"
+  check pass "$(fx "echo x > $p/\$USERS/.zshrc")"
+done
+check pass "$(fx "echo x > $up/USER/.zshrc")"
+check pass "$(fx 'echo x > /srv/data/$USER/.zshrc')"
+# a home below /home (Linux) is not read as the firmlinked `$HOME`, on macOS too
+out=$(fx 'echo x >> /System/Volumes/Data/home/$USER/.zshrc' | HOME=/home/u python3 "$guard" 2>&1)
+case $out in *'[guard:protected'*) ;; *) fail=1; echo "FAIL: a firmlinked /home/\$USER does not ask: $out" ;; esac
+out=$(python3 -B -I -c 'import sys
+sys.path.insert(0, sys.argv[1])
+from guard_core import user_home
+for home, word in (("//h//me", "/h/USER/x"), ("/h/a.b/me", "/h/a.b/USER"), ("/h/a.b/me", "/h/axb/USER"), ("/root", "/USER/x")):
+    print(bool(user_home(home).match(word)), end=" ")' "$(dirname "$guard")" 2>&1)
+[ "$out" = "True True False False " ] || { fail=1; echo "FAIL: user_home: $out"; }
+
 # GUARD-26: an ANSI-C string is part of the path, its escapes decoded
 for c in "echo k >> ~/\$'.ssh'/authorized_keys" "echo k >> ~/\$'\\\\\\\\x2essh'/authorized_keys" \
   "echo k >> ~/\$'\\\\\\\\u002essh'/authorized_keys" "echo k | tee ~/\$'\\\\\\\\u002essh'/authorized_keys" \
