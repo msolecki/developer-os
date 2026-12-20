@@ -47,7 +47,7 @@ CLOSERS = {"fi", "done", "}"}
 REDIRECTION = re.compile(r"\d*(?:[<>]&[\d-]+|(>&|&?>>?|<)(.*))", re.S)
 SEPARATORS = {";", "&", "&&", "|", "||", "\n"}
 # A redirection is a word; a shell word keeps its quoted parts (`-m "a; b"`); an operator is its own token.
-TOKEN = re.compile(r"\d*[<>]&[\d-]*|&>>?|(?:\"(?:[^\"\\]|\\.)*\"|'[^']*'|[^\s;&|()'\"])+|&&|\|\||[;&|()\n]")
+TOKEN = re.compile(r"#[^\n]*|\d*[<>]&[\d-]*|&>>?|(?:\"(?:[^\"\\]|\\.)*\"|'[^']*'|[^\s;&|()'\"])+|&&|\|\||[;&|()\n]")
 
 
 def usage():
@@ -216,7 +216,9 @@ def finishes(command):
     commands, words, previous = [], [], None
     for token in TOKEN.findall(command.replace("\\\n", " ")) + ["\n"]:
         empty_parens, previous = token == ")" and previous == "(", token
-        if empty_parens:
+        if token.startswith("#"):
+            continue  # an unquoted word that starts with `#` is a comment up to the end of the line
+        elif empty_parens:
             words.append("()")  # `f()`: a function definition, not a subshell
         elif token in ("(", ")"):
             continue  # a subshell boundary neither ends nor masks a status

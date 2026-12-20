@@ -120,7 +120,10 @@ F = [
     ("git commit -m x && { a; } >& log", True), ("git commit -m x && while a; do b; done; c", False),
     ("if x; then git commit -m x; else if a; then b; fi; fi", True),
     ("if x; then git commit -m x; else if a; then b; fi; fi; c", False),
-    ("{ git commit -m x; fi", True), ("( if x; then git commit -m x; fi )", True),
+    ("git commit -m x # done; ok", True), ("git commit -m x # a | b", True), ("git commit -m \"a #b; c\"", True),
+    ("git commit -m x #c\ngit log", False), ("git commit -m x # c || true", True), ("echo a#b; git commit -m x", True),
+    ("# git commit -m x", False), ("git commit -m x; # git log", True),
+    ("{ git commit -m x; fi", True),("( if x; then git commit -m x; fi )", True),
 ]
 A = [("ok", True), ("OK!", True), ("dzieki, swietnie", True), ("dziękuję", True), ("tak, dobrze", True),
      ("ok, ale cofnij to", False), ("thanks, now fix the bug", False), ("tak jak mowilem, usun to", False),
