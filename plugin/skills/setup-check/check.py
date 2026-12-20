@@ -189,8 +189,27 @@ def auto_memory(config, vault_path):
     return "warn", "true" if data.get("autoMemoryEnabled") is True else "not set, so auto memory is on"
 
 
+def in_repo(d):
+    """d lies inside the repository of the working directory; a copy of _devos.in_session_repo (skill scripts stand alone, DUP-01)."""
+    try:
+        top = os.path.realpath(os.getcwd())
+        for _ in range(64):
+            if os.path.lexists(os.path.join(top, ".git")):
+                return (os.path.realpath(d) + os.sep).lower().startswith((top + os.sep).lower())
+            up = os.path.dirname(top)
+            if up == top:
+                break
+            top = up
+    except (OSError, ValueError):
+        pass  # a cwd that cannot be resolved names no repository: the directory counts as outside it
+    return False
+
+
 def main():
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    config, ignored = os.environ.get("CLAUDE_CONFIG_DIR"), ""
+    if config and in_repo(config):
+        config, ignored = "", "; CLAUDE_CONFIG_DIR inside the repository is ignored, as the hooks do"
+    config = config or os.path.expanduser("~/.claude")
     out = []
     if sys.platform == "win32":
         out.append(("platform", "warn", "native Windows is not supported (the hooks need a POSIX shell and a user id); "
@@ -205,7 +224,7 @@ def main():
         out.append(("gh auth", "ok", "logged in") if code == 0 else ("gh auth", "warn", first or "not logged in"))
     out.append(("git",) + tool("git", GIT_MIN, "; a conflict preview needs `git merge-tree --write-tree`"))
     v = vault(config)
-    out.append(("vault",) + v)
+    out.append(("vault", v[0], v[1] + ignored))
     out.append(("autoMemoryEnabled",) + auto_memory(config, resolve(config)[0] or None))
     out.append(("claude",) + tool("claude", CLAUDE_MIN, "; CI tests developer-os on that release"))
     args = sys.argv[1:]

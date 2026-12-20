@@ -262,5 +262,13 @@ run
 check "the config directory is unchanged" "$(ls -A "$cfg"; cat "$cfg/settings.json" "$cfg/CLAUDE.md")" "$before"
 check "the vault is unchanged" "$(find "$tmp/vault" -type f | sort | xargs cat | cksum)" "$vbefore"
 
+# A CLAUDE_CONFIG_DIR inside the repository is ignored, as _devos._config_dir ignores it: both name the ~/.claude vault.
+mkdir -p "$tmp/repo/.git" "$tmp/repo/cfg" "$tmp/repo/sub"
+printf 'Brain vault: %s\n' "$tmp/vault" > "$tmp/repo/cfg/CLAUDE.md"
+out=$(cd "$tmp/repo/sub" && env -i PATH="$bin" HOME="$tmp/home" CLAUDE_CONFIG_DIR="$tmp/repo/cfg" CLAUDE_PLUGIN_DATA="$tmp/data" "$py" -I "$script" 2>/dev/null)
+check "a CLAUDE_CONFIG_DIR inside the repository is ignored and says so" "$(line vault)" "ok vault: $tmp/other-vault (Brain vault: line in CLAUDE.md); CLAUDE_CONFIG_DIR inside the repository is ignored, as the hooks do"
+out=$(cd "$tmp/repo/sub" && env -i PATH="$bin" HOME="$tmp/home" CLAUDE_CONFIG_DIR="$cfg" CLAUDE_PLUGIN_DATA="$tmp/data" "$py" -I "$script" 2>/dev/null)
+check "a CLAUDE_CONFIG_DIR outside the repository is used" "$(line vault)" "ok vault: $tmp/vault (Brain vault: line in CLAUDE.md)"
+
 [ "$failed" -eq 0 ] && echo "setup-check: all passed"
 exit "$failed"
