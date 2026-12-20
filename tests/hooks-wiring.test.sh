@@ -14,7 +14,7 @@ def tools(event, script):
             out |= set(h.get("matcher", "*").split("|"))
     return out
 fails = 0
-for event, script, need in (
+ROWS = (
         ("PreToolUse", "guard.py", {"Bash", "Monitor", "PowerShell", "Edit", "Write", "MultiEdit", "NotebookEdit", "WebFetch"}),
         ("PostToolUse", "patterns.py", {"Edit", "Write", "MultiEdit", "NotebookEdit"}),
         # Agent was Task in older Claude Code releases (#215).
@@ -22,13 +22,29 @@ for event, script, need in (
         ("SubagentStart", "subagent-rules.py", {"*"}),
         # A forked session may run lanes, so it gets the parallel rules as well as the state card.
         ("SessionStart", "parallel-rules.py", {"startup", "clear", "compact", "resume", "fork"}),
-        ("SessionStart", "state-card.py", {"compact", "resume", "fork"})):
+        ("SessionStart", "state-card.py", {"compact", "resume", "fork"}),
+        # TEST-12: the notices run on a fresh start only; the brain index also after a clear or a compaction.
+        ("SessionStart", "notices.py", {"startup"}),
+        ("SessionStart", "brain-index.py", {"startup", "clear", "compact"}),
+        ("PostToolUseFailure", "repeat-failure.py", {"*"}),
+        ("Stop", "capture-nudge.py", {"*"}))
+for event, script, need in ROWS:
     missing = need - tools(event, script)
     if missing:
         fails += 1
         print("FAIL %s %s lacks %s" % (event, script, " ".join(sorted(missing))))
     else:
         print("ok   %s %s matches %s" % (event, script, " ".join(sorted(need))))
+# A hook script that hooks.json runs but no row names would have its matcher unpinned.
+import re
+named = {r[1] for r in ROWS}
+for event, entries in sorted(hooks.items()):
+    for h in entries:
+        for c in h["hooks"]:
+            for script in re.findall(r"/hooks/([A-Za-z0-9_-]+\.py)", c.get("command", "")):
+                if script not in named:
+                    fails += 1
+                    print("FAIL %s runs %s, which no row of the wiring table names" % (event, script))
 # The guard decides before a call only: it has no entry on an event after the call.
 for event in hooks:
     if event != "PreToolUse" and tools(event, "guard.py"):
