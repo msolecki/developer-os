@@ -16,7 +16,7 @@
     { t: 'A decision is made: capture it', who: 'brain-capture', c: '--ask', s: '--ask-soft',
       d: 'The note is shown first, with its type, project and a one-line summary; it is written to _inbox/ only after you answer yes / inbox / no. Secrets are redacted; on a secret-pattern match nothing is written.' },
     { t: 'End of session', who: 'session-retro · Stop hook', c: '--ask', s: '--ask-soft',
-      d: 'Checks for unpushed work, closes or updates the plan, proposes lessons and rules. After 30+ tool calls the Stop hook offers this once.' },
+      d: 'Checks for unpushed work, closes or updates the plan, proposes lessons and rules. After 30+ tool calls the Stop hook offers this, and again after 30 more.' },
     { t: 'Weekly: review the inbox', who: 'brain-review', c: '--ok', s: '--ok-soft',
       d: 'Keep, merge, reject or supersede, only for the notes you name. Approval is the one step that keeps the vault trustworthy, so it stays human.' },
     { t: 'Monthly: garden', who: 'brain-garden · brain-compile', c: '--ok', s: '--ok-soft',
@@ -124,7 +124,7 @@
       { at: 83, lbl: 'compaction', ev: 'SessionStart', c: '--pine', s: '--pine-soft', name: 'state-card.py',
         p: 'After a compaction, resume or fork: a card from the active plan and docs/plans/.devos-state.md, so the agent knows where it stopped.' },
       { at: 96, lbl: 'end', ev: 'Stop', c: '--ok', s: '--ok-soft', name: 'capture-nudge.py',
-        p: 'After a long session (30+ tool calls) it offers session-retro once, to keep what the session learned.' }
+        p: 'After a long session (30+ tool calls) it offers session-retro to keep what the session learned, and again after 30 more calls.' }
     ];
     var evs = [], cs = [];
     HOOKS.forEach(function (h) {
@@ -189,7 +189,7 @@
     ] },
     { ch: 'Commits with a check', lane: 3, lines: [
       ['cmd', '$ git commit -m "fix: back off webhook retries"'],
-      ['hook', 'PreToolUse · Before this commit, run the project\'s fast check (lint, types, tests of the changed area) if you have not.']
+      ['hook', 'PreToolUse · Run the fast check first if you have not (core rules).']
     ] },
     { ch: 'Keeps a decision (vault)', lane: 4, lines: [
       ['you', '> capture the decision: retries back off at 1, 4 and 16 seconds'],
