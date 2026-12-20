@@ -153,5 +153,15 @@ cp "$T/site/docs/reference/old.html" "$T/site/docs/reference/spans.html"
 python3 "$page" --root "$T" docs/reference/spans.md >/dev/null 2>&1 || { echo "FAIL a link in a code span is rendered" >&2; failed=1; }
 has "link syntax in a code span stays text" "$T/site/docs/reference/spans.html" '<code>[text](no/such.md)</code>'
 
+# An open fence or a page without an H1 is refused with a site-page: message, not a traceback.
+printf -- '---\nstatus: current\nowner: t\nlast-verified: 2026-01-02\n---\n\n# Open\n\n```\nnever closed\n' > "$T/docs/reference/openfence.md"
+printf -- '---\nstatus: current\nowner: t\nlast-verified: 2026-01-02\n---\n\nNo heading here.\n' > "$T/docs/reference/noh1.md"
+for kind in openfence noh1; do
+  cp "$T/site/docs/reference/old.html" "$T/site/docs/reference/$kind.html"
+  out=$(python3 "$page" --root "$T" "docs/reference/$kind.md" 2>&1) &&
+    { echo "FAIL $kind is refused" >&2; failed=1; }
+  case $out in "site-page: "*"docs/reference/$kind.md"*) echo "ok   $kind is refused with a site-page: message" ;; *) echo "FAIL $kind refusal: $out" >&2; failed=1 ;; esac
+done
+
 [ "$failed" = 0 ] && echo "site-page: all passed"
 exit $failed

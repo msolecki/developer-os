@@ -176,8 +176,10 @@ def render(src, body, meta):
             i += 1
         elif ln.startswith("```"):
             j = i + 1
-            while not lines[j].startswith("```"):
+            while j < len(lines) and not lines[j].startswith("```"):
                 j += 1
+            if j >= len(lines):
+                raise SystemExit("site-page: %s has an unterminated code fence opened at line %d" % (src, i + 1))
             out.append("    <pre><code>%s</code></pre>" % code_text("\n".join(lines[i + 1:j])))
             i = j + 1
         elif ln.startswith("|"):
@@ -273,7 +275,10 @@ def main(args):
     if desc is None:
         desc = html.unescape(re.search(r'<meta name="description" content="([^"]*)"', tmpl).group(1))
     body = raw[fm.end():]
-    title = re.search(r"^# (.*)$", body, re.M).group(1)
+    h1 = re.search(r"^# (.*)$", body, re.M)
+    if not h1:
+        raise SystemExit("site-page: %s has no H1 heading" % src)
+    title = h1.group(1)
     meta = '    <p class="doc-meta"><span>Source: <a href="%sblob/main/%s">%s</a></span>%s</p>' % (
         GH, src, src, "<span>Verified %s</span>" % verified.group(1) if verified else "")
     main_html = '<main id="main" class="prose">\n%s\n%s\n  </main>' % ("\n".join(render(src, body, meta)), foot)
