@@ -31,7 +31,7 @@ def digest(data):
 def frontmatter(text):
     """(fields, body): top-level `key: value` lines of the leading frontmatter, plus block lists and folded text."""
     lines = text.split("\n")
-    if not lines or lines[0] != "---" or "---" not in lines[1:]:
+    if lines[0] != "---" or "---" not in lines[1:]:
         return {}, text
     end = lines.index("---", 1)
     fields, key = {}, None
