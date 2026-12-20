@@ -283,7 +283,8 @@ listed under Needs you and never deleted; remote branches are deleted only when 
 
 [Source](../../plugin/skills/fix-pr/SKILL.md). Works through unresolved review threads (GraphQL
 `reviewThreads`, `isResolved: false`, paginated) and findings pasted, named in a file or picked in a
-code-review answer, also when the PR has threads. Flags authors who are not
+code-review answer, also when the PR has threads. It stops before any edit when the PR is `MERGED` or `CLOSED` (not in
+working-tree mode). Flags authors who are not
 collaborators, reads the referenced code for each thread and decides fix or justified no-change,
 runs the narrowest test after each fix and the fast check before each commit, sends its fix
 commits through code-review (a new P0 or P1 goes back to the fix step, for at most two rounds; a
@@ -360,7 +361,7 @@ backlog items, in sessions of 5–7 (implement-backlog drops `FEAT-` items from 
 - **`Check` screening:** never runs a `Check` that pipes into a shell, fetches from the network or
   writes outside the repository; reads any script a `Check` calls first.
 - **Triage:** before the claim, checks every batch item itself, read-only: its `Where` still
-  exists (for a `FEAT-`, `BASE-` or `PLAN-` item, its parent directory), its `Check` fails
+  exists (for a `FEAT-`, `BASE-` or `PLAN-` item, its nearest existing ancestor must lie inside the repository, so a new directory passes), its `Check` fails
   now (exit 126 or 127, a grep exit 2 or a "no such file" or "no tests found" message is a broken
   `Check`, so the item is stale, unless only the named test is missing from a test file that exists or
   the item creates, or a name-filtered vitest or jest `-t` run exits 0 with all tests skipped: then it is
@@ -387,7 +388,7 @@ backlog items, in sessions of 5–7 (implement-backlog drops `FEAT-` items from 
   such an item is not dispatched until you confirm or amend it, and plan-status counts it as awaiting you. A
   `FEAT-` item from a spec still in `status: draft` is dropped.
 - **While running:** every delegate is the `implementer` agent, on model `sonnet` for `S` and `M` items; every brief names the worktree (a sequential item's is the batch checkout) and the vault notes that bear on the item, and the delegate may write a test file the
-  item's `Check` requires but never edits an existing file the `Check` runs; the skill runs each item's `Check` itself with the
+  item's `Check` requires but never edits an existing file the `Check` runs unless the item's `Where` names it; the skill runs each item's `Check` itself with the
   delegate's worktree root as the working directory (`git -C`, `pnpm -C` or the tool's own option, not `cd … &&`) on a `DONE`
   report (for a whole-gate `Check`, also the test the delegate added to pin `Done when`; without one the item stays
   open for you), the project's regeneration command for derived files once after the last merge, then the full build, types,
@@ -465,8 +466,9 @@ publishing are separate steps the user starts.
 [Source](../../plugin/skills/release-changelog/SKILL.md). Started by the user only
 (`disable-model-invocation: true`). From the last tag (the newest by `git tag --sort=-v:refname`, cross-checked
 against the changelog's top released heading and `git merge-base --is-ancestor <tag> HEAD`; a tag that is not an
-ancestor of HEAD makes it use the changelog's version and say so; the whole history when there is no tag) it reads the commits to `HEAD`, first-parent when the history holds merges, and the merged PRs when
-`gh` is available; a commit it could not read is listed as UNVERIFIED. It copies the existing `CHANGELOG.md`
+ancestor of HEAD makes it use the changelog's version and say so; the whole history when there is no tag) it reads `git log --no-merges <tag>..HEAD` (from the merge-base of the tag and `HEAD` when the tag is not an
+ancestor, since a first-parent log of a merge-commit branch lists only merges), and the merged PRs when
+`gh` is available; an existing `[Unreleased]` heading is the section to fill, never a second one; a commit it could not read is listed as UNVERIFIED. It copies the existing `CHANGELOG.md`
 conventions, or uses Keep a Changelog headings and says so, groups the changes by type with breaking changes first,
 and lists the merge, formatting, CI-only and release-bookkeeping commits it dropped. It asks for the target version
 when the repository does not state it. After approval it writes only the new `CHANGELOG.md` section; it never tags,

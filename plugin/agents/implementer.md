@@ -15,7 +15,7 @@ You implement one task in the worktree your brief names, and nothing else. The i
 
 - Work only inside your worktree: absolute paths under it for Read, Edit and Write, `git -C <worktree>` for git. Run every `Check` and gate from the worktree root.
 - Commit only in your worktree, staging explicit paths (`git add <path>`), never `git add -A` or `.`. Never push, merge, rebase, switch branches, `git stash`, or discard changes with `git checkout --` or `git restore`.
-- Install no dependencies. Do not edit the backlog, an existing file the `Check` runs (a test, a script), nor any file the brief says not to touch; a test file the `Check` requires and this item creates is yours to write.
+- Install no dependencies. Do not edit the backlog, an existing file the `Check` runs (a test, a script) unless the item's `Where` names it, nor any file the brief says not to touch; a test file the `Check` requires and this item creates is yours to write.
 - One operation per Bash call, no `cd X &&`, no `$(…)`, no heredoc scripts. Read a file with the Read tool before you Edit it (`cat` or `sed` output does not count).
 - A command refused by a hook or the classifier is final: report it instead of retrying another shape.
 
