@@ -76,7 +76,7 @@ def target(src, link):
     return GH + kind + "/main/" + rel.replace(" ", "%20") + frag
 
 
-def spans(src, text):
+def spans(text):
     """Inline Markdown without links: code, bold, italic."""
     codes, out = [], []
     for p in re.split(r"(``.+?``|`[^`]*`)", text):
@@ -96,11 +96,14 @@ def spans(src, text):
 
 def inline(src, text):
     out, pos = [], 0
-    for m in re.finditer(r"\[((?:[^\[\]`]|`[^`]*`)+)\]\(([^)\s]+)\)", text):
-        out.append(spans(src, text[pos:m.start()]))
-        out.append('<a href="%s">%s</a>' % (target(src, m.group(2)), spans(src, m.group(1))))
+    # A code span is matched first, so link syntax inside it is skipped and stays text.
+    for m in re.finditer(r"(``.+?``|`[^`]*`)|\[((?:[^\[\]`]|`[^`]*`)+)\]\(([^)\s]+)\)", text):
+        if m.group(1):
+            continue
+        out.append(spans(text[pos:m.start()]))
+        out.append('<a href="%s">%s</a>' % (target(src, m.group(3)), spans(m.group(2))))
         pos = m.end()
-    out.append(spans(src, text[pos:]))
+    out.append(spans(text[pos:]))
     return "".join(out)
 
 

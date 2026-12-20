@@ -147,5 +147,11 @@ printf '[gone](nope.md)\n' >> "$T/docs/reference/old.md"
 python3 "$page" --root "$T" docs/reference/old.md >/dev/null 2>&1 &&
   { echo "FAIL a link to a missing file fails" >&2; failed=1; } || echo "ok   a link to a missing file fails"
 
+# Link syntax inside a code span stays text: no link, no missing-path refusal.
+printf -- '---\nstatus: current\nowner: t\nlast-verified: 2026-01-02\n---\n\n# Spans\n\nWrite `[text](no/such.md)` for a link.\n' > "$T/docs/reference/spans.md"
+cp "$T/site/docs/reference/old.html" "$T/site/docs/reference/spans.html"
+python3 "$page" --root "$T" docs/reference/spans.md >/dev/null 2>&1 || { echo "FAIL a link in a code span is rendered" >&2; failed=1; }
+has "link syntax in a code span stays text" "$T/site/docs/reference/spans.html" '<code>[text](no/such.md)</code>'
+
 [ "$failed" = 0 ] && echo "site-page: all passed"
 exit $failed
