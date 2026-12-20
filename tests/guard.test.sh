@@ -3002,6 +3002,8 @@ EOF
 )
 [ -n "$commit_ctx" ] || { fail=1; echo "FAIL: the guard printed no commit reminder to compare with site/assets/wf.js"; }
 [ -z "$commit_ctx" ] || grep -qF -- "$commit_ctx" "$wfjs" || { fail=1; echo "FAIL: site/assets/wf.js does not quote the guard's commit reminder: $commit_ctx"; }
+# UI-06: the page holds the same transcript without scripts
+[ -z "$commit_ctx" ] || grep -qF -- "$commit_ctx" "$(dirname "$0")/../site/index.html" || { fail=1; echo "FAIL: site/index.html does not quote the guard's commit reminder: $commit_ctx"; }
 
 [ $fail -eq 0 ] && echo "guard: all passed"
 exit $fail

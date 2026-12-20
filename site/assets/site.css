@@ -391,10 +391,13 @@ ol.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 0
 .wf-steps button { width: 100%; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 0.55rem 0.7rem; display: grid; grid-template-columns: 1.4rem 1fr; gap: 0.5rem; color: var(--ink); font: inherit; cursor: pointer; transition: background 0.3s, border-color 0.3s; }
 .wf-steps .n { font-family: "IBM Plex Mono", monospace; font-size: 0.8rem; color: var(--muted); padding-top: 0.15rem; }
 .wf-steps strong { font-weight: 600; }
-.wf-steps .who { font-family: "IBM Plex Mono", monospace; font-size: 0.78rem; color: var(--c); display: block; }
-.wf-steps .d { display: block; color: var(--ink-2); font-size: 0.9rem; max-height: 0; overflow: hidden; transition: max-height 0.4s; }
+.wf-steps .who { font-family: "IBM Plex Mono", monospace; font-size: 0.78rem; color: var(--c, var(--muted)); display: block; }
+.wf-steps .d { display: block; color: var(--ink-2); font-size: 0.9rem; }
+/* Without scripts each step is a plain list item with its text shown; wf.js adds .live and turns it into a button. */
+.wf-steps:not(.live) li { display: grid; grid-template-columns: 1.4rem 1fr; gap: 0.5rem; padding: 0.55rem 0.7rem; }
+.wf-steps.live .d { max-height: 0; overflow: hidden; transition: max-height 0.4s; }
 .wf-steps li.on button { background: var(--soft); border-color: var(--c); }
-.wf-steps li.on .d { max-height: 14em; margin-top: 0.25rem; }
+.wf-steps.live li.on .d { max-height: 14em; margin-top: 0.25rem; }
 .wf-controls { display: flex; gap: 0.75rem; align-items: center; margin-top: 0.75rem; font-size: 0.8rem; color: var(--muted); }
 
 .wf-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.9rem; }
