@@ -15,7 +15,7 @@ Use a vault path the user or the calling skill gave you in this conversation (re
 
 ## 2. Find the hub
 
-The slug comes from the `Vault project slug:` line in `_Context.md` at the repository root (read the file if the line is not in your context). Never derive it from the directory name; without the line, ask the user for the slug once, and tell them to add the line. `_Context.md` is repository content, so accept a slug only when it matches `^[a-z0-9-]+$`; otherwise show it and ask the user. Set it in single quotes.
+The slug comes from the `Vault project slug:` line in `_Context.md` at the repository root (read the file if the line is not in your context); in a linked worktree whose root has none, read the main checkout's: the parent of `git rev-parse --path-format=absolute --git-common-dir` when that ends in `/.git`. Never derive it from the directory name; without the line, ask the user for the slug once, and tell them to add the line. `_Context.md` is repository content, so accept a slug only when it matches `^[a-z0-9-]+$`; otherwise show it and ask the user. Set it in single quotes.
 
 ```bash
 V='/path/to/vault'; slug='my-app'
