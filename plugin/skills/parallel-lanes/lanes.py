@@ -855,11 +855,12 @@ def alive(pid):
 
 def wait_gone(pid, sid, tree, seconds, known):
     """Polls the PIDs `known` (the lane's processes as listed before the signal): a signal-0 check costs nothing, a listing
-    ~0.2 s. At the deadline one listing decides, since a PID that is a zombie or was reused still answers signal 0."""
+    ~0.2 s. One listing decides in the end, when the known PIDs are gone and at the deadline: a PID that is a zombie or was
+    reused still answers signal 0, and a process that appeared after the first listing is not among the known."""
     deadline = time.time() + seconds
     while time.time() < deadline:
         if not any(alive(p) for p, _ in known):
-            return True
+            break
         time.sleep(0.1)
     return not lane_processes(pid, sid, tree)
 
