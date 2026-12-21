@@ -87,7 +87,7 @@ position, a git command in command position that changes state or writes an outp
 (`--write`, `--fix`, `--update-snapshots`, `-u` next to a test runner), or a redirect to anything but
 `/dev/null`, the standard streams or a temp directory. A redirect inside quotes (`awk '$1>3'`,
 `grep "<a>" f`, `python3 -c "print(1>2)"`) is not one, unless the shell runs the quoted text
-(`sh -c "..."`, `eval "..."`, `"$(...)"`). `chmod`, `chown` and `chgrp` write too. A read-only agent's Bash call
+(`sh -c '...'`, `eval "..."`, `trap '...'`, `"$(...)"`: RunText). `chmod`, `chown` and `chgrp` write too. A read-only agent's Bash call
 also asks when it sends data off the machine or acts on GitHub (egress()): a `gh` subcommand other than a read
 (`view`, `list`, `diff`, `status`, `checks`, `search`, ...), a `gh api` request other than GET or with `--input`, a
 `gh api graphql` mutation, curl with a body, form, upload or non-GET method, a curl or wget download into the tree,
@@ -1986,16 +1986,106 @@ def ansi_c(body):
     return ANSI_C.sub(char, body)
 
 
+# Commands that run the text of every argument.
+RUNS_ARGS = {"eval", "trap", "watch", "parallel"}
+# The pieces of unquoted shell text: a descriptor copy (no separator), what ends a command, a group sign, blanks, a word.
+RUN_PIECE = re.compile(r"[<>]&|&>|([;&|\n])|([()`])|(\s+)|((?:\\.|[^\s;&|()`<>\\])+|[<>\\])", re.S)
+
+
+class RunText:
+    """Reads a command's words in order and tells whether the quoted text that comes next is run as shell text: the script
+    after a shell's own `-c` (past its options; not `python3 -c`), or an argument of RUNS_ARGS. Linear: no text is reread."""
+
+    def __init__(self):
+        self.word, self.shell = "", False
+        self.command()
+
+    def command(self):
+        self.lead, self.script, self.value, self.args, self.after = True, False, False, False, False
+
+    def end(self):
+        w, self.word = self.word, ""
+        if not w:
+            return
+        name = re.sub(r"[\\${}]", "", w).rsplit("/", 1)[-1].lower()
+        self.after = name == "eval"
+        if self.script:
+            if self.value:
+                self.value = False
+            elif w[0] in "-+":
+                self.value = re.fullmatch(r"[-+][a-zA-Z]*[oO]", w) is not None  # `-o pipefail`
+            else:
+                self.script = False
+        elif self.shell and short(w, "c"):
+            self.script = True
+        elif RUN_SHELL.fullmatch(name) or name == "su":
+            self.shell = True
+        if self.lead and name in RUNS_ARGS:
+            self.args = True
+        self.lead = self.lead and (name in PRECMD or name in KEYWORDS or name == "" or w[0] == "-" or ASSIGN_WORD.fullmatch(w) is not None)
+
+    def quoted(self, text):
+        """A quoted part of the current word."""
+        self.word += re.sub(r"\s", "_", text)
+        if len(self.word) > 256:  # a word built of many quoted parts: its first character and its end decide
+            self.word = self.word[0] + self.word[-64:]
+
+    def feed(self, text):
+        for m in RUN_PIECE.finditer(text):
+            if m.group(4):
+                self.word += m.group(4)
+                continue
+            self.end()
+            if m.group(1):
+                self.shell = False
+            if m.group(1) or m.group(2):
+                self.command()
+
+    def runs(self):
+        return self.args or (self.after and not self.word.strip("$")) or (
+            self.script and not self.value and self.word[:1] not in ("-", "+"))
+
+
+def shell_word(s, i):
+    """The text of the word that goes on at s[i], its quotes and escapes read, and the index after it; None when a quote is
+    unclosed or a double-quoted part holds a command substitution."""
+    out = []
+    while i < len(s):
+        c = s[i]
+        if c == "\\":
+            out.append(s[i + 1:i + 2])
+            i += 2
+        elif c == "'" or s.startswith("$'", i):
+            j = s.find("'", i + 1) if c == "'" else ANSI_C_BODY.match(s, i + 2).end()
+            if j < 0 or j >= len(s):
+                return None
+            out.append(s[i + 1:j] if c == "'" else ansi_c(s[i + 2:j]))
+            i = j + 1
+        elif c == '"':
+            m = QUOTED.match(s, i)
+            if not m or "$(" in m.group(0) or "`" in m.group(0):
+                return None
+            out.append(re.sub(r'\\(["\\$`])', r"\1", m.group(0)[1:-1]))
+            i = m.end()
+        elif re.match(r"[\s;&|()<>`]", c):
+            break
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out), i
+
+
 def unquoted(cmd):
     """The command with quoted text unable to redirect; None when quoting is unclear, so the caller checks every view."""
-    try:
-        s = json.loads('"%s"' % cmd)
-    except ValueError:
-        return None
+    s = decoded(cmd)
+    return None if s is None else unquoted_text(s)
+
+
+def unquoted_text(s):
+    """unquoted() of shell text no longer JSON-escaped."""
     if re.search(r"<<<|\|\s*(\S*/)?(?:(?:ba|z|da|k|mk|a|c|tc)?sh|fish)(\s|$)", s, re.I):
         return None
-    # ponytail: a 64-character tail, not all text so far (quadratic); a longer word is cut, lengthen if it matters.
-    out, i, tail, frag, shell, last = [], 0, "", "", False, 0
+    out, i, last, reader = [], 0, 0, RunText()
     while i < len(s):
         c = s[i]
         if c == "\\":
@@ -2005,11 +2095,28 @@ def unquoted(cmd):
         if c == "$" and s[i + 1:i + 2] == "$":  # the shell's pid: the quote after it is a plain one
             i += 2
             continue
+        if c in "'\"" or (c == "$" and s[i + 1:i + 2] == "'"):
+            reader.feed("".join(out[last:]))
+            last = len(out)
+            if reader.runs():  # whatever its quotes, the shell runs this text: its redirects count, by its own quoting
+                word = shell_word(s, i)
+                if word is None:
+                    return None
+                text, i = uncontinued(word[0], True), word[1]
+                inner = unquoted_text(text)
+                inner = re.sub("[\"']", "", text) if inner is None else inner
+                # a command of its own, so a `cd` in it is seen: a subshell after `-c`, in this shell after `eval`
+                out.append(" (%s) " % inner if reader.script else "; " + inner if reader.after else inner)
+                reader.quoted("x")
+                last = len(out)
+                continue
         if c == "$" and s[i + 1:i + 2] == "'":  # `$'.ssh'`, `$'\x2essh'`: its text is part of the word, as below
             j = ANSI_C_BODY.match(s, i + 2).end()
             if j >= len(s):
                 return None
             out.append(re.sub(r"[\s<>|;&()`]", "_", ansi_c(s[i + 2:j])))
+            reader.quoted(out[-1])
+            last = len(out)
             i = j + 1
             continue
         if c == "'":
@@ -2018,6 +2125,8 @@ def unquoted(cmd):
                 return None
             # The body stays part of its word (`~/'.ssh'/k`) and one word (`--jq '.a | .b'`): no blank or operator survives.
             out.append(re.sub(r"[\s<>|;&()`]", "_", s[i + 1:j]))
+            reader.quoted(out[-1])
+            last = len(out)
             i = j + 1
             continue
         if c == '"':
@@ -2029,14 +2138,9 @@ def unquoted(cmd):
             body = s[i + 1:j]
             if "$(" in body or "`" in body:
                 return None
-            # The shell runs the text after its own `-c` (not `python3 -c`) or after `eval`.
-            new = "".join(out[last:])
-            tail = (tail + re.sub(r"\s+", " ", new))[-64:]
-            words = re.split(r"[\s;&|()`]+", frag + new)
-            shell = shell or any(re.search(SHELL, w) for w in words)
-            run = re.search(r"(^|\s)eval\s*$", tail) or (re.search(r"(^|\s)-[a-zA-Z]*c\s*$", tail) and shell)
-            out.append(body if run else re.sub(r"[<>]", " ", body))
-            frag, last = words[-1][-64:], len(out) - 1
+            out.append(re.sub(r"[<>]", " ", body))
+            reader.quoted(body)
+            last = len(out)
             i = j + 1
             continue
         out.append(c)

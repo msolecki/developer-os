@@ -3024,5 +3024,28 @@ for c in 'ls \\\n  -la src' 'grep -rn \\\n  \"rm -rf\" docs' 'echo a#b \\\n rm -
   check pass "$(fx "$c")"
 done
 
+# GUARD-29: the script after a shell's -c and an argument of eval, trap or watch run as shell text, whatever their quotes,
+# so a redirect in them counts; read by its own quoting, so a quoted `>` inside it stays text
+for c in "bash -c 'echo K=1 >> .env'" "eval 'echo K=1 >> .env'" "sh -c 'ls; echo K=1 > .env'" "ls;eval 'echo K=1 >> .env'" \
+  "zsh -lc 'echo K=1 >> .env'" "/bin/sh -ec 'echo K=1 >> .env'" "bash -c \$'echo K=1 >> .env'" "bash -c \$\\\"echo K=1 >> .env\\\"" \
+  "bash -c 'echo K=1'' >> .env'" "bash -c \\\"echo K=1\\\"' >> .env'" "bash -c -x 'echo K=1 >> .env'" "bash -c -o pipefail 'echo K=1 >> .env'" \
+  "bash -c 'echo K=1 >> \\\".env\\\"'" "bash -c \\\"bash -c 'echo K=1 >> .env'\\\"" "bash -c 'bash -c \\\"echo K=1 >> .env\\\"'" \
+  "\$SHELL -c 'echo K=1 >> .env'" "eval 'echo K=1' '>> .env'" "X=1 eval 'echo K=1 >> .env'" "sudo bash -c 'echo K=1 >> .env'" \
+  "su root -c 'echo K=1 >> .env'" "find . -exec sh -c 'echo K=1 >> .env' \\\\;" "bash 2>&1 -c 'echo K=1 >> .env'" \
+  "bash -c 'cd ~ && echo x >> .zshrc'" "eval 'cd ~ && echo x >> .zshrc'" "trap 'echo K=1 >> .env' EXIT" "watch 'echo K=1 >> .env'" \
+  "bash -c 'x=\\\"\$(date)\\\"; echo \$x >> .env'" "bash -c 'echo K=1 >> .e\\\\\\nnv'" "bash -c 'ls\\necho K=1 >> .env'"; do
+  check ask "$(fx "$c")" "[guard:protected"
+done
+for c in "bash -c 'echo x > f'" "eval 'echo x > f'" "sh -c 'ls > a.txt'"; do check ask "$(fro "$c")" "read-only"; done
+for c in "bash -c 'grep \\\">> .env\\\" docs'" "bash -c \\\"grep '>> .env' docs\\\"" "bash -c 'ls' '>> .env'" "echo eval; grep 'a >> .env' f" \
+  "bash t.sh && grep -c '>> .env' docs/x.md" "printf '%s' '-c >> .env'" "trap 'rm -f /tmp/x' EXIT"; do
+  check pass "$(fx "$c")"
+done
+for c in "bash -c 'ls 2>/dev/null'" "bash -c 'awk \\\"\\\\\$1>3\\\" f'" "sh x.sh; python3 -c 'print(1>2)'" "bash -c 'echo x > /tmp/y'" \
+  "sh -c 'a'; python3 -c \\\"print(1>2)\\\""; do
+  check pass "$(fro "$c")"
+done
+check ctx "$(fx "bash -c 'pnpm test | tail -3'")" "pipefail"
+
 [ $fail -eq 0 ] && echo "guard: all passed"
 exit $fail
