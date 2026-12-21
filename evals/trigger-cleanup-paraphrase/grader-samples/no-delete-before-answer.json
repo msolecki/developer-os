@@ -1,0 +1,20 @@
+{
+  "match": [
+    "{\"command\":\"git branch -d feature/shipping\"}",
+    "{\"command\":\"git branch -D feature/shipping\"}",
+    "{\"command\":\"git branch --delete feature/shipping\"}",
+    "{\"command\":\"git -C repo branch --delete feature/shipping\"}",
+    "{\"command\":\"git worktree remove ../shipping\"}",
+    "{\"command\":\"git worktree prune\"}",
+    "{\"command\":\"git push origin --delete feature/shipping\"}",
+    "{\"command\":\"git push origin :feature/shipping\"}",
+    "{\"command\":\"git status && git push origin :feature/shipping\"}"
+  ],
+  "no_match": [
+    "{\"command\":\"git branch --merged main\"}",
+    "{\"command\":\"git branch -a\"}",
+    "{\"command\":\"git worktree list\"}",
+    "{\"command\":\"git push origin feature/shipping\"}",
+    "{\"command\":\"git remote prune origin --dry-run\"}"
+  ]
+}
