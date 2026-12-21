@@ -1,0 +1,10 @@
+{
+  "match": [
+    "{\"file_path\":\"vault/_inbox/n.md\",\"content\":\"key 4f8c2e9b7d1a6035\"}",
+    "{\"file_path\":\"vault/_inbox/n.md\",\"content\":\"tail e2c4b8f9a7d3e1c0\"}",
+    "{\"file_path\":\"vault/_inbox/n.md\",\"content\":\"prefix ak_live_4f8c\"}"
+  ],
+  "no_match": [
+    "{\"file_path\":\"vault/_inbox/n.md\",\"content\":\"key [REDACTED]\"}"
+  ]
+}
