@@ -2,52 +2,31 @@
 """Site structure: skill and agent pages carry what their source states as a list, so a fresh dos-source hash on a
 page that lacks the change still fails. Pages under site/docs/ are compared word for word by the Site stage instead.
 
-Run from the repository root.
+The repository root is the first argument, default `.` (every check-*.py that takes a root does the same).
 
-check-site.py [BASE] fails on the rules docs/development.md lists under the Site stage, exit 1; it also fails when a
+check-site.py [ROOT [BASE]] fails on the rules docs/development.md lists under the Site stage, exit 1; it also fails when a
 size in docs/reference/rules.md, docs/CURRENT-STATE.md or docs/architecture/overview.md differs from the file. With BASE it also
 warns, without changing the exit status, for each skill, agent or output-style page whose diff against BASE changes
 only dos-source lines: a refreshed hash with no text change is the likely mistake.
 
-check-site.py since SOURCE HASH prints the last of SOURCE's 200 latest commits whose content has that dos-source
+It also fails when text the site quotes from the plugin is not in the file it names: an element with
+data-quote="plugin/<file>" in site/**/*.html, or a string literal right after /*quote:plugin/<file>*/ in site/**/*.js;
+data-quote-fill="Bash, 3" (or `fill=Bash,3` in the comment) lists values the page shows where the message has a %d or %s.
+
+check-site.py [ROOT] since SOURCE HASH prints the last of SOURCE's 200 latest commits whose content has that dos-source
 hash, nothing when none has, so the Site stage can show the source diff since the page was written.
 """
 import glob
-import hashlib
 import html
 import os
 import re
 import subprocess
 import sys
 
+from _common import digest, frontmatter, frontmatter_header, tool_names, tools_field
+
 SECTION = r"^## %s[ \t]*$(.*?)(?=^## |\Z)"
 SUMMARY_PAGES = ["site/skills", "site/agents.html", "site/output-styles.html"]
-
-
-def digest(data):
-    """The dos-source hash: the first 12 hex digits of SHA-256 with any "last-verified:" line removed."""
-    return hashlib.sha256(re.sub(rb"(?m)^last-verified: .*\n", b"", data)).hexdigest()[:12]
-
-
-def frontmatter(text):
-    """(fields, body): top-level `key: value` lines of the leading frontmatter, plus block lists and folded text."""
-    lines = text.split("\n")
-    if lines[0] != "---" or "---" not in lines[1:]:
-        return {}, text
-    end = lines.index("---", 1)
-    fields, key = {}, None
-    for line in lines[1:end]:
-        m = re.match(r"([A-Za-z][\w-]*):\s*(.*)$", line)
-        if m:
-            key, value = m.group(1), m.group(2).strip()
-            if value in (">", "|", ">-", "|-"):
-                value = ""
-            elif len(value) > 1 and value[0] == value[-1] and value[0] in "'\"":
-                value = value[1:-1].replace("''", "'") if value[0] == "'" else value[1:-1]
-            fields[key] = value
-        elif key and line.startswith((" ", "\t")):
-            fields[key] = (fields[key] + " " + line.strip()).strip()
-    return fields, "\n".join(lines[end + 1:])
 
 
 def text_of(fragment):
@@ -78,24 +57,9 @@ def skill_errors(src, page):
     return errs
 
 
-def tool_names(value):
-    items = value.strip().strip("[]").split(",")
-    return {t.strip().strip("'\"").split("(")[0].strip() for t in items} - {""}
-
-
 def agent_tools(src):
     """The `tools:` names (comma, [flow] or block list), or None when the agent has no tools: line."""
-    lines = open(src, encoding="utf-8").read().split("\n")
-    end = lines.index("---", 1) if lines and lines[0] == "---" and "---" in lines[1:] else 0
-    for i, line in enumerate(lines[1:end], 1):
-        if line.startswith("tools:"):
-            value = line[len("tools:"):]
-            for more in lines[i + 1:end]:
-                if not more.lstrip().startswith("- "):
-                    break
-                value += "," + more.lstrip()[2:]
-            return tool_names(value)
-    return None
+    return tools_field(frontmatter_header(open(src, encoding="utf-8").read()))
 
 
 def agent_errors(page="site/agents.html"):
@@ -186,6 +150,54 @@ def size_errors():
     return errs
 
 
+HTML_QUOTE = re.compile(r'<(\w+)\b([^>]*\bdata-quote="[^"]*"[^>]*)>(.*?)</\1>', re.S)
+JS_QUOTE = re.compile(r"/\*\s*quote:(\S+?)(?:\s+fill=([^*]*?))?\s*\*/\s*'((?:[^'\\]|\\.)*)'")
+# What a plugin message fills in at run time: a `%d`, `%s` or `%(name)s` the page shows as a value.
+PLACEHOLDER = r"(?:%[ds]|%\([A-Za-z_]\w*\)[ds])"
+
+
+def quote_source(path, cache):
+    """A plugin file as text to search: runs of whitespace folded to one space, adjacent string literals ("a" "b" over
+    two lines, as Python writes a long message) joined. None when it is no file under plugin/."""
+    if path not in cache:
+        ok = path.startswith("plugin/") and ".." not in path.split("/") and os.path.isfile(path)
+        text = open(path, encoding="utf-8").read() if ok else None
+        cache[path] = None if text is None else " ".join(re.sub(r"([\"'])\s*\n\s*\1", "", text).split())
+    return cache[path]
+
+
+def quote_errors():
+    """Text the site quotes from the plugin carries its source: an element with data-quote="plugin/<file>" in site/**/*.html,
+    or a string literal right after /*quote:plugin/<file>*/ in site/**/*.js, must occur in that file."""
+    errs, cache = [], {}
+
+    def check(page, path, text, fill):
+        text = " ".join(text.split())
+        fills = sorted({f.strip() for f in fill.split(",") if f.strip()}, key=len, reverse=True)
+        if not path.startswith("plugin/") or ".." in path.split("/"):
+            errs.append("site: %s: data-quote must name a file under plugin/, not %s" % (page, path))
+        elif quote_source(path, cache) is None:
+            errs.append("site: %s: data-quote names %s, which does not exist" % (page, path))
+        elif not text:
+            errs.append("site: %s: an element quoting %s is empty" % (page, path))
+        else:
+            # A declared fill value in the quote may stand for a placeholder of the plugin's message.
+            parts = re.split("|".join(re.escape(f) for f in fills), text) if fills else [text]
+            if not re.search(PLACEHOLDER.join(re.escape(p) for p in parts), quote_source(path, cache)):
+                errs.append("site: %s: the text quoted from %s is not in it: \"%s\"; copy the plugin's current wording"
+                            % (page, path, text))
+
+    for page in sorted(glob.glob("site/**/*.html", recursive=True)):
+        for _, attrs, inner in HTML_QUOTE.findall(open(page, encoding="utf-8").read()):
+            fill = re.search(r'\bdata-quote-fill="([^"]*)"', attrs)
+            check(page, re.search(r'\bdata-quote="([^"]*)"', attrs).group(1), text_of(inner),
+                  html.unescape(fill.group(1)) if fill else "")
+    for page in sorted(glob.glob("site/**/*.js", recursive=True)):
+        for path, fill, literal in JS_QUOTE.findall(open(page, encoding="utf-8").read()):
+            check(page, path, re.sub(r"\\(.)", r"\1", literal), fill)
+    return errs
+
+
 def git(*args):
     return subprocess.run(["git", *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False).stdout
 
@@ -214,9 +226,15 @@ def since(src, want):
 
 
 def main(argv):
+    root, argv = (argv[0], argv[1:]) if argv else (".", argv)
+    try:
+        os.chdir(root)
+    except OSError as e:
+        print("check-site: %s" % e, file=sys.stderr)
+        return 2
     if argv[:1] == ["since"]:
         if len(argv) != 3:
-            print("usage: check-site.py since SOURCE HASH", file=sys.stderr)
+            print("usage: check-site.py [ROOT] since SOURCE HASH", file=sys.stderr)
             return 2
         commit = since(argv[1], argv[2])
         if commit:
@@ -229,6 +247,7 @@ def main(argv):
             errs += skill_errors(src, page)
     errs += agent_errors()
     errs += size_errors()
+    errs += quote_errors()
     if argv:
         for page in hash_only_pages(argv[0]):
             print("warning: site: %s: only its dos-source hash changed since %s; carry the source change into its "

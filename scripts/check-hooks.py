@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """D6 for the plugin's hooks, statically: a hook asks or informs, never blocks, and fails open.
 
-Run with the hooks directory (plugin/hooks) and, optionally, the skills directory (plugin/skills), whose Python files
-get the user-id rule alone; docs/development.md, the Hook contract stage, lists the rules. `_devos.uid()` alone reads
+check-hooks.py [ROOT] (default `.`) checks ROOT/plugin/hooks and, for the user-id rule alone, the Python files of
+ROOT/plugin/skills; docs/development.md, the Hook contract stage, lists the rules. `_devos.uid()` alone reads
 the user id, and gives None on a platform without one.
 """
 import ast
@@ -103,7 +103,9 @@ def skill_scripts(skills):
     return errs
 
 
-def main(hooks, skills=None):
+def main(root="."):
+    hooks = os.path.normpath(os.path.join(root, "plugin/hooks"))
+    skills = os.path.normpath(os.path.join(root, "plugin/skills"))
     with open(os.path.join(hooks, "hooks.json"), encoding="utf-8") as fh:
         entries = set(re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/hooks/([^\"\\\s]+\.py)", fh.read()))
     if not entries:
@@ -117,12 +119,11 @@ def main(hooks, skills=None):
         p = os.path.join(hooks, name)
         with open(p, encoding="utf-8") as fh:
             errs += check(p, fh.read(), name in entries)
-    if skills:
-        errs += skill_scripts(skills)
+    errs += skill_scripts(skills)
     for e in errs:
         print(e, file=sys.stderr)
     return 1 if errs else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "plugin/hooks", sys.argv[2] if len(sys.argv) > 2 else None))
+    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "."))

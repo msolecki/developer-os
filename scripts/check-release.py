@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Release consistency: one version in the manifests, the marketplace pin, the changelog and the tag.
 
-Run from the repository root (or pass --root DIR):
+check-release.py [ROOT] versions|notes ...; ROOT, the repository root, defaults to the current directory:
 - versions [--tag vX.Y.Z]: plugin/.claude-plugin/plugin.json, every developer-os entry in
   .claude-plugin/marketplace.json and the first released section of CHANGELOG.md ("## [X.Y.Z] - date", the
   first after [Unreleased]) carry the same version; each entry installs the released tag (a git-subdir source
@@ -139,14 +139,17 @@ def notes(root, version):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--root", default=".")
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0], usage="check-release.py [ROOT] {versions,notes} ...")
     sub = ap.add_subparsers(dest="cmd", required=True)
     v = sub.add_parser("versions")
     v.add_argument("--tag")
     n = sub.add_parser("notes")
     n.add_argument("version")
-    a = ap.parse_args()
+    # The root is the first argument, before the subcommand, and defaults to the current directory.
+    argv = sys.argv[1:]
+    root = argv.pop(0) if argv and argv[0] not in sub.choices and not argv[0].startswith("-") else "."
+    a = ap.parse_args(argv)
+    a.root = root
     if a.cmd == "notes":
         text, err = notes(a.root, a.version)
         if err:

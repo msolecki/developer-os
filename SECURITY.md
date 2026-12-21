@@ -15,7 +15,7 @@ Never report a vulnerability in a public issue.
 Include:
 
 - the installed version (`version` of `developer-os@developer-os` in
-  `~/.claude/plugins/installed_plugins.json`),
+  `~/.claude/plugins/installed_plugins.json`, or under `$CLAUDE_CONFIG_DIR` when it is set),
 - the steps that reproduce the problem,
 - the expected result and the actual result.
 

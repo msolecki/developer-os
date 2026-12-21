@@ -16,12 +16,13 @@ on main. Not rendered: mermaid diagrams, raw HTML, ids on table rows, custom cla
 fenced block inside a list item, and an existing page whose <main> holds markup it never writes (svg, style, ...).
 A raw `"` in code is written as &quot;. Check the result with git diff and bash scripts/check.sh.
 """
-import hashlib
 import html
 import os
 import pathlib
 import re
 import sys
+
+from _common import digest as dos_digest
 
 SITE = "https://msolecki.github.io/developer-os/"
 GH = "https://github.com/msolecki/developer-os/"
@@ -257,7 +258,7 @@ def main(args):
         raise SystemExit("site-page: %s has no frontmatter" % src)
     verified = re.search(r"^last-verified: (\S+)", fm.group(1), re.M)
     # Hash the raw bytes, as check-site.py, site-hashes.py and check.sh do: text mode would turn CRLF into LF.
-    digest = hashlib.sha256(re.sub(rb"(?m)^last-verified: .*\n", b"", raw_bytes)).hexdigest()[:12]
+    digest = dos_digest(raw_bytes)
     page = src[:-3] + ".html"
     dest = pathlib.Path("site", page)
     depth = page.count("/")

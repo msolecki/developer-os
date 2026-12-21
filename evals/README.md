@@ -1,6 +1,7 @@
 # Skill evals
 
-Behavior checks for the plugin's skills, run with `claude plugin eval` (Claude Code 2.1.269 or later).
+Behavior checks for the plugin's skills, run with `claude plugin eval` (Claude Code 2.1.269 or later: the floor this file has named since its first commit, 1c324a89; the root
+`README.md` names 2.1.353, the release CI tests the plugin on; no stage ties either number to the pin).
 Each case starts a real agent session in a scratch workspace, once with the plugin and once without it
 (the baseline arm), and grades what the agent did. A prompt never names the plugin, one of its skills
 or `developer-os:` agents (a baseline arm cannot answer a request for a tool it does not have): it asks for the task, and

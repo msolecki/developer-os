@@ -89,7 +89,7 @@ edit() { sed "$2" "$T/$1" > "$T/x" && mv "$T/x" "$T/$1"; }
 
 base
 expect "the base fixture passes" pass ""
-expect "the base fixture passes with a base and no diff" pass ""  HEAD
+expect "the base fixture passes with a base and no diff" pass "" . HEAD
 edit site/skills/demo.html '/<li>Merge.<\/li>/d'
 expect "a page missing a Never rule fails" fail "site: site/skills/demo.html: plugin/skills/demo/SKILL.md has 2 Never rules, the page's Never callout 1"
 printf -- '- Deploy.\n' >> "$T/plugin/skills/demo/SKILL.md"
@@ -137,14 +137,14 @@ expect "an agent size range that differs from the files fails" fail "the An agen
 
 # The hash-only warning reads the diff against the base it is given, working tree included.
 edit site/skills/demo.html 's/@[0-9a-f]*"/@000000000000"/'
-expect "a page whose diff changes only its hash warns" pass "warning: site: site/skills/demo.html: only its dos-source hash changed since HEAD" HEAD
+expect "a page whose diff changes only its hash warns" pass "warning: site: site/skills/demo.html: only its dos-source hash changed since HEAD" . HEAD
 edit site/skills/demo.html 's/@[0-9a-f]*"/@000000000000"/'
 edit site/skills/demo.html 's/The report is shown./The report is printed./'
-out=$(cd "$T" && python3 "$check" HEAD 2>&1); rc=$?
+out=$(cd "$T" && python3 "$check" . HEAD 2>&1); rc=$?
 case $rc:$out in 0:*warning*) echo "FAIL check-site: a page with a text change does not warn" >&2; failed=1 ;; 0:*) echo "ok   check-site: a page with a text change does not warn" ;; *) echo "FAIL check-site: a page with a text change: exit $rc: $out" >&2; failed=1 ;; esac
 base
 edit site/docs/guide.html 's/@[0-9a-f]*"/@000000000000"/'
-out=$(cd "$T" && python3 "$check" HEAD 2>&1); rc=$?
+out=$(cd "$T" && python3 "$check" . HEAD 2>&1); rc=$?
 case $rc:$out in 0:*warning*) echo "FAIL check-site: a site/docs page is left to the word comparison" >&2; failed=1 ;; 0:*) echo "ok   check-site: a site/docs page is left to the word comparison" ;; *) echo "FAIL check-site: a site/docs page: exit $rc: $out" >&2; failed=1 ;; esac
 base
 
@@ -152,9 +152,9 @@ old=$(hash plugin/skills/demo/SKILL.md)
 first=$(g rev-parse HEAD)
 printf -- '- Deploy.\n' >> "$T/plugin/skills/demo/SKILL.md"
 g commit -qam more
-got=$(cd "$T" && python3 "$check" since plugin/skills/demo/SKILL.md "$old")
+got=$(cd "$T" && python3 "$check" . since plugin/skills/demo/SKILL.md "$old")
 if [ "$got" = "$first" ]; then echo "ok   check-site: since names the commit with the page's hash"; else echo "FAIL check-site: since: expected $first, got '$got'" >&2; failed=1; fi
-got=$(cd "$T" && python3 "$check" since plugin/skills/demo/SKILL.md 000000000000 2>&1); rc=$?
+got=$(cd "$T" && python3 "$check" . since plugin/skills/demo/SKILL.md 000000000000 2>&1); rc=$?
 if [ "$rc" = 0 ] && [ -z "$got" ]; then echo "ok   check-site: since prints nothing for an unknown hash"; else echo "FAIL check-site: since: expected nothing, got '$got'" >&2; failed=1; fi
 base
 
@@ -174,6 +174,61 @@ echo 'x' >> "$T/plugin/agents/scout.md"
 python3 "$hashes" --root "$T" plugin/agents/scout.md >/dev/null
 if grep -q "@$(hash plugin/agents/scout.md)\"" "$T/site/agents.html"; then echo "ok   site-hashes: refreshes the page of a named source"; else echo "FAIL site-hashes: refreshes the page of a named source" >&2; failed=1; fi
 if python3 "$hashes" --root "$T" site/nope.html 2>/dev/null; then echo "FAIL site-hashes: an unknown name fails" >&2; failed=1; else echo "ok   site-hashes: an unknown name fails"; fi
+
+# Quotes of plugin output: an element with data-quote="<plugin file>" (HTML), or a string literal right after
+# /*quote:<plugin file>*/ (site/assets/*.js), must occur verbatim in that file (whitespace folded, adjacent Python
+# string literals joined), so a reworded hook message cannot leave a stale copy on the site.
+quote_fixture() {
+  mkdir -p "$T/plugin/hooks"
+  cat > "$T/plugin/hooks/h.py" <<'EOF'
+msg = ("developer-os: this exact %s call has failed %d times. If nothing "
+       "changed between the runs, do not run it again: it's a loop & a waste.")
+COMMIT = "Run the fast check first if you have not (core rules)."
+EOF
+}
+quote_fixture
+printf '<div class="tl-hook">PostToolUseFailure · <span data-quote="plugin/hooks/h.py">If nothing changed between the\n runs, do not run it again: it&#39;s a loop &amp; a waste.</span></div>\n<p data-quote="plugin/hooks/h.py">Run the fast check first if you have not (core rules).</p>\n' > "$T/site/q.html"
+mkdir -p "$T/site/assets"; printf "var A = [/*quote:plugin/hooks/h.py*/ 'Run the fast check first if you have not (core rules).'];\nvar B = 'free text';\n" > "$T/site/assets/q.js"
+expect "quotes that occur in their plugin file pass" pass ""
+quote_fixture
+printf '<p data-quote="plugin/hooks/h.py">Run the fast check first if you have not (core rule).</p>\n' > "$T/site/q.html"
+expect "an html quote that differs from its plugin file fails" fail "site: site/q.html: the text quoted from plugin/hooks/h.py is not in it: \"Run the fast check first if you have not (core rule).\""
+quote_fixture
+printf '<p data-quote="plugin/hooks/gone.py">Anything.</p>\n' > "$T/site/q.html"
+expect "an html quote of a missing plugin file fails" fail "site: site/q.html: data-quote names plugin/hooks/gone.py, which does not exist"
+quote_fixture
+printf '<p data-quote="../secret.txt">Anything.</p>\n' > "$T/site/q.html"
+expect "an html quote outside plugin/ fails" fail "data-quote must name a file under plugin/"
+quote_fixture
+printf '<p data-quote="plugin/hooks/h.py" data-quote-fill="Bash, 3">developer-os: this exact Bash call has failed 3 times. If nothing changed between the runs, do not run it again: it&#39;s a loop &amp; a waste.</p>\n' > "$T/site/q.html"
+mkdir -p "$T/site/assets"; printf "var A = [/*quote:plugin/hooks/h.py fill=Bash,3*/ 'developer-os: this exact Bash call has failed 3 times. If nothing changed between the runs, do not run it again: it\\\\'s a loop & a waste.'];\n" > "$T/site/assets/q.js"
+expect "a quote with its filled-in values declared passes" pass ""
+quote_fixture
+printf '<p data-quote="plugin/hooks/h.py" data-quote-fill="Bash">developer-os: this exact Bash call has failed 3 times. If nothing changed between the runs, do not run it again: it&#39;s a loop &amp; a waste.</p>\n' > "$T/site/q.html"
+expect "a number that is not declared as filled in must match the source" fail "the text quoted from plugin/hooks/h.py is not in it: \"developer-os: this exact Bash call has failed 3 times."
+quote_fixture
+printf '<p data-quote="plugin/hooks/h.py" data-quote-fill="Bash, 3">developer-os: this exact Bash call has failed 3 times. If nothing changed between the runs, do not run it twice: it&#39;s a loop &amp; a waste.</p>\n' > "$T/site/q.html"
+expect "a declared fill does not excuse a reworded sentence" fail "the text quoted from plugin/hooks/h.py is not in it"
+quote_fixture
+mkdir -p "$T/site/assets"; printf "var A = [/*quote:plugin/hooks/h.py*/ 'Run the fast check first, if you have not.'];\n" > "$T/site/assets/q.js"
+expect "a js quote that differs from its plugin file fails" fail "site: site/assets/q.js: the text quoted from plugin/hooks/h.py is not in it: \"Run the fast check first, if you have not.\""
+
+# The repository root is the first positional argument, whatever the current directory (the convention of every check-*.py).
+edit site/skills/demo.html '/<li>Merge.<\/li>/d'
+out=$(cd / && python3 "$check" "$T" 2>&1) && got=pass || got=fail
+case $out in *"has 2 Never rules, the page's Never callout 1"*) ;; *) got="$got without the Never message" ;; esac
+if [ "$got" = fail ]; then echo "ok   check-site: ROOT names the tree to check"; else echo "FAIL check-site: ROOT names the tree to check: $got: $out" >&2; failed=1; fi
+base
+
+# scripts/_common.py: the dos-source digest check.sh, check-site.py, site-hashes.py and site-page.py share.
+common="$root/scripts/_common.py"
+printf -- '---\nstatus: current\nlast-verified: 2026-01-01\n---\nbody\n' > "$T/d.md"
+printf -- '---\nstatus: current\nlast-verified: 2026-02-02\n---\nbody\n' > "$T/d2.md"
+want=$(sed '/^last-verified: /d' "$T/d.md" | shasum -a 256 | cut -c1-12)
+got=$(python3 "$common" digest "$T/d.md" "$T/d2.md" 2>&1)
+if [ "$got" = "$want $T/d.md
+$want $T/d2.md" ]; then echo "ok   _common: digest matches the documented sed|shasum command and ignores last-verified"; else echo "FAIL _common: digest: expected '$want' twice, got '$got'" >&2; failed=1; fi
+if python3 "$common" digest "$T/missing.md" >/dev/null 2>&1; then echo "FAIL _common: a missing file fails" >&2; failed=1; else echo "ok   _common: a missing file fails"; fi
 
 [ "$failed" -eq 0 ] && echo "check-site: all passed"
 exit "$failed"

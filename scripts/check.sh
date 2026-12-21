@@ -329,7 +329,7 @@ files 'plugin/*.py' | xargs -0 python3 scripts/check-imports.py ||
   fail imports plugin "an import, dynamic import, network command or post-3.8 construct above"
 
 # D6, statically; tests/guard.test.sh checks the guard's decisions at run time.
-python3 scripts/check-hooks.py plugin/hooks plugin/skills || fail hooks plugin/hooks "a hook that can block, or without its fail-open wrapper, above"
+python3 scripts/check-hooks.py . || fail hooks plugin/hooks "a hook that can block, or without its fail-open wrapper, above"
 
 # D6: failing open is the design, so an except handler that only passes is allowed, but it says why in a comment;
 # without one a deliberate swallow and a lost error look the same. Details in scripts/check-swallow.py.
@@ -361,6 +361,19 @@ min=$(sed -n 's/^CLAUDE_MIN = (\([0-9]*\), *\([0-9]*\), *\([0-9]*\)).*/\1.\2.\3/
 grep -q 'npm ci .*--prefix scripts/claude-code' .github/workflows/check.yml ||
   fail versions .github/workflows/check.yml "Claude Code is not installed with npm ci from scripts/claude-code"
 
+# release.yml runs scripts/check-release.py from the tagged commit with a write token, so a tag that is not on main
+# must stop at the ancestry check first (S6-12).
+anc=$(awk '/git merge-base --is-ancestor/ { print NR; exit }' .github/workflows/release.yml)
+rel=$(awk '/scripts\/check-release\.py versions/ { print NR; exit }' .github/workflows/release.yml)
+{ [ -n "$anc" ] && [ -n "$rel" ] && [ "$anc" -lt "$rel" ]; } ||
+  fail workflows .github/workflows/release.yml "the ancestry check (git merge-base --is-ancestor) is missing or comes after scripts/check-release.py, which the tag itself brings"
+# The check stage below runs zizmor --offline; its online audits (known-vulnerable actions, impostor commits) run in CI
+# for a pull request that changes a workflow or an action, with the job's read-only token (S6-11).
+{ grep -qE '^ +zizmor --min-severity medium \.github$' .github/workflows/check.yml &&
+  grep -qF 'GH_TOKEN: ${{ github.token }}' .github/workflows/check.yml &&
+  grep -qF "grep -qE '^\\.github/(workflows|actions)/'" .github/workflows/check.yml; } ||
+  fail workflows .github/workflows/check.yml "no online zizmor step: it runs 'zizmor --min-severity medium .github' with GH_TOKEN when a pull request changes .github/workflows or .github/actions"
+
 # Every agent ends its report contract with the four final statuses that orchestrating skills read.
 for f in plugin/agents/*.md; do
   grep -q '^## Final status$' "$f" || fail agents "$f" "no ## Final status section"
@@ -386,7 +399,7 @@ for f in plugin/agents/*.md; do
   grep -qxF -e "$clause" "$f" || fail agents "$f" "backlog-items clause differs"
 done
 # An agent with Bash and no file-writing tool belongs in the guard's READ_ONLY (#117).
-python3 scripts/check-agents.py || fail agents plugin/agents "an agent's tools differ from the guard's agent sets above"
+python3 scripts/check-agents.py . || fail agents plugin/agents "an agent's tools differ from the guard's agent sets above"
 
 # plugin/SURFACE.txt pins the public names, so a rename or removal is a deliberate change recorded in the changelog.
 surface() {
@@ -541,7 +554,7 @@ if awk -v h="## [$version]" 'index($0, h) == 1 { f = 1 } END { exit (f ? 0 : 1) 
 fi
 
 # D10, the per-session budget.
-budget=$(python3 scripts/check-budget.py 2>&1) || { echo "$budget" >&2; fail size plugin "a SessionStart output or an agent description is over its cap above"; }
+budget=$(python3 scripts/check-budget.py . 2>&1) || { echo "$budget" >&2; fail size plugin "a SessionStart output or an agent description is over its cap above"; }
 echo "$budget" >&2
 # README.md and its site page publish the figure by hand (with thousands commas); the Counts stage skips such numbers.
 published=$(printf '%s\n' "$budget" | sed -n 's/^budget: a session loads at most \([0-9]*\) characters, about \([0-9]*\) tokens.*/\1 \2/p' |
@@ -560,7 +573,7 @@ files 'plugin/*.md' 'plugin/*.py' 'plugin/*.js' 'docs/*.md' README.md 'evals/*' 
   end'
 
 # The pins in scripts/skill-step-refs.txt keep an inserted step from silently re-pointing a "<skill>'s step N".
-python3 scripts/check-skill-refs.py || fail refs plugin "a step reference, bare skill name or plugin path above"
+python3 scripts/check-skill-refs.py . || fail refs plugin "a step reference, bare skill name or plugin path above"
 
 # A #fragment must match a GitHub heading slug: link text only, any script, -1/-2 for repeats.
 files '*.md' | ruby -e '
@@ -590,9 +603,14 @@ files '*.md' | ruby -e '
     end
   end'
 
-# The dos-source hash drops any "last-verified:" line, so a re-verification alone changes nothing.
-files 'site/*.html' 'site/*.js' | ruby -rdigest -e '
-  sha = ->(f) { Digest::SHA256.hexdigest(File.read(f).gsub(/^last-verified: .*\n/, ""))[0, 12] }
+# The dos-source hash drops any "last-verified:" line, so a re-verification alone changes nothing; scripts/_common.py
+# computes it, as check-site.py, site-hashes.py and site-page.py do (one python3 run for every source).
+files 'site/*.html' 'site/*.js' | ruby -e '
+  pages = $stdin.read.split("\0")
+  srcs = pages.reject { |p| p.end_with?(".js") }.flat_map { |p| File.read(p).scan(/<meta name="dos-source" content="([^"@]+)@/).flatten }.uniq.select { |f| File.file?(f) }
+  digests = srcs.empty? ? {} : IO.popen(["python3", "scripts/_common.py", "digest", *srcs], &:read).lines.to_h { |l| h, f = l.chomp.split(" ", 2); [f, h] }
+  abort "site: scripts/_common.py digest failed" unless digests.size == srcs.size
+  sha = ->(f) { digests.fetch(f) }
   want = {}
   # git ls-files, not Dir.glob: a git-ignored doc (docs/superpowers/) is not published.
   `git ls-files -z --cached --others --exclude-standard -- "docs/*.md"`.split("\0").select { |f| File.file?(f) }
@@ -607,7 +625,7 @@ files 'site/*.html' 'site/*.js' | ruby -rdigest -e '
   site_url = "https://msolecki.github.io/developer-os/"
   locs = []
   nav = []
-  $stdin.read.split("\0").each do |p|
+  pages.each do |p|
     s = File.read(p)
     if p.end_with?(".js")
       found_nav = s.scan(/\[\x27([^\x27]+\.html)\x27,/).flatten
@@ -619,7 +637,7 @@ files 'site/*.html' 'site/*.js' | ruby -rdigest -e '
         (errs << "site: #{p}: dos-source #{src} does not exist"; next) unless File.file?(src)
         (named[src] ||= []) << p
         unless h == sha[src]
-          c = IO.popen(["python3", "scripts/check-site.py", "since", src, h], &:read).strip
+          c = IO.popen(["python3", "scripts/check-site.py", ".", "since", src, h], &:read).strip
           diff = c.empty? ? "" : " (git diff #{c[0, 12]} -- #{src} shows what changed)"
           errs << "site: #{p}: #{src} changed since the page was written#{diff}; update the page, then run python3 scripts/site-hashes.py #{p}"
           next
@@ -685,7 +703,7 @@ files 'site/*.html' 'site/*.js' | ruby -rdigest -e '
   sitemap.tally.each { |u, n| errs << "site: site/sitemap.xml: #{u} is listed #{n} times" if n > 1 }
   abort errs.uniq.join("\n") unless errs.empty?'
 # Skill and agent pages are summaries, so the hash alone would pass a page that lacks its source's change.
-python3 scripts/check-site.py "$base" || fail site site "a skill or agent page differs from its source above"
+python3 scripts/check-site.py . "$base" || fail site site "a skill or agent page differs from its source above"
 
 # tests/guard-cpu.test.sh runs first and alone: it limits the guard's CPU time, which other processes on the same CPUs inflate.
 cpus=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
@@ -757,7 +775,7 @@ for d in . plugin; do
   out=$(claude plugin validate "$d" --strict 2>&1) || { echo "$out" >&2; fail validate "$d" "claude plugin validate --strict failed above"; }
 done
 # A release that bumps the manifests but not CHANGELOG.md, or the reverse, fails here before its tag.
-python3 scripts/check-release.py versions || fail release CHANGELOG.md "the versions above differ"
+python3 scripts/check-release.py . versions || fail release CHANGELOG.md "the versions above differ"
 
 # AGNIX overrides the command; tests/check.test.sh points it at a missing binary.
 agnix=${AGNIX:-agnix}
