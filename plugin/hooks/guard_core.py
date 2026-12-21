@@ -306,6 +306,9 @@ QUOTED_ASSIGN = re.compile(r"""(^|[\s;&|(`"'])([A-Za-z_]\w*\+?=)((?:[^\s;&|()<>`
                            r"""|\\"(?:[^\\]|\\\\(?:\\"|\\\\|[^\\])|\\(?![\\"]))*\\"|'[^']*'|\\(?![\\"]))*)""")
 
 
+BRACE_OPEN, BRACE_CLOSE = "\x04", "\x05"
+
+
 def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False, mask=False):
     """The command as the words the shell runs: `np""m`, `npm${IFS}i`, `np${X:-m}`, `$'-\\x66'`, `{-f,}` read plainly.
     mask: a quoted assignment value keeps one word (`X="a b" git push` reads `X=a_b git push`), so the command after it
@@ -345,6 +348,9 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False,
     if mask:
         s = QUOTED_ASSIGN.sub(lambda m: m.group(1) + m.group(2) + re.sub(r"[\s;&|()`<>,{}]", "_", m.group(3)), s)
     s = re.sub("[\"']", " " if quotes_to_space else "", s)
+    # a `{` or `}` word of a command group is kept as a marker word (split_words() drops it), so the group's extent is known
+    s = re.sub(r"(?<![^\s;&|()`])\{(?=\s)", BRACE_OPEN, s)
+    s = re.sub(r"(?<![^\s;&|()`])\}(?=[\s;&|()`]|$)", BRACE_CLOSE, s)
     s = re.sub(r"[\\${}]", "", s)
     s = re.sub(r"(^|[\s;&|(`])=(?=[A-Za-z_])", r"\1", s)  # zsh `=rm` expands to the path of rm
     return redirect_ops(s.replace(",", "" if join_commas else " "))
@@ -410,6 +416,8 @@ def split_words(seg):
     words = [w for w in WORD_GAP.split(seg) if w]
     if "\x03" in seg:  # a descriptor copy (`2>&1`) is no operand of the command
         words = [w for w in words if DUP_WORD.fullmatch(w) is None]
+    if BRACE_OPEN in seg or BRACE_CLOSE in seg:  # a group's `{` and `}` are no command or operand
+        words = [w for w in words if w not in (BRACE_OPEN, BRACE_CLOSE)]
     if seg != seg.lower():  # the common line has no capital: no second pass
         for i in exec_positions(words):
             w = words[i]
@@ -1581,16 +1589,27 @@ def reads_program(name, args):
     return i >= len(args) or args[i] in ("-", "/dev/stdin", "/dev/fd/0") or maybe_value
 
 
+# A download substituted anywhere in the quoted argument of a shell, `eval`, `source` or `.` (`bash -c "set -e; $(curl u)"`):
+# the quotes are gone from the views, so it is read from the raw line. Every quantifier is bounded, so the search stays linear.
+ARG_DOWNLOAD = re.compile(r"""(?:^|[\s;&|(`])(?:\S{0,200}/)?(?:eval|source|\.|(?:ba|z|da|k|mk|a|c|tc)?sh|fish)(?=\s)[^;&|\n"']{0,200}"""
+                          r"""["'][^"']{0,4096}?(?:\$\(|`)\s{0,8}(?:\S{0,200}/)?(?:curl|wget)(?=\s)""", re.I)
+
+
 def runs_download(line):
     """`curl`/`wget` piped into a shell (`curl u | sudo bash`) or handed to one (`bash <(curl u)`, `eval "$(curl u)"`)."""
     parts = re.split(r"([;&|()`])", line.replace("&&", ";").replace("||", ";").replace("|&", "|"))
     piped, before = False, []
+    groups = []  # one entry per open `(` or `{`: whether a pipe feeds the group, so each command in it up to the close reads it
     for k in range(0, len(parts), 2):
         words = split_words(parts[k])
         delim = parts[k - 1] if k else ""
-        # `curl u | (sh)`: the bracket right after the pipe keeps the pipe.
+        if delim == ")" and groups:
+            groups.pop()
+        # `curl u | (sh)`: the bracket right after the pipe keeps the pipe; a command later in the group keeps it too.
         if delim != "|" and not (delim == "(" and not before):
-            piped = False
+            piped = bool(groups and groups[-1])
+        if delim == "(" or BRACE_OPEN in parts[k]:
+            groups.append(piped or bool(groups and groups[-1]))
         pos = exec_positions(words)
         names = [words[i].rsplit("/", 1)[-1] for i in pos]
         if piped and any(RUN_SHELL.fullmatch(n) for n in names):
@@ -1608,6 +1627,8 @@ def runs_download(line):
                 return True
             piped = True
         before = words
+        if BRACE_CLOSE in parts[k] and groups:
+            groups.pop()
     return False
 
 
@@ -1671,7 +1692,7 @@ def drops_tests(words, pos=None):
 
 # Facts about the Bash line that a view no longer shows (it drops `$`), set by main() before the scan.
 LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True, "pushcfg": True,
-        "substvar": True, "spaced": False}
+        "substvar": True, "spaced": False, "dlsub": False}
 # Only `$TMPDIR`/`${TMPDIR}` before `/` or the word's end name the temp root; `${TMPDIR:-x}` is any other expansion.
 TMPDIR_REF = re.compile(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s'\";&|()<>`]|\\[\"ntr]|$)")
 # A push whose own command holds `$` or a backquote: the views drop `$`, so its refspec cannot be read.
@@ -1950,8 +1971,13 @@ def shell_fed(line):
             if sep == ")" and groups:
                 groups.pop()
             piped = False
+        if BRACE_OPEN in parts[k]:  # `{ cd /; sh; }`: the braces group like `(`
+            groups.append(piped or bool(groups and groups[-1]))
+        closes = BRACE_CLOSE in parts[k] and bool(groups)
         words = split_words(parts[k])
         if not words:
+            if closes:
+                groups.pop()
             continue
         pos = exec_positions(words)
         substituted = parts[k].rstrip().endswith("<") and parts[k + 1:k + 2] == ["("]
@@ -1960,6 +1986,8 @@ def shell_fed(line):
                 fed or substituted or any(w.startswith("<<<") for w in words)):
             return True
         piped = False
+        if closes:
+            groups.pop()
     return False
 
 
@@ -2074,7 +2102,7 @@ def scan(line):
         yield "data", "redis-flush"
     if gh_mutates(line):
         yield "publish", "gh-api-graphql"
-    if runs_download(line):
+    if runs_download(line) or LINE["dlsub"]:
         yield "remote-code", "curl-pipe-shell"
 
 
@@ -4540,6 +4568,8 @@ def main():
     plain = cmd if plain is None else plain
     LINE["substvar"] = GCE_SUBST.search(cmd) is not None or GCE_SUBST.search(plain) is not None
     LINE["spaced"] = spaced_config_runs(plain)
+    LINE["dlsub"] = "curl" in plain.lower() or "wget" in plain.lower()
+    LINE["dlsub"] = LINE["dlsub"] and ARG_DOWNLOAD.search(plain) is not None
     # Quotes are not tracked: an extra ask costs one click, a missed install rewrites the lockfile.
     one = joined(cmd)
     views = list(dict.fromkeys([
