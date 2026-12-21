@@ -679,6 +679,17 @@ run "setup-check's CLAUDE_MIN differs from CI's Claude Code" fail "versions: plu
 edit .github/workflows/check.yml 's/npm ci --ignore-scripts/npm install -g --ignore-scripts/'
 run "CI installs Claude Code without the lockfile" fail "versions: .github/workflows/check.yml: Claude Code is not installed with npm ci"
 
+# release.yml runs the tag's own check-release.py with a write token, so the ancestry check must come before it (S6-12).
+perl -0pi -e 's/(          git merge-base --is-ancestor [^\n]*\n[^\n]*\n)(          python3 scripts\/check-release\.py versions[^\n]*\n)/$2$1/' "$r/.github/workflows/release.yml"
+run "release.yml runs the tag's script before the ancestry check" fail "workflows: .github/workflows/release.yml: the ancestry check"
+
+# The online zizmor audits run in CI when a pull request changes a workflow or action (S6-11); the check stage runs --offline.
+edit .github/workflows/check.yml 's/zizmor --min-severity medium \.github$/zizmor --offline --min-severity medium .github/'
+run "an online zizmor step that runs --offline" fail "workflows: .github/workflows/check.yml: no online zizmor step"
+
+edit .github/workflows/check.yml 's#(workflows|actions)/#(docs)/#'
+run "an online zizmor step that ignores workflow changes" fail "workflows: .github/workflows/check.yml: no online zizmor step"
+
 # reset keeps ignored files (docs/superpowers/ is in .gitignore), so this case removes its own.
 mkdir -p "$r/docs/superpowers/plans"
 printf '# Local plan\n' > "$r/docs/superpowers/plans/x.md"

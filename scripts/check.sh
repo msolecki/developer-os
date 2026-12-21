@@ -361,6 +361,19 @@ min=$(sed -n 's/^CLAUDE_MIN = (\([0-9]*\), *\([0-9]*\), *\([0-9]*\)).*/\1.\2.\3/
 grep -q 'npm ci .*--prefix scripts/claude-code' .github/workflows/check.yml ||
   fail versions .github/workflows/check.yml "Claude Code is not installed with npm ci from scripts/claude-code"
 
+# release.yml runs scripts/check-release.py from the tagged commit with a write token, so a tag that is not on main
+# must stop at the ancestry check first (S6-12).
+anc=$(awk '/git merge-base --is-ancestor/ { print NR; exit }' .github/workflows/release.yml)
+rel=$(awk '/scripts\/check-release\.py versions/ { print NR; exit }' .github/workflows/release.yml)
+{ [ -n "$anc" ] && [ -n "$rel" ] && [ "$anc" -lt "$rel" ]; } ||
+  fail workflows .github/workflows/release.yml "the ancestry check (git merge-base --is-ancestor) is missing or comes after scripts/check-release.py, which the tag itself brings"
+# The check stage below runs zizmor --offline; its online audits (known-vulnerable actions, impostor commits) run in CI
+# for a pull request that changes a workflow or an action, with the job's read-only token (S6-11).
+{ grep -qE '^ +zizmor --min-severity medium \.github$' .github/workflows/check.yml &&
+  grep -qF 'GH_TOKEN: ${{ github.token }}' .github/workflows/check.yml &&
+  grep -qF "grep -qE '^\\.github/(workflows|actions)/'" .github/workflows/check.yml; } ||
+  fail workflows .github/workflows/check.yml "no online zizmor step: it runs 'zizmor --min-severity medium .github' with GH_TOKEN when a pull request changes .github/workflows or .github/actions"
+
 # Every agent ends its report contract with the four final statuses that orchestrating skills read.
 for f in plugin/agents/*.md; do
   grep -q '^## Final status$' "$f" || fail agents "$f" "no ## Final status section"

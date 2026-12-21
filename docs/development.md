@@ -75,7 +75,7 @@ and point a `Brain vault:` line in that directory's `CLAUDE.md` at it.
 | agnix | `agnix --target claude-code --strict --config .agnix.toml .` reports an error or warning; the stage runs when `agnix` is on `PATH`, prints `SKIP agnix` otherwise, and fails when it is missing in CI; `AGNIX` overrides the command |
 | Secrets | `gitleaks` is not on `PATH` (`GITLEAKS` overrides the command), or `gitleaks dir` finds a secret in tracked or untracked-not-ignored files |
 | Skill scan | `skill-scanner scan-all` over the tracked `plugin/skills/`, static analyzers only, with `.skill-scanner.yaml`, reports a high or critical finding or cannot run; the stage runs when `skill-scanner` is on `PATH`, prints `SKIP skill-scanner` otherwise, and fails when it is missing in CI; `SKILL_SCANNER` overrides the command, and the copies `tests/check.test.sh` makes skip the stage unless a case sets it (D32) |
-| Workflow audit | `actionlint` or `zizmor --offline --min-severity medium` reports a finding in `.github/workflows/*.yml` or `.github/dependabot.yml`; each runs when on `PATH`, prints `SKIP` otherwise, and fails when it is missing in CI; `ACTIONLINT` and `ZIZMOR` override the commands, and the copies `tests/check.test.sh` makes skip the stage unless a case sets one |
+| Workflow audit | `release.yml` has no `git merge-base --is-ancestor` line before its `scripts/check-release.py versions` line, or `check.yml` has no online zizmor step (`zizmor --min-severity medium .github` with `GH_TOKEN`, run when a pull request changes `.github/workflows` or `.github/actions`; it runs in CI only, never in the check); `actionlint` or `zizmor --offline --min-severity medium` reports a finding in `.github/workflows/*.yml` or `.github/dependabot.yml`; each runs when on `PATH`, prints `SKIP` otherwise, and fails when it is missing in CI; `ACTIONLINT` and `ZIZMOR` override the commands, and the copies `tests/check.test.sh` makes skip the stage unless a case sets one |
 
 The file set is tracked plus untracked-not-ignored files, so a new doc is checked before it is
 committed.
@@ -94,11 +94,18 @@ list is in the job) on `ubuntu-24.04` with Python 3.8 and 3.13, `macos-15-intel`
 `actions/setup-python`; 3.8 has no arm64 macOS build, hence the Intel image. Each leg runs `tests/guard-cpu.test.sh`
 first and alone, then the other tests side by side (`xargs -P`, one per CPU) into per-test logs, each test under `scripts/run-scrubbed.sh` with a 400 s limit (1000 s on the coverage leg, where coverage.py slows every `python3` subprocess, and on the Intel macOS leg, where the guard test ran past 400 s); it prints the log of every expected
 test when the step ends, also when the step is cancelled, and names every test that did not pass (failed, hung or never
-started). It never replaces `check`, whose name the
-ruleset requires. A `required` job (`needs: [check, hooks]`, `if: always()`) fails unless `check` and every `hooks` leg
-succeeded; a skipped or cancelled job fails it too. The owner must require the `required` context in the `development`
-and `main` rulesets (repository settings; no workflow or script changes a ruleset), or a red `hooks` leg or a coverage
-drop does not block a merge.
+started). It never replaces `check`. A `required` job (`needs: [check, hooks]`, `if: always()`) fails unless `check` and every
+`hooks` leg succeeded; a skipped or cancelled job fails it too.
+
+What the rulesets enforce today (read with `gh api repos/msolecki/developer-os/rulesets` on 2026-12-21, not
+something a workflow or script can change): the `development` ruleset (`baseline`) and the `main` ruleset require no
+status check and no review (`require_code_owner_review` false, 0 approvals), and allow merge, squash and rebase; `main`
+also has an Admin always-bypass. So a red `check`, a red `hooks` leg or a coverage drop does not block a merge today; the
+owner merges only a green pull request by habit. For the protection this page describes, the owner turns on, in both
+rulesets (repository settings), the required status check `required`, the one context that covers `check`, every
+`hooks` leg and the coverage floor. Code-owner review stays off: on a repository with one maintainer it would block the
+maintainer's own pull requests (INFRA-02 rejected it), so `.github/CODEOWNERS` records who owns the gate paths and
+`plugin/hooks/**` and enforces nothing.
 Before the check it puts agnix on `PATH` for the agnix stage (`agent-sh/agnix` v0.61.0, `--strict`, target `claude-code`),
 a static lint of skills, hooks and manifests configured in `.agnix.toml`; every rule disabled there carries its reason.
 It puts gitleaks (v8.30.1), ripgrep (15.1.0; `tests/conventions-probes.test.sh`, `tests/project-baseline-probes.test.sh` and `tests/instruction-review-probes.test.sh` run it), actionlint (1.7.12) and zizmor (1.33.1, both for the Workflow audit stage) there too. Each of the five is a release
@@ -112,9 +119,13 @@ read-only `contents` permission, installs `@anthropic-ai/claude-code` 2.1.353 wi
 and, on a pull request, runs `gitleaks git` over the PR's commits, so a secret added and
 removed inside one PR still fails. The same step fails a PR that changes `.gitleaks.toml` or
 `.gitleaksignore` or adds a `gitleaks:allow` marker; the workflow file itself comes from the PR, so
-only a branch ruleset that requires code-owner review stops a PR that edits the step away: `.github/CODEOWNERS`
-owns `/.github/`, `/scripts/`, `/tests/`, `/.skill-scanner.yaml`, `/.agnix.toml` and `/.gitleaks.toml`, and the development and
-main rulesets must require that review.
+nothing in CI stops a PR that edits the step away: the maintainer's own review of changes under `/.github/`,
+`/scripts/`, `/tests/`, `/.skill-scanner.yaml`, `/.agnix.toml` and `/.gitleaks.toml` is the gate, and `.github/CODEOWNERS`
+lists those paths as the maintainer's (no ruleset enforces that review, see above).
+On a pull request that changes `.github/workflows/**` or `.github/actions/**`, a further step runs zizmor online
+(`zizmor --min-severity medium .github` with the job's read-only `GITHUB_TOKEN`, `contents: read`), so the audits that
+ask the GitHub API (known-vulnerable actions, impostor commits) run too; the Workflow audit stage runs `--offline`. A
+pull request that changes neither skips the step.
 It also installs skill-scanner for the Skill scan stage from `scripts/skill-scanner-requirements.txt`: the release named
 in `scripts/skill-scanner-requirements.in` and its whole dependency tree, each pinned by hash, wheels only, into a
 virtual environment of its own (the lock's header names the `uv pip compile` command that remakes it, with
@@ -130,7 +141,9 @@ those under `env -i`; nothing under `plugin/` changes. A final step combines the
 fails the job when the total is below `fail_under` in `scripts/coveragerc`; every script under `plugin/hooks/` and
 `plugin/skills/` counts, one that no test runs at 0%. The floor only rises: it is 92, the first run's total
 (92.33%), rounded down; raise it with each gain.
-`.github/dependabot.yml` proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to `development`.
+`.github/dependabot.yml` proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to `development`. `target-branch` applies to those version updates only: a Dependabot security update
+always targets the default branch, `main`, which takes only releases (D42), so retarget such a pull request to
+`development` (`gh pr edit <n> --base development`) before it is merged, and let it reach `main` with the next release.
 Dependabot does not read the agnix, gitleaks, ripgrep, actionlint, zizmor and claude-code versions in the run steps, nor
 the skill-scanner, pip-audit and coverage locks: bump them by hand (a tarball together with its SHA-256), and
 the claude-code one together with `claude_code` in `.agnix.toml` (the Tool versions stage).
@@ -138,7 +151,7 @@ the claude-code one together with `claude_code` in `.agnix.toml` (the Tool versi
 `.github/workflows/release.yml` runs on a pushed `v*` tag. It checks that the tag, both manifests, the marketplace
 entry's pinned `ref` and the first released `CHANGELOG.md` section name one version, that the tag is an annotated
 one (the signature is not verified there, the runner has no key: run `git tag -v v<version>` by hand) and that the
-tagged commit is on `main` and that its `required` run (read with `checks: read`, waited for while it runs) ended `success`, so a tag on a commit whose `check` or `hooks` job failed or never ran releases nothing. `.github/CODEOWNERS` makes the maintainer the owner of `plugin/hooks/**` and of the gate paths above. It then creates the GitHub release from that changelog section, unless the release exists, and calls
+tagged commit is on `main` and that its `required` run (read with `checks: read`, waited for while it runs) ended `success`, so a tag on a commit whose `check` or `hooks` job failed or never ran releases nothing. The ancestry check runs first, before `scripts/check-release.py`, which comes from the tagged commit: a tag on a commit that is not on `main` runs none of that commit's code, with this job's write token (the Workflow audit stage's release-order check pins it). `.github/CODEOWNERS` records the maintainer as the owner of `plugin/hooks/**` and of the gate paths above. It then creates the GitHub release from that changelog section, unless the release exists, and calls
 `pages.yml` to publish `site/` from the tag (D39).
 
 ## The site
