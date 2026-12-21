@@ -2438,7 +2438,11 @@ def writes(line):
                     # `-t dir` names the destination before the sources: ask rather than parse it.
                     if any(w.startswith("--target-directory") or short(w, "t") for w in words[i + 1:]):
                         return True
-                    args = args[-1:]
+                    # mv removes its sources, so each operand is written; with one, a feeder gives it the other
+                    # (`xargs -I{} mv {} /tmp/x`, whose `{}` a view drops)
+                    if name == "mv" and len(args) < 2:
+                        return True
+                    args = args if name == "mv" else args[-1:]
                 if not args or not all(scratch(a) for a in args):
                     return True
             if name in ("sed", "perl") and any(

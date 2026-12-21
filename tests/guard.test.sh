@@ -3067,5 +3067,18 @@ for c in 'curl \"https://x.example/?a=1&b=2\"' 'curl -s \"https://x.example/?a=1
   check pass "$(fro "$c")"
 done
 
+# GUARD-32: mv removes its sources, so a read-only agent's mv asks for every operand outside scratch, and for one a feeder
+# gives it; cp, install and ln write only their last operand
+for c in 'mv README.md /tmp/x' 'ls && mv -f README.md /tmp/x' 'mv /tmp/a README.md /tmp/d' 'mv -- README.md /tmp/x' \
+  'command mv README.md /tmp/x' 'mv ~/x /tmp/x' 'mv /tmp/../etc/x /tmp/x' 'find . -name x -exec mv {} /tmp/x \\;' \
+  'ls | xargs -I{} mv {} /tmp/x' "bash -c 'mv README.md /tmp/x'"; do
+  check ask "$(fro "$c")" "[guard:readonly"
+done
+for c in 'mv /tmp/a /tmp/b' 'mv -f /tmp/a /tmp/b /tmp/d' 'cp README.md /tmp/x' 'ln -s README.md /tmp/x' 'install a /tmp/x' \
+  'cp -R src /tmp/src' 'grep mv README.md'; do
+  check pass "$(fro "$c")"
+done
+check pass "$(fx 'mv README.md /tmp/x')"
+
 [ $fail -eq 0 ] && echo "guard: all passed"
 exit $fail
