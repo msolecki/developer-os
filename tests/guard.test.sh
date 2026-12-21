@@ -1164,10 +1164,22 @@ for p in /x/.git/hooks/pre-commit /x/.git/config /x/.git/config.worktree /x/.git
 done
 for p in /x/.claude/settings.json /x/.claude/settings.local.json /x/.claude/hooks/x.sh /x/.mcp.json /x/app/.mcp.json \
   "$HOME/.zshrc" "$HOME/.bashrc" '~/.profile' "$HOME/.netrc" "$HOME/.pgpass" "$HOME/.config/gcloud/credentials.db" \
-  "$HOME/.azure/config" /x/certs/server.pem; do
+  "$HOME/.azure/config" /x/certs/server.pem \
+  /x/.claude/agents/a.md /x/.claude/skills/a/SKILL.md /x/.claude/skills/a/b/run.sh /x/.claude/commands/c.md /x/.claude/commands/d/e.md; do
   check ask "$(fe Edit "$p")" "secrets"
 done
-for p in /x/.git/COMMIT_EDITMSG /x/.git/info/exclude /x/.gitignore /x/src/husky.ts /x/.claude/skills/a/SKILL.md \
+# S6-6: a project's agents, skills and commands may declare hooks or run `!` lines, so they ask like settings.json
+for c in 'echo x > .claude/agents/a.md' 'cp a .claude/skills/s/SKILL.md' 'tee .claude/commands/c.md' 'mv a .claude/skills/s/x.sh' \
+  'sed -i s/a/b/ .claude/agents/a.md' 'cd .claude && echo {} > settings.json' 'cd .claude; echo {} > settings.local.json' \
+  'cd .claude/agents && echo x > a.md' 'cd .claude/skills/s && cp /tmp/a SKILL.md' 'cd .claude && tee hooks/x.sh' \
+  'cd .claude && cp a settings.json'; do
+  check ask "$(fx "$c")" "secrets"
+done
+for c in 'cat .claude/agents/a.md' 'cd .claude && cat settings.json' 'cd src && echo x > notes.txt' 'cd docs; echo x >> settings.json' \
+  'cd .claude/worktrees && echo x > a.txt' 'cd .claude && ls agents'; do
+  check pass "$(fx "$c")"
+done
+for p in /x/.git/COMMIT_EDITMSG /x/.git/info/exclude /x/.gitignore /x/src/husky.ts \
   /x/.claude/worktrees/a/src/x.ts /x/docs/settings.json /x/mcp.json /x/.zshrc /x/hooks/pre-commit /x/.config/git/x \
   /x/.git/modules/sub/HEAD /x/.git/modules/sub/refs/heads/main /x/.git/modules/sub/info/exclude; do
   check pass "$(fe Edit "$p")"
