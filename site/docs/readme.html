@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="README.md@b015988c2f8c">
+<meta name="dos-source" content="README.md@f221f75a956c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -67,7 +67,7 @@ default branch. The commit question is skipped only when you pick an option that
 user-level or project instructions authorize commits (D38). To turn that off, say in your user-level <code>CLAUDE.md</code>
 that the agent must ask before each commit: there is no plugin option for it. A push or merge waits for your yes
 unless your request already asked for it.</p>
-    <p><strong>Always-on cost.</strong> A session loads at most 26,653 characters (about 6,663 tokens) of rules, notices, an output style and skill and agent
+    <p><strong>Always-on cost.</strong> A session loads at most 26,672 characters (about 6,668 tokens) of rules, notices, an output style and skill and agent
 descriptions; <code>bash scripts/check.sh</code> prints the figure. The hooks start one Python process before each shell, file-edit
 or WebFetch call, a second one after each file edit, a third after a failed call, one before each Agent or Workflow dispatch (a Task call too), one when a subagent starts, and
 one at the end of each turn.</p>
@@ -133,7 +133,7 @@ The plugin has 11 hooks:</p>
 <tr><td>Before a risky Bash, Monitor or PowerShell call, Edit, Write, MultiEdit, NotebookEdit or WebFetch</td><td>The guard asks for your confirmation; in <code>claude -p</code> an ask resolves to a denial. It records each ask in its local ask log</td><td>Disable the plugin; quiet one rule in your user-level <code>developer-os-guard.json</code>; <code>DEVELOPER_OS_GUARD_LOG=off</code> stops only its local logs</td></tr>
 <tr><td>After an edit adds a risky construct (<code>eval(</code>, <code>shell=True</code>, <code>.innerHTML =</code> and the like); with a vault configured, at a file's first edit in a session</td><td>A note to the agent with the safer form; up to 2 of the project's vault notes that match the file's path</td><td><code>DEVELOPER_OS_PATTERNS=off</code>; the vault notes alone: <code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
 <tr><td>With a vault configured, the first agent or workflow dispatch, or the first plan written under <code>docs/plans/</code>, in a session that has not run brain-search</td><td>One reminder to the agent to run brain-search and name the notes it finds in the subagents' briefs</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
-<tr><td>The same call fails for the third time within 10 minutes (and every third time after)</td><td>The agent is told to diagnose instead of retrying; from the sixth failure, to stop and ask you</td><td><code>DEVELOPER_OS_REPEAT_FAILURE=off</code></td></tr>
+<tr><td>The same call fails for the third time, each failure within 10 minutes of the last (and every third time after)</td><td>The agent is told to diagnose instead of retrying; from the sixth failure, to stop and ask you</td><td><code>DEVELOPER_OS_REPEAT_FAILURE=off</code></td></tr>
 <tr><td>After 30 tool calls (and again after each further 30 since the last nudge or session-retro), at a turn that ends with the status block and no open question, not while <code>/loop</code> or another scheduled wakeup is pending</td><td>The agent is asked to offer the session-retro wrap-up</td><td><code>DEVELOPER_OS_CAPTURE_NUDGE=off</code></td></tr>
 </tbody>
 </table>

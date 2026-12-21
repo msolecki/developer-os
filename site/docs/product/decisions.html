@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@907c3ae0bcaf">
+<meta name="dos-source" content="docs/product/decisions.md@02a3c83a91bd">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -137,6 +137,9 @@ still only inside <code>_inbox/</code>, the one folder this decision allows (bra
 <code>inbox</code> writes <code>status: inbox</code> as before. brain-index and brain-search treat an active note in <code>_inbox/</code> as
 reviewed, so the index shows its summary. An approved capture used to stay "unreviewed" until a separate
 brain-review run, so recall ignored what the user had just approved (STRAT-MEM-01, decision 8A).</li>
+<li><strong>Amended 2026-12-20:</strong> a <code>new</code> note the user approves by number in brain-import-memory is written the same
+way: <code>status: active</code>, <code>verified:</code> today, no <code>expires:</code>, still only inside <code>_inbox/</code>. It used to be written
+as <code>inbox</code> and stopped answering after 30 days although the user had approved its exact text (BRAIN-24).</li>
     </ul>
     <h2 id="d5-find-the-vault-through-a-brain-vault-line">D5. Find the vault through a <code>Brain vault:</code> line</h2>
     <ul>
@@ -382,6 +385,10 @@ on the Intel macOS runner, close to the 10 s timeout past which the hook fails o
 argument Linux passes to <code>bash -c</code> (GUARD-25). An unquoted heredoc body that the shell expands nothing in counts as
 data like a quoted-delimiter one, and a Bash write outside every git repository is no <code>auth-path</code> hit (GUARD-17).
 Writes are also read through the links the same line creates (GUARD-22).</li>
+<li><strong>Amended 2026-12-20:</strong> user decision: the quiet entry <code>noverify</code> quiets only the rule of that name (<code>--no-verify</code>,
+<code>commit -n</code>, <code>HUSKY=0</code> and the like on a line that does not push). <code>hookspath</code> and <code>noverify-push</code>, which share its
+reason key, need their own entries: they ask in every permission mode, and the entry the guard suggests for <code>git
+commit -n</code> must not silence them (GUARD-41).</li>
     </ul>
     <h2 id="d7-one-wrap-up-nudge-per-long-session">D7. One wrap-up nudge per long session</h2>
     <ul>
@@ -495,6 +502,10 @@ style, and a warning follows when the listed skill descriptions total over 8000 
 core.md's install, skipped-test and <code>~/.claude</code> lines became one line that keeps all three rules and treats the
 guard's ask as a stop; the guard covers only part of them (a bare <code>npm install</code>, a test removed by an Edit and most
 of <code>~/.claude</code> pass it), so the prose stays.</li>
+<li><strong>Amended 2026-12-20 (R-34):</strong> the same total of skill descriptions had two warning thresholds, 8000 in
+<code>check-budget.py</code> and 10800 in the Skill descriptions stage. <code>check-budget.py</code> now warns at 10800, 90% of the cap,
+so there is one figure; the 1% of a 200k-token context that the 2026-12-17 amendment gave as the reason no longer
+has a warning of its own.</li>
     </ul>
     <h2 id="d11-plans-are-local">D11. Plans are local</h2>
     <ul>
@@ -759,6 +770,10 @@ files unchanged, its <code>lanes.json</code> <code>check</code> exits 0 in its w
 model follows. A lane without <code>check</code> is Manual and never merged by the script. An eval had merged a lane whose
 Check failed into main, in the main checkout, after a failed <code>cd</code>. Evidence: <code>tests/lanes.test.sh</code> integrate
 cases.</li>
+<li><strong>Amended 2026-12-20:</strong> a lane that reported <code>BLOCKED</code> or <code>REVIEW</code> resumes with <code>lanes.py resume &lt;run&gt; &lt;lane&gt;
+--unblocked</code>, which the skill passes only after the user's yes once the block is lifted; <code>DONE</code> stays final and
+<code>integrate</code> still takes only <code>DONE</code>. Resume refuses on a changed <code>LANES.md</code>, <code>lanes.json</code> or the lane's own prompt,
+not another lane's, as Status and Integrate already read it.</li>
 <li><strong>Amended 2026-12-20:</strong> every lane's gates run before the integration worktree is added and before the first merge.
 When git cannot add the worktree, <code>integrate</code> still prints each lane's verdict (<code>refused</code> or <code>held</code>) and deletes the
 branch git had already created; before, the user learned neither which lane was red nor why a rerun failed. The
@@ -1048,6 +1063,9 @@ repository disallows merge commits, the method (squash or rebase) is one more up
 project's instructions name one. It does not delete a head branch that open PRs still target, and it never
 removes the main worktree. pr-finish stays a separate skill (T101): a merge option inside pr-cycle would drop
 pr-cycle's "the user merges" stop point (T64, T21, T22).</li>
+<li><strong>Amended 2026-12-20:</strong> merge-when-green keeps the head it read at step 1; when the head read after the CI wait
+differs (head moved), it shows the new commits with their authors and asks again before the merge, even when the
+request already asked for the merge, because a commit pushed during the wait would otherwise merge unseen.</li>
 <li><strong>Amended 2026-12-09 (superseded by decision 5A):</strong> pr-finish is cut and this decision's rejected alternative is
 taken: <code>merge-when-green</code> waits for the PR's CI, merges it (a merge commit, or the method the repository allows)
 and deletes its local and remote branch and its worktree, and <code>cleanup</code> removes merged and squash-merged local
@@ -1260,6 +1278,14 @@ the split multiplies them by up to 13.</li>
 caller's <code>dirs</code> argument, else a scout lists them) and once for the files in the repository root, and the findings
 merge as before; one reviewer given the whole repository stopped at the branch diff. A reviewer whose <code>notRead</code> names
 a whole directory (<code>dir/</code>, <code>dir/**</code>) puts its perspective in <code>notCovered</code> as <code>partial: &lt;dirs&gt; not read</code>.</li>
+<li><strong>Amended 2026-12-20:</strong> the screen also refuses an unquoted <code>{</code> (brace expansion) and an expanding <code>$</code> outside single
+quotes, also inside double quotes, and, in <code>rg</code> and <code>sort</code>, an unquoted glob character (<code>*</code>, <code>?</code>, <code>[</code>) in a word whose
+literal text before it is empty (<code>''*o</code> too) or starts with <code>-</code>, and any unquoted glob in <code>uniq</code>: the word tests
+see the text as typed, so <code>rg {--pre,./x.sh}</code> and <code>sort f {-o,../out}</code> passed as read-only and the shell expanded
+them into an option that runs a program or writes a file. A redirect is looked for outside single quotes only, and
+<code>. script</code> only at the start of a command, so <code>rg -n foo . | wc -l</code> and <code>grep -q 'a =&gt; b' f</code> run; a real redirect
+is still refused. A throwing duplicate-grouping or scope-scout agent no longer ends the run: the items come back
+ungrouped, or each reviewer gets the whole scope.</li>
     </ul>
     <h2 id="d41-lanespy-reads-the-kernels-process-table-where-ps-cannot-run">D41. lanes.py reads the kernel's process table where <code>ps</code> cannot run</h2>
     <ul>
@@ -1298,6 +1324,9 @@ carried the missing work to <code>main</code> by cherry-pick, and a merge commit
 decision 2026-12-10). A release merged with a merge commit keeps <code>main</code> an ancestor of the next release's head.</li>
 <li><strong>Alternatives:</strong> keep D39's single branch (rejected by the user: <code>main</code> holds only released versions); make <code>development</code> the GitHub default branch (rejected: a fresh install would read a
 <code>marketplace.json</code> that pins a tag not yet pushed).</li>
+<li><strong>Amended 2026-12-20:</strong> feature pull requests into <code>development</code> are merged with a merge commit too, not squashed
+(user decision): #229 and #232 to #236 were, and it is merge-when-green's default. The decision's "still squashed" no
+longer holds; a release into <code>main</code> stays a merge commit, never squash or rebase.</li>
     </ul>
     <h2 id="rules-history">Rules history</h2>
     <p>One row per approved change to <code>plugin/rules/core.md</code> or a skill's rules, added with the change
