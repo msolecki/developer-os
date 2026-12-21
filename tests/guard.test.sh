@@ -3304,6 +3304,20 @@ done
 for c in 'chdir /tmp && echo k >> x' 'chdir src && echo k >> x.log' 'chdir ~ && ls'; do
   check pass "$(fx "$c")"
 done
+# F13 (P3): more spellings of known commands.
+for c in 'gsed -i s/a/b/ ~/.ssh/config' 'sed --in-pl s/a/b/ ~/.zshrc' 'sed --in-p s/a/b/ ~/.zshrc' 'gsed --in-place=.bak s/a/b/ ~/.zshrc' \
+  'pip3.12 install requests' 'pip3.12 install -U requests' 'pip2 install requests' 'yarn workspace w npm publish' \
+  'find . -exec timeout 5 rm {} +' 'find . -exec gtimeout -s KILL 5 rm {} +' 'find . -exec sudo timeout 5 rm {} +' \
+  'find . -exec timeout 5s sh -c \"rm -f x\" _ {} +'; do
+  check ask "$(fx "$c")"
+done
+for c in 'pip3.12 install -e .' 'pip3.12 list' 'gsed s/a/b/ f' 'sed --in-pl s/a/b/ /tmp/x' 'yarn workspace w run build' \
+  'find . -exec timeout 5 cat {} +' 'find . -name x -print'; do
+  check pass "$(fx "$c")"
+done
+for c in 'gsed -i s/a/b/ README.md' 'sed --in-pl s/a/b/ README.md'; do
+  check ask "$(fag developer-os:scout "$c")" "read-only"
+done
 # sweep-l9 end
 
 [ $fail -eq 0 ] && echo "guard: all passed"

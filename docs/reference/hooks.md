@@ -312,6 +312,10 @@ creates (the last operand, else the repository's name) is a written directory ch
 `.claude/skills/x`, `~/.claude/skills/x` or `.husky` asks. zsh's `chdir` is read as `cd` everywhere a `cd` is
 (`chdir ~ && echo k >> .zshrc` asks like the `cd ~` form).
 
+Spellings of known commands that count: `gsed` and any `--in-p…` prefix of `--in-place` as `sed -i`; `pip3.12`, `pip2` and
+the like as `pip`; `yarn workspace <w> npm publish` as a publish; `timeout`/`gtimeout` and their duration as a wrapper in
+`find -exec timeout 5 rm {} +` (as `sudo` and `env` are).
+
 Monitor and PowerShell commands carry a shell line and go through the Bash checks. In PowerShell, `Remove-Item` (or
 `rm`, `ri`, `del`, `erase`, `rd`, `rmdir`) with `-Recurse` and `-Force` also asks with the destroy reason (rule
 `ps-remove-item`). A NotebookEdit is checked as an Edit of `notebook_path` whose new text is `new_source`. A WebFetch

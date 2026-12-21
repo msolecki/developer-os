@@ -1071,19 +1071,23 @@ def destroys(words, pos=None, env=False):
     return False
 
 
-EXEC_WRAP = {"sudo", "doas", "env", "nice", "nohup", "command", "time", "ionice", "stdbuf", "exec", "busybox"}
+EXEC_WRAP = {"sudo", "doas", "env", "nice", "nohup", "command", "time", "ionice", "stdbuf", "exec", "busybox", "timeout",
+             "gtimeout"}
 
 
 def execs_rm(words, k):
-    """The command at words[k], past wrappers and their options (`sudo -u root rm`, `env X=1 rm`), is `rm`, or a shell
-    whose `-c` text names `rm` (`find . -exec sh -c "rm -f x" _ {} \\;`)."""
-    wrap = None
+    """The command at words[k], past wrappers and their options (`sudo -u root rm`, `env X=1 rm`, `timeout 5 rm`), is `rm`, or
+    a shell whose `-c` text names `rm` (`find . -exec sh -c "rm -f x" _ {} \\;`)."""
+    wrap, duration = None, False
     while k < len(words):
         base = words[k].rsplit("/", 1)[-1]
         if base in EXEC_WRAP:
             wrap, k = base, k + 1
+            duration = base in ("timeout", "gtimeout")  # its first operand is the duration, not the command
         elif words[k].startswith("-") and wrap:
             k += 2 if words[k] in PRE_VALUE.get(wrap, ()) else 1
+        elif duration and not re.fullmatch(r"[A-Za-z_]\w*=.*", words[k]):
+            duration, k = False, k + 1
         elif re.fullmatch(r"[A-Za-z_]\w*=.*", words[k]):
             k += 1
         else:
@@ -1121,10 +1125,15 @@ def project_only(pkgs):
 LOCAL_PROJECT = re.compile(r"\.(\[[\w,.-]*\])?/?")
 
 
+PIP_VERSIONED = re.compile(r"pip[0-9][0-9.]*")
+
+
 def installs(words, pos=None):
     """The ask-log rule for a package install or whole-project update in command position; `pip install -e .` is none."""
     for i in starts(words) if pos is None else pos:
         name = words[i].rsplit("/", 1)[-1]
+        if name.startswith("pip") and PIP_VERSIONED.fullmatch(name):  # `pip3.12`, `pip2`
+            name = "pip"
         # The name first: reading the rest of the words for every position is quadratic on a chain (`eval eval … x`).
         if name not in INSTALL_NAMES and not re.fullmatch(r"python[\d.]*", name):
             continue
@@ -1461,7 +1470,7 @@ def classes(words, pos=None):
         for cmd, sub, reason, rule in CLASSES:
             if name == cmd and tuple(ops[:len(sub)]) == sub:
                 return reason, rule
-        if name == "yarn" and ops[:1] == ["workspace"] and ops[2:3] == ["publish"]:
+        if name == "yarn" and ops[:1] == ["workspace"] and (ops[2:3] == ["publish"] or ops[2:4] == ["npm", "publish"]):
             return "publish", "npm-publish"
         if name == "aws" and ops[:2] == ["s3", "rm"] and "--recursive" in flags:
             return "cloud", "aws-s3-rm"
@@ -2667,11 +2676,16 @@ def writes(line):
                     args = args if name == "mv" else args[-1:]
                 if not args or not all(scratch(a) for a in args):
                     return True
-            if name in ("sed", "perl") and any(
-                    w == "--in-place" or w.startswith("--in-place=") or re.match(r"-(?![MmI])[a-zA-Z]*i", w)
-                    for w in words[i + 1:]):  # perl's -M/-m/-I take a module or path (`-MList::Util`)
+            if name in ("sed", "gsed", "perl") and any(in_place(w) for w in words[i + 1:]):
                 return True
     return False
+
+
+def in_place(w):
+    """An in-place edit option of sed (`-i`, `-ni`, `--in-place`, GNU's `--in-p…` prefix of it, with or without `=suffix`) or perl
+    (`-pi`); perl's -M/-m/-I take a module or path (`-MList::Util`)."""
+    name = w.partition("=")[0]
+    return (len(name) >= 6 and "--in-place".startswith(name)) or re.match(r"-(?![MmI])[a-zA-Z]*i", w) is not None
 
 
 def rewrites(words, pos, allowed=frozenset()):
@@ -3868,8 +3882,7 @@ def operand_targets(line, start=()):
                                 short(w, "T") or w == "--no-target-directory" for w in words[i + 1:]))):
                         out.append((plain[-1], "dir:" + name))
                 out += [(w, name) for w in ops]
-            if name in ("sed", "perl") and any(w == "--in-place" or w.startswith("--in-place=") or re.match(r"-(?![MmI])[a-zA-Z]*i", w)
-                                               for w in words[i + 1:]):
+            if name in ("sed", "gsed", "perl") and any(in_place(w) for w in words[i + 1:]):
                 out += [(w, name) for w in ops]
             out += fetch_targets(name, words[i + 1:], ops)
         for sub, rest, gdirs in git_subs(words, pos, where=True):
