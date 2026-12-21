@@ -3295,18 +3295,23 @@ def url_names(rest):
     return [n for n in names if n]
 
 
+def in_dirs(dirs, names):
+    """Each name inside each directory a download goes to (`wget -P sub` writes `sub/<name>`), or the names alone."""
+    return [d.rstrip("/") + "/" + n for d in dirs for n in names] if dirs else names
+
+
 def fetch_targets(name, rest, ops):
     """The paths a download, archive or sync tool writes beyond its plain operands, as (word, command); a directory
     the tool fills is (word, "dir:<command>"), which also asks when it holds a protected file (holds_protected())."""
     found, dirs = [], []
     if name == "curl":
         found, dirs = curl_files(rest), opt_values(rest, "", "--output-dir")
-        if not dirs and any(x in ("--remote-name", "--remote-name-all") or re.fullmatch(r"-[A-Za-z]*O[A-Za-z]*", x) for x in rest):
-            found += url_names(rest)  # `-O` names the file after the URL, in the directory entered
+        if any(x in ("--remote-name", "--remote-name-all") or re.fullmatch(r"-[A-Za-z]*O[A-Za-z]*", x) for x in rest):
+            found += in_dirs(dirs, url_names(rest))  # `-O` names the file after the URL, in --output-dir or the directory entered
     elif name == "wget":
         found, dirs = wget_files(rest), opt_values(rest, "P", "--directory-prefix")
-        if not dirs and not any(re.fullmatch(r"-[A-Za-z]*O.*", x) or x.startswith("--output-document") for x in rest):
-            found += url_names(rest)
+        if not any(re.fullmatch(r"-[A-Za-z]*O.*", x) or x.startswith("--output-document") for x in rest):
+            found += in_dirs(dirs, url_names(rest))
     elif name in TAR_NAMES:
         found = tar_dirs(rest)
         dirs = found if tar_extracts(rest) else []

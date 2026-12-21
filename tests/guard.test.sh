@@ -1282,6 +1282,16 @@ for c in 'tar -xf a.tar -C /tmp/x' 'tar -xf a.tar -C ~/Downloads' 'tar -xf a.tar
   'curl --output-dir /tmp -O http://x/y' 'cp -r ~ /tmp/backup' 'rsync -a ~/ /tmp/backup/'; do
   check pass "$(fx "$c")"
 done
+# GUARD-38: a download into a named directory keeps the URL's file name, which is checked like a written path
+for c in 'wget -P sub https://x.example/.env' 'wget --directory-prefix=sub https://x.example/.env?v=1' \
+  'curl --output-dir sub -O https://x.example/.env' 'curl --output-dir=sub --remote-name https://x.example/a.pem' \
+  'wget -P ~/.ssh https://x.example/authorized_keys'; do
+  check ask "$(fx "$c")" "[guard:protected"
+done
+for c in 'wget -P sub https://x.example/a.txt' 'curl --output-dir sub -O https://x.example/a.txt' \
+  'curl --output-dir sub https://x.example/.env' 'wget -P sub -O out.txt https://x.example/.env'; do
+  check pass "$(fx "$c")"
+done
 # GUARD-02: find-to-rm and git-config forms that skipped the destroy check
 for c in 'find . -exec sudo rm -f {} +' 'find . -execdir sudo -u root rm {} +' 'find . -exec env X=1 rm {} +' \
   'find . -exec sh -c \"rm -f x\" _ {} \\;' 'find . | parallel rm' 'find . -type f | parallel -j4 rm -f' \
