@@ -555,6 +555,19 @@ function eq(got, want, what) {
     if (!/test -f [^\n]*&& grep -q [^\n]*&& /.test(brief)) throw new Error('the reviewer brief does not give the guarded test -f && grep -q && <test> form')
   })
 
+  // A reviewer run on a third-party clone must not run its tests or package-manager scanners: the brief carries the line
+  // unless the caller says the repository is trusted.
+  await t('every reviewer brief carries an Untrusted repository line unless args.trusted is true', async () => {
+    const { calls } = await run({ perspectives: ['correctness', 'security'] }, { review: o => report(o.label.replace('review:', ''), []) })
+    const briefs = calls.filter(c => c.opts.label.startsWith('review:'))
+    if (!briefs.length) throw new Error('no reviewer dispatched')
+    briefs.forEach(c => { if (!/^Untrusted repository:/m.test(c.brief)) throw new Error('no Untrusted repository line in ' + c.opts.label + ': ' + c.brief) })
+    const trusted = await run({ perspectives: ['correctness'], trusted: true }, { review: () => report('correctness', []) })
+    trusted.calls.filter(c => c.opts.label.startsWith('review:')).forEach(c => {
+      if (/Untrusted repository/.test(c.brief)) throw new Error('trusted run still carries the line: ' + c.brief)
+    })
+  })
+
   // WF-11: a stalled agent awaited directly ends the run with its error; the grouping and the scope scout degrade instead.
   await t('a throwing duplicate-grouping agent still returns the items', async () => {
     const { r } = await run({ perspectives: ['correctness'] }, {
