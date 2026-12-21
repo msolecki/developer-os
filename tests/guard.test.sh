@@ -3160,5 +3160,21 @@ for c in 'mv /tmp/a /tmp/b' 'mv -f /tmp/a /tmp/b /tmp/d' 'cp README.md /tmp/x' '
 done
 check pass "$(fx 'mv README.md /tmp/x')"
 
+# sweep-l9 begin
+# F1: a redirect operator holding `&` or `|` in the middle of a command is no command separator.
+for c in 'git reset 2>&1 --hard' 'git clean 2>&1 -fdx' 'git checkout 2>&1 -- .' 'git config 2>&1 core.fsmonitor /tmp/p' \
+  'git push origin 2>&1 main' 'kubectl 2>&1 delete ns prod' 'terraform 2>&1 destroy' 'gh pr 2>&1 merge 1' \
+  'gh api -X PUT 2>&1 repos/o/r/pulls/1/merge' 'pnpm 2>&1 add zod' 'cp /tmp/k 2>&1 ~/.ssh/authorized_keys' \
+  'rm -rf /tmp/x >| /dev/null ~' 'rm -rf /tmp/x 2>| /dev/null ~/.ssh' 'mv /tmp/k >| /dev/null .env' \
+  'git reset >&2 --hard' 'git reset &> /dev/null --hard' 'git reset &>> /dev/null --hard' 'git reset <&0 --hard' \
+  'git reset 3<> /dev/null --hard' 'git reset >| /dev/null --hard' 'git reset 2>| /dev/null --hard' \
+  'echo x >| ~/.zshrc' 'echo x &>> .env' 'echo x &> ~/.ssh/authorized_keys' 'echo x 2>&1 >| ~/.zshrc'; do
+  check ask "$(fx "$c")"
+done
+for c in 'git status 2>&1' 'git push origin feat 2>&1' 'git log >| /tmp/o' 'ls &> /tmp/o' 'git status 2>&1 | head'; do
+  check pass "$(fx "$c")"
+done
+# sweep-l9 end
+
 [ $fail -eq 0 ] && echo "guard: all passed"
 exit $fail

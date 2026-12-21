@@ -347,7 +347,20 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False,
     s = re.sub("[\"']", " " if quotes_to_space else "", s)
     s = re.sub(r"[\\${}]", "", s)
     s = re.sub(r"(^|[\s;&|(`])=(?=[A-Za-z_])", r"\1", s)  # zsh `=rm` expands to the path of rm
-    return s.replace(",", "" if join_commas else " ")
+    return redirect_ops(s.replace(",", "" if join_commas else " "))
+
+
+# A redirect operator that holds `&` or `|` (`2>&1`, `&>`, `>& f`, `>|`, `<>`) is no separator: the views read it with a
+# marker for the `&` (\x03 a descriptor copy, \x02 any other), so a command's words stay one segment (`git reset 2>&1 --hard`).
+REDIR_OPS = re.compile(r"(\d*[<>])&(\d+-?|-)(?=[\s;&|()`]|$)|(?<!&)&(?=>)|([<>])&(?!&)|(\d*>)\|(?![|&])|(\d*)<>(?!>)")
+
+
+def redirect_ops(s):
+    """view()'s text with every redirect operator that holds `&` or `|` read as one word: `|&` stays a pipe."""
+    if "&" not in s and "|" not in s and "<>" not in s:
+        return s
+    return REDIR_OPS.sub(lambda m: (m.group(1) + "\x03" + m.group(2) if m.group(1) else "\x02" if m.group(0) == "&" else
+                                    m.group(3) + "\x02" if m.group(3) else m.group(4) if m.group(4) else m.group(5) + ">"), s)
 
 
 # What decides whether a backslash-newline is a continuation: an escaped character, a quoted string, a comment.
@@ -386,6 +399,7 @@ def short(x, c):
 
 
 WORD_GAP = re.compile(r"[ \t\n]+")
+DUP_WORD = re.compile(r"\d*[<>]\x03(?:\d+-?|-)")
 
 
 def split_words(seg):
@@ -394,6 +408,8 @@ def split_words(seg):
     if not seg.strip(" \t\n"):  # a line of many empty segments (`;;;…`) calls this once per segment
         return []
     words = [w for w in WORD_GAP.split(seg) if w]
+    if "\x03" in seg:  # a descriptor copy (`2>&1`) is no operand of the command
+        words = [w for w in words if DUP_WORD.fullmatch(w) is None]
     if seg != seg.lower():  # the common line has no capital: no second pass
         for i in exec_positions(words):
             w = words[i]
@@ -1536,12 +1552,12 @@ def git_elsewhere(view_text):
 # A file-descriptor copy (`2>&1`, `>&2`, `<&0`, `2>&-`): one redirect word whose target is attached.
 FD_DUP = re.compile(r"(\d*[<>])&(\d+-?|-)(?=[\s;&|()`]|$)")
 # A redirect or pipe holding `&` left after FD_DUP (`&>`, `>& file`, `|&`): it splits an rm's words, so it asks.
-AMP_REDIRECT = re.compile(r"[<>]&|&>|\|&")
+AMP_REDIRECT = re.compile(r"[<>][&\x02]|[&\x02]>|\|&")
 # Commands that hand an `rm` after them operands the line does not show (stdin, `:::` lists, find's matches).
 FEEDERS = {"xargs", "parallel", "-exec", "-execdir"}
 # Directories a tool regenerates: `rm -rf` of one inside the working directory passes when git ignores it.
 REGEN = {"node_modules", ".venv", "dist", "build", ".next", "target", "__pycache__"}
-REDIRECT_WORD = re.compile(r"\d*(?:>>?|<<?|>\||<>)&?|&>>?")
+REDIRECT_WORD = re.compile(r"\d*(?:>>?|<<?|>\||<>)[&\x02\x03]?|[&\x02]>>?")
 
 
 def temp_roots():
@@ -2425,7 +2441,7 @@ def scratch(path):
 
 def redirects(line):
     """A redirect into a file that is not scratch; `=>` and `->` are none."""
-    for m in re.finditer(r"(?<![<=-])>[>|]?\s*(&?)([^\s;&|()<>]*)", line):
+    for m in re.finditer(r"(?<![<=-])>[>|]?\s*([&\x02\x03]?)\s*([^\s;&|()<>\x02\x03]*)", line):
         target = m.group(2)
         if not target or (m.group(1) and (target.isdigit() or target == "-")):
             continue
@@ -3168,7 +3184,7 @@ def names_rules(word):
             or (".claude/" in w and re.search(r"[*?\[]", w) is not None))
 
 
-REDIRECT = re.compile(r"(?<![<=-])>[>|]?\s*&?([^\s;&|()<>]+)")
+REDIRECT = re.compile(r"(?<![<=-])>[>|]?\s*(?:[&\x02\x03]\s*)?([^\s;&|()<>\x02\x03]+)")
 MODES = ("chmod", "chown", "chgrp")
 GIT_PATHS = {"checkout", "restore", "rm", "mv", "clean"}
 

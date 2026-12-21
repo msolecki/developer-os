@@ -294,6 +294,10 @@ and `DEVELOPER_OS_HOOK_TRACE=1` prints the traceback to stderr, which the hook t
 A command name is compared in lower case: on a case-insensitive volume `RM -rf src`, `GIT reset --hard` and
 `/bin/Rm` run the real binaries, so each asks as its lower-case form does.
 
+A redirect operator that holds `&` or `|` (`2>&1`, `>&2`, `<&0`, `&>`, `&>>`, `>& file`, `>|`, `2>|`, `<>`) is no command
+separator: the views read it as one word, so `git reset 2>&1 --hard` asks as `git reset --hard` does and the target
+of `>| ~/.zshrc` or `&>> .env` is still a written path. `|&` stays a pipe.
+
 Monitor and PowerShell commands carry a shell line and go through the Bash checks. In PowerShell, `Remove-Item` (or
 `rm`, `ri`, `del`, `erase`, `rd`, `rmdir`) with `-Recurse` and `-Force` also asks with the destroy reason (rule
 `ps-remove-item`). A NotebookEdit is checked as an Edit of `notebook_path` whose new text is `new_source`. A WebFetch
