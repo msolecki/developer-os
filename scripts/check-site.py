@@ -198,6 +198,21 @@ def quote_errors():
     return errs
 
 
+def og_errors():
+    """The home Open Graph card's headline (scripts/og/render.py CARDS) is the <h1> text of site/index.html."""
+    card_src, page = "scripts/og/render.py", "site/index.html"
+    if not (os.path.isfile(card_src) and os.path.isfile(page)):
+        return []
+    m = re.search(r"<h1>(.*?)</h1>", open(page, encoding="utf-8").read(), re.S)
+    cards = re.search(r'"home":\s*\(\s*"[^"]*",\s*"((?:[^"\\]|\\.)*)"', open(card_src, encoding="utf-8").read())
+    if not m or not cards:
+        return ["site: %s: cannot read the home card headline or the <h1> of %s" % (card_src, page)]
+    h1, title = text_of(m.group(1)), cards.group(1).replace('\\"', '"')
+    if h1 != title:
+        return ['site: %s: the home card headline "%s" is not the <h1> of %s "%s"' % (card_src, title, page, h1)]
+    return []
+
+
 def git(*args):
     return subprocess.run(["git", *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False).stdout
 
@@ -248,6 +263,7 @@ def main(argv):
     errs += agent_errors()
     errs += size_errors()
     errs += quote_errors()
+    errs += og_errors()
     if argv:
         for page in hash_only_pages(argv[0]):
             print("warning: site: %s: only its dos-source hash changed since %s; carry the source change into its "

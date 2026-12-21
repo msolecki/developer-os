@@ -228,6 +228,16 @@ quote_fixture
 mkdir -p "$T/site/assets"; printf "var A = [/*quote:plugin/hooks/h.py*/ 'Run the fast check first, if you have not.'];\n" > "$T/site/assets/q.js"
 expect "a js quote that differs from its plugin file fails" fail "site: site/assets/q.js: the text quoted from plugin/hooks/h.py is not in it: \"Run the fast check first, if you have not.\""
 
+# The home Open Graph card's headline is the landing page's <h1>.
+base
+mkdir -p "$T/scripts/og"
+printf 'CARDS = {"home": ("pill", "Careful and asks first.", "Lede.", 59, 65, 378, 221, 26)}\n' > "$T/scripts/og/render.py"
+printf '<h1>Careful <span>and asks first.</span></h1>\n' > "$T/site/index.html"
+expect "a home card headline equal to the landing h1 passes" pass ""
+printf '<h1>Careful and asks later.</h1>\n' > "$T/site/index.html"
+expect "a home card headline that differs from the landing h1 fails" fail "site: scripts/og/render.py: the home card headline \"Careful and asks first.\" is not the <h1> of site/index.html \"Careful and asks later.\""
+base
+
 # The repository root is the first positional argument, whatever the current directory (the convention of every check-*.py).
 edit site/skills/demo.html '/<li>Merge.<\/li>/d'
 out=$(cd / && python3 "$check" "$T" 2>&1) && got=pass || got=fail
