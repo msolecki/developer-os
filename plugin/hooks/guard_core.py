@@ -452,9 +452,10 @@ def starts(words):
     return out
 
 
-def long(x, name):
-    """`x` is `name` or a prefix of it git (or GNU rm) accepts as an abbreviation (`--ha` for `--hard`)."""
-    return len(x) >= 4 and name.startswith(x)
+def long(x, name, floor=4):
+    """`x` is `name` or a prefix of it git (or GNU rm) accepts as an abbreviation (`--ha` for `--hard`). floor: the shortest
+    prefix counted, 4 with its two dashes; a caller passes 3 where one letter is unique to the option (`--h` of `git reset`)."""
+    return len(x) >= floor and name.startswith(x)
 
 
 # git's global options whose value may be the next word (git(1) OPTIONS; `--exec-path` and `--list-cmds` take theirs after `=` only)
@@ -996,7 +997,7 @@ def destroys(words, pos=None, env=False):
     env_cfg = env or any(ENV_CLEAN.match(w) for w in words)
     for sub, rest, cfgs in git_subs(words, pos, conf=True):
         whole = any(x in WHOLE_TREE for x in rest)
-        force = any(long(x, "--force") or short(x, "f") for x in rest)
+        force = any(long(x, "--force", 3) or short(x, "f") for x in rest)  # `--f`: the one option of that letter
         if sub == "config" and not any(x in ("--get", "--get-all", "get", "--list", "-l") for x in rest) and any(
                 re.fullmatch(r"clean\.requireforce", x.lower()) and not y.startswith("-") and ">" not in y and git_off(y)
                 for x, y in zip(rest, rest[1:])):
@@ -1004,9 +1005,9 @@ def destroys(words, pos=None, env=False):
         if sub == "clean" and (env_cfg or any(
                 c.startswith("clean.requireforce=") and git_off(c.split("=", 1)[1]) for c in cfgs)):
             force = True
-        if sub == "reset" and any(long(x, "--hard") for x in rest):
+        if sub == "reset" and any(long(x, "--hard", 3) for x in rest):
             return True
-        if sub == "clean" and force and not any(long(x, "--dry-run") or short(x, "n") for x in rest):
+        if sub == "clean" and force and not any(long(x, "--dry-run", 3) or short(x, "n") for x in rest):
             return True
         if sub == "checkout" and (whole or force):
             return True
@@ -1020,7 +1021,7 @@ def destroys(words, pos=None, env=False):
             return True
         if sub == "restore" and whole:
             staged = any(x == "--staged" or short(x, "S") for x in rest)
-            worktree = any(long(x, "--worktree") or short(x, "W") for x in rest)
+            worktree = any(long(x, "--worktree", 3) or short(x, "W") for x in rest)
             if worktree or not staged:
                 return True
     if any(re.search(r"(^|/)find$", words[i]) for i in pos):
@@ -1731,8 +1732,8 @@ def removes(words, at, fed, closed=False):
             elif REDIRECT_WORD.match(x):
                 skip = REDIRECT_WORD.fullmatch(x) is not None  # the operator alone: its target is the next word
             elif not ended and x.startswith("-") and len(x) > 1:
-                rec = rec or long(x, "--recursive") or cluster_has(x, "rR")
-                rmf = rmf or long(x, "--force") or cluster_has(x, "f")
+                rec = rec or long(x, "--recursive", 3) or cluster_has(x, "rR")
+                rmf = rmf or long(x, "--force", 3) or cluster_has(x, "f")
             else:
                 ops.append(x)
         fed_ops = any(w.rsplit("/", 1)[-1] in FEEDERS for w in words[:i])

@@ -3202,6 +3202,16 @@ check pass "$(fx 'gh api -X PUT repos/o/r/issues/1/labels')"
 check pass "$(fx 'gh api -X PUT repos/o/r/secretsx')"
 check ask "$(fag developer-os:implementer 'git commit -am x; echo x > src/middleware.ts')"
 check ask "$(fag developer-os:implementer 'git commit -ae -m x')"
+# F4: git takes any unambiguous prefix of a long option; GNU rm too.
+for c in 'git reset --h' 'git reset --h HEAD~1' 'git clean -d --f' 'git clean --f -d' 'git checkout --f main' 'git rm --f x' \
+  'git switch --f main' 'git worktree remove --f ../w' 'rm --r --f x' 'rm -r --f x' 'rm --r -f x' 'git restore --w -- .' \
+  'git restore --source=HEAD --w .'; do
+  check ask "$(fx "$c")"
+done
+for c in 'git clean --f --d' 'git clean -f --d' 'git reset --soft HEAD~1' 'git reset --mixed' 'git reset --help' 'git rm --cached x' \
+  'git restore --staged .' 'git push --d origin feat' 'rm --r x'; do
+  check pass "$(fx "$c")"
+done
 # sweep-l9 end
 
 [ $fail -eq 0 ] && echo "guard: all passed"
