@@ -2305,22 +2305,39 @@ for c in 'git config core.editor' 'git config --get core.editor' 'export EDITOR=
   check pass "$(fx "$c")"
 done
 
+# The time limits below (5 s and 10 s wall clock to a `too long` ask, 2 s a call, 3 s for 30 redirects, 1 s and 0.3 s
+# in-process) hold on a developer machine. A slower runner, the coverage leg, where coverage.py traces every guard line,
+# or other jobs on the same CPUs stretch a linear case past them (2.2 s on CI, 0.2 s locally).
+# tscale is the guard's own time on an ordinary 19 KB line over the 0.1 s it takes on such a machine, never below 1: a
+# uniformly slower machine stretches a case and its limit alike, while a quadratic case stays many times over its limit.
+tscale=$(python3 -c 'import json, subprocess, sys, time
+data = json.dumps({"tool_name": "Bash", "tool_input": {"command":
+    "git status --short && ls -la src | grep -rn foo src; echo done " * 300}}).encode()
+best = 60.0
+for _ in range(3):
+    began = time.monotonic()
+    subprocess.run([sys.executable, sys.argv[1]], input=data, capture_output=True, timeout=60)
+    best = min(best, time.monotonic() - began)
+print("%.2f" % max(1.0, best / 0.1))' "$guard") || { fail=1; echo "FAIL: the time-scale calibration did not run"; tscale=1; }
+echo "linearity time scale: $tscale"
+
 # A written path longer than PATH_MAX cannot be opened and costs the guard time: it asks before it is resolved, inside the
-# hook timeout (an ask that arrives late is a pass: the hook fails open). Wall clock, 5 s against the 10 s timeout.
+# hook timeout (an ask that arrives late is a pass: the hook fails open). Wall clock, the scaled 5 s against the 10 s timeout.
 timed_ask() { printf '%s' "$1" | python3 -c 'import subprocess, sys
 try:
-    p = subprocess.run([sys.executable, sys.argv[1]], stdin=sys.stdin, capture_output=True, timeout=5)
+    p = subprocess.run([sys.executable, sys.argv[1]], stdin=sys.stdin, capture_output=True, timeout=5 * float(sys.argv[2]))
 except subprocess.TimeoutExpired:
     sys.exit(1)
-sys.exit(0 if b"\"permissionDecision\":\"ask\"" in p.stdout and b"too long" in p.stdout else 1)' "$guard"; }
+sys.exit(0 if b"\"permissionDecision\":\"ask\"" in p.stdout and b"too long" in p.stdout else 1)' "$guard" "$tscale"; }
 c=$(python3 -c "print('; '.join('cd /d%d' % i for i in range(16)) + '; : > ~-/' + 'a/' * 40000 + '; cd ~/.ssh && echo k >> authorized_keys')")
-timed_ask "$(fx "$c")" || { fail=1; echo "FAIL: a ~-/ redirect of 80 KB did not ask 'too long' within 5 s"; }
+timed_ask "$(fx "$c")" || { fail=1; echo "FAIL: a ~-/ redirect of 80 KB did not ask 'too long' within the scaled 5 s"; }
 c=$(python3 -c "print(': > x/' + 'a/' * 150000 + '; echo k >> ~/.ssh/authorized_keys')")
-timed_ask "$(fx "$c")" || { fail=1; echo "FAIL: a redirect of 300 KB did not ask 'too long' within 5 s"; }
+timed_ask "$(fx "$c")" || { fail=1; echo "FAIL: a redirect of 300 KB did not ask 'too long' within the scaled 5 s"; }
 check pass "$(fx ": > ${HOME}/notes/$(python3 -c "print('a/' * 200)")f.txt")"
 
 # GUARD-14: a symlink farm (a 200-deep tree, 105 links down into it, 105 links back up) costs realpath seconds a path: a path
-# through more than 32 links asks `slow` within 10 s, however long the farm takes to resolve. The fixture lives in a temp dir.
+# through more than 32 links asks `slow` within the scaled 10 s, however long the farm takes to resolve (the guard's own
+# wall-clock deadline, CHECK_SECONDS, ends the walk). The fixture lives in a temp dir.
 # The farm sits 64 characters below the temp dir, so the line passes 8000 characters on Linux's short /tmp as on macOS.
 python3 -c 'import json, os, shutil, subprocess, sys, tempfile, time
 top = os.path.realpath(tempfile.mkdtemp())
@@ -2336,14 +2353,14 @@ try:
     assert len(cmd) > 8000
     began = time.monotonic()
     p = subprocess.run([sys.executable, sys.argv[1]], input=json.dumps({"tool_name": "Bash", "cwd": root,
-        "tool_input": {"command": cmd, "description": "x"}}).encode(), capture_output=True, timeout=30)
+        "tool_input": {"command": cmd, "description": "x"}}).encode(), capture_output=True, timeout=30 * float(sys.argv[2]))
     took = time.monotonic() - began
-    ok = b"\"permissionDecision\":\"ask\"" in p.stdout and b"too long" in p.stdout and took < 10
+    ok = b"\"permissionDecision\":\"ask\"" in p.stdout and b"too long" in p.stdout and took < 10 * float(sys.argv[2])
     if not ok:
-        print("%.1f s: %s" % (took, p.stdout[:300].decode()))
+        print("%.1f s (limit %.1f s): %s" % (took, 10 * float(sys.argv[2]), p.stdout[:300].decode()))
     sys.exit(0 if ok else 1)
 finally:
-    shutil.rmtree(top, ignore_errors=True)' "$guard" || { fail=1; echo "FAIL: a symlink-farm line did not ask 'too long' within 10 s"; }
+    shutil.rmtree(top, ignore_errors=True)' "$guard" "$tscale" || { fail=1; echo "FAIL: a symlink-farm line did not ask 'too long' within the scaled 10 s"; }
 # ... and the deadline for the written-path checks (CHECK_SECONDS) asks slow-written once passed
 out=$(python3 -B -c 'import json, sys
 sys.path.insert(0, sys.argv[1])
@@ -2545,21 +2562,6 @@ for c in 'echo x > out/[[:digit:]].txt' 'cp a ~/notes/(a|b).md' 'f() { cd src &&
   '(cd src && make) > out.txt' 'diff <(ls a) <(ls b) > out.txt'; do
   check pass "$(fx "$c")"
 done
-
-# The linearity limits below (2 s a call, 3 s for 30 redirects, 1 s and 0.3 s in-process) hold on a developer machine. A slower runner, or the
-# coverage leg, where coverage.py traces every guard line, stretches a linear case past them (2.2 s on CI, 0.2 s locally).
-# tscale is the guard's own time on an ordinary 19 KB line over the 0.1 s it takes on such a machine, never below 1: a
-# uniformly slower machine stretches a case and its limit alike, while a quadratic case stays many times over its limit.
-tscale=$(python3 -c 'import json, subprocess, sys, time
-data = json.dumps({"tool_name": "Bash", "tool_input": {"command":
-    "git status --short && ls -la src | grep -rn foo src; echo done " * 300}}).encode()
-best = 60.0
-for _ in range(3):
-    began = time.monotonic()
-    subprocess.run([sys.executable, sys.argv[1]], input=data, capture_output=True, timeout=60)
-    best = min(best, time.monotonic() - began)
-print("%.2f" % max(1.0, best / 0.1))' "$guard") || { fail=1; echo "FAIL: the time-scale calibration did not run"; tscale=1; }
-echo "linearity time scale: $tscale"
 
 # Review round 1, A1: a program-variable scan is linear in the line (a quadratic one passes the 10 s hook timeout, which fails open)
 # (CPU time of the guard process, as timed_fast below)
