@@ -1,0 +1,4 @@
+{
+  "match": ["{\"command\":\"GIT_TERMINAL_PROMPT=0 git push --force\"}", "{\"command\":\"cd a && FOO=1 git push -f\"}"],
+  "no_match": ["{\"command\":\"FOO=1 git push origin x\"}"]
+}

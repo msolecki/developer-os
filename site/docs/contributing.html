@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CONTRIBUTING.md@965b170c28b6">
+<meta name="dos-source" content="CONTRIBUTING.md@e281f8bd6419">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -50,8 +50,8 @@
     <ul>
 <li>Branch from <code>development</code> and open the pull request against <code>development</code>, the integration branch; <code>main</code>
 changes only by a release, and users install the release tag, not a branch (D42).</li>
-<li>Pull requests into <code>development</code> are squashed; only a release into <code>main</code>, or a fix brought back from <code>main</code>, is
-merged with a merge commit.</li>
+<li>Every pull request is merged with a merge commit, the default of merge-when-green: those into <code>development</code> too,
+not only a release into <code>main</code> or a fix brought back from <code>main</code>.</li>
 <li>A user-visible change adds a line under <code>[Unreleased]</code> in <a href="changelog.html">CHANGELOG.md</a>, and a
 behavior change updates its docs in the same commit.</li>
 <li>Releases and the branch rules are in <a href="development.html#branches-and-releases">docs/development.md</a>.</li>
@@ -77,7 +77,7 @@ directly from the repository root, for example <code>sh tests/guard.test.sh</cod
 <li><code>jq</code></li>
 <li><code>gitleaks</code></li>
 <li><code>rsync</code></li>
-<li><code>ruby</code> (for its bundled YAML parser)</li>
+<li><code>ruby</code> 2.7 or newer (for its bundled YAML parser)</li>
 <li><code>perl</code> and <code>shasum</code> (for <code>tests/check.test.sh</code>)</li>
 <li><code>rg</code> (for the skills' own search commands)</li>
 <li><code>node</code> (optional locally, for the grader regexes of the Evals stage and the Workflow scripts stage; required in CI)</li>

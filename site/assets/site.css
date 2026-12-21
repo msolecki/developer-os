@@ -47,13 +47,17 @@ html { -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1rem/1.65 "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
 a { color: var(--pine); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
-a:focus-visible, button:focus-visible, summary:focus-visible, pre:focus-visible, input:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; border-radius: 4px; }
+/* A link in running text differs from the text around it by more than colour (WCAG 1.4.1); buttons, badges, chips and cards keep their own shape. */
+.prose :where(p, li, td, th, dd, blockquote) a:where(:not(.btn, .badge, .wf-chip, .anchor)), .land :where(p, li, td) a:where(:not(.btn, .badge, .wf-chip)), .small a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+.prose :is(.doc-grid, .lib, .say, .wf-chips, .doc-foot) a, .land :is(.doc-grid, .lib, .say, .wf-chips) a { text-decoration: none; }
+a:focus-visible, button:focus-visible, summary:focus-visible, pre:focus-visible, input:focus-visible, .table-wrap:focus-visible, .wf-scroll:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; border-radius: 4px; }
 h1, h2, h3, h4 { font-family: inherit; font-weight: 600; line-height: 1.2; letter-spacing: -0.015em; color: var(--ink); }
 code, pre, kbd { font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.875em; }
 code { background: var(--code-bg); border: 1px solid var(--rule); padding: 0.05em 0.35em; border-radius: 5px; overflow-wrap: anywhere; }
 pre { position: relative; background: var(--code-bg); border: 1px solid var(--rule); padding: 1rem 4.75rem 1rem 1.1rem; border-radius: 10px; overflow-x: auto; line-height: 1.55; margin: 0 0 1.25rem; }
 pre code { background: none; border: 0; padding: 0; overflow-wrap: normal; font-size: 0.85rem; }
 mark { background: var(--hl); color: inherit; padding: 0.05em 0.2em; border-radius: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .wrap { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
 @media (min-width: 720px) { .wrap { padding: 0 28px; } }
 .small { font-size: 0.9rem; color: var(--muted); }
@@ -90,8 +94,8 @@ main[tabindex="-1"]:focus { outline: 0; }
 .doc-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr) 210px; gap: 3rem; padding-top: 2.25rem; padding-bottom: 4.5rem; align-items: start; }
 .sidebar { position: sticky; top: 4.75rem; max-height: calc(100vh - 5.5rem); overflow-y: auto; font-size: 0.9rem; line-height: 1.4; padding-bottom: 1rem; }
 .sidebar summary { display: none; }
-.sidebar h2 { font-size: 0.78rem; font-weight: 600; color: var(--muted); letter-spacing: 0.01em; margin: 1.5rem 0 0.45rem; }
-.sidebar h2:first-child { margin-top: 0; }
+.sidebar .nav-title { font-size: 0.78rem; font-weight: 600; line-height: 1.2; color: var(--muted); letter-spacing: 0.01em; margin: 1.5rem 0 0.45rem; }
+.sidebar .nav-title:first-child { margin-top: 0; }
 .sidebar ul { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--rule); }
 .sidebar li a { display: block; padding: 0.32rem 0.75rem; margin-left: -1px; border-left: 2px solid transparent; color: var(--ink-2); }
 .sidebar li a:hover { color: var(--ink); border-left-color: var(--rule-strong); text-decoration: none; }
@@ -334,7 +338,7 @@ html.fig-lock { overflow: hidden; }
 .try-cmds button { font: 500 0.82rem "IBM Plex Mono", monospace; color: var(--ink); background: var(--paper); border: 1px solid var(--rule-strong); border-radius: 8px; padding: 0.45rem 0.7rem; cursor: pointer; }
 .try-cmds button:hover { border-color: var(--ask); }
 .try-cmds button[aria-pressed="true"] { border-color: var(--ask); background: var(--ask-soft); }
-.wf-term.try-out { height: 11rem; }
+.wf-term.try-out { height: auto; min-height: 11rem; max-height: 22rem; }
 @media (max-width: 860px) { .try-guard { grid-template-columns: minmax(0, 1fr); padding: 1.1rem; } }
 
 .install-cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 3rem; align-items: start; }
@@ -388,10 +392,13 @@ ol.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 0
 .wf-steps button { width: 100%; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 0.55rem 0.7rem; display: grid; grid-template-columns: 1.4rem 1fr; gap: 0.5rem; color: var(--ink); font: inherit; cursor: pointer; transition: background 0.3s, border-color 0.3s; }
 .wf-steps .n { font-family: "IBM Plex Mono", monospace; font-size: 0.8rem; color: var(--muted); padding-top: 0.15rem; }
 .wf-steps strong { font-weight: 600; }
-.wf-steps .who { font-family: "IBM Plex Mono", monospace; font-size: 0.78rem; color: var(--c); display: block; }
-.wf-steps .d { display: block; color: var(--ink-2); font-size: 0.9rem; max-height: 0; overflow: hidden; transition: max-height 0.4s; }
+.wf-steps .who { font-family: "IBM Plex Mono", monospace; font-size: 0.78rem; color: var(--c, var(--muted)); display: block; }
+.wf-steps .d { display: block; color: var(--ink-2); font-size: 0.9rem; }
+/* Without scripts each step is a plain list item with its text shown; wf.js adds .live and turns it into a button. */
+.wf-steps:not(.live) li { display: grid; grid-template-columns: 1.4rem 1fr; gap: 0.5rem; padding: 0.55rem 0.7rem; }
+.wf-steps.live .d { max-height: 0; overflow: hidden; transition: max-height 0.4s; }
 .wf-steps li.on button { background: var(--soft); border-color: var(--c); }
-.wf-steps li.on .d { max-height: 14em; margin-top: 0.25rem; }
+.wf-steps.live li.on .d { max-height: 14em; margin-top: 0.25rem; }
 .wf-controls { display: flex; gap: 0.75rem; align-items: center; margin-top: 0.75rem; font-size: 0.8rem; color: var(--muted); }
 
 .wf-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.9rem; }

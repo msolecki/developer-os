@@ -4,16 +4,15 @@
 hooks="$(cd "$(dirname "$0")/.." && pwd)/plugin/hooks"
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 
 mkdir -p "$tmp/vault" "$tmp/cfg" "$tmp/nocfg" "$tmp/home" "$tmp/off" "$tmp/work/app/docs/plans"
 printf 'Brain vault: %s\n' "$tmp/vault" > "$tmp/cfg/CLAUDE.md"
 printf 'Brain vault: %s\n' "$tmp/vault" > "$tmp/off/CLAUDE.md"
 printf '{"pluginConfigs":{"developer-os@x":{"options":{"brain_index":false}}}}' > "$tmp/off/settings.json"
 
-check() {
-  if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected $3, got $2" >&2; failed=1; fi
-}
+# check NAME GOT WANT
+check() { assert_eq "$1" "$3" "$2"; }
 # json SESSION TRANSCRIPT TOOL [EXTRA]: hook input for TOOL; EXTRA is raw JSON members appended to the object.
 json() {
   printf '{"session_id":"%s","transcript_path":"%s","cwd":"%s","hook_event_name":"PreToolUse","tool_name":"%s","tool_input":{}%s}' \

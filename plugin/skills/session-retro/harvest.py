@@ -47,7 +47,7 @@ CLOSERS = {"fi", "done", "}"}
 REDIRECTION = re.compile(r"\d*(?:[<>]&[\d-]+|(>&|&?>>?|<)(.*))", re.S)
 SEPARATORS = {";", "&", "&&", "|", "||", "\n"}
 # A redirection is a word; a shell word keeps its quoted parts (`-m "a; b"`); an operator is its own token.
-TOKEN = re.compile(r"\d*[<>]&[\d-]*|&>>?|(?:\"(?:[^\"\\]|\\.)*\"|'[^']*'|[^\s;&|()'\"])+|&&|\|\||[;&|()\n]")
+TOKEN = re.compile(r"#[^\n]*|\d*[<>]&[\d-]*|&>>?|(?:\"(?:[^\"\\]|\\.)*\"|'[^']*'|[^\s;&|()'\"])+|&&|\|\||[;&|()\n]")
 
 
 def usage():
@@ -216,7 +216,9 @@ def finishes(command):
     commands, words, previous = [], [], None
     for token in TOKEN.findall(command.replace("\\\n", " ")) + ["\n"]:
         empty_parens, previous = token == ")" and previous == "(", token
-        if empty_parens:
+        if token.startswith("#"):
+            continue  # an unquoted word that starts with `#` is a comment up to the end of the line
+        elif empty_parens:
             words.append("()")  # `f()`: a function definition, not a subshell
         elif token in ("(", ")"):
             continue  # a subshell boundary neither ends nor masks a status
@@ -307,6 +309,7 @@ def normalize(line):
     return re.sub(r"\d+", "N", line)
 
 
+PROBE = 100  # a scoped scan gives up on a file after this many lines of other repositories before its first in scope
 CWD_FIELD = re.compile(r'"cwd":\s*"((?:[^"\\]|\\.)*)"')
 
 
@@ -325,9 +328,17 @@ def scan(path, start, scope, seen, found, errors):
     said = ""  # first line of the assistant's last text, for `accepted`
     opener, finish, troubled = None, None, False  # for `clean-finish`
     main_session = os.sep + "subagents" + os.sep not in path  # a subagent's "user" turns are briefs, not the user
+    entered, strangers = False, 0  # entered: a line of the scoped repository was seen; strangers: lines before it
     with open(path, encoding="utf-8", errors="replace") as f:
         for raw in f:
-            if scope is not None and out_of_scope(raw, scope):
+            if scope is not None and not entered:
+                if out_of_scope(raw, scope):
+                    strangers += 1
+                    if strangers >= PROBE:
+                        break  # the file began in another repository: the rest of it is not read
+                    continue
+                entered = bool(CWD_FIELD.search(raw))
+            elif scope is not None and out_of_scope(raw, scope):
                 continue
             try:
                 d = json.loads(raw)

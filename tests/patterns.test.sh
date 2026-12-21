@@ -4,12 +4,11 @@
 hook="$(cd "$(dirname "$0")/.." && pwd)/plugin/hooks/patterns.py"
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 n=0
 
-check() {
-  if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected $3, got $2" >&2; failed=1; fi
-}
+# check NAME GOT WANT
+check() { assert_eq "$1" "$3" "$2"; }
 # input SESSION TOOL PATH NEW [OLD]: PostToolUse JSON for an Edit, Write or one-edit MultiEdit of PATH under /work/app.
 input() {
   python3 -c 'import json, sys
@@ -294,6 +293,12 @@ sys.argv = sys.argv[1:]
 runpy.run_path(sys.argv[0], run_name="__main__")' "$hook" 2>"$tmp/stderr")
 code=$?
 check "no os.getuid: silent, no crash" "$(result 'eval(')" silent
+
+# HOOKS-18: the helpers it imports leave no __pycache__ in the (installed) plugin directory.
+cp -R "$(dirname "$hook")" "$tmp/hookcopy"
+rm -rf "$tmp/hookcopy/__pycache__"
+fresh; printf '%s' "$(input "$sid" Edit src/a.py 'x = eval(data)')" | env -i PATH="$PATH" CLAUDE_PLUGIN_DATA="$tmp/data" python3 "$tmp/hookcopy/patterns.py" >/dev/null 2>&1
+check "a run leaves no __pycache__ beside the hook" "$([ -e "$tmp/hookcopy/__pycache__" ] && echo present || echo absent)" absent
 
 # BRAIN-12: an edit of a repository file that matches a project's vault note names that note once per session.
 repo=$tmp/repo

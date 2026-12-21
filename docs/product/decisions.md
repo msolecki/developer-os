@@ -100,6 +100,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `inbox` writes `status: inbox` as before. brain-index and brain-search treat an active note in `_inbox/` as
   reviewed, so the index shows its summary. An approved capture used to stay "unreviewed" until a separate
   brain-review run, so recall ignored what the user had just approved (STRAT-MEM-01, decision 8A).
+- **Amended 2026-12-20:** a `new` note the user approves by number in brain-import-memory is written the same
+  way: `status: active`, `verified:` today, no `expires:`, still only inside `_inbox/`. It used to be written
+  as `inbox` and stopped answering after 30 days although the user had approved its exact text (BRAIN-24).
 
 ## D5. Find the vault through a `Brain vault:` line
 
@@ -345,6 +348,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   argument Linux passes to `bash -c` (GUARD-25). An unquoted heredoc body that the shell expands nothing in counts as
   data like a quoted-delimiter one, and a Bash write outside every git repository is no `auth-path` hit (GUARD-17).
   Writes are also read through the links the same line creates (GUARD-22).
+- **Amended 2026-12-20:** user decision: the quiet entry `noverify` quiets only the rule of that name (`--no-verify`,
+  `commit -n`, `HUSKY=0` and the like on a line that does not push). `hookspath` and `noverify-push`, which share its
+  reason key, need their own entries: they ask in every permission mode, and the entry the guard suggests for `git
+  commit -n` must not silence them (GUARD-41).
 
 ## D7. One wrap-up nudge per long session
 
@@ -459,6 +466,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   core.md's install, skipped-test and `~/.claude` lines became one line that keeps all three rules and treats the
   guard's ask as a stop; the guard covers only part of them (a bare `npm install`, a test removed by an Edit and most
   of `~/.claude` pass it), so the prose stays.
+- **Amended 2026-12-20 (R-34):** the same total of skill descriptions had two warning thresholds, 8000 in
+  `check-budget.py` and 10800 in the Skill descriptions stage. `check-budget.py` now warns at 10800, 90% of the cap,
+  so there is one figure; the 1% of a 200k-token context that the 2026-12-17 amendment gave as the reason no longer
+  has a warning of its own.
 
 ## D11. Plans are local
 
@@ -726,6 +737,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   model follows. A lane without `check` is Manual and never merged by the script. An eval had merged a lane whose
   Check failed into main, in the main checkout, after a failed `cd`. Evidence: `tests/lanes.test.sh` integrate
   cases.
+- **Amended 2026-12-20:** a lane that reported `BLOCKED` or `REVIEW` resumes with `lanes.py resume <run> <lane>
+  --unblocked`, which the skill passes only after the user's yes once the block is lifted; `DONE` stays final and
+  `integrate` still takes only `DONE`. Resume refuses on a changed `LANES.md`, `lanes.json` or the lane's own prompt,
+  not another lane's, as Status and Integrate already read it.
 - **Amended 2026-12-20:** every lane's gates run before the integration worktree is added and before the first merge.
   When git cannot add the worktree, `integrate` still prints each lane's verdict (`refused` or `held`) and deletes the
   branch git had already created; before, the user learned neither which lane was red nor why a rerun failed. The
@@ -1015,6 +1030,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   project's instructions name one. It does not delete a head branch that open PRs still target, and it never
   removes the main worktree. pr-finish stays a separate skill (T101): a merge option inside pr-cycle would drop
   pr-cycle's "the user merges" stop point (T64, T21, T22).
+- **Amended 2026-12-20:** merge-when-green keeps the head it read at step 1; when the head read after the CI wait
+  differs (head moved), it shows the new commits with their authors and asks again before the merge, even when the
+  request already asked for the merge, because a commit pushed during the wait would otherwise merge unseen.
 - **Amended 2026-12-09 (superseded by decision 5A):** pr-finish is cut and this decision's rejected alternative is
   taken: `merge-when-green` waits for the PR's CI, merges it (a merge commit, or the method the repository allows)
   and deletes its local and remote branch and its worktree, and `cleanup` removes merged and squash-merged local
@@ -1230,6 +1248,14 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   caller's `dirs` argument, else a scout lists them) and once for the files in the repository root, and the findings
   merge as before; one reviewer given the whole repository stopped at the branch diff. A reviewer whose `notRead` names
   a whole directory (`dir/`, `dir/**`) puts its perspective in `notCovered` as `partial: <dirs> not read`.
+- **Amended 2026-12-20:** the screen also refuses an unquoted `{` (brace expansion) and an expanding `$` outside single
+  quotes, also inside double quotes, and, in `rg` and `sort`, an unquoted glob character (`*`, `?`, `[`) in a word whose
+  literal text before it is empty (`''*o` too) or starts with `-`, and any unquoted glob in `uniq`: the word tests
+  see the text as typed, so `rg {--pre,./x.sh}` and `sort f {-o,../out}` passed as read-only and the shell expanded
+  them into an option that runs a program or writes a file. A redirect is looked for outside single quotes only, and
+  `. script` only at the start of a command, so `rg -n foo . | wc -l` and `grep -q 'a => b' f` run; a real redirect
+  is still refused. A throwing duplicate-grouping or scope-scout agent no longer ends the run: the items come back
+  ungrouped, or each reviewer gets the whole scope.
 
 ## D41. lanes.py reads the kernel's process table where `ps` cannot run
 
@@ -1268,6 +1294,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   decision 2026-12-10). A release merged with a merge commit keeps `main` an ancestor of the next release's head.
 - **Alternatives:** keep D39's single branch (rejected by the user: `main` holds only released versions); make `development` the GitHub default branch (rejected: a fresh install would read a
   `marketplace.json` that pins a tag not yet pushed).
+- **Amended 2026-12-20:** feature pull requests into `development` are merged with a merge commit too, not squashed
+  (user decision): #229 and #232 to #236 were, and it is merge-when-green's default. The decision's "still squashed" no
+  longer holds; a release into `main` stays a merge commit, never squash or rebase.
 
 ## Rules history
 

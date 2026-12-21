@@ -4,10 +4,8 @@ T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
 R=$(cd "$(dirname "$0")/.." && pwd)
 E=$R/plugin/skills/brain-search/expired.py
-failed=0
-expect() {
-  if [ "$3" = "$2" ]; then echo "ok   brain-expired: $1"; else printf 'FAIL brain-expired: %s: expected\n%s\ngot\n%s\n' "$1" "$2" "$3" >&2; failed=1; fi
-}
+. "$(dirname "$0")/lib.sh" || exit 1
+expect() { assert_eq "brain-expired: $1" "$2" "$3"; }
 V=$T/vault
 mkdir -p "$V/_inbox" "$V/DEV" "$V/_archive" "$V/templates" "$V/.trash"
 note() {   # path status created [expires]
@@ -57,5 +55,11 @@ expect "a date with a trailing comment or a time is valid; one with text glued o
 $C/_inbox/garden.md: expired 2026-10-14
 $C/_inbox/stamp.md: expired 30 days after 2026-09-01" "$(python3 -I "$E" "$C" _inbox 2026-10-15)"
 expect "brain-garden reads it the same way" "0 1" "$(python3 -I "$R/plugin/skills/brain-garden/garden.py" "$C" 2026-10-15 | grep -c 'invalid expires') $(python3 -I "$R/plugin/skills/brain-garden/garden.py" "$C" 2026-10-15 | grep -c 'garden.md: expired 2026-10-14')"
+
+# BRAIN-19: the status is read in lower case and a fence may end in blanks, as the hooks read them.
+H=$T/hooks-read
+mkdir -p "$H/_inbox"
+printf -- '---  \nstatus: Inbox\ncreated: 2026-09-01\n---\t\n' > "$H/_inbox/upper.md"
+expect "a status in another case and a fence with trailing blanks are read as the hooks read them" "$H/_inbox/upper.md: expired 30 days after 2026-09-01" "$(python3 -I "$E" "$H" _inbox 2026-10-15)"
 
 exit "$failed"

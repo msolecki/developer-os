@@ -216,6 +216,9 @@ header and the video frame; `hero` (18px) is the system map; `pill` is every but
 
 - `ok`, `ask` and `never` are for their meaning only, never decoration.
 - `primary` is for links, the current item and focus only, never for large fills; the solid button is `ink`.
+- A link in running text (a paragraph, list item or table cell in `.prose` or `.land`, and `.small`) is underlined: `primary`
+  differs from the text around it by about 1.7:1, below the 3:1 of WCAG 1.4.1, so colour alone is not enough. Buttons, badges,
+  chips and cards keep their own shape and are not underlined.
 - `mint` is for small accents (a mark, an underline, a bar), never for text on a light background.
 - `muted` is for secondary text only; never lighten it below AA contrast, and never use `muted-soft` for text smaller than a heading.
 - Take every colour and font from a token; never add a one-off hex value or a third font family.

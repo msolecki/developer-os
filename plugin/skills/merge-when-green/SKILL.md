@@ -12,13 +12,13 @@ Waits for a pull request's checks, merges it with the method the repository allo
 
 ## 1. Resolve the PRs
 
-Take the PR numbers or URLs from the request; with none, use the open PRs of this session, or `gh pr list --author @me --state open`, and ask when that is still ambiguous. For a URL whose `<owner>/<repo>` differs from `gh repo view --json nameWithOwner`, stop for that PR and say which checkout to run it in. Skip a closed or merged PR and say so. Read each PR with `gh pr view <n> --json number,state,baseRefName,headRefName,isCrossRepository,mergeable,mergeStateStatus,reviewDecision,headRefOid`.
+Take the PR numbers or URLs from the request; with none, use the open PRs of this session, or `gh pr list --author @me --state open`, and ask when that is still ambiguous. For a URL whose `<owner>/<repo>` differs from `gh repo view --json nameWithOwner`, stop for that PR and say which checkout to run it in. Skip a closed or merged PR and say so. Read each PR with `gh pr view <n> --json number,state,baseRefName,headRefName,isCrossRepository,mergeable,mergeStateStatus,reviewDecision,headRefOid` and keep that `headRefOid` as the head you were asked to merge.
 
 ## 2. Wait for CI
 
 Run `gh pr checks <n> --watch --interval 30` as a background task and wait for its notification; do not poll. The watch is only the wait, never the verdict: then read `gh pr checks <n> --json name,bucket` and `gh pr view <n> --json mergeable,mergeStateStatus,reviewDecision,headRefOid`. Right after a push the list can be empty or show the previous head's run; read it again after about a minute (a background wait, never a foreground `sleep`).
 
-- Every `bucket` is `pass` or `skipping`, the list is not empty, the PR is `MERGEABLE` and its `mergeStateStatus` is `CLEAN` or `HAS_HOOKS`: go to step 3.
+- Every `bucket` is `pass` or `skipping`, the list is not empty, the PR is `MERGEABLE` and its `mergeStateStatus` is `CLEAN` or `HAS_HOOKS`: when the `headRefOid` now differs from the one kept at step 1 (head moved: a commit was pushed during the wait), show the new commits with their authors (`gh pr view <n> --json commits`, those after the step 1 head) and ask before the merge (A merge the new head, B stop), even when the request already asked for the merge; otherwise go to step 3.
 - A check failed or was cancelled: stop. Show the failing job's log tail (`gh run view <run> --log-failed`, the last 60 lines) and its cause. Do not re-run a flaky test until it passes; fix it at its cause, and offer a re-run only as a stopgap the user picks.
 - A check is still `pending`: wait again; never merge on a pending check.
 - `BLOCKED`: stop and name the `reviewDecision`; when it is `APPROVED` or empty, say a branch-protection rule still blocks the merge. The user clears the block on GitHub (an approval, a rule change); do not offer `--admin` or any other way past it, not even on request.
@@ -29,11 +29,11 @@ Run `gh pr checks <n> --watch --interval 30` as a background task and wait for i
 
 Read the allowed methods once: `gh repo view --json mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed`. Use a merge commit (`--merge`); when the repository disallows it, or the project's instructions name another method, use the allowed one (`--squash`, then `--rebase`) and say which in the report. Ask before the merge (A merge, B stop) unless the request already asked for it ("merge when green", "merge it"). Run `gh pr merge <n> --<method> --match-head-commit <headRefOid read at step 2>`, with no `--delete-branch` (step 4 deletes after the merge is confirmed) and no `--admin`; the guard asks before `gh pr merge`. Confirm with `gh pr view <n> --json state,mergeCommit`; on an HTTP 5xx, read the state before retrying.
 
-With several PRs, merge them in the order given, and before each one after the first check that it is still `MERGEABLE` and its checks are still green.
+With several PRs, merge them in the order given, and before each one after the first repeat every read of step 2 (the checks, `mergeable`, `mergeStateStatus`, `reviewDecision` and `headRefOid`, with the head moved comparison): the head seen green is the head merged.
 
 ## 4. Clean up
 
-For each merged PR, announcing a branch switch or pull first to any session sharing the checkout (core rules):
+For each merged PR, announcing a branch switch or pull first to any session sharing the checkout (core rules). A branch name goes into a command only when it matches `^[A-Za-z0-9][A-Za-z0-9._/@+-]*$`, in single quotes (read `<head>` and `<base>` below that way); a name outside it never goes into a command and is listed under Needs you ([untrusted-data.md](../instruction-review/references/untrusted-data.md), names in a command):
 
 1. Leave the head branch. Find the checkout that holds it in `git worktree list --porcelain` (the first entry is the main worktree). In the main worktree, when `git status --porcelain` is empty, `git switch <base>`; with uncommitted changes, or when git refuses, stop and report it. In another linked worktree, `git worktree remove <path>`; with uncommitted changes, stop and show them. Never `--force`, and never remove the main worktree.
 2. `git fetch --prune origin`; when the main checkout is on `<base>` and clean, `git pull --ff-only`.

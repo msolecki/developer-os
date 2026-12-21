@@ -8,7 +8,7 @@ import sys
 import time
 
 USAGE = ("usage: lanes.py launch <run-dir> [--missing] | status|conflicts <run-dir> | integrate <run-dir> [<lane> ...]"
-         " | resume|stop <run-dir> <lane> | clean <run-dir> [--apply]")
+         " | resume <run-dir> <lane> [--unblocked] | stop <run-dir> <lane> | clean <run-dir> [--apply]")
 # A headless lane cannot answer: an output style with approval gates (tdd-enforcer) would stop it with no report.
 LANE_SETTINGS = '{"outputStyle":"default"}'
 # POSIX signal numbers, the same on macOS and Linux (the `signal` module is outside the D2 import allowlist).
@@ -69,6 +69,8 @@ HOOK_MANAGER = re.compile(r"\.pre-commit-config\.ya?ml|\.?lefthook(-local)?\.(ya
                           r"|lint-staged\.config\..*|\.husky|\.githooks|husky\.config\..*|\.huskyrc.*|\.overcommit\.ya?ml"
                           r"|\.lefthook", re.I)
 HOOK_TIMEOUT = 3600
+CHECK_TIMEOUT = 3600
+PS_TIMEOUT = 10
 # Variables that would point the hook's git at another repository or index than its scratch worktree.
 HOOK_ENV_DROP = {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_OBJECT_DIRECTORY",
                  "GIT_NAMESPACE"}
@@ -79,6 +81,11 @@ FINAL = ("DONE", "REVIEW", "BLOCKED")
 START = 'p=${1}; shift; claude -p "$@" < "$p"; echo "EXIT=$?"'
 CONTINUE = 'echo "Continue the task; your final report is not written yet." | claude -p "$@"; echo "EXIT=$?"'
 WARN = "⚠"
+# Seconds a git call may take: a read answers fast, but `worktree add` or `merge` on a large repository does not, and a
+# kill half-way leaves a half-made worktree or merge.
+READ_TIMEOUT = 60
+WRITE_TIMEOUT = 900
+WRITING_GIT = {"worktree", "merge", "checkout", "clean", "reset", "read-tree", "branch", "update-ref"}
 
 
 def fail(*lines):
@@ -88,10 +95,15 @@ def fail(*lines):
 
 
 def git(cwd, *args):
-    """Returns (exit code, stdout); (-1, "") when git cannot run there."""
+    """Returns (exit code, stdout); (-1, "") when git cannot run there or timed out (then stderr names the operation)."""
+    limit = WRITE_TIMEOUT if args[:1] and args[0] in WRITING_GIT else READ_TIMEOUT
     try:
         p = subprocess.run(("git",) + GIT_SAFE + ("-C", cwd) + args, stdout=subprocess.PIPE,
-                           stderr=subprocess.DEVNULL, universal_newlines=True, timeout=60)
+                           stderr=subprocess.DEVNULL, universal_newlines=True, timeout=limit)
+    except subprocess.TimeoutExpired:
+        print("git %s timed out after %d s in %s and was killed; inspect that path before running this again"
+              % (" ".join(args[:2]), limit, cwd), file=sys.stderr)
+        return -1, ""
     except (OSError, subprocess.SubprocessError):
         return -1, ""
     return p.returncode, p.stdout
@@ -204,6 +216,21 @@ def rule_problem(rule):
     return None
 
 
+def shell_operator(command):
+    """The first token made only of ; & | < > (`&&`, `>>`, `2>&1`'s `>&`), or None. The check runs without a shell, so
+    it would reach the first command as an argument; punctuation_chars splits `a&&b` and `a;` as a shell would."""
+    lex = shlex.shlex(command, posix=True, punctuation_chars=";&|<>")
+    lex.whitespace_split = True
+    lex.commenters = ""  # shlex would read a mid-word `#` as a comment and hide what follows
+    try:
+        for token in lex:
+            if re.fullmatch(r"[;&|<>]+", token):
+                return token
+    except ValueError:
+        return None  # an unbalanced quote is reported by the caller, or is no operator
+    return None
+
+
 def command_problems(name, key, command):
     """fast_check becomes a Bash rule, where `)` or `,` would open another; check runs without a shell."""
     if not (isinstance(command, str) and command.strip() and not re.search(r"[\x00-\x1f\x7f(),]", command)):
@@ -215,6 +242,12 @@ def command_problems(name, key, command):
             shlex.split(command)
         except ValueError as e:
             return ["%s: check is not a valid command line: %s" % (name, e)]
+    if shell_operator(command):
+        if key == "check":
+            return ["%s: check holds the shell operator %s, which runs no second command; put the commands in a script"
+                    % (name, shell_operator(command))]
+        return ["%s: fast_check holds the shell operator %s, which would let the Bash rule cover a second command; "
+                "put the commands in a script and allow it as `sh <script>`" % (name, shell_operator(command))]
     if opens_any_command(command):
         return ["%s: %s starts with a shell, wrapper, interpreter or package runner that can run any command%s"
                 % (name, key, REMEDY)]
@@ -378,6 +411,11 @@ def changed_files(run, root):
     return [path for digest, path in pairs if git(root, "hash-object", path)[1].strip() != digest]
 
 
+def lane_changed(changed, name):
+    """The files of `changed` that bear on one lane: the run's LANES.md and lanes.json and that lane's own prompt."""
+    return [p for p in changed if os.path.basename(p) in ("LANES.md", "lanes.json", "prompt-%s.md" % name)]
+
+
 def pids(run):
     """Returns {lane: (pid, session id or "")} from the last pids.txt line of each lane, in first-seen order."""
     last = {}
@@ -386,7 +424,7 @@ def pids(run):
             for line in f:
                 parts = line.split()
                 # A lane can write this file, so only a lane name, a PID and a UUID count.
-                if len(parts) in (2, 3) and re.fullmatch(LANE, parts[0]) and parts[1].isdigit() and not line[:1].isspace() \
+                if len(parts) in (2, 3) and re.fullmatch(LANE, parts[0]) and re.fullmatch(r"[0-9]+", parts[1]) and not line[:1].isspace() \
                         and (len(parts) == 2 or re.fullmatch(SESSION, parts[2])):
                     last[parts[0]] = (parts[1], parts[2] if len(parts) > 2 else "")
     except OSError:
@@ -513,7 +551,7 @@ def processes(target):
     """[(pid, pgid, command)]: `ps`, else the kernel (commands for target only); None when neither can list."""
     try:
         p = subprocess.run(["ps", "-ww", "-A", "-o", "pid=", "-o", "pgid=", "-o", "command="], stdout=subprocess.PIPE,
-                           stderr=subprocess.DEVNULL, universal_newlines=True)
+                           stderr=subprocess.DEVNULL, universal_newlines=True, timeout=PS_TIMEOUT)
         rows = []
         for line in p.stdout.splitlines():
             parts = line.split(None, 2)
@@ -521,8 +559,8 @@ def processes(target):
                 rows.append((int(parts[0]), int(parts[1]), parts[2]))
         if rows:
             return rows
-    except OSError:
-        pass  # `ps` cannot start (a sandbox): the kernel lists the processes below
+    except (OSError, subprocess.SubprocessError):
+        pass  # `ps` cannot start (a sandbox) or hangs: the kernel lists the processes below
     listed = kernel_processes()
     if listed is None:
         return None
@@ -549,11 +587,11 @@ def age(pid):
     """How long a process has run, as `ps -o etime` prints it ([[dd-]hh:]mm:ss); "" when it is gone."""
     try:
         out = subprocess.run(["ps", "-o", "etime=", "-p", str(pid)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                             universal_newlines=True).stdout.strip()
+                             universal_newlines=True, timeout=PS_TIMEOUT).stdout.strip()
         if out:
             return out
-    except OSError:
-        pass  # `ps` cannot start (a sandbox): the kernel gives the start time below
+    except (OSError, subprocess.SubprocessError):
+        pass  # `ps` cannot start (a sandbox) or hangs: the kernel gives the start time below
     start = kernel_start(pid)
     if start is None:
         return ""
@@ -635,6 +673,19 @@ def report_line(root, run, rel, lane):
         return ""
 
 
+def report_status(line):
+    """The one reading of a report's first line: DONE, REVIEW or BLOCKED when the line is exactly one of them, else None."""
+    return line if line in FINAL else None
+
+
+def report_hint(line):
+    """A warning for a first line that nearly is a final status (`DONE (with notes)`, `done`), which counts as none."""
+    words = re.findall(r"[A-Za-z]+", line)
+    if line and report_status(line) is None and words and words[0].upper() in FINAL:
+        return "the report's first line is not exactly %s: %s" % (words[0].upper(), one_line(line, 60))
+    return None
+
+
 def one_line(text, limit):
     # Lane output is data: a terminal escape sequence in it must not reach the user's terminal.
     text = re.sub(r"\x1b\[[0-9;?]*[ -/]*[@-~]|[\x00-\x1f\x7f-\x9f]", " ", str(text))
@@ -646,6 +697,8 @@ def launch(run, flag=""):
     """Starts every lane; with --missing, after a launch that stopped part-way, only the lanes pids.txt does not name."""
     missing = flag == "--missing"
     started_before = pids(run)
+    if not missing and os.path.exists(os.path.join(run, "pids.txt")) and not started_before:
+        fail("pids.txt in %s names no lane: inspect it, then remove it and launch again" % run)
     if not missing and os.path.exists(os.path.join(run, "pids.txt")):
         fail("lanes already launched from %s; start the lanes that did not start with launch --missing" % run)
     if missing and not started_before:
@@ -707,24 +760,31 @@ def launch(run, flag=""):
         print("%s %d %s" % (name, pid, sid))
 
 
-def resume(run, name):
+def resume(run, name, flag=""):
+    """Continues a cut-off lane. A BLOCKED or REVIEW lane goes on only with --unblocked, which the skill passes after the
+    user's yes; a DONE lane is final."""
     cfg, root, rel = load(run)
     changed = changed_files(run, root)
     if changed is None:
         fail("no hashes.txt in %s: the lanes were not launched from it" % run)
-    if changed:
-        fail(*["changed since launch: %s" % path for path in changed])
     lane = next((x for x in cfg["lanes"] if x["name"] == name), None)
     if lane is None:
         fail("%s: no such lane in lanes.json" % name)
+    if lane_changed(changed, name):
+        fail(*["changed since launch: %s" % path for path in lane_changed(changed, name)])
     pid, sid = pids(run).get(name, ("", ""))
     if not sid:
         fail("%s: no session id in pids.txt" % name)
     tree = tree_of(root, run, name)
     if running(pid, sid, tree):
         fail("%s is still running" % name)
-    if report_line(root, run, rel, name).startswith(FINAL):
-        fail("%s has a final report" % name)
+    line = report_line(root, run, rel, name)
+    final = report_status(line)
+    if final is None and flag != "--unblocked" and re.findall(r"[A-Za-z]+", line)[:1] in (["BLOCKED"], ["REVIEW"]):
+        final = re.findall(r"[A-Za-z]+", line)[0]  # `BLOCKED: need a decision` is a near-final status, not no report
+    if final == "DONE" or final and flag != "--unblocked":
+        fail("%s has a final report" % name if final == "DONE" else
+             "%s has a %s report: resume it with --unblocked once the user has unblocked it" % (name, final))
     if not os.path.isdir(tree):
         fail("%s: no worktree at %s" % (name, tree))
     if not own_gitdir(tree, root):
@@ -754,10 +814,12 @@ def signal_lane(pid, procs, sig):
 
 
 def wait_gone(pid, sid, tree, seconds):
-    for _ in range(int(seconds * 10)):
+    """Polls twice a second: each look runs `ps` (or reads the kernel's table), so a faster poll only costs."""
+    deadline = time.time() + seconds
+    while time.time() < deadline:
         if not lane_processes(pid, sid, tree):
             return True
-        time.sleep(0.1)
+        time.sleep(0.5)
     return not lane_processes(pid, sid, tree)
 
 
@@ -779,11 +841,19 @@ def stop(run, name):
     procs = lane_processes(pid, sid, tree)
     if not procs:
         fail("%s is not running" % name)
+    led = any(pgid == pid for _, pgid in procs)
     signal_lane(pid, procs, SIGTERM)
     if not wait_gone(pid, sid, tree, 10):
         signal_lane(pid, lane_processes(pid, sid, tree), SIGKILL)
         if not wait_gone(pid, sid, tree, 2):
             fail("%s: still running after SIGKILL" % name)
+    if led:
+        # The listing finds a process by its command line or working directory: a member of the group that ignored
+        # SIGTERM and works elsewhere is not in it. The group is the target, not the lane's listed processes.
+        try:
+            os.killpg(pid, SIGKILL)
+        except OSError:
+            pass  # nothing left in the group (ESRCH)
     with open(os.path.join(run, "log-%s.txt" % name), "a", encoding="utf-8") as f:
         f.write("--- stopped %s\n" % time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
     print("%s stopped" % name)
@@ -833,7 +903,7 @@ def clean(run, flag=""):
             note = "branch %s has no commit past the base: deleted" % branch
         else:
             note = "branch %s kept: %s" % (branch, "commits past the base: %d" % ahead if ahead else "no base to compare")
-        final = report_line(root, run, rel, name).startswith(FINAL)
+        final = report_status(report_line(root, run, rel, name)) is not None
         resumable = "" if final else "; the lane could still be resumed, removing it ends it"
         print("remove %s (%s%s)" % (where, note, resumable))
         plan.append((name, tree, where, branch, ahead == 0))
@@ -969,7 +1039,6 @@ def status(run):
     changed = changed_files(run, root)
     unhashed = changed is None
     changed = changed or []
-    names = [os.path.basename(path) for path in changed]
     rows, notes, live, resumable = [], [], 0, []
     for name in sorted(lanes):
         pid, sid = lanes[name]
@@ -978,7 +1047,7 @@ def status(run):
         code, result = log["code"], log["result"]
         report = report_line(root, run, rel, name)
         procs = lane_processes(pid, sid, tree)
-        why = ["%s changed since launch" % n for n in names if n in ("LANES.md", "lanes.json", "prompt-%s.md" % name)]
+        why = ["%s changed since launch" % os.path.basename(p) for p in lane_changed(changed, name)]
         if procs:
             live += 1
             # The wrapper may be gone while claude still runs in its group: show the age of what is left.
@@ -1001,7 +1070,9 @@ def status(run):
                 why.append(str(result.get("subtype")))
             if not report:
                 why.append("finished without a report")
-            if not report.startswith(FINAL) and sid and not [w for w in why if w.endswith("changed since launch")]:
+            if report_hint(report):
+                why.append(report_hint(report))
+            if report_status(report) is None and sid and not [w for w in why if w.endswith("changed since launch")]:
                 resumable.append(name)
         there = os.path.isdir(tree)
         if not there:
@@ -1042,7 +1113,7 @@ def conflicts(run):
         return
     root, rel, _ = locate(run)
     lanes = pids(run)
-    done = [n for n in sorted(lanes) if report_line(root, run, rel, n).startswith("DONE")
+    done = [n for n in sorted(lanes) if report_status(report_line(root, run, rel, n)) == "DONE"
             and not running(lanes[n][0], lanes[n][1], tree_of(root, run, n))]
     broken = False
     for i, a in enumerate(done):
@@ -1133,13 +1204,26 @@ def run_check(run, root, lane):
     log = os.path.join(run, "check-%s.txt" % name)
     try:
         with open(log, "wb") as out:
-            code = subprocess.run(shlex.split(lane["check"]), cwd=tree_of(root, run, name), stdin=subprocess.DEVNULL,
-                                  stdout=out, stderr=subprocess.STDOUT, timeout=3600).returncode
+            # Its own process group, killed at the end like run_hook's: a check that ran over its time, or left a
+            # background child, would go on working in the lane's worktree.
+            proc = subprocess.Popen(shlex.split(lane["check"]), cwd=tree_of(root, run, name), stdin=subprocess.DEVNULL,
+                                    stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+            try:
+                code = proc.wait(timeout=CHECK_TIMEOUT)
+            finally:
+                try:
+                    os.killpg(proc.pid, SIGKILL)
+                except OSError:
+                    pass  # the group is gone
+                proc.wait()
     except subprocess.TimeoutExpired:
         return "check ran over an hour; output in %s" % os.path.relpath(log, root)
     except (OSError, ValueError, subprocess.SubprocessError) as e:
         return "check cannot run: %s" % one_line(e, 200)
     return None if code == 0 else "check exited %d; output in %s" % (code, os.path.relpath(log, root))
+
+
+TASK_RUNNERS = frozenset("npm pnpm yarn bun deno npx make just cargo go uv poetry composer mvn gradle".split())
 
 
 def touched_by_check(root, rel, cfg, lane, tip):
@@ -1154,7 +1238,23 @@ def touched_by_check(root, rel, cfg, lane, tip):
     except ValueError as e:
         return "check is not a valid command line: %s" % e
     named = set()
+    skip = 0  # words of a runner's subcommand still to skip (`pnpm test` names a package script, not test/)
+    after_runner = False
     for token in tokens:
+        if after_runner:
+            if token.startswith("-"):
+                continue
+            after_runner = False
+            skip = 1 if token in ("run", "exec", "x") else 0
+            continue
+        if skip:
+            if token.startswith("-"):
+                continue
+            skip -= 1
+            continue
+        if os.path.basename(token) in TASK_RUNNERS:
+            after_runner = True
+            continue
         for part in ([token, token.split("=", 1)[1]] if "=" in token else [token]):
             norm = os.path.normpath(part)
             if part and not os.path.isabs(norm) and norm != "." and not norm.startswith(".."):
@@ -1300,10 +1400,30 @@ SKIPPED_EXTENSIONS = BINARY_EXTENSIONS + (".jpe", ".svg", ".tif", ".tiff", ".pdf
 # Changed files of one commit that integrate reads for the secret scan: a path scanner also skips lockfiles and vendored
 # directories by name, so every text file is read, and a commit with more is refused.
 SCAN_FILES_MAX = 1000
-# Best effort: well-known token shapes only, not entropy. Each alternative starts with a class or a split so this file stays clean.
-SECRET_PATTERN = re.compile(r"A[KS]IA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{36}|xox[baprs]-[A-Za-z0-9-]{10,}"
-                            r"|[g]ithub_pat_[A-Za-z0-9_]{22,}|[s]k-ant-[A-Za-z0-9_-]{20,}|[sr]k_live_[A-Za-z0-9]{16,}"
-                            r"|[n]pm_[A-Za-z0-9]{36}|[g]lpat-[A-Za-z0-9_-]{20,}")
+# The guard's SECRET, read from hooks/guard_core.py as text like secret_scan.py and harvest.py do (D2 allows no dynamic import
+# and no import outside the script's own directory): a lane commit is scanned for every shape the guard knows.
+SECRET_DEFINITION = re.compile(r'^SECRET = re\.compile\(((?:\s*r"(?:[^"\\\n]|\\.)*")+)\s*(?:,\s*(re\.[A-Z]+(?:\s*\|\s*re\.[A-Z]+)*)\s*,?\s*)?\)',
+                               re.M)
+
+
+def secret_pattern():
+    """guard_core.py's SECRET compiled, or None when it cannot be read (the caller then refuses what it cannot scan)."""
+    here = os.path.dirname(os.path.realpath(__file__))
+    try:
+        with open(os.path.join(here, "..", "..", "hooks", "guard_core.py"), encoding="utf-8") as f:
+            m = SECRET_DEFINITION.search(f.read())
+        if not m:
+            return None
+        source = "".join(re.findall(r'r"((?:[^"\\\n]|\\.)*)"', m.group(1)))
+        flags = 0
+        for name in re.findall(r"re\.([A-Z]+)", m.group(2) or ""):
+            flags |= getattr(re, name)
+        return re.compile(source, flags)
+    except (OSError, ValueError, re.error, AttributeError):
+        return None
+
+
+SECRET_PATTERN = secret_pattern()
 # (kind, pattern over the lowercased hook text) of the commands that copy staged files into the working tree.
 MATERIALISING = (("the pre-commit framework", r"pre-commit run|pre_commit|generated by pre-commit|pre-commit-config"),
                  ("lint-staged", r"lint-staged|lint_staged"),
@@ -1424,6 +1544,8 @@ def added_binary(root, commit, deleted):
     nearly nothing of it; it also skips by path (lockfiles, `*.bin`, `*.gltf`, images). A binary file passes only under an
     extension of BINARY_EXTENSIONS, and every file passes only with no secret pattern in its bytes read as text. A commit
     that changes more than SCAN_FILES_MAX files is refused: reading them all costs a git process each."""
+    if SECRET_PATTERN is None:
+        return None
     code, out, cut = git_bytes(root, DIFF_BYTES, "diff", "--numstat", "--no-renames", "-z", commit + "^", commit)
     if code != 0 or cut:
         return None
@@ -1542,12 +1664,12 @@ def refusal(run, root, rel, lane, started, changed):
         return "still running"
     if changed is None:
         return "no hashes.txt in the run directory: the lanes were not launched from it"
-    moved = [os.path.basename(p) for p in changed
-             if os.path.basename(p) in ("LANES.md", "lanes.json", "prompt-%s.md" % name)]
+    moved = [os.path.basename(p) for p in lane_changed(changed, name)]
     if moved:
         return "%s changed since launch" % ", ".join(moved)
-    if report_line(root, run, rel, name) != "DONE":
-        return "the report's first line is not DONE"
+    line = report_line(root, run, rel, name)
+    if report_status(line) != "DONE":
+        return report_hint(line) or "the report's first line is not DONE"
     if "check" not in lane:
         return "no check in lanes.json (Manual): it stays out of the merge"
     return None
@@ -1654,7 +1776,9 @@ def main():
     flags = {"launch": "--missing", "clean": "--apply"}
     if not argv or argv[0] not in commands:
         ok = False
-    elif argv[0] in ("resume", "stop"):
+    elif argv[0] == "resume":
+        ok = len(argv) == 3 or len(argv) == 4 and argv[3] == "--unblocked"
+    elif argv[0] == "stop":
         ok = len(argv) == 3
     elif argv[0] == "integrate":
         ok = len(argv) >= 2 and all(re.fullmatch(LANE, a) for a in argv[2:])
