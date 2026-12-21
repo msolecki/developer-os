@@ -59,7 +59,8 @@ checkout's planning location (`docs/plans/`, `TODO.md`, the `Backlog:` paths: pl
 only there. The ask log's rule names the scope: `worktree-tracked`, `worktree-ignored` or `worktree-sibling`. From such a worktree a Bash command
 asks too when it writes there (worktree_written(): a written operand, a redirect, `cd`, a git write under `git -C`, a
 package manager's `-C`/`--dir`/`--prefix`/`--cwd`), and when it adds or takes a stash entry (stashes(): every worktree
-shares the stash). A delegate (a subagent, or a parallel-lanes lane in `<root>/.worktrees/<run>/<lane>`) asks before `git
+shares the stash). A delegate (a subagent, or any session whose worktree is `<root>/.worktrees/<name>` or a
+parallel-lanes lane in `<root>/.worktrees/<run>/<lane>`, the run's `_integrate` aside) asks before `git
 push`, `merge`, `rebase`, `switch` and `gh pr create`/`merge` (delegate_git()). A write into the knowledge vault
 (the path notices.py reads, never one from the project) asks when its new text matches SECRET (vault_secret()).
 
@@ -986,9 +987,6 @@ def execs_rm(words, k):
         w.rsplit("/", 1)[-1] == "rm" for w in words[k + 1:])
 
 
-OFF = {"false", "0", "no", "off"}
-
-
 # Other package managers: (manager, its subcommand words); a non-dash word after them is a package.
 PKG = [("pip", ("install",)), ("pip3", ("install",)), ("uv", ("add",)), ("uv", ("pip", "install")),
        ("poetry", ("add",)), ("cargo", ("add",)), ("cargo", ("install",)), ("go", ("get",)),
@@ -1075,6 +1073,9 @@ def infra(words, pos=None):
         name, rest = words[i].rsplit("/", 1)[-1], words[i + 1:]
         ops = [x for k, x in enumerate(rest) if not x.startswith("-") and (k == 0 or rest[k - 1] not in INFRA_VALUE)]
         flags = {x.split("=")[0] for x in rest if x.startswith("-")}
+        if name == "vercel" and any(x == "--target=production" or (x == "--target" and rest[k + 1:k + 2] == ["production"])
+                                    for k, x in enumerate(rest)):  # `--prod` in its other spelling
+            return True
         for cmd, sub, need in INFRA:
             n = len(sub)
             if name == cmd and any(tuple(ops[k:k + n]) == sub for k in range(len(ops) - n + 1)) and (need is None or need & flags):
@@ -1124,8 +1125,10 @@ FETCHERS = {"curl", "wget"}
 RUN_SHELL = re.compile(r"(ba|z|da|k|mk|a|c|tc)?sh|fish|yash|oksh|pdksh|SHELL", re.I)
 # The interpreters parallel-lanes names (lanes.py INTERPRETERS) that read a program from stdin, with no argument or `-`.
 RUN_INTERP = re.compile(r"python[0-9.]*|pypy[0-9.]*|perl|ruby|node(?:js)?|php|lua(?:jit)?|osascript|pwsh|powershell|tclsh|wish|rscript")
-# `gh api` endpoints where a write merges, moves a ref, runs or reruns a workflow, or changes a secret or variable.
-GH_API_WRITE = re.compile(r"(?:^|/)(?:pulls/[^/]+/merge|merges|git/refs(?:/.*)?|actions/workflows/[^/]+/dispatches"
+# `gh api` endpoints where a write merges, moves a ref, runs or reruns a workflow (also a repository_dispatch),
+# creates or edits a release, or changes a secret or variable.
+GH_API_WRITE = re.compile(r"(?:^|/)(?:pulls/[^/]+/merge|merges|git/refs(?:/.*)?|actions/workflows/[^/]+/dispatches|dispatches"
+                          r"|releases(?:/[0-9]+)?"
                           r"|contents/.+|branches/[^/]+/protection(?:/.*)?|rulesets(?:/.*)?|collaborators/[^/]+|keys|hooks(?:/.*)?"
                           r"|actions/(?:runs|jobs)/[^/]+/rerun(?:-failed-jobs)?|(?:[^?]*/)?(?:secrets|variables)(?:/[^/?]*)?)/?"
                           r"(?:\?.*)?$")
@@ -2464,9 +2467,10 @@ def rewrites(words, pos, allowed=frozenset()):
 
 
 def whole_tree(sub, rest):
-    """`git add` of the whole tree (ADD_ALL), or `git commit -a`/`--all` (also in a cluster such as `-am`)."""
+    """`git add` of the whole tree (ADD_ALL, an operand also normalized: `./`, `./.` and `src/..` are `.`), or `git commit
+    -a`/`--all` (also in a cluster such as `-am`)."""
     if sub == "add":
-        return bool(ADD_ALL & set(rest))
+        return bool(ADD_ALL & (set(rest) | {os.path.normpath(w) for w in rest if w and not w.startswith("-")}))
     return sub == "commit" and any(w == "--all" or re.fullmatch(r"-[A-Za-z]*a[A-Za-z]*", w) for w in rest)
 
 
@@ -2766,6 +2770,7 @@ def glob_units(part):
     if part in GLOB_PARTS:
         return GLOB_PARTS[part]
     units, i, n = [], 0, len(part)
+    last_close = part.rfind("]")  # a `[` after the last `]` is literal: no scan to the end per `[` (`[[[…` took 7 s)
     while i < n:
         c = part[i]
         if c in "@+!?*" and part[i + 1:i + 2] == "(" and ")" in part[i + 2:]:
@@ -2786,7 +2791,7 @@ def glob_units(part):
                 units.append(STAR)
         elif c == "?":
             units.append("")
-        elif c == "[" and glob_bracket(part, i - 1):
+        elif c == "[" and last_close >= i and glob_bracket(part, i - 1):
             negated, members, end = glob_bracket(part, i - 1)
             units.append((negated, members))
             i = end + 1
@@ -3119,10 +3124,12 @@ def project_path(cwd, path):
 
 
 def project_command(cwd, views):
-    """A project command rule is a word prefix of a command; `/usr/bin/make deploy` matches `["make", "deploy"]`."""
+    """A project command rule is a word prefix of a command; `/usr/bin/make deploy` matches `["make", "deploy"]`. The file
+    name in the rule's first word compares without case, as split_words() lower-cases it in the command."""
     _, commands, _ = project_rules(cwd)
     if not commands:
         return False
+    commands = [[c[0][:c[0].rfind("/") + 1] + c[0][c[0].rfind("/") + 1:].lower()] + c[1:] for c in commands]
     for line in views:
         for seg in re.split(r"[;&|()`]", line):
             words = split_words(seg)
@@ -3191,18 +3198,6 @@ def wget_files(rest):
                         out.append(x[j + 1:] or nxt)
                     break
     return [w for w in out if w and w != "-"]
-
-
-def next_after(rest, short_re, long_opt=None):
-    """The word after each option matching short_re (a whole word, `-C` or a cluster with C), or long_opt in `--long v`/`--long=v`."""
-    out = []
-    for k, x in enumerate(rest):
-        nxt = rest[k + 1] if k + 1 < len(rest) else ""
-        if long_opt and x.partition("=")[0] == long_opt:
-            out.append(x.partition("=")[2] or nxt)
-        elif re.fullmatch(short_re, x):
-            out.append(nxt)
-    return [w for w in out if w]
 
 
 def opt_hits(rest, shorts, long_opt=None):
@@ -3287,18 +3282,23 @@ def url_names(rest):
     return [n for n in names if n]
 
 
+def in_dirs(dirs, names):
+    """Each name inside each directory a download goes to (`wget -P sub` writes `sub/<name>`), or the names alone."""
+    return [d.rstrip("/") + "/" + n for d in dirs for n in names] if dirs else names
+
+
 def fetch_targets(name, rest, ops):
     """The paths a download, archive or sync tool writes beyond its plain operands, as (word, command); a directory
     the tool fills is (word, "dir:<command>"), which also asks when it holds a protected file (holds_protected())."""
     found, dirs = [], []
     if name == "curl":
         found, dirs = curl_files(rest), opt_values(rest, "", "--output-dir")
-        if not dirs and any(x in ("--remote-name", "--remote-name-all") or re.fullmatch(r"-[A-Za-z]*O[A-Za-z]*", x) for x in rest):
-            found += url_names(rest)  # `-O` names the file after the URL, in the directory entered
+        if any(x in ("--remote-name", "--remote-name-all") or re.fullmatch(r"-[A-Za-z]*O[A-Za-z]*", x) for x in rest):
+            found += in_dirs(dirs, url_names(rest))  # `-O` names the file after the URL, in --output-dir or the directory entered
     elif name == "wget":
         found, dirs = wget_files(rest), opt_values(rest, "P", "--directory-prefix")
-        if not dirs and not any(re.fullmatch(r"-[A-Za-z]*O.*", x) or x.startswith("--output-document") for x in rest):
-            found += url_names(rest)
+        if not any(re.fullmatch(r"-[A-Za-z]*O.*", x) or x.startswith("--output-document") for x in rest):
+            found += in_dirs(dirs, url_names(rest))
     elif name in TAR_NAMES:
         found = tar_dirs(rest)
         dirs = found if tar_extracts(rest) else []
@@ -3309,8 +3309,11 @@ def fetch_targets(name, rest, ops):
     elif name == "rsync":  # the destination is the last operand; a `host:path` is remote
         last = rsync_operands(rest)[-1:]
         found = dirs = [w for w in last if ":" not in w.split("/", 1)[0]]
-    elif name in ("npm", "pnpm", "yarn") and (ops[:2] == ["config", "set"] or (name == "npm" and ops[:1] == ["set"])):
-        found = ["~/.npmrc"]
+    elif name in ("npm", "pnpm", "yarn") and (
+            (ops[:1] == ["config"] and ops[1:2] in (["set"], ["delete"], ["del"], ["rm"], ["edit"], ["fix"]))
+            or (name != "yarn" and ops[:1] in (["login"], ["adduser"], ["add-user"], ["logout"]))
+            or (name == "npm" and ops[:1] == ["set"])):
+        found = ["~/.npmrc"]  # a config write, or a login or logout that stores or drops a registry token there
     return [(w, name) for w in found] + [(w, "dir:" + name) for w in dirs]
 
 
@@ -3570,7 +3573,7 @@ def entered_redirects(line, start=()):
 def operand_targets(line, start=()):
     """(word, command) per operand written, moved or removed; `mv`'s source too, and `git-other` for a pathspec commit."""
     out, ever = [], {}
-    for seg, words, dirs in cd_walk(line, start):  # an archive extracted without a directory option lands in a directory entered
+    for _, words, dirs in cd_walk(line, start):  # an archive extracted without a directory option lands in a directory entered
         before = len(out)
         touch(ever, [d for d in dirs if anchored(d)])
         if len(words) < 2:
@@ -4046,30 +4049,9 @@ def log(reason, rule, tool):
     d_ = devos()
     if os.environ.get("DEVELOPER_OS_GUARD_LOG") == "off" or d_.uid() is None:  # no user id (native Windows): no log
         return
-    base = d_.data_base()
-    d = base + "/guard"
-    old = os.umask(0o077)
-    try:
-        if os.path.islink(base):  # before makedirs, which would create the directory behind the link
-            return
-        os.makedirs(d, exist_ok=True)
-        for p in (d, base):
-            if os.path.islink(p) or os.lstat(p).st_uid != d_.uid():
-                return
-        path = d + "/asks.jsonl"
-        if os.path.lexists(path) and os.lstat(path).st_size >= LOG_BYTES:
-            os.replace(path, path + ".1")
-        entry = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "reason": reason, "rule": rule, "tool": tool}
-        entry.update(safe(ask_ids) or {})
-        line = json.dumps(entry, separators=(",", ":")) + "\n"
-        # O_NOFOLLOW: no write through a planted link; O_NONBLOCK: a FIFO there fails instead of blocking.
-        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
-        try:
-            os.write(fd, line.encode("utf-8"))
-        finally:
-            os.close(fd)
-    finally:
-        os.umask(old)
+    entry = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "reason": reason, "rule": rule, "tool": tool}
+    entry.update(safe(ask_ids) or {})
+    d_.append_line("guard", "asks.jsonl", json.dumps(entry, separators=(",", ":")) + "\n", LOG_BYTES)
 
 
 def skips_added(tool, inp, path, mark=SKIP_MARK):
@@ -4271,9 +4253,10 @@ def mode():
 
 
 def loud(reason, rule=None):
-    """False when quieted or SOFT in AUTO_MODES; no env variable quiets an ask, since a project `env` block could set it."""
+    """False when quieted or SOFT in AUTO_MODES; no env variable quiets an ask, since a project `env` block could set it.
+    The reason key `noverify` quiets only its own rule: `hookspath` and `noverify-push` ask in every mode (D6)."""
     rule = rule or reason
-    if {reason, rule} & (safe(quiet) or frozenset()):
+    if ({rule} if reason == "noverify" else {reason, rule}) & (safe(quiet) or frozenset()):
         return False
     if rule in SOFT and safe(mode) in AUTO_MODES:
         SOFT_HITS.append((reason, rule))

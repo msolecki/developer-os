@@ -348,6 +348,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   argument Linux passes to `bash -c` (GUARD-25). An unquoted heredoc body that the shell expands nothing in counts as
   data like a quoted-delimiter one, and a Bash write outside every git repository is no `auth-path` hit (GUARD-17).
   Writes are also read through the links the same line creates (GUARD-22).
+- **Amended 2026-12-20:** user decision: the quiet entry `noverify` quiets only the rule of that name (`--no-verify`,
+  `commit -n`, `HUSKY=0` and the like on a line that does not push). `hookspath` and `noverify-push`, which share its
+  reason key, need their own entries: they ask in every permission mode, and the entry the guard suggests for `git
+  commit -n` must not silence them (GUARD-41).
 
 ## D7. One wrap-up nudge per long session
 

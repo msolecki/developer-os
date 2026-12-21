@@ -6,6 +6,8 @@
 guard="$(dirname "$0")/../plugin/hooks/guard.py"
 fail=0
 export DEVELOPER_OS_GUARD_LOG=off
+# A guard that crashes fails open, exit 0 and no output; the trace puts the crash on stderr, which a case reads as a failure.
+export DEVELOPER_OS_HOOK_TRACE=1
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX GIT_CONFIG_COUNT
 # An empty user-level config directory, so the developer's own quiet file cannot change a fixture.
 qc=$(mktemp -d)
@@ -35,10 +37,14 @@ unit = min(cpu([sys.executable, "-c", calib]) - cpu([sys.executable, "-c", "pass
 print("%.2f" % max(1.0, 25 * unit))')
 fi
 
-# SEC-06: many -c words stay linear. CPU time, not wall clock.
+# SEC-06: many -c words stay linear. CPU time, not wall clock; a guard that exits non-zero or writes to stderr (a crash
+# under DEVELOPER_OS_HOOK_TRACE) fails the case, not only one over the limit.
 cpu() { if [ -n "${CHECK_TEST_COPY:-}" ]; then echo "SKIP CPU time: inside tests/check.test.sh"; return 0; fi
   printf '%s' "$1" | python3 -c 'import resource, subprocess, sys
-subprocess.run([sys.executable, sys.argv[1]], stdin=sys.stdin, stdout=subprocess.DEVNULL)
+p = subprocess.run([sys.executable, sys.argv[1]], stdin=sys.stdin, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+if p.returncode or p.stderr:
+    print("the guard exited %d with stderr: %s" % (p.returncode, p.stderr.decode("utf-8", "replace")[-400:]))
+    sys.exit(1)
 r = resource.getrusage(resource.RUSAGE_CHILDREN); sys.exit(r.ru_utime + r.ru_stime > float(sys.argv[2]))' "$guard" "$limit"; }
 c=$(python3 -c "print(' '.join(['-c']*2000))")
 cpu "$(fx "$c")" || { fail=1; echo "FAIL: 2000 -c words took over $limit s of CPU"; }
@@ -124,6 +130,21 @@ for check in (guard_core.SECRET.search, lambda t: guard_core.leaks("https://x.ex
     { fail=1; echo "FAIL: 240 KB of eyJ took over $limit s of CPU"; }
 fi
 
+# R-01: a glob component of 12000 `[` (or `[a`) with no `]` stays linear (each `[` scanned to the end took 7 s)
+if [ -n "${CHECK_TEST_COPY:-}" ]; then
+  echo "SKIP unclosed brackets CPU time: inside tests/check.test.sh"
+else
+  python3 -B -c 'import sys, time
+sys.path.insert(0, sys.argv[1])
+import guard_core
+for part in ("[" * 12000, "[a" * 6000, "[!" * 6000):
+    t = time.process_time()
+    guard_core.glob_units(part)
+    if time.process_time() - t > float(sys.argv[2]):
+        sys.exit(1)' "$(dirname "$0")/../plugin/hooks" "$limit" ||
+    { fail=1; echo "FAIL: a glob of 12000 unclosed [ took over $limit s of CPU"; }
+fi
+
 # GUARD-31: a line padded with `push `, `git ` or `git commit -m ` under the length bound asks for the rm after it (the
 # push-variable and --git-dir searches were quadratic and ran past the hook timeout before the scan began)
 if [ -n "${CHECK_TEST_COPY:-}" ]; then
@@ -150,7 +171,8 @@ if [ -n "${CHECK_TEST_COPY:-}" ]; then
 else
   python3 -c "import json,resource,subprocess,sys
 p=json.dumps({'tool_name':'Bash','tool_input':{'command':'echo '+'\"a\" '*10000}})
-subprocess.run([sys.executable,sys.argv[1]],input=p.encode(),capture_output=True)
+r=subprocess.run([sys.executable,sys.argv[1]],input=p.encode(),capture_output=True)
+if r.returncode or r.stderr: print('the guard exited %d with stderr: %s' % (r.returncode, r.stderr.decode('utf-8','replace')[-400:])); sys.exit(1)
 u=resource.getrusage(resource.RUSAGE_CHILDREN);sys.exit(u.ru_utime+u.ru_stime>float(sys.argv[2]))" "$guard" "$limit" ||
     { fail=1; echo "FAIL: 10000 quoted words took over $limit s of CPU"; }
 fi
@@ -181,6 +203,10 @@ bare = ([sys.executable, "-c", "pass"], b"")
 cal = ([sys.executable, "-c", calib], b"")
 if subprocess.run(cal[0], capture_output=True).returncode:
     print("FAIL: the calibration workload exits non-zero: it is broken")
+    sys.exit(1)
+probe = subprocess.run(call(cmds[0])[0], input=call(cmds[0])[1], capture_output=True)
+if probe.returncode or probe.stderr:  # a crashing guard fails open fast and would pass the budget
+    print("FAIL: the guard exited %d with stderr: %s" % (probe.returncode, probe.stderr.decode("utf-8", "replace")[-400:]))
     sys.exit(1)
 rounds = [(cpu([bare] * 20), cpu([call(c) for c in cmds]), cpu([bare]), cpu([call(big)]), cpu([cal]))
           for _ in range(3)]
