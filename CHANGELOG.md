@@ -67,6 +67,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   read; the Site stage checks that the home OG card's headline matches `site/index.html`'s `<h1>`;
   `check-site.py since` works without a root; `site-page.py` refuses a template without a description; the shared
   frontmatter reader handles CRLF; `moved_refs.py` exits 2 on a truncated git listing and handles `T` and `C`.
+- parallel-lanes: `lanes.py` lists processes once per command and waits on known pids, hashes the launch files in one
+  git call, streams the lane log, and bounds the git reads of the integrate scan by the read timeout (a stalled git is
+  killed and the lane refused as unreadable); `status` with eight lanes and a long log drops from seconds to under one.
 - CI pins Claude Code 2.1.353 (was 2.1.336), with `claude_code` in `.agnix.toml` and setup-check's `CLAUDE_MIN`:
   `claude plugin validate --strict` now fails a `commands`, `outputStyles` or `workflows` file in `plugin.json` that
   never loads (2.1.353) and warns on marketplace `hooks` given as a path or array (2.1.349).
