@@ -1197,11 +1197,32 @@ RUN_SHELL = re.compile(r"(?:(?:ba|z|da|k|mk|a|c|tc)?sh|fish|yash|oksh|pdksh)[0-9
 RUN_INTERP = re.compile(r"python[0-9.]*|pypy[0-9.]*|perl|ruby|node(?:js)?|php|lua(?:jit)?|osascript|pwsh|powershell|tclsh|wish|rscript")
 # `gh api` endpoints where a write merges, moves a ref, runs or reruns a workflow (also a repository_dispatch),
 # creates or edits a release, or changes a secret or variable.
-GH_API_WRITE = re.compile(r"(?:^|/)(?:pulls/[^/]+/merge|merges|git/refs(?:/.*)?|actions/workflows/[^/]+/dispatches|dispatches"
-                          r"|releases(?:/[0-9]+)?"
-                          r"|contents/.+|branches/[^/]+/protection(?:/.*)?|rulesets(?:/.*)?|collaborators/[^/]+|keys|hooks(?:/.*)?"
-                          r"|actions/(?:runs|jobs)/[^/]+/rerun(?:-failed-jobs)?|(?:[^?]*/)?(?:secrets|variables)(?:/[^/?]*)?)/?"
-                          r"(?:\?.*)?$")
+GH_ENDPOINT_MAX = 1024  # a longer endpoint asks: it is no API path, and a pattern search over it would not be linear
+
+
+def gh_write_endpoint(endpoint):
+    """Whether a `gh api` endpoint (query and fragment cut) ends in one of the paths above: its `/`-split segments are
+    compared, so the check is linear (a `(?:[^?]*/)?` prefix over 65000 `a/` took over 30 s)."""
+    if len(endpoint) > GH_ENDPOINT_MAX:
+        return True
+    segs = endpoint.split("#", 1)[0].split("?", 1)[0].split("/")
+    if len(segs) > 1 and segs[-1] == "":
+        segs.pop()
+    n, last = len(segs), segs[-1]
+    tail = lambda k: segs[-k] if n >= k else None  # noqa: E731 - the k-th segment from the end
+    return (
+        (n >= 3 and tail(3) == "pulls" and bool(tail(2)) and last == "merge")
+        or last in ("merges", "dispatches", "keys", "releases")
+        or (tail(2) == "releases" and last.isdecimal() and last.isascii())
+        or (n >= 4 and tail(4) == "actions" and tail(3) == "workflows" and bool(tail(2)) and last == "dispatches")
+        or any(segs[k] == "git" and segs[k + 1] == "refs" for k in range(n - 1))
+        or any(s == "contents" for s in segs[:-1])
+        or any(segs[k] == "branches" and bool(segs[k + 1]) and segs[k + 2] == "protection" for k in range(n - 2))
+        or "rulesets" in segs or "hooks" in segs
+        or (tail(2) == "collaborators" and bool(last))
+        or (n >= 4 and tail(4) == "actions" and tail(3) in ("runs", "jobs") and bool(tail(2))
+            and last in ("rerun", "rerun-failed-jobs"))
+        or last in ("secrets", "variables") or tail(2) in ("secrets", "variables"))
 # A view drops braces (`mutation{mergePullRequest` is one word), so only the end is bounded.
 GH_GRAPHQL = re.compile(r"(?:mergePullRequest|enablePullRequestAutoMerge|addPullRequestReview|submitPullRequestReview"
                         r"|mergeBranch|updateRefs?|deleteRef|createCommitOnBranch|(?:update|delete)BranchProtectionRule)"
@@ -1235,7 +1256,7 @@ def gh_api(rest):
         return "gh-api-delete"
     if method not in ("PUT", "POST", "PATCH"):
         return None
-    if GH_API_WRITE.search(endpoint):
+    if gh_write_endpoint(endpoint):
         return "gh-api-write"
     if re.fullmatch(r"(?:.*/)?pulls/[^/]+/reviews(?:/[^/]+/events)?/?", endpoint) and any(
             x.lower() == "event=approve" for x in rest):
@@ -1536,8 +1557,33 @@ def runs_download(line):
 
 
 # A test file of the project; one under node_modules/, vendor/ or .venv/ is a dependency's.
-TEST_PATH = re.compile(r"^(?!(?:.*/)?(?:node_modules|vendor|\.venv)/).*?"
-                       r"(?:(^|/)(tests?|__tests__|specs?)(/|$)|\.(test|spec|cy)\.[^/]+$|(^|/)test_[^/]*\.py$|_test\.go$)")
+TEST_PATH_MAX = 4096  # a longer operand asks: it is no real path, and the check over it must stay linear
+TEST_DIRS = {"tests", "test", "__tests__", "spec", "specs"}
+DEP_DIRS = {"node_modules", "vendor", ".venv"}
+
+
+class TestPath:
+    """The test-file pattern as segment comparisons, so a name of many `.test.` pieces costs one pass (a regex was quadratic)."""
+    __test__ = False
+
+    @staticmethod
+    def search(path):
+        if len(path) > TEST_PATH_MAX:
+            return True
+        parts = path.split("/")
+        base = parts[-1]
+        if any(p in DEP_DIRS for p in parts[:-1]):
+            return False
+        if any(p in TEST_DIRS for p in parts):
+            return True
+        pieces = base.split(".")
+        for i in range(1, len(pieces) - 1):  # `.test.`, `.spec.` or `.cy.` with something after it
+            if pieces[i] in ("test", "spec", "cy") and (i + 2 < len(pieces) or pieces[-1] != ""):
+                return True
+        return ((base.startswith("test_") and base.endswith(".py") and len(base) >= 8) or base.endswith("_test.go"))
+
+
+TEST_PATH = TestPath()
 # A marker that skips or focuses a test (`it.skip(`, `@pytest.mark.skip`, Rust's `#[ignore]`); `model.fit(` is none.
 SKIP_MARK = re.compile(r"\b(?:it|test|describe)\.(?:skip|skipIf|fixme)\(|(?<![\w.])(?:xit|xtest|xdescribe|fit|fdescribe)\(|"
                        r"\.only\(|@pytest\.mark\.(?:skip|xfail)|pytest\.skip\(|@unittest\.skip|@Disabled|@Ignore|\bt\.Skip|"
@@ -2549,7 +2595,7 @@ def whole_tree(sub, rest):
     -a`/`--all` (also in a cluster such as `-am`)."""
     if sub == "add":
         return bool(ADD_ALL & (set(rest) | {os.path.normpath(w) for w in rest if w and not w.startswith("-")}))
-    return sub == "commit" and any(w == "--all" or re.fullmatch(r"-[A-Za-z]*a[A-Za-z]*", w) for w in rest)
+    return sub == "commit" and any(w == "--all" or (LETTER_CLUSTER.fullmatch(w) is not None and "a" in w[1:]) for w in rest)
 
 
 def writer_git(line, name=None):

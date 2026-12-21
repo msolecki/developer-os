@@ -302,6 +302,10 @@ A `git config` key or `-c` value whose quoted subsection holds a space (`"hook.a
 from the raw line with a quote-aware tokenizer (`shlex`), since the views drop quotes and split at the space; a line that
 holds such a key and that the tokenizer cannot read asks. The subsection of a program key (`gitconfig-exec`) may hold spaces.
 
+Path checks compare `/`-split segments, not patterns that can backtrack, so a padded operand cannot outlast the hook
+timeout: a `gh api` write endpoint (query `?…` and fragment `#…` cut: `…/pulls/1/merge#x` asks) over 1024 characters
+and a test-file operand over 4096 characters ask.
+
 Monitor and PowerShell commands carry a shell line and go through the Bash checks. In PowerShell, `Remove-Item` (or
 `rm`, `ri`, `del`, `erase`, `rd`, `rmdir`) with `-Recurse` and `-Force` also asks with the destroy reason (rule
 `ps-remove-item`). A NotebookEdit is checked as an Edit of `notebook_path` whose new text is `new_source`. A WebFetch
