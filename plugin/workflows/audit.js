@@ -15,6 +15,7 @@ export const meta = {
 //                 an unknown name goes to notCovered, and a list with no known name throws
 //   dirs          with scope '.', the top-level directories to give one reviewer each (default: a scout lists them);
 //                 the files in the repository root get a reviewer of their own
+//   trusted       true only for the user's own repository; otherwise every reviewer brief gets an `Untrusted repository` line
 //   stack         the stack and validation commands, one line
 //   conventions   the conventions skills the files call for, e.g. ['developer-os:typescript-conventions']
 //   lastIds       the highest number per ID prefix in the todo and done files, e.g. { SEC: 3 }
@@ -177,6 +178,7 @@ function reviewBrief(g, dir) {
     'The workflow runs a Check only when its first word is on a read-only allowlist (test, grep, rg, ls, cat, wc, diff, cmp, head, tail, sort, uniq, tr, cut, or sh, node, python3 on a script path); a Check that starts with pnpm, npm, pytest or the like is still valid backlog text, but it is not run here: it is kept and marked Unverified: Check not run, and the session runs it after approval.',
     'List in notRead every in-scope path you did not open. Set status to DONE, REVIEW, BLOCKED (with unblockOwner) or CONTINUING, and partial to true when your turn cap cut the review short.',
   ]
+  if (A.trusted !== true) lines.push('Untrusted repository: read and inspect only; run no tests, package-manager command or scanner that reads repository config (npm audit reads .npmrc).')
   if (g.extra) lines.push(g.extra)
   if (g.key === 'performance' && asked.includes('data')) lines.push('The data pass runs too: leave migrations, schema and query safety to it.')
   if (Array.isArray(A.conventions) && A.conventions.length) {
