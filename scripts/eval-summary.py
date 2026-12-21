@@ -283,7 +283,9 @@ def negative(root, name):
     try:
         with open(os.path.join(root, "evals", name, "case.yaml"), encoding="utf-8") as f:
             m = TAGS.search(f.read())
-    except (OSError, ValueError):
+    except (OSError, ValueError) as e:
+        sys.stderr.write("warning: cannot read evals/%s/case.yaml (%s); the case is not treated as negative, so diff "
+                         "skips its allPass regression check\n" % (name, e.__class__.__name__))
         return False
     if not m:
         return False
@@ -456,7 +458,6 @@ def main(argv):
         if len(argv) not in (3, 5) or (len(argv) == 5 and argv[3] != "--case"):
             raise Refuse("usage: eval-summary.py --diff OLD.json NEW.json [--case NAME]")
         return diff(argv[1], argv[2], argv[4] if len(argv) == 5 else None)
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if argv[:1] == ["--report"]:
         if len(argv) != 2:
             raise Refuse("usage: eval-summary.py --report SUMMARY.json")
@@ -466,8 +467,8 @@ def main(argv):
             return 0
         print(format_headline(head))
         return 0
-    out_dir = os.path.join(root, "eval-history")
-    classes_path = os.path.join(root, "evals", "grader-classes.json")
+    out_dir = os.path.join(ROOT, "eval-history")
+    classes_path = os.path.join(ROOT, "evals", "grader-classes.json")
     usage = ("usage: eval-summary.py [--force] [--out-dir DIR] [--classes FILE] aggregate-result.json... "
              "| --diff OLD.json NEW.json | --report SUMMARY.json")
     force, paths, k = False, [], 0

@@ -236,6 +236,13 @@ expect "negative from flow and block tag lists" "True True False" "$(python3 -I 
 spec = importlib.util.spec_from_file_location("es", "scripts/eval-summary.py"); m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m); print(*(m.negative(sys.argv[1], c) for c in ("flow", "block", "other")))' "$T/tags")"
 
+# A case whose case.yaml cannot be read is not silently non-negative: the warning names the case.
+python3 -I -c 'import importlib.util, sys
+spec = importlib.util.spec_from_file_location("es", "scripts/eval-summary.py"); m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m); print(m.negative(sys.argv[1], "ghost-case"))' "$T/tags" >"$T/neg.out" 2>"$T/neg.err"
+expect "an unreadable case.yaml is not negative" False "$(cat "$T/neg.out")"
+expect "an unreadable case.yaml warns naming the case" 1 "$(grep -c 'warning: .*ghost-case.*case.yaml' "$T/neg.err")"
+
 expect "eval-history/ in the repository is as it was" "$tracked" "$(ls eval-history 2>/dev/null)"
 
 exit $failed
