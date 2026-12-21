@@ -306,6 +306,11 @@ Path checks compare `/`-split segments, not patterns that can backtrack, so a pa
 timeout: a `gh api` write endpoint (query `?…` and fragment `#…` cut: `…/pulls/1/merge#x` asks) over 1024 characters
 and a test-file operand over 4096 characters ask.
 
+A git write's path operands are also read from the directory `git -C <dir>` and `--work-tree=<dir>` name (`git -C ~ checkout
+HEAD -- .zshrc` writes `~/.zshrc`), and the directory a `git clone <repo> [<dir>]` or `git submodule add <repo> [<path>]`
+creates (the last operand, else the repository's name) is a written directory checked like any other: a clone into
+`.claude/skills/x`, `~/.claude/skills/x` or `.husky` asks.
+
 Monitor and PowerShell commands carry a shell line and go through the Bash checks. In PowerShell, `Remove-Item` (or
 `rm`, `ri`, `del`, `erase`, `rd`, `rmdir`) with `-Recurse` and `-Force` also asks with the destroy reason (rule
 `ps-remove-item`). A NotebookEdit is checked as an Edit of `notebook_path` whose new text is `new_source`. A WebFetch

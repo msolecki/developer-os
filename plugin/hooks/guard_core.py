@@ -3782,6 +3782,34 @@ def entered_redirects(line, start=()):
     return out
 
 
+# `git clone` and `submodule add` options whose value is the next word, so it is neither the repository nor the directory.
+CLONE_VALUE = {"-b", "--branch", "-o", "--origin", "-c", "--config", "--depth", "-j", "--jobs", "--reference", "--reference-if-able",
+               "--template", "--separate-git-dir", "-u", "--upload-pack", "--filter", "--shallow-since", "--shallow-exclude",
+               "--server-option", "--bundle-uri", "--ref-format", "--name"}
+
+
+def clone_dest(rest):
+    """The directory `git clone <repo> [<dir>]` (also `submodule add`, past its `add`) creates: the last operand, else the
+    repository's name without `.git`."""
+    ops = [w for k, w in enumerate(rest) if not w.startswith("-") and (k == 0 or rest[k - 1] not in CLONE_VALUE)]
+    if len(ops) >= 2:
+        return ops[1]
+    name = re.split(r"[/:]", ops[0].rstrip("/"))[-1] if ops else ""
+    return name[:-4] if name.endswith(".git") else name
+
+
+def git_base(words, dirs):
+    """The directory a git command's relative paths are read from: its `-C` chain and `--work-tree`, joined; "" for neither."""
+    base = ""
+    for w in dirs:
+        base = w if not base or w.startswith(("/", "~")) else base.rstrip("/") + "/" + w
+    for k, w in enumerate(words):
+        tree = w[12:] if w.startswith("--work-tree=") else (words[k + 1] if w == "--work-tree" and k + 1 < len(words) else "")
+        if tree:
+            base = tree if not base or tree.startswith(("/", "~")) else base.rstrip("/") + "/" + tree
+    return base
+
+
 def operand_targets(line, start=()):
     """(word, command) per operand written, moved or removed; `mv`'s source too, and `git-other` for a pathspec commit."""
     out, ever = [], {}
@@ -3832,10 +3860,22 @@ def operand_targets(line, start=()):
                                                for w in words[i + 1:]):
                 out += [(w, name) for w in ops]
             out += fetch_targets(name, words[i + 1:], ops)
-        for sub, rest in git_subs(words, pos):
+        for sub, rest, gdirs in git_subs(words, pos, where=True):
             staged_only = sub == "restore" and {"--staged", "-S"} & set(rest) and not {"--worktree", "-W"} & set(rest)
             if sub in GIT_WRITE and sub != "add" and not staged_only:
-                out += [(w, "git" if sub in GIT_PATHS else "git-other") for w in rest if not w.startswith("-")]
+                operands = [w for w in rest if not w.startswith("-")]
+                out += [(w, "git" if sub in GIT_PATHS else "git-other") for w in operands]
+                # `git -C <dir>` and `--work-tree=<dir>` read a relative path from that directory (as dirs_entered() does)
+                base = git_base(words, gdirs)
+                if base:
+                    out += [(base.rstrip("/") + "/" + w, "git") for w in operands if relative(w)]
+                if sub == "clone":  # the new repository's directory: a hook or a skill planted there runs later
+                    made = clone_dest(rest)
+                    out += [(made, "dir:clone")] + ([(base.rstrip("/") + "/" + made, "dir:clone")] if base and relative(made) else [])
+            if sub == "submodule" and rest[:1] == ["add"]:
+                made = clone_dest(rest[1:])
+                base = git_base(words, gdirs)
+                out += [(made, "dir:submodule")] + ([(base.rstrip("/") + "/" + made, "dir:submodule")] if base and relative(made) else [])
         # a relative path is read in each directory entered; once per distinct path, so repeated commands do not multiply it
         out[before:] = joined = list(dict.fromkeys(out[before:]))
         for d in dirs:
