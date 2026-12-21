@@ -173,11 +173,11 @@ expect "usage: cost includes the judge, a field the results lack is absent, not 
 expect "the outcome headline: delta with a 95% interval (Newcombe over Wilson)" "outcome: delta +0.33, 95% CI [-0.32, +0.72]: with 2/3, baseline 1/3 runs" "$(grep '^outcome' "$T/err")"
 expect "format and gate follow outcome" "format: delta +0.00, 95% CI [-0.53, +0.53]: with 2/3, baseline 2/3 runs
 gate: delta +0.33, 95% CI [-0.29, +0.79]: with 3/3, baseline 2/3 runs" "$(grep -e '^format' -e '^gate' "$T/err")"
-expect "the outcome line comes first" outcome "$(sed -n 1p "$T/err" | cut -d: -f1)"
+expect "the outcome line comes first" outcome "$(grep -v '^warning: cannot read' "$T/err" | sed -n 1p | cut -d: -f1)"
 expect "cost, turns and time per arm, with what is absent named" "with arm, 3 runs: cost \$0.36, turns 15, seconds 60
 baseline arm, 4 runs: cost \$0.40, turns 16, seconds not in the results" "$(grep ' arm, ' "$T/err")"
 expect "the headline is stored in the summary" "True 3 3" "$(field "$v5" 'str(d["headline"]["classes"]["outcome"]["reportable"]) + " " + str(d["headline"]["classes"]["outcome"]["with"][1]) + " " + str(d["headline"]["classes"]["outcome"]["baseline"][1])')"
-expect "--report prints it again" "$(grep -v ' arm, ' "$T/err" | head -3)" "$(s --report "$v5" | head -3)"
+expect "--report prints it again" "$(grep -v -e ' arm, ' -e '^warning: cannot read' "$T/err" | head -3)" "$(s --report "$v5" | head -3)"
 s --classes "$C" --out-dir "$T/h" "$F/v6-two-runs/aggregate-result.json" >/dev/null 2>"$T/err"
 expect "two runs per arm is not reportable" "outcome: not reportable (n<3): with 2/2, baseline 0/2 runs" "$(grep '^outcome' "$T/err")"
 s --classes "$C" --out-dir "$T/h" "$F/v7-three-cases-one-run/aggregate-result.json" >/dev/null 2>"$T/err"
