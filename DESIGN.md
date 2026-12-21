@@ -141,7 +141,10 @@ The CSS names `--paper`, `--sheet`, `--sheet-2`, `--ink`, `--ink-2`, `--muted`, 
 `--pine-ink`, `--ok`, `--ask`, `--never` (each with a `-soft` tint), `--hl`, `--code-bg`, `--grid` and `--mint` map to the tokens
 `paper`, `sheet`, `sheet-2`, `ink`, `ink-2`, `muted`, `rule`, `rule-strong`, `primary`, `primary-soft`, `on-primary`, `ok`, `ask`,
 `never`, `highlight`, `code-bg`, `grid` and `mint`. The `--term-*` and `--night` properties map to the `night-*` tokens.
-`--pine` keeps its name in the CSS for pages that reference it.
+`--pine` keeps its name in the CSS for pages that reference it. `--muted-soft` and `--ink-hover` map to the tokens of the same
+name, and `--night-rule`, `--night-heading-dim`, `--night-grid` and `--night-shadow` to the dark band's `night-*` tokens
+(`night-shadow` is `rgba(0, 0, 0, 0.8)`). `--ink-rgb` is the channels of `ink`, so the shadows and the grid take their alpha from it.
+Every colour in a rule comes from one of these properties; a hex or `rgba()` value is written only in `:root`.
 
 - `paper` is the page background; `sheet` is every card, panel and input; `sheet-2` is table headers and hover fills.
 - `ink` is headings and strong text; `ink-2` is running text; `muted` is secondary text and meets WCAG AA (4.77:1) on every light
@@ -152,7 +155,7 @@ The CSS names `--paper`, `--sheet`, `--sheet-2`, `--ink`, `--ink-2`, `--muted`, 
 - `ink` fills the solid button, with `ink-hover` on hover.
 - `ok`, `ask` and `never` are the semantic trio, each with a `-soft` background tint for badges, callouts and lanes.
 - `mint` is the highlight accent: the header mark, the current-page underline, eyebrow bars and the hero bar. The same hex is
-  `--term-ok` and `--mint`; `--mint-ink` is the same value as `ok`.
+  `--term-ok` and `--mint`.
 - `highlight` is `mark`; `code-bg` is inline code and code blocks; `grid` is the dotted hero background.
 - `night`, `night-bar`, `night-line`, `night-ink`, `night-dim`, `night-accent`, `night-ask` are the terminal and the dark video
   band (`--night` and `--term-bg` are one value; `--term-ok` is `mint`). `night-rule`, `night-heading-dim` and `night-grid` are only
@@ -196,7 +199,7 @@ The header floats over the page with a blurred, 90% white background.
 ## Shapes
 
 `xs` (3px) is `mark`; `sm` (6px) is chips, the brand mark and copy buttons; `md` (8px) is the install line and the in-page
-buttons; `lg` (10px) is cards, tables and code blocks; `xl` (12px) is layers, terminals and the timeline; `xxl` (14px) is the
+buttons; `lg` (10px) is cards, tables and code blocks; `xl` (12px) is layers and terminals; `xxl` (14px) is the
 header and the video frame; `hero` (18px) is the system map; `pill` is every button and badge.
 
 ## Components
