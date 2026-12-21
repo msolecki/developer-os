@@ -3573,7 +3573,7 @@ def entered_redirects(line, start=()):
 def operand_targets(line, start=()):
     """(word, command) per operand written, moved or removed; `mv`'s source too, and `git-other` for a pathspec commit."""
     out, ever = [], {}
-    for seg, words, dirs in cd_walk(line, start):  # an archive extracted without a directory option lands in a directory entered
+    for _, words, dirs in cd_walk(line, start):  # an archive extracted without a directory option lands in a directory entered
         before = len(out)
         touch(ever, [d for d in dirs if anchored(d)])
         if len(words) < 2:
