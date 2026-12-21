@@ -54,6 +54,16 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Docs: `development.md` and D39 state the rulesets as GitHub has them (no required status check yet) and what the
   owner must turn on; Dependabot security pull requests target `main`; the guard issue form takes only false asks and
   sends bypasses to SECURITY.md.
+- security-auditor, performance-engineer and qa-expert read and inspect only, with no tests, package-manager commands
+  or config-reading scanners, when their brief has an `Untrusted head` or `Untrusted repository` line; audit-to-backlog
+  decides whether the repository is trusted before it dispatches reviewers, and `audit.js` adds the line unless its
+  `trusted` argument is true.
+- security-auditor reads `review-exclusions.md` from the base ref, reports a diff that changes it, and never excludes
+  injection, authn/authz or secret exposure.
+- scout says it has no web tool (it has Bash); agents.md says what the WebFetch agents rely on.
+- The checks: the Imports stage follows `zsh`, `dash`, `ksh` and absolute shell paths into `-c`; the Agents stage
+  refuses a `tools:` value folded onto a line that is not a `- ` item; `site-hashes.py` hashes only tracked files inside
+  the repository; `eval-summary.py` refuses to write through a symlink.
 - CI pins Claude Code 2.1.353 (was 2.1.336), with `claude_code` in `.agnix.toml` and setup-check's `CLAUDE_MIN`:
   `claude plugin validate --strict` now fails a `commands`, `outputStyles` or `workflows` file in `plugin.json` that
   never loads (2.1.353) and warns on marketplace `hooks` given as a path or array (2.1.349).
