@@ -390,6 +390,37 @@ function eq(got, want, what) {
     eq((await verifierFor({ severity: 'P3' }, ['correctness'])).length, 0, 'P3 gets no verifier')
   })
 
+  await t('reviewerModel and verifierModel set the reviewer and non-strong verifier model; opus stays for P0 and security; unset or junk keeps the defaults', async () => {
+    const go = async (args, fs_, persp) => run(Object.assign({ perspectives: persp }, args), {
+      review: () => report(persp[0], [finding(fs_)]), check: () => red,
+    })
+    const a = await go({ reviewerModel: 'haiku', verifierModel: 'haiku' }, { severity: 'P2' }, ['correctness'])
+    eq(a.calls.find(c => c.opts.label === 'review:correctness').opts.model, 'haiku', 'reviewer model')
+    eq(a.calls.find(c => c.opts.label.startsWith('verify:')).opts.model, 'haiku', 'verifier model')
+    const p0 = await go({ verifierModel: 'haiku' }, { severity: 'P0' }, ['correctness'])
+    eq(p0.calls.find(c => c.opts.label.startsWith('verify:')).opts.model, 'opus', 'P0 stays opus')
+    const sec = await go({ verifierModel: 'haiku' }, { id: 'SEC-01', severity: 'P2', perspective: 'security' }, ['security'])
+    eq(sec.calls.find(c => c.opts.label.startsWith('verify:')).opts.model, 'opus', 'security stays opus')
+    for (const junk of [undefined, '', '  ', '${user_config.reviewer_model}', 'a b; rm']) {
+      const u = await go({ reviewerModel: junk, verifierModel: junk }, { severity: 'P2' }, ['correctness'])
+      eq('model' in u.calls.find(c => c.opts.label === 'review:correctness').opts, false, 'no reviewer model for ' + JSON.stringify(junk))
+      eq(u.calls.find(c => c.opts.label.startsWith('verify:')).opts.model, 'sonnet', 'default verifier for ' + JSON.stringify(junk))
+    }
+  })
+
+  await t('the brief and the skill say a Check off the read-only allowlist is not run and is kept as Unverified', async () => {
+    const { calls } = await run({ perspectives: ['correctness'] }, { review: () => report('correctness', []) })
+    const brief = calls.find(c => c.opts.label === 'review:correctness').brief
+    if (!/only when its first word is on a read-only allowlist[^\n]*it is not run here[^\n]*Unverified: Check not run/.test(brief)) throw new Error('the reviewer brief does not say an off-allowlist Check is not run: ' + brief)
+    const skill = fs.readFileSync(process.argv[2].replace(/workflows\/audit\.js$/, 'skills/audit-to-backlog/SKILL.md'), 'utf8')
+    if (!/first word is not on its read-only allowlist/.test(skill)) throw new Error('SKILL.md does not describe the off-allowlist Check')
+    const { r } = await run({ perspectives: ['correctness'] }, {
+      review: () => report('correctness', [finding({ severity: 'P2', Check: 'pnpm vitest run a.test.ts' })]),
+    })
+    eq(r.items.length, 1, 'kept')
+    if (!/Unverified: Check not run \(the script screened out the command "pnpm"/.test(r.items[0].markdown)) throw new Error(r.items[0].markdown)
+  })
+
   // WF-08: untrusted text goes into a fence whose id the text does not contain.
   function fenceOf(brief) {
     const open = /<untrusted-data id="([^"]+)" source="[^"]*">\n([\s\S]*?)\n<\/untrusted-data id="([^"]+)">/.exec(brief)

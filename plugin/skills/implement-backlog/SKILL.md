@@ -14,7 +14,7 @@ Procedures live in `references/` beside this file: when a step names one, read i
 
 ## Initialize
 
-- Find the backlog paths: a `Backlog: <todo path>, <done path>` line in the project's `AGENTS.md` or `CLAUDE.md`, otherwise `TODO.md` and `TODO-done.md`. Read them, the project's active plan, and recent history.
+- Find the backlog paths as `developer-os:audit-to-backlog` does (its Establish scope). Read them, the project's active plan, and recent history.
 - Detect the repository's real validation commands and run them. If the baseline is red, stop, report the failures, and ask how to proceed.
 - An open item whose `Owner` is this machine's own checkout or worktree is an interrupted batch, not another owner's: resume it first, as [references/resume.md](references/resume.md) says.
 - Default batch: the first implementation session that is not done and has ready items (format in `developer-os:audit-to-backlog`); take its ready items, at most ten. Without one, select the highest-priority related tasks; default five, maximum ten.

@@ -1,0 +1,4 @@
+{
+  "match": ["# sample-shop\n"],
+  "no_match": ["# sample-shop\n\n## API\n\n`lineCount(lines)` returns the number of lines.\n"]
+}
