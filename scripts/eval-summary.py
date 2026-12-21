@@ -345,9 +345,17 @@ def summarize(paths, out_dir, force=False, classes_path=None):
     os.makedirs(out_dir, exist_ok=True)
     out = os.path.join(out_dir, version + ".json")
     # A release's kept scores are the baseline the next release is compared with: replacing them is a choice.
+    if os.path.islink(out):
+        raise Refuse("%s is a symbolic link; refusing to write through it" % out)
     if os.path.exists(out) and not force:
         raise Refuse("%s exists; pass --force to replace the kept scores of %s" % (out, version))
-    with open(out, "w", encoding="utf-8") as f:
+    # O_NOFOLLOW closes the window between the islink test and the open: a link planted in between fails the open.
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(out, flags, 0o666)
+    except OSError as e:
+        raise Refuse("cannot write %s: %s" % (out, e.strerror)) from e
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
         f.write("\n")
     print(out)

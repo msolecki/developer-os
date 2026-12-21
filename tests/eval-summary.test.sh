@@ -128,6 +128,15 @@ s --out-dir "$T/h" "$T/v2-partial.json" --force >/dev/null 2>&1
 expect "--force after the file also replaces it" 0 $?
 s --out-dir "$T/h" --force "$T/v2-partial.json" >/dev/null 2>&1
 expect "--force after --out-dir also replaces it" 0 $?
+mkdir "$T/link"
+ln -s "$T/victim.json" "$T/link/9.1.0.json"
+s --out-dir "$T/link" "$F/v2/aggregate-result.json" >/dev/null 2>"$T/err"
+expect "a dangling symlink as the summary path is refused" 2 $?
+expect "the dangling symlink target is not created" no "$([ -e "$T/victim.json" ] && echo yes || echo no)"
+printf 'keep\n' > "$T/victim.json"
+s --force --out-dir "$T/link" "$F/v2/aggregate-result.json" >/dev/null 2>"$T/err"
+expect "a symlink as the summary path is refused even with --force" 2 $?
+expect "the symlink target is not written" "keep" "$(cat "$T/victim.json")"
 s --out-dir "$T/h" "$T/v2-partial.json" --bogus >/dev/null 2>&1
 expect "an unknown flag exits 2" 2 $?
 
