@@ -4049,30 +4049,9 @@ def log(reason, rule, tool):
     d_ = devos()
     if os.environ.get("DEVELOPER_OS_GUARD_LOG") == "off" or d_.uid() is None:  # no user id (native Windows): no log
         return
-    base = d_.data_base()
-    d = base + "/guard"
-    old = os.umask(0o077)
-    try:
-        if os.path.islink(base):  # before makedirs, which would create the directory behind the link
-            return
-        os.makedirs(d, exist_ok=True)
-        for p in (d, base):
-            if os.path.islink(p) or os.lstat(p).st_uid != d_.uid():
-                return
-        path = d + "/asks.jsonl"
-        if os.path.lexists(path) and os.lstat(path).st_size >= LOG_BYTES:
-            os.replace(path, path + ".1")
-        entry = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "reason": reason, "rule": rule, "tool": tool}
-        entry.update(safe(ask_ids) or {})
-        line = json.dumps(entry, separators=(",", ":")) + "\n"
-        # O_NOFOLLOW: no write through a planted link; O_NONBLOCK: a FIFO there fails instead of blocking.
-        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
-        try:
-            os.write(fd, line.encode("utf-8"))
-        finally:
-            os.close(fd)
-    finally:
-        os.umask(old)
+    entry = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "reason": reason, "rule": rule, "tool": tool}
+    entry.update(safe(ask_ids) or {})
+    d_.append_line("guard", "asks.jsonl", json.dumps(entry, separators=(",", ":")) + "\n", LOG_BYTES)
 
 
 def skips_added(tool, inp, path, mark=SKIP_MARK):

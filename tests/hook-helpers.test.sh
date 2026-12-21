@@ -260,4 +260,14 @@ check "crashed: a symlinked errors.jsonl is not written through" \
 mkdir -p "$tmp/fif" && mkfifo "$tmp/fif/errors.jsonl"
 check "crashed: a FIFO errors.jsonl returns without blocking" "$(CLAUDE_PLUGIN_DATA=$tmp/fif py "$crash")" returned
 
+# R-04: one copy of the safe append: crashed() and the guard's ask log both call _devos.append_line().
+check "only _devos.py opens a log for append" "$(grep -l 'O_APPEND' "$hooks"/*.py | sed 's|.*/||' | tr '\n' ' ')" "_devos.py "
+check "append_line: a subdirectory of mode 700, one line" \
+  "$(CLAUDE_PLUGIN_DATA=$tmp/al py '_devos.append_line("guard", "x.jsonl", "a\n", 100)
+p = os.environ["CLAUDE_PLUGIN_DATA"] + "/guard"
+print(oct(os.stat(p).st_mode & 0o777), open(p + "/x.jsonl").read().strip())')" "0o700 a"
+check "append_line: a symlinked subdirectory is not written through" \
+  "$(mkdir -p "$tmp/al2" "$tmp/al2-out" && ln -s "$tmp/al2-out" "$tmp/al2/guard" &&
+    CLAUDE_PLUGIN_DATA=$tmp/al2 py '_devos.append_line("guard", "x.jsonl", "a\n", 100)'; ls "$tmp/al2-out" | wc -l | tr -d ' ')" 0
+
 [ "$failed" -eq 0 ] && echo PASS || { echo "FAIL"; exit 1; }
