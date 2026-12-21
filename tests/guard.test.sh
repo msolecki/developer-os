@@ -1949,6 +1949,15 @@ done
 check pass "$(fwf 'https://docs.example/api?token_type=bearer')"
 check pass "$(fwf 'https://docs.example/ask-me-anything-about-kubernetes-and-docker')"
 check ask "$(fwf 'https://docs.example/api?key=sk-abcdefghijklmnopqrstuvwx')"
+# A value with a one-character prefix (`$`, `:`, `?`) is a secret unless the whole value is a placeholder.
+for u in 'https://a.example/x?password=$Tr0ub4dor3xyz' 'https://a.example/x?token=:Tr0ub4dor3xyz' \
+  'https://a.example/x?password=%24Tr0ub4dor3xyz' 'https://a.example/x?token=%3ATr0ub4dor3xyz' \
+  'https://a.example/x?secret=?Tr0ub4dor3xyz' 'https://a.example/x?password=${Tr0ub4dor3xyz}'; do
+  check ask "$(fwf "$u")"
+done
+for u in 'https://a.example/x?password=$DB_PASSWORD&a=1' 'https://a.example/x?token=:token&a=1' 'https://a.example/x?secret=?&a=1'; do
+  check pass "$(fwf "$u")"
+done
 export CLAUDE_CONFIG_DIR="$qc"
 rm -rf "$cfg" "$vd"
 
@@ -3175,6 +3184,16 @@ for c in 'git reset 2>&1 --hard' 'git clean 2>&1 -fdx' 'git checkout 2>&1 -- .' 
   check ask "$(fx "$c")"
 done
 for c in 'git status 2>&1' 'git push origin feat 2>&1' 'git log >| /tmp/o' 'ls &> /tmp/o' 'git status 2>&1 | head'; do
+  check pass "$(fx "$c")"
+done
+# A redirect operator attached to the previous word is its own token: `--hard>&2` is `--hard >&2`.
+for c in 'git reset --hard&>f' 'git clean -fd&>/dev/null' 'git reset --hard>&2' 'git reset --hard>f' 'git push --force>&2' \
+  'git clean -fd>&2' 'git checkout .>&2' 'git push -f&>/dev/null' 'rm -rf src&>/dev/null' 'git reset --hard>>f' \
+  'git reset --hard<&0' 'git reset --hard 2>&1' 'git reset --hard&>>f' 'echo x>~/.zshrc' 'echo x&>>.env' 'echo x>>.env' \
+  'git reset --hard>|f'; do
+  check ask "$(fx "$c")"
+done
+for c in 'git status&>/dev/null' 'git status>/tmp/o' 'git log --oneline>&2' 'git push origin feat&>/tmp/o' 'git status 2>&1'; do
   check pass "$(fx "$c")"
 done
 # F2: a quoted config key whose subsection holds a space is still a program key.

@@ -160,7 +160,7 @@ SECRET = re.compile(r"-----BEGIN|A[KS]IA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|
                     r"|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{36}|whsec_[A-Za-z0-9+/=]{20,}|(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}"
                     r"|(?<![A-Za-z0-9])[sr]k_(live|test)_[A-Za-z0-9]{16,}|AIza[0-9A-Za-z_-]{35}|(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}\.eyJ|eyJ[A-Za-z0-9_-]{10,1024}\.eyJ|xox[baprs]-"
                     r"|hooks\.slack\.com/services/T[A-Za-z0-9]+/|[Bb]earer[ \t]+[A-Za-z0-9._~+/-]{20,}"
-                    r"|://[^/\s:]{1,256}:[^@\s]{1,256}@|(?i:password|passwd|secret|token|api_?key|private_?key|access_?key)(?i:(?:[_-]?(?:access|secret|private|api|auth|key|token|base)){0,4})\s*=\s*\"?(?![:$?])[^\]\s\"\[]{6,}"
+                    r"|://[^/\s:]{1,256}:[^@\s]{1,256}@|(?i:password|passwd|secret|token|api_?key|private_?key|access_?key)(?i:(?:[_-]?(?:access|secret|private|api|auth|key|token|base)){0,4})\s*=\s*\"?(?!(?:\$\{?(?:[A-Z_][A-Z0-9_]*|[a-z_]+)\}?|[:?][A-Za-z_]*)(?![A-Za-z0-9_]))[^\]\s\"\[]{6,}"
                     r"|(?i:password|passwd|secret|token|api_?key|private_?key|access_?key)(?i:(?:[_-]?(?:access|secret|private|api|auth|key|token|base)){0,4})[\"']?[ \t]*:[ \t]*[\"']?"
                     r"(?=[^\s\"',\]\[]{0,256}[0-9])(?=[^\s\"',\]\[]{0,256}[A-Za-z])[^\s\"',\]\[]{8,}")
 INSTALL = {"i", "in", "ins", "inst", "insta", "instal", "install", "isnt", "isnta", "isntal", "isntall", "it", "add", "a",
@@ -366,8 +366,35 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False,
 REDIR_OPS = re.compile(r"(\d*[<>])&(\d+-?|-)(?=[\s;&|()`]|$)|(?<!&)&(?=>)|([<>])&(?!&)|(\d*>)\|(?![|&])|(\d*)<>(?!>)")
 
 
+ATTACHED_REDIR = re.compile(r"(?<=[^\s;&|()`<>])(?=&>|[<>]&|>>?|>\||<>)")
+WORD_START = " \t\n;&|()`"
+
+
+def detached(s):
+    """s with a redirect operator that follows a word without a space moved to its own token (`--hard>&2`, `-fd&>f`);
+    a descriptor number that is a word of its own (`2>`) stays with its operator, and `->` and `=>` are no redirect."""
+    if ">" not in s and "<" not in s:
+        return s
+    out, last = [], 0
+    for m in ATTACHED_REDIR.finditer(s):
+        i = m.start()
+        j = i
+        while j > 0 and s[j - 1].isdigit():
+            j -= 1
+        if (j < i and (j == 0 or s[j - 1] in WORD_START)) or (s[i] == ">" and s[i - 1] in "-="):
+            continue
+        out.append(s[last:i])
+        last = i
+    if not out:
+        return s
+    out.append(s[last:])
+    return " ".join(out)
+
+
 def redirect_ops(s):
-    """view()'s text with every redirect operator that holds `&` or `|` read as one word: `|&` stays a pipe."""
+    """view()'s text with every redirect operator that holds `&` or `|` read as one word: `|&` stays a pipe. An operator
+    attached to the word before it is moved to its own token first (detached())."""
+    s = detached(s)
     if "&" not in s and "|" not in s and "<>" not in s:
         return s
     return REDIR_OPS.sub(lambda m: (m.group(1) + "\x03" + m.group(2) if m.group(1) else "\x02" if m.group(0) == "&" else
