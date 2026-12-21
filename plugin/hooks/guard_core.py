@@ -1501,7 +1501,28 @@ LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True,
 # Only `$TMPDIR`/`${TMPDIR}` before `/` or the word's end name the temp root; `${TMPDIR:-x}` is any other expansion.
 TMPDIR_REF = re.compile(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s'\";&|()<>`]|\\[\"ntr]|$)")
 # A push whose own command holds `$` or a backquote: the views drop `$`, so its refspec cannot be read.
-PUSH_VAR = re.compile(r"\bpush\b(?:[^;&|\\$`]|\\(?!n))*[$`]")
+# Each command is read once from its first `push` (a pattern tried from every `push` was quadratic on `push push …`).
+PUSH_WORD = re.compile(r"\bpush\b")
+PUSH_END = re.compile(r"[;&|]|\\n")
+EXPANSION = re.compile(r"[$`]")
+# `git` in a view, then `--git-dir` or `--work-tree` anywhere after it: searched once from the first `git`.
+GIT_START = re.compile(r"(?:^|[\s/])git(?=\s)")
+GIT_ELSEWHERE = re.compile(r"\s(?:--git-dir|--work-tree)(?:[\s=]|$)")
+
+
+def push_var(cmd):
+    """A push whose own command (up to `;`, `&`, `|` or a newline) holds `$` or a backquote after it."""
+    for piece in PUSH_END.split(cmd):
+        m = PUSH_WORD.search(piece)
+        if m and EXPANSION.search(piece, m.end()):
+            return True
+    return False
+
+
+def git_elsewhere(view_text):
+    """`git` with `--git-dir` or `--work-tree` after it: the push may not be cwd's repository's."""
+    m = GIT_START.search(view_text)
+    return m is not None and GIT_ELSEWHERE.search(view_text, m.end()) is not None
 # A file-descriptor copy (`2>&1`, `>&2`, `<&0`, `2>&-`): one redirect word whose target is attached.
 FD_DUP = re.compile(r"(\d*[<>])&(\d+-?|-)(?=[\s;&|()`]|$)")
 # A redirect or pipe holding `&` left after FD_DUP (`&>`, `>& file`, `|&`): it splits an rm's words, so it asks.
@@ -4332,6 +4353,7 @@ def main():
     if len(cmd) > LINE_MAX:  # before any scan, so the ask cannot arrive after the hook timeout, however slow the machine
         ask("slow", tool=shell)
         return
+    began = time.monotonic()  # before the first search over the line, so the views' time bound counts every one
     if shell == "PowerShell":  # its continuation is a backquote: a line may end in a path's backslash
         cmd = cmd.replace("\\\\\\n", "\\\\ \\n")
     cmd = continued(cmd, False)  # before messages(), which reads a heredoc's lines as they stand
@@ -4339,7 +4361,7 @@ def main():
     # What the views lose (they drop `$`); `cd` is read from the views below, where `\n` and quotes no longer hide it.
     LINE.update(cwd=safe(hook_cwd, raw), tmpdir=TMPDIR_REF.search(flat) is not None,
                 vars=re.search(r"[$`]", TMPDIR_REF.sub("", flat)) is not None,
-                pushvar=PUSH_VAR.search(flat.replace("\\\\\\n", "")) is not None)
+                pushvar=push_var(flat.replace("\\\\\\n", "")))
     cmd = continued(messages(cmd), True)
     # Read after messages(): a commit message that names push.default is no config the push reads.
     LINE["pushcfg"] = re.search(r"push\.default", cmd, re.I) is not None
@@ -4353,9 +4375,7 @@ def main():
         view(cmd, ";", shell_ws=True), view(cmd, ";", True, shell_ws=True), view(one, ";"),
         view(cmd, ";", mask=True), view(cmd, " ", mask=True)]))
     LINE["cd"] = any(re.search(r"(?:^|[\s;&|()`])(?:cd|pushd|popd)(?:[\s;&|()`]|$)", v) for v in views)
-    LINE["elsewhere"] = LINE["cd"] or any(re.search(r"(?:^|[\s/])git\s(?:\S+\s)*?(?:--git-dir|--work-tree)(?:[\s=]|$)", v)
-                                          for v in views)
-    began = time.monotonic()
+    LINE["elsewhere"] = LINE["cd"] or any(map(git_elsewhere, views))
     for v in views:
         # Past the hook timeout Claude Code would run the command unchecked, so a slow one asks instead.
         if time.monotonic() - began > SCAN_SECONDS or scan_cost(v) > SCAN_COST:
