@@ -65,6 +65,10 @@ expect "a bare name after a capitalised verb fails" fail "bare skill name cyc"
 tree; use 'New lessons go through cap.'
 expect "a bare name after through fails" fail "bare skill name cap"
 
+tree; : > "$T/r/scripts/skill-step-refs.txt"
+printf -- '---\r\nname: use\r\ndescription: as cap'"'"'s step 9 says\r\n---\r\nBody.\r\n' > "$T/r/plugin/skills/use/SKILL.md"
+expect "a CRLF frontmatter is skipped like an LF one" pass
+
 tree; use "$valid"
 mv "$T/r/plugin/skills/cap/tools/scan.py" "$T/r/plugin/skills/cap/tools/scan2.py"
 expect "a renamed bundled script fails" fail "\${CLAUDE_PLUGIN_ROOT}/skills/cap/tools/scan.py does not exist"

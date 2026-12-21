@@ -10,6 +10,8 @@ import os
 import re
 import sys
 
+from _common import body_lines
+
 PIN_FILE = "scripts/skill-step-refs.txt"
 NUM_REF = re.compile(r"(?:\b([a-z][a-z0-9-]*)'s|\b(its)) (?:own )?steps?[ -](\d+(?:(?:,? and |, | or |–)\d+)*)")
 LABEL_REF = re.compile(r"(\bits )?\*\*([^*]+?)\*\* step(?: of `?developer-os:([a-z0-9-]+))?")
@@ -18,14 +20,7 @@ ROOT_PATH = re.compile(r"\$\{CLAUDE_PLUGIN_ROOT\}(/[^\s`\"'\\)]*)?")
 VERBS = r"(?:run|runs|running|offer|offers|offering|via|through|suggest|suggests|suggesting|invoke|invokes|use|uses|using)"
 
 
-def body(text):
-    """The lines after the frontmatter, numbered from the file's first line; frontmatter lines become empty."""
-    lines = text.split("\n")
-    if lines and lines[0] == "---":
-        for i in range(1, len(lines)):
-            if lines[i] == "---":
-                return [""] * (i + 1) + lines[i + 1:]
-    return lines
+body = body_lines
 
 
 def steps(path):
