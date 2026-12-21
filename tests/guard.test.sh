@@ -294,10 +294,11 @@ check pass "$(fa other-plugin:qa-expert 'git checkout main')"
 # implementer stages explicit paths and commits in its worktree; other git writes and a whole-tree add still ask
 for c in 'git checkout main' 'git stash' 'git reset HEAD~1' 'git restore a.ts' 'git switch -c x' 'git add -A' \
   'git add .' 'git -C wt add --all' 'git add -u' 'git commit -a -m x' 'git commit -am x' 'git commit --all -m x' \
-  'npx prettier --write .' 'git add a.ts && git checkout -- b.ts'; do
+  'npx prettier --write .' 'git add a.ts && git checkout -- b.ts' 'git add ./' 'git add ./.' 'git add a.ts .//' \
+  'git add src/..'; do
   check ask "$(fa developer-os:implementer "$c")" "read-only git"
 done
-for c in 'git add a.ts tests/a.test.ts' 'git status' 'git diff HEAD' 'git log -5'; do
+for c in 'git add a.ts tests/a.test.ts' 'git add ./a.ts' 'git add ./src/' 'git status' 'git diff HEAD' 'git log -5'; do
   check pass "$(fa developer-os:implementer "$c")"
 done
 check ctx "$(fa developer-os:implementer 'git -C wt commit -m x')" "fast check first"

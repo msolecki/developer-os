@@ -2469,9 +2469,10 @@ def rewrites(words, pos, allowed=frozenset()):
 
 
 def whole_tree(sub, rest):
-    """`git add` of the whole tree (ADD_ALL), or `git commit -a`/`--all` (also in a cluster such as `-am`)."""
+    """`git add` of the whole tree (ADD_ALL, an operand also normalized: `./`, `./.` and `src/..` are `.`), or `git commit
+    -a`/`--all` (also in a cluster such as `-am`)."""
     if sub == "add":
-        return bool(ADD_ALL & set(rest))
+        return bool(ADD_ALL & (set(rest) | {os.path.normpath(w) for w in rest if w and not w.startswith("-")}))
     return sub == "commit" and any(w == "--all" or re.fullmatch(r"-[A-Za-z]*a[A-Za-z]*", w) for w in rest)
 
 
