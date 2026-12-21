@@ -59,7 +59,8 @@ checkout's planning location (`docs/plans/`, `TODO.md`, the `Backlog:` paths: pl
 only there. The ask log's rule names the scope: `worktree-tracked`, `worktree-ignored` or `worktree-sibling`. From such a worktree a Bash command
 asks too when it writes there (worktree_written(): a written operand, a redirect, `cd`, a git write under `git -C`, a
 package manager's `-C`/`--dir`/`--prefix`/`--cwd`), and when it adds or takes a stash entry (stashes(): every worktree
-shares the stash). A delegate (a subagent, or a parallel-lanes lane in `<root>/.worktrees/<run>/<lane>`) asks before `git
+shares the stash). A delegate (a subagent, or any session whose worktree is `<root>/.worktrees/<name>` or a
+parallel-lanes lane in `<root>/.worktrees/<run>/<lane>`, the run's `_integrate` aside) asks before `git
 push`, `merge`, `rebase`, `switch` and `gh pr create`/`merge` (delegate_git()). A write into the knowledge vault
 (the path notices.py reads, never one from the project) asks when its new text matches SECRET (vault_secret()).
 
