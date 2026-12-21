@@ -864,6 +864,13 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Revisit when:** the word comparison needs a per-page exception, or skill pages drift despite review.
 - **Amended 2026-12-08 (T58):** every skill and agent in `plugin/SURFACE.txt` has a chip in the landing page's list
   by name; the Chips stage fails a missing one. The seven conventions skills had none.
+- **Amended 2026-12-21:** text the site quotes from the plugin (the landing page's terminal session and guard demo
+  restate hook messages and guard reasons) is checked too. An element with `data-quote="plugin/<file>"` in
+  `site/**/*.html`, or a string literal right after `/*quote:plugin/<file>*/` in `site/**/*.js`, must occur in that
+  file (whitespace folded, adjacent Python string literals joined); `scripts/check-site.py` fails otherwise. SITE-08 and
+  SITE-09 had fixed quotes that no check compared. Only the static words of a message are quoted: a message that fills in
+  a number or a name (`%d`, `%s`) is marked for its fixed part, and the suffix the guard appends to a reason is not
+  covered. A quote without a marker is not checked.
 
 ## D29. One CI job, its slow test sharded, its tools cached
 
@@ -1210,10 +1217,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   once the rulesets require code-owner review (a GitHub setting, not in the repository). Amended 2026-12-12: `/tests/`
   too, since the gate's tests pin what the gate enforces.
 - **Amended 2026-12-21:** the rulesets do not require code-owner review (`require_code_owner_review` false, 0
-  approvals, read with `gh api`; the `main` ruleset has an Admin always-bypass), and INFRA-02 rejected requiring it: on a
-  repository with one maintainer it blocks that maintainer's own pull requests. `CODEOWNERS` is therefore a record of
-  who owns the hooks and the gate paths, and the "needs the maintainer's review" above holds as the maintainer's own
-  habit, not as an enforced gate. `release.yml` now runs its ancestry check (`git merge-base --is-ancestor` of the tag
+  approvals, read with `gh api`; the `main` ruleset has an Admin always-bypass), and INFRA-02 rejected requiring it for
+  a repository with one maintainer. `CODEOWNERS` is therefore a record of who owns the hooks and the gate paths, not an
+  enforced gate: "needs the maintainer's review" above is not backed by a setting. `release.yml` now runs its ancestry check (`git merge-base --is-ancestor` of the tag
   on `origin/main`) before `scripts/check-release.py`, which is the tagged commit's own file: a tag on a commit that is
   not on `main` ran that commit's code with the job's write token first. The Workflow audit stage pins the order.
 

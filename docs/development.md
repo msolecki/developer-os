@@ -97,14 +97,14 @@ test when the step ends, also when the step is cancelled, and names every test t
 started). It never replaces `check`. A `required` job (`needs: [check, hooks]`, `if: always()`) fails unless `check` and every
 `hooks` leg succeeded; a skipped or cancelled job fails it too.
 
-What the rulesets enforce today (read with `gh api repos/msolecki/developer-os/rulesets` on 2026-12-21, not
-something a workflow or script can change): the `development` ruleset (`baseline`) and the `main` ruleset require no
-status check and no review (`require_code_owner_review` false, 0 approvals), and allow merge, squash and rebase; `main`
-also has an Admin always-bypass. So a red `check`, a red `hooks` leg or a coverage drop does not block a merge today; the
-owner merges only a green pull request by habit. For the protection this page describes, the owner turns on, in both
-rulesets (repository settings), the required status check `required`, the one context that covers `check`, every
-`hooks` leg and the coverage floor. Code-owner review stays off: on a repository with one maintainer it would block the
-maintainer's own pull requests (INFRA-02 rejected it), so `.github/CODEOWNERS` records who owns the gate paths and
+What the rulesets enforce today (read with `gh api repos/msolecki/developer-os/rulesets/<id>` on 2026-12-21; no
+workflow or script changes a ruleset): the `development` ruleset (`baseline`) and the `main` ruleset have the
+`deletion`, `non_fast_forward` and `pull_request` rules and no `required_status_checks`; the pull-request rule asks for
+0 approvals, `require_code_owner_review` is false, and merge, squash and rebase are allowed; `main` also lets the Admin
+role bypass them always. So a red `check`, a red `hooks` leg or a coverage drop does not block a merge today. For the
+protection this page describes, the owner turns on, in both rulesets (repository settings), the required status check
+`required`, the one context that covers `check`, every `hooks` leg and the coverage floor. Code-owner review stays off
+(INFRA-02 rejected it for a one-maintainer repository), so `.github/CODEOWNERS` records who owns the gate paths and
 `plugin/hooks/**` and enforces nothing.
 Before the check it puts agnix on `PATH` for the agnix stage (`agent-sh/agnix` v0.61.0, `--strict`, target `claude-code`),
 a static lint of skills, hooks and manifests configured in `.agnix.toml`; every rule disabled there carries its reason.
