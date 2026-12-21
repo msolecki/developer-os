@@ -13,41 +13,16 @@ check-site.py since SOURCE HASH prints the last of SOURCE's 200 latest commits w
 hash, nothing when none has, so the Site stage can show the source diff since the page was written.
 """
 import glob
-import hashlib
 import html
 import os
 import re
 import subprocess
 import sys
 
+from _common import digest, frontmatter, frontmatter_header, tool_names, tools_field
+
 SECTION = r"^## %s[ \t]*$(.*?)(?=^## |\Z)"
 SUMMARY_PAGES = ["site/skills", "site/agents.html", "site/output-styles.html"]
-
-
-def digest(data):
-    """The dos-source hash: the first 12 hex digits of SHA-256 with any "last-verified:" line removed."""
-    return hashlib.sha256(re.sub(rb"(?m)^last-verified: .*\n", b"", data)).hexdigest()[:12]
-
-
-def frontmatter(text):
-    """(fields, body): top-level `key: value` lines of the leading frontmatter, plus block lists and folded text."""
-    lines = text.split("\n")
-    if lines[0] != "---" or "---" not in lines[1:]:
-        return {}, text
-    end = lines.index("---", 1)
-    fields, key = {}, None
-    for line in lines[1:end]:
-        m = re.match(r"([A-Za-z][\w-]*):\s*(.*)$", line)
-        if m:
-            key, value = m.group(1), m.group(2).strip()
-            if value in (">", "|", ">-", "|-"):
-                value = ""
-            elif len(value) > 1 and value[0] == value[-1] and value[0] in "'\"":
-                value = value[1:-1].replace("''", "'") if value[0] == "'" else value[1:-1]
-            fields[key] = value
-        elif key and line.startswith((" ", "\t")):
-            fields[key] = (fields[key] + " " + line.strip()).strip()
-    return fields, "\n".join(lines[end + 1:])
 
 
 def text_of(fragment):
@@ -78,24 +53,9 @@ def skill_errors(src, page):
     return errs
 
 
-def tool_names(value):
-    items = value.strip().strip("[]").split(",")
-    return {t.strip().strip("'\"").split("(")[0].strip() for t in items} - {""}
-
-
 def agent_tools(src):
     """The `tools:` names (comma, [flow] or block list), or None when the agent has no tools: line."""
-    lines = open(src, encoding="utf-8").read().split("\n")
-    end = lines.index("---", 1) if lines and lines[0] == "---" and "---" in lines[1:] else 0
-    for i, line in enumerate(lines[1:end], 1):
-        if line.startswith("tools:"):
-            value = line[len("tools:"):]
-            for more in lines[i + 1:end]:
-                if not more.lstrip().startswith("- "):
-                    break
-                value += "," + more.lstrip()[2:]
-            return tool_names(value)
-    return None
+    return tools_field(frontmatter_header(open(src, encoding="utf-8").read()))
 
 
 def agent_errors(page="site/agents.html"):

@@ -590,9 +590,14 @@ files '*.md' | ruby -e '
     end
   end'
 
-# The dos-source hash drops any "last-verified:" line, so a re-verification alone changes nothing.
-files 'site/*.html' 'site/*.js' | ruby -rdigest -e '
-  sha = ->(f) { Digest::SHA256.hexdigest(File.read(f).gsub(/^last-verified: .*\n/, ""))[0, 12] }
+# The dos-source hash drops any "last-verified:" line, so a re-verification alone changes nothing; scripts/_common.py
+# computes it, as check-site.py, site-hashes.py and site-page.py do (one python3 run for every source).
+files 'site/*.html' 'site/*.js' | ruby -e '
+  pages = $stdin.read.split("\0")
+  srcs = pages.reject { |p| p.end_with?(".js") }.flat_map { |p| File.read(p).scan(/<meta name="dos-source" content="([^"@]+)@/).flatten }.uniq.select { |f| File.file?(f) }
+  digests = srcs.empty? ? {} : IO.popen(["python3", "scripts/_common.py", "digest", *srcs], &:read).lines.to_h { |l| h, f = l.chomp.split(" ", 2); [f, h] }
+  abort "site: scripts/_common.py digest failed" unless digests.size == srcs.size
+  sha = ->(f) { digests.fetch(f) }
   want = {}
   # git ls-files, not Dir.glob: a git-ignored doc (docs/superpowers/) is not published.
   `git ls-files -z --cached --others --exclude-standard -- "docs/*.md"`.split("\0").select { |f| File.file?(f) }
@@ -607,7 +612,7 @@ files 'site/*.html' 'site/*.js' | ruby -rdigest -e '
   site_url = "https://msolecki.github.io/developer-os/"
   locs = []
   nav = []
-  $stdin.read.split("\0").each do |p|
+  pages.each do |p|
     s = File.read(p)
     if p.end_with?(".js")
       found_nav = s.scan(/\[\x27([^\x27]+\.html)\x27,/).flatten

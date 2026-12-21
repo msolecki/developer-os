@@ -198,7 +198,10 @@ Each page that restates a source carries `<meta name="dos-source" content="<sour
 first 12 hex digits of the source's SHA-256 with any `last-verified:` line removed, so re-verifying a
 doc changes nothing. After you change a doc, a root document, a skill, an agent or an output style,
 the Site stage names the page to refresh: update its text, then its hash
-(`sed '/^last-verified: /d' <source> | shasum -a 256 | cut -c1-12`). The regeneration command for
+(`sed '/^last-verified: /d' <source> | shasum -a 256 | cut -c1-12`, or `python3 scripts/_common.py digest <source>`).
+`scripts/_common.py` is the one place that computes the hash and parses frontmatter for `check-site.py`, `check-budget.py`,
+`check-agents.py`, `site-hashes.py`, `site-page.py` and the Site stage (the Frontmatter stage keeps Ruby's YAML parser,
+which validates what the scripts only read). The regeneration command for
 these derived hashes, which implement-backlog and parallel-lanes run once after the last lane merge, is
 `python3 scripts/site-hashes.py`, which works on the repository it lives in whatever the current directory (`--root DIR`
 names another tree): by default it rewrites the `dos-source` hashes of the
@@ -298,7 +301,7 @@ sample file to fail, and expects valid graders and agreeing samples to pass; `te
 `tests/check-hooks.test.sh`, `tests/check-swallow.test.sh`, `tests/check-agents.test.sh`, `tests/check-budget.test.sh`,
 `tests/check-skill-refs.test.sh`, `tests/check-site.test.sh` and `tests/check-release.test.sh` run the stage script of
 the same name on fixtures for the rules it enforces (`tests/check-site.test.sh` also runs `scripts/site-hashes.py`,
-with `--root` from another directory); `tests/site-page.test.sh` renders a fixture doc with `scripts/site-page.py`
+with `--root` from another directory, and the digest of `scripts/_common.py`); `tests/site-page.test.sh` renders a fixture doc with `scripts/site-page.py`
 and expects the hash, the chrome metas, the heading ids, the link targets, the entities for local paths, a kept
 description and pagination on an existing page, and failures for a new page without a description or `NAV` entry
 and for a link to a missing file, a raw quote in code written as `&quot;`, and a refusal of a page holding an `<svg>`

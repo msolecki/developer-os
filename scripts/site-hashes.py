@@ -11,17 +11,13 @@ site-hashes.py              refreshes the pages under site/docs/ only; the Site 
 site-hashes.py PAGE|SOURCE  refreshes every hash on a page named, and a named source's hash on the pages that name
                             it (site/agents.html names every agent: naming one agent leaves the others stale).
 """
-import hashlib
 import pathlib
 import re
 import sys
 
+from _common import source_digest as digest
+
 META = re.compile(r'(<meta name="dos-source" content="([^"@]+)@)([^"]*)(">)')
-
-
-def digest(src):
-    text = re.sub(rb"(?m)^last-verified: .*\n", b"", pathlib.Path(src).read_bytes())
-    return hashlib.sha256(text).hexdigest()[:12]
 
 
 def refresher(only=None):

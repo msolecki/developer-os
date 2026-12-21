@@ -175,5 +175,15 @@ python3 "$hashes" --root "$T" plugin/agents/scout.md >/dev/null
 if grep -q "@$(hash plugin/agents/scout.md)\"" "$T/site/agents.html"; then echo "ok   site-hashes: refreshes the page of a named source"; else echo "FAIL site-hashes: refreshes the page of a named source" >&2; failed=1; fi
 if python3 "$hashes" --root "$T" site/nope.html 2>/dev/null; then echo "FAIL site-hashes: an unknown name fails" >&2; failed=1; else echo "ok   site-hashes: an unknown name fails"; fi
 
+# scripts/_common.py: the dos-source digest check.sh, check-site.py, site-hashes.py and site-page.py share.
+common="$root/scripts/_common.py"
+printf -- '---\nstatus: current\nlast-verified: 2026-01-01\n---\nbody\n' > "$T/d.md"
+printf -- '---\nstatus: current\nlast-verified: 2026-02-02\n---\nbody\n' > "$T/d2.md"
+want=$(sed '/^last-verified: /d' "$T/d.md" | shasum -a 256 | cut -c1-12)
+got=$(python3 "$common" digest "$T/d.md" "$T/d2.md" 2>&1)
+if [ "$got" = "$want $T/d.md
+$want $T/d2.md" ]; then echo "ok   _common: digest matches the documented sed|shasum command and ignores last-verified"; else echo "FAIL _common: digest: expected '$want' twice, got '$got'" >&2; failed=1; fi
+if python3 "$common" digest "$T/missing.md" >/dev/null 2>&1; then echo "FAIL _common: a missing file fails" >&2; failed=1; else echo "ok   _common: a missing file fails"; fi
+
 [ "$failed" -eq 0 ] && echo "check-site: all passed"
 exit "$failed"

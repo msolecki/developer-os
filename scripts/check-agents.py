@@ -10,6 +10,8 @@ import os
 import re
 import sys
 
+from _common import frontmatter_header, tools_field
+
 WRITE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 ALL = {"Bash"} | WRITE_TOOLS
 
@@ -17,21 +19,11 @@ ALL = {"Bash"} | WRITE_TOOLS
 def tools(path):
     """The tool names of the `tools:` field, every tool when there is no field, None when it holds no readable name."""
     with open(path, encoding="utf-8") as fh:
-        lines = fh.read().splitlines()
-    if not lines or lines[0] != "---":
+        header = frontmatter_header(fh.read())
+    found = tools_field(header)
+    if header is None or found is None:
         return ALL
-    body = lines[1:lines.index("---", 1)] if "---" in lines[1:] else lines[1:]
-    for i, line in enumerate(body):
-        if not line.startswith("tools:"):
-            continue
-        items = line[len("tools:"):].strip().strip("[]").split(",")
-        for more in body[i + 1:]:
-            if not more.lstrip().startswith("- "):
-                break
-            items.append(more.lstrip()[2:])
-        found = {t.strip().strip("'\"").split("(")[0].strip() for t in items}
-        return found - {""} or None
-    return ALL
+    return found or None
 
 
 def names(node):
