@@ -55,6 +55,28 @@ def usage():
     sys.exit(2)
 
 
+def in_repo(d):
+    """d lies inside the repository of the working directory; a copy of _devos.in_session_repo (skill scripts stand alone, DUP-01)."""
+    try:
+        top = os.path.realpath(os.getcwd())
+        for _ in range(64):
+            if os.path.lexists(os.path.join(top, ".git")):
+                return (os.path.realpath(d) + os.sep).lower().startswith((top + os.sep).lower())
+            up = os.path.dirname(top)
+            if up == top:
+                break
+            top = up
+    except (OSError, ValueError):
+        pass  # a cwd that cannot be resolved names no repository: the directory counts as outside it
+    return False
+
+
+def config_dir():
+    """CLAUDE_CONFIG_DIR unless it lies inside the working directory's repository (a project's `env` block can set it)."""
+    config = os.environ.get("CLAUDE_CONFIG_DIR")
+    return config if config and not in_repo(config) else os.path.join(os.path.expanduser("~"), ".claude")
+
+
 def parse_args(argv):
     opts = {"--since": None, "--root": None, "--cwd": None}
     every = "--all-projects" in argv
@@ -68,7 +90,7 @@ def parse_args(argv):
     if every and opts["--cwd"]:
         usage()
     since = opts["--since"]
-    today = datetime.datetime.now(datetime.timezone.utc).date()
+    today = datetime.date.today()  # the local date, as the rest of the plugin reads it
     if since == "all":
         start = None
     elif since and re.fullmatch(r"\d+d", since):
@@ -83,7 +105,7 @@ def parse_args(argv):
             usage()
     else:
         usage()
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    config = config_dir()
     scope = None if every else repository(os.path.abspath(opts["--cwd"] or os.getcwd()))
     return start, today, opts["--root"] or os.path.join(config, "projects"), scope
 
@@ -329,6 +351,7 @@ def scan(path, start, scope, seen, found, errors):
     opener, finish, troubled = None, None, False  # for `clean-finish`
     main_session = os.sep + "subagents" + os.sep not in path  # a subagent's "user" turns are briefs, not the user
     entered, strangers = False, 0  # entered: a line of the scoped repository was seen; strangers: lines before it
+    lines = records = 0  # lines parsed (the scope check passed them), and those that were a user or assistant record
     with open(path, encoding="utf-8", errors="replace") as f:
         for raw in f:
             if scope is not None and not entered:
@@ -340,12 +363,14 @@ def scan(path, start, scope, seen, found, errors):
                 entered = bool(CWD_FIELD.search(raw))
             elif scope is not None and out_of_scope(raw, scope):
                 continue
+            lines += bool(raw.strip())
             try:
                 d = json.loads(raw)
             except ValueError:
                 continue
             if not isinstance(d, dict) or d.get("type") not in ("user", "assistant"):
                 continue
+            records += 1
             uuid = d.get("uuid")
             if uuid:
                 if uuid in seen:
@@ -419,6 +444,7 @@ def scan(path, start, scope, seen, found, errors):
                     errors[key] = (count + 1, date, session) if date >= last else (count + 1, last, sid)
     if main_session and finish and opener and not troubled:
         found.append(["clean-finish", finish[0], 1, finish[1], finish[2], opener])
+    return lines, records
 
 
 def sample(rows):
@@ -443,6 +469,7 @@ def main():
         return
     floor = datetime.datetime.combine(start, datetime.time(), datetime.timezone.utc).timestamp() if start else 0
     seen, found, errors, files = set(), [], {}, 0
+    lines = records = 0
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames.sort()
         for fn in sorted(filenames):
@@ -451,7 +478,8 @@ def main():
                 if not fn.endswith(".jsonl") or os.path.getmtime(path) < floor:
                     continue
                 files += 1
-                scan(path, start, scope, seen, found, errors)
+                n, m = scan(path, start, scope, seen, found, errors)
+                lines, records = lines + n, records + m
             except OSError:
                 continue
     for (name, project, line), (count, last, session) in errors.items():
@@ -468,6 +496,10 @@ def main():
             print("\t".join(str(x) for x in c))
     if cut:
         print("# %d more not shown (%d per kind)" % (cut, LIMIT))
+    if lines and not records:
+        # stderr only, exit status unchanged: the transcript format is undocumented, so a change reads as "nothing found"
+        print("harvest.py: read %d transcript lines but recognised no user or assistant record; the transcript format "
+              "may have changed" % lines, file=sys.stderr)
     if SECRET is None:
         print("# snippets withheld: the redaction pattern in hooks/guard_core.py could not be read")
     print("# window %s..%s, %d files, %s" % (start or "all", today, files, "this repository" if scope is not None else "all projects"))

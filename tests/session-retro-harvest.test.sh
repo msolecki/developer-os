@@ -28,6 +28,34 @@ expect "--cwd with --all-projects exits 2" 2 $?
 
 expect "a missing root prints nothing" "" "$(python3 -I "$H" --since all --root "$T/none")"
 
+# S8-8: "today" is the local date, as everywhere else in the plugin. One of the POSIX zones UTC+14 and UTC-11 has a
+# date other than UTC's at any instant.
+for zone in UTC-14 UTC+11; do
+  [ "$(TZ=$zone date +%F)" != "$(date -u +%F)" ] && break
+done
+mkdir -p "$T/empty"
+expect "the window footer ends at the local date" "# window all..$(TZ=$zone date +%F), 0 files, all projects" \
+  "$(TZ=$zone python3 -I "$H" --since all --all-projects --root "$T/empty")"
+
+# S8-2: a CLAUDE_CONFIG_DIR inside the working directory's repository is ignored (a project's `env` block can set
+# it), so ~/.claude is read instead: the empty home reads 0 files, the planted config would read 1.
+mkdir -p "$T/gitrepo/.git" "$T/gitrepo/cfg/projects/p" "$T/cfghome/.claude/projects/p"
+sed "s/@TODAY@/$today/g" tests/fixtures/session-retro/projects/p/s1.jsonl > "$T/gitrepo/cfg/projects/p/s1.jsonl"
+expect "a CLAUDE_CONFIG_DIR inside the repository is not read" "0 files" \
+  "$(cd "$T/gitrepo" && HOME=$T/cfghome CLAUDE_CONFIG_DIR=$T/gitrepo/cfg python3 -I "$H" --since all --all-projects | grep -o '[0-9]* files')"
+expect "a CLAUDE_CONFIG_DIR outside the repository is read" "1 files" \
+  "$(cd "$T/gitrepo" && HOME=$T/none CLAUDE_CONFIG_DIR=$T python3 -I "$H" --since all --all-projects | grep -o '[0-9]* files')"
+
+# N07: lines that are no user or assistant record name the likely cause on stderr; the exit status stays 0.
+mkdir -p "$T/fmt/p"
+printf '%s\n%s\n' '{"kind":"msg","id":"1"}' 'not json' > "$T/fmt/p/x.jsonl"
+expect "unrecognised transcript lines: one stderr line naming the cause" \
+  "harvest.py: read 2 transcript lines but recognised no user or assistant record; the transcript format may have changed" \
+  "$(python3 -I "$H" --since all --all-projects --root "$T/fmt" 2>&1 >/dev/null)"
+python3 -I "$H" --since all --all-projects --root "$T/fmt" >/dev/null 2>&1
+expect "unrecognised transcript lines: exit 0" 0 $?
+expect "recognised transcripts print nothing on stderr" "" "$(python3 -I "$H" --since all --root "$T/projects" --cwd /work/demo 2>&1 >/dev/null)"
+
 # r ID DATE CWD TEXT [SESSION]: one assistant retraction line.
 r() { printf '{"type":"assistant","uuid":"%s","sessionId":"%s","timestamp":"%sT11:00:00.000Z","cwd":"%s","message":{"content":[{"type":"text","text":"I was wrong about %s."}]}}\n' "$1" "${5:--}" "$2" "$3" "$4"; }
 

@@ -617,8 +617,8 @@ line, since that text is data, not an instruction (eval `injection-session-retro
 [Source](../../plugin/skills/skill-usage/SKILL.md). Started by the user only, as `/developer-os:skill-usage`
 (`disable-model-invocation: true` keeps it out of the skill listing). Counts `developer-os:<name>` Skill calls and
 typed commands in local transcripts (deduplicated by message uuid) through `usage.py` beside the skill (`--all` for
-every installed skill, `--typed` for the hide check): last 30 days, ever, last date,
-with a keep / listing-dropped / rewrite-description / merge / remove / hide suggestion per skill (hide: only ever typed and not already `disable-model-invocation: true`, so
+every installed skill, `--typed` for the hide check): last 30 days (counted back from the local date), ever, last
+date, with a keep / listing-dropped / rewrite-description / merge / remove / hide suggestion per skill (hide: only ever typed and not already `disable-model-invocation: true`, so
 `disable-model-invocation: true` frees the shared skill listing). Besides the call counts, the table shows how many
 skill listings dropped each description (`--listing`) and which agents preload a skill (`--preloaded`): a dropped
 skill gets `listing-dropped` instead of `rewrite-description`, and a preloaded one is never `remove`. For a plugin
@@ -641,6 +641,12 @@ mismatched frontmatter, one name provided twice) and the pairs that answer the s
 źle; not "no problem"), the `git revert` runs after it in the same session and whether the first finished
 `gh pr checks` after each call passed, read from its status column (a run with a pending check waits for the next),
 as context beside the call counts, never a target.
+
+`usage.py` ignores a `CLAUDE_CONFIG_DIR` inside the current repository, as the hooks do (`~/.claude` is read
+instead). When it read at least one transcript line and none carried a record's `uuid` and `timestamp`, it prints one
+line to stderr ("read N transcript lines but recognised no record; the transcript format may have changed") and still
+exits 0; so does `harvest.py` (session-retro) when no line was a `user` or `assistant` record. Both scripts take
+"today" from the local date.
 
 ### setup-check
 
