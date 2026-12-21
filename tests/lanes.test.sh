@@ -1413,7 +1413,7 @@ git -C "$repo" config core.hooksPath /dev/null
 mkinteg hooksuppress
 # The gitleaks marker is split so this file does not trip CI's gate on added markers.
 work a f.txt 'aws_key = "SECRET" # gitleaks:''allow' 0 DONE
-work b g.txt 'token = "SECRET" // GGIGNORE' 0 DONE
+work b g.txt 'x = "SECRET" // GGIGNORE' 0 DONE
 git -C "$repo" config --unset core.hooksPath
 secrethook "$repo/.git/hooks/pre-commit"
 out=$(l integrate "$R" a b 2>&1)
@@ -1563,6 +1563,14 @@ npmt="npm_""abcdefghijklmnopqrstuvwxyz0123456789"
 binrefused "a binary png holding an npm token is refused" t.png "$secret (t.png)" "printf '\211PNG\000%s\000' '$npmt' > t.png"
 glp="glpat-""abcdefghijklmnopqrst"
 binrefused "a binary png holding a gitlab token is refused" t.png "$secret (t.png)" "printf '\211PNG\000%s\000' '$glp' > t.png"
+# LANES-07: integrate scans with the guard's own SECRET (read from guard_core.py), so every shape it knows is refused.
+text="refused a: its diff adds a text file holding a secret pattern"
+binrefused "a Google API key is refused" g.txt "$text (g.txt)" "printf 'k=%s\n' 'AI''zaSyA1234567890abcdefghijklmnopqrstuv' > g.txt"
+binrefused "a JWT is refused" j.txt "$text (j.txt)" "printf 'jwt %s\n' 'ey''JhbGciOiJIUzI1NiJ9.ey''JzdWIiOiIxMjM0NTY3ODkwIn0.abc' > j.txt"
+binrefused "a Bearer token is refused" b.txt "$text (b.txt)" "printf 'Authorization: Bear''er abcdefghijklmnopqrstuvwxyz012345\n' > b.txt"
+binrefused "a Slack webhook is refused" s.txt "$text (s.txt)" "printf 'https://hooks.sl''ack.com/services/T0123/B0123/abcdef\n' > s.txt"
+binrefused "URL credentials are refused" u.txt "$text (u.txt)" "printf 'db=postgres://app:hunter22x@db.example.com/x\n' > u.txt"
+binrefused "a password= value is refused" p.txt "$text (p.txt)" "printf 'pass''word=correcthorse9\n' > p.txt"
 binrefused "a utf-16 key in a png is refused" u.png "$secret (u.png)" "printf '\211PNG\000' > u.png; printf '%s' '$key' | iconv -f utf-8 -t utf-16le >> u.png"
 binrefused "a utf-16be key in a png is refused" v.png "$secret (v.png)" "printf '\211PNG\000' > v.png; printf '%s' '$key' | iconv -f utf-8 -t utf-16be >> v.png"
 binrefused "a zip is refused" z.zip "refused a: its diff adds a binary file outside the allowed extensions (z.zip)" "printf 'PK\003\004\000\000' > z.zip"
