@@ -540,7 +540,8 @@ without running git there. The budget is checked after a response, so a
 lane can pass it; a lane cut off by it is marked. A finished lane with no report or a `CONTINUING` one
 can be resumed: `lanes.py resume` continues its session with `claude -p --resume` and the same
 `--max-budget-usd` after the user's yes, and refuses a lane with a changed `LANES.md`, `lanes.json`,
-prompt or worktree `.git` file. A lane counts as running while its wrapper PID, or a process in the group that PID
+own prompt (not another lane's) or worktree `.git` file. A `BLOCKED` or `REVIEW` lane resumes only with `--unblocked`,
+after the user's yes; `DONE` is final. A lane counts as running while its wrapper PID, or a process in the group that PID
 leads, holds `claude -p` and the session id, or failing that, while a process of that group works in the lane's
 worktree. Where `ps` cannot run (a sandbox such as srt denies it), `lanes.py` reads the same facts from the kernel's
 process table (D41). `lanes.py stop` ends the whole group (SIGTERM, SIGKILL after 10 s) and logs `--- stopped`; killing the

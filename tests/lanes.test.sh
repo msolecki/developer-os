@@ -16,7 +16,7 @@ busy=
 # Removing the hold and child files ends every stub; `stop` ends the rest of a lane without `ps`.
 cleanup() {
   for p in $busy; do kill "$p" 2>/dev/null; done
-  rm -f "$STUB"/hold-* "$STUB"/child-*
+  rm -f "$STUB"/hold-* "$STUB"/child-* "$STUB"/orphan-*
   for f in "$T"/*/docs/plans/lanes/*/pids.txt; do
     [ -f "$f" ] || continue
     while read -r l pid rest; do
@@ -77,6 +77,13 @@ if [ -e "$STUB/child-$lane" ]; then
   sh -c 'while [ -e "$1" ]; do sleep 0.1; done' child "$STUB/child-$lane" &
   echo "$!" > "$STUB/childpid-$lane"
 fi
+# A process of the lane's group that ignores SIGTERM and works outside the worktree, so no listing by command line or
+# working directory finds it (R-10); it lives while orphan-<lane> exists. ignoreterm-<lane>: the stub ignores SIGTERM itself.
+if [ -e "$STUB/orphan-$lane" ]; then
+  (cd / && exec sh -c 'trap "" TERM; while [ -e "$1" ]; do sleep 0.1; done' orphan "$STUB/orphan-$lane") &
+  echo "$!" > "$STUB/orphanpid-$lane"
+fi
+[ ! -e "$STUB/ignoreterm-$lane" ] || trap '' TERM
 while [ -e "$STUB/hold-$lane" ]; do sleep 0.1; done
 if [ -f "$STUB/result-$lane" ]; then
   cat "$STUB/result-$lane"
@@ -404,6 +411,48 @@ hasnt "a lane with a rewritten .git is not resumable" "Resumable: a" "$out"
 err=$(l resume "$R" a 2>&1)
 expect "resume refuses a lane with a rewritten .git" 1 $?
 
+# LANES-11: another lane's prompt changing blocks neither the lane's resume nor its place in Status's list.
+mkrepo otherprompt
+l launch "$R" > /dev/null 2>&1
+settle
+printf 'one more task\n' >> "$R/prompt-b.md"
+out=$(l status "$R")
+has "editing prompt-b.md leaves a resumable (LANES-11)" "Resumable: a" "$out"
+hasnt "editing prompt-b.md does not make b resumable (LANES-11)" "Resumable: a, b" "$out"
+l resume "$R" a > /dev/null 2>&1
+expect "editing prompt-b.md does not block resume a (LANES-11)" 0 $?
+settle
+err=$(l resume "$R" b 2>&1)
+expect "resume b is refused after its own prompt changed (LANES-11)" 1 $?
+has "the refusal names prompt-b.md (LANES-11)" "prompt-b.md" "$err"
+hasnt "the refusal for b does not name another lane's file (LANES-11)" "prompt-a.md" "$err"
+
+# LANES-14: a BLOCKED or REVIEW lane resumes only with --unblocked, which the skill passes after the user's yes; DONE stays final.
+mkrepo unblock
+l launch "$R" > /dev/null 2>&1
+settle
+mkdir -p "$repo/.worktrees/run/a/docs/plans/lanes/run" "$repo/.worktrees/run/b/docs/plans/lanes/run"
+printf 'BLOCKED\n\nneeds a secret\n' > "$repo/.worktrees/run/a/docs/plans/lanes/run/REPORT-a.md"
+printf 'DONE\n' > "$repo/.worktrees/run/b/docs/plans/lanes/run/REPORT-b.md"
+err=$(l resume "$R" a 2>&1)
+expect "resume of a BLOCKED lane without the flag is refused (LANES-14)" 1 $?
+has "the refusal names the flag (LANES-14)" "--unblocked" "$err"
+err=$(l resume "$R" b --unblocked 2>&1)
+expect "resume of a DONE lane is refused also with the flag (LANES-14)" 1 $?
+has "the refusal says DONE is final (LANES-14)" "b has a final report" "$err"
+l resume "$R" a --unblocked > /dev/null 2>&1
+expect "a BLOCKED lane resumes with --unblocked (LANES-14)" 0 $?
+settle
+expect "the resumed BLOCKED lane has a second pids.txt line (LANES-14)" 2 "$(grep -c '^a ' "$R/pids.txt")"
+printf 'REVIEW\n' > "$repo/.worktrees/run/a/docs/plans/lanes/run/REPORT-a.md"
+l resume "$R" a > /dev/null 2>&1
+expect "a REVIEW lane without the flag is refused (LANES-14)" 1 $?
+l resume "$R" a --unblocked > /dev/null 2>&1
+expect "a REVIEW lane resumes with --unblocked (LANES-14)" 0 $?
+settle
+l resume "$R" a --bogus > /dev/null 2>&1
+expect "an unknown resume flag is a usage error (LANES-14)" 2 $?
+
 mkrepo dupname
 sed 's/"name": "b"/"name": "a"/' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
 l launch "$R" > /dev/null 2>&1
@@ -670,6 +719,13 @@ for key in check fast_check; do
   done
   expect "$key 'node a.js --test' stays allowed (LANES-06)" allowed "$(cmdprob "$key" 'node a.js --test')"
 done
+cmdmsg() { python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print(" ".join(m.command_problems("l", sys.argv[2], sys.argv[3])))' "$lanes" "$1" "$2"; }
+has "the check refusal says it runs no second command (LANES-06)" "runs no second command" "$(cmdmsg check 'node a.js && node b.js')"
+msg=$(cmdmsg fast_check 'node a.js && node b.js')
+hasnt "the fast_check refusal does not claim it runs no second command (LANES-06)" "runs no second command" "$msg"
+has "the fast_check refusal says the rule would cover a second command (LANES-06)" "Bash rule cover a second command" "$msg"
 
 # LANES-08: a mutating git call has a limit of its own and a timeout names the operation and the path. A stub git sleeps
 # 2 s on `worktree` and `rev-parse`; the read limit is 1 s and the write limit 6 s.
@@ -1050,6 +1106,20 @@ mkdir -p "$repo/.worktrees/run/a/sub"
 work a sub/t.txt 'test' 0 DONE
 out=$(l integrate "$R" a 2>&1)
 has "a lane that changed a file under a directory its check names is refused" "refused a: its diff changes sub/t.txt, a file its check runs" "$out"
+
+# LANES-10: a word that is no path (a package script's name) is not read as one: `pnpm test` leaves test/ editable.
+mkdir -p "$T/stubpnpm"
+printf '#!/bin/sh\nexit 0\n' > "$T/stubpnpm/pnpm"
+chmod +x "$T/stubpnpm/pnpm"
+mkrepo wordcheck
+sed 's/"fast_check": "sh check.sh"/&, "check": "pnpm test"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+l launch "$R" > /dev/null 2>&1
+settle
+mkdir -p "$repo/.worktrees/run/a/test"
+work a test/t.txt 'test' 0 DONE
+out=$(PATH="$T/stubpnpm:$PATH" l integrate "$R" a 2>&1)
+hasnt "pnpm test does not refuse a lane that edits test/ (LANES-10)" "a file its check runs" "$out"
+has "the lane that edits test/ merges (LANES-10)" "merged a" "$out"
 
 mkrepo badquote
 sed 's/"fast_check": "sh check.sh"/&, "check": "sh check.sh \\"x"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
@@ -1656,6 +1726,61 @@ err=$(l stop "$R" a 2>&1)
 expect "stop refuses a lane that is not running" 1 $?
 has "the refusal says it is not running" "a is not running" "$err"
 rm -f "$STUB/hold-a" "$STUB/child-a"
+settle
+
+# R-07: a superscript digit is no PID: isdigit() accepts it, int() does not.
+mkrepo superscript
+l launch "$R" > /dev/null 2>&1
+settle
+printf 'a ² %s\n' "$(awk '$(1) == "a" { print $(3) }' "$R/pids.txt")" >> "$R/pids.txt"
+err=$(l stop "$R" a 2>&1)
+hasnt "a superscript PID in pids.txt does not crash stop (R-07)" "Traceback" "$err"
+has "stop reads the lane's last valid line (R-07)" "a is not running" "$err"
+
+# R-08: a pids.txt that names no lane is not advice to launch --missing, which refuses it.
+mkrepo emptypids
+: > "$R/pids.txt"
+err=$(l launch "$R" 2>&1)
+expect "a launch over an empty pids.txt is refused (R-08)" 1 $?
+hasnt "the refusal does not send the user to launch --missing (R-08)" "launch --missing" "$err"
+has "the refusal says pids.txt names no lane (R-08)" "names no lane" "$err"
+
+# R-10: stop ends a process of the lane's group that ignores SIGTERM and that no listing by command line or working
+# directory finds.
+mkrepo orphan
+: > "$STUB/hold-a"
+: > "$STUB/orphan-a"
+rm -f "$STUB/pid-a" "$STUB/orphanpid-a"
+l launch "$R" > /dev/null 2>&1
+wa=$(awk '$(1) == "a" { print $(2) }' "$R/pids.txt")
+orphan_up() { [ "$(pgid "$(cat "$STUB/orphanpid-a" 2>/dev/null)")" = "$wa" ]; }
+within 120 "the stub of lane a did not start its orphan within 120 s" orphan_up
+orphan=$(cat "$STUB/orphanpid-a")
+l stop "$R" a > /dev/null 2>&1
+expect "stop of a lane with a SIGTERM-proof group member exits 0 (R-10)" 0 $?
+kill -0 "$orphan" 2>/dev/null && bad "stop left a SIGTERM-proof process of the lane's group (R-10)" || ok "stop ends a SIGTERM-proof group member (R-10)"
+rm -f "$STUB/hold-a" "$STUB/orphan-a"
+settle
+
+# R-09: waiting for a lane to go polls `ps` a few times a second, not ten. A lane that ignores SIGTERM makes stop wait
+# the whole 10 s; a stub `ps` counts its calls.
+mkrepo pollrate
+: > "$STUB/hold-a"
+: > "$STUB/ignoreterm-a"
+rm -f "$STUB/pid-a"
+l launch "$R" > /dev/null 2>&1
+wa=$(awk '$(1) == "a" { print $(2) }' "$R/pids.txt")
+stub_up() { [ -s "$STUB/pid-a" ]; }
+within 120 "the stub of lane a did not start within 120 s" stub_up
+mkdir -p "$T/pscount"
+printf '#!/bin/sh\necho x >> "%s/pscount.log"\nexec %s "$@"\n' "$T" "$(command -v ps)" > "$T/pscount/ps"
+chmod +x "$T/pscount/ps"
+rm -f "$T/pscount.log"
+PATH="$T/pscount:$PATH" python3 -I "$lanes" stop "$R" a > /dev/null 2>&1
+expect "stop of a SIGTERM-proof lane exits 0 (R-09)" 0 $?
+calls=$(grep -c x "$T/pscount.log")
+[ "$calls" -le 60 ] && ok "stop lists processes at most 60 times in 10 s (R-09)" || bad "stop ran ps $calls times in its 10 s wait (R-09)"
+rm -f "$STUB/hold-a" "$STUB/ignoreterm-a"
 settle
 
 # --- launch --missing: a launch that stopped at a lane that could not start, then the rest
