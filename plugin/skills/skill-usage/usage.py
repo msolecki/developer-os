@@ -491,7 +491,7 @@ def main(argv):
                  if mode in ("--listing", "--preloaded") else None)
         scan = Scan(every, mode == "--typed", vault, floor).run([os.path.join(d, "projects") for d in configs])
         tally = scan.tally
-        root =os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         lines = (listing(scan, day) if mode == "--listing" else source(scan) if mode == "--source"
                  else preloaded(scan, day, root) if mode == "--preloaded"
                  else vault_report(scan, day, vault) if vault else counts(scan, day))
