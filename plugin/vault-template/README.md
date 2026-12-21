@@ -11,6 +11,8 @@ The `brain-setup` skill does steps 1, 3 and 4 for you. By hand:
    If you sync the vault with git, append the lines of this template's `.gitignore` that your own
    `.gitignore` lacks; do not overwrite it. They keep Obsidian's UI state (open tabs, graph view,
    trash) out of commits.
+   Then set `created` and `updated` in `_inbox/process-webhooks-once-per-event-id.md` to today's date: an inbox note
+   expires 30 days after `created`, and the template's date is long past, so brain-search would skip the example.
 2. In Obsidian, Settings, Core plugins: enable **Bases** and **Templates**. Set the Templates folder to `templates`.
 3. Add one line to `~/.claude/CLAUDE.md` (or `$CLAUDE_CONFIG_DIR/CLAUDE.md` when `CLAUDE_CONFIG_DIR` is set):
    `Brain vault: <absolute path to this vault>`

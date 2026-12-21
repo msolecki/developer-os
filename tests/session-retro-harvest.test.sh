@@ -3,7 +3,7 @@
 # Run from the repository root: sh tests/session-retro-harvest.test.sh
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 today=$(date -u +%F)
 R=$(pwd)
 H="$R/plugin/skills/session-retro/harvest.py"
@@ -11,9 +11,7 @@ mkdir -p "$T/projects/p"
 sed "s/@TODAY@/$today/g" tests/fixtures/session-retro/projects/p/s1.jsonl > "$T/projects/p/s1.jsonl"
 h() { python3 -I "$H" --root "$T/projects" --cwd /work/demo "$@"; }
 # expect NAME WANT GOT
-expect() {
-  if [ "$3" = "$2" ]; then echo "ok   session-retro harvest: $1"; else printf 'FAIL session-retro harvest: %s: expected\n%s\ngot\n%s\n' "$1" "$2" "$3" >&2; failed=1; fi
-}
+expect() { assert_eq "session-retro harvest: $1" "$2" "$3"; }
 
 want=$(printf 'rejection\t%s\t1\tdemo\t-\tuse pnpm here, not npm\nrepeated-error\t%s\t3\tdemo\t-\tRead: File does not exist: <path>\nretraction\t%s\t1\tdemo\t-\tYou'"'"'re right, I misread the lockfile.' "$today" "$today" "$today")
 expect "one line per seeded candidate in 14d" "$want" "$(h --since 14d | grep -v '^#')"
@@ -84,6 +82,17 @@ found = []
 harvest.scan(sys.argv[2], None, harvest.repository(sys.argv[3]), set(), found, [])
 print(n[0], len(found))' "$R/plugin/skills/session-retro" "$T/scope/p/s.jsonl" "$T/repo")
 expect "scope: out-of-scope lines are not parsed, in-scope ones are" "2 2" "$loads"
+# A file that shows only another repository at its start is not read to its end; one that changes in early still counts.
+mkdir -p "$T/late/p"
+{ i=0
+  while [ $i -lt 150 ]; do r "l-$i" "$today" "$T/other" "far item $i"; i=$((i + 1)); done
+  r l-m "$today" "$T/repo" "late main item"
+} > "$T/late/p/s.jsonl"
+out=$(python3 -I "$H" --since 14d --root "$T/late" --cwd "$T/repo")
+expect "scope: a file that starts in another repository is read only at its start" 0 "$(printf '%s\n' "$out" | grep -c 'item')"
+{ r e-1 "$today" "$T/other" "early other item"; r e-2 "$today" "$T/repo" "early main item"; } > "$T/late/p/s.jsonl"
+out=$(python3 -I "$H" --since 14d --root "$T/late" --cwd "$T/repo")
+expect "scope: a session that changes into the repository early is kept" 1 "$(printf '%s\n' "$out" | grep -c 'early main item')"
 
 # The fake secrets are assembled at run time, so no secret scanner flags this file.
 mkdir -p "$T/secret/p"

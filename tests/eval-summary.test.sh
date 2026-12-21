@@ -1,17 +1,15 @@
 #!/bin/sh
 # Tests scripts/eval-summary.py on synthetic aggregate-result.json files shaped like `claude plugin eval` output.
 # Paths below are relative, so it runs from its own repository root, never the caller's checkout.
+. "$(dirname "$0")/lib.sh" || exit 1
 cd "$(dirname "$0")/.." || exit 1
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
-failed=0
 F=tests/fixtures/eval-summary
 tracked=$(ls eval-history 2>/dev/null)
 s() { python3 -I scripts/eval-summary.py "$@"; }
 # expect NAME WANT GOT
-expect() {
-  if [ "$3" = "$2" ]; then echo "ok   eval-summary: $1"; else printf 'FAIL eval-summary: %s: expected\n%s\ngot\n%s\n' "$1" "$2" "$3" >&2; failed=1; fi
-}
+expect() { assert_eq "eval-summary: $1" "$2" "$3"; }
 # field FILE EXPRESSION: prints a Python expression over the summary `d`.
 field() { python3 -I -c 'import json, sys
 d = json.load(open(sys.argv[1]))
@@ -52,6 +50,12 @@ expect "diff where a case is gone from the new summary exits 1" 1 $?
 expect "diff notes a case that is gone" "delta: not in 9.0.0" "$(printf '%s\n' "$out" | grep '^delta')"
 s --diff "$v1" "$v1" >/dev/null
 expect "diff of a summary with itself exits 0" 0 $?
+s --diff "$v1" "$T/h/9.1.0.json" --case beta >/dev/null
+expect "diff --case names the fallen case and exits 1" 1 $?
+s --diff "$v1" "$T/h/9.1.0.json" --case alpha >/dev/null
+expect "diff --case on a case that did not fall exits 0" 0 $?
+s --diff "$v1" "$T/h/9.1.0.json" --case no-such-case >/dev/null 2>&1
+expect "diff --case on an unknown case exits 2" 2 $?
 
 # Version 9.3.0 to 9.4.0 (3 runs per case, one run for `single`):
 #   trig: scores unchanged at 1 but the skill fired in 1 of 3 runs (one run lacked skill-fired, one failed not-other);

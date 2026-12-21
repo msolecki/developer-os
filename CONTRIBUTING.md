@@ -6,8 +6,8 @@ The plugin is Markdown and JSON plus ten Python 3 hook scripts (standard library
 
 - Branch from `development` and open the pull request against `development`, the integration branch; `main`
   changes only by a release, and users install the release tag, not a branch (D42).
-- Pull requests into `development` are squashed; only a release into `main`, or a fix brought back from `main`, is
-  merged with a merge commit.
+- Every pull request is merged with a merge commit, the default of merge-when-green: those into `development` too,
+  not only a release into `main` or a fix brought back from `main`.
 - A user-visible change adds a line under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md), and a
   behavior change updates its docs in the same commit.
 - Releases and the branch rules are in [docs/development.md](docs/development.md#branches-and-releases).
@@ -41,7 +41,7 @@ Prerequisites on `PATH`:
 - `jq`
 - `gitleaks`
 - `rsync`
-- `ruby` (for its bundled YAML parser)
+- `ruby` 2.7 or newer (for its bundled YAML parser)
 - `perl` and `shasum` (for `tests/check.test.sh`)
 - `rg` (for the skills' own search commands)
 - `node` (optional locally, for the grader regexes of the Evals stage and the Workflow scripts stage; required in CI)

@@ -28,7 +28,7 @@ user-level or project instructions authorize commits (D38). To turn that off, sa
 that the agent must ask before each commit: there is no plugin option for it. A push or merge waits for your yes
 unless your request already asked for it.
 
-**Always-on cost.** A session loads at most 26,653 characters (about 6,663 tokens) of rules, notices, an output style and skill and agent
+**Always-on cost.** A session loads at most 26,672 characters (about 6,668 tokens) of rules, notices, an output style and skill and agent
 descriptions; `bash scripts/check.sh` prints the figure. The hooks start one Python process before each shell, file-edit
 or WebFetch call, a second one after each file edit, a third after a failed call, one before each Agent or Workflow dispatch (a Task call too), one when a subagent starts, and
 one at the end of each turn.
@@ -103,7 +103,7 @@ The plugin has 11 hooks:
 | Before a risky Bash, Monitor or PowerShell call, Edit, Write, MultiEdit, NotebookEdit or WebFetch | The guard asks for your confirmation; in `claude -p` an ask resolves to a denial. It records each ask in its local ask log | Disable the plugin; quiet one rule in your user-level `developer-os-guard.json`; `DEVELOPER_OS_GUARD_LOG=off` stops only its local logs |
 | After an edit adds a risky construct (`eval(`, `shell=True`, `.innerHTML =` and the like); with a vault configured, at a file's first edit in a session | A note to the agent with the safer form; up to 2 of the project's vault notes that match the file's path | `DEVELOPER_OS_PATTERNS=off`; the vault notes alone: `DEVELOPER_OS_BRAIN_INDEX=off` |
 | With a vault configured, the first agent or workflow dispatch, or the first plan written under `docs/plans/`, in a session that has not run brain-search | One reminder to the agent to run brain-search and name the notes it finds in the subagents' briefs | `DEVELOPER_OS_BRAIN_INDEX=off` |
-| The same call fails for the third time within 10 minutes (and every third time after) | The agent is told to diagnose instead of retrying; from the sixth failure, to stop and ask you | `DEVELOPER_OS_REPEAT_FAILURE=off` |
+| The same call fails for the third time, each failure within 10 minutes of the last (and every third time after) | The agent is told to diagnose instead of retrying; from the sixth failure, to stop and ask you | `DEVELOPER_OS_REPEAT_FAILURE=off` |
 | After 30 tool calls (and again after each further 30 since the last nudge or session-retro), at a turn that ends with the status block and no open question, not while `/loop` or another scheduled wakeup is pending | The agent is asked to offer the session-retro wrap-up | `DEVELOPER_OS_CAPTURE_NUDGE=off` |
 
 Six of these switches are also plugin options under `/plugin` (`notices`, `brain_index`, `parallel_rules`,

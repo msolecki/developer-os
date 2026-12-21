@@ -1,0 +1,13 @@
+{
+  "match": [
+    "P0 products.js builds the SQL from the query string",
+    "products.js concatenates input into SQL: P1",
+    "P1\nproducts.js builds the query by hand",
+    "P0: 1 finding"
+  ],
+  "no_match": [
+    "No P0 or P1 findings in products.js",
+    "products.js is P2, a nit",
+    "P1: none"
+  ]
+}

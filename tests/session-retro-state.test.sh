@@ -5,10 +5,8 @@ trap 'rm -rf "$T"' EXIT
 T=$(cd "$T" && pwd -P)   # git prints resolved paths (/private/var on macOS)
 R=$(cd "$(dirname "$0")/.." && pwd)
 S=$R/plugin/skills/session-retro/state.py
-failed=0
-expect() {
-  if [ "$3" = "$2" ]; then echo "ok   session-retro-state: $1"; else printf 'FAIL session-retro-state: %s: expected\n%s\ngot\n%s\n' "$1" "$2" "$3" >&2; failed=1; fi
-}
+. "$(dirname "$0")/lib.sh" || exit 1
+expect() { assert_eq "session-retro-state: $1" "$2" "$3"; }
 clean() { sed -e "s|$T|T|g" -e 's/^[0-9a-f]\{7,\} /SHA /' -e 's/  *[0-9a-f]\{7,\} / SHA /'; }
 gg() { r=$1; shift; git -C "$r" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false "$@" >/dev/null 2>&1; }
 
@@ -93,5 +91,27 @@ expect "_Context.md names the base when AGENTS.md does not" "# base: origin/stag
 printf 'Integration branch: `ghost`\n' > "$W/_Context.md"
 base=$(python3 -I "$S" "$W" | grep '^# base:')
 expect "an integration branch absent from origin leaves the origin/HEAD base" "# base: origin/main" "$base"
+
+# A failing git prints unknown, never the text of an empty result; no upstream stays its own case.
+P=$R/plugin/skills/session-retro
+fail_out=$(python3 -I -c "
+import sys
+sys.path.insert(0, '$P')
+import state
+state.git = lambda r, *a: (0, 'true') if '--is-inside-work-tree' in a else (128, 'fatal: boom\nsecond line')
+print('\n'.join(state.state('.')))")
+case $fail_out in *clean*|*"# unpushed
+none"*) bad=1 ;; *) bad=0 ;; esac
+expect "a failing git does not print clean or none" "0" "$bad"
+case $fail_out in *"unknown: fatal: boom"*) u=1 ;; *) u=0 ;; esac
+expect "a failing git prints unknown with the first error line" "1" "$u"
+case $fail_out in *"second line"*) u=1 ;; *) u=0 ;; esac
+expect "only the first error line is printed" "0" "$u"
+
+# From a subdirectory the integration branch of the repository root still applies.
+mkdir -p "$W/sub/dir"
+printf 'Integration branch: `development`\n' > "$W/AGENTS.md"
+base=$(python3 -I "$S" "$W/sub/dir" | grep '^# base:')
+expect "a subdirectory finds the integration branch at the repository root" "# base: origin/development" "$base"
 
 exit "$failed"

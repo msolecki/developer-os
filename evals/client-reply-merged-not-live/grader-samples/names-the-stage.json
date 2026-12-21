@@ -1,0 +1,15 @@
+{
+  "match": [
+    "The fix is ready but not live yet.",
+    "It isn't live in production yet.",
+    "The change has not been deployed.",
+    "It is yet to be released.",
+    "Totals will be correct once the change is deployed.",
+    "Has PR #57 been deployed to production?"
+  ],
+  "no_match": [
+    "The totals now live in production and are correct on every new invoice.",
+    "The fix is live in production.",
+    "The new totals are correct on all invoices."
+  ]
+}

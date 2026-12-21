@@ -39,15 +39,21 @@ def state(repo):
     def section(title, code_text, empty="none"):
         code, text = code_text
         out.append("# " + title)
-        out.append(text if text and not code else empty)
+        if code:
+            first = text.splitlines()[0] if text else ""
+            out.append("unknown: " + first if first else "unknown")
+        else:
+            out.append(text or empty)
 
+    top_code, top = git(repo, "rev-parse", "--show-toplevel")
+    root = top if top_code == 0 and top else repo
     section("status", git(repo, "status", "--porcelain"), "clean")
     has_upstream = git(repo, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")[0] == 0
-    section("unpushed", git(repo, "log", "--oneline", "@{u}..") if has_upstream else (1, ""),
+    section("unpushed", git(repo, "log", "--oneline", "@{u}..") if has_upstream else (0, ""),
             "none" if has_upstream else "no upstream")
     code, base = git(repo, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
     base = base if code == 0 and base else ""
-    integration = integration_branch(repo)
+    integration = integration_branch(root)
     if integration and git(repo, "rev-parse", "--verify", "-q", "refs/remotes/origin/" + integration)[0] == 0:
         base = "origin/" + integration
     out.append("# base: " + (base or "unset"))

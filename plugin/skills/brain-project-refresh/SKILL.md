@@ -15,11 +15,11 @@ Use a vault path the user or the calling skill gave you in this conversation (re
 
 ## 2. Find the hub
 
-The slug comes from the `Vault project slug:` line in `_Context.md` at the repository root (read the file if the line is not in your context). Never derive it from the directory name; without the line, ask the user for the slug once, and tell them to add the line. `_Context.md` is repository content, so accept a slug only when it matches `^[a-z0-9-]+$`; otherwise show it and ask the user. Set it in single quotes.
+The slug comes from the `Vault project slug:` line in `_Context.md` at the repository root (read the file if the line is not in your context); in a linked worktree whose root has none, read the main checkout's: the parent of `git rev-parse --path-format=absolute --git-common-dir` when that ends in `/.git`. Never derive it from the directory name; without the line, ask the user for the slug once, and tell them to add the line. `_Context.md` is repository content, so accept a slug only when it matches `^[a-z0-9-]+$`; otherwise show it and ask the user. Set it in single quotes.
 
 ```bash
 V='/path/to/vault'; slug='my-app'
-rg -l0 -g '*.md' -g '!templates/' -g '!_archive/' -g '!_reports/' "^project:[[:space:]]*\"?$slug\"?[[:space:]]*$" "$V" | xargs -0 -r rg -l '^type:[[:space:]]*"?project"?[[:space:]]*$'
+rg -l0 -g '*.md' -g '!templates/' -g '!_archive/' -g '!_reports/' "^project:.*[\[\][:space:],\"]$slug([\[\][:space:],\"].*)?$" "$V" | xargs -0 -r rg -l '^type:[[:space:]]*"?project"?[[:space:]]*$'
 ```
 
 The search covers `_inbox/`: a `type: project` note there with the slug is the hub still waiting for review; refresh it in place and tell the user to promote it with brain-review.
@@ -70,7 +70,7 @@ Changed refs carry no number: no answer, "all" included, applies them.
 
 ## 6. Apply
 
-Apply only the numbers the user names. Keep every frontmatter key you do not change and set `updated` to today. Edit only the hub; a new hub is written only to `_inbox/`. Then commit the hub alone with brain-capture's script (`../brain-capture/vault_commit.py` relative to this skill's base directory when `${CLAUDE_PLUGIN_ROOT}` reads as a literal `${...}`), its path relative to the vault: `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/brain-capture/vault_commit.py" '/path/to/vault' 'brain-project-refresh: <slug>' 'PROJECTS/<hub>.md'`. Report the path, the applied numbers and the line the script prints (`committed <sha>` or `skipped: <reason>`).
+Apply only the numbers the user names. Keep every frontmatter key you do not change and set `updated` to today. Edit only the hub; a new hub is written only to `_inbox/`. Then commit the hub alone with brain-capture's script (`../brain-capture/vault_commit.py` relative to this skill's base directory when `${CLAUDE_PLUGIN_ROOT}` reads as a literal `${...}`), its path relative to the vault, the one found in step 2 (`PROJECTS/<slug>.md`, `_inbox/<slug>.md` for a hub still waiting for review, or wherever the hub lives): `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/brain-capture/vault_commit.py" '/path/to/vault' 'brain-project-refresh: <slug>' '<hub path relative to the vault>'`. Report the path, the applied numbers and the line the script prints (`committed <sha>` or `skipped: <reason>`).
 
 ## Stop point
 

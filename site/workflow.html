@@ -78,7 +78,7 @@
         <g class="wf-dot"><circle r="5" fill="var(--pine)"><animateMotion dur="2.8s" begin="1.4s" repeatCount="indefinite"><mpath href="#wf-p-plan"/></animateMotion></circle></g>
       </svg>
     </div>
-    <div class="wf-controls"><button class="wf-btn" id="wf-flow-pause" type="button" aria-pressed="false">Pause the moving dots</button></div>
+    <div class="wf-controls"><button class="wf-btn" id="wf-flow-pause" type="button" hidden>Pause the moving dots</button></div>
     <div class="wf-legend">
       <span style="--c: var(--ok)">vault knowledge into the session</span>
       <span style="--c: var(--ask)">a new decision into <code>_inbox/</code></span>
@@ -123,8 +123,16 @@
     <div class="wf-stage wf-loop">
       <svg class="wf-ring" viewBox="0 0 300 300" aria-hidden="true" id="wf-ring"></svg>
       <div>
-        <ol class="wf-steps" id="wf-steps"></ol>
-        <div class="wf-controls">
+        <ol class="wf-steps" id="wf-steps">
+          <li data-c="--pine" data-s="--pine-soft"><span class="n">1</span><span><strong>Session start</strong><span class="who">SessionStart hook</span><span class="d">The core rules load. After a compaction, resume or fork the state card from docs/plans/.devos-state.md comes back. On a fresh start: the plugin version and an inbox or garden reminder when one is due.</span></span></li>
+          <li data-c="--ok" data-s="--ok-soft"><span class="n">2</span><span><strong>Search before you plan</strong><span class="who">brain-search</span><span class="d">The agent reads active notes first, cites their paths and says when a hit is still in the inbox. Nothing found is useful too: you are in new territory.</span></span></li>
+          <li data-c="--pine" data-s="--pine-soft"><span class="n">3</span><span><strong>The plan lives in the repository</strong><span class="who">docs/plans/&lt;date&gt;-&lt;task&gt;.md</span><span class="d">Goal, decisions, steps, next action, updated after each step. The fast check runs before each commit; the guard asks before risky commands.</span></span></li>
+          <li data-c="--ask" data-s="--ask-soft"><span class="n">4</span><span><strong>A decision is made: capture it</strong><span class="who">brain-capture</span><span class="d">The note is shown first, with its type, project and a one-line summary; it is written to _inbox/ only after you answer yes / inbox / no. Secrets are redacted; on a secret-pattern match nothing is written.</span></span></li>
+          <li data-c="--ask" data-s="--ask-soft"><span class="n">5</span><span><strong>End of session</strong><span class="who">session-retro · Stop hook</span><span class="d">Checks for unpushed work, closes or updates the plan, proposes lessons and rules. After 30+ tool calls the Stop hook offers this, and again after 30 more.</span></span></li>
+          <li data-c="--ok" data-s="--ok-soft"><span class="n">6</span><span><strong>Weekly: review the inbox</strong><span class="who">brain-review</span><span class="d">Keep, merge, reject or supersede, only for the notes you name. Approval is the one step that keeps the vault trustworthy, so it stays human.</span></span></li>
+          <li data-c="--ok" data-s="--ok-soft"><span class="n">7</span><span><strong>Monthly: garden</strong><span class="who">brain-garden · brain-compile</span><span class="d">A report of stale notes, broken links, duplicates and rules restated across notes. Changes apply only after you approve; brain-compile folds a topic into one note.</span></span></li>
+        </ol>
+        <div class="wf-controls" id="wf-loop-controls" hidden>
           <button class="wf-btn" id="wf-play" type="button">Pause</button>
           <span id="wf-pos"></span>
         </div>
@@ -137,7 +145,7 @@
     <h2 id="the-life-of-a-note">The life of a note</h2>
     <p>The agent writes only to <code>_inbox/</code>. Everything after that happens in brain-review, after your yes, and nothing is deleted. Pick a review decision to see where the note goes and how its frontmatter changes.</p>
     <div class="wf-stage">
-      <div class="wf-actions" role="group" aria-label="brain-review decision">
+      <div class="wf-actions" role="group" aria-label="brain-review decision" hidden>
         <button class="wf-btn" type="button" data-a="capture">brain-capture</button>
         <button class="wf-btn" type="button" data-a="keep">Keep</button>
         <button class="wf-btn" type="button" data-a="merge">Merge</button>
@@ -159,7 +167,14 @@
           <div class="fm">type: decision<br>status: <span class="st" id="wf-note-st">inbox</span><br>summary: "Events go through Kafka"</div>
         </div>
       </div>
-      <p class="wf-cap" id="wf-cap" role="status"></p>
+      <ul id="wf-outcomes">
+        <li data-a="capture">The agent shows the note and asks yes / inbox / no. On inbox it writes the decision to _inbox/ with status: inbox. It is a draft: brain-search shows it with a warning that nobody has reviewed it yet.</li>
+        <li data-a="keep">Keep: the summary is fixed if needed, status becomes active and the note moves to its topic folder. From now on it is trusted knowledge.</li>
+        <li data-a="merge">Merge: the new part goes into the active note that already covers it, and the inbox note moves to _archive/ with status: archived.</li>
+        <li data-a="reject">Reject: it was only true for that afternoon. The note moves to _archive/; nothing is deleted, so it can be recovered.</li>
+        <li data-a="supersede">Supersede: the new note becomes active, the old one gets status: superseded and superseded_by: "[[queue-kafka]]". It stays in its folder as history, and brain-search follows the chain to the current note.</li>
+      </ul>
+      <p class="wf-cap" id="wf-cap" role="status" hidden></p>
     </div>
 
     <h2 id="it-proposes-you-approve-then-it-acts">It proposes. You approve. Then it acts.</h2>
@@ -184,9 +199,18 @@
     <h2 id="hooks-in-one-session">Hooks in one session</h2>
     <p>Small Python scripts with no dependencies and no network. They ask instead of blocking, and stay silent when they fail. Details are in the <a href="docs/reference/hooks.html">hooks reference</a>.</p>
     <div class="wf-stage">
-      <div class="wf-track" id="wf-track"><div class="wf-fill" id="wf-fill"></div></div>
-      <div class="wf-hooks" id="wf-hooks"></div>
-      <div class="wf-controls"><button class="wf-btn" id="wf-hooks-play" type="button">Pause</button></div>
+      <div class="wf-track" id="wf-track" hidden><div class="wf-fill" id="wf-fill"></div></div>
+      <div class="wf-hooks" id="wf-hooks">
+        <div class="wf-hook" data-at="4" data-lbl="start" data-c="--pine" data-s="--pine-soft"><span class="ev">SessionStart</span><b>core.md · parallel-rules.py · notices.py · brain-index.py</b><span class="p">The core rules on every start, and the parallel-agent rules in a repository with several worktrees. On a fresh start, at most a few one-line notices (a new version, inbox notes older than 7 days or expiring within 7 days, no garden run for 30 days) and one line per vault note of the project.</span></div>
+        <div class="wf-hook" data-at="18" data-lbl="git push --force?" data-c="--ask" data-s="--ask-soft"><span class="ev">PreToolUse</span><b>guard.py</b><span class="p">Before Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch: asks before destructive commands, cloud deletes, database drops, publish and merge commands, dependency installs and writes to protected files. On git commit it reminds the agent of the fast check.</span></div>
+        <div class="wf-hook" data-at="31" data-lbl="agent dispatch" data-c="--pine" data-s="--pine-soft"><span class="ev">PreToolUse</span><b>brain-nudge.py</b><span class="p">Before an Agent, Task or Workflow call, once per session: with a vault configured and no brain-search run in the session, one reminder to search the vault first. It never blocks.</span></div>
+        <div class="wf-hook" data-at="44" data-lbl="edit adds eval(" data-c="--pine" data-s="--pine-soft"><span class="ev">PostToolUse</span><b>patterns.py</b><span class="p">After Edit, Write, MultiEdit and NotebookEdit: when the edit adds a known risky construct, one note with the safer form. It never blocks.</span></div>
+        <div class="wf-hook" data-at="57" data-lbl="same failure, third time" data-c="--ask" data-s="--ask-soft"><span class="ev">PostToolUseFailure</span><b>repeat-failure.py</b><span class="p">The same failed call a third time in one run: one reminder to change the approach instead of retrying.</span></div>
+        <div class="wf-hook" data-at="70" data-lbl="subagent that edits" data-c="--pine" data-s="--pine-soft"><span class="ev">SubagentStart</span><b>subagent-rules.py</b><span class="p">A subagent never sees the core rules. When one that can edit files starts, it gets the delegate rules: no skipped tests, red-first tests, no discarded work, explicit staging, no push, ask before installs, evidence for "works". Read-only agents get nothing.</span></div>
+        <div class="wf-hook" data-at="83" data-lbl="compaction" data-c="--pine" data-s="--pine-soft"><span class="ev">SessionStart</span><b>state-card.py</b><span class="p">After a compaction, resume or fork: a card from the active plan and docs/plans/.devos-state.md, so the agent knows where it stopped.</span></div>
+        <div class="wf-hook" data-at="96" data-lbl="end" data-c="--ok" data-s="--ok-soft"><span class="ev">Stop</span><b>capture-nudge.py</b><span class="p">After a long session (30+ tool calls) it offers session-retro to keep what the session learned, and again after 30 more calls.</span></div>
+      </div>
+      <div class="wf-controls"><button class="wf-btn" id="wf-hooks-play" type="button" hidden>Pause</button></div>
     </div>
     <p>What the timeline leaves out:</p>
     <ul>

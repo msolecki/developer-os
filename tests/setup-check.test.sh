@@ -5,7 +5,7 @@ script="$(pwd)/plugin/skills/setup-check/check.py"
 py=$(command -v python3) || exit 1
 tmp=$(mktemp -d) || exit 1
 trap 'chmod -R u+rwx "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 bin=$tmp/bin
 cfg=$tmp/config
 
@@ -25,9 +25,8 @@ run() {
   out=$(env -i PATH="$bin" HOME="$tmp/home" CLAUDE_CONFIG_DIR="$cfg" CLAUDE_PLUGIN_DATA="$tmp/data" "$@" "$py" -I "$script" 2>/dev/null)
   code=$?
 }
-check() {
-  if [ "$2" = "$3" ]; then echo "ok   setup-check: $1"; else echo "FAIL setup-check: $1: expected $3, got $2" >&2; failed=1; fi
-}
+# check NAME GOT WANT
+check() { assert_eq "setup-check: $1" "$3" "$2"; }
 # line NAME: the output line of one check.
 line() { printf '%s\n' "$out" | grep -e "^[a-z]* $1: "; }
 status() { line "$1" | cut -d' ' -f1; }
@@ -116,6 +115,7 @@ tools
 stub gh 'if [ "$1" = auth ]; then echo "You are not logged into any GitHub hosts" >&2; exit 1; fi; echo "gh version 2.60.0 (2030-01-01)"'
 run
 check "gh without a login warns" "$(status 'gh auth')" warn
+check "a real logged-out gh reports gh's own line, not the timeout message" "$(line 'gh auth' | grep -c 'no answer within')" 0
 check "gh itself is still ok" "$(status gh)" ok
 rm "$bin/gh"
 run
@@ -210,6 +210,12 @@ check "auto memory already off stays ok with a promoted note" "$(line autoMemory
 printf '{"autoMemoryEnabled": true}\n' > "$cfg/settings.json"
 run
 check "auto memory on warns" "$(status autoMemoryEnabled)" warn
+# Attachments do not use up the scan limit: only notes count toward it.
+mkdir "$tmp/vault/ATT"
+i=0; while [ "$i" -lt 3100 ]; do : > "$tmp/vault/ATT/a$i.png"; i=$((i + 1)); done
+run
+check "3100 attachments before the promoted note do not hide it" "$(status autoMemoryEnabled)" warn
+rm -rf "$tmp/vault/ATT"
 printf '{}\n' > "$cfg/settings.json"
 printf '{"autoMemoryEnabled": false}\n' > "$tmp/project/.claude/settings.json"
 cd "$tmp/project" && run && cd - >/dev/null
@@ -233,7 +239,7 @@ check "the switch set to 0 does not turn it off" "$(status autoMemoryEnabled)" w
 stub gh 'if [ "$1" = auth ]; then while :; do :; done; fi; echo "gh version 2.60.0 (2030-01-01)"'
 run
 check "a hanging gh auth status exits 0" "$code" 0
-check "a hanging gh auth status warns" "$(line 'gh auth')" "warn gh auth: not logged in"
+check "a hanging gh auth status warns that it gave no answer" "$(line 'gh auth')" "warn gh auth: no answer within 10 s"
 check "the checks after it still print" "$(status claude)" ok
 tools
 
@@ -261,6 +267,14 @@ vbefore=$(find "$tmp/vault" -type f | sort | xargs cat | cksum)
 run
 check "the config directory is unchanged" "$(ls -A "$cfg"; cat "$cfg/settings.json" "$cfg/CLAUDE.md")" "$before"
 check "the vault is unchanged" "$(find "$tmp/vault" -type f | sort | xargs cat | cksum)" "$vbefore"
+
+# A CLAUDE_CONFIG_DIR inside the repository is ignored, as _devos._config_dir ignores it: both name the ~/.claude vault.
+mkdir -p "$tmp/repo/.git" "$tmp/repo/cfg" "$tmp/repo/sub"
+printf 'Brain vault: %s\n' "$tmp/vault" > "$tmp/repo/cfg/CLAUDE.md"
+out=$(cd "$tmp/repo/sub" && env -i PATH="$bin" HOME="$tmp/home" CLAUDE_CONFIG_DIR="$tmp/repo/cfg" CLAUDE_PLUGIN_DATA="$tmp/data" "$py" -I "$script" 2>/dev/null)
+check "a CLAUDE_CONFIG_DIR inside the repository is ignored and says so" "$(line vault)" "ok vault: $tmp/other-vault (Brain vault: line in CLAUDE.md); CLAUDE_CONFIG_DIR inside the repository is ignored, as the hooks do"
+out=$(cd "$tmp/repo/sub" && env -i PATH="$bin" HOME="$tmp/home" CLAUDE_CONFIG_DIR="$cfg" CLAUDE_PLUGIN_DATA="$tmp/data" "$py" -I "$script" 2>/dev/null)
+check "a CLAUDE_CONFIG_DIR outside the repository is used" "$(line vault)" "ok vault: $tmp/vault (Brain vault: line in CLAUDE.md)"
 
 [ "$failed" -eq 0 ] && echo "setup-check: all passed"
 exit "$failed"

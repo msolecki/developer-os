@@ -3,7 +3,7 @@
 # the tree it lives in, so it runs from a fixture tree of its own and no edit of a real skill can break this test.
 # Run: sh tests/eval-mutate.test.sh
 here=$(cd "$(dirname "$0")/.." && pwd) || exit 1
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 t=$(mktemp -d) || exit 1
 trap 'rm -rf "$t"' EXIT
 mkdir -p "$t/scripts" "$t/plugin/skills/demo" "$t/plugin/skills/demo-long" "$t/plugin/rules" "$t/evals/demo-long-case" \
@@ -16,9 +16,7 @@ printf 'name: demo-long-case\n' > "$t/evals/demo-long-case/case.yaml"
 printf 'name: core-x\n' > "$t/evals/core-x/case.yaml"
 m() { python3 -I "$t/scripts/eval-mutate.py" "$@"; }
 # expect NAME WANT GOT
-expect() {
-  if [ "$3" = "$2" ]; then echo "ok   eval-mutate: $1"; else printf 'FAIL eval-mutate: %s: expected\n%s\ngot\n%s\n' "$1" "$2" "$3" >&2; failed=1; fi
-}
+expect() { assert_eq "eval-mutate: $1" "$2" "$3"; }
 before=$(cat "$t/plugin/skills/demo/SKILL.md" "$t/plugin/skills/demo-long/SKILL.md" "$t/plugin/rules/core.md")
 
 # The case's skill is the longest skill folder name the case name starts with.
@@ -54,6 +52,27 @@ expect "an invalid pattern exits 2" 2 $?
 m demo-long-case >/dev/null 2>&1
 expect "no --delete exits 2" 2 $?
 expect "still unchanged after the refusals" "$before" "$(cat "$t/plugin/skills/demo/SKILL.md" "$t/plugin/skills/demo-long/SKILL.md" "$t/plugin/rules/core.md")"
+
+# --run --against compares only the mutated case: a fake `claude` writes a one-case aggregate, the kept summary holds two.
+mkdir -p "$t/bin"
+cp "$here/scripts/eval-summary.py" "$t/scripts/"
+cp "$here/evals/grader-classes.json" "$t/evals/"
+git -C "$t" init -q || exit 1
+cat > "$t/bin/claude" <<'EOF'
+#!/bin/sh
+out=
+while [ $# -gt 0 ]; do [ "$1" = "--output-dir" ] && out=$2; shift; done
+mkdir -p "$out" || exit 1
+printf '{"suite":{"plugins":[{"name":"developer-os","version":"1.0.0"}],"modelOverride":"model-a","judgeModel":"model-b"},"cases":[{"name":"demo-long-case","aggregates":{"score":%s,"passRate":%s},"arms":{"with":[{"passed":true,"graders":[{"name":"g","passed":true}]}]}}]}\n' "$FAKE_SCORE" "$FAKE_SCORE" > "$out/aggregate-result.json"
+EOF
+chmod +x "$t/bin/claude"
+printf '{"version":"1.0.0","agentModel":"model-a","judgeModel":"model-b","cases":{"demo-long-case":{"with":1,"runsPerCase":1},"other-case":{"with":1,"runsPerCase":1}}}\n' > "$t/kept.json"
+run() { FAKE_SCORE=$1 PATH="$t/bin:$PATH" m demo-long-case --delete '(?s)^## 1\. Step\n.*' --run --against "$t/kept.json"; }
+run 1 >"$t/run.out" 2>&1
+expect "--against with an unchanged score exits 0" 0 $?
+expect "and names no case as gone" 0 "$(grep -c '^other-case: not in ' "$t/run.out")"
+run 0.2 >"$t/run.out" 2>&1
+expect "--against with a fallen score exits 1" 1 $?
 
 [ "$failed" -eq 0 ] && echo "eval-mutate: all passed"
 exit "$failed"

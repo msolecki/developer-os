@@ -29,8 +29,8 @@ Show every line as printed, then one fix per line that is not `ok`. Name the ins
 |---|---|---|
 | `platform` warn | Native Windows is not supported: the hooks need a POSIX shell and a user id, and the guard does not see the PowerShell tool. | Run Claude Code inside WSL. |
 | `python3` missing or older than 3.8 | Every hook except the core rules: parallel rules, state card, notices, note index, guard, patterns, repeat-failure and wrap-up nudge. Their command cannot start, so no plugin code runs; Claude Code shows at most a hook error, and the core-rules hook adds one line saying python3 is missing. This is the usual answer to "why do the hooks not run". | Install Python 3.8 or later so that `python3` is on `PATH` (on macOS, Homebrew or the Command Line Tools), then restart Claude Code. |
-| `rg` missing | The skills that search with ripgrep: skill-usage, project-baseline, project-init and the brain skills. | Install ripgrep. |
-| `jq` missing | brain-setup and brain-import-memory, which edit `settings.json` through `jq`. | Install jq. |
+| `rg` missing | The skills that search with ripgrep: project-baseline, project-init, docs-sync, bug-triage, fix-pr and the brain skills. | Install ripgrep. |
+| `jq` missing | brain-setup and brain-import-memory, which edit `settings.json` through `jq` (brain-setup also merges `types.json`), and session-retro's feedback step, which reads the repository from `plugin.json` with it. | Install jq. |
 | `gh` missing | The pull-request skills (pr-cycle, fix-pr) and the open-PR check in session-retro. | Install the GitHub CLI. |
 | `gh` older than 2.50 | merge-when-green, which reads `gh pr checks --json`. | Upgrade the GitHub CLI. |
 | `gh auth` warn | The same skills: `gh` is there but has no working login. | The user runs `gh auth login` in their own terminal. |

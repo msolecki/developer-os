@@ -183,19 +183,28 @@ def crashed(hook):
     kind, _, tb = sys.exc_info()
     frames = traceback.extract_tb(tb)
     at = "%s:%s" % (os.path.basename(frames[-1].filename), frames[-1].lineno) if frames else ""
+    append_line("", "errors.jsonl", json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "hook": hook,
+                "error": kind.__name__ if kind else "", "at": at}, separators=(",", ":")) + "\n", ERRORS_BYTES)
+
+
+def append_line(sub, name, line, limit):
+    """Append line to <data base>/<sub>/<name> (sub "" is the base itself), rotated to <name>.1 at limit bytes. Nothing is
+    written unless the base and sub are this user's own directories and no links; may raise OSError."""
+    if uid() is None:
+        return
     base = data_base()
+    d = os.path.join(base, sub) if sub else base
     old = os.umask(0o077)
     try:
         if os.path.islink(base):  # before makedirs, which would create the directory behind the link
             return
-        os.makedirs(base, exist_ok=True)
-        if os.path.islink(base) or os.lstat(base).st_uid != uid():
-            return
-        path = base + "/errors.jsonl"
-        if os.path.lexists(path) and os.lstat(path).st_size >= ERRORS_BYTES:
+        os.makedirs(d, exist_ok=True)
+        for p in (d, base):
+            if os.path.islink(p) or os.lstat(p).st_uid != uid():
+                return
+        path = os.path.join(d, name)
+        if os.path.lexists(path) and os.lstat(path).st_size >= limit:
             os.replace(path, path + ".1")
-        line = json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "hook": hook,
-                           "error": kind.__name__ if kind else "", "at": at}, separators=(",", ":")) + "\n"
         # O_NOFOLLOW: no write through a planted link; O_NONBLOCK: a FIFO there fails instead of blocking.
         fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
         try:

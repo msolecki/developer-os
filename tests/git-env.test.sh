@@ -8,11 +8,10 @@ here=$(cd "$(dirname "$0")" && pwd)
 run=$here/../scripts/run-scrubbed.sh
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
-failed=0
+. "$here/lib.sh" || exit 1
 
-check() {
-  if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected $3, got $2" >&2; failed=1; fi
-}
+# check NAME GOT WANT
+check() { assert_eq "$1" "$3" "$2"; }
 
 # The caller's variables; the keys of a GIT_CONFIG_COUNT go with it.
 set_git_env() {

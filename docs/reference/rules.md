@@ -14,7 +14,7 @@ Sizes were measured with `wc -c` on 2026-12-16.
 
 | File | Governs | Loaded by | Receives it | Budget | Size | Switch |
 |---|---|---|---|---|---|---|
-| [core.md](../../plugin/rules/core.md) | Security, workflow, communication and stack defaults for every task | `SessionStart`, no matcher: startup, resume, clear, compact and fork | The main session | 7100 bytes (`CORE_CAP` in `scripts/check-budget.py`) | 6691 bytes | None; disable the plugin or override a rule in `~/.claude/CLAUDE.md` |
+| [core.md](../../plugin/rules/core.md) | Security, workflow, communication and stack defaults for every task | `SessionStart`, no matcher: startup, resume, clear, compact and fork | The main session | 7100 bytes (`CORE_CAP` in `scripts/check-budget.py`) | 6679 bytes | None; disable the plugin or override a rule in `~/.claude/CLAUDE.md` |
 | [parallel.md](../../plugin/rules/parallel.md) | Running several agents or sessions in git worktrees | `SessionStart` on startup, clear, compact, resume and fork, through `parallel-rules.py`, only when the repository has two or more live worktrees | The main session | 1800 bytes (`CAP` in `parallel-rules.py`) | 1744 bytes | `DEVELOPER_OS_PARALLEL_RULES=off` or the plugin option `parallel_rules` set to `false` |
 | [delegate.md](../../plugin/rules/delegate.md) | The work of a subagent that can change files | `SubagentStart`, through `subagent-rules.py`, for every agent except a read-only one | A subagent, never the main session | 1200 bytes (`CAP` in `subagent-rules.py`) | 1105 bytes | `DEVELOPER_OS_DELEGATE_RULES=off` or the plugin option `delegate_rules` set to `false` |
 
@@ -116,7 +116,7 @@ Three independent caps apply, one per file. The `core.md` cap is a byte count of
 - `parallel.md` is over the `CAP` of `parallel-rules.py`, or `delegate.md` is over the `CAP` of `subagent-rules.py`.
 - A `CAP` in `parallel-rules.py`, `state-card.py`, `brain-index.py`, `subagent-rules.py` or `notices.py` is missing or over 10,000, Claude Code's character limit on one hook's output.
 
-On a pass it prints the most a session loads with a token estimate. That total counts the core rules, the capped hook outputs (`notices.py`'s too), the longest output style, and the skill and agent descriptions, and a warning follows when the listed skill descriptions total over 8000 characters; it leaves out `delegate.md`, which costs its bytes per subagent spawn instead ([decisions.md, D10](../product/decisions.md#d10-fixed-per-session-budget)). The stages are listed in [development.md, The check](../development.md#the-check).
+On a pass it prints the most a session loads with a token estimate. That total counts the core rules, the capped hook outputs (`notices.py`'s too), the longest output style, and the skill and agent descriptions, and a warning follows when the listed skill descriptions total over 10800 characters (90% of the 12000 cap); it leaves out `delegate.md`, which costs its bytes per subagent spawn instead ([decisions.md, D10](../product/decisions.md#d10-fixed-per-session-budget)). The stages are listed in [development.md, The check](../development.md#the-check).
 
 ## Overriding the rules
 

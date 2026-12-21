@@ -16,7 +16,7 @@ the lint command is the project's own.
 
    ```sh
    #!/bin/sh
-   # PostToolUse on Edit|Write: lint the edited file; exit 2 shows the failures to the agent.
+   # PostToolUse on Edit|Write|MultiEdit: lint the edited file; exit 2 shows the failures to the agent.
    f=$(jq -r '.tool_input.file_path // empty') || exit 0
    case "$f" in
      *.ts|*.tsx|*.js|*.jsx) out=$(npx --no-install eslint --quiet "$f" 2>&1) ;;
@@ -38,7 +38,7 @@ the lint command is the project's own.
      "hooks": {
        "PostToolUse": [
          {
-           "matcher": "Edit|Write",
+           "matcher": "Edit|Write|MultiEdit",
            "hooks": [
              { "type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/after-edit.sh\"", "timeout": 60 }
            ]

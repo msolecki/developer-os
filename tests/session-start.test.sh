@@ -6,11 +6,10 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$here/../plugin
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
-failed=0
+. "$here/lib.sh" || exit 1
 
-check() {
-  if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected $3, got $2" >&2; failed=1; fi
-}
+# check NAME GOT WANT
+check() { assert_eq "$1" "$3" "$2"; }
 
 cmd=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["hooks"]["SessionStart"][0]["hooks"][0]["command"])' "$root/hooks/hooks.json")
 check "the command starts with the core rules cat" "${cmd%%&&*}" 'cat "${CLAUDE_PLUGIN_ROOT}/rules/core.md" '

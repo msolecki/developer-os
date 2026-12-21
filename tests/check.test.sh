@@ -182,7 +182,9 @@ run "an eval case without a README row" fail "evals: evals/spec-no-implementatio
 # column does not cut it short.
 edit evals/README.md '/^| `brain-capture-redacts` |/s/| detected −0.33 (3 runs, 2026-12-18;/| not run (/'
 run "a release case without a detected mutation warns" pass "brain-capture-redacts is tagged release, but its Mutation column"
-edit evals/README.md '/^| `brain-capture-redacts` |/s/(3 runs, 2026-11-09;/(3 runs \\| 2026-11-09;/'
+edit evals/README.md '/^| `brain-capture-redacts` |/s/(3 runs, /(3 runs \\| /'
+# The edit must change the row, or the case would pass whatever the parser does (it once looked for a date that was gone).
+g diff --quiet HEAD -- evals/README.md && { echo "FAIL setup: the escaped-pipe edit changed nothing" >&2; failed=1; }
 runnot "an escaped pipe in the Mutation column keeps detected" "brain-capture-redacts is tagged release"
 
 edit evals/grader-classes.json 's/"outcome": \["absolute-instant"/"outcome": ["zzz-orphan", "absolute-instant"/'
@@ -697,6 +699,25 @@ reset
 
 jq '.plugins[0].version = "9.9.9"' "$r/.claude-plugin/marketplace.json" > "$tmp/x" && mv "$tmp/x" "$r/.claude-plugin/marketplace.json"
 run "marketplace and plugin versions differ" fail 'marketplace.json: version 9.9.9'
+
+# CHECK-13: a bare * after lanes.py would pre-approve launch, stop, clean and integrate; a literal subcommand is required.
+perl -pi -e 's/^allowed-tools: .*status \*\)/allowed-tools: Bash(python3 -I "\${CLAUDE_SKILL_DIR}\/lanes.py" *)/' "$r/plugin/skills/parallel-lanes/SKILL.md"
+run "a skill whose allowed-tools pre-approves its lanes.py with a bare *" fail "allowed-tools pre-approves Bash(python3 -I \"\${CLAUDE_SKILL_DIR}/lanes.py\" *)"
+
+# A prefix wildcard (s*) matches stop as well.
+perl -pi -e 's/^allowed-tools: .*status \*\)/allowed-tools: Bash(python3 -I "\${CLAUDE_SKILL_DIR}\/lanes.py" s*)/' "$r/plugin/skills/parallel-lanes/SKILL.md"
+run "a skill whose allowed-tools pre-approves its lanes.py with a prefix wildcard" fail "allowed-tools pre-approves Bash(python3 -I \"\${CLAUDE_SKILL_DIR}/lanes.py\" s*)"
+
+# CHECK-14: a case named after the skill but not tagged negative does not satisfy the negative-case rule.
+edit evals/parallel-lanes-check-gates-integrate/case.yaml 's/^tags: \[negative, release\]$/tags: [release]/'
+run "a skill whose only eval case is not tagged negative" fail "evals: parallel-lanes has no negative eval case"
+
+# CHECK-15: the issue forms and the skill-scanner policy fail on GitHub, or in the scanner, when they do not parse.
+printf '\nx: [\n' >> "$r/.github/ISSUE_TEMPLATE/bug.yml"
+run "an invalid issue form" fail "yaml: .github/ISSUE_TEMPLATE/bug.yml"
+
+printf '\nx: [\n' >> "$r/.skill-scanner.yaml"
+run "an invalid .skill-scanner.yaml" fail "yaml: .skill-scanner.yaml"
 
 if [ -n "${CHECK_TEST_LIST:-}" ]; then echo "total $i"; exit 0; fi
 if [ "$ran" -eq 0 ]; then echo "check: shard $shard ran no case" >&2; exit 1; fi

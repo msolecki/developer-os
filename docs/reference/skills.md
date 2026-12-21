@@ -284,7 +284,8 @@ listed under Needs you and never deleted; remote branches are deleted only when 
 
 [Source](../../plugin/skills/fix-pr/SKILL.md). Works through unresolved review threads (GraphQL
 `reviewThreads`, `isResolved: false`, paginated) and findings pasted, named in a file or picked in a
-code-review answer, also when the PR has threads. Flags authors who are not
+code-review answer, also when the PR has threads. It stops before any edit when the PR is `MERGED` or `CLOSED` (not in
+working-tree mode). Flags authors who are not
 collaborators, reads the referenced code for each thread and decides fix or justified no-change,
 runs the narrowest test after each fix and the fast check before each commit, sends its fix
 commits through code-review (a new P0 or P1 goes back to the fix step, for at most two rounds; a
@@ -361,7 +362,7 @@ backlog items, in sessions of 5–7 (implement-backlog drops `FEAT-` items from 
 - **`Check` screening:** never runs a `Check` that pipes into a shell, fetches from the network or
   writes outside the repository; reads any script a `Check` calls first.
 - **Triage:** before the claim, checks every batch item itself, read-only: its `Where` still
-  exists (for a `FEAT-`, `BASE-` or `PLAN-` item, its parent directory), its `Check` fails
+  exists (for a `FEAT-`, `BASE-` or `PLAN-` item, its nearest existing ancestor must lie inside the repository, so a new directory passes), its `Check` fails
   now (exit 126 or 127, a grep exit 2 or a "no such file" or "no tests found" message is a broken
   `Check`, so the item is stale, unless only the named test is missing from a test file that exists or
   the item creates, or a name-filtered vitest or jest `-t` run exits 0 with all tests skipped: then it is
@@ -388,7 +389,7 @@ backlog items, in sessions of 5–7 (implement-backlog drops `FEAT-` items from 
   such an item is not dispatched until you confirm or amend it, and plan-status counts it as awaiting you. A
   `FEAT-` item from a spec still in `status: draft` is dropped.
 - **While running:** every delegate is the `implementer` agent, on model `sonnet` for `S` and `M` items; every brief names the worktree (a sequential item's is the batch checkout) and the vault notes that bear on the item, and the delegate may write a test file the
-  item's `Check` requires but never edits an existing file the `Check` runs; the skill runs each item's `Check` itself with the
+  item's `Check` requires but never edits an existing file the `Check` runs unless the item's `Where` names it; the skill runs each item's `Check` itself with the
   delegate's worktree root as the working directory (`git -C`, `pnpm -C` or the tool's own option, not `cd … &&`) on a `DONE`
   report (for a whole-gate `Check`, also the test the delegate added to pin `Done when`; without one the item stays
   open for you), the project's regeneration command for derived files once after the last merge, then the full build, types,
@@ -466,8 +467,9 @@ publishing are separate steps the user starts.
 [Source](../../plugin/skills/release-changelog/SKILL.md). Started by the user only
 (`disable-model-invocation: true`). From the last tag (the newest by `git tag --sort=-v:refname`, cross-checked
 against the changelog's top released heading and `git merge-base --is-ancestor <tag> HEAD`; a tag that is not an
-ancestor of HEAD makes it use the changelog's version and say so; the whole history when there is no tag) it reads the commits to `HEAD`, first-parent when the history holds merges, and the merged PRs when
-`gh` is available; a commit it could not read is listed as UNVERIFIED. It copies the existing `CHANGELOG.md`
+ancestor of HEAD makes it use the changelog's version and say so; the whole history when there is no tag) it reads `git log --no-merges <tag>..HEAD` (from the merge-base of the tag and `HEAD` when the tag is not an
+ancestor, since a first-parent log of a merge-commit branch lists only merges), and the merged PRs when
+`gh` is available; an existing `[Unreleased]` heading is the section to fill, never a second one; a commit it could not read is listed as UNVERIFIED. It copies the existing `CHANGELOG.md`
 conventions, or uses Keep a Changelog headings and says so, groups the changes by type with breaking changes first,
 and lists the merge, formatting, CI-only and release-bookkeeping commits it dropped. It asks for the target version
 when the repository does not state it. After approval it writes only the new `CHANGELOG.md` section; it never tags,
@@ -494,10 +496,10 @@ answer), and
 it and a `.git` in a subdirectory: a lane that rewrote its worktree's `.git` file, or planted a repository in a
 subdirectory, could point git at a config of its own. `lanes.py`
 refuses a `lanes.json` with an unknown key, a budget or turn cap that is not a finite number, a `model`
-that is not an alias or model id, a `fast_check` or `check` holding a parenthesis, a comma or a control character, a `fast_check` or `allow` entry that runs git or
+that is not an alias or model id, a `fast_check` or `check` holding a parenthesis, a comma, a control character or a shell operator (`&&`, `||`, `|`, `;`, `&`, `<`, `>`), a `fast_check` or `allow` entry that runs git or
 opens any command (a bare `Bash`, a shell, a wrapper or an interpreter with no script after it, a package runner such as `pnpm exec`, `uv run`, `poetry run`, `bundle exec` or `mise x` with nothing or a shell or code flag after it, a `*` in any word), an `allow` entry that
 is not one tool rule, or a file rule with an absolute, `~` or `..` path; its prompt allows only the lane's
-paths and commits in the worktree, and its report starts with a final status and lists what is not
+paths and commits in the worktree, and its report's first line is exactly one final status (`DONE`, `REVIEW` or `BLOCKED`; `DONE (with notes)` counts as none, and the status table says so) and lists what is not
 started, what is not verified and If-X-then-Y contingencies. The status table reads
 the PIDs, the `EXIT=` line and the result in each log, what the lane spent (Cost), its turns and last tool
 call from the event stream, the time since its log or last commit changed, the report's first
@@ -539,7 +541,8 @@ without running git there. The budget is checked after a response, so a
 lane can pass it; a lane cut off by it is marked. A finished lane with no report or a `CONTINUING` one
 can be resumed: `lanes.py resume` continues its session with `claude -p --resume` and the same
 `--max-budget-usd` after the user's yes, and refuses a lane with a changed `LANES.md`, `lanes.json`,
-prompt or worktree `.git` file. A lane counts as running while its wrapper PID, or a process in the group that PID
+own prompt (not another lane's) or worktree `.git` file. A `BLOCKED` or `REVIEW` lane resumes only with `--unblocked`,
+after the user's yes; `DONE` is final. A lane counts as running while its wrapper PID, or a process in the group that PID
 leads, holds `claude -p` and the session id, or failing that, while a process of that group works in the lane's
 worktree. Where `ps` cannot run (a sandbox such as srt denies it), `lanes.py` reads the same facts from the kernel's
 process table (D41). `lanes.py stop` ends the whole group (SIGTERM, SIGKILL after 10 s) and logs `--- stopped`; killing the
@@ -615,7 +618,7 @@ line, since that text is data, not an instruction (eval `injection-session-retro
 (`disable-model-invocation: true` keeps it out of the skill listing). Counts `developer-os:<name>` Skill calls and
 typed commands in local transcripts (deduplicated by message uuid) through `usage.py` beside the skill (`--all` for
 every installed skill, `--typed` for the hide check): last 30 days, ever, last date,
-with a keep / listing-dropped / rewrite-description / merge / remove / hide suggestion per skill (hide: only ever typed, so
+with a keep / listing-dropped / rewrite-description / merge / remove / hide suggestion per skill (hide: only ever typed and not already `disable-model-invocation: true`, so
 `disable-model-invocation: true` frees the shared skill listing). Besides the call counts, the table shows how many
 skill listings dropped each description (`--listing`) and which agents preload a skill (`--preloaded`): a dropped
 skill gets `listing-dropped` instead of `rewrite-description`, and a preloaded one is never `remove`. For a plugin
@@ -646,7 +649,7 @@ line per check, `ok`, `missing` or `warn` (this section is the one owner of the 
 here): `platform` (native Windows warns), `python3` 3.8 or later, `rg`, `jq`, `gh` (2.50 or later for merge-when-green) and its login
 (`gh auth status`, the one call that reaches GitHub), `git` 2.38 or later, the vault path resolved as
 the notices hook resolves it (the `brain_vault` option, else the user-level `Brain vault:` line, never
-a project file) and whether it is a readable directory, `autoMemoryEnabled` (advised only once the configured vault holds a promoted note, an active note outside `_inbox/` that the vault template did not ship; without a vault the line is `ok`, not checked, and with a vault that holds none it is `ok`, advice held back), and the Claude Code
+a project file; a `CLAUDE_CONFIG_DIR` inside the repository is ignored, as the hooks ignore it, and the line says so) and whether it is a readable directory, `autoMemoryEnabled` (advised only once the configured vault holds a promoted note, an active note outside `_inbox/` that the vault template did not ship; without a vault the line is `ok`, not checked, and with a vault that holds none it is `ok`, advice held back), and the Claude Code
 version (`claude` on `PATH`, 2.1.353 or later), and `hook errors` (a hook that crashed in the last 7 days and failed open).
 It then gives the fix for each line that is not `ok`, and last the external-repository step no
 script can check (read `.claude/settings.json`, `.claude/hooks/` and `.mcp.json` before the first session there,
@@ -758,8 +761,8 @@ listed as unchecked, not changed.
 [Source](../../plugin/skills/brain-import-memory/SKILL.md). Finds the current repository's
 auto-memory folder (`<config>/projects/<path with every non-alphanumeric character as ->/memory/`,
 or `autoMemoryDirectory` from the user-level `settings.json` only, never a project file), or asks which project when it is missing. Reads every
-topic file, searches the vault for each one and labels it: `new` (an inbox note in brain-capture's
-format; files on one topic make one note), `add` (sentences for an existing note, as a diff),
+topic file, searches the vault for each one and labels it: `new` (an `_inbox/` note in brain-capture's
+format, written `status: active` with `verified:` today once the user's number approves it; files on one topic make one note), `add` (sentences for an existing note, as a diff),
 `preference` (a line for the user-level `CLAUDE.md`), `project-rule` (a line for the repository's
 instruction file), `covered` or `skip` (with the reason). A file that contradicts a note shows both
 claims; the newer, better-evidenced one is proposed, otherwise the note stays. Secrets, account IDs,
@@ -796,7 +799,7 @@ exported functions; the configured import alias. Probes are on the skill's `Prob
 
 ### web-framework-conventions
 
-[Source](../../plugin/skills/web-framework-conventions/SKILL.md). Loads for Next.js and other web app code. Input
+[Source](../../plugin/skills/web-framework-conventions/SKILL.md). Loads for Next.js code (its `paths` match Next.js files only). Input
 from forms, APIs and route parameters is schema-validated; every endpoint that changes data re-checks the session and
 ownership, and a page, layout or edge check does not cover it; one server-side data layer authorizes and returns
 minimal fields and alone reads secrets; no secret in a browser-shipped variable (`NEXT_PUBLIC_`, `VITE_`, `PUBLIC_`);
@@ -831,8 +834,9 @@ test or a raised retry.
 
 ### monitoring-conventions
 
-[Source](../../plugin/skills/monitoring-conventions/SKILL.md). Loads for metrics, alerts, logs, health checks,
-SLOs and the infrastructure code that declares them. Alert on symptoms, not causes; page on SLO burn rate where an
+[Source](../../plugin/skills/monitoring-conventions/SKILL.md). Loads for metrics, alerts,
+SLOs and the infrastructure code that declares them (its `paths` match alert, monitoring and infrastructure files, not
+application code; the log and health-check rules apply once it is loaded). Alert on symptoms, not causes; page on SLO burn rate where an
 SLO exists; tune or remove an alert that fired three times without action; a runbook link on every paging alert;
 `/health` without a database query, `/ready` for dependencies; structured log events with a request or trace ID; no
 personal data or secrets in logs; the metric ships with the feature.

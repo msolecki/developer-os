@@ -5,13 +5,12 @@
 # Run from anywhere: sh tests/og-render.test.sh
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 root=$(cd "$(dirname "$0")/.." && pwd)
 og="$root/scripts/og"
 
-check() {
-  if [ "$2" = "$3" ]; then echo "ok   og-render: $1"; else echo "FAIL og-render: $1: expected '$3', got '$2'" >&2; failed=1; fi
-}
+# check NAME GOT WANT
+check() { assert_eq "og-render: $1" "$3" "$2"; }
 
 # py SNIPPET: runs SNIPPET with render.py imported as `render`; prints what the snippet prints.
 py() {
@@ -82,6 +81,28 @@ out=$(CHROME="$T/bad" python3 -I "$og/render.py" "$T/out/bad" 2>&1); rc=$?
 check "a failing browser exits 1" "$rc" 1
 case $out in *"og: home: browser failed (exit 7): boom"*) echo "ok   og-render: a failing browser is named" ;;
   *) echo "FAIL og-render: failing browser message: $out" >&2; failed=1 ;; esac
+
+# 7. A browser that exits 0 without writing the card does not pass off an old file as the new one.
+mkdir -p "$T/out/stale"
+printf 'old' > "$T/out/stale/home.png"
+printf '%s\n' '#!/bin/sh' 'exit 0' > "$T/silent"
+chmod +x "$T/silent"
+out=$(CHROME="$T/silent" python3 -I "$og/render.py" "$T/out/stale" 2>&1); rc=$?
+check "a browser that writes nothing exits 1" "$rc" 1
+case $out in *"og: home: browser failed"*) echo "ok   og-render: a stale card is not taken for a new one" ;;
+  *) echo "FAIL og-render: stale card message: $out" >&2; failed=1 ;; esac
+
+# 8. A browser that hangs is killed after OG_TIMEOUT seconds; the run exits 1 naming the card, leaving no process behind.
+printf '%s\n' '#!/bin/sh' 'exec sleep 30' > "$T/hang"
+chmod +x "$T/hang"
+start=$(date +%s)
+out=$(OG_TIMEOUT=1 CHROME="$T/hang" python3 -I "$og/render.py" "$T/out/hang" 2>&1); rc=$?
+elapsed=$(( $(date +%s) - start ))
+check "a hanging browser exits 1" "$rc" 1
+case $out in *"og: home: browser timed out"*) echo "ok   og-render: a hanging browser is named" ;;
+  *) echo "FAIL og-render: timeout message: $out" >&2; failed=1 ;; esac
+[ "$elapsed" -lt 10 ] && echo "ok   og-render: the timeout ends the run quickly" || { echo "FAIL og-render: the run took ${elapsed}s" >&2; failed=1; }
+check "no hung browser is left" "$(pgrep -f "$T/hang" | wc -l | tr -d ' ')" 0
 
 [ "$failed" -eq 0 ] && echo "og-render: all passed"
 exit "$failed"

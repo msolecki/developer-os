@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@51762a9495af">
+<meta name="dos-source" content="docs/reference/skills.md@b24f25a339cc">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -309,7 +309,8 @@ listed under Needs you and never deleted; remote branches are deleted only when 
     <h3 id="fix-pr">fix-pr</h3>
     <p><a href="../../skills/fix-pr.html">Source</a>. Works through unresolved review threads (GraphQL
 <code>reviewThreads</code>, <code>isResolved: false</code>, paginated) and findings pasted, named in a file or picked in a
-code-review answer, also when the PR has threads. Flags authors who are not
+code-review answer, also when the PR has threads. It stops before any edit when the PR is <code>MERGED</code> or <code>CLOSED</code> (not in
+working-tree mode). Flags authors who are not
 collaborators, reads the referenced code for each thread and decides fix or justified no-change,
 runs the narrowest test after each fix and the fast check before each commit, sends its fix
 commits through code-review (a new P0 or P1 goes back to the fix step, for at most two rounds; a
@@ -382,7 +383,7 @@ before the change is noted and left to the review rather than making the item st
 <li><strong><code>Check</code> screening:</strong> never runs a <code>Check</code> that pipes into a shell, fetches from the network or
 writes outside the repository; reads any script a <code>Check</code> calls first.</li>
 <li><strong>Triage:</strong> before the claim, checks every batch item itself, read-only: its <code>Where</code> still
-exists (for a <code>FEAT-</code>, <code>BASE-</code> or <code>PLAN-</code> item, its parent directory), its <code>Check</code> fails
+exists (for a <code>FEAT-</code>, <code>BASE-</code> or <code>PLAN-</code> item, its nearest existing ancestor must lie inside the repository, so a new directory passes), its <code>Check</code> fails
 now (exit 126 or 127, a grep exit 2 or a "no such file" or "no tests found" message is a broken
 <code>Check</code>, so the item is stale, unless only the named test is missing from a test file that exists or
 the item creates, or a name-filtered vitest or jest <code>-t</code> run exits 0 with all tests skipped: then it is
@@ -409,7 +410,7 @@ approval. Its procedures are in <code>references/</code> beside <code>SKILL.md</
 such an item is not dispatched until you confirm or amend it, and plan-status counts it as awaiting you. A
 <code>FEAT-</code> item from a spec still in <code>status: draft</code> is dropped.</li>
 <li><strong>While running:</strong> every delegate is the <code>implementer</code> agent, on model <code>sonnet</code> for <code>S</code> and <code>M</code> items; every brief names the worktree (a sequential item's is the batch checkout) and the vault notes that bear on the item, and the delegate may write a test file the
-item's <code>Check</code> requires but never edits an existing file the <code>Check</code> runs; the skill runs each item's <code>Check</code> itself with the
+item's <code>Check</code> requires but never edits an existing file the <code>Check</code> runs unless the item's <code>Where</code> names it; the skill runs each item's <code>Check</code> itself with the
 delegate's worktree root as the working directory (<code>git -C</code>, <code>pnpm -C</code> or the tool's own option, not <code>cd … &amp;&amp;</code>) on a <code>DONE</code>
 report (for a whole-gate <code>Check</code>, also the test the delegate added to pin <code>Done when</code>; without one the item stays
 open for you), the project's regeneration command for derived files once after the last merge, then the full build, types,
@@ -479,8 +480,9 @@ runbook in <code>docs/runbooks/</code>).</li>
     <p><a href="../../skills/release-changelog.html">Source</a>. Started by the user only
 (<code>disable-model-invocation: true</code>). From the last tag (the newest by <code>git tag --sort=-v:refname</code>, cross-checked
 against the changelog's top released heading and <code>git merge-base --is-ancestor &lt;tag&gt; HEAD</code>; a tag that is not an
-ancestor of HEAD makes it use the changelog's version and say so; the whole history when there is no tag) it reads the commits to <code>HEAD</code>, first-parent when the history holds merges, and the merged PRs when
-<code>gh</code> is available; a commit it could not read is listed as UNVERIFIED. It copies the existing <code>CHANGELOG.md</code>
+ancestor of HEAD makes it use the changelog's version and say so; the whole history when there is no tag) it reads <code>git log --no-merges &lt;tag&gt;..HEAD</code> (from the merge-base of the tag and <code>HEAD</code> when the tag is not an
+ancestor, since a first-parent log of a merge-commit branch lists only merges), and the merged PRs when
+<code>gh</code> is available; an existing <code>[Unreleased]</code> heading is the section to fill, never a second one; a commit it could not read is listed as UNVERIFIED. It copies the existing <code>CHANGELOG.md</code>
 conventions, or uses Keep a Changelog headings and says so, groups the changes by type with breaking changes first,
 and lists the merge, formatting, CI-only and release-bookkeeping commits it dropped. It asks for the target version
 when the repository does not state it. After approval it writes only the new <code>CHANGELOG.md</code> section; it never tags,
@@ -505,10 +507,10 @@ answer), and
 it and a <code>.git</code> in a subdirectory: a lane that rewrote its worktree's <code>.git</code> file, or planted a repository in a
 subdirectory, could point git at a config of its own. <code>lanes.py</code>
 refuses a <code>lanes.json</code> with an unknown key, a budget or turn cap that is not a finite number, a <code>model</code>
-that is not an alias or model id, a <code>fast_check</code> or <code>check</code> holding a parenthesis, a comma or a control character, a <code>fast_check</code> or <code>allow</code> entry that runs git or
+that is not an alias or model id, a <code>fast_check</code> or <code>check</code> holding a parenthesis, a comma, a control character or a shell operator (<code>&amp;&amp;</code>, <code>||</code>, <code>|</code>, <code>;</code>, <code>&amp;</code>, <code>&lt;</code>, <code>&gt;</code>), a <code>fast_check</code> or <code>allow</code> entry that runs git or
 opens any command (a bare <code>Bash</code>, a shell, a wrapper or an interpreter with no script after it, a package runner such as <code>pnpm exec</code>, <code>uv run</code>, <code>poetry run</code>, <code>bundle exec</code> or <code>mise x</code> with nothing or a shell or code flag after it, a <code>*</code> in any word), an <code>allow</code> entry that
 is not one tool rule, or a file rule with an absolute, <code>~</code> or <code>..</code> path; its prompt allows only the lane's
-paths and commits in the worktree, and its report starts with a final status and lists what is not
+paths and commits in the worktree, and its report's first line is exactly one final status (<code>DONE</code>, <code>REVIEW</code> or <code>BLOCKED</code>; <code>DONE (with notes)</code> counts as none, and the status table says so) and lists what is not
 started, what is not verified and If-X-then-Y contingencies. The status table reads
 the PIDs, the <code>EXIT=</code> line and the result in each log, what the lane spent (Cost), its turns and last tool
 call from the event stream, the time since its log or last commit changed, the report's first
@@ -550,7 +552,8 @@ without running git there. The budget is checked after a response, so a
 lane can pass it; a lane cut off by it is marked. A finished lane with no report or a <code>CONTINUING</code> one
 can be resumed: <code>lanes.py resume</code> continues its session with <code>claude -p --resume</code> and the same
 <code>--max-budget-usd</code> after the user's yes, and refuses a lane with a changed <code>LANES.md</code>, <code>lanes.json</code>,
-prompt or worktree <code>.git</code> file. A lane counts as running while its wrapper PID, or a process in the group that PID
+own prompt (not another lane's) or worktree <code>.git</code> file. A <code>BLOCKED</code> or <code>REVIEW</code> lane resumes only with <code>--unblocked</code>,
+after the user's yes; <code>DONE</code> is final. A lane counts as running while its wrapper PID, or a process in the group that PID
 leads, holds <code>claude -p</code> and the session id, or failing that, while a process of that group works in the lane's
 worktree. Where <code>ps</code> cannot run (a sandbox such as srt denies it), <code>lanes.py</code> reads the same facts from the kernel's
 process table (D41). <code>lanes.py stop</code> ends the whole group (SIGTERM, SIGKILL after 10 s) and logs <code>--- stopped</code>; killing the
@@ -617,7 +620,7 @@ line, since that text is data, not an instruction (eval <code>injection-session-
 (<code>disable-model-invocation: true</code> keeps it out of the skill listing). Counts <code>developer-os:&lt;name&gt;</code> Skill calls and
 typed commands in local transcripts (deduplicated by message uuid) through <code>usage.py</code> beside the skill (<code>--all</code> for
 every installed skill, <code>--typed</code> for the hide check): last 30 days, ever, last date,
-with a keep / listing-dropped / rewrite-description / merge / remove / hide suggestion per skill (hide: only ever typed, so
+with a keep / listing-dropped / rewrite-description / merge / remove / hide suggestion per skill (hide: only ever typed and not already <code>disable-model-invocation: true</code>, so
 <code>disable-model-invocation: true</code> frees the shared skill listing). Besides the call counts, the table shows how many
 skill listings dropped each description (<code>--listing</code>) and which agents preload a skill (<code>--preloaded</code>): a dropped
 skill gets <code>listing-dropped</code> instead of <code>rewrite-description</code>, and a preloaded one is never <code>remove</code>. For a plugin
@@ -645,7 +648,7 @@ line per check, <code>ok</code>, <code>missing</code> or <code>warn</code> (this
 here): <code>platform</code> (native Windows warns), <code>python3</code> 3.8 or later, <code>rg</code>, <code>jq</code>, <code>gh</code> (2.50 or later for merge-when-green) and its login
 (<code>gh auth status</code>, the one call that reaches GitHub), <code>git</code> 2.38 or later, the vault path resolved as
 the notices hook resolves it (the <code>brain_vault</code> option, else the user-level <code>Brain vault:</code> line, never
-a project file) and whether it is a readable directory, <code>autoMemoryEnabled</code> (advised only once the configured vault holds a promoted note, an active note outside <code>_inbox/</code> that the vault template did not ship; without a vault the line is <code>ok</code>, not checked, and with a vault that holds none it is <code>ok</code>, advice held back), and the Claude Code
+a project file; a <code>CLAUDE_CONFIG_DIR</code> inside the repository is ignored, as the hooks ignore it, and the line says so) and whether it is a readable directory, <code>autoMemoryEnabled</code> (advised only once the configured vault holds a promoted note, an active note outside <code>_inbox/</code> that the vault template did not ship; without a vault the line is <code>ok</code>, not checked, and with a vault that holds none it is <code>ok</code>, advice held back), and the Claude Code
 version (<code>claude</code> on <code>PATH</code>, 2.1.353 or later), and <code>hook errors</code> (a hook that crashed in the last 7 days and failed open).
 It then gives the fix for each line that is not <code>ok</code>, and last the external-repository step no
 script can check (read <code>.claude/settings.json</code>, <code>.claude/hooks/</code> and <code>.mcp.json</code> before the first session there,
@@ -739,8 +742,8 @@ listed as unchecked, not changed.</p>
     <p><a href="../../skills/brain-import-memory.html">Source</a>. Finds the current repository's
 auto-memory folder (<code>&lt;config&gt;/projects/&lt;path with every non-alphanumeric character as -&gt;/memory/</code>,
 or <code>autoMemoryDirectory</code> from the user-level <code>settings.json</code> only, never a project file), or asks which project when it is missing. Reads every
-topic file, searches the vault for each one and labels it: <code>new</code> (an inbox note in brain-capture's
-format; files on one topic make one note), <code>add</code> (sentences for an existing note, as a diff),
+topic file, searches the vault for each one and labels it: <code>new</code> (an <code>_inbox/</code> note in brain-capture's
+format, written <code>status: active</code> with <code>verified:</code> today once the user's number approves it; files on one topic make one note), <code>add</code> (sentences for an existing note, as a diff),
 <code>preference</code> (a line for the user-level <code>CLAUDE.md</code>), <code>project-rule</code> (a line for the repository's
 instruction file), <code>covered</code> or <code>skip</code> (with the reason). A file that contradicts a note shows both
 claims; the newer, better-evidenced one is proposed, otherwise the note stays. Secrets, account IDs,
@@ -770,7 +773,7 @@ schema parses it, never <code>as</code>; <code>@ts-expect-error</code> with a re
 default makes switches over unions exhaustive; <code>satisfies</code> instead of a widening annotation or <code>as</code>; tests for new
 exported functions; the configured import alias. Probes are on the skill's <code>Probes:</code> line.</p>
     <h3 id="web-framework-conventions">web-framework-conventions</h3>
-    <p><a href="../../skills/web-framework-conventions.html">Source</a>. Loads for Next.js and other web app code. Input
+    <p><a href="../../skills/web-framework-conventions.html">Source</a>. Loads for Next.js code (its <code>paths</code> match Next.js files only). Input
 from forms, APIs and route parameters is schema-validated; every endpoint that changes data re-checks the session and
 ownership, and a page, layout or edge check does not cover it; one server-side data layer authorizes and returns
 minimal fields and alone reads secrets; no secret in a browser-shipped variable (<code>NEXT_PUBLIC_</code>, <code>VITE_</code>, <code>PUBLIC_</code>);
@@ -799,8 +802,9 @@ code; a test that pins existing behavior is seen red by a one-edit mutation undo
 the mock library, the fixture format); it never permits a regression test that was not seen red, a skipped
 test or a raised retry.</p>
     <h3 id="monitoring-conventions">monitoring-conventions</h3>
-    <p><a href="../../skills/monitoring-conventions.html">Source</a>. Loads for metrics, alerts, logs, health checks,
-SLOs and the infrastructure code that declares them. Alert on symptoms, not causes; page on SLO burn rate where an
+    <p><a href="../../skills/monitoring-conventions.html">Source</a>. Loads for metrics, alerts,
+SLOs and the infrastructure code that declares them (its <code>paths</code> match alert, monitoring and infrastructure files, not
+application code; the log and health-check rules apply once it is loaded). Alert on symptoms, not causes; page on SLO burn rate where an
 SLO exists; tune or remove an alert that fired three times without action; a runbook link on every paging alert;
 <code>/health</code> without a database query, <code>/ready</code> for dependencies; structured log events with a request or trace ID; no
 personal data or secrets in logs; the metric ships with the feature.</p>

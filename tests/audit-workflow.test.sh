@@ -122,7 +122,7 @@ function eq(got, want, what) {
     for (let i = 1; i <= 8; i++) fs_.push(finding({ id: 'COR-' + i, severity: 'P2', line: i, Where: 'a.js:' + i, problem: 'p' + i }))
     fs_.push(finding({ id: 'COR-20', severity: 'P1', line: 20, Where: 'a.js:20', problem: 'q' }))
     const { r } = await run({ perspectives: ['correctness'] }, { review: () => report('correctness', fs_), check: () => red })
-    const sessions = (r.backlog.match(/^- Session \d+: .*$/gm) || []).map(l => l.replace(/^- Session \d+: /, '').split(', '))
+    const sessions = (r.backlog.match(/^Session \d+: .*$/gm) || []).map(l => l.replace(/^Session \d+: /, '').split(', '))
     eq(sessions.map(s => s.length), [1, 6, 2], 'session sizes')
     eq(sessions[0], ['COR-01'], 'P1 session first')
   })
@@ -171,6 +171,11 @@ function eq(got, want, what) {
       // nor an ANSI-C or locale string ($'\'' is one quote to the shell, three to the quote reader)
       "grep $'\\'' x ; sh /tmp/evil.sh ; echo \"'\" #\"", "grep $'a' x", 'grep $"a" x',
       "grep $'\\'' a; sh /tmp/evil.sh; grep \\' b",
+      // WF-10: brace and parameter expansion hide --pre and -o from the word tests; a leading glob can expand into one
+      'rg {--pre,./x.sh} pat f', 'sort f {-o,../out}', 'rg ${PRE:+--pre=x} pat f', 'sort f $O out', 'sort "$O" f', 'rg "${P}" pat f',
+      'rg [-]-pre=sh x f', 'sort *o f', 'uniq ?x f',
+      // a glob whose literal text before it is empty or starts with `-` can expand into an option; any glob in uniq into an operand
+      'rg -* f', 'rg --p* pat f', 'rg --pr?=./x.sh pat f', "sort ''*o f", 'sort ""?o f', "rg ''[-]-pre=x pat f", 'uniq a*', 'uniq a?',
     ]
     for (const c of bad) if (await reachesScout(c)) throw new Error('reached the scout: ' + c)
   })
@@ -184,8 +189,17 @@ function eq(got, want, what) {
       'sort -nk2 a', 'sort -t , -k 2 a', 'sort --numeric-sort --reverse a', 'uniq -f 1 a', 'uniq -s 3 a',
       "grep -q 'a; b' a", 'grep -q "it\'s" a', "grep -q 'a<b' a", "grep -q '(x)' a",
       'grep -q "a\\.b" a', "grep -q 'a\\b' a", 'grep -q "say \\"hi\\"" a', "grep -q '$x' a", 'grep -q "a$" a',
+      // WF-12: a lone `.` operand and a `>` inside single quotes are no source command and no redirect
+      'rg -n foo . | wc -l', "grep -q 'a => b' f",
+      // WF-10: a glob after a literal prefix, or a quoted glob, stays allowed
+      'rg pat src/*.py', 'sort a*.txt', 'rg "a*" f', "rg -g '*.md' pat", 'cat a*', 'grep -q x *.md',
     ]
     for (const c of good) if (!(await reachesScout(c))) throw new Error('screened out: ' + c)
+  })
+
+  await t('a redirect or a `. script` stays refused beside quotes that hold a quote character or a `>`', async () => {
+    const bad = ['grep -q "it\'s" a > out; echo \'x\'', ". x.sh", "test -f a; . x.sh", "grep -q 'a' a && . x.sh", "grep -q '>' a > out"]
+    for (const c of bad) if (await reachesScout(c)) throw new Error('reached the scout: ' + c)
   })
 
   async function verifyRun(answers) {
@@ -508,6 +522,28 @@ function eq(got, want, what) {
     })
     const brief = calls.find(c => c.opts.label === 'review:correctness').brief
     if (!/test -f [^\n]*&& grep -q [^\n]*&& /.test(brief)) throw new Error('the reviewer brief does not give the guarded test -f && grep -q && <test> form')
+  })
+
+  // WF-11: a stalled agent awaited directly ends the run with its error; the grouping and the scope scout degrade instead.
+  await t('a throwing duplicate-grouping agent still returns the items', async () => {
+    const { r } = await run({ perspectives: ['correctness'] }, {
+      review: () => report('correctness', [
+        finding({ id: 'COR-01', line: 1, Where: 'a.js:1', problem: 'x' }),
+        finding({ id: 'COR-02', line: 2, Where: 'a.js:2', problem: 'y' }),
+      ]),
+      check: () => red,
+      dup: () => { throw new Error('stalled') },
+    })
+    eq(r.items.length, 2, 'items kept without grouping')
+  })
+
+  await t('a throwing scope scout leaves each reviewer the whole scope', async () => {
+    const { r, calls } = await run({ perspectives: ['correctness'] }, {
+      review: () => report('correctness', []),
+      scope: () => { throw new Error('stalled') },
+    })
+    eq(calls.filter(c => c.opts.label.startsWith('review:')).map(c => c.opts.label), ['review:correctness'], 'labels')
+    eq(Array.isArray(r.items), true, 'the run returned')
   })
 
   process.exit(failed)

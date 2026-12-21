@@ -86,7 +86,7 @@ One `## <Area>` section per area: Naming, Layout, Errors, Tests and Tooling. Eac
 
 A runbook for an optional `PostToolUse` hook that lints each file the agent edits and shows the agent only the failures. It has three parts:
 
-- **Install:** save a shell script as `.claude/hooks/after-edit.sh` with one lint line per stack (eslint, ruff, shellcheck), add a `PostToolUse` entry with the matcher `Edit|Write` to `.claude/settings.json`, and commit both files.
+- **Install:** save a shell script as `.claude/hooks/after-edit.sh` with one lint line per stack (eslint, ruff, shellcheck), add a `PostToolUse` entry with the matcher `Edit|Write|MultiEdit` to `.claude/settings.json`, and commit both files.
 - **Check it:** edit a file so that it breaks a lint rule and confirm the session shows the message.
 - **Keep it fast:** lint the one edited file, and remove the line of a stack whose linter is not installed.
 
@@ -156,7 +156,7 @@ The four example notes link each other. Delete or archive all four together.
 
 ### README.md
 
-[README.md](../../plugin/vault-template/README.md) is the manual setup for someone who does not use brain-setup: copy or merge the folders, enable the Bases and Templates core plugins with `templates` as the Templates folder, add the `Brain vault:` line and the `permissions.additionalDirectories` entry, open the Inbox view, and retire the example notes. It also explains how to mark a note superseded.
+[README.md](../../plugin/vault-template/README.md) is the manual setup for someone who does not use brain-setup: copy or merge the folders (and date the example inbox note today, because an inbox note expires 30 days after `created`), enable the Bases and Templates core plugins with `templates` as the Templates folder, add the `Brain vault:` line and the `permissions.additionalDirectories` entry, open the Inbox view, and retire the example notes. It also explains how to mark a note superseded.
 
 ## How the templates are kept in sync
 

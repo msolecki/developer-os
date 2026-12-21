@@ -174,17 +174,37 @@ function reviewBrief(g, dir) {
   return lines.join('\n')
 }
 
-// Conservative on purpose (a `>` to /dev/null is refused too): a blocked Check costs a note, a run one could cost the machine.
+// Conservative on purpose (a `>` to /dev/null is refused too; a `.` is a source command only at the start of a command): a blocked Check costs a note, a run one could cost the machine.
 const UNSAFE = new RegExp([
-  '\\|\\s*(?:sh|bash|zsh|dash|python3?|node|perl|ruby)\\b', '(?:^|[\\s;&|(])(?:eval|source|exec|xargs)\\s', '(?:^|[\\s;&|(])\\.\\s',
+  '\\|\\s*(?:sh|bash|zsh|dash|python3?|node|perl|ruby)\\b', '(?:^|[\\s;&|(])(?:eval|source|exec|xargs)\\s', '(?:^|[;&|(!\\n])\\s*\\.\\s',
   '\\$\\(', '`', '\\b(?:curl|wget|nc|ncat|ssh|scp|rsync|sudo|npx)\\b',
   '\\bgit\\s+(?:fetch|pull|push|clone|commit|reset|checkout|stash|switch|restore|rebase|merge|clean|rm|mv|tag|branch|config|worktree|apply|am)\\b',
   '(?:^|[\\s;&|(])(?:rm|mv|cp|dd|chmod|chown|tee|truncate|touch|mkdir|ln|install)\\s',
   '\\b(?:npm|pnpm|yarn|bun|pip3?|uv|poetry|cargo|gem|go|brew|composer|bundle)\\s+(?:i|in|install|add|get|update|up|upgrade|remove|rm|uninstall|publish)\\b',
-  '(?:^|[^0-9&])>', '>>', '[0-9&]>', '\\b(?:sed|perl)\\s+(?:-\\S+\\s+)*-\\w*i',
+  '\\b(?:sed|perl)\\s+(?:-\\S+\\s+)*-\\w*i',
   '\\b(?:sh|bash|zsh|dash|python3?|node|perl|ruby)\\s+(?:-\\S+\\s+)*-\\w*[ce]\\b', '\\bgit\\s+-[cC]\\b',
   '\\b(?:npm|pnpm|yarn|bun)\\s+(?:dlx|exec|create|x)\\b',
 ].join('|'))
+
+// A redirect is tested on the text without its single-quoted content (`grep -q 'a => b' f` has none); the stripping
+// follows the shell's quote state, so a `'` inside double quotes opens nothing. Text with a backslash or `$'` outside
+// quotes is left whole: the allowlist refuses it anyway.
+const UNSAFE_REDIR = /(?:^|[^0-9&])>|>>|[0-9&]>/
+function withoutSingleQuoted(cmd) {
+  if (unquotedEscape(cmd)) return cmd
+  let out = ''
+  let q = ''
+  for (let k = 0; k < cmd.length; k++) {
+    const c = cmd[k]
+    if (q === "'") { if (c === "'") { q = ''; out += c } }
+    else if (q === '"') { if (c === '\\') { out += c + (cmd[k + 1] || ''); k++ } else { if (c === '"') q = ''; out += c } }
+    else { if (c === "'" || c === '"') q = c; out += c }
+  }
+  return out
+}
+function screened(cmd) {
+  return UNSAFE.exec(cmd) || UNSAFE_REDIR.exec(withoutSingleQuoted(cmd))
+}
 
 // The allowlist is the first layer, UNSAFE the second: every command of a Check must start with a read-only word, and an
 // interpreter may only run a script path, never `-c` or `-e` code. Quoted text is blanked first, so a `|` in a grep pattern is no separator.
@@ -220,10 +240,22 @@ function notAllowed(cmd) {
   // in a grep pattern is no pipe.
   const bare = cmd.replace(/'([^']*)'|"((?:[^"\\]|\\.)*)"/g, (_m, a, b) => (a !== undefined ? a : b).replace(/[\s;&|<>()'"]/g, '_'))
   if (/['"]/.test(bare)) return 'an unbalanced quote'
+  // Expansion happens before the word tests below see anything: `{--pre,x}` and `$O` become options after they pass.
+  // `$` followed by a name, `{`, `(` or a special parameter expands outside single quotes, also inside double quotes.
+  const EXPANDS = /\$[A-Za-z_{(0-9@*#?!$-]/
+  const unq = cmd.replace(/'([^']*)'|"((?:[^"\\]|\\.)*)"/g, (_m, a, b) => (b !== undefined && EXPANDS.test(b) ? '$x' : 'Q'))
+  if (/\{/.test(unq)) return 'a brace expansion ("{") outside quotes'
+  if (EXPANDS.test(unq)) return 'a parameter expansion ("$") outside single quotes'
+  // The quoted text as the shell reads it (`''` is empty, `'-'` is `-`), with its glob characters made plain: what is left
+  // of a glob in a word is the literal text before it.
+  const lit = cmd.replace(/'([^']*)'|"((?:[^"\\]|\\.)*)"/g, (_m, a, b) => (a !== undefined ? a : b).replace(/[\s;&|<>()'"*?\[]/g, '_'))
+  const litSegs = lit.split(/&&|\|\||[;|&\n]/)
   // An unquoted `<` is a here-string, input redirection or process substitution, and `(` a subshell or `=(`: each feeds code to a program.
   if (/</.test(bare)) return 'an input redirection, here-string or process substitution ("<")'
   if (/\(/.test(bare)) return 'a subshell or process substitution ("(")'
-  for (const seg of bare.split(/&&|\|\||[;|&\n]/)) {
+  const segs = bare.split(/&&|\|\||[;|&\n]/)
+  for (let si = 0; si < segs.length; si++) {
+    const seg = segs[si]
     const words = seg.trim().replace(/^!\s*/, '').split(/\s+/)
     const w = words[0]
     if (!w) continue
@@ -237,6 +269,15 @@ function notAllowed(cmd) {
       return 'the command "' + w + '", which is not on the read-only allowlist'
     }
     // Allowlisted words that can still run a program or write a file through an option or operand.
+    // An unquoted glob expands to file names: with nothing or a `-` before it, a planted file name becomes an option; uniq
+    // takes a second operand as its output file, so any glob is refused there.
+    if (['rg', 'sort', 'uniq'].includes(w)) {
+      const globbed = litSegs[si].trim().replace(/^!\s*/, '').split(/\s+/).slice(1).some(a => {
+        const at = a.search(/[*?\[]/)
+        return at >= 0 && (w === 'uniq' || at === 0 || a.startsWith('-'))
+      })
+      if (globbed) return 'an unquoted glob in "' + w + '" that may expand into an option or an output operand'
+    }
     if (w === 'rg' && args.some(a => /^--(?:pre|hostname-bin)/.test(a))) return '"rg --pre" or "--hostname-bin", which run a program'
     if (w === 'sort' && args.some(a => a.startsWith('-') && a !== '-' && !SORT_SHORT.test(a) && !SORT_LONG.test(a))) {
       return 'a "sort" option that may write a file or run a program'
@@ -282,12 +323,14 @@ if (SCOPE === '.') {
   dirs = cleanDirs(A.dirs)
   if (!dirs.length) {
     phase('Review')
-    const listed = await agent([
+    // A stalled agent awaited directly ends the run with its error, so a failure here degrades to one reviewer per group.
+    let listed = null
+    try { listed = await agent([
       'List the top-level directories of the repository in the current directory that hold tracked files (git ls-tree --name-only -d HEAD), one entry each, as plain names without a trailing slash. Leave out vendored or generated directories (node_modules, vendor, dist, build, .git). Read only; change nothing.',
     ].join('\n\n'), {
       label: 'scope:dirs', phase: 'Review', agentType: 'developer-os:scout', model: 'sonnet', effort: 'low',
       schema: { type: 'object', properties: { dirs: { type: 'array', items: { type: 'string' } } }, required: ['dirs'] },
-    })
+    }) } catch (e) { log('Review: the scope scout failed (' + oneLine(e && e.message) + ')') }
     dirs = cleanDirs(listed && listed.dirs)
     if (!dirs.length) log('Review: no top-level directories to split by; each reviewer gets the whole scope')
   }
@@ -367,7 +410,7 @@ const records = await pipeline(findings,
     const cmd = unquote(f.Check)
     if (/^Manual:/i.test(cmd)) return { f, check: { outcome: 'manual' } }
     // A reviewer that read untrusted code wrote it; the brief's screen is a second layer, not the only one.
-    const unsafe = UNSAFE.exec(cmd)
+    const unsafe = screened(cmd)
     if (unsafe) return { f, check: { outcome: 'blocked', reason: 'the script screened out "' + unsafe[0].trim() + '"' } }
     const refused = notAllowed(cmd)
     if (refused) return { f, check: { outcome: 'blocked', reason: 'the script screened out ' + refused } }
@@ -424,11 +467,12 @@ if (done.length) log('Verify: dropped as already done: ' + done.map(d => d.id).j
 phase('Merge')
 if (kept.length > 1) {
   const list = kept.map((r, i) => i + '. [' + r.f.severity + '] ' + oneLine(r.f.Where) + ' - ' + oneLine(r.f.title) + ': ' + oneLine(r.f.problem)).join('\n')
-  const dup = await agent([
+  let dup = null
+  try { dup = await agent([
     'Group these audit findings by root cause: two findings are duplicates when they name the same file and the same root cause, so one fix closes both. Return only groups of two or more indexes; leave a finding that has no duplicate out.',
     FENCE_NOTE,
     fence(list, 'audit findings', 'm'),
-  ].join('\n\n'), { label: 'merge:duplicates', phase: 'Merge', schema: DUPLICATES })
+  ].join('\n\n'), { label: 'merge:duplicates', phase: 'Merge', schema: DUPLICATES }) } catch (e) { log('Merge: the duplicate grouping failed (' + oneLine(e && e.message) + '); no grouping') }
   const drop = new Set()
   ;((dup && dup.groups) || []).forEach(g => {
     const idx = g.filter(n => Number.isInteger(n) && n >= 0 && n < kept.length && !drop.has(n))
@@ -482,7 +526,7 @@ SEVERITIES.forEach(s => {
   const its = items.filter(it => it.severity === s)
   if (its.length) parts.push('## ' + s + '\n\n' + its.map(it => it.markdown).join('\n\n'))
 })
-if (sessions.length) parts.push('## Implementation sessions\n\n' + sessions.map((ids, k) => '- Session ' + (k + 1) + ': ' + ids.join(', ')).join('\n'))
+if (sessions.length) parts.push('## Implementation sessions\n\n' + sessions.map((ids, k) => 'Session ' + (k + 1) + ': ' + ids.join(', ')).join('\n'))
 
 return {
   scope: SCOPE,
