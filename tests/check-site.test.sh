@@ -175,5 +175,54 @@ python3 "$hashes" --root "$T" plugin/agents/scout.md >/dev/null
 if grep -q "@$(hash plugin/agents/scout.md)\"" "$T/site/agents.html"; then echo "ok   site-hashes: refreshes the page of a named source"; else echo "FAIL site-hashes: refreshes the page of a named source" >&2; failed=1; fi
 if python3 "$hashes" --root "$T" site/nope.html 2>/dev/null; then echo "FAIL site-hashes: an unknown name fails" >&2; failed=1; else echo "ok   site-hashes: an unknown name fails"; fi
 
+# site/assets/site.js marks the top menu's current item for any page inside that item's section (S8-14). Run in node
+# against a minimal DOM stub; SITE_JS names the script to run (the red check points it at an older copy).
+site_js=${SITE_JS:-$root/site/assets/site.js}
+if command -v node >/dev/null 2>&1; then
+  out=$(node - "$site_js" <<'JS' 2>&1
+const fs = require('fs'), vm = require('vm');
+const src = fs.readFileSync(process.argv[2], 'utf8');
+const cases = [
+  // [page path, data-root, expected current top-menu hrefs (relative to site/)]
+  ['/dos/skills/review.html', '../', ['skills/index.html']],
+  ['/dos/skills/index.html', '../', ['skills/index.html']],
+  ['/dos/docs/reference/hooks.html', '../../', ['docs/index.html']],
+  ['/dos/docs/index.html', '../', ['docs/index.html']],
+  ['/dos/agents.html', '', ['agents.html']],
+  ['/dos/workflow.html', '', []],
+];
+const items = ['index.html', 'docs/index.html', 'skills/index.html', 'agents.html'];
+let bad = 0;
+for (const [pathname, root, want] of cases) {
+  const links = items.map(h => ({ h, attrs: {}, getAttribute(n) { return n === 'href' ? root + h : this.attrs[n] ?? null; }, setAttribute(n, v) { this.attrs[n] = v; } }));
+  const stub = () => Object.assign([], { forEach: Array.prototype.forEach, length: 0 });
+  const el = () => ({ setAttribute() {}, appendChild() {}, style: {}, classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } } });
+  const document = {
+    documentElement: { getAttribute: () => root, classList: el().classList },
+    body: el(),
+    createElement(tag) {
+      if (tag !== 'a') return el();
+      let p = '';
+      return { set href(v) { p = new URL(v, 'https://x.test' + pathname).pathname; }, get pathname() { return p; } };
+    },
+    querySelectorAll(sel) { return sel === '.site-nav a' ? links : stub(); },
+    querySelector() { return null; },
+    getElementById() { return null; },
+  };
+  const window = { addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) };
+  vm.runInNewContext(src, { document, window, location: { pathname, search: '' } });
+  const got = links.filter(l => l.attrs['aria-current'] === 'page').map(l => l.h);
+  if (JSON.stringify(got) !== JSON.stringify(want)) { bad++; console.log('FAIL site.js top menu on ' + pathname + ': expected [' + want + '], got [' + got + ']'); }
+}
+process.exit(bad ? 1 : 0);
+JS
+  ); rc=$?
+  if [ "$rc" -eq 0 ]; then echo "ok   site.js: the top menu marks the item whose section holds the page"; else echo "FAIL site.js: the top menu marks the item whose section holds the page" >&2; printf '%s\n' "$out" >&2; failed=1; fi
+elif [ -n "${CI:-}" ]; then
+  echo "FAIL site.js: node not found" >&2; failed=1
+else
+  echo "SKIP site.js top menu: node not found; CI runs it"
+fi
+
 [ "$failed" -eq 0 ] && echo "check-site: all passed"
 exit "$failed"
