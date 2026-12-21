@@ -231,8 +231,9 @@ and only when all of them are listed, the newest 3 follow under `Same stack, oth
 A note reaches another project's session only through a stack tag you gave it; `DEVELOPER_OS_BRAIN_INDEX=off` (option
 `brain_index`) turns the whole index off.
 
-**Trust:** the slug is repository content. A cloned repository whose `_Context.md` names another of your projects'
-slugs gets that project's note paths and summaries into its sessions; it cannot name a directory, since the vault
+**Trust:** the slug is repository content. The project template tracks `_Context.md` (D30), so a cloned repository
+carries it: one whose `_Context.md` names another of your projects' slugs gets that project's note paths and
+summaries into its sessions; it cannot name a directory, since the vault
 path comes from user-level config only and the slug pattern admits no path. When you work in a repository you do
 not trust, start the session with `DEVELOPER_OS_BRAIN_INDEX=off`.
 
