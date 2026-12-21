@@ -494,7 +494,7 @@ def git_subs(words, pos=None, where=False, conf=False):
 
 
 # Config keys that make git run a program: a write outlives the command, and `-c` or the environment runs it now.
-SUB = r"\S{1,200}?"  # a subsection name: it may hold `=` and `.`; bounded, so no search backtracks over a long word
+SUB = r"[^\n]{1,200}?"  # a subsection name: it may hold `=`, `.` and spaces; bounded, so no search backtracks over a long word
 GCE_KEY = (r"core\.(?:fsmonitor|sshcommand|pager|editor|askpass)|sequence\.editor|diff\.external|gpg\.program|credential\.helper"
            r"|pager\.\S{1,200}|filter\.%(s)s\.(?:clean|smudge|process)"
            r"|include\.path|includeif\.%(s)s\.path|credential\.%(s)s\.helper|gpg\.%(s)s\.program|gpg\.ssh\.defaultkeycommand"
@@ -578,6 +578,51 @@ def gce_key(key, value):
     if re.fullmatch(GCE_VALUE_KEY, key):
         return value is None or value.strip("'\"").lower() == "always"
     return re.fullmatch(GCE_ALIAS, key) is not None and alias_runs(value)
+
+
+# A quoted key whose subsection holds a space (`"hook.a b.command"`): the views drop quotes and split at the space.
+SPACED_KEY = re.compile(r"(?:%s)\.[^\"'\n]*\s" % "|".join(sorted(GCE_SECTIONS)))
+CONFIG_STOP = {";", ";;", "&", "&&", "|", "||", "|&", "(", ")", "\n"}
+
+
+def spaced_config_runs(text):
+    """A `git config` operand or a `-c` value, read quote-aware, whose key holds a space in its subsection and makes git run a
+    program. The line is read with shlex; one it cannot read asks, once a key of that shape is there to be hidden."""
+    if "git" not in text or SPACED_KEY.search(text) is None:
+        return False
+    import shlex
+    try:
+        lex = shlex.shlex(text.replace("\n", " ; "), posix=True, punctuation_chars=True)
+        lex.whitespace_split, lex.commenters = True, ""
+        tokens = list(lex)
+    except ValueError:
+        return True
+    for i, t in enumerate(tokens):
+        if not GIT_WORD.search(t):
+            continue
+        j = i + 1
+        while j < len(tokens) and tokens[j].startswith("-"):
+            if tokens[j] == "-c" and j + 1 < len(tokens):
+                key, _, val = tokens[j + 1].lower().partition("=")
+                if " " in key and gce_key(key, val or None):
+                    return True
+            j += 2 if tokens[j] in GIT_GLOBAL_VALUE else 1
+        if j >= len(tokens) or tokens[j] != "config":
+            continue
+        ops, k = [], j + 1
+        while k < len(tokens) and tokens[k] not in CONFIG_STOP:
+            x = tokens[k]
+            k += 1
+            if x in GCE_READ and not ops:
+                break
+            if gce_value(x):
+                k += 1
+            elif not x.startswith("-"):
+                ops.append(x)
+        ops = ops[1:] if ops[:1] == ["set"] else ops
+        if ops and " " in ops[0] and gce_key(ops[0].lower(), ops[1] if len(ops) > 1 else None):
+            return True
+    return False
 
 
 def renames_into(old, new):
@@ -832,6 +877,8 @@ def gitconfig_exec(words, pos, exported=()):
     if runs_value(assigned, GCE_ENV) or (gits and LINE["substvar"]):  # `GIT_SSH_COMMAND=$(cat f) git fetch`: unknown, not inert
         return True
     if LINE["substvar"] and exports_program(words, pos or ()):
+        return True
+    if gits and LINE["spaced"]:  # a quoted key with a space in its subsection, read from the raw line (spaced_config_runs())
         return True
     editor = runs_value(assigned, GCE_VISUAL)
     for sub, rest, cfgs in git_subs(words, pos, conf=True):
@@ -1523,7 +1570,7 @@ def drops_tests(words, pos=None):
 
 # Facts about the Bash line that a view no longer shows (it drops `$`), set by main() before the scan.
 LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True, "pushcfg": True,
-        "substvar": True}
+        "substvar": True, "spaced": False}
 # Only `$TMPDIR`/`${TMPDIR}` before `/` or the word's end name the temp root; `${TMPDIR:-x}` is any other expansion.
 TMPDIR_REF = re.compile(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s'\";&|()<>`]|\\[\"ntr]|$)")
 # A push whose own command holds `$` or a backquote: the views drop `$`, so its refspec cannot be read.
@@ -4391,6 +4438,7 @@ def main():
     plain = decoded(cmd)  # a tab or newline in the line is `\t` or `\n` in cmd
     plain = cmd if plain is None else plain
     LINE["substvar"] = GCE_SUBST.search(cmd) is not None or GCE_SUBST.search(plain) is not None
+    LINE["spaced"] = spaced_config_runs(plain)
     # Quotes are not tracked: an extra ask costs one click, a missed install rewrites the lockfile.
     one = joined(cmd)
     views = list(dict.fromkeys([

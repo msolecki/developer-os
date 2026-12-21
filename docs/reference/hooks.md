@@ -298,6 +298,10 @@ A redirect operator that holds `&` or `|` (`2>&1`, `>&2`, `<&0`, `&>`, `&>>`, `>
 separator: the views read it as one word, so `git reset 2>&1 --hard` asks as `git reset --hard` does and the target
 of `>| ~/.zshrc` or `&>> .env` is still a written path. `|&` stays a pipe.
 
+A `git config` key or `-c` value whose quoted subsection holds a space (`"hook.a b.command"`, `"difftool.a b.cmd"`) is read
+from the raw line with a quote-aware tokenizer (`shlex`), since the views drop quotes and split at the space; a line that
+holds such a key and that the tokenizer cannot read asks. The subsection of a program key (`gitconfig-exec`) may hold spaces.
+
 Monitor and PowerShell commands carry a shell line and go through the Bash checks. In PowerShell, `Remove-Item` (or
 `rm`, `ri`, `del`, `erase`, `rd`, `rmdir`) with `-Recurse` and `-Force` also asks with the destroy reason (rule
 `ps-remove-item`). A NotebookEdit is checked as an Edit of `notebook_path` whose new text is `new_source`. A WebFetch

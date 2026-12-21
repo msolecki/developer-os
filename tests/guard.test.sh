@@ -3174,6 +3174,15 @@ done
 for c in 'git status 2>&1' 'git push origin feat 2>&1' 'git log >| /tmp/o' 'ls &> /tmp/o' 'git status 2>&1 | head'; do
   check pass "$(fx "$c")"
 done
+# F2: a quoted config key whose subsection holds a space is still a program key.
+for c in 'git config \"hook.a b.command\" /tmp/p' 'git -c \"hook.a b.command=/tmp/p\" -c \"hook.a b.event=pre-commit\" commit -m x' \
+  'git config \"difftool.a b.cmd\" /tmp/p' 'git config \"tar.a b.command\" /tmp/p' 'git config hook.ab.command /tmp/p' \
+  'git config --global \"diff.a b.textconv\" /tmp/p' "git config 'hook.a b.command' /tmp/p"; do
+  check ask "$(fx "$c")"
+done
+for c in 'git config \"user.name\" \"a b\"' 'git config \"hook.a b.event\" pre-commit'; do
+  check pass "$(fx "$c")"
+done
 # sweep-l9 end
 
 [ $fail -eq 0 ] && echo "guard: all passed"
