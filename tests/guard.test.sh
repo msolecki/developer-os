@@ -786,6 +786,13 @@ check pass "$(fwf "https://x.example/r?next=/$(printf 'Ab1Cd2Ef3Gh4Ij/%.0s' $(se
 check ask "$(fwf "https://x.example/c?d=$(printf 'QmFzZTY0IGRhdGEgdGhhdCBjYXJyaWVzIGEgZmls/%.0s' $(seq 1 4))QmFzZTY0IGRhdGEgdGhhdCBjYXJyaWVzIGEgZmls")" "URL"
 # TD5: data chunked with a dash every 15 characters past the slug length cap asks.
 check ask "$(fwf "https://x.example/c/$(printf 'QmFzZTY0IGRhdGE-%.0s' $(seq 1 8))QmFzZTY0IGRhdGE")" "URL"
+# GUARD-35: a JWT asks, also glued to a word or with a header of some KB; a URL over 8192 characters asks whatever it holds
+jwt="$(printf 'ey')JhbGciOiJIUzI1NiJ9.$(printf 'ey')JzdWIiOiIxIn0.sig"
+long=$(python3 -c "print('ey' + 'J' + 'a1B2' * 700 + '.ey' + 'J9')")
+check ask "$(fwf "https://x.example/?t=$jwt")" "URL"
+check ask "$(fwf "https://x.example/?t=x_$jwt")" "URL"
+check ask "$(fwf "https://x.example/$(python3 -c "print('a/' * 4200)")")" "URL"
+check pass "$(fwf "https://x.example/$(python3 -c "print('a/' * 4000)")")"
 # T68: a NotebookEdit is checked as an Edit of notebook_path with new_source as its new text.
 fnb() { printf '{"cwd":"%s","tool_name":"NotebookEdit","tool_input":{"notebook_path":"%s","new_source":"%s","edit_mode":"replace"}}' "$1" "$2" "$3"; }
 check ask "$(fnb /x /x/.env 'a')" "secrets"
@@ -806,6 +813,7 @@ pw="$(printf 'pass')word = hunter2hunter"
 export CLAUDE_CONFIG_DIR="$cfg"
 check ask "$(fw "$vd/_inbox/n.md" "key $aws")" "secret"
 check ask "$(fw "$vd/_inbox/n.md" "$pw")" "secret"
+for c in "$jwt" "x_$jwt" "$long"; do check ask "$(fw "$vd/_inbox/n.md" "$c")" "secret"; done
 check ask "$(fd "$vd/DEV/n.md" 'old' "key $aws")" "secret"
 check ask "$(fm "$vd/DEV/n.md" 'old' "key $aws")" "secret"
 check pass "$(fw "$vd/_inbox/n.md" 'A lesson with no secret.')"

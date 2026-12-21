@@ -153,9 +153,11 @@ REASONS = {
 }
 # secret_scan.py and harvest.py parse this text: one re.compile of r"..." literals (tests/brain-secret-scan.test.sh).
 # The scan prints a match's first 4 characters, so an alternative starts with a fixed prefix; URL parts are bounded.
+# A JWT header has no upper bound only at the start of its run (a certificate chain makes a long one): unbounded from every
+# `eyJ` of a run, the search is quadratic and outlasts the hook timeout.
 SECRET = re.compile(r"-----BEGIN|A[KS]IA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{22,}"
                     r"|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{36}|whsec_[A-Za-z0-9+/=]{20,}|(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}"
-                    r"|(?<![A-Za-z0-9])[sr]k_(live|test)_[A-Za-z0-9]{16,}|AIza[0-9A-Za-z_-]{35}|eyJ[A-Za-z0-9_-]{10,}\.eyJ|xox[baprs]-"
+                    r"|(?<![A-Za-z0-9])[sr]k_(live|test)_[A-Za-z0-9]{16,}|AIza[0-9A-Za-z_-]{35}|(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}\.eyJ|eyJ[A-Za-z0-9_-]{10,1024}\.eyJ|xox[baprs]-"
                     r"|hooks\.slack\.com/services/T[A-Za-z0-9]+/|[Bb]earer[ \t]+[A-Za-z0-9._~+/-]{20,}"
                     r"|://[^/\s:]{1,256}:[^@\s]{1,256}@|(?i:password|passwd|secret|token|api_?key|private_?key|access_?key)(?i:(?:[_-]?(?:access|secret|private|api|auth|key|token|base)){0,4})\s*=\s*\"?[^\]\s\"\[]{6,}"
                     r"|(?i:password|passwd|secret|token|api_?key|private_?key|access_?key)(?i:(?:[_-]?(?:access|secret|private|api|auth|key|token|base)){0,4})[\"']?[ \t]*:[ \t]*[\"']?"
@@ -4025,6 +4027,7 @@ SLUG = re.compile(r"[A-Za-z0-9]{1,15}(?:-[A-Za-z0-9]{1,15}){3,}")
 SLUG_MAX = 120
 HEX_RUN = re.compile(r"[0-9a-fA-F]{80,}")
 QUERY_MAX = 512
+URL_MAX = 8192
 ENCODED_MAX = 96
 # A URL in a command line, whole: & and ? are part of it, so a split at command separators does not cut it.
 LINE_URL = re.compile(r"https?://[^\s'\"`;|()<>]+")
@@ -4040,6 +4043,8 @@ def leaks(url):
     """A URL a fetch would send a secret or bulk data with; a heuristic that misses a patient leak."""
     if not isinstance(url, str):
         return False
+    if len(url) > URL_MAX:  # bulk data whatever it holds, asked before any search runs over it
+        return True
     from urllib.parse import unquote  # here, not at the top: only a WebFetch pays for it
     u = unquote(unquote(url))
     query = u.split("#", 1)[0].partition("?")[2]

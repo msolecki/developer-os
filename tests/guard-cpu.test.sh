@@ -109,6 +109,21 @@ sys.exit(time.process_time() - t > float(sys.argv[2]))' "$(dirname "$0")/../plug
     { fail=1; echo "FAIL: cd_path over 300000 CDPATH mentions took over $limit s of CPU"; }
 fi
 
+# GUARD-35: 240 KB of `eyJ` through the secret patterns and through a WebFetch URL (a quadratic JWT pattern took 16 s)
+if [ -n "${CHECK_TEST_COPY:-}" ]; then
+  echo "SKIP eyJ CPU time: inside tests/check.test.sh"
+else
+  python3 -B -c 'import sys, time
+sys.path.insert(0, sys.argv[1])
+import guard_core
+for check in (guard_core.SECRET.search, lambda t: guard_core.leaks("https://x.example/" + t)):
+    t = time.process_time()
+    check("eyJ" * 80000)
+    if time.process_time() - t > float(sys.argv[2]):
+        sys.exit(1)' "$(dirname "$0")/../plugin/hooks" "$limit" ||
+    { fail=1; echo "FAIL: 240 KB of eyJ took over $limit s of CPU"; }
+fi
+
 # FLOW-36: 10000 double-quoted words stay linear
 if [ -n "${CHECK_TEST_COPY:-}" ]; then
   echo "SKIP 10000 quoted words CPU time: inside tests/check.test.sh"
