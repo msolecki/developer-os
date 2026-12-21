@@ -186,7 +186,16 @@ for src in ../site-hashes-outside.md docs/untracked.md; do
   elif grep -q '@000000000000' "$T/site/docs/bad.html"; then echo "ok   site-hashes: a dos-source $src is refused"
   else echo "FAIL site-hashes: a dos-source $src was rewritten" >&2; failed=1; fi
 done
-rm -f "$T/../site-hashes-outside.md" "$T/site/docs/bad.html"
+rm -f "$T/site/docs/bad.html"
+# A refused page leaves every page as it was, also one that sorts before it and is stale.
+echo 'More.' >> "$T/docs/guide.md"
+printf '<meta name="dos-source" content="../site-hashes-outside.md@000000000000">\n' > "$T/site/zz-bad.html"
+before=$(cat "$T/site/docs/guide.html")
+if out=$(python3 "$hashes" --root "$T" 2>&1); then
+  echo "FAIL site-hashes: a refused page fails the run" >&2; failed=1
+elif [ "$(cat "$T/site/docs/guide.html")" = "$before" ]; then echo "ok   site-hashes: a refused page leaves every page unwritten"
+else echo "FAIL site-hashes: a refused page left an earlier page rewritten" >&2; failed=1; fi
+rm -f "$T/../site-hashes-outside.md" "$T/site/zz-bad.html"
 base
 if python3 "$hashes" --root "$T" site/nope.html 2>/dev/null; then echo "FAIL site-hashes: an unknown name fails" >&2; failed=1; else echo "ok   site-hashes: an unknown name fails"; fi
 

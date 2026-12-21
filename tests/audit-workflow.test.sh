@@ -565,7 +565,9 @@ function eq(got, want, what) {
     const trusted = await run({ perspectives: ['correctness'], trusted: true }, { review: () => report('correctness', []) })
     trusted.calls.filter(c => c.opts.label.startsWith('review:')).forEach(c => {
       if (/Untrusted repository/.test(c.brief)) throw new Error('trusted run still carries the line: ' + c.brief)
+      if (!/^Trusted repository: yes/m.test(c.brief)) throw new Error('trusted run has no Trusted repository line: ' + c.brief)
     })
+    briefs.forEach(c => { if (/Trusted repository/.test(c.brief)) throw new Error('an untrusted run states trust in ' + c.opts.label) })
   })
 
   // WF-11: a stalled agent awaited directly ends the run with its error; the grouping and the scope scout degrade instead.

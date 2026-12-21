@@ -357,6 +357,12 @@ err=$(noexec resume "$R" a 2>&1)
 expect "where ps cannot be started, resume refuses a running lane" 1 $?
 has "where ps cannot be started, the refusal says it is running" "a is still running" "$err"
 has "where ps cannot be started, status shows a running lane" "| running " "$(noexec status "$R" 2>&1 | grep '^| a |')"
+# A run without lanes is reported as such where the process table cannot be read, not as a failed listing.
+mkdir -p "$repo/docs/plans/lanes/nolanes"
+: > "$repo/docs/plans/lanes/nolanes/pids.txt"
+err=$(PATH="$T/bin:$T/noexec" "$py" -I "$lanes" status "$repo/docs/plans/lanes/nolanes" 2>&1)
+has "a run without lanes says so where ps cannot be listed" "no lanes launched" "$err"
+hasnt "a run without lanes does not list processes" "cannot list processes" "$err"
 printf '{"type":"result","subtype":"error_max_budget_usd","is_error":true,"session_id":"%s","errors":["Reached maximum budget ($3)"],"total_cost_usd":3.4}\n' "$ida" > "$STUB/result-a"
 echo 1 > "$STUB/exit-a"
 rm -f "$STUB/hold-a"
@@ -820,6 +826,17 @@ PY
 out=$(PATH="$T/hangps:$PATH" python3 -I "$T/hangps.py" "$lanes")
 has "a hanging ps falls back to the kernel's process table (LANES-13)" "processes own pid listed fast" "$out"
 has "a hanging ps does not stall the age of a process (LANES-13)" "age fast" "$out"
+
+# wait_gone: the listed PIDs are gone, but a lane process that appeared later is found by the final listing.
+cat > "$T/waitgone.py" <<'PY'
+import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+calls = []
+m.lane_processes = lambda pid, sid, tree, table=None: calls.append(1) or [(4242, 4242)]
+print("wait_gone", m.wait_gone(1, "sid", None, 1, []), "listed", len(calls))
+PY
+out=$(python3 -I "$T/waitgone.py" "$lanes")
+has "wait_gone lists once more when the known PIDs are gone and finds a late process" "wait_gone False listed 1" "$out"
 
 has "the lane may not write a nested .git directory" "Write(**/.git/**)" "$(tr '\n' ' ' < "$STUB/args-a")"
 
