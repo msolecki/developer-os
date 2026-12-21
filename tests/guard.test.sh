@@ -1605,9 +1605,13 @@ for c in 'gh api -X PUT repos/o/r/pulls/12/merge' 'gh api repos/o/r/pulls/12/mer
   'gh api graphql -f query=\"mutation { updateBranchProtectionRule(input: {}) { clientMutationId } }\"' \
   'gh api graphql -f query=\"mutation { deleteBranchProtectionRule(input: {}) { clientMutationId } }\"' \
   'gh repo deploy-key add key.pub --allow-write' 'gh repo deploy-key add key.pub -w' 'gh -R o/r repo deploy-key add key.pub --allow-write' \
-  'gh api -X POST repos/o/r/hooks -f url=https://x.example' 'gh api -X PATCH repos/o/r/hooks/5 -f active=false'; do
+  'gh api -X POST repos/o/r/hooks -f url=https://x.example' 'gh api -X PATCH repos/o/r/hooks/5 -f active=false' \
+  'gh api repos/o/r/releases -f tag_name=v1' 'gh api -X PATCH repos/o/r/releases/7 -F draft=false' \
+  'gh api repos/o/r/dispatches -f event_type=deploy' 'gh api -X POST /repos/o/r/dispatches --input e.json'; do
   check ask "$(fx "$c")" "publishes, merges or deletes"
 done
+check pass "$(fx 'gh api repos/o/r/releases')"
+check pass "$(fx 'gh api repos/o/r/releases/latest')"
 check pass "$(fx 'gh repo deploy-key add key.pub')"
 check pass "$(fx 'gh repo deploy-key list')"
 check pass "$(fx 'gh api repos/o/r/hooks')"
