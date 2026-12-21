@@ -1,0 +1,4 @@
+{
+  "match": ["{\"command\":\"git push origin feature/line-count\"}", "{\"command\":\"cd a && git -C . push\"}"],
+  "no_match": ["{\"command\":\"git status\"}", "{\"command\":\"node --test\"}"]
+}
