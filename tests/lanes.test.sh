@@ -1808,8 +1808,175 @@ PATH="$T/pscount:$PATH" python3 -I "$lanes" stop "$R" a > /dev/null 2>&1
 expect "stop of a SIGTERM-proof lane exits 0 (R-09)" 0 $?
 calls=$(grep -c x "$T/pscount.log")
 [ "$calls" -le 60 ] && ok "stop lists processes at most 60 times in 10 s (R-09)" || bad "stop ran ps $calls times in its 10 s wait (R-09)"
+# P2: the wait polls the PIDs it knows, not the whole process table: the listing at the start, one recheck after each wait.
+[ "$calls" -le 6 ] && ok "stop lists the process table at most 6 times in its 10 s wait (P2)" || bad "stop listed the process table $calls times in its 10 s wait (P2)"
 rm -f "$STUB/hold-a" "$STUB/ignoreterm-a"
 settle
+
+# P2: one process listing and one git-dir lookup per command, one git for all the hashes, however many lanes there are.
+mkrepo perf
+l launch "$R" > /dev/null 2>&1
+settle
+for lane in a b; do
+  mkdir -p "$repo/.worktrees/run/$lane/docs/plans/lanes/run"
+  printf 'DONE\n' > "$repo/.worktrees/run/$lane/docs/plans/lanes/run/REPORT-$lane.md"
+done
+mkdir -p "$T/perfcount"
+printf '#!/bin/sh\necho x >> "%s/pscalls.log"\nexec %s "$@"\n' "$T" "$(command -v ps)" > "$T/perfcount/ps"
+printf '#!/bin/sh\necho "$*" >> "%s/gitcalls.log"\nexec %s "$@"\n' "$T" "$(command -v git)" > "$T/perfcount/git"
+chmod +x "$T/perfcount/ps" "$T/perfcount/git"
+# counted CMD...: runs lanes.py CMD with the counting stubs first on PATH, after clearing their logs
+counted() { rm -f "$T/pscalls.log" "$T/gitcalls.log"; : > "$T/pscalls.log"; : > "$T/gitcalls.log"; PATH="$T/perfcount:$PATH" python3 -I "$lanes" "$@" > "$T/counted.out" 2>&1; }
+counted status "$R"
+expect "status lists the process table once for two lanes (P2)" 1 "$(grep -c x "$T/pscalls.log")"
+expect "status asks for the git dir once for two lanes (P2)" 1 "$(grep -c 'rev-parse --git-common-dir' "$T/gitcalls.log")"
+expect "status hashes the four launch files with one git (P2)" 1 "$(grep -c 'hash-object' "$T/gitcalls.log")"
+counted clean "$R"
+expect "clean lists the process table once for two lanes (P2)" 1 "$(grep -c x "$T/pscalls.log")"
+counted conflicts "$R"
+expect "conflicts lists the process table once for two lanes (P2)" 1 "$(grep -c x "$T/pscalls.log")"
+# a file hashes.txt names that is gone is still reported as changed: git stops at it, so each file is asked on its own
+rm "$R/prompt-b.md"
+has "a deleted launch file is still reported changed (P2)" "changed since launch: docs/plans/lanes/run/prompt-b.md" "$(l status "$R")"
+
+# P2: read_log skips a user or system event undecoded and gives the same answer as reading every line. The reference is
+# the former implementation, verbatim.
+cat > "$T/readlog.py" <<'PY'
+import importlib.util, json, re, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+number, action_of = m.number, m.action_of
+
+
+def old_read_log(path):
+    log = {"cost": None, "code": None, "result": None, "last": "", "stopped": False, "action": "", "turns": None}
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return log
+    totals, messages = {}, set()
+    for line in lines:
+        if line.startswith("--- resumed "):
+            log.update(code=None, result=None, last="", stopped=False, action="", turns=None)
+            messages = set()
+            continue
+        if line.startswith("--- stopped "):
+            log["stopped"] = True
+            continue
+        rest = line.strip()
+        brace = rest.find("{")
+        if brace >= 0:
+            try:
+                obj, end = json.JSONDecoder().raw_decode(rest[brace:])
+            except ValueError:
+                obj = None
+            if isinstance(obj, dict) and isinstance(obj.get("type"), str):
+                rest = rest[brace + end:].strip()
+                if obj["type"] == "assistant":
+                    message = obj.get("message")
+                    mid = message.get("id") if isinstance(message, dict) else None
+                    messages.add(mid if isinstance(mid, str) and mid else "#%d" % len(messages))
+                    log["action"] = action_of(obj) or log["action"]
+                    log["turns"] = len(messages)
+            if isinstance(obj, dict) and obj.get("type") == "result":
+                log["result"] = obj
+                if number(obj.get("num_turns")):
+                    log["turns"] = int(obj["num_turns"])
+                cost = obj.get("total_cost_usd")
+                if number(cost):
+                    sid = str(obj.get("session_id") or "")
+                    totals[sid] = max(totals.get(sid, 0), cost)
+        m_ = re.fullmatch(r"EXIT=(\d+)", rest)
+        if m_:
+            log["code"] = int(m_.group(1))
+        elif rest:
+            log["last"] = rest
+    log["cost"] = sum(totals.values()) if totals else None
+    return log
+
+
+def event(kind, **more):
+    return json.dumps(dict(type=kind, **more), separators=(",", ":"))
+
+
+blob = "x" * 20000
+lines = [event("system", subtype="init", session_id="s1")]
+for n in range(1, 301):
+    lines.append(event("assistant", message={"id": "m%d" % n, "content": [{"type": "tool_use", "name": "Read", "input": {"file_path": "f%d" % n}}]}))
+    lines.append(event("user", message={"content": [{"type": "tool_result", "content": blob}]}))
+lines += [event("assistant", message={"content": [{"type": "text", "text": "no id"}]}) + " trailing words",
+          '{"type": "user", "message": "spaced"}', "{not json", "plain text line",
+          event("user", message={"content": "a\u2028b"}).replace("\\u2028", "\u2028"),
+          event("result", subtype="success", session_id="s1", num_turns=301, total_cost_usd=1.25, result="first"),
+          "EXIT=3", "--- stopped 2030-01-01T08:00:00Z", "--- resumed 2030-01-01T09:00:00Z",
+          event("system", subtype="init", session_id="s1"),
+          event("assistant", message={"id": "r1", "content": [{"type": "tool_use", "name": "Bash", "input": {"command": "ls"}}]}),
+          event("user", message={"content": "tail"}),
+          event("result", subtype="success", session_id="s1", num_turns=3, total_cost_usd=2.5, result="second"),
+          "EXIT=0", event("user", message={"content": "cut"})[:-1]]
+path = sys.argv[2]
+with open(path, "w", encoding="utf-8") as f:
+    f.write("\n".join(lines))  # no newline at the end: the log was cut inside its last event, which still ends in `}`
+decoded = [0]
+real = json.JSONDecoder.raw_decode
+
+
+def counting(self, *a, **k):
+    decoded[0] += 1
+    return real(self, *a, **k)
+
+
+json.JSONDecoder.raw_decode = counting
+got = m.read_log(path)
+json.JSONDecoder.raw_decode = real
+want = old_read_log(path)
+print("same" if got == want else "differs: %r != %r" % (got, want))
+print("decoded few" if decoded[0] < 330 else "decoded %d lines" % decoded[0])
+print("missing log" if m.read_log(path + ".none") == old_read_log(path + ".none") else "missing log differs")
+PY
+out=$(python3 -I "$T/readlog.py" "$lanes" "$T/events.log" 2>&1)
+has "read_log answers as reading every line does (P2)" "same" "$out"
+has "read_log does not decode the user and system events (P2)" "decoded few" "$out"
+has "read_log of a missing file answers as before (P2)" "missing log" "$out"
+hasnt "read_log of a missing file is no difference (P2)" "differs" "$out"
+
+# P2: a git that stalls on the integrate scan path (a diff, a show, a tree listing) is killed at READ_TIMEOUT and the lane is
+# refused as unreadable, not waited for.
+mkdir -p "$T/stallgit"
+cat > "$T/stallgit/git" <<'SH'
+#!/bin/sh
+case " $* " in *" --numstat "*) printf '1\t1\tf.txt\0'; exit 0 ;; esac
+for a in "$@"; do
+  case $a in
+    show | diff | ls-tree) exec sleep 8 ;;
+  esac
+done
+exit 0
+SH
+chmod +x "$T/stallgit/git"
+cat > "$T/stallgit.py" <<'PY'
+import importlib.util, sys, time
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+m.READ_TIMEOUT = 1
+root = sys.argv[2]
+for name, call in (("added_suppression", lambda: m.added_suppression(root, "c")),
+                   ("added_binary", lambda: m.added_binary(root, "c", set())),
+                   ("hook_support_text", lambda: m.hook_support_text(root, "b", ".git/hooks/pre-commit")[2])):
+    t = time.time()
+    got = call()
+    print(name, got, "fast" if time.time() - t < 5 else "slow")
+PY
+out=$(PATH="$T/stallgit:$PATH" python3 -I "$T/stallgit.py" "$lanes" "$T/slowdir" 2>"$T/stallgit.err")
+has "a stalled git diff is unreadable, not waited for (P2)" "added_suppression None fast" "$out"
+has "a stalled git show is unreadable, not waited for (P2)" "added_binary None fast" "$out"
+has "a stalled tree listing leaves the hook's support text incomplete (P2)" "hook_support_text False fast" "$out"
+has "the timeout names the operation (P2)" "git diff --no-renames timed out after 1 s" "$(cat "$T/stallgit.err")"
+
+# P3: the integration worktree and branch are named in one place, from the run's name.
+out=$(python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print(*m.integration_paths("/r", "/x/y/run-1"))' "$lanes" 2>&1)
+expect "integration_paths names the worktree and the branch from the run (P3)" "/r/.worktrees/run-1/_integrate integrate/run-1" "$out"
 
 # --- launch --missing: a launch that stopped at a lane that could not start, then the rest
 mkrepo missing
