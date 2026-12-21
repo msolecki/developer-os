@@ -222,7 +222,7 @@ these derived hashes, which implement-backlog and parallel-lanes run once after 
 names another tree): by default it rewrites the `dos-source` hashes of the
 pages under `site/docs/` and lists a stale skill, agent or output-style page as skipped; named pages or sources
 (`python3 scripts/site-hashes.py site/skills/fix-pr.html`) get their hashes refreshed, and a named source refreshes
-only its own hash on a page shared with others (`site/agents.html`). It changes no page text. A page under `site/docs/` must
+only its own hash on a page shared with others (`site/agents.html`). It fails, hashing nothing for that page, on a `dos-source` that resolves outside the repository or that git does not track. It changes no page text. A page under `site/docs/` must
 carry its source's words in order, so a new hash on an unedited page still fails; skill, agent and
 output-style pages are summaries, which `scripts/check-site.py` checks in part (each Never rule as an item, the
 "Stops when" callout, the quoted triggers as chips, each agent's tools, model and turn cap) and code-review checks

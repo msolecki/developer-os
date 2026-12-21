@@ -173,6 +173,19 @@ base
 echo 'x' >> "$T/plugin/agents/scout.md"
 python3 "$hashes" --root "$T" plugin/agents/scout.md >/dev/null
 if grep -q "@$(hash plugin/agents/scout.md)\"" "$T/site/agents.html"; then echo "ok   site-hashes: refreshes the page of a named source"; else echo "FAIL site-hashes: refreshes the page of a named source" >&2; failed=1; fi
+base
+# A dos-source outside the repository or not tracked by git is never hashed: the run fails and the page keeps its hash.
+printf 'secret\n' > "$T/../site-hashes-outside.md"
+printf 'new\n' > "$T/docs/untracked.md"
+for src in ../site-hashes-outside.md docs/untracked.md; do
+  printf '<meta name="dos-source" content="%s@000000000000">\n' "$src" > "$T/site/docs/bad.html"
+  if out=$(python3 "$hashes" --root "$T" 2>&1); then
+    echo "FAIL site-hashes: a dos-source $src is refused" >&2; printf '%s\n' "$out" >&2; failed=1
+  elif grep -q '@000000000000' "$T/site/docs/bad.html"; then echo "ok   site-hashes: a dos-source $src is refused"
+  else echo "FAIL site-hashes: a dos-source $src was rewritten" >&2; failed=1; fi
+done
+rm -f "$T/../site-hashes-outside.md" "$T/site/docs/bad.html"
+base
 if python3 "$hashes" --root "$T" site/nope.html 2>/dev/null; then echo "FAIL site-hashes: an unknown name fails" >&2; failed=1; else echo "ok   site-hashes: an unknown name fails"; fi
 
 # Quotes of plugin output: an element with data-quote="<plugin file>" (HTML), or a string literal right after

@@ -13,11 +13,25 @@ site-hashes.py PAGE|SOURCE  refreshes every hash on a page named, and a named so
 """
 import pathlib
 import re
+import subprocess
 import sys
 
 from _common import source_digest as digest
 
 META = re.compile(r'(<meta name="dos-source" content="([^"@]+)@)([^"]*)(">)')
+
+
+def check_source(src):
+    """Raise ValueError unless SRC resolves inside the working directory (the repository root) and git tracks it."""
+    root = pathlib.Path.cwd().resolve()
+    try:
+        pathlib.Path(src).resolve().relative_to(root)
+    except ValueError:
+        raise ValueError("dos-source %s is outside the repository" % src) from None
+    tracked = subprocess.run(["git", "ls-files", "--error-unmatch", "--", src],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    if tracked.returncode != 0:
+        raise ValueError("dos-source %s is not tracked by git" % src)
 
 
 def refresher(only=None):
@@ -26,6 +40,7 @@ def refresher(only=None):
         src = match.group(2)
         if not pathlib.Path(src).is_file() or (only is not None and src not in only):
             return match.group(0)
+        check_source(src)
         return match.group(1) + digest(src) + match.group(4)
     return refresh
 
@@ -42,7 +57,11 @@ def main(names):
         only = None if not names or key in names else sources[key] & set(names)
         chosen = (only is None or bool(only)) if names else key.startswith("site/docs/")
         old = page.read_text(encoding="utf-8")
-        new = META.sub(refresher(only), old)
+        try:
+            new = META.sub(refresher(only), old)
+        except ValueError as e:
+            print("site-hashes: %s: %s" % (key, e), file=sys.stderr)
+            return 1
         if new == old:
             continue
         if chosen:
