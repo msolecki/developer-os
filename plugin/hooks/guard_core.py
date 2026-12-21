@@ -987,9 +987,6 @@ def execs_rm(words, k):
         w.rsplit("/", 1)[-1] == "rm" for w in words[k + 1:])
 
 
-OFF = {"false", "0", "no", "off"}
-
-
 # Other package managers: (manager, its subcommand words); a non-dash word after them is a package.
 PKG = [("pip", ("install",)), ("pip3", ("install",)), ("uv", ("add",)), ("uv", ("pip", "install")),
        ("poetry", ("add",)), ("cargo", ("add",)), ("cargo", ("install",)), ("go", ("get",)),
@@ -3200,18 +3197,6 @@ def wget_files(rest):
                         out.append(x[j + 1:] or nxt)
                     break
     return [w for w in out if w and w != "-"]
-
-
-def next_after(rest, short_re, long_opt=None):
-    """The word after each option matching short_re (a whole word, `-C` or a cluster with C), or long_opt in `--long v`/`--long=v`."""
-    out = []
-    for k, x in enumerate(rest):
-        nxt = rest[k + 1] if k + 1 < len(rest) else ""
-        if long_opt and x.partition("=")[0] == long_opt:
-            out.append(x.partition("=")[2] or nxt)
-        elif re.fullmatch(short_re, x):
-            out.append(nxt)
-    return [w for w in out if w]
 
 
 def opt_hits(rest, shorts, long_opt=None):
