@@ -92,7 +92,7 @@ heading and whole lines and ends with `[section cut]`. A section whose `Branch:`
 session's gets its own warning line.
 
 The state file appears only when a local agent could have written it: a regular file, with no
-symlink on its path (`docs`, `docs/plans`, the file), not tracked by git (paths compared NFC-normalized and case-folded, so a tracked
+symlink on its path (`docs`, `docs/plans`, the file), not tracked by git (paths compared case-folded, so a tracked
 `Docs/plans/...` counts on a case-insensitive volume; a failed `git ls-files` counts as tracked), git-ignored, and changed in
 the last 7 days (an older file is left over from a finished run). A cloned repository therefore
 cannot plant instructions or a link to a local secret there. Control characters are stripped.

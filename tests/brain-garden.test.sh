@@ -120,7 +120,7 @@ loop=$(grep -F 'secret_scan.py" < "$f"' "$R/plugin/skills/brain-garden/SKILL.md"
 case $loop in *"V='$T/scan'; find "*) ;; *) echo "FAIL brain-garden: cannot extract the secret-scan loop from SKILL.md" >&2; failed=1;; esac
 mkdir -p "$T/scan/templates" "$T/run"
 odd="$T/scan/a|b&c.md"
-tok="ghp_0123456789abcdefghijABCDEFGHIJ0123456789"
+tok="gh""p_0123456789abcdefghijABCDEFGHIJ0123456789"
 printf 'token %s\n' "$tok" > "$odd"
 printf 'nothing here\n' > "$T/scan/clean.md"
 printf 'token %s\n' "$tok" > "$T/scan/it's.md"

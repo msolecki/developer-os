@@ -1,10 +1,11 @@
 """Commits only the named vault paths (`git commit --only`); exit 0 even when skipped, so a brain skill never stops."""
 import os
-import signal
 import subprocess
 import sys
 
 USAGE = "usage: vault_commit.py <vault> <message> <path> [<path> ...]"
+# POSIX signal numbers, the same on macOS and Linux (the `signal` module is outside the D2 import allowlist).
+SIGTERM, SIGKILL = 15, 9
 COMMIT_TIMEOUT = 60   # seconds: the commit runs the vault's hooks and may wait for a signing prompt
 GIT_TIMEOUT = 10      # seconds: every other git call is a local read or an index write
 TERM_GRACE = 2        # seconds git gets after SIGTERM to remove its lock files before SIGKILL
@@ -18,7 +19,7 @@ def signal_group(proc, sig):
     try:
         if os.name == "posix":
             os.killpg(proc.pid, sig)
-        elif sig == signal.SIGKILL:
+        elif sig == SIGKILL:
             proc.kill()
         else:
             proc.terminate()
@@ -28,12 +29,12 @@ def signal_group(proc, sig):
 
 def stop(proc):
     """SIGTERM first, so git removes its own index.lock; SIGKILL for what is still alive after the grace period."""
-    signal_group(proc, signal.SIGTERM)
+    signal_group(proc, SIGTERM)
     try:
         proc.communicate(timeout=TERM_GRACE)
     except subprocess.TimeoutExpired:
         pass  # still alive: killed below
-    signal_group(proc, signal.SIGKILL)   # also the hook's children, which outlive git
+    signal_group(proc, SIGKILL)   # also the hook's children, which outlive git
     proc.communicate()
 
 

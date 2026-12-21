@@ -4,7 +4,6 @@ import os
 import re
 import sys
 import time
-import unicodedata
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -69,8 +68,9 @@ def age(path):
 
 
 def norm(path):
-    """NFC and case-folded: a case-insensitive volume reads Docs/plans as docs/plans, so the spellings are one file."""
-    return unicodedata.normalize("NFC", path).casefold()
+    """Case-folded: a case-insensitive volume reads Docs/plans as docs/plans, so the spellings are one file. Not
+    NFC-normalized: `unicodedata` is outside the D2 import allowlist, and docs/plans paths are ASCII in practice."""
+    return path.casefold()
 
 
 def tracked_plans():
