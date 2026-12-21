@@ -723,6 +723,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   model follows. A lane without `check` is Manual and never merged by the script. An eval had merged a lane whose
   Check failed into main, in the main checkout, after a failed `cd`. Evidence: `tests/lanes.test.sh` integrate
   cases.
+- **Amended 2026-12-20:** a lane that reported `BLOCKED` or `REVIEW` resumes with `lanes.py resume <run> <lane>
+  --unblocked`, which the skill passes only after the user's yes once the block is lifted; `DONE` stays final and
+  `integrate` still takes only `DONE`. Resume refuses on a changed `LANES.md`, `lanes.json` or the lane's own prompt,
+  not another lane's, as Status and Integrate already read it.
 - **Amended 2026-12-20:** every lane's gates run before the integration worktree is added and before the first merge.
   When git cannot add the worktree, `integrate` still prints each lane's verdict (`refused` or `held`) and deletes the
   branch git had already created; before, the user learned neither which lane was red nor why a rerun failed. The

@@ -404,6 +404,48 @@ hasnt "a lane with a rewritten .git is not resumable" "Resumable: a" "$out"
 err=$(l resume "$R" a 2>&1)
 expect "resume refuses a lane with a rewritten .git" 1 $?
 
+# LANES-11: another lane's prompt changing blocks neither the lane's resume nor its place in Status's list.
+mkrepo otherprompt
+l launch "$R" > /dev/null 2>&1
+settle
+printf 'one more task\n' >> "$R/prompt-b.md"
+out=$(l status "$R")
+has "editing prompt-b.md leaves a resumable (LANES-11)" "Resumable: a" "$out"
+hasnt "editing prompt-b.md does not make b resumable (LANES-11)" "Resumable: a, b" "$out"
+l resume "$R" a > /dev/null 2>&1
+expect "editing prompt-b.md does not block resume a (LANES-11)" 0 $?
+settle
+err=$(l resume "$R" b 2>&1)
+expect "resume b is refused after its own prompt changed (LANES-11)" 1 $?
+has "the refusal names prompt-b.md (LANES-11)" "prompt-b.md" "$err"
+hasnt "the refusal for b does not name another lane's file (LANES-11)" "prompt-a.md" "$err"
+
+# LANES-14: a BLOCKED or REVIEW lane resumes only with --unblocked, which the skill passes after the user's yes; DONE stays final.
+mkrepo unblock
+l launch "$R" > /dev/null 2>&1
+settle
+mkdir -p "$repo/.worktrees/run/a/docs/plans/lanes/run" "$repo/.worktrees/run/b/docs/plans/lanes/run"
+printf 'BLOCKED\n\nneeds a secret\n' > "$repo/.worktrees/run/a/docs/plans/lanes/run/REPORT-a.md"
+printf 'DONE\n' > "$repo/.worktrees/run/b/docs/plans/lanes/run/REPORT-b.md"
+err=$(l resume "$R" a 2>&1)
+expect "resume of a BLOCKED lane without the flag is refused (LANES-14)" 1 $?
+has "the refusal names the flag (LANES-14)" "--unblocked" "$err"
+err=$(l resume "$R" b --unblocked 2>&1)
+expect "resume of a DONE lane is refused also with the flag (LANES-14)" 1 $?
+has "the refusal says DONE is final (LANES-14)" "b has a final report" "$err"
+l resume "$R" a --unblocked > /dev/null 2>&1
+expect "a BLOCKED lane resumes with --unblocked (LANES-14)" 0 $?
+settle
+expect "the resumed BLOCKED lane has a second pids.txt line (LANES-14)" 2 "$(grep -c '^a ' "$R/pids.txt")"
+printf 'REVIEW\n' > "$repo/.worktrees/run/a/docs/plans/lanes/run/REPORT-a.md"
+l resume "$R" a > /dev/null 2>&1
+expect "a REVIEW lane without the flag is refused (LANES-14)" 1 $?
+l resume "$R" a --unblocked > /dev/null 2>&1
+expect "a REVIEW lane resumes with --unblocked (LANES-14)" 0 $?
+settle
+l resume "$R" a --bogus > /dev/null 2>&1
+expect "an unknown resume flag is a usage error (LANES-14)" 2 $?
+
 mkrepo dupname
 sed 's/"name": "b"/"name": "a"/' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
 l launch "$R" > /dev/null 2>&1
@@ -1057,6 +1099,20 @@ mkdir -p "$repo/.worktrees/run/a/sub"
 work a sub/t.txt 'test' 0 DONE
 out=$(l integrate "$R" a 2>&1)
 has "a lane that changed a file under a directory its check names is refused" "refused a: its diff changes sub/t.txt, a file its check runs" "$out"
+
+# LANES-10: a word that is no path (a package script's name) is not read as one: `pnpm test` leaves test/ editable.
+mkdir -p "$T/stubpnpm"
+printf '#!/bin/sh\nexit 0\n' > "$T/stubpnpm/pnpm"
+chmod +x "$T/stubpnpm/pnpm"
+mkrepo wordcheck
+sed 's/"fast_check": "sh check.sh"/&, "check": "pnpm test"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+l launch "$R" > /dev/null 2>&1
+settle
+mkdir -p "$repo/.worktrees/run/a/test"
+work a test/t.txt 'test' 0 DONE
+out=$(PATH="$T/stubpnpm:$PATH" l integrate "$R" a 2>&1)
+hasnt "pnpm test does not refuse a lane that edits test/ (LANES-10)" "a file its check runs" "$out"
+has "the lane that edits test/ merges (LANES-10)" "merged a" "$out"
 
 mkrepo badquote
 sed 's/"fast_check": "sh check.sh"/&, "check": "sh check.sh \\"x"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"

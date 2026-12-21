@@ -8,7 +8,7 @@ import sys
 import time
 
 USAGE = ("usage: lanes.py launch <run-dir> [--missing] | status|conflicts <run-dir> | integrate <run-dir> [<lane> ...]"
-         " | resume|stop <run-dir> <lane> | clean <run-dir> [--apply]")
+         " | resume <run-dir> <lane> [--unblocked] | stop <run-dir> <lane> | clean <run-dir> [--apply]")
 # A headless lane cannot answer: an output style with approval gates (tdd-enforcer) would stop it with no report.
 LANE_SETTINGS = '{"outputStyle":"default"}'
 # POSIX signal numbers, the same on macOS and Linux (the `signal` module is outside the D2 import allowlist).
@@ -410,6 +410,11 @@ def changed_files(run, root):
     return [path for digest, path in pairs if git(root, "hash-object", path)[1].strip() != digest]
 
 
+def lane_changed(changed, name):
+    """The files of `changed` that bear on one lane: the run's LANES.md and lanes.json and that lane's own prompt."""
+    return [p for p in changed if os.path.basename(p) in ("LANES.md", "lanes.json", "prompt-%s.md" % name)]
+
+
 def pids(run):
     """Returns {lane: (pid, session id or "")} from the last pids.txt line of each lane, in first-seen order."""
     last = {}
@@ -752,24 +757,28 @@ def launch(run, flag=""):
         print("%s %d %s" % (name, pid, sid))
 
 
-def resume(run, name):
+def resume(run, name, flag=""):
+    """Continues a cut-off lane. A BLOCKED or REVIEW lane goes on only with --unblocked, which the skill passes after the
+    user's yes; a DONE lane is final."""
     cfg, root, rel = load(run)
     changed = changed_files(run, root)
     if changed is None:
         fail("no hashes.txt in %s: the lanes were not launched from it" % run)
-    if changed:
-        fail(*["changed since launch: %s" % path for path in changed])
     lane = next((x for x in cfg["lanes"] if x["name"] == name), None)
     if lane is None:
         fail("%s: no such lane in lanes.json" % name)
+    if lane_changed(changed, name):
+        fail(*["changed since launch: %s" % path for path in lane_changed(changed, name)])
     pid, sid = pids(run).get(name, ("", ""))
     if not sid:
         fail("%s: no session id in pids.txt" % name)
     tree = tree_of(root, run, name)
     if running(pid, sid, tree):
         fail("%s is still running" % name)
-    if report_status(report_line(root, run, rel, name)):
-        fail("%s has a final report" % name)
+    final = report_status(report_line(root, run, rel, name))
+    if final == "DONE" or final and flag != "--unblocked":
+        fail("%s has a final report" % name if final == "DONE" else
+             "%s has a %s report: resume it with --unblocked once the user has unblocked it" % (name, final))
     if not os.path.isdir(tree):
         fail("%s: no worktree at %s" % (name, tree))
     if not own_gitdir(tree, root):
@@ -1014,7 +1023,6 @@ def status(run):
     changed = changed_files(run, root)
     unhashed = changed is None
     changed = changed or []
-    names = [os.path.basename(path) for path in changed]
     rows, notes, live, resumable = [], [], 0, []
     for name in sorted(lanes):
         pid, sid = lanes[name]
@@ -1023,7 +1031,7 @@ def status(run):
         code, result = log["code"], log["result"]
         report = report_line(root, run, rel, name)
         procs = lane_processes(pid, sid, tree)
-        why = ["%s changed since launch" % n for n in names if n in ("LANES.md", "lanes.json", "prompt-%s.md" % name)]
+        why = ["%s changed since launch" % os.path.basename(p) for p in lane_changed(changed, name)]
         if procs:
             live += 1
             # The wrapper may be gone while claude still runs in its group: show the age of what is left.
@@ -1211,11 +1219,16 @@ def touched_by_check(root, rel, cfg, lane, tip):
     except ValueError as e:
         return "check is not a valid command line: %s" % e
     named = set()
+    scripted = False  # a path-like word came before: the words after it are the script's arguments, maybe paths
     for token in tokens:
         for part in ([token, token.split("=", 1)[1]] if "=" in token else [token]):
             norm = os.path.normpath(part)
-            if part and not os.path.isabs(norm) and norm != "." and not norm.startswith(".."):
+            # `pnpm test` names a package script, not test/: a bare word is a path only as a script's argument.
+            looks_like_path = "/" in part or "." in part
+            if part and not os.path.isabs(norm) and norm != "." and not norm.startswith("..") \
+                    and (looks_like_path or scripted):
                 named.add(norm)
+            scripted = scripted or looks_like_path
     named.add(os.path.normpath(os.path.join(rel, "lanes.json")))
     hits = [p for p in changed if any(p == n or p.startswith(n + "/") for n in named)]
     if hits:
@@ -1599,8 +1612,7 @@ def refusal(run, root, rel, lane, started, changed):
         return "still running"
     if changed is None:
         return "no hashes.txt in the run directory: the lanes were not launched from it"
-    moved = [os.path.basename(p) for p in changed
-             if os.path.basename(p) in ("LANES.md", "lanes.json", "prompt-%s.md" % name)]
+    moved = [os.path.basename(p) for p in lane_changed(changed, name)]
     if moved:
         return "%s changed since launch" % ", ".join(moved)
     line = report_line(root, run, rel, name)
@@ -1712,7 +1724,9 @@ def main():
     flags = {"launch": "--missing", "clean": "--apply"}
     if not argv or argv[0] not in commands:
         ok = False
-    elif argv[0] in ("resume", "stop"):
+    elif argv[0] == "resume":
+        ok = len(argv) == 3 or len(argv) == 4 and argv[3] == "--unblocked"
+    elif argv[0] == "stop":
         ok = len(argv) == 3
     elif argv[0] == "integrate":
         ok = len(argv) >= 2 and all(re.fullmatch(LANE, a) for a in argv[2:])
