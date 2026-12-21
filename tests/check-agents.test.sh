@@ -43,6 +43,8 @@ agent auditor 'Read, Bash(git log:*)'
 expect "a Bash(pattern) agent outside READ_ONLY fails" fail "plugin/agents/auditor.md: has Bash and no file-writing tool"
 printf -- '---\nname: auditor\ntools:\n  - Read\n  - Bash\n---\n' > "$T/plugin/agents/auditor.md"
 expect "a block-list Bash agent outside READ_ONLY fails" fail "plugin/agents/auditor.md: has Bash and no file-writing tool"
+printf -- '---\nname: auditor\ntools: Read, Grep,\n  Bash, Edit\n---\n' > "$T/plugin/agents/auditor.md"
+expect "a tools: value folded onto a continuation line fails" fail "plugin/agents/auditor.md: the tools: field names no tool this check can read, or continues on a line that is not a '- ' item"
 agent auditor '[]'
 expect "a tools: field with no readable name fails" fail "plugin/agents/auditor.md: the tools: field names no tool"
 guard '{"scout", "ghost"}' 'scout, ghost'
