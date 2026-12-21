@@ -461,7 +461,9 @@ A rule you approve every time can be quieted in `${CLAUDE_CONFIG_DIR:-~/.claude}
 {"quiet": ["gh-pr-merge"]}
 ```
 
-The names are ask-log rule names or `reason` keys ([below](#ask-log---asksjsonl)). The file is never read from a
+The names are ask-log rule names or `reason` keys ([below](#ask-log---asksjsonl)); a `reason` key quiets every
+rule under it, except `noverify`, which quiets only the rule `noverify`: `hookspath` and `noverify-push` need their
+own entries. The file is never read from a
 project: a `CLAUDE_CONFIG_DIR` inside the session's repository (a project's settings `env` block can set it)
 quiets nothing, and the reason then names only its rule. A symlink or any malformed content quiets nothing. A quieted hit is skipped and the later checks still run,
 so another hit in the same command still asks. `protected`, `rules`, `hooks` and `slow` cannot be quieted. Editing
@@ -484,7 +486,7 @@ an `id` and `ran` lines).
 
 | `reason` | `rule` values |
 |---|---|
-| `noverify` | `noverify`; `noverify-push` (a hook bypass on a line that pushes, which asks in every permission mode); `hookspath` (a word ending `core.hooksPath`, as in `git config core.hooksPath <dir>`, which asks in every permission mode) |
+| `noverify` | `noverify`; `noverify-push` (a hook bypass on a line that pushes, which asks in every permission mode); `hookspath` (a word ending `core.hooksPath`, as in `git config core.hooksPath <dir>`, which asks in every permission mode). The quiet entry `noverify` quiets only the first; the other two take their own entries |
 | `push`, `infra`, `protected`, `rules`, `hooks`, `stash`, `delegate`, `vault` | the same word as `reason` |
 | `gitconfig` | `gitconfig-exec` (a git config key that makes git run a program) |
 | `install` | `install`; `install-update` (a whole-project update without a package: `pnpm up`, `cargo update`) |

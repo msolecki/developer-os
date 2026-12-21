@@ -4270,9 +4270,10 @@ def mode():
 
 
 def loud(reason, rule=None):
-    """False when quieted or SOFT in AUTO_MODES; no env variable quiets an ask, since a project `env` block could set it."""
+    """False when quieted or SOFT in AUTO_MODES; no env variable quiets an ask, since a project `env` block could set it.
+    The reason key `noverify` quiets only its own rule: `hookspath` and `noverify-push` ask in every mode (D6)."""
     rule = rule or reason
-    if {reason, rule} & (safe(quiet) or frozenset()):
+    if ({rule} if reason == "noverify" else {reason, rule}) & (safe(quiet) or frozenset()):
         return False
     if rule in SOFT and safe(mode) in AUTO_MODES:
         SOFT_HITS.append((reason, rule))
