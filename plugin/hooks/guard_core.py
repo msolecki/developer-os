@@ -3309,8 +3309,11 @@ def fetch_targets(name, rest, ops):
     elif name == "rsync":  # the destination is the last operand; a `host:path` is remote
         last = rsync_operands(rest)[-1:]
         found = dirs = [w for w in last if ":" not in w.split("/", 1)[0]]
-    elif name in ("npm", "pnpm", "yarn") and (ops[:2] == ["config", "set"] or (name == "npm" and ops[:1] == ["set"])):
-        found = ["~/.npmrc"]
+    elif name in ("npm", "pnpm", "yarn") and (
+            (ops[:1] == ["config"] and ops[1:2] in (["set"], ["delete"], ["del"], ["rm"], ["edit"], ["fix"]))
+            or (name != "yarn" and ops[:1] in (["login"], ["adduser"], ["add-user"], ["logout"]))
+            or (name == "npm" and ops[:1] == ["set"])):
+        found = ["~/.npmrc"]  # a config write, or a login or logout that stores or drops a registry token there
     return [(w, name) for w in found] + [(w, "dir:" + name) for w in dirs]
 
 

@@ -1792,6 +1792,11 @@ for c in 'curl -o /tmp/x https://x' 'wget -O /tmp/x https://x' 'tar -xf a.tar -C
   'rsync -a src/ host:~/x' 'cp -t /tmp/z a b' 'npm config get registry' 'curl -s https://x'; do
   check pass "$(fx "$c")"
 done
+# R-02: the other npm and pnpm commands that write ~/.npmrc ask too
+for c in 'npm config delete registry' 'npm config rm //x/:_authToken' 'npm config edit' 'npm login' 'npm adduser' \
+  'npm logout' 'pnpm login --registry https://x' 'pnpm config delete registry'; do
+  check ask "$(fx "$c")" "secrets"
+done
 check ask "$(fx 'gh api graphql -f query=\"$(cat <<'"'"'EOF'"'"'\nmutation{mergePullRequest}\nEOF\n)\"')" "publishes"
 
 # T95: skip markers of vitest, Playwright and Rust; spec/ and Cypress test paths.
