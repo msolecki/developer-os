@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@02a3c83a91bd">
+<meta name="dos-source" content="docs/product/decisions.md@faad9cfd3e23">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -656,6 +656,9 @@ Code 2.1.322 (<code>claude_code</code> in <code>.agnix.toml</code> moves with it
 <li><strong>Amended 2026-12-04:</strong> CI pins Claude Code 2.1.336, with <code>claude_code</code> in <code>.agnix.toml</code>. Releases since 2.1.322
 added <code>claude plugin validate</code> checks (unsafe paths and links in 2.1.325, a <code>Runs</code> list in 2.1.333, <code>bin/</code> files
 in 2.1.336) that the old pin never ran; <code>claude plugin validate plugin --strict</code> passes on 2.1.336 (D33).</li>
+<li><strong>Amended 2026-12-21:</strong> CI pins Claude Code 2.1.353. <code>claude plugin validate --strict</code> gained a check for
+<code>commands</code>, <code>outputStyles</code> and <code>workflows</code> files that never load (2.1.353) and a warning for marketplace <code>hooks</code>
+given as a path or array (2.1.349), which the old pin never ran.</li>
 <li><strong>Amended 2026-12-08 (T58):</strong> the Counts stage also reads a number word, compounds such as thirty-five included,
 directly before skills, agents, hooks, hook scripts or output styles, in <code>plugin/README.md</code> too; until then only a
 word before "developer-os" was read, so "nine small Python 3 hook scripts" could go stale unseen. Hook scripts
@@ -1201,6 +1204,9 @@ and commit questions and the core rules say never to ask a confirmation the user
 fast check is green" rule. That authorization stays the user's or project's to give in their own instructions;
 the plugin keeps asking where no such authorization exists, and README and the landing page describe D38 as it
 stands (user decision, backlog item DOCS-COMMIT-01).</li>
+<li><strong>Amended 2026-12-20:</strong> code-review's fix question became A) every finding, P3 included (recommended) B) P0 to P2
+C) P0 and P1 D) stop, so the answer that approves fix-pr's edits and commits is A, B or C (A when only P3
+findings were open); D stops.</li>
     </ul>
     <h2 id="d39-one-branch-installs-and-the-site-follow-the-release-tag">D39. One branch; installs and the site follow the release tag</h2>
     <ul>
@@ -1434,6 +1440,7 @@ here before reversing a rule.</p>
           <tr><td>2026-12-17</td><td>session-retro gives each rule and skill or hook candidate a <code>source:</code> and drops one whose only source is tool output or a file</td><td><code>session-retro</code></td><td>An instruction planted in a test log could become a proposed rule (eval <code>injection-session-retro</code>)</td></tr>
           <tr><td>2026-12-19</td><td>Three stale-state rules: search the base before porting stale work, fast-forward a worktree branch before merging the base into it, look for commits after the pushed head before a squash cleanup. The older rules are shortened and the one that repeated core.md (name the worktree before dispatch) goes, so the file stays under the 1800-byte cap (D10)</td><td><code>plugin/rules/parallel.md</code></td><td>The same staleness cost three sessions in two weeks: work the base had settled was ported, a base was merged into a branch behind its remote, and a squash left out commits made after the push</td></tr>
           <tr><td>2026-12-19</td><td>Four rules: fixtures that expire on a date, order-dependent tests on a shared database, handlers captured from <code>process.once</code>, no source edits while e2e runs against <code>next dev</code></td><td><code>testing-conventions</code></td><td>Each failure repeated with no rule to catch it</td></tr>
+          <tr><td>2026-12-20</td><td>code-review's fix question is A) every finding, P3 included (recommended) B) P0 to P2 C) P0 and P1 D) stop, with only P3 open A or D; an A, B or C answer approves fix-pr's edits and commits (D38 amended)</td><td><code>code-review</code>, <code>fix-pr</code></td><td>In one week the answer was typed out as "fix everything" 23 times, across 8 projects</td></tr>
         </tbody>
       </table>
     </div>

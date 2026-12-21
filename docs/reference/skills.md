@@ -228,7 +228,8 @@ runs brain-search on the audited area first and reads the top note.
 - **Output:** `APPROVE`, `COMMENT` or `REQUEST_CHANGES`, findings P0–P3 with `file:line`, Disputed,
   and Evidence checked for a clean `APPROVE`.
 - **Ends with Stop point and Never:** it edits, stages, commits and pushes nothing; when you asked for the review
-  directly, A or B hands the picked findings to fix-pr as approval of their edits and commits.
+  directly, it asks A) every finding, P3 included (recommended) B) P0 to P2 C) P0 and P1 D) stop; A, B or C hands the
+  picked findings to fix-pr as approval of their edits and commits.
 
 ### pr-cycle
 
@@ -294,7 +295,7 @@ it runs no command and opens no URL from them. A fix for a defect comes with a s
 pattern: matches in the PR's files are fixed under the same approval, the rest go into the report as
 backlog proposals. Without a PR it runs in working-tree mode: on the default or integration branch, or when
 the tree had changes before its first edit, it commits nothing, leaves the fixes uncommitted and offers open-pr.
-A code-review A/B answer approves the edits and their commits; a standing commit authorization skips the
+A code-review A, B or C answer approves the edits and their commits; a standing commit authorization skips the
 commit question; push and thread resolution are one A/B/C question (push and resolve, push only, stop).
 
 ### open-pr
@@ -649,7 +650,7 @@ here): `platform` (native Windows warns), `python3` 3.8 or later, `rg`, `jq`, `g
 (`gh auth status`, the one call that reaches GitHub), `git` 2.38 or later, the vault path resolved as
 the notices hook resolves it (the `brain_vault` option, else the user-level `Brain vault:` line, never
 a project file; a `CLAUDE_CONFIG_DIR` inside the repository is ignored, as the hooks ignore it, and the line says so) and whether it is a readable directory, `autoMemoryEnabled` (advised only once the configured vault holds a promoted note, an active note outside `_inbox/` that the vault template did not ship; without a vault the line is `ok`, not checked, and with a vault that holds none it is `ok`, advice held back), and the Claude Code
-version (`claude` on `PATH`, 2.1.336 or later), and `hook errors` (a hook that crashed in the last 7 days and failed open).
+version (`claude` on `PATH`, 2.1.353 or later), and `hook errors` (a hook that crashed in the last 7 days and failed open).
 It then gives the fix for each line that is not `ok`, and last the external-repository step no
 script can check (read `.claude/settings.json`, `.claude/hooks/` and `.mcp.json` before the first session there,
 and start it in plan mode). Read-only: it installs nothing and edits no setting.

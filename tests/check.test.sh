@@ -673,8 +673,8 @@ run "a bare skill name after run" fail "plugin/skills/spec/SKILL.md"
 edit .agnix.toml 's/^claude_code = .*/claude_code = "9.9.9"/'
 run "the agnix Claude Code version differs from CI's" fail "versions: .agnix.toml: claude_code 9.9.9 differs"
 
-edit plugin/skills/setup-check/check.py 's/^CLAUDE_MIN = (2, 1, 336)/CLAUDE_MIN = (2, 1, 335)/'
-run "setup-check's CLAUDE_MIN differs from CI's Claude Code" fail "versions: plugin/skills/setup-check/check.py: CLAUDE_MIN 2.1.335 differs"
+edit plugin/skills/setup-check/check.py 's/^CLAUDE_MIN = (2, 1, 353)/CLAUDE_MIN = (2, 1, 352)/'
+run "setup-check's CLAUDE_MIN differs from CI's Claude Code" fail "versions: plugin/skills/setup-check/check.py: CLAUDE_MIN 2.1.352 differs"
 
 edit .github/workflows/check.yml 's/npm ci --ignore-scripts/npm install -g --ignore-scripts/'
 run "CI installs Claude Code without the lockfile" fail "versions: .github/workflows/check.yml: Claude Code is not installed with npm ci"

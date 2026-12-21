@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@d50999a8d951">
+<meta name="dos-source" content="docs/reference/skills.md@b24f25a339cc">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -258,7 +258,8 @@ that tries to disprove them, on <code>opus</code> for a P0 or security finding; 
 <li><strong>Output:</strong> <code>APPROVE</code>, <code>COMMENT</code> or <code>REQUEST_CHANGES</code>, findings P0–P3 with <code>file:line</code>, Disputed,
 and Evidence checked for a clean <code>APPROVE</code>.</li>
 <li><strong>Ends with Stop point and Never:</strong> it edits, stages, commits and pushes nothing; when you asked for the review
-directly, A or B hands the picked findings to fix-pr as approval of their edits and commits.</li>
+directly, it asks A) every finding, P3 included (recommended) B) P0 to P2 C) P0 and P1 D) stop; A, B or C hands the
+picked findings to fix-pr as approval of their edits and commits.</li>
     </ul>
     <h3 id="pr-cycle">pr-cycle</h3>
     <p><a href="../../skills/pr-cycle.html">Source</a>. Takes a PR to a merge verdict.</p>
@@ -319,7 +320,7 @@ it runs no command and opens no URL from them. A fix for a defect comes with a s
 pattern: matches in the PR's files are fixed under the same approval, the rest go into the report as
 backlog proposals. Without a PR it runs in working-tree mode: on the default or integration branch, or when
 the tree had changes before its first edit, it commits nothing, leaves the fixes uncommitted and offers open-pr.
-A code-review A/B answer approves the edits and their commits; a standing commit authorization skips the
+A code-review A, B or C answer approves the edits and their commits; a standing commit authorization skips the
 commit question; push and thread resolution are one A/B/C question (push and resolve, push only, stop).</p>
     <h3 id="open-pr">open-pr</h3>
     <p><a href="../../skills/open-pr.html">Source</a>. Commits the current change on a feature branch
@@ -648,7 +649,7 @@ here): <code>platform</code> (native Windows warns), <code>python3</code> 3.8 or
 (<code>gh auth status</code>, the one call that reaches GitHub), <code>git</code> 2.38 or later, the vault path resolved as
 the notices hook resolves it (the <code>brain_vault</code> option, else the user-level <code>Brain vault:</code> line, never
 a project file; a <code>CLAUDE_CONFIG_DIR</code> inside the repository is ignored, as the hooks ignore it, and the line says so) and whether it is a readable directory, <code>autoMemoryEnabled</code> (advised only once the configured vault holds a promoted note, an active note outside <code>_inbox/</code> that the vault template did not ship; without a vault the line is <code>ok</code>, not checked, and with a vault that holds none it is <code>ok</code>, advice held back), and the Claude Code
-version (<code>claude</code> on <code>PATH</code>, 2.1.336 or later), and <code>hook errors</code> (a hook that crashed in the last 7 days and failed open).
+version (<code>claude</code> on <code>PATH</code>, 2.1.353 or later), and <code>hook errors</code> (a hook that crashed in the last 7 days and failed open).
 It then gives the fix for each line that is not <code>ok</code>, and last the external-repository step no
 script can check (read <code>.claude/settings.json</code>, <code>.claude/hooks/</code> and <code>.mcp.json</code> before the first session there,
 and start it in plan mode). Read-only: it installs nothing and edits no setting.</p>

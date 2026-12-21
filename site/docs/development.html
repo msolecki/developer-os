@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Development guide · developer-os</title>
-<meta name="description" content="How to change the developer-os plugin, check it with scripts/check.sh and ship it.">
+<meta name="description" content="docs/product/decisions.md">
 <link rel="canonical" href="https://msolecki.github.io/developer-os/docs/development.html">
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="developer-os">
 <meta property="og:title" content="Development guide · developer-os">
-<meta property="og:description" content="How to change the developer-os plugin, check it with scripts/check.sh and ship it.">
+<meta property="og:description" content="docs/product/decisions.md">
 <meta property="og:url" content="https://msolecki.github.io/developer-os/docs/development.html">
 <meta property="og:image" content="https://msolecki.github.io/developer-os/assets/og/docs.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@d385b675f1df">
+<meta name="dos-source" content="docs/development.md@35ec895907bb">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -139,7 +139,7 @@ is downloaded again on every run until the file changes, since a cache key is ne
 errors with exponential backoff for up to 5 minutes per tarball (each try at most 60 s), and the setup step times out after 15
 minutes, because GitHub's release host has answered 504 for minutes at a time (D29).
 It pins its actions to commit SHAs, does not persist credentials, has
-read-only <code>contents</code> permission, installs <code>@anthropic-ai/claude-code</code> 2.1.336 with <code>npm ci --ignore-scripts</code> from <code>scripts/claude-code/package-lock.json</code>, which pins it and each native optional package by SHA-512 integrity (then only its own <code>install.cjs</code>, which links the native binary, then <code>claude --version</code>; to move the pin, run <code>npm install --package-lock-only --ignore-scripts @anthropic-ai/claude-code@&lt;version&gt;</code> in <code>scripts/claude-code/</code> and write the exact version back into its <code>package.json</code>; the Versions stage ties it to <code>.agnix.toml</code> and <code>CLAUDE_MIN</code>),
+read-only <code>contents</code> permission, installs <code>@anthropic-ai/claude-code</code> 2.1.353 with <code>npm ci --ignore-scripts</code> from <code>scripts/claude-code/package-lock.json</code>, which pins it and each native optional package by SHA-512 integrity (then only its own <code>install.cjs</code>, which links the native binary, then <code>claude --version</code>; to move the pin, run <code>npm install --package-lock-only --ignore-scripts @anthropic-ai/claude-code@&lt;version&gt;</code> in <code>scripts/claude-code/</code> and write the exact version back into its <code>package.json</code>; the Versions stage ties it to <code>.agnix.toml</code> and <code>CLAUDE_MIN</code>),
 and, on a pull request, runs <code>gitleaks git</code> over the PR's commits, so a secret added and
 removed inside one PR still fails. The same step fails a PR that changes <code>.gitleaks.toml</code> or
 <code>.gitleaksignore</code> or adds a <code>gitleaks&#58;allow</code> marker; the workflow file itself comes from the PR, so

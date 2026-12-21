@@ -18,7 +18,7 @@ tools() {
   stub jq 'echo "jq-1.7.1"'
   stub gh 'if [ "$1" = auth ]; then echo "Logged in to github.com"; exit 0; fi; echo "gh version 2.60.0 (2030-01-01)"'
   stub git 'echo "git version 2.39.5 (Apple Git-154)"'
-  stub claude 'echo "2.1.336 (Claude Code)"'
+  stub claude 'echo "2.1.353 (Claude Code)"'
 }
 # run [ENV=VALUE...]: sets $out and $code; own plugin data dir, never the /tmp one holding the developer's crash log.
 run() {
@@ -79,7 +79,7 @@ check "python3 line names the version" "$(line python3)" "ok python3: 3.11.4"
 check "git with a vendor suffix is ok" "$(line git)" "ok git: 2.39.5"
 check "vault from the user-level CLAUDE.md" "$(line vault)" "ok vault: $tmp/vault (Brain vault: line in CLAUDE.md)"
 check "gh auth ok" "$(status 'gh auth')" ok
-check "claude version" "$(line claude)" "ok claude: 2.1.336"
+check "claude version" "$(line claude)" "ok claude: 2.1.353"
 
 rm "$bin/rg"
 run
@@ -104,9 +104,9 @@ check "gh 2.49 is older than 2.50 (pr checks --json)" "$(line gh)" "warn gh: 2.4
 stub gh 'if [ "$1" = auth ]; then exit 0; fi; echo "gh version 2.50.0 (2024-06-03)"'
 run
 check "gh 2.50.0 is ok" "$(status gh)" ok
-stub claude 'echo "2.1.335 (Claude Code)"'
+stub claude 'echo "2.1.352 (Claude Code)"'
 run
-check "claude 2.1.335 is older than the release CI tests" "$(line claude)" "warn claude: 2.1.335, older than 2.1.336; CI tests developer-os on that release"
+check "claude 2.1.352 is older than the release CI tests" "$(line claude)" "warn claude: 2.1.352, older than 2.1.353; CI tests developer-os on that release"
 rm "$bin/python3"
 run
 check "no python3 on PATH is missing" "$(status python3)" missing

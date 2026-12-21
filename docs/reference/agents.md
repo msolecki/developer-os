@@ -23,7 +23,7 @@ Every agent is a file `plugin/agents/<name>.md`. The values below are read from 
 | [dependency-upgrader](../../plugin/agents/dependency-upgrader.md) | sonnet | default | 100 | Read, Grep, Glob, Bash, WebFetch, WebSearch | none | none |
 | [docs-writer](../../plugin/agents/docs-writer.md) | sonnet | default | 100 | Read, Grep, Glob, Bash, Edit, Write | none | none |
 | [frontend-reviewer](../../plugin/agents/frontend-reviewer.md) | sonnet | default | 100 | Read, Grep, Glob, Skill | none | none |
-| [implementer](../../plugin/agents/implementer.md) | sonnet | default | 150 | Read, Grep, Glob, Bash, Edit, Write, Skill | `developer-os:defensive-coding-conventions`, `developer-os:testing-conventions` | none |
+| [implementer](../../plugin/agents/implementer.md) | sonnet | default | 150 | Read, Grep, Glob, Bash, Edit, Write, Skill, Monitor | `developer-os:defensive-coding-conventions`, `developer-os:testing-conventions` | none |
 | [infra-reviewer](../../plugin/agents/infra-reviewer.md) | sonnet | default | 100 | Read, Bash, Glob, Grep, Skill | `developer-os:monitoring-conventions` | none |
 | [performance-engineer](../../plugin/agents/performance-engineer.md) | sonnet | default | 100 | Read, Bash, Glob, Grep, Skill | none | none |
 | [qa-expert](../../plugin/agents/qa-expert.md) | sonnet | default | 100 | Read, Grep, Glob, Bash, Write, Edit, Skill | `developer-os:testing-conventions` | none |

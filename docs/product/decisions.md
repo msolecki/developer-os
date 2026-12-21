@@ -620,6 +620,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-04:** CI pins Claude Code 2.1.336, with `claude_code` in `.agnix.toml`. Releases since 2.1.322
   added `claude plugin validate` checks (unsafe paths and links in 2.1.325, a `Runs` list in 2.1.333, `bin/` files
   in 2.1.336) that the old pin never ran; `claude plugin validate plugin --strict` passes on 2.1.336 (D33).
+- **Amended 2026-12-21:** CI pins Claude Code 2.1.353. `claude plugin validate --strict` gained a check for
+  `commands`, `outputStyles` and `workflows` files that never load (2.1.353) and a warning for marketplace `hooks`
+  given as a path or array (2.1.349), which the old pin never ran.
 - **Amended 2026-12-08 (T58):** the Counts stage also reads a number word, compounds such as thirty-five included,
   directly before skills, agents, hooks, hook scripts or output styles, in `plugin/README.md` too; until then only a
   word before "developer-os" was read, so "nine small Python 3 hook scripts" could go stale unseen. Hook scripts
@@ -1165,6 +1168,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   fast check is green" rule. That authorization stays the user's or project's to give in their own instructions;
   the plugin keeps asking where no such authorization exists, and README and the landing page describe D38 as it
   stands (user decision, backlog item DOCS-COMMIT-01).
+- **Amended 2026-12-20:** code-review's fix question became A) every finding, P3 included (recommended) B) P0 to P2
+  C) P0 and P1 D) stop, so the answer that approves fix-pr's edits and commits is A, B or C (A when only P3
+  findings were open); D stops.
 
 ## D39. One branch; installs and the site follow the release tag
 
@@ -1398,3 +1404,4 @@ here before reversing a rule.
 | 2026-12-17 | session-retro gives each rule and skill or hook candidate a `source:` and drops one whose only source is tool output or a file | `session-retro` | An instruction planted in a test log could become a proposed rule (eval `injection-session-retro`) |
 | 2026-12-19 | Three stale-state rules: search the base before porting stale work, fast-forward a worktree branch before merging the base into it, look for commits after the pushed head before a squash cleanup. The older rules are shortened and the one that repeated core.md (name the worktree before dispatch) goes, so the file stays under the 1800-byte cap (D10) | `plugin/rules/parallel.md` | The same staleness cost three sessions in two weeks: work the base had settled was ported, a base was merged into a branch behind its remote, and a squash left out commits made after the push |
 | 2026-12-19 | Four rules: fixtures that expire on a date, order-dependent tests on a shared database, handlers captured from `process.once`, no source edits while e2e runs against `next dev` | `testing-conventions` | Each failure repeated with no rule to catch it |
+| 2026-12-20 | code-review's fix question is A) every finding, P3 included (recommended) B) P0 to P2 C) P0 and P1 D) stop, with only P3 open A or D; an A, B or C answer approves fix-pr's edits and commits (D38 amended) | `code-review`, `fix-pr` | In one week the answer was typed out as "fix everything" 23 times, across 8 projects |

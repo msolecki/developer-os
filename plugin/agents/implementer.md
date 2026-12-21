@@ -1,7 +1,7 @@
 ---
 name: implementer
 description: Implement one backlog item or plan step from a brief inside the git worktree it names - test first, the item's Check run red then green - and commit there only. Use instead of a general-purpose agent for code changes implement-backlog or parallel work delegates.
-tools: Read, Grep, Glob, Bash, Edit, Write, Skill
+tools: Read, Grep, Glob, Bash, Edit, Write, Skill, Monitor
 model: sonnet
 maxTurns: 150
 skills:

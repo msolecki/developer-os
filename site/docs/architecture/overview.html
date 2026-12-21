@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/architecture/overview.md@ab1630fbd071">
+<meta name="dos-source" content="docs/architecture/overview.md@6290a230bb80">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -100,7 +100,7 @@ site/                             public documentation site, published by .githu
           <tr><td>Agent descriptions</td><td>Every session, in the Agent tool's listing of the 14 agents</td><td>Small</td><td>450 characters each, on one line (<code>scripts/check-budget.py</code>)</td></tr>
           <tr><td>Output-style descriptions</td><td>Shown in the <code>/config</code> output-style picker, not sent to the model; the model gets a style's body with every request only while the style is selected</td><td>Small</td><td>-</td></tr>
           <tr><td>A skill's body</td><td>When the model or the user invokes it</td><td>1.7–19.9 KB per <code>SKILL.md</code> file (the size of the whole file, frontmatter included; 1000 bytes to the KB)</td><td>One screen where possible (CONTRIBUTING)</td></tr>
-          <tr><td>An agent's body</td><td>When a skill or the main agent dispatches it, in the subagent's own context</td><td>2.4–7.8 KB per file (the size of the whole file, frontmatter included)</td><td>-</td></tr>
+          <tr><td>An agent's body</td><td>When a skill or the main agent dispatches it, in the subagent's own context</td><td>2.4–7.9 KB per file (the size of the whole file, frontmatter included)</td><td>-</td></tr>
           <tr><td>An output style</td><td>When selected; replaces the default style but keeps coding instructions</td><td>0.6–2.4 KB</td><td>2500 bytes each, only <code>name</code>, <code>description</code> and <code>keep-coding-instructions: true</code> in the frontmatter (Frontmatter stage of <code>scripts/check.sh</code>)</td></tr>
         </tbody>
       </table>
