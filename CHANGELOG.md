@@ -63,7 +63,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - scout says it has no web tool (it has Bash); agents.md says what the WebFetch agents rely on.
 - The checks: the Imports stage follows `zsh`, `dash`, `ksh` and absolute shell paths into `-c`; the Agents stage
   refuses a `tools:` value folded onto a line that is not a `- ` item; `site-hashes.py` hashes only tracked files inside
-  the repository; `eval-summary.py` refuses to write through a symlink.
+  the repository; `eval-summary.py` refuses to write through a symlink and warns when a case's `case.yaml` cannot be
+  read; the Site stage checks that the home OG card's headline matches `site/index.html`'s `<h1>`;
+  `check-site.py since` works without a root; `site-page.py` refuses a template without a description; the shared
+  frontmatter reader handles CRLF; `moved_refs.py` exits 2 on a truncated git listing and handles `T` and `C`.
 - CI pins Claude Code 2.1.353 (was 2.1.336), with `claude_code` in `.agnix.toml` and setup-check's `CLAUDE_MIN`:
   `claude plugin validate --strict` now fails a `commands`, `outputStyles` or `workflows` file in `plugin.json` that
   never loads (2.1.353) and warns on marketplace `hooks` given as a path or array (2.1.349).
