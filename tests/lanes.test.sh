@@ -16,7 +16,7 @@ busy=
 # Removing the hold and child files ends every stub; `stop` ends the rest of a lane without `ps`.
 cleanup() {
   for p in $busy; do kill "$p" 2>/dev/null; done
-  rm -f "$STUB"/hold-* "$STUB"/child-*
+  rm -f "$STUB"/hold-* "$STUB"/child-* "$STUB"/orphan-*
   for f in "$T"/*/docs/plans/lanes/*/pids.txt; do
     [ -f "$f" ] || continue
     while read -r l pid rest; do
@@ -77,6 +77,13 @@ if [ -e "$STUB/child-$lane" ]; then
   sh -c 'while [ -e "$1" ]; do sleep 0.1; done' child "$STUB/child-$lane" &
   echo "$!" > "$STUB/childpid-$lane"
 fi
+# A process of the lane's group that ignores SIGTERM and works outside the worktree, so no listing by command line or
+# working directory finds it (R-10); it lives while orphan-<lane> exists. ignoreterm-<lane>: the stub ignores SIGTERM itself.
+if [ -e "$STUB/orphan-$lane" ]; then
+  (cd / && exec sh -c 'trap "" TERM; while [ -e "$1" ]; do sleep 0.1; done' orphan "$STUB/orphan-$lane") &
+  echo "$!" > "$STUB/orphanpid-$lane"
+fi
+[ ! -e "$STUB/ignoreterm-$lane" ] || trap '' TERM
 while [ -e "$STUB/hold-$lane" ]; do sleep 0.1; done
 if [ -f "$STUB/result-$lane" ]; then
   cat "$STUB/result-$lane"
@@ -1719,6 +1726,61 @@ err=$(l stop "$R" a 2>&1)
 expect "stop refuses a lane that is not running" 1 $?
 has "the refusal says it is not running" "a is not running" "$err"
 rm -f "$STUB/hold-a" "$STUB/child-a"
+settle
+
+# R-07: a superscript digit is no PID: isdigit() accepts it, int() does not.
+mkrepo superscript
+l launch "$R" > /dev/null 2>&1
+settle
+printf 'a ² %s\n' "$(awk '$(1) == "a" { print $(3) }' "$R/pids.txt")" >> "$R/pids.txt"
+err=$(l stop "$R" a 2>&1)
+hasnt "a superscript PID in pids.txt does not crash stop (R-07)" "Traceback" "$err"
+has "stop reads the lane's last valid line (R-07)" "a is not running" "$err"
+
+# R-08: a pids.txt that names no lane is not advice to launch --missing, which refuses it.
+mkrepo emptypids
+: > "$R/pids.txt"
+err=$(l launch "$R" 2>&1)
+expect "a launch over an empty pids.txt is refused (R-08)" 1 $?
+hasnt "the refusal does not send the user to launch --missing (R-08)" "launch --missing" "$err"
+has "the refusal says pids.txt names no lane (R-08)" "names no lane" "$err"
+
+# R-10: stop ends a process of the lane's group that ignores SIGTERM and that no listing by command line or working
+# directory finds.
+mkrepo orphan
+: > "$STUB/hold-a"
+: > "$STUB/orphan-a"
+rm -f "$STUB/pid-a" "$STUB/orphanpid-a"
+l launch "$R" > /dev/null 2>&1
+wa=$(awk '$(1) == "a" { print $(2) }' "$R/pids.txt")
+orphan_up() { [ "$(pgid "$(cat "$STUB/orphanpid-a" 2>/dev/null)")" = "$wa" ]; }
+within 120 "the stub of lane a did not start its orphan within 120 s" orphan_up
+orphan=$(cat "$STUB/orphanpid-a")
+l stop "$R" a > /dev/null 2>&1
+expect "stop of a lane with a SIGTERM-proof group member exits 0 (R-10)" 0 $?
+kill -0 "$orphan" 2>/dev/null && bad "stop left a SIGTERM-proof process of the lane's group (R-10)" || ok "stop ends a SIGTERM-proof group member (R-10)"
+rm -f "$STUB/hold-a" "$STUB/orphan-a"
+settle
+
+# R-09: waiting for a lane to go polls `ps` a few times a second, not ten. A lane that ignores SIGTERM makes stop wait
+# the whole 10 s; a stub `ps` counts its calls.
+mkrepo pollrate
+: > "$STUB/hold-a"
+: > "$STUB/ignoreterm-a"
+rm -f "$STUB/pid-a"
+l launch "$R" > /dev/null 2>&1
+wa=$(awk '$(1) == "a" { print $(2) }' "$R/pids.txt")
+stub_up() { [ -s "$STUB/pid-a" ]; }
+within 120 "the stub of lane a did not start within 120 s" stub_up
+mkdir -p "$T/pscount"
+printf '#!/bin/sh\necho x >> "%s/pscount.log"\nexec %s "$@"\n' "$T" "$(command -v ps)" > "$T/pscount/ps"
+chmod +x "$T/pscount/ps"
+rm -f "$T/pscount.log"
+PATH="$T/pscount:$PATH" python3 -I "$lanes" stop "$R" a > /dev/null 2>&1
+expect "stop of a SIGTERM-proof lane exits 0 (R-09)" 0 $?
+calls=$(grep -c x "$T/pscount.log")
+[ "$calls" -le 60 ] && ok "stop lists processes at most 60 times in 10 s (R-09)" || bad "stop ran ps $calls times in its 10 s wait (R-09)"
+rm -f "$STUB/hold-a" "$STUB/ignoreterm-a"
 settle
 
 # --- launch --missing: a launch that stopped at a lane that could not start, then the rest

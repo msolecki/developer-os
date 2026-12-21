@@ -423,7 +423,7 @@ def pids(run):
             for line in f:
                 parts = line.split()
                 # A lane can write this file, so only a lane name, a PID and a UUID count.
-                if len(parts) in (2, 3) and re.fullmatch(LANE, parts[0]) and parts[1].isdigit() and not line[:1].isspace() \
+                if len(parts) in (2, 3) and re.fullmatch(LANE, parts[0]) and re.fullmatch(r"[0-9]+", parts[1]) and not line[:1].isspace() \
                         and (len(parts) == 2 or re.fullmatch(SESSION, parts[2])):
                     last[parts[0]] = (parts[1], parts[2] if len(parts) > 2 else "")
     except OSError:
@@ -696,6 +696,8 @@ def launch(run, flag=""):
     """Starts every lane; with --missing, after a launch that stopped part-way, only the lanes pids.txt does not name."""
     missing = flag == "--missing"
     started_before = pids(run)
+    if not missing and os.path.exists(os.path.join(run, "pids.txt")) and not started_before:
+        fail("pids.txt in %s names no lane: inspect it, then remove it and launch again" % run)
     if not missing and os.path.exists(os.path.join(run, "pids.txt")):
         fail("lanes already launched from %s; start the lanes that did not start with launch --missing" % run)
     if missing and not started_before:
@@ -808,10 +810,12 @@ def signal_lane(pid, procs, sig):
 
 
 def wait_gone(pid, sid, tree, seconds):
-    for _ in range(int(seconds * 10)):
+    """Polls twice a second: each look runs `ps` (or reads the kernel's table), so a faster poll only costs."""
+    deadline = time.time() + seconds
+    while time.time() < deadline:
         if not lane_processes(pid, sid, tree):
             return True
-        time.sleep(0.1)
+        time.sleep(0.5)
     return not lane_processes(pid, sid, tree)
 
 
@@ -833,11 +837,19 @@ def stop(run, name):
     procs = lane_processes(pid, sid, tree)
     if not procs:
         fail("%s is not running" % name)
+    led = any(pgid == pid for _, pgid in procs)
     signal_lane(pid, procs, SIGTERM)
     if not wait_gone(pid, sid, tree, 10):
         signal_lane(pid, lane_processes(pid, sid, tree), SIGKILL)
         if not wait_gone(pid, sid, tree, 2):
             fail("%s: still running after SIGKILL" % name)
+    if led:
+        # The listing finds a process by its command line or working directory: a member of the group that ignored
+        # SIGTERM and works elsewhere is not in it. The group is the target, not the lane's listed processes.
+        try:
+            os.killpg(pid, SIGKILL)
+        except OSError:
+            pass  # nothing left in the group (ESRCH)
     with open(os.path.join(run, "log-%s.txt" % name), "a", encoding="utf-8") as f:
         f.write("--- stopped %s\n" % time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
     print("%s stopped" % name)
