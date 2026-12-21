@@ -3296,6 +3296,14 @@ check ask "$(fag developer-os:scout 'git diff > /custom/tmp/x.diff')" "read-only
 export TMPDIR=/tmp/dos-sweep-session
 check pass "$(fag developer-os:scout 'git diff > /tmp/dos-sweep-session/x.diff')"
 if [ -n "$otmp9" ]; then export TMPDIR="$otmp9"; else unset TMPDIR; fi
+# F12: zsh `chdir` is a `cd`.
+for c in 'cd ~ && echo k >> .zshrc' 'chdir ~ && echo k >> .zshrc' 'chdir ~; echo k >> .zshrc' 'chdir ~/.ssh && echo k >> authorized_keys' \
+  'chdir ~ && cp /tmp/k .zshrc' 'builtin chdir ~ && echo k >> .zshrc' 'chdir && echo k >> .zshrc'; do
+  check ask "$(fx "$c")"
+done
+for c in 'chdir /tmp && echo k >> x' 'chdir src && echo k >> x.log' 'chdir ~ && ls'; do
+  check pass "$(fx "$c")"
+done
 # sweep-l9 end
 
 [ $fail -eq 0 ] && echo "guard: all passed"

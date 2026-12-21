@@ -3686,7 +3686,7 @@ def enter(entered, seen, words, may_fail=False, homes=None, cdpath=()):
     every directory entered, in order (a dict); homes, the first 8 of them at or under the home directory. cdpath:
     cd_path() of the line, where a relative operand other than `.`, `..`, `./x` and `../x` is looked up first."""
     words = cd_words(words)
-    if words[:1] not in (["cd"], ["pushd"], ["popd"]):
+    if words[:1] not in (["cd"], ["chdir"], ["pushd"], ["popd"]):  # `chdir` is zsh's synonym of `cd`
         return entered
     operands = [w for w in words[1:] if w == "-" or re.fullmatch(r"-\d+", w) or not w.startswith("-")]
     dest = operands[0] if operands else None
@@ -4026,7 +4026,7 @@ def dirs_entered(line):
         pos = exec_positions(words)
         for i in pos:
             name = words[i].rsplit("/", 1)[-1]
-            if name in ("cd", "pushd"):
+            if name in ("cd", "chdir", "pushd"):
                 out += [w for w in words[i + 1:i + 3] if not w.startswith("-")][:1]
             elif name in ("npm", "pnpm", "yarn", "bun"):
                 for k, w in enumerate(words[i + 1:], i + 1):
@@ -4221,7 +4221,7 @@ def npx_fetches(cwd, views):
         bases = [cwd]
         for seg in re.split(r"[;&|()`]", v):
             words = split_words(seg)
-            if words[:1] in (["cd"], ["pushd"]) and len(words) > 1:
+            if words[:1] in (["cd"], ["chdir"], ["pushd"]) and len(words) > 1:
                 bases.append(os.path.join(bases[-1], os.path.expanduser(words[1])))
             for i in exec_positions(words):
                 w, rest = words[i].rsplit("/", 1)[-1].lower(), words[i + 1:]
@@ -4631,7 +4631,7 @@ def main():
         view(cmd, ";"), view(cmd, " "), view(cmd, ";", True), view(cmd, " ", True), view(cmd, " ", join_commas=True),
         view(cmd, ";", shell_ws=True), view(cmd, ";", True, shell_ws=True), view(one, ";"),
         view(cmd, ";", mask=True), view(cmd, " ", mask=True)]))
-    LINE["cd"] = any(re.search(r"(?:^|[\s;&|()`])(?:cd|pushd|popd)(?:[\s;&|()`]|$)", v) for v in views)
+    LINE["cd"] = any(re.search(r"(?:^|[\s;&|()`])(?:cd|chdir|pushd|popd)(?:[\s;&|()`]|$)", v) for v in views)
     LINE["elsewhere"] = LINE["cd"] or any(map(git_elsewhere, views))
     for v in views:
         # Past the hook timeout Claude Code would run the command unchecked, so a slow one asks instead.
