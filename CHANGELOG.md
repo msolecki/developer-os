@@ -14,6 +14,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- CI pins Claude Code 2.1.353 (was 2.1.336): `claude plugin validate --strict` now flags `commands`, `outputStyles`
+  and `workflows` files that never load. setup-check's `CLAUDE_MIN` moves with the pin, so it warns on the stable
+  channel (2.1.352) until 2.1.353 reaches it.
 - Guard: the body of an unquoted heredoc (`<<EOF`) that holds no `$`, backquote or backslash is data, as a
   quoted-delimiter one is, when every command in the line is inert: a commit message or a note that mentions
   `rm -rf old` or `> src/auth/a.ts` no longer asks.
