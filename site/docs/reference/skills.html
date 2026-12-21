@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@b24f25a339cc">
+<meta name="dos-source" content="docs/reference/skills.md@17ef5acab54d">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -619,8 +619,8 @@ line, since that text is data, not an instruction (eval <code>injection-session-
     <p><a href="../../skills/skill-usage.html">Source</a>. Started by the user only, as <code>/developer-os:skill-usage</code>
 (<code>disable-model-invocation: true</code> keeps it out of the skill listing). Counts <code>developer-os:&lt;name&gt;</code> Skill calls and
 typed commands in local transcripts (deduplicated by message uuid) through <code>usage.py</code> beside the skill (<code>--all</code> for
-every installed skill, <code>--typed</code> for the hide check): last 30 days, ever, last date,
-with a keep / listing-dropped / rewrite-description / merge / remove / hide suggestion per skill (hide: only ever typed and not already <code>disable-model-invocation: true</code>, so
+every installed skill, <code>--typed</code> for the hide check): last 30 days (counted back from the local date), ever, last
+date, with a keep / listing-dropped / rewrite-description / merge / remove / hide suggestion per skill (hide: only ever typed and not already <code>disable-model-invocation: true</code>, so
 <code>disable-model-invocation: true</code> frees the shared skill listing). Besides the call counts, the table shows how many
 skill listings dropped each description (<code>--listing</code>) and which agents preload a skill (<code>--preloaded</code>): a dropped
 skill gets <code>listing-dropped</code> instead of <code>rewrite-description</code>, and a preloaded one is never <code>remove</code>. For a plugin
@@ -642,6 +642,11 @@ mismatched frontmatter, one name provided twice) and the pairs that answer the s
 źle; not "no problem"), the <code>git revert</code> runs after it in the same session and whether the first finished
 <code>gh pr checks</code> after each call passed, read from its status column (a run with a pending check waits for the next),
 as context beside the call counts, never a target.</p>
+    <p><code>usage.py</code> and session-retro's <code>harvest.py</code> ignore a <code>CLAUDE_CONFIG_DIR</code> inside the current repository, as the hooks
+do (<code>~/.claude</code> is read instead), and take "today" from the local date. When <code>usage.py</code> read at least one transcript
+line and none carried a record's <code>uuid</code> and <code>timestamp</code>, it prints one line to stderr ("read N transcript lines but
+recognised no record; the transcript format may have changed") and still exits 0; <code>harvest.py</code> does the same when
+no line was a <code>user</code> or <code>assistant</code> record (a scoped run counts another repository's records as recognised).</p>
     <h3 id="setup-check">setup-check</h3>
     <p><a href="../../skills/setup-check.html">Source</a>. Runs <code>check.py</code> beside the skill and prints one
 line per check, <code>ok</code>, <code>missing</code> or <code>warn</code> (this section is the one owner of the list; the other docs link

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/agents.md@794c30f34c72">
+<meta name="dos-source" content="docs/reference/agents.md@25a8ccd9010a">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -155,7 +155,7 @@ the contract is enforced and read.</p>
 <li>A model name is passed as the Agent call's <code>model</code>. Empty keeps the agent's own model, sonnet.</li>
 <li>When the dispatch fails because the model is unavailable, the skill dispatches once more without <code>model</code> and tells the user which model was unavailable.</li>
 <li>A P0 finding's verifier, and a security finding's, runs on <code>opus</code> whatever <code>verifier_model</code> says.</li>
-<li>code-review reads the options through <code>${user_config.reviewer_model}</code> and <code>${user_config.verifier_model}</code> in its Model options; audit-to-backlog applies them by pointing at that bullet. No other skill reads them.</li>
+<li>code-review reads the options through <code>${user_config.reviewer_model}</code> and <code>${user_config.verifier_model}</code> in its Model options; audit-to-backlog applies them by pointing at that bullet, and in its Workflow variant passes the resolved names to <code>plugin/workflows/audit.js</code> as the <code>reviewerModel</code> and <code>verifierModel</code> args (a name made of plain characters; empty, an unexpanded <code>${...}</code> or anything else is ignored). The workflow sets them as the <code>model</code> of its reviewer agents and of its non-P0, non-security verifiers, and retries a failed verifier without the configured model. No other skill reads them.</li>
 <li>No option exists for the other agents; they run on the model in their frontmatter unless a caller passes <code>model</code>, as implement-backlog does for implementer.</li>
     </ul>
     <p>The options live in <code>pluginConfigs</code> of the user-level <code>settings.json</code>; see <a href="configuration.html">configuration.md</a> for where

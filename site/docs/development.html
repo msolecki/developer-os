@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@35ec895907bb">
+<meta name="dos-source" content="docs/development.md@94991abb4a45">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -99,14 +99,14 @@ and point a <code>Brain vault:</code> line in that directory's <code>CLAUDE.md</
           <tr><td>References</td><td>A <code>developer-os:&lt;name&gt;</code> string in <code>plugin/</code> (Markdown, hook scripts and Workflow scripts), <code>docs/</code>, <code>evals/</code>, <code>site/</code>, <code>README.md</code>, <code>CHANGELOG.md</code>, <code>CONTRIBUTING.md</code> or <code>SECURITY.md</code> names no skill, agent or output style</td></tr>
           <tr><td>Step references</td><td>A <code>&lt;skill&gt;'s step N</code> (also <code>steps N and M</code>, <code>step-N</code>, or <code>its step N</code> after a <code>developer-os:&lt;skill&gt;</code>) names a step the skill lacks, or one whose title differs from its pin in <code>scripts/skill-step-refs.txt</code> (a step was inserted, removed or renamed; re-point the references, then the pin); a pin names no reference; a <code>**Label** step of developer-os:&lt;skill&gt;</code> names no such labelled step; a skill or agent names a skill bare after run, offer, via, through, suggest, invoke or use, or before "skill"; a <code>${CLAUDE_PLUGIN_ROOT}/…</code> path in plugin Markdown does not exist (<code>scripts/check-skill-refs.py</code>)</td></tr>
           <tr><td>Links</td><td>A relative Markdown link outside fenced or inline code does not resolve from its own file, or its <code>#fragment</code> matches no GitHub heading slug in the target Markdown file (letters of any script, link text only, <code>-1</code>, <code>-2</code> for repeated headings)</td></tr>
-          <tr><td>Site</td><td>A doc, root document, skill, agent or output style has no page under <code>site/</code> that names it in a <code>dos-source</code> meta; a page's hash differs from its source's; a relative <code>href</code> or <code>src</code> in <code>site/</code>, or a page in <code>NAV</code> in <code>site/assets/site.js</code>, does not resolve to a file inside <code>site/</code> (in exact case) or names no <code>id</code> in the target page; a page names a source that belongs to another page; a page under <code>site/docs/</code> whose words differ from its source's (D28); a page lacks its canonical URL or an <code>og:image</code> that exists under <code>site/</code>; <code>site/sitemap.xml</code> does not list exactly the canonical URLs of the pages without <code>noindex</code>; a link to this repository on GitHub names a branch other than <code>main</code> or a path that does not exist on disk; a page under <code>site/docs/</code> is missing from <code>NAV</code>. It reports every failure at once. Git-ignored docs (for example <code>docs/superpowers/</code>) need no page. Then <code>scripts/check-site.py</code> fails when a skill page's Never callout has another number of items than the skill's <code>## Never</code> rules, a skill with a <code>## Stop point</code> has no "Stops when" callout on its page, a phrase quoted in a skill's description is not a trigger chip on its page, or <code>site/agents.html</code> lacks an agent's section or states another Tools, Model or Turn cap; a skill, agent or output-style page whose diff changes only its <code>dos-source</code> hash is a warning</td></tr>
+          <tr><td>Site</td><td>A doc, root document, skill, agent or output style has no page under <code>site/</code> that names it in a <code>dos-source</code> meta; a page's hash differs from its source's; a relative <code>href</code> or <code>src</code> in <code>site/</code>, or a page in <code>NAV</code> in <code>site/assets/site.js</code>, does not resolve to a file inside <code>site/</code> (in exact case) or names no <code>id</code> in the target page; a page names a source that belongs to another page; a page under <code>site/docs/</code> whose words differ from its source's (D28); a page lacks its canonical URL or an <code>og:image</code> that exists under <code>site/</code>; <code>site/sitemap.xml</code> does not list exactly the canonical URLs of the pages without <code>noindex</code>; a link to this repository on GitHub names a branch other than <code>main</code> or a path that does not exist on disk; a page under <code>site/docs/</code> is missing from <code>NAV</code>. It reports every failure at once. Git-ignored docs (for example <code>docs/superpowers/</code>) need no page. Then <code>scripts/check-site.py</code> fails when a skill page's Never callout has another number of items than the skill's <code>## Never</code> rules, a skill with a <code>## Stop point</code> has no "Stops when" callout on its page, a phrase quoted in a skill's description is not a trigger chip on its page, or <code>site/agents.html</code> lacks an agent's section or states another Tools, Model or Turn cap, or text the site quotes from the plugin (an element with <code>data-quote=&quot;plugin/&lt;file&gt;&quot;</code> in <code>site/**/*.html</code>, a string literal right after <code>/*quote:plugin/&lt;file&gt;*/</code> in <code>site/**/*.js</code>) does not occur in that file (whitespace folded, adjacent Python string literals joined); a skill, agent or output-style page whose diff changes only its <code>dos-source</code> hash is a warning</td></tr>
           <tr><td>Script tests</td><td>Any <code>tests/*.test.sh</code> exits non-zero; <code>tests/guard-cpu.test.sh</code> runs first and alone (it limits the guard's CPU time), then the others side by side, at most one per CPU, each one's output printed in order once all end, each without the caller's repository-location git variables and killed after 400 s; the copies <code>tests/check.test.sh</code> makes skip this stage unless a case sets <code>CHECK_TEST_RUN_TESTS</code>; <code>tests/check.test.sh</code> runs only when <code>CI</code> is set, as one shard per CPU side by side (<code>CHECK_TEST_SHARDS</code> sets the number)</td></tr>
           <tr><td>Plugin validation</td><td><code>claude plugin validate . --strict</code> or <code>claude plugin validate plugin --strict</code> fails when <code>--strict</code> exits non-zero, that is on any error or warning (such as an unknown manifest key)</td></tr>
           <tr><td>Release</td><td>The first released section of <code>CHANGELOG.md</code> names another version than <code>plugin.json</code> or the marketplace entry, or the entry is not a <code>git-subdir</code> source of this repository with <code>path: plugin</code> and <code>ref: v&lt;version&gt;</code>, or that section is newer than the last <code>v*</code> tag, <code>plugin/hooks/</code> changed since that tag (<code>git diff --name-only &lt;tag&gt;..HEAD -- plugin/hooks/</code>) and the section has no "Hook changes" line; with no tag visible (a shallow clone) the second rule is skipped with a printed note, or the description of <code>plugin.json</code>, of the marketplace entry or the landing page's meta description differs from the promise line, the first non-blank line after the <code># </code> title of <code>README.md</code>, which must be plain text (<code>scripts/check-release.py versions</code>, D39)</td></tr>
           <tr><td>agnix</td><td><code>agnix --target claude-code --strict --config .agnix.toml .</code> reports an error or warning; the stage runs when <code>agnix</code> is on <code>PATH</code>, prints <code>SKIP agnix</code> otherwise, and fails when it is missing in CI; <code>AGNIX</code> overrides the command</td></tr>
           <tr><td>Secrets</td><td><code>gitleaks</code> is not on <code>PATH</code> (<code>GITLEAKS</code> overrides the command), or <code>gitleaks dir</code> finds a secret in tracked or untracked-not-ignored files</td></tr>
           <tr><td>Skill scan</td><td><code>skill-scanner scan-all</code> over the tracked <code>plugin/skills/</code>, static analyzers only, with <code>.skill-scanner.yaml</code>, reports a high or critical finding or cannot run; the stage runs when <code>skill-scanner</code> is on <code>PATH</code>, prints <code>SKIP skill-scanner</code> otherwise, and fails when it is missing in CI; <code>SKILL_SCANNER</code> overrides the command, and the copies <code>tests/check.test.sh</code> makes skip the stage unless a case sets it (D32)</td></tr>
-          <tr><td>Workflow audit</td><td><code>actionlint</code> or <code>zizmor --offline --min-severity medium</code> reports a finding in <code>.github/workflows/*.yml</code> or <code>.github/dependabot.yml</code>; each runs when on <code>PATH</code>, prints <code>SKIP</code> otherwise, and fails when it is missing in CI; <code>ACTIONLINT</code> and <code>ZIZMOR</code> override the commands, and the copies <code>tests/check.test.sh</code> makes skip the stage unless a case sets one</td></tr>
+          <tr><td>Workflow audit</td><td><code>release.yml</code> has no <code>git merge-base --is-ancestor</code> line before its <code>scripts/check-release.py versions</code> line, or <code>check.yml</code> has no online zizmor step (<code>zizmor --min-severity medium .github</code> with <code>GH_TOKEN</code>, run when a pull request changes <code>.github/workflows</code> or <code>.github/actions</code>; it runs in CI only, never in the check); <code>actionlint</code> or <code>zizmor --offline --min-severity medium</code> reports a finding in <code>.github/workflows/*.yml</code> or <code>.github/dependabot.yml</code>; each runs when on <code>PATH</code>, prints <code>SKIP</code> otherwise, and fails when it is missing in CI; <code>ACTIONLINT</code> and <code>ZIZMOR</code> override the commands, and the copies <code>tests/check.test.sh</code> makes skip the stage unless a case sets one</td></tr>
         </tbody>
       </table>
     </div>
@@ -125,11 +125,17 @@ list is in the job) on <code>ubuntu-24.04</code> with Python 3.8 and 3.13, <code
 <code>actions/setup-python</code>; 3.8 has no arm64 macOS build, hence the Intel image. Each leg runs <code>tests/guard-cpu.test.sh</code>
 first and alone, then the other tests side by side (<code>xargs -P</code>, one per CPU) into per-test logs, each test under <code>scripts/run-scrubbed.sh</code> with a 400 s limit (1000 s on the coverage leg, where coverage.py slows every <code>python3</code> subprocess, and on the Intel macOS leg, where the guard test ran past 400 s); it prints the log of every expected
 test when the step ends, also when the step is cancelled, and names every test that did not pass (failed, hung or never
-started). It never replaces <code>check</code>, whose name the
-ruleset requires. A <code>required</code> job (<code>needs: [check, hooks]</code>, <code>if: always()</code>) fails unless <code>check</code> and every <code>hooks</code> leg
-succeeded; a skipped or cancelled job fails it too. The owner must require the <code>required</code> context in the <code>development</code>
-and <code>main</code> rulesets (repository settings; no workflow or script changes a ruleset), or a red <code>hooks</code> leg or a coverage
-drop does not block a merge.
+started). It never replaces <code>check</code>. A <code>required</code> job (<code>needs: [check, hooks]</code>, <code>if: always()</code>) fails unless <code>check</code> and every
+<code>hooks</code> leg succeeded; a skipped or cancelled job fails it too.</p>
+    <p>What the rulesets enforce today (read with <code>gh api repos/msolecki/developer-os/rulesets/&lt;id&gt;</code> on 2026-12-21; no
+workflow or script changes a ruleset): the <code>development</code> ruleset (<code>baseline</code>) and the <code>main</code> ruleset have the
+<code>deletion</code>, <code>non_fast_forward</code> and <code>pull_request</code> rules and no <code>required_status_checks</code>; the pull-request rule asks for
+0 approvals, <code>require_code_owner_review</code> is false, and merge, squash and rebase are allowed; <code>main</code> also lets the Admin
+role bypass them always. So a red <code>check</code>, a red <code>hooks</code> leg or a coverage drop does not block a merge today. For the
+protection this page describes, the owner turns on, in both rulesets (repository settings), the required status check
+<code>required</code>, the one context that covers <code>check</code>, every <code>hooks</code> leg and the coverage floor. Code-owner review stays off
+(INFRA-02 rejected it for a one-maintainer repository), so <code>.github/CODEOWNERS</code> records who owns the gate paths and
+<code>plugin/hooks/**</code> and enforces nothing.
 Before the check it puts agnix on <code>PATH</code> for the agnix stage (<code>agent-sh/agnix</code> v0.61.0, <code>--strict</code>, target <code>claude-code</code>),
 a static lint of skills, hooks and manifests configured in <code>.agnix.toml</code>; every rule disabled there carries its reason.
 It puts gitleaks (v8.30.1), ripgrep (15.1.0; <code>tests/conventions-probes.test.sh</code>, <code>tests/project-baseline-probes.test.sh</code> and <code>tests/instruction-review-probes.test.sh</code> run it), actionlint (1.7.12) and zizmor (1.33.1, both for the Workflow audit stage) there too. Each of the five is a release
@@ -143,9 +149,13 @@ read-only <code>contents</code> permission, installs <code>@anthropic-ai/claude-
 and, on a pull request, runs <code>gitleaks git</code> over the PR's commits, so a secret added and
 removed inside one PR still fails. The same step fails a PR that changes <code>.gitleaks.toml</code> or
 <code>.gitleaksignore</code> or adds a <code>gitleaks&#58;allow</code> marker; the workflow file itself comes from the PR, so
-only a branch ruleset that requires code-owner review stops a PR that edits the step away: <code>.github/CODEOWNERS</code>
-owns <code>/.github/</code>, <code>/scripts/</code>, <code>/tests/</code>, <code>/.skill-scanner.yaml</code>, <code>/.agnix.toml</code> and <code>/.gitleaks.toml</code>, and the development and
-main rulesets must require that review.
+nothing in CI stops a PR that edits the step away: the maintainer's own review of changes under <code>/.github/</code>,
+<code>/scripts/</code>, <code>/tests/</code>, <code>/.skill-scanner.yaml</code>, <code>/.agnix.toml</code> and <code>/.gitleaks.toml</code> is the gate, and <code>.github/CODEOWNERS</code>
+lists those paths as the maintainer's (no ruleset enforces that review, see above).
+On a pull request that changes <code>.github/workflows/**</code> or <code>.github/actions/**</code>, a further step runs zizmor online
+(<code>zizmor --min-severity medium .github</code> with the job's read-only <code>GITHUB_TOKEN</code>, <code>contents: read</code>), so the audits that
+ask the GitHub API (known-vulnerable actions, impostor commits) run too; the Workflow audit stage runs <code>--offline</code>. A
+pull request that changes neither skips the step.
 It also installs skill-scanner for the Skill scan stage from <code>scripts/skill-scanner-requirements.txt</code>: the release named
 in <code>scripts/skill-scanner-requirements.in</code> and its whole dependency tree, each pinned by hash, wheels only, into a
 virtual environment of its own (the lock's header names the <code>uv pip compile</code> command that remakes it, with
@@ -161,14 +171,16 @@ those under <code>env -i</code>; nothing under <code>plugin/</code> changes. A f
 fails the job when the total is below <code>fail_under</code> in <code>scripts/coveragerc</code>; every script under <code>plugin/hooks/</code> and
 <code>plugin/skills/</code> counts, one that no test runs at 0%. The floor only rises: it is 92, the first run's total
 (92.33%), rounded down; raise it with each gain.
-<code>.github/dependabot.yml</code> proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to <code>development</code>.
+<code>.github/dependabot.yml</code> proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to <code>development</code>. <code>target-branch</code> applies to those version updates only: a Dependabot security update
+always targets the default branch, <code>main</code>, which takes only releases (D42), so retarget such a pull request to
+<code>development</code> (<code>gh pr edit &lt;n&gt; --base development</code>) before it is merged, and let it reach <code>main</code> with the next release.
 Dependabot does not read the agnix, gitleaks, ripgrep, actionlint, zizmor and claude-code versions in the run steps, nor
 the skill-scanner, pip-audit and coverage locks: bump them by hand (a tarball together with its SHA-256), and
 the claude-code one together with <code>claude_code</code> in <code>.agnix.toml</code> (the Tool versions stage).</p>
     <p><code>.github/workflows/release.yml</code> runs on a pushed <code>v*</code> tag. It checks that the tag, both manifests, the marketplace
 entry's pinned <code>ref</code> and the first released <code>CHANGELOG.md</code> section name one version, that the tag is an annotated
 one (the signature is not verified there, the runner has no key: run <code>git tag -v v&lt;version&gt;</code> by hand) and that the
-tagged commit is on <code>main</code> and that its <code>required</code> run (read with <code>checks: read</code>, waited for while it runs) ended <code>success</code>, so a tag on a commit whose <code>check</code> or <code>hooks</code> job failed or never ran releases nothing. <code>.github/CODEOWNERS</code> makes the maintainer the owner of <code>plugin/hooks/**</code> and of the gate paths above. It then creates the GitHub release from that changelog section, unless the release exists, and calls
+tagged commit is on <code>main</code> and that its <code>required</code> run (read with <code>checks: read</code>, waited for while it runs) ended <code>success</code>, so a tag on a commit whose <code>check</code> or <code>hooks</code> job failed or never ran releases nothing. The ancestry check runs first, before <code>scripts/check-release.py</code>, which comes from the tagged commit: a tag on a commit that is not on <code>main</code> runs none of that commit's code, with this job's write token (the Workflow audit stage's release-order check pins it). <code>.github/CODEOWNERS</code> records the maintainer as the owner of <code>plugin/hooks/**</code> and of the gate paths above. It then creates the GitHub release from that changelog section, unless the release exists, and calls
 <code>pages.yml</code> to publish <code>site/</code> from the tag (D39).</p>
     <h2 id="the-site">The site</h2>
     <p><code>site/</code> is the public documentation site, hand-written HTML with no build:</p>
@@ -191,7 +203,9 @@ left out of <code>sitemap.xml</code>;</li>
 <li><code>assets/site.css</code> and <code>assets/site.js</code> (the sidebar order in <code>NAV</code>, on-page contents, copy buttons, the
 full-size control for wide diagrams, and the skill filter, which also reads <code>?q=</code> from the address), and
 <code>assets/wf.js</code>, on the landing page the session map that plays once, the guard demo (its reasons copy
-<code>REASONS</code> in <code>plugin/hooks/guard_core.py</code>: update them together) and the terminal session, and the animated
+<code>REASONS</code> in <code>plugin/hooks/guard_core.py</code>: update them together) and the terminal session, whose quotes of hook
+messages carry <code>data-quote</code> or <code>/*quote:...*/</code> markers that the Site stage verifies against the hook files (a value
+the message fills in, a <code>%d</code> or <code>%s</code>, is declared with <code>data-quote-fill=&quot;34&quot;</code> or <code>fill=34</code> in the comment), and the animated
 diagrams on <code>workflow.html</code>; each diagram's element ids exist on one page only, and with reduced motion every
 one renders at rest;</li>
 <li><code>assets/fonts/</code>, IBM Plex Sans (one variable file for the weights 400 to 600) and IBM Plex Mono (400 and 500)
@@ -222,7 +236,10 @@ has no robots.txt of its own (crawlers read only the host root), so the sitemap 
 first 12 hex digits of the source's SHA-256 with any <code>last-verified:</code> line removed, so re-verifying a
 doc changes nothing. After you change a doc, a root document, a skill, an agent or an output style,
 the Site stage names the page to refresh: update its text, then its hash
-(<code>sed '/^last-verified: /d' &lt;source&gt; | shasum -a 256 | cut -c1-12</code>). The regeneration command for
+(<code>sed '/^last-verified: /d' &lt;source&gt; | shasum -a 256 | cut -c1-12</code>, or <code>python3 scripts/_common.py digest &lt;source&gt;</code>).
+<code>scripts/_common.py</code> is the one place that computes the hash and parses frontmatter for <code>check-site.py</code>, <code>check-budget.py</code>,
+<code>check-agents.py</code>, <code>site-hashes.py</code>, <code>site-page.py</code> and the Site stage (the Frontmatter stage keeps Ruby's YAML parser,
+which validates what the scripts only read). The regeneration command for
 these derived hashes, which implement-backlog and parallel-lanes run once after the last lane merge, is
 <code>python3 scripts/site-hashes.py</code>, which works on the repository it lives in whatever the current directory (<code>--root DIR</code>
 names another tree): by default it rewrites the <code>dos-source</code> hashes of the
@@ -317,8 +334,10 @@ pattern, an unknown flag, an empty body, a sample its pattern misses or wrongly 
 sample file to fail, and expects valid graders and agreeing samples to pass; <code>tests/check-imports.test.sh</code>,
 <code>tests/check-hooks.test.sh</code>, <code>tests/check-swallow.test.sh</code>, <code>tests/check-agents.test.sh</code>, <code>tests/check-budget.test.sh</code>,
 <code>tests/check-skill-refs.test.sh</code>, <code>tests/check-site.test.sh</code> and <code>tests/check-release.test.sh</code> run the stage script of
-the same name on fixtures for the rules it enforces (<code>tests/check-site.test.sh</code> also runs <code>scripts/site-hashes.py</code>,
-with <code>--root</code> from another directory); <code>tests/site-page.test.sh</code> renders a fixture doc with <code>scripts/site-page.py</code>
+the same name on fixtures for the rules it enforces (a <code>scripts/check-*.py</code> that reads a tree takes the repository root as
+its first argument, default <code>.</code>: <code>check-site.py [ROOT [BASE]]</code>, <code>check-release.py [ROOT] versions</code>; <code>check-imports.py</code>
+and <code>check-swallow.py</code> take file paths) (<code>tests/check-site.test.sh</code> also runs <code>scripts/site-hashes.py</code>,
+with <code>--root</code> from another directory, and the digest of <code>scripts/_common.py</code>); <code>tests/site-page.test.sh</code> renders a fixture doc with <code>scripts/site-page.py</code>
 and expects the hash, the chrome metas, the heading ids, the link targets, the entities for local paths, a kept
 description and pagination on an existing page, and failures for a new page without a description or <code>NAV</code> entry
 and for a link to a missing file, a raw quote in code written as <code>&amp;quot;</code>, and a refusal of a page holding an <code>&lt;svg&gt;</code>
