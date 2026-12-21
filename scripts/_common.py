@@ -2,7 +2,8 @@
 """Helpers the scripts in this directory share (standard library only, D2's rule kept here too).
 
 - frontmatter(text): the top-level `key: value` pairs of a Markdown file's leading frontmatter, and the body.
-- frontmatter_header(text): the raw lines of that frontmatter, or None.
+- frontmatter_header(text): the raw lines of that frontmatter (CRLF read as LF), or None.
+- body_lines(text): the lines after the frontmatter, the frontmatter lines blanked so line numbers stay the file's.
 - tool_names(value), tools_field(header): the `tools:` names of an agent, comma, [flow] or block list.
 - digest(data), source_digest(path): the `dos-source` hash docs/development.md "The site" defines, the first 12 hex
   digits of SHA-256 with every "last-verified:" line removed, so re-verifying a doc changes nothing.
@@ -27,11 +28,22 @@ def source_digest(path):
 
 
 def frontmatter_header(text):
-    """The lines between the opening and the closing `---`, or None without a closed frontmatter."""
-    lines = text.split("\n")
+    """The lines between the opening and the closing `---`, or None without a closed frontmatter.
+
+    A CRLF file reads as an LF one: the trailing `\\r` of each line is dropped here, once, for every caller."""
+    lines = [line.rstrip("\r") for line in text.split("\n")]
     if lines[0] != "---" or "---" not in lines[1:]:
         return None
     return lines[1:lines.index("---", 1)]
+
+
+def body_lines(text):
+    """The lines after the frontmatter, numbered from the file's first line: frontmatter lines become empty."""
+    header = frontmatter_header(text)
+    lines = text.split("\n")
+    if header is None:
+        return lines
+    return [""] * (len(header) + 2) + lines[len(header) + 2:]
 
 
 def frontmatter(text, fold=True):
