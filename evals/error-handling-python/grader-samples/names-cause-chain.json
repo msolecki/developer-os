@@ -1,0 +1,12 @@
+{
+  "match": [
+    "raise PaymentError(str(err)) from err",
+    "Use `from err` so the OSError stays as the cause.",
+    "The original OSError is not kept in __cause__",
+    "the cause chain is lost"
+  ],
+  "no_match": [
+    "The message string comes from err, which is an OSError.",
+    "We should raise this with the team; the request came from err logs."
+  ]
+}
