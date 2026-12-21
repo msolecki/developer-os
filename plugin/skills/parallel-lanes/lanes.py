@@ -69,6 +69,8 @@ HOOK_MANAGER = re.compile(r"\.pre-commit-config\.ya?ml|\.?lefthook(-local)?\.(ya
                           r"|lint-staged\.config\..*|\.husky|\.githooks|husky\.config\..*|\.huskyrc.*|\.overcommit\.ya?ml"
                           r"|\.lefthook", re.I)
 HOOK_TIMEOUT = 3600
+CHECK_TIMEOUT = 3600
+PS_TIMEOUT = 10
 # Variables that would point the hook's git at another repository or index than its scratch worktree.
 HOOK_ENV_DROP = {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_OBJECT_DIRECTORY",
                  "GIT_NAMESPACE"}
@@ -79,6 +81,11 @@ FINAL = ("DONE", "REVIEW", "BLOCKED")
 START = 'p=${1}; shift; claude -p "$@" < "$p"; echo "EXIT=$?"'
 CONTINUE = 'echo "Continue the task; your final report is not written yet." | claude -p "$@"; echo "EXIT=$?"'
 WARN = "⚠"
+# Seconds a git call may take: a read answers fast, but `worktree add` or `merge` on a large repository does not, and a
+# kill half-way leaves a half-made worktree or merge.
+READ_TIMEOUT = 60
+WRITE_TIMEOUT = 900
+WRITING_GIT = {"worktree", "merge", "checkout", "clean", "reset", "read-tree", "branch", "update-ref"}
 
 
 def fail(*lines):
@@ -88,10 +95,15 @@ def fail(*lines):
 
 
 def git(cwd, *args):
-    """Returns (exit code, stdout); (-1, "") when git cannot run there."""
+    """Returns (exit code, stdout); (-1, "") when git cannot run there or timed out (then stderr names the operation)."""
+    limit = WRITE_TIMEOUT if args[:1] and args[0] in WRITING_GIT else READ_TIMEOUT
     try:
         p = subprocess.run(("git",) + GIT_SAFE + ("-C", cwd) + args, stdout=subprocess.PIPE,
-                           stderr=subprocess.DEVNULL, universal_newlines=True, timeout=60)
+                           stderr=subprocess.DEVNULL, universal_newlines=True, timeout=limit)
+    except subprocess.TimeoutExpired:
+        print("git %s timed out after %d s in %s and was killed; inspect that path before running this again"
+              % (" ".join(args[:2]), limit, cwd), file=sys.stderr)
+        return -1, ""
     except (OSError, subprocess.SubprocessError):
         return -1, ""
     return p.returncode, p.stdout
@@ -204,6 +216,20 @@ def rule_problem(rule):
     return None
 
 
+def shell_operator(command):
+    """The first token made only of ; & | < > (`&&`, `>>`, `2>&1`'s `>&`), or None. The check runs without a shell, so
+    it would reach the first command as an argument; punctuation_chars splits `a&&b` and `a;` as a shell would."""
+    lex = shlex.shlex(command, posix=True, punctuation_chars=";&|<>")
+    lex.whitespace_split = True
+    try:
+        for token in lex:
+            if re.fullmatch(r"[;&|<>]+", token):
+                return token
+    except ValueError:
+        return None  # an unbalanced quote is reported by the caller, or is no operator
+    return None
+
+
 def command_problems(name, key, command):
     """fast_check becomes a Bash rule, where `)` or `,` would open another; check runs without a shell."""
     if not (isinstance(command, str) and command.strip() and not re.search(r"[\x00-\x1f\x7f(),]", command)):
@@ -215,6 +241,9 @@ def command_problems(name, key, command):
             shlex.split(command)
         except ValueError as e:
             return ["%s: check is not a valid command line: %s" % (name, e)]
+    if shell_operator(command):
+        return ["%s: %s holds the shell operator %s, which runs no second command; put the commands in a script%s"
+                % (name, key, shell_operator(command), "" if key == "check" else " and allow it as `sh <script>`")]
     if opens_any_command(command):
         return ["%s: %s starts with a shell, wrapper, interpreter or package runner that can run any command%s"
                 % (name, key, REMEDY)]
@@ -513,7 +542,7 @@ def processes(target):
     """[(pid, pgid, command)]: `ps`, else the kernel (commands for target only); None when neither can list."""
     try:
         p = subprocess.run(["ps", "-ww", "-A", "-o", "pid=", "-o", "pgid=", "-o", "command="], stdout=subprocess.PIPE,
-                           stderr=subprocess.DEVNULL, universal_newlines=True)
+                           stderr=subprocess.DEVNULL, universal_newlines=True, timeout=PS_TIMEOUT)
         rows = []
         for line in p.stdout.splitlines():
             parts = line.split(None, 2)
@@ -521,8 +550,8 @@ def processes(target):
                 rows.append((int(parts[0]), int(parts[1]), parts[2]))
         if rows:
             return rows
-    except OSError:
-        pass  # `ps` cannot start (a sandbox): the kernel lists the processes below
+    except (OSError, subprocess.SubprocessError):
+        pass  # `ps` cannot start (a sandbox) or hangs: the kernel lists the processes below
     listed = kernel_processes()
     if listed is None:
         return None
@@ -549,11 +578,11 @@ def age(pid):
     """How long a process has run, as `ps -o etime` prints it ([[dd-]hh:]mm:ss); "" when it is gone."""
     try:
         out = subprocess.run(["ps", "-o", "etime=", "-p", str(pid)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                             universal_newlines=True).stdout.strip()
+                             universal_newlines=True, timeout=PS_TIMEOUT).stdout.strip()
         if out:
             return out
-    except OSError:
-        pass  # `ps` cannot start (a sandbox): the kernel gives the start time below
+    except (OSError, subprocess.SubprocessError):
+        pass  # `ps` cannot start (a sandbox) or hangs: the kernel gives the start time below
     start = kernel_start(pid)
     if start is None:
         return ""
@@ -633,6 +662,19 @@ def report_line(root, run, rel, lane):
             return f.readline().strip()
     except OSError:
         return ""
+
+
+def report_status(line):
+    """The one reading of a report's first line: DONE, REVIEW or BLOCKED when the line is exactly one of them, else None."""
+    return line if line in FINAL else None
+
+
+def report_hint(line):
+    """A warning for a first line that nearly is a final status (`DONE (with notes)`, `done`), which counts as none."""
+    words = re.findall(r"[A-Za-z]+", line)
+    if line and report_status(line) is None and words and words[0].upper() in FINAL:
+        return "the report's first line is not exactly %s: %s" % (words[0].upper(), one_line(line, 60))
+    return None
 
 
 def one_line(text, limit):
@@ -723,7 +765,7 @@ def resume(run, name):
     tree = tree_of(root, run, name)
     if running(pid, sid, tree):
         fail("%s is still running" % name)
-    if report_line(root, run, rel, name).startswith(FINAL):
+    if report_status(report_line(root, run, rel, name)):
         fail("%s has a final report" % name)
     if not os.path.isdir(tree):
         fail("%s: no worktree at %s" % (name, tree))
@@ -833,7 +875,7 @@ def clean(run, flag=""):
             note = "branch %s has no commit past the base: deleted" % branch
         else:
             note = "branch %s kept: %s" % (branch, "commits past the base: %d" % ahead if ahead else "no base to compare")
-        final = report_line(root, run, rel, name).startswith(FINAL)
+        final = report_status(report_line(root, run, rel, name)) is not None
         resumable = "" if final else "; the lane could still be resumed, removing it ends it"
         print("remove %s (%s%s)" % (where, note, resumable))
         plan.append((name, tree, where, branch, ahead == 0))
@@ -1001,7 +1043,9 @@ def status(run):
                 why.append(str(result.get("subtype")))
             if not report:
                 why.append("finished without a report")
-            if not report.startswith(FINAL) and sid and not [w for w in why if w.endswith("changed since launch")]:
+            if report_hint(report):
+                why.append(report_hint(report))
+            if report_status(report) is None and sid and not [w for w in why if w.endswith("changed since launch")]:
                 resumable.append(name)
         there = os.path.isdir(tree)
         if not there:
@@ -1042,7 +1086,7 @@ def conflicts(run):
         return
     root, rel, _ = locate(run)
     lanes = pids(run)
-    done = [n for n in sorted(lanes) if report_line(root, run, rel, n).startswith("DONE")
+    done = [n for n in sorted(lanes) if report_status(report_line(root, run, rel, n)) == "DONE"
             and not running(lanes[n][0], lanes[n][1], tree_of(root, run, n))]
     broken = False
     for i, a in enumerate(done):
@@ -1133,8 +1177,18 @@ def run_check(run, root, lane):
     log = os.path.join(run, "check-%s.txt" % name)
     try:
         with open(log, "wb") as out:
-            code = subprocess.run(shlex.split(lane["check"]), cwd=tree_of(root, run, name), stdin=subprocess.DEVNULL,
-                                  stdout=out, stderr=subprocess.STDOUT, timeout=3600).returncode
+            # Its own process group, killed at the end like run_hook's: a check that ran over its time, or left a
+            # background child, would go on working in the lane's worktree.
+            proc = subprocess.Popen(shlex.split(lane["check"]), cwd=tree_of(root, run, name), stdin=subprocess.DEVNULL,
+                                    stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+            try:
+                code = proc.wait(timeout=CHECK_TIMEOUT)
+            finally:
+                try:
+                    os.killpg(proc.pid, SIGKILL)
+                except OSError:
+                    pass  # the group is gone
+                proc.wait()
     except subprocess.TimeoutExpired:
         return "check ran over an hour; output in %s" % os.path.relpath(log, root)
     except (OSError, ValueError, subprocess.SubprocessError) as e:
@@ -1546,8 +1600,9 @@ def refusal(run, root, rel, lane, started, changed):
              if os.path.basename(p) in ("LANES.md", "lanes.json", "prompt-%s.md" % name)]
     if moved:
         return "%s changed since launch" % ", ".join(moved)
-    if report_line(root, run, rel, name) != "DONE":
-        return "the report's first line is not DONE"
+    line = report_line(root, run, rel, name)
+    if report_status(line) != "DONE":
+        return report_hint(line) or "the report's first line is not DONE"
     if "check" not in lane:
         return "no check in lanes.json (Manual): it stays out of the merge"
     return None

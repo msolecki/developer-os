@@ -659,6 +659,104 @@ expect "a NUL byte in fast_check is refused" 1 $?
 has "the refusal names the control character" "control characters" "$err"
 [ ! -e "$R/pids.txt" ] && ok "nothing starts with a NUL byte" || bad "pids.txt written with a NUL byte"
 
+# LANES-06: the check runs without a shell, so an operator would reach the first command as an argument.
+cmdprob() { python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print("refused" if m.command_problems("l", sys.argv[2], sys.argv[3]) else "allowed")' "$lanes" "$1" "$2"; }
+for key in check fast_check; do
+  for c in 'node a.js && node b.js' 'node a.js || node b.js' 'node a.js | cat' 'node a.js ; node b.js' 'node a.js;' \
+    'node a.js > out' 'node a.js >> out' 'node a.js < in' 'node a.js &' 'node a.js&&node b.js'; do
+    expect "$key '$c' is refused (LANES-06)" refused "$(cmdprob "$key" "$c")"
+  done
+  expect "$key 'node a.js --test' stays allowed (LANES-06)" allowed "$(cmdprob "$key" 'node a.js --test')"
+done
+
+# LANES-08: a mutating git call has a limit of its own and a timeout names the operation and the path. A stub git sleeps
+# 2 s on `worktree` and `rev-parse`; the read limit is 1 s and the write limit 6 s.
+mkdir -p "$T/slowgit" "$T/slowdir"
+printf '#!/bin/sh\nfor a in "$@"; do case $a in worktree | rev-parse) sleep 2; exit 0 ;; esac; done\nexit 0\n' > "$T/slowgit/git"
+chmod +x "$T/slowgit/git"
+cat > "$T/slowgit.py" <<'PY'
+import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+m.READ_TIMEOUT, m.WRITE_TIMEOUT = 1, 6
+print("write", m.git(sys.argv[2], "worktree", "add", "x")[0])
+print("read", m.git(sys.argv[2], "rev-parse", "HEAD")[0])
+PY
+out=$(PATH="$T/slowgit:$PATH" python3 -I "$T/slowgit.py" "$lanes" "$T/slowdir" 2>"$T/slowgit.err")
+has "a mutating git call is not held to the read limit (LANES-08)" "write 0" "$out"
+has "a read that outlives its limit fails (LANES-08)" "read -1" "$out"
+has "a timeout names the operation (LANES-08)" "git rev-parse HEAD timed out after 1 s in $T/slowdir" "$(cat "$T/slowgit.err")"
+hasnt "a call within its limit prints no timeout (LANES-08)" "worktree" "$(cat "$T/slowgit.err")"
+expect "the write limit is longer than the read limit's 60 s (LANES-08)" 1 "$(python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print(int(m.WRITE_TIMEOUT > 60 and m.READ_TIMEOUT == 60))' "$lanes")"
+
+# LANES-09: a check's own process group is killed, after a timeout and after a normal exit that left a child behind.
+cat > "$T/runcheck.py" <<'PY'
+import importlib.util, os, sys, time
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+root, script, mode = sys.argv[2], sys.argv[3], sys.argv[4]
+m.CHECK_TIMEOUT = 1
+os.makedirs(os.path.join(root, "r"), exist_ok=True)
+os.makedirs(m.tree_of(root, os.path.join(root, "r"), "a"), exist_ok=True)
+print("result", m.run_check(os.path.join(root, "r"), root, {"name": "a", "check": "sh " + script}))
+pid = int(open(os.path.join(root, "grandchild.pid")).read())
+for _ in range(50):
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        print("grandchild gone")
+        break
+    time.sleep(0.1)
+else:
+    os.kill(pid, 9)
+    print("grandchild alive")
+PY
+mkdir -p "$T/rc/r/.worktrees"
+printf 'sleep 300 &\necho $! > "%s/rc/grandchild.pid"\nsleep 300\n' "$T" > "$T/rc/hang.sh"
+printf 'sleep 300 &\necho $! > "%s/rc/grandchild.pid"\nexit 0\n' "$T" > "$T/rc/leave.sh"
+out=$(python3 -I "$T/runcheck.py" "$lanes" "$T/rc" "$T/rc/hang.sh" hang)
+has "a timed-out check is reported (LANES-09)" "result check ran over an hour" "$out"
+has "a timed-out check's grandchild is killed (LANES-09)" "grandchild gone" "$out"
+out=$(python3 -I "$T/runcheck.py" "$lanes" "$T/rc" "$T/rc/leave.sh" leave)
+has "a passing check is reported (LANES-09)" "result None" "$out"
+has "a child a passing check left behind is killed (LANES-09)" "grandchild gone" "$out"
+
+# LANES-12: one function reads a report's first line; a near miss is final nowhere and gets a hint.
+cat > "$T/status.py" <<'PY'
+import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+for line in ("DONE", "REVIEW", "BLOCKED", "DONE (with notes)", "done", "DONE.", "DONEISH", "", "CONTINUING"):
+    print("%r %s | %s" % (line, m.report_status(line), m.report_hint(line)))
+PY
+out=$(python3 -I "$T/status.py" "$lanes")
+has "an exact DONE is a status (LANES-12)" "'DONE' DONE | None" "$out"
+has "an exact BLOCKED is a status (LANES-12)" "'BLOCKED' BLOCKED | None" "$out"
+has "DONE (with notes) is no status (LANES-12)" "'DONE (with notes)' None | the report's first line is not exactly DONE: DONE (with notes)" "$out"
+has "a lower-case done is no status and gets the hint (LANES-12)" "'done' None | the report's first line is not exactly DONE: done" "$out"
+has "DONEISH is no status and no near miss (LANES-12)" "'DONEISH' None | None" "$out"
+has "an empty line is no status and no near miss (LANES-12)" "'' None | None" "$out"
+
+# LANES-13: a `ps` that hangs times out and the kernel's process table answers instead.
+mkdir -p "$T/hangps"
+printf '#!/bin/sh\nsleep 4\n' > "$T/hangps/ps"
+chmod +x "$T/hangps/ps"
+cat > "$T/hangps.py" <<'PY'
+import importlib.util, os, sys, time
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+m.PS_TIMEOUT = 1
+t = time.time()
+rows = m.processes(os.getpid())
+print("processes", "own pid listed" if rows and any(p == os.getpid() for p, g, c in rows) else "own pid missing", "fast" if time.time() - t < 3 else "slow")
+t = time.time()
+m.age(os.getpid())
+print("age", "fast" if time.time() - t < 3 else "slow")
+PY
+out=$(PATH="$T/hangps:$PATH" python3 -I "$T/hangps.py" "$lanes")
+has "a hanging ps falls back to the kernel's process table (LANES-13)" "processes own pid listed fast" "$out"
+has "a hanging ps does not stall the age of a process (LANES-13)" "age fast" "$out"
+
 has "the lane may not write a nested .git directory" "Write(**/.git/**)" "$(tr '\n' ' ' < "$STUB/args-a")"
 
 # --- a plain directory where the lane's worktree should be is refused: the lane would commit on the user's branch
@@ -814,6 +912,12 @@ has "the check's output is kept in the run directory" "check ran" "$(cat "$R/che
 out=$(l integrate "$R" a 2>&1)
 expect "integrating a merged lane again exits 0" 0 $?
 has "a merged lane is not merged twice" "merged a (already)" "$out"
+
+# LANES-12: `DONE (with notes)` is no DONE for integrate, and it says why.
+mkinteg integnear
+work a f.txt 'from a' 0 'DONE (with notes)'
+out=$(l integrate "$R" a 2>&1)
+has "a near-miss report is refused with a hint (LANES-12)" "refused a: the report's first line is not exactly DONE: DONE (with notes)" "$out"
 
 mkinteg integno
 work a f.txt 'from a' 1 DONE
