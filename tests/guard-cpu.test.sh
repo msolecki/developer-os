@@ -109,6 +109,41 @@ sys.exit(time.process_time() - t > float(sys.argv[2]))' "$(dirname "$0")/../plug
     { fail=1; echo "FAIL: cd_path over 300000 CDPATH mentions took over $limit s of CPU"; }
 fi
 
+# GUARD-35: 240 KB of `eyJ` through the secret patterns and through a WebFetch URL (a quadratic JWT pattern took 16 s)
+if [ -n "${CHECK_TEST_COPY:-}" ]; then
+  echo "SKIP eyJ CPU time: inside tests/check.test.sh"
+else
+  python3 -B -c 'import sys, time
+sys.path.insert(0, sys.argv[1])
+import guard_core
+for check in (guard_core.SECRET.search, lambda t: guard_core.leaks("https://x.example/" + t)):
+    t = time.process_time()
+    check("eyJ" * 80000)
+    if time.process_time() - t > float(sys.argv[2]):
+        sys.exit(1)' "$(dirname "$0")/../plugin/hooks" "$limit" ||
+    { fail=1; echo "FAIL: 240 KB of eyJ took over $limit s of CPU"; }
+fi
+
+# GUARD-31: a line padded with `push `, `git ` or `git commit -m ` under the length bound asks for the rm after it (the
+# push-variable and --git-dir searches were quadratic and ran past the hook timeout before the scan began)
+if [ -n "${CHECK_TEST_COPY:-}" ]; then
+  echo "SKIP padded push and git lines: inside tests/check.test.sh"
+else
+  for w in 'push ' 'git ' 'git commit -m '; do
+    out=$(python3 -c "import json,resource,subprocess,sys
+c = 'echo ' + sys.argv[3] * (125000 // len(sys.argv[3])) + '; rm -rf ~/x'
+try:
+    p = subprocess.run([sys.executable, sys.argv[1]], input=json.dumps({'tool_name': 'Bash', 'tool_input': {'command': c}}).encode(),
+                       capture_output=True, timeout=30)
+except subprocess.TimeoutExpired:
+    print('timed out')
+    sys.exit()
+u = resource.getrusage(resource.RUSAGE_CHILDREN)
+print('slow %.1fs' % (u.ru_utime + u.ru_stime) if u.ru_utime + u.ru_stime > float(sys.argv[2]) else p.stdout.decode())" "$guard" "$limit" "$w")
+    case "$out" in *'"ask"'*) ;; *) fail=1; echo "FAIL: a line of '$w' before rm -rf: $out" ;; esac
+  done
+fi
+
 # FLOW-36: 10000 double-quoted words stay linear
 if [ -n "${CHECK_TEST_COPY:-}" ]; then
   echo "SKIP 10000 quoted words CPU time: inside tests/check.test.sh"

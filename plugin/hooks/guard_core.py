@@ -87,7 +87,7 @@ position, a git command in command position that changes state or writes an outp
 (`--write`, `--fix`, `--update-snapshots`, `-u` next to a test runner), or a redirect to anything but
 `/dev/null`, the standard streams or a temp directory. A redirect inside quotes (`awk '$1>3'`,
 `grep "<a>" f`, `python3 -c "print(1>2)"`) is not one, unless the shell runs the quoted text
-(`sh -c "..."`, `eval "..."`, `"$(...)"`). `chmod`, `chown` and `chgrp` write too. A read-only agent's Bash call
+(`sh -c '...'`, `eval "..."`, `trap '...'`, `"$(...)"`: RunText). `chmod`, `chown` and `chgrp` write too. A read-only agent's Bash call
 also asks when it sends data off the machine or acts on GitHub (egress()): a `gh` subcommand other than a read
 (`view`, `list`, `diff`, `status`, `checks`, `search`, ...), a `gh api` request other than GET or with `--input`, a
 `gh api graphql` mutation, curl with a body, form, upload or non-GET method, a curl or wget download into the tree,
@@ -153,9 +153,11 @@ REASONS = {
 }
 # secret_scan.py and harvest.py parse this text: one re.compile of r"..." literals (tests/brain-secret-scan.test.sh).
 # The scan prints a match's first 4 characters, so an alternative starts with a fixed prefix; URL parts are bounded.
+# A JWT header has no upper bound only at the start of its run (a certificate chain makes a long one): unbounded from every
+# `eyJ` of a run, the search is quadratic and outlasts the hook timeout.
 SECRET = re.compile(r"-----BEGIN|A[KS]IA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{22,}"
                     r"|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{36}|whsec_[A-Za-z0-9+/=]{20,}|(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}"
-                    r"|(?<![A-Za-z0-9])[sr]k_(live|test)_[A-Za-z0-9]{16,}|AIza[0-9A-Za-z_-]{35}|eyJ[A-Za-z0-9_-]{10,}\.eyJ|xox[baprs]-"
+                    r"|(?<![A-Za-z0-9])[sr]k_(live|test)_[A-Za-z0-9]{16,}|AIza[0-9A-Za-z_-]{35}|(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}\.eyJ|eyJ[A-Za-z0-9_-]{10,1024}\.eyJ|xox[baprs]-"
                     r"|hooks\.slack\.com/services/T[A-Za-z0-9]+/|[Bb]earer[ \t]+[A-Za-z0-9._~+/-]{20,}"
                     r"|://[^/\s:]{1,256}:[^@\s]{1,256}@|(?i:password|passwd|secret|token|api_?key|private_?key|access_?key)(?i:(?:[_-]?(?:access|secret|private|api|auth|key|token|base)){0,4})\s*=\s*\"?[^\]\s\"\[]{6,}"
                     r"|(?i:password|passwd|secret|token|api_?key|private_?key|access_?key)(?i:(?:[_-]?(?:access|secret|private|api|auth|key|token|base)){0,4})[\"']?[ \t]*:[ \t]*[\"']?"
@@ -329,15 +331,46 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False,
     s = re.sub(r"\$'[^']*'", lambda m: re.sub(r"\\\\(?:x([0-9a-fA-F]{1,2})|([0-7]{1,3})|u([0-9a-fA-F]{1,4})|U0{0,4}([0-9a-fA-F]{1,4}))",
                lambda e: chr(int(e.group(2), 8) if e.group(2) else int(e.group(1) or e.group(3) or e.group(4), 16)), m.group(0)), s)
     # One pass over the JSON escape pairs, so the shell's `\rm` (JSON `\\rm`) is not read as `\r` + `m`.
-    esc = {None: " ", "n": newline, "r": " ", "t": " "}  # None: a backslash-newline continuation
-    s = re.sub(r"(\\\\\\n)|\\\\([nrt])|\\(.)", lambda m: " " if m.group(1) else (
-        (esc[m.group(2)] if shell_ws else m.group(0)) if m.group(2) else esc.get(m.group(3), m.group(0))), s)
+    esc = {"n": newline, "r": " ", "t": " "}
+
+    def unescape(m):
+        run, after = m.group(1), m.group(2)  # a run of shell backslashes (each `\\` in JSON), and what it escapes
+        if not run:
+            return esc.get(m.group(3), m.group(0))
+        if after == "\\n":  # an odd run ends in a continuation, which the shell deletes; after an even one the line ends
+            return run[2:] if len(run) % 4 else run + newline
+        return run[2:] + esc[after] if after and shell_ws else m.group(0)
+    s = re.sub(r"((?:\\\\)+)(\\n|[nrt])?|\\(.)", unescape, s)
     if mask:
         s = QUOTED_ASSIGN.sub(lambda m: m.group(1) + m.group(2) + re.sub(r"[\s;&|()`<>,{}]", "_", m.group(3)), s)
     s = re.sub("[\"']", " " if quotes_to_space else "", s)
     s = re.sub(r"[\\${}]", "", s)
     s = re.sub(r"(^|[\s;&|(`])=(?=[A-Za-z_])", r"\1", s)  # zsh `=rm` expands to the path of rm
     return s.replace(",", "" if join_commas else " ")
+
+
+# What decides whether a backslash-newline is a continuation: an escaped character, a quoted string, a comment.
+CONTINUED = re.compile(r"""\\.|\$'(?:[^'\\]|\\.)*'|'[^']*'|"(?:[^"\\]|\\.)*"|(?<![^\s;&|()<>])#[^\n]*""", re.S)
+
+
+def continued(cmd, drop):
+    """The command with a comment that ends in a backslash closed at its line's end (a comment has no continuation, so the
+    next line runs); drop: also without its continuations, which the shell deletes even in the middle of a word. One in
+    single quotes stays for view(), since only a shell that runs the text deletes it. Still JSON-escaped."""
+    s = decoded(cmd) if "\\\\\\n" in cmd else None
+    return cmd if s is None else json.dumps(uncontinued(s, drop), ensure_ascii=False)[1:-1]
+
+
+def uncontinued(s, drop):
+    """continued() of shell text no longer JSON-escaped."""
+    def token(m):
+        t = m.group(0)
+        if t[0] == "#":
+            return t + " " if t.endswith("\\") else t
+        if not drop or t[0] in "'$":
+            return t
+        return re.sub(r"\\(.)", lambda e: "" if e.group(1) == "\n" else e.group(0), t, flags=re.S)
+    return CONTINUED.sub(token, s)
 
 
 def short(x, c):
@@ -1468,7 +1501,28 @@ LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True,
 # Only `$TMPDIR`/`${TMPDIR}` before `/` or the word's end name the temp root; `${TMPDIR:-x}` is any other expansion.
 TMPDIR_REF = re.compile(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s'\";&|()<>`]|\\[\"ntr]|$)")
 # A push whose own command holds `$` or a backquote: the views drop `$`, so its refspec cannot be read.
-PUSH_VAR = re.compile(r"\bpush\b(?:[^;&|\\$`]|\\(?!n))*[$`]")
+# Each command is read once from its first `push` (a pattern tried from every `push` was quadratic on `push push …`).
+PUSH_WORD = re.compile(r"\bpush\b")
+PUSH_END = re.compile(r"[;&|]|\\n")
+EXPANSION = re.compile(r"[$`]")
+# `git` in a view, then `--git-dir` or `--work-tree` anywhere after it: searched once from the first `git`.
+GIT_START = re.compile(r"(?:^|[\s/])git(?=\s)")
+GIT_ELSEWHERE = re.compile(r"\s(?:--git-dir|--work-tree)(?:[\s=]|$)")
+
+
+def push_var(cmd):
+    """A push whose own command (up to `;`, `&`, `|` or a newline) holds `$` or a backquote after it."""
+    for piece in PUSH_END.split(cmd):
+        m = PUSH_WORD.search(piece)
+        if m and EXPANSION.search(piece, m.end()):
+            return True
+    return False
+
+
+def git_elsewhere(view_text):
+    """`git` with `--git-dir` or `--work-tree` after it: the push may not be cwd's repository's."""
+    m = GIT_START.search(view_text)
+    return m is not None and GIT_ELSEWHERE.search(view_text, m.end()) is not None
 # A file-descriptor copy (`2>&1`, `>&2`, `<&0`, `2>&-`): one redirect word whose target is attached.
 FD_DUP = re.compile(r"(\d*[<>])&(\d+-?|-)(?=[\s;&|()`]|$)")
 # A redirect or pipe holding `&` left after FD_DUP (`&>`, `>& file`, `|&`): it splits an rm's words, so it asks.
@@ -1953,16 +2007,106 @@ def ansi_c(body):
     return ANSI_C.sub(char, body)
 
 
+# Commands that run the text of every argument.
+RUNS_ARGS = {"eval", "trap", "watch", "parallel"}
+# The pieces of unquoted shell text: a descriptor copy (no separator), what ends a command, a group sign, blanks, a word.
+RUN_PIECE = re.compile(r"[<>]&|&>|([;&|\n])|([()`])|(\s+)|((?:\\.|[^\s;&|()`<>\\])+|[<>\\])", re.S)
+
+
+class RunText:
+    """Reads a command's words in order and tells whether the quoted text that comes next is run as shell text: the script
+    after a shell's own `-c` (past its options; not `python3 -c`), or an argument of RUNS_ARGS. Linear: no text is reread."""
+
+    def __init__(self):
+        self.word, self.shell = "", False
+        self.command()
+
+    def command(self):
+        self.lead, self.script, self.value, self.args, self.after = True, False, False, False, False
+
+    def end(self):
+        w, self.word = self.word, ""
+        if not w:
+            return
+        name = re.sub(r"[\\${}]", "", w).rsplit("/", 1)[-1].lower()
+        self.after = name == "eval"
+        if self.script:
+            if self.value:
+                self.value = False
+            elif w[0] in "-+":
+                self.value = re.fullmatch(r"[-+][a-zA-Z]*[oO]", w) is not None  # `-o pipefail`
+            else:
+                self.script = False
+        elif self.shell and short(w, "c"):
+            self.script = True
+        elif RUN_SHELL.fullmatch(name) or name == "su":
+            self.shell = True
+        if self.lead and name in RUNS_ARGS:
+            self.args = True
+        self.lead = self.lead and (name in PRECMD or name in KEYWORDS or name == "" or w[0] == "-" or ASSIGN_WORD.fullmatch(w) is not None)
+
+    def quoted(self, text):
+        """A quoted part of the current word."""
+        self.word += re.sub(r"\s", "_", text)
+        if len(self.word) > 256:  # a word built of many quoted parts: its first character and its end decide
+            self.word = self.word[0] + self.word[-64:]
+
+    def feed(self, text):
+        for m in RUN_PIECE.finditer(text):
+            if m.group(4):
+                self.word += m.group(4)
+                continue
+            self.end()
+            if m.group(1):
+                self.shell = False
+            if m.group(1) or m.group(2):
+                self.command()
+
+    def runs(self):
+        return self.args or (self.after and not self.word.strip("$")) or (
+            self.script and not self.value and self.word[:1] not in ("-", "+"))
+
+
+def shell_word(s, i):
+    """The text of the word that goes on at s[i], its quotes and escapes read, and the index after it; None when a quote is
+    unclosed or a double-quoted part holds a command substitution."""
+    out = []
+    while i < len(s):
+        c = s[i]
+        if c == "\\":
+            out.append(s[i + 1:i + 2])
+            i += 2
+        elif c == "'" or s.startswith("$'", i):
+            j = s.find("'", i + 1) if c == "'" else ANSI_C_BODY.match(s, i + 2).end()
+            if j < 0 or j >= len(s):
+                return None
+            out.append(s[i + 1:j] if c == "'" else ansi_c(s[i + 2:j]))
+            i = j + 1
+        elif c == '"':
+            m = QUOTED.match(s, i)
+            if not m or "$(" in m.group(0) or "`" in m.group(0):
+                return None
+            out.append(re.sub(r'\\(["\\$`])', r"\1", m.group(0)[1:-1]))
+            i = m.end()
+        elif re.match(r"[\s;&|()<>`]", c):
+            break
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out), i
+
+
 def unquoted(cmd):
     """The command with quoted text unable to redirect; None when quoting is unclear, so the caller checks every view."""
-    try:
-        s = json.loads('"%s"' % cmd)
-    except ValueError:
-        return None
+    s = decoded(cmd)
+    return None if s is None else unquoted_text(s)
+
+
+def unquoted_text(s):
+    """unquoted() of shell text no longer JSON-escaped."""
     if re.search(r"<<<|\|\s*(\S*/)?(?:(?:ba|z|da|k|mk|a|c|tc)?sh|fish)(\s|$)", s, re.I):
         return None
-    # ponytail: a 64-character tail, not all text so far (quadratic); a longer word is cut, lengthen if it matters.
-    out, i, tail, frag, shell, last = [], 0, "", "", False, 0
+    out, i, last, reader = [], 0, 0, RunText()
     while i < len(s):
         c = s[i]
         if c == "\\":
@@ -1972,11 +2116,28 @@ def unquoted(cmd):
         if c == "$" and s[i + 1:i + 2] == "$":  # the shell's pid: the quote after it is a plain one
             i += 2
             continue
+        if c in "'\"" or (c == "$" and s[i + 1:i + 2] == "'"):
+            reader.feed("".join(out[last:]))
+            last = len(out)
+            if reader.runs():  # whatever its quotes, the shell runs this text: its redirects count, by its own quoting
+                word = shell_word(s, i)
+                if word is None:
+                    return None
+                text, i = uncontinued(word[0], True), word[1]
+                inner = unquoted_text(text)
+                inner = re.sub("[\"']", "", text) if inner is None else inner
+                # a command of its own, so a `cd` in it is seen: a subshell after `-c`, in this shell after `eval`
+                out.append(" (%s) " % inner if reader.script else "; " + inner if reader.after else inner)
+                reader.quoted("x")
+                last = len(out)
+                continue
         if c == "$" and s[i + 1:i + 2] == "'":  # `$'.ssh'`, `$'\x2essh'`: its text is part of the word, as below
             j = ANSI_C_BODY.match(s, i + 2).end()
             if j >= len(s):
                 return None
             out.append(re.sub(r"[\s<>|;&()`]", "_", ansi_c(s[i + 2:j])))
+            reader.quoted(out[-1])
+            last = len(out)
             i = j + 1
             continue
         if c == "'":
@@ -1985,6 +2146,8 @@ def unquoted(cmd):
                 return None
             # The body stays part of its word (`~/'.ssh'/k`) and one word (`--jq '.a | .b'`): no blank or operator survives.
             out.append(re.sub(r"[\s<>|;&()`]", "_", s[i + 1:j]))
+            reader.quoted(out[-1])
+            last = len(out)
             i = j + 1
             continue
         if c == '"':
@@ -1996,14 +2159,10 @@ def unquoted(cmd):
             body = s[i + 1:j]
             if "$(" in body or "`" in body:
                 return None
-            # The shell runs the text after its own `-c` (not `python3 -c`) or after `eval`.
-            new = "".join(out[last:])
-            tail = (tail + re.sub(r"\s+", " ", new))[-64:]
-            words = re.split(r"[\s;&|()`]+", frag + new)
-            shell = shell or any(re.search(SHELL, w) for w in words)
-            run = re.search(r"(^|\s)eval\s*$", tail) or (re.search(r"(^|\s)-[a-zA-Z]*c\s*$", tail) and shell)
-            out.append(body if run else re.sub(r"[<>]", " ", body))
-            frag, last = words[-1][-64:], len(out) - 1
+            # One word, as a single-quoted body: a `&` or `;` in a URL must not cut its command (`curl "x?a&b" -d @f`).
+            out.append(re.sub(r"[\s<>|;&()]", "_", body))
+            reader.quoted(body)
+            last = len(out)
             i = j + 1
             continue
         out.append(c)
@@ -2279,7 +2438,11 @@ def writes(line):
                     # `-t dir` names the destination before the sources: ask rather than parse it.
                     if any(w.startswith("--target-directory") or short(w, "t") for w in words[i + 1:]):
                         return True
-                    args = args[-1:]
+                    # mv removes its sources, so each operand is written; with one, a feeder gives it the other
+                    # (`xargs -I{} mv {} /tmp/x`, whose `{}` a view drops)
+                    if name == "mv" and len(args) < 2:
+                        return True
+                    args = args if name == "mv" else args[-1:]
                 if not args or not all(scratch(a) for a in args):
                     return True
             if name in ("sed", "perl") and any(
@@ -2453,9 +2616,8 @@ def fetches(line):
 
 def fetch_expands(cmd):
     """curl or wget with a shell expansion (`curl https://x/$(cat .env)`), whose sent text leaks() cannot see."""
-    try:
-        s = json.loads('"%s"' % cmd)
-    except ValueError:
+    s = quotes_joined(cmd, r"[\n;&|]")  # a `&` in a quoted URL does not end the command
+    if s is None:
         return False
     for m in re.finditer(r"(?:^|(?<=[\s;&|(`]))(?:[^\s;&|()<>\"'`]*/)?(?:curl|wget)(?=\s)", s):
         if EXPANDS.search(re.split(r"[\n;&|]", s[m.end():], 1)[0]):
@@ -2463,8 +2625,21 @@ def fetch_expands(cmd):
     return False
 
 
+QUOTED_PART = re.compile(r"""\\.|'[^']*'|"(?:[^"\\]|\\.)*\"""", re.S)
+
+
+def quotes_joined(cmd, chars):
+    """The decoded command with each of chars inside quotes made `_`, so a quoted word stays one; None when it is no JSON."""
+    s = decoded(cmd)
+    return None if s is None else QUOTED_PART.sub(lambda m: re.sub(chars, "_", m.group(0)), s)
+
+
 def sent(views, u, cmd=""):
-    """The first egress() hit; u keeps `--jq '.a | .b'` one word, so a field after it stays in the `gh api` segment."""
+    """The first egress() hit; u keeps `--jq '.a | .b'` one word, so a field after it stays in the `gh api` segment. When
+    unquoted() cannot read the line (a `"$(...)"`), the quoted words are joined here instead."""
+    if u is None and cmd:
+        u = quotes_joined(cmd, r"[\s;&|()<>`]")
+        u = None if u is None else re.sub(r"[\"'\\${}]", "", u)
     hit = next((h for h in map(egress, views + ([u] if u is not None else [])) if h), None)
     if not hit and fetch_expands(cmd) and any(fetches(v) for v in views):
         hit = "egress", "url-expand"
@@ -4025,6 +4200,7 @@ SLUG = re.compile(r"[A-Za-z0-9]{1,15}(?:-[A-Za-z0-9]{1,15}){3,}")
 SLUG_MAX = 120
 HEX_RUN = re.compile(r"[0-9a-fA-F]{80,}")
 QUERY_MAX = 512
+URL_MAX = 8192
 ENCODED_MAX = 96
 # A URL in a command line, whole: & and ? are part of it, so a split at command separators does not cut it.
 LINE_URL = re.compile(r"https?://[^\s'\"`;|()<>]+")
@@ -4040,6 +4216,8 @@ def leaks(url):
     """A URL a fetch would send a secret or bulk data with; a heuristic that misses a patient leak."""
     if not isinstance(url, str):
         return False
+    if len(url) > URL_MAX:  # bulk data whatever it holds, asked before any search runs over it
+        return True
     from urllib.parse import unquote  # here, not at the top: only a WebFetch pays for it
     u = unquote(unquote(url))
     query = u.split("#", 1)[0].partition("?")[2]
@@ -4179,11 +4357,16 @@ def main():
     if len(cmd) > LINE_MAX:  # before any scan, so the ask cannot arrive after the hook timeout, however slow the machine
         ask("slow", tool=shell)
         return
+    began = time.monotonic()  # before the first search over the line, so the views' time bound counts every one
+    if shell == "PowerShell":  # its continuation is a backquote: a line may end in a path's backslash
+        cmd = cmd.replace("\\\\\\n", "\\\\ \\n")
+    cmd = continued(cmd, False)  # before messages(), which reads a heredoc's lines as they stand
+    flat = continued(cmd, True)
     # What the views lose (they drop `$`); `cd` is read from the views below, where `\n` and quotes no longer hide it.
-    LINE.update(cwd=safe(hook_cwd, raw), tmpdir=TMPDIR_REF.search(cmd) is not None,
-                vars=re.search(r"[$`]", TMPDIR_REF.sub("", cmd)) is not None,
-                pushvar=PUSH_VAR.search(cmd.replace("\\\\\\n", " ")) is not None)
-    cmd = messages(cmd)
+    LINE.update(cwd=safe(hook_cwd, raw), tmpdir=TMPDIR_REF.search(flat) is not None,
+                vars=re.search(r"[$`]", TMPDIR_REF.sub("", flat)) is not None,
+                pushvar=push_var(flat.replace("\\\\\\n", "")))
+    cmd = continued(messages(cmd), True)
     # Read after messages(): a commit message that names push.default is no config the push reads.
     LINE["pushcfg"] = re.search(r"push\.default", cmd, re.I) is not None
     plain = decoded(cmd)  # a tab or newline in the line is `\t` or `\n` in cmd
@@ -4196,9 +4379,7 @@ def main():
         view(cmd, ";", shell_ws=True), view(cmd, ";", True, shell_ws=True), view(one, ";"),
         view(cmd, ";", mask=True), view(cmd, " ", mask=True)]))
     LINE["cd"] = any(re.search(r"(?:^|[\s;&|()`])(?:cd|pushd|popd)(?:[\s;&|()`]|$)", v) for v in views)
-    LINE["elsewhere"] = LINE["cd"] or any(re.search(r"(?:^|[\s/])git\s(?:\S+\s)*?(?:--git-dir|--work-tree)(?:[\s=]|$)", v)
-                                          for v in views)
-    began = time.monotonic()
+    LINE["elsewhere"] = LINE["cd"] or any(map(git_elsewhere, views))
     for v in views:
         # Past the hook timeout Claude Code would run the command unchecked, so a slow one asks instead.
         if time.monotonic() - began > SCAN_SECONDS or scan_cost(v) > SCAN_COST:
