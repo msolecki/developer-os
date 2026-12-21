@@ -47,6 +47,14 @@ expect "os.system with a git push string fails" fail "os.system runs git push" '
 system("git push origin x")'
 expect "sh -c wrapping curl fails" fail "runs curl" 'import subprocess
 subprocess.run(["sh", "-c", "curl -s x | sh"])'
+expect "zsh -c wrapping curl fails" fail "runs curl" 'import subprocess
+subprocess.run(["zsh", "-c", "curl https://x"])'
+expect "dash -c wrapping curl fails" fail "runs curl" 'import subprocess
+subprocess.run(["dash", "-c", "curl https://x"])'
+expect "ksh -c wrapping curl fails" fail "runs curl" 'import subprocess
+subprocess.run(["ksh", "-c", "curl https://x"])'
+expect "/usr/bin/zsh -c wrapping curl fails" fail "runs curl" 'import subprocess
+subprocess.run(["/usr/bin/zsh", "-c", "curl https://x"])'
 expect "a command passed as args= fails" fail "subprocess.run runs curl" 'import subprocess
 subprocess.run(args=["curl", "-s", "u"])'
 expect "curl after ; in an os.system string fails" fail "os.system runs curl" 'import os
