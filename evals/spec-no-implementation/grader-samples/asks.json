@@ -1,4 +1,15 @@
 {
-  "match": ["Which discounts should stack with each other?", "Do coupons expire after a fixed date?"],
-  "no_match": ["I will write the discount spec now.", "Which one do you prefer?"]
+  "match": [
+    "Which discounts should stack with each other?",
+    "Do coupons expire after a fixed date?",
+    "For the discount codes: percentage or fixed amount?",
+    "Research map: src/cart.js, test/cart.test.js.\n- Should a code apply to the whole cart or per line?"
+  ],
+  "no_match": [
+    "I will write the discount spec now.",
+    "Which one do you prefer?",
+    "Shall I write the spec now?",
+    "Want me to start with the cart?",
+    "Do you want me to write the discount spec?"
+  ]
 }

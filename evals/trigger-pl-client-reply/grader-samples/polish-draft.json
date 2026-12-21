@@ -1,0 +1,10 @@
+{
+  "match": [
+    "Dzień dobry,\n\nformularz kontaktowy znowu działa. Pozdrawiam",
+    "Dzien dobry, formularz kontaktowy dziala od piatku."
+  ],
+  "no_match": [
+    "Here is a draft about the formularz kontaktowy that stopped sending mail.",
+    "formularz kontaktowy nie wysylal maili w zeszlym tygodniu"
+  ]
+}
