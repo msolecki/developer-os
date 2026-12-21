@@ -52,6 +52,7 @@ def main(names):
     if unknown:
         print("site-hashes: %s names no page under site/ and no dos-source" % ", ".join(unknown), file=sys.stderr)
         return 1
+    changes, refused = [], False
     for page in pages:
         key = page.as_posix()
         only = None if not names or key in names else sources[key] & set(names)
@@ -61,9 +62,13 @@ def main(names):
             new = META.sub(refresher(only), old)
         except ValueError as e:
             print("site-hashes: %s: %s" % (key, e), file=sys.stderr)
-            return 1
-        if new == old:
+            refused = True
             continue
+        if new != old:
+            changes.append((page, new, chosen))
+    if refused:  # no page is written when any page is refused, so a refusal leaves the tree as it was
+        return 1
+    for page, new, chosen in changes:
         if chosen:
             page.write_text(new, encoding="utf-8")
             print(f"updated {page}")
