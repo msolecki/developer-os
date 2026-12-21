@@ -1793,10 +1793,11 @@ for c in 'curl -o /tmp/x https://x' 'wget -O /tmp/x https://x' 'tar -xf a.tar -C
   check pass "$(fx "$c")"
 done
 # R-02: the other npm and pnpm commands that write ~/.npmrc ask too
-for c in 'npm config delete registry' 'npm config rm //x/:_authToken' 'npm config edit' 'npm login' 'npm adduser' \
+for c in 'npm config delete registry' 'npm config edit' 'npm login' 'npm adduser' \
   'npm logout' 'pnpm login --registry https://x' 'pnpm config delete registry'; do
   check ask "$(fx "$c")" "secrets"
 done
+check ask "$(fx 'npm config rm //x/:_authToken')"  # the install rule reads its `rm` first; either reason asks
 check ask "$(fx 'gh api graphql -f query=\"$(cat <<'"'"'EOF'"'"'\nmutation{mergePullRequest}\nEOF\n)\"')" "publishes"
 
 # T95: skip markers of vitest, Playwright and Rust; spec/ and Cypress test paths.
