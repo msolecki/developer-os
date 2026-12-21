@@ -6,14 +6,13 @@ here=$(cd "$(dirname "$0")" && pwd)
 HOOK=$here/../plugin/hooks/subagent-rules.py
 ROOT=$here/../plugin
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+. "$here/lib.sh" || exit 1
 CLAUDE_CONFIG_DIR=$t/config; export CLAUDE_CONFIG_DIR  # never the user's own settings.json
 mkdir -p "$t/home"; export HOME="$t/home" CLAUDE_PLUGIN_DATA="$t/data"
 # A crash prints its traceback (T18) into $t/stderr, which must stay empty but for the case that crashes on purpose.
 export DEVELOPER_OS_HOOK_TRACE=1
 exec 3>&2 2>>"$t/stderr"
-fails=0
 run() { printf '{"hook_event_name":"SubagentStart","agent_id":"a1","agent_type":"%s"}' "$1" | CLAUDE_PLUGIN_ROOT=$ROOT python3 -I "$HOOK"; }
-check() { if [ "$1" = "$2" ]; then echo "ok   $3"; else echo "FAIL $3 (got: $1)"; fails=$((fails+1)); fi; }
 # context OUTPUT: the additionalContext of a SubagentStart output, or "none".
 context() { printf '%s' "$1" | python3 -I -c 'import json, sys
 try:
@@ -77,8 +76,10 @@ e = json.loads(open(sys.argv[1]).read())
 print(sorted(e), e["hook"], e["error"])' "$t/data/errors.jsonl")" "['at', 'error', 'hook', 'ts'] subagent-rules FileNotFoundError" \
   "missing delegate.md: one errors.jsonl line with the class"
 exec 2>&3
+# A FAIL line written while stderr went to the file above sits in it: show the file when anything failed.
+[ "$failed" -eq 0 ] || cat "$t/stderr" >&2
 
 size=$(wc -c < "$ROOT/rules/delegate.md" | tr -d ' ')
 cap=$(sed -n 's/^CAP = //p' "$HOOK")
 check "$([ "$size" -le "$cap" ] && echo yes)" yes "delegate.md ($size bytes) fits the hook's cap ($cap)"
-[ "$fails" -eq 0 ] && echo PASS || { echo "$fails FAIL"; exit 1; }
+[ "$failed" -eq 0 ] && echo PASS || exit 1
