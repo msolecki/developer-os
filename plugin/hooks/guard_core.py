@@ -1856,8 +1856,7 @@ def current_branch(dirs=()):
     if d not in BRANCH:
         BRANCH[d] = None
         if os.path.isdir(d):
-            code, out = devos().run_git("-C", d, "symbolic-ref", "--short", "-q", "HEAD", timeout=git_timeout())
-            BRANCH[d] = out.decode("utf-8", "replace").strip() if code == 0 else None
+            BRANCH[d] = git_out(d, "symbolic-ref", "--short", "-q", "HEAD") or None
     return BRANCH[d]
 
 
