@@ -267,14 +267,19 @@ def resolve(p):
 TEMP = ("/tmp/", "/private/tmp/", "/var/folders/", "TMPDIR/")
 
 
+TEMP_BASES = ("/tmp", "/var/tmp", "/var/folders", "/private/tmp", "/private/var/tmp", "/private/var/folders")
+
+
 def session_temp():
-    """The session's `$TMPDIR` unless it covers home or cwd: a TMPDIR of `/` or `$HOME` would make every path scratch."""
+    """The session's `$TMPDIR` when it lies in a temp root (TEMP_BASES: a project `env` block reaches the hook, so any other
+    directory is no temp directory), unless it covers home or cwd."""
     t = os.environ.get("TMPDIR") or ""
     if not os.path.isabs(t):
         return ()
     here = (os.path.expanduser("~"), os.getcwd())
     inside = [os.path.normpath(p) + "/" for p in here] + [resolve(p) + "/" for p in here]
     dirs = {os.path.normpath(t).rstrip("/") + "/", resolve(t).rstrip("/") + "/"}
+    dirs = {d for d in dirs if any(d.startswith(b + "/") for b in TEMP_BASES)}
     return tuple(d for d in dirs if d != "/" and not any(p.startswith(d) for p in inside))
 
 
@@ -2612,7 +2617,14 @@ def joined(cmd):
 
 def scratch(path):
     t = os.path.normpath(path)
-    return t in ("/dev/null", "/dev/stdout", "/dev/stderr") or t.startswith("/dev/fd/") or (t + "/").startswith(TEMP)
+    if t in ("/dev/null", "/dev/stdout", "/dev/stderr") or t.startswith("/dev/fd/"):
+        return True
+    if not (t + "/").startswith(TEMP):
+        return False
+    if t.startswith("TMPDIR"):  # a view's `$TMPDIR`: no directory to resolve
+        return True
+    # a link inside a temp root may lead out of it (`ln -s /repo /tmp/p`): the path counts where it resolves to
+    return (resolve(t) + "/").startswith(TEMP + ("/private/var/folders/", "/private/var/tmp/"))
 
 
 def redirects(line):
@@ -4685,7 +4697,8 @@ def main():
             ask("worktree", "worktree-bash", shell)
         elif safe(stashes, cwd, views) and loud("stash"):
             ask("stash", "stash", shell)
-        elif read_only(raw) and (redirect or any(writes(v) for v in views)) and loud("readonly"):
+        elif read_only(raw) and (redirect or any(writes(v) for v in views) or any(
+                w and not safe(scratch, w) for w, _ in linked_to)) and loud("readonly"):  # a path through a link the line makes
             ask("readonly", tool=shell)
         elif read_only(raw) and (out := sent(views, u, cmd)) and loud(*out):
             ask(*out, tool=shell)

@@ -1913,10 +1913,13 @@ for c in 'npm exec dos-local-x' 'pnpm exec vitest' 'npm exec -- dos-local-x' 'uv
 done
 rm -rf "$nx"
 
-# T111: the session's own $TMPDIR counts as a temp directory; one that would cover the home directory does not.
+# T111: the session's own $TMPDIR counts as a temp directory when it lies in a temp root (/tmp, /var/tmp, /var/folders: a
+# $TMPDIR such as /custom/tmp, set by a project's env block, does not); one that would cover the home directory does not.
 otmp=${TMPDIR-}
+export TMPDIR=/var/tmp/dos-t111
+check pass "$(fa $r 'git diff > /var/tmp/dos-t111/x.diff')"
 export TMPDIR=/custom/tmp
-check pass "$(fa $r 'git diff > /custom/tmp/x.diff')"
+check ask "$(fa $r 'git diff > /custom/tmp/x.diff')" "read-only"
 export TMPDIR=/
 check ask "$(fa $r 'git diff > /etc/x.diff')" "read-only"
 export TMPDIR="$HOME"
@@ -3277,6 +3280,22 @@ for c in 'npx ls' 'npx git status' 'npx @sc/tool check' 'npx -p @sc/tool tool' '
   check pass "$(fcw "$nx9/app" "$c")"
 done
 rm -rf "$nx9"
+# F11: a symlink in /tmp is no scratch, and a $TMPDIR outside the temp roots is no temp directory.
+# the link leads out of the temp roots: into a directory beside the plugin, not into mktemp's
+sp="$(cd "$(dirname "$guard")/../.." && pwd)/.sweep-scratch-$$"
+mkdir -p "$sp/src" && ln -s "$sp" "/tmp/dos-sweep-link-$$" || { fail=1; echo "FAIL: could not build the scratch-link fixture"; }
+check ask "$(fag developer-os:scout "echo x > /tmp/dos-sweep-link-$$/src/a.ts")" "read-only"
+check ask "$(fag developer-os:scout "ln -s $sp /tmp/dos-sweep-link2-$$ && echo x > /tmp/dos-sweep-link2-$$/src/a.ts")" "read-only"
+check ask "$(fag developer-os:implementer "echo x > /tmp/dos-sweep-link-$$/src/middleware.ts")"
+check pass "$(fag developer-os:scout 'echo x > /tmp/dos-sweep-plain.txt')"
+check pass "$(fag developer-os:scout 'git diff > /tmp/x.diff')"
+rm -f "/tmp/dos-sweep-link-$$" "/tmp/dos-sweep-link2-$$"; rm -rf "$sp"
+otmp9=${TMPDIR-}
+export TMPDIR=/custom/tmp
+check ask "$(fag developer-os:scout 'git diff > /custom/tmp/x.diff')" "read-only"
+export TMPDIR=/tmp/dos-sweep-session
+check pass "$(fag developer-os:scout 'git diff > /tmp/dos-sweep-session/x.diff')"
+if [ -n "$otmp9" ]; then export TMPDIR="$otmp9"; else unset TMPDIR; fi
 # sweep-l9 end
 
 [ $fail -eq 0 ] && echo "guard: all passed"
