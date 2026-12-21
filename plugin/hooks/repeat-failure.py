@@ -62,11 +62,7 @@ def main():
     counts = {k: v for k, v in counts.items()
               if isinstance(v, list) and len(v) == 2 and isinstance(v[1], (int, float)) and now - v[1] <= WINDOW}
     counts[key] = [n, now]
-    tmp = "%s.%d.tmp" % (path, os.getpid())
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(counts, f)
-    os.replace(tmp, path)
+    _devos.write_file(path, json.dumps(counts))
 
     _devos.prune(state_dir)
 
@@ -79,7 +75,7 @@ def main():
     else:
         msg = ("developer-os: this exact %s call has now failed %d times, each within 10 minutes of the last. "
                "Retrying has not worked: stop and ask the user, with the error and what you tried." % (tool, n))
-    sys.stdout.write(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUseFailure", "additionalContext": msg}}))
+    _devos.emit_context("PostToolUseFailure", msg)
     return 0
 
 

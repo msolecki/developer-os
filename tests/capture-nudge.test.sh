@@ -54,6 +54,14 @@ case $out in *session-retro*"31 tool calls"* | *"31 tool calls"*session-retro*) 
 check "reminder names session-retro and the count" "$r" yes
 [ -f "$tmp/data/capture-nudge/s1" ] && r=yes || r=no
 check "marker created" "$r" yes
+check "marker mode is 0600" "$(python3 -c 'import os, sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))' "$tmp/data/capture-nudge/s1")" 0o600
+
+# S8-11: the marker is written without following a link planted at its path: the victim is never created or changed.
+mkdir -p "$tmp/outside"
+ln -s "$tmp/outside/victim" "$tmp/data/capture-nudge/s-link"
+run "$(input s-link "$tmp/long.jsonl")"
+check "a link at the marker path is not written through" "$([ -e "$tmp/outside/victim" ] && echo created || echo absent)" absent
+check "the link is replaced by the marker" "$([ -L "$tmp/data/capture-nudge/s-link" ] && echo link || echo file)" file
 
 # SITE-09: the site's demo quotes this message (with its own count) and does not call the nudge a single offer.
 wfjs="$(cd "$(dirname "$0")/.." && pwd)/site/assets/wf.js"

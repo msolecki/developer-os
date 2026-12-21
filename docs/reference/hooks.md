@@ -12,7 +12,11 @@ Python 3 scripts as `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/<script>.py"` (`guard.
 standard library only, need `python3` 3.8 or later on `PATH`, make no network call, and fail open.
 The hooks share `plugin/hooks/_devos.py` (input parsing, the data directory, the user id, session ids, bounded reads,
 the vault path, the on/off switches, git with a 3 s timeout, the crash trace, and `append_line()`, the one log append that refuses a link, a FIFO or another
-user's directory and rotates the file, behind both `errors.jsonl` and the guard's `asks.jsonl`); `guard.py`, which runs on nearly
+user's directory and rotates the file, behind both `errors.jsonl` and the guard's `asks.jsonl`; `write_file()`, the one
+state write: a temporary file of mode 0600 (`O_NOFOLLOW`) renamed over the target, so a link planted at a marker's path is
+replaced, never written through, behind every counter, marker and the patterns cache; `emit_context()`, the one printer of
+the `additionalContext` output; and `skill_started()`, the one test of a transcript line for a Skill call or a typed
+command of a named skill, which `capture-nudge.py` and the brain-search reminder share); `guard.py`, which runs on nearly
 every call, imports it only on the path that needs it. `plugin/hooks/_vault.py` holds the vault reading that
 `brain-index.py`, `patterns.py` and `brain-nudge.py` share: the project slug, the note scan, the word split and the
 brain-search reminder. `plugin/hooks/_notes.py` is the

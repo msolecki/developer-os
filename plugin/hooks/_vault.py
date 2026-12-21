@@ -123,32 +123,16 @@ def note(path, rel, is_hub, slug, today, tags=()):
     return (is_hub, when, rel, status, summary, origin, stale, cross, (strong, weak), refs)
 
 
-TYPED_SEARCH = re.compile(r"<command-name>/(?:[A-Za-z0-9_-]+:)?brain-search</command-name>")
 SEARCH_SECONDS = 4.0  # a huge transcript on a slow mount stops here, inside the hook's 10 s timeout
 
 
-def is_search(name):
-    return isinstance(name, str) and (name == "brain-search" or name.endswith(":brain-search"))
-
-
 def search_line(line):
-    """A Skill call of brain-search, or a typed /brain-search in the user's own text; a tool result (a file read that
-    quotes either form) is neither."""
+    """A Skill call of brain-search, or a typed /brain-search in the user's own text (_devos.skill_started)."""
     try:
         entry = json.loads(line)
-        content = entry["message"]["content"]
-        kind = entry.get("type")
-    except (ValueError, TypeError, KeyError, AttributeError):
+    except ValueError:
         return False
-    if kind == "user":
-        if isinstance(content, str):
-            return bool(TYPED_SEARCH.search(content))
-        return isinstance(content, list) and any(
-            isinstance(c, dict) and c.get("type") == "text" and isinstance(c.get("text"), str)
-            and TYPED_SEARCH.search(c["text"]) for c in content)
-    return kind == "assistant" and isinstance(content, list) and any(
-        isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") == "Skill"
-        and isinstance(c.get("input"), dict) and is_search(c["input"].get("skill")) for c in content)
+    return _devos.skill_started(entry, "brain-search")
 
 
 def searched(transcript):
