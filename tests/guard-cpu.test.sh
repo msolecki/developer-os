@@ -124,6 +124,21 @@ for check in (guard_core.SECRET.search, lambda t: guard_core.leaks("https://x.ex
     { fail=1; echo "FAIL: 240 KB of eyJ took over $limit s of CPU"; }
 fi
 
+# R-01: a glob component of 12000 `[` (or `[a`) with no `]` stays linear (each `[` scanned to the end took 7 s)
+if [ -n "${CHECK_TEST_COPY:-}" ]; then
+  echo "SKIP unclosed brackets CPU time: inside tests/check.test.sh"
+else
+  python3 -B -c 'import sys, time
+sys.path.insert(0, sys.argv[1])
+import guard_core
+for part in ("[" * 12000, "[a" * 6000, "[!" * 6000):
+    t = time.process_time()
+    guard_core.glob_units(part)
+    if time.process_time() - t > float(sys.argv[2]):
+        sys.exit(1)' "$(dirname "$0")/../plugin/hooks" "$limit" ||
+    { fail=1; echo "FAIL: a glob of 12000 unclosed [ took over $limit s of CPU"; }
+fi
+
 # GUARD-31: a line padded with `push `, `git ` or `git commit -m ` under the length bound asks for the rm after it (the
 # push-variable and --git-dir searches were quadratic and ran past the hook timeout before the scan began)
 if [ -n "${CHECK_TEST_COPY:-}" ]; then

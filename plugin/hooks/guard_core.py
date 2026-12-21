@@ -2770,6 +2770,7 @@ def glob_units(part):
     if part in GLOB_PARTS:
         return GLOB_PARTS[part]
     units, i, n = [], 0, len(part)
+    last_close = part.rfind("]")  # a `[` after the last `]` is literal: no scan to the end per `[` (`[[[…` took 7 s)
     while i < n:
         c = part[i]
         if c in "@+!?*" and part[i + 1:i + 2] == "(" and ")" in part[i + 2:]:
@@ -2790,7 +2791,7 @@ def glob_units(part):
                 units.append(STAR)
         elif c == "?":
             units.append("")
-        elif c == "[" and glob_bracket(part, i - 1):
+        elif c == "[" and last_close >= i and glob_bracket(part, i - 1):
             negated, members, end = glob_bracket(part, i - 1)
             units.append((negated, members))
             i = end + 1
