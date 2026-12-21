@@ -664,11 +664,13 @@ for c in 'terraform destroy' 'tofu destroy -auto-approve' 'terraform apply -auto
   'npx supabase db reset' 'npx drizzle-kit push --force' 'php artisan migrate:fresh' 'php artisan migrate:reset' \
   'php artisan db:wipe' 'bin/rails db:drop' 'bundle exec rails db:reset' 'dropdb app' 'docker compose down -v' \
   'docker-compose down --volumes' 'kubectl delete pod x' 'kubectl -n prod delete deploy x' 'helm uninstall x' 'vercel --prod' \
-  'vercel deploy --prod' 'pnpm exec prisma migrate reset'; do
+  'vercel deploy --prod' 'pnpm exec prisma migrate reset' 'vercel deploy --target=production' \
+  'vercel --target production' 'npx vercel deploy --target production'; do
   check ask "$(fx "$c")" "infrastructure"
 done
 for c in 'terraform plan' 'terraform apply' 'prisma migrate dev' 'npx drizzle-kit push' 'php artisan migrate' 'docker compose down' \
-  'kubectl get pods' 'vercel' 'vercel deploy' 'echo terraform destroy' 'grep -rn \"kubectl delete\" docs'; do
+  'kubectl get pods' 'vercel' 'vercel deploy' 'vercel deploy --target=preview' 'vercel deploy --target staging' \
+  'echo vercel --target production' 'echo terraform destroy' 'grep -rn \"kubectl delete\" docs'; do
   check pass "$(fx "$c")"
 done
 
