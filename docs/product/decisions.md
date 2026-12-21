@@ -609,9 +609,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-04:** CI pins Claude Code 2.1.336, with `claude_code` in `.agnix.toml`. Releases since 2.1.322
   added `claude plugin validate` checks (unsafe paths and links in 2.1.325, a `Runs` list in 2.1.333, `bin/` files
   in 2.1.336) that the old pin never ran; `claude plugin validate plugin --strict` passes on 2.1.336 (D33).
-- **Amended 2026-12-21:** CI pins Claude Code 2.1.353, with `claude_code` in `.agnix.toml` and `CLAUDE_MIN`.
-  2.1.353 makes `claude plugin validate --strict` report `commands`, `outputStyles` and `workflows` files that
-  never load, which 2.1.336 passed. Stable was 2.1.352 that day, so setup-check warns there until stable moves.
+- **Amended 2026-12-21:** CI pins Claude Code 2.1.353. `claude plugin validate --strict` gained a check for
+  `commands`, `outputStyles` and `workflows` files that never load (2.1.353) and a warning for marketplace `hooks`
+  given as a path or array (2.1.349), which the old pin never ran.
 - **Amended 2026-12-08 (T58):** the Counts stage also reads a number word, compounds such as thirty-five included,
   directly before skills, agents, hooks, hook scripts or output styles, in `plugin/README.md` too; until then only a
   word before "developer-os" was read, so "nine small Python 3 hook scripts" could go stale unseen. Hook scripts

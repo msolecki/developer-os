@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@0edec09424d2">
+<meta name="dos-source" content="CHANGELOG.md@503794e5b4e7">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -57,9 +57,9 @@ rules are shorter, so the file stays under its 1800-byte cap.</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
-<li>CI pins Claude Code 2.1.353 (was 2.1.336): <code>claude plugin validate --strict</code> now flags <code>commands</code>, <code>outputStyles</code>
-and <code>workflows</code> files that never load. setup-check's <code>CLAUDE_MIN</code> moves with the pin, so it warns on the stable
-channel (2.1.352) until 2.1.353 reaches it.</li>
+<li>CI pins Claude Code 2.1.353 (was 2.1.336), with <code>claude_code</code> in <code>.agnix.toml</code> and setup-check's <code>CLAUDE_MIN</code>:
+<code>claude plugin validate --strict</code> now fails a <code>commands</code>, <code>outputStyles</code> or <code>workflows</code> file in <code>plugin.json</code> that
+never loads (2.1.353) and warns on marketplace <code>hooks</code> given as a path or array (2.1.349).</li>
 <li>Guard: the body of an unquoted heredoc (<code>&lt;&lt;EOF</code>) that holds no <code>$</code>, backquote or backslash is data, as a
 quoted-delimiter one is, when every command in the line is inert: a commit message or a note that mentions
 <code>rm -rf old</code> or <code>&gt; src/auth/a.ts</code> no longer asks.</li>
