@@ -2714,6 +2714,11 @@ def hook_config(p):
     return False
 
 
+# A project's `.claude/` directories whose files can run code: hook scripts, and subagents, skills and commands, which
+# declare `hooks` in their frontmatter or run shell lines when they load.
+CLAUDE_DIRS = ("hooks", "agents", "skills", "commands")
+
+
 def protected(path):
     """"protected", "hooks", "rules" or None, by the path, each link hop and its target, without case (macOS volumes ignore it)."""
     try:
@@ -2726,8 +2731,8 @@ def protected(path):
         if base in (".env", ".envrc") or (base.startswith((".env.", ".envrc.")) and base.rsplit(".", 1)[1] not in ("example", "sample", "template", "dist")):
             return "protected"
         parent = os.path.basename(os.path.dirname(p))
-        if base.endswith(".pem") or base == ".mcp.json" or (parent == ".claude" and base in ("settings.json", "settings.local.json")) or (
-                os.sep + os.path.join(".claude", "hooks") + os.sep) in p + os.sep:
+        if base.endswith(".pem") or base == ".mcp.json" or (parent == ".claude" and base in ("settings.json", "settings.local.json")) or any(
+                (os.sep + os.path.join(".claude", d) + os.sep) in p + os.sep for d in CLAUDE_DIRS):
             return "protected"
     if any(p in files or (p + os.sep).startswith(dirs) for p in paths):
         return "protected"
@@ -4406,7 +4411,9 @@ def main():
         # The same writes read from the hook's directory, where a relative `cd` or link matters: every path is absolute then.
         rooted, start = [], (cwd if isinstance(cwd, str) and os.path.isabs(cwd) else safe(os.getcwd) or "/",)
         linking = any(LINKING.search(v) for v in views)
-        if linking or (LINE["cd"] and any(AUTH_WORD.search(v) for v in views)):
+        # a relative write after a `cd` into a relative directory (`cd .claude && echo {} > settings.json`) is read from the
+        # hook's directory too, so protected_written() sees the path the shell writes
+        if linking or LINE["cd"]:
             if any(len(SEPARATOR.findall(v)) > ROOTED_MAX for v in views):  # a second walk of so many commands takes seconds
                 raise TimeoutError("rooted")
             rooted = list(dict.fromkeys(
@@ -4434,7 +4441,7 @@ def main():
         if any(rules_file_written(v, ts) for v, ts in zip(views, per_view)) or any(
                 names_rules(w) for w, name in linked_to if name not in MODES and not name.startswith("into:")):
             ask("rules", "rules", shell)
-        elif kind := safe(protected_written, targets + linked_to, reds):
+        elif kind := safe(protected_written, targets + linked_to + (rooted if LINE["cd"] else []), reds):
             ask(kind, kind, shell)
         elif safe(worktree_written, cwd, targets, reds, views) and loud("worktree", "worktree-bash"):
             ask("worktree", "worktree-bash", shell)
@@ -4452,7 +4459,8 @@ def main():
             ask("project", "project-command", shell)
         elif safe(npx_fetches, cwd, views) and loud("npx", "npx-download"):
             ask("npx", "npx-download", shell)
-        elif safe(auth_written, cwd, targets + rooted + linked_to, reds) and loud("auth", "auth-path"):
+        elif safe(auth_written, cwd, targets + (rooted if linking or any(AUTH_WORD.search(v) for v in views) else []) + linked_to,
+                  reds) and loud("auth", "auth-path"):
             ask("auth", "auth-path", shell)
     except Slow:  # a link chain or a path walk the hook has no time for would run unchecked at the timeout: ask instead
         ask("slow", "slow-written", shell)
