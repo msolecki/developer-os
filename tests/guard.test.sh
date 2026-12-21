@@ -3267,6 +3267,16 @@ for c in 'git clone u d' 'git clone https://x/y.git' 'git clone -b main --depth 
   'git -C sub checkout main -- a.ts' 'git -C sub status' 'git submodule update --init'; do
   check pass "$(fx "$c")"
 done
+# F9: a scoped name or a -p value is local only through node_modules/<name>; a PATH binary of its last segment is no match.
+nx9=$(mktemp -d) && mkdir -p "$nx9/app/node_modules/@sc/tool" "$nx9/app/node_modules/loc" && : > "$nx9/app/node_modules/@sc/tool/package.json"
+for c in 'npx @evil-scope/ls' 'npx @evil-scope/git status' 'npx -p @evil-scope/git git' 'npm exec @evil-scope/ls' \
+  'npx -p ls ls' 'npx --package=git git status' 'npx @evil-scope/ls@1.0.0' 'npx ls@1.0.0'; do
+  check ask "$(fcw "$nx9/app" "$c")" "npx"
+done
+for c in 'npx ls' 'npx git status' 'npx @sc/tool check' 'npx -p @sc/tool tool' 'npx -p loc loc' 'npx loc'; do
+  check pass "$(fcw "$nx9/app" "$c")"
+done
+rm -rf "$nx9"
 # sweep-l9 end
 
 [ $fail -eq 0 ] && echo "guard: all passed"

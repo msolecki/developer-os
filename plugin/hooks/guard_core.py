@@ -4106,30 +4106,33 @@ def npx_packages(rest):
         if o == "--":
             break
         if o in ("-p", "--package") and j < len(rest):
-            pkgs.append(rest[j])
+            pkgs.append((rest[j], True))
             j += 1
         elif o.startswith("--package="):
-            pkgs.append(o.split("=", 1)[1])
+            pkgs.append((o.split("=", 1)[1], True))
     if not pkgs and j < len(rest):
-        pkgs = [rest[j]]
-    return [p for p in pkgs if p and not p.startswith((".", "/", "~"))]
+        pkgs = [(rest[j], False)]
+    return [(p, named) for p, named in pkgs if p and not p.startswith((".", "/", "~"))]
 
 
-def npx_local(bases, spec):
-    """npx runs the spec without a download; a git or URL spec never is, an odd-shaped one counts (fail open)."""
+def npx_local(bases, spec, named=False):
+    """npx runs the spec without a download; a git or URL spec never is, an odd-shaped one counts (fail open). named: the spec
+    is a `-p`/`--package` value. A scoped name or a named package is local only as node_modules/<name> (libnpmexec looks
+    nowhere else); a bare unscoped name without a version is also local as a `.bin` entry or a program on PATH."""
     if ":" in spec:
         return False
     name = "@" + spec[1:].split("@", 1)[0] if spec.startswith("@") else spec.split("@", 1)[0]
     if not re.fullmatch(r"(@[\w.-]+/)?[\w.-]+", name):
         return True
     binary = name.rsplit("/", 1)[-1]
-    if any(d and os.access(os.path.join(d, binary), os.X_OK) for d in os.environ.get("PATH", "").split(os.pathsep)):
+    strict = named or spec.startswith("@") or "@" in spec
+    if not strict and any(d and os.access(os.path.join(d, binary), os.X_OK) for d in os.environ.get("PATH", "").split(os.pathsep)):
         return True
     for base in bases[:1] + bases[1:][-7:]:  # cwd and the latest `cd` targets bound the disk work
         d = resolve(base)
         for _ in range(64):
             modules = os.path.join(d, "node_modules")
-            if os.path.lexists(os.path.join(modules, ".bin", binary)) or os.path.isdir(os.path.join(modules, name)):
+            if (not strict and os.path.lexists(os.path.join(modules, ".bin", binary))) or os.path.isdir(os.path.join(modules, name)):
                 return True
             up = os.path.dirname(d)
             if up == d:
@@ -4250,7 +4253,7 @@ def npx_fetches(cwd, views):
                     continue
                 else:
                     continue
-                if any(not npx_local(bases, p) for p in pkgs):
+                if any(not npx_local(bases, p, named) for p, named in pkgs):
                     return True
     return False
 
