@@ -1115,6 +1115,13 @@ for bad in '{"ask":[{"command":["make","deploy"]}],"allow":[{"command":["rm"]}]}
 done
 rules '{"ask":[{"command":["make","deploy"]}]}'
 check ask "$(fcx "$pr" 'make deploy')" "$fixed"
+# a capital in the file name of a command rule matches, as the command word is read without case
+rules '{"ask":[{"command":["./scripts/Deploy.sh"]},{"command":["Release.sh","Prod"]}]}'
+check ask "$(fcx "$pr" './scripts/Deploy.sh prod')" "$fixed"
+check ask "$(fcx "$pr" './scripts/DEPLOY.SH')" "$fixed"
+check ask "$(fcx "$pr" 'bin/Release.sh Prod')" "$fixed"
+check pass "$(fcx "$pr" 'bin/Release.sh prod')"
+rules '{"ask":[{"command":["make","deploy"]}]}'
 # a rules file that is a symlink is not read
 mv "$pr/.claude/developer-os-guard.json" "$pr/real.json" && ln -s ../real.json "$pr/.claude/developer-os-guard.json"
 check pass "$(fcx "$pr" 'make deploy')"

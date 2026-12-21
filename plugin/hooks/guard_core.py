@@ -3119,10 +3119,12 @@ def project_path(cwd, path):
 
 
 def project_command(cwd, views):
-    """A project command rule is a word prefix of a command; `/usr/bin/make deploy` matches `["make", "deploy"]`."""
+    """A project command rule is a word prefix of a command; `/usr/bin/make deploy` matches `["make", "deploy"]`. The file
+    name in the rule's first word compares without case, as split_words() lower-cases it in the command."""
     _, commands, _ = project_rules(cwd)
     if not commands:
         return False
+    commands = [[c[0][:c[0].rfind("/") + 1] + c[0][c[0].rfind("/") + 1:].lower()] + c[1:] for c in commands]
     for line in views:
         for seg in re.split(r"[;&|()`]", line):
             words = split_words(seg)
