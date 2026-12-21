@@ -221,6 +221,7 @@ def shell_operator(command):
     it would reach the first command as an argument; punctuation_chars splits `a&&b` and `a;` as a shell would."""
     lex = shlex.shlex(command, posix=True, punctuation_chars=";&|<>")
     lex.whitespace_split = True
+    lex.commenters = ""  # shlex would read a mid-word `#` as a comment and hide what follows
     try:
         for token in lex:
             if re.fullmatch(r"[;&|<>]+", token):
@@ -777,7 +778,10 @@ def resume(run, name, flag=""):
     tree = tree_of(root, run, name)
     if running(pid, sid, tree):
         fail("%s is still running" % name)
-    final = report_status(report_line(root, run, rel, name))
+    line = report_line(root, run, rel, name)
+    final = report_status(line)
+    if final is None and flag != "--unblocked" and re.findall(r"[A-Za-z]+", line)[:1] in (["BLOCKED"], ["REVIEW"]):
+        final = re.findall(r"[A-Za-z]+", line)[0]  # `BLOCKED: need a decision` is a near-final status, not no report
     if final == "DONE" or final and flag != "--unblocked":
         fail("%s has a final report" % name if final == "DONE" else
              "%s has a %s report: resume it with --unblocked once the user has unblocked it" % (name, final))
@@ -1219,6 +1223,9 @@ def run_check(run, root, lane):
     return None if code == 0 else "check exited %d; output in %s" % (code, os.path.relpath(log, root))
 
 
+TASK_RUNNERS = frozenset("npm pnpm yarn bun deno npx make just cargo go uv poetry composer mvn gradle".split())
+
+
 def touched_by_check(root, rel, cfg, lane, tip):
     """Why the lane may not merge because its diff changes a file its check runs (or lanes.json), or None.
     --no-renames: a rename lists both names, so moving a file away cannot hide it."""
@@ -1231,16 +1238,27 @@ def touched_by_check(root, rel, cfg, lane, tip):
     except ValueError as e:
         return "check is not a valid command line: %s" % e
     named = set()
-    scripted = False  # a path-like word came before: the words after it are the script's arguments, maybe paths
+    skip = 0  # words of a runner's subcommand still to skip (`pnpm test` names a package script, not test/)
+    after_runner = False
     for token in tokens:
+        if after_runner:
+            if token.startswith("-"):
+                continue
+            after_runner = False
+            skip = 1 if token in ("run", "exec", "x") else 0
+            continue
+        if skip:
+            if token.startswith("-"):
+                continue
+            skip -= 1
+            continue
+        if os.path.basename(token) in TASK_RUNNERS:
+            after_runner = True
+            continue
         for part in ([token, token.split("=", 1)[1]] if "=" in token else [token]):
             norm = os.path.normpath(part)
-            # `pnpm test` names a package script, not test/: a bare word is a path only as a script's argument.
-            looks_like_path = "/" in part or "." in part
-            if part and not os.path.isabs(norm) and norm != "." and not norm.startswith("..") \
-                    and (looks_like_path or scripted):
+            if part and not os.path.isabs(norm) and norm != "." and not norm.startswith(".."):
                 named.add(norm)
-            scripted = scripted or looks_like_path
     named.add(os.path.normpath(os.path.join(rel, "lanes.json")))
     hits = [p for p in changed if any(p == n or p.startswith(n + "/") for n in named)]
     if hits:

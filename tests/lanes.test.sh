@@ -452,6 +452,13 @@ expect "a REVIEW lane resumes with --unblocked (LANES-14)" 0 $?
 settle
 l resume "$R" a --bogus > /dev/null 2>&1
 expect "an unknown resume flag is a usage error (LANES-14)" 2 $?
+printf 'BLOCKED: need a decision\n' > "$repo/.worktrees/run/a/docs/plans/lanes/run/REPORT-a.md"
+err=$(l resume "$R" a 2>&1)
+expect "resume of a lane whose first line is 'BLOCKED: need a decision' is refused without the flag (review)" 1 $?
+has "that refusal names the flag (review)" "--unblocked" "$err"
+l resume "$R" a --unblocked > /dev/null 2>&1
+expect "that lane resumes with --unblocked (review)" 0 $?
+settle
 
 mkrepo dupname
 sed 's/"name": "b"/"name": "a"/' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
@@ -718,6 +725,7 @@ for key in check fast_check; do
     expect "$key '$c' is refused (LANES-06)" refused "$(cmdprob "$key" "$c")"
   done
   expect "$key 'node a.js --test' stays allowed (LANES-06)" allowed "$(cmdprob "$key" 'node a.js --test')"
+  expect "$key 'pnpm test a#;id' is refused: a mid-word # is no comment (review)" refused "$(cmdprob "$key" 'pnpm test a#;id')"
 done
 cmdmsg() { python3 -I -c 'import importlib.util, sys
 s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
@@ -1120,6 +1128,18 @@ work a test/t.txt 'test' 0 DONE
 out=$(PATH="$T/stubpnpm:$PATH" l integrate "$R" a 2>&1)
 hasnt "pnpm test does not refuse a lane that edits test/ (LANES-10)" "a file its check runs" "$out"
 has "the lane that edits test/ merges (LANES-10)" "merged a" "$out"
+
+# A bare word after a script or tool names a path: `sh verify` guards verify, `pytest tests` guards tests/.
+touchmsg() { python3 -I -c 'import importlib.util, subprocess, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+m.git = lambda root, *a: (0, sys.argv[3] + "\0")
+print(m.touched_by_check(".", "", {"base": "b"}, {"check": sys.argv[2]}, "t") or "allowed")' "$lanes" "$1" "$2"; }
+for pair in 'sh verify|verify' 'bash ci|ci' 'pytest tests|tests/x' 'python3 -m pytest tests|tests/x'; do
+  has "check '${pair%|*}' refuses a lane that edits ${pair#*|} (review)" "a file its check runs" "$(touchmsg "${pair%|*}" "${pair#*|}")"
+done
+for pair in 'pnpm test|test/x' 'pnpm run test:unit|test:unit' 'npm run test|test'; do
+  expect "check '${pair%|*}' does not refuse a lane that edits ${pair#*|} (review)" allowed "$(touchmsg "${pair%|*}" "${pair#*|}")"
+done
 
 mkrepo badquote
 sed 's/"fast_check": "sh check.sh"/&, "check": "sh check.sh \\"x"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
