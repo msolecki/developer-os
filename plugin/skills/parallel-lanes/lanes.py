@@ -242,8 +242,11 @@ def command_problems(name, key, command):
         except ValueError as e:
             return ["%s: check is not a valid command line: %s" % (name, e)]
     if shell_operator(command):
-        return ["%s: %s holds the shell operator %s, which runs no second command; put the commands in a script%s"
-                % (name, key, shell_operator(command), "" if key == "check" else " and allow it as `sh <script>`")]
+        if key == "check":
+            return ["%s: check holds the shell operator %s, which runs no second command; put the commands in a script"
+                    % (name, shell_operator(command))]
+        return ["%s: fast_check holds the shell operator %s, which would let the Bash rule cover a second command; "
+                "put the commands in a script and allow it as `sh <script>`" % (name, shell_operator(command))]
     if opens_any_command(command):
         return ["%s: %s starts with a shell, wrapper, interpreter or package runner that can run any command%s"
                 % (name, key, REMEDY)]

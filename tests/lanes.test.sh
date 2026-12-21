@@ -670,6 +670,13 @@ for key in check fast_check; do
   done
   expect "$key 'node a.js --test' stays allowed (LANES-06)" allowed "$(cmdprob "$key" 'node a.js --test')"
 done
+cmdmsg() { python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print(" ".join(m.command_problems("l", sys.argv[2], sys.argv[3])))' "$lanes" "$1" "$2"; }
+has "the check refusal says it runs no second command (LANES-06)" "runs no second command" "$(cmdmsg check 'node a.js && node b.js')"
+msg=$(cmdmsg fast_check 'node a.js && node b.js')
+hasnt "the fast_check refusal does not claim it runs no second command (LANES-06)" "runs no second command" "$msg"
+has "the fast_check refusal says the rule would cover a second command (LANES-06)" "Bash rule cover a second command" "$msg"
 
 # LANES-08: a mutating git call has a limit of its own and a timeout names the operation and the path. A stub git sleeps
 # 2 s on `worktree` and `rev-parse`; the read limit is 1 s and the write limit 6 s.
