@@ -5,7 +5,7 @@ For a lane cut off by a usage limit, a crash, `--max-turns`, its budget or **Sto
 Show the lane's Status row, its ⚠ line and the command below, then ask: **Resume <lane>? A: yes  C: no.** The question says that the resumed run is started with the lane's `budget_usd` again, so it may spend up to that on top of what the Cost column shows. Run only after A:
 
 ```bash
-python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/parallel-lanes/lanes.py" resume "$R" <lane>
+python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/parallel-lanes/lanes.py" resume "<run dir>" <lane>
 ```
 
 For a `BLOCKED` or `REVIEW` lane add `--unblocked` after the lane name, and only after that yes: without the flag the script refuses it.
