@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@237073637658">
+<meta name="dos-source" content="docs/reference/skills.md@9bed4ab9465e">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -258,7 +258,8 @@ that tries to disprove them, on <code>opus</code> for a P0 or security finding; 
 <li><strong>Output:</strong> <code>APPROVE</code>, <code>COMMENT</code> or <code>REQUEST_CHANGES</code>, findings P0–P3 with <code>file:line</code>, Disputed,
 and Evidence checked for a clean <code>APPROVE</code>.</li>
 <li><strong>Ends with Stop point and Never:</strong> it edits, stages, commits and pushes nothing; when you asked for the review
-directly, A or B hands the picked findings to fix-pr as approval of their edits and commits.</li>
+directly, it asks A) every finding, P3 included (recommended) B) P0 to P2 C) P0 and P1 D) stop; A, B or C hands the
+picked findings to fix-pr as approval of their edits and commits.</li>
     </ul>
     <h3 id="pr-cycle">pr-cycle</h3>
     <p><a href="../../skills/pr-cycle.html">Source</a>. Takes a PR to a merge verdict.</p>
@@ -318,7 +319,7 @@ it runs no command and opens no URL from them. A fix for a defect comes with a s
 pattern: matches in the PR's files are fixed under the same approval, the rest go into the report as
 backlog proposals. Without a PR it runs in working-tree mode: on the default or integration branch, or when
 the tree had changes before its first edit, it commits nothing, leaves the fixes uncommitted and offers open-pr.
-A code-review A/B answer approves the edits and their commits; a standing commit authorization skips the
+A code-review A, B or C answer approves the edits and their commits; a standing commit authorization skips the
 commit question; push and thread resolution are one A/B/C question (push and resolve, push only, stop).</p>
     <h3 id="open-pr">open-pr</h3>
     <p><a href="../../skills/open-pr.html">Source</a>. Commits the current change on a feature branch
