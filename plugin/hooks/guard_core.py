@@ -209,7 +209,7 @@ POSITIONAL = {"timeout", "gtimeout", "flock", "chroot", "script"}
 # Shell keywords that start a command; a keyword only in command position (`grep -rn do rm` is no command).
 KEYWORDS = {"if", "then", "else", "elif", "while", "until", "do", "!"}
 # A shell (or `su`) before `-c` or a cluster with c (`-lc`, `-cl`): the next word is the script it runs.
-SHELL = r"(^|/)((ba|z|da|k)?sh|su)$"
+SHELL = r"(^|/)((ba|z|da|k)?sh[0-9.]*|su)$"
 # Options of a PRECMD word that take a value: the word after one is not the command.
 PRE_VALUE = {"sudo": {"-u", "-g", "-h", "-p", "-C", "-D", "-U", "-r", "-t"}, "doas": {"-u", "-C"},
              "xargs": {"-n", "-I", "-P", "-L", "-d", "-s", "-E", "-a"}, "env": {"-u", "-C", "-S"},
@@ -352,6 +352,9 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False,
 
 # What decides whether a backslash-newline is a continuation: an escaped character, a quoted string, a comment.
 CONTINUED = re.compile(r"""\\.|\$'(?:[^'\\]|\\.)*'|'[^']*'|"(?:[^"\\]|\\.)*"|(?<![^\s;&|()<>])#[^\n]*""", re.S)
+# A line that ends in a backslash, and a comment sign in it, wherever the quotes stand; one pass per line, so linear.
+LINE_CONTINUED = re.compile(r"^([^\n]*\\)\n", re.M)
+COMMENT_SIGN = re.compile(r"(?<![^\s;&|()<>])#")
 
 
 def continued(cmd, drop):
@@ -371,6 +374,9 @@ def uncontinued(s, drop):
         if not drop or t[0] in "'$":
             return t
         return re.sub(r"\\(.)", lambda e: "" if e.group(1) == "\n" else e.group(0), t, flags=re.S)
+    if "$(" in s or "`" in s:  # quotes inside a substitution (`"$(echo '"')"`) put CONTINUED out of step with the shell
+        # so every `# …\` at a line's end ends there: the next line is a command
+        s = LINE_CONTINUED.sub(lambda m: m.group(0) if COMMENT_SIGN.search(m.group(1)) is None else m.group(1) + " \n", s)
     return CONTINUED.sub(token, s)
 
 
@@ -1121,8 +1127,9 @@ REMOTE = {"docker", "podman", "nerdctl", "docker-compose", "kubectl", "oc", "ssh
 # `drop` or `truncate` as a word of its own: not `dropbox`, `drop.sql`, `--add-drop-table`.
 SQL_DROP = re.compile(r"(?<![\w.-])(?:drop|truncate)(?![\w.-])", re.I)
 FETCHERS = {"curl", "wget"}
-# A shell that reads its script from a pipe; `SHELL` is `$SHELL` once a view drops the `$`.
-RUN_SHELL = re.compile(r"(ba|z|da|k|mk|a|c|tc)?sh|fish|yash|oksh|pdksh|SHELL", re.I)
+# A shell that reads its script from a pipe, also by a versioned name (`ksh93`, `zsh5.9`); `SHELL` is `$SHELL` once a
+# view drops the `$`.
+RUN_SHELL = re.compile(r"(?:(?:ba|z|da|k|mk|a|c|tc)?sh|fish|yash|oksh|pdksh)[0-9.]*|SHELL", re.I)
 # The interpreters parallel-lanes names (lanes.py INTERPRETERS) that read a program from stdin, with no argument or `-`.
 RUN_INTERP = re.compile(r"python[0-9.]*|pypy[0-9.]*|perl|ruby|node(?:js)?|php|lua(?:jit)?|osascript|pwsh|powershell|tclsh|wish|rscript")
 # `gh api` endpoints where a write merges, moves a ref, runs or reruns a workflow (also a repository_dispatch),
@@ -2012,6 +2019,13 @@ def ansi_c(body):
 
 # Commands that run the text of every argument.
 RUNS_ARGS = {"eval", "trap", "watch", "parallel"}
+
+
+def option_values(w):
+    """How many words a shell's short-option cluster takes: one per `o` or `O`, wherever it stands (`-coo a b`)."""
+    return w.count("o") + w.count("O") if re.fullmatch(r"[-+][a-zA-Z]+", w) else 0
+
+
 # The pieces of unquoted shell text: a descriptor copy (no separator), what ends a command, a group sign, blanks, a word.
 RUN_PIECE = re.compile(r"[<>]&|&>|([;&|\n])|([()`])|(\s+)|((?:\\.|[^\s;&|()`<>\\])+|[<>\\])", re.S)
 
@@ -2035,15 +2049,16 @@ class RunText:
         self.after = name == "eval"
         if self.script:
             if self.value:
-                self.value = False
+                self.value -= 1
             elif w[0] in "-+":
-                self.value = re.fullmatch(r"[-+][a-zA-Z]*[oO]", w) is not None  # `-o pipefail`
+                self.value = option_values(w)  # `-o pipefail`
             else:
                 self.script = False
         elif self.shell and short(w, "c"):
             self.script = True
-        elif RUN_SHELL.fullmatch(name) or name == "su":
-            self.shell = True
+            self.value = option_values(w)  # `-co pipefail`, `-oc pipefail`: the script comes after
+        elif RUN_SHELL.fullmatch(name) or name == "su" or (re.search(r"[$`]", w) and not ASSIGN_WORD.fullmatch(w)):
+            self.shell = True  # a word that expands (`$B`, `"$(which bash)"`, also after `timeout 5`) may name a shell
         if self.lead and name in RUNS_ARGS:
             self.args = True
         self.lead = self.lead and (name in PRECMD or name in KEYWORDS or name == "" or w[0] == "-" or ASSIGN_WORD.fullmatch(w) is not None)
@@ -2107,7 +2122,7 @@ def unquoted(cmd):
 
 def unquoted_text(s):
     """unquoted() of shell text no longer JSON-escaped."""
-    if re.search(r"<<<|\|\s*(\S*/)?(?:(?:ba|z|da|k|mk|a|c|tc)?sh|fish)(\s|$)", s, re.I):
+    if re.search(r"<<<|\|\s*(\S*/)?(?:(?:ba|z|da|k|mk|a|c|tc)?sh|fish)[0-9.]*(\s|$)", s, re.I):
         return None
     out, i, last, reader = [], 0, 0, RunText()
     while i < len(s):
