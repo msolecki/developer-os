@@ -989,6 +989,34 @@ def git_off(value):
 ENV_CLEAN = re.compile(r"(?i)git_config_(key_\d+=|parameters=.*)clean\.requireforce")
 
 
+PATHSPEC_EXCLUDE = re.compile(r":[!^]")
+
+
+def restores_all(rest):
+    """The operands of `git restore`/`checkout` name the whole tree: WHOLE_TREE, a path that resolves (against cwd) to the
+    repository root, the working directory or above, a magic-only `:(top)` (the view cuts it at `(`, leaving `:`), or a
+    pathspec list that holds only excludes (`:!x`), which git reads as everything."""
+    if any(x in WHOLE_TREE or x == ":" for x in rest):
+        return True
+    specs = rest[rest.index("--") + 1:] if "--" in rest else [x for x in rest if not x.startswith("-")]
+    specs = [x for x in specs if x]
+    if specs and all(PATHSPEC_EXCLUDE.match(x) for x in specs):
+        return True
+    cwd = LINE["cwd"]
+    here = resolve(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd) and not LINE["cd"] else None
+    top = toplevel(here) if here else None
+    for x in specs:
+        if x.startswith(":"):
+            continue
+        if top:
+            d = os.path.normpath(os.path.join(here, os.path.expanduser(x)))
+            if d == here or d == top or (top + "/").startswith(d.rstrip("/") + "/"):
+                return True
+        elif os.path.normpath(x) in (".", "..") or os.path.normpath(x).startswith("../"):
+            return True
+    return False
+
+
 def destroys(words, pos=None, env=False):
     """A git or `find -delete` command that discards work; pos is starts(words) when the caller has it, here and below.
     env: the whole line sets clean.requireForce through the environment (`export GIT_CONFIG_KEY_0=...` in an earlier segment)."""
@@ -996,7 +1024,7 @@ def destroys(words, pos=None, env=False):
     # GIT_CONFIG_KEY_<n>/GIT_CONFIG_PARAMETERS in the same command set config for it, like `-c`
     env_cfg = env or any(ENV_CLEAN.match(w) for w in words)
     for sub, rest, cfgs in git_subs(words, pos, conf=True):
-        whole = any(x in WHOLE_TREE for x in rest)
+        whole = sub in ("checkout", "restore") and restores_all(rest)
         force = any(long(x, "--force", 3) or short(x, "f") for x in rest)  # `--f`: the one option of that letter
         if sub == "config" and not any(x in ("--get", "--get-all", "get", "--list", "-l") for x in rest) and any(
                 re.fullmatch(r"clean\.requireforce", x.lower()) and not y.startswith("-") and ">" not in y and git_off(y)

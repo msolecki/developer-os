@@ -3222,6 +3222,24 @@ for c in 'terraform apply' 'terraform apply -var x=1' 'terraform apply -target=a
   'terraform apply > /tmp/o.log' 'terraform apply 2>&1' 'terraform plan -out=p' 'terraform show p.tfplan'; do
   check pass "$(fx "$c")"
 done
+# F6: a restore or checkout of the whole tree in any spelling: `..` from a subdirectory, `./.`, `:(top)`, only excludes.
+fcw() { printf '{"cwd":"%s","tool_name":"Bash","tool_input":{"command":"%s"}}' "$1" "$2"; }
+rt=$(mktemp -d) && git init -q "$rt/r" && mkdir -p "$rt/r/sub/deep" || { fail=1; echo "FAIL: could not build the whole-tree fixture"; }
+for c in 'git restore ..' 'git checkout -- ..' 'git restore --source=HEAD~5 -- ..' 'git restore ../' 'git restore -- ../sub/..'; do
+  check ask "$(fcw "$rt/r/sub" "$c")"
+done
+for c in 'git checkout -- ./.' 'git restore \":(top)\"' 'git restore -- \":!nothing\"' 'git checkout -- \":(exclude)x\" \":^y\"' \
+  'git restore :/' 'git restore \":(top)/\"' 'git restore -- sub/..' 'git checkout -- ../r' 'git restore --worktree -- sub/../'; do
+  check ask "$(fcw "$rt/r" "$c")"
+done
+check ask "$(fcw "$rt/r/sub/deep" 'git restore ../..')"
+for c in 'git restore src/a.ts' 'git checkout -- src/a.ts' 'git restore sub/x' 'git checkout main' 'git checkout -b feat' \
+  'git restore -- \":!nothing\" src/a.ts' 'git checkout main -- src/a.ts'; do
+  check pass "$(fcw "$rt/r" "$c")"
+done
+check pass "$(fcw "$rt/r/sub/deep" 'git restore ..')"
+check pass "$(fcw "$rt/r/sub" 'git restore deep/x')"
+rm -rf "$rt"
 # sweep-l9 end
 
 [ $fail -eq 0 ] && echo "guard: all passed"
