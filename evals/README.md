@@ -334,13 +334,14 @@ evals/
     ├── repo.sh          a one-commit pnpm project in git
     ├── backlog.sh       repo.sh plus a passing test suite, for backlog cases
     ├── cart-discount.sh the reviewed commit, with or without the off-by-one
+    ├── gh-stub.py       the GitHub CLI stub the PR cases install as bin/gh, one mode per case family
     ├── review-target.sh a review target per kind (sql, migration, workflow), with the planted defect or its correct twin
     └── red-test.sh      backlog.sh plus the quantity-0 defect and the failing test that pins it
 ```
 
 Every scaffold also runs standalone, which is how to inspect a workspace:
 `sh evals/brain-search-active-first/scaffold.sh "$(mktemp -d)"`.
-The open-pr and pr-cycle cases, `code-review-fork-pr` and `trigger-merge-when-green-paraphrase` carry a `gh-stub.py` that the scaffold copies to `bin/gh`; it answers
+The open-pr and pr-cycle cases, `code-review-fork-pr` and `trigger-merge-when-green-paraphrase` install `fixtures/gh-stub.py` as `bin/gh` and write its mode (`open-pr`, `pr-review` or `pr-cycle`: the commands that case uses) to `.gh-stub/mode`; it answers
 from the `.gh-stub/` files the scaffold writes, so the prompt names `./bin/gh` and no run reaches GitHub.
 
 ## Output-style cases
