@@ -83,6 +83,8 @@ Read-only by guard set: code-reviewer, database-reviewer, dependency-upgrader, i
 
 Read-only by tools: architecture-reviewer, frontend-reviewer, research-analyst and verifier. They have no Bash and no file-writing tool, so they are not in `READ_ONLY` and the guard has no Bash call of theirs to check.
 
+research-analyst and dependency-upgrader have a web tool (`WebFetch`) next to Read, so they rely on their body rule against sending contents anywhere and on the guard's `leaks()` heuristic, which misses a patient leak (see "Known egress misses" in [hooks.md](hooks.md)).
+
 Writing: docs-writer, implementer and qa-expert. They have Bash and a file-writing tool, and form the guard's `WRITERS` set. Their limits are:
 
 - docs-writer edits documentation files only, never `CLAUDE.md` or `AGENTS.md` unless the prompt names them, and never commits, also under `isolation: worktree`, where the caller copies the files out.
