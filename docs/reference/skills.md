@@ -642,11 +642,11 @@ mismatched frontmatter, one name provided twice) and the pairs that answer the s
 `gh pr checks` after each call passed, read from its status column (a run with a pending check waits for the next),
 as context beside the call counts, never a target.
 
-`usage.py` ignores a `CLAUDE_CONFIG_DIR` inside the current repository, as the hooks do (`~/.claude` is read
-instead). When it read at least one transcript line and none carried a record's `uuid` and `timestamp`, it prints one
-line to stderr ("read N transcript lines but recognised no record; the transcript format may have changed") and still
-exits 0; so does `harvest.py` (session-retro) when no line was a `user` or `assistant` record. Both scripts take
-"today" from the local date.
+`usage.py` and session-retro's `harvest.py` ignore a `CLAUDE_CONFIG_DIR` inside the current repository, as the hooks
+do (`~/.claude` is read instead), and take "today" from the local date. When `usage.py` read at least one transcript
+line and none carried a record's `uuid` and `timestamp`, it prints one line to stderr ("read N transcript lines but
+recognised no record; the transcript format may have changed") and still exits 0; `harvest.py` does the same when
+no line was a `user` or `assistant` record (a scoped run counts another repository's records as recognised).
 
 ### setup-check
 

@@ -351,17 +351,23 @@ def scan(path, start, scope, seen, found, errors):
     opener, finish, troubled = None, None, False  # for `clean-finish`
     main_session = os.sep + "subagents" + os.sep not in path  # a subagent's "user" turns are briefs, not the user
     entered, strangers = False, 0  # entered: a line of the scoped repository was seen; strangers: lines before it
-    lines = records = 0  # lines parsed (the scope check passed them), and those that were a user or assistant record
+    # Lines read, and those that were a user or assistant record. A line out_of_scope skips unparsed carries a "cwd"
+    # field, which only a record has: it counts as read and recognised.
+    lines = records = 0
     with open(path, encoding="utf-8", errors="replace") as f:
         for raw in f:
             if scope is not None and not entered:
                 if out_of_scope(raw, scope):
                     strangers += 1
+                    lines += 1
+                    records += 1
                     if strangers >= PROBE:
                         break  # the file began in another repository: the rest of it is not read
                     continue
                 entered = bool(CWD_FIELD.search(raw))
             elif scope is not None and out_of_scope(raw, scope):
+                lines += 1
+                records += 1
                 continue
             lines += bool(raw.strip())
             try:

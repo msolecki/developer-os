@@ -54,6 +54,13 @@ expect "unrecognised transcript lines: one stderr line naming the cause" \
   "$(python3 -I "$H" --since all --all-projects --root "$T/fmt" 2>&1 >/dev/null)"
 python3 -I "$H" --since all --all-projects --root "$T/fmt" >/dev/null 2>&1
 expect "unrecognised transcript lines: exit 0" 0 $?
+# A scoped run skips other repositories' records unparsed: they still show the format is known, so no warning.
+mkdir -p "$T/foreign/p"
+{ printf '%s\n' '{"type":"summary","summary":"x"}'
+  printf '{"type":"assistant","uuid":"f-1","timestamp":"%sT11:00:00.000Z","cwd":"/work/elsewhere","message":{"content":[]}}\n' "$today"
+} > "$T/foreign/p/s.jsonl"
+expect "a scoped run over another repository's records prints nothing on stderr" "" \
+  "$(python3 -I "$H" --since all --root "$T/foreign" --cwd /work/none 2>&1 >/dev/null)"
 expect "recognised transcripts print nothing on stderr" "" "$(python3 -I "$H" --since all --root "$T/projects" --cwd /work/demo 2>&1 >/dev/null)"
 
 # r ID DATE CWD TEXT [SESSION]: one assistant retraction line.
