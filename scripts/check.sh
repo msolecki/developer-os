@@ -363,8 +363,9 @@ grep -q 'npm ci .*--prefix scripts/claude-code' .github/workflows/check.yml ||
 
 # release.yml runs scripts/check-release.py from the tagged commit with a write token, so a tag that is not on main
 # must stop at the ancestry check first (S6-12).
-anc=$(awk '/git merge-base --is-ancestor/ { print NR; exit }' .github/workflows/release.yml)
-rel=$(awk '/scripts\/check-release\.py versions/ { print NR; exit }' .github/workflows/release.yml)
+# Only a line that starts with the command counts: a comment that quotes it is no gate.
+anc=$(awk '/^[ \t]*git merge-base --is-ancestor/ { print NR; exit }' .github/workflows/release.yml)
+rel=$(awk '/^[ \t]*python3 scripts\/check-release\.py versions/ { print NR; exit }' .github/workflows/release.yml)
 { [ -n "$anc" ] && [ -n "$rel" ] && [ "$anc" -lt "$rel" ]; } ||
   fail workflows .github/workflows/release.yml "the ancestry check (git merge-base --is-ancestor) is missing or comes after scripts/check-release.py, which the tag itself brings"
 # The check stage below runs zizmor --offline; its online audits (known-vulnerable actions, impostor commits) run in CI
