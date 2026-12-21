@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@17689677b464">
+<meta name="dos-source" content="CHANGELOG.md@11a64108224f">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -146,6 +146,27 @@ refused at launch (LANES-06).</li>
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>Guard: a redirect that holds <code>&amp;</code> or <code>|</code> in the middle of a command (<code>2&gt;&amp;1</code>, <code>&amp;&gt;</code>, <code>&gt;|</code>, <code>&lt;&gt;</code>) no longer ends the
+command, so <code>git reset 2&gt;&amp;1 --hard</code>, <code>terraform 2&gt;&amp;1 destroy</code> and <code>rm -rf /tmp/x &gt;| /dev/null ~</code> ask.</li>
+<li>Guard: a quoted git config key whose subsection holds a space (<code>git config "hook.a b.command" …</code>, <code>git -c
+"hook.a b.command=…"</code>) still asks as a program key.</li>
+<li>Guard: the <code>gh api</code> endpoint, test-path and whole-tree checks are linear, so a padded operand no longer outlasts
+the hook timeout; a <code>#fragment</code> no longer hides a <code>gh api</code> write.</li>
+<li>Guard: an unambiguous long-option prefix shorter than four characters counts (<code>git reset --h</code>, <code>git clean --f</code>).</li>
+<li>Guard: <code>terraform</code> or <code>tofu apply</code> of a saved plan file asks; Terraform does not prompt for one.</li>
+<li>Guard: whole-tree <code>git restore</code> and <code>git checkout</code> ask in every spelling (<code>..</code> from a subdirectory, <code>./.</code>,
+<code>:(top)</code>, a pathspec made only of exclusions).</li>
+<li>Guard: a pipe feeds every command of a <code>( … )</code> or <code>{ … }</code> group, and a download inside the text of <code>sh -c</code> or
+<code>eval</code> asks wherever it stands (<code>bash -c "set -e; $(curl …)"</code>).</li>
+<li>Guard: paths under <code>git -C</code> and <code>--work-tree</code>, and <code>git clone</code> and <code>git submodule add</code> destinations, are written
+paths, so <code>git clone u .claude/skills/x</code> asks.</li>
+<li>Guard: <code>npx</code> of a scoped or <code>-p</code> package counts as local only through <code>node_modules/&lt;name&gt;</code>, not through a
+binary of the same name on <code>PATH</code>.</li>
+<li>Guard: a read-only agent's scratch path is checked where it resolves to, and a <code>$TMPDIR</code> outside the system temp
+roots is no temp directory.</li>
+<li>Guard: zsh's <code>chdir</code> is a directory change like <code>cd</code>.</li>
+<li>Guard: <code>gsed</code>, any <code>--in-p…</code> prefix of <code>--in-place</code>, <code>pip3.x</code>, <code>yarn workspace &lt;w&gt; npm publish</code> and <code>timeout</code>
+inside <code>find -exec</code> are recognised.</li>
 <li>Guard, GUARD-35: the JWT pattern stays linear on a long run of <code>eyJ</code>; a WebFetch, curl or wget URL over 8192
 characters asks.</li>
 <li>Guard, GUARD-28: a backslash-newline inside a word is read as the shell reads it (<code>git rese\⏎t --hard</code> asks); one after

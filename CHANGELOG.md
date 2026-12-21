@@ -104,6 +104,27 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Guard: a redirect that holds `&` or `|` in the middle of a command (`2>&1`, `&>`, `>|`, `<>`) no longer ends the
+  command, so `git reset 2>&1 --hard`, `terraform 2>&1 destroy` and `rm -rf /tmp/x >| /dev/null ~` ask.
+- Guard: a quoted git config key whose subsection holds a space (`git config "hook.a b.command" …`, `git -c
+  "hook.a b.command=…"`) still asks as a program key.
+- Guard: the `gh api` endpoint, test-path and whole-tree checks are linear, so a padded operand no longer outlasts
+  the hook timeout; a `#fragment` no longer hides a `gh api` write.
+- Guard: an unambiguous long-option prefix shorter than four characters counts (`git reset --h`, `git clean --f`).
+- Guard: `terraform` or `tofu apply` of a saved plan file asks; Terraform does not prompt for one.
+- Guard: whole-tree `git restore` and `git checkout` ask in every spelling (`..` from a subdirectory, `./.`,
+  `:(top)`, a pathspec made only of exclusions).
+- Guard: a pipe feeds every command of a `( … )` or `{ … }` group, and a download inside the text of `sh -c` or
+  `eval` asks wherever it stands (`bash -c "set -e; $(curl …)"`).
+- Guard: paths under `git -C` and `--work-tree`, and `git clone` and `git submodule add` destinations, are written
+  paths, so `git clone u .claude/skills/x` asks.
+- Guard: `npx` of a scoped or `-p` package counts as local only through `node_modules/<name>`, not through a
+  binary of the same name on `PATH`.
+- Guard: a read-only agent's scratch path is checked where it resolves to, and a `$TMPDIR` outside the system temp
+  roots is no temp directory.
+- Guard: zsh's `chdir` is a directory change like `cd`.
+- Guard: `gsed`, any `--in-p…` prefix of `--in-place`, `pip3.x`, `yarn workspace <w> npm publish` and `timeout`
+  inside `find -exec` are recognised.
 - Guard, GUARD-35: the JWT pattern stays linear on a long run of `eyJ`; a WebFetch, curl or wget URL over 8192
   characters asks.
 - Guard, GUARD-28: a backslash-newline inside a word is read as the shell reads it (`git rese\⏎t --hard` asks); one after
