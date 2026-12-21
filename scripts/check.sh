@@ -329,7 +329,7 @@ files 'plugin/*.py' | xargs -0 python3 scripts/check-imports.py ||
   fail imports plugin "an import, dynamic import, network command or post-3.8 construct above"
 
 # D6, statically; tests/guard.test.sh checks the guard's decisions at run time.
-python3 scripts/check-hooks.py plugin/hooks plugin/skills || fail hooks plugin/hooks "a hook that can block, or without its fail-open wrapper, above"
+python3 scripts/check-hooks.py . || fail hooks plugin/hooks "a hook that can block, or without its fail-open wrapper, above"
 
 # D6: failing open is the design, so an except handler that only passes is allowed, but it says why in a comment;
 # without one a deliberate swallow and a lost error look the same. Details in scripts/check-swallow.py.
@@ -386,7 +386,7 @@ for f in plugin/agents/*.md; do
   grep -qxF -e "$clause" "$f" || fail agents "$f" "backlog-items clause differs"
 done
 # An agent with Bash and no file-writing tool belongs in the guard's READ_ONLY (#117).
-python3 scripts/check-agents.py || fail agents plugin/agents "an agent's tools differ from the guard's agent sets above"
+python3 scripts/check-agents.py . || fail agents plugin/agents "an agent's tools differ from the guard's agent sets above"
 
 # plugin/SURFACE.txt pins the public names, so a rename or removal is a deliberate change recorded in the changelog.
 surface() {
@@ -541,7 +541,7 @@ if awk -v h="## [$version]" 'index($0, h) == 1 { f = 1 } END { exit (f ? 0 : 1) 
 fi
 
 # D10, the per-session budget.
-budget=$(python3 scripts/check-budget.py 2>&1) || { echo "$budget" >&2; fail size plugin "a SessionStart output or an agent description is over its cap above"; }
+budget=$(python3 scripts/check-budget.py . 2>&1) || { echo "$budget" >&2; fail size plugin "a SessionStart output or an agent description is over its cap above"; }
 echo "$budget" >&2
 # README.md and its site page publish the figure by hand (with thousands commas); the Counts stage skips such numbers.
 published=$(printf '%s\n' "$budget" | sed -n 's/^budget: a session loads at most \([0-9]*\) characters, about \([0-9]*\) tokens.*/\1 \2/p' |
@@ -560,7 +560,7 @@ files 'plugin/*.md' 'plugin/*.py' 'plugin/*.js' 'docs/*.md' README.md 'evals/*' 
   end'
 
 # The pins in scripts/skill-step-refs.txt keep an inserted step from silently re-pointing a "<skill>'s step N".
-python3 scripts/check-skill-refs.py || fail refs plugin "a step reference, bare skill name or plugin path above"
+python3 scripts/check-skill-refs.py . || fail refs plugin "a step reference, bare skill name or plugin path above"
 
 # A #fragment must match a GitHub heading slug: link text only, any script, -1/-2 for repeats.
 files '*.md' | ruby -e '
@@ -624,7 +624,7 @@ files 'site/*.html' 'site/*.js' | ruby -e '
         (errs << "site: #{p}: dos-source #{src} does not exist"; next) unless File.file?(src)
         (named[src] ||= []) << p
         unless h == sha[src]
-          c = IO.popen(["python3", "scripts/check-site.py", "since", src, h], &:read).strip
+          c = IO.popen(["python3", "scripts/check-site.py", ".", "since", src, h], &:read).strip
           diff = c.empty? ? "" : " (git diff #{c[0, 12]} -- #{src} shows what changed)"
           errs << "site: #{p}: #{src} changed since the page was written#{diff}; update the page, then run python3 scripts/site-hashes.py #{p}"
           next
@@ -690,7 +690,7 @@ files 'site/*.html' 'site/*.js' | ruby -e '
   sitemap.tally.each { |u, n| errs << "site: site/sitemap.xml: #{u} is listed #{n} times" if n > 1 }
   abort errs.uniq.join("\n") unless errs.empty?'
 # Skill and agent pages are summaries, so the hash alone would pass a page that lacks its source's change.
-python3 scripts/check-site.py "$base" || fail site site "a skill or agent page differs from its source above"
+python3 scripts/check-site.py . "$base" || fail site site "a skill or agent page differs from its source above"
 
 # tests/guard-cpu.test.sh runs first and alone: it limits the guard's CPU time, which other processes on the same CPUs inflate.
 cpus=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
@@ -762,7 +762,7 @@ for d in . plugin; do
   out=$(claude plugin validate "$d" --strict 2>&1) || { echo "$out" >&2; fail validate "$d" "claude plugin validate --strict failed above"; }
 done
 # A release that bumps the manifests but not CHANGELOG.md, or the reverse, fails here before its tag.
-python3 scripts/check-release.py versions || fail release CHANGELOG.md "the versions above differ"
+python3 scripts/check-release.py . versions || fail release CHANGELOG.md "the versions above differ"
 
 # AGNIX overrides the command; tests/check.test.sh points it at a missing binary.
 agnix=${AGNIX:-agnix}

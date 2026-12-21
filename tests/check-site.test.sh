@@ -89,7 +89,7 @@ edit() { sed "$2" "$T/$1" > "$T/x" && mv "$T/x" "$T/$1"; }
 
 base
 expect "the base fixture passes" pass ""
-expect "the base fixture passes with a base and no diff" pass ""  HEAD
+expect "the base fixture passes with a base and no diff" pass "" . HEAD
 edit site/skills/demo.html '/<li>Merge.<\/li>/d'
 expect "a page missing a Never rule fails" fail "site: site/skills/demo.html: plugin/skills/demo/SKILL.md has 2 Never rules, the page's Never callout 1"
 printf -- '- Deploy.\n' >> "$T/plugin/skills/demo/SKILL.md"
@@ -137,14 +137,14 @@ expect "an agent size range that differs from the files fails" fail "the An agen
 
 # The hash-only warning reads the diff against the base it is given, working tree included.
 edit site/skills/demo.html 's/@[0-9a-f]*"/@000000000000"/'
-expect "a page whose diff changes only its hash warns" pass "warning: site: site/skills/demo.html: only its dos-source hash changed since HEAD" HEAD
+expect "a page whose diff changes only its hash warns" pass "warning: site: site/skills/demo.html: only its dos-source hash changed since HEAD" . HEAD
 edit site/skills/demo.html 's/@[0-9a-f]*"/@000000000000"/'
 edit site/skills/demo.html 's/The report is shown./The report is printed./'
-out=$(cd "$T" && python3 "$check" HEAD 2>&1); rc=$?
+out=$(cd "$T" && python3 "$check" . HEAD 2>&1); rc=$?
 case $rc:$out in 0:*warning*) echo "FAIL check-site: a page with a text change does not warn" >&2; failed=1 ;; 0:*) echo "ok   check-site: a page with a text change does not warn" ;; *) echo "FAIL check-site: a page with a text change: exit $rc: $out" >&2; failed=1 ;; esac
 base
 edit site/docs/guide.html 's/@[0-9a-f]*"/@000000000000"/'
-out=$(cd "$T" && python3 "$check" HEAD 2>&1); rc=$?
+out=$(cd "$T" && python3 "$check" . HEAD 2>&1); rc=$?
 case $rc:$out in 0:*warning*) echo "FAIL check-site: a site/docs page is left to the word comparison" >&2; failed=1 ;; 0:*) echo "ok   check-site: a site/docs page is left to the word comparison" ;; *) echo "FAIL check-site: a site/docs page: exit $rc: $out" >&2; failed=1 ;; esac
 base
 
@@ -152,9 +152,9 @@ old=$(hash plugin/skills/demo/SKILL.md)
 first=$(g rev-parse HEAD)
 printf -- '- Deploy.\n' >> "$T/plugin/skills/demo/SKILL.md"
 g commit -qam more
-got=$(cd "$T" && python3 "$check" since plugin/skills/demo/SKILL.md "$old")
+got=$(cd "$T" && python3 "$check" . since plugin/skills/demo/SKILL.md "$old")
 if [ "$got" = "$first" ]; then echo "ok   check-site: since names the commit with the page's hash"; else echo "FAIL check-site: since: expected $first, got '$got'" >&2; failed=1; fi
-got=$(cd "$T" && python3 "$check" since plugin/skills/demo/SKILL.md 000000000000 2>&1); rc=$?
+got=$(cd "$T" && python3 "$check" . since plugin/skills/demo/SKILL.md 000000000000 2>&1); rc=$?
 if [ "$rc" = 0 ] && [ -z "$got" ]; then echo "ok   check-site: since prints nothing for an unknown hash"; else echo "FAIL check-site: since: expected nothing, got '$got'" >&2; failed=1; fi
 base
 
@@ -174,6 +174,13 @@ echo 'x' >> "$T/plugin/agents/scout.md"
 python3 "$hashes" --root "$T" plugin/agents/scout.md >/dev/null
 if grep -q "@$(hash plugin/agents/scout.md)\"" "$T/site/agents.html"; then echo "ok   site-hashes: refreshes the page of a named source"; else echo "FAIL site-hashes: refreshes the page of a named source" >&2; failed=1; fi
 if python3 "$hashes" --root "$T" site/nope.html 2>/dev/null; then echo "FAIL site-hashes: an unknown name fails" >&2; failed=1; else echo "ok   site-hashes: an unknown name fails"; fi
+
+# The repository root is the first positional argument, whatever the current directory (the convention of every check-*.py).
+edit site/skills/demo.html '/<li>Merge.<\/li>/d'
+out=$(cd / && python3 "$check" "$T" 2>&1) && got=pass || got=fail
+case $out in *"has 2 Never rules, the page's Never callout 1"*) ;; *) got="$got without the Never message" ;; esac
+if [ "$got" = fail ]; then echo "ok   check-site: ROOT names the tree to check"; else echo "FAIL check-site: ROOT names the tree to check: $got: $out" >&2; failed=1; fi
+base
 
 # scripts/_common.py: the dos-source digest check.sh, check-site.py, site-hashes.py and site-page.py share.
 common="$root/scripts/_common.py"

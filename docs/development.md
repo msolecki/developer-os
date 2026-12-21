@@ -300,7 +300,9 @@ pattern, an unknown flag, an empty body, a sample its pattern misses or wrongly 
 sample file to fail, and expects valid graders and agreeing samples to pass; `tests/check-imports.test.sh`,
 `tests/check-hooks.test.sh`, `tests/check-swallow.test.sh`, `tests/check-agents.test.sh`, `tests/check-budget.test.sh`,
 `tests/check-skill-refs.test.sh`, `tests/check-site.test.sh` and `tests/check-release.test.sh` run the stage script of
-the same name on fixtures for the rules it enforces (`tests/check-site.test.sh` also runs `scripts/site-hashes.py`,
+the same name on fixtures for the rules it enforces (a `scripts/check-*.py` that reads a tree takes the repository root as
+its first argument, default `.`: `check-site.py [ROOT [BASE]]`, `check-release.py [ROOT] versions`; `check-imports.py`
+and `check-swallow.py` take file paths) (`tests/check-site.test.sh` also runs `scripts/site-hashes.py`,
 with `--root` from another directory, and the digest of `scripts/_common.py`); `tests/site-page.test.sh` renders a fixture doc with `scripts/site-page.py`
 and expects the hash, the chrome metas, the heading ids, the link targets, the entities for local paths, a kept
 description and pagination on an existing page, and failures for a new page without a description or `NAV` entry
