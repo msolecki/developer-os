@@ -294,7 +294,7 @@ it runs no command and opens no URL from them. A fix for a defect comes with a s
 pattern: matches in the PR's files are fixed under the same approval, the rest go into the report as
 backlog proposals. Without a PR it runs in working-tree mode: on the default or integration branch, or when
 the tree had changes before its first edit, it commits nothing, leaves the fixes uncommitted and offers open-pr.
-A code-review A/B answer approves the edits and their commits; a standing commit authorization skips the
+A code-review A, B or C answer approves the edits and their commits; a standing commit authorization skips the
 commit question; push and thread resolution are one A/B/C question (push and resolve, push only, stop).
 
 ### open-pr
