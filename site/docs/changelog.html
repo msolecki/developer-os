@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@503794e5b4e7">
+<meta name="dos-source" content="CHANGELOG.md@d987946091e8">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -60,6 +60,12 @@ rules are shorter, so the file stays under its 1800-byte cap.</li>
 <li>CI pins Claude Code 2.1.353 (was 2.1.336), with <code>claude_code</code> in <code>.agnix.toml</code> and setup-check's <code>CLAUDE_MIN</code>:
 <code>claude plugin validate --strict</code> now fails a <code>commands</code>, <code>outputStyles</code> or <code>workflows</code> file in <code>plugin.json</code> that
 never loads (2.1.353) and warns on marketplace <code>hooks</code> given as a path or array (2.1.349).</li>
+<li>code-review: the fix question puts the answer users give most first: A) fix every finding, P3 included
+(recommended) B) P0 to P2 C) P0 and P1 D) stop; with only P3 findings open it asks A or D. In one week of use the
+answer was typed out as &quot;fix everything&quot; 23 times.</li>
+<li>Agents: code-reviewer, security-auditor, database-reviewer, infra-reviewer, performance-engineer and scout say they
+have no Write or Edit tool and return the report in their last message; implementer gets <code>Monitor</code>. In one week 64
+reviewer sessions called Write and 20 implementer sessions called Monitor, and each call failed.</li>
 <li>Guard: the body of an unquoted heredoc (<code>&lt;&lt;EOF</code>) that holds no <code>$</code>, backquote or backslash is data, as a
 quoted-delimiter one is, when every command in the line is inert: a commit message or a note that mentions
 <code>rm -rf old</code> or <code>&gt; src/auth/a.ts</code> no longer asks.</li>

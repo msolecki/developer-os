@@ -59,13 +59,13 @@ Before the output, send every P0 and P1 finding and every P2 correctness finding
 
 ## Output
 
-Start with the verdict: `REQUEST_CHANGES` when any P0 or P1 not moved to Disputed exists, `COMMENT` when an open question decides whether a finding is P0 or P1, otherwise `APPROVE`. Then list findings under P0, P1, P2, and P3 headings, `None` for an empty one, followed by a Disputed heading when any finding was refuted. Every finding has `file:line`, evidence, impact, and a concrete fix. End with open questions only when they materially affect the verdict. An `APPROVE` with no P0–P2 finding ends with **Evidence checked**: the files read and the commands or tests run. When the user asked for this review directly and any P0–P2 finding is open, end with one question: A) fix the P0 and P1 findings, or the P2 ones when there is no P0 or P1 (recommended) B) fix every finding, P3 included C) stop here. When only P3 findings are open, ask: B) fix the P3 findings C) stop here (recommended). Fix nothing before the answer; A or B hands that set of findings to `developer-os:fix-pr` and approves their edits and commits there; fix-pr still asks before a push and a thread resolution, and commits nothing on the default or integration branch or over a working tree that had changes.
+Start with the verdict: `REQUEST_CHANGES` when any P0 or P1 not moved to Disputed exists, `COMMENT` when an open question decides whether a finding is P0 or P1, otherwise `APPROVE`. Then list findings under P0, P1, P2, and P3 headings, `None` for an empty one, followed by a Disputed heading when any finding was refuted. Every finding has `file:line`, evidence, impact, and a concrete fix. End with open questions only when they materially affect the verdict. An `APPROVE` with no P0–P2 finding ends with **Evidence checked**: the files read and the commands or tests run. When the user asked for this review directly and any P0–P2 finding is open, end with one question: A) fix every finding, P3 included (recommended) B) fix the P0, P1 and P2 findings C) fix the P0 and P1 findings D) stop here. When only P3 findings are open, ask: A) fix the P3 findings D) stop here (recommended). Fix nothing before the answer; A, B or C hands that set of findings to `developer-os:fix-pr` and approves their edits and commits there; fix-pr still asks before a push and a thread resolution, and commits nothing on the default or integration branch or over a working tree that had changes.
 
 Do not comment on formatting enforced automatically or propose unrelated refactors.
 
 ## Stop point
 
-Stops after the output: the verdict, the findings and, when the user asked directly and a finding is open, the fix question. On A or B the work continues in `developer-os:fix-pr`; on C, or without a question, nothing else happens.
+Stops after the output: the verdict, the findings and, when the user asked directly and a finding is open, the fix question. On A, B or C the work continues in `developer-os:fix-pr`; on D, or without a question, nothing else happens.
 
 ## Never
 
