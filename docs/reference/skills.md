@@ -647,7 +647,7 @@ here): `platform` (native Windows warns), `python3` 3.8 or later, `rg`, `jq`, `g
 (`gh auth status`, the one call that reaches GitHub), `git` 2.38 or later, the vault path resolved as
 the notices hook resolves it (the `brain_vault` option, else the user-level `Brain vault:` line, never
 a project file) and whether it is a readable directory, `autoMemoryEnabled` (advised only once the configured vault holds a promoted note, an active note outside `_inbox/` that the vault template did not ship; without a vault the line is `ok`, not checked, and with a vault that holds none it is `ok`, advice held back), and the Claude Code
-version (`claude` on `PATH`, 2.1.336 or later), and `hook errors` (a hook that crashed in the last 7 days and failed open).
+version (`claude` on `PATH`, 2.1.353 or later), and `hook errors` (a hook that crashed in the last 7 days and failed open).
 It then gives the fix for each line that is not `ok`, and last the external-repository step no
 script can check (read `.claude/settings.json`, `.claude/hooks/` and `.mcp.json` before the first session there,
 and start it in plan mode). Read-only: it installs nothing and edits no setting.

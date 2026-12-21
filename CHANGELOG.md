@@ -14,6 +14,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- CI pins Claude Code 2.1.353 (was 2.1.336), with `claude_code` in `.agnix.toml` and setup-check's `CLAUDE_MIN`:
+  `claude plugin validate --strict` now fails a `commands`, `outputStyles` or `workflows` file in `plugin.json` that
+  never loads (2.1.353) and warns on marketplace `hooks` given as a path or array (2.1.349).
 - code-review: the fix question puts the answer users give most first: A) fix every finding, P3 included
   (recommended) B) P0 to P2 C) P0 and P1 D) stop; with only P3 findings open it asks A or D. In one week of use the
   answer was typed out as "fix everything" 23 times.
