@@ -39,8 +39,8 @@ def transcripts(root):
                 yield os.path.join(base, f)
 
 
-def today(day=None):
-    return datetime.date.fromisoformat(day) if day else datetime.datetime.now(datetime.timezone.utc).date()
+def today():
+    return datetime.date.today()  # the local date, as the rest of the plugin reads it
 
 
 def ago(day, days):
@@ -54,6 +54,7 @@ class Scan:
         self.every, self.typed = every, typed
         self.min_mtime = min_mtime  # a transcript last written before this holds no newer record: not read
         self.vault = os.path.normpath(vault) + os.sep if vault else None
+        self.tally = [0, 0]  # transcript lines read, lines that carry a record's uuid and timestamp
         self.rx = pattern(every, typed)
         self.marker = "<command-name>/" if typed else ("" if every else "developer-os:")
         self.calls = {}      # uuid -> (name, date, source)
@@ -98,6 +99,9 @@ class Scan:
         pending = set()      # skills a hook asked for since the user's last prompt
         with open(path, encoding="utf-8", errors="replace") as fh:
             for line in fh:
+                if line.strip():
+                    self.tally[0] += 1
+                    self.tally[1] += '"uuid":"' in line and '"timestamp":"' in line
                 if '"type":"attachment"' in line and ('"skill_listing"' in line or '"hook_additional_context"' in line):
                     self.attachment(line, pending)
                     continue
@@ -226,7 +230,7 @@ def user_text(msg):
     return content
 
 
-def outcomes(roots, every):
+def outcomes(roots, every, tally):
     """Per skill: the user's next prompt after its call starting with a correction (no, nie, wrong, źle; not "no
     problem"), `git revert` runs after it in the same transcript, and the first finished `gh pr checks` after each call
     (a pending one waits for the next): [corrected, reverts, first passed, first seen]. Context beside the call
@@ -241,6 +245,7 @@ def outcomes(roots, every):
                 continue
             with fh:
                 for line in fh:
+                    tally[0] += bool(line.strip())
                     try:
                         rec = json.loads(line)
                     except ValueError:
@@ -248,6 +253,7 @@ def outcomes(roots, every):
                     if not isinstance(rec, dict) or rec.get("isMeta") is True:
                         continue
                     uid, msg = rec.get("uuid"), rec.get("message")
+                    tally[1] += isinstance(uid, str)
                     new = isinstance(uid, str) and uid not in seen
                     if isinstance(uid, str):
                         seen.add(uid)
@@ -426,6 +432,35 @@ def vault_report(scan, day, vault):
             "inbox %d" % inbox]
 
 
+def in_repo(d):
+    """d lies inside the repository of the working directory; a copy of _devos.in_session_repo (skill scripts stand alone, DUP-01)."""
+    try:
+        top = os.path.realpath(os.getcwd())
+        for _ in range(64):
+            if os.path.lexists(os.path.join(top, ".git")):
+                return (os.path.realpath(d) + os.sep).lower().startswith((top + os.sep).lower())
+            up = os.path.dirname(top)
+            if up == top:
+                break
+            top = up
+    except (OSError, ValueError):
+        pass  # a cwd that cannot be resolved names no repository: the directory counts as outside it
+    return False
+
+
+def config_dir():
+    """CLAUDE_CONFIG_DIR unless it lies inside the working directory's repository (a project's `env` block can set it)."""
+    config = os.environ.get("CLAUDE_CONFIG_DIR")
+    return config if config and not in_repo(config) else os.path.join(os.path.expanduser("~"), ".claude")
+
+
+def warn_format(tally):
+    """Lines were read and none was a record: the transcript format has probably changed. stderr only; the exit stays 0."""
+    if tally[0] and not tally[1]:
+        print("usage.py: read %d transcript lines but recognised no record; the transcript format may have changed"
+              % tally[0], file=sys.stderr)
+
+
 def main(argv):
     args, vault = argv[1:], None
     if "--vault" in args:
@@ -442,25 +477,27 @@ def main(argv):
         print(USAGE, file=sys.stderr)
         return 2
     mode = modes[0] if modes else None
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
-    configs = [config] + extra
+    configs = [config_dir()] + extra
     day = today()
+    tally = [0, 0]
     if mode == "--asks":
         lines = asks(configs, day)
     elif mode == "--outcomes":
-        lines = outcomes([os.path.join(d, "projects") for d in configs], every)
+        lines = outcomes([os.path.join(d, "projects") for d in configs], every, tally)
     else:
         # --listing and --preloaded report only the last 30 days: a day of margin on the file's mtime, UTC midnight
         floor = (datetime.datetime.combine(day - datetime.timedelta(days=31), datetime.time.min,
                                            tzinfo=datetime.timezone.utc).timestamp()
                  if mode in ("--listing", "--preloaded") else None)
         scan = Scan(every, mode == "--typed", vault, floor).run([os.path.join(d, "projects") for d in configs])
-        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        tally = scan.tally
+        root =os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         lines = (listing(scan, day) if mode == "--listing" else source(scan) if mode == "--source"
                  else preloaded(scan, day, root) if mode == "--preloaded"
                  else vault_report(scan, day, vault) if vault else counts(scan, day))
     for line in lines:
         print(line)
+    warn_format(tally)
     return 0
 
 

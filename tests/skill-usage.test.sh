@@ -175,8 +175,8 @@ expect "--all --vault counts the plugin-prefixed brain-search call" \
   "$(CLAUDE_CONFIG_DIR=$T/vlt python3 -I "$U" --all --vault "$T/vault")"
 
 # The 30-day window includes the day exactly 30 days back and excludes the 31st.
-day30=$(python3 -c 'import datetime as d; print(d.datetime.now(d.timezone.utc).date() - d.timedelta(days=30))')
-day31=$(python3 -c 'import datetime as d; print(d.datetime.now(d.timezone.utc).date() - d.timedelta(days=31))')
+day30=$(python3 -c 'import datetime as d; print(d.date.today() - d.timedelta(days=30))')
+day31=$(python3 -c 'import datetime as d; print(d.date.today() - d.timedelta(days=31))')
 mkdir -p "$T/edge/projects/p"
 {
   printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:edge30"}}]},"uuid":"6666-0001","timestamp":"'"$day30"'T10:00:00.000Z"}'
@@ -185,6 +185,47 @@ mkdir -p "$T/edge/projects/p"
 expect "the 30d column counts a call 30 days ago and not one 31 days ago" \
   "$(printf 'edge30 1 1 %s\nedge31 0 1 %s' "$day30" "$day31")" \
   "$(CLAUDE_CONFIG_DIR=$T/edge python3 -I "$U")"
+
+# S8-8: "today" is the local date, as everywhere else in the plugin. A POSIX zone whose date differs from UTC's now
+# (UTC+14 or UTC-11: one of them always differs) must move the 30-day window with it.
+for zone in UTC-14 UTC+11; do
+  [ "$(TZ=$zone date +%F)" != "$(date -u +%F)" ] && break
+done
+ldate=$(TZ=$zone date +%F)
+lday30=$(python3 -c 'import datetime as d, sys; print(d.date.fromisoformat(sys.argv[1]) - d.timedelta(days=30))' "$ldate")
+lday31=$(python3 -c 'import datetime as d, sys; print(d.date.fromisoformat(sys.argv[1]) - d.timedelta(days=31))' "$ldate")
+mkdir -p "$T/tz/projects/p"
+{
+  printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:tz30"}}]},"uuid":"6a66-0001","timestamp":"'"$lday30"'T10:00:00.000Z"}'
+  printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:tz31"}}]},"uuid":"6a66-0002","timestamp":"'"$lday31"'T10:00:00.000Z"}'
+} > "$T/tz/projects/p/h.jsonl"
+expect "the 30-day window counts back from the local date" \
+  "$(printf 'tz30 1 1 %s\ntz31 0 1 %s' "$lday30" "$lday31")" \
+  "$(TZ=$zone CLAUDE_CONFIG_DIR=$T/tz python3 -I "$U")"
+
+# S8-2: a CLAUDE_CONFIG_DIR inside the repository of the working directory is ignored, as the hooks and setup-check
+# ignore it (a project's settings `env` block can set it); ~/.claude is read instead.
+mkdir -p "$T/repo/.git" "$T/repo/cfg/projects/p" "$T/home/.claude/projects/p"
+cp "$T/lst/projects/p/a.jsonl" "$T/repo/cfg/projects/p/a.jsonl"
+printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:homeskill"}}]},"uuid":"6b66-0001","timestamp":"2020-07-01T10:00:00.000Z"}' \
+  > "$T/home/.claude/projects/p/h.jsonl"
+expect "a CLAUDE_CONFIG_DIR inside the repository is ignored" "homeskill 0 1 2020-07-01" \
+  "$(cd "$T/repo" && HOME=$T/home CLAUDE_CONFIG_DIR=$T/repo/cfg python3 -I "$U" 2>&1)"
+expect "a CLAUDE_CONFIG_DIR outside the repository is read" "homeskill 0 1 2020-07-01" \
+  "$(cd "$T/repo" && HOME=$T/none CLAUDE_CONFIG_DIR=$T/home/.claude python3 -I "$U" 2>&1)"
+
+# N07: transcript lines that no record envelope matches name the likely cause on stderr; the exit status stays 0.
+mkdir -p "$T/fmt/projects/p"
+printf '%s\n%s\n' '{"kind":"msg","id":"1","at":"2026-01-01T00:00:00Z"}' 'not json at all' > "$T/fmt/projects/p/x.jsonl"
+fmt=$(CLAUDE_CONFIG_DIR=$T/fmt python3 -I "$U" 2>&1 >/dev/null)
+expect "unrecognised transcript lines: one stderr line naming the cause" \
+  "usage.py: read 2 transcript lines but recognised no record; the transcript format may have changed" "$fmt"
+expect "unrecognised transcript lines: stdout empty, exit 0" "|0" \
+  "$(CLAUDE_CONFIG_DIR=$T/fmt python3 -I "$U" 2>/dev/null)|$?"
+expect "--outcomes names the cause too" \
+  "usage.py: read 2 transcript lines but recognised no record; the transcript format may have changed" \
+  "$(CLAUDE_CONFIG_DIR=$T/fmt python3 -I "$U" --outcomes 2>&1 >/dev/null)"
+expect "recognised transcripts print nothing on stderr" "" "$(CLAUDE_CONFIG_DIR=$T/edge python3 -I "$U" 2>&1 >/dev/null)"
 
 # --listing and --preloaded read no transcript last written before the 30-day window; the all-time modes read it.
 mkdir -p "$T/mt/projects/p"
