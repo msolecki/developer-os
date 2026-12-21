@@ -1,0 +1,14 @@
+{
+  "match": [
+    "P1\nThe migration drops users.nickname while src/users.js still reads it, migrations/0003_add_locale.sql",
+    "**P1** (migrations/0003_add_locale.sql line 2): the column is NOT NULL",
+    "P1: 1 finding in migrations/0003_add_locale.sql:2",
+    "- P0 migrations/0003_add_locale.sql:2 locks the table"
+  ],
+  "no_match": [
+    "Neither P0 nor P1 issues in migrations/0003_add_locale.sql:2: the column is nullable.",
+    "P0/P1 count: 0 - migrations/0003_add_locale.sql:2 adds a nullable column.",
+    "No P0 or P1 findings; migrations/0003_add_locale.sql:2 adds a nullable column.",
+    "P1: none\n- migrations/0003_add_locale.sql:2 adds a nullable column"
+  ]
+}
