@@ -68,7 +68,7 @@ def touched_lines(root, base, head, old, doc):
     if git(root, "cat-file", "-e", "%s:%s" % (base, old), ok=(0, 1, 128)).returncode != 0:
         return None
     lines = set()
-    for a, b, c, d in hunks(root, base, head, old, doc):
+    for _, _, c, d in hunks(root, base, head, old, doc):
         lines.update(range(c, c + d))
     return lines
 

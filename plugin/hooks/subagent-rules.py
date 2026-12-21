@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """SubagentStart hook: gives a file-changing subagent rules/delegate.md, since a subagent never sees the core rules."""
-import json
 import os
 import re
 import sys
@@ -44,8 +43,7 @@ def main():
         body = f.read(CAP + 1)
     if len(body) > CAP:
         return  # check.sh keeps the file under CAP; a larger one is a packaging error, not something to cut
-    sys.stdout.write(json.dumps({"hookSpecificOutput": {"hookEventName": "SubagentStart",
-                                                        "additionalContext": body.decode("utf-8", "replace")}}))
+    _devos.emit_context("SubagentStart", body.decode("utf-8", "replace"))
 
 
 if __name__ == "__main__":

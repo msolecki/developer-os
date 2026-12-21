@@ -148,13 +148,11 @@ def main():
                 break
             kept.append(note)
         context = lead + "\n".join(kept) if kept else (lead + notes[0])[:CAP]  # a first notice over CAP is cut
-        sys.stdout.write(json.dumps({"systemMessage": msg,
-                                     "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}))
+        _devos.emit_context("SessionStart", context, system_message=msg)
         sys.stdout.flush()
     # Markers last: a notice that failed to print is not throttled away.
     for name, value in writes.items():
-        with open(marker_dir + "/" + name, "w", encoding="utf-8") as f:
-            f.write(value + "\n")
+        _devos.write_file(marker_dir + "/" + name, value + "\n")
     return 0
 
 

@@ -269,4 +269,33 @@ check "append_line: a symlinked subdirectory is not written through" \
   "$(mkdir -p "$tmp/al2" "$tmp/al2-out" && ln -s "$tmp/al2-out" "$tmp/al2/guard" &&
     CLAUDE_PLUGIN_DATA=$tmp/al2 py '_devos.append_line("guard", "x.jsonl", "a\n", 100)'; ls "$tmp/al2-out" | wc -l | tr -d ' ')" 0
 
+# write_file: mode 0600, the whole text, a planted link replaced and never written through, no temporary left behind.
+mkdir -p "$tmp/wf/out"
+ln -s "$tmp/wf/out/victim" "$tmp/wf/link"
+check "write_file: private file, link replaced, victim untouched, no temporary left" \
+  "$(P=$tmp/wf py 'p = os.environ["P"]
+_devos.write_file(p + "/link", "a\n")
+_devos.write_file(p + "/plain", "b\n")
+print(open(p + "/link").read().strip(), os.path.islink(p + "/link"), os.path.exists(p + "/out/victim"),
+      oct(os.stat(p + "/plain").st_mode & 0o777), sorted(os.listdir(p)))')" \
+  "a False False 0o600 ['link', 'out', 'plain']"
+
+# emit_context: the bytes the hooks printed before they shared it.
+check "emit_context: one hook's output" \
+  "$(py '_devos.emit_context("Stop", "a\nb")')" '{"hookSpecificOutput": {"hookEventName": "Stop", "additionalContext": "a\nb"}}'
+check "emit_context: systemMessage first" \
+  "$(py '_devos.emit_context("SessionStart", "c", system_message="m")')" \
+  '{"systemMessage": "m", "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "c"}}'
+
+# skill_started: an assistant Skill call (plugin prefix or not) or a typed command; never a tool result, never another skill.
+check "skill_started" "$(py 'sk = lambda c, t="assistant": {"type": t, "message": {"content": c}}
+call = lambda n: [{"type": "tool_use", "name": "Skill", "input": {"skill": n}}]
+print([_devos.skill_started(e, "brain-search") for e in (
+  sk(call("brain-search")), sk(call("developer-os:brain-search")), sk(call("my-brain-search")), sk(call("x")),
+  sk("<command-name>/developer-os:brain-search</command-name>", "user"),
+  sk([{"type": "text", "text": "<command-name>/brain-search</command-name>"}], "user"),
+  sk([{"type": "tool_result", "content": "<command-name>/brain-search</command-name>"}], "user"),
+  sk("<command-name>/brain-searches</command-name>", "user"), None, [], {"type": "user"})])')" \
+  "[True, True, False, False, True, True, False, False, False, False, False]"
+
 [ "$failed" -eq 0 ] && echo PASS || { echo "FAIL"; exit 1; }

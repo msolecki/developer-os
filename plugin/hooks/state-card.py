@@ -30,13 +30,7 @@ def compactions(data):
     d = _devos.data_dir("compactions")
     if not d:
         return 0
-    for name in os.listdir(d):
-        p = os.path.join(d, name)
-        try:
-            if time.time() - os.lstat(p).st_mtime > WEEK:
-                os.unlink(p)
-        except OSError:
-            pass  # a parallel session pruned it first
+    _devos.prune(d, days=7)
     p = os.path.join(d, sid)
     try:
         with open(p, encoding="ascii") as f:
@@ -44,8 +38,7 @@ def compactions(data):
     except (OSError, ValueError):
         n = 0
     n += 1
-    with open(p, "w", encoding="ascii") as f:
-        f.write("%d\n" % n)
+    _devos.write_file(p, "%d\n" % n)
     return n
 
 

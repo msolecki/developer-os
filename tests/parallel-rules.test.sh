@@ -12,10 +12,8 @@ export HOME="$t/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 # A crash prints its traceback (T18) into $t/stderr, which must stay empty.
 export DEVELOPER_OS_HOOK_TRACE=1 CLAUDE_PLUGIN_DATA="$t/data"
-fails=0
+. "$here/lib.sh" || exit 1
 run() { printf '{"source":"startup","cwd":"%s"}' "$1" | CLAUDE_PLUGIN_ROOT=$ROOT python3 -I "$HOOK" 2>>"$t/stderr"; }
-check() { if [ "$1" = "$2" ]; then echo "ok   $3"; else echo "FAIL $3 (got: $1)"; fails=$((fails+1)); fi; }
-has() { case $1 in *"$2"*) echo yes ;; *) echo no ;; esac; }
 
 check "$(run "$t" | wc -c | tr -d ' ')" 0 "outside git: no output"
 # An empty commit, not `worktree add --orphan` (git 2.42+): the supported floor is older.
@@ -51,4 +49,4 @@ check "$(printf '{"cwd":"%s"}' "$t/r" | CLAUDE_PLUGIN_ROOT=$t/root-big python3 -
   "an oversize (1801-byte) parallel.md: no output"
 check "$(printf '{"cwd":"%s"}' "$t/r" | CLAUDE_PLUGIN_ROOT=$t/root-none python3 -I "$HOOK" 2>/dev/null; echo "exit=$?")" "exit=0" \
   "a missing parallel.md: no output, exit 0"
-[ "$fails" -eq 0 ] && echo PASS || { echo "$fails FAIL"; exit 1; }
+[ "$failed" -eq 0 ] && echo PASS || exit 1

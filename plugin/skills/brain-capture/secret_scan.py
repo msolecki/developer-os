@@ -22,7 +22,7 @@ def pattern():
     return re.compile(source, flags)
 
 
-def main():
+def main(argv):
     try:
         secret = pattern()
         text = sys.stdin.buffer.read().decode("utf-8", "replace")
@@ -41,4 +41,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

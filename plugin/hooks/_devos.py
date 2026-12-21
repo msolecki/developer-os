@@ -73,6 +73,54 @@ def prune(d, days=8):
         pass  # no directory to prune: the caller's work is already done
 
 
+def write_file(path, text):
+    """Replace path with text, mode 0600, through a temporary file in the same directory: a reader never sees half a file,
+    and a link planted at path is replaced, not written through (O_NOFOLLOW also refuses a planted temporary). May raise OSError."""
+    tmp = "%s.%d.tmp" % (path, os.getpid())
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass  # already gone, or never created: nothing left to clean up
+        raise
+
+
+def emit_context(event, text, system_message=None):
+    """Print the hook output that adds text to the model's context for the event (and, with system_message, shows the
+    user a line); json.dumps defaults, so the bytes are the same for every hook."""
+    out = {} if system_message is None else {"systemMessage": system_message}
+    out["hookSpecificOutput"] = {"hookEventName": event, "additionalContext": text}
+    sys.stdout.write(json.dumps(out))
+
+
+def skill_started(entry, skill):
+    """entry, one parsed transcript line, shows a run of SKILL: an assistant Skill call of it (also as `<plugin>:SKILL`) or a
+    typed `/SKILL` command in the user's own text; a tool result that quotes either form is neither."""
+    try:
+        content = entry["message"]["content"]
+        kind = entry.get("type")
+    except (TypeError, KeyError, AttributeError):
+        return False
+    if kind == "user":
+        typed = re.compile(r"<command-name>/(?:[A-Za-z0-9_-]+:)?%s</command-name>" % re.escape(skill))
+        if isinstance(content, str):
+            return typed.search(content) is not None
+        return isinstance(content, list) and any(
+            isinstance(c, dict) and c.get("type") == "text" and isinstance(c.get("text"), str) and typed.search(c["text"])
+            for c in content)
+
+    def named(n):
+        return isinstance(n, str) and (n == skill or n.endswith(":" + skill))
+    return kind == "assistant" and isinstance(content, list) and any(
+        isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") == "Skill"
+        and isinstance(c.get("input"), dict) and named(c["input"].get("skill")) for c in content)
+
+
 def read_regular(path, size, links=True):
     """A FIFO or device would block open() until the hook timeout; links=False also refuses a symlink."""
     if not stat.S_ISREG((os.stat if links else os.lstat)(path).st_mode):

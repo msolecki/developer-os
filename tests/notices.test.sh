@@ -223,6 +223,15 @@ rm -rf "$tmp/data"
 run
 check "a CRLF CLAUDE.md names the vault" "$(has 'does not run on its own')" yes
 
+# S8-11: a marker is written without following a link planted at its path: the victim is never created or changed.
+version 9.9.9
+rm -rf "$tmp/data"; mkdir -p "$tmp/data/notices" "$tmp/outside"
+ln -s "$tmp/outside/victim" "$tmp/data/notices/version"
+run
+check "a link at the marker path is not written through" "$([ -e "$tmp/outside/victim" ] && echo created || echo absent)" absent
+check "the link is replaced by the marker" "$([ -L "$tmp/data/notices/version" ] && echo link || cat "$tmp/data/notices/version")" 9.9.9
+check "marker mode is 0600" "$(python3 -c 'import os, sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))' "$tmp/data/notices/version")" 0o600
+
 printf 'not json' > "$tmp/root/.claude-plugin/plugin.json"
 crash=1; run; crash=0
 check "broken manifest exits 0" "$code" 0
