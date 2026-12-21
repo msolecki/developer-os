@@ -185,13 +185,13 @@
         <div class="terminal"><div class="terminal-bar"><i></i><i></i><i></i><span>claude · ~/work/shop</span></div>
           <div class="wf-term" id="wf-term" role="log" aria-live="off" tabindex="0">
 <div class="tl-cmd">$ claude</div>
-<div class="tl-hook">SessionStart · Vault: 3 inbox notes older than 7 days. Ask for brain-review.</div>
+<div class="tl-hook">SessionStart · Vault: 3 inbox notes older than 7 days. <span data-quote="plugin/hooks/notices.py">Ask for brain-review.</span></div>
 <div class="tl-you">&gt; Add retries with backoff to the webhook handler</div>
 <div class="tl-cmd">$ pnpm add p-retry</div>
-<div class="tl-ask">guard asks · Dependency install, update or removal rewrites dependencies and the lockfile.</div>
+<div class="tl-ask">guard asks · <span data-quote="plugin/hooks/guard_core.py">Dependency install, update or removal rewrites dependencies and the lockfile.</span></div>
 <div class="tl-you">  Allow? yes</div>
 <div class="tl-cmd">$ pnpm test webhooks   ✗ failed (third time)</div>
-<div class="tl-hook">PostToolUseFailure · developer-os: this exact Bash call has failed 3 times, each within 10 minutes of the last. If nothing changed between the runs, do not run it again unchanged: read the error, find the cause, then change the approach or ask the user.</div>
+<div class="tl-hook">PostToolUseFailure · developer-os: this exact Bash call has failed 3 times, <span data-quote="plugin/hooks/repeat-failure.py">each within 10 minutes of the last. If nothing changed between the runs, do not run it again unchanged: read the error, find the cause, then change the approach or ask the user.</span></div>
 <div class="tl-you">&gt; review my changes</div>
 <div class="tl-dim">  code-review · developer-os:code-reviewer, an agent that did not write this code</div>
 <div class="tl-out">Verdict: REQUEST_CHANGES</div>
@@ -199,13 +199,13 @@
 <div class="tl-out">P3 src/webhooks/retry.ts:18  name the 16000 ms ceiling</div>
 <div class="tl-ok">Fixed both; pnpm test webhooks: 18 passed</div>
 <div class="tl-cmd">$ git commit -m "fix: back off webhook retries"</div>
-<div class="tl-hook">PreToolUse · Run the fast check first if you have not (core rules).</div>
+<div class="tl-hook">PreToolUse · <span data-quote="plugin/hooks/guard_core.py">Run the fast check first if you have not (core rules).</span></div>
 <div class="tl-you">&gt; capture the decision: retries back off at 1, 4 and 16 seconds</div>
 <div class="tl-dim">  _inbox/retry-backoff-schedule.md · type: decision · summary: "Webhook retries back off at 1, 4 and 16 seconds."</div>
 <div class="tl-ask">Write this note? yes / inbox / no</div>
 <div class="tl-you">  inbox</div>
 <div class="tl-out">Wrote _inbox/retry-backoff-schedule.md (status: inbox)</div>
-<div class="tl-hook">Stop · developer-os: this session made 34 tool calls. Run the developer-os:session-retro skill: propose the wrap-up to the user and apply only what they approve. If nothing qualifies, end your turn with no output.</div>
+<div class="tl-hook">Stop · developer-os: this session made 34 tool calls. <span data-quote="plugin/hooks/capture-nudge.py">Run the developer-os:session-retro skill: propose the wrap-up to the user and apply only what they approve. If nothing qualifies, end your turn with no output.</span></div>
 <div class="tl-ok">Done: retry backoff; fast check green (lint, types, 18 tests)</div>
 <div class="tl-ask">Not done: the e2e retry test, blocked on a staging key</div>
 <div class="tl-acc">Needs you: approve the push of fix/webhook-retries</div>

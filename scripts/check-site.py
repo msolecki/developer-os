@@ -9,6 +9,9 @@ size in docs/reference/rules.md, docs/CURRENT-STATE.md or docs/architecture/over
 warns, without changing the exit status, for each skill, agent or output-style page whose diff against BASE changes
 only dos-source lines: a refreshed hash with no text change is the likely mistake.
 
+It also fails when text the site quotes from the plugin is not in the file it names: an element with
+data-quote="plugin/<file>" in site/**/*.html, or a string literal right after /*quote:plugin/<file>*/ in site/**/*.js.
+
 check-site.py [ROOT] since SOURCE HASH prints the last of SOURCE's 200 latest commits whose content has that dos-source
 hash, nothing when none has, so the Site stage can show the source diff since the page was written.
 """
@@ -146,6 +149,46 @@ def size_errors():
     return errs
 
 
+HTML_QUOTE = re.compile(r'<(\w+)\b[^>]*\bdata-quote="([^"]*)"[^>]*>(.*?)</\1>', re.S)
+JS_QUOTE = re.compile(r"/\*\s*quote:(\S+?)\s*\*/\s*'((?:[^'\\]|\\.)*)'")
+
+
+def quote_source(path, cache):
+    """A plugin file as text to search: runs of whitespace folded to one space, adjacent string literals ("a" "b" over
+    two lines, as Python writes a long message) joined. None when it is no file under plugin/."""
+    if path not in cache:
+        ok = path.startswith("plugin/") and ".." not in path.split("/") and os.path.isfile(path)
+        text = open(path, encoding="utf-8").read() if ok else None
+        cache[path] = None if text is None else " ".join(re.sub(r"([\"'])\s*\n\s*\1", "", text).split())
+    return cache[path]
+
+
+def quote_errors():
+    """Text the site quotes from the plugin carries its source: an element with data-quote="plugin/<file>" in site/**/*.html,
+    or a string literal right after /*quote:plugin/<file>*/ in site/**/*.js, must occur in that file."""
+    errs, cache = [], {}
+
+    def check(page, path, text):
+        text = " ".join(text.split())
+        if not path.startswith("plugin/") or ".." in path.split("/"):
+            errs.append("site: %s: data-quote must name a file under plugin/, not %s" % (page, path))
+        elif quote_source(path, cache) is None:
+            errs.append("site: %s: data-quote names %s, which does not exist" % (page, path))
+        elif not text:
+            errs.append("site: %s: an element quoting %s is empty" % (page, path))
+        elif text not in quote_source(path, cache):
+            errs.append("site: %s: the text quoted from %s is not in it: \"%s\"; copy the plugin's current wording"
+                        % (page, path, text))
+
+    for page in sorted(glob.glob("site/**/*.html", recursive=True)):
+        for _, path, inner in HTML_QUOTE.findall(open(page, encoding="utf-8").read()):
+            check(page, path, text_of(inner))
+    for page in sorted(glob.glob("site/**/*.js", recursive=True)):
+        for path, literal in JS_QUOTE.findall(open(page, encoding="utf-8").read()):
+            check(page, path, re.sub(r"\\(.)", r"\1", literal))
+    return errs
+
+
 def git(*args):
     return subprocess.run(["git", *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False).stdout
 
@@ -195,6 +238,7 @@ def main(argv):
             errs += skill_errors(src, page)
     errs += agent_errors()
     errs += size_errors()
+    errs += quote_errors()
     if argv:
         for page in hash_only_pages(argv[0]):
             print("warning: site: %s: only its dos-source hash changed since %s; carry the source change into its "

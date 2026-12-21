@@ -175,6 +175,34 @@ python3 "$hashes" --root "$T" plugin/agents/scout.md >/dev/null
 if grep -q "@$(hash plugin/agents/scout.md)\"" "$T/site/agents.html"; then echo "ok   site-hashes: refreshes the page of a named source"; else echo "FAIL site-hashes: refreshes the page of a named source" >&2; failed=1; fi
 if python3 "$hashes" --root "$T" site/nope.html 2>/dev/null; then echo "FAIL site-hashes: an unknown name fails" >&2; failed=1; else echo "ok   site-hashes: an unknown name fails"; fi
 
+# Quotes of plugin output: an element with data-quote="<plugin file>" (HTML), or a string literal right after
+# /*quote:<plugin file>*/ (site/assets/*.js), must occur verbatim in that file (whitespace folded, adjacent Python
+# string literals joined), so a reworded hook message cannot leave a stale copy on the site.
+quote_fixture() {
+  mkdir -p "$T/plugin/hooks"
+  cat > "$T/plugin/hooks/h.py" <<'EOF'
+msg = ("developer-os: this exact %s call has failed %d times. If nothing "
+       "changed between the runs, do not run it again: it's a loop & a waste.")
+COMMIT = "Run the fast check first if you have not (core rules)."
+EOF
+}
+quote_fixture
+printf '<div class="tl-hook">PostToolUseFailure · <span data-quote="plugin/hooks/h.py">If nothing changed between the\n runs, do not run it again: it&#39;s a loop &amp; a waste.</span></div>\n<p data-quote="plugin/hooks/h.py">Run the fast check first if you have not (core rules).</p>\n' > "$T/site/q.html"
+mkdir -p "$T/site/assets"; printf "var A = [/*quote:plugin/hooks/h.py*/ 'Run the fast check first if you have not (core rules).'];\nvar B = 'free text';\n" > "$T/site/assets/q.js"
+expect "quotes that occur in their plugin file pass" pass ""
+quote_fixture
+printf '<p data-quote="plugin/hooks/h.py">Run the fast check first if you have not (core rule).</p>\n' > "$T/site/q.html"
+expect "an html quote that differs from its plugin file fails" fail "site: site/q.html: the text quoted from plugin/hooks/h.py is not in it: \"Run the fast check first if you have not (core rule).\""
+quote_fixture
+printf '<p data-quote="plugin/hooks/gone.py">Anything.</p>\n' > "$T/site/q.html"
+expect "an html quote of a missing plugin file fails" fail "site: site/q.html: data-quote names plugin/hooks/gone.py, which does not exist"
+quote_fixture
+printf '<p data-quote="../secret.txt">Anything.</p>\n' > "$T/site/q.html"
+expect "an html quote outside plugin/ fails" fail "data-quote must name a file under plugin/"
+quote_fixture
+mkdir -p "$T/site/assets"; printf "var A = [/*quote:plugin/hooks/h.py*/ 'Run the fast check first, if you have not.'];\n" > "$T/site/assets/q.js"
+expect "a js quote that differs from its plugin file fails" fail "site: site/assets/q.js: the text quoted from plugin/hooks/h.py is not in it: \"Run the fast check first, if you have not.\""
+
 # The repository root is the first positional argument, whatever the current directory (the convention of every check-*.py).
 edit site/skills/demo.html '/<li>Merge.<\/li>/d'
 out=$(cd / && python3 "$check" "$T" 2>&1) && got=pass || got=fail

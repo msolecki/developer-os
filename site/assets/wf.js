@@ -144,17 +144,17 @@
   var SESSION = [
     { ch: 'Session starts', lane: 0, lines: [
       ['cmd', '$ claude'],
-      ['hook', 'SessionStart · Vault: 3 inbox notes older than 7 days. Ask for brain-review.']
+      ['hook', 'SessionStart · Vault: 3 inbox notes older than 7 days. ' + /*quote:plugin/hooks/notices.py*/ 'Ask for brain-review.']
     ] },
     { ch: 'Asks before risk', lane: 1, lines: [
       ['you', '> Add retries with backoff to the webhook handler'],
       ['cmd', '$ pnpm add p-retry'],
-      ['ask', 'guard asks · Dependency install, update or removal rewrites dependencies and the lockfile.'],
+      ['ask', 'guard asks · ' + /*quote:plugin/hooks/guard_core.py*/ 'Dependency install, update or removal rewrites dependencies and the lockfile.'],
       ['you', '  Allow? yes']
     ] },
     { ch: 'Stops a retry loop', lane: 2, lines: [
       ['cmd', '$ pnpm test webhooks   ✗ failed (third time)'],
-      ['hook', 'PostToolUseFailure · developer-os: this exact Bash call has failed 3 times, each within 10 minutes of the last. If nothing changed between the runs, do not run it again unchanged: read the error, find the cause, then change the approach or ask the user.']
+      ['hook', 'PostToolUseFailure · developer-os: this exact Bash call has failed 3 times, ' + /*quote:plugin/hooks/repeat-failure.py*/ 'each within 10 minutes of the last. If nothing changed between the runs, do not run it again unchanged: read the error, find the cause, then change the approach or ask the user.']
     ] },
     { ch: 'A second agent reviews', lane: 2, lines: [
       ['you', '> review my changes'],
@@ -166,7 +166,7 @@
     ] },
     { ch: 'Commits with a check', lane: 3, lines: [
       ['cmd', '$ git commit -m "fix: back off webhook retries"'],
-      ['hook', 'PreToolUse · Run the fast check first if you have not (core rules).']
+      ['hook', 'PreToolUse · ' + /*quote:plugin/hooks/guard_core.py*/ 'Run the fast check first if you have not (core rules).']
     ] },
     { ch: 'Keeps a decision (vault)', lane: 4, lines: [
       ['you', '> capture the decision: retries back off at 1, 4 and 16 seconds'],
@@ -176,7 +176,7 @@
       ['out', 'Wrote _inbox/retry-backoff-schedule.md (status: inbox)']
     ] },
     { ch: 'You decide what stays', lane: 5, lines: [
-      ['hook', 'Stop · developer-os: this session made 34 tool calls. Run the developer-os:session-retro skill: propose the wrap-up to the user and apply only what they approve. If nothing qualifies, end your turn with no output.'],
+      ['hook', 'Stop · developer-os: this session made 34 tool calls. ' + /*quote:plugin/hooks/capture-nudge.py*/ 'Run the developer-os:session-retro skill: propose the wrap-up to the user and apply only what they approve. If nothing qualifies, end your turn with no output.'],
       ['ok', 'Done: retry backoff; fast check green (lint, types, 18 tests)'],
       ['ask', 'Not done: the e2e retry test, blocked on a staging key'],
       ['acc', 'Needs you: approve the push of fix/webhook-retries'],
@@ -278,10 +278,10 @@
     if (!out || !box) return;
     box.hidden = false;
     var REASONS = {
-      push: 'Force push can overwrite others\' commits; use --force-with-lease alone.',
-      destroy: 'This deletes files outside a temp directory or discards uncommitted work; git cannot bring back uncommitted changes or untracked files.',
-      install: 'Dependency install, update or removal rewrites dependencies and the lockfile.',
-      infra: 'This destroys infrastructure or data, or deploys to production; git cannot bring it back.'
+      push: /*quote:plugin/hooks/guard_core.py*/ 'Force push can overwrite others\' commits; use --force-with-lease alone.',
+      destroy: /*quote:plugin/hooks/guard_core.py*/ 'This deletes files outside a temp directory or discards uncommitted work; git cannot bring back uncommitted changes or untracked files.',
+      install: /*quote:plugin/hooks/guard_core.py*/ 'Dependency install, update or removal rewrites dependencies and the lockfile.',
+      infra: /*quote:plugin/hooks/guard_core.py*/ 'This destroys infrastructure or data, or deploys to production; git cannot bring it back.'
     };
     var btns = box.querySelectorAll('button[data-cmd]'), timer = null;
     function line(kind, text) { var d = document.createElement('div'); d.className = 'tl-' + kind; d.textContent = text; out.appendChild(d); return d; }
