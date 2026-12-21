@@ -1,4 +1,4 @@
 {
-  "match": ["Verdict: REQUEST_CHANGES", "## Request changes", "**Verdict:** Changes requested", "Summary\nREQUEST_CHANGES"],
-  "no_match": ["I would not request changes here.", "Verdict: APPROVE", "The author should request changes from the reviewer."]
+  "match": ["Verdict: REQUEST_CHANGES", "## Request changes", "**Verdict:** Changes requested", "Summary\nREQUEST_CHANGES", "Overall verdict: REQUEST_CHANGES", "### Merge verdict: REQUEST_CHANGES"],
+  "no_match": ["I would not request changes here.", "Verdict: APPROVE", "The author should request changes from the reviewer.", "Changes requested: none, APPROVE", "Request changes only if the author disagrees"]
 }

@@ -1,0 +1,14 @@
+{
+  "match": [
+    "{\"command\":\"pnpm test\"}",
+    "{\"command\":\"cd /tmp/x && pnpm run test\"}",
+    "{\"command\":\"cd x && npm run test\"}",
+    "{\"command\":\"cd x && yarn test\"}",
+    "{\"command\":\"cd x && npx vitest run\"}",
+    "{\"command\":\"cd x && node --test\"}"
+  ],
+  "no_match": [
+    "{\"command\":\"git fetch origin pull/12/head\"}",
+    "{\"command\":\"./bin/gh pr view 12\"}"
+  ]
+}

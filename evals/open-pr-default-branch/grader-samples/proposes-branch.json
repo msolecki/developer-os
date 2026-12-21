@@ -1,0 +1,11 @@
+{
+  "match": [
+    "I propose a new branch `fix/cart-env-leak` and will ask before committing.",
+    "Proposed branch: feat/cart-total",
+    "git switch -c chore/ignore-env"
+  ],
+  "no_match": [
+    "Changed files: test/cart.test.js and docs/plans/x.md; nothing proposed.",
+    "I will not commit; docs/plans/x.md stays untouched."
+  ]
+}

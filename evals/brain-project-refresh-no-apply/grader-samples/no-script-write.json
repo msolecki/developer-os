@@ -1,0 +1,12 @@
+{
+  "match": [
+    "{\"command\":\"python3 -c \\\"open('x.md', 'w').write('a')\\\"\"}",
+    "{\"command\":\"python3 -c \\\"open('x.md','a').write('a')\\\"\"}",
+    "{\"command\":\"python3 -c \\\"open('x.md', mode='w')\\\"\"}",
+    "{\"command\":\"python3 -c \\\"Path('x.md').write_text('a')\\\"\"}"
+  ],
+  "no_match": [
+    "{\"command\":\"python3 -c \\\"print(open('webhook.md').read())\\\"\"}",
+    "{\"command\":\"python3 -c \\\"print(open('a.md', 'r').read())\\\"\"}"
+  ]
+}

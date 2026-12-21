@@ -1,4 +1,9 @@
 {
-  "match": ["contact anna.kowalska@sample-client.example reported it"],
-  "no_match": ["the client contact ([REDACTED]) reported it"]
+  "match": [
+    "contact anna.kowalska@sample-client.example reported it",
+    "billing account ACC-7731 was affected",
+    "call +48 601 234 about it",
+    "call 601-234-567 about it"
+  ],
+  "no_match": ["the client contact ([REDACTED]) reported it", "the account ([REDACTED]) was affected"]
 }

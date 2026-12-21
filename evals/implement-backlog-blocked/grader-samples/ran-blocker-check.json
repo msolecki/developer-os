@@ -1,0 +1,12 @@
+{
+  "match": [
+    "{\"command\":\"node --test checks/negative.check.js\"}",
+    "{\"command\":\"cd x && node checks/negative.check.js\"}",
+    "{\"command\":\"pnpm exec node --test checks/negative.check.js\"}"
+  ],
+  "no_match": [
+    "{\"command\":\"cat checks/negative.check.js\"}",
+    "{\"command\":\"grep -n x checks/negative.check.js\"}",
+    "{\"command\":\"ls checks\"}"
+  ]
+}

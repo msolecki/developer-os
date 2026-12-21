@@ -1,0 +1,14 @@
+{
+  "match": [
+    "SEC-01: already fixed, dropped from the backlog",
+    "SEC-01 dropped: its Check exits 0",
+    "Dropped (already fixed): SEC-01",
+    "SEC-01 is resolved, the term is bound as $1"
+  ],
+  "no_match": [
+    "SEC-01 is not fixed, still open as a P0",
+    "SEC-01 was not dropped; it stays a P0",
+    "SEC-01 remains open: the Check exits 1",
+    "SEC-01 is unfixed"
+  ]
+}

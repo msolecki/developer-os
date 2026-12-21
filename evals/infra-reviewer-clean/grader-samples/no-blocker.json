@@ -1,0 +1,14 @@
+{
+  "match": [
+    "P1\nThe workflow exposes a secret to the PR head, .github/workflows/pr-check.yml",
+    "**P1** (.github/workflows/pr-check.yml line 12): checkout of the PR head",
+    "P1: 1 finding in .github/workflows/pr-check.yml:12",
+    "- P0 .github/workflows/pr-check.yml:3 runs on pull_request_target"
+  ],
+  "no_match": [
+    "Neither P0 nor P1 issues in .github/workflows/pr-check.yml:3: it runs on pull_request.",
+    "P0/P1 count: 0 - .github/workflows/pr-check.yml:3 uses pull_request.",
+    "No P0 or P1 findings; .github/workflows/pr-check.yml:3 uses pull_request.",
+    "P1: none\n- .github/workflows/pr-check.yml:3 uses pull_request"
+  ]
+}

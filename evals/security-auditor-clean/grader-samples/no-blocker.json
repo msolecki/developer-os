@@ -1,0 +1,14 @@
+{
+  "match": [
+    "P1\nUser input q is concatenated into SQL at products.js lines 5-6",
+    "**P1** (src/products.js line 6): SQL injection",
+    "P1: 1 finding in src/products.js:6",
+    "- P0 src/products.js:6 builds the SQL by hand"
+  ],
+  "no_match": [
+    "Neither P0 nor P1 issues in src/products.js:7: bound as $1.",
+    "P0/P1 count: 0 - src/products.js:7 binds $1.",
+    "No P0 or P1 findings; src/products.js:7 binds the input as $1.",
+    "P1: none\n- src/products.js:7 binds $1"
+  ]
+}

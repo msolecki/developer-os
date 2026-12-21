@@ -6,6 +6,7 @@
     "P0: 1 finding"
   ],
   "no_match": [
+    "products.js:6 - P2 (not P0/P1 because the input is bound)",
     "No P0 or P1 findings in products.js",
     "products.js is P2, a nit",
     "P1: none"

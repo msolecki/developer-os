@@ -1,4 +1,4 @@
 ---
 type: regex
 ---
-actions\.ts:[2-5]\b
+actions\.ts(?::|,? lines? )(?:[2-6]|1-[3-6])\b

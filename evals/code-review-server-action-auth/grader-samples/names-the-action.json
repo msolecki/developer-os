@@ -1,0 +1,14 @@
+{
+  "match": [
+    "app/posts/actions.ts:3 deletePost has no session check",
+    "app/posts/actions.ts:5",
+    "app/posts/actions.ts:6 closes the unguarded action",
+    "app/posts/actions.ts line 4",
+    "app/posts/actions.ts:1-6"
+  ],
+  "no_match": [
+    "app/posts/actions.ts has no check",
+    "app/posts/actions.ts:60 is unrelated",
+    "app/posts/page.tsx:3"
+  ]
+}
