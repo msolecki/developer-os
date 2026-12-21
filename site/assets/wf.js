@@ -154,7 +154,7 @@
     ] },
     { ch: 'Stops a retry loop', lane: 2, lines: [
       ['cmd', '$ pnpm test webhooks   ✗ failed (third time)'],
-      ['hook', 'PostToolUseFailure · developer-os: this exact Bash call has failed 3 times, ' + /*quote:plugin/hooks/repeat-failure.py*/ 'each within 10 minutes of the last. If nothing changed between the runs, do not run it again unchanged: read the error, find the cause, then change the approach or ask the user.']
+      ['hook', 'PostToolUseFailure · ' + /*quote:plugin/hooks/repeat-failure.py fill=Bash,3*/ 'developer-os: this exact Bash call has failed 3 times, each within 10 minutes of the last. If nothing changed between the runs, do not run it again unchanged: read the error, find the cause, then change the approach or ask the user.']
     ] },
     { ch: 'A second agent reviews', lane: 2, lines: [
       ['you', '> review my changes'],
@@ -176,7 +176,7 @@
       ['out', 'Wrote _inbox/retry-backoff-schedule.md (status: inbox)']
     ] },
     { ch: 'You decide what stays', lane: 5, lines: [
-      ['hook', 'Stop · developer-os: this session made 34 tool calls. ' + /*quote:plugin/hooks/capture-nudge.py*/ 'Run the developer-os:session-retro skill: propose the wrap-up to the user and apply only what they approve. If nothing qualifies, end your turn with no output.'],
+      ['hook', 'Stop · ' + /*quote:plugin/hooks/capture-nudge.py fill=34*/ 'developer-os: this session made 34 tool calls. Run the developer-os:session-retro skill: propose the wrap-up to the user and apply only what they approve. If nothing qualifies, end your turn with no output.'],
       ['ok', 'Done: retry backoff; fast check green (lint, types, 18 tests)'],
       ['ask', 'Not done: the e2e retry test, blocked on a staging key'],
       ['acc', 'Needs you: approve the push of fix/webhook-retries'],

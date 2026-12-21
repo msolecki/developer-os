@@ -200,6 +200,16 @@ quote_fixture
 printf '<p data-quote="../secret.txt">Anything.</p>\n' > "$T/site/q.html"
 expect "an html quote outside plugin/ fails" fail "data-quote must name a file under plugin/"
 quote_fixture
+printf '<p data-quote="plugin/hooks/h.py" data-quote-fill="Bash, 3">developer-os: this exact Bash call has failed 3 times. If nothing changed between the runs, do not run it again: it&#39;s a loop &amp; a waste.</p>\n' > "$T/site/q.html"
+mkdir -p "$T/site/assets"; printf "var A = [/*quote:plugin/hooks/h.py fill=Bash,3*/ 'developer-os: this exact Bash call has failed 3 times. If nothing changed between the runs, do not run it again: it\\\\'s a loop & a waste.'];\n" > "$T/site/assets/q.js"
+expect "a quote with its filled-in values declared passes" pass ""
+quote_fixture
+printf '<p data-quote="plugin/hooks/h.py" data-quote-fill="Bash">developer-os: this exact Bash call has failed 3 times. If nothing changed between the runs, do not run it again: it&#39;s a loop &amp; a waste.</p>\n' > "$T/site/q.html"
+expect "a number that is not declared as filled in must match the source" fail "the text quoted from plugin/hooks/h.py is not in it: \"developer-os: this exact Bash call has failed 3 times."
+quote_fixture
+printf '<p data-quote="plugin/hooks/h.py" data-quote-fill="Bash, 3">developer-os: this exact Bash call has failed 3 times. If nothing changed between the runs, do not run it twice: it&#39;s a loop &amp; a waste.</p>\n' > "$T/site/q.html"
+expect "a declared fill does not excuse a reworded sentence" fail "the text quoted from plugin/hooks/h.py is not in it"
+quote_fixture
 mkdir -p "$T/site/assets"; printf "var A = [/*quote:plugin/hooks/h.py*/ 'Run the fast check first, if you have not.'];\n" > "$T/site/assets/q.js"
 expect "a js quote that differs from its plugin file fails" fail "site: site/assets/q.js: the text quoted from plugin/hooks/h.py is not in it: \"Run the fast check first, if you have not.\""
 

@@ -177,8 +177,8 @@ tagged commit is on `main` and that its `required` run (read with `checks: read`
   full-size control for wide diagrams, and the skill filter, which also reads `?q=` from the address), and
   `assets/wf.js`, on the landing page the session map that plays once, the guard demo (its reasons copy
   `REASONS` in `plugin/hooks/guard_core.py`: update them together) and the terminal session, whose quotes of hook
-  messages carry `data-quote` or `/*quote:...*/` markers that the Site stage verifies against the hook files (quote
-  only the static words of a message, not a `%d` or `%s` it fills in), and the animated
+  messages carry `data-quote` or `/*quote:...*/` markers that the Site stage verifies against the hook files (a value
+  the message fills in, a `%d` or `%s`, is declared with `data-quote-fill="34"` or `fill=34` in the comment), and the animated
   diagrams on `workflow.html`; each diagram's element ids exist on one page only, and with reduced motion every
   one renders at rest;
 - `assets/fonts/`, IBM Plex Sans (one variable file for the weights 400 to 600) and IBM Plex Mono (400 and 500)

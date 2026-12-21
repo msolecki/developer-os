@@ -868,9 +868,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   restate hook messages and guard reasons) is checked too. An element with `data-quote="plugin/<file>"` in
   `site/**/*.html`, or a string literal right after `/*quote:plugin/<file>*/` in `site/**/*.js`, must occur in that
   file (whitespace folded, adjacent Python string literals joined); `scripts/check-site.py` fails otherwise. SITE-08 and
-  SITE-09 had fixed quotes that no check compared. Only the static words of a message are quoted: a message that fills in
-  a number or a name (`%d`, `%s`) is marked for its fixed part, and the suffix the guard appends to a reason is not
-  covered. A quote without a marker is not checked.
+  SITE-09 had fixed quotes that no check compared. A value the plugin's message fills in (`%d`, `%s`) may stand in a
+  quote when the marker declares it (`data-quote-fill="Bash, 3"`, `/*quote:<file> fill=Bash,3*/`); another message
+  (the vault notice) is marked for its fixed words only, and the suffix the guard appends to a reason is not covered. A
+  quote without a marker is not checked.
 
 ## D29. One CI job, its slow test sharded, its tools cached
 

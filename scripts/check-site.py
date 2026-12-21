@@ -10,7 +10,8 @@ warns, without changing the exit status, for each skill, agent or output-style p
 only dos-source lines: a refreshed hash with no text change is the likely mistake.
 
 It also fails when text the site quotes from the plugin is not in the file it names: an element with
-data-quote="plugin/<file>" in site/**/*.html, or a string literal right after /*quote:plugin/<file>*/ in site/**/*.js.
+data-quote="plugin/<file>" in site/**/*.html, or a string literal right after /*quote:plugin/<file>*/ in site/**/*.js;
+data-quote-fill="Bash, 3" (or `fill=Bash,3` in the comment) lists values the page shows where the message has a %d or %s.
 
 check-site.py [ROOT] since SOURCE HASH prints the last of SOURCE's 200 latest commits whose content has that dos-source
 hash, nothing when none has, so the Site stage can show the source diff since the page was written.
@@ -149,8 +150,10 @@ def size_errors():
     return errs
 
 
-HTML_QUOTE = re.compile(r'<(\w+)\b[^>]*\bdata-quote="([^"]*)"[^>]*>(.*?)</\1>', re.S)
-JS_QUOTE = re.compile(r"/\*\s*quote:(\S+?)\s*\*/\s*'((?:[^'\\]|\\.)*)'")
+HTML_QUOTE = re.compile(r'<(\w+)\b([^>]*\bdata-quote="[^"]*"[^>]*)>(.*?)</\1>', re.S)
+JS_QUOTE = re.compile(r"/\*\s*quote:(\S+?)(?:\s+fill=([^*]*?))?\s*\*/\s*'((?:[^'\\]|\\.)*)'")
+# What a plugin message fills in at run time: a `%d`, `%s` or `%(name)s` the page shows as a value.
+PLACEHOLDER = r"(?:%[ds]|%\([A-Za-z_]\w*\)[ds])"
 
 
 def quote_source(path, cache):
@@ -168,24 +171,30 @@ def quote_errors():
     or a string literal right after /*quote:plugin/<file>*/ in site/**/*.js, must occur in that file."""
     errs, cache = [], {}
 
-    def check(page, path, text):
+    def check(page, path, text, fill):
         text = " ".join(text.split())
+        fills = sorted({f.strip() for f in fill.split(",") if f.strip()}, key=len, reverse=True)
         if not path.startswith("plugin/") or ".." in path.split("/"):
             errs.append("site: %s: data-quote must name a file under plugin/, not %s" % (page, path))
         elif quote_source(path, cache) is None:
             errs.append("site: %s: data-quote names %s, which does not exist" % (page, path))
         elif not text:
             errs.append("site: %s: an element quoting %s is empty" % (page, path))
-        elif text not in quote_source(path, cache):
-            errs.append("site: %s: the text quoted from %s is not in it: \"%s\"; copy the plugin's current wording"
-                        % (page, path, text))
+        else:
+            # A declared fill value in the quote may stand for a placeholder of the plugin's message.
+            parts = re.split("|".join(re.escape(f) for f in fills), text) if fills else [text]
+            if not re.search(PLACEHOLDER.join(re.escape(p) for p in parts), quote_source(path, cache)):
+                errs.append("site: %s: the text quoted from %s is not in it: \"%s\"; copy the plugin's current wording"
+                            % (page, path, text))
 
     for page in sorted(glob.glob("site/**/*.html", recursive=True)):
-        for _, path, inner in HTML_QUOTE.findall(open(page, encoding="utf-8").read()):
-            check(page, path, text_of(inner))
+        for _, attrs, inner in HTML_QUOTE.findall(open(page, encoding="utf-8").read()):
+            fill = re.search(r'\bdata-quote-fill="([^"]*)"', attrs)
+            check(page, re.search(r'\bdata-quote="([^"]*)"', attrs).group(1), text_of(inner),
+                  html.unescape(fill.group(1)) if fill else "")
     for page in sorted(glob.glob("site/**/*.js", recursive=True)):
-        for path, literal in JS_QUOTE.findall(open(page, encoding="utf-8").read()):
-            check(page, path, re.sub(r"\\(.)", r"\1", literal))
+        for path, fill, literal in JS_QUOTE.findall(open(page, encoding="utf-8").read()):
+            check(page, path, re.sub(r"\\(.)", r"\1", literal), fill)
     return errs
 
 
