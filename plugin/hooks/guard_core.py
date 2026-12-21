@@ -1131,6 +1131,30 @@ INFRA_VALUE = {"-f", "--file", "-p", "--project-name", "--project-directory", "-
                "--context", "-H", "--host"}
 
 
+# `terraform apply` options whose value is the next word (the `=` form is one word).
+TF_VALUE = {"-var", "-var-file", "-target", "-replace", "-state", "-state-out", "-backup", "-lock-timeout", "-parallelism"}
+
+
+def applies_plan(rest):
+    """`terraform|tofu apply` with an operand past its options: a saved plan file, which applies without a prompt."""
+    k = next((j for j, x in enumerate(rest) if not x.startswith("-")), None)  # the subcommand: the first word past the options
+    if k is None or rest[k] != "apply":
+        return False
+    ended = skip = False
+    for x in rest[k + 1:]:
+        if skip:
+            skip = False
+        elif not ended and x == "--":
+            ended = True
+        elif REDIRECT_WORD.match(x):
+            skip = REDIRECT_WORD.fullmatch(x) is not None
+        elif not ended and x.startswith("-") and len(x) > 1:
+            skip = x in TF_VALUE
+        else:
+            return True
+    return False
+
+
 def infra(words, pos=None):
     """A command from INFRA in command position, also after RUNNERS."""
     for i in starts(words) if pos is None else pos:
@@ -1145,6 +1169,8 @@ def infra(words, pos=None):
         flags = {x.split("=")[0] for x in rest if x.startswith("-")}
         if name == "vercel" and any(x == "--target=production" or (x == "--target" and rest[k + 1:k + 2] == ["production"])
                                     for k, x in enumerate(rest)):  # `--prod` in its other spelling
+            return True
+        if name in ("terraform", "tofu") and applies_plan(rest):
             return True
         for cmd, sub, need in INFRA:
             n = len(sub)

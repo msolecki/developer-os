@@ -3212,6 +3212,16 @@ for c in 'git clean --f --d' 'git clean -f --d' 'git reset --soft HEAD~1' 'git r
   'git restore --staged .' 'git push --d origin feat' 'rm --r x'; do
   check pass "$(fx "$c")"
 done
+# F5: `terraform apply <saved plan>` never prompts, so it asks like -auto-approve.
+for c in 'terraform apply p.tfplan' 'terraform apply -input=false p.tfplan' 'tofu apply plan.out' \
+  'terraform plan -destroy -out=p && terraform apply p' 'terraform -chdir=infra apply p.tfplan' 'terraform apply -var x=1 p' \
+  'terraform apply -auto-approve' 'tofu apply -parallelism=2 -- plan.out'; do
+  check ask "$(fx "$c")"
+done
+for c in 'terraform apply' 'terraform apply -var x=1' 'terraform apply -target=a.b' 'terraform apply -var-file x.tfvars' \
+  'terraform apply > /tmp/o.log' 'terraform apply 2>&1' 'terraform plan -out=p' 'terraform show p.tfplan'; do
+  check pass "$(fx "$c")"
+done
 # sweep-l9 end
 
 [ $fail -eq 0 ] && echo "guard: all passed"
