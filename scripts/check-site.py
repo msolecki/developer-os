@@ -13,7 +13,7 @@ It also fails when text the site quotes from the plugin is not in the file it na
 data-quote="plugin/<file>" in site/**/*.html, or a string literal right after /*quote:plugin/<file>*/ in site/**/*.js;
 data-quote-fill="Bash, 3" (or `fill=Bash,3` in the comment) lists values the page shows where the message has a %d or %s.
 
-check-site.py [ROOT] since SOURCE HASH prints the last of SOURCE's 200 latest commits whose content has that dos-source
+check-site.py [ROOT] since SOURCE HASH (ROOT may be left out before `since`) prints the last of SOURCE's 200 latest commits whose content has that dos-source
 hash, nothing when none has, so the Site stage can show the source diff since the page was written.
 """
 import glob
@@ -226,7 +226,7 @@ def since(src, want):
 
 
 def main(argv):
-    root, argv = (argv[0], argv[1:]) if argv else (".", argv)
+    root, argv = (argv[0], argv[1:]) if argv and argv[0] != "since" else (".", argv)
     try:
         os.chdir(root)
     except OSError as e:

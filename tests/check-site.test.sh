@@ -156,6 +156,8 @@ got=$(cd "$T" && python3 "$check" . since plugin/skills/demo/SKILL.md "$old")
 if [ "$got" = "$first" ]; then echo "ok   check-site: since names the commit with the page's hash"; else echo "FAIL check-site: since: expected $first, got '$got'" >&2; failed=1; fi
 got=$(cd "$T" && python3 "$check" . since plugin/skills/demo/SKILL.md 000000000000 2>&1); rc=$?
 if [ "$rc" = 0 ] && [ -z "$got" ]; then echo "ok   check-site: since prints nothing for an unknown hash"; else echo "FAIL check-site: since: expected nothing, got '$got'" >&2; failed=1; fi
+got=$(cd "$T" && python3 "$check" since plugin/skills/demo/SKILL.md "$old" 2>&1)
+if [ "$got" = "$first" ]; then echo "ok   check-site: since without a root uses ."; else echo "FAIL check-site: since without a root: expected $first, got '$got'" >&2; failed=1; fi
 base
 
 echo 'More.' >> "$T/docs/guide.md"
