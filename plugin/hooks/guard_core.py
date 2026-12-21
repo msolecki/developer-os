@@ -331,15 +331,46 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False,
     s = re.sub(r"\$'[^']*'", lambda m: re.sub(r"\\\\(?:x([0-9a-fA-F]{1,2})|([0-7]{1,3})|u([0-9a-fA-F]{1,4})|U0{0,4}([0-9a-fA-F]{1,4}))",
                lambda e: chr(int(e.group(2), 8) if e.group(2) else int(e.group(1) or e.group(3) or e.group(4), 16)), m.group(0)), s)
     # One pass over the JSON escape pairs, so the shell's `\rm` (JSON `\\rm`) is not read as `\r` + `m`.
-    esc = {None: " ", "n": newline, "r": " ", "t": " "}  # None: a backslash-newline continuation
-    s = re.sub(r"(\\\\\\n)|\\\\([nrt])|\\(.)", lambda m: " " if m.group(1) else (
-        (esc[m.group(2)] if shell_ws else m.group(0)) if m.group(2) else esc.get(m.group(3), m.group(0))), s)
+    esc = {"n": newline, "r": " ", "t": " "}
+
+    def unescape(m):
+        run, after = m.group(1), m.group(2)  # a run of shell backslashes (each `\\` in JSON), and what it escapes
+        if not run:
+            return esc.get(m.group(3), m.group(0))
+        if after == "\\n":  # an odd run ends in a continuation, which the shell deletes; after an even one the line ends
+            return run[2:] if len(run) % 4 else run + newline
+        return run[2:] + esc[after] if after and shell_ws else m.group(0)
+    s = re.sub(r"((?:\\\\)+)(\\n|[nrt])?|\\(.)", unescape, s)
     if mask:
         s = QUOTED_ASSIGN.sub(lambda m: m.group(1) + m.group(2) + re.sub(r"[\s;&|()`<>,{}]", "_", m.group(3)), s)
     s = re.sub("[\"']", " " if quotes_to_space else "", s)
     s = re.sub(r"[\\${}]", "", s)
     s = re.sub(r"(^|[\s;&|(`])=(?=[A-Za-z_])", r"\1", s)  # zsh `=rm` expands to the path of rm
     return s.replace(",", "" if join_commas else " ")
+
+
+# What decides whether a backslash-newline is a continuation: an escaped character, a quoted string, a comment.
+CONTINUED = re.compile(r"""\\.|\$'(?:[^'\\]|\\.)*'|'[^']*'|"(?:[^"\\]|\\.)*"|(?<![^\s;&|()<>])#[^\n]*""", re.S)
+
+
+def continued(cmd, drop):
+    """The command with a comment that ends in a backslash closed at its line's end (a comment has no continuation, so the
+    next line runs); drop: also without its continuations, which the shell deletes even in the middle of a word. One in
+    single quotes stays for view(), since only a shell that runs the text deletes it. Still JSON-escaped."""
+    s = decoded(cmd) if "\\\\\\n" in cmd else None
+    return cmd if s is None else json.dumps(uncontinued(s, drop), ensure_ascii=False)[1:-1]
+
+
+def uncontinued(s, drop):
+    """continued() of shell text no longer JSON-escaped."""
+    def token(m):
+        t = m.group(0)
+        if t[0] == "#":
+            return t + " " if t.endswith("\\") else t
+        if not drop or t[0] in "'$":
+            return t
+        return re.sub(r"\\(.)", lambda e: "" if e.group(1) == "\n" else e.group(0), t, flags=re.S)
+    return CONTINUED.sub(token, s)
 
 
 def short(x, c):
@@ -4184,11 +4215,15 @@ def main():
     if len(cmd) > LINE_MAX:  # before any scan, so the ask cannot arrive after the hook timeout, however slow the machine
         ask("slow", tool=shell)
         return
+    if shell == "PowerShell":  # its continuation is a backquote: a line may end in a path's backslash
+        cmd = cmd.replace("\\\\\\n", "\\\\ \\n")
+    cmd = continued(cmd, False)  # before messages(), which reads a heredoc's lines as they stand
+    flat = continued(cmd, True)
     # What the views lose (they drop `$`); `cd` is read from the views below, where `\n` and quotes no longer hide it.
-    LINE.update(cwd=safe(hook_cwd, raw), tmpdir=TMPDIR_REF.search(cmd) is not None,
-                vars=re.search(r"[$`]", TMPDIR_REF.sub("", cmd)) is not None,
-                pushvar=PUSH_VAR.search(cmd.replace("\\\\\\n", " ")) is not None)
-    cmd = messages(cmd)
+    LINE.update(cwd=safe(hook_cwd, raw), tmpdir=TMPDIR_REF.search(flat) is not None,
+                vars=re.search(r"[$`]", TMPDIR_REF.sub("", flat)) is not None,
+                pushvar=PUSH_VAR.search(flat.replace("\\\\\\n", "")) is not None)
+    cmd = continued(messages(cmd), True)
     # Read after messages(): a commit message that names push.default is no config the push reads.
     LINE["pushcfg"] = re.search(r"push\.default", cmd, re.I) is not None
     plain = decoded(cmd)  # a tab or newline in the line is `\t` or `\n` in cmd

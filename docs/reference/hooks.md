@@ -366,7 +366,7 @@ that hits no category prints only context, which reaches the model and leaves th
 
 **Parsing:** first `$IFS` and any `${IFS…}` (such as `${IFS%?}`) become a space, `${X:-word}` (also `-`, `+`, `=`, `?`) becomes
 `word`, the positional parameters `$1`–`$9`, `$@` and `$*` (empty in a tool call) are dropped, and a `\xHH` or octal escape inside `$'...'` becomes its character, so `npm${IFS}i${IFS}zod`, `npm$IFS$9i$IFS$9zod`,
-`np${X:-m} i zod` and `$'-\x66'` read as `npm i zod` and `-f`. Then JSON-unescape (`\r`, `\t` and a backslash-newline continuation become spaces; escapes are read in pairs, so the shell's `\rm` or `\npm` stays `rm` or `npm`; two more views also read the shell's own `\n`, `\t` and `\r` as a break or a space, as `$'...'`, `eval` or `printf ... | sh` would run them), then
+`np${X:-m} i zod` and `$'-\x66'` read as `npm i zod` and `-f`. A backslash-newline continuation is deleted, as the shell deletes it, so a word it cuts (`git rese\⏎t --hard`) is read whole; after an escaped backslash (`a\\⏎`), at the end of a comment and in PowerShell it ends the line instead. Then JSON-unescape (`\r` and `\t` become spaces; escapes are read in pairs, so the shell's `\rm` or `\npm` stays `rm` or `npm`; two more views also read the shell's own `\n`, `\t` and `\r` as a break or a space, as `$'...'`, `eval` or `printf ... | sh` would run them), then
 delete every quote, backslash and `$` (so `np""m`, `\git`, `-\-force` and `$'-f'` read as the word
 the shell runs), split segments on `; & | ( )` and backtick, and scan words per segment. Quotes are
 not tracked: the command is scanned twice, once with `\n` as a command separator and once with `\n`
