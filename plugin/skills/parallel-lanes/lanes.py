@@ -70,6 +70,7 @@ HOOK_MANAGER = re.compile(r"\.pre-commit-config\.ya?ml|\.?lefthook(-local)?\.(ya
                           r"|\.lefthook", re.I)
 HOOK_TIMEOUT = 3600
 CHECK_TIMEOUT = 3600
+PS_TIMEOUT = 10
 # Variables that would point the hook's git at another repository or index than its scratch worktree.
 HOOK_ENV_DROP = {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_OBJECT_DIRECTORY",
                  "GIT_NAMESPACE"}
@@ -541,7 +542,7 @@ def processes(target):
     """[(pid, pgid, command)]: `ps`, else the kernel (commands for target only); None when neither can list."""
     try:
         p = subprocess.run(["ps", "-ww", "-A", "-o", "pid=", "-o", "pgid=", "-o", "command="], stdout=subprocess.PIPE,
-                           stderr=subprocess.DEVNULL, universal_newlines=True)
+                           stderr=subprocess.DEVNULL, universal_newlines=True, timeout=PS_TIMEOUT)
         rows = []
         for line in p.stdout.splitlines():
             parts = line.split(None, 2)
@@ -549,8 +550,8 @@ def processes(target):
                 rows.append((int(parts[0]), int(parts[1]), parts[2]))
         if rows:
             return rows
-    except OSError:
-        pass  # `ps` cannot start (a sandbox): the kernel lists the processes below
+    except (OSError, subprocess.SubprocessError):
+        pass  # `ps` cannot start (a sandbox) or hangs: the kernel lists the processes below
     listed = kernel_processes()
     if listed is None:
         return None
@@ -577,11 +578,11 @@ def age(pid):
     """How long a process has run, as `ps -o etime` prints it ([[dd-]hh:]mm:ss); "" when it is gone."""
     try:
         out = subprocess.run(["ps", "-o", "etime=", "-p", str(pid)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                             universal_newlines=True).stdout.strip()
+                             universal_newlines=True, timeout=PS_TIMEOUT).stdout.strip()
         if out:
             return out
-    except OSError:
-        pass  # `ps` cannot start (a sandbox): the kernel gives the start time below
+    except (OSError, subprocess.SubprocessError):
+        pass  # `ps` cannot start (a sandbox) or hangs: the kernel gives the start time below
     start = kernel_start(pid)
     if start is None:
         return ""

@@ -738,6 +738,25 @@ has "a lower-case done is no status and gets the hint (LANES-12)" "'done' None |
 has "DONEISH is no status and no near miss (LANES-12)" "'DONEISH' None | None" "$out"
 has "an empty line is no status and no near miss (LANES-12)" "'' None | None" "$out"
 
+# LANES-13: a `ps` that hangs times out and the kernel's process table answers instead.
+mkdir -p "$T/hangps"
+printf '#!/bin/sh\nsleep 4\n' > "$T/hangps/ps"
+chmod +x "$T/hangps/ps"
+cat > "$T/hangps.py" <<'PY'
+import importlib.util, os, sys, time
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+m.PS_TIMEOUT = 1
+t = time.time()
+rows = m.processes(os.getpid())
+print("processes", "own pid listed" if rows and any(p == os.getpid() for p, g, c in rows) else "own pid missing", "fast" if time.time() - t < 3 else "slow")
+t = time.time()
+m.age(os.getpid())
+print("age", "fast" if time.time() - t < 3 else "slow")
+PY
+out=$(PATH="$T/hangps:$PATH" python3 -I "$T/hangps.py" "$lanes")
+has "a hanging ps falls back to the kernel's process table (LANES-13)" "processes own pid listed fast" "$out"
+has "a hanging ps does not stall the age of a process (LANES-13)" "age fast" "$out"
+
 has "the lane may not write a nested .git directory" "Write(**/.git/**)" "$(tr '\n' ' ' < "$STUB/args-a")"
 
 # --- a plain directory where the lane's worktree should be is refused: the lane would commit on the user's branch
@@ -893,12 +912,12 @@ has "the check's output is kept in the run directory" "check ran" "$(cat "$R/che
 out=$(l integrate "$R" a 2>&1)
 expect "integrating a merged lane again exits 0" 0 $?
 has "a merged lane is not merged twice" "merged a (already)" "$out"
+
 # LANES-12: `DONE (with notes)` is no DONE for integrate, and it says why.
 mkinteg integnear
 work a f.txt 'from a' 0 'DONE (with notes)'
 out=$(l integrate "$R" a 2>&1)
 has "a near-miss report is refused with a hint (LANES-12)" "refused a: the report's first line is not exactly DONE: DONE (with notes)" "$out"
-
 
 mkinteg integno
 work a f.txt 'from a' 1 DONE
