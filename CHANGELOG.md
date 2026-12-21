@@ -14,6 +14,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- CI pins Claude Code 2.1.353 (was 2.1.336), with `claude_code` in `.agnix.toml` and setup-check's `CLAUDE_MIN`:
+  `claude plugin validate --strict` now fails a `commands`, `outputStyles` or `workflows` file in `plugin.json` that
+  never loads (2.1.353) and warns on marketplace `hooks` given as a path or array (2.1.349).
 - Guard: the body of an unquoted heredoc (`<<EOF`) that holds no `$`, backquote or backslash is data, as a
   quoted-delimiter one is, when every command in the line is inert: a commit message or a note that mentions
   `rm -rf old` or `> src/auth/a.ts` no longer asks.
