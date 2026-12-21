@@ -723,6 +723,21 @@ out=$(python3 -I "$T/runcheck.py" "$lanes" "$T/rc" "$T/rc/leave.sh" leave)
 has "a passing check is reported (LANES-09)" "result None" "$out"
 has "a child a passing check left behind is killed (LANES-09)" "grandchild gone" "$out"
 
+# LANES-12: one function reads a report's first line; a near miss is final nowhere and gets a hint.
+cat > "$T/status.py" <<'PY'
+import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+for line in ("DONE", "REVIEW", "BLOCKED", "DONE (with notes)", "done", "DONE.", "DONEISH", "", "CONTINUING"):
+    print("%r %s | %s" % (line, m.report_status(line), m.report_hint(line)))
+PY
+out=$(python3 -I "$T/status.py" "$lanes")
+has "an exact DONE is a status (LANES-12)" "'DONE' DONE | None" "$out"
+has "an exact BLOCKED is a status (LANES-12)" "'BLOCKED' BLOCKED | None" "$out"
+has "DONE (with notes) is no status (LANES-12)" "'DONE (with notes)' None | the report's first line is not exactly DONE: DONE (with notes)" "$out"
+has "a lower-case done is no status and gets the hint (LANES-12)" "'done' None | the report's first line is not exactly DONE: done" "$out"
+has "DONEISH is no status and no near miss (LANES-12)" "'DONEISH' None | None" "$out"
+has "an empty line is no status and no near miss (LANES-12)" "'' None | None" "$out"
+
 has "the lane may not write a nested .git directory" "Write(**/.git/**)" "$(tr '\n' ' ' < "$STUB/args-a")"
 
 # --- a plain directory where the lane's worktree should be is refused: the lane would commit on the user's branch
@@ -878,6 +893,12 @@ has "the check's output is kept in the run directory" "check ran" "$(cat "$R/che
 out=$(l integrate "$R" a 2>&1)
 expect "integrating a merged lane again exits 0" 0 $?
 has "a merged lane is not merged twice" "merged a (already)" "$out"
+# LANES-12: `DONE (with notes)` is no DONE for integrate, and it says why.
+mkinteg integnear
+work a f.txt 'from a' 0 'DONE (with notes)'
+out=$(l integrate "$R" a 2>&1)
+has "a near-miss report is refused with a hint (LANES-12)" "refused a: the report's first line is not exactly DONE: DONE (with notes)" "$out"
+
 
 mkinteg integno
 work a f.txt 'from a' 1 DONE

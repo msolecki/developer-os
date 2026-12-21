@@ -663,6 +663,19 @@ def report_line(root, run, rel, lane):
         return ""
 
 
+def report_status(line):
+    """The one reading of a report's first line: DONE, REVIEW or BLOCKED when the line is exactly one of them, else None."""
+    return line if line in FINAL else None
+
+
+def report_hint(line):
+    """A warning for a first line that nearly is a final status (`DONE (with notes)`, `done`), which counts as none."""
+    words = re.findall(r"[A-Za-z]+", line)
+    if line and report_status(line) is None and words and words[0].upper() in FINAL:
+        return "the report's first line is not exactly %s: %s" % (words[0].upper(), one_line(line, 60))
+    return None
+
+
 def one_line(text, limit):
     # Lane output is data: a terminal escape sequence in it must not reach the user's terminal.
     text = re.sub(r"\x1b\[[0-9;?]*[ -/]*[@-~]|[\x00-\x1f\x7f-\x9f]", " ", str(text))
@@ -751,7 +764,7 @@ def resume(run, name):
     tree = tree_of(root, run, name)
     if running(pid, sid, tree):
         fail("%s is still running" % name)
-    if report_line(root, run, rel, name).startswith(FINAL):
+    if report_status(report_line(root, run, rel, name)):
         fail("%s has a final report" % name)
     if not os.path.isdir(tree):
         fail("%s: no worktree at %s" % (name, tree))
@@ -861,7 +874,7 @@ def clean(run, flag=""):
             note = "branch %s has no commit past the base: deleted" % branch
         else:
             note = "branch %s kept: %s" % (branch, "commits past the base: %d" % ahead if ahead else "no base to compare")
-        final = report_line(root, run, rel, name).startswith(FINAL)
+        final = report_status(report_line(root, run, rel, name)) is not None
         resumable = "" if final else "; the lane could still be resumed, removing it ends it"
         print("remove %s (%s%s)" % (where, note, resumable))
         plan.append((name, tree, where, branch, ahead == 0))
@@ -1029,7 +1042,9 @@ def status(run):
                 why.append(str(result.get("subtype")))
             if not report:
                 why.append("finished without a report")
-            if not report.startswith(FINAL) and sid and not [w for w in why if w.endswith("changed since launch")]:
+            if report_hint(report):
+                why.append(report_hint(report))
+            if report_status(report) is None and sid and not [w for w in why if w.endswith("changed since launch")]:
                 resumable.append(name)
         there = os.path.isdir(tree)
         if not there:
@@ -1070,7 +1085,7 @@ def conflicts(run):
         return
     root, rel, _ = locate(run)
     lanes = pids(run)
-    done = [n for n in sorted(lanes) if report_line(root, run, rel, n).startswith("DONE")
+    done = [n for n in sorted(lanes) if report_status(report_line(root, run, rel, n)) == "DONE"
             and not running(lanes[n][0], lanes[n][1], tree_of(root, run, n))]
     broken = False
     for i, a in enumerate(done):
@@ -1584,8 +1599,9 @@ def refusal(run, root, rel, lane, started, changed):
              if os.path.basename(p) in ("LANES.md", "lanes.json", "prompt-%s.md" % name)]
     if moved:
         return "%s changed since launch" % ", ".join(moved)
-    if report_line(root, run, rel, name) != "DONE":
-        return "the report's first line is not DONE"
+    line = report_line(root, run, rel, name)
+    if report_status(line) != "DONE":
+        return report_hint(line) or "the report's first line is not DONE"
     if "check" not in lane:
         return "no check in lanes.json (Manual): it stays out of the merge"
     return None
