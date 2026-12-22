@@ -2751,79 +2751,73 @@ NET_SEND = {"nc", "ncat", "netcat", "socat", "telnet", "ftp", "scp", "sftp", "rs
             "dig", "nslookup", "host"}
 # A shell expansion in a command's words: `$(...)`, a backtick, `${...}` or `$NAME`.
 EXPANDS = re.compile(r"\$\(|`|\$\{|\$[A-Za-z_]")
-# curl long options that send a body, a form, an upload or a file's content (`--data-binary`, `--form-string`).
-CURL_SEND = ("--data", "--json", "--form", "--upload-file", "--config", "--url-query", "--variable")
-# curl long options that write a file: outside scratch, a download into the tree.
-CURL_OUT = {"--output", "--dump-header", "--cookie-jar", "--trace", "--trace-ascii", "--stderr", "--output-dir",
-            "--libcurl"}
-# curl short options that take a value (the rest of the cluster, or the next word).
-CURL_VALUE = set("AbcCdDeEFHKmoPQrtTuUwxXYyz")
-# wget short options that take a value.
-WGET_VALUE = set("OoaPietTwQUBlARDXI")
+# The two download tools' options, read by one parser (fetch_options()). A long option is named `--x`, a short one `-x`.
+# value: short options that take a value (the rest of the cluster, or the next word); flags: short options without one
+# that matter here. posix: `--` ends the options and a short option's value word is read as no option of its own (curl);
+# wget reads every word. send: prefixes of an option that sends; method and header: options that send by their value
+# (a method other than GET or HEAD, a header read from `@file`). saved and logs: options whose value is a file written;
+# remote: prefixes of an option that names the file after the URL. now: a write is the verdict at once, so a send after
+# it is not looked at (curl); else every option is read, a send wins, and without a saved option the URL's file lands in
+# the directory (wget).
+FETCH = {
+    "curl": {
+        "value": frozenset("AbcCdDeEFHKmoPQrtTuUwxXYyz"), "flags": "O", "posix": True, "now": True,
+        "send": ("--data", "--json", "--form", "--upload-file", "--config", "--url-query", "--variable",
+                 "-d", "-F", "-T", "-K"),
+        "method": ("--request", "-X"), "header": ("--header", "-H"),
+        "saved": frozenset(("--output", "--dump-header", "--cookie-jar", "--trace", "--trace-ascii", "--stderr",
+                            "--output-dir", "--libcurl", "-o", "-D", "-c")),
+        "logs": frozenset(), "remote": ("--remote-name", "-O"),
+    },
+    "wget": {
+        "value": frozenset("OoaPietTwQUBlARDXI"), "flags": "", "posix": False, "now": False,
+        "send": ("--post-", "--body-", "--method", "--input-file", "--execute", "--config", "-i", "-e"),
+        "method": (), "header": (),
+        "saved": frozenset(("--output-document", "--directory-prefix", "-O", "-P")),
+        "logs": frozenset(("--output-file", "--append-output", "-o", "-a")), "remote": (),
+    },
+}
 
 
-def curl_sends(rest):
-    """(REASONS key, rule) for a curl that sends ("egress") or writes outside scratch ("readonly"); else None."""
-    out = lambda v: v != "-" and not scratch(v)
-    k = 0
-    while k < len(rest) and rest[k] != "--":
+def fetch_options(tool, rest):
+    """(option, value) per option of a curl or wget; value is None for a short flag, and "" when it is missing."""
+    spec, k = FETCH[tool], 0
+    while k < len(rest) and not (spec["posix"] and rest[k] == "--"):
         x, nxt = rest[k], rest[k + 1] if k + 1 < len(rest) else ""
         k += 1
         if x.startswith("--"):
             name, eq, value = x.partition("=")
-            value = value if eq else nxt
-            if name.startswith(CURL_SEND) or (name == "--request" and value.upper() not in ("GET", "HEAD")) or (
-                    name == "--header" and value.startswith("@")):
-                return "egress", "curl-send"
-            if name.startswith("--remote-name") or (name in CURL_OUT and out(value)):
-                return "readonly", "curl-output"
-            continue
-        if not x.startswith("-"):
-            continue
-        for j, c in enumerate(x[1:], 1):
-            if c == "O":
-                return "readonly", "curl-output"
-            if c not in CURL_VALUE:
-                continue
-            value = x[j + 1:] or nxt
-            k += 0 if x[j + 1:] else 1
-            if c in "dFTK" or (c == "X" and value.upper() not in ("GET", "HEAD")) or (c == "H" and value.startswith("@")):
-                return "egress", "curl-send"
-            if c in "oDc" and out(value):
-                return "readonly", "curl-output"
-            break
-    return None
+            yield name, value if eq else nxt
+        elif x.startswith("-"):
+            for j, c in enumerate(x[1:], 1):
+                if c in spec["value"]:
+                    yield "-" + c, x[j + 1:] or nxt
+                    k += 1 if spec["posix"] and not x[j + 1:] else 0
+                    break
+                if c in spec["flags"]:
+                    yield "-" + c, None
 
 
-def wget_sends(rest):
-    """(REASONS key, rule) for a wget that sends ("egress") or saves into the tree ("readonly"; `--spider` saves nothing)."""
-    docs, logs = [], []
-    for k, x in enumerate(rest):
-        nxt = rest[k + 1] if k + 1 < len(rest) else ""
-        if x.startswith("--"):
-            name, eq, value = x.partition("=")
-            value = value if eq else nxt
-            if name.startswith(("--post-", "--body-", "--method", "--input-file", "--execute", "--config")):
-                return "egress", "wget-send"
-            if name in ("--output-document", "--directory-prefix"):
-                docs.append(value)
-            elif name in ("--output-file", "--append-output"):
-                logs.append(value)
-            continue
-        if not x.startswith("-"):
-            continue
-        for j, c in enumerate(x[1:], 1):
-            if c not in WGET_VALUE:
-                continue
-            value = x[j + 1:] or nxt
-            if c in "ie":
-                return "egress", "wget-send"
-            (docs if c in "OP" else logs if c in "oa" else []).append(value)
-            break
-    saved = docs or ([] if "--spider" in rest else ["."])
-    if all(p == "-" or scratch(p) for p in saved + logs):
+def fetch_sends(tool, rest):
+    """(REASONS key, rule) for a curl or wget that sends ("egress") or writes outside scratch ("readonly"; wget's
+    `--spider` saves nothing); else None."""
+    spec = FETCH[tool]
+    out = lambda v: v != "-" and not scratch(v)
+    saved, logs = [], []
+    for name, value in fetch_options(tool, rest):
+        if name.startswith(spec["send"]) or (name in spec["method"] and value.upper() not in ("GET", "HEAD")) or (
+                name in spec["header"] and value.startswith("@")):
+            return "egress", tool + "-send"
+        if spec["now"] and (name.startswith(spec["remote"]) or (name in spec["saved"] and out(value))):
+            return "readonly", tool + "-output"
+        if name in spec["saved"]:
+            saved.append(value)
+        elif name in spec["logs"]:
+            logs.append(value)
+    if spec["now"]:
         return None
-    return "readonly", "wget-output"
+    saved = saved or ([] if "--spider" in rest else ["."])
+    return ("readonly", tool + "-output") if any(out(p) for p in saved + logs) else None
 
 
 def gh_sends(rest, line):
@@ -2857,7 +2851,7 @@ def egress(line):
                 rule = gh_sends(rest, line)
                 hit = ("egress", rule) if rule else None
             elif name in FETCHERS:
-                hit = (curl_sends if name == "curl" else wget_sends)(rest) or (
+                hit = fetch_sends(name, rest) or (
                     ("egress", "url-leak") if any(leaks(w) for w in rest if not w.startswith("-"))
                     or any(leaks(u) for u in LINE_URL.findall(line)) else None)
             elif name in NET_SEND or (name == "openssl" and "s_client" in rest):
@@ -3422,46 +3416,10 @@ def redirect_targets(line):
     return [m.group(1) for m in REDIRECT.finditer(line)]
 
 
-def curl_files(rest):
-    """The files curl writes (`-o`, `-D`, `-c`, `--output`, `--dump-header`, `--cookie-jar`, `--output-dir` ...); `-` is none."""
-    out, k = [], 0
-    while k < len(rest) and rest[k] != "--":
-        x, nxt = rest[k], rest[k + 1] if k + 1 < len(rest) else ""
-        k += 1
-        if x.startswith("--"):
-            name, eq, value = x.partition("=")
-            if name in CURL_OUT:
-                out.append(value if eq else nxt)
-            continue
-        if not x.startswith("-"):
-            continue
-        for j, c in enumerate(x[1:], 1):
-            if c not in CURL_VALUE:
-                continue
-            value = x[j + 1:] or nxt
-            k += 0 if x[j + 1:] else 1
-            if c in "oDc":
-                out.append(value)
-            break
-    return [w for w in out if w and w != "-"]
-
-
-def wget_files(rest):
-    """The files and directories wget writes (`-O`, `-P`, `-o`, `-a` and their long forms)."""
-    out = []
-    for k, x in enumerate(rest):
-        nxt = rest[k + 1] if k + 1 < len(rest) else ""
-        if x.startswith("--"):
-            name, eq, value = x.partition("=")
-            if name in ("--output-document", "--directory-prefix", "--output-file", "--append-output"):
-                out.append(value if eq else nxt)
-        elif x.startswith("-"):
-            for j, c in enumerate(x[1:], 1):
-                if c in WGET_VALUE:
-                    if c in "OPoa":
-                        out.append(x[j + 1:] or nxt)
-                    break
-    return [w for w in out if w and w != "-"]
+def fetch_files(tool, rest):
+    """The files and directories a curl or wget writes (FETCH's saved and logs options); `-` is none."""
+    spec = FETCH[tool]
+    return [v for name, v in fetch_options(tool, rest) if (name in spec["saved"] or name in spec["logs"]) and v and v != "-"]
 
 
 def opt_hits(rest, shorts, long_opt=None):
@@ -3556,11 +3514,11 @@ def fetch_targets(name, rest, ops):
     the tool fills is (word, "dir:<command>"), which also asks when it holds a protected file (holds_protected())."""
     found, dirs = [], []
     if name == "curl":
-        found, dirs = curl_files(rest), opt_values(rest, "", "--output-dir")
+        found, dirs = fetch_files(name, rest), opt_values(rest, "", "--output-dir")
         if any(x in ("--remote-name", "--remote-name-all") or re.fullmatch(r"-[A-Za-z]*O[A-Za-z]*", x) for x in rest):
             found += in_dirs(dirs, url_names(rest))  # `-O` names the file after the URL, in --output-dir or the directory entered
     elif name == "wget":
-        found, dirs = wget_files(rest), opt_values(rest, "P", "--directory-prefix")
+        found, dirs = fetch_files(name, rest), opt_values(rest, "P", "--directory-prefix")
         if not any(re.fullmatch(r"-[A-Za-z]*O.*", x) or x.startswith("--output-document") for x in rest):
             found += in_dirs(dirs, url_names(rest))
     elif name in TAR_NAMES:
