@@ -329,6 +329,13 @@ run "a scanner-suppressed skill whose allowed-tools adds bare Bash" fail "plugin
 perl -pi -e 's/^license: /allowed-tools: Read Write\nlicense: /' "$r/plugin/skills/spec/SKILL.md"
 run "a skill whose allowed-tools pre-approves Write" fail "plugin/skills/spec/SKILL.md: allowed-tools pre-approves Write"
 
+# SKILLS-32: outside a fork, disallowed-tools holds for the rest of the caller's turn, so the caller could not edit.
+perl -pi -e 's/^license: /disallowed-tools: Edit, Write, NotebookEdit\nlicense: /' "$r/plugin/skills/spec/SKILL.md"
+run "a skill without context: fork that disallows Edit" fail "plugin/skills/spec/SKILL.md: disallowed-tools removes Edit"
+
+perl -pi -e 's/^license: /disallowed-tools: [Bash, MultiEdit]\nlicense: /' "$r/plugin/skills/spec/SKILL.md"
+run "a skill without context: fork that disallows MultiEdit in a list" fail "plugin/skills/spec/SKILL.md: disallowed-tools removes MultiEdit"
+
 edit plugin/output-styles/debug.md 's/^keep-coding-instructions: true$/keep_coding_instructions: true/'
 run "an output style with keep_coding_instructions" fail "frontmatter: plugin/output-styles/debug.md: unknown key keep_coding_instructions"
 

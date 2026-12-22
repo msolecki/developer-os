@@ -4,7 +4,6 @@ description: Use when the user asks to check the setup ("why do the hooks not ru
 license: MIT
 compatibility: "Claude Code"
 allowed-tools: Bash(python3 -I "${CLAUDE_SKILL_DIR}/check.py" *)
-disallowed-tools: Edit, Write, NotebookEdit
 ---
 
 # Setup check

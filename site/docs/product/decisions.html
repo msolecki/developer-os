@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@4e347c9b54ce">
+<meta name="dos-source" content="docs/product/decisions.md@93debbd3c665">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -991,6 +991,18 @@ stage checks that the step exists. Correction to the 2026-12-09 amendment: the r
 <code>baseline</code>, and <code>main</code>) do not require <code>check</code>, or any status check, at all (read with <code>gh api</code>, 2026-12-21); the
 <code>required</code> job exists so that one required status check can cover <code>check</code>, every <code>hooks</code> leg and the coverage floor,
 and the owner still has to turn it on in both rulesets.</li>
+<li><strong>Amended 2026-12-22 (CHECK-12):</strong> the stages after Script tests (Plugin validation to Workflow audit) run in one
+background job that starts when <code>tests/guard-cpu.test.sh</code> ends, so they overlap the other tests; their output is
+printed after the tests, so the first failure in the documented order is still the one reported, and a failed test
+ends the job. The pool starts the slowest known tests first. Temporary files live in one directory, removed with the
+background jobs on every exit, also on INT and TERM. Two bash 3.2 defects went with it: it could not parse the script
+(a <code>case</code> inside <code>$( )</code>), and with an EXIT trap set it exited 0 after an unbound variable. Measured on an 18-CPU Mac
+that was never idle: one instrumented pair took 176 s before and 163 s after (load average 3 to 11), the last stages
+adding 9 s after the tests before and nothing after; three back-to-back pairs of whole runs gave real 222, 200 and
+206 s before and 211, 274 and 210 s after (user+sys 496, 448 and 464 s before, 493, 525 and 490 s after; load average
+2 to 41), so the gain is within this machine's noise. <code>tests/guard.test.sh</code> and <code>tests/lanes.test.sh</code> set the wall
+time and neither has a shard switch. Not done: one cached listing behind <code>files()</code> (0.2 s a call at load 145), and one
+<code>jq</code> call for all JSON files (<code>jq</code> reads them as one stream, so two broken halves can pass).</li>
     </ul>
     <h2 id="d30-the-projects-vault-notes-load-at-session-start">D30. The project's vault notes load at session start</h2>
     <ul>

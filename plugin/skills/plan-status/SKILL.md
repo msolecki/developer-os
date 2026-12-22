@@ -3,7 +3,6 @@ name: plan-status
 description: Use when the user asks where the work stands ("what is left", "where do we stand"); measured open, done and blocked counts from the plan and backlog, open decisions as A/B/C. Read-only.
 license: MIT
 compatibility: "Claude Code"
-disallowed-tools: Edit, Write, NotebookEdit
 ---
 
 # Plan status

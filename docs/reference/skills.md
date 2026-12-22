@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-10
+last-verified: 2026-12-22
 ---
 
 # Skills reference
@@ -413,8 +413,7 @@ stated rule; backlog items per P0–P3 and in exactly one of orphaned (an
 `Owner` older than 7 days), waiting, awaiting you (an `Awaiting` line), claimed or ready; an orphaned `Owner` whose
 worktree is still present gets `worktree present: implement-backlog resumes it`; a backlog bullet that links or names a plan, outside the backlog format, counts as
 one item, under its `P0`–`P3` section, else a priority it names, else P2. Open decisions become at most five numbered
-A/B/C questions. It runs no test or build to get a number. `disallowed-tools: Edit, Write, NotebookEdit` makes it
-read-only in fact, not only in prose.
+A/B/C questions. It runs no test or build to get a number, and it edits no file.
 
 ### bug-triage
 
