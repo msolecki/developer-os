@@ -96,10 +96,11 @@ also asks when it sends data off the machine or acts on GitHub (egress()): a `gh
 
 Inside the writer agents (docs-writer, implementer, qa-expert: WRITERS) a Bash call asks on what moves HEAD, changes
 the index, the working tree or refs, or rewrites files through a tool (rewrites(): a git write, `gh pr checkout`,
-FIX_FLAGS); their own redirects and file writes pass, and so do implementer's `git add` of explicit paths and `git
-commit` without `-a` (WRITER_GIT, whole_tree()). Their Edit, Write, MultiEdit or NotebookEdit asks outside their role (out_of_scope()):
-docs-writer outside documentation or on CLAUDE.md or AGENTS.md, qa-expert outside tests, implementer on CLAUDE.md or
-AGENTS.md.
+FIX_FLAGS); implementer's `git add` of explicit paths and `git commit` without `-a` pass (WRITER_GIT, whole_tree()).
+It also asks when it sends data off the machine or acts on GitHub (egress(); a download into the tree is no send).
+Their Edit, Write, MultiEdit or NotebookEdit, and a Bash redirect (writer_redirects()), ask outside their role
+(out_of_scope()): docs-writer outside documentation or on CLAUDE.md or AGENTS.md, qa-expert outside tests, implementer
+on CLAUDE.md or AGENTS.md. Their writes by operand (`tee`, `sed -i`, `cp`, a download) pass.
 
 A `git commit` that passes every check gets no decision, only a short `additionalContext` (COMMIT) pointing back to
 the core rule on the fast check, which fades in a long session; the rule's text is not repeated.
@@ -142,7 +143,7 @@ REASONS = {
     "stash": "Every worktree of this repository shares one stash, so its top entry may be another session's; commit on your branch, or compare with git show HEAD:<path>.",
     "delegate": "A delegate (a subagent or a parallel lane) leaves push, merge, rebase, branch switches and pull requests to the orchestrating session; commit in your worktree and report.",
     "readonly": "This agent is read-only, and this command writes files or changes git state.",
-    "egress": "This agent is read-only, and this command sends data off this machine or acts on GitHub (a comment, review, close, request body or upload); leave it to the main session.",
+    "egress": "This agent works on local files only, and this command sends data off this machine or acts on GitHub (a comment, review, close, request body or upload); leave it to the main session.",
     "agentgit": "This agent runs only read-only git (implementer: also add and commit, with explicit paths) and rewrites no files through a tool, and this command moves HEAD, changes the index, the working tree or refs, or rewrites files (--write, --fix, -u); the caller may be mid-integration in this checkout.",
     "scope": "This agent edits only its own kind of file (docs-writer: documentation, not CLAUDE.md or AGENTS.md; qa-expert: tests; implementer: anything but CLAUDE.md or AGENTS.md), and this path is outside it; confirm the prompt asked for it.",
     "noverify": "This skips the repository's git hooks (--no-verify, commit -n, HUSKY=0, LEFTHOOK=0, SKIP=, core.hooksPath).",
@@ -179,7 +180,7 @@ GATE = (r"(?:(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+(?:test|lint|check|typecheck|bui
 # Descriptor duplications (`2>&1`, `&>`) are blanked first (DUP), so the filler is one character class, and a script
 # path is bounded to 200 characters: alternatives that could each take a digit made it exponential in the number of
 # `2>&1`, and an unbounded `\S*` quadratic in a long run without spaces.
-DUP = re.compile(r"[0-9]*[<>]&[0-9-]*|&>")
+DUP = re.compile(r"(?:(?<![0-9])[0-9]+)?[<>]&[0-9-]*|&>")
 PIPED_GATE = re.compile(r"(?:^|[;&(\n])\s*(?:[A-Za-z_]\w*=\S*\s+)*" + GATE + r"[^;&|\n]*\|&?\s*(?:tail|head|grep)\b")
 PIPEFAIL = re.compile(r"(?:^|\s)-[A-Za-z]*o\s+pipefail\b")  # set -o pipefail, set -euo pipefail, bash -o pipefail
 PIPE = ("developer-os guard, not asked: this pipes a test, lint or check run into tail, head or grep without"
@@ -363,7 +364,9 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False,
 
 # A redirect operator that holds `&` or `|` (`2>&1`, `&>`, `>& f`, `>|`, `<>`) is no separator: the views read it with a
 # marker for the `&` (\x03 a descriptor copy, \x02 any other), so a command's words stay one segment (`git reset 2>&1 --hard`).
-REDIR_OPS = re.compile(r"(\d*[<>])&(\d+-?|-)(?=[\s;&|()`]|$)|(?<!&)&(?=>)|([<>])&(?!&)|(\d*>)\|(?![|&])|(\d*)<>(?!>)")
+# A run of digits is read only from its first one: retried from each digit, a long run is quadratic and outlasts the timeout.
+REDIR_OPS = re.compile(r"((?:(?<!\d)\d+)?[<>])&(\d+-?|-)(?=[\s;&|()`]|$)|(?<!&)&(?=>)|([<>])&(?!&)"
+                       r"|((?:(?<!\d)\d+)?>)\|(?![|&])|((?:(?<!\d)\d+)?)<>(?!>)")
 
 
 ATTACHED_REDIR = re.compile(r"(?<=[^\s;&|()`<>])(?=&>|[<>]&|>>?|>\||<>)")
@@ -1630,10 +1633,53 @@ def reads_program(name, args):
     return i >= len(args) or args[i] in ("-", "/dev/stdin", "/dev/fd/0") or maybe_value
 
 
-# A download substituted anywhere in the quoted argument of a shell, `eval`, `source` or `.` (`bash -c "set -e; $(curl u)"`):
-# the quotes are gone from the views, so it is read from the raw line. Every quantifier is bounded, so the search stays linear.
-ARG_DOWNLOAD = re.compile(r"""(?:^|[\s;&|(`])(?:\S{0,200}/)?(?:eval|source|\.|(?:ba|z|da|k|mk|a|c|tc)?sh|fish)(?=\s)[^;&|\n"']{0,200}"""
-                          r"""["'][^"']{0,4096}?(?:\$\(|`)\s{0,8}(?:\S{0,200}/)?(?:curl|wget)(?=\s)""", re.I)
+# The opening quote of an argument of a shell, `eval`, `source` or `.`; every quantifier is bounded. A path may hold the
+# quote the search before it ended at (`a"/bin/sh "`), so with a path a quote starts the word too.
+ARG_QUOTE = re.compile(r"""(?:(?:^|[\s;&|(`])(?:\S{0,200}/)?|["']\S{0,200}/)(?:eval|source|\.|(?:ba|z|da|k|mk|a|c|tc)?sh|fish)(?=\s)[^;&|\n"']{0,200}["']""", re.I)
+FETCH_WORD = re.compile(r"(?:curl|wget)(?=\s)", re.I)
+SUBST_OPEN = re.compile(r"\$\(|`")
+CLOSING = {'"': re.compile(r'(?<!\\)(?:\\\\)*(")'), "'": re.compile("(')")}
+
+
+def arg_download(line):
+    """A download substituted anywhere in the quoted argument of a shell (`bash -c "set -e; $(curl u)"`), read from the raw
+    line, since the views hold no quotes. The argument ends at its own closing quote, so a quote of the other kind, or an
+    escaped one, is part of it. Linear: the substitutions and the closing quotes are each found once for the whole line,
+    then looked up per opening quote; a body matched from every opening quote is quadratic when `\"` opens and continues."""
+    opens = set()  # where each `$(` or backquote that runs curl or wget starts
+    for m in FETCH_WORD.finditer(line):
+        i = m.start()
+        if i and line[i - 1] == "/":  # `$(/usr/bin/curl`: the substitution opens in the path, or before it
+            word = re.split(r"\s", line[max(0, i - 202):i])[-1]
+            i -= len(word)
+            opens.update(i + x.start() for x in SUBST_OPEN.finditer(word))
+        before = line[max(0, i - 10):i].rstrip()
+        i -= len(line[max(0, i - 10):i]) - len(before)
+        if before.endswith("`"):
+            opens.add(i - 1)
+        elif before.endswith("$("):
+            opens.add(i - 2)
+    if not opens:
+        return False
+    opens, k = sorted(opens), 0
+    closes = {}  # quote: [the positions of its closing quotes, the index of the first one not yet passed]
+    m = ARG_QUOTE.search(line)
+    while m:
+        at, quote = m.end(), line[m.end() - 1]
+        m = ARG_QUOTE.search(line, at - 1)
+        while k < len(opens) and opens[k] < at:
+            k += 1
+        if k == len(opens):
+            return False
+        if quote not in closes:
+            closes[quote] = [[x.start(1) for x in CLOSING[quote].finditer(line)], 0]
+        ends, c = closes[quote]
+        while c < len(ends) and ends[c] < at:
+            c += 1
+        closes[quote][1] = c
+        if c == len(ends) or opens[k] < ends[c]:
+            return True
+    return False
 
 
 def runs_download(line):
@@ -1760,7 +1806,7 @@ def git_elsewhere(view_text):
     m = GIT_START.search(view_text)
     return m is not None and GIT_ELSEWHERE.search(view_text, m.end()) is not None
 # A file-descriptor copy (`2>&1`, `>&2`, `<&0`, `2>&-`): one redirect word whose target is attached.
-FD_DUP = re.compile(r"(\d*[<>])&(\d+-?|-)(?=[\s;&|()`]|$)")
+FD_DUP = re.compile(r"((?:(?<!\d)\d+)?[<>])&(\d+-?|-)(?=[\s;&|()`]|$)")
 # A redirect or pipe holding `&` left after FD_DUP (`&>`, `>& file`, `|&`): it splits an rm's words, so it asks.
 AMP_REDIRECT = re.compile(r"[<>][&\x02]|[&\x02]>|\|&")
 # Commands that hand an `rm` after them operands the line does not show (stdin, `:::` lists, find's matches).
@@ -2662,15 +2708,17 @@ def scratch(path):
     return (resolve(t) + "/").startswith(TEMP + ("/private/var/folders/", "/private/var/tmp/"))
 
 
-def redirects(line):
-    """A redirect into a file that is not scratch; `=>` and `->` are none."""
+def redirect_files(line):
+    """The words a redirect writes; a descriptor copy (`2>&1`, `>&-`), `=>` and `->` are none."""
     for m in re.finditer(r"(?<![<=-])>[>|]?\s*([&\x02\x03]?)\s*([^\s;&|()<>\x02\x03]*)", line):
-        target = m.group(2)
-        if not target or (m.group(1) and (target.isdigit() or target == "-")):
-            continue
-        if not scratch(target):
-            return True
-    return False
+        word = m.group(2)
+        if word and not (m.group(1) and (word.isdigit() or word == "-")):
+            yield word
+
+
+def redirects(line):
+    """A redirect into a file that is not scratch."""
+    return any(not scratch(w) for w in redirect_files(line))
 
 
 def writes(line):
@@ -2734,7 +2782,7 @@ def whole_tree(sub, rest):
 
 
 def writer_git(line, name=None):
-    """rewrites() in any segment, past the agent's WRITER_GIT; its own redirects and file writes pass."""
+    """rewrites() in any segment, past the agent's WRITER_GIT."""
     allowed = WRITER_GIT.get(name, frozenset())
     for seg in re.split(r"[;&|()`]", line):
         words = split_words(seg)
@@ -2751,79 +2799,73 @@ NET_SEND = {"nc", "ncat", "netcat", "socat", "telnet", "ftp", "scp", "sftp", "rs
             "dig", "nslookup", "host"}
 # A shell expansion in a command's words: `$(...)`, a backtick, `${...}` or `$NAME`.
 EXPANDS = re.compile(r"\$\(|`|\$\{|\$[A-Za-z_]")
-# curl long options that send a body, a form, an upload or a file's content (`--data-binary`, `--form-string`).
-CURL_SEND = ("--data", "--json", "--form", "--upload-file", "--config", "--url-query", "--variable")
-# curl long options that write a file: outside scratch, a download into the tree.
-CURL_OUT = {"--output", "--dump-header", "--cookie-jar", "--trace", "--trace-ascii", "--stderr", "--output-dir",
-            "--libcurl"}
-# curl short options that take a value (the rest of the cluster, or the next word).
-CURL_VALUE = set("AbcCdDeEFHKmoPQrtTuUwxXYyz")
-# wget short options that take a value.
-WGET_VALUE = set("OoaPietTwQUBlARDXI")
+# The two download tools' options, read by one parser (fetch_options()). A long option is named `--x`, a short one `-x`.
+# value: short options that take a value (the rest of the cluster, or the next word); flags: short options without one
+# that matter here. posix: `--` ends the options and a short option's value word is read as no option of its own (curl);
+# wget reads every word. send: prefixes of an option that sends; method and header: options that send by their value
+# (a method other than GET or HEAD, a header read from `@file`). saved and logs: options whose value is a file written;
+# remote: prefixes of an option that names the file after the URL. now: a write is the verdict at once, so a send after
+# it is not looked at (curl); else every option is read, a send wins, and without a saved option the URL's file lands in
+# the directory (wget).
+FETCH = {
+    "curl": {
+        "value": frozenset("AbcCdDeEFHKmoPQrtTuUwxXYyz"), "flags": "O", "posix": True, "now": True,
+        "send": ("--data", "--json", "--form", "--upload-file", "--config", "--url-query", "--variable",
+                 "-d", "-F", "-T", "-K"),
+        "method": ("--request", "-X"), "header": ("--header", "-H"),
+        "saved": frozenset(("--output", "--dump-header", "--cookie-jar", "--trace", "--trace-ascii", "--stderr",
+                            "--output-dir", "--libcurl", "-o", "-D", "-c")),
+        "logs": frozenset(), "remote": ("--remote-name", "-O"),
+    },
+    "wget": {
+        "value": frozenset("OoaPietTwQUBlARDXI"), "flags": "", "posix": False, "now": False,
+        "send": ("--post-", "--body-", "--method", "--input-file", "--execute", "--config", "-i", "-e"),
+        "method": (), "header": (),
+        "saved": frozenset(("--output-document", "--directory-prefix", "-O", "-P")),
+        "logs": frozenset(("--output-file", "--append-output", "-o", "-a")), "remote": (),
+    },
+}
 
 
-def curl_sends(rest):
-    """(REASONS key, rule) for a curl that sends ("egress") or writes outside scratch ("readonly"); else None."""
-    out = lambda v: v != "-" and not scratch(v)
-    k = 0
-    while k < len(rest) and rest[k] != "--":
+def fetch_options(tool, rest):
+    """(option, value) per option of a curl or wget; value is None for a short flag, and "" when it is missing."""
+    spec, k = FETCH[tool], 0
+    while k < len(rest) and not (spec["posix"] and rest[k] == "--"):
         x, nxt = rest[k], rest[k + 1] if k + 1 < len(rest) else ""
         k += 1
         if x.startswith("--"):
             name, eq, value = x.partition("=")
-            value = value if eq else nxt
-            if name.startswith(CURL_SEND) or (name == "--request" and value.upper() not in ("GET", "HEAD")) or (
-                    name == "--header" and value.startswith("@")):
-                return "egress", "curl-send"
-            if name.startswith("--remote-name") or (name in CURL_OUT and out(value)):
-                return "readonly", "curl-output"
-            continue
-        if not x.startswith("-"):
-            continue
-        for j, c in enumerate(x[1:], 1):
-            if c == "O":
-                return "readonly", "curl-output"
-            if c not in CURL_VALUE:
-                continue
-            value = x[j + 1:] or nxt
-            k += 0 if x[j + 1:] else 1
-            if c in "dFTK" or (c == "X" and value.upper() not in ("GET", "HEAD")) or (c == "H" and value.startswith("@")):
-                return "egress", "curl-send"
-            if c in "oDc" and out(value):
-                return "readonly", "curl-output"
-            break
-    return None
+            yield name, value if eq else nxt
+        elif x.startswith("-"):
+            for j, c in enumerate(x[1:], 1):
+                if c in spec["value"]:
+                    yield "-" + c, x[j + 1:] or nxt
+                    k += 1 if spec["posix"] and not x[j + 1:] else 0
+                    break
+                if c in spec["flags"]:
+                    yield "-" + c, None
 
 
-def wget_sends(rest):
-    """(REASONS key, rule) for a wget that sends ("egress") or saves into the tree ("readonly"; `--spider` saves nothing)."""
-    docs, logs = [], []
-    for k, x in enumerate(rest):
-        nxt = rest[k + 1] if k + 1 < len(rest) else ""
-        if x.startswith("--"):
-            name, eq, value = x.partition("=")
-            value = value if eq else nxt
-            if name.startswith(("--post-", "--body-", "--method", "--input-file", "--execute", "--config")):
-                return "egress", "wget-send"
-            if name in ("--output-document", "--directory-prefix"):
-                docs.append(value)
-            elif name in ("--output-file", "--append-output"):
-                logs.append(value)
-            continue
-        if not x.startswith("-"):
-            continue
-        for j, c in enumerate(x[1:], 1):
-            if c not in WGET_VALUE:
-                continue
-            value = x[j + 1:] or nxt
-            if c in "ie":
-                return "egress", "wget-send"
-            (docs if c in "OP" else logs if c in "oa" else []).append(value)
-            break
-    saved = docs or ([] if "--spider" in rest else ["."])
-    if all(p == "-" or scratch(p) for p in saved + logs):
+def fetch_sends(tool, rest, outputs=True):
+    """(REASONS key, rule) for a curl or wget that sends ("egress") or writes outside scratch ("readonly"; wget's
+    `--spider` saves nothing); else None. outputs=False: only a send, so no write hides a later one."""
+    spec = FETCH[tool]
+    out = lambda v: v != "-" and not scratch(v)
+    saved, logs = [], []
+    for name, value in fetch_options(tool, rest):
+        if name.startswith(spec["send"]) or (name in spec["method"] and value.upper() not in ("GET", "HEAD")) or (
+                name in spec["header"] and value.startswith("@")):
+            return "egress", tool + "-send"
+        if outputs and spec["now"] and (name.startswith(spec["remote"]) or (name in spec["saved"] and out(value))):
+            return "readonly", tool + "-output"
+        if name in spec["saved"]:
+            saved.append(value)
+        elif name in spec["logs"]:
+            logs.append(value)
+    if spec["now"] or not outputs:
         return None
-    return "readonly", "wget-output"
+    saved = saved or ([] if "--spider" in rest else ["."])
+    return ("readonly", tool + "-output") if any(out(p) for p in saved + logs) else None
 
 
 def gh_sends(rest, line):
@@ -2845,8 +2887,9 @@ def gh_sends(rest, line):
     return None if ops[1:2] and ops[1] in GH_READS else "gh-write"
 
 
-def egress(line):
-    """(REASONS key, rule) when a command sends data off this machine or acts on GitHub; for the READ_ONLY agents."""
+def egress(line, outputs=True):
+    """(REASONS key, rule) when a command sends data off this machine or acts on GitHub; for the READ_ONLY and WRITERS
+    agents. outputs: a download into the tree is a hit too ("readonly"), as a READ_ONLY agent's is."""
     for seg in re.split(r"[;&|()`]", line):
         words = split_words(seg)
         pos = exec_positions(words)
@@ -2857,7 +2900,7 @@ def egress(line):
                 rule = gh_sends(rest, line)
                 hit = ("egress", rule) if rule else None
             elif name in FETCHERS:
-                hit = (curl_sends if name == "curl" else wget_sends)(rest) or (
+                hit = fetch_sends(name, rest, outputs) or (
                     ("egress", "url-leak") if any(leaks(w) for w in rest if not w.startswith("-"))
                     or any(leaks(u) for u in LINE_URL.findall(line)) else None)
             elif name in NET_SEND or (name == "openssl" and "s_client" in rest):
@@ -2897,13 +2940,13 @@ def quotes_joined(cmd, chars):
     return None if s is None else QUOTED_PART.sub(lambda m: re.sub(chars, "_", m.group(0)), s)
 
 
-def sent(views, u, cmd=""):
+def sent(views, u, cmd="", outputs=True):
     """The first egress() hit; u keeps `--jq '.a | .b'` one word, so a field after it stays in the `gh api` segment. When
     unquoted() cannot read the line (a `"$(...)"`), the quoted words are joined here instead."""
     if u is None and cmd:
         u = quotes_joined(cmd, r"[\s;&|()<>`]")
         u = None if u is None else re.sub(r"[\"'\\${}]", "", u)
-    hit = next((h for h in map(egress, views + ([u] if u is not None else [])) if h), None)
+    hit = next((h for h in (egress(v, outputs) for v in views + ([u] if u is not None else [])) if h), None)
     if not hit and fetch_expands(cmd) and any(fetches(v) for v in views):
         hit = "egress", "url-expand"
     return hit
@@ -3422,46 +3465,10 @@ def redirect_targets(line):
     return [m.group(1) for m in REDIRECT.finditer(line)]
 
 
-def curl_files(rest):
-    """The files curl writes (`-o`, `-D`, `-c`, `--output`, `--dump-header`, `--cookie-jar`, `--output-dir` ...); `-` is none."""
-    out, k = [], 0
-    while k < len(rest) and rest[k] != "--":
-        x, nxt = rest[k], rest[k + 1] if k + 1 < len(rest) else ""
-        k += 1
-        if x.startswith("--"):
-            name, eq, value = x.partition("=")
-            if name in CURL_OUT:
-                out.append(value if eq else nxt)
-            continue
-        if not x.startswith("-"):
-            continue
-        for j, c in enumerate(x[1:], 1):
-            if c not in CURL_VALUE:
-                continue
-            value = x[j + 1:] or nxt
-            k += 0 if x[j + 1:] else 1
-            if c in "oDc":
-                out.append(value)
-            break
-    return [w for w in out if w and w != "-"]
-
-
-def wget_files(rest):
-    """The files and directories wget writes (`-O`, `-P`, `-o`, `-a` and their long forms)."""
-    out = []
-    for k, x in enumerate(rest):
-        nxt = rest[k + 1] if k + 1 < len(rest) else ""
-        if x.startswith("--"):
-            name, eq, value = x.partition("=")
-            if name in ("--output-document", "--directory-prefix", "--output-file", "--append-output"):
-                out.append(value if eq else nxt)
-        elif x.startswith("-"):
-            for j, c in enumerate(x[1:], 1):
-                if c in WGET_VALUE:
-                    if c in "OPoa":
-                        out.append(x[j + 1:] or nxt)
-                    break
-    return [w for w in out if w and w != "-"]
+def fetch_files(tool, rest):
+    """The files and directories a curl or wget writes (FETCH's saved and logs options); `-` is none."""
+    spec = FETCH[tool]
+    return [v for name, v in fetch_options(tool, rest) if (name in spec["saved"] or name in spec["logs"]) and v and v != "-"]
 
 
 def opt_hits(rest, shorts, long_opt=None):
@@ -3556,11 +3563,11 @@ def fetch_targets(name, rest, ops):
     the tool fills is (word, "dir:<command>"), which also asks when it holds a protected file (holds_protected())."""
     found, dirs = [], []
     if name == "curl":
-        found, dirs = curl_files(rest), opt_values(rest, "", "--output-dir")
+        found, dirs = fetch_files(name, rest), opt_values(rest, "", "--output-dir")
         if any(x in ("--remote-name", "--remote-name-all") or re.fullmatch(r"-[A-Za-z]*O[A-Za-z]*", x) for x in rest):
             found += in_dirs(dirs, url_names(rest))  # `-O` names the file after the URL, in --output-dir or the directory entered
     elif name == "wget":
-        found, dirs = wget_files(rest), opt_values(rest, "P", "--directory-prefix")
+        found, dirs = fetch_files(name, rest), opt_values(rest, "P", "--directory-prefix")
         if not any(re.fullmatch(r"-[A-Za-z]*O.*", x) or x.startswith("--output-document") for x in rest):
             found += in_dirs(dirs, url_names(rest))
     elif name in TAR_NAMES:
@@ -3832,6 +3839,28 @@ def entered_redirects(line, start=()):
         for w in found:
             out += stack_targets(w, ever)
     return out
+
+
+def writer_redirects(lines, start):
+    """The files the redirects of a writer agent's line write, for out_of_scope(): a relative one joined to each
+    directory it may be written from (start, then each `cd`); temp files and descriptors are none."""
+    out = {}
+    for line in lines:
+        ever = {}
+        # redirect_ops(): cd_walk() splits at `&`, which would cut `>& f` from its file
+        for seg, _, dirs in cd_walk(redirect_ops(line.replace("\n", ";")), start):
+            dirs = [d for d in dirs if anchored(d)]
+            touch(ever, dirs)
+            for word in map(bash_path, redirect_files(seg)):
+                if scratch(word):  # before the join: a `$TMPDIR/x` word names no directory below the current one
+                    continue
+                if anchored(word):
+                    out[word] = None
+                else:
+                    out.update(dict.fromkeys(OVERFLOWED + "/x" if d == OVERFLOWED else d.rstrip("/") + "/" + word
+                                             for d in dirs))
+                out.update(dict.fromkeys(stack_targets(word, ever)))
+    return list(out)
 
 
 # `git clone` and `submodule add` options whose value is the next word, so it is neither the repository nor the directory.
@@ -4663,7 +4692,7 @@ def main():
     LINE["substvar"] = GCE_SUBST.search(cmd) is not None or GCE_SUBST.search(plain) is not None
     LINE["spaced"] = spaced_config_runs(plain)
     LINE["dlsub"] = "curl" in plain.lower() or "wget" in plain.lower()
-    LINE["dlsub"] = LINE["dlsub"] and ARG_DOWNLOAD.search(plain) is not None
+    LINE["dlsub"] = LINE["dlsub"] and arg_download(plain)
     # Quotes are not tracked: an extra ask costs one click, a missed install rewrites the lockfile.
     one = joined(cmd)
     views = list(dict.fromkeys([
@@ -4715,14 +4744,17 @@ def main():
             linked_to = through_links(links, dict.fromkeys(rooted + targets + [(w, ">") for w in reds])) if links else []
         else:
             linked_to = []
+        # a quoted `>` is no write: the redirects of unquoted()'s reading, or of every view when it cannot read the line
+        scoped = writer_redirects([u] if u is not None else views, start) if agent(raw) in WRITERS else []
     except TimeoutError:  # a crafted line that outlasts the hook timeout would run unchecked: ask instead
         ask("slow", "slow-written", shell)
         return
     DEADLINE[0] = 0.0  # later checks call it inside safe(), where a raise would read as no hit
     # each written path is resolved on disk: bound that work too, by their number and by the length of each (a path over
     # PATH_MAX cannot be opened, and resolving one costs time the hook does not have)
-    if len(targets) + len(reds) + len(linked_to) > WRITTEN_MAX or len(rooted) > 2 * WRITTEN_MAX or any(
-            len(t if isinstance(t, str) else t[0]) > PATH_MAX for t in targets + reds + rooted):
+    if len(targets) + len(reds) + len(linked_to) > WRITTEN_MAX or len(rooted) > 2 * WRITTEN_MAX or len(
+            scoped) > 2 * WRITTEN_MAX or any(len(t if isinstance(t, str) else t[0]) > PATH_MAX
+                                             for t in targets + reds + rooted + scoped):
         ask("slow", "slow-written", shell)
         return
     CHECK_DEADLINE[0] = began + CHECK_SECONDS
@@ -4743,6 +4775,12 @@ def main():
             ask(*out, tool=shell)
         elif agent(raw) in WRITERS and any(writer_git(v, agent(raw)) for v in views) and loud("agentgit", "agentgit-" + agent(raw)):
             ask("agentgit", "agentgit-" + agent(raw), shell)
+        elif agent(raw) in WRITERS and (out := sent(views, u, cmd, False)) and loud(*out):
+            ask(*out, tool=shell)
+        elif any(safe(out_of_scope, agent(raw), cwd, p)
+                 for p in scoped + [w for w, name in linked_to if agent(raw) in WRITERS and name == ">" and not scratch(w)]) and loud(
+                "scope", "scope-" + agent(raw)):
+            ask("scope", "scope-" + agent(raw), shell)
         elif safe(delegate, raw, cwd) and any(delegate_git(v) for v in views) and loud("delegate"):
             ask("delegate", "delegate", shell)
         elif safe(project_command, cwd, views) and loud("project", "project-command"):

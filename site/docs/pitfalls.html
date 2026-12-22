@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/pitfalls.md@db44f8d1f6c9">
+<meta name="dos-source" content="docs/pitfalls.md@bbe154e21a3f">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -176,11 +176,11 @@ every tool call and <code>_devos</code> imports <code>subprocess</code>.</li>
     </ul>
     <h2 id="checkshs-shard-trap-expands-an-empty-safe-array">check.sh's shard trap expands an empty-safe array</h2>
     <ul>
-<li><strong>Where:</strong> <code>scripts/check.sh</code>, <code>${pids[@]+&quot;${pids[@]}&quot;}</code> in the SIGINT/SIGTERM trap</li>
+<li><strong>Where:</strong> <code>scripts/check.sh</code>, <code>${pids[@]+&quot;${pids[@]}&quot;}</code> in <code>cleanup()</code>, which the EXIT trap runs, also after SIGINT and SIGTERM</li>
 <li><strong>Looks like:</strong> a needlessly convoluted <code>&quot;${pids[@]}&quot;</code>.</li>
-<li><strong>Why it is deliberate:</strong> macOS bash 3.2 under <code>set -u</code> fails on an empty array, and the signal can land before
-the first shard starts.</li>
-<li><strong>Breaks if changed:</strong> an interrupted run on macOS exits with "unbound variable" and leaves shards running.</li>
+<li><strong>Why it is deliberate:</strong> macOS bash 3.2 under <code>set -u</code> fails on an empty array, and <code>pids</code> is empty on every exit
+without running shards, every local run included.</li>
+<li><strong>Breaks if changed:</strong> every run on macOS ends with "unbound variable", and its background jobs and temp directory are left behind.</li>
     </ul>
     <h2 id="check-releasepy-picks-the-highest-tag-not-git-describe">check-release.py picks the highest tag, not <code>git describe</code></h2>
     <ul>

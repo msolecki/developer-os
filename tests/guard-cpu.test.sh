@@ -130,6 +130,43 @@ for check in (guard_core.SECRET.search, lambda t: guard_core.leaks("https://x.ex
     { fail=1; echo "FAIL: 240 KB of eyJ took over $limit s of CPU"; }
 fi
 
+# A run of 130000 digits on a line with `&` (each redirect pattern retried it from every digit: over 12 s of CPU)
+if [ -n "${CHECK_TEST_COPY:-}" ]; then
+  echo "SKIP digit run CPU time: inside tests/check.test.sh"
+else
+  python3 -B -c 'import sys, time
+sys.path.insert(0, sys.argv[1])
+import guard_core
+text = "echo a & " + "7" * 130000
+for run in (guard_core.redirect_ops, lambda s: guard_core.FD_DUP.sub("", s), lambda s: guard_core.DUP.sub("", s)):
+    began = time.process_time()
+    run(text)
+    if time.process_time() - began > float(sys.argv[2]):
+        sys.exit(1)' "$(dirname "$0")/../plugin/hooks" "$limit" ||
+    { fail=1; echo "FAIL: a run of 130000 digits took over $limit s of CPU"; }
+fi
+
+# GUARD-44: 131072 characters of shell words sharing a quoted argument that holds the other quote or escapes, through
+# arg_download(), and shells that share an escaped quote which both opens an argument and continues one (a body matched
+# from every opening quote took 6 to over 40 s of CPU, past the hook timeout)
+if [ -n "${CHECK_TEST_COPY:-}" ]; then
+  echo "SKIP quoted download argument CPU time: inside tests/check.test.sh"
+else
+  python3 -B -c 'import sys, time
+sys.path.insert(0, sys.argv[1])
+import guard_core
+q, s, b, t = chr(34), chr(39), chr(92), chr(96)
+late = "; echo curl x"
+for text in (("sh " * 60 + q + ("a" + s + "b ") * 1000) * 30, ("sh " * 66 + q + (b + "x" + s) * 1400) * 30,
+             "eval " + q + (b + "$") * 65536, (". " * 95 + b + q) * 800, (". " * 90 + b + q + "$(" * 100) * 400,
+             (". " * 90 + b + q + t * 200) * 400, (". " + b + q) * 40000, "/curl " * 21000, (q + "/") * 65000, (t + "curl " + b + q) * 16000):
+    began = time.process_time()
+    guard_core.arg_download(text[:131000] + late)
+    if time.process_time() - began > float(sys.argv[2]):
+        sys.exit(1)' "$(dirname "$0")/../plugin/hooks" "$limit" ||
+    { fail=1; echo "FAIL: arg_download over a 131072-character quoted argument took over $limit s of CPU"; }
+fi
+
 # R-01: a glob component of 12000 `[` (or `[a`) with no `]` stays linear (each `[` scanned to the end took 7 s)
 if [ -n "${CHECK_TEST_COPY:-}" ]; then
   echo "SKIP unclosed brackets CPU time: inside tests/check.test.sh"

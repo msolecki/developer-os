@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/conventions.md@492a02f40bbc">
+<meta name="dos-source" content="docs/reference/conventions.md@b117e6aee42e">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="conventions">Conventions</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/conventions.md">docs/reference/conventions.md</a></span><span>Verified 2026-12-10</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/conventions.md">docs/reference/conventions.md</a></span><span>Verified 2026-12-22</span></p>
     <p>Rules the code in this repository follows consistently, each with the place it was read from. The standard-library
 and no-network rule for the plugin's Python is D2 in <a href="../product/decisions.html">decisions</a> and is not repeated here.</p>
     <h2 id="tests">Tests</h2>
@@ -109,29 +109,29 @@ plugin/hooks/repeat-failure.py:2, plugin/hooks/capture-nudge.py:2, plugin/hooks/
 tests/repeat-failure.test.sh:1, tests/parallel-rules.test.sh:1).</li>
 <li>Stages get their file list from the <code>files()</code> helper, which prints existing tracked and untracked-but-not-ignored
 paths NUL-separated; the consumer reads NUL, with <code>read -d ''</code>, <code>xargs -0</code> or <code>split("\0")</code> in Ruby
-(scripts/check.sh:9-12, scripts/check.sh:15, scripts/check.sh:19, scripts/check.sh:308).</li>
+(scripts/check.sh:9-12, scripts/check.sh:41, scripts/check.sh:45, scripts/check.sh:338).</li>
 <li>A <code>git grep</code> whose exit status matters is run with <code>|| rc=$?</code> and a <code>case</code> on 0, 1 and anything else, so exit 2 is a
-failure and not "no match" (scripts/check.sh:193-199, scripts/check.sh:202-208).</li>
+failure and not "no match" (scripts/check.sh:225-231, scripts/check.sh:234-240).</li>
 <li>Multi-line checks are Ruby or Python run from the script: Ruby stages are <code>ruby -e '...'</code> reading the file list on
-stdin (scripts/check.sh:19, scripts/check.sh:181, scripts/check.sh:211), and the longer checks are
-<code>scripts/check-*.py</code>, given the list as <code>xargs -0</code> arguments or fixed directories (scripts/check.sh:308,
-scripts/check.sh:312, scripts/check.sh:316).</li>
+stdin (scripts/check.sh:45, scripts/check.sh:213, scripts/check.sh:243), and the longer checks are
+<code>scripts/check-*.py</code>, given the list as <code>xargs -0</code> arguments or fixed directories (scripts/check.sh:357,
+scripts/check.sh:361, scripts/check.sh:365).</li>
     </ul>
     <h2 id="check-stages">Check stages</h2>
     <ul>
 <li>A stage that fails prints <code>&lt;stage&gt;: &lt;file&gt;: &lt;message&gt;</code> to stderr and exits 1; shell stages do it through
 <code>fail STAGE FILE MESSAGE</code>, Ruby stages through <code>abort</code> with the same three parts
-(scripts/check.sh:13, scripts/check.sh:129, scripts/check.sh:166, scripts/check.sh:217, scripts/check.sh:392).</li>
-<li>A stage that warns without failing starts the line with <code>warning: </code> (scripts/check.sh:107, scripts/check.sh:121,
-scripts/check.sh:101, scripts/check-imports.py:154).</li>
+(scripts/check.sh:13, scripts/check.sh:161, scripts/check.sh:198, scripts/check.sh:249, scripts/check.sh:421).</li>
+<li>A stage that warns without failing starts the line with <code>warning: </code> (scripts/check.sh:139, scripts/check.sh:153,
+scripts/check.sh:133, scripts/check-imports.py:154).</li>
 <li>A stage that needs an optional tool runs it when <code>command -v</code> finds it, fails with <code>&lt;tool&gt; not found; CI must set it
 up</code> when <code>CI</code> is set, and otherwise prints a <code>SKIP &lt;stage or tool&gt;: ...; CI runs it</code> line (<code>them</code> for the stages
-that need node) (scripts/check.sh:277-283,
-scripts/check.sh:299-303, scripts/check.sh:701-707, scripts/check.sh:718-728).</li>
-<li>A stage that scans a set of files fails when the set is empty, so it cannot pass on nothing (scripts/check.sh:178-180,
-scripts/check.sh:307, scripts/check.sh:639, scripts/check-swallow.py:48, scripts/check-hooks.py:103).</li>
-<li>A stage is preceded by a comment that says what it catches or why it exists (scripts/check.sh:109, scripts/check.sh:162,
-scripts/check.sh:232, scripts/check.sh:285).</li>
+that need node) (scripts/check.sh:328-334,
+scripts/check.sh:340-353, scripts/check.sh:752-758, scripts/check.sh:784-798).</li>
+<li>A stage that scans a set of files fails when the set is empty, so it cannot pass on nothing (scripts/check.sh:210-212,
+scripts/check.sh:356, scripts/check.sh:811, scripts/check-swallow.py:48, scripts/check-hooks.py:103).</li>
+<li>A stage is preceded by a comment that says what it catches or why it exists (scripts/check.sh:141, scripts/check.sh:194,
+scripts/check.sh:264, scripts/check.sh:336).</li>
     </ul>
     <h2 id="skills">Skills</h2>
     <ul>
@@ -144,8 +144,10 @@ plugin/skills/pr-cycle/SKILL.md:6).</li>
 (plugin/skills/fix-pr/SKILL.md:3, plugin/skills/pr-cycle/SKILL.md:3, plugin/skills/plan-status/SKILL.md:3).</li>
 <li>A <code>*-conventions</code> skill lists the files it applies to as a YAML list under <code>paths:</code> (plugin/skills/testing-conventions/SKILL.md:6,
 plugin/skills/typescript-conventions/SKILL.md:6, plugin/skills/comments-conventions/SKILL.md:6).</li>
-<li>A read-only skill sets <code>disallowed-tools: Edit, Write, NotebookEdit</code> (plugin/skills/brain-search/SKILL.md:6,
-plugin/skills/plan-status/SKILL.md:6, plugin/skills/setup-check/SKILL.md:7, plugin/skills/skill-usage/SKILL.md:9).</li>
+<li>Only a skill with <code>context: fork</code> sets <code>disallowed-tools</code> (plugin/skills/skill-usage/SKILL.md:10): outside a fork
+the tools stay removed until the next user message, so the caller cannot edit either. A read-only skill that runs
+in the caller's context says so in its text (plugin/skills/brain-search/SKILL.md:10,
+plugin/skills/plan-status/SKILL.md:10, plugin/skills/setup-check/SKILL.md:11).</li>
 <li>An action skill with ordered steps names them <code>## &lt;N&gt;. &lt;Title&gt;</code>, then closes with <code>## Stop point</code> followed by
 <code>## Never</code> (plugin/skills/fix-pr/SKILL.md:11-43, plugin/skills/pr-cycle/SKILL.md:13-58).</li>
 <li>A skill with several procedures keeps them in <code>references/</code> beside its <code>SKILL.md</code> and links each by a relative path

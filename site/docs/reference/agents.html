@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/agents.md@5a4e3ec8ff21">
+<meta name="dos-source" content="docs/reference/agents.md@fe30e062e2d5">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="agents-reference">Agents reference</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/agents.md">docs/reference/agents.md</a></span><span>Verified 2026-12-10</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/agents.md">docs/reference/agents.md</a></span><span>Verified 2026-12-22</span></p>
     <p>This page lists what the frontmatter of each plugin agent sets, which skill dispatches it, how the hooks treat
 read-only and writing agents, how a dispatcher reads a report, how the model options apply, and what a contributor
 changes to add an agent. The product summary of each agent (its role, tools and closing lines) is in
@@ -128,8 +128,8 @@ contract (audit-to-backlog). The same holds for searching and collecting, which 
     </ul>
     <p>How the hooks treat each group:</p>
     <ul>
-<li>The <code>PreToolUse</code> guard asks when a Bash call inside a read-only agent writes files, changes git state, or sends data off the machine (rules <code>readonly</code> and <code>egress</code>). The agent is read from <code>agent_type</code>, which is <code>developer-os:&lt;name&gt;</code>; the same command in the main session or another agent is not asked. See <a href="hooks.html#pretooluse-on-bash-monitor-powershell-edit-write-multiedit-notebookedit-and-webfetch--guardpy">the guard</a>, the rows "Write inside a read-only agent" and "Egress from a read-only agent".</li>
-<li>In a writing agent the guard asks on a git write or on a flag that rewrites files (rule <code>agentgit</code>), except implementer's <code>git add</code> of explicit paths and <code>git commit</code> without <code>-a</code>. An Edit or Write outside the agent's role asks too (rule <code>scope</code>): docs-writer outside documentation or on <code>CLAUDE.md</code> or <code>AGENTS.md</code>, qa-expert outside tests, implementer on <code>CLAUDE.md</code> or <code>AGENTS.md</code>. See the rows "Git state in a writer agent" in the same guard section.</li>
+<li>The <code>PreToolUse</code> guard asks when a Bash call inside a read-only agent writes files, changes git state, or sends data off the machine (rules <code>readonly</code> and <code>egress</code>). The agent is read from <code>agent_type</code>, which is <code>developer-os:&lt;name&gt;</code>; the same command in the main session or another agent is not asked. See <a href="hooks.html#pretooluse-on-bash-monitor-powershell-edit-write-multiedit-notebookedit-and-webfetch--guardpy">the guard</a>, the rows "Write inside a read-only agent" and "Egress from a read-only or writer agent".</li>
+<li>In a writing agent the guard asks on a git write or on a flag that rewrites files (rule <code>agentgit</code>), except implementer's <code>git add</code> of explicit paths and <code>git commit</code> without <code>-a</code>. An Edit, a Write or a Bash redirect outside the agent's role asks too (rule <code>scope</code>): docs-writer outside documentation or on <code>CLAUDE.md</code> or <code>AGENTS.md</code>, qa-expert outside tests, implementer on <code>CLAUDE.md</code> or <code>AGENTS.md</code>. A command that sends data off the machine asks as in a read-only agent (rule <code>egress</code>). See the rows "Git state in a writer agent", "Write outside a writer agent's role" and "Egress from a read-only or writer agent" in the same guard section.</li>
 <li>Any subagent, writing or not, asks before <code>git push</code>, <code>merge</code>, <code>rebase</code>, <code>switch</code>, <code>gh pr create</code> and <code>gh pr merge</code> (rule <code>delegate</code>), so the orchestrating session does them.</li>
 <li>The <code>SubagentStart</code> hook gives <code>plugin/rules/delegate.md</code> as context to every subagent that can change files. It skips the built-in <code>Explore</code>, <code>Plan</code> and <code>claude-code-guide</code> agents and every <code>developer-os:</code> agent whose inline <code>tools:</code> line names none of Edit, Write, MultiEdit and NotebookEdit. So docs-writer, implementer and qa-expert get the rules, and the other plugin agents do not. See <a href="hooks.html#subagentstart--subagent-rulespy">SubagentStart</a>.</li>
     </ul>

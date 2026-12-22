@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@17ef5acab54d">
+<meta name="dos-source" content="docs/reference/skills.md@0b207ea6086a">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="skills-reference">Skills reference</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/skills.md">docs/reference/skills.md</a></span><span>Verified 2026-12-10</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/skills.md">docs/reference/skills.md</a></span><span>Verified 2026-12-22</span></p>
     <p>What each skill checks and how, one entry per skill, invoked as <code>/developer-os:&lt;name&gt;</code>. What a
 skill may write, what needs your answer first and where it stops are in the
 <a href="../product/functional-spec.html#2-skills">functional specification</a>; this page does not repeat them.
@@ -433,8 +433,7 @@ stated rule; backlog items per P0–P3 and in exactly one of orphaned (an
 <code>Owner</code> older than 7 days), waiting, awaiting you (an <code>Awaiting</code> line), claimed or ready; an orphaned <code>Owner</code> whose
 worktree is still present gets <code>worktree present: implement-backlog resumes it</code>; a backlog bullet that links or names a plan, outside the backlog format, counts as
 one item, under its <code>P0</code>–<code>P3</code> section, else a priority it names, else P2. Open decisions become at most five numbered
-A/B/C questions. It runs no test or build to get a number. <code>disallowed-tools: Edit, Write, NotebookEdit</code> makes it
-read-only in fact, not only in prose.</p>
+A/B/C questions. It runs no test or build to get a number, and it edits no file.</p>
     <h3 id="bug-triage">bug-triage</h3>
     <p><a href="../../skills/bug-triage.html">Source</a>. Severity first, for a live P0/P1 an immediate reversible
 mitigation proposal, then the stack trace,

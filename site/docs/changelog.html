@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@01c7899e0233">
+<meta name="dos-source" content="CHANGELOG.md@98a8ffa6cb58">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -70,6 +70,11 @@ and <code>.skill-scanner.yaml</code> (CHECK-13 to CHECK-15).</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
+<li>Guard: docs-writer, qa-expert and implementer are scoped in Bash too (D6 amended). A redirect outside the agent's
+role asks, and so does a command that sends data off the machine or acts on GitHub, so implementer's POST to localhost
+asks. Their writes by operand (<code>tee</code>, <code>sed -i</code>, <code>cp</code>, a download) still pass (GUARD-42).</li>
+<li><code>scripts/check.sh</code> runs <code>tests/guard.test.sh</code>, its slowest test, as shards side by side and its last stages beside the
+tests (D29 amended) (CHECK-12).</li>
 <li>Guard: the <code>key = value</code> branch of the secret pattern no longer matches a value that is wholly a placeholder (an
 <code>$ENV_NAME</code> or <code>${…}</code> reference, a <code>:name</code> or <code>?name</code> bind of letters, a bare <code>?</code>: <code>claimToken = :token)</code>,
 <code>api_key = $API_KEY_FROM_ENV</code>), so a vault note with a query placeholder can be written; a real value after a <code>$</code>
@@ -149,6 +154,14 @@ refused at launch (LANES-06).</li>
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>brain-search, plan-status and setup-check no longer take Edit and Write away for the rest of your turn when they are
+called in the middle of a task: their <code>disallowed-tools</code> line is gone, and the check fails a skill that disallows a
+file-writing tool without <code>context: fork</code> (SKILLS-32).</li>
+<li>Guard: a <code>$(curl …)</code> inside a shell's quoted argument asks also when a quote of the other kind or an escaped quote comes
+before it (<code>bash -c "echo 'a'; $(curl u)"</code>) (GUARD-44).</li>
+<li>Guard: a line with <code>&amp;</code> and a run of tens of thousands of digits no longer outlasts the hook timeout, which let the command
+through without an ask.</li>
+<li><code>scripts/check.sh</code> runs under macOS's <code>/bin/bash</code> 3.2 again, and an unbound variable there no longer exits 0.</li>
 <li>Guard: a redirect that holds <code>&amp;</code> or <code>|</code> in the middle of a command (<code>2&gt;&amp;1</code>, <code>&amp;&gt;</code>, <code>&gt;|</code>, <code>&lt;&gt;</code>) no longer ends the
 command, so <code>git reset 2&gt;&amp;1 --hard</code>, <code>terraform 2&gt;&amp;1 destroy</code> and <code>rm -rf /tmp/x &gt;| /dev/null ~</code> ask; a redirect
 attached to the word before it (<code>git reset --hard&amp;&gt;f</code>, <code>git clean -fd&gt;&amp;2</code>) no longer hides that word.</li>

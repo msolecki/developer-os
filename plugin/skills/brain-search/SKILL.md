@@ -3,12 +3,11 @@ name: brain-search
 description: Use when the user asks what was decided or is known on a topic ("what did we decide about X"), or before a large task with a vault set; searches the vault, answers from notes only.
 license: MIT
 compatibility: "Claude Code"
-disallowed-tools: Edit, Write, NotebookEdit
 ---
 
 # Brain search
 
-Read-only. Answer from the vault, never from general knowledge. When a search is worth delegating, delegate it to the `developer-os:scout` agent, never to a general-purpose agent.
+Read-only: this skill edits and writes no file. Answer from the vault, never from general knowledge. When a search is worth delegating, delegate it to the `developer-os:scout` agent, never to a general-purpose agent.
 
 ## 1. Locate the vault
 

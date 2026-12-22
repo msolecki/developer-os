@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-10
+last-verified: 2026-12-22
 ---
 
 # Agents reference
@@ -93,8 +93,8 @@ Writing: docs-writer, implementer and qa-expert. They have Bash and a file-writi
 
 How the hooks treat each group:
 
-- The `PreToolUse` guard asks when a Bash call inside a read-only agent writes files, changes git state, or sends data off the machine (rules `readonly` and `egress`). The agent is read from `agent_type`, which is `developer-os:<name>`; the same command in the main session or another agent is not asked. See [the guard](hooks.md#pretooluse-on-bash-monitor-powershell-edit-write-multiedit-notebookedit-and-webfetch---guardpy), the rows "Write inside a read-only agent" and "Egress from a read-only agent".
-- In a writing agent the guard asks on a git write or on a flag that rewrites files (rule `agentgit`), except implementer's `git add` of explicit paths and `git commit` without `-a`. An Edit or Write outside the agent's role asks too (rule `scope`): docs-writer outside documentation or on `CLAUDE.md` or `AGENTS.md`, qa-expert outside tests, implementer on `CLAUDE.md` or `AGENTS.md`. See the rows "Git state in a writer agent" in the same guard section.
+- The `PreToolUse` guard asks when a Bash call inside a read-only agent writes files, changes git state, or sends data off the machine (rules `readonly` and `egress`). The agent is read from `agent_type`, which is `developer-os:<name>`; the same command in the main session or another agent is not asked. See [the guard](hooks.md#pretooluse-on-bash-monitor-powershell-edit-write-multiedit-notebookedit-and-webfetch---guardpy), the rows "Write inside a read-only agent" and "Egress from a read-only or writer agent".
+- In a writing agent the guard asks on a git write or on a flag that rewrites files (rule `agentgit`), except implementer's `git add` of explicit paths and `git commit` without `-a`. An Edit, a Write or a Bash redirect outside the agent's role asks too (rule `scope`): docs-writer outside documentation or on `CLAUDE.md` or `AGENTS.md`, qa-expert outside tests, implementer on `CLAUDE.md` or `AGENTS.md`. A command that sends data off the machine asks as in a read-only agent (rule `egress`). See the rows "Git state in a writer agent", "Write outside a writer agent's role" and "Egress from a read-only or writer agent" in the same guard section.
 - Any subagent, writing or not, asks before `git push`, `merge`, `rebase`, `switch`, `gh pr create` and `gh pr merge` (rule `delegate`), so the orchestrating session does them.
 - The `SubagentStart` hook gives `plugin/rules/delegate.md` as context to every subagent that can change files. It skips the built-in `Explore`, `Plan` and `claude-code-guide` agents and every `developer-os:` agent whose inline `tools:` line names none of Edit, Write, MultiEdit and NotebookEdit. So docs-writer, implementer and qa-expert get the rules, and the other plugin agents do not. See [SubagentStart](hooks.md#subagentstart---subagent-rulespy).
 

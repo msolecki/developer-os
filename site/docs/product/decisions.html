@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@31005218ef2e">
+<meta name="dos-source" content="docs/product/decisions.md@71f9306d5ad5">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="decisions">Decisions</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/product/decisions.md">docs/product/decisions.md</a></span><span>Verified 2026-12-19</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/product/decisions.md">docs/product/decisions.md</a></span><span>Verified 2026-12-22</span></p>
     <p>One register for the plugin era. Each entry: date, decision, why, and the commit that put it in the code.
 Alternatives are listed only where the history records them. Never renumber; when a decision is replaced, mark it superseded and
 add a new entry. Decisions of the CLI era are not carried over; their history is at the git tag
@@ -389,6 +389,11 @@ Writes are also read through the links the same line creates (GUARD-22).</li>
 <code>commit -n</code>, <code>HUSKY=0</code> and the like on a line that does not push). <code>hookspath</code> and <code>noverify-push</code>, which share its
 reason key, need their own entries: they ask in every permission mode, and the entry the guard suggests for <code>git
 commit -n</code> must not silence them (GUARD-41).</li>
+<li><strong>Amended 2026-12-22:</strong> user decision: the three writer agents (<code>docs-writer</code>, <code>qa-expert</code>, <code>implementer</code>) are
+scoped in Bash too, reversing "their own redirects and file writes pass" for redirects. A redirect into a file is
+checked like an Edit, against the agent's own role (rule <code>scope-&lt;agent&gt;</code>), and a command that sends data off the
+machine or acts on GitHub asks (reason <code>egress</code>), implementer included, so a POST to localhost asks as well. A write
+by operand (<code>tee</code>, <code>sed -i</code>, <code>cp</code>, a download) stays unchecked (GUARD-42).</li>
     </ul>
     <h2 id="d7-one-wrap-up-nudge-per-long-session">D7. One wrap-up nudge per long session</h2>
     <ul>
@@ -986,6 +991,28 @@ stage checks that the step exists. Correction to the 2026-12-09 amendment: the r
 <code>baseline</code>, and <code>main</code>) do not require <code>check</code>, or any status check, at all (read with <code>gh api</code>, 2026-12-21); the
 <code>required</code> job exists so that one required status check can cover <code>check</code>, every <code>hooks</code> leg and the coverage floor,
 and the owner still has to turn it on in both rulesets.</li>
+<li><strong>Amended 2026-12-22 (Intel macOS leg):</strong> a decision fixture must not depend on the runner's speed. The leg ran 8 to 11
+times slower than a developer machine that day (5 to 6 times on the green runs before), and two older cases failed in
+turn. The long lines in <code>tests/guard.test.sh</code> whose decision is under test run without the guard's wall-clock deadlines
+(<code>unhurried</code>; the cost bounds stay). The 240 KB curl case of <code>tests/patterns.test.sh</code> is limited to 8 times the hook's
+CPU time on as long a line without curl, never below 1 s, each the best of three runs taken in turn; this replaces the
+2026-12-18 scale. No limit of the hooks themselves changed.</li>
+<li><strong>Amended 2026-12-22 (CHECK-12):</strong> the stages after Script tests (Plugin validation to Workflow audit) run in one
+background job that starts when <code>tests/guard-cpu.test.sh</code> ends, so they overlap the other tests; their output is
+printed after the tests, so the first failure in the documented order is still the one reported, and a failed test
+ends the job. The pool starts the slowest known tests first. Temporary files live in one directory, removed with the
+background jobs on every exit, also on INT and TERM. Two bash 3.2 defects went with it: it could not parse the script
+(a <code>case</code> inside <code>$( )</code>), and with an EXIT trap set it exited 0 after an unbound variable. Measured on an 18-CPU Mac
+that was never idle: one instrumented pair took 176 s before and 163 s after (load average 3 to 11), the last stages
+adding 9 s after the tests before and nothing after; three back-to-back pairs of whole runs gave real 222, 200 and
+206 s before and 211, 274 and 210 s after (user+sys 496, 448 and 464 s before, 493, 525 and 490 s after; load average
+2 to 41), so that gain is within this machine's noise. <code>tests/guard.test.sh</code> and <code>tests/lanes.test.sh</code> set the wall
+time, so the pool also runs <code>tests/guard.test.sh</code> as shards side by side, one per CPU and at most six
+(<code>GUARD_TEST_SHARD=K/N</code>; each shard repeats the code outside the cases, so more shards cost more CPU than they save).
+Measured once each at a load average of 40 to 80: 380 s whole, 116 to 130 s for each of six shards, with the same 3767
+cases run; user time rose from 131 s to 183 s. It also keeps the test away from its 400 s limit on a loaded machine.
+<code>tests/lanes.test.sh</code> has no shard switch. Not done: one cached listing behind <code>files()</code> (0.2 s a call at load 145), and one
+<code>jq</code> call for all JSON files (<code>jq</code> reads them as one stream, so two broken halves can pass).</li>
     </ul>
     <h2 id="d30-the-projects-vault-notes-load-at-session-start">D30. The project's vault notes load at session start</h2>
     <ul>

@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-19
+last-verified: 2026-12-22
 ---
 
 # Decisions
@@ -352,6 +352,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `commit -n`, `HUSKY=0` and the like on a line that does not push). `hookspath` and `noverify-push`, which share its
   reason key, need their own entries: they ask in every permission mode, and the entry the guard suggests for `git
   commit -n` must not silence them (GUARD-41).
+- **Amended 2026-12-22:** user decision: the three writer agents (`docs-writer`, `qa-expert`, `implementer`) are
+  scoped in Bash too, reversing "their own redirects and file writes pass" for redirects. A redirect into a file is
+  checked like an Edit, against the agent's own role (rule `scope-<agent>`), and a command that sends data off the
+  machine or acts on GitHub asks (reason `egress`), implementer included, so a POST to localhost asks as well. A write
+  by operand (`tee`, `sed -i`, `cp`, a download) stays unchecked (GUARD-42).
 
 ## D7. One wrap-up nudge per long session
 
@@ -950,6 +955,28 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `baseline`, and `main`) do not require `check`, or any status check, at all (read with `gh api`, 2026-12-21); the
   `required` job exists so that one required status check can cover `check`, every `hooks` leg and the coverage floor,
   and the owner still has to turn it on in both rulesets.
+- **Amended 2026-12-22 (Intel macOS leg):** a decision fixture must not depend on the runner's speed. The leg ran 8 to 11
+  times slower than a developer machine that day (5 to 6 times on the green runs before), and two older cases failed in
+  turn. The long lines in `tests/guard.test.sh` whose decision is under test run without the guard's wall-clock deadlines
+  (`unhurried`; the cost bounds stay). The 240 KB curl case of `tests/patterns.test.sh` is limited to 8 times the hook's
+  CPU time on as long a line without curl, never below 1 s, each the best of three runs taken in turn; this replaces the
+  2026-12-18 scale. No limit of the hooks themselves changed.
+- **Amended 2026-12-22 (CHECK-12):** the stages after Script tests (Plugin validation to Workflow audit) run in one
+  background job that starts when `tests/guard-cpu.test.sh` ends, so they overlap the other tests; their output is
+  printed after the tests, so the first failure in the documented order is still the one reported, and a failed test
+  ends the job. The pool starts the slowest known tests first. Temporary files live in one directory, removed with the
+  background jobs on every exit, also on INT and TERM. Two bash 3.2 defects went with it: it could not parse the script
+  (a `case` inside `$( )`), and with an EXIT trap set it exited 0 after an unbound variable. Measured on an 18-CPU Mac
+  that was never idle: one instrumented pair took 176 s before and 163 s after (load average 3 to 11), the last stages
+  adding 9 s after the tests before and nothing after; three back-to-back pairs of whole runs gave real 222, 200 and
+  206 s before and 211, 274 and 210 s after (user+sys 496, 448 and 464 s before, 493, 525 and 490 s after; load average
+  2 to 41), so that gain is within this machine's noise. `tests/guard.test.sh` and `tests/lanes.test.sh` set the wall
+  time, so the pool also runs `tests/guard.test.sh` as shards side by side, one per CPU and at most six
+  (`GUARD_TEST_SHARD=K/N`; each shard repeats the code outside the cases, so more shards cost more CPU than they save).
+  Measured once each at a load average of 40 to 80: 380 s whole, 116 to 130 s for each of six shards, with the same 3767
+  cases run; user time rose from 131 s to 183 s. It also keeps the test away from its 400 s limit on a loaded machine.
+  `tests/lanes.test.sh` has no shard switch. Not done: one cached listing behind `files()` (0.2 s a call at load 145), and one
+  `jq` call for all JSON files (`jq` reads them as one stream, so two broken halves can pass).
 
 ## D30. The project's vault notes load at session start
 

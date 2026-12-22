@@ -145,9 +145,10 @@ check "a line inside a run block" "$(result 'github.event')" fire
 
 # HOOKS-05: a long line of repeated `curl ` (240 KB, no pipe) must not make the curl | sh rule quadratic.
 # CPU time of the hook, not wall time: a loaded CI runner (tests run in parallel) stretches wall time only.
-# The 1 s limit holds on a developer machine (0.13 s there); it is scaled by the hook's own CPU time on a 4 KB file
-# over 0.1 s (it takes 0.05 to 0.08 s there, mostly interpreter start), never below 1, because the Intel macOS leg ran
-# the case in 1.1 s. A quadratic scan of 40000 words stays many times over the scaled limit (D29 amended 2026-12-18).
+# The limit is 8 times the hook's own CPU time on a line of as many words without curl (0.13 s against 0.08 s on a
+# developer machine), never below 1 s. Both are the best of three runs, taken in turn: on the Intel macOS leg one run of
+# the case took 1.2 s while the calibration, a best of three, read a fast machine. A quadratic scan of 40000 words stays
+# over the limit in every run (D29 amended 2026-12-18).
 check "a 240 KB line of curl takes under 1 s of CPU, scaled" "$(python3 -c 'import json, resource, subprocess, sys
 env = {"PATH": sys.argv[2], "CLAUDE_PLUGIN_DATA": sys.argv[3]}
 def cpu(content):
@@ -157,8 +158,8 @@ def cpu(content):
     subprocess.run(["python3", sys.argv[1]], input=d.encode(), env=env, capture_output=True, timeout=60)
     after = resource.getrusage(resource.RUSAGE_CHILDREN)
     return after.ru_utime + after.ru_stime - before.ru_utime - before.ru_stime
-limit = max(1.0, min(cpu("echo ok; " * 450) for _ in range(3)) / 0.1)
-took = cpu("curl " * 40000)
+plain, took = (min(t) for t in zip(*((cpu("word " * 40000), cpu("curl " * 40000)) for _ in range(3))))
+limit = max(1.0, 8 * plain)
 print("fast" if took < limit else "slow %.1fs (limit %.1fs)" % (took, limit))' "$hook" "$PATH" "$tmp/data")" fast
 
 # MultiEdit: every new_string against every old_string.
