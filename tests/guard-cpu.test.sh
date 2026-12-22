@@ -130,6 +130,24 @@ for check in (guard_core.SECRET.search, lambda t: guard_core.leaks("https://x.ex
     { fail=1; echo "FAIL: 240 KB of eyJ took over $limit s of CPU"; }
 fi
 
+# GUARD-44: 131072 characters of shell words sharing a quoted argument that holds the other quote or escapes, through
+# ARG_DOWNLOAD (its body has alternatives; overlapping ones would backtrack)
+if [ -n "${CHECK_TEST_COPY:-}" ]; then
+  echo "SKIP quoted download argument CPU time: inside tests/check.test.sh"
+else
+  python3 -B -c 'import sys, time
+sys.path.insert(0, sys.argv[1])
+import guard_core
+q, s, b = chr(34), chr(39), chr(92)
+for text in (("sh " * 60 + q + ("a" + s + "b ") * 1000) * 30, ("sh " * 66 + q + (b + "x" + s) * 1400) * 30,
+             "eval " + q + (b + "$") * 65536):
+    t = time.process_time()
+    guard_core.ARG_DOWNLOAD.search(text[:131072])
+    if time.process_time() - t > float(sys.argv[2]):
+        sys.exit(1)' "$(dirname "$0")/../plugin/hooks" "$limit" ||
+    { fail=1; echo "FAIL: ARG_DOWNLOAD over a 131072-character quoted argument took over $limit s of CPU"; }
+fi
+
 # R-01: a glob component of 12000 `[` (or `[a`) with no `]` stays linear (each `[` scanned to the end took 7 s)
 if [ -n "${CHECK_TEST_COPY:-}" ]; then
   echo "SKIP unclosed brackets CPU time: inside tests/check.test.sh"

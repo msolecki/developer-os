@@ -1631,9 +1631,13 @@ def reads_program(name, args):
 
 
 # A download substituted anywhere in the quoted argument of a shell, `eval`, `source` or `.` (`bash -c "set -e; $(curl u)"`):
-# the quotes are gone from the views, so it is read from the raw line. Every quantifier is bounded, so the search stays linear.
+# the quotes are gone from the views, so it is read from the raw line. The argument ends at its own closing quote, so a
+# quote of the other kind, or an escaped one, is part of it; a backslash before `$` or a backquote leaves the substitution
+# to the inner shell. Every quantifier is bounded and the body's alternatives differ in their first two characters, so the
+# search stays linear.
 ARG_DOWNLOAD = re.compile(r"""(?:^|[\s;&|(`])(?:\S{0,200}/)?(?:eval|source|\.|(?:ba|z|da|k|mk|a|c|tc)?sh|fish)(?=\s)[^;&|\n"']{0,200}"""
-                          r"""["'][^"']{0,4096}?(?:\$\(|`)\s{0,8}(?:\S{0,200}/)?(?:curl|wget)(?=\s)""", re.I)
+                          r"""(?:"(?:[^"\\]|\\(?=[$`])|\\[^$`]){0,4096}?|'[^']{0,4096}?)"""
+                          r"""(?:\$\(|`)\s{0,8}(?:\S{0,200}/)?(?:curl|wget)(?=\s)""", re.I)
 
 
 def runs_download(line):
