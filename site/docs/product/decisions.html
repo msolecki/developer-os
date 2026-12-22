@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@2f5cacf8bf2e">
+<meta name="dos-source" content="docs/product/decisions.md@71f9306d5ad5">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -991,6 +991,12 @@ stage checks that the step exists. Correction to the 2026-12-09 amendment: the r
 <code>baseline</code>, and <code>main</code>) do not require <code>check</code>, or any status check, at all (read with <code>gh api</code>, 2026-12-21); the
 <code>required</code> job exists so that one required status check can cover <code>check</code>, every <code>hooks</code> leg and the coverage floor,
 and the owner still has to turn it on in both rulesets.</li>
+<li><strong>Amended 2026-12-22 (Intel macOS leg):</strong> a decision fixture must not depend on the runner's speed. The leg ran 8 to 11
+times slower than a developer machine that day (5 to 6 times on the green runs before), and two older cases failed in
+turn. The long lines in <code>tests/guard.test.sh</code> whose decision is under test run without the guard's wall-clock deadlines
+(<code>unhurried</code>; the cost bounds stay). The 240 KB curl case of <code>tests/patterns.test.sh</code> is limited to 8 times the hook's
+CPU time on as long a line without curl, never below 1 s, each the best of three runs taken in turn; this replaces the
+2026-12-18 scale. No limit of the hooks themselves changed.</li>
 <li><strong>Amended 2026-12-22 (CHECK-12):</strong> the stages after Script tests (Plugin validation to Workflow audit) run in one
 background job that starts when <code>tests/guard-cpu.test.sh</code> ends, so they overlap the other tests; their output is
 printed after the tests, so the first failure in the documented order is still the one reported, and a failed test

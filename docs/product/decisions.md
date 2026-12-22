@@ -955,6 +955,12 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `baseline`, and `main`) do not require `check`, or any status check, at all (read with `gh api`, 2026-12-21); the
   `required` job exists so that one required status check can cover `check`, every `hooks` leg and the coverage floor,
   and the owner still has to turn it on in both rulesets.
+- **Amended 2026-12-22 (Intel macOS leg):** a decision fixture must not depend on the runner's speed. The leg ran 8 to 11
+  times slower than a developer machine that day (5 to 6 times on the green runs before), and two older cases failed in
+  turn. The long lines in `tests/guard.test.sh` whose decision is under test run without the guard's wall-clock deadlines
+  (`unhurried`; the cost bounds stay). The 240 KB curl case of `tests/patterns.test.sh` is limited to 8 times the hook's
+  CPU time on as long a line without curl, never below 1 s, each the best of three runs taken in turn; this replaces the
+  2026-12-18 scale. No limit of the hooks themselves changed.
 - **Amended 2026-12-22 (CHECK-12):** the stages after Script tests (Plugin validation to Workflow audit) run in one
   background job that starts when `tests/guard-cpu.test.sh` ends, so they overlap the other tests; their output is
   printed after the tests, so the first failure in the documented order is still the one reported, and a failed test
