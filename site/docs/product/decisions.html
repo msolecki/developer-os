@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@e7c16f10aec9">
+<meta name="dos-source" content="docs/product/decisions.md@1988e063d1e1">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -1351,7 +1351,8 @@ over a hundred extra ones on a large repository, which the skill did not announc
 untracked script and one the session has not read. <code>dropped</code> and <code>brokenChecks</code> are gone from the result; the
 script's <code>done</code>, <code>broken</code> and <code>rewrite</code> statuses replace them. Cost of the new order: a verifier also reads a finding
 that is already fixed. So a refuted finding returns its Check too, and one that exits 0 is reported as already done;
-an item is done only when the Checks of the findings merged into it pass as well. <code>args</code> takes <code>readRoot</code> (the
+an item is done only when the Checks of the findings merged into it pass as well,
+and it lists those findings under <code>merged</code>. <code>args</code> takes <code>readRoot</code> (the
 repository the agents read, such as a frozen clone) and <code>runRoot</code> (the checkout the Checks run in), both the current
 directory by default; a path that is not absolute throws, since a wrong root would audit another repository without a
 word (#239).</li>

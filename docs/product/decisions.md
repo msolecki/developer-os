@@ -1315,7 +1315,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   untracked script and one the session has not read. `dropped` and `brokenChecks` are gone from the result; the
   script's `done`, `broken` and `rewrite` statuses replace them. Cost of the new order: a verifier also reads a finding
   that is already fixed. So a refuted finding returns its Check too, and one that exits 0 is reported as already done;
-  an item is done only when the Checks of the findings merged into it pass as well. `args` takes `readRoot` (the
+  an item is done only when the Checks of the findings merged into it pass as well,
+  and it lists those findings under `merged`. `args` takes `readRoot` (the
   repository the agents read, such as a frozen clone) and `runRoot` (the checkout the Checks run in), both the current
   directory by default; a path that is not absolute throws, since a wrong root would audit another repository without a
   word (#239).

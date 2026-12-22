@@ -115,9 +115,10 @@ python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/audit-to-backlog/run_checks.py" '<Repor
 
 - `done`: every Check of the item exits 0. Drop the item, take its ID out of its session line and the counts, and report it as already done; a `disputed-N` entry (the `key` of a disputed finding) with this status is reported as already done, not under Disputed.
 - `red`: keep the item. A `disputed-N` entry with any status but `done` stays under Disputed.
-- `broken` or `rewrite`: rewrite the item's `Check` until it runs red, or drop the finding.
-- `unread`: the Check runs the named scripts, and nothing ran. Read each script and every file it calls; when none reaches the network, writes outside the repository, installs a package or changes git state or a file of the repository, run again with `--read <script>` for each. Otherwise add `Unverified: Check not run (<why>)`.
-- `blocked` or `timeout`: add `Unverified: Check not run (<detail>)` or `Unverified: Check timed out`.
+- `broken`: rewrite the item's `Check` until it runs red, or drop the finding.
+- `rewrite`: the item's own Check exits 0, one merged into it does not (exit 126 or 127, or a grep exit 2: that Check is broken, so rewrite it first). Rewrite the item for that finding from the item's `merged` list (`Where`, `problem`, `Check`); never drop it.
+- `unread`: a Check of the entry runs the named scripts, and none of its Checks ran. Read each script and every file it calls; when none reaches the network, writes outside the repository, installs a package or changes git state or a file of the repository, run again on a file with only these entries, with `--read <script>` for each. Otherwise add `Unverified: Check not run (<why>)`.
+- `blocked` or `timeout`: add `Unverified: Check not run (<detail>)` or `Unverified: Check timed out`; the item stays. When the detail names a finding merged into it, rewrite the item for that finding as under `rewrite`.
 
 Then do Merge the backlog yourself on the remaining items: compare with the done file and open pull requests, match plans and house rules, ask the conflicts, and write the chosen backlog paths.
 
