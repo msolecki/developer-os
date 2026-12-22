@@ -10,14 +10,6 @@ exclude = [
   "evals/**",
 ]
 
-[rules]
-disabled_rules = [
-  # XML-001: prose placeholders such as <plan path> and <topic> are not XML.
-  "XML-001",
-  # XP-003: this is a Claude Code plugin; .claude/ paths name the files it documents.
-  "XP-003",
-]
-
 # CC-SK-006: deploy-checklist only produces a GO/NO-GO checklist; its ## Never forbids deploying,
 # migrating or changing flags, and it must stay model-invocable for "we are deploying to production".
 [[overrides]]
