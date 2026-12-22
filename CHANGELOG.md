@@ -58,8 +58,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Eval graders: about 20 graders no longer pass a wrong reply or fail a right one (verdict lines, partial secrets and
   PII, branch proposals, quoted verdicts, command-start anchoring), each pinned by grader samples.
 - Evals share one `fixtures/gh-stub.py`.
-- Docs: `development.md` and D39 state the rulesets as GitHub has them (no required status check yet) and what the
-  owner must turn on; Dependabot security pull requests target `main`; the guard issue form takes only false asks and
+- The `development` and `main` rulesets require the status check `required`, so a red check blocks a merge (D29
+  amended); `development.md` states the rulesets as GitHub has them.
+- Docs: Dependabot security pull requests target `main`; the guard issue form takes only false asks and
   sends bypasses to SECURITY.md.
 - security-auditor, performance-engineer and qa-expert read and inspect only, with no tests, package-manager commands
   or config-reading scanners, when their brief has an `Untrusted head` or `Untrusted repository` line; audit-to-backlog
@@ -174,6 +175,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - project-baseline, project-init: `pnpm outdated` runs with `--ignore-pnpmfile`; `npm outdated` asks first when the
   repository has an `.npmrc`, and the uv, bun, deno and poetry reports when their config names a registry or index
   (SEC-08). The example Check guards a missing directory (SKILLS-24).
+- project-baseline, project-init: `poetry show` and `uv pip list` ask first when git tracks `.poetry` (poetry only) or
+  `.venv`, whose code they run, and `bun outdated` when git tracks a `.env` or `.env.*` file, which can name a registry
+  (SEC-08).
+- CI: a skill script that no test runs counts at 0% in the coverage floor instead of dropping out (D29 amended).
 - merge-when-green, cleanup: a branch name goes into a command only when it matches a safe pattern, single-quoted
   (SEC-09); cleanup leaves the main checkout on an active branch and only fetches the base (SKILLS-27).
 - fix-pr: findings of a working-tree review use working-tree mode also on a branch with a PR; it stops before any edit

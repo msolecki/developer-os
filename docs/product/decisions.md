@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-22
+last-verified: 2026-12-23
 ---
 
 # Decisions
@@ -950,7 +950,7 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   changes `.github/workflows/**` or `.github/actions/**` (`zizmor --min-severity medium .github` with the job's
   read-only `GITHUB_TOKEN`; the workflow's `permissions` stay `contents: read`). The Workflow audit stage stays
   `--offline`, so a local run needs no token and no network, and the online audits (known-vulnerable actions,
-  impostor commits, stale refs) cost API calls only when a workflow can have changed; the binary is the pinned one. The
+  impostor commits) cost API calls only when a workflow can have changed; the binary is the pinned one. The
   stage checks that the step exists. Correction to the 2026-12-09 amendment: the rulesets (`development`, named
   `baseline`, and `main`) do not require `check`, or any status check, at all (read with `gh api`, 2026-12-21); the
   `required` job exists so that one required status check can cover `check`, every `hooks` leg and the coverage floor,
@@ -977,6 +977,13 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   cases run; user time rose from 131 s to 183 s. It also keeps the test away from its 400 s limit on a loaded machine.
   `tests/lanes.test.sh` has no shard switch. Not done: one cached listing behind `files()` (0.2 s a call at load 145), and one
   `jq` call for all JSON files (`jq` reads them as one stream, so two broken halves can pass).
+- **Amended 2026-12-23:** both rulesets (`baseline` for `development`, and `main`) require the status check `required`
+  since 2026-12-22, so a red `check`, `hooks` leg or coverage floor blocks a merge; on `main` the Admin role can still
+  bypass it. `scripts/coveragerc` sets `include_namespace_packages`: without it coverage.py 7.10.7 left a script in a
+  directory without `__init__.py` that no test runs out of the total instead of counting it at 0% (seen in a two-file
+  probe), so a new untested skill script would not have moved the floor. CHECK-12 measured on CI runners, which run
+  nothing else: `scripts/check.sh` took 551 and 561 s in the last two runs before it (46565682, c3b263e1) and 402 and
+  340 s in the two after (1c29075c, b8c0e16a).
 
 ## D30. The project's vault notes load at session start
 
@@ -1175,6 +1182,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   CI installs and tests the plugin on; the Tool versions stage fails when `CLAUDE_MIN` in `check.py` differs from
   that pin in `.github/workflows/check.yml`, so a pin bump moves the minimum with it.
 - **Amended 2026-12-08:** native Windows will not be supported; WSL is the supported path on Windows.
+- **Probed 2026-12-22** on a `windows-2025` runner (Git Bash, Python 3.12.10): every hook exits 0; the guard asks for
+  the plain destructive, install and secret-file commands tried in the Bash and PowerShell tools, with `C:\` and
+  `/c/` paths. One of eight shards of `tests/guard.test.sh` fails there: the asks that depend on where a path lies
+  (another worktree, a lane, the vault), the temp-directory exemptions and the ask log do not work. Nothing is fixed:
+  Windows stays unsupported.
 
 ## D36. Subagents that can change files get the delegate rules
 

@@ -740,7 +740,8 @@ python3 scripts/check-site.py . "$base" || fail site site "a skill or agent page
 # into a log. The log is printed and their status read after the tests, so a failed test is still reported first.
 tail_stages() {
   local d out agnix gitleaks scanner actionlint zizmor tree="$work/tree"
-  # --strict also fails on unknown manifest keys and on warnings, such as a marketplace version differing from plugin.json.
+  # --strict also fails on warnings, such as an unknown manifest key. It passes a marketplace version that differs from
+  # plugin.json's (the entry is a git-subdir source); check-release.py below compares the two.
   for d in . plugin; do
     out=$(claude plugin validate "$d" --strict 2>&1) || { echo "$out" >&2; fail validate "$d" "claude plugin validate --strict failed above"; }
   done

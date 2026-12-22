@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@71f9306d5ad5">
+<meta name="dos-source" content="docs/product/decisions.md@e8d2de7d8f54">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="decisions">Decisions</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/product/decisions.md">docs/product/decisions.md</a></span><span>Verified 2026-12-22</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/product/decisions.md">docs/product/decisions.md</a></span><span>Verified 2026-12-23</span></p>
     <p>One register for the plugin era. Each entry: date, decision, why, and the commit that put it in the code.
 Alternatives are listed only where the history records them. Never renumber; when a decision is replaced, mark it superseded and
 add a new entry. Decisions of the CLI era are not carried over; their history is at the git tag
@@ -986,7 +986,7 @@ rule without its 300-character bound) takes 17.9 s locally against a scaled 1.0 
 changes <code>.github/workflows/**</code> or <code>.github/actions/**</code> (<code>zizmor --min-severity medium .github</code> with the job's
 read-only <code>GITHUB_TOKEN</code>; the workflow's <code>permissions</code> stay <code>contents: read</code>). The Workflow audit stage stays
 <code>--offline</code>, so a local run needs no token and no network, and the online audits (known-vulnerable actions,
-impostor commits, stale refs) cost API calls only when a workflow can have changed; the binary is the pinned one. The
+impostor commits) cost API calls only when a workflow can have changed; the binary is the pinned one. The
 stage checks that the step exists. Correction to the 2026-12-09 amendment: the rulesets (<code>development</code>, named
 <code>baseline</code>, and <code>main</code>) do not require <code>check</code>, or any status check, at all (read with <code>gh api</code>, 2026-12-21); the
 <code>required</code> job exists so that one required status check can cover <code>check</code>, every <code>hooks</code> leg and the coverage floor,
@@ -1013,6 +1013,13 @@ Measured once each at a load average of 40 to 80: 380 s whole, 116 to 130 s for 
 cases run; user time rose from 131 s to 183 s. It also keeps the test away from its 400 s limit on a loaded machine.
 <code>tests/lanes.test.sh</code> has no shard switch. Not done: one cached listing behind <code>files()</code> (0.2 s a call at load 145), and one
 <code>jq</code> call for all JSON files (<code>jq</code> reads them as one stream, so two broken halves can pass).</li>
+<li><strong>Amended 2026-12-23:</strong> both rulesets (<code>baseline</code> for <code>development</code>, and <code>main</code>) require the status check <code>required</code>
+since 2026-12-22, so a red <code>check</code>, <code>hooks</code> leg or coverage floor blocks a merge; on <code>main</code> the Admin role can still
+bypass it. <code>scripts/coveragerc</code> sets <code>include_namespace_packages</code>: without it coverage.py 7.10.7 left a script in a
+directory without <code>__init__.py</code> that no test runs out of the total instead of counting it at 0% (seen in a two-file
+probe), so a new untested skill script would not have moved the floor. CHECK-12 measured on CI runners, which run
+nothing else: <code>scripts/check.sh</code> took 551 and 561 s in the last two runs before it (46565682, c3b263e1) and 402 and
+340 s in the two after (1c29075c, b8c0e16a).</li>
     </ul>
     <h2 id="d30-the-projects-vault-notes-load-at-session-start">D30. The project's vault notes load at session start</h2>
     <ul>
@@ -1211,6 +1218,11 @@ while setup-check suggested winget and reported ok, and pr-finish needs recent g
 CI installs and tests the plugin on; the Tool versions stage fails when <code>CLAUDE_MIN</code> in <code>check.py</code> differs from
 that pin in <code>.github/workflows/check.yml</code>, so a pin bump moves the minimum with it.</li>
 <li><strong>Amended 2026-12-08:</strong> native Windows will not be supported; WSL is the supported path on Windows.</li>
+<li><strong>Probed 2026-12-22</strong> on a <code>windows-2025</code> runner (Git Bash, Python 3.12.10): every hook exits 0; the guard asks for
+the plain destructive, install and secret-file commands tried in the Bash and PowerShell tools, with <code>C:\</code> and
+<code>/c/</code> paths. One of eight shards of <code>tests/guard.test.sh</code> fails there: the asks that depend on where a path lies
+(another worktree, a lane, the vault), the temp-directory exemptions and the ask log do not work. Nothing is fixed:
+Windows stays unsupported.</li>
     </ul>
     <h2 id="d36-subagents-that-can-change-files-get-the-delegate-rules">D36. Subagents that can change files get the delegate rules</h2>
     <ul>
