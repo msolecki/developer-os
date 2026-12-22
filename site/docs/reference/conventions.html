@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/conventions.md@492a02f40bbc">
+<meta name="dos-source" content="docs/reference/conventions.md@31c827c9df7f">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="conventions">Conventions</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/conventions.md">docs/reference/conventions.md</a></span><span>Verified 2026-12-10</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/conventions.md">docs/reference/conventions.md</a></span><span>Verified 2026-12-22</span></p>
     <p>Rules the code in this repository follows consistently, each with the place it was read from. The standard-library
 and no-network rule for the plugin's Python is D2 in <a href="../product/decisions.html">decisions</a> and is not repeated here.</p>
     <h2 id="tests">Tests</h2>
@@ -144,8 +144,10 @@ plugin/skills/pr-cycle/SKILL.md:6).</li>
 (plugin/skills/fix-pr/SKILL.md:3, plugin/skills/pr-cycle/SKILL.md:3, plugin/skills/plan-status/SKILL.md:3).</li>
 <li>A <code>*-conventions</code> skill lists the files it applies to as a YAML list under <code>paths:</code> (plugin/skills/testing-conventions/SKILL.md:6,
 plugin/skills/typescript-conventions/SKILL.md:6, plugin/skills/comments-conventions/SKILL.md:6).</li>
-<li>A read-only skill sets <code>disallowed-tools: Edit, Write, NotebookEdit</code> (plugin/skills/brain-search/SKILL.md:6,
-plugin/skills/plan-status/SKILL.md:6, plugin/skills/setup-check/SKILL.md:7, plugin/skills/skill-usage/SKILL.md:9).</li>
+<li>Only a skill with <code>context: fork</code> sets <code>disallowed-tools</code> (plugin/skills/skill-usage/SKILL.md:10): outside a fork
+the tools stay removed until the next user message, so the caller cannot edit either. A read-only skill that runs
+in the caller's context says so in its text (plugin/skills/brain-search/SKILL.md:10,
+plugin/skills/plan-status/SKILL.md:10, plugin/skills/setup-check/SKILL.md:11).</li>
 <li>An action skill with ordered steps names them <code>## &lt;N&gt;. &lt;Title&gt;</code>, then closes with <code>## Stop point</code> followed by
 <code>## Never</code> (plugin/skills/fix-pr/SKILL.md:11-43, plugin/skills/pr-cycle/SKILL.md:13-58).</li>
 <li>A skill with several procedures keeps them in <code>references/</code> beside its <code>SKILL.md</code> and links each by a relative path

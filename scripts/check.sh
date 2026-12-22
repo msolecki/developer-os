@@ -74,6 +74,11 @@ files 'plugin/*.md' 'evals/*.md' 'docs/*.md' | ruby -e '
       w = at.gsub(/\w+\([^)]*\)/, "")[/\b(?:Edit|Write|MultiEdit|NotebookEdit|Bash)\b/] and
         bad.("allowed-tools pre-approves #{w}; leave file writes and unscoped Bash to the permission prompt")
     end
+    # Outside a fork, disallowed-tools holds until the next user message, so the caller of the skill cannot edit either.
+    if (dt = y["disallowed-tools"]) && y["context"] != "fork"
+      w = Array(dt).join(" ")[/\b(?:Edit|Write|MultiEdit|NotebookEdit)\b/] and
+        bad.("disallowed-tools removes #{w} for the rest of the caller\x27s turn; only a skill with context: fork may set it")
+    end
     n = y["description"].to_s.size
     bad.("description is #{n} characters, allowed 80-1024") unless (80..1024).cover?(n)
     unless y["disable-model-invocation"] == true
