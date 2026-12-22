@@ -162,8 +162,8 @@ function eq(got, want, what) {
   })
 
   await t('the skill has the session read a script before it is run, and says what stops it', async () => {
-    const skill = fs.readFileSync(process.argv[2].replace(/workflows\/audit\.js$/, 'skills/audit-to-backlog/SKILL.md'), 'utf8')
-    if (!/Read each script and every file it calls; when none reaches the network, writes outside the repository, installs a package or changes git state/.test(skill)) throw new Error('SKILL.md lacks the rule')
+    const skill = fs.readFileSync(process.argv[2].replace(/workflows\/audit\.js$/, 'skills/audit-to-backlog/references/workflow.md'), 'utf8')
+    if (!/Read each script and every file it calls; when none reaches the network, writes outside the repository, installs a package or changes git state/.test(skill)) throw new Error('workflow.md lacks the rule')
   })
 
   await t('runRoot defaults to the current directory when only readRoot is given', async () => {
@@ -437,8 +437,8 @@ function eq(got, want, what) {
     const { calls } = await run({ perspectives: ['correctness'] }, { review: () => report('correctness', []) })
     const brief = calls.find(c => c.opts.label === 'review:correctness').brief
     if (!/only when its first word is on a read-only allowlist[^\n]*it is not run here[^\n]*Unverified: Check not run/.test(brief)) throw new Error('the reviewer brief does not say an off-allowlist Check is not run: ' + brief)
-    const skill = fs.readFileSync(process.argv[2].replace(/workflows\/audit\.js$/, 'skills/audit-to-backlog/SKILL.md'), 'utf8')
-    if (!/first word is not on its read-only allowlist/.test(skill)) throw new Error('SKILL.md does not describe the off-allowlist Check')
+    const skill = fs.readFileSync(process.argv[2].replace(/workflows\/audit\.js$/, 'skills/audit-to-backlog/references/workflow.md'), 'utf8')
+    if (!/first word is not on its read-only allowlist/.test(skill)) throw new Error('workflow.md does not describe the off-allowlist Check')
     const { r } = await run({ perspectives: ['correctness'] }, {
       review: () => report('correctness', [finding({ severity: 'P2', Check: 'pnpm vitest run a.test.ts' })]),
     })
