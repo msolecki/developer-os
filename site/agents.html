@@ -22,7 +22,7 @@
 <meta name="dos-source" content="plugin/agents/performance-engineer.md@af3bd75eb708">
 <meta name="dos-source" content="plugin/agents/qa-expert.md@40671c814745">
 <meta name="dos-source" content="plugin/agents/research-analyst.md@167b2f0a4a79">
-<meta name="dos-source" content="plugin/agents/scout.md@414e7818703c">
+<meta name="dos-source" content="plugin/agents/scout.md@f97ba51d8dd3">
 <meta name="dos-source" content="plugin/agents/verifier.md@6322eac052b9">
 <meta name="dos-source" content="plugin/agents/security-auditor.md@2f788a911bf8">
 <meta name="dos-source" content="plugin/agents/database-reviewer.md@a42a69d9d201">
@@ -373,7 +373,7 @@
     <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/agents/research-analyst.md">Read research-analyst.md on GitHub</a></p>
 
     <h2 id="scout">scout</h2>
-    <p>Finds and collects facts for the session that called it: files, grep matches across a repository or the vault, issue or PR data. It has no web tool, so vault notes and private code it reads do not leave the machine through it. Skills use it instead of a general-purpose agent, which runs on the session's model, whenever the delegated work only searches, reads or gathers. Its one exception to read-only commands is a backlog <code>Check</code> that its brief says passed the caller's read-only allowlist, such as a project test script, which it runs once and reports the exit code of.</p>
+    <p>Finds and collects facts for the session that called it: files, grep matches across a repository or the vault, issue or PR data. It has no web tool, so vault notes and private code it reads do not leave the machine through it. Skills use it instead of a general-purpose agent, which runs on the session's model, whenever the delegated work only searches, reads or gathers.</p>
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
       <div class="fact"><dt>Effort</dt><dd>low</dd></div>

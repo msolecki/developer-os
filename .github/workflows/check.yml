@@ -247,7 +247,7 @@ jobs:
           for t in guard-cpu guard hook-helpers hooks-wiring state-card state-card-compactions session-start subagent-rules \
             parallel-rules repeat-failure capture-nudge notices patterns brain-index brain-nudge brain-expired brain-garden \
             brain-vault-commit brain-secret-scan session-retro-state session-retro-harvest \
-            session-retro-harvest-success docs-sync-moved-refs skill-usage setup-check lanes; do
+            session-retro-harvest-success docs-sync-moved-refs audit-run-checks skill-usage setup-check lanes; do
             all="$all $t"
             if [ "$t" = guard-cpu ]; then sh -c "$one" sh "$logs" guard-cpu; else rest="$rest $t"; fi
           done
