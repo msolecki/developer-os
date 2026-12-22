@@ -41,6 +41,10 @@ exit=0" "$(scan 'token_count = 3' "$S")"
 for k in 'claimToken = :token)' 'api_key = $API_KEY_FROM_ENV' 'secret = ?placeholder'; do
   expect "placeholder stays clean: $k" "exit=0" "$(scan "$k" "$S" | tail -n 1)"
 done
+# A real value glued behind a placeholder is still a secret.
+for k in "$(printf 'pass')word = \${DB}hunter2xyz" "$(printf 'pass')word = \$FOO-realsecret"; do
+  expect "glued value is found: $k" "exit=1" "$(scan "$k" "$S" | tail -n 1)"
+done
 expect "token = literal still matches" "exit=1" "$(scan "token = $v" "$S" | tail -n 1)"
 expect "quoted password still matches" "exit=1" "$(scan "$(printf 'pass')word = \"hunter22x\"" "$S" | tail -n 1)"
 expect "AWS secret access key still matches" "exit=1" "$(scan "AWS_SECRET_ACCESS_KEY=$(printf 'wJalrXUtnFEMI%s' '/K7MDENG')" "$S" | tail -n 1)"

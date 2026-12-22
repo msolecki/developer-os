@@ -1952,7 +1952,9 @@ check ask "$(fwf 'https://docs.example/api?key=sk-abcdefghijklmnopqrstuvwx')"
 # A value with a one-character prefix (`$`, `:`, `?`) is a secret unless the whole value is a placeholder.
 for u in 'https://a.example/x?password=$Tr0ub4dor3xyz' 'https://a.example/x?token=:Tr0ub4dor3xyz' \
   'https://a.example/x?password=%24Tr0ub4dor3xyz' 'https://a.example/x?token=%3ATr0ub4dor3xyz' \
-  'https://a.example/x?secret=?Tr0ub4dor3xyz' 'https://a.example/x?password=${Tr0ub4dor3xyz}'; do
+  'https://a.example/x?secret=?Tr0ub4dor3xyz' 'https://a.example/x?password=${Tr0ub4dor3xyz}' \
+  'https://a.example/x?password=${DB}hunter2xyz' 'https://a.example/x?password=$FOO-realsecret' \
+  'https://a.example/x?password=${FOO:-realsecret}' 'https://a.example/x?token=:name.realsecret'; do
   check ask "$(fwf "$u")"
 done
 for u in 'https://a.example/x?password=$DB_PASSWORD&a=1' 'https://a.example/x?token=:token&a=1' 'https://a.example/x?secret=?&a=1'; do
