@@ -864,6 +864,14 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Revisit when:** the word comparison needs a per-page exception, or skill pages drift despite review.
 - **Amended 2026-12-08 (T58):** every skill and agent in `plugin/SURFACE.txt` has a chip in the landing page's list
   by name; the Chips stage fails a missing one. The seven conventions skills had none.
+- **Amended 2026-12-21:** text the site quotes from the plugin (the landing page's terminal session and guard demo
+  restate hook messages and guard reasons) is checked too. An element with `data-quote="plugin/<file>"` in
+  `site/**/*.html`, or a string literal right after `/*quote:plugin/<file>*/` in `site/**/*.js`, must occur in that
+  file (whitespace folded, adjacent Python string literals joined); `scripts/check-site.py` fails otherwise. SITE-08 and
+  SITE-09 had fixed quotes that no check compared. A value the plugin's message fills in (`%d`, `%s`) may stand in a
+  quote when the marker declares it (`data-quote-fill="Bash, 3"`, `/*quote:<file> fill=Bash,3*/`); another message
+  (the vault notice) is marked for its fixed words only, and the suffix the guard appends to a reason is not covered. A
+  quote without a marker is not checked.
 
 ## D29. One CI job, its slow test sharded, its tools cached
 
@@ -933,6 +941,15 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   Intel macOS leg ran the case in 1.1 s against a fixed 1 s on the push run of the 0.5.0 release commit (run
   50302534340), which stopped `release.yml`; that leg was re-run once to release 0.5.0. A quadratic scan (the curl
   rule without its 300-character bound) takes 17.9 s locally against a scaled 1.0 s.
+- **Amended 2026-12-21:** the `check` job runs zizmor online as well, as a step of its own, on a pull request that
+  changes `.github/workflows/**` or `.github/actions/**` (`zizmor --min-severity medium .github` with the job's
+  read-only `GITHUB_TOKEN`; the workflow's `permissions` stay `contents: read`). The Workflow audit stage stays
+  `--offline`, so a local run needs no token and no network, and the online audits (known-vulnerable actions,
+  impostor commits, stale refs) cost API calls only when a workflow can have changed; the binary is the pinned one. The
+  stage checks that the step exists. Correction to the 2026-12-09 amendment: the rulesets (`development`, named
+  `baseline`, and `main`) do not require `check`, or any status check, at all (read with `gh api`, 2026-12-21); the
+  `required` job exists so that one required status check can cover `check`, every `hooks` leg and the coverage floor,
+  and the owner still has to turn it on in both rulesets.
 
 ## D30. The project's vault notes load at session start
 
@@ -1200,6 +1217,12 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `/.agnix.toml` and `/.gitleaks.toml`, so a change that weakens CI or a gate config needs the maintainer's review
   once the rulesets require code-owner review (a GitHub setting, not in the repository). Amended 2026-12-12: `/tests/`
   too, since the gate's tests pin what the gate enforces.
+- **Amended 2026-12-21:** the rulesets do not require code-owner review (`require_code_owner_review` false, 0
+  approvals, read with `gh api`; the `main` ruleset has an Admin always-bypass), and INFRA-02 rejected requiring it for
+  a repository with one maintainer. `CODEOWNERS` is therefore a record of who owns the hooks and the gate paths, not an
+  enforced gate: "needs the maintainer's review" above is not backed by a setting. `release.yml` now runs its ancestry check (`git merge-base --is-ancestor` of the tag
+  on `origin/main`) before `scripts/check-release.py`, which is the tagged commit's own file: a tag on a commit that is
+  not on `main` ran that commit's code with the job's write token first. The Workflow audit stage pins the order.
 
 ## D40. audit-to-backlog has an opt-in Workflow variant
 

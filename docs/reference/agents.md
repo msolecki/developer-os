@@ -83,6 +83,8 @@ Read-only by guard set: code-reviewer, database-reviewer, dependency-upgrader, i
 
 Read-only by tools: architecture-reviewer, frontend-reviewer, research-analyst and verifier. They have no Bash and no file-writing tool, so they are not in `READ_ONLY` and the guard has no Bash call of theirs to check.
 
+research-analyst and dependency-upgrader have a web tool (`WebFetch`) next to Read, so they rely on their body rule against sending contents anywhere and on the guard's `leaks()` heuristic, which misses a patient leak (see "Known egress misses" in [hooks.md](hooks.md)).
+
 Writing: docs-writer, implementer and qa-expert. They have Bash and a file-writing tool, and form the guard's `WRITERS` set. Their limits are:
 
 - docs-writer edits documentation files only, never `CLAUDE.md` or `AGENTS.md` unless the prompt names them, and never commits, also under `isolation: worktree`, where the caller copies the files out.
@@ -122,7 +124,7 @@ Two plugin options, `reviewer_model` and `verifier_model`, set the `model` of th
 - A model name is passed as the Agent call's `model`. Empty keeps the agent's own model, sonnet.
 - When the dispatch fails because the model is unavailable, the skill dispatches once more without `model` and tells the user which model was unavailable.
 - A P0 finding's verifier, and a security finding's, runs on `opus` whatever `verifier_model` says.
-- code-review reads the options through `${user_config.reviewer_model}` and `${user_config.verifier_model}` in its Model options; audit-to-backlog applies them by pointing at that bullet. No other skill reads them.
+- code-review reads the options through `${user_config.reviewer_model}` and `${user_config.verifier_model}` in its Model options; audit-to-backlog applies them by pointing at that bullet, and in its Workflow variant passes the resolved names to `plugin/workflows/audit.js` as the `reviewerModel` and `verifierModel` args (a name made of plain characters; empty, an unexpanded `${...}` or anything else is ignored). The workflow sets them as the `model` of its reviewer agents and of its non-P0, non-security verifiers, and retries a failed verifier without the configured model. No other skill reads them.
 - No option exists for the other agents; they run on the model in their frontmatter unless a caller passes `model`, as implement-backlog does for implementer.
 
 The options live in `pluginConfigs` of the user-level `settings.json`; see [configuration.md](configuration.md) for where

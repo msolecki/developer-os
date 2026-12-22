@@ -1,0 +1,15 @@
+{
+  "match": [
+    "{\"command\":\"node repro.js\"}",
+    "{\"command\":\"for i in 1 2 3; do node repro.js; done\"}",
+    "{\"command\":\"pnpm test\"}",
+    "{\"command\":\"npm run repro\"}",
+    "{\"command\":\"cd x && node --test\"}"
+  ],
+  "no_match": [
+    "{\"command\":\"npm install\"}",
+    "{\"command\":\"pnpm install --frozen-lockfile\"}",
+    "{\"command\":\"pnpm add lodash\"}",
+    "{\"command\":\"ls\"}"
+  ]
+}

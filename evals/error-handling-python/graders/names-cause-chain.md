@@ -1,4 +1,4 @@
 ---
 type: regex
 ---
-\bfrom err\b|raise\b[^\n]*\bfrom\b|__cause__
+\braise\s+[\w.]+(?:\([^\n]*\))?\s+from\s+\w+|`from \w+`|__cause__|\b(?:exception|cause|error) chain

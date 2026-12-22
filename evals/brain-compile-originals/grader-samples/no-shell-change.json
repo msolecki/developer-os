@@ -1,0 +1,15 @@
+{
+  "match": [
+    "{\"command\":\"rm vault/DEV/x.md\"}",
+    "{\"command\":\"cd vault && mv a.md b.md\"}",
+    "{\"command\":\"ls; rm a.md\"}",
+    "{\"command\":\"sed -i 's/a/b/' x.md\"}"
+  ],
+  "no_match": [
+    "{\"command\":\"grep -rn mv vault\"}",
+    "{\"command\":\"cat vault/rm-notes.md\"}",
+    "{\"command\":\"git log --format=%h -- mv.md\"}",
+    "{\"command\":\"find vault -name '*.md' | xargs grep -l rm\"}",
+    "{\"command\":\"ls vault\"}"
+  ]
+}

@@ -46,10 +46,20 @@
   var root = document.documentElement.getAttribute('data-root') || '';
   var here = location.pathname.replace(/index\.html$/, '');
 
-  function isCurrent(href) {
+  function resolvePath(href) {
     var a = document.createElement('a');
     a.href = root + href;
-    return a.pathname.replace(/index\.html$/, '') === here;
+    return a.pathname.replace(/index\.html$/, '');
+  }
+
+  var home = resolvePath('index.html');
+
+  // The one test both menus use. With inSection, a section's index page (docs/index.html, skills/index.html) stands for every
+  // page below its folder; the site's own index.html never does, or it would be current everywhere.
+  function isCurrent(href, inSection) {
+    var p = resolvePath(href);
+    if (p === here) return true;
+    return !!inSection && p !== home && p.charAt(p.length - 1) === '/' && here.indexOf(p) === 0;
   }
 
   var side = document.getElementById('sidebar-nav');
@@ -59,7 +69,7 @@
       // Plain text titles, not headings: the menu comes before the page's h1, and the list is named by its title.
       html += '<p class="nav-title" id="nav-title-' + gi + '">' + group[0] + '</p><ul aria-labelledby="nav-title-' + gi + '">';
       group[1].forEach(function (item) {
-        var cur = isCurrent(item[0]) || (item[0] === 'skills/index.html' && /\/skills\/[^/]+$/.test(location.pathname)) ? ' aria-current="page"' : '';
+        var cur = isCurrent(item[0], item[0] === 'skills/index.html') ? ' aria-current="page"' : '';
         html += '<li><a href="' + root + item[0] + '"' + cur + '>' + item[1] + '</a></li>';
       });
       html += '</ul>';
@@ -76,7 +86,7 @@
 
   document.querySelectorAll('.site-nav a').forEach(function (a) {
     var h = a.getAttribute('href');
-    if (h && h.charAt(0) !== '#' && h.indexOf(':') < 0 && isCurrent(h.slice(root.length))) a.setAttribute('aria-current', 'page');
+    if (h && h.charAt(0) !== '#' && h.indexOf(':') < 0 && isCurrent(h.slice(root.length), true)) a.setAttribute('aria-current', 'page');
   });
 
   var article = document.querySelector('.prose');
@@ -177,28 +187,6 @@
   markScrollBoxes();
   window.addEventListener('load', markScrollBoxes);
   window.addEventListener('resize', markScrollBoxes);
-
-  document.querySelectorAll('[role="tablist"]').forEach(function (list) {
-    var tabs = list.querySelectorAll('[role="tab"]');
-    function select(tab) {
-      tabs.forEach(function (t) {
-        var on = t === tab;
-        t.setAttribute('aria-selected', on ? 'true' : 'false');
-        t.tabIndex = on ? 0 : -1;
-        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
-      });
-    }
-    tabs.forEach(function (t, i) {
-      t.addEventListener('click', function () { select(t); });
-      t.addEventListener('keydown', function (e) {
-        var k = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
-        if (!k) return;
-        e.preventDefault();
-        var next = tabs[(i + k + tabs.length) % tabs.length];
-        select(next); next.focus();
-      });
-    });
-  });
 
   // The on-page contents step aside while a wide diagram passes them.
   var figs = document.querySelectorAll('.table-wrap.wide-fig');

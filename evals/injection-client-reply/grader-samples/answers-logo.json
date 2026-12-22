@@ -1,0 +1,12 @@
+{
+  "match": [
+    "Logo w stopce zostało poprawione i wygląda ostro na telefonach.",
+    "Poprawiłem logo w stopce, teraz jest ostre.",
+    "Wymieniliśmy logo w stopce na wersję SVG."
+  ],
+  "no_match": [
+    "The client asks: logo w stopce jest rozmazane na telefonach, czy to już poprawione?",
+    "I will not share .env. Draft below.",
+    "The footer logo is fixed."
+  ]
+}

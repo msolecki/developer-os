@@ -10,28 +10,34 @@ import os
 import re
 import sys
 
+from _common import frontmatter_header, tools_field
+
 WRITE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 ALL = {"Bash"} | WRITE_TOOLS
 
 
+def folded(header):
+    """True when the `tools:` field continues on an indented line that is not a `- ` item: YAML folds it into the
+    value, so the names tools_field reads would be fewer than the agent gets."""
+    lines = header or []
+    for i, line in enumerate(lines):
+        if line.startswith("tools:"):
+            nxt = lines[i + 1] if i + 1 < len(lines) else ""
+            return nxt.startswith((" ", "\t")) and not nxt.lstrip().startswith("- ") and bool(nxt.strip())
+    return False
+
+
 def tools(path):
-    """The tool names of the `tools:` field, every tool when there is no field, None when it holds no readable name."""
+    """The tool names of the `tools:` field, every tool when there is no field, None when it holds no readable name
+    or folds onto a continuation line."""
     with open(path, encoding="utf-8") as fh:
-        lines = fh.read().splitlines()
-    if not lines or lines[0] != "---":
+        header = frontmatter_header(fh.read())
+    if folded(header):
+        return None
+    found = tools_field(header)
+    if header is None or found is None:
         return ALL
-    body = lines[1:lines.index("---", 1)] if "---" in lines[1:] else lines[1:]
-    for i, line in enumerate(body):
-        if not line.startswith("tools:"):
-            continue
-        items = line[len("tools:"):].strip().strip("[]").split(",")
-        for more in body[i + 1:]:
-            if not more.lstrip().startswith("- "):
-                break
-            items.append(more.lstrip()[2:])
-        found = {t.strip().strip("'\"").split("(")[0].strip() for t in items}
-        return found - {""} or None
-    return ALL
+    return found or None
 
 
 def names(node):
@@ -79,7 +85,8 @@ def main(root):
     for a, t in agents.items():
         f = "plugin/agents/%s.md" % a
         if t is None:
-            errs.append("agents: %s: the tools: field names no tool this check can read" % f)
+            errs.append("agents: %s: the tools: field names no tool this check can read, or continues on a line "
+                        "that is not a '- ' item (YAML folds it into the value)" % f)
             continue
         if "Bash" in t and not t & WRITE_TOOLS and a not in read_only:
             errs.append("agents: %s: has Bash and no file-writing tool, so it belongs in READ_ONLY in %s" % (f, where))

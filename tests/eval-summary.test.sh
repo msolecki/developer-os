@@ -128,6 +128,15 @@ s --out-dir "$T/h" "$T/v2-partial.json" --force >/dev/null 2>&1
 expect "--force after the file also replaces it" 0 $?
 s --out-dir "$T/h" --force "$T/v2-partial.json" >/dev/null 2>&1
 expect "--force after --out-dir also replaces it" 0 $?
+mkdir "$T/link"
+ln -s "$T/victim.json" "$T/link/9.1.0.json"
+s --out-dir "$T/link" "$F/v2/aggregate-result.json" >/dev/null 2>"$T/err"
+expect "a dangling symlink as the summary path is refused" 2 $?
+expect "the dangling symlink target is not created" no "$([ -e "$T/victim.json" ] && echo yes || echo no)"
+printf 'keep\n' > "$T/victim.json"
+s --force --out-dir "$T/link" "$F/v2/aggregate-result.json" >/dev/null 2>"$T/err"
+expect "a symlink as the summary path is refused even with --force" 2 $?
+expect "the symlink target is not written" "keep" "$(cat "$T/victim.json")"
 s --out-dir "$T/h" "$T/v2-partial.json" --bogus >/dev/null 2>&1
 expect "an unknown flag exits 2" 2 $?
 
@@ -164,11 +173,11 @@ expect "usage: cost includes the judge, a field the results lack is absent, not 
 expect "the outcome headline: delta with a 95% interval (Newcombe over Wilson)" "outcome: delta +0.33, 95% CI [-0.32, +0.72]: with 2/3, baseline 1/3 runs" "$(grep '^outcome' "$T/err")"
 expect "format and gate follow outcome" "format: delta +0.00, 95% CI [-0.53, +0.53]: with 2/3, baseline 2/3 runs
 gate: delta +0.33, 95% CI [-0.29, +0.79]: with 3/3, baseline 2/3 runs" "$(grep -e '^format' -e '^gate' "$T/err")"
-expect "the outcome line comes first" outcome "$(sed -n 1p "$T/err" | cut -d: -f1)"
+expect "the outcome line comes first" outcome "$(grep -v '^warning: cannot read' "$T/err" | sed -n 1p | cut -d: -f1)"
 expect "cost, turns and time per arm, with what is absent named" "with arm, 3 runs: cost \$0.36, turns 15, seconds 60
 baseline arm, 4 runs: cost \$0.40, turns 16, seconds not in the results" "$(grep ' arm, ' "$T/err")"
 expect "the headline is stored in the summary" "True 3 3" "$(field "$v5" 'str(d["headline"]["classes"]["outcome"]["reportable"]) + " " + str(d["headline"]["classes"]["outcome"]["with"][1]) + " " + str(d["headline"]["classes"]["outcome"]["baseline"][1])')"
-expect "--report prints it again" "$(grep -v ' arm, ' "$T/err" | head -3)" "$(s --report "$v5" | head -3)"
+expect "--report prints it again" "$(grep -v -e ' arm, ' -e '^warning: cannot read' "$T/err" | head -3)" "$(s --report "$v5" | head -3)"
 s --classes "$C" --out-dir "$T/h" "$F/v6-two-runs/aggregate-result.json" >/dev/null 2>"$T/err"
 expect "two runs per arm is not reportable" "outcome: not reportable (n<3): with 2/2, baseline 0/2 runs" "$(grep '^outcome' "$T/err")"
 s --classes "$C" --out-dir "$T/h" "$F/v7-three-cases-one-run/aggregate-result.json" >/dev/null 2>"$T/err"
@@ -226,6 +235,13 @@ printf 'name: other\ntags:\n  - retro\nnotes: negative\n' > "$T/tags/evals/other
 expect "negative from flow and block tag lists" "True True False" "$(python3 -I -c 'import importlib.util, sys
 spec = importlib.util.spec_from_file_location("es", "scripts/eval-summary.py"); m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m); print(*(m.negative(sys.argv[1], c) for c in ("flow", "block", "other")))' "$T/tags")"
+
+# A case whose case.yaml cannot be read is not silently non-negative: the warning names the case.
+python3 -I -c 'import importlib.util, sys
+spec = importlib.util.spec_from_file_location("es", "scripts/eval-summary.py"); m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m); print(m.negative(sys.argv[1], "ghost-case"))' "$T/tags" >"$T/neg.out" 2>"$T/neg.err"
+expect "an unreadable case.yaml is not negative" False "$(cat "$T/neg.out")"
+expect "an unreadable case.yaml warns naming the case" 1 "$(grep -c 'warning: .*ghost-case.*case.yaml' "$T/neg.err")"
 
 expect "eval-history/ in the repository is as it was" "$tracked" "$(ls eval-history 2>/dev/null)"
 

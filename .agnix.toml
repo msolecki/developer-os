@@ -14,8 +14,6 @@ exclude = [
 disabled_rules = [
   # XML-001: prose placeholders such as <plan path> and <topic> are not XML.
   "XML-001",
-  # CC-SK-016: $1/$2 in awk and rg replacement strings are not $ARGUMENTS[n].
-  "CC-SK-016",
   # XP-003: this is a Claude Code plugin; .claude/ paths name the files it documents.
   "XP-003",
 ]

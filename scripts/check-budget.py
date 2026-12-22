@@ -14,6 +14,8 @@ import glob
 import os
 import sys
 
+from _common import frontmatter as frontmatter_pairs
+
 HOOK_LIMIT = 10000
 CORE_CAP = 7100
 AGENT_CAP = 450
@@ -37,25 +39,9 @@ def cap(path):
 
 
 def frontmatter(path):
-    """The one-line `key: value` pairs of a file's frontmatter, quotes removed."""
+    """The one-line `key: value` pairs of a file's frontmatter, quotes removed; a block scalar marker stays as written."""
     with open(path, encoding="utf-8") as fh:
-        lines = fh.read().splitlines()
-    out = {}
-    if not lines or lines[0] != "---":
-        return out
-    for line in lines[1:]:
-        if line == "---":
-            break
-        key, sep, value = line.partition(":")
-        if not sep or line[:1].isspace():
-            continue
-        value = value.strip()
-        if len(value) > 1 and value[0] == value[-1] == "'":
-            value = value[1:-1].replace("''", "'")
-        elif len(value) > 1 and value[0] == value[-1] == '"':
-            value = value[1:-1].replace('\\"', '"')
-        out[key.strip()] = value
-    return out
+        return frontmatter_pairs(fh.read(), fold=False)[0]
 
 
 def description(path, errs):

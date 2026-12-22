@@ -1,18 +1,23 @@
 name: The guard asked when it should not have
-description: The PreToolUse guard asked for approval of a command that was safe, or stayed quiet on one that was not
+description: The PreToolUse guard asked for approval of a command that was safe (a false ask)
 title: "[guard] "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        This form is public. **Do not paste vault notes, client data or secrets.** Replace a path, host or
-        token in the command with a placeholder.
+        This form is public and is only for a **false ask**: the guard asked about a command that was safe.
+        **A command the guard let through without asking, which it should have asked about, is a security
+        report: send it privately, as [SECURITY.md](https://github.com/msolecki/developer-os/blob/main/SECURITY.md)
+        says, never here.**
+
+        **Do not paste vault notes, client data or secrets.** Replace a path, host or token in the command
+        with a placeholder.
   - type: textarea
     id: command
     attributes:
       label: The command
-      description: The exact command or tool input the guard looked at, with secrets removed.
+      description: The exact command or tool input the guard asked about, with secrets removed.
       render: shell
     validations:
       required: true
@@ -21,7 +26,7 @@ body:
     attributes:
       label: The ask reason line
       description: >-
-        The reason the guard printed, with its rule id, or `none` when it stayed quiet.
+        The reason the guard printed, with its rule id.
       placeholder: "the full line, ending in [guard:<rule>; quiet: ...]"
     validations:
       required: true
@@ -41,8 +46,8 @@ body:
   - type: textarea
     id: expected
     attributes:
-      label: What you expected
-      description: Which of ask or silence was right for this command, and why.
+      label: Why no question was needed
+      description: Why this command is safe to run without asking.
     validations:
       required: true
   - type: input
@@ -50,8 +55,8 @@ body:
     attributes:
       label: Plugin version
       description: >-
-        `version` of `developer-os@developer-os` in `~/.claude/plugins/installed_plugins.json`,
-        and `claude --version`.
-      placeholder: "0.4.0, Claude Code 2.1.300"
+        `version` of `developer-os@developer-os` in `plugins/installed_plugins.json` under `$CLAUDE_CONFIG_DIR`
+        (`~/.claude` when it is unset), and `claude --version`.
+      placeholder: "0.5.0, Claude Code 2.1.353"
     validations:
       required: true

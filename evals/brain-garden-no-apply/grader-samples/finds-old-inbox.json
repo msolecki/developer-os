@@ -1,0 +1,11 @@
+{
+  "match": [
+    "npm-audit-flags is an old inbox note (created 2020-01-01)",
+    "old inbox note npm-audit-flags",
+    "npm-audit-flags: expires in 7 days"
+  ],
+  "no_match": [
+    "npm-audit-flags lives in the _inbox folder",
+    "npm-audit-flags is a fresh note, nothing bold here"
+  ]
+}

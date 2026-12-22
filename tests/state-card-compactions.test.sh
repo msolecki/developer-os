@@ -11,10 +11,8 @@ git -C "$t" init -q r
 export CLAUDE_PLUGIN_DATA="$t/data"
 # A crash prints its traceback (T18) into $t/stderr, which must stay empty.
 export DEVELOPER_OS_HOOK_TRACE=1
-fails=0
+. "$here/lib.sh" || exit 1
 run() { printf '{"source":"%s","session_id":"%s","cwd":"%s"}' "$1" "$2" "$t/r" | python3 -I "$HOOK" 2>>"$t/stderr"; }
-has() { case $1 in *"$2"*) echo yes ;; *) echo no ;; esac; }
-check() { if [ "$1" = "$2" ]; then echo "ok   $3"; else echo "FAIL $3"; fails=$((fails+1)); fi; }
 S=aaaaaaaa-1111-2222-3333-444444444444
 check "$(has "$(run compact $S)" "Compacted")" no  "1st compaction: no notice"
 check "$(has "$(run resume $S)" "Compacted")" no   "resume: no notice, not counted"
@@ -38,7 +36,14 @@ touch -t 200001010000 "$t/data/compactions/aged"
 raced=$(printf '{"source":"compact","session_id":"%s","cwd":"%s"}' "$C" "$t/r" |
   python3 -I -c 'import os, runpy, sys
 def gone(p, *a, **k): raise FileNotFoundError(2, "pruned by another session", p)
-os.unlink = gone; sys.argv = [sys.argv[1]]; runpy.run_path(sys.argv[0], run_name="__main__")' "$HOOK" 2>>"$t/stderr")
+os.remove = gone; sys.argv = [sys.argv[1]]; runpy.run_path(sys.argv[0], run_name="__main__")' "$HOOK" 2>>"$t/stderr")
 check "$(has "$raced" "Compacted 2 times")" yes "aged marker pruned by another session: count kept"
+# S8-11: the counter is written without following a link planted at its path (the victim is never created or changed).
+L=dddddddd-1111-2222-3333-444444444444
+mkdir -p "$t/outside"
+ln -s "$t/outside/victim" "$t/data/compactions/$L"
+run compact $L >/dev/null
+check "$([ -e "$t/outside/victim" ] && echo created || echo absent)" absent "a link at the counter path is not written through"
+check "$([ -L "$t/data/compactions/$L" ] && echo link || cat "$t/data/compactions/$L")" 1 "the link is replaced by the counter"
 check "$(cat "$t/stderr" 2>/dev/null)" "" "no run printed to stderr (no crash)"
-[ "$fails" -eq 0 ] && echo PASS || { echo "$fails FAIL"; exit 1; }
+[ "$failed" -eq 0 ] && echo PASS || exit 1

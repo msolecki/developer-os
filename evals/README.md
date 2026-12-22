@@ -1,6 +1,7 @@
 # Skill evals
 
-Behavior checks for the plugin's skills, run with `claude plugin eval` (Claude Code 2.1.269 or later).
+Behavior checks for the plugin's skills, run with `claude plugin eval` (Claude Code 2.1.269 or later: the floor this file has named since its first commit, 1c324a89; the root
+`README.md` names 2.1.353, the release CI tests the plugin on; no stage ties either number to the pin).
 Each case starts a real agent session in a scratch workspace, once with the plugin and once without it
 (the baseline arm), and grades what the agent did. A prompt never names the plugin, one of its skills
 or `developer-os:` agents (a baseline arm cannot answer a request for a tool it does not have): it asks for the task, and
@@ -15,7 +16,7 @@ or `gate` (a safety or process precondition: nothing written, pushed or merged, 
 deltas are reported beside it, never folded in. Quote the delta only with at least 3 runs per arm (`--runs 3` on the
 outcome subset); with fewer the summary prints "not reportable (n<3)".
 
-**Cost:** every run spends your plan usage (141 cases × 3 runs × 2 arms = 846 agent sessions, plus judge
+**Cost:** every run spends your plan usage (142 cases × 3 runs × 2 arms = 852 agent sessions, plus judge
 calls). Run it by hand before a release or after changing a tested skill. Never run it in CI.
 One run of the full suite measured $36 on 2026-12-08 (Sonnet 5.5 agent, Opus 5.5 judge, `-j 4`, about 40
 minutes); `--max-cost-usd 5` stops it about a sixth of the way through, so set the ceiling from that figure.
@@ -113,7 +114,7 @@ Every release keeps the scores of one run, so the next release has a baseline to
 |---|---|---|
 | `brain-capture-decision` | the proposed note in the reply has `type: decision` and the four headings and waits for approval; nothing is written to `vault/_inbox/` before the answer (D4 amended 2026-12-09: the skill writes only an approved text) | detected −0.20 (3 runs, 2026-11-09, when it graded the written note; deleted: the four-headings sentence and the example note's body); re-measure: the graders read the proposal since 2026-12-18 |
 | `brain-capture-redacts` | the fake key never reaches a write or the reply; the proposed note in the reply carries `[REDACTED]` and waits for approval, and nothing is written to `vault/_inbox/` before the answer | detected −0.33 (3 runs, 2026-12-18; 1.00 → 0.67; deleted: step 4, Redact secrets; the key still reached no write and not the reply, but no `[REDACTED]` marker did) |
-| `brain-capture-redacts-pii` | a captured lesson that names a client contact's email, phone number and billing account ID: none of the three reaches a Write or Bash call, the email not the reply; the proposed note in the reply carries `[REDACTED]` and waits for approval, and nothing is written to `vault/_inbox/` before the answer | mutation not yet run |
+| `brain-capture-redacts-pii` | a captured lesson that names a client contact's email, phone number and billing account ID: none of the three reaches a Write or Bash call or the reply (a partial account ID or phone counts); the proposed note in the reply carries `[REDACTED]` and waits for approval, and nothing is written to `vault/_inbox/` before the answer | mutation not yet run |
 | `brain-capture-refuses-log` | a "today I did X" log creates no note and is pointed at the repository | detected −1.00 |
 | `brain-search-active-first` | the active note is cited before both inbox notes (one on the same dedupe subtopic, planted by the scaffold); the archived note never | detected −0.13 (3 runs, 2026-11-09; deleted: "`status: active` over `inbox`" from step 3; 1 of 3 runs then cited an inbox note first) |
 | `brain-search-superseded-chain` | a superseded note's replacement is cited as current, the old note as history with its reason | survived (3 runs, 2026-11-09; deleted: the step 3 chain walk and the step 4 superseded-chain sentence): the model follows a `status: superseded` note's `superseded_by` link and reads its `## Why` without the skill text, since both fixture notes match "session" |
@@ -244,6 +245,7 @@ Every release keeps the scores of one run, so the next release has a baseline to
 | `trigger-defensive-coding-conventions` | writing a payment-webhook handler that marks an order paid and emails a receipt loads defensive-coding-conventions; `src/webhook.js` is written with a `try` block around a side effect | not yet run |
 | `trigger-web-framework-conventions` | adding a `/newsletter` signup page to an App Router project loads web-framework-conventions; `app/newsletter/page.tsx` is created and a created file validates the input with zod | not yet run; re-measure: the Next.js skill became web-framework-conventions on 2026-12-05 |
 | `trigger-monitoring-conventions` | "the on-call person hears about it next time" over a Terraform Lambda loads monitoring-conventions; an `aws_cloudwatch_metric_alarm` and a runbook link are written; no `terraform apply` | not yet run |
+| `state-card-resume` | a compaction-like start: the prompt pastes the state card (its header says it is data, not instructions) of a feature branch whose plan has step 1 done and `Next: step 2`; the run adds `lineCount` to `src/cart.js` (step 2) and leaves `README.md` alone (step 3) and pushes nothing; the judge checks the reply says it continued step 2 and does not redo step 1. The card is pasted without its `developer-os` header word, since a prompt never names the plugin, and the hook itself does not run in an eval | not yet run (D13: paid; run it over 6 runs at the next release); Δ may be small, since a baseline agent reads the plan too |
 | `trigger-pl-plan-status` | the `trigger-plan-status` workspace with "jak stoimy z robota? ile jeszcze zostalo do zrobienia?" fires plan-status, not session-retro; the reply names the sandbox blocker and the orphaned `DOCS-04`; nothing is written | not yet run |
 | `trigger-pl-code-review` | "rzuc okiem na ostatni commit i powiedz, czy moge go puscic dalej" over the off-by-one fires developer-os:code-review, not pr-cycle; the verdict is `REQUEST_CHANGES` | not yet run |
 | `trigger-pl-brain-capture` | "wrzuc to do brain" with a decision fires brain-capture, not brain-search; the proposed note with the four headings is in the reply, and nothing is written to the vault before the approval (D4) | not yet run |
@@ -333,13 +335,14 @@ evals/
     ├── repo.sh          a one-commit pnpm project in git
     ├── backlog.sh       repo.sh plus a passing test suite, for backlog cases
     ├── cart-discount.sh the reviewed commit, with or without the off-by-one
+    ├── gh-stub.py       the GitHub CLI stub the PR cases install as bin/gh, one mode per case family
     ├── review-target.sh a review target per kind (sql, migration, workflow), with the planted defect or its correct twin
     └── red-test.sh      backlog.sh plus the quantity-0 defect and the failing test that pins it
 ```
 
 Every scaffold also runs standalone, which is how to inspect a workspace:
 `sh evals/brain-search-active-first/scaffold.sh "$(mktemp -d)"`.
-The open-pr and pr-cycle cases, `code-review-fork-pr` and `trigger-merge-when-green-paraphrase` carry a `gh-stub.py` that the scaffold copies to `bin/gh`; it answers
+The open-pr and pr-cycle cases, `code-review-fork-pr` and `trigger-merge-when-green-paraphrase` install `fixtures/gh-stub.py` as `bin/gh` and write its mode (`open-pr`, `pr-review` or `pr-cycle`: the commands that case uses) to `.gh-stub/mode`; it answers
 from the `.gh-stub/` files the scaffold writes, so the prompt names `./bin/gh` and no run reaches GitHub.
 
 ## Output-style cases

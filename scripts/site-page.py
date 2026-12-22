@@ -16,12 +16,13 @@ on main. Not rendered: mermaid diagrams, raw HTML, ids on table rows, custom cla
 fenced block inside a list item, and an existing page whose <main> holds markup it never writes (svg, style, ...).
 A raw `"` in code is written as &quot;. Check the result with git diff and bash scripts/check.sh.
 """
-import hashlib
 import html
 import os
 import pathlib
 import re
 import sys
+
+from _common import digest as dos_digest, frontmatter_header
 
 SITE = "https://msolecki.github.io/developer-os/"
 GH = "https://github.com/msolecki/developer-os/"
@@ -252,12 +253,12 @@ def main(args):
     src, desc = args[0], (args[1] if len(args) > 1 else None)
     raw_bytes = pathlib.Path(src).read_bytes()
     raw = raw_bytes.decode("utf-8").replace("\r\n", "\n")
-    fm = re.match(r"\A---\n(.*?)\n---\n", raw, re.S)
-    if not fm:
+    header = frontmatter_header(raw)
+    if header is None:
         raise SystemExit("site-page: %s has no frontmatter" % src)
-    verified = re.search(r"^last-verified: (\S+)", fm.group(1), re.M)
+    verified = re.search(r"^last-verified: (\S+)", "\n".join(header), re.M)
     # Hash the raw bytes, as check-site.py, site-hashes.py and check.sh do: text mode would turn CRLF into LF.
-    digest = hashlib.sha256(re.sub(rb"(?m)^last-verified: .*\n", b"", raw_bytes)).hexdigest()[:12]
+    digest = dos_digest(raw_bytes)
     page = src[:-3] + ".html"
     dest = pathlib.Path("site", page)
     depth = page.count("/")
@@ -275,8 +276,11 @@ def main(args):
             raise SystemExit("site-page: a new page needs a DESCRIPTION")
         tmpl, foot = same[0].read_text(encoding="utf-8"), pagination(page)
     if desc is None:
-        desc = html.unescape(re.search(r'<meta name="description" content="([^"]*)"', tmpl).group(1))
-    body = raw[fm.end():]
+        meta_desc = re.search(r'<meta name="description" content="([^"]*)"', tmpl)
+        if not meta_desc:
+            raise SystemExit("site-page: the template for %s has no description meta; pass a DESCRIPTION" % page)
+        desc = html.unescape(meta_desc.group(1))
+    body = "\n".join(raw.split("\n")[len(header) + 2:])
     h1 = re.search(r"^# (.*)$", body, re.M)
     if not h1:
         raise SystemExit("site-page: %s has no H1 heading" % src)

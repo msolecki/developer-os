@@ -93,14 +93,6 @@ def texts(tool, args):
             "\n".join(s(e.get("old_string")) for e in edits)[:MAX_TEXT])
 
 
-def save(path, value):
-    tmp = "%s.%d.tmp" % (path, os.getpid())
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(value, f)
-    os.replace(tmp, path)
-
-
 def vault_index(_devos, _vault, cache_path, cwd):
     """The project's notes for CWD, built once per session and repository directory and kept in CACHE_PATH.
     {} when there is no vault, no git root or no slug; the vault is read, never written (D3)."""
@@ -130,7 +122,7 @@ def vault_index(_devos, _vault, cache_path, cwd):
                             sorted(n[8][0]), sorted(n[8][1]), sorted(n[9])]
                            for n in found if not n[0] and not n[7]]}
     cache[cwd] = entry
-    save(cache_path, cache)
+    _devos.write_file(cache_path, json.dumps(cache))
     return entry
 
 
@@ -282,14 +274,13 @@ def main():
             _devos.crashed("patterns")  # the reminder fails open like the vault part
     if not lines and not marked:
         return 0
-    save(state, seen[-5000:])  # also when nothing is shown, so the file's first edit is remembered
+    _devos.write_file(state, json.dumps(seen[-5000:]))  # also when nothing is shown, so the file's first edit is remembered
     if not lines:
         return 0
 
     _devos.prune(state_dir)
 
-    sys.stdout.write(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
-                                                        "additionalContext": "\n".join(lines)}}))
+    _devos.emit_context("PostToolUse", "\n".join(lines))
     return 0
 
 

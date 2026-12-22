@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/agents.md@794c30f34c72">
+<meta name="dos-source" content="docs/reference/agents.md@5a4e3ec8ff21">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -119,6 +119,7 @@ contract (audit-to-backlog). The same holds for searching and collecting, which 
     <p>The guard and the <code>SubagentStart</code> hook read the agent's identity. Both are described in <a href="hooks.html">hooks.md</a>; this section only groups the agents.</p>
     <p>Read-only by guard set: code-reviewer, database-reviewer, dependency-upgrader, infra-reviewer, performance-engineer, scout and security-auditor. They have Bash and no file-writing tool. They are the guard's <code>READ_ONLY</code> set.</p>
     <p>Read-only by tools: architecture-reviewer, frontend-reviewer, research-analyst and verifier. They have no Bash and no file-writing tool, so they are not in <code>READ_ONLY</code> and the guard has no Bash call of theirs to check.</p>
+    <p>research-analyst and dependency-upgrader have a web tool (<code>WebFetch</code>) next to Read, so they rely on their body rule against sending contents anywhere and on the guard's <code>leaks()</code> heuristic, which misses a patient leak (see "Known egress misses" in <a href="hooks.html">hooks.md</a>).</p>
     <p>Writing: docs-writer, implementer and qa-expert. They have Bash and a file-writing tool, and form the guard's <code>WRITERS</code> set. Their limits are:</p>
     <ul>
 <li>docs-writer edits documentation files only, never <code>CLAUDE.md</code> or <code>AGENTS.md</code> unless the prompt names them, and never commits, also under <code>isolation: worktree</code>, where the caller copies the files out.</li>
@@ -155,7 +156,7 @@ the contract is enforced and read.</p>
 <li>A model name is passed as the Agent call's <code>model</code>. Empty keeps the agent's own model, sonnet.</li>
 <li>When the dispatch fails because the model is unavailable, the skill dispatches once more without <code>model</code> and tells the user which model was unavailable.</li>
 <li>A P0 finding's verifier, and a security finding's, runs on <code>opus</code> whatever <code>verifier_model</code> says.</li>
-<li>code-review reads the options through <code>${user_config.reviewer_model}</code> and <code>${user_config.verifier_model}</code> in its Model options; audit-to-backlog applies them by pointing at that bullet. No other skill reads them.</li>
+<li>code-review reads the options through <code>${user_config.reviewer_model}</code> and <code>${user_config.verifier_model}</code> in its Model options; audit-to-backlog applies them by pointing at that bullet, and in its Workflow variant passes the resolved names to <code>plugin/workflows/audit.js</code> as the <code>reviewerModel</code> and <code>verifierModel</code> args (a name made of plain characters; empty, an unexpanded <code>${...}</code> or anything else is ignored). The workflow sets them as the <code>model</code> of its reviewer agents and of its non-P0, non-security verifiers, and retries a failed verifier without the configured model. No other skill reads them.</li>
 <li>No option exists for the other agents; they run on the model in their frontmatter unless a caller passes <code>model</code>, as implement-backlog does for implementer.</li>
     </ul>
     <p>The options live in <code>pluginConfigs</code> of the user-level <code>settings.json</code>; see <a href="configuration.html">configuration.md</a> for where

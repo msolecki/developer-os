@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@faad9cfd3e23">
+<meta name="dos-source" content="docs/product/decisions.md@31005218ef2e">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -900,6 +900,14 @@ a docs-sync run on every PR in CI (paid, and evals stay out of CI per D13).</li>
 <li><strong>Revisit when:</strong> the word comparison needs a per-page exception, or skill pages drift despite review.</li>
 <li><strong>Amended 2026-12-08 (T58):</strong> every skill and agent in <code>plugin/SURFACE.txt</code> has a chip in the landing page's list
 by name; the Chips stage fails a missing one. The seven conventions skills had none.</li>
+<li><strong>Amended 2026-12-21:</strong> text the site quotes from the plugin (the landing page's terminal session and guard demo
+restate hook messages and guard reasons) is checked too. An element with <code>data-quote=&quot;plugin/&lt;file&gt;&quot;</code> in
+<code>site/**/*.html</code>, or a string literal right after <code>/*quote:plugin/&lt;file&gt;*/</code> in <code>site/**/*.js</code>, must occur in that
+file (whitespace folded, adjacent Python string literals joined); <code>scripts/check-site.py</code> fails otherwise. SITE-08 and
+SITE-09 had fixed quotes that no check compared. A value the plugin's message fills in (<code>%d</code>, <code>%s</code>) may stand in a
+quote when the marker declares it (<code>data-quote-fill=&quot;Bash, 3&quot;</code>, <code>/*quote:&lt;file&gt; fill=Bash,3*/</code>); another message
+(the vault notice) is marked for its fixed words only, and the suffix the guard appends to a reason is not covered. A
+quote without a marker is not checked.</li>
     </ul>
     <h2 id="d29-one-ci-job-its-slow-test-sharded-its-tools-cached">D29. One CI job, its slow test sharded, its tools cached</h2>
     <ul>
@@ -969,6 +977,15 @@ scaled like the guard's linearity limits: by the hook's own CPU time on a 4 KB f
 Intel macOS leg ran the case in 1.1 s against a fixed 1 s on the push run of the 0.5.0 release commit (run
 50302534340), which stopped <code>release.yml</code>; that leg was re-run once to release 0.5.0. A quadratic scan (the curl
 rule without its 300-character bound) takes 17.9 s locally against a scaled 1.0 s.</li>
+<li><strong>Amended 2026-12-21:</strong> the <code>check</code> job runs zizmor online as well, as a step of its own, on a pull request that
+changes <code>.github/workflows/**</code> or <code>.github/actions/**</code> (<code>zizmor --min-severity medium .github</code> with the job's
+read-only <code>GITHUB_TOKEN</code>; the workflow's <code>permissions</code> stay <code>contents: read</code>). The Workflow audit stage stays
+<code>--offline</code>, so a local run needs no token and no network, and the online audits (known-vulnerable actions,
+impostor commits, stale refs) cost API calls only when a workflow can have changed; the binary is the pinned one. The
+stage checks that the step exists. Correction to the 2026-12-09 amendment: the rulesets (<code>development</code>, named
+<code>baseline</code>, and <code>main</code>) do not require <code>check</code>, or any status check, at all (read with <code>gh api</code>, 2026-12-21); the
+<code>required</code> job exists so that one required status check can cover <code>check</code>, every <code>hooks</code> leg and the coverage floor,
+and the owner still has to turn it on in both rulesets.</li>
     </ul>
     <h2 id="d30-the-projects-vault-notes-load-at-session-start">D30. The project's vault notes load at session start</h2>
     <ul>
@@ -1236,6 +1253,12 @@ a note when no tag is visible); the release procedure tags with <code>git tag -s
 <code>/.agnix.toml</code> and <code>/.gitleaks.toml</code>, so a change that weakens CI or a gate config needs the maintainer's review
 once the rulesets require code-owner review (a GitHub setting, not in the repository). Amended 2026-12-12: <code>/tests/</code>
 too, since the gate's tests pin what the gate enforces.</li>
+<li><strong>Amended 2026-12-21:</strong> the rulesets do not require code-owner review (<code>require_code_owner_review</code> false, 0
+approvals, read with <code>gh api</code>; the <code>main</code> ruleset has an Admin always-bypass), and INFRA-02 rejected requiring it for
+a repository with one maintainer. <code>CODEOWNERS</code> is therefore a record of who owns the hooks and the gate paths, not an
+enforced gate: "needs the maintainer's review" above is not backed by a setting. <code>release.yml</code> now runs its ancestry check (<code>git merge-base --is-ancestor</code> of the tag
+on <code>origin/main</code>) before <code>scripts/check-release.py</code>, which is the tagged commit's own file: a tag on a commit that is
+not on <code>main</code> ran that commit's code with the job's write token first. The Workflow audit stage pins the order.</li>
     </ul>
     <h2 id="d40-audit-to-backlog-has-an-opt-in-workflow-variant">D40. audit-to-backlog has an opt-in Workflow variant</h2>
     <ul>

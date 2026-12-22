@@ -131,6 +131,22 @@ jobs:
           # --ignore-gitleaks-allow: a marker one commit adds and a later commit of the same pull request removes leaves
           # no mark in the net diff above, but gitleaks honours it in the commit that adds it.
           gitleaks git --no-banner --redact --ignore-gitleaks-allow --log-opts="$BASE..$HEAD" .
+      # scripts/check.sh runs zizmor --offline, which skips the audits that ask the GitHub API (known-vulnerable actions,
+      # impostor commits, stale refs). A pull request that changes a workflow or an action runs them here, with the
+      # job's own read-only token (workflow permissions: contents: read); the same pinned binary, so a new release
+      # changes nothing unannounced. A pull request that touches neither skips the step, and so spends no API calls.
+      - name: zizmor online audits (workflow or action changes)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --name-only "$BASE...$HEAD" | grep -qE '^\.github/(workflows|actions)/'; then
+            zizmor --min-severity medium .github
+          else
+            echo "no workflow or action changed in this pull request; the online zizmor audits are skipped"
+          fi
       # tests/check.test.sh, inside it, runs one shard per CPU side by side.
       # CHECK_SHARD_TIMEOUT (default 1800 s) is above this job's 25 minutes, so a hung shard would be cut by the job and
       # never named; 1200 s ends it with its log while the job still has time to print it.
@@ -141,7 +157,7 @@ jobs:
   # The hooks and skill scripts run on users' machines, whatever their OS and Python: the tests that need only
   # python3, git and sh run on both OSes and on both ends of the supported Python range (3.8+, D2). The runner
   # images are those the actions/python-versions manifest has the version for: 3.8 has no arm64 macOS build, so
-  # it runs on the Intel image and 3.13 on the arm64 one. Not part of the `check` job, whose name a ruleset requires.
+  # it runs on the Intel image and 3.13 on the arm64 one. Not part of the `check` job, which keeps its name; `required` below joins them.
   hooks:
     name: hooks (${{ matrix.os }}, python ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
@@ -257,7 +273,8 @@ jobs:
           python3 -m coverage report --rcfile=scripts/coveragerc
 
   # One context for the rulesets to require: it is red unless `check` and every `hooks` leg succeeded (a skipped or
-  # cancelled job is not a success). The owner requires `required` in the development and main rulesets (docs/development.md).
+  # cancelled job is not a success). The rulesets do not require it yet: the owner turns it on as the required status
+  # check of the development and main rulesets (docs/development.md, CI).
   required:
     needs: [check, hooks]
     if: always()

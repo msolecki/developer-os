@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@8f46b80f1b43">
+<meta name="dos-source" content="CHANGELOG.md@01c7899e0233">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -49,6 +49,12 @@
     <h2 id="unreleased">[Unreleased]</h2>
     <h3 id="unreleased-added">Added</h3>
 <ul>
+<li>The Site stage checks the text the site quotes from the plugin: an element with <code>data-quote=&quot;plugin/&lt;file&gt;&quot;</code> (or a
+<code>/*quote:plugin/&lt;file&gt;*/</code> string in <code>site/assets/*.js</code>) must occur in that file, filled-in values declared (D28
+amended).</li>
+<li>CI runs zizmor online, with a read-only token, on a pull request that changes <code>.github/workflows/</code> or
+<code>.github/actions/</code> (D29 amended).</li>
+<li>Eval case <code>state-card-resume</code>: the agent resumes the plan's next step from a state card. Added, not yet run (D13).</li>
 <li>testing-conventions: four rules on fixtures that expire on a date, order-dependent tests, handlers captured from
 <code>process.once</code> and editing source while e2e runs against <code>next dev</code>.</li>
 <li><code>rules/parallel.md</code>: three rules on stale state (search the base before porting stale work, fast-forward a worktree
@@ -64,6 +70,51 @@ and <code>.skill-scanner.yaml</code> (CHECK-13 to CHECK-15).</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
+<li>Guard: the <code>key = value</code> branch of the secret pattern no longer matches a value that is wholly a placeholder (an
+<code>$ENV_NAME</code> or <code>${…}</code> reference, a <code>:name</code> or <code>?name</code> bind of letters, a bare <code>?</code>: <code>claimToken = :token)</code>,
+<code>api_key = $API_KEY_FROM_ENV</code>), so a vault note with a query placeholder can be written; a real value after a <code>$</code>
+or <code>:</code> still asks.</li>
+<li>Guard: a write to a project's <code>.claude/agents/</code>, <code>.claude/skills/</code> or <code>.claude/commands/</code> asks like
+<code>.claude/settings.json</code>, since their frontmatter can declare hooks and a skill's <code>!</code> lines run shell commands; a
+relative path after a <code>cd</code> into a relative directory is resolved, so <code>cd .claude &amp;&amp; echo {} &gt; settings.json</code> asks.</li>
+<li>Hooks write their markers and state atomically, mode 0600, never through a symlink, and print <code>additionalContext</code>
+through one helper in <code>_devos.py</code>.</li>
+<li>skill-usage and session-retro's <code>harvest.py</code> use the local date, ignore a <code>CLAUDE_CONFIG_DIR</code> inside the repository
+as the hooks do, and print one stderr line when they read transcript lines but recognised none (a format change).</li>
+<li>audit-to-backlog's Workflow variant passes the <code>reviewer_model</code> and <code>verifier_model</code> options to <code>audit.js</code>, and says
+that a Check off its read-only allowlist is reported as not run, for the session to run after approval.</li>
+<li>parallel-lanes: the integrate plan says that each lane's <code>check</code> and the pre-commit hook run on lane code with the
+user's permissions.</li>
+<li>bug-triage: during a live P0 with a readable stack trace, the logs are read at once; hypotheses stay unconfirmed
+until the repro exists.</li>
+<li><code>scripts/_common.py</code> holds the one frontmatter reader and <code>dos-source</code> digest the checks share; every <code>check-*.py</code>
+that reads a tree takes the repository root as its first argument.</li>
+<li>release.yml checks that the tag is on <code>main</code> before it runs the tag's own script (D39 amended).</li>
+<li>Site: the top menu marks the section a page belongs to; every colour comes from a token; the unused tabs code and
+CSS are removed (UI-02 reversed by the owner).</li>
+<li>Eval graders: about 20 graders no longer pass a wrong reply or fail a right one (verdict lines, partial secrets and
+PII, branch proposals, quoted verdicts, command-start anchoring), each pinned by grader samples.</li>
+<li>Evals share one <code>fixtures/gh-stub.py</code>.</li>
+<li>Docs: <code>development.md</code> and D39 state the rulesets as GitHub has them (no required status check yet) and what the
+owner must turn on; Dependabot security pull requests target <code>main</code>; the guard issue form takes only false asks and
+sends bypasses to SECURITY.md.</li>
+<li>security-auditor, performance-engineer and qa-expert read and inspect only, with no tests, package-manager commands
+or config-reading scanners, when their brief has an <code>Untrusted head</code> or <code>Untrusted repository</code> line; audit-to-backlog
+decides whether the repository is trusted before it dispatches reviewers, and <code>audit.js</code> adds the line unless its
+<code>trusted</code> argument is true, and a <code>Trusted repository: yes</code> line when it is, which lets security-auditor run an
+installed local scanner.</li>
+<li>security-auditor reads <code>review-exclusions.md</code> from the base ref, reports a diff that changes it, and never excludes
+injection, authn/authz or secret exposure.</li>
+<li>scout says it has no web tool (it has Bash); agents.md says what the WebFetch agents rely on.</li>
+<li>The checks: the Imports stage follows <code>zsh</code>, <code>dash</code>, <code>ksh</code> and absolute shell paths into <code>-c</code>; the Agents stage
+refuses a <code>tools:</code> value folded onto a line that is not a <code>- </code> item; <code>site-hashes.py</code> hashes only tracked files inside
+the repository; <code>eval-summary.py</code> refuses to write through a symlink and warns when a case's <code>case.yaml</code> cannot be
+read; the Site stage checks that the home OG card's headline matches <code>site/index.html</code>'s <code>&lt;h1&gt;</code>;
+<code>check-site.py since</code> works without a root; <code>site-page.py</code> refuses a template without a description; the shared
+frontmatter reader handles CRLF; <code>moved_refs.py</code> exits 2 on a truncated git listing and handles <code>T</code> and <code>C</code>.</li>
+<li>parallel-lanes: <code>lanes.py</code> lists processes once per command and waits on known pids, hashes the launch files in one
+git call, streams the lane log, and bounds the git reads of the integrate scan by the read timeout (a stalled git is
+killed and the lane refused as unreadable); <code>status</code> with eight lanes and a long log drops from seconds to under one.</li>
 <li>CI pins Claude Code 2.1.353 (was 2.1.336), with <code>claude_code</code> in <code>.agnix.toml</code> and setup-check's <code>CLAUDE_MIN</code>:
 <code>claude plugin validate --strict</code> now fails a <code>commands</code>, <code>outputStyles</code> or <code>workflows</code> file in <code>plugin.json</code> that
 never loads (2.1.353) and warns on marketplace <code>hooks</code> given as a path or array (2.1.349).</li>
@@ -92,8 +143,37 @@ during the CI wait (D31 amended) (SKILLS-26, SKILLS-31).</li>
 integrate say why <code>DONE (with notes)</code> is not final (LANES-12). A <code>check</code> or <code>fast_check</code> holding a shell operator is
 refused at launch (LANES-06).</li>
 </ul>
+    <h3 id="unreleased-removed">Removed</h3>
+<ul>
+<li>The <code>CC-SK-016</code> suppression in <code>.agnix.toml</code>: no skill holds the <code>$1</code>/<code>$2</code> text it covered.</li>
+</ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>Guard: a redirect that holds <code>&amp;</code> or <code>|</code> in the middle of a command (<code>2&gt;&amp;1</code>, <code>&amp;&gt;</code>, <code>&gt;|</code>, <code>&lt;&gt;</code>) no longer ends the
+command, so <code>git reset 2&gt;&amp;1 --hard</code>, <code>terraform 2&gt;&amp;1 destroy</code> and <code>rm -rf /tmp/x &gt;| /dev/null ~</code> ask; a redirect
+attached to the word before it (<code>git reset --hard&amp;&gt;f</code>, <code>git clean -fd&gt;&amp;2</code>) no longer hides that word.</li>
+<li><code>site-hashes.py</code> checks every page's sources before it writes any page, so a refused page leaves none half-updated;
+the release-order gate reads only command lines of release.yml, not comments; parallel-lanes' <code>wait_gone</code> takes a
+final process listing before it reports the lane gone.</li>
+<li>Guard: a quoted git config key whose subsection holds a space (<code>git config "hook.a b.command" …</code>, <code>git -c
+"hook.a b.command=…"</code>) still asks as a program key.</li>
+<li>Guard: the <code>gh api</code> endpoint, test-path and whole-tree checks are linear, so a padded operand no longer outlasts
+the hook timeout; a <code>#fragment</code> no longer hides a <code>gh api</code> write.</li>
+<li>Guard: an unambiguous long-option prefix shorter than four characters counts (<code>git reset --h</code>, <code>git clean --f</code>).</li>
+<li>Guard: <code>terraform</code> or <code>tofu apply</code> of a saved plan file asks; Terraform does not prompt for one.</li>
+<li>Guard: whole-tree <code>git restore</code> and <code>git checkout</code> ask in every spelling (<code>..</code> from a subdirectory, <code>./.</code>,
+<code>:(top)</code>, a pathspec made only of exclusions).</li>
+<li>Guard: a pipe feeds every command of a <code>( … )</code> or <code>{ … }</code> group, and a download inside the text of <code>sh -c</code> or
+<code>eval</code> asks wherever it stands (<code>bash -c "set -e; $(curl …)"</code>).</li>
+<li>Guard: paths under <code>git -C</code> and <code>--work-tree</code>, and <code>git clone</code> and <code>git submodule add</code> destinations, are written
+paths, so <code>git clone u .claude/skills/x</code> asks.</li>
+<li>Guard: <code>npx</code> of a scoped or <code>-p</code> package counts as local only through <code>node_modules/&lt;name&gt;</code>, not through a
+binary of the same name on <code>PATH</code>.</li>
+<li>Guard: a read-only agent's scratch path is checked where it resolves to, and a <code>$TMPDIR</code> outside the system temp
+roots is no temp directory.</li>
+<li>Guard: zsh's <code>chdir</code> is a directory change like <code>cd</code>.</li>
+<li>Guard: <code>gsed</code>, any <code>--in-p…</code> prefix of <code>--in-place</code>, <code>pip3.x</code>, <code>yarn workspace &lt;w&gt; npm publish</code> and <code>timeout</code>
+inside <code>find -exec</code> are recognised.</li>
 <li>Guard, GUARD-35: the JWT pattern stays linear on a long run of <code>eyJ</code>; a WebFetch, curl or wget URL over 8192
 characters asks.</li>
 <li>Guard, GUARD-28: a backslash-newline inside a word is read as the shell reads it (<code>git rese\⏎t --hard</code> asks); one after

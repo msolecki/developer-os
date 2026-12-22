@@ -68,7 +68,7 @@ def touched_lines(root, base, head, old, doc):
     if git(root, "cat-file", "-e", "%s:%s" % (base, old), ok=(0, 1, 128)).returncode != 0:
         return None
     lines = set()
-    for a, b, c, d in hunks(root, base, head, old, doc):
+    for _, _, c, d in hunks(root, base, head, old, doc):
         lines.update(range(c, c + d))
     return lines
 
@@ -115,15 +115,17 @@ def main(argv):
         j = 0
         while j < len(status) and status[j]:
             kind = status[j]
+            width = 3 if kind[0] in "RC" else 2  # R and C carry two paths
+            if j + width > len(status) or not all(status[j + 1:j + width]):
+                raise ValueError("truncated git diff --name-status listing at %r" % kind)
             if kind[0] == "R":
                 changed[status[j + 1]] = status[j + 2]
-                j += 3
-            else:
-                if kind[0] == "M":
-                    changed[status[j + 1]] = status[j + 1]
-                elif kind[0] == "D":
-                    changed[status[j + 1]] = None
-                j += 2
+            elif kind[0] in "MT":  # a type change (file to symlink) rewrites the path in place
+                changed[status[j + 1]] = status[j + 1]
+            elif kind[0] == "D":
+                changed[status[j + 1]] = None
+            # C leaves its source as it was; only the new path appears
+            j += width
         renamed_from = {new: old for old, new in changed.items() if new is not None and new != old}
         if docs:  # arguments are relative to the current directory; the listing below is relative to the root
             docs = [os.path.relpath(os.path.join(os.getcwd(), d), root).replace(os.sep, "/") for d in docs]

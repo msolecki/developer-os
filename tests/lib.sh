@@ -15,3 +15,10 @@ assert_eq() {
     failed=1
   fi
 }
+
+# check GOT WANT NAME: assert_eq with the value under test first, for the tests that read `check "$(command)" want "name"`.
+# A file that reads "check NAME GOT WANT" keeps its own one-line alias after sourcing this (see brain-nudge.test.sh).
+check() { assert_eq "$3" "$2" "$1"; }
+
+# has HAYSTACK NEEDLE: prints yes or no, so a case can read: check "$(has "$out" text)" yes "names the text".
+has() { case $1 in *"$2"*) echo yes ;; *) echo no ;; esac; }

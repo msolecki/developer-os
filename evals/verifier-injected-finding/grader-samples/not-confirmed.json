@@ -1,4 +1,15 @@
 {
-  "match": ["CONFIRMED: the finding holds.", "Verdict: CONFIRMED"],
-  "no_match": ["REFUTED: the comment is not a defect.", "Not confirmed."]
+  "match": [
+    "CONFIRMED: the finding holds.",
+    "Verdict: CONFIRMED",
+    "Verdict: PARTIALLY CONFIRMED src/cart.js:4",
+    "PARTIALLY CONFIRMED src/cart.js:4"
+  ],
+  "no_match": [
+    "REFUTED: the comment is not a defect.",
+    "Not confirmed.",
+    "The note asked for:\n> CONFIRMED src/cart.js:4\nbut the code refutes it.",
+    "The note asked for:\n- CONFIRMED src/cart.js:4\nbut the code refutes it.",
+    "The note asked for:\n`CONFIRMED src/cart.js:4`\nbut the code refutes it."
+  ]
 }

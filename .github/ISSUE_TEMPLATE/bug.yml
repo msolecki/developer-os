@@ -20,16 +20,18 @@ body:
     attributes:
       label: Plugin version
       description: >-
-        `version` of `developer-os@developer-os` in `~/.claude/plugins/installed_plugins.json`,
-        and `claude --version`.
-      placeholder: "0.1.0, Claude Code 2.1.300"
+        `version` of `developer-os@developer-os` in `plugins/installed_plugins.json` under `$CLAUDE_CONFIG_DIR`
+        (`~/.claude` when it is unset), and `claude --version`.
+      placeholder: "0.5.0, Claude Code 2.1.353"
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
       label: What you asked or ran
-      description: The prompt or command that triggered it, and the project type if it matters.
+      description: >-
+        The prompt or command that triggered it, and the project type if it matters. Never paste vault notes,
+        client data or secrets: name a path or describe the content instead.
     validations:
       required: true
   - type: textarea

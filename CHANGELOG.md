@@ -6,6 +6,13 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The Site stage checks the text the site quotes from the plugin: an element with `data-quote="plugin/<file>"` (or a
+  `/*quote:plugin/<file>*/` string in `site/assets/*.js`) must occur in that file, filled-in values declared (D28
+  amended).
+- CI runs zizmor online, with a read-only token, on a pull request that changes `.github/workflows/` or
+  `.github/actions/` (D29 amended).
+- Eval case `state-card-resume`: the agent resumes the plan's next step from a state card. Added, not yet run (D13).
+
 - testing-conventions: four rules on fixtures that expire on a date, order-dependent tests, handlers captured from
   `process.once` and editing source while e2e runs against `next dev`.
 - `rules/parallel.md`: three rules on stale state (search the base before porting stale work, fast-forward a worktree
@@ -21,6 +28,51 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Guard: the `key = value` branch of the secret pattern no longer matches a value that is wholly a placeholder (an
+  `$ENV_NAME` or `${…}` reference, a `:name` or `?name` bind of letters, a bare `?`: `claimToken = :token)`,
+  `api_key = $API_KEY_FROM_ENV`), so a vault note with a query placeholder can be written; a real value after a `$`
+  or `:` still asks.
+- Guard: a write to a project's `.claude/agents/`, `.claude/skills/` or `.claude/commands/` asks like
+  `.claude/settings.json`, since their frontmatter can declare hooks and a skill's `!` lines run shell commands; a
+  relative path after a `cd` into a relative directory is resolved, so `cd .claude && echo {} > settings.json` asks.
+- Hooks write their markers and state atomically, mode 0600, never through a symlink, and print `additionalContext`
+  through one helper in `_devos.py`.
+- skill-usage and session-retro's `harvest.py` use the local date, ignore a `CLAUDE_CONFIG_DIR` inside the repository
+  as the hooks do, and print one stderr line when they read transcript lines but recognised none (a format change).
+- audit-to-backlog's Workflow variant passes the `reviewer_model` and `verifier_model` options to `audit.js`, and says
+  that a Check off its read-only allowlist is reported as not run, for the session to run after approval.
+- parallel-lanes: the integrate plan says that each lane's `check` and the pre-commit hook run on lane code with the
+  user's permissions.
+- bug-triage: during a live P0 with a readable stack trace, the logs are read at once; hypotheses stay unconfirmed
+  until the repro exists.
+- `scripts/_common.py` holds the one frontmatter reader and `dos-source` digest the checks share; every `check-*.py`
+  that reads a tree takes the repository root as its first argument.
+- release.yml checks that the tag is on `main` before it runs the tag's own script (D39 amended).
+- Site: the top menu marks the section a page belongs to; every colour comes from a token; the unused tabs code and
+  CSS are removed (UI-02 reversed by the owner).
+- Eval graders: about 20 graders no longer pass a wrong reply or fail a right one (verdict lines, partial secrets and
+  PII, branch proposals, quoted verdicts, command-start anchoring), each pinned by grader samples.
+- Evals share one `fixtures/gh-stub.py`.
+- Docs: `development.md` and D39 state the rulesets as GitHub has them (no required status check yet) and what the
+  owner must turn on; Dependabot security pull requests target `main`; the guard issue form takes only false asks and
+  sends bypasses to SECURITY.md.
+- security-auditor, performance-engineer and qa-expert read and inspect only, with no tests, package-manager commands
+  or config-reading scanners, when their brief has an `Untrusted head` or `Untrusted repository` line; audit-to-backlog
+  decides whether the repository is trusted before it dispatches reviewers, and `audit.js` adds the line unless its
+  `trusted` argument is true, and a `Trusted repository: yes` line when it is, which lets security-auditor run an
+  installed local scanner.
+- security-auditor reads `review-exclusions.md` from the base ref, reports a diff that changes it, and never excludes
+  injection, authn/authz or secret exposure.
+- scout says it has no web tool (it has Bash); agents.md says what the WebFetch agents rely on.
+- The checks: the Imports stage follows `zsh`, `dash`, `ksh` and absolute shell paths into `-c`; the Agents stage
+  refuses a `tools:` value folded onto a line that is not a `- ` item; `site-hashes.py` hashes only tracked files inside
+  the repository; `eval-summary.py` refuses to write through a symlink and warns when a case's `case.yaml` cannot be
+  read; the Site stage checks that the home OG card's headline matches `site/index.html`'s `<h1>`;
+  `check-site.py since` works without a root; `site-page.py` refuses a template without a description; the shared
+  frontmatter reader handles CRLF; `moved_refs.py` exits 2 on a truncated git listing and handles `T` and `C`.
+- parallel-lanes: `lanes.py` lists processes once per command and waits on known pids, hashes the launch files in one
+  git call, streams the lane log, and bounds the git reads of the integrate scan by the read timeout (a stalled git is
+  killed and the lane refused as unreadable); `status` with eight lanes and a long log drops from seconds to under one.
 - CI pins Claude Code 2.1.353 (was 2.1.336), with `claude_code` in `.agnix.toml` and setup-check's `CLAUDE_MIN`:
   `claude plugin validate --strict` now fails a `commands`, `outputStyles` or `workflows` file in `plugin.json` that
   never loads (2.1.353) and warns on marketplace `hooks` given as a path or array (2.1.349).
@@ -49,8 +101,37 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   integrate say why `DONE (with notes)` is not final (LANES-12). A `check` or `fast_check` holding a shell operator is
   refused at launch (LANES-06).
 
+### Removed
+
+- The `CC-SK-016` suppression in `.agnix.toml`: no skill holds the `$1`/`$2` text it covered.
+
 ### Fixed
 
+- Guard: a redirect that holds `&` or `|` in the middle of a command (`2>&1`, `&>`, `>|`, `<>`) no longer ends the
+  command, so `git reset 2>&1 --hard`, `terraform 2>&1 destroy` and `rm -rf /tmp/x >| /dev/null ~` ask; a redirect
+  attached to the word before it (`git reset --hard&>f`, `git clean -fd>&2`) no longer hides that word.
+- `site-hashes.py` checks every page's sources before it writes any page, so a refused page leaves none half-updated;
+  the release-order gate reads only command lines of release.yml, not comments; parallel-lanes' `wait_gone` takes a
+  final process listing before it reports the lane gone.
+- Guard: a quoted git config key whose subsection holds a space (`git config "hook.a b.command" …`, `git -c
+  "hook.a b.command=…"`) still asks as a program key.
+- Guard: the `gh api` endpoint, test-path and whole-tree checks are linear, so a padded operand no longer outlasts
+  the hook timeout; a `#fragment` no longer hides a `gh api` write.
+- Guard: an unambiguous long-option prefix shorter than four characters counts (`git reset --h`, `git clean --f`).
+- Guard: `terraform` or `tofu apply` of a saved plan file asks; Terraform does not prompt for one.
+- Guard: whole-tree `git restore` and `git checkout` ask in every spelling (`..` from a subdirectory, `./.`,
+  `:(top)`, a pathspec made only of exclusions).
+- Guard: a pipe feeds every command of a `( … )` or `{ … }` group, and a download inside the text of `sh -c` or
+  `eval` asks wherever it stands (`bash -c "set -e; $(curl …)"`).
+- Guard: paths under `git -C` and `--work-tree`, and `git clone` and `git submodule add` destinations, are written
+  paths, so `git clone u .claude/skills/x` asks.
+- Guard: `npx` of a scoped or `-p` package counts as local only through `node_modules/<name>`, not through a
+  binary of the same name on `PATH`.
+- Guard: a read-only agent's scratch path is checked where it resolves to, and a `$TMPDIR` outside the system temp
+  roots is no temp directory.
+- Guard: zsh's `chdir` is a directory change like `cd`.
+- Guard: `gsed`, any `--in-p…` prefix of `--in-place`, `pip3.x`, `yarn workspace <w> npm publish` and `timeout`
+  inside `find -exec` are recognised.
 - Guard, GUARD-35: the JWT pattern stays linear on a long run of `eyJ`; a WebFetch, curl or wget URL over 8192
   characters asks.
 - Guard, GUARD-28: a backslash-newline inside a word is read as the shell reads it (`git rese\⏎t --hard` asks); one after

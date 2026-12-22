@@ -19,12 +19,7 @@ LAUNCH = re.compile(
 MONITOR = re.compile(
     r'"tool_use_id":"[A-Za-z0-9_]+","type":"tool_result","content":(?:\[\{"type":"text","text":)?"Monitor started \(task ')
 MONITOR_FIELDS = re.compile(r'.*"tool_use_id":"([A-Za-z0-9_]*)","type":"tool_result".*"timestamp":"([0-9T:.Z-]*)"')
-TYPED_RETRO = re.compile(r"<command-name>/(?:[A-Za-z0-9_-]+:)?session-retro</command-name>")
 MARKER = re.compile(r"([0-9]{1,15}) ([0-9]{1,9}) ([0-9]{1,9})")
-
-
-def is_retro(name):
-    return isinstance(name, str) and (name == "session-retro" or name.endswith(":session-retro"))
 
 
 def scan_line(line, want_text):
@@ -38,24 +33,17 @@ def scan_line(line, want_text):
         kind = entry.get("type")
     except (ValueError, TypeError, KeyError, AttributeError):
         return 0, False, None
+    retro = _devos.skill_started(entry, "session-retro")
     if kind == "user":
-        if isinstance(content, str):
-            return 0, bool(TYPED_RETRO.search(content)), None
-        if isinstance(content, list):
-            texts = [c.get("text") for c in content if isinstance(c, dict) and c.get("type") == "text"]
-            return 0, any(isinstance(t, str) and TYPED_RETRO.search(t) for t in texts), None
-        return 0, False, None
+        return 0, retro, None
     if kind != "assistant" or not isinstance(content, list):
         return 0, False, None
-    n, retro, texts = 0, False, []
+    n, texts = 0, []
     for c in content:
         if not isinstance(c, dict):
             continue
         if c.get("type") == "tool_use":
             n += 1
-            args = c.get("input")
-            if c.get("name") == "Skill" and isinstance(args, dict) and is_retro(args.get("skill")):
-                retro = True
         elif c.get("type") == "text" and isinstance(c.get("text"), str):
             texts.append(c["text"])
     text = "\n".join(texts) if want_text and texts else None
@@ -135,8 +123,7 @@ def main():
                 monitors.append(line)
 
     def save(count_base):
-        with open(marker, "w", encoding="utf-8") as f:
-            f.write("%d %d %d\n" % (end, n, count_base))
+        _devos.write_file(marker, "%d %d %d\n" % (end, n, count_base))
 
     if n - base < minimum:
         # A retro started by hand spends the marker like a nudge, so the session is not asked twice.
@@ -178,7 +165,7 @@ def main():
     msg = ("developer-os: this session made %d tool calls. Run the developer-os:session-retro skill: "
            "propose the wrap-up to the user and apply only what they approve. If nothing qualifies, "
            "end your turn with no output." % n)
-    sys.stdout.write(json.dumps({"hookSpecificOutput": {"hookEventName": "Stop", "additionalContext": msg}}))
+    _devos.emit_context("Stop", msg)
     return 0
 
 
