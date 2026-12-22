@@ -28,6 +28,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Guard: docs-writer, qa-expert and implementer are scoped in Bash too (D6 amended). A redirect outside the agent's
+  role asks, and so does a command that sends data off the machine or acts on GitHub, so implementer's POST to localhost
+  asks. Their writes by operand (`tee`, `sed -i`, `cp`, a download) still pass (GUARD-42).
+- `scripts/check.sh` runs `tests/guard.test.sh`, its slowest test, as shards side by side and its last stages beside the
+  tests (D29 amended) (CHECK-12).
 - Guard: the `key = value` branch of the secret pattern no longer matches a value that is wholly a placeholder (an
   `$ENV_NAME` or `${…}` reference, a `:name` or `?name` bind of letters, a bare `?`: `claimToken = :token)`,
   `api_key = $API_KEY_FROM_ENV`), so a vault note with a query placeholder can be written; a real value after a `$`
@@ -107,6 +112,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- brain-search, plan-status and setup-check no longer take Edit and Write away for the rest of your turn when they are
+  called in the middle of a task: their `disallowed-tools` line is gone, and the check fails a skill that disallows a
+  file-writing tool without `context: fork` (SKILLS-32).
+- Guard: a `$(curl …)` inside a shell's quoted argument asks also when a quote of the other kind or an escaped quote comes
+  before it (`bash -c "echo 'a'; $(curl u)"`) (GUARD-44).
+- `scripts/check.sh` runs under macOS's `/bin/bash` 3.2 again, and an unbound variable there no longer exits 0.
 - Guard: a redirect that holds `&` or `|` in the middle of a command (`2>&1`, `&>`, `>|`, `<>`) no longer ends the
   command, so `git reset 2>&1 --hard`, `terraform 2>&1 destroy` and `rm -rf /tmp/x >| /dev/null ~` ask; a redirect
   attached to the word before it (`git reset --hard&>f`, `git clean -fd>&2`) no longer hides that word.

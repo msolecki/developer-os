@@ -816,25 +816,35 @@ if [ -z "${CHECK_TEST_COPY:-}" ] || [ -n "${CHECK_TEST_RUN_TESTS:-}" ]; then
   # repository and break `git push` and `git rev-parse` there. A test run directly scrubs them itself (tests/guard.test.sh).
   # No test runs longer than CHECK_TEST_TIMEOUT (default 400 s): a hung test fails with a message and the worker's
   # Stop hook, which gives the whole check 850 s, never waits for it (scripts/run-scrubbed.sh, tests/git-env.test.sh).
-  one='sh scripts/run-scrubbed.sh "${CHECK_TEST_TIMEOUT:-400}" sh "$2" > "$1/${2##*/}.log" 2>&1 || : > "$1/${2##*/}.failed"'
+  # tests/guard.test.sh, the slowest, runs as shards side by side: `<test>@K` is its Kth of $shards (GUARD_TEST_SHARD).
+  shards=$cpus
+  [ "$shards" -le 6 ] || shards=6
+  runs=()
   for t in "${tests[@]}"; do
-    if [ "$t" = tests/guard-cpu.test.sh ]; then sh -c "$one" sh "$tlogs" "$t"; else rest+=("$t"); fi
+    if [ "$t" != tests/guard.test.sh ]; then runs+=("$t"); continue; fi
+    for ((i = 1; i <= shards; i++)); do runs+=("$t@$i"); done
+  done
+  one='t=${2%@*}; k=${2##*@}; log=$1/${2##*/}; [ "$k" = "$2" ] || export GUARD_TEST_SHARD="$k/$3"
+    sh scripts/run-scrubbed.sh "${CHECK_TEST_TIMEOUT:-400}" sh "$t" > "$log.log" 2>&1 || : > "$log.failed"'
+  for t in "${runs[@]}"; do
+    if [ "$t" = tests/guard-cpu.test.sh ]; then sh -c "$one" sh "$tlogs" "$t" "$shards"; else rest+=("$t"); fi
   done
   start_tail
   if [ ${#rest[@]} -gt 0 ]; then
     # Longest first (measured 2026-12-22): a long test started late keeps the whole stage waiting for it.
     order=()
-    for t in tests/{guard,lanes,patterns,git-env,setup-check,brain-index,check-site,state-card}.test.sh "${rest[@]}"; do
-      if [ -e "$t" ] && [[ " ${order[*]-} " != *" $t "* ]]; then order+=("$t"); fi
+    for t in tests/lanes.test.sh tests/guard.test.sh@{1..6} \
+      tests/{patterns,git-env,setup-check,brain-index,check-site,state-card}.test.sh "${rest[@]}"; do
+      if [[ " ${rest[*]} " = *" $t "* && " ${order[*]-} " != *" $t "* ]]; then order+=("$t"); fi
     done
-    printf '%s\0' "${order[@]}" | xargs -0 -n 1 -P "$cpus" sh -c "$one" sh "$tlogs"
+    printf '%s\0' "${order[@]}" | xargs -0 -P "$cpus" -I '{}' sh -c "$one" sh "$tlogs" '{}' "$shards"
   fi
   bad=
-  for t in "${tests[@]}"; do
+  for t in "${runs[@]}"; do
     cat "$tlogs/${t##*/}.log"
     [ -n "$bad" ] || [ ! -e "$tlogs/${t##*/}.failed" ] || bad=$t
   done
-  [ -z "$bad" ] || fail tests "$bad" "exited non-zero"
+  [ -z "$bad" ] || fail tests "${bad%@*}" "exited non-zero"
 fi
 # tests/check.test.sh runs the whole check once per case (minutes), so only in CI or with CI=1.
 if [ -e tests/check.test.sh ] && [ -n "${CI:-}" ]; then

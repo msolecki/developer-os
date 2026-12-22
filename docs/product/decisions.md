@@ -964,8 +964,12 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   that was never idle: one instrumented pair took 176 s before and 163 s after (load average 3 to 11), the last stages
   adding 9 s after the tests before and nothing after; three back-to-back pairs of whole runs gave real 222, 200 and
   206 s before and 211, 274 and 210 s after (user+sys 496, 448 and 464 s before, 493, 525 and 490 s after; load average
-  2 to 41), so the gain is within this machine's noise. `tests/guard.test.sh` and `tests/lanes.test.sh` set the wall
-  time and neither has a shard switch. Not done: one cached listing behind `files()` (0.2 s a call at load 145), and one
+  2 to 41), so that gain is within this machine's noise. `tests/guard.test.sh` and `tests/lanes.test.sh` set the wall
+  time, so the pool also runs `tests/guard.test.sh` as shards side by side, one per CPU and at most six
+  (`GUARD_TEST_SHARD=K/N`; each shard repeats the code outside the cases, so more shards cost more CPU than they save).
+  Measured once each at a load average of 40 to 80: 380 s whole, 116 to 130 s for each of six shards, with the same 3767
+  cases run; user time rose from 131 s to 183 s. It also keeps the test away from its 400 s limit on a loaded machine.
+  `tests/lanes.test.sh` has no shard switch. Not done: one cached listing behind `files()` (0.2 s a call at load 145), and one
   `jq` call for all JSON files (`jq` reads them as one stream, so two broken halves can pass).
 
 ## D30. The project's vault notes load at session start

@@ -403,6 +403,13 @@ run "a skill without its link in the functional specification" fail "skill-docs:
 printf 'exit 1\n' > "$r/tests/guard.test.sh"
 runtests=1
 run "a failing hook test fails the check" fail "tests: tests/guard.test.sh: exited non-zero"
+# CHECK-12: the last stages run beside the tests, and the first failure in the documented order is the one reported.
+stubs() { for f in "$r"/tests/*.test.sh; do printf 'exit 0\n' > "$f"; done; }
+old_release() { jq '.plugins[0].version = "9.9.9"' "$r/.claude-plugin/marketplace.json" > "$tmp/x" && mv "$tmp/x" "$r/.claude-plugin/marketplace.json"; }
+stubs; old_release; printf 'exit 1\n' > "$r/tests/guard.test.sh"
+run "a failing test is reported before a failing last stage" fail "tests: tests/guard.test.sh: exited non-zero"
+stubs; old_release
+run "a last stage that fails beside passing tests" fail "marketplace.json: version 9.9.9"
 runtests=
 
 for kind in agents hooks 'eval cases'; do

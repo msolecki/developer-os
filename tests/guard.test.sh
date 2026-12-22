@@ -1,5 +1,8 @@
 #!/bin/sh
 # Fixtures for plugin/hooks/guard.py. Run: sh tests/guard.test.sh
+# GUARD_TEST_SHARD=K/N runs every Nth case (check(), timed_*(), mine) from the Kth; scripts/check.sh runs the N shards side
+# by side. A case with the ask log on runs in every shard, since the lines after it read the log, and so does other code.
+# GUARD_TEST_LIST=FILE appends the number of each case that ran.
 guard="$(dirname "$0")/../plugin/hooks/guard.py"
 fail=0
 # The ask log is off for every fixture but its own, so a test run never writes to the user's log.
@@ -20,7 +23,22 @@ trap 'rm -rf "$qc" "$gerr" "$shapes"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 
+shard=${GUARD_TEST_SHARD:-1/1} case_no=0
+case $shard in
+  [1-9]/[1-9] | [1-9]/[1-9][0-9] | [1-9][0-9]/[1-9][0-9]) k=${shard%/*} n=${shard#*/} ;;
+  *) echo "guard: GUARD_TEST_SHARD=$shard is not K/N" >&2; exit 1 ;;
+esac
+[ "$k" -le "$n" ] || { echo "guard: GUARD_TEST_SHARD=$shard is not K/N with K <= N" >&2; exit 1; }
+shard_k=$k shard_n=$n
+
+mine() { # counts a case; true when this shard runs it
+  case_no=$((case_no + 1))
+  [ "${DEVELOPER_OS_GUARD_LOG:-on}" != off ] || [ $((case_no % shard_n)) -eq $((shard_k % shard_n)) ] || return 1
+  [ -z "${GUARD_TEST_LIST:-}" ] || echo "$case_no" >> "$GUARD_TEST_LIST"
+}
+
 check() { # expected (ask|pass|ctx), stdin, optional reason substring
+  mine || return 0
   out=$(printf '%s' "$2" | python3 "$guard" 2>"$gerr"); code=$?
   if [ -s "$gerr" ]; then fail=1; echo "FAIL: stderr for: $2"; sed 's/^/  /' "$gerr"; return; fi
   [ -z "$out" ] || printf '%s\t%s\n' "$1" "$out" >> "$shapes"
@@ -232,7 +250,8 @@ check pass "$(fa developer-os:code-reviewer 'grep -n x a.ts | sed -n 1,5p')"
 check pass "$(fa developer-os:code-reviewer 'git log --oneline -5')"
 check ask "$(fa developer-os:scout 'echo x > a.ts')" "read-only"
 check pass "$(fa developer-os:scout 'git log --oneline -5')"
-check ask "$(fa developer-os:qa-expert 'echo x > a.ts')" "edits only"
+# With a cwd: a relative path under a temp directory the test runs from is a temp path.
+check ask '{"cwd":"/x/proj","tool_name":"Bash","agent_type":"developer-os:qa-expert","tool_input":{"command":"echo x > a.ts"}}' "edits only"
 check pass "$(fa other-plugin:code-reviewer 'echo x > a.ts')"
 check pass "$(fx 'echo x > a.ts')"
 # T07: a read-only agent does not post to GitHub or send data off the machine
@@ -2395,7 +2414,7 @@ echo "linearity time scale: $tscale"
 
 # A written path longer than PATH_MAX cannot be opened and costs the guard time: it asks before it is resolved, inside the
 # hook timeout (an ask that arrives late is a pass: the hook fails open). Wall clock, the scaled 5 s against the 10 s timeout.
-timed_ask() { printf '%s' "$1" | python3 -c 'import subprocess, sys
+timed_ask() { mine || return 0; printf '%s' "$1" | python3 -c 'import subprocess, sys
 try:
     p = subprocess.run([sys.executable, sys.argv[1]], stdin=sys.stdin, capture_output=True, timeout=5 * float(sys.argv[2]))
 except subprocess.TimeoutExpired:
@@ -2411,7 +2430,7 @@ check pass "$(fx ": > ${HOME}/notes/$(python3 -c "print('a/' * 200)")f.txt")"
 # through more than 32 links asks `slow` within the scaled 10 s, however long the farm takes to resolve (the guard's own
 # wall-clock deadline, CHECK_SECONDS, ends the walk). The fixture lives in a temp dir.
 # The farm sits 64 characters below the temp dir, so the line passes 8000 characters on Linux's short /tmp as on macOS.
-python3 -c 'import json, os, shutil, subprocess, sys, tempfile, time
+if mine; then python3 -c 'import json, os, shutil, subprocess, sys, tempfile, time
 top = os.path.realpath(tempfile.mkdtemp())
 root = top + "/" + "p" * 64
 try:
@@ -2432,7 +2451,7 @@ try:
         print("%.1f s (limit %.1f s): %s" % (took, 10 * float(sys.argv[2]), p.stdout[:300].decode()))
     sys.exit(0 if ok else 1)
 finally:
-    shutil.rmtree(top, ignore_errors=True)' "$guard" "$tscale" || { fail=1; echo "FAIL: a symlink-farm line did not ask 'too long' within the scaled 10 s"; }
+    shutil.rmtree(top, ignore_errors=True)' "$guard" "$tscale" || { fail=1; echo "FAIL: a symlink-farm line did not ask 'too long' within the scaled 10 s"; }; fi
 # ... and the deadline for the written-path checks (CHECK_SECONDS) asks slow-written once passed
 out=$(python3 -B -c 'import json, sys
 sys.path.insert(0, sys.argv[1])
@@ -2548,7 +2567,7 @@ for n, line in enumerate(open(sys.argv[1], encoding="utf-8"), 1):
     if not ok:
         bad += 1
         print("FAIL: output %d (%s) is not one well-formed decision: %s" % (n, kind, text[:200]))
-sys.exit(1 if bad or n < 100 else 0)' "$shapes" || fail=1
+sys.exit(1 if bad or n < 100 // int(sys.argv[2]) else 0)' "$shapes" "$shard_n" || fail=1
 
 # Review round 4: a cd after a keyword, `time`, an assignment or under CDPATH is still tracked
 for c in 'if cd ~/.ssh; then echo k >> authorized_keys; fi' 'while cd ~/.ssh; do echo k >> authorized_keys; break; done' \
@@ -2637,7 +2656,7 @@ done
 
 # Review round 1, A1: a program-variable scan is linear in the line (a quadratic one passes the 10 s hook timeout, which fails open)
 # (CPU time of the guard process, as timed_fast below)
-timed_ask2() { printf '%s' "$1" | python3 -c 'import os, subprocess, sys
+timed_ask2() { mine || return 0; printf '%s' "$1" | python3 -c 'import os, subprocess, sys
 scale = float(sys.argv[2])
 try:
     p = subprocess.run([sys.executable, sys.argv[1]], stdin=sys.stdin, capture_output=True, timeout=20 * scale)
@@ -2799,7 +2818,7 @@ timed_ask2 "$(fx "$c")" || { fail=1; echo "FAIL: a 100000-letter option cluster 
 
 # Review round 2, R-F: neither long-line shape runs near the hook timeout
 # The guard's own CPU time, not the wall clock: tests that run beside this one stretch the second, not the first.
-timed_fast() { printf '%s' "$1" | python3 -c 'import os, subprocess, sys
+timed_fast() { mine || return 0; printf '%s' "$1" | python3 -c 'import os, subprocess, sys
 scale = float(sys.argv[2])
 try:
     subprocess.run([sys.executable, sys.argv[1]], stdin=sys.stdin, capture_output=True, timeout=20 * scale)
@@ -3400,5 +3419,5 @@ for c in 'gsed -i s/a/b/ README.md' 'sed --in-pl s/a/b/ README.md'; do
 done
 # sweep-l9 end
 
-[ $fail -eq 0 ] && echo "guard: all passed"
+[ $fail -eq 0 ] && echo "guard: all passed (shard $shard, $case_no cases in all)"
 exit $fail

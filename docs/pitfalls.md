@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-10
+last-verified: 2026-12-22
 ---
 
 # Pitfalls
@@ -138,11 +138,11 @@ promise it makes.
 
 ## check.sh's shard trap expands an empty-safe array
 
-- **Where:** `scripts/check.sh`, `${pids[@]+"${pids[@]}"}` in the SIGINT/SIGTERM trap
+- **Where:** `scripts/check.sh`, `${pids[@]+"${pids[@]}"}` in `cleanup()`, which the EXIT trap runs, also after SIGINT and SIGTERM
 - **Looks like:** a needlessly convoluted `"${pids[@]}"`.
-- **Why it is deliberate:** macOS bash 3.2 under `set -u` fails on an empty array, and the signal can land before
-  the first shard starts.
-- **Breaks if changed:** an interrupted run on macOS exits with "unbound variable" and leaves shards running.
+- **Why it is deliberate:** macOS bash 3.2 under `set -u` fails on an empty array, and `pids` is empty on every exit
+  without running shards, every local run included.
+- **Breaks if changed:** every run on macOS ends with "unbound variable", and its background jobs and temp directory are left behind.
 
 ## check-release.py picks the highest tag, not `git describe`
 
