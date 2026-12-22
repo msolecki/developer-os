@@ -1631,14 +1631,53 @@ def reads_program(name, args):
     return i >= len(args) or args[i] in ("-", "/dev/stdin", "/dev/fd/0") or maybe_value
 
 
-# A download substituted anywhere in the quoted argument of a shell, `eval`, `source` or `.` (`bash -c "set -e; $(curl u)"`):
-# the quotes are gone from the views, so it is read from the raw line. The argument ends at its own closing quote, so a
-# quote of the other kind, or an escaped one, is part of it; a backslash before `$` or a backquote leaves the substitution
-# to the inner shell. Every quantifier is bounded and the body's alternatives differ in their first two characters, so the
-# search stays linear.
-ARG_DOWNLOAD = re.compile(r"""(?:^|[\s;&|(`])(?:\S{0,200}/)?(?:eval|source|\.|(?:ba|z|da|k|mk|a|c|tc)?sh|fish)(?=\s)[^;&|\n"']{0,200}"""
-                          r"""(?:"(?:[^"\\]|\\(?=[$`])|\\[^$`]){0,4096}?|'[^']{0,4096}?)"""
-                          r"""(?:\$\(|`)\s{0,8}(?:\S{0,200}/)?(?:curl|wget)(?=\s)""", re.I)
+# The opening quote of an argument of a shell, `eval`, `source` or `.`; every quantifier is bounded. A path may hold the
+# quote the search before it ended at (`a"/bin/sh "`), so with a path a quote starts the word too.
+ARG_QUOTE = re.compile(r"""(?:(?:^|[\s;&|(`])(?:\S{0,200}/)?|["']\S{0,200}/)(?:eval|source|\.|(?:ba|z|da|k|mk|a|c|tc)?sh|fish)(?=\s)[^;&|\n"']{0,200}["']""", re.I)
+FETCH_WORD = re.compile(r"(?:curl|wget)(?=\s)", re.I)
+SUBST_OPEN = re.compile(r"\$\(|`")
+CLOSING = {'"': re.compile(r'(?<!\\)(?:\\\\)*(")'), "'": re.compile("(')")}
+
+
+def arg_download(line):
+    """A download substituted anywhere in the quoted argument of a shell (`bash -c "set -e; $(curl u)"`), read from the raw
+    line, since the views hold no quotes. The argument ends at its own closing quote, so a quote of the other kind, or an
+    escaped one, is part of it. Linear: the substitutions and the closing quotes are each found once for the whole line,
+    then looked up per opening quote; a body matched from every opening quote is quadratic when `\"` opens and continues."""
+    opens = set()  # where each `$(` or backquote that runs curl or wget starts
+    for m in FETCH_WORD.finditer(line):
+        i = m.start()
+        if i and line[i - 1] == "/":  # `$(/usr/bin/curl`: the substitution opens in the path, or before it
+            word = re.split(r"\s", line[max(0, i - 201):i])[-1]
+            i -= len(word)
+            opens.update(i + x.start() for x in SUBST_OPEN.finditer(word))
+        before = line[max(0, i - 10):i].rstrip()
+        i -= len(line[max(0, i - 10):i]) - len(before)
+        if before.endswith("`"):
+            opens.add(i - 1)
+        elif before.endswith("$("):
+            opens.add(i - 2)
+    if not opens:
+        return False
+    opens, k = sorted(opens), 0
+    closes = {}  # quote: [the positions of its closing quotes, the index of the first one not yet passed]
+    m = ARG_QUOTE.search(line)
+    while m:
+        at, quote = m.end(), line[m.end() - 1]
+        m = ARG_QUOTE.search(line, at - 1)
+        while k < len(opens) and opens[k] < at:
+            k += 1
+        if k == len(opens):
+            return False
+        if quote not in closes:
+            closes[quote] = [[x.start(1) for x in CLOSING[quote].finditer(line)], 0]
+        ends, c = closes[quote]
+        while c < len(ends) and ends[c] < at:
+            c += 1
+        closes[quote][1] = c
+        if c == len(ends) or opens[k] < ends[c]:
+            return True
+    return False
 
 
 def runs_download(line):
@@ -4651,7 +4690,7 @@ def main():
     LINE["substvar"] = GCE_SUBST.search(cmd) is not None or GCE_SUBST.search(plain) is not None
     LINE["spaced"] = spaced_config_runs(plain)
     LINE["dlsub"] = "curl" in plain.lower() or "wget" in plain.lower()
-    LINE["dlsub"] = LINE["dlsub"] and ARG_DOWNLOAD.search(plain) is not None
+    LINE["dlsub"] = LINE["dlsub"] and arg_download(plain)
     # Quotes are not tracked: an extra ask costs one click, a missed install rewrites the lockfile.
     one = joined(cmd)
     views = list(dict.fromkeys([
@@ -4737,7 +4776,7 @@ def main():
         elif agent(raw) in WRITERS and (out := sent(views, u, cmd, False)) and loud(*out):
             ask(*out, tool=shell)
         elif any(safe(out_of_scope, agent(raw), cwd, p)
-                 for p in scoped + [w for w, name in linked_to if scoped and name == ">" and not scratch(w)]) and loud(
+                 for p in scoped + [w for w, name in linked_to if agent(raw) in WRITERS and name == ">" and not scratch(w)]) and loud(
                 "scope", "scope-" + agent(raw)):
             ask("scope", "scope-" + agent(raw), shell)
         elif safe(delegate, raw, cwd) and any(delegate_git(v) for v in views) and loud("delegate"):
