@@ -334,8 +334,11 @@ and of a source with a mermaid diagram or a nested code block; `tests/og-render.
 (a message naming `CHROME`, exit 1), checks the home card's headline against the `<h1>` and `og:image:alt` of
 `site/index.html`, and runs the whole script against a stub browser (four cards, no placeholder left, a failing browser
 named); `tests/audit-workflow.test.sh` runs `plugin/workflows/audit.js` with stubbed `agent`, `parallel` and `pipeline` and
-expects the merge of one finding found twice, a finding whose `Check` exits 0 dropped as done, `lastIds` numbering and
-sessions of at most six items;
+expects the merge of one finding found twice, every screened `Check` returned in `checks` and no agent started for one,
+`readRoot` and `runRoot` named in the briefs, `lastIds` numbering and sessions of at most six items;
+`tests/audit-run-checks.test.sh` runs audit-to-backlog's `run_checks.py` in a temporary repository and expects a status
+per entry (done, red, broken, rewrite, timeout), no run of an untracked script, of a directory, of a quoted
+separator read as a script name or of a script not named with `--read`, and exit 2 on bad input or a wrong root;
 `tests/conventions-probes.test.sh` runs the `rg` probes on the `Probes:` lines of the conventions skills against
 positive and negative snippets, `tests/project-baseline-probes.test.sh` runs the two `rg` probes of
 project-baseline against a fixture workflow, and `tests/instruction-review-probes.test.sh` runs the history probe of

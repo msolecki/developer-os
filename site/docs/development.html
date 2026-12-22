@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@53321d23dea3">
+<meta name="dos-source" content="docs/development.md@a49801d88d5b">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -352,8 +352,11 @@ and of a source with a mermaid diagram or a nested code block; <code>tests/og-re
 (a message naming <code>CHROME</code>, exit 1), checks the home card's headline against the <code>&lt;h1&gt;</code> and <code>og:image:alt</code> of
 <code>site/index.html</code>, and runs the whole script against a stub browser (four cards, no placeholder left, a failing browser
 named); <code>tests/audit-workflow.test.sh</code> runs <code>plugin/workflows/audit.js</code> with stubbed <code>agent</code>, <code>parallel</code> and <code>pipeline</code> and
-expects the merge of one finding found twice, a finding whose <code>Check</code> exits 0 dropped as done, <code>lastIds</code> numbering and
-sessions of at most six items;
+expects the merge of one finding found twice, every screened <code>Check</code> returned in <code>checks</code> and no agent started for one,
+<code>readRoot</code> and <code>runRoot</code> named in the briefs, <code>lastIds</code> numbering and sessions of at most six items;
+<code>tests/audit-run-checks.test.sh</code> runs audit-to-backlog's <code>run_checks.py</code> in a temporary repository and expects a status
+per entry (done, red, broken, rewrite, timeout), no run of an untracked script, of a directory, of a quoted
+separator read as a script name or of a script not named with <code>--read</code>, and exit 2 on bad input or a wrong root;
 <code>tests/conventions-probes.test.sh</code> runs the <code>rg</code> probes on the <code>Probes:</code> lines of the conventions skills against
 positive and negative snippets, <code>tests/project-baseline-probes.test.sh</code> runs the two <code>rg</code> probes of
 project-baseline against a fixture workflow, and <code>tests/instruction-review-probes.test.sh</code> runs the history probe of

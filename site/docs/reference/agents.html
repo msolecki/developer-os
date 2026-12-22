@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/agents.md@fe30e062e2d5">
+<meta name="dos-source" content="docs/reference/agents.md@f8592de6fb34">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -107,9 +107,9 @@ when dispatched; the "on request" rows are not dispatched by any skill.</p>
       </table>
     </div>
     <p>The audit workflow script, <a href="https://github.com/msolecki/developer-os/blob/main/plugin/workflows/audit.js">plugin/workflows/audit.js</a>, dispatches the same review
-agents, scout and verifier for audit-to-backlog when it runs as a workflow. Scout runs each reviewer-written <code>Check</code>
-that passed the script's read-only allowlist; that is the one exception to its read-only commands, stated in both
-scout's contract and the script's brief. For a scope of <code>.</code> the script dispatches each review agent once per top-level
+agents, scout and verifier for audit-to-backlog when it runs as a workflow. No agent runs a reviewer-written
+<code>Check</code>: the script returns those that passed its read-only allowlist, and the session runs them with
+<a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/audit-to-backlog/run_checks.py">run_checks.py</a>. For a scope of <code>.</code> the script dispatches each review agent once per top-level
 directory (and once for the root files), asking scout to list the directories when the caller passes no <code>dirs</code>. At
 most 12 directories get reviewers; the others, and names with a character outside <code>[A-Za-z0-9._@+/-]</code>, are named in
 <code>notCovered</code>.</p>

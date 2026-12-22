@@ -65,9 +65,9 @@ when dispatched; the "on request" rows are not dispatched by any skill.
 | verifier | code-review, audit-to-backlog, project-init, pr-cycle, implement-backlog | A fresh verifier per P0 or P1 finding and per P2 correctness finding (at most five P2s), given only the claim; `opus` for a P0 or security finding. project-init verifies its conventions findings as audit-to-backlog does. pr-cycle uses it alone on an untrusted head. implement-backlog uses it for the spec convergence check |
 
 The audit workflow script, [plugin/workflows/audit.js](../../plugin/workflows/audit.js), dispatches the same review
-agents, scout and verifier for audit-to-backlog when it runs as a workflow. Scout runs each reviewer-written `Check`
-that passed the script's read-only allowlist; that is the one exception to its read-only commands, stated in both
-scout's contract and the script's brief. For a scope of `.` the script dispatches each review agent once per top-level
+agents, scout and verifier for audit-to-backlog when it runs as a workflow. No agent runs a reviewer-written
+`Check`: the script returns those that passed its read-only allowlist, and the session runs them with
+[run_checks.py](../../plugin/skills/audit-to-backlog/run_checks.py). For a scope of `.` the script dispatches each review agent once per top-level
 directory (and once for the root files), asking scout to list the directories when the caller passes no `dirs`. At
 most 12 directories get reviewers; the others, and names with a character outside `[A-Za-z0-9._@+/-]`, are named in
 `notCovered`.
