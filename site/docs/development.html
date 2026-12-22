@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@a08588c6da92">
+<meta name="dos-source" content="docs/development.md@f8f61fd7692a">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -106,7 +106,7 @@ and point a <code>Brain vault:</code> line in that directory's <code>CLAUDE.md</
           <tr><td>agnix</td><td><code>agnix --target claude-code --strict --config .agnix.toml .</code> reports an error or warning; the stage runs when <code>agnix</code> is on <code>PATH</code>, prints <code>SKIP agnix</code> otherwise, and fails when it is missing in CI; <code>AGNIX</code> overrides the command</td></tr>
           <tr><td>Secrets</td><td><code>gitleaks</code> is not on <code>PATH</code> (<code>GITLEAKS</code> overrides the command), or <code>gitleaks dir</code> finds a secret in tracked or untracked-not-ignored files</td></tr>
           <tr><td>Skill scan</td><td><code>skill-scanner scan-all</code> over the tracked <code>plugin/skills/</code>, static analyzers only, with <code>.skill-scanner.yaml</code>, reports a high or critical finding or cannot run; the stage runs when <code>skill-scanner</code> is on <code>PATH</code>, prints <code>SKIP skill-scanner</code> otherwise, and fails when it is missing in CI; <code>SKILL_SCANNER</code> overrides the command, and the copies <code>tests/check.test.sh</code> makes skip the stage unless a case sets it (D32)</td></tr>
-          <tr><td>Workflow audit</td><td><code>release.yml</code> has no <code>git merge-base --is-ancestor</code> line before its <code>scripts/check-release.py versions</code> line, or <code>check.yml</code> has no online zizmor step (<code>zizmor --min-severity medium .github</code> with <code>GH_TOKEN</code>, run when a pull request changes <code>.github/workflows</code> or <code>.github/actions</code>; it runs in CI only, never in the check); <code>actionlint</code> or <code>zizmor --offline --min-severity medium</code> reports a finding in <code>.github/workflows/*.yml</code> or <code>.github/dependabot.yml</code>; each runs when on <code>PATH</code>, prints <code>SKIP</code> otherwise, and fails when it is missing in CI; <code>ACTIONLINT</code> and <code>ZIZMOR</code> override the commands, and the copies <code>tests/check.test.sh</code> makes skip the stage unless a case sets one</td></tr>
+          <tr><td>Workflow audit</td><td><code>release.yml</code> has no line that starts with <code>git merge-base --is-ancestor</code> before its line that starts with <code>python3 scripts/check-release.py versions</code> (a comment quoting either does not count), or <code>check.yml</code> has no online zizmor step (<code>zizmor --min-severity medium .github</code> with <code>GH_TOKEN</code>, run when a pull request changes <code>.github/workflows</code> or <code>.github/actions</code>; it runs in CI only, never in the check); <code>actionlint</code> or <code>zizmor --offline --min-severity medium</code> reports a finding in <code>.github/workflows/*.yml</code> or <code>.github/dependabot.yml</code>; each runs when on <code>PATH</code>, prints <code>SKIP</code> otherwise, and fails when it is missing in CI; <code>ACTIONLINT</code> and <code>ZIZMOR</code> override the commands, and the copies <code>tests/check.test.sh</code> makes skip the stage unless a case sets one</td></tr>
         </tbody>
       </table>
     </div>
@@ -245,7 +245,7 @@ these derived hashes, which implement-backlog and parallel-lanes run once after 
 names another tree): by default it rewrites the <code>dos-source</code> hashes of the
 pages under <code>site/docs/</code> and lists a stale skill, agent or output-style page as skipped; named pages or sources
 (<code>python3 scripts/site-hashes.py site/skills/fix-pr.html</code>) get their hashes refreshed, and a named source refreshes
-only its own hash on a page shared with others (<code>site/agents.html</code>). It fails, hashing nothing for that page, on a <code>dos-source</code> that resolves outside the repository or that git does not track. It changes no page text. A page under <code>site/docs/</code> must
+only its own hash on a page shared with others (<code>site/agents.html</code>). It fails, writing no page at all (every page is checked first), on a <code>dos-source</code> that resolves outside the repository or that git does not track. It changes no page text. A page under <code>site/docs/</code> must
 carry its source's words in order, so a new hash on an unedited page still fails; skill, agent and
 output-style pages are summaries, which <code>scripts/check-site.py</code> checks in part (each Never rule as an item, the
 "Stops when" callout, the quoted triggers as chips, each agent's tools, model and turn cap) and code-review checks

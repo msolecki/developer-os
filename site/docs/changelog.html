@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@11a64108224f">
+<meta name="dos-source" content="CHANGELOG.md@01c7899e0233">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -70,8 +70,10 @@ and <code>.skill-scanner.yaml</code> (CHECK-13 to CHECK-15).</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
-<li>Guard: the <code>key = value</code> branch of the secret pattern no longer matches a value that starts with <code>:</code>, <code>$</code> or <code>?</code>
-(<code>claimToken = :token)</code>, <code>api_key = $API_KEY_FROM_ENV</code>), so a vault note with a query placeholder can be written.</li>
+<li>Guard: the <code>key = value</code> branch of the secret pattern no longer matches a value that is wholly a placeholder (an
+<code>$ENV_NAME</code> or <code>${…}</code> reference, a <code>:name</code> or <code>?name</code> bind of letters, a bare <code>?</code>: <code>claimToken = :token)</code>,
+<code>api_key = $API_KEY_FROM_ENV</code>), so a vault note with a query placeholder can be written; a real value after a <code>$</code>
+or <code>:</code> still asks.</li>
 <li>Guard: a write to a project's <code>.claude/agents/</code>, <code>.claude/skills/</code> or <code>.claude/commands/</code> asks like
 <code>.claude/settings.json</code>, since their frontmatter can declare hooks and a skill's <code>!</code> lines run shell commands; a
 relative path after a <code>cd</code> into a relative directory is resolved, so <code>cd .claude &amp;&amp; echo {} &gt; settings.json</code> asks.</li>
@@ -86,7 +88,7 @@ user's permissions.</li>
 <li>bug-triage: during a live P0 with a readable stack trace, the logs are read at once; hypotheses stay unconfirmed
 until the repro exists.</li>
 <li><code>scripts/_common.py</code> holds the one frontmatter reader and <code>dos-source</code> digest the checks share; every <code>check-*.py</code>
-takes the repository root as its first argument.</li>
+that reads a tree takes the repository root as its first argument.</li>
 <li>release.yml checks that the tag is on <code>main</code> before it runs the tag's own script (D39 amended).</li>
 <li>Site: the top menu marks the section a page belongs to; every colour comes from a token; the unused tabs code and
 CSS are removed (UI-02 reversed by the owner).</li>
@@ -99,7 +101,8 @@ sends bypasses to SECURITY.md.</li>
 <li>security-auditor, performance-engineer and qa-expert read and inspect only, with no tests, package-manager commands
 or config-reading scanners, when their brief has an <code>Untrusted head</code> or <code>Untrusted repository</code> line; audit-to-backlog
 decides whether the repository is trusted before it dispatches reviewers, and <code>audit.js</code> adds the line unless its
-<code>trusted</code> argument is true.</li>
+<code>trusted</code> argument is true, and a <code>Trusted repository: yes</code> line when it is, which lets security-auditor run an
+installed local scanner.</li>
 <li>security-auditor reads <code>review-exclusions.md</code> from the base ref, reports a diff that changes it, and never excludes
 injection, authn/authz or secret exposure.</li>
 <li>scout says it has no web tool (it has Bash); agents.md says what the WebFetch agents rely on.</li>
@@ -147,7 +150,11 @@ refused at launch (LANES-06).</li>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
 <li>Guard: a redirect that holds <code>&amp;</code> or <code>|</code> in the middle of a command (<code>2&gt;&amp;1</code>, <code>&amp;&gt;</code>, <code>&gt;|</code>, <code>&lt;&gt;</code>) no longer ends the
-command, so <code>git reset 2&gt;&amp;1 --hard</code>, <code>terraform 2&gt;&amp;1 destroy</code> and <code>rm -rf /tmp/x &gt;| /dev/null ~</code> ask.</li>
+command, so <code>git reset 2&gt;&amp;1 --hard</code>, <code>terraform 2&gt;&amp;1 destroy</code> and <code>rm -rf /tmp/x &gt;| /dev/null ~</code> ask; a redirect
+attached to the word before it (<code>git reset --hard&amp;&gt;f</code>, <code>git clean -fd&gt;&amp;2</code>) no longer hides that word.</li>
+<li><code>site-hashes.py</code> checks every page's sources before it writes any page, so a refused page leaves none half-updated;
+the release-order gate reads only command lines of release.yml, not comments; parallel-lanes' <code>wait_gone</code> takes a
+final process listing before it reports the lane gone.</li>
 <li>Guard: a quoted git config key whose subsection holds a space (<code>git config "hook.a b.command" …</code>, <code>git -c
 "hook.a b.command=…"</code>) still asks as a program key.</li>
 <li>Guard: the <code>gh api</code> endpoint, test-path and whole-tree checks are linear, so a padded operand no longer outlasts
