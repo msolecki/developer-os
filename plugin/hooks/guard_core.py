@@ -180,7 +180,7 @@ GATE = (r"(?:(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+(?:test|lint|check|typecheck|bui
 # Descriptor duplications (`2>&1`, `&>`) are blanked first (DUP), so the filler is one character class, and a script
 # path is bounded to 200 characters: alternatives that could each take a digit made it exponential in the number of
 # `2>&1`, and an unbounded `\S*` quadratic in a long run without spaces.
-DUP = re.compile(r"[0-9]*[<>]&[0-9-]*|&>")
+DUP = re.compile(r"(?:(?<![0-9])[0-9]+)?[<>]&[0-9-]*|&>")
 PIPED_GATE = re.compile(r"(?:^|[;&(\n])\s*(?:[A-Za-z_]\w*=\S*\s+)*" + GATE + r"[^;&|\n]*\|&?\s*(?:tail|head|grep)\b")
 PIPEFAIL = re.compile(r"(?:^|\s)-[A-Za-z]*o\s+pipefail\b")  # set -o pipefail, set -euo pipefail, bash -o pipefail
 PIPE = ("developer-os guard, not asked: this pipes a test, lint or check run into tail, head or grep without"
@@ -364,7 +364,9 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False,
 
 # A redirect operator that holds `&` or `|` (`2>&1`, `&>`, `>& f`, `>|`, `<>`) is no separator: the views read it with a
 # marker for the `&` (\x03 a descriptor copy, \x02 any other), so a command's words stay one segment (`git reset 2>&1 --hard`).
-REDIR_OPS = re.compile(r"(\d*[<>])&(\d+-?|-)(?=[\s;&|()`]|$)|(?<!&)&(?=>)|([<>])&(?!&)|(\d*>)\|(?![|&])|(\d*)<>(?!>)")
+# A run of digits is read only from its first one: retried from each digit, a long run is quadratic and outlasts the timeout.
+REDIR_OPS = re.compile(r"((?:(?<!\d)\d+)?[<>])&(\d+-?|-)(?=[\s;&|()`]|$)|(?<!&)&(?=>)|([<>])&(?!&)"
+                       r"|((?:(?<!\d)\d+)?>)\|(?![|&])|((?:(?<!\d)\d+)?)<>(?!>)")
 
 
 ATTACHED_REDIR = re.compile(r"(?<=[^\s;&|()`<>])(?=&>|[<>]&|>>?|>\||<>)")
@@ -1648,7 +1650,7 @@ def arg_download(line):
     for m in FETCH_WORD.finditer(line):
         i = m.start()
         if i and line[i - 1] == "/":  # `$(/usr/bin/curl`: the substitution opens in the path, or before it
-            word = re.split(r"\s", line[max(0, i - 201):i])[-1]
+            word = re.split(r"\s", line[max(0, i - 202):i])[-1]
             i -= len(word)
             opens.update(i + x.start() for x in SUBST_OPEN.finditer(word))
         before = line[max(0, i - 10):i].rstrip()
@@ -1804,7 +1806,7 @@ def git_elsewhere(view_text):
     m = GIT_START.search(view_text)
     return m is not None and GIT_ELSEWHERE.search(view_text, m.end()) is not None
 # A file-descriptor copy (`2>&1`, `>&2`, `<&0`, `2>&-`): one redirect word whose target is attached.
-FD_DUP = re.compile(r"(\d*[<>])&(\d+-?|-)(?=[\s;&|()`]|$)")
+FD_DUP = re.compile(r"((?:(?<!\d)\d+)?[<>])&(\d+-?|-)(?=[\s;&|()`]|$)")
 # A redirect or pipe holding `&` left after FD_DUP (`&>`, `>& file`, `|&`): it splits an rm's words, so it asks.
 AMP_REDIRECT = re.compile(r"[<>][&\x02]|[&\x02]>|\|&")
 # Commands that hand an `rm` after them operands the line does not show (stdin, `:::` lists, find's matches).

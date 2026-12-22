@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@d11d89b4bff2">
+<meta name="dos-source" content="CHANGELOG.md@98a8ffa6cb58">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -159,6 +159,8 @@ called in the middle of a task: their <code>disallowed-tools</code> line is gone
 file-writing tool without <code>context: fork</code> (SKILLS-32).</li>
 <li>Guard: a <code>$(curl …)</code> inside a shell's quoted argument asks also when a quote of the other kind or an escaped quote comes
 before it (<code>bash -c "echo 'a'; $(curl u)"</code>) (GUARD-44).</li>
+<li>Guard: a line with <code>&amp;</code> and a run of tens of thousands of digits no longer outlasts the hook timeout, which let the command
+through without an ask.</li>
 <li><code>scripts/check.sh</code> runs under macOS's <code>/bin/bash</code> 3.2 again, and an unbound variable there no longer exits 0.</li>
 <li>Guard: a redirect that holds <code>&amp;</code> or <code>|</code> in the middle of a command (<code>2&gt;&amp;1</code>, <code>&amp;&gt;</code>, <code>&gt;|</code>, <code>&lt;&gt;</code>) no longer ends the
 command, so <code>git reset 2&gt;&amp;1 --hard</code>, <code>terraform 2&gt;&amp;1 destroy</code> and <code>rm -rf /tmp/x &gt;| /dev/null ~</code> ask; a redirect

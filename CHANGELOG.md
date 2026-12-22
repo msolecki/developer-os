@@ -117,6 +117,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   file-writing tool without `context: fork` (SKILLS-32).
 - Guard: a `$(curl …)` inside a shell's quoted argument asks also when a quote of the other kind or an escaped quote comes
   before it (`bash -c "echo 'a'; $(curl u)"`) (GUARD-44).
+- Guard: a line with `&` and a run of tens of thousands of digits no longer outlasts the hook timeout, which let the command
+  through without an ask.
 - `scripts/check.sh` runs under macOS's `/bin/bash` 3.2 again, and an unbound variable there no longer exits 0.
 - Guard: a redirect that holds `&` or `|` in the middle of a command (`2>&1`, `&>`, `>|`, `<>`) no longer ends the
   command, so `git reset 2>&1 --hard`, `terraform 2>&1 destroy` and `rm -rf /tmp/x >| /dev/null ~` ask; a redirect
