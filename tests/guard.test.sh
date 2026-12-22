@@ -52,6 +52,21 @@ check() { # expected (ask|pass|ctx), stdin, optional reason substring
   fail=1; echo "FAIL: expected $1 (exit $code) for: $2"
 }
 
+# unhurried: check() without the guard's wall-clock deadlines, for a long line whose decision is under test: on a runner ten
+# times slower the deadline asks `slow` first. The cost bounds (SCAN_COST, WRITTEN_MAX, LINE_MAX) still apply, and the
+# CPU-time limits of tests/guard-cpu.test.sh and timed_*() hold the speed.
+cat > "$qc/unhurried.py" <<'PY'
+import os
+import sys
+sys.path.insert(0, os.environ["GUARD_HOOKS"])
+import guard_core
+guard_core.SCAN_SECONDS = guard_core.WRITTEN_SECONDS = guard_core.CHECK_SECONDS = 600
+guard_core.main()
+PY
+GUARD_HOOKS=$(cd "$(dirname "$guard")" && pwd)
+export GUARD_HOOKS
+unhurried() { hurried=$guard; guard="$qc/unhurried.py"; check "$@"; guard=$hurried; }
+
 fx() { printf '{"tool_name":"Bash","tool_input":{"command":"%s","description":"x"}}' "$1"; }
 
 check ask "$(fx 'pnpm add zod')"
@@ -664,7 +679,7 @@ check ask "$(fa $r 'git fetch --depth 1 origin main:main')" "read-only"
 c=$(python3 -c "print(' '.join(['-c']*2000))")
 check pass "$(fx "$c")"
 c=$(python3 -c "print('git ' + ' '.join(['-c x=y']*3000) + ' status')")
-check pass "$(fa $r "$c")"
+unhurried pass "$(fa $r "$c")"
 
 # 2026-11-08 batch: FLOW-39 commit only as git's subcommand; a quoted -m value is not scanned
 check pass "$(fx 'git log --grep commit -n 5')"
@@ -675,7 +690,7 @@ check ask "$(fx 'git commit -m \"x\"; pnpm add zod')" "Dependency install"
 check ask "$(fx 'git commit -m \"$(pnpm add zod)\"')" "Dependency install"
 # FLOW-36: 10000 double-quoted words stay linear
 c=$(python3 -c "print('echo ' + '\\\\\"a\\\\\" ' * 10000)")
-check pass "$(fa $r "$c")"
+unhurried pass "$(fa $r "$c")"
 # FLOW-40: submodule and bisect reads
 for c in 'git submodule status' 'git submodule' 'git submodule --quiet summary' 'git bisect log' 'git bisect visualize' 'git bisect view'; do
   check pass "$(fa $r "$c")"
@@ -1571,7 +1586,7 @@ check ask "$(fx 'git rm --cached -q .husky/pre-commit')" "$hk"
 check ask "$(fx 'git restore .mcp.json')" "secrets"
 # each written path is resolved on disk, so a line that names more than 2000 asks as too long to check
 check ask "$(fx "$(python3 -c "print('rm ' + ' '.join('f%d' % i for i in range(2001)))")")" "too long"
-check pass "$(fx "$(python3 -c "print('rm ' + ' '.join('f%d' % i for i in range(1500)))")")"
+unhurried pass "$(fx "$(python3 -c "print('rm ' + ' '.join('f%d' % i for i in range(1500)))")")"
 
 # D1: the ask log holds the rule, never the command
 ld=$(mktemp -d); lf="$ld/guard/asks.jsonl"
@@ -1760,8 +1775,8 @@ check ask "$(fx "$(python3 -c 'print("a=1 " * 6000 + "ls")')")" "too long"
 check ask "$(fx "$(python3 -c 'print("env " * 12000 + "rm -rf x")')")" "too long"
 # Each runner adds the command it runs to the positions every check walks, so a runner chain counts as many.
 check ask "$(fx "$(python3 -c 'print("npx " * 3000 + "rm -rf x")')")" "too long"
-check pass "$(fx "$(python3 -c 'print("echo " + "word " * 4000)')")"
-check ask "$(fx "$(python3 -c 'print("echo " + "word " * 4000 + "; pnpm add zod")')")" "lockfile"
+unhurried pass "$(fx "$(python3 -c 'print("echo " + "word " * 4000)')")"
+unhurried ask "$(fx "$(python3 -c 'print("echo " + "word " * 4000 + "; pnpm add zod")')")" "lockfile"
 
 # T12: guard.py only imports guard_core, whose bytecode Python caches, and an ordinary call imports no subprocess.
 imports=$(fx 'git status --short' | python3 -X importtime "$guard" 2>&1 >/dev/null)
