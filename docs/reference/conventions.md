@@ -71,29 +71,29 @@ and no-network rule for the plugin's Python is D2 in [decisions](../product/deci
   tests/repeat-failure.test.sh:1, tests/parallel-rules.test.sh:1).
 - Stages get their file list from the `files()` helper, which prints existing tracked and untracked-but-not-ignored
   paths NUL-separated; the consumer reads NUL, with `read -d ''`, `xargs -0` or `split("\0")` in Ruby
-  (scripts/check.sh:9-12, scripts/check.sh:15, scripts/check.sh:19, scripts/check.sh:308).
+  (scripts/check.sh:9-12, scripts/check.sh:41, scripts/check.sh:45, scripts/check.sh:338).
 - A `git grep` whose exit status matters is run with `|| rc=$?` and a `case` on 0, 1 and anything else, so exit 2 is a
-  failure and not "no match" (scripts/check.sh:193-199, scripts/check.sh:202-208).
+  failure and not "no match" (scripts/check.sh:225-231, scripts/check.sh:234-240).
 - Multi-line checks are Ruby or Python run from the script: Ruby stages are `ruby -e '...'` reading the file list on
-  stdin (scripts/check.sh:19, scripts/check.sh:181, scripts/check.sh:211), and the longer checks are
-  `scripts/check-*.py`, given the list as `xargs -0` arguments or fixed directories (scripts/check.sh:308,
-  scripts/check.sh:312, scripts/check.sh:316).
+  stdin (scripts/check.sh:45, scripts/check.sh:213, scripts/check.sh:243), and the longer checks are
+  `scripts/check-*.py`, given the list as `xargs -0` arguments or fixed directories (scripts/check.sh:357,
+  scripts/check.sh:361, scripts/check.sh:365).
 
 ## Check stages
 
 - A stage that fails prints `<stage>: <file>: <message>` to stderr and exits 1; shell stages do it through
   `fail STAGE FILE MESSAGE`, Ruby stages through `abort` with the same three parts
-  (scripts/check.sh:13, scripts/check.sh:129, scripts/check.sh:166, scripts/check.sh:217, scripts/check.sh:392).
-- A stage that warns without failing starts the line with `warning: ` (scripts/check.sh:107, scripts/check.sh:121,
-  scripts/check.sh:101, scripts/check-imports.py:154).
+  (scripts/check.sh:13, scripts/check.sh:161, scripts/check.sh:198, scripts/check.sh:249, scripts/check.sh:421).
+- A stage that warns without failing starts the line with `warning: ` (scripts/check.sh:139, scripts/check.sh:153,
+  scripts/check.sh:133, scripts/check-imports.py:154).
 - A stage that needs an optional tool runs it when `command -v` finds it, fails with `<tool> not found; CI must set it
   up` when `CI` is set, and otherwise prints a `SKIP <stage or tool>: ...; CI runs it` line (`them` for the stages
-  that need node) (scripts/check.sh:277-283,
-  scripts/check.sh:299-303, scripts/check.sh:701-707, scripts/check.sh:718-728).
-- A stage that scans a set of files fails when the set is empty, so it cannot pass on nothing (scripts/check.sh:178-180,
-  scripts/check.sh:307, scripts/check.sh:639, scripts/check-swallow.py:48, scripts/check-hooks.py:103).
-- A stage is preceded by a comment that says what it catches or why it exists (scripts/check.sh:109, scripts/check.sh:162,
-  scripts/check.sh:232, scripts/check.sh:285).
+  that need node) (scripts/check.sh:328-334,
+  scripts/check.sh:340-353, scripts/check.sh:752-758, scripts/check.sh:784-798).
+- A stage that scans a set of files fails when the set is empty, so it cannot pass on nothing (scripts/check.sh:210-212,
+  scripts/check.sh:356, scripts/check.sh:811, scripts/check-swallow.py:48, scripts/check-hooks.py:103).
+- A stage is preceded by a comment that says what it catches or why it exists (scripts/check.sh:141, scripts/check.sh:194,
+  scripts/check.sh:264, scripts/check.sh:336).
 
 ## Skills
 
