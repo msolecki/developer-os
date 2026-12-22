@@ -22,12 +22,17 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   unblocked it; a DONE lane stays final (D23 amended) (LANES-14).
 - `eval-summary.py --diff OLD NEW --case NAME` compares one case, and `eval-mutate.py --against` uses it (EVAL-06).
 - `docs/development.md`: a "Rollback after a bad release" section (DOCS-12).
+- audit-to-backlog's Workflow variant takes `readRoot` and `runRoot`, so the agents can read a frozen clone while the
+  Checks run in the checkout with the installed tools; both default to the current directory (D40 amended) (#239).
 - The check compares the file sizes the docs state with the files (DOCS-11); it requires a whole literal subcommand after
   `lanes.py` in `allowed-tools`, a case tagged `negative` for each skill that pushes or merges, and parses the issue forms
   and `.skill-scanner.yaml` (CHECK-13 to CHECK-15).
 
 ### Changed
 
+- audit-to-backlog's Workflow variant starts no agent per `Check`: it returns the screened ones as `checks`, in place of
+  `dropped` and `brokenChecks`, and the session runs them with the new `run_checks.py`. The skill names the verifiers in
+  the cost it announces, and scout no longer runs a `Check` (D2 and D40 amended) (#239).
 - Guard: docs-writer, qa-expert and implementer are scoped in Bash too (D6 amended). A redirect outside the agent's
   role asks, and so does a command that sends data off the machine or acts on GitHub, so implementer's POST to localhost
   asks. Their writes by operand (`tee`, `sed -i`, `cp`, a download) still pass (GUARD-42).

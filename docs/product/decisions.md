@@ -68,6 +68,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   the note scan and the word split), shared by `brain-index.py` and `patterns.py` so the two read the vault one way;
   the Imports stage allows it as a sibling of the hooks. `patterns.py` now imports `_devos` on every edit, not only
   when an edit adds a construct (BRAIN-12, D30 amended 2026-12-10). Standard library only, no network.
+- **Amended 2026-12-22:** one more stdlib script beside a skill, `audit-to-backlog/run_checks.py`, which runs the
+  screened Checks the audit workflow returns (D40). It opens no connection itself; the commands it runs were written
+  by reviewers, so a script one of them calls must be tracked by git and named with `--read` once the session read it.
 
 ## D3. The vault is read and written with the agent's own file tools
 
@@ -1306,6 +1309,17 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `. script` only at the start of a command, so `rg -n foo . | wc -l` and `grep -q 'a => b' f` run; a real redirect
   is still refused. A throwing duplicate-grouping or scope-scout agent no longer ends the run: the items come back
   ungrouped, or each reviewer gets the whole scope.
+- **Amended 2026-12-22:** no agent runs a Check. The workflow started a scout per finding only to report an exit code,
+  over a hundred extra ones on a large repository, which the skill did not announce. It now returns the screened Checks as
+  `checks`, and the session runs them with `run_checks.py` beside the skill. The script, not a brief, refuses an
+  untracked script and one the session has not read. `dropped` and `brokenChecks` are gone from the result; the
+  script's `done`, `broken` and `rewrite` statuses replace them. Cost of the new order: a verifier also reads a finding
+  that is already fixed. So a refuted finding returns its Check too, and one that exits 0 is reported as already done;
+  an item is done only when the Checks of the findings merged into it pass as well,
+  and it lists those findings under `merged`. `args` takes `readRoot` (the
+  repository the agents read, such as a frozen clone) and `runRoot` (the checkout the Checks run in), both the current
+  directory by default; a path that is not absolute throws, since a wrong root would audit another repository without a
+  word (#239).
 
 ## D41. lanes.py reads the kernel's process table where `ps` cannot run
 

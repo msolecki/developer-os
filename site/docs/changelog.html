@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@98a8ffa6cb58">
+<meta name="dos-source" content="CHANGELOG.md@c29ae29da58e">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -64,12 +64,17 @@ rules are shorter, so the file stays under its 1800-byte cap.</li>
 unblocked it; a DONE lane stays final (D23 amended) (LANES-14).</li>
 <li><code>eval-summary.py --diff OLD NEW --case NAME</code> compares one case, and <code>eval-mutate.py --against</code> uses it (EVAL-06).</li>
 <li><code>docs/development.md</code>: a "Rollback after a bad release" section (DOCS-12).</li>
+<li>audit-to-backlog's Workflow variant takes <code>readRoot</code> and <code>runRoot</code>, so the agents can read a frozen clone while the
+Checks run in the checkout with the installed tools; both default to the current directory (D40 amended) (#239).</li>
 <li>The check compares the file sizes the docs state with the files (DOCS-11); it requires a whole literal subcommand after
 <code>lanes.py</code> in <code>allowed-tools</code>, a case tagged <code>negative</code> for each skill that pushes or merges, and parses the issue forms
 and <code>.skill-scanner.yaml</code> (CHECK-13 to CHECK-15).</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
+<li>audit-to-backlog's Workflow variant starts no agent per <code>Check</code>: it returns the screened ones as <code>checks</code>, in place of
+<code>dropped</code> and <code>brokenChecks</code>, and the session runs them with the new <code>run_checks.py</code>. The skill names the verifiers in
+the cost it announces, and scout no longer runs a <code>Check</code> (D2 and D40 amended) (#239).</li>
 <li>Guard: docs-writer, qa-expert and implementer are scoped in Bash too (D6 amended). A redirect outside the agent's
 role asks, and so does a command that sends data off the machine or acts on GitHub, so implementer's POST to localhost
 asks. Their writes by operand (<code>tee</code>, <code>sed -i</code>, <code>cp</code>, a download) still pass (GUARD-42).</li>
