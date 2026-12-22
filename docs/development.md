@@ -367,8 +367,8 @@ guard and flags each of them;
 error and none for the negatives (a permission-rule denial, an `api-request-blob` copy, a single error,
 an old rejection outside the window, a duplicate uuid, an invalid line), and that a kind stops at 15 lines,
 keeping the newest when the older candidates sit in an earlier-sorting directory and giving each project a turn
-under `--all-projects`; that the default scope reads only the current repository, a worktree included, and that
-`--cwd` with `--all-projects` exits 2; that the session column shows 8 characters of the session id; and that a
+under `--all-projects`; that the default scope reads only the current repository, a worktree included, and counts the sessions whose directory
+is gone; that `--cwd` with `--all-projects` exits 2; that the session column shows 8 characters of the session id; and that a
 token, a Slack token, a JWT, a private key block, a credential URL, an e-mail and an IPv4 address in a rejection, an
 interjection, a retraction, a repeated error and an opener print as `[REDACTED]`, and every snippet is withheld when
 `hooks/guard_core.py` is missing;

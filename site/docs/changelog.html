@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@c153c5b5ac4e">
+<meta name="dos-source" content="CHANGELOG.md@e2a9fdedf649">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -220,6 +220,8 @@ repository has an <code>.npmrc</code>, and the uv, bun, deno and poetry reports 
 <li>project-baseline, project-init: <code>poetry show</code> and <code>uv pip list</code> ask first when git tracks <code>.poetry</code> (poetry only) or
 <code>.venv</code>, whose code they run, and <code>bun outdated</code> when git tracks a <code>.env</code> or <code>.env.*</code> file, which can name a registry
 (SEC-08).</li>
+<li>session-retro: a scoped harvest counts the sessions it left out because their directory no longer exists, such as a
+removed worktree beside the repository, and names <code>--all-projects</code> (SKILLS-33).</li>
 <li>CI: a skill script that no test runs counts at 0% in the coverage floor instead of dropping out (D29 amended).</li>
 <li>merge-when-green, cleanup: a branch name goes into a command only when it matches a safe pattern, single-quoted
 (SEC-09); cleanup leaves the main checkout on an active branch and only fetches the base (SKILLS-27).</li>

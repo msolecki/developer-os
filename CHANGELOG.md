@@ -178,6 +178,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - project-baseline, project-init: `poetry show` and `uv pip list` ask first when git tracks `.poetry` (poetry only) or
   `.venv`, whose code they run, and `bun outdated` when git tracks a `.env` or `.env.*` file, which can name a registry
   (SEC-08).
+- session-retro: a scoped harvest counts the sessions it left out because their directory no longer exists, such as a
+  removed worktree beside the repository, and names `--all-projects` (SKILLS-33).
 - CI: a skill script that no test runs counts at 0% in the coverage floor instead of dropping out (D29 amended).
 - merge-when-green, cleanup: a branch name goes into a command only when it matches a safe pattern, single-quoted
   (SEC-09); cleanup leaves the main checkout on an active branch and only fetches the base (SKILLS-27).

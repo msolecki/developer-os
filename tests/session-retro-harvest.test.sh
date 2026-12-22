@@ -128,6 +128,26 @@ expect "scope: a file that starts in another repository is read only at its star
 { r e-1 "$today" "$T/other" "early other item"; r e-2 "$today" "$T/repo" "early main item"; } > "$T/late/p/s.jsonl"
 out=$(python3 -I "$H" --since 14d --root "$T/late" --cwd "$T/repo")
 expect "scope: a session that changes into the repository early is kept" 1 "$(printf '%s\n' "$out" | grep -c 'early main item')"
+# SKILLS-33: a session whose directory is gone may be a removed worktree's: a scoped run counts it. Not counted: a
+# session in a directory that exists, one in a removed directory inside this or another repository, one that enters the
+# scope later, and a subagent's transcript.
+mkdir -p "$T/gone/p/s1/subagents" "$T/else/.git"
+r g-8 "$today" "$T/else/removed-dir" "elsewhere" > "$T/gone/p/s6.jsonl"
+r g-1 "$today" "$T/removed-wt" "gone one" > "$T/gone/p/s1.jsonl"
+r g-2 "$today" "$T/removed-wt/sub" "gone two" > "$T/gone/p/s2.jsonl"
+r g-3 "$today" "$T/removed-wt" "gone agent" > "$T/gone/p/s1/subagents/a.jsonl"
+r g-4 "$today" "$T/other" "existing" > "$T/gone/p/s3.jsonl"
+r g-5 "$today" "$T/repo/removed-dir" "inside" > "$T/gone/p/s4.jsonl"
+{ r g-6 "$today" "$T/removed-wt" "before"; r g-7 "$today" "$T/repo" "after"; } > "$T/gone/p/s5.jsonl"
+out=$(python3 -I "$H" --since 14d --root "$T/gone" --cwd "$T/repo")
+expect "scope: sessions whose directory is gone are counted" \
+  "# 2 sessions left out: their directory no longer exists, so their repository is unknown (a removed worktree?); --all-projects reads them" \
+  "$(printf '%s\n' "$out" | grep 'left out')"
+expect "scope: the window footer stays last" 1 "$(printf '%s\n' "$out" | tail -n 1 | grep -c '^# window ')"
+expect "--all-projects leaves no session out" 0 \
+  "$(python3 -I "$H" --since 14d --root "$T/gone" --all-projects | grep -c 'left out')"
+expect "scope: no left-out line when every directory exists" 0 \
+  "$(python3 -I "$H" --since 14d --root "$T/late" --cwd "$T/repo" | grep -c 'left out')"
 
 # The fake secrets are assembled at run time, so no secret scanner flags this file.
 mkdir -p "$T/secret/p"

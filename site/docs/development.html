@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@3b357e60e257">
+<meta name="dos-source" content="docs/development.md@53321d23dea3">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -385,8 +385,8 @@ guard and flags each of them;
 error and none for the negatives (a permission-rule denial, an <code>api-request-blob</code> copy, a single error,
 an old rejection outside the window, a duplicate uuid, an invalid line), and that a kind stops at 15 lines,
 keeping the newest when the older candidates sit in an earlier-sorting directory and giving each project a turn
-under <code>--all-projects</code>; that the default scope reads only the current repository, a worktree included, and that
-<code>--cwd</code> with <code>--all-projects</code> exits 2; that the session column shows 8 characters of the session id; and that a
+under <code>--all-projects</code>; that the default scope reads only the current repository, a worktree included, and counts the sessions whose directory
+is gone; that <code>--cwd</code> with <code>--all-projects</code> exits 2; that the session column shows 8 characters of the session id; and that a
 token, a Slack token, a JWT, a private key block, a credential URL, an e-mail and an IPv4 address in a rejection, an
 interjection, a retraction, a repeated error and an opener print as <code>[REDACTED]</code>, and every snippet is withheld when
 <code>hooks/guard_core.py</code> is missing;

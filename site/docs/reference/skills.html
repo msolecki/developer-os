@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@0b207ea6086a">
+<meta name="dos-source" content="docs/reference/skills.md@e759ee39ca29">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="skills-reference">Skills reference</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/skills.md">docs/reference/skills.md</a></span><span>Verified 2026-12-22</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/skills.md">docs/reference/skills.md</a></span><span>Verified 2026-12-23</span></p>
     <p>What each skill checks and how, one entry per skill, invoked as <code>/developer-os:&lt;name&gt;</code>. What a
 skill may write, what needs your answer first and where it stops are in the
 <a href="../product/functional-spec.html#2-skills">functional specification</a>; this page does not repeat them.
@@ -602,7 +602,8 @@ Every check result names the commit it ran on (<code>&lt;command&gt;: &lt;result
 <code>+ uncommitted: &lt;changed files&gt;</code> on a dirty tree).
 With a window argument (<code>14d</code>, a date or <code>all</code>) it follows <code>references/harvest.md</code> and runs <code>harvest.py</code> beside the
 skill. The script reads the past session transcripts of the current repository, its worktrees included (every
-project only with <code>--all-projects</code>). It uses the Python 3 standard library only and prints no file names. It lists
+project only with <code>--all-projects</code>). A session whose directory no longer exists outside any repository, such as a
+removed worktree beside it, cannot be assigned: the footer counts those left out. It uses the Python 3 standard library only and prints no file names. It lists
 rejected tool calls, user interruptions, agent retractions, tool errors repeated at least twice, accepted replies
 (approval words of English, Polish, German, Spanish, French and Portuguese only: a session held in another language
 yields none, and the transcript carries no language-independent signal of approval) and clean finishes, with a
