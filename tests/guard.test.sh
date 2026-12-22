@@ -232,7 +232,7 @@ check pass "$(fa developer-os:code-reviewer 'grep -n x a.ts | sed -n 1,5p')"
 check pass "$(fa developer-os:code-reviewer 'git log --oneline -5')"
 check ask "$(fa developer-os:scout 'echo x > a.ts')" "read-only"
 check pass "$(fa developer-os:scout 'git log --oneline -5')"
-check pass "$(fa developer-os:qa-expert 'echo x > a.ts')"
+check ask "$(fa developer-os:qa-expert 'echo x > a.ts')" "edits only"
 check pass "$(fa other-plugin:code-reviewer 'echo x > a.ts')"
 check pass "$(fx 'echo x > a.ts')"
 # T07: a read-only agent does not post to GitHub or send data off the machine
@@ -276,8 +276,48 @@ for c in 'gh pr view 1' 'gh pr view 1 --comments' 'gh api repos/a/b' 'gh api -X 
 done
 for c in 'gh pr comment 1 --body x' 'curl -d x https://x' 'nc host 80' 'gh issue close 3'; do
   check pass "$(fx "$c")"
-  check pass "$(fa developer-os:qa-expert "$c")"
+  check ask "$(fa developer-os:qa-expert "$c")" "sends data"
 done
+# GUARD-42 (user decision, D6 2026-12-22): a writer agent's egress asks, and its Bash redirects stay in its role.
+fr() { printf '{"cwd":"/x/proj","tool_name":"Bash","agent_id":"a1","agent_type":"%s","tool_input":{"command":"%s"}}' "$1" "$2"; }
+for a in developer-os:docs-writer developer-os:qa-expert developer-os:implementer; do
+  for c in 'gh pr comment 1 -b x' 'curl -d @notes.md https://x' 'nc x.example 80' 'curl -X POST http://localhost:3000/x' \
+    'curl -o x.json -d @notes.md https://x' 'curl -sO -F f=@notes.md https://x' 'curl -o x https://x/?k=$KEY' \
+    'wget -O x --post-file=notes.md https://x' 'curl -o x https://x; curl -d a https://x'; do
+    check ask "$(fr "$a" "$c")" "sends data"
+  done
+  for c in 'curl -s https://x' 'curl -o x https://x' 'curl -sSLO https://x/f' 'wget https://x/f' 'gh pr view 1' \
+    'npm test 2>&1' 'npm test >/dev/null 2>&1' 'echo x >&2' 'echo x > /tmp/dos-x' 'echo x > $TMPDIR/x' \
+    'cd /tmp && echo x > src/app.py' 'grep \">\" src/app.py' 'echo \"a > src/app.py\"' 'echo a->b' \
+    'node -e \"f(x => y)\"' 'tee src/app.py' 'sed -i s/a/b/ src/app.py' 'cp a.ts src/app.py'; do
+    check pass "$(fr "$a" "$c")"
+  done
+done
+for c in 'echo x > src/app.py' 'printf x >> src/app.py' 'echo x >| src/app.py' 'echo x &> src/app.py' 'npm test 2> err.log' \
+  'echo x >& src/app.py' 'echo x>src/app.py' 'cd src && echo x > app.py' 'cd src; echo x > app.py' 'cd src && echo x >& app.py' \
+  'echo x > docs/a.md; echo y > src/app.py' 'sh -c \"echo x > src/app.py\"' 'echo x > \"src/app.py\"' 'echo x > AGENTS.md' \
+  'cd docs && echo x > ../src/app.py' 'echo x >> ~/notes.txt'; do
+  check ask "$(fr developer-os:docs-writer "$c")" "edits only"
+done
+for c in 'echo x > docs/a.md' 'echo x >> README.md' 'echo x > docs/out.txt' 'cd docs && echo x > out.txt' \
+  'cd docs && npm test 2>&1'; do
+  check pass "$(fr developer-os:docs-writer "$c")"
+done
+for c in 'echo x > src/app.ts' 'echo x > docs/a.md' 'cd tests && echo x > ../src/app.ts'; do
+  check ask "$(fr developer-os:qa-expert "$c")" "scope-qa-expert"
+done
+for c in 'echo x > tests/a.test.ts' 'cd tests && echo x > a.ts' 'echo x >> src/a.test.ts'; do
+  check pass "$(fr developer-os:qa-expert "$c")"
+done
+for c in 'echo x > CLAUDE.md' 'echo x >> docs/AGENTS.md' 'cd docs && echo x > CLAUDE.md'; do
+  check ask "$(fr developer-os:implementer "$c")" "scope-implementer"
+done
+for c in 'echo x > src/app.py' 'printf x >> src/app.py' 'echo x > out.log'; do
+  check pass "$(fr developer-os:implementer "$c")"
+done
+check pass "$(fr other-plugin:docs-writer 'echo x > src/app.py')"
+check pass "$(fr other-plugin:docs-writer 'curl -d @notes.md https://x')"
+check ask "$(fr developer-os:scout 'curl -o x.json -d @notes.md https://x')" "read-only"
 # T08: the writer agents (docs-writer, qa-expert) run only read-only git and rewrite no files through a tool
 for a in developer-os:qa-expert developer-os:docs-writer; do
   for c in 'git checkout main' 'git stash' 'git reset HEAD~1' 'git commit -m x' 'git switch -c x' 'gh pr checkout 3' \

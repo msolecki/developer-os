@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@31005218ef2e">
+<meta name="dos-source" content="docs/product/decisions.md@4e347c9b54ce">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="decisions">Decisions</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/product/decisions.md">docs/product/decisions.md</a></span><span>Verified 2026-12-19</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/product/decisions.md">docs/product/decisions.md</a></span><span>Verified 2026-12-22</span></p>
     <p>One register for the plugin era. Each entry: date, decision, why, and the commit that put it in the code.
 Alternatives are listed only where the history records them. Never renumber; when a decision is replaced, mark it superseded and
 add a new entry. Decisions of the CLI era are not carried over; their history is at the git tag
@@ -389,6 +389,11 @@ Writes are also read through the links the same line creates (GUARD-22).</li>
 <code>commit -n</code>, <code>HUSKY=0</code> and the like on a line that does not push). <code>hookspath</code> and <code>noverify-push</code>, which share its
 reason key, need their own entries: they ask in every permission mode, and the entry the guard suggests for <code>git
 commit -n</code> must not silence them (GUARD-41).</li>
+<li><strong>Amended 2026-12-22:</strong> user decision: the three writer agents (<code>docs-writer</code>, <code>qa-expert</code>, <code>implementer</code>) are
+scoped in Bash too, reversing "their own redirects and file writes pass" for redirects. A redirect into a file is
+checked like an Edit, against the agent's own role (rule <code>scope-&lt;agent&gt;</code>), and a command that sends data off the
+machine or acts on GitHub asks (reason <code>egress</code>), implementer included, so a POST to localhost asks as well. A write
+by operand (<code>tee</code>, <code>sed -i</code>, <code>cp</code>, a download) stays unchecked (GUARD-42).</li>
     </ul>
     <h2 id="d7-one-wrap-up-nudge-per-long-session">D7. One wrap-up nudge per long session</h2>
     <ul>

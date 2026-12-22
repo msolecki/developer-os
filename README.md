@@ -119,10 +119,10 @@ The guard matches command text, so it decides only what needs your confirmation;
 script can get past it. It is not a security boundary: for that, use Claude Code's permission rules and
 its sandbox (`/sandbox`). Inside the seven read-only agents a Bash call also asks before it writes, posts to
 GitHub or sends data out (gh comments, reviews and gists, `gh api` writes or GraphQL mutations, curl bodies or
-uploads, nc, scp, rsync, ssh); docs-writer, implementer and qa-expert ask before a git write (implementer may
-`git add` explicit paths and `git commit` without `-a`), `gh pr checkout` or a `--write`/`--fix` run, and before
-editing outside their role (docs-writer: docs, not `CLAUDE.md` or `AGENTS.md`; implementer: `CLAUDE.md` or
-`AGENTS.md`; qa-expert: tests). A project can add its own questions in `.claude/developer-os-guard.json`. The
+uploads, nc, scp, rsync, ssh); docs-writer, implementer and qa-expert ask before they post or send the same way,
+before a git write (implementer may `git add` explicit paths and `git commit` without `-a`), `gh pr checkout` or a
+`--write`/`--fix` run, and before an edit or a Bash redirect outside their role (docs-writer: docs, not `CLAUDE.md`
+or `AGENTS.md`; implementer: `CLAUDE.md` or `AGENTS.md`; qa-expert: tests). A project can add its own questions in `.claude/developer-os-guard.json`. The
 hook scripts make no network calls and fail open: on input they cannot parse or any error they exit
 silently. Without `python3` the core rules still load and the other hooks do not run. Every pattern,
 input, output and state file is in the [hooks reference](docs/reference/hooks.md).

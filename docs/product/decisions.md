@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-19
+last-verified: 2026-12-22
 ---
 
 # Decisions
@@ -352,6 +352,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `commit -n`, `HUSKY=0` and the like on a line that does not push). `hookspath` and `noverify-push`, which share its
   reason key, need their own entries: they ask in every permission mode, and the entry the guard suggests for `git
   commit -n` must not silence them (GUARD-41).
+- **Amended 2026-12-22:** user decision: the three writer agents (`docs-writer`, `qa-expert`, `implementer`) are
+  scoped in Bash too, reversing "their own redirects and file writes pass" for redirects. A redirect into a file is
+  checked like an Edit, against the agent's own role (rule `scope-<agent>`), and a command that sends data off the
+  machine or acts on GitHub asks (reason `egress`), implementer included, so a POST to localhost asks as well. A write
+  by operand (`tee`, `sed -i`, `cp`, a download) stays unchecked (GUARD-42).
 
 ## D7. One wrap-up nudge per long session
 

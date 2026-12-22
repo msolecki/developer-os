@@ -96,10 +96,11 @@ also asks when it sends data off the machine or acts on GitHub (egress()): a `gh
 
 Inside the writer agents (docs-writer, implementer, qa-expert: WRITERS) a Bash call asks on what moves HEAD, changes
 the index, the working tree or refs, or rewrites files through a tool (rewrites(): a git write, `gh pr checkout`,
-FIX_FLAGS); their own redirects and file writes pass, and so do implementer's `git add` of explicit paths and `git
-commit` without `-a` (WRITER_GIT, whole_tree()). Their Edit, Write, MultiEdit or NotebookEdit asks outside their role (out_of_scope()):
-docs-writer outside documentation or on CLAUDE.md or AGENTS.md, qa-expert outside tests, implementer on CLAUDE.md or
-AGENTS.md.
+FIX_FLAGS); implementer's `git add` of explicit paths and `git commit` without `-a` pass (WRITER_GIT, whole_tree()).
+It also asks when it sends data off the machine or acts on GitHub (egress(); a download into the tree is no send).
+Their Edit, Write, MultiEdit or NotebookEdit, and a Bash redirect (writer_redirects()), ask outside their role
+(out_of_scope()): docs-writer outside documentation or on CLAUDE.md or AGENTS.md, qa-expert outside tests, implementer
+on CLAUDE.md or AGENTS.md. Their writes by operand (`tee`, `sed -i`, `cp`, a download) pass.
 
 A `git commit` that passes every check gets no decision, only a short `additionalContext` (COMMIT) pointing back to
 the core rule on the fast check, which fades in a long session; the rule's text is not repeated.
@@ -142,7 +143,7 @@ REASONS = {
     "stash": "Every worktree of this repository shares one stash, so its top entry may be another session's; commit on your branch, or compare with git show HEAD:<path>.",
     "delegate": "A delegate (a subagent or a parallel lane) leaves push, merge, rebase, branch switches and pull requests to the orchestrating session; commit in your worktree and report.",
     "readonly": "This agent is read-only, and this command writes files or changes git state.",
-    "egress": "This agent is read-only, and this command sends data off this machine or acts on GitHub (a comment, review, close, request body or upload); leave it to the main session.",
+    "egress": "This agent works on local files only, and this command sends data off this machine or acts on GitHub (a comment, review, close, request body or upload); leave it to the main session.",
     "agentgit": "This agent runs only read-only git (implementer: also add and commit, with explicit paths) and rewrites no files through a tool, and this command moves HEAD, changes the index, the working tree or refs, or rewrites files (--write, --fix, -u); the caller may be mid-integration in this checkout.",
     "scope": "This agent edits only its own kind of file (docs-writer: documentation, not CLAUDE.md or AGENTS.md; qa-expert: tests; implementer: anything but CLAUDE.md or AGENTS.md), and this path is outside it; confirm the prompt asked for it.",
     "noverify": "This skips the repository's git hooks (--no-verify, commit -n, HUSKY=0, LEFTHOOK=0, SKIP=, core.hooksPath).",
@@ -2666,15 +2667,17 @@ def scratch(path):
     return (resolve(t) + "/").startswith(TEMP + ("/private/var/folders/", "/private/var/tmp/"))
 
 
-def redirects(line):
-    """A redirect into a file that is not scratch; `=>` and `->` are none."""
+def redirect_files(line):
+    """The words a redirect writes; a descriptor copy (`2>&1`, `>&-`), `=>` and `->` are none."""
     for m in re.finditer(r"(?<![<=-])>[>|]?\s*([&\x02\x03]?)\s*([^\s;&|()<>\x02\x03]*)", line):
-        target = m.group(2)
-        if not target or (m.group(1) and (target.isdigit() or target == "-")):
-            continue
-        if not scratch(target):
-            return True
-    return False
+        word = m.group(2)
+        if word and not (m.group(1) and (word.isdigit() or word == "-")):
+            yield word
+
+
+def redirects(line):
+    """A redirect into a file that is not scratch."""
+    return any(not scratch(w) for w in redirect_files(line))
 
 
 def writes(line):
@@ -2738,7 +2741,7 @@ def whole_tree(sub, rest):
 
 
 def writer_git(line, name=None):
-    """rewrites() in any segment, past the agent's WRITER_GIT; its own redirects and file writes pass."""
+    """rewrites() in any segment, past the agent's WRITER_GIT."""
     allowed = WRITER_GIT.get(name, frozenset())
     for seg in re.split(r"[;&|()`]", line):
         words = split_words(seg)
@@ -2802,9 +2805,9 @@ def fetch_options(tool, rest):
                     yield "-" + c, None
 
 
-def fetch_sends(tool, rest):
+def fetch_sends(tool, rest, outputs=True):
     """(REASONS key, rule) for a curl or wget that sends ("egress") or writes outside scratch ("readonly"; wget's
-    `--spider` saves nothing); else None."""
+    `--spider` saves nothing); else None. outputs=False: only a send, so no write hides a later one."""
     spec = FETCH[tool]
     out = lambda v: v != "-" and not scratch(v)
     saved, logs = [], []
@@ -2812,13 +2815,13 @@ def fetch_sends(tool, rest):
         if name.startswith(spec["send"]) or (name in spec["method"] and value.upper() not in ("GET", "HEAD")) or (
                 name in spec["header"] and value.startswith("@")):
             return "egress", tool + "-send"
-        if spec["now"] and (name.startswith(spec["remote"]) or (name in spec["saved"] and out(value))):
+        if outputs and spec["now"] and (name.startswith(spec["remote"]) or (name in spec["saved"] and out(value))):
             return "readonly", tool + "-output"
         if name in spec["saved"]:
             saved.append(value)
         elif name in spec["logs"]:
             logs.append(value)
-    if spec["now"]:
+    if spec["now"] or not outputs:
         return None
     saved = saved or ([] if "--spider" in rest else ["."])
     return ("readonly", tool + "-output") if any(out(p) for p in saved + logs) else None
@@ -2843,8 +2846,9 @@ def gh_sends(rest, line):
     return None if ops[1:2] and ops[1] in GH_READS else "gh-write"
 
 
-def egress(line):
-    """(REASONS key, rule) when a command sends data off this machine or acts on GitHub; for the READ_ONLY agents."""
+def egress(line, outputs=True):
+    """(REASONS key, rule) when a command sends data off this machine or acts on GitHub; for the READ_ONLY and WRITERS
+    agents. outputs: a download into the tree is a hit too ("readonly"), as a READ_ONLY agent's is."""
     for seg in re.split(r"[;&|()`]", line):
         words = split_words(seg)
         pos = exec_positions(words)
@@ -2855,7 +2859,7 @@ def egress(line):
                 rule = gh_sends(rest, line)
                 hit = ("egress", rule) if rule else None
             elif name in FETCHERS:
-                hit = fetch_sends(name, rest) or (
+                hit = fetch_sends(name, rest, outputs) or (
                     ("egress", "url-leak") if any(leaks(w) for w in rest if not w.startswith("-"))
                     or any(leaks(u) for u in LINE_URL.findall(line)) else None)
             elif name in NET_SEND or (name == "openssl" and "s_client" in rest):
@@ -2895,13 +2899,13 @@ def quotes_joined(cmd, chars):
     return None if s is None else QUOTED_PART.sub(lambda m: re.sub(chars, "_", m.group(0)), s)
 
 
-def sent(views, u, cmd=""):
+def sent(views, u, cmd="", outputs=True):
     """The first egress() hit; u keeps `--jq '.a | .b'` one word, so a field after it stays in the `gh api` segment. When
     unquoted() cannot read the line (a `"$(...)"`), the quoted words are joined here instead."""
     if u is None and cmd:
         u = quotes_joined(cmd, r"[\s;&|()<>`]")
         u = None if u is None else re.sub(r"[\"'\\${}]", "", u)
-    hit = next((h for h in map(egress, views + ([u] if u is not None else [])) if h), None)
+    hit = next((h for h in (egress(v, outputs) for v in views + ([u] if u is not None else [])) if h), None)
     if not hit and fetch_expands(cmd) and any(fetches(v) for v in views):
         hit = "egress", "url-expand"
     return hit
@@ -3796,6 +3800,28 @@ def entered_redirects(line, start=()):
     return out
 
 
+def writer_redirects(lines, start):
+    """The files the redirects of a writer agent's line write, for out_of_scope(): a relative one joined to each
+    directory it may be written from (start, then each `cd`); temp files and descriptors are none."""
+    out = {}
+    for line in lines:
+        ever = {}
+        # redirect_ops(): cd_walk() splits at `&`, which would cut `>& f` from its file
+        for seg, _, dirs in cd_walk(redirect_ops(line.replace("\n", ";")), start):
+            dirs = [d for d in dirs if anchored(d)]
+            touch(ever, dirs)
+            for word in map(bash_path, redirect_files(seg)):
+                if scratch(word):  # before the join: a `$TMPDIR/x` word names no directory below the current one
+                    continue
+                if anchored(word):
+                    out[word] = None
+                else:
+                    out.update(dict.fromkeys(OVERFLOWED + "/x" if d == OVERFLOWED else d.rstrip("/") + "/" + word
+                                             for d in dirs))
+                out.update(dict.fromkeys(stack_targets(word, ever)))
+    return list(out)
+
+
 # `git clone` and `submodule add` options whose value is the next word, so it is neither the repository nor the directory.
 CLONE_VALUE = {"-b", "--branch", "-o", "--origin", "-c", "--config", "--depth", "-j", "--jobs", "--reference", "--reference-if-able",
                "--template", "--separate-git-dir", "-u", "--upload-pack", "--filter", "--shallow-since", "--shallow-exclude",
@@ -4677,14 +4703,17 @@ def main():
             linked_to = through_links(links, dict.fromkeys(rooted + targets + [(w, ">") for w in reds])) if links else []
         else:
             linked_to = []
+        # a quoted `>` is no write: the redirects of unquoted()'s reading, or of every view when it cannot read the line
+        scoped = writer_redirects([u] if u is not None else views, start) if agent(raw) in WRITERS else []
     except TimeoutError:  # a crafted line that outlasts the hook timeout would run unchecked: ask instead
         ask("slow", "slow-written", shell)
         return
     DEADLINE[0] = 0.0  # later checks call it inside safe(), where a raise would read as no hit
     # each written path is resolved on disk: bound that work too, by their number and by the length of each (a path over
     # PATH_MAX cannot be opened, and resolving one costs time the hook does not have)
-    if len(targets) + len(reds) + len(linked_to) > WRITTEN_MAX or len(rooted) > 2 * WRITTEN_MAX or any(
-            len(t if isinstance(t, str) else t[0]) > PATH_MAX for t in targets + reds + rooted):
+    if len(targets) + len(reds) + len(linked_to) > WRITTEN_MAX or len(rooted) > 2 * WRITTEN_MAX or len(
+            scoped) > 2 * WRITTEN_MAX or any(len(t if isinstance(t, str) else t[0]) > PATH_MAX
+                                             for t in targets + reds + rooted + scoped):
         ask("slow", "slow-written", shell)
         return
     CHECK_DEADLINE[0] = began + CHECK_SECONDS
@@ -4705,6 +4734,12 @@ def main():
             ask(*out, tool=shell)
         elif agent(raw) in WRITERS and any(writer_git(v, agent(raw)) for v in views) and loud("agentgit", "agentgit-" + agent(raw)):
             ask("agentgit", "agentgit-" + agent(raw), shell)
+        elif agent(raw) in WRITERS and (out := sent(views, u, cmd, False)) and loud(*out):
+            ask(*out, tool=shell)
+        elif any(safe(out_of_scope, agent(raw), cwd, p)
+                 for p in scoped + [w for w, name in linked_to if scoped and name == ">" and not scratch(w)]) and loud(
+                "scope", "scope-" + agent(raw)):
+            ask("scope", "scope-" + agent(raw), shell)
         elif safe(delegate, raw, cwd) and any(delegate_git(v) for v in views) and loud("delegate"):
             ask("delegate", "delegate", shell)
         elif safe(project_command, cwd, views) and loud("project", "project-command"):
