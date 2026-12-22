@@ -296,7 +296,7 @@ done
 for c in 'echo x > src/app.py' 'printf x >> src/app.py' 'echo x >| src/app.py' 'echo x &> src/app.py' 'npm test 2> err.log' \
   'echo x >& src/app.py' 'echo x>src/app.py' 'cd src && echo x > app.py' 'cd src; echo x > app.py' 'cd src && echo x >& app.py' \
   'echo x > docs/a.md; echo y > src/app.py' 'sh -c \"echo x > src/app.py\"' 'echo x > \"src/app.py\"' 'echo x > AGENTS.md' \
-  'cd docs && echo x > ../src/app.py' 'echo x >> ~/notes.txt'; do
+  'cd docs && echo x > ../src/app.py' 'echo x >> ~/notes.txt' 'ln -s ../src docs/s && echo x > docs/s/a.py'; do
   check ask "$(fr developer-os:docs-writer "$c")" "edits only"
 done
 for c in 'echo x > docs/a.md' 'echo x >> README.md' 'echo x > docs/out.txt' 'cd docs && echo x > out.txt' \
