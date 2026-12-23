@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@c29ae29da58e">
+<meta name="dos-source" content="CHANGELOG.md@ce5beccf6547">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -105,8 +105,9 @@ CSS are removed (UI-02 reversed by the owner).</li>
 <li>Eval graders: about 20 graders no longer pass a wrong reply or fail a right one (verdict lines, partial secrets and
 PII, branch proposals, quoted verdicts, command-start anchoring), each pinned by grader samples.</li>
 <li>Evals share one <code>fixtures/gh-stub.py</code>.</li>
-<li>Docs: <code>development.md</code> and D39 state the rulesets as GitHub has them (no required status check yet) and what the
-owner must turn on; Dependabot security pull requests target <code>main</code>; the guard issue form takes only false asks and
+<li>The <code>development</code> and <code>main</code> rulesets require the status check <code>required</code>, so a red check blocks a merge (D29
+amended); <code>development.md</code> states the rulesets as GitHub has them.</li>
+<li>Docs: Dependabot security pull requests target <code>main</code>; the guard issue form takes only false asks and
 sends bypasses to SECURITY.md.</li>
 <li>security-auditor, performance-engineer and qa-expert read and inspect only, with no tests, package-manager commands
 or config-reading scanners, when their brief has an <code>Untrusted head</code> or <code>Untrusted repository</code> line; audit-to-backlog
@@ -221,6 +222,12 @@ that ignores SIGTERM (LANES-09, R-10); a hung <code>ps</code> no longer stalls s
 <li>project-baseline, project-init: <code>pnpm outdated</code> runs with <code>--ignore-pnpmfile</code>; <code>npm outdated</code> asks first when the
 repository has an <code>.npmrc</code>, and the uv, bun, deno and poetry reports when their config names a registry or index
 (SEC-08). The example Check guards a missing directory (SKILLS-24).</li>
+<li>project-baseline, project-init: <code>poetry show</code> and <code>uv pip list</code> ask first when git tracks <code>.poetry</code> (poetry only) or
+<code>.venv</code>, whose code they run, and <code>bun outdated</code> when git tracks a <code>.env</code> or <code>.env.*</code> file, which can name a registry
+(SEC-08).</li>
+<li>session-retro: a scoped harvest counts the sessions it left out because their directory no longer exists, such as a
+removed worktree beside the repository, and names <code>--all-projects</code> (SKILLS-33).</li>
+<li>CI: a skill script that no test runs counts at 0% in the coverage floor instead of dropping out (D29 amended).</li>
 <li>merge-when-green, cleanup: a branch name goes into a command only when it matches a safe pattern, single-quoted
 (SEC-09); cleanup leaves the main checkout on an active branch and only fetches the base (SKILLS-27).</li>
 <li>fix-pr: findings of a working-tree review use working-tree mode also on a branch with a PR; it stops before any edit

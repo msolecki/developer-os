@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-22
+last-verified: 2026-12-23
 ---
 
 # Skills reference
@@ -597,7 +597,8 @@ Every check result names the commit it ran on (`<command>: <result> at <short SH
 `+ uncommitted: <changed files>` on a dirty tree).
 With a window argument (`14d`, a date or `all`) it follows `references/harvest.md` and runs `harvest.py` beside the
 skill. The script reads the past session transcripts of the current repository, its worktrees included (every
-project only with `--all-projects`). It uses the Python 3 standard library only and prints no file names. It lists
+project only with `--all-projects`). A session whose directory no longer exists outside any repository, such as a
+removed worktree beside it, cannot be assigned: the footer counts those left out. It uses the Python 3 standard library only and prints no file names. It lists
 rejected tool calls, user interruptions, agent retractions, tool errors repeated at least twice, accepted replies
 (approval words of English, Polish, German, Spanish, French and Portuguese only: a session held in another language
 yields none, and the transcript carries no language-independent signal of approval) and clean finishes, with a

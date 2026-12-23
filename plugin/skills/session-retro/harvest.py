@@ -343,7 +343,9 @@ def out_of_scope(raw, scope):
     return bool(cwds) and all("\\" not in c and repository(c) != scope for c in cwds)
 
 
-def scan(path, start, scope, seen, found, errors):
+def scan(path, start, scope, seen, found, errors, gone=None):
+    """Adds one transcript's candidates to found and errors, and its path to gone when a scoped run left the session
+    out and its first directory no longer exists; returns the lines read and the records recognised."""
     names = {}
     finishers = set()  # tool_use ids of `git commit` / `gh pr merge` calls
     pending = None  # a rejection or interjection waiting for the user's next text
@@ -351,6 +353,7 @@ def scan(path, start, scope, seen, found, errors):
     opener, finish, troubled = None, None, False  # for `clean-finish`
     main_session = os.sep + "subagents" + os.sep not in path  # a subagent's "user" turns are briefs, not the user
     entered, strangers = False, 0  # entered: a line of the scoped repository was seen; strangers: lines before it
+    began = ""  # the directory of the first stranger
     # Lines read, and those that were a user or assistant record. A line out_of_scope skips unparsed carries a "cwd"
     # field, which only a record has: it counts as read and recognised.
     lines = records = 0
@@ -358,6 +361,7 @@ def scan(path, start, scope, seen, found, errors):
         for raw in f:
             if scope is not None and not entered:
                 if out_of_scope(raw, scope):
+                    began = began or CWD_FIELD.findall(raw)[0]
                     strangers += 1
                     lines += 1
                     records += 1
@@ -450,6 +454,10 @@ def scan(path, start, scope, seen, found, errors):
                     errors[key] = (count + 1, date, session) if date >= last else (count + 1, last, sid)
     if main_session and finish and opener and not troubled:
         found.append(["clean-finish", finish[0], 1, finish[1], finish[2], opener])
+    # repository() of a removed directory inside a repository is that repository; of one outside, the directory itself.
+    if gone is not None and main_session and began and not entered and not os.path.isdir(began) \
+            and repository(began) == began.rstrip("/"):
+        gone.append(path)
     return lines, records
 
 
@@ -474,7 +482,7 @@ def main():
     if not os.path.isdir(root):
         return
     floor = datetime.datetime.combine(start, datetime.time(), datetime.timezone.utc).timestamp() if start else 0
-    seen, found, errors, files = set(), [], {}, 0
+    seen, found, errors, files, gone = set(), [], {}, 0, []
     lines = records = 0
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames.sort()
@@ -484,7 +492,7 @@ def main():
                 if not fn.endswith(".jsonl") or os.path.getmtime(path) < floor:
                     continue
                 files += 1
-                n, m = scan(path, start, scope, seen, found, errors)
+                n, m = scan(path, start, scope, seen, found, errors, gone)
                 lines, records = lines + n, records + m
             except OSError:
                 continue
@@ -508,6 +516,9 @@ def main():
               "may have changed" % lines, file=sys.stderr)
     if SECRET is None:
         print("# snippets withheld: the redaction pattern in hooks/guard_core.py could not be read")
+    if gone:
+        print("# %d sessions left out: their directory no longer exists, so their repository is unknown (a removed "
+              "worktree?); --all-projects reads them" % len(gone))
     print("# window %s..%s, %d files, %s" % (start or "all", today, files, "this repository" if scope is not None else "all projects"))
 
 

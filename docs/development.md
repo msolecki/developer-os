@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-22
+last-verified: 2026-12-23
 ---
 
 # Development guide
@@ -103,13 +103,13 @@ test when the step ends, also when the step is cancelled, and names every test t
 started). It never replaces `check`. A `required` job (`needs: [check, hooks]`, `if: always()`) fails unless `check` and every
 `hooks` leg succeeded; a skipped or cancelled job fails it too.
 
-What the rulesets enforce today (read with `gh api repos/msolecki/developer-os/rulesets/<id>` on 2026-12-21; no
+What the rulesets enforce today (read with `gh api repos/msolecki/developer-os/rulesets/<id>` on 2026-12-22; no
 workflow or script changes a ruleset): the `development` ruleset (`baseline`) and the `main` ruleset have the
-`deletion`, `non_fast_forward` and `pull_request` rules and no `required_status_checks`; the pull-request rule asks for
-0 approvals, `require_code_owner_review` is false, and merge, squash and rebase are allowed; `main` also lets the Admin
-role bypass them always. So a red `check`, a red `hooks` leg or a coverage drop does not block a merge today. For the
-protection this page describes, the owner turns on, in both rulesets (repository settings), the required status check
-`required`, the one context that covers `check`, every `hooks` leg and the coverage floor. Code-owner review stays off
+`deletion`, `non_fast_forward`, `pull_request` and `required_status_checks` rules. The required status check is
+`required`, reported by GitHub Actions, the one context that covers `check`, every `hooks` leg and the coverage floor, so
+a red one blocks the merge; a branch need not be up to date with its base. The pull-request rule asks for 0 approvals,
+`require_code_owner_review` is false, and merge, squash and rebase are allowed. `main` also lets the Admin role bypass
+its rules always, so there a red check stops only a merge made without the bypass. Code-owner review stays off
 (INFRA-02 rejected it for a one-maintainer repository), so `.github/CODEOWNERS` records who owns the gate paths and
 `plugin/hooks/**` and enforces nothing.
 Before the check it puts agnix on `PATH` for the agnix stage (`agent-sh/agnix` v0.61.0, `--strict`, target `claude-code`),
@@ -139,13 +139,14 @@ virtual environment of its own (the lock's header names the `uv pip compile` com
 maintainer to review the suppressions by hand.
 A further step installs pip-audit the same way (`scripts/pip-audit-requirements.in` and its lock) and runs
 `pip-audit --require-hashes --disable-pip` over the skill-scanner, pip-audit and coverage locks, one run per lock (pip-audit
-refuses a package listed in two `-r` files), so a locked version with
+refuses a package listed at two versions), so a locked version with
 a known vulnerability fails the job. The `hooks` job, on `ubuntu-24.04` with Python 3.13 only, installs coverage.py from
 `scripts/coverage-requirements.txt` (hashes, wheel only; CI-only, so D2 does not apply) and a `.pth` file in the
 interpreter's site-packages that starts measuring in every `python3 <script>` subprocess the tests run, including
 those under `env -i`; nothing under `plugin/` changes. A final step combines the data and runs `coverage report`, which
 fails the job when the total is below `fail_under` in `scripts/coveragerc`; every script under `plugin/hooks/` and
-`plugin/skills/` counts, one that no test runs at 0%. The floor only rises: it is 92, the first run's total
+`plugin/skills/` counts, one that no test runs at 0% (`include_namespace_packages`: the skill directories have no
+`__init__.py`). The floor only rises: it is 92, the first run's total
 (92.33%), rounded down; raise it with each gain.
 `.github/dependabot.yml` proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to `development`. `target-branch` applies to those version updates only: a Dependabot security update
 always targets the default branch, `main`, which takes only releases (D42), so retarget such a pull request to
@@ -369,8 +370,8 @@ guard and flags each of them;
 error and none for the negatives (a permission-rule denial, an `api-request-blob` copy, a single error,
 an old rejection outside the window, a duplicate uuid, an invalid line), and that a kind stops at 15 lines,
 keeping the newest when the older candidates sit in an earlier-sorting directory and giving each project a turn
-under `--all-projects`; that the default scope reads only the current repository, a worktree included, and that
-`--cwd` with `--all-projects` exits 2; that the session column shows 8 characters of the session id; and that a
+under `--all-projects`; that the default scope reads only the current repository, a worktree included, and counts the sessions whose directory
+is gone; that `--cwd` with `--all-projects` exits 2; that the session column shows 8 characters of the session id; and that a
 token, a Slack token, a JWT, a private key block, a credential URL, an e-mail and an IPv4 address in a rejection, an
 interjection, a retraction, a repeated error and an opener print as `[REDACTED]`, and every snippet is withheld when
 `hooks/guard_core.py` is missing;
