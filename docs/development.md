@@ -384,7 +384,8 @@ under `--all-projects`; that the default scope reads only the current repository
 is gone; that `--cwd` with `--all-projects` exits 2; that the session column shows 8 characters of the session id; and that a
 token, a Slack token, a JWT, a private key block, a credential URL, an e-mail and an IPv4 address in a rejection, an
 interjection, a retraction, a repeated error and an opener print as `[REDACTED]`, and every snippet is withheld when
-`hooks/guard_core.py` is missing;
+`hooks/guard_core.py` is missing; and that an `isMeta` record is never an opener, a snippet or an accepted reply
+while its tool error still counts, and that a rejection followed by the interrupt line is one candidate;
 `tests/session-retro-harvest-success.test.sh` runs `harvest.py` on transcripts it writes and expects
 `accepted` only for replies made of approval words in English, Polish, German, Spanish, French or Portuguese (also without diacritics) right after a turn
 that ended in text, not for a correction that opens with "ok" or a reply after a tool call, and

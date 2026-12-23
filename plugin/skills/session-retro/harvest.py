@@ -349,6 +349,7 @@ def scan(path, start, scope, seen, found, errors, gone=None):
     names = {}
     finishers = set()  # tool_use ids of `git commit` / `gh pr merge` calls
     pending = None  # a rejection or interjection waiting for the user's next text
+    rejected = False  # the user rejected a tool call and neither side has said anything since
     said = ""  # first line of the assistant's last text, for `accepted`
     opener, finish, troubled = None, None, False  # for `clean-finish`
     main_session = os.sep + "subagents" + os.sep not in path  # a subagent's "user" turns are briefs, not the user
@@ -396,7 +397,7 @@ def scan(path, start, scope, seen, found, errors, gone=None):
             content = (d.get("message") or {}).get("content")
             blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
             if d["type"] == "assistant":
-                pending = None
+                pending, rejected = None, False
                 for b in blocks:
                     if b.get("type") == "tool_use":
                         names[b.get("id")] = b.get("name", "?")
@@ -414,22 +415,27 @@ def scan(path, start, scope, seen, found, errors, gone=None):
                 continue
             results = [b for b in blocks if b.get("type") == "tool_result"]
             if not results:
+                if d.get("isMeta") is True:
+                    continue  # injected text, such as a skill body: not the user's words, and `pending` stays
                 text = user_text(content).strip()
                 if d.get("isCompactSummary") or text.startswith(CONTINUED):
                     said = ""  # a compaction summary is neither the opener, an answer nor a correction
                 elif text.startswith(INTERRUPTED):
                     troubled = True
-                    pending = ["interjection", date, 1, project, session, ""]
-                    found.append(pending)
-                elif text and pending:
-                    pending[5] = one_line(text)
-                    pending = None
-                elif text and main_session and not text.startswith("<"):
-                    if opener is None:
-                        opener = one_line(text)
-                    elif said and len(text) <= 60 and AFFIRM.fullmatch(text):
-                        found.append(["accepted", date, 1, project, session, said])
-                    said = ""
+                    if not rejected:  # after a rejection the interrupt line is the same event, already listed
+                        pending = ["interjection", date, 1, project, session, ""]
+                        found.append(pending)
+                elif text:
+                    rejected = False
+                    if pending:
+                        pending[5] = one_line(text)
+                        pending = None
+                    elif main_session and not text.startswith("<"):
+                        if opener is None:
+                            opener = one_line(text)
+                        elif said and len(text) <= 60 and AFFIRM.fullmatch(text):
+                            found.append(["accepted", date, 1, project, session, said])
+                        said = ""
                 continue
             for b in results:
                 if not b.get("is_error"):
@@ -442,7 +448,7 @@ def scan(path, start, scope, seen, found, errors, gone=None):
                     if d.get("toolDenialKind", "user-rejected") != "user-rejected":
                         continue  # a permission rule or auto mode refused it, not the user
                     reason = text.split("the user said:", 1)[1] if "the user said:" in text else ""
-                    troubled = True
+                    troubled, rejected = True, True
                     pending = ["rejection", date, 1, project, session, one_line(reason) or name]
                     found.append(pending)
                     if reason.strip():
