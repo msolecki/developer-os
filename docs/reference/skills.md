@@ -184,7 +184,8 @@ already passes, the project's whole gate alone or a restatement of the current c
 a `Manual:` one, is not run and its finding is kept with an `Unverified:` line; unsupported claims are rejected. Reviewers keep
 findings with real impact and drop style, comments, refactor wishes and unmeasured performance (the
 KEEP/DROP rubric). Every other finding's `Check`, whatever its severity, is run once and must exit non-zero before its
-item is written. The findings
+item is written. In a repository that is not trusted, no `Check` that executes repository code is run, in either
+path and not after an approval: its item gets `Unverified: Check not run (untrusted repository)`. The findings
 code-review would verify (each P0 and P1, up to five P2 correctness findings) go to a fresh verifier
 (the `verifier` agent); refuted ones are listed as Disputed, not written, and an undecided one is
 written with an `Unverified:` line. Findings are deduplicated by file and root cause against the backlog and
@@ -275,7 +276,11 @@ runs brain-search on the audited area first and reads the top note.
 - **Clean-up:** leaves the head branch (switches the main worktree to the base, removes another clean linked
   worktree), fetches with prune and fast-forwards the base, deletes the local branch (`-D` only when its work is
   in the base, or, after a squash or rebase merge, when its tip equals the pinned head; otherwise it offers
-  `developer-os:cleanup`) and the remote branch in this repository unless open PRs target it.
+  `developer-os:cleanup`) and the remote branch in this repository, only when its tip is the merged head and no open
+  PR targets it. It never deletes the default or integration branch, the PR's base, `main`, `master`, `development`,
+  `develop` or `dev`: after a release PR with such a head it switches no checkout and removes no worktree, and
+  fast-forwards the base only when the main checkout is already on it. For a fork's PR it touches a same-named local
+  branch only when its tip is the merged head.
 - **Ends with Stop point and Never:** it does not review or fix the PR (that is pr-cycle) and deploys nothing.
 
 ### cleanup

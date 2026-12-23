@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@01a4980d2a82">
+<meta name="dos-source" content="docs/reference/skills.md@52592e00f4df">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -217,7 +217,8 @@ already passes, the project's whole gate alone or a restatement of the current c
 a <code>Manual:</code> one, is not run and its finding is kept with an <code>Unverified:</code> line; unsupported claims are rejected. Reviewers keep
 findings with real impact and drop style, comments, refactor wishes and unmeasured performance (the
 KEEP/DROP rubric). Every other finding's <code>Check</code>, whatever its severity, is run once and must exit non-zero before its
-item is written. The findings
+item is written. In a repository that is not trusted, no <code>Check</code> that executes repository code is run, in either
+path and not after an approval: its item gets <code>Unverified: Check not run (untrusted repository)</code>. The findings
 code-review would verify (each P0 and P1, up to five P2 correctness findings) go to a fresh verifier
 (the <code>verifier</code> agent); refuted ones are listed as Disputed, not written, and an undecided one is
 written with an <code>Unverified:</code> line. Findings are deduplicated by file and root cause against the backlog and
@@ -303,7 +304,11 @@ asks whether to merge without CI.</li>
 <li><strong>Clean-up:</strong> leaves the head branch (switches the main worktree to the base, removes another clean linked
 worktree), fetches with prune and fast-forwards the base, deletes the local branch (<code>-D</code> only when its work is
 in the base, or, after a squash or rebase merge, when its tip equals the pinned head; otherwise it offers
-<code>developer-os:cleanup</code>) and the remote branch in this repository unless open PRs target it.</li>
+<code>developer-os:cleanup</code>) and the remote branch in this repository, only when its tip is the merged head and no open
+PR targets it. It never deletes the default or integration branch, the PR's base, <code>main</code>, <code>master</code>, <code>development</code>,
+<code>develop</code> or <code>dev</code>: after a release PR with such a head it switches no checkout and removes no worktree, and
+fast-forwards the base only when the main checkout is already on it. For a fork's PR it touches a same-named local
+branch only when its tip is the merged head.</li>
 <li><strong>Ends with Stop point and Never:</strong> it does not review or fix the PR (that is pr-cycle) and deploys nothing.</li>
     </ul>
     <h3 id="cleanup">cleanup</h3>

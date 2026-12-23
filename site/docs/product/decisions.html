@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@2eeb1ea56676">
+<meta name="dos-source" content="docs/product/decisions.md@3b5f62830e70">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -1139,6 +1139,10 @@ gates of this decision stay: a green CI, a <code>CLEAN</code> or <code>HAS_HOOKS
 green, no <code>--admin</code>, no branch an open PR targets, no main worktree removed. The cut was made without a
 head-to-head against the built-in <code>/ship</code> and <code>/steward</code>, on the owner's decision: they start only from a line the
 user types, so the agent cannot run them in an eval.</li>
+<li><strong>Amended 2026-12-23:</strong> merge-when-green never deletes the default or integration branch, the PR's base, <code>main</code>,
+<code>master</code>, <code>development</code>, <code>develop</code> or <code>dev</code>, deletes the remote head branch only when its tip is the merged head,
+and for a fork's PR leaves a same-named local branch with another tip alone, because after a release PR it
+deleted the integration branch.</li>
     </ul>
     <h2 id="d32-the-skills-pass-a-static-security-scan-in-the-check">D32. The skills pass a static security scan in the check</h2>
     <ul>
