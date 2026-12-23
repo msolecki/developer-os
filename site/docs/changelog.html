@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@144cd018b184">
+<meta name="dos-source" content="CHANGELOG.md@13fade1173db">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -169,6 +169,9 @@ skipped by brain-search.</li>
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>The quick start tests the guard with a harmless <code>rm -rf ./guard-test-does-not-exist</code>, not <code>git reset --hard</code>, which
+could lose uncommitted work when the hooks did not run; it also says how to tell the guard's question from Claude
+Code's own (DOCS-14).</li>
 <li>brain-search, plan-status and setup-check no longer take Edit and Write away for the rest of your turn when they are
 called in the middle of a task: their <code>disallowed-tools</code> line is gone, and the check fails a skill that disallows a
 file-writing tool without <code>context: fork</code> (SKILLS-32).</li>

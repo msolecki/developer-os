@@ -338,7 +338,7 @@
           </li>
           <li>
             <h3>See the guard ask</h3>
-            <p>Ask the agent to run <code>git reset --hard</code>. Before the command runs, the guard asks for your confirmation; answer no and nothing changes.</p>
+            <p>Ask the agent to run exactly <code>rm -rf ./guard-test-does-not-exist</code>. The folder does not exist, so the command is harmless whatever you answer. Before it runs, the guard asks for your confirmation, and its question contains <code>guard:destroy</code>. If that exact command runs without a question, or the question lacks that tag, the guard is not running: ask for <a href="skills/setup-check.html">setup-check</a>.</p>
           </li>
         </ol>
         <div class="cta-row">

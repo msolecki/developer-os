@@ -126,6 +126,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The quick start tests the guard with a harmless `rm -rf ./guard-test-does-not-exist`, not `git reset --hard`, which
+  could lose uncommitted work when the hooks did not run; it also says how to tell the guard's question from Claude
+  Code's own (DOCS-14).
 - brain-search, plan-status and setup-check no longer take Edit and Write away for the rest of your turn when they are
   called in the middle of a task: their `disallowed-tools` line is gone, and the check fails a skill that disallows a
   file-writing tool without `context: fork` (SKILLS-32).

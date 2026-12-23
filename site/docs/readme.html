@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="README.md@e1a095c170a8">
+<meta name="dos-source" content="README.md@731bd04a295c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -90,9 +90,11 @@ machine lacks, each with its fix (the checks are listed under <a href="#requirem
 <code>python3</code>, and the vault line stays a <code>warn</code> until you set one up.</li>
 <li>Ask: "review my last commit". The code-review skill answers with a verdict (<code>APPROVE</code>, <code>COMMENT</code> or
 <code>REQUEST_CHANGES</code>) and findings rated P0 to P3, each with a <code>file:line</code>, evidence and a fix.</li>
-<li>Ask the agent to run <code>git reset --hard</code>. Before the command runs, the guard asks for your confirmation;
-answer no and nothing changes. It asks the same way before a force push, a dependency install, <code>rm -rf</code>
-or an edit of a secret file.</li>
+<li>Ask the agent to run exactly <code>rm -rf ./guard-test-does-not-exist</code>. The folder does not exist, so the command is
+harmless whatever you answer. Before it runs, the guard asks for your confirmation, and its question contains
+<code>guard:destroy</code>. If the command runs without a question, or the question lacks that tag, the guard is not
+running: ask for <code>setup-check</code>. The guard asks the same way before <code>git reset --hard</code>, a force push, a
+dependency install or an edit of a secret file.</li>
 </ol>
     <p>The vault comes later, if you want memory across sessions: <a href="#set-up-the-vault-optional">Set up the vault (optional)</a>.
 <strong>Next: <a href="getting-started.html">Your first 30 minutes</a></strong>, the same path step by step, then the vault, a

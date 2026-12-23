@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/getting-started.md@8f4cca64edb1">
+<meta name="dos-source" content="docs/getting-started.md@71e0e3564e08">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -72,9 +72,17 @@ it; if the agent wrote the change in this session, an independent reviewer agent
 with a verdict, <code>APPROVE</code>, <code>COMMENT</code> or <code>REQUEST_CHANGES</code>, then lists findings under P0, P1, P2 and P3.
 Each finding has a <code>file:line</code>, evidence, impact and a fix.</p>
     <h2 id="see-the-guard-ask">See the guard ask</h2>
-    <p>Ask the agent to run <code>git reset --hard</code>. Before the command runs, the guard asks for your confirmation;
-answer no and nothing changes. It asks the same way before a dependency install, a force push, a skipped
-git hook, <code>rm -rf</code> or an edit of a secret or agent-config file. It asks and never blocks on its own; in <code>auto</code> and
+    <p>Ask the agent to run exactly <code>rm -rf ./guard-test-does-not-exist</code>. The folder does not exist, so the command is
+harmless whatever you answer. Before it runs, the guard asks for your confirmation, and its question contains
+<code>guard:destroy</code>.</p>
+    <ul>
+<li>The command runs without a question, or the question lacks that tag (Claude Code can ask about <code>rm -rf</code> on its
+own): the guard is not running. Ask for <code>setup-check</code> and see <a href="#troubleshooting">Troubleshooting</a>.</li>
+<li>The agent runs another command, or none: nothing was tested. Ask again for the exact command.</li>
+    </ul>
+    <p>Do not test with a command that could lose work: without a working <code>python3</code> the hooks stay silent.</p>
+    <p>The guard asks the same way before <code>git reset --hard</code>, a dependency install, a force push, a skipped
+git hook or an edit of a secret or agent-config file. It asks and never blocks on its own; in <code>auto</code> and
 <code>bypassPermissions</code> mode a skipped git hook that does not push and a whole-project dependency update only
 add a note. In <code>claude -p</code>, where nobody can answer, an ask resolves to a denial.</p>
     <h2 id="bring-a-project-in">Bring a project in</h2>
