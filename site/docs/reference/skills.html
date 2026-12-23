@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@e88708ddb649">
+<meta name="dos-source" content="docs/reference/skills.md@694433c6e80e">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -299,7 +299,9 @@ worktree), fetches with prune and fast-forwards the base, deletes the local bran
 in the base, or, after a squash or rebase merge, when its tip equals the pinned head; otherwise it offers
 <code>developer-os:cleanup</code>) and the remote branch in this repository, only when its tip is the merged head and no open
 PR targets it. It never deletes the default or integration branch, the PR's base, <code>main</code>, <code>master</code>, <code>development</code>,
-<code>develop</code> or <code>dev</code>; for a fork's PR it touches a same-named local branch only when its tip is the merged head.</li>
+<code>develop</code> or <code>dev</code>: after a release PR with such a head it switches no checkout and removes no worktree, and
+fast-forwards the base only when the main checkout is already on it. For a fork's PR it touches a same-named local
+branch only when its tip is the merged head.</li>
 <li><strong>Ends with Stop point and Never:</strong> it does not review or fix the PR (that is pr-cycle) and deploys nothing.</li>
     </ul>
     <h3 id="cleanup">cleanup</h3>
