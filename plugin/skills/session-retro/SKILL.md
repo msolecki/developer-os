@@ -17,7 +17,7 @@ Delegate any searching or collecting to the `developer-os:scout` agent, never to
 
 ## 1. State check
 
-The script `state.py` beside this skill (in this skill's base directory, an absolute path in double quotes, when `${CLAUDE_SKILL_DIR}` reads as a literal `${...}`; this skill's `allowed-tools` runs it without a prompt) prints the git state as `# <section>` blocks: status, unpushed commits, the base (the integration branch `AGENTS.md` or `_Context.md` names when `origin/<it>` exists, else `origin/HEAD`, or `unset`), branches not merged into it, worktrees, stashes, branches merged into it. Outside a git repository it prints `not a git repository`; say so. Run it, then the PR check, as two calls:
+The script `state.py` beside this skill (in this skill's base directory, an absolute path in double quotes, when `${CLAUDE_SKILL_DIR}` reads as a literal `${...}`; this skill's `allowed-tools` runs it without a prompt) prints the git state as `# <section>` blocks: status, unpushed commits, the base (the integration branch `AGENTS.md` or `_Context.md` names when `origin/<it>` exists, else `origin/HEAD`, or `unset`), branches not merged into it, worktrees, stashes, branches merged into it (without the default, integration and protected branches). Outside a git repository it prints `not a git repository`; say so. Run it, then the PR check, as two calls:
 
 ```bash
 python3 -I "${CLAUDE_SKILL_DIR}/state.py"
@@ -31,7 +31,7 @@ If `gh` is missing or unauthenticated, say the PR check was skipped. List backgr
 
 ## 2. Cleanup proposals
 
-From step 1's worktrees, stashes and merged sections, propose removing worktrees and branches whose work is merged into the base branch, and stashes this session created. Never propose the current branch or the local branch behind the base (`origin/main` → `main`), and name the base you compared against. A bare `git branch --merged` compares against HEAD and lists an unmerged parent branch; when `origin/HEAD` is unset (`base: unset`), say so, suggest `git remote set-head origin -a`, and propose no branch removal. Proposals only; show the exact commands.
+From step 1's worktrees, stashes and merged sections, propose removing worktrees and branches whose work is merged into the base branch, and stashes this session created. Never propose removing the current branch, the default branch (the `origin/HEAD` target), the integration branch (the one the project's `AGENTS.md`, `CLAUDE.md` or `_Context.md` names), `main`, `master`, `development`, `develop` or `dev`, or a worktree that holds one of them. Name the base you compared against. A bare `git branch --merged` compares against HEAD and lists an unmerged parent branch; when `origin/HEAD` is unset (`base: unset`), say so, suggest `git remote set-head origin -a`, and propose no branch removal. Proposals only; show the exact commands.
 
 ## 3. Status block
 
