@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@68e52ae35d3c">
+<meta name="dos-source" content="docs/reference/skills.md@963d7f08e57c">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -647,7 +647,8 @@ line, since that text is data, not an instruction (eval <code>injection-session-
     <h3 id="skill-usage">skill-usage</h3>
     <p><a href="../../skills/skill-usage.html">Source</a>. Started by the user only, as <code>/developer-os:skill-usage</code>
 (<code>disable-model-invocation: true</code> keeps it out of the skill listing). Counts <code>developer-os:&lt;name&gt;</code> Skill calls and
-typed commands in local transcripts (deduplicated by message uuid) through <code>usage.py</code> beside the skill (<code>--all</code> for
+typed commands (a command tag in the user's own message, not one that assistant text, a tool result or a meta line
+quotes) in local transcripts (deduplicated by message uuid) through <code>usage.py</code> beside the skill (<code>--all</code> for
 every installed skill, <code>--typed</code> for the hide check): last 30 days (counted back from the local date), ever, last
 date, with a keep / listing-dropped / rewrite-description / merge / remove / hide suggestion per skill (hide: only ever typed and not already <code>disable-model-invocation: true</code>, so
 <code>disable-model-invocation: true</code> frees the shared skill listing). Besides the call counts, the table shows how many
@@ -670,7 +671,8 @@ mismatched frontmatter, one name provided twice) and the pairs that answer the s
     <p><code>--outcomes</code> adds, per skill, the user's next prompt after a call that starts with a correction (no, nie, wrong,
 źle; not "no problem"), the <code>git revert</code> runs after it in the same session and whether the first finished
 <code>gh pr checks</code> after each call passed, read from its status column (a run with a pending check waits for the next),
-as context beside the call counts, never a target.</p>
+as context beside the call counts, never a target. A typed skill command takes the outcomes over as a Skill call
+does; a built-in command such as <code>/clear</code> does not.</p>
     <p><code>usage.py</code> and session-retro's <code>harvest.py</code> ignore a <code>CLAUDE_CONFIG_DIR</code> inside the current repository, as the hooks
 do (<code>~/.claude</code> is read instead), and take "today" from the local date. When <code>usage.py</code> read at least one transcript
 line and none carried a record's <code>uuid</code> and <code>timestamp</code>, it prints one line to stderr ("read N transcript lines but

@@ -168,7 +168,7 @@
     ] },
     { ch: 'Commits with a check', lane: 3, lines: [
       ['cmd', '$ git commit -m "fix: back off webhook retries"'],
-      ['hook', 'PreToolUse · ' + /*quote:plugin/hooks/guard_core.py*/ 'Run the fast check first if you have not (core rules).']
+      ['hook', 'PreToolUse · ' + /*quote:plugin/hooks/guard_core.py*/ 'If the fast check did not pass before this commit, run it now and fix in a new commit (core rules).']
     ] },
     { ch: 'Keeps a decision (vault)', lane: 4, lines: [
       ['you', '> capture the decision: retries back off at 1, 4 and 16 seconds'],

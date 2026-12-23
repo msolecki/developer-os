@@ -1066,6 +1066,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `/brain-search`; one empty marker per session in the plugin data directory, nothing in the vault (D3). It shares
   the `brain_index` switch, so no new option. Rejected: a stronger core rule (as in the original decision); reminding
   at every dispatch (one reminder is enough to trigger the search, more would fade like the rule).
+- **Amended 2026-12-23 (HOOKS-19):** `patterns.py` keeps its marks per agent in a session, not per session, for the
+  notes and for the risky constructs (D6): a subagent carries the main session's id, so what it was shown used up the
+  main agent's one reminder.
 - **Amended 2026-12-23 (HOOKS-21), when the reminders are read:** Claude Code puts a `PreToolUse`
   `additionalContext` next to the tool's result, so the model reads it after the call: the first agents are briefed
   before the brain-search reminder arrives, and the commit exists before the guard's fast-check line does. No hook
@@ -1251,8 +1254,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Budget (D10):** the cost is per spawn, per subagent resume and per teammate message, not per session.
 - **Amended 2026-12-23:** the Why above holds for a subagent's start only. When a subagent compacts its own context,
   Claude Code runs `SessionStart` inside it (seen on 2.1.357), so the core rules load in it then. The `cat` of
-  `core.md` in `hooks.json` stays unconditional, since it must work without `python3` and so cannot read the hook's
-  input; the docs and line 3 of `delegate.md` say what happens instead (HOOKS-20).
+  `core.md` in `hooks.json` stays unconditional: it must work without `python3`, and a shell test of the hook's JSON
+  is not worth its risk of losing the rules in a main session; the docs and line 3 of `delegate.md` say what happens
+  instead (HOOKS-20).
 
 ## D37. New web stacks are reference files, not skills
 

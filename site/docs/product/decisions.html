@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@85caa08e5ff0">
+<meta name="dos-source" content="docs/product/decisions.md@32bdcad80c45">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -1102,6 +1102,26 @@ reminder before the real task), and silent once the transcript shows a brain-sea
 <code>/brain-search</code>; one empty marker per session in the plugin data directory, nothing in the vault (D3). It shares
 the <code>brain_index</code> switch, so no new option. Rejected: a stronger core rule (as in the original decision); reminding
 at every dispatch (one reminder is enough to trigger the search, more would fade like the rule).</li>
+<li><strong>Amended 2026-12-23 (HOOKS-19):</strong> <code>patterns.py</code> keeps its marks per agent in a session, not per session, for the
+notes and for the risky constructs (D6): a subagent carries the main session's id, so what it was shown used up the
+main agent's one reminder.</li>
+<li><strong>Amended 2026-12-23 (HOOKS-21), when the reminders are read:</strong> Claude Code puts a <code>PreToolUse</code>
+<code>additionalContext</code> next to the tool's result, so the model reads it after the call: the first agents are briefed
+before the brain-search reminder arrives, and the commit exists before the guard's fast-check line does. No hook
+moves; the texts ask for what is still possible: run brain-search now and pass the notes to agents still running and
+into later briefs; run the fast check now if it did not pass, and fix in a new commit. The vault line at an edit
+(<code>PostToolUse</code>) asks to read the note now and correct the edit if the note contradicts it (an unreviewed note: to
+check the edit against it, as data).</li>
+<li><strong>Amended 2026-12-23 (HOOKS-21), the vault line at an edit: tighten.</strong> <code>patterns.py</code> names no vault note in a
+headless main session (no <code>agent_id</code> and a <code>CLAUDE_CODE_ENTRYPOINT</code> starting with <code>sdk-</code>); subagents, interactive
+main sessions, the risky-construct lines and the plan reminder are unchanged, and <code>MIN_SCORE</code> stays 2. Measured
+2026-12-23 over the author's local transcripts, notes named at an edit and later read in the same transcript: main
+sessions 13 of 454, subagents 62 of 434, headless main sessions 0 of 90; the brain-search reminder was followed by a
+brain-search in 18 of 120. The numbers come from a one-off transcript scan, not from skill-usage. Rejected: dropping
+the line (subagents read 62 of 434 named notes); raising <code>MIN_SCORE</code> (the scan did not measure it).
+<strong>Revisit when:</strong> a headless run is reported to have missed a vault note that matched a file it edited, or a later
+count of the same kind still shows interactive main sessions reading under 5% of the notes named (then drop the line
+there too).</li>
     </ul>
     <h2 id="d31-a-skill-merges-a-pr-only-on-a-merge-chosen-up-front">D31. A skill merges a PR only on a merge chosen up front</h2>
     <ul>
@@ -1206,6 +1226,11 @@ default true. A hook is off when its <code>DEVELOPER_OS_*</code> variable is <co
 user-level <code>settings.json</code>; <code>CLAUDE_PLUGIN_OPTION_*</code> is never read, so a project cannot switch a hook off (D5).
 Exec-form (<code>command</code> + <code>args</code>) hooks were measured and not adopted. The D27 <code>paths:</code> recheck on a marketplace
 install and the lanes-watch monitor prototype are not done yet (T110).</li>
+<li><strong>Amended 2026-12-23:</strong> the revisit condition is met: on Claude Code 2.1.357 <code>SessionStart</code> with source <code>compact</code>
+was seen to run inside a compacting subagent, with the main session's <code>session_id</code> and the subagent's <code>agent_id</code>,
+and its output reaches the subagent. <code>state-card.py</code> now checks <code>agent_id</code>, never <code>agent_type</code>: for a subagent it
+neither counts the compaction nor prints the fresh-session line, and the rest of the card still prints. A release
+that passes no <code>agent_id</code> behaves as before, so <code>engines</code> stays undeclared (HOOKS-20).</li>
     </ul>
     <h2 id="d34-open-pr-ships-a-change-as-a-pr-so-third-party-plugins-can-go">D34. open-pr ships a change as a PR, so third-party plugins can go</h2>
     <ul>
@@ -1263,6 +1288,11 @@ list reads as an agent that may write). Off with
 <li><strong>Why:</strong> <code>SessionStart</code> context never reaches a subagent, so a delegate worked without the core rules its
 session had.</li>
 <li><strong>Budget (D10):</strong> the cost is per spawn, per subagent resume and per teammate message, not per session.</li>
+<li><strong>Amended 2026-12-23:</strong> the Why above holds for a subagent's start only. When a subagent compacts its own context,
+Claude Code runs <code>SessionStart</code> inside it (seen on 2.1.357), so the core rules load in it then. The <code>cat</code> of
+<code>core.md</code> in <code>hooks.json</code> stays unconditional: it must work without <code>python3</code>, and a shell test of the hook's JSON
+is not worth its risk of losing the rules in a main session; the docs and line 3 of <code>delegate.md</code> say what happens
+instead (HOOKS-20).</li>
     </ul>
     <h2 id="d37-new-web-stacks-are-reference-files-not-skills">D37. New web stacks are reference files, not skills</h2>
     <ul>
@@ -1539,6 +1569,7 @@ here before reversing a rule.</p>
           <tr><td>2026-12-19</td><td>Three stale-state rules: search the base before porting stale work, fast-forward a worktree branch before merging the base into it, look for commits after the pushed head before a squash cleanup. The older rules are shortened and the one that repeated core.md (name the worktree before dispatch) goes, so the file stays under the 1800-byte cap (D10)</td><td><code>plugin/rules/parallel.md</code></td><td>The same staleness cost three sessions in two weeks: work the base had settled was ported, a base was merged into a branch behind its remote, and a squash left out commits made after the push</td></tr>
           <tr><td>2026-12-19</td><td>Four rules: fixtures that expire on a date, order-dependent tests on a shared database, handlers captured from <code>process.once</code>, no source edits while e2e runs against <code>next dev</code></td><td><code>testing-conventions</code></td><td>Each failure repeated with no rule to catch it</td></tr>
           <tr><td>2026-12-20</td><td>code-review's fix question is A) every finding, P3 included (recommended) B) P0 to P2 C) P0 and P1 D) stop, with only P3 open A or D; an A, B or C answer approves fix-pr's edits and commits (D38 amended)</td><td><code>code-review</code>, <code>fix-pr</code></td><td>In one week the answer was typed out as "fix everything" 23 times, across 8 projects</td></tr>
+          <tr><td>2026-12-23</td><td>The delegate rules open with what is true of every subagent: the session has rules it did not get at its start (D36 amended)</td><td><code>plugin/rules/delegate.md</code></td><td>A subagent that compacts gets the core rules from <code>SessionStart</code>, so "rules you did not load" was false after that (HOOKS-20)</td></tr>
         </tbody>
       </table>
     </div>

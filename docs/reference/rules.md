@@ -16,7 +16,7 @@ Sizes were measured with `wc -c` on 2026-12-16.
 |---|---|---|---|---|---|---|
 | [core.md](../../plugin/rules/core.md) | Security, workflow, communication and stack defaults for every task | `SessionStart`, no matcher: startup, resume, clear, compact and fork | The main session, and a subagent after its own compaction | 7100 bytes (`CORE_CAP` in `scripts/check-budget.py`) | 6679 bytes | None; disable the plugin or override a rule in `~/.claude/CLAUDE.md` |
 | [parallel.md](../../plugin/rules/parallel.md) | Running several agents or sessions in git worktrees | `SessionStart` on startup, clear, compact, resume and fork, through `parallel-rules.py`, only when the repository has two or more live worktrees | The main session, and a subagent after its own compaction | 1800 bytes (`CAP` in `parallel-rules.py`) | 1744 bytes | `DEVELOPER_OS_PARALLEL_RULES=off` or the plugin option `parallel_rules` set to `false` |
-| [delegate.md](../../plugin/rules/delegate.md) | The work of a subagent that can change files | `SubagentStart`, through `subagent-rules.py`, for every agent except a read-only one | A subagent, never the main session | 1200 bytes (`CAP` in `subagent-rules.py`) | 1118 bytes | `DEVELOPER_OS_DELEGATE_RULES=off` or the plugin option `delegate_rules` set to `false` |
+| [delegate.md](../../plugin/rules/delegate.md) | The work of a subagent that can change files | `SubagentStart`, through `subagent-rules.py`, for every agent except a read-only one | A subagent, never the main session | 1200 bytes (`CAP` in `subagent-rules.py`) | 1167 bytes | `DEVELOPER_OS_DELEGATE_RULES=off` or the plugin option `delegate_rules` set to `false` |
 
 The core rules are printed by a `cat` in `hooks.json`, not by a script, so they do not depend on Python. The same command prints a warning when no `python3` 3.8 or later is on `PATH`, because every other hook needs it.
 
@@ -95,7 +95,7 @@ A skill whose body runs `git worktree add` must name `rules/parallel.md`, becaus
 
 ## delegate.md
 
-The file is one flat list of eight rules under the heading "developer-os delegate rules". It opens by saying the session that started the subagent has rules the subagent did not load, and that the rules hold unless the brief says otherwise.
+The file is one flat list of eight rules under the heading "developer-os delegate rules". It opens by saying the session that started the subagent has rules the subagent did not get at its start and gets only if its own context is compacted, and that the rules hold unless the brief says otherwise.
 
 - Never delete, skip or focus a test to make a check pass.
 - Count a new or changed test only after seeing it fail.

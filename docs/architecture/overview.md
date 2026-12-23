@@ -60,7 +60,7 @@ What occupies the context of a session, and when:
 |---|---|---|---|
 | `rules/core.md` | Every `SessionStart`: startup, resume, `/clear`, compaction, fork | About 6.7 KB | 7100 bytes (`scripts/check-budget.py`); Claude Code caps each hook's output at 10,000 characters |
 | `rules/parallel.md` | `SessionStart` (startup, resume, `/clear`, compaction, fork) in a repository with more than one worktree | About 1.7 KB | 1800 bytes (`CAP` in `parallel-rules.py`) |
-| `rules/delegate.md` | `SubagentStart`, in each subagent that can edit files (not in the session) | About 1.1 KB | 1200 bytes (`CAP` in `subagent-rules.py`) |
+| `rules/delegate.md` | `SubagentStart`, in each subagent that can edit files (not in the session) | About 1.2 KB | 1200 bytes (`CAP` in `subagent-rules.py`) |
 | State card | After a compaction, resume or fork inside a git repository | Up to 1024 bytes | The `CAP` in `state-card.py`; `scripts/check-budget.py` keeps each hook's `CAP` under 10,000 on its own (D30) |
 | Project note index | On startup and `/clear`, inside a git repository whose `_Context.md` names a vault project slug that has notes; after a compaction, the hub and the next 5 | Up to 3000 bytes | `CAP` and `MAX_NOTES` (25) in `brain-index.py`; a separate hook output, so it has its own 10,000-character cap (D30) |
 | Skill names and descriptions | Every session, by Claude Code's skill listing; a skill with `disable-model-invocation: true` lists no description | About 6,250 characters: the descriptions of 36 of the 38 skills (release-changelog and skill-usage set `disable-model-invocation: true`), each at most 200 characters since 2026-12-17, as the Skill descriptions stage of `scripts/check.sh` counts them | 80–1024 each, 12000 total of the listed ones (`scripts/check.sh`); the listing's own character budget, 1% of the context window, is shared with every other plugin and skill, and the least-invoked skills lose their descriptions first (D10) |
@@ -144,8 +144,8 @@ sequenceDiagram
   `additionalContext` reminder to run the fast check, with no decision. Every ask reason ends with its rule id and, unless the ask guards a config file or the scan bound, the entry that quiets it in the user-level `developer-os-guard.json`. In `auto` and `bypassPermissions` mode a hook bypass that does not push, an added test-runner exclusion and a whole-project dependency update add context instead of asking; a skipped, focused or removed test and a push that updates or deletes `main`, `master`, `development` or `dev` asks in every mode. The guard runs before the call only: it has no `PostToolUse` or `PostToolUseFailure` hook.
 - `patterns.py`, after an Edit, Write, MultiEdit or NotebookEdit, scans only the text the edit adds against a closed
   table of risky constructs keyed by file extension and adds a note as `additionalContext`, once per
-  pattern and file in a session; at a file's first edit in the session it also names up to 2 of the project's vault
-  notes that match the file's path, once per note, from a per-session cache of the notes' words in its marker
+  agent for each pattern and file in a session; at an agent's first edit of a file it also names up to 2 of the project's
+  vault notes that match the file's path, once per note and agent, from a per-session cache of the notes' words in its marker
   directory (not in a headless main session). A write of a plan under `docs/plans/` also gives the session's
   brain-search reminder (below). It never decides or blocks.
 - `brain-nudge.py`, before an Agent or Workflow call, when a vault is configured and the session transcript shows no

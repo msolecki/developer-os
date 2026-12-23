@@ -1,6 +1,6 @@
 # developer-os delegate rules
 
-The session that started you has rules you did not get at your start. These hold for your work unless your brief says otherwise:
+The session that started you has rules you did not get at your start; they load only if your own context is compacted. These hold for your work unless your brief says otherwise:
 
 - Never delete, skip or focus a test to make a check pass.
 - A new or changed test counts only after you saw it fail: run it against the unchanged code, or break the code with an edit, run it, and undo the edit.

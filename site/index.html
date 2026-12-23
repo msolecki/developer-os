@@ -201,7 +201,7 @@
 <div class="tl-you">  A</div>
 <div class="tl-ok">Fixed both; pnpm test webhooks: 18 passed</div>
 <div class="tl-cmd">$ git commit -m "fix: back off webhook retries"</div>
-<div class="tl-hook">PreToolUse · <span data-quote="plugin/hooks/guard_core.py">Run the fast check first if you have not (core rules).</span></div>
+<div class="tl-hook">PreToolUse · <span data-quote="plugin/hooks/guard_core.py">If the fast check did not pass before this commit, run it now and fix in a new commit (core rules).</span></div>
 <div class="tl-you">&gt; capture the decision: retries back off at 1, 4 and 16 seconds</div>
 <div class="tl-dim">  _inbox/retry-backoff-schedule.md · type: decision · summary: "Webhook retries back off at 1, 4 and 16 seconds."</div>
 <div class="tl-ask">Write this note? yes / inbox / no</div>
