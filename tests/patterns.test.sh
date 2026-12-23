@@ -183,6 +183,21 @@ edit src/a.py 'x = eval(data)'
 check "same pattern and file in another session" "$(result 'eval(')" fire
 check "no temp file left" "$(ls "$tmp/data/patterns" | grep -c tmp)" 0
 
+# HOOKS-19: a subagent shares the session id, so what it was shown is marked for it alone.
+# asub AGENT: an Edit of src/a.py in the session $sid, made by the subagent AGENT.
+asub() { run "$(input "$sid" Edit src/a.py 'x = eval(data)' | sed "s|\"session_id\"|\"agent_id\": \"$1\", \"session_id\"|")"; }
+fresh
+asub a1
+check "a subagent's edit: note" "$(result 'eval(')" fire
+run "$(input "$sid" Edit src/a.py 'x = eval(data)')"
+check "a pattern shown to a subagent is still shown to the main agent" "$(result 'eval(')" fire
+run "$(input "$sid" Edit src/a.py 'x = eval(data)')"
+check "the main agent is told once" "$(result x)" silent
+asub a1
+check "the subagent is told once" "$(result x)" silent
+asub a2
+check "another subagent has its own marks" "$(result 'eval(')" fire
+
 four='x = eval(a)
 exec(b)
 obj = pickle.load(f)
@@ -369,6 +384,26 @@ check "a cache row of another shape: skipped, no crash" "$(result 'vault note')$
 printf 'not json' > "$tmp/data/patterns/v11.vault.json"
 vrun v11 src/webhook/retry.ts 'retry(3)'
 check "a corrupt cache is rebuilt" "$(has 'webhook-retry-draft')" yes
+# HOOKS-19: a note named to a subagent is still named to the main agent; the note index stays one per session.
+# avrun SESSION AGENT: an Edit of src/payout.ts by the subagent AGENT, or by the main agent when AGENT is empty.
+avrun() {
+  json=$(python3 -c 'import json, sys
+d = {"session_id": sys.argv[1], "cwd": sys.argv[3], "hook_event_name": "PostToolUse", "tool_name": "Edit",
+     "tool_input": {"file_path": sys.argv[3] + "/src/payout.ts", "old_string": "a", "new_string": "round(x)"}}
+if sys.argv[2]:
+    d["agent_id"] = sys.argv[2]
+print(json.dumps(d))' "$1" "$2" "$repo")
+  run "$json" CLAUDE_CONFIG_DIR="$tmp/cfg" HOME="$tmp/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+}
+avrun v12 a1
+check "a subagent's edit names the note" "$(has 'payout-rounding.md')" yes
+avrun v12 ''
+check "a note named to a subagent is still named to the main agent" "$(has 'payout-rounding.md')" yes
+avrun v12 ''
+check "the main agent is told the note once" "$(has 'payout-rounding.md')" no
+avrun v12 a1
+check "the subagent is told the note once" "$(has 'payout-rounding.md')" no
+check "one note index per session, not per agent" "$(ls "$tmp/data/patterns" | grep -c '^v12.*vault')" 1
 printf 'Purpose: none.\n' > "$repo/_Context.md"
 vrun v8 src/webhook/retry.ts 'retry(3)'
 check "no slug: silent" "$(result 'vault note')" silent

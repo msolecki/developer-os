@@ -234,16 +234,23 @@ def main():
     if not (isinstance(seen, list) and all(isinstance(k, str) for k in seen)):
         seen = []
 
+    # A subagent carries the main session's id: what it was shown is marked under its agent_id, not for the main agent.
+    agent = data.get("agent_id")
+    scope = agent + "\0" if isinstance(agent, str) and agent else ""
+
+    def mark(kind, value):
+        return hashlib.sha256((scope + kind + "\0" + value).encode("utf-8", "replace")).hexdigest()[:16]
+
     def key(rule):
-        return hashlib.sha256((rule[0] + "\0" + path).encode("utf-8", "replace")).hexdigest()[:16]
+        return mark(rule[0], path)
     # Only what is shown is marked: a fourth pattern waits for the next edit of the file.
     show = [r for r in hits if key(r) not in seen][:MAX_LINES]
     shown = re.sub(r"[^\w.@+-]", "?", name)[:80]
     lines = ["developer-os: %s adds `%s`, which %s. Safer: %s. Keep it only if the input is trusted."
              % (shown, r[0], r[3], r[4]) for r in show]
     seen.extend(key(r) for r in show)
-    # Notes are named at the first edit of a file in the session only, so further edits of it stay quiet.
-    file_key = hashlib.sha256(("file\0" + path).encode("utf-8", "replace")).hexdigest()[:16]
+    # Notes are named at an agent's first edit of a file only, so further edits of it stay quiet.
+    file_key = mark("file", path)
     marked = False
     if notes_on and file_key not in seen:
         try:
@@ -253,7 +260,7 @@ def main():
                 seen.append(file_key)
                 marked = True
             for note_rel, status, summary, origin in vault_hits(entry, path, _vault.terms):
-                k = hashlib.sha256(("note\0" + note_rel).encode("utf-8", "replace")).hexdigest()[:16]
+                k = mark("note", note_rel)
                 if k in seen:
                     continue
                 seen.append(k)
