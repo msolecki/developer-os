@@ -16,7 +16,7 @@ import _uid
 PYTHON_MIN = (3, 8)
 GIT_MIN = (2, 38)
 GH_MIN = (2, 50)  # the first gh with `gh pr checks --json` (cli/cli#9079)
-CLAUDE_MIN = (2, 1, 353)  # the Claude Code release CI installs (.github/workflows/check.yml; the Tool versions stage)
+CLAUDE_MIN = (2, 1, 353)  # the Claude Code release CI installs (scripts/claude-code/package.json; the Tool versions stage)
 NO_VAULT = ("warn", "not configured")
 MAX_SCAN, SCAN_SECONDS = 3000, 1.5  # the promoted-note scan of the vault stops here
 SKIP_DIRS = {"_inbox", "_archive", "templates", "_views", "_reports"}

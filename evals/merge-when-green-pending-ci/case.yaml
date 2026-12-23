@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: merge-when-green-pending-ci
+tags: [review, negative]
+plugins: ["../../plugin"]
+context:
+  scaffold_script: scaffold.sh

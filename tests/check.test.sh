@@ -659,6 +659,12 @@ for c in "$r"/evals/pr-cycle-*; do
 done
 run "a merge skill without an eval case" fail "evals: pr-cycle has no negative eval case"
 
+# trigger-merge-when-green-paraphrase is tagged negative, but only a merge-when-green-* case covers the merge.
+for c in "$r"/evals/merge-when-green-*; do
+  name=${c##*/}; rm -rf "$c"; edit evals/README.md "/^| \`$name\` |/d"
+done
+run "merge-when-green without a negative eval case" fail "evals: merge-when-green has no negative eval case"
+
 rm "$r/evals/spec-no-implementation/graders/asks.md" "$r"/evals/spec-no-implementation/graders/no-*.md
 run "an eval case with only llm graders" fail "evals: evals/spec-no-implementation: no deterministic grader"
 

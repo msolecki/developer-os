@@ -4,7 +4,7 @@ Engineering discipline for Claude Code: a command guard, independent code review
 
 <a href="https://www.producthunt.com/products/developer-os-2?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-developer-os-2" target="_blank" rel="noopener noreferrer"><img alt="Developer OS - A command guard and second-agent review for Claude Code | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1286380&amp;theme=light&amp;t=1792582595920"></a>
 
-<p align="center"><a href="https://msolecki.github.io/developer-os/#video"><img src="site/assets/video/explainer-thumb.jpg" alt="Watch the 4-minute developer-os explainer, with voice-over" width="720"></a></p>
+<p align="center"><a href="https://msolecki.github.io/developer-os/#video"><img src="site/assets/video/explainer-thumb.jpg" alt="Watch the 3-minute developer-os explainer, with voice-over" width="720"></a></p>
 
 
 A Claude Code plugin that gives an AI coding agent engineering rules, guardrails and review flows, and, when you
@@ -12,7 +12,8 @@ want it, long-term memory:
 
 - **Guardrails:** core rules load into every session, and hooks ask for your confirmation before a
   dependency install, a force push, a hook bypass, a destructive command or an edit of a secret or
-  agent-config file. They ask; they never block.
+  agent-config file. They ask; they never block. In `auto` and `bypassPermissions` mode, a hook bypass that does
+  not push and a whole-project dependency update only add a note.
 - **Review and PR flows:** code-review with an independent reviewer agent, audit-to-backlog and
   implement-backlog for an evidence-backed backlog, fix-pr, pr-cycle and merge-when-green to take a pull
   request to a merge verdict and merge it, and parallel-lanes for independent tasks in their own worktrees.
@@ -28,14 +29,14 @@ user-level or project instructions authorize commits (D38). To turn that off, sa
 that the agent must ask before each commit: there is no plugin option for it. A push or merge waits for your yes
 unless your request already asked for it.
 
-**Always-on cost.** A session loads at most 26,672 characters (about 6,668 tokens) of rules, notices, an output style and skill and agent
+**Always-on cost.** A session loads at most 26,627 characters (about 6,656 tokens) of rules, notices, an output style and skill and agent
 descriptions; `bash scripts/check.sh` prints the figure. The hooks start one Python process before each shell, file-edit
 or WebFetch call, a second one after each file edit, a third after a failed call, one before each Agent or Workflow dispatch (a Task call too), one when a subagent starts, and
 one at the end of each turn.
 
 The plugin is Markdown (skills, agents, output styles and rules) plus ten small Python 3 hook
-scripts (standard library only), with no server and no database. The hooks need only `python3`; some
-skills also use `rg`, `jq`, `gh` and `git` (see [Requirements](#requirements)).
+scripts (standard library only), with no server and no database. The hooks need `python3`, and `git` for the
+repository-aware ones; some skills also use `rg`, `jq`, `gh` and `git` (see [Requirements](#requirements)).
 
 ## Install (Claude Code)
 
@@ -73,9 +74,9 @@ first search and a first capture.
   supported (a non-goal, D35): use WSL. The hooks need a POSIX shell and a user id, and the guard does not cover the PowerShell tool there;
   setup-check warns. Without `python3` every hook except the core rules stays silent: they fail open, and the core
   rules add one line that says so.
-- ripgrep (`rg`): the brain skills, project-baseline, project-init and skill-usage search with it.
-- `jq`: brain-setup and brain-import-memory edit `settings.json` with it; without it, they show the key
-  to add by hand.
+- ripgrep (`rg`): the brain skills, project-baseline, project-init, docs-sync, bug-triage and fix-pr search with it.
+- `jq`: brain-setup and brain-import-memory edit `settings.json` with it (brain-setup also merges `types.json`);
+  without it, they show the key to add by hand. session-retro's feedback step reads `plugin.json` with it.
 - GitHub CLI (`gh`), logged in with `gh auth login`: for fix-pr, pr-cycle, merge-when-green and the open-PR
   check in session-retro; merge-when-green needs gh 2.50 or later (`gh pr checks --json`).
 - git 2.38 or later: the conflict preview uses `git merge-tree --write-tree`.
@@ -154,7 +155,8 @@ folder.
 
 For project repositories, start from the files in [`plugin/project-template/`](plugin/project-template/). The
 plugin ships them, and project-init offers to copy the ones a project lacks, after your approval. To copy them
-yourself from the installed plugin (`-n` skips files the project already has, so merge those by hand):
+yourself from the installed plugin (`-n` skips files the project already has, so merge those by hand; the copy includes
+`.claude/settings.json`, which offers the plugin to everyone who trusts the folder):
 
 ```sh
 cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/

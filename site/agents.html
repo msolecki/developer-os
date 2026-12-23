@@ -19,7 +19,7 @@
 <meta property="og:image:alt" content="developer-os agents and output styles">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="dos-source" content="plugin/agents/code-reviewer.md@5ae2305a4c1d">
-<meta name="dos-source" content="plugin/agents/performance-engineer.md@af3bd75eb708">
+<meta name="dos-source" content="plugin/agents/performance-engineer.md@17dc8e26a08c">
 <meta name="dos-source" content="plugin/agents/qa-expert.md@40671c814745">
 <meta name="dos-source" content="plugin/agents/research-analyst.md@167b2f0a4a79">
 <meta name="dos-source" content="plugin/agents/scout.md@f97ba51d8dd3">
@@ -29,8 +29,8 @@
 <meta name="dos-source" content="plugin/agents/dependency-upgrader.md@32ec684e4cff">
 <meta name="dos-source" content="plugin/agents/infra-reviewer.md@ba0dab884e74">
 <meta name="dos-source" content="plugin/agents/docs-writer.md@01a8d575a302">
-<meta name="dos-source" content="plugin/agents/architecture-reviewer.md@98cb9d9fe3b1">
-<meta name="dos-source" content="plugin/agents/frontend-reviewer.md@5a7c2f66e412">
+<meta name="dos-source" content="plugin/agents/architecture-reviewer.md@94be5a787d6a">
+<meta name="dos-source" content="plugin/agents/frontend-reviewer.md@867b65bc23dd">
 <meta name="dos-source" content="plugin/agents/implementer.md@c7dec2f96045">
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css">
@@ -72,7 +72,7 @@
     <p>When the prompt asks for backlog items (an audit), each reviewer (code-reviewer, architecture-reviewer, database-reviewer, frontend-reviewer, infra-reviewer, performance-engineer, qa-expert and security-auditor) also gives every finding a unique category ID (<code>SEC-03</code>), <code>Where</code> (<code>file:line</code>), <code>Problem</code>, <code>Evidence</code> (the current code), <code>Fix</code>, <code>Size</code> (S, M or L), <code>Done when</code>, and a <code>Check</code> command that exits non-zero while <code>Done when</code> does not hold (<code>Manual:</code> steps only when no command can).</p>
 
     <h2 id="architecture-reviewer">architecture-reviewer</h2>
-    <p>Dispatched by code-review or audit-to-backlog for the arch and types passes. Reviews a named scope for architecture and type-safety defects: layering and dependency-direction breaks, import cycles, duplicated domain logic, leaked boundaries, dead code with zero references, <code>any</code> and unchecked casts, external input used without a validated type, and types that drift from the schema, rated P0–P3. Use it directly for the same review.</p>
+    <p>Dispatched by audit-to-backlog for the arch and types passes. Reviews a named scope for architecture and type-safety defects: layering and dependency-direction breaks, import cycles, duplicated domain logic, leaked boundaries, dead code with zero references, <code>any</code> and unchecked casts, external input used without a validated type, and types that drift from the schema, rated P0–P3. Use it directly for the same review.</p>
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
       <div class="fact"><dt>Turn cap</dt><dd>100</dd></div>
@@ -211,7 +211,7 @@
     <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/agents/docs-writer.md">Read docs-writer.md on GitHub</a></p>
 
     <h2 id="frontend-reviewer">frontend-reviewer</h2>
-    <p>Dispatched by code-review or audit-to-backlog for the ui and a11y passes. Reviews UI code for user-facing defects: missing loading, empty and error states, accessibility (labels, focus, keyboard, contrast), hydration and layout breaks, rated P0–P3. Use it directly for the same review.</p>
+    <p>Dispatched by audit-to-backlog for the ui and a11y passes. Reviews UI code for user-facing defects: missing loading, empty and error states, accessibility (labels, focus, keyboard, contrast), hydration and layout breaks, rated P0–P3. Use it directly for the same review.</p>
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
       <div class="fact"><dt>Turn cap</dt><dd>100</dd></div>
@@ -295,7 +295,7 @@
     <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/agents/infra-reviewer.md">Read infra-reviewer.md on GitHub</a></p>
 
     <h2 id="performance-engineer">performance-engineer</h2>
-    <p>Dispatched by code-review or audit-to-backlog for the performance pass. Finds evidence-backed performance defects (blocking I/O, serial awaits, unbounded work, bundle bloat, render thrash) in a named scope. Use it directly when something is slow or before a performance-sensitive release.</p>
+    <p>Dispatched by audit-to-backlog for the performance pass. Finds evidence-backed performance defects (blocking I/O, serial awaits, unbounded work, bundle bloat, render thrash) in a named scope. Use it directly when something is slow or before a performance-sensitive release.</p>
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
       <div class="fact"><dt>Turn cap</dt><dd>100</dd></div>
@@ -380,7 +380,7 @@
       <div class="fact"><dt>Turn cap</dt><dd>60</dd></div>
       <div class="fact"><dt>Tools</dt><dd>Read, Grep, Glob, Bash</dd></div>
       <div class="fact"><dt>Edits files</dt><dd>No</dd></div>
-      <div class="fact"><dt>Used by</dt><dd>session-retro, docs-sync, brain-search, brain-capture, skill-usage and project-init (the conventions sweeps); on request</dd></div>
+      <div class="fact"><dt>Used by</dt><dd>session-retro, docs-sync, brain-search, brain-capture, skill-usage and project-init (the conventions sweeps), audit-to-backlog (Workflow variant, to list directories); on request</dd></div>
     </dl>
     <h3 id="scout-report">scout report</h3>
     <p>The findings inline as a compact list or table, each with its <code>file:line</code> or URL, then one <code>Not found:</code> line with what it looked for and where. It never writes a report file.</p>

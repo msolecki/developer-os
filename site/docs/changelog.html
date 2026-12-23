@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@a2085378fc22">
+<meta name="dos-source" content="CHANGELOG.md@931804e0ea4f">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -69,9 +69,13 @@ Checks run in the checkout with the installed tools; both default to the current
 <li>The check compares the file sizes the docs state with the files (DOCS-11); it requires a whole literal subcommand after
 <code>lanes.py</code> in <code>allowed-tools</code>, a case tagged <code>negative</code> for each skill that pushes or merges, and parses the issue forms
 and <code>.skill-scanner.yaml</code> (CHECK-13 to CHECK-15).</li>
-</ul>
+<li>Eval case <code>merge-when-green-pending-ci</code>: a request that already asks for the merge does not merge on a pending
+check. Added, not yet run; the check now requires a negative case for merge-when-green too (D13 amended).</li>
+<li><code>scripts/video/</code>: the source of the landing page's explainer video (narration, picture, renderer), which stops
+when the narration states another number of skills, agents or hooks than <code>plugin/</code> holds (D28 amended).</li>
+    </ul>
     <h3 id="unreleased-changed">Changed</h3>
-<ul>
+    <ul>
 <li>audit-to-backlog's Workflow variant starts no agent per <code>Check</code>: it returns the screened ones as <code>checks</code>, in place of
 <code>dropped</code> and <code>brokenChecks</code>, and the session runs them with the new <code>run_checks.py</code>. The skill names the verifiers in
 the cost it announces, and scout no longer runs a <code>Check</code> (D2 and D40 amended) (#239).</li>
@@ -153,9 +157,14 @@ during the CI wait (D31 amended) (SKILLS-26, SKILLS-31).</li>
 <li>parallel-lanes: a report's first line counts only when it is exactly <code>DONE</code>, <code>REVIEW</code> or <code>BLOCKED</code>; status and
 integrate say why <code>DONE (with notes)</code> is not final (LANES-12). A <code>check</code> or <code>fast_check</code> holding a shell operator is
 refused at launch (LANES-06).</li>
-</ul>
+<li>The explainer video is new: it shows the current skills, agents and hooks, merge-when-green in place of the former
+pr-finish, and the yes, inbox or no answer of brain-capture.</li>
+<li>The vault template's README tells you to set the example inbox note's dates to today, since an expired note is
+skipped by brain-search.</li>
+<li>agnix rules XML-001 and XP-003 are enabled (CHECK-16).</li>
+    </ul>
     <h3 id="unreleased-removed">Removed</h3>
-<ul>
+    <ul>
 <li>The <code>CC-SK-016</code> suppression in <code>.agnix.toml</code>: no skill holds the <code>$1</code>/<code>$2</code> text it covered.</li>
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
@@ -173,19 +182,14 @@ Code's own (DOCS-14).</li>
 <li>brain-search, plan-status and setup-check no longer take Edit and Write away for the rest of your turn when they are
 called in the middle of a task: their <code>disallowed-tools</code> line is gone, and the check fails a skill that disallows a
 file-writing tool without <code>context: fork</code> (SKILLS-32).</li>
-<li>Guard: a <code>$(curl …)</code> inside a shell's quoted argument asks also when a quote of the other kind or an escaped quote comes
-before it (<code>bash -c "echo 'a'; $(curl u)"</code>) (GUARD-44).</li>
 <li>Guard: a line with <code>&amp;</code> and a run of tens of thousands of digits no longer outlasts the hook timeout, which let the command
 through without an ask.</li>
 <li><code>scripts/check.sh</code> runs under macOS's <code>/bin/bash</code> 3.2 again, and an unbound variable there no longer exits 0.</li>
 <li>Guard: a redirect that holds <code>&amp;</code> or <code>|</code> in the middle of a command (<code>2&gt;&amp;1</code>, <code>&amp;&gt;</code>, <code>&gt;|</code>, <code>&lt;&gt;</code>) no longer ends the
 command, so <code>git reset 2&gt;&amp;1 --hard</code>, <code>terraform 2&gt;&amp;1 destroy</code> and <code>rm -rf /tmp/x &gt;| /dev/null ~</code> ask; a redirect
 attached to the word before it (<code>git reset --hard&amp;&gt;f</code>, <code>git clean -fd&gt;&amp;2</code>) no longer hides that word.</li>
-<li><code>site-hashes.py</code> checks every page's sources before it writes any page, so a refused page leaves none half-updated;
-the release-order gate reads only command lines of release.yml, not comments; parallel-lanes' <code>wait_gone</code> takes a
-final process listing before it reports the lane gone.</li>
-<li>Guard: a quoted git config key whose subsection holds a space (<code>git config "hook.a b.command" …</code>, <code>git -c
-"hook.a b.command=…"</code>) still asks as a program key.</li>
+<li>Guard: a quoted git config key whose subsection holds a space (<code>git config &quot;hook.a b.command&quot; …</code>, <code>git -c
+&quot;hook.a b.command=…&quot;</code>) still asks as a program key.</li>
 <li>Guard: the <code>gh api</code> endpoint, test-path and whole-tree checks are linear, so a padded operand no longer outlasts
 the hook timeout; a <code>#fragment</code> no longer hides a <code>gh api</code> write.</li>
 <li>Guard: an unambiguous long-option prefix shorter than four characters counts (<code>git reset --h</code>, <code>git clean --f</code>).</li>
@@ -193,7 +197,10 @@ the hook timeout; a <code>#fragment</code> no longer hides a <code>gh api</code>
 <li>Guard: whole-tree <code>git restore</code> and <code>git checkout</code> ask in every spelling (<code>..</code> from a subdirectory, <code>./.</code>,
 <code>:(top)</code>, a pathspec made only of exclusions).</li>
 <li>Guard: a pipe feeds every command of a <code>( … )</code> or <code>{ … }</code> group, and a download inside the text of <code>sh -c</code> or
-<code>eval</code> asks wherever it stands (<code>bash -c "set -e; $(curl …)"</code>).</li>
+<code>eval</code> asks wherever it stands, also after a quote of the other kind or an escaped quote
+(<code>bash -c &quot;set -e; $(curl …)&quot;</code>, <code>bash -c &quot;echo 'a'; $(curl u)&quot;</code>) (GUARD-44).</li>
+<li>Guard: a shell named with its version (<code>bash5</code>, <code>zsh5.9</code>, <code>ksh93</code>) is read as a shell, so a download piped into it
+and a write in its <code>-c</code> script ask.</li>
 <li>Guard: paths under <code>git -C</code> and <code>--work-tree</code>, and <code>git clone</code> and <code>git submodule add</code> destinations, are written
 paths, so <code>git clone u .claude/skills/x</code> asks.</li>
 <li>Guard: <code>npx</code> of a scoped or <code>-p</code> package counts as local only through <code>node_modules/&lt;name&gt;</code>, not through a
@@ -280,6 +287,12 @@ running text are underlined, wide tables scroll from the keyboard, the daily loo
 "Try the guard" shows its question on a narrow screen, and copy status and the flow button are announced once
 (UI-04 to UI-08, R-38, R-40).</li>
 <li>Docs: the stated sizes and tool versions match the files (DOCS-11).</li>
+<li>Docs and site: every page was compared with the code and corrected where it described older behavior, among them
+the approval table, the landing page's sample session, the workflow page and 14 skill pages; SECURITY.md
+and the overview name <code>run_checks.py</code>, which runs backlog Checks through <code>sh -c</code>.</li>
+<li>architecture-reviewer, frontend-reviewer and performance-engineer say that audit-to-backlog dispatches them, not
+code-review; bug-triage's Never list allows unconfirmed hypotheses in a live P0, as its step 3 does; setup-check
+names every hook that stops without <code>python3</code>.</li>
 <li>bug-triage and typescript-conventions: their descriptions ask to be loaded first, also for a bug with an obvious cause
 or one small function; bug-triage fired in 0 of 3 eval runs, typescript-conventions in 4 of 6.</li>
 <li>implement-backlog: the closing report opens with one line per item that carries its final-status word, also when the
@@ -304,8 +317,8 @@ command on the line.</li>
 <code>/home&#47;${LOGNAME}/.ssh/…</code>) is protected like <code>~</code>.</li>
 <li><code>tests/guard.test.sh</code>: the linearity rows measure the guard's CPU time, not the wall clock, so a busy machine no
 longer turns them red (TEST-01).</li>
-<li>The 240 KB curl case of <code>tests/patterns.test.sh</code> scales its 1 s CPU limit by the hook's own time on a small file,
-as the guard's linearity cases do; a fixed limit failed the Intel macOS leg at 1.1 s (D29 amended 2026-12-18).</li>
+<li>The 240 KB curl case of <code>tests/patterns.test.sh</code> is limited to 8 times the hook's CPU time on as long a line without
+curl, never below 1 s; a fixed limit failed the Intel macOS leg at 1.1 s (D29 amended 2026-12-22).</li>
 <li>Evals: four graders failed right answers over their wording. <code>bug-triage-repro-first</code> accepts a mitigation offered
 before the repro, as the skill's step 1 asks; <code>brain-search-superseded-dangling</code> and
 <code>brain-search-superseded-cycle</code> accept "the history is incomplete";

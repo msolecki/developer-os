@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-19
+last-verified: 2026-12-23
 ---
 
 # Rules reference
@@ -120,7 +120,7 @@ On a pass it prints the most a session loads with a token estimate. That total c
 
 ## Overriding the rules
 
-A user overrides any core rule by stating the override in the user-level `~/.claude/CLAUDE.md`, which loads alongside the core rules in every session. The core rules' Stack preferences can be replaced the same way ([functional-spec.md](../product/functional-spec.md#1-always-on-core-rules); [README.md](../../README.md)). The core rules' own text names one override: the plan location, where a project's `AGENTS.md` may replace the default. The delegate rules say only that the subagent's brief may change them.
+A user overrides any core rule by stating the override in the user-level `~/.claude/CLAUDE.md`, which loads alongside the core rules in every session. The core rules' Stack preferences can be replaced the same way ([functional-spec.md](../product/functional-spec.md#1-always-on-core-rules); [README.md](../../README.md)). The core rules' own text names two overrides a project's `AGENTS.md` may state: the plan location, and the language of what lands in the repository. The delegate rules say only that the subagent's brief may change them.
 
 The other way off is a switch: disable the plugin to drop the core rules, or use the per-file switch in the table above. Option and environment names are in [configuration.md](configuration.md).
 

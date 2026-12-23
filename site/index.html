@@ -28,12 +28,12 @@
  "image": "https://msolecki.github.io/developer-os/assets/og/home.png",
  "video": {
   "@type": "VideoObject",
-  "name": "developer-os in four minutes",
+  "name": "developer-os in three minutes",
   "description": "An animated walk-through with voice-over: what happens in a session with the plugin, where the guard asks, how the workflow runs, and how the optional Obsidian vault keeps decisions between sessions.",
   "thumbnailUrl": "https://msolecki.github.io/developer-os/assets/video/explainer-poster.jpg",
   "contentUrl": "https://msolecki.github.io/developer-os/assets/video/developer-os-explainer.mp4",
-  "uploadDate": "2026-11-26",
-  "duration": "PT4M11S"
+  "uploadDate": "2026-12-23",
+  "duration": "PT3M0S"
  },
  "applicationCategory": "DeveloperApplication",
  "operatingSystem": "macOS, Linux, Windows (WSL only)",
@@ -81,7 +81,7 @@
         <p class="lede">Let Claude Code work on its own without losing a day's work to a force push or a deleted folder, without code that only its author checked, and without a &ldquo;fixed&rdquo; that no test backs up. developer-os is a free plugin that adds a <b>guard</b> that asks before risky commands, a <b>second agent</b> that reviews the code, and <b>backlogs</b> where every item names a file and line. Memory across sessions is optional.</p>
         <div class="cta-row">
           <a class="btn btn-solid" href="#install">Install in two commands</a>
-          <a class="btn btn-ghost" href="#video">Watch it in four minutes</a>
+          <a class="btn btn-ghost" href="#video">Watch it in three minutes</a>
         </div>
         <div class="install-line" role="group" aria-label="Install commands">
           <code id="hero-install">/plugin marketplace add msolecki/developer-os
@@ -99,7 +99,7 @@
         <figcaption class="sysmap-head"><b id="sysmap-title">How a session runs with developer-os</b><span>each step links to its reference</span></figcaption>
         <ol class="lanes">
           <li class="lane" data-ch="0"><span class="when">session start</span><span class="what">The rules load<small>plan, check and ask, the way a careful engineer would</small></span><a class="badge info" href="docs/reference/hooks.html">hook</a></li>
-          <li class="lane is-ask" data-ch="1"><span class="when">risky command</span><span class="what">Force push, <code>rm -rf</code>, a new dependency, a deploy<small>the guard asks you first; it never blocks on its own</small><span class="lane-prompt" aria-hidden="true"></span></span><a class="badge ask" href="docs/reference/hooks.html">asks you</a></li>
+          <li class="lane is-ask" data-ch="1"><span class="when">risky command</span><span class="what">Force push, a push to the default branch, <code>rm -rf</code>, a new dependency, a deploy<small>the guard asks you first; it never blocks on its own</small><span class="lane-prompt" aria-hidden="true"></span></span><a class="badge ask" href="docs/reference/hooks.html">asks you</a></li>
           <li class="lane" data-ch="2"><span class="when">during work</span><span class="what">A second agent reviews the code<small>every finding names a file and line; &ldquo;works&rdquo; needs test output</small></span><a class="badge info" href="agents.html">agents</a></li>
           <li class="lane" data-ch="3"><span class="when">before a commit</span><span class="what">The fast check comes first<small>a reminder to run lint, types and the tests of the changed area</small></span><a class="badge info" href="docs/reference/hooks.html">hook</a></li>
           <li class="lane" data-ch="4"><span class="when">with a vault</span><span class="what">Decisions kept, if you want<small>optional: saved only after you approve the text</small></span><a class="badge info" href="skills/brain-capture.html">optional</a></li>
@@ -117,7 +117,7 @@
       <div class="hooks hooks-4">
         <div class="hook">
           <p class="event">It acts without asking <a class="badge ask" href="#try-guard">guard</a></p>
-          <p>Force push, <code>rm -rf</code>, a new dependency, a production deploy: the guard reads each command before it runs and asks you about the risky ones, and these ask even in auto mode. It asks; it never blocks on its own.</p>
+          <p>Force push, a push to the default branch, <code>rm -rf</code>, a new dependency, a production deploy: the guard reads each command before it runs and asks you about the risky ones, and these ask even in auto mode. It asks; it never blocks on its own.</p>
           <p><b>You keep your uncommitted work and your shared history.</b></p>
         </div>
         <div class="hook">
@@ -160,13 +160,13 @@
   <section id="video" class="dark">
     <div class="wrap">
       <p class="sec-label"><b>02</b>watch</p>
-      <h2><span>Four minutes:</span> how it fits together.</h2>
+      <h2><span>Three minutes:</span> how it fits together.</h2>
       <p class="section-copy">An animated walk-through with voice-over: what happens in a session, where the guard asks, how the workflow runs, and how the optional vault keeps decisions between sessions. Captions are available in the player.</p>
       <figure class="video-frame">
         <video controls preload="none" playsinline poster="assets/video/explainer-poster.jpg" width="1920" height="1080">
           <source src="assets/video/developer-os-explainer.mp4" type="video/mp4">
           <track kind="captions" src="assets/video/explainer.en.vtt" srclang="en" label="English">
-          <a href="assets/video/developer-os-explainer.mp4">Download the video (MP4, 7 MB)</a>
+          <a href="assets/video/developer-os-explainer.mp4">Download the video (MP4, 6 MB)</a>
         </video>
       </figure>
     </div>
@@ -197,6 +197,8 @@
 <div class="tl-out">Verdict: REQUEST_CHANGES</div>
 <div class="tl-ask">P1 src/webhooks/retry.ts:42  a retried event skips the stored result and is processed twice</div>
 <div class="tl-out">P3 src/webhooks/retry.ts:18  name the 16000 ms ceiling</div>
+<div class="tl-ask"><span data-quote="plugin/skills/code-review/SKILL.md">A) fix every finding, P3 included (recommended) B) fix the P0, P1 and P2 findings C) fix the P0 and P1 findings D) stop here</span></div>
+<div class="tl-you">  A</div>
 <div class="tl-ok">Fixed both; pnpm test webhooks: 18 passed</div>
 <div class="tl-cmd">$ git commit -m "fix: back off webhook retries"</div>
 <div class="tl-hook">PreToolUse · <span data-quote="plugin/hooks/guard_core.py">Run the fast check first if you have not (core rules).</span></div>
@@ -205,10 +207,10 @@
 <div class="tl-ask">Write this note? yes / inbox / no</div>
 <div class="tl-you">  inbox</div>
 <div class="tl-out">Wrote _inbox/retry-backoff-schedule.md (status: inbox)</div>
-<div class="tl-hook">Stop · <span data-quote="plugin/hooks/capture-nudge.py" data-quote-fill="34">developer-os: this session made 34 tool calls. Run the developer-os:session-retro skill: propose the wrap-up to the user and apply only what they approve. If nothing qualifies, end your turn with no output.</span></div>
 <div class="tl-ok">Done: retry backoff; fast check green (lint, types, 18 tests)</div>
 <div class="tl-ask">Not done: the e2e retry test, blocked on a staging key</div>
 <div class="tl-acc">Needs you: approve the push of fix/webhook-retries</div>
+<div class="tl-hook">Stop · <span data-quote="plugin/hooks/capture-nudge.py" data-quote-fill="34">developer-os: this session made 34 tool calls. Run the developer-os:session-retro skill: propose the wrap-up to the user and apply only what they approve. If nothing qualifies, end your turn with no output.</span></div>
 <div class="tl-out">1. Promote _inbox/retry-backoff-schedule.md after review   2. Delete the finished plan</div>
 <div class="tl-you">&gt; 2</div>
 </div>
@@ -244,7 +246,7 @@
     <div class="wrap">
       <p class="sec-label"><b>05</b>inside</p>
       <h2><span>Say what you want.</span> The matching skill runs.</h2>
-      <p class="section-copy">A skill is a set of instructions the agent loads when your request matches it. You do not need to learn command names: ask the way you would ask a colleague. Each skill page says when it runs, what it writes, where it stops and what it never does.</p>
+      <p class="section-copy">A skill is a set of instructions the agent loads when your request matches it. You do not need to learn command names: ask the way you would ask a colleague. You start release-changelog and skill-usage yourself, by name. Each skill page says when it runs, what it writes, where it stops and what it never does.</p>
       <ul class="say">
         <li><a href="skills/code-review.html"><q>Review my changes.</q><span class="skill">code-review</span></a></li>
         <li><a href="skills/fix-pr.html"><q>Fix the review comments on the PR.</q><span class="skill">fix-pr</span></a></li>
@@ -353,7 +355,7 @@
         <div class="faq">
           <details>
             <summary>Claude Code already asks for permission. Why a guard?</summary>
-            <p>Claude Code's permission rules match the tools and command patterns you set up. The guard adds a maintained list of risky commands, such as a force push, a deletion outside a temp directory or a new dependency, and asks about each with its reason. The dangerous ones ask in auto mode too; a few reversible ones only add a note for the agent there. <a href="docs/reference/hooks.html">Hooks reference</a></p>
+            <p>Claude Code's permission rules match the tools and command patterns you set up. The guard adds a maintained list of risky commands, such as a force push, a push to the default branch, a deletion outside a temp directory or a new dependency, and asks about each with its reason. The dangerous ones ask in auto mode too; a few reversible ones only add a note for the agent there. <a href="docs/reference/hooks.html">Hooks reference</a></p>
           </details>
           <details>
             <summary>Will it commit or push on its own?</summary>

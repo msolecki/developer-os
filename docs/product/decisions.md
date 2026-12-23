@@ -516,6 +516,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   and judge are the same model, keeps `allPass` per case, and `--diff` fails a negative or injection case whose
   `allPass` falls, even inside the score threshold. `scripts/eval-mutate.py` makes a mutation check one command
   (a free dry run by default), and the Evals stage warns for a `release` case not yet `detected`.
+- **Amended 2026-12-23:** the pr-finish cases named above went with that skill. merge-when-green, which merges, has
+  `merge-when-green-pending-ci`, and the Evals stage requires a negative case for it as for fix-pr,
+  implement-backlog, open-pr, parallel-lanes and pr-cycle.
 
 ## D14. `development` is the default and install branch (superseded by D20)
 
@@ -880,6 +883,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   quote when the marker declares it (`data-quote-fill="Bash, 3"`, `/*quote:<file> fill=Bash,3*/`); another message
   (the vault notice) is marked for its fixed words only, and the suffix the guard appends to a reason is not covered. A
   quote without a marker is not checked.
+- **Amended 2026-12-23:** the explainer video has its source in `scripts/video/`. The first video had none in the
+  repository, so it kept showing old counts and a removed skill. `render.mjs` stops when the narration states another
+  number of skills, agents or hook scripts than `plugin/` holds. The voice is recorded by hand with ElevenLabs (paid,
+  online), so no check renders the video: a changed count does not fail the check, only the next render.
 
 ## D29. One CI job, its slow test sharded, its tools cached
 
@@ -1189,6 +1196,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   CI installs and tests the plugin on; the Tool versions stage fails when `CLAUDE_MIN` in `check.py` differs from
   that pin in `.github/workflows/check.yml`, so a pin bump moves the minimum with it.
 - **Amended 2026-12-08:** native Windows will not be supported; WSL is the supported path on Windows.
+- **Amended 2026-12-23:** the pin is `scripts/claude-code/package.json`, which `check.yml` installs through its
+  lockfile; the Tool versions stage compares `CLAUDE_MIN` and `.agnix.toml` with it. It is 2.1.353 (was 2.1.336).
 - **Probed 2026-12-22** on a `windows-2025` runner (Git Bash, Python 3.12.10): every hook exits 0; the guard asks for
   the plain destructive, install and secret-file commands tried in the Bash and PowerShell tools, with `C:\` and
   `/c/` paths. One of eight shards of `tests/guard.test.sh` fails there: the asks that depend on where a path lies

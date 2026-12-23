@@ -33,4 +33,4 @@ Stops after the triage output, or at step 3 when no repro command fails on the s
 - Mutate production (data, configuration, deployments) while diagnosing.
 - Send internal or client communication without explicit authorization.
 - Apply a mitigation or fix as part of the triage.
-- Rank hypotheses or name a root cause before a repro command has failed on the symptom.
+- Rank hypotheses before a repro command has failed on the symptom, except in step 3's live-P0 case, or name a root cause before one has.

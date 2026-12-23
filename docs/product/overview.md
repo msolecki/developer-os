@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-10
+last-verified: 2026-12-23
 ---
 
 # Product overview
@@ -28,9 +28,11 @@ A Claude Code plugin, installed from this repository as a plugin marketplace, th
    conventions skills, fourteen agents (eleven specialists, an implementer, a collector and a verifier), four output styles and small hooks, among them a guard on Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch.
 
 The plugin is Markdown and JSON plus ten Python 3 hook scripts (standard library only). There is no server, database,
-stored index, binary or network call in the plugin's hooks. Six skill scripts start other programs, only on your behalf: `git` in brain-capture,
+stored index, binary or network call in the plugin's hooks. Seven skill scripts start other programs, only on your behalf: `git` in brain-capture,
 brain-garden, docs-sync, session-retro and parallel-lanes, `gh auth status` (which asks GitHub whether the login
-works) and version checks in setup-check, and the `claude -p` lanes you approved in parallel-lanes.
+works) and version checks in setup-check, the `claude -p` lanes you approved in parallel-lanes, and `git ls-files`
+and the screened backlog `Check`s (`sh -c`) in audit-to-backlog's `run_checks.py`, used by its Workflow variant only;
+a script a `Check` runs must be tracked and named with `--read`.
 
 ## Who it is for
 

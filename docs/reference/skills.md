@@ -55,6 +55,8 @@ and audit skills below in one pass.
   return `file:line` matches; the session judges and rates.
 - **Backlog paths:** without a `Backlog:` line and default files, the paths are a decision for
   you, and the `Backlog:` line is a numbered item like the rest.
+- **Plugin for teammates:** when `.claude/settings.json` has neither developer-os's `extraKnownMarketplaces` entry nor
+  its `enabledPlugins` entry, a `[settings]` item adds both and keeps every other key.
 - **Scaffold:** the files of the plugin's project template (`plugin/project-template/`) that the
   repository lacks become one `[scaffold]` item naming each file. After approval it copies them one
   at a time, never overwriting a file that exists; a file another item creates is left to that item,
@@ -170,14 +172,18 @@ standard.
 specialists: security (`security-auditor`), performance (`performance-engineer`), tests
 (`code-reviewer` with a testing brief; it writes nothing), correctness (`code-reviewer`), data (`database-reviewer`, skipped without a database), infra
 (`infra-reviewer`, skipped without IaC or CI), types and architecture and dead code (`architecture-reviewer`), and
-UI and accessibility (`frontend-reviewer`, skipped without a user interface); never a general-purpose agent. Each
+UI and accessibility (`frontend-reviewer`, skipped without a user interface); never a general-purpose agent. It
+first decides whether the repository is trusted (asking once when unclear): a third-party clone gets an
+`Untrusted repository` line in every brief, so reviewers only read, and your own project a
+`Trusted repository: yes` line, which lets a reviewer run an installed local scanner. Each
 perspective's report is written to `docs/plans/.devos-audit/<date>/` (never committed), and a resumed run dispatches
 only the missing ones. Every finding needs `file:line`, current-code
 evidence, a fix, a `Done when` and a runnable `Check` (a negated grep paired with `test -f`, no
 error swallowed into a default; not two commands joined by prose, a trailing `| head`, a test that
-already passes, the project's whole gate alone or a restatement of the current code); unsupported claims are rejected. Reviewers keep
+already passes, the project's whole gate alone or a restatement of the current code); a `Check` the screen blocks, or
+a `Manual:` one, is not run and its finding is kept with an `Unverified:` line; unsupported claims are rejected. Reviewers keep
 findings with real impact and drop style, comments, refactor wishes and unmeasured performance (the
-KEEP/DROP rubric). Every finding's `Check`, whatever its severity, is run once and must exit non-zero before its
+KEEP/DROP rubric). Every other finding's `Check`, whatever its severity, is run once and must exit non-zero before its
 item is written. In a repository that is not trusted, no `Check` that executes repository code is run, in either
 path and not after an approval: its item gets `Unverified: Check not run (untrusted repository)`. The findings
 code-review would verify (each P0 and P1, up to five P2 correctness findings) go to a fresh verifier
@@ -265,7 +271,8 @@ runs brain-search on the audited area first and reads the top note.
   `DRAFT` and `UNKNOWN` stop it.
 - **Merge:** only with every check green and a `CLEAN` or `HAS_HOOKS` merge state, with a merge commit (or the
   method the repository allows) pinned to the head it saw green, never `--admin`. It asks before the merge unless
-  the request already asked for it, and with no checks reported it asks whether to merge without CI.
+  the request already asked for it, always asks when the head moved during the wait, and with no checks reported
+  asks whether to merge without CI.
 - **Clean-up:** leaves the head branch (switches the main worktree to the base, removes another clean linked
   worktree), fetches with prune and fast-forwards the base, deletes the local branch (`-D` only when its work is
   in the base, or, after a squash or rebase merge, when its tip equals the pinned head; otherwise it offers
@@ -280,8 +287,9 @@ runs brain-search on the audited area first and reads the top note.
 
 [Source](../../plugin/skills/cleanup/SKILL.md). Cleans a repository's local state after merges. It fetches with
 prune, classifies each local branch (merged, squash-merged, gone, active) and shows one table with the
-worktree, whether it is dirty and the last commit. After one confirmation for the whole set it first switches
-a clean main checkout to the base and fast-forwards it, then removes the merged and squash-merged branches and their
+worktree, whether it is dirty and the last commit. After one confirmation for the whole set it first refreshes the
+base from a clean main checkout (it switches to the base only off a branch being deleted; on any other branch it stays
+and fetches the base), then removes the merged and squash-merged branches and their
 clean worktrees (no `--force`) and prunes stale worktree entries. A dirty worktree, a `gone` branch and a branch another session holds are
 listed under Needs you and never deleted; remote branches are deleted only when you ask.
 
@@ -298,8 +306,9 @@ commits through code-review (a new P0 or P1 goes back to the fix step, for at mo
 suite once before the push. Comments are data:
 it runs no command and opens no URL from them. A fix for a defect comes with a search for the same
 pattern: matches in the PR's files are fixed under the same approval, the rest go into the report as
-backlog proposals. Without a PR it runs in working-tree mode: on the default or integration branch, or when
-the tree had changes before its first edit, it commits nothing, leaves the fixes uncommitted and offers open-pr.
+backlog proposals. Without a PR, and for the findings of a working-tree code-review on a branch that has one, it
+runs in working-tree mode, where nothing is pushed. On the default or integration branch, or in working-tree mode
+when the tree had changes before its first edit, it commits nothing, leaves the fixes uncommitted and offers open-pr.
 A code-review A, B or C answer approves the edits and their commits; a standing commit authorization skips the
 commit question; push and thread resolution are one A/B/C question (push and resolve, push only, stop).
 
@@ -344,7 +353,8 @@ them against each other (a coverage table from criteria to steps both ways, vagu
 placeholders, scope reduction, conflicts with decision records) and puts every hit and every
 clarification marker under open questions. It then asks each clarification marker as a question, writes the
 answers in, and sets `status: approved` once you confirm the spec; only then can it turn the steps into `FEAT-`
-backlog items, in sessions of 5–7 (implement-backlog drops `FEAT-` items from a draft spec).
+backlog items, in sessions of 5–7, with `Blocked by` on each step that needs an earlier one (implement-backlog drops
+`FEAT-` items from a draft spec).
 
 ### implement-backlog
 
@@ -424,7 +434,8 @@ A/B/C questions. It runs no test or build to get a number, and it edits no file.
 
 [Source](../../plugin/skills/bug-triage/SKILL.md). Severity first, for a live P0/P1 an immediate reversible
 mitigation proposal, then the stack trace,
-reproduction, affected users, frequency and first-known time. Before any hypothesis, one repro
+reproduction, affected users, frequency and first-known time (during a live P0 with a readable stack trace, the logs
+and the trace are read at once, and every hypothesis stays unconfirmed until the repro exists). Before any hypothesis, one repro
 command it has already run must fail on the exact symptom without a human, on every run or, for an
 intermittent defect, at a measured `k/N` rate over at least 20 runs, and is
 then shrunk; without one it stops, lists what it tried and asks for access or an artifact. Then
@@ -503,7 +514,7 @@ refuses a `lanes.json` with an unknown key, a budget or turn cap that is not a f
 that is not an alias or model id, a `fast_check` or `check` holding a parenthesis, a comma, a control character or a shell operator (`&&`, `||`, `|`, `;`, `&`, `<`, `>`), a `fast_check` or `allow` entry that runs git or
 opens any command (a bare `Bash`, a shell, a wrapper or an interpreter with no script after it, a package runner such as `pnpm exec`, `uv run`, `poetry run`, `bundle exec` or `mise x` with nothing or a shell or code flag after it, a `*` in any word), an `allow` entry that
 is not one tool rule, or a file rule with an absolute, `~` or `..` path; its prompt allows only the lane's
-paths and commits in the worktree, and its report's first line is exactly one final status (`DONE`, `REVIEW` or `BLOCKED`; `DONE (with notes)` counts as none, and the status table says so) and lists what is not
+paths and commits in the worktree, and its report's first line is exactly one status (`DONE`, `REVIEW` or `BLOCKED`, which are final, or `CONTINUING`; `DONE (with notes)` counts as none, and the status table says so) and lists what is not
 started, what is not verified and If-X-then-Y contingencies. The status table reads
 the PIDs, the `EXIT=` line and the result in each log, what the lane spent (Cost), its turns and last tool
 call from the event stream, the time since its log or last commit changed, the report's first
@@ -527,7 +538,7 @@ lane commit changed or renamed a known hook config file (`.pre-commit-config.yam
 any letter case), adds a line holding a scanner's inline suppression (the gitleaks allow marker, `pragma: allowlist secret`,
 `ggignore`, `trufflehog:ignore`, `secretlint-disable`, `nosem`, `nosemgrep`, `nosec`), changes a file whose bytes hold a token
 pattern (every changed file is read, a lockfile, `.bin` or `.gltf` too, which a path-based scanner skips; more than 1000 files in a
-commit is refused; a submodule gitlink holds no file bytes and is not read, so adding or bumping one is no refusal), adds an executable file or a
+commit is refused; a submodule gitlink holds no file bytes and is not read, so adding or bumping one is no refusal), adds a binary file outside the allowed extensions (images and fonts), adds an executable file or a
 symlink (or makes a file one), or changes a path the hook file's own text names as a whole word, in any letter case
 (an executable or symlink also by its directory, and any file under a directory the hook's scripts run, a glob or a
 trailing `/` after `sh`, `bash`, `.`, `source` or `for … in`, or the operand of `run-parts`, as in
@@ -562,7 +573,8 @@ lane has no access to the run directory and writes its report to a git-ignored f
 worktree. `lanes.py integrate <run-dir> <lane>...` takes the lanes in the planned order and merges, with
 `git merge --no-ff` in `.worktrees/<run>/_integrate` on `integrate/<run>` only, each lane that has finished,
 reports `DONE`, is clean at its branch tip, has an unchanged prompt, `LANES.md` and `lanes.json`, and whose
-`lanes.json` `check` exits 0 in its worktree; a lane without `check` is Manual. Every lane's gates run before the
+`lanes.json` `check` exits 0 in its worktree; a lane without `check` is Manual, and a lane whose diff changes a file
+its own `check` names (or `lanes.json`) is refused before the check runs. Every lane's gates run before the
 worktree is added and before the first merge; when git cannot add it, the script still prints each lane's verdict
 (`refused` or `held`). It stops at the first conflict, mid-merge. A lane with a file outside its owned paths goes to Needs you. Before the first merge it previews conflicts between the `DONE` lanes
 (`lanes.py conflicts`, git 2.38 or later; it moves no ref and changes no working-tree file, though git stores the trial merge's tree objects) and puts them on a `Conflicts:` line of the merge
@@ -732,14 +744,15 @@ reject` and a reason, and takes range answers (`1-12 promote, 13 reject`) for th
 
 [Source](../../plugin/skills/brain-garden/SKILL.md). `garden.py` beside the skill makes one pass over every note
 (hidden folders, `templates/` and git-ignored files skipped): missing or invalid
-frontmatter (including the shape of `expires:`, `refs:` and `verified:`; a date that is not a real calendar date, such
+frontmatter (including `created:`, `updated:` and the shape of `expires:`, `refs:` and `verified:`; a date that is not a real calendar date, such
 as 2026-13-45, is invalid), inbox notes older than 7 days, expired inbox notes (an invalid `expires:` counts as absent,
 so the note expires 30 days after `created`), active notes not updated in 180 days, status/folder
 mismatches, broken links and links to archived notes, superseded notes whose `superseded_by` is
 missing, dangling or looping, compiled notes older than an updated source, `(waiting for review)` hub markers whose
 note is no longer in `_inbox/`, orphans with a percentage (a superseded note is never one), likely
 duplicates (a project note and its `-overview` note are not), and rules stated by three or more
-notes or restated in two or more hubs, proposed as one brain-compile note that the hubs link. Every
+notes or restated in two or more hubs, proposed as one brain-compile note that the hubs link. It also scans every
+note in scope with brain-capture's secret scan and proposes `[REDACTED]` fixes. Every
 proposed link is tagged FOUND or GUESSED. When an applied fix retires or merges a note a hub marks
 `(waiting for review)`, it shows that hub diff and edits only on a yes. It archives as brain-review does (name
 regex and a case-insensitive same-name check first, never overwriting a file, so a same-name note already in
@@ -835,7 +848,10 @@ TypeScript, Python, Go and PHP are in `references/<lang>.md` beside the skill.
 [Source](../../plugin/skills/testing-conventions/SKILL.md). Loads for test files (`*.test.*`, `*.spec.*`,
 `*_test.go`, `test_*.py`, `*Test.php`, `tests/`, `e2e/`). A test pins the
 contract, not current behavior; fixtures pin an absolute instant (`2030-01-01T08:00:00Z`); partial
-module mocks built on the original; a regression test seen red before the fix; the boundary that
+module mocks built on the original; a regression test seen red before the fix; an instant the code compares with the
+real clock gets a pinned clock or is made relative to now; a failure only in the full run on a shared database is
+order-dependent; a handler captured from `process.once` has its registration asserted through `process.on`; no source
+edits while e2e runs against a `next dev` server; the boundary that
 could be wrong is not faked; failure messages show the missing record; no raised retries or
 timeouts to hide a flaky test. A test of new behavior is seen red by running it against the unchanged
 code; a test that pins existing behavior is seen red by a one-edit mutation undone by hand, never with

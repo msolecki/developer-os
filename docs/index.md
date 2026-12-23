@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-10
+last-verified: 2026-12-23
 ---
 
 # developer-os - documentation index
@@ -30,6 +30,7 @@ document and the source disagree, the source wins and the document is a defect.
 | Write a test, a hook, a check stage, a skill or a site page the way the rest of the repository does | [reference/conventions.md](reference/conventions.md) |
 | Install and use it day to day with an Obsidian vault | [workflow.md](workflow.md) (the README has the short install) |
 | Change the plugin, run the checks, run the evals, release | [development.md](development.md) |
+| Change the look of the site: a colour, a type size, a component | [DESIGN.md](../DESIGN.md) |
 | A setting or pattern in this repository looks wrong | [pitfalls.md](pitfalls.md) |
 | Know what works, what is in progress and what is broken at a given commit | [CURRENT-STATE.md](CURRENT-STATE.md) |
 | Decode a term such as "action skill", "fresh verifier" or "inbox note" | [glossary.md](glossary.md) |

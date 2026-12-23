@@ -1,0 +1,220 @@
+<!doctype html>
+<!-- The picture of the explainer video, 1920x1080. render.mjs loads it, calls setup(timeline) once, then seek(seconds) per
+     frame. An element with data-at="b" appears at the narration mark {b} of its scene; data-on="b" or "b-d" lights it up
+     from b until the next mark, or until d. Colours are the site's night tokens (site/assets/site.css). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>developer-os explainer</title>
+<style>
+@font-face { font-family: Sans; src: url(../../site/assets/fonts/ibm-plex-sans-latin-wght.woff2); font-weight: 100 700; }
+@font-face { font-family: Mono; src: url(../../site/assets/fonts/ibm-plex-mono-latin-400.woff2); font-weight: 400; }
+@font-face { font-family: Mono; src: url(../../site/assets/fonts/ibm-plex-mono-latin-500.woff2); font-weight: 500; }
+:root { --bg: #0b1220; --panel: #111a2c; --line: #22304a; --ink: #dbe4f0; --dim: #93a2b8; --white: #fff;
+  --accent: #8fb3ff; --ok: #5fd3a6; --ask: #f5b451; --never: #f0857c; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); color: var(--ink); font: 400 32px/1.45 Sans; }
+body::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.03) 1px, transparent 1px),
+  linear-gradient(90deg, rgba(255,255,255,.03) 1px, transparent 1px); background-size: 60px 60px; }
+section { position: absolute; inset: 0; padding: 84px 110px 100px; display: flex; flex-direction: column; visibility: hidden; }
+.kicker { font: 500 26px/1 Mono; color: var(--accent); margin-bottom: 24px; }
+h1 { font-weight: 600; font-size: 66px; line-height: 1.12; letter-spacing: -.025em; color: var(--white); }
+.fill { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.row { display: flex; gap: 28px; }
+.row > * { flex: 1; }
+.card { background: var(--panel); border: 2px solid var(--line); border-radius: 18px; padding: 34px; }
+.card b, .name { display: block; font: 500 32px/1.3 Mono; color: var(--white); margin-bottom: 12px; }
+.card p { font-size: 29px; line-height: 1.4; color: var(--dim); }
+.mono { font-family: Mono; }
+.dim { color: var(--dim); } .ok { color: var(--ok) !important; } .ask { color: var(--ask) !important; }
+.never { color: var(--never) !important; } .accent { color: var(--accent) !important; } .white { color: var(--white) !important; }
+.term { background: #070c16; border: 2px solid var(--line); border-radius: 18px; padding: 34px 40px; font: 400 29px/1.62 Mono; }
+.term div { white-space: pre-wrap; }
+.big { font-size: 118px; line-height: 1; font-weight: 500; letter-spacing: -.04em; color: var(--accent); margin-bottom: 20px; }
+.brand { display: flex; align-items: center; gap: 26px; font: 500 46px/1 Mono; color: var(--white); margin-bottom: 60px; }
+.brand i { font: 500 32px/1 Mono; color: var(--accent); background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 24px 18px; border-bottom-color: var(--accent); }
+.hero h1 { font-size: 104px; line-height: 1.08; letter-spacing: -.035em; }
+.stack > * + * { margin-top: 24px; }
+.lineitem { display: flex; align-items: baseline; gap: 36px; border-top: 2px solid var(--line); padding: 27px 0; font-size: 38px; }
+.lineitem strong { font-weight: 600; color: var(--white); flex: 0 0 660px; }
+.lineitem span { color: var(--dim); font-size: 32px; }
+.steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 22px; }
+.steps .card { padding: 28px 24px; min-height: 214px; }
+.steps .card b { font-size: 26px; white-space: nowrap; }
+.steps .card p { font-size: 26px; }
+#bar { position: absolute; left: 110px; right: 110px; bottom: 46px; display: flex; gap: 12px; }
+#bar div { flex: 1; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+#bar i { display: block; height: 100%; background: var(--accent); transform-origin: left; }
+</style>
+</head>
+<body>
+
+<section id="title" class="hero"><div class="fill">
+  <div class="brand"><i>dos</i>developer-os</div>
+  <h1>Claude Code that works<br>like a careful engineer</h1>
+  <h1 data-at="a" class="accent">and asks before risky moves.</h1>
+</div></section>
+
+<section id="problem"><h1>A coding agent is fast.</h1><div class="fill">
+  <div class="term stack" style="font-size:36px">
+    <div data-at="a"><span class="white">$ git push --force origin main</span>   <span class="never">over a teammate's work</span></div>
+    <div data-at="b"><span class="white">"Fixed!"</span>                         <span class="never">no test was run</span></div>
+    <div data-at="c"><span class="white">"I reviewed my changes. LGTM."</span>   <span class="never">its own code</span></div>
+    <div data-at="d"><span class="white">"Which retry policy?"</span>            <span class="never">you decided that yesterday</span></div>
+  </div>
+  <p data-at="e" style="font-size:46px;margin-top:64px" class="ok">developer-os adds the habits that are missing.</p>
+</div></section>
+
+<section id="inside"><h1>It's all plain files.</h1><div class="fill">
+  <div class="row">
+    <div class="card" data-at="a" data-on="a"><div class="big">1</div><b>core rules file</b><p>Loaded into every session: evidence before "fixed", a plan before a large change.</p></div>
+    <div class="card" data-at="b" data-on="b"><div class="big" data-count="skills"></div><b>skills</b><p>Spec, build, review, ship, memory, and conventions that load by file type.</p></div>
+    <div class="card" data-at="c" data-on="c"><div class="big" data-count="agents"></div><b>agents</b><p>Reviewers for code, security, data and UI, an implementer, a verifier.</p></div>
+    <div class="card" data-at="d" data-on="d"><div class="big" data-count="hooks"></div><b>hooks</b><p>Small Python scripts, standard library only. They fail open.</p></div>
+  </div>
+  <p data-at="e" style="font-size:42px;margin-top:64px" class="white">No server. No database. Nothing to host.</p>
+</div></section>
+
+<section id="session"><h1>Hooks step in when it matters</h1><div class="fill" style="justify-content:flex-start;padding-top:46px">
+  <div class="term" style="padding:30px 40px;line-height:1.5">
+    <div data-at="a"><span class="accent">session starts</span>
+  <span class="white">core rules loaded</span></div>
+    <div data-at="b" style="margin-top:20px"><span class="accent">$ git push --force origin feat/x</span>
+  <span class="ask">Force push can overwrite others' commits; use --force-with-lease alone.</span>
+  <span class="white">Allow?  yes / no</span></div>
+    <div data-at="c" style="margin-top:20px"><span class="accent">edit adds  shell=True</span>
+  <span class="ask">hands the command to a shell, so input can inject commands</span></div>
+    <div data-at="d" style="margin-top:20px"><span class="accent">$ pnpm test webhooks   ✗ third time</span>
+  <span class="ask">do not run it again unchanged: read the error, find the cause</span></div>
+    <div data-at="e" style="margin-top:20px"><span class="accent">long task ends</span>
+  <span class="white">session-retro: what is done, what is worth keeping</span></div>
+  </div>
+  <p data-at="f" style="font-size:44px;margin-top:38px" class="ok">Hooks ask. They never block.</p>
+</div></section>
+
+<section id="workflow"><h1>From an idea to a merged pull request</h1><div class="fill" style="justify-content:flex-start;padding-top:56px">
+  <div class="steps">
+    <div class="card" data-at="a" data-on="a"><b>spec</b><p>interview, then acceptance criteria</p></div>
+    <div class="card" data-at="b" data-on="b"><b>implement-backlog</b><p>small, checked batches</p></div>
+    <div class="card" data-at="c" data-on="c-e"><b>code-review</b><p>P0 to P3, serious ones verified</p></div>
+    <div class="card" data-at="e" data-on="e"><b>fix-pr</b><p>the fixes you approve</p></div>
+    <div class="card" data-at="f" data-on="f"><b>merge-when-green</b><p>CI, merge, clean-up</p></div>
+  </div>
+  <div class="term" style="margin-top:44px;min-height:440px">
+    <div data-at="a"><span class="ok">&gt; spec webhook retries</span>      docs/specs/webhook-retries.md</div>
+    <div data-at="b"><span class="ok">&gt; implement the backlog</span>     3 items, each Check red then green</div>
+    <div data-at="c"><span class="ok">&gt; review my changes</span>         <span class="ask">P1 src/webhooks/retry.ts:42</span></div>
+    <div data-at="d">  verifier                  <span class="ask">CONFIRMED</span></div>
+    <div data-at="e"><span class="ok">&gt; fix it</span>                    1 finding fixed, 18 tests passed</div>
+    <div data-at="f"><span class="ok">&gt; merge when green</span>          CI green, merged, branches deleted</div>
+    <div data-at="g" class="white" style="margin-top:18px;font:500 34px/1.5 Sans">The merge waits for your yes.</div>
+  </div>
+</div></section>
+
+<section id="scale"><h1>A whole repository, or several tasks at once</h1><div class="fill">
+  <div class="row">
+    <div class="card" data-at="a" data-on="a-c" style="padding:44px"><b style="font-size:38px">audit-to-backlog</b>
+      <p style="font-size:32px">security · performance · tests · data<br>infrastructure · types · UI · accessibility</p>
+      <div class="term" data-at="b" style="margin-top:36px;padding:26px 30px;font-size:27px"><div><span class="ask">P1</span> src/auth/session.ts:88
+<span class="ask">P2</span> src/orders/list.ts:31
+<span class="ok">backlog: 2 items, each with a Check</span></div></div></div>
+    <div class="card" data-at="c" data-on="c" style="padding:44px"><b style="font-size:38px">parallel-lanes</b>
+      <p style="font-size:32px">Independent tasks, side by side.<br>You approve the launch and the merge plan.</p>
+      <div class="term" data-at="d" style="margin-top:36px;padding:26px 30px;font-size:27px"><div>.worktrees/run-1/<span class="accent">cart-tax</span>
+.worktrees/run-1/<span class="accent">coupons</span>
+.worktrees/run-1/<span class="accent">emails</span></div></div></div>
+  </div>
+</div></section>
+
+<section id="memory"><h1>Memory, if you want it</h1><div class="fill">
+  <div class="row" style="gap:44px">
+    <div class="stack" style="flex:1.05">
+      <div class="card" data-at="a" data-on="a"><b>brain-search</b><p>Reads your Obsidian vault before a large task and cites the notes.</p></div>
+      <div class="card" data-at="b" data-on="b-f"><b>brain-capture</b><p>Shows the exact note, secrets redacted, then asks.</p></div>
+      <div class="card" data-at="f" data-on="f"><b>brain-garden</b><p>Reports stale notes, duplicates and broken links.</p></div>
+    </div>
+    <div class="term" data-at="b" style="font-size:31px;align-self:stretch;display:flex;flex-direction:column;justify-content:center">
+      <div class="dim">_inbox/retry-backoff-schedule.md</div>
+      <div class="white">Webhook retries back off at
+1, 4 and 16 seconds.</div>
+      <div class="ask" style="margin:26px 0">Write this note?  yes / inbox / no</div>
+      <div data-at="c"><span class="ok">yes</span>     active at once</div>
+      <div data-at="d"><span class="accent">inbox</span>   waits for your review,
+        expires after 30 days</div>
+      <div data-at="e"><span class="never">no</span>      nothing is written</div>
+    </div>
+  </div>
+</div></section>
+
+<section id="value"><h1>What you get</h1><div class="fill">
+  <div class="lineitem" data-at="a"><strong>Guardrails that ask</strong><span>before risky moves</span></div>
+  <div class="lineitem" data-at="b"><strong>Reviews backed by evidence</strong><span>from an agent that didn't write the code</span></div>
+  <div class="lineitem" data-at="c"><strong>A clear status</strong><span>Done · Not done · Needs you</span></div>
+  <div class="lineitem" data-at="d"><strong>Decisions that last</strong><span>in a vault you own, if you want one</span></div>
+  <div class="lineitem" data-at="e"><strong>Nothing to host</strong><span>Markdown and a few Python scripts</span></div>
+</div></section>
+
+<section id="install" class="hero"><div class="fill">
+  <div class="term" style="font-size:42px;line-height:1.8;margin-bottom:70px"><div><span class="ok">&gt;</span> <span class="white">/plugin marketplace add msolecki/developer-os</span></div>
+    <div><span class="ok">&gt;</span> <span class="white">/plugin install developer-os@developer-os</span></div></div>
+  <h1><span data-at="a" style="display:inline-block">It asks.</span> <span data-at="b" class="accent" style="display:inline-block">You decide.</span></h1>
+  <p class="mono dim" data-at="b" style="margin-top:48px;font-size:34px">msolecki.github.io/developer-os</p>
+</div></section>
+
+<div id="bar"></div>
+<script>
+let scenes;
+const clamp = (v) => Math.max(0, Math.min(1, v));
+const ease = (v) => 1 - (1 - clamp(v)) ** 3;
+function setup(timeline, counts) {
+  for (const el of document.querySelectorAll('[data-count]')) el.textContent = counts[el.dataset.count];
+  const bar = document.getElementById('bar');
+  scenes = timeline.map((s) => {
+    const root = document.getElementById(s.id);
+    const marks = Object.keys(s.beats);
+    const at = (m) => {
+      if (!(m in s.beats)) throw new Error(`scene ${s.id} has no mark {${m}}`);
+      return s.beats[m];
+    };
+    bar.append(document.createElement('div'));
+    bar.lastChild.append(document.createElement('i'));
+    return {
+      ...s, root, fill: bar.lastChild.firstChild,
+      shown: [...root.querySelectorAll('[data-at]')].map((el) => [el, at(el.dataset.at)]),
+      lit: [...root.querySelectorAll('[data-on]')].map((el) => {
+        const [from, to] = el.dataset.on.split('-');
+        const next = to ?? marks[marks.indexOf(from) + 1];
+        return [el, at(from), next ? at(next) : Infinity];
+      }),
+    };
+  });
+  return document.fonts.ready.then(() => [...document.querySelectorAll('section')].map((s) => s.id));
+}
+// Draws the moment t and returns a key of everything drawn: equal keys mean equal pictures.
+function seek(t) {
+  const key = [];
+  const put = (el, name, value) => { el.style[name] = value; key.push(value); };
+  for (const s of scenes) {
+    const on = t >= s.start && t < s.start + s.length;
+    put(s.root, 'visibility', on ? 'visible' : 'hidden');
+    // Whole pixels of the 1700 px bar: a slower step would make every frame a new picture.
+    put(s.fill, 'transform', `scaleX(${Math.round(clamp((t - s.start) / s.length) * 60) / 60})`);
+    if (!on) continue;
+    const first = s === scenes[0], last = s === scenes.at(-1);
+    const fade = Math.min(first ? 1 : ease((t - s.start) / 0.4), last ? 1 : clamp((s.start + s.length - t) / 0.25));
+    put(s.root, 'opacity', fade.toFixed(3));
+    for (const [el, at] of s.shown) {
+      const p = ease((t - at) / 0.5);
+      put(el, 'opacity', p.toFixed(3));
+      put(el, 'translate', `0 ${((1 - p) * 22).toFixed(1)}px`);
+    }
+    for (const [el, from, to] of s.lit) {
+      const p = Math.min(ease((t - from) / 0.4), 1 - ease((t - to) / 0.4));
+      put(el, 'boxShadow', `0 0 0 3px rgba(143, 179, 255, ${p.toFixed(2)})`);
+    }
+  }
+  return key.join();
+}
+</script>
+</body>
+</html>

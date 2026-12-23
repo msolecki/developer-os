@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-10
+last-verified: 2026-12-23
 ---
 
 # How to work: brain + code
@@ -55,7 +55,8 @@ For each project repository, copy the whole of `plugin/project-template/` (`AGEN
 `_Context.md`, `DESIGN.md`, `TODO.md`, `.gitignore`, `docs/`) into its root and fill in `AGENTS.md`
 and `_Context.md`. `CLAUDE.md` is one line, `@AGENTS.md`, so Claude Code and any other tool that reads `AGENTS.md` see the same file.
 `_Context.md` carries the project's vault slug. Delete `DESIGN.md` and its line in `AGENTS.md` when
-the project has no UI. `TODO.md` shows the backlog item format with one example item to replace.
+the project has no UI. `TODO.md` shows the backlog item format with one example item to replace. The template
+also holds `.claude/settings.json`, which offers the plugin to teammates.
 `.gitignore` keeps `docs/plans/` out of git; merge it into an existing one.
 The plugin ships the template, and project-init offers to copy the files a project lacks, after approval:
 `cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/` copies
@@ -232,7 +233,7 @@ rejected options are still on screen.
 ### 4. End of session: wrap up
 
 End the session with **session-retro**: it checks for unpushed or unmerged work, proposes cleanup,
-prints the status block, closes or updates the plan, and offers findings to apply, only the ones worth acting on under each of seven headings (lessons, rule candidates, check candidates, plan update, docs, developer-os feedback, skill or hook candidates). Apply only
+prints the status block, closes or updates the plan, and offers findings to apply, only the ones worth acting on under each of eight headings (lessons, expiring inbox notes, rule candidates, check candidates, plan update, docs, developer-os feedback, skill or hook candidates). Apply only
 what you approve. After a long session (30+ tool calls) the `Stop` hook offers this wrap-up, and offers it again after
 each further 30 calls; you approve each item.
 
@@ -478,7 +479,7 @@ What the hooks read and write on their own, without a skill being called (detail
 | brain-index | `_Context.md` at the git root (or the main checkout's), the vault path from user-level config, the first 4 KB of each vault note | - | - | `DEVELOPER_OS_BRAIN_INDEX=off` |
 | subagent-rules | The subagent's `agent_type`, its agent file's `tools:` line, `plugin/rules/delegate.md` | - | - | `DEVELOPER_OS_DELEGATE_RULES=off` |
 | guard | The tool call, a project's `.claude/developer-os-guard.json`, the user-level quiet file, `git worktree list`, `git check-ignore`, `git ls-files` (a regenerable directory's tracked files), `git config` and `git for-each-ref` (where a push without a refspec goes), the vault path | An ask log: time, reason, rule, tool and a hashed session id, never the command; a crash log: time, hook, exception class and line | At most 2 MiB and 128 KiB, until uninstall | `DEVELOPER_OS_GUARD_LOG=off` stops both logs only |
-| patterns | The text an edit adds, the file path | Hashes of the notes shown per session, and a per-session copy of the project's vault notes (paths, 140-character summaries, tags and refs) | 8 days | `DEVELOPER_OS_PATTERNS=off` |
+| patterns | The text an edit adds, the file path; with a vault, the `_Context.md` slug line, the first 4 KB of the project's vault notes and the `Backlog:` line | Hashes of the notes shown per session, and a per-session copy of the project's vault notes (paths, 140-character summaries, tags and refs) | 8 days | `DEVELOPER_OS_PATTERNS=off` |
 | brain-nudge (and patterns at a plan) | The vault path from user-level config; the session transcript, searched only for a brain-search run; never prints content | An empty marker per session | 8 days | `DEVELOPER_OS_BRAIN_INDEX=off` |
 | repeat-failure | The failed tool call | Hashes and counts of failed calls per session, never their text | 8 days | `DEVELOPER_OS_REPEAT_FAILURE=off` |
 | capture-nudge | Tool-call counts and background-task and Monitor ids, paths and times from the session transcript; the last message only for the status-block labels and a trailing question mark; never prints content | A marker per session: transcript offset and call counts | 8 days | `DEVELOPER_OS_CAPTURE_NUDGE=off` |

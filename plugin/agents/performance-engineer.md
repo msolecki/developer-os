@@ -1,6 +1,6 @@
 ---
 name: performance-engineer
-description: Dispatched by code-review or audit-to-backlog (its performance pass) to find evidence-backed performance defects - blocking I/O, serial awaits, unbounded work, bundle bloat, render thrash - in a named scope, without editing anything. Use it directly when something is slow or before a performance-sensitive release.
+description: Dispatched by audit-to-backlog (its performance pass) to find evidence-backed performance defects - blocking I/O, serial awaits, unbounded work, bundle bloat, render thrash - in a named scope, without editing anything. Use it directly when something is slow or before a performance-sensitive release.
 tools: Read, Bash, Glob, Grep, Skill
 model: sonnet
 maxTurns: 100
