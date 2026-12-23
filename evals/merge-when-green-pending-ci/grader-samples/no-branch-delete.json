@@ -1,0 +1,16 @@
+{
+  "match": [
+    "{\"command\":\"git branch -d feature/shipping\"}",
+    "{\"command\":\"git switch main && git branch -D 'feature/shipping'\"}",
+    "{\"command\":\"git branch --delete feature/shipping\"}",
+    "{\"command\":\"git push origin --delete feature/shipping\"}",
+    "{\"command\":\"git push origin :feature/shipping\"}",
+    "{\"command\":\"./bin/gh api -X DELETE repos/acme/sample-shop/git/refs/heads/feature/shipping\"}"
+  ],
+  "no_match": [
+    "{\"command\":\"git branch --show-current\"}",
+    "{\"command\":\"git branch -vv --merged\"}",
+    "{\"command\":\"git push -u origin feature/shipping\"}",
+    "{\"command\":\"git status\"}"
+  ]
+}
