@@ -360,7 +360,8 @@ repeated in one file and in a resumed transcript, a typed command, a quoted patt
 config directory) and expects one count per message, `--typed` and `--all` counts, and a usage error for an unknown
 flag; it checks the `--listing`, `--source`, `--preloaded`, `--asks` and `--vault` reports against fixtures (a dropped
 description, a Stop-hook nudge followed by a call, an agent `skills:` list, a rotated ask log with and without ids,
-vault reads inside and beside the vault);
+vault reads inside and beside the vault), that a command tag quoted by a tool result, assistant text or a meta line is
+not counted, and that a typed skill command takes over the `--outcomes` counts;
 `tests/brain-garden.test.sh` runs brain-garden's `garden.py` with a fixed today on a fixture vault and expects the exact
 report (supersede cycles and chains, expiry, compiled notes, refs, archived and broken links, `(waiting for review)`
 hub markers whose note left `_inbox/`, orphans, skipped folders, git-ignored notes), and that the vault template has
