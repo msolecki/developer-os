@@ -19,8 +19,9 @@ do not survive the session unless someone writes them down where the next sessio
 A Claude Code plugin, installed from this repository as a plugin marketplace, that adds two things, the
 second of them optional:
 
-1. **An engineering operating model.** A guard hook asks before a destructive command, and code-review gives
-   code the agent wrote to a reviewer agent that did not write it. Around them: core rules loaded into every
+1. **An engineering operating model.** A guard hook asks before the destructive commands it recognizes (it is
+   not a security boundary), and code-review gives code the agent wrote to a reviewer agent that did not write
+   it. Around them: core rules loaded into every
    session, workflow skills (review, spec, audit, backlog, PR cycle, triage, deploy checklist, docs sync,
    session wrap-up), conventions skills, fourteen agents (eleven specialists, an implementer, a collector and
    a verifier), four output styles and small hooks. The guard covers Bash, Monitor, PowerShell, Edit, Write,
