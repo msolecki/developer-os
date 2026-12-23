@@ -17,8 +17,9 @@ in each `SKILL.md`; this page is the contract summary across all of them. Paths 
 card ([reference/hooks.md](../reference/hooks.md#sessionstart---core-rules-and-state-card)). In a repository
 with more than one worktree a third hook adds `rules/parallel.md`, the rules for parallel agents
 ([reference/hooks.md](../reference/hooks.md#sessionstart---parallel-rules)). A subagent that can edit files gets
-`rules/delegate.md` from the `SubagentStart` hook instead, since it never sees the core rules
-([reference/hooks.md](../reference/hooks.md#subagentstart---subagent-rulespy)). Core has four sections:
+`rules/delegate.md` from the `SubagentStart` hook instead, since it does not get the core rules at its start
+([reference/hooks.md](../reference/hooks.md#subagentstart---subagent-rulespy)); only after its own compaction does
+Claude Code run `SessionStart` inside it, and then they load. Core has four sections:
 
 | Section | What it governs |
 |---|---|

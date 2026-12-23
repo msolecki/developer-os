@@ -50,12 +50,18 @@ The core rules and the state card are separate `SessionStart` entries that run i
 |---|---|---|
 | Matcher | none: every source (startup, resume, clear, compact, fork) | `compact\|resume\|fork` |
 | Command | `cat "${CLAUDE_PLUGIN_ROOT}/rules/core.md" && { python3 -c '<version is 3.8 or later>' >/dev/null 2>&1 \|\| echo '<warning>'; }`, timeout 10 s | `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/state-card.py"`, timeout 10 s |
-| Input | none | the hook JSON on stdin; uses `source`, `cwd` (when set) and `session_id` |
+| Input | none | the hook JSON on stdin; uses `source`, `cwd` (when set), `session_id` and `agent_id` |
 | Output | stdout becomes session context | stdout becomes session context |
 | Limit | Claude Code caps each hook's output at 10,000 characters on its own; `scripts/check-budget.py` caps `core.md` at 7100 bytes and checks each hook's `CAP` (`parallel-rules.py`, `state-card.py`, `brain-index.py`, `subagent-rules.py`, `notices.py`) against 10,000 (D30) | |
 | Off switch | disable the plugin; override single rules in `~/.claude/CLAUDE.md` | disable the plugin |
 
 **Core rules:** prints `plugin/rules/core.md` on every source; it does not depend on Python.
+
+**In a subagent:** `SessionStart` does not run when a subagent starts, so it does not get the core rules then
+([`subagent-rules.py`](#subagentstart---subagent-rulespy) gives it the delegate rules). When a subagent compacts its
+own context, Claude Code runs `SessionStart` with source `compact` inside it, with the main session's `session_id` and
+the subagent's `agent_id`, and the output reaches the subagent (seen on Claude Code 2.1.357): the core rules load in
+it then, and so does the output of the other `SessionStart` hooks matched to `compact`.
 
 **State card:** for `source` `compact`, `resume` or `fork` (a forked session carries the earlier task
 context too), when `cwd` (or, without one, the directory the hook runs in) is inside a git repository,
@@ -110,7 +116,7 @@ no section is left. session-retro proposes deleting it with a finished plan. Its
 even when a project moves its plans; `Newest plan` reads only `docs/plans/` too, or the main checkout's, and only the
 files directly in it: a plan set in a subdirectory, which plan-status and session-retro count, is not shown here.
 
-**Compactions:** on `source` `compact` with a `session_id` of 1 to 128 letters, digits, underscores or hyphens, the script counts the session's compactions in `compactions/<session_id>` under `CLAUDE_PLUGIN_DATA` (else `$TMPDIR/developer-os-<uid>`) and removes counters older than 7 days (a counter another session already removed is skipped); nothing is counted when the directory or its parent is a symlink or owned by another user. From the second compaction the card opens, right after its header, with a line that asks the agent to finish the current step, write the task state to the skill's own `## <skill>` section of `docs/plans/.devos-state.md` and the active plan, and suggest a fresh session with "continue from <plan path>". It suggests; it does not stop the session. A counter that cannot be read or written drops only that line; the card still prints.
+**Compactions:** on `source` `compact` with a `session_id` of 1 to 128 letters, digits, underscores or hyphens, the script counts the session's compactions in `compactions/<session_id>` under `CLAUDE_PLUGIN_DATA` (else `$TMPDIR/developer-os-<uid>`) and removes counters older than 7 days (a counter another session already removed is skipped); nothing is counted when the directory or its parent is a symlink or owned by another user. From the second compaction the card opens, right after its header, with a line that asks the agent to finish the current step, write the task state to the skill's own `## <skill>` section of `docs/plans/.devos-state.md` and the active plan, and suggest a fresh session with "continue from <plan path>". It suggests; it does not stop the session. A counter that cannot be read or written drops only that line; the card still prints. A subagent's compaction (input with a non-empty `agent_id`) is neither counted nor gets the line, and the rest of its card prints: the subagent has no user to send to a fresh session, and the counter is the main session's. `agent_type` is not the test, since a main session started with `claude --agent` has one too.
 
 **Failure:** every error exits 0; malformed input, another `source`, a `cwd` that does not exist or a directory
 outside git print nothing, so the session has the rules alone.
@@ -267,7 +273,8 @@ SDK sessions too, so a headless lane gets the same notes.
 
 ## SubagentStart - `subagent-rules.py`
 
-A subagent never sees the core rules the `SessionStart` hook prints, so this hook gives one that can change files
+A subagent does not get the core rules at its start: the `SessionStart` hook prints them into it only after its own
+compaction ([above](#sessionstart---core-rules-and-state-card)). So this hook gives one that can change files
 `plugin/rules/delegate.md`, the delegate rules (no skipped tests, red-first tests, no discarded work, explicit
 staging, no push, evidence for "works"), as `additionalContext`. No matcher: it runs for every subagent.
 

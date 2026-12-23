@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SubagentStart hook: gives a file-changing subagent rules/delegate.md, since a subagent never sees the core rules."""
+"""SubagentStart hook: gives a file-changing subagent rules/delegate.md, since it does not start with the core rules."""
 import os
 import re
 import sys
