@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-10
+last-verified: 2026-12-23
 ---
 
 # Output styles reference
@@ -43,7 +43,7 @@ The style imposes this process:
 - Output five numbered parts in chat before any code: an ADR (date, status, context, decision, consequences, alternatives rejected, revisit-when), a Mermaid diagram, a trade-off table with a recommendation, a risk register of the top three risks, and an approval step.
 - Scale the output to the request. A trivial change gets the choice in one line and a request for approval, with no ADR, diagram or risk register.
 - Ask the choice and open questions as numbered questions with options A/B/C, the recommended one marked, answerable in one line.
-- After the user approves, write the ADR when the repository has an ADR location: from the project's decision template, frontmatter included, as the next `NNNN-slug.md`, or as the next entry of the project's decision register.
+- After the user approves, write the ADR when the repository has an ADR location: from the project's decision template (without one, from the ADR fields above, with `status`, `owner` and `last-verified` frontmatter), as the next `NNNN-slug.md`, or as the next entry of the project's decision register.
 
 What it never does: start implementation before the user approves.
 

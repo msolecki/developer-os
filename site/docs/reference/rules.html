@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/rules.md@aceaa0492c29">
+<meta name="dos-source" content="docs/reference/rules.md@d6833ba4c59d">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="rules-reference">Rules reference</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/rules.md">docs/reference/rules.md</a></span><span>Verified 2026-12-19</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/rules.md">docs/reference/rules.md</a></span><span>Verified 2026-12-23</span></p>
     <p>The plugin ships three rule files in <code>plugin/rules/</code>: <code>core.md</code>, <code>parallel.md</code> and <code>delegate.md</code>. Each is plain Markdown that a <code>SessionStart</code> or <code>SubagentStart</code> hook prints into the context of a session or a subagent. This page maps what each file governs, who receives it, how big it may be and how a contributor changes it. It is a map of the rules, not a copy of their text; read the files for the wording. Hook input and output are in <a href="hooks.html">hooks.md</a>, the load model in <a href="../architecture/overview.html#2-load-model">overview.md, Load model</a>, and the one-table summary of the core rules in <a href="../product/functional-spec.html#1-always-on-core-rules">functional-spec.md, Always on: core rules</a>.</p>
     <h2 id="the-rule-files">The rule files</h2>
     <p>Sizes were measured with <code>wc -c</code> on 2026-12-16.</p>
@@ -149,7 +149,7 @@
     </ul>
     <p>On a pass it prints the most a session loads with a token estimate. That total counts the core rules, the capped hook outputs (<code>notices.py</code>'s too), the longest output style, and the skill and agent descriptions, and a warning follows when the listed skill descriptions total over 10800 characters (90% of the 12000 cap); it leaves out <code>delegate.md</code>, which costs its bytes per subagent spawn instead (<a href="../product/decisions.html#d10-fixed-per-session-budget">decisions.md, D10</a>). The stages are listed in <a href="../development.html#the-check">development.md, The check</a>.</p>
     <h2 id="overriding-the-rules">Overriding the rules</h2>
-    <p>A user overrides any core rule by stating the override in the user-level <code>~/.claude/CLAUDE.md</code>, which loads alongside the core rules in every session. The core rules' Stack preferences can be replaced the same way (<a href="../product/functional-spec.html#1-always-on-core-rules">functional-spec.md</a>; <a href="../readme.html">README.md</a>). The core rules' own text names one override: the plan location, where a project's <code>AGENTS.md</code> may replace the default. The delegate rules say only that the subagent's brief may change them.</p>
+    <p>A user overrides any core rule by stating the override in the user-level <code>~/.claude/CLAUDE.md</code>, which loads alongside the core rules in every session. The core rules' Stack preferences can be replaced the same way (<a href="../product/functional-spec.html#1-always-on-core-rules">functional-spec.md</a>; <a href="../readme.html">README.md</a>). The core rules' own text names two overrides a project's <code>AGENTS.md</code> may state: the plan location, and the language of what lands in the repository. The delegate rules say only that the subagent's brief may change them.</p>
     <p>The other way off is a switch: disable the plugin to drop the core rules, or use the per-file switch in the table above. Option and environment names are in <a href="configuration.html">configuration.md</a>.</p>
     <h2 id="changing-a-rule">Changing a rule</h2>
     <p>A contributor changes a rule file in these steps.</p>

@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-10
+last-verified: 2026-12-23
 ---
 
 # Glossary
@@ -64,7 +64,7 @@ reference page links there: agents in [reference/agents.md](reference/agents.md)
 | Delegate | A subagent implement-backlog dispatches for one backlog item, in its own worktree and branch, reporting a final status. |
 | Unblock owner | Who must act on a `BLOCKED` report: `user`, `orchestrator` or the ID of the item it waits on. |
 | Docs finding | A review finding that the change makes a doc false; fixed in the same batch. |
-| Integration branch | The local branch the parallel branches merge into, in its own worktree (`integrate/<run>`, `batch-<batch>/integrate`), never in the main checkout. |
+| Integration branch | Two meanings: the local branch the parallel branches merge into, in its own worktree (`integrate/<run>`, `batch-<batch>/integrate`), never in the main checkout; and the branch a project's `AGENTS.md` or `_Context.md` names as the base pull requests target, which open-pr, pr-cycle and cleanup read. |
 | Hub note | A project's note in the vault, `PROJECTS/<slug>.md`, found by its `Vault project slug:`; it keeps what outlives the repository, and brain-project-refresh updates it. |
 | Untrusted head | A pull-request head from a fork or an author who is not `OWNER`, `MEMBER` or `COLLABORATOR` (or when either read fails); never checked out before the user says yes, and reviewed read-only. |
 | `stale:` item | A backlog item implement-backlog's triage dropped (its `Where` is gone, its `Check` already passes, its `Evidence` no longer holds when the `Check` is the whole gate, an open PR touches it, or a decision contradicts it), reported as `stale: <ID> · <point> · <evidence>`. |

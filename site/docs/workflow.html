@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/workflow.md@d48e29fe8252">
+<meta name="dos-source" content="docs/workflow.md@5ac140d64573">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="how-to-work-brain--code">How to work: brain + code</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/workflow.md">docs/workflow.md</a></span><span>Verified 2026-12-10</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/workflow.md">docs/workflow.md</a></span><span>Verified 2026-12-23</span></p>
     <p>This is the workflow developer-os is built for. The plugin gives the agent skills; this document
 tells you when to use them and where each piece of knowledge belongs.</p>
     <h2 id="the-idea">The idea</h2>
@@ -91,7 +91,8 @@ it moves what is worth keeping into the vault and leaves the memory files untouc
 <code>_Context.md</code>, <code>DESIGN.md</code>, <code>TODO.md</code>, <code>.gitignore</code>, <code>docs/</code>) into its root and fill in <code>AGENTS.md</code>
 and <code>_Context.md</code>. <code>CLAUDE.md</code> is one line, <code>@AGENTS.md</code>, so Claude Code and any other tool that reads <code>AGENTS.md</code> see the same file.
 <code>_Context.md</code> carries the project's vault slug. Delete <code>DESIGN.md</code> and its line in <code>AGENTS.md</code> when
-the project has no UI. <code>TODO.md</code> shows the backlog item format with one example item to replace.
+the project has no UI. <code>TODO.md</code> shows the backlog item format with one example item to replace. The template
+also holds <code>.claude/settings.json</code>, which offers the plugin to teammates.
 <code>.gitignore</code> keeps <code>docs/plans/</code> out of git; merge it into an existing one.
 The plugin ships the template, and project-init offers to copy the files a project lacks, after approval:
 <code>cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/</code> copies
@@ -245,7 +246,7 @@ writes nothing. It redacts secrets, then scans the note for secret patterns and 
 rejected options are still on screen.</p>
     <h3 id="4-end-of-session-wrap-up">4. End of session: wrap up</h3>
     <p>End the session with <strong>session-retro</strong>: it checks for unpushed or unmerged work, proposes cleanup,
-prints the status block, closes or updates the plan, and offers findings to apply, only the ones worth acting on under each of seven headings (lessons, rule candidates, check candidates, plan update, docs, developer-os feedback, skill or hook candidates). Apply only
+prints the status block, closes or updates the plan, and offers findings to apply, only the ones worth acting on under each of eight headings (lessons, expiring inbox notes, rule candidates, check candidates, plan update, docs, developer-os feedback, skill or hook candidates). Apply only
 what you approve. After a long session (30+ tool calls) the <code>Stop</code> hook offers this wrap-up, and offers it again after
 each further 30 calls; you approve each item.</p>
     <h3 id="5-end-of-day-or-week-review-the-inbox">5. End of day or week: review the inbox</h3>
@@ -458,23 +459,23 @@ manager, entry X"), never to its value.</li>
 <a href="reference/hooks.html">hooks reference</a>; the plugin data directory is
 <code>${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-&lt;uid&gt;}</code>):</p>
     <div class="table-wrap">
-<table>
-<thead><tr><th scope="col">Hook</th><th scope="col">Reads</th><th scope="col">Writes</th><th scope="col">Kept</th><th scope="col">Off switch</th></tr></thead>
-<tbody>
-<tr><td>core rules (<code>cat</code>)</td><td><code>plugin/rules/core.md</code></td><td>-</td><td>-</td><td>Disable the plugin</td></tr>
-<tr><td>parallel-rules</td><td><code>git worktree list</code>, <code>plugin/rules/parallel.md</code></td><td>-</td><td>-</td><td><code>DEVELOPER_OS_PARALLEL_RULES=off</code></td></tr>
-<tr><td>state-card</td><td>git state, the newest plan, <code>docs/plans/.devos-state.md</code></td><td>A compaction counter per session</td><td>7 days</td><td>Disable the plugin</td></tr>
-<tr><td>notices</td><td><code>plugin.json</code>, the vault path from user-level config, the first 2 KB of <code>_inbox/</code> notes, the end of <code>_reports/garden-log.md</code></td><td>Version and date markers</td><td>Until uninstall</td><td><code>DEVELOPER_OS_NOTICES=off</code></td></tr>
-<tr><td>brain-index</td><td><code>_Context.md</code> at the git root (or the main checkout's), the vault path from user-level config, the first 4 KB of each vault note</td><td>-</td><td>-</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
-<tr><td>subagent-rules</td><td>The subagent's <code>agent_type</code>, its agent file's <code>tools:</code> line, <code>plugin/rules/delegate.md</code></td><td>-</td><td>-</td><td><code>DEVELOPER_OS_DELEGATE_RULES=off</code></td></tr>
-<tr><td>guard</td><td>The tool call, a project's <code>.claude/developer-os-guard.json</code>, the user-level quiet file, <code>git worktree list</code>, <code>git check-ignore</code>, <code>git ls-files</code> (a regenerable directory's tracked files), <code>git config</code> and <code>git for-each-ref</code> (where a push without a refspec goes), the vault path</td><td>An ask log: time, reason, rule, tool and a hashed session id, never the command; a crash log: time, hook, exception class and line</td><td>At most 2 MiB and 128 KiB, until uninstall</td><td><code>DEVELOPER_OS_GUARD_LOG=off</code> stops both logs only</td></tr>
-<tr><td>patterns</td><td>The text an edit adds, the file path</td><td>Hashes of the notes shown per session, and a per-session copy of the project's vault notes (paths, 140-character summaries, tags and refs)</td><td>8 days</td><td><code>DEVELOPER_OS_PATTERNS=off</code></td></tr>
-<tr><td>brain-nudge (and patterns at a plan)</td><td>The vault path from user-level config; the session transcript, searched only for a brain-search run; never prints content</td><td>An empty marker per session</td><td>8 days</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
-<tr><td>repeat-failure</td><td>The failed tool call</td><td>Hashes and counts of failed calls per session, never their text</td><td>8 days</td><td><code>DEVELOPER_OS_REPEAT_FAILURE=off</code></td></tr>
-<tr><td>capture-nudge</td><td>Tool-call counts and background-task and Monitor ids, paths and times from the session transcript; the last message only for the status-block labels and a trailing question mark; never prints content</td><td>A marker per session: transcript offset and call counts</td><td>8 days</td><td><code>DEVELOPER_OS_CAPTURE_NUDGE=off</code></td></tr>
-</tbody>
-</table>
-</div>
+      <table>
+        <thead><tr><th scope="col">Hook</th><th scope="col">Reads</th><th scope="col">Writes</th><th scope="col">Kept</th><th scope="col">Off switch</th></tr></thead>
+        <tbody>
+          <tr><td>core rules (<code>cat</code>)</td><td><code>plugin/rules/core.md</code></td><td>-</td><td>-</td><td>Disable the plugin</td></tr>
+          <tr><td>parallel-rules</td><td><code>git worktree list</code>, <code>plugin/rules/parallel.md</code></td><td>-</td><td>-</td><td><code>DEVELOPER_OS_PARALLEL_RULES=off</code></td></tr>
+          <tr><td>state-card</td><td>git state, the newest plan, <code>docs/plans/.devos-state.md</code></td><td>A compaction counter per session</td><td>7 days</td><td>Disable the plugin</td></tr>
+          <tr><td>notices</td><td><code>plugin.json</code>, the vault path from user-level config, the first 2 KB of <code>_inbox/</code> notes, the end of <code>_reports/garden-log.md</code></td><td>Version and date markers</td><td>Until uninstall</td><td><code>DEVELOPER_OS_NOTICES=off</code></td></tr>
+          <tr><td>brain-index</td><td><code>_Context.md</code> at the git root (or the main checkout's), the vault path from user-level config, the first 4 KB of each vault note</td><td>-</td><td>-</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
+          <tr><td>subagent-rules</td><td>The subagent's <code>agent_type</code>, its agent file's <code>tools:</code> line, <code>plugin/rules/delegate.md</code></td><td>-</td><td>-</td><td><code>DEVELOPER_OS_DELEGATE_RULES=off</code></td></tr>
+          <tr><td>guard</td><td>The tool call, a project's <code>.claude/developer-os-guard.json</code>, the user-level quiet file, <code>git worktree list</code>, <code>git check-ignore</code>, <code>git ls-files</code> (a regenerable directory's tracked files), <code>git config</code> and <code>git for-each-ref</code> (where a push without a refspec goes), the vault path</td><td>An ask log: time, reason, rule, tool and a hashed session id, never the command; a crash log: time, hook, exception class and line</td><td>At most 2 MiB and 128 KiB, until uninstall</td><td><code>DEVELOPER_OS_GUARD_LOG=off</code> stops both logs only</td></tr>
+          <tr><td>patterns</td><td>The text an edit adds, the file path; with a vault, the <code>_Context.md</code> slug line, the first 4 KB of the project's vault notes and the <code>Backlog:</code> line</td><td>Hashes of the notes shown per session, and a per-session copy of the project's vault notes (paths, 140-character summaries, tags and refs)</td><td>8 days</td><td><code>DEVELOPER_OS_PATTERNS=off</code></td></tr>
+          <tr><td>brain-nudge (and patterns at a plan)</td><td>The vault path from user-level config; the session transcript, searched only for a brain-search run; never prints content</td><td>An empty marker per session</td><td>8 days</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
+          <tr><td>repeat-failure</td><td>The failed tool call</td><td>Hashes and counts of failed calls per session, never their text</td><td>8 days</td><td><code>DEVELOPER_OS_REPEAT_FAILURE=off</code></td></tr>
+          <tr><td>capture-nudge</td><td>Tool-call counts and background-task and Monitor ids, paths and times from the session transcript; the last message only for the status-block labels and a trailing question mark; never prints content</td><td>A marker per session: transcript offset and call counts</td><td>8 days</td><td><code>DEVELOPER_OS_CAPTURE_NUDGE=off</code></td></tr>
+        </tbody>
+      </table>
+    </div>
     <p>Everything the hooks write stays in the plugin data directory, which <code>claude plugin uninstall</code> removes unless
 you add <code>--keep-data</code>. None of them makes a network call.</p>
     <h2 id="what-else-the-plugin-ships">What else the plugin ships</h2>

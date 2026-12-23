@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/getting-started.md@8522b904adf4">
+<meta name="dos-source" content="docs/getting-started.md@71e0e3564e08">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -82,8 +82,9 @@ own): the guard is not running. Ask for <code>setup-check</code> and see <a href
     </ul>
     <p>Do not test with a command that could lose work: without a working <code>python3</code> the hooks stay silent.</p>
     <p>The guard asks the same way before <code>git reset --hard</code>, a dependency install, a force push, a skipped
-git hook or an edit of a secret or agent-config file. It asks and never blocks on its own; in
-<code>claude -p</code>, where nobody can answer, an ask resolves to a denial.</p>
+git hook or an edit of a secret or agent-config file. It asks and never blocks on its own; in <code>auto</code> and
+<code>bypassPermissions</code> mode a skipped git hook that does not push and a whole-project dependency update only
+add a note. In <code>claude -p</code>, where nobody can answer, an ask resolves to a denial.</p>
     <h2 id="bring-a-project-in">Bring a project in</h2>
     <p>In a terminal, copy the project template into your repository:</p>
     <pre><code>cp -Rn &quot;${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/.&quot; /path/to/project/</code></pre>

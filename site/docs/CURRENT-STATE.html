@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/CURRENT-STATE.md@a8bf324f795e">
+<meta name="dos-source" content="docs/CURRENT-STATE.md@92b9e6631353">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -44,8 +44,8 @@
 
   <main id="main" class="prose">
     <h1 id="current-state">Current state</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/CURRENT-STATE.md">docs/CURRENT-STATE.md</a></span><span>Verified 2026-12-10</span></p>
-    <p>Verified at commit: <code>87f833bb</code></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/CURRENT-STATE.md">docs/CURRENT-STATE.md</a></span><span>Verified 2026-12-23</span></p>
+    <p>Verified at commit: <code>b264e8cc</code></p>
     <p>What is true at that commit, checked against the code. Entry points are cited by file and name, not line, as
 <a href="index.html">index.md</a> asks.</p>
     <h2 id="works">Works</h2>
@@ -64,17 +64,26 @@ through <code>_devos.crashed()</code>.</li>
 stage (<code>scripts/check-swallow.py</code>) fails on an <code>except</code> that only passes without a comment saying why.</li>
 <li>Release from a tag: a pushed <code>v*</code> tag runs <code>.github/workflows/release.yml</code>, which creates the GitHub release and
 publishes <code>site/</code> through <code>.github/workflows/pages.yml</code> (D39).</li>
-<li>Release 0.5.0: <code>CHANGELOG.md</code> dates it 2026-12-18 and <code>.claude-plugin/marketplace.json</code> pins <code>ref: v0.5.0</code>; the
-<code>v0.5.0</code> tag is pushed right after the release merge into <code>main</code>. D42 (2026-12-10) makes <code>development</code> the
-integration branch again and <code>main</code> the release branch, joined by one merge commit.</li>
+<li>Release 0.5.0: <code>CHANGELOG.md</code> dates it 2026-12-18 and <code>.claude-plugin/marketplace.json</code> pins <code>ref: v0.5.0</code>,
+which is tagged and published. <code>development</code> is the integration branch and <code>main</code> the release branch (D42).</li>
     </ul>
     <h2 id="in-progress">In progress</h2>
+    <p>Merged into <code>development</code> and not released; an install still gets 0.5.0. <code>CHANGELOG.md</code>, <code>[Unreleased]</code>, has the list:</p>
     <ul>
-<li>None known.</li>
+<li>The guard scopes the writer agents' Bash redirects and asks before they send data out
+(<code>writer_redirects()</code> in <code>plugin/hooks/guard_core.py</code>), and closes many bypasses.</li>
+<li>audit-to-backlog decides whether a repository is trusted before it dispatches reviewers, and its Workflow variant
+runs the backlog Checks with one script (<code>plugin/skills/audit-to-backlog/run_checks.py</code>).</li>
+<li>parallel-lanes resumes a BLOCKED or REVIEW lane with <code>--unblocked</code> and runs every lane's gates before the first merge
+(<code>plugin/skills/parallel-lanes/lanes.py</code>).</li>
+<li>merge-when-green asks again when the head moved during the CI wait; code-review's question offers every fix first.</li>
+<li>The Site stage checks the text the site quotes from the plugin (<code>scripts/check-site.py</code>).</li>
     </ul>
     <h2 id="known-broken-or-missing">Known broken or missing</h2>
     <ul>
-<li>None known beyond the release above.</li>
+<li>The guard passes some destructive commands it should ask about, such as a script given to <code>$B -c</code> or
+<code>bash -co pipefail</code>, or to <code>pwsh -c</code>; <a href="reference/hooks.html">reference/hooks.md</a> lists more known misses.</li>
+<li>Two eval cases have never run: <code>state-card-resume</code> and <code>merge-when-green-pending-ci</code> (evals are paid, D13).</li>
     </ul>
     <nav class="doc-foot" aria-label="Pagination">
       <a href="../docs/changelog.html">Changelog</a>

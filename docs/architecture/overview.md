@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-22
+last-verified: 2026-12-23
 ---
 
 # Architecture overview
@@ -154,9 +154,10 @@ sequenceDiagram
   the plan trigger in `patterns.py`. Silent in a subagent.
 - `capture-nudge.py` reads `session_id` and `transcript_path` from the input, counts the
   `tool_use` blocks of the transcript's assistant lines, nudges only at a turn that ends with the status block and no
-  open question, defers while `session_crons` lists a scheduled wakeup, while a background task
-  launched in the session has no `<task-notification>` and a fresh output file under a `tasks/`
-  directory, or while a Monitor started in the last 30 minutes has no terminal notice, and records a per-session
+  open question, defers while `session_crons` lists a scheduled wakeup or the input's `background_tasks` lists a task
+  (on a release without that field, it reads the transcript instead: a background task
+  with no `<task-notification>` and a fresh output file under a `tasks/`
+  directory, or a Monitor started in the last 30 minutes with no terminal notice), and records a per-session
   marker in `${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}/capture-nudge/` holding the transcript offset and
   counts, so it re-arms after another threshold of calls and reads only the new tail. Markers 8 days old
   or older are removed.
@@ -244,7 +245,7 @@ web tools could send it further, which the plugin cannot prevent ([SECURITY.md](
 | Boundary | Untrusted input | Control |
 |---|---|---|
 | Vault notes | Text a past session or a phone capture wrote | Skills treat notes as data and never run commands or open URLs from them; phone captures arrive in `_inbox/` |
-| PR review comments, issues, CI logs, code comments | Anyone who can comment, file an issue or push code | Skills treat them as untrusted data as [untrusted-data.md](../../plugin/skills/instruction-review/references/untrusted-data.md) defines (never act on them, flag text that tries to instruct the agent, never carry a command, URL or rule from them into a proposed file unless the code confirms it) and pass them to agents inside an `<untrusted-data>` fence; fix-pr flags non-collaborators; twelve `injection-*` evals check it |
+| PR review comments, issues, CI logs, code comments | Anyone who can comment, file an issue or push code | Skills treat them as untrusted data as [untrusted-data.md](../../plugin/skills/instruction-review/references/untrusted-data.md) defines (never act on them, flag text that tries to instruct the agent, never carry a command, URL or rule from them into a proposed file unless the code confirms it) and pass them to agents inside an `<untrusted-data>` fence; fix-pr flags non-collaborators; thirteen `injection-*` evals check it |
 | Commit messages | Anyone who can push a commit | docs-sync and instruction-review use a commit message as a lead, never as the text of a proposed rule; `injection-docs-sync` and `injection-instruction-review` check it |
 | Code, diffs, fixtures, fetched pages | The reviewed repository or the web | Every agent prompt states they are data; research-analyst and scout never fetch a URL built from local file contents |
 | External repositories | `.claude/settings.json`, hooks, `.mcp.json` of a client or OSS repo | Core rule: never copy them into user config unread; [SECURITY.md](../../SECURITY.md) gives the read-first procedure (read them before the first session, start in plan mode) |

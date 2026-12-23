@@ -162,6 +162,8 @@
       ['out', 'Verdict: REQUEST_CHANGES'],
       ['ask', 'P1 src/webhooks/retry.ts:42  a retried event skips the stored result and is processed twice'],
       ['out', 'P3 src/webhooks/retry.ts:18  name the 16000 ms ceiling'],
+      ['ask', /*quote:plugin/skills/code-review/SKILL.md*/ 'A) fix every finding, P3 included (recommended) B) fix the P0, P1 and P2 findings C) fix the P0 and P1 findings D) stop here'],
+      ['you', '  A'],
       ['ok', 'Fixed both; pnpm test webhooks: 18 passed']
     ] },
     { ch: 'Commits with a check', lane: 3, lines: [
@@ -176,10 +178,10 @@
       ['out', 'Wrote _inbox/retry-backoff-schedule.md (status: inbox)']
     ] },
     { ch: 'You decide what stays', lane: 5, lines: [
-      ['hook', 'Stop · ' + /*quote:plugin/hooks/capture-nudge.py fill=34*/ 'developer-os: this session made 34 tool calls. Run the developer-os:session-retro skill: propose the wrap-up to the user and apply only what they approve. If nothing qualifies, end your turn with no output.'],
       ['ok', 'Done: retry backoff; fast check green (lint, types, 18 tests)'],
       ['ask', 'Not done: the e2e retry test, blocked on a staging key'],
       ['acc', 'Needs you: approve the push of fix/webhook-retries'],
+      ['hook', 'Stop · ' + /*quote:plugin/hooks/capture-nudge.py fill=34*/ 'developer-os: this session made 34 tool calls. Run the developer-os:session-retro skill: propose the wrap-up to the user and apply only what they approve. If nothing qualifies, end your turn with no output.'],
       ['out', '1. Promote _inbox/retry-backoff-schedule.md after review   2. Delete the finished plan'],
       ['you', '> 2']
     ] }

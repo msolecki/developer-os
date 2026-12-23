@@ -56,8 +56,9 @@ harmless whatever you answer. Before it runs, the guard asks for your confirmati
 Do not test with a command that could lose work: without a working `python3` the hooks stay silent.
 
 The guard asks the same way before `git reset --hard`, a dependency install, a force push, a skipped
-git hook or an edit of a secret or agent-config file. It asks and never blocks on its own; in
-`claude -p`, where nobody can answer, an ask resolves to a denial.
+git hook or an edit of a secret or agent-config file. It asks and never blocks on its own; in `auto` and
+`bypassPermissions` mode a skipped git hook that does not push and a whole-project dependency update only
+add a note. In `claude -p`, where nobody can answer, an ask resolves to a denial.
 
 ## Bring a project in
 

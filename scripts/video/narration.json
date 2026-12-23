@@ -1,0 +1,38 @@
+[
+  {
+    "id": "title",
+    "text": "This is developer-os: a plugin that makes Claude Code work like a careful engineer, {a}and ask before risky moves."
+  },
+  {
+    "id": "problem",
+    "text": "A coding agent is fast. {a}It can also force-push over a teammate's work, {b}say a bug is fixed without running the test, {c}and approve its own code. {d}And tomorrow, it forgets what you decided today. {e}developer-os adds the habits that are missing."
+  },
+  {
+    "id": "inside",
+    "text": "It's all plain files. {a}One core rules file, loaded into every session. {b}Thirty-eight skills. {c}Fourteen agents. {d}And ten small hooks. {e}No server, no database, nothing to host."
+  },
+  {
+    "id": "session",
+    "text": "During a session, the hooks step in at the moments that matter. {a}When a session starts, they load the core rules. {b}Before a risky command, like a force push, a dependency install, or a push to your main branch, the guard asks you first. {c}When an edit adds a risky construct, the agent gets a note with the safer form. {d}When the same call fails three times, it's told to stop, and find the cause. {e}And after a long task, it suggests a proper wrap-up. {f}Hooks ask. They never block."
+  },
+  {
+    "id": "workflow",
+    "text": "Day to day, you ask for things the way you'd ask a colleague. {a}The spec skill interviews you, and writes a specification with acceptance criteria. {b}Implement-backlog builds it in small, checked batches. {c}Code-review rates every finding from P0 to P3, {d}and a fresh verifier tries to disprove the serious ones. {e}Fix-PR applies the fixes you approve. {f}And merge-when-green waits for CI, merges, and cleans up the branches. {g}The merge waits for your yes."
+  },
+  {
+    "id": "scale",
+    "text": "Got a whole repository to improve? {a}Audit-to-backlog sends specialist reviewers through it in parallel, {b}and turns their findings, each with a file and a line, into a backlog. {c}And parallel-lanes works on several tasks at once, {d}each in its own git worktree."
+  },
+  {
+    "id": "memory",
+    "text": "Memory is optional. {a}Connect an Obsidian vault, and the agent searches it before a large task, and cites the notes it used. {b}When something is worth keeping, brain-capture shows you the exact note, and asks. {c}Say yes, and it's active at once. {d}Say inbox, and it waits for your review, and expires after thirty days. {e}Say no, and nothing is written. {f}Brain-garden then reports stale notes, duplicates, and broken links."
+  },
+  {
+    "id": "value",
+    "text": "So, what do you get? {a}Guardrails that ask before risky moves. {b}Reviews backed by evidence, from an agent that didn't write the code. {c}Work that ends with a clear status: what's done, what's not, and what needs you. {d}Decisions that outlive the session, if you want them to. {e}And nothing to host: just Markdown, and a few Python scripts."
+  },
+  {
+    "id": "install",
+    "text": "Install it with two commands. {a}developer-os. It asks. {b}You decide."
+  }
+]

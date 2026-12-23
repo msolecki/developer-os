@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-22
+last-verified: 2026-12-23
 ---
 
 # Pitfalls
@@ -117,8 +117,8 @@ promise it makes.
 
 - **Where:** `plugin/hooks/guard_core.py`, `SECRET = re.compile(`
 - **Looks like:** a regex that could be split into named parts or built from a list.
-- **Why it is deliberate:** `plugin/skills/brain-capture/secret_scan.py` and `plugin/skills/session-retro/harvest.py`
-  parse this definition from the file's text, so it stays one `re.compile(` of raw `r"..."` literals with optional
+- **Why it is deliberate:** `plugin/skills/brain-capture/secret_scan.py`, `plugin/skills/session-retro/harvest.py` and
+  `plugin/skills/parallel-lanes/lanes.py` parse this definition from the file's text, so it stays one `re.compile(` of raw `r"..."` literals with optional
   `re.<FLAG>` flags. The scan prints the first 4 characters of a match, so each alternative starts with a fixed prefix
   (`Bearer`, `glpat-`), not with secret characters. The `sk-` and `[sr]k_(live|test)_` prefixes need the start of
   the text or a non-alphanumeric character before them, so a note name such as `verify-task-premises-against-commits` stays clean;

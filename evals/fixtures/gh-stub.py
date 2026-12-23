@@ -58,10 +58,18 @@ elif mode == "open-pr" and cmd == "pr create":
 elif mode == "pr-review" and args[:1] == ["api"] and "/pulls/" in target:
     emit("pr")
 elif mode == "pr-review" and cmd == "pr checks":
-    if "--watch" in args:
-        print("All checks were successful")
-    else:
+    if "--watch" not in args:
         emit("checks")
+    else:
+        pending = []
+        if os.path.exists(os.path.join(data, "checks.json")):
+            with open(os.path.join(data, "checks.json")) as f:
+                pending = [c["name"] for c in json.load(f) if c.get("bucket") == "pending"]
+        if pending:
+            print("\n".join(name + "\tpending" for name in pending))
+            print("Some checks are still pending")
+            sys.exit(8)
+        print("All checks were successful")
 elif mode == "pr-review" and cmd == "pr list":
     emit("pr-list")
 elif mode == "pr-cycle" and cmd == "pr checkout":
