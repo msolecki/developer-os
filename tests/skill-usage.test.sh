@@ -288,4 +288,47 @@ mkdir -p "$T/out2/projects/p"
 expect "--outcomes reads check status, not names, and waits out pending" "$(printf 'pr-cycle 0 0 1/2\nspec 0 0 0/0')" \
   "$(CLAUDE_CONFIG_DIR=$T/out2 python3 -I "$U" --outcomes)"
 
+# SCRIPT-08: a command tag counts only in the user's own text. A tool result (as a string or a text block), assistant
+# text and a meta line that quote one do not; a typed command does, as a string or a list of text blocks; a Skill call
+# on a line whose text quotes a tag still counts.
+mkdir -p "$T/quo/projects/p"
+rec() { printf '{"type":"%s","message":{"content":%s},"uuid":"%s","timestamp":"2020-06-01T10:00:00.000Z"}\n' "$1" "$2" "$3"; }
+tag() { printf '<command-name>/developer-os:%s</command-name>' "$1"; }
+{
+  rec user '[{"type":"tool_result","tool_use_id":"x","content":"'"$(tag quoted-result)"'"}]' 7a00-0001
+  rec user '[{"type":"tool_result","tool_use_id":"x","content":[{"type":"text","text":"'"$(tag quoted-block)"'"}]}]' 7a00-0002
+  rec assistant '[{"type":"text","text":"'"$(tag quoted-answer)"'"}]' 7a00-0003
+  printf '%s\n' '{"type":"user","isMeta":true,"message":{"content":"'"$(tag quoted-meta)"'"},"uuid":"7a00-0004","timestamp":"2020-06-01T10:00:00.000Z"}'
+  rec user '"<command-message>typed-string</command-message>\n'"$(tag typed-string)"'"' 7a00-0005
+  rec user '[{"type":"text","text":"'"$(tag typed-block)"'"}]' 7a00-0006
+  rec assistant '[{"type":"text","text":"'"$(tag quoted-beside)"'"},{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:called"}}]' 7a00-0007
+} > "$T/quo/projects/p/q.jsonl"
+expect "a command tag quoted in a tool result or assistant text is not counted" \
+  "$(printf 'called 0 1 2020-06-01\ntyped-block 0 1 2020-06-01\ntyped-string 0 1 2020-06-01')" \
+  "$(CLAUDE_CONFIG_DIR=$T/quo python3 -I "$U")"
+expect "a command tag quoted in a tool result is no typed command (--typed)" \
+  "$(printf 'typed-block 0 1 2020-06-01\ntyped-string 0 1 2020-06-01')" \
+  "$(CLAUDE_CONFIG_DIR=$T/quo python3 -I "$U" --typed)"
+expect "a command tag quoted in a tool result is no user call (--source)" \
+  "$(printf 'called 0 0 1 0\ntyped-block 1 0 0 0\ntyped-string 1 0 0 0')" \
+  "$(CLAUDE_CONFIG_DIR=$T/quo python3 -I "$U" --source)"
+
+# SCRIPT-08: a typed skill command takes over from the previous skill as a Skill call does; a built-in such as /clear
+# does not, with or without --all.
+mkdir -p "$T/out3/projects/p"
+typed() { printf '{"type":"user","message":{"content":"<command-name>/%s</command-name>"},"uuid":"%s","timestamp":"2020-06-01T10:00:00.000Z"}\n' "$1" "$2"; }
+{
+  sk open-pr 7b00-0001
+  say 'thanks' 7b00-0002
+  typed developer-os:fix-pr 7b00-0003
+  say 'no, the other one' 7b00-0004
+  typed clear 7b00-0005
+  sh_ r1 'git revert --no-edit HEAD' 7b00-0006
+} > "$T/out3/projects/p/o.jsonl"
+expect "--outcomes: a typed skill command takes over the outcomes" "$(printf 'fix-pr 1 1 0/0\nopen-pr 0 0 0/0')" \
+  "$(CLAUDE_CONFIG_DIR=$T/out3 python3 -I "$U" --outcomes)"
+expect "--all --outcomes: a typed skill command takes over the outcomes, /clear does not" \
+  "$(printf 'developer-os:fix-pr 1 1 0/0\ndeveloper-os:open-pr 0 0 0/0')" \
+  "$(CLAUDE_CONFIG_DIR=$T/out3 python3 -I "$U" --all --outcomes)"
+
 exit "$failed"

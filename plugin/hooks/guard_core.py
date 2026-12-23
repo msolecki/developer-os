@@ -166,7 +166,8 @@ SECRET = re.compile(r"-----BEGIN|A[KS]IA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|
                     r"(?=[^\s\"',\]\[]{0,256}[0-9])(?=[^\s\"',\]\[]{0,256}[A-Za-z])[^\s\"',\]\[]{8,}")
 INSTALL = {"i", "in", "ins", "inst", "insta", "instal", "install", "isnt", "isnta", "isntal", "isntall", "it", "add", "a",
            "update", "up", "upgrade", "remove", "rm", "uninstall", "un"}
-COMMIT = "Run the fast check first if you have not (core rules)."
+# Read after the call: a PreToolUse additionalContext arrives with the tool's result, so the commit exists by then.
+COMMIT = "If the fast check did not pass before this commit, run it now and fix in a new commit (core rules)."
 # Matched relative to the project root, without case (auth_path()): a middleware or Next.js proxy file, an auth module,
 # anything under an auth/, authentication/ or middleware/ directory; dependencies and build output pass, docs too.
 AUTH_PATH = re.compile(r"^(?!(?:.*/)?(?:node_modules|vendor|\.venv|dist|build|\.next)/)(?:.*/)?(?:(?:middleware|auth(?:\.config)?)"

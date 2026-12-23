@@ -24,11 +24,32 @@ LISTED = re.compile(r"^(\S[^\n]*?\.md)(?: \((?:inbox|external)\))? — ", re.M)
 SKILL_NAME = re.compile(r"[A-Za-z0-9:_.-]+")  # a listing line that is not a bare name is description text, never printed
 
 
-def pattern(every, typed):
+TAG = re.compile(r"<command-name>/([A-Za-z0-9:_.-]+)</command-name>")
+# Claude Code's own commands run no skill: with --all they take no outcomes over from the skill before them.
+BUILTINS = frozenset("add-dir agents bashes bug clear compact config context cost doctor effort exit export fast help "
+                     "hooks ide install-github-app login logout mcp memory model output-style permissions plan plugin "
+                     "privacy-settings release-notes reload-plugins rename resume rewind skills status statusline tasks "
+                     "terminal-setup theme usage vim".split())
+
+
+def pattern(every):
     name = r"([A-Za-z0-9:_.-]+)" if every else r"developer-os:([a-z0-9-]+)"
-    cmd = r"<command-name>/" + name + r"</command-name>"
-    call = cmd if typed else r'"name":"Skill","input":\{"skill":"' + name + r'"|' + cmd
-    return re.compile(r"(?:" + call + r').*"uuid":"([0-9a-f-]+)","timestamp":"([0-9]{4}-[0-9]{2}-[0-9]{2})')
+    call = r'"name":"Skill","input":\{"skill":"' + name + r'"'
+    return re.compile(call + r'.*"uuid":"([0-9a-f-]+)","timestamp":"([0-9]{4}-[0-9]{2}-[0-9]{2})')
+
+
+def typed_command(rec):
+    """The command of the first tag in the user's own text of a parsed line, or None: a tag quoted by assistant text, a
+    tool result or a meta line was not typed. A line without a `type` counts as the user's."""
+    if not isinstance(rec, dict) or rec.get("type", "user") != "user" or rec.get("isMeta") is True:
+        return None
+    msg = rec.get("message")
+    content = msg.get("content") if isinstance(msg, dict) else None
+    if isinstance(content, list):
+        content = "\n".join(c["text"] for c in content if isinstance(c, dict) and c.get("type") == "text"
+                            and isinstance(c.get("text"), str))
+    m = TAG.search(content) if isinstance(content, str) else None
+    return m.group(1) if m else None
 
 
 def transcripts(root):
@@ -55,7 +76,7 @@ class Scan:
         self.min_mtime = min_mtime  # a transcript last written before this holds no newer record: not read
         self.vault = os.path.normpath(vault) + os.sep if vault else None
         self.tally = [0, 0]  # transcript lines read, lines that carry a record's uuid and timestamp
-        self.rx = pattern(every, typed)
+        self.rx = pattern(every)
         self.marker = "<command-name>/" if typed else ("" if every else "developer-os:")
         self.calls = {}      # uuid -> (name, date, source)
         self.nudges = {}     # uuid -> (names, date)
@@ -118,14 +139,27 @@ class Scan:
                     self.read(line)
                 if self.marker not in line or ("Skill" not in line and "<command-name>" not in line):
                     continue
-                m = self.rx.search(line)
+                m = None if self.typed else self.rx.search(line)
                 if m:
-                    g = m.groups()
-                    typed = len(g) == 3 or g[0] is None
-                    name = g[0] if len(g) == 3 else (g[0] or g[1])
-                    source = "user" if typed else "hook" if name in pending else "model"
-                    pending.discard(name)
-                    self.calls.setdefault(g[-2], (name, g[-1], source))
+                    name, uid, date = m.groups()
+                    source = "hook" if name in pending else "model"
+                elif "<command-name>/" in line:
+                    name, t, source = self.command(line), UUID_TS.search(line), "user"
+                    if not (name and t):
+                        continue
+                    uid, date = t.groups()
+                else:
+                    continue
+                pending.discard(name)
+                self.calls.setdefault(uid, (name, date, source))
+
+    def command(self, line):
+        """The counted name of the command the user typed on this line, or None."""
+        try:
+            full = typed_command(json.loads(line))
+        except ValueError:
+            return None
+        return self.name(full) if full else None
 
     def read(self, line):
         m, t, s = READ.search(line), UUID_TS.search(line), SESSION.search(line)
@@ -230,6 +264,12 @@ def user_text(msg):
     return content
 
 
+def outcome_name(full, every):
+    """The name under which a called skill or typed command collects outcomes, or None when it is not counted."""
+    name = full if every else full[len("developer-os:"):] if full.startswith("developer-os:") else None
+    return name if name and SKILL_NAME.fullmatch(name) else None
+
+
 def outcomes(roots, every, tally):
     """Per skill: the user's next prompt after its call starting with a correction (no, nie, wrong, źle; not "no
     problem"), `git revert` runs after it in the same transcript, and the first finished `gh pr checks` after each call
@@ -258,15 +298,20 @@ def outcomes(roots, every, tally):
                     if isinstance(uid, str):
                         seen.add(uid)
                     content = msg.get("content") if isinstance(msg, dict) else None
+                    full = typed_command(rec)
+                    name = outcome_name(full, every) if full and full not in BUILTINS else None
+                    if name:
+                        current, awaiting = name, True
+                        stats.setdefault(name, [0, 0, 0, 0])
+                        checked.discard(name)
                     for c in content if isinstance(content, list) else []:
                         if not isinstance(c, dict):
                             continue
                         if c.get("type") == "tool_use" and isinstance(c.get("input"), dict):
                             inp = c["input"]
                             if c.get("name") == "Skill" and isinstance(inp.get("skill"), str):
-                                name = inp["skill"] if every else (inp["skill"][len("developer-os:"):]
-                                                                    if inp["skill"].startswith("developer-os:") else None)
-                                if name and SKILL_NAME.fullmatch(name):
+                                name = outcome_name(inp["skill"], every)
+                                if name:
                                     current, awaiting = name, True
                                     stats.setdefault(name, [0, 0, 0, 0])
                                     checked.discard(name)  # a new call of the skill gets its own first checks run

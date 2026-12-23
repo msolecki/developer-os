@@ -27,6 +27,10 @@ def compactions(data):
     sid = _devos.field(data, "session_id")
     if _devos.field(data, "source") != "compact" or not _devos.valid_sid(sid):
         return 0
+    # A compacting subagent runs this hook with the main session's id and its own agent_id: not the session's
+    # compaction, and it has no user to send to a fresh session. agent_type is no test: `claude --agent` sets it too.
+    if _devos.field(data, "agent_id"):
+        return 0
     d = _devos.data_dir("compactions")
     if not d:
         return 0

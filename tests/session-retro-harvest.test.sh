@@ -158,6 +158,8 @@ jwt="eyJhbGciOiJIUzI1NiJ9.$(printf 'eyJ')zdWIiOiIxIn0.sig"
 pem="-----BEGIN RSA $(printf 'PRIVATE') KEY-----\\nMIIEpAIBAAKCAQEA\\n-----END RSA $(printf 'PRIVATE') KEY-----"
 { printf '{"type":"assistant","uuid":"s-1","timestamp":"%sT10:00:00.000Z","cwd":"/work/demo","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"npm i"}}]}}\n' "$today"
   printf '{"type":"user","uuid":"s-2","timestamp":"%sT10:00:01.000Z","cwd":"/work/demo","toolUseResult":"User rejected tool use","message":{"content":[{"type":"tool_result","tool_use_id":"t1","is_error":true,"content":"the user said: use %s and %s"}]}}\n' "$today" "$key" "$slack"
+  # the agent goes on, so the interrupt below is its own event and not part of the rejection (HARVEST-03)
+  printf '{"type":"assistant","uuid":"s-2a","timestamp":"%sT10:00:01.500Z","cwd":"/work/demo","message":{"content":[]}}\n' "$today"
   printf '{"type":"user","uuid":"s-3","timestamp":"%sT10:00:02.000Z","cwd":"/work/demo","message":{"content":"[Request interrupted by user"}}\n' "$today"
   printf '{"type":"user","uuid":"s-4","timestamp":"%sT10:00:03.000Z","cwd":"/work/demo","message":{"content":"db is %s, mail jan.kowalski@client.example from 192.168.1.20 now"}}\n' "$today" "$url"
   printf '{"type":"assistant","uuid":"s-5","timestamp":"%sT10:00:04.000Z","cwd":"/work/demo","message":{"content":[{"type":"text","text":"I was wrong, token %s and %s end"}]}}\n' "$today" "$jwt" "$pem"
@@ -191,5 +193,53 @@ out=$(python3 -I "$T/bare/skills/session-retro/harvest.py" --since 14d --root "$
 expect "without guard.py's SECRET every snippet is withheld" \
   "$(printf 'interjection\t%s\t1\tdemo\t-\t[REDACTED]' "$today")" "$(printf '%s\n' "$out" | grep '^interjection')"
 expect "without guard.py's SECRET the footer says so" 1 "$(printf '%s\n' "$out" | grep -c '^# snippets withheld')"
+
+# HARVEST-03: an isMeta record (a skill body) is not the user's words, and a rejection followed by the interrupt line
+# is one candidate. Each builder prints one record; `candidates` scans what it reads and drops the footer.
+# say TEXT: the user's text. meta TEXT: injected text. intr: the interrupt line. reject REASON: a rejected tool call.
+rec() { printf '{"type":"%s","timestamp":"%sT10:00:00.000Z","cwd":"/work/demo",%s}\n' "$1" "$today" "$2"; }
+say() { rec user "\"message\":{\"content\":\"$1\"}"; }
+meta() { rec user "\"isMeta\":true,\"message\":{\"content\":\"$1\"}"; }
+intr() { say '[Request interrupted by user for tool use]'; }
+agent() { rec assistant "\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"$1\"}]}"; }
+commit() {
+  rec assistant '"message":{"content":[{"type":"tool_use","id":"c","name":"Bash","input":{"command":"git commit -m x"}}]}'
+  rec user '"message":{"content":[{"type":"tool_result","tool_use_id":"c","content":"ok"}]}'
+}
+reject() { rec user "\"toolUseResult\":\"User rejected tool use\",\"message\":{\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"t\",\"is_error\":true,\"content\":\"$1\"}]}"; }
+candidates() {
+  mkdir -p "$T/h3/p"
+  cat > "$T/h3/p/s.jsonl"
+  python3 -I "$H" --since 14d --root "$T/h3" --cwd /work/demo | grep -v '^#'
+}
+# line KIND SNIPPET
+line() { printf '%s\t%s\t1\tdemo\t-\t%s' "$1" "$today" "$2"; }
+
+expect "isMeta: never the opener" "$(line clean-finish 'fix the build')" \
+  "$({ meta 'Base directory for this skill'; say 'fix the build'; commit; } | candidates)"
+expect "isMeta: never an interjection snippet, and the pending one stays" "$(line interjection 'use the other file')" \
+  "$({ intr; meta 'skill body'; say 'use the other file'; } | candidates)"
+expect "isMeta: never an accepted reply" "" \
+  "$({ say 'run the tests'; agent 'Done, tests pass.'; meta 'thanks'; } | candidates)"
+expect "isMeta: the user's reply after it is still accepted" "$(line accepted 'Done, tests pass.')" \
+  "$({ say 'run the tests'; agent 'Done, tests pass.'; meta 'skill body'; say 'ok'; } | candidates)"
+expect "isMeta: a tool error is still counted" \
+  "$(printf 'repeated-error\t%s\t2\tdemo\t-\t?: boom' "$today")" \
+  "$({ for _ in 1 2; do rec user '"isMeta":true,"message":{"content":[{"type":"tool_result","tool_use_id":"e","is_error":true,"content":"boom"}]}'; done; } | candidates)"
+expect "rejection then interrupt: one candidate, the next text is its reason" "$(line rejection 'use pnpm')" \
+  "$({ reject no; intr; say 'use pnpm'; } | candidates)"
+expect "rejection with a reason then interrupt: one candidate, the reason is kept" "$(line rejection 'use pnpm')" \
+  "$({ reject 'the user said: use pnpm'; intr; say 'and go on'; } | candidates)"
+expect "rejection, isMeta record, interrupt: one candidate" "$(line rejection 'use pnpm')" \
+  "$({ reject no; meta 'skill body'; intr; say 'use pnpm'; } | candidates)"
+expect "rejection, a parallel call's result, interrupt: one candidate" "$(line rejection 'use pnpm')" \
+  "$({ reject no; rec user '"message":{"content":[{"type":"tool_result","tool_use_id":"o","content":"ok"}]}'; intr; say 'use pnpm'; } | candidates)"
+want=$(printf '%s\n%s' "$(line interjection 'stop there')" "$(line rejection Edit)")
+got=$({ rec assistant '"message":{"content":[{"type":"tool_use","id":"t","name":"Edit","input":{}}]}'
+  reject no; agent 'Trying another way.'; intr; say 'stop there'; } | candidates)
+expect "an interrupt after the agent went on is still an interjection" "$want" "$got"
+want=$(printf '%s\n%s' "$(line interjection 'stop there')" "$(line rejection 'use pnpm')")
+expect "a second interrupt after the user's text is still an interjection" "$want" \
+  "$({ reject no; intr; say 'use pnpm'; intr; say 'stop there'; } | candidates)"
 
 exit $failed

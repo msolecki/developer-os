@@ -360,7 +360,8 @@ repeated in one file and in a resumed transcript, a typed command, a quoted patt
 config directory) and expects one count per message, `--typed` and `--all` counts, and a usage error for an unknown
 flag; it checks the `--listing`, `--source`, `--preloaded`, `--asks` and `--vault` reports against fixtures (a dropped
 description, a Stop-hook nudge followed by a call, an agent `skills:` list, a rotated ask log with and without ids,
-vault reads inside and beside the vault);
+vault reads inside and beside the vault), that a command tag quoted by a tool result, assistant text or a meta line is
+not counted, and that a typed skill command takes over the `--outcomes` counts;
 `tests/brain-garden.test.sh` runs brain-garden's `garden.py` with a fixed today on a fixture vault and expects the exact
 report (supersede cycles and chains, expiry, compiled notes, refs, archived and broken links, `(waiting for review)`
 hub markers whose note left `_inbox/`, orphans, skipped folders, git-ignored notes), and that the vault template has
@@ -383,7 +384,8 @@ under `--all-projects`; that the default scope reads only the current repository
 is gone; that `--cwd` with `--all-projects` exits 2; that the session column shows 8 characters of the session id; and that a
 token, a Slack token, a JWT, a private key block, a credential URL, an e-mail and an IPv4 address in a rejection, an
 interjection, a retraction, a repeated error and an opener print as `[REDACTED]`, and every snippet is withheld when
-`hooks/guard_core.py` is missing;
+`hooks/guard_core.py` is missing; and that an `isMeta` record is never an opener, a snippet or an accepted reply
+while its tool error still counts, and that a rejection followed by the interrupt line is one candidate;
 `tests/session-retro-harvest-success.test.sh` runs `harvest.py` on transcripts it writes and expects
 `accepted` only for replies made of approval words in English, Polish, German, Spanish, French or Portuguese (also without diacritics) right after a turn
 that ended in text, not for a correction that opens with "ok" or a reply after a tool call, and

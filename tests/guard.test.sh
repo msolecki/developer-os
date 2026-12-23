@@ -382,9 +382,9 @@ done
 for c in 'git add a.ts tests/a.test.ts' 'git add ./a.ts' 'git add ./src/' 'git status' 'git diff HEAD' 'git log -5'; do
   check pass "$(fa developer-os:implementer "$c")"
 done
-check ctx "$(fa developer-os:implementer 'git -C wt commit -m x')" "fast check first"
-check ctx "$(fa developer-os:implementer 'git add a.ts && git commit -m x')" "fast check first"
-check ctx "$(fa developer-os:implementer 'git commit --amend --no-edit')" "fast check first"
+check ctx "$(fa developer-os:implementer 'git -C wt commit -m x')" "fast check did not pass before this commit"
+check ctx "$(fa developer-os:implementer 'git add a.ts && git commit -m x')" "fast check did not pass before this commit"
+check ctx "$(fa developer-os:implementer 'git commit --amend --no-edit')" "fast check did not pass before this commit"
 # T69: docs-writer edits documentation only (not CLAUDE.md or AGENTS.md), qa-expert tests only
 fs() { printf '{"cwd":"/x/proj","agent_type":"%s","tool_name":"%s","tool_input":{"file_path":"%s","old_string":"a","new_string":"b"}}' "$1" "$2" "$3"; }
 for p in /x/proj/src/a.ts /x/proj/package.json /x/proj/CLAUDE.md /x/proj/sub/AGENTS.md /x/proj/requirements.txt; do
@@ -412,7 +412,7 @@ check pass "$(fs other:docs-writer Edit /x/proj/src/a.ts)"
 check pass "$(fe Edit /x/proj/src/a.ts)"
 check ask "$(printf '{"cwd":"/x/proj","agent_type":"developer-os:docs-writer","tool_name":"NotebookEdit","tool_input":{"notebook_path":"/x/proj/a.ipynb","new_source":"x"}}')" "edits only"
 # commit reminder: context, no decision; a pointer to the core rule, not its text (T112)
-check ctx "$(fx 'git commit -m x')" "fast check first"
+check ctx "$(fx 'git commit -m x')" "If the fast check did not pass before this commit, run it now and fix in a new commit (core rules)."
 check ctx "$(fx 'git add -A && git commit --amend --no-edit')"
 check ctx "$(fx 'git -C repo commit -m x')"
 check ask "$(fx 'git commit -n -m x')" "skips"

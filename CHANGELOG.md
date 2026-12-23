@@ -149,6 +149,18 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - fix-pr, pr-cycle: repairs the full suite calls for are committed and reviewed before the push; fix-pr runs the suite
   also when nothing is pushed, and a red suite is never pushed (FLOW-67).
 - pr-cycle: review threads from people who are not collaborators are marked in the findings (FLOW-68).
+- patterns: a risky construct or vault note shown to a subagent is still shown once to the main agent and to every other
+  subagent; the marks were shared by the whole session (HOOKS-19).
+- State card: a compaction inside a subagent no longer raises the session's compaction count or tells the subagent to
+  have the user start a fresh session. The docs and the delegate rules now say that a subagent gets the core rules after
+  its own compaction (D33 and D36 amended) (HOOKS-20).
+- The commit reminder, the brain-search reminder and the vault line at an edit ask for what is still possible when the
+  agent reads them, which is after the call; a headless main session (`claude -p`, the SDK) is no longer named vault
+  notes at an edit (D30 amended) (HOOKS-21).
+- session-retro: the harvest no longer reads injected text, such as a skill body, as the user's words, and lists a
+  rejection followed by the interrupt line once (HARVEST-03).
+- skill-usage: a typed command counts only from the user's own message, not from a tool result or assistant text that
+  quotes it, and `--outcomes` credits what follows a typed skill command to that skill (SCRIPT-08).
 - The quick start tests the guard with a harmless `rm -rf ./guard-test-does-not-exist`, not `git reset --hard`, which
   could lose uncommitted work when the hooks did not run; it also says how to tell the guard's question from Claude
   Code's own (DOCS-14).

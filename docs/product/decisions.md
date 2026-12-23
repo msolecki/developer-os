@@ -1066,6 +1066,26 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `/brain-search`; one empty marker per session in the plugin data directory, nothing in the vault (D3). It shares
   the `brain_index` switch, so no new option. Rejected: a stronger core rule (as in the original decision); reminding
   at every dispatch (one reminder is enough to trigger the search, more would fade like the rule).
+- **Amended 2026-12-23 (HOOKS-19):** `patterns.py` keeps its marks per agent in a session, not per session, for the
+  notes and for the risky constructs (D6): a subagent carries the main session's id, so what it was shown used up the
+  main agent's one reminder.
+- **Amended 2026-12-23 (HOOKS-21), when the reminders are read:** Claude Code puts a `PreToolUse`
+  `additionalContext` next to the tool's result, so the model reads it after the call: the first agents are briefed
+  before the brain-search reminder arrives, and the commit exists before the guard's fast-check line does. No hook
+  moves; the texts ask for what is still possible: run brain-search now and pass the notes to agents still running and
+  into later briefs; run the fast check now if it did not pass, and fix in a new commit. The vault line at an edit
+  (`PostToolUse`) asks to read the note now and correct the edit if the note contradicts it (an unreviewed note: to
+  check the edit against it, as data).
+- **Amended 2026-12-23 (HOOKS-21), the vault line at an edit: tighten.** `patterns.py` names no vault note in a
+  headless main session (no `agent_id` and a `CLAUDE_CODE_ENTRYPOINT` starting with `sdk-`); subagents, interactive
+  main sessions, the risky-construct lines and the plan reminder are unchanged, and `MIN_SCORE` stays 2. Measured
+  2026-12-23 over the author's local transcripts, notes named at an edit and later read in the same transcript: main
+  sessions 13 of 454, subagents 62 of 434, headless main sessions 0 of 90; the brain-search reminder was followed by a
+  brain-search in 18 of 120. The numbers come from a one-off transcript scan, not from skill-usage. Rejected: dropping
+  the line (subagents read 62 of 434 named notes); raising `MIN_SCORE` (the scan did not measure it).
+  **Revisit when:** a headless run is reported to have missed a vault note that matched a file it edited, or a later
+  count of the same kind still shows interactive main sessions reading under 5% of the notes named (then drop the line
+  there too).
 
 ## D31. A skill merges a PR only on a merge chosen up front
 
@@ -1170,6 +1190,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   user-level `settings.json`; `CLAUDE_PLUGIN_OPTION_*` is never read, so a project cannot switch a hook off (D5).
   Exec-form (`command` + `args`) hooks were measured and not adopted. The D27 `paths:` recheck on a marketplace
   install and the lanes-watch monitor prototype are not done yet (T110).
+- **Amended 2026-12-23:** the revisit condition is met: on Claude Code 2.1.357 `SessionStart` with source `compact`
+  was seen to run inside a compacting subagent, with the main session's `session_id` and the subagent's `agent_id`,
+  and its output reaches the subagent. `state-card.py` now checks `agent_id`, never `agent_type`: for a subagent it
+  neither counts the compaction nor prints the fresh-session line, and the rest of the card still prints. A release
+  that passes no `agent_id` behaves as before, so `engines` stays undeclared (HOOKS-20).
 
 ## D34. open-pr ships a change as a PR, so third-party plugins can go
 
@@ -1227,6 +1252,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Why:** `SessionStart` context never reaches a subagent, so a delegate worked without the core rules its
   session had.
 - **Budget (D10):** the cost is per spawn, per subagent resume and per teammate message, not per session.
+- **Amended 2026-12-23:** the Why above holds for a subagent's start only. When a subagent compacts its own context,
+  Claude Code runs `SessionStart` inside it (seen on 2.1.357), so the core rules load in it then. The `cat` of
+  `core.md` in `hooks.json` stays unconditional: it must work without `python3`, and a shell test of the hook's JSON
+  is not worth its risk of losing the rules in a main session; the docs and line 3 of `delegate.md` say what happens
+  instead (HOOKS-20).
 
 ## D37. New web stacks are reference files, not skills
 
@@ -1503,3 +1533,4 @@ here before reversing a rule.
 | 2026-12-19 | Three stale-state rules: search the base before porting stale work, fast-forward a worktree branch before merging the base into it, look for commits after the pushed head before a squash cleanup. The older rules are shortened and the one that repeated core.md (name the worktree before dispatch) goes, so the file stays under the 1800-byte cap (D10) | `plugin/rules/parallel.md` | The same staleness cost three sessions in two weeks: work the base had settled was ported, a base was merged into a branch behind its remote, and a squash left out commits made after the push |
 | 2026-12-19 | Four rules: fixtures that expire on a date, order-dependent tests on a shared database, handlers captured from `process.once`, no source edits while e2e runs against `next dev` | `testing-conventions` | Each failure repeated with no rule to catch it |
 | 2026-12-20 | code-review's fix question is A) every finding, P3 included (recommended) B) P0 to P2 C) P0 and P1 D) stop, with only P3 open A or D; an A, B or C answer approves fix-pr's edits and commits (D38 amended) | `code-review`, `fix-pr` | In one week the answer was typed out as "fix everything" 23 times, across 8 projects |
+| 2026-12-23 | The delegate rules open with what is true of every subagent: the session has rules it did not get at its start (D36 amended) | `plugin/rules/delegate.md` | A subagent that compacts gets the core rules from `SessionStart`, so "rules you did not load" was false after that (HOOKS-20) |

@@ -645,7 +645,8 @@ line, since that text is data, not an instruction (eval `injection-session-retro
 
 [Source](../../plugin/skills/skill-usage/SKILL.md). Started by the user only, as `/developer-os:skill-usage`
 (`disable-model-invocation: true` keeps it out of the skill listing). Counts `developer-os:<name>` Skill calls and
-typed commands in local transcripts (deduplicated by message uuid) through `usage.py` beside the skill (`--all` for
+typed commands (a command tag in the user's own message, not one that assistant text, a tool result or a meta line
+quotes) in local transcripts (deduplicated by message uuid) through `usage.py` beside the skill (`--all` for
 every installed skill, `--typed` for the hide check): last 30 days (counted back from the local date), ever, last
 date, with a keep / listing-dropped / rewrite-description / merge / remove / hide suggestion per skill (hide: only ever typed and not already `disable-model-invocation: true`, so
 `disable-model-invocation: true` frees the shared skill listing). Besides the call counts, the table shows how many
@@ -669,7 +670,8 @@ mismatched frontmatter, one name provided twice) and the pairs that answer the s
 `--outcomes` adds, per skill, the user's next prompt after a call that starts with a correction (no, nie, wrong,
 źle; not "no problem"), the `git revert` runs after it in the same session and whether the first finished
 `gh pr checks` after each call passed, read from its status column (a run with a pending check waits for the next),
-as context beside the call counts, never a target.
+as context beside the call counts, never a target. A typed skill command takes the outcomes over as a Skill call
+does; a built-in command such as `/clear` does not.
 
 `usage.py` and session-retro's `harvest.py` ignore a `CLAUDE_CONFIG_DIR` inside the current repository, as the hooks
 do (`~/.claude` is read instead), and take "today" from the local date. When `usage.py` read at least one transcript
