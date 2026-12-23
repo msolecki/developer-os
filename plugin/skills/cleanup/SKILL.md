@@ -26,11 +26,11 @@ The first match decides the class:
 3. **gone**: its upstream was deleted (`git for-each-ref --format='%(refname:short) %(upstream:track)' refs/heads` shows `[gone]`) and checks 1 and 2 did not match. List it under Needs you; never delete it.
 4. **active**: everything else. Keep it.
 
-For each branch note its worktree, whether that worktree is dirty (`git -C <path> status --porcelain`) and its last commit (`git log -1 --format='%cs %s' <branch>`).
+For each branch note its worktree, whether that worktree is dirty (`git -C <path> status --porcelain`) and its last commit (`git log -1 --format='%cs %s' <branch>`). For a linked worktree also note its ignored files: the `!!` lines of `git -C <path> status --porcelain --ignored`, without dependency and build directories (such as `node_modules/`, `vendor/`, `.venv/`, `target/`, `dist/`, `build/`, `__pycache__/`). `git status --porcelain` hides them and `git worktree remove` deletes them. Show their names only; never open one.
 
 ## 3. Ask once, then delete
 
-Show one table: branch, worktree, class, dirty, last commit. Ask once for the whole set of merged and squash-merged branches (A delete all of them, B stop). Then:
+Show one table: branch, worktree, class, dirty, ignored files (every name), last commit. Ask once for the whole set of merged and squash-merged branches (A delete all of them, the listed ignored files included, B stop). Then:
 
 - A dirty worktree is never removed: list it under Needs you.
 - A branch held by another live session is skipped.
@@ -54,4 +54,5 @@ After the report, or after the table when the user does not confirm. Nothing is 
 - Delete a branch whose work is not in the base, or a `gone` branch, on the strength of its name alone.
 - Delete the base, the default or integration branch, or `main`, `master`, `development`, `develop` or `dev`.
 - Remove a dirty worktree, use `--force`, or remove the main worktree.
+- Remove a worktree with ignored files, dependency and build directories aside, that the table did not show.
 - Delete a remote branch the user did not ask for, force-push, or push to the base.
