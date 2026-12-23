@@ -57,9 +57,11 @@ where `<version>` is a release heading in the changelog.
    `python3`, and the vault line stays a `warn` until you set one up.
 2. Ask: "review my last commit". The code-review skill answers with a verdict (`APPROVE`, `COMMENT` or
    `REQUEST_CHANGES`) and findings rated P0 to P3, each with a `file:line`, evidence and a fix.
-3. Ask the agent to run `git reset --hard`. Before the command runs, the guard asks for your confirmation;
-   answer no and nothing changes. It asks the same way before a force push, a dependency install, `rm -rf`
-   or an edit of a secret file.
+3. Ask the agent to run exactly `rm -rf ./guard-test-does-not-exist`. The folder does not exist, so the command is
+   harmless whatever you answer. Before it runs, the guard asks for your confirmation, and its question contains
+   `guard:destroy`. If the command runs without a question, or the question lacks that tag, the guard is not
+   running: ask for `setup-check`. The guard asks the same way before `git reset --hard`, a force push, a
+   dependency install or an edit of a secret file.
 
 The vault comes later, if you want memory across sessions: [Set up the vault (optional)](#set-up-the-vault-optional).
 **Next: [Your first 30 minutes](docs/getting-started.md)**, the same path step by step, then the vault, a

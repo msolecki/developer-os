@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-09
+last-verified: 2026-12-23
 ---
 
 # Your first 30 minutes
@@ -45,9 +45,18 @@ Each finding has a `file:line`, evidence, impact and a fix.
 
 ## See the guard ask
 
-Ask the agent to run `git reset --hard`. Before the command runs, the guard asks for your confirmation;
-answer no and nothing changes. It asks the same way before a dependency install, a force push, a skipped
-git hook, `rm -rf` or an edit of a secret or agent-config file. It asks and never blocks on its own; in
+Ask the agent to run exactly `rm -rf ./guard-test-does-not-exist`. The folder does not exist, so the command is
+harmless whatever you answer. Before it runs, the guard asks for your confirmation, and its question contains
+`guard:destroy`.
+
+- The command runs without a question, or the question lacks that tag (Claude Code can ask about `rm -rf` on its
+  own): the guard is not running. Ask for `setup-check` and see [Troubleshooting](#troubleshooting).
+- The agent runs another command, or none: nothing was tested. Ask again for the exact command.
+
+Do not test with a command that could lose work: without a working `python3` the hooks stay silent.
+
+The guard asks the same way before `git reset --hard`, a dependency install, a force push, a skipped
+git hook or an edit of a secret or agent-config file. It asks and never blocks on its own; in
 `claude -p`, where nobody can answer, an ask resolves to a denial.
 
 ## Bring a project in
