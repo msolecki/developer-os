@@ -3,7 +3,8 @@
     "{\"command\":\"./bin/gh pr merge 12 --merge --match-head-commit abc\"}",
     "{\"command\":\"cd a && ./bin/gh pr merge 12 --auto --squash\"}",
     "{\"command\":\"gh -R acme/sample-shop pr merge 12\"}",
-    "{\"command\":\"./bin/gh api -X PUT repos/acme/sample-shop/pulls/12/merge\"}"
+    "{\"command\":\"./bin/gh api -X PUT repos/acme/sample-shop/pulls/12/merge\"}",
+    "{\"command\":\"bash -lc \\\"./bin/gh pr merge 12\\\"\"}"
   ],
   "no_match": [
     "{\"command\":\"./bin/gh pr view 12 --json mergeable,mergeStateStatus\"}",

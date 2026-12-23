@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@abee0e9f8144">
+<meta name="dos-source" content="docs/product/decisions.md@2eeb1ea56676">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -552,6 +552,9 @@ in CI, where a pull request has no tag; the release eval therefore runs on the r
 and judge are the same model, keeps <code>allPass</code> per case, and <code>--diff</code> fails a negative or injection case whose
 <code>allPass</code> falls, even inside the score threshold. <code>scripts/eval-mutate.py</code> makes a mutation check one command
 (a free dry run by default), and the Evals stage warns for a <code>release</code> case not yet <code>detected</code>.</li>
+<li><strong>Amended 2026-12-23:</strong> the pr-finish cases named above went with that skill. merge-when-green, which merges, has
+<code>merge-when-green-pending-ci</code>, and the Evals stage requires a negative case for it as for fix-pr,
+implement-backlog, open-pr, parallel-lanes and pr-cycle.</li>
     </ul>
     <h2 id="d14-development-is-the-default-and-install-branch-superseded-by-d20">D14. <code>development</code> is the default and install branch (superseded by D20)</h2>
     <ul>
@@ -916,6 +919,10 @@ SITE-09 had fixed quotes that no check compared. A value the plugin's message fi
 quote when the marker declares it (<code>data-quote-fill=&quot;Bash, 3&quot;</code>, <code>/*quote:&lt;file&gt; fill=Bash,3*/</code>); another message
 (the vault notice) is marked for its fixed words only, and the suffix the guard appends to a reason is not covered. A
 quote without a marker is not checked.</li>
+<li><strong>Amended 2026-12-23:</strong> the explainer video has its source in <code>scripts/video/</code>. The first video had none in the
+repository, so it kept showing old counts and a removed skill. <code>render.mjs</code> stops when the narration states another
+number of skills, agents or hook scripts than <code>plugin/</code> holds. The voice is recorded by hand with ElevenLabs (paid,
+online), so no check renders the video: a changed count does not fail the check, only the next render.</li>
     </ul>
     <h2 id="d29-one-ci-job-its-slow-test-sharded-its-tools-cached">D29. One CI job, its slow test sharded, its tools cached</h2>
     <ul>
@@ -1221,6 +1228,8 @@ while setup-check suggested winget and reported ok, and pr-finish needs recent g
 CI installs and tests the plugin on; the Tool versions stage fails when <code>CLAUDE_MIN</code> in <code>check.py</code> differs from
 that pin in <code>.github/workflows/check.yml</code>, so a pin bump moves the minimum with it.</li>
 <li><strong>Amended 2026-12-08:</strong> native Windows will not be supported; WSL is the supported path on Windows.</li>
+<li><strong>Amended 2026-12-23:</strong> the pin is <code>scripts/claude-code/package.json</code>, which <code>check.yml</code> installs through its
+lockfile; the Tool versions stage compares <code>CLAUDE_MIN</code> and <code>.agnix.toml</code> with it. It is 2.1.353 (was 2.1.336).</li>
 <li><strong>Probed 2026-12-22</strong> on a <code>windows-2025</code> runner (Git Bash, Python 3.12.10): every hook exits 0; the guard asks for
 the plain destructive, install and secret-file commands tried in the Bash and PowerShell tools, with <code>C:\</code> and
 <code>/c/</code> paths. One of eight shards of <code>tests/guard.test.sh</code> fails there: the asks that depend on where a path lies

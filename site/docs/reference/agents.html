@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/agents.md@f8592de6fb34">
+<meta name="dos-source" content="docs/reference/agents.md@f1e5832ec344">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="agents-reference">Agents reference</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/agents.md">docs/reference/agents.md</a></span><span>Verified 2026-12-22</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/agents.md">docs/reference/agents.md</a></span><span>Verified 2026-12-23</span></p>
     <p>This page lists what the frontmatter of each plugin agent sets, which skill dispatches it, how the hooks treat
 read-only and writing agents, how a dispatcher reads a report, how the model options apply, and what a contributor
 changes to add an agent. The product summary of each agent (its role, tools and closing lines) is in
@@ -113,6 +113,10 @@ agents, scout and verifier for audit-to-backlog when it runs as a workflow. No a
 directory (and once for the root files), asking scout to list the directories when the caller passes no <code>dirs</code>. At
 most 12 directories get reviewers; the others, and names with a character outside <code>[A-Za-z0-9._@+/-]</code>, are named in
 <code>notCovered</code>.</p>
+    <p>audit-to-backlog decides trust before dispatching: a repository that is not trusted gets an <code>Untrusted repository</code>
+line in every brief, so reviewers read and inspect only; your own project gets <code>Trusted repository: yes</code>, without which
+security-auditor runs no installed local scanner. security-auditor, qa-expert and performance-engineer state the
+<code>Untrusted repository</code> limits in their own files.</p>
     <p>The review skills never send a perspective to a general-purpose agent: it runs on the session's model with no review
 contract (audit-to-backlog). The same holds for searching and collecting, which goes to scout.</p>
     <h2 id="read-only-and-writing-agents">Read-only and writing agents</h2>

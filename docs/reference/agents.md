@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-22
+last-verified: 2026-12-23
 ---
 
 # Agents reference
@@ -71,6 +71,11 @@ agents, scout and verifier for audit-to-backlog when it runs as a workflow. No a
 directory (and once for the root files), asking scout to list the directories when the caller passes no `dirs`. At
 most 12 directories get reviewers; the others, and names with a character outside `[A-Za-z0-9._@+/-]`, are named in
 `notCovered`.
+
+audit-to-backlog decides trust before dispatching: a repository that is not trusted gets an `Untrusted repository`
+line in every brief, so reviewers read and inspect only; your own project gets `Trusted repository: yes`, without which
+security-auditor runs no installed local scanner. security-auditor, qa-expert and performance-engineer state the
+`Untrusted repository` limits in their own files.
 
 The review skills never send a perspective to a general-purpose agent: it runs on the session's model with no review
 contract (audit-to-backlog). The same holds for searching and collecting, which goes to scout.

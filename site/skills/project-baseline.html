@@ -124,7 +124,7 @@ Needs your decision: test runner - package.json has both jest and vitest
   - Fix: add a gitleaks step to the CI workflow that fails the job on a finding.
   - Size: S
   - Done when: CI fails on a commit that contains a secret.
-  - Check: `rg -q 'gitleaks' .github/workflows/`</code></pre>
+  - Check: `test -d .github/workflows &amp;&amp; rg -q 'gitleaks' .github/workflows/`</code></pre>
     </div>
 
     <h2 id="boundaries">Boundaries</h2>

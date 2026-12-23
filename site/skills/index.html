@@ -43,7 +43,7 @@
 
   <main id="main" class="prose" style="max-width:none">
     <h1 id="skills">Skills</h1>
-    <p class="lede">A skill is a set of instructions the agent loads only when a task calls for it. Name one, or describe the situation. Action skills stop at a defined point and ask; read-only skills change nothing.</p>
+    <p class="lede">A skill is a set of instructions the agent loads only when a task calls for it. Name one, or describe the situation; release-changelog and skill-usage are started by you only. Action skills stop at a defined point and ask; read-only skills change nothing.</p>
     <label for="skill-filter" class="small">Filter by name, job or phrase</label><br>
     <input id="skill-filter" class="filter" type="search" placeholder="review, vault, deploy, client…" autocomplete="off" aria-describedby="skill-filter-status">
     <p id="skill-filter-status" class="small" role="status"></p>
@@ -75,12 +75,12 @@
         <li><a href="pr-cycle.html"><b>pr-cycle</b><span>Take a PR to a merge verdict without merging: merge the base in, resolve conflicts, review, fix approved findings, run the gates, update the PR body.</span><em>"merge fresh dev in", "get the PR ready to merge"</em></a></li>
         <li><a href="merge-when-green.html"><b>merge-when-green</b><span>Wait for a PR's CI to go green, merge it, then delete its branches and worktree.</span><em>"merge when green", "merge and clean up", "merge it after CI"</em></a></li>
         <li><a href="cleanup.html"><b>cleanup</b><span>Remove merged and squash-merged local branches and their worktrees, prune remotes and refresh the base branch, after one confirmation.</span><em>"clean up merged branches", "tidy up after the merge", "leave a fresh main"</em></a></li>
-        <li><a href="open-pr.html"><b>open-pr</b><span>Commit the change on a feature branch, push it and open a PR after the fast check, leaving unrelated files out; one question, skipped when the request names the action.</span><em>"commit and open a PR", "push this and make a PR"</em></a></li>
+        <li><a href="open-pr.html"><b>open-pr</b><span>Commit the change on a feature branch, push it and open a PR after the fast check, leaving unrelated files out; one question, skipped when the request names the action and nothing was left out.</span><em>"commit and open a PR", "push this and make a PR"</em></a></li>
         <li><a href="fix-pr.html"><b>fix-pr</b><span>Address unresolved review threads, pasted findings or a findings file, asking before each edit, commit, push and resolution.</span><em>"fix the PR comments", "fix the code review findings"</em></a></li>
         <li><a href="bug-triage.html"><b>bug-triage</b><span>Severity, a failing repro first, graded hypotheses, a demonstrated root cause, mitigation and a regression test.</span><em>"we have a bug in production", "diagnose this bug", "why does this crash"</em></a></li>
         <li><a href="incident-postmortem.html"><b>incident-postmortem</b><span>A blameless postmortem of a resolved incident: timeline, impact, root cause chain and owned actions.</span><em>"write a postmortem", "post-incident review"</em></a></li>
         <li><a href="deploy-checklist.html"><b>deploy-checklist</b><span>A repository-specific GO/NO-GO checklist with post-deploy checks and rollback.</span><em>"we are deploying to production", "deploy checklist", "can we deploy"</em></a></li>
-        <li><a href="release-changelog.html"><b>release-changelog</b><span>Draft a CHANGELOG section and release notes from the git history since the last tag, in the changelog's own conventions.</span><em>"release notes", "write the changelog", "what changed since the last tag"</em></a></li>
+        <li><a href="release-changelog.html"><b>release-changelog</b><span>Draft a CHANGELOG section and release notes from the git history since the last tag, in the changelog's own conventions. Started by you only.</span><em>"release notes", "write the changelog", "what changed since the last tag"</em></a></li>
       </ul>
     </div>
 
@@ -101,7 +101,7 @@
       <p>End sessions cleanly, see what is used, talk to clients plainly.</p>
       <ul class="lib">
         <li><a href="session-retro.html"><b>session-retro</b><span>Check unpushed or unmerged work, open PRs and running tasks, give a Done / Not done / Needs you status, propose lessons to keep, apply only what you approve.</span><em>"wrap up the session", "clean up after the session", "we are done for today"</em></a></li>
-        <li><a href="skill-usage.html"><b>skill-usage</b><span>How often each skill fired in local session history over 30 days, with a keep, merge, rewrite-description or remove verdict; every installed skill on request.</span><em>"skill stats", "check all my skills"</em></a></li>
+        <li><a href="skill-usage.html"><b>skill-usage</b><span>How often each skill fired in local session history over 30 days, with a keep, merge, rewrite-description or remove verdict; every installed skill on request. Started by you only.</span><em>"skill stats", "check all my skills"</em></a></li>
         <li><a href="setup-check.html"><b>setup-check</b><span>What this machine lacks for developer-os (python3, rg, jq, gh, git, the vault path), with the fix for each gap.</span><em>"check my developer-os setup", "why do the hooks not run"</em></a></li>
         <li><a href="client-reply.html"><b>client-reply</b><span>A reply to a client in plain business language, in your voice. Drafts only, never sends.</span><em>"reply to the client", "write to the client", "put this in plain language", "answer the feedback"</em></a></li>
       </ul>

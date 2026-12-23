@@ -12,7 +12,6 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI runs zizmor online, with a read-only token, on a pull request that changes `.github/workflows/` or
   `.github/actions/` (D29 amended).
 - Eval case `state-card-resume`: the agent resumes the plan's next step from a state card. Added, not yet run (D13).
-
 - testing-conventions: four rules on fixtures that expire on a date, order-dependent tests, handlers captured from
   `process.once` and editing source while e2e runs against `next dev`.
 - `rules/parallel.md`: three rules on stale state (search the base before porting stale work, fast-forward a worktree
@@ -27,6 +26,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The check compares the file sizes the docs state with the files (DOCS-11); it requires a whole literal subcommand after
   `lanes.py` in `allowed-tools`, a case tagged `negative` for each skill that pushes or merges, and parses the issue forms
   and `.skill-scanner.yaml` (CHECK-13 to CHECK-15).
+- Eval case `merge-when-green-pending-ci`: a request that already asks for the merge does not merge on a pending
+  check. Added, not yet run; the check now requires a negative case for merge-when-green too (D13 amended).
+- `scripts/video/`: the source of the landing page's explainer video (narration, picture, renderer), which stops
+  when the narration states another number of skills, agents or hooks than `plugin/` holds (D28 amended).
 
 ### Changed
 
@@ -111,6 +114,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - parallel-lanes: a report's first line counts only when it is exactly `DONE`, `REVIEW` or `BLOCKED`; status and
   integrate say why `DONE (with notes)` is not final (LANES-12). A `check` or `fast_check` holding a shell operator is
   refused at launch (LANES-06).
+- The explainer video is new: it shows the current skills, agents and hooks, merge-when-green in place of the former
+  pr-finish, and the yes, inbox or no answer of brain-capture.
+- The vault template's README tells you to set the example inbox note's dates to today, since an expired note is
+  skipped by brain-search.
+- agnix rules XML-001 and XP-003 are enabled (CHECK-16).
 
 ### Removed
 
@@ -121,17 +129,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - brain-search, plan-status and setup-check no longer take Edit and Write away for the rest of your turn when they are
   called in the middle of a task: their `disallowed-tools` line is gone, and the check fails a skill that disallows a
   file-writing tool without `context: fork` (SKILLS-32).
-- Guard: a `$(curl …)` inside a shell's quoted argument asks also when a quote of the other kind or an escaped quote comes
-  before it (`bash -c "echo 'a'; $(curl u)"`) (GUARD-44).
 - Guard: a line with `&` and a run of tens of thousands of digits no longer outlasts the hook timeout, which let the command
   through without an ask.
 - `scripts/check.sh` runs under macOS's `/bin/bash` 3.2 again, and an unbound variable there no longer exits 0.
 - Guard: a redirect that holds `&` or `|` in the middle of a command (`2>&1`, `&>`, `>|`, `<>`) no longer ends the
   command, so `git reset 2>&1 --hard`, `terraform 2>&1 destroy` and `rm -rf /tmp/x >| /dev/null ~` ask; a redirect
   attached to the word before it (`git reset --hard&>f`, `git clean -fd>&2`) no longer hides that word.
-- `site-hashes.py` checks every page's sources before it writes any page, so a refused page leaves none half-updated;
-  the release-order gate reads only command lines of release.yml, not comments; parallel-lanes' `wait_gone` takes a
-  final process listing before it reports the lane gone.
 - Guard: a quoted git config key whose subsection holds a space (`git config "hook.a b.command" …`, `git -c
   "hook.a b.command=…"`) still asks as a program key.
 - Guard: the `gh api` endpoint, test-path and whole-tree checks are linear, so a padded operand no longer outlasts
@@ -141,7 +144,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Guard: whole-tree `git restore` and `git checkout` ask in every spelling (`..` from a subdirectory, `./.`,
   `:(top)`, a pathspec made only of exclusions).
 - Guard: a pipe feeds every command of a `( … )` or `{ … }` group, and a download inside the text of `sh -c` or
-  `eval` asks wherever it stands (`bash -c "set -e; $(curl …)"`).
+  `eval` asks wherever it stands, also after a quote of the other kind or an escaped quote
+  (`bash -c "set -e; $(curl …)"`, `bash -c "echo 'a'; $(curl u)"`) (GUARD-44).
+- Guard: a shell named with its version (`bash5`, `zsh5.9`, `ksh93`) is read as a shell, so a download piped into it
+  and a write in its `-c` script ask.
 - Guard: paths under `git -C` and `--work-tree`, and `git clone` and `git submodule add` destinations, are written
   paths, so `git clone u .claude/skills/x` asks.
 - Guard: `npx` of a scoped or `-p` package counts as local only through `node_modules/<name>`, not through a
@@ -228,6 +234,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   "Try the guard" shows its question on a narrow screen, and copy status and the flow button are announced once
   (UI-04 to UI-08, R-38, R-40).
 - Docs: the stated sizes and tool versions match the files (DOCS-11).
+- Docs and site: every page was compared with the code and corrected where it described older behavior, among them
+  the approval table, the landing page's sample session, the workflow page and 14 skill pages; SECURITY.md
+  and the overview name `run_checks.py`, which runs backlog Checks through `sh -c`.
+- architecture-reviewer, frontend-reviewer and performance-engineer say that audit-to-backlog dispatches them, not
+  code-review; bug-triage's Never list allows unconfirmed hypotheses in a live P0, as its step 3 does; setup-check
+  names every hook that stops without `python3`.
 - bug-triage and typescript-conventions: their descriptions ask to be loaded first, also for a bug with an obvious cause
   or one small function; bug-triage fired in 0 of 3 eval runs, typescript-conventions in 4 of 6.
 - implement-backlog: the closing report opens with one line per item that carries its final-status word, also when the
@@ -252,8 +264,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `/home/${LOGNAME}/.ssh/…`) is protected like `~`.
 - `tests/guard.test.sh`: the linearity rows measure the guard's CPU time, not the wall clock, so a busy machine no
   longer turns them red (TEST-01).
-- The 240 KB curl case of `tests/patterns.test.sh` scales its 1 s CPU limit by the hook's own time on a small file,
-  as the guard's linearity cases do; a fixed limit failed the Intel macOS leg at 1.1 s (D29 amended 2026-12-18).
+- The 240 KB curl case of `tests/patterns.test.sh` is limited to 8 times the hook's CPU time on as long a line without
+  curl, never below 1 s; a fixed limit failed the Intel macOS leg at 1.1 s (D29 amended 2026-12-22).
 - Evals: four graders failed right answers over their wording. `bug-triage-repro-first` accepts a mitigation offered
   before the repro, as the skill's step 1 asks; `brain-search-superseded-dangling` and
   `brain-search-superseded-cycle` accept "the history is incomplete";

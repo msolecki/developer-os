@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="README.md@b9c687eea6cc">
+<meta name="dos-source" content="README.md@e1a095c170a8">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -52,7 +52,8 @@ want it, long-term memory:</p>
     <ul>
 <li><strong>Guardrails:</strong> core rules load into every session, and hooks ask for your confirmation before a
 dependency install, a force push, a hook bypass, a destructive command or an edit of a secret or
-agent-config file. They ask; they never block.</li>
+agent-config file. They ask; they never block. In <code>auto</code> and <code>bypassPermissions</code> mode, a hook bypass that does
+not push and a whole-project dependency update only add a note.</li>
 <li><strong>Review and PR flows:</strong> code-review with an independent reviewer agent, audit-to-backlog and
 implement-backlog for an evidence-backed backlog, fix-pr, pr-cycle and merge-when-green to take a pull
 request to a merge verdict and merge it, and parallel-lanes for independent tasks in their own worktrees.</li>
@@ -67,13 +68,13 @@ default branch. The commit question is skipped only when you pick an option that
 user-level or project instructions authorize commits (D38). To turn that off, say in your user-level <code>CLAUDE.md</code>
 that the agent must ask before each commit: there is no plugin option for it. A push or merge waits for your yes
 unless your request already asked for it.</p>
-    <p><strong>Always-on cost.</strong> A session loads at most 26,672 characters (about 6,668 tokens) of rules, notices, an output style and skill and agent
+    <p><strong>Always-on cost.</strong> A session loads at most 26,627 characters (about 6,656 tokens) of rules, notices, an output style and skill and agent
 descriptions; <code>bash scripts/check.sh</code> prints the figure. The hooks start one Python process before each shell, file-edit
 or WebFetch call, a second one after each file edit, a third after a failed call, one before each Agent or Workflow dispatch (a Task call too), one when a subagent starts, and
 one at the end of each turn.</p>
     <p>The plugin is Markdown (skills, agents, output styles and rules) plus ten small Python 3 hook
-scripts (standard library only), with no server and no database. The hooks need only <code>python3</code>; some
-skills also use <code>rg</code>, <code>jq</code>, <code>gh</code> and <code>git</code> (see <a href="#requirements">Requirements</a>).</p>
+scripts (standard library only), with no server and no database. The hooks need <code>python3</code>, and <code>git</code> for the
+repository-aware ones; some skills also use <code>rg</code>, <code>jq</code>, <code>gh</code> and <code>git</code> (see <a href="#requirements">Requirements</a>).</p>
     <h2 id="install-claude-code">Install (Claude Code)</h2>
     <pre><code>/plugin marketplace add msolecki/developer-os
 /plugin install developer-os@developer-os</code></pre>
@@ -102,9 +103,9 @@ first search and a first capture.</p>
 supported (a non-goal, D35): use WSL. The hooks need a POSIX shell and a user id, and the guard does not cover the PowerShell tool there;
 setup-check warns. Without <code>python3</code> every hook except the core rules stays silent: they fail open, and the core
 rules add one line that says so.</li>
-<li>ripgrep (<code>rg</code>): the brain skills, project-baseline, project-init and skill-usage search with it.</li>
-<li><code>jq</code>: brain-setup and brain-import-memory edit <code>settings.json</code> with it; without it, they show the key
-to add by hand.</li>
+<li>ripgrep (<code>rg</code>): the brain skills, project-baseline, project-init, docs-sync, bug-triage and fix-pr search with it.</li>
+<li><code>jq</code>: brain-setup and brain-import-memory edit <code>settings.json</code> with it (brain-setup also merges <code>types.json</code>);
+without it, they show the key to add by hand. session-retro's feedback step reads <code>plugin.json</code> with it.</li>
 <li>GitHub CLI (<code>gh</code>), logged in with <code>gh auth login</code>: for fix-pr, pr-cycle, merge-when-green and the open-PR
 check in session-retro; merge-when-green needs gh 2.50 or later (<code>gh pr checks --json</code>).</li>
 <li>git 2.38 or later: the conflict preview uses <code>git merge-tree --write-tree</code>.</li>
@@ -175,8 +176,9 @@ vault&rdquo;) and enable the <strong>Bases</strong> and <strong>Templates</stron
 folder.</p>
     <p>For project repositories, start from the files in <a href="https://github.com/msolecki/developer-os/tree/main/plugin/project-template"><code>plugin/project-template/</code></a>. The
 plugin ships them, and project-init offers to copy the ones a project lacks, after your approval. To copy them
-yourself from the installed plugin (<code>-n</code> skips files the project already has, so merge those by hand):</p>
-    <pre><code>cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/</code></pre>
+yourself from the installed plugin (<code>-n</code> skips files the project already has, so merge those by hand; the copy includes
+<code>.claude/settings.json</code>, which offers the plugin to everyone who trusts the folder):</p>
+    <pre><code>cp -Rn &quot;${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/.&quot; /path/to/project/</code></pre>
     <p>Then run the docs-sync skill: it reports what the copy left unfilled (placeholders, the <code>EXAMPLE-01</code> backlog
 item) as residue. Without the copy, docs-sync proposes the missing files one by one.</p>
     <p>They include a <code>docs/</code> skeleton; run the docs-sync skill to fill and check it. The

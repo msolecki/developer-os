@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-10
+last-verified: 2026-12-23
 ---
 
 # Templates reference
@@ -22,7 +22,7 @@ The template is used by `project-init` and `docs-sync`. `project-init` copies th
 | [DESIGN.md](../../plugin/project-template/DESIGN.md) | Design tokens and rules for a project with a UI | project-init, docs-sync, project-baseline | Only when the project lacks it and has a UI |
 | [TODO.md](../../plugin/project-template/TODO.md) | Example of the backlog item format | Read by the Backlog example check; created for a project by audit-to-backlog, project-baseline or spec | Not copied by project-init |
 | [.gitignore](../../plugin/project-template/.gitignore) | Entries the plugin's hooks and skills rely on | project-init copies it; docs-sync checks the same two paths | Only when the project lacks it |
-| [.claude/settings.json](../../plugin/project-template/.claude/settings.json) | Offers the plugin to every teammate who trusts the folder | project-init, as its own settings item | Never copied as a file; merged as a diff |
+| [.claude/settings.json](../../plugin/project-template/.claude/settings.json) | Offers the plugin to every teammate who trusts the folder | project-init, as its own settings item | project-init never copies it as a file, it merges it as a diff; the manual `cp -Rn` does copy it |
 | [docs/index.md](../../plugin/project-template/docs/index.md) | Routes a task to the one doc to read first | project-init, docs-sync | Only when the project lacks it |
 | [docs/CURRENT-STATE.md](../../plugin/project-template/docs/CURRENT-STATE.md) | What works, what is in progress, what is broken, verified at a commit | docs-sync | Only when the project lacks it |
 | [docs/pitfalls.md](../../plugin/project-template/docs/pitfalls.md) | Deliberate settings that look like defects | docs-sync | Only when the project lacks it |

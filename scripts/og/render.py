@@ -5,7 +5,8 @@ Usage: python3 scripts/og/render.py [OUTPUT_DIR]   (default: site/assets/og)
 
 Needs a local Chrome or Chromium (macOS app bundle, or chromium / google-chrome on PATH; CHROME overrides).
 Standard library only, no network: fonts are the site's own files under site/assets/fonts.
-The home card's headline and lede must match <h1> and og:image:alt in site/index.html; edit CARDS below with them.
+The home card's headline must match the <h1> in site/index.html, whose og:image:alt is "developer-os: <headline>"; the lede
+is kept here only. Edit CARDS below with them.
 """
 import html
 import os

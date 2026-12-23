@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/pitfalls.md@bbe154e21a3f">
+<meta name="dos-source" content="docs/pitfalls.md@9f59870d6360">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="pitfalls">Pitfalls</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/pitfalls.md">docs/pitfalls.md</a></span><span>Verified 2026-12-10</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/pitfalls.md">docs/pitfalls.md</a></span><span>Verified 2026-12-23</span></p>
     <p>Deliberate settings in this repository that look like defects. Changing one breaks the plugin or a
 promise it makes.</p>
     <h2 id="hooks-fail-open">Hooks fail open</h2>
@@ -155,8 +155,8 @@ is silently left out of commits.</li>
     <ul>
 <li><strong>Where:</strong> <code>plugin/hooks/guard_core.py</code>, <code>SECRET = re.compile(</code></li>
 <li><strong>Looks like:</strong> a regex that could be split into named parts or built from a list.</li>
-<li><strong>Why it is deliberate:</strong> <code>plugin/skills/brain-capture/secret_scan.py</code> and <code>plugin/skills/session-retro/harvest.py</code>
-parse this definition from the file's text, so it stays one <code>re.compile(</code> of raw <code>r&quot;...&quot;</code> literals with optional
+<li><strong>Why it is deliberate:</strong> <code>plugin/skills/brain-capture/secret_scan.py</code>, <code>plugin/skills/session-retro/harvest.py</code> and
+<code>plugin/skills/parallel-lanes/lanes.py</code> parse this definition from the file's text, so it stays one <code>re.compile(</code> of raw <code>r&quot;...&quot;</code> literals with optional
 <code>re.&lt;FLAG&gt;</code> flags. The scan prints the first 4 characters of a match, so each alternative starts with a fixed prefix
 (<code>Bearer</code>, <code>glpat-</code>), not with secret characters. The <code>sk-</code> and <code>[sr]k_(live|test)_</code> prefixes need the start of
 the text or a non-alphanumeric character before them, so a note name such as <code>verify-task-premises-against-commits</code> stays clean;

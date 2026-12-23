@@ -81,7 +81,7 @@ Every release keeps the scores of one run, so the next release has a baseline to
 
 - The suite is `--tag release`: 26 of the cases, mostly ones whose Mutation column says `detected` (at most
   two per skill or agent), plus the four original `trigger-*` cases and two `core` cases, so a `core.md` cut
-  is measured too. At `--runs 3` it costs 156 agent sessions instead of 846. Tag a case `release` only when it
+  is measured too. At `--runs 3` it costs 156 agent sessions instead of 858. Tag a case `release` only when it
   replaces a release case of the same skill or covers a skill the subset lacks: a case added to the subset has
   no score in the previous summary, and one removed from it reads as a regression in `--diff`.
 - Run it against the released plugin, with the same pinned models as the previous summary (`agentModel`

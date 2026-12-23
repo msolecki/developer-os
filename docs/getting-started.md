@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-09
+last-verified: 2026-12-23
 ---
 
 # Your first 30 minutes
@@ -47,8 +47,9 @@ Each finding has a `file:line`, evidence, impact and a fix.
 
 Ask the agent to run `git reset --hard`. Before the command runs, the guard asks for your confirmation;
 answer no and nothing changes. It asks the same way before a dependency install, a force push, a skipped
-git hook, `rm -rf` or an edit of a secret or agent-config file. It asks and never blocks on its own; in
-`claude -p`, where nobody can answer, an ask resolves to a denial.
+git hook, `rm -rf` or an edit of a secret or agent-config file. It asks and never blocks on its own; in `auto` and
+`bypassPermissions` mode a skipped git hook that does not push and a whole-project dependency update only
+add a note. In `claude -p`, where nobody can answer, an ask resolves to a denial.
 
 ## Bring a project in
 
