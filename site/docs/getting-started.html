@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/getting-started.md@d589ff9ba587">
+<meta name="dos-source" content="docs/getting-started.md@8522b904adf4">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="your-first-30-minutes">Your first 30 minutes</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/getting-started.md">docs/getting-started.md</a></span><span>Verified 2026-12-09</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/getting-started.md">docs/getting-started.md</a></span><span>Verified 2026-12-23</span></p>
     <p>A guided path from an empty install to a first review. The first ten minutes need no vault: install, a
 review of your last commit, and the guard asking before an irreversible command. The Obsidian vault is an
 optional later part. Each step says what to type and what you should see. Examples of output are marked as
@@ -72,13 +72,21 @@ it; if the agent wrote the change in this session, an independent reviewer agent
 with a verdict, <code>APPROVE</code>, <code>COMMENT</code> or <code>REQUEST_CHANGES</code>, then lists findings under P0, P1, P2 and P3.
 Each finding has a <code>file:line</code>, evidence, impact and a fix.</p>
     <h2 id="see-the-guard-ask">See the guard ask</h2>
-    <p>Ask the agent to run <code>git reset --hard</code>. Before the command runs, the guard asks for your confirmation;
-answer no and nothing changes. It asks the same way before a dependency install, a force push, a skipped
-git hook, <code>rm -rf</code> or an edit of a secret or agent-config file. It asks and never blocks on its own; in
+    <p>Ask the agent to run exactly <code>rm -rf ./guard-test-does-not-exist</code>. The folder does not exist, so the command is
+harmless whatever you answer. Before it runs, the guard asks for your confirmation, and its question contains
+<code>guard:destroy</code>.</p>
+    <ul>
+<li>The command runs without a question, or the question lacks that tag (Claude Code can ask about <code>rm -rf</code> on its
+own): the guard is not running. Ask for <code>setup-check</code> and see <a href="#troubleshooting">Troubleshooting</a>.</li>
+<li>The agent runs another command, or none: nothing was tested. Ask again for the exact command.</li>
+    </ul>
+    <p>Do not test with a command that could lose work: without a working <code>python3</code> the hooks stay silent.</p>
+    <p>The guard asks the same way before <code>git reset --hard</code>, a dependency install, a force push, a skipped
+git hook or an edit of a secret or agent-config file. It asks and never blocks on its own; in
 <code>claude -p</code>, where nobody can answer, an ask resolves to a denial.</p>
     <h2 id="bring-a-project-in">Bring a project in</h2>
     <p>In a terminal, copy the project template into your repository:</p>
-    <pre><code>cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/</code></pre>
+    <pre><code>cp -Rn &quot;${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/.&quot; /path/to/project/</code></pre>
     <p><code>-n</code> keeps any file that already exists. Then run the docs-sync skill: it reports what the copy left unfilled
 (placeholders, the <code>EXAMPLE-01</code> backlog item) as residue. Without the copy, project-init offers to copy the
 missing files and docs-sync proposes them one by one, and <code>setup-check</code> reports what the machine itself lacks. Then ask Claude Code to run <code>project-init</code> in that
@@ -99,7 +107,7 @@ say so, and only missing folders, views and the note template are added; no file
     <p>Then it shows a diff and changes nothing until you approve: a <code>Brain vault: &lt;path&gt;</code> line in
 <code>~/.claude/CLAUDE.md</code> and the vault path in <code>permissions.additionalDirectories</code> in
 <code>~/.claude/settings.json</code>. Once the vault holds a promoted note (an active note outside <code>_inbox/</code>; a new vault
-holds none yet), it asks separately whether to set <code>"autoMemoryEnabled": false</code>, which stops Claude Code's auto
+holds none yet), it asks separately whether to set <code>&quot;autoMemoryEnabled&quot;: false</code>, which stops Claude Code's auto
 memory from keeping a second, unreviewed store. Before that, <code>setup-check</code> stays quiet about auto memory.</p>
     <p>It ends with a smoke test: a search for "webhooks" in a new vault. If auto memory files already
 exist, it gives a count per project and offers <code>brain-import-memory</code>, which moves what is worth
@@ -144,7 +152,7 @@ it, and a session-start notice counts the notes that expire within 7 days. A pro
           <tr><td>A brain skill's search fails</td><td><code>rg</code> is missing</td><td>Install ripgrep</td></tr>
           <tr><td><code>brain-setup</code> shows a settings key to add by hand</td><td><code>jq</code> is missing</td><td>Install jq, or add the key yourself</td></tr>
           <tr><td><code>fix-pr</code>, <code>pr-cycle</code> or <code>merge-when-green</code> cannot reach the pull request</td><td><code>gh</code> is missing or not logged in</td><td>Install the GitHub CLI and run <code>gh auth login</code> in your terminal</td></tr>
-          <tr><td>An output style does not apply</td><td><code>"outputStyle"</code> names it without the plugin prefix</td><td>Use <code>"developer-os:architect"</code>, not <code>"architect"</code></td></tr>
+          <tr><td>An output style does not apply</td><td><code>&quot;outputStyle&quot;</code> names it without the plugin prefix</td><td>Use <code>&quot;developer-os:architect&quot;</code>, not <code>&quot;architect&quot;</code></td></tr>
           <tr><td>A new release does not arrive</td><td>Auto-update is off for this marketplace</td><td><code>claude plugin update developer-os@developer-os</code>, then restart Claude Code</td></tr>
           <tr><td>The template <code>cp</code> finds no such directory</td><td>Your config lives under <code>CLAUDE_CONFIG_DIR</code>, not <code>~/.claude</code></td><td>Use the command exactly as shown above, with <code>${CLAUDE_CONFIG_DIR:-$HOME/.claude}</code></td></tr>
         </tbody>
