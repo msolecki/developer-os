@@ -1,10 +1,13 @@
-"""Prints the git state session-retro checks, read-only; without a base the branch sections are skipped (a bare `--merged` compares HEAD)."""
+"""Prints the git state session-retro checks, read-only; without a base the branch sections are skipped (a bare `--merged` compares HEAD).
+
+The merged section is what session-retro may propose for removal, so it leaves out the default, integration and protected branches."""
 import os
 import re
 import subprocess
 import sys
 
 USAGE = "usage: state.py [<repo dir>]"
+PROTECTED = ("main", "master", "development", "develop", "dev")
 
 
 def git(repo, *args):
@@ -53,6 +56,7 @@ def state(repo):
             "none" if has_upstream else "no upstream")
     code, base = git(repo, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
     base = base if code == 0 and base else ""
+    default = base.partition("/")[2]
     integration = integration_branch(root)
     if integration and git(repo, "rev-parse", "--verify", "-q", "refs/remotes/origin/" + integration)[0] == 0:
         base = "origin/" + integration
@@ -62,7 +66,11 @@ def state(repo):
     section("worktrees", git(repo, "worktree", "list"))
     section("stashes", git(repo, "stash", "list"))
     if base:
-        section("merged into " + base, git(repo, "branch", "--merged", base))
+        keep = set(PROTECTED) | {default, integration}
+        code, text = git(repo, "branch", "--no-color", "--no-column", "--merged", base)
+        if not code:  # a line is a two-character marker and the name
+            text = "\n".join(line for line in text.splitlines() if line[2:] not in keep)
+        section("merged into " + base, (code, text))
     return out
 
 

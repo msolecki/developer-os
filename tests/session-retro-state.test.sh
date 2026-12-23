@@ -114,4 +114,21 @@ printf 'Integration branch: `development`\n' > "$W/AGENTS.md"
 base=$(python3 -I "$S" "$W/sub/dir" | grep '^# base:')
 expect "a subdirectory finds the integration branch at the repository root" "# base: origin/development" "$base"
 
+# The merged section never offers the default, the integration or a protected branch for removal.
+for b in trunk master develop dev ghost; do gg "$W" branch "$b"; done
+gg "$W" push -q origin trunk
+gg "$W" remote set-head origin trunk
+# Sorted: where git lists a branch another worktree holds differs between versions.
+merged() { python3 -I "$S" "$W" | sed -n '/^# merged into/,$p' | LC_ALL=C sort; }
+expect "the merged section leaves out the default, integration and protected branches" "  feat-done
+  ghost
+  staging
+# merged into origin/development
++ merged-one" "$(merged)"
+printf 'Integration branch: `ghost`\n' > "$W/AGENTS.md"
+expect "a named integration branch absent from origin is left out too" "  feat-done
+  staging
+# merged into origin/trunk
++ merged-one" "$(merged)"
+
 exit "$failed"

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@3b5f62830e70">
+<meta name="dos-source" content="docs/product/decisions.md@85caa08e5ff0">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -1143,6 +1143,11 @@ user types, so the agent cannot run them in an eval.</li>
 <code>master</code>, <code>development</code>, <code>develop</code> or <code>dev</code>, deletes the remote head branch only when its tip is the merged head,
 and for a fork's PR leaves a same-named local branch with another tip alone, because after a release PR it
 deleted the integration branch.</li>
+<li><strong>Amended 2026-12-23:</strong> cleanup and session-retro never offer those branches for deletion either, and cleanup counts
+a branch as squash-merged only by <code>git cherry</code> when it has no merge commit of its own, or by a PR merged into the
+base: <code>cherry</code> skips merge commits, so a local <code>main</code> was classed squash-merged. cleanup and merge-when-green read a
+worktree's git-ignored files first, because <code>git worktree remove</code> deletes them unasked: cleanup names them in its
+table, merge-when-green keeps the worktree.</li>
     </ul>
     <h2 id="d32-the-skills-pass-a-static-security-scan-in-the-check">D32. The skills pass a static security scan in the check</h2>
     <ul>
@@ -1218,6 +1223,10 @@ request names the action, nothing is left out and no branch is proposed (T23, T9
 <li><strong>Why:</strong> those plugins stayed installed only for these steps; with the steps here they can be uninstalled.
 Named <code>open-pr</code>, not <code>ship</code>: Claude Code's built-in <code>/ship</code> takes that name, and agnix flagged <code>ship</code> as a
 side-effect workflow.</li>
+<li><strong>Amended 2026-12-23:</strong> after a feature branch's merged or closed PR the new branch starts at the fetched base, not at the old
+branch, whose commits a squash merge leaves outside the base. The PR goes to the base repository, resolved once from
+the PR, the user or project, or the fork's parent; the branch is pushed to the user's push remote. pr-cycle and
+code-review take the base and pull refs from the same remote.</li>
     </ul>
     <h2 id="d35-supported-platforms-are-macos-linux-and-wsl">D35. Supported platforms are macOS, Linux and WSL</h2>
     <ul>

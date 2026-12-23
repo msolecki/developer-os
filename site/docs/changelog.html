@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@931804e0ea4f">
+<meta name="dos-source" content="CHANGELOG.md@3107eb46be54">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -176,6 +176,22 @@ tip is the merged head, and for a fork's PR leaves a same-named local branch wit
 <li>audit-to-backlog runs no <code>Check</code> that executes repository code in a repository that is not trusted (a test command in
 a <code>Check</code> ran the clone's code), in the default path and the Workflow variant; such an item gets
 <code>Unverified: Check not run (untrusted repository)</code> (SEC-23).</li>
+<li>cleanup, session-retro: the default and integration branches, <code>main</code>, <code>master</code>, <code>development</code>, <code>develop</code> and <code>dev</code> are
+never offered for deletion; cleanup trusts a <code>git cherry</code> result only for a branch with no merge commit of its own, and
+a merged PR only when it was merged into the base (D31 amended) (FLOW-62).</li>
+<li>cleanup, merge-when-green: removing a worktree no longer silently deletes its git-ignored files (an <code>.env.local</code>):
+cleanup names them in its table, and merge-when-green keeps such a worktree and its local branch and lists it under
+Needs you (FLOW-63).</li>
+<li>open-pr: after a feature branch's merged or closed PR the new branch starts at the fetched base instead of the old branch, and a branch
+cut from a non-base branch lists the commits it carries or leaves behind (D34 amended) (FLOW-64).</li>
+<li>open-pr, pr-cycle, code-review: in a fork's clone the base and pull refs come from the base repository's remote, not
+<code>origin</code>, and a PR from a fork is opened with <code>--head &lt;owner&gt;:&lt;branch&gt;</code> (FLOW-65).</li>
+<li>code-review, fix-pr: every reviewer, specialist and verifier brief names the review worktree as its read root, the
+hand-off to fix-pr names the reviewed PR or branch and commit, and fix-pr edits no checkout that lacks that commit
+(FLOW-66).</li>
+<li>fix-pr, pr-cycle: repairs the full suite calls for are committed and reviewed before the push; fix-pr runs the suite
+also when nothing is pushed, and a red suite is never pushed (FLOW-67).</li>
+<li>pr-cycle: review threads from people who are not collaborators are marked in the findings (FLOW-68).</li>
 <li>The quick start tests the guard with a harmless <code>rm -rf ./guard-test-does-not-exist</code>, not <code>git reset --hard</code>, which
 could lose uncommitted work when the hooks did not run; it also says how to tell the guard's question from Claude
 Code's own (DOCS-14).</li>

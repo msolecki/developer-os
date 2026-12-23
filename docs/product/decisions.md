@@ -1107,6 +1107,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `master`, `development`, `develop` or `dev`, deletes the remote head branch only when its tip is the merged head,
   and for a fork's PR leaves a same-named local branch with another tip alone, because after a release PR it
   deleted the integration branch.
+- **Amended 2026-12-23:** cleanup and session-retro never offer those branches for deletion either, and cleanup counts
+  a branch as squash-merged only by `git cherry` when it has no merge commit of its own, or by a PR merged into the
+  base: `cherry` skips merge commits, so a local `main` was classed squash-merged. cleanup and merge-when-green read a
+  worktree's git-ignored files first, because `git worktree remove` deletes them unasked: cleanup names them in its
+  table, merge-when-green keeps the worktree.
 
 ## D32. The skills pass a static security scan in the check
 
@@ -1182,6 +1187,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Why:** those plugins stayed installed only for these steps; with the steps here they can be uninstalled.
   Named `open-pr`, not `ship`: Claude Code's built-in `/ship` takes that name, and agnix flagged `ship` as a
   side-effect workflow.
+- **Amended 2026-12-23:** after a feature branch's merged or closed PR the new branch starts at the fetched base, not at the old
+  branch, whose commits a squash merge leaves outside the base. The PR goes to the base repository, resolved once from
+  the PR, the user or project, or the fork's parent; the branch is pushed to the user's push remote. pr-cycle and
+  code-review take the base and pull refs from the same remote.
 
 ## D35. Supported platforms are macOS, Linux and WSL
 

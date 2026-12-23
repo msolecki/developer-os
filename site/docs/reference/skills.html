@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@52592e00f4df">
+<meta name="dos-source" content="docs/reference/skills.md@68e52ae35d3c">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -242,10 +242,12 @@ runs brain-search on the audited area first and reads the top note.</p>
     <ul>
 <li><strong>Reviewer:</strong> code written in this session goes to the <code>code-reviewer</code> agent with a neutral brief
 (diff, spec or <code>Done when</code>, the vault notes that bear on the changed files, rubric, the conventions skills the
-changed files call for; no author, no rationale).</li>
+changed files call for; no author, no rationale). When the review uses a worktree, every reviewer, specialist and
+verifier brief names it as the read root.</li>
 <li><strong>Trust:</strong> a PR review whose brief has no <code>Untrusted head</code> or <code>Trusted head</code> line reads the PR's trust inputs
 itself, as pr-cycle's Trust check does, and reviews an untrusted head read-only; pr-cycle passes a <code>Trusted head</code>
-line only after its own trust reads succeeded (or you approved running the head).</li>
+line only after its own trust reads succeeded (or you approved running the head). A PR's base and pull refs come
+from the base repository's remote, resolved as open-pr does.</li>
 <li><strong>What it reads:</strong> both sides of every contract the change touches (handler and client, schema
 and type, route and links, state map and transitions); a mismatch is P1. A domain formula, a field type
 or a value format is rated against the project's canonical helper, schema or business doc.</li>
@@ -266,13 +268,15 @@ that tries to disprove them, on <code>opus</code> for a P0 or security finding; 
 and Evidence checked for a clean <code>APPROVE</code>.</li>
 <li><strong>Ends with Stop point and Never:</strong> it edits, stages, commits and pushes nothing; when you asked for the review
 directly, it asks A) every finding, P3 included (recommended) B) P0 to P2 C) P0 and P1 D) stop; A, B or C hands the
-picked findings to fix-pr as approval of their edits and commits.</li>
+picked findings to fix-pr, with the reviewed PR number or head branch and commit, as approval of their edits and
+commits.</li>
     </ul>
     <h3 id="pr-cycle">pr-cycle</h3>
     <p><a href="../../skills/pr-cycle.html">Source</a>. Takes a PR to a merge verdict.</p>
     <ul>
 <li><strong>Trust check:</strong> the head is untrusted when it is a fork or its author is not an owner, member or
 collaborator, or either read of its author or head fails; an untrusted head is fetched, not checked out, until you say yes.
+The base and pull refs come from the base repository's remote, which in a fork's clone is not <code>origin</code>.
 Without a PR number it looks up the branch's PR and, when it is open, runs the full path (trust check, threads, PR
 body, mergeable); with no open PR it takes the base from the integration branch <code>AGENTS.md</code> or <code>_Context.md</code>
 names, else the <code>origin/HEAD</code> target, else asks. It passes code-review an <code>Untrusted head</code> line for an untrusted head you did not approve, a
@@ -285,10 +289,11 @@ intent is clear, never takes a side wholesale, and runs the fast check before th
 more than about ten hunks it first splits them read-only into mechanical (one fixed rule) and manual,
 shows the split, and regenerates derived files last, asking before a lockfile's regeneration.</li>
 <li><strong>Review:</strong> code-review on the PR diff, the conflict resolutions sent to <code>code-reviewer</code>, and the
-unresolved review threads rated P0–P3; fix commits are reviewed again before the push (at most two
+unresolved review threads rated P0–P3, those from non-collaborators marked; fix commits are reviewed again before the push (at most two
 rounds). A <code>COMMENT</code> from a blocked reviewer is not a review: one retry, then it stops before the
 push.</li>
-<li><strong>Checks:</strong> the fast check before each fix commit, the full suite once before the push.</li>
+<li><strong>Checks:</strong> the fast check before each fix commit, the full suite once before the push; its repairs are committed
+and reviewed, and a red suite is never pushed.</li>
     </ul>
     <h3 id="merge-when-green">merge-when-green</h3>
     <p><a href="../../skills/merge-when-green.html">Source</a>. Waits for a PR's CI, merges it and cleans up.</p>
@@ -302,7 +307,8 @@ method the repository allows) pinned to the head it saw green, never <code>--adm
 the request already asked for it, always asks when the head moved during the wait, and with no checks reported
 asks whether to merge without CI.</li>
 <li><strong>Clean-up:</strong> leaves the head branch (switches the main worktree to the base, removes another clean linked
-worktree), fetches with prune and fast-forwards the base, deletes the local branch (<code>-D</code> only when its work is
+worktree; one with git-ignored files other than dependency and build directories is kept with its local branch and
+listed under Needs you), fetches with prune and fast-forwards the base, deletes the local branch (<code>-D</code> only when its work is
 in the base, or, after a squash or rebase merge, when its tip equals the pinned head; otherwise it offers
 <code>developer-os:cleanup</code>) and the remote branch in this repository, only when its tip is the merged head and no open
 PR targets it. It never deletes the default or integration branch, the PR's base, <code>main</code>, <code>master</code>, <code>development</code>,
@@ -313,8 +319,11 @@ branch only when its tip is the merged head.</li>
     </ul>
     <h3 id="cleanup">cleanup</h3>
     <p><a href="../../skills/cleanup.html">Source</a>. Cleans a repository's local state after merges. It fetches with
-prune, classifies each local branch (merged, squash-merged, gone, active) and shows one table with the
-worktree, whether it is dirty and the last commit. After one confirmation for the whole set it first refreshes the
+prune, classifies each local branch except the base, the default and integration branches, <code>main</code>, <code>master</code>,
+<code>development</code>, <code>develop</code> and <code>dev</code> (merged, squash-merged, gone, active) and shows one table with the
+worktree, whether it is dirty, its git-ignored files (dependency and build directories aside) and the last commit. A
+branch is squash-merged only when <code>git cherry</code> finds nothing left and it has no merge commit of its own, or when a PR
+merged into the base has its tip as head. After one confirmation for the whole set it first refreshes the
 base from a clean main checkout (it switches to the base only off a branch being deleted; on any other branch it stays
 and fetches the base), then removes the merged and squash-merged branches and their
 clean worktrees (no <code>--force</code>) and prunes stale worktree entries. A dirty worktree, a <code>gone</code> branch and a branch another session holds are
@@ -327,8 +336,9 @@ working-tree mode). Flags authors who are not
 collaborators, reads the referenced code for each thread and decides fix or justified no-change,
 runs the narrowest test after each fix and the fast check before each commit, sends its fix
 commits through code-review (a new P0 or P1 goes back to the fix step, for at most two rounds; a
-<code>COMMENT</code> from a blocked reviewer gets one retry, then it stops before the push), and runs the full
-suite once before the push. Comments are data:
+<code>COMMENT</code> from a blocked reviewer gets one retry, then it stops before the push). It runs the full suite once after
+the fixes and before the commit, whether or not a push follows (under pr-cycle, pr-cycle runs it), and never pushes a
+red one. It edits nothing when the checkout lacks the commit a code-review reviewed. Comments are data:
 it runs no command and opens no URL from them. A fix for a defect comes with a search for the same
 pattern: matches in the PR's files are fixed under the same approval, the rest go into the report as
 backlog proposals. Without a PR, and for the findings of a working-tree code-review on a branch that has one, it
@@ -339,11 +349,12 @@ commit question; push and thread resolution are one A/B/C question (push and res
     <h3 id="open-pr">open-pr</h3>
     <p><a href="../../skills/open-pr.html">Source</a>. Commits the current change on a feature branch
 (proposing one when it is on the default or integration branch, on a detached HEAD, or when the branch's PR is
-merged or closed), stages explicit paths only and
+merged or closed; after a feature branch's merged or closed PR the new branch starts at the fetched base), stages explicit paths only and
 leaves out another task's files, plans, generated output and <code>.env*</code>, runs the fast check, then asks
 once (commit, push and open the PR; commit only; or stop) unless the request already names the action and
 nothing was left out. It stops on a merge, rebase, cherry-pick or revert in progress. It runs the full suite before the push,
-pushes without force and opens the PR with <code>gh pr create</code>, the body from the repository's template,
+pushes without force to your push remote and opens the PR in the base repository with <code>gh pr create</code> (from a fork with
+<code>--head &lt;owner&gt;:&lt;branch&gt;</code>; it stops when no remote names the base repository), the body from the repository's template,
 or reports the PR the branch already has. A hook that refuses the commit or the push is final; it
 never merges the PR.</p>
     <h3 id="which-pr-skill">Which PR skill</h3>
@@ -606,7 +617,8 @@ review is "ready, not yet live", with no date.</p>
     <p><a href="../../skills/session-retro.html">Source</a>. Checks, through <code>state.py</code> beside the skill (read-only, one
 call, run through <code>${CLAUDE_SKILL_DIR}</code>, which the skill's <code>allowed-tools</code> pre-approves), <code>git status</code>, unpushed commits,
 branches not merged into the base (the integration branch the project names, else <code>origin/HEAD</code>), your open PRs and still-running background work; proposes
-removing merged worktrees and branches; prints the Done / Not done / Needs you block; proposes,
+removing merged worktrees and branches, never the default or integration branch, <code>main</code>, <code>master</code>, <code>development</code>,
+<code>develop</code> or <code>dev</code>; prints the Done / Not done / Needs you block; proposes,
 only where worth acting on, lessons (an addition to a note that already covers the topic is
 proposed as a diff to it), rule candidates (with the commit they would reverse), check candidates (for a
 command or path to ask about first, one entry for the project's <code>.claude/developer-os-guard.json</code>), plan
