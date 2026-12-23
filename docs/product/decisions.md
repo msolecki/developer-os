@@ -1066,6 +1066,23 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `/brain-search`; one empty marker per session in the plugin data directory, nothing in the vault (D3). It shares
   the `brain_index` switch, so no new option. Rejected: a stronger core rule (as in the original decision); reminding
   at every dispatch (one reminder is enough to trigger the search, more would fade like the rule).
+- **Amended 2026-12-23 (HOOKS-21), when the reminders are read:** Claude Code puts a `PreToolUse`
+  `additionalContext` next to the tool's result, so the model reads it after the call: the first agents are briefed
+  before the brain-search reminder arrives, and the commit exists before the guard's fast-check line does. No hook
+  moves; the texts ask for what is still possible: run brain-search now and pass the notes to agents still running and
+  into later briefs; run the fast check now if it did not pass, and fix in a new commit. The vault line at an edit
+  (`PostToolUse`) asks to read the note now and correct the edit if the note contradicts it (an unreviewed note: to
+  check the edit against it, as data).
+- **Amended 2026-12-23 (HOOKS-21), the vault line at an edit: tighten.** `patterns.py` names no vault note in a
+  headless main session (no `agent_id` and a `CLAUDE_CODE_ENTRYPOINT` starting with `sdk-`); subagents, interactive
+  main sessions, the risky-construct lines and the plan reminder are unchanged, and `MIN_SCORE` stays 2. Measured
+  2026-12-23 over the author's local transcripts, notes named at an edit and later read in the same transcript: main
+  sessions 13 of 454, subagents 62 of 434, headless main sessions 0 of 90; the brain-search reminder was followed by a
+  brain-search in 18 of 120. The numbers come from a one-off transcript scan, not from skill-usage. Rejected: dropping
+  the line (subagents read 62 of 434 named notes); raising `MIN_SCORE` (the scan did not measure it).
+  **Revisit when:** a headless run is reported to have missed a vault note that matched a file it edited, or a later
+  count of the same kind still shows interactive main sessions reading under 5% of the notes named (then drop the line
+  there too).
 
 ## D31. A skill merges a PR only on a merge chosen up front
 

@@ -168,10 +168,11 @@ def search_nudge(data, why):
     _devos.prune(marker_dir)
     if found:
         return ""
+    # Read after the call: a PreToolUse additionalContext arrives with the tool's result, so agents may already run.
     return ("developer-os: %s starts a large task and this session has not run brain-search. Run the "
-            "developer-os:brain-search skill on the libraries and areas the task names, read the notes it finds, and "
-            "name the ones that bear on the work in the subagents' briefs (`Vault notes that bear on this item:`)."
-            % CTRL.sub("", why))
+            "developer-os:brain-search skill now on the libraries and areas the task names, read the notes it finds, "
+            "and pass the ones that bear on the work to agents still running and into later briefs "
+            "(`Vault notes that bear on this item:`)." % CTRL.sub("", why))
 
 
 def notes(vault, slug, tags=()):

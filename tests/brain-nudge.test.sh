@@ -48,6 +48,9 @@ run brain-nudge.py "$(json a1 "$tmp/empty.jsonl" Agent)"
 check "Agent dispatch without a brain-search: reminder" "$r" fire
 case $out in *permissionDecision*) v=no ;; *'"hookEventName": "PreToolUse"'*) v=yes ;; *) v=no ;; esac
 check "the reminder is PreToolUse context, no permission decision" "$v" yes
+# HOOKS-21: the text reaches the model with the dispatch's result, so it asks for what is still possible then.
+case $out in *'skill now on the libraries'*'pass the ones that bear on the work to agents still running and into later briefs'*) v=yes ;; *) v=no ;; esac
+check "the reminder asks to run it now and to pass the notes on to running and later agents" "$v" yes
 [ -f "$tmp/data/brain-nudge/a1" ] && v=yes || v=no
 check "marker written" "$v" yes
 run brain-nudge.py "$(json a1 "$tmp/empty.jsonl" Agent)"
@@ -123,6 +126,9 @@ run patterns.py "$(plan p1 "$tmp/empty.jsonl" docs/plans/2026-12-11-refactor.md)
 check "first plan written: reminder" "$r" fire
 case $out in *"the plan 2026-12-11-refactor.md"*) v=yes ;; *) v=no ;; esac
 check "the reminder names the plan" "$v" yes
+# HOOKS-21: a headless main session is told no vault note at an edit; the plan reminder is not one and stays.
+run patterns.py "$(plan h21 "$tmp/empty.jsonl" docs/plans/2026-12-11-refactor.md)" CLAUDE_CODE_ENTRYPOINT=sdk-cli
+check "a plan written in a headless main session: reminder" "$r" fire
 run patterns.py "$(plan p1 "$tmp/empty.jsonl" docs/plans/2026-12-12-other.md)"
 check "a second plan in the same session: silent" "$r" silent
 run brain-nudge.py "$(json p1 "$tmp/empty.jsonl" Agent)"

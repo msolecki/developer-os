@@ -146,10 +146,11 @@ sequenceDiagram
   table of risky constructs keyed by file extension and adds a note as `additionalContext`, once per
   pattern and file in a session; at a file's first edit in the session it also names up to 2 of the project's vault
   notes that match the file's path, once per note, from a per-session cache of the notes' words in its marker
-  directory. A write of a plan under `docs/plans/` also gives the session's brain-search reminder (below). It never
-  decides or blocks.
+  directory (not in a headless main session). A write of a plan under `docs/plans/` also gives the session's
+  brain-search reminder (below). It never decides or blocks.
 - `brain-nudge.py`, before an Agent or Workflow call, when a vault is configured and the session transcript shows no
-  brain-search run, adds one reminder per session to run brain-search and name the notes in the subagents' briefs;
+  brain-search run, adds one reminder per session (read with the call's result) to run brain-search now and pass the
+  notes to running agents and later briefs;
   a marker in `${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}/brain-nudge/` keeps it to one, shared with
   the plan trigger in `patterns.py`. Silent in a subagent.
 - `capture-nudge.py` reads `session_id` and `transcript_path` from the input, counts the
