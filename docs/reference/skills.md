@@ -268,7 +268,9 @@ runs brain-search on the audited area first and reads the top note.
 - **Clean-up:** leaves the head branch (switches the main worktree to the base, removes another clean linked
   worktree), fetches with prune and fast-forwards the base, deletes the local branch (`-D` only when its work is
   in the base, or, after a squash or rebase merge, when its tip equals the pinned head; otherwise it offers
-  `developer-os:cleanup`) and the remote branch in this repository unless open PRs target it.
+  `developer-os:cleanup`) and the remote branch in this repository, only when its tip is the merged head and no open
+  PR targets it. It never deletes the default or integration branch, the PR's base, `main`, `master`, `development`,
+  `develop` or `dev`; for a fork's PR it touches a same-named local branch only when its tip is the merged head.
 - **Ends with Stop point and Never:** it does not review or fix the PR (that is pr-cycle) and deploys nothing.
 
 ### cleanup

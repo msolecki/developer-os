@@ -118,6 +118,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- merge-when-green never deletes the default or integration branch, the PR's base, `main`, `master`, `development`,
+  `develop` or `dev` (after a release PR it deleted the integration branch), deletes the remote head branch only when its
+  tip is the merged head, and for a fork's PR leaves a same-named local branch with another tip alone (D31 amended)
+  (FLOW-61).
 - The quick start tests the guard with a harmless `rm -rf ./guard-test-does-not-exist`, not `git reset --hard`, which
   could lose uncommitted work when the hooks did not run; it also says how to tell the guard's question from Claude
   Code's own (DOCS-14).

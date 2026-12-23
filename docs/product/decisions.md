@@ -1096,6 +1096,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   green, no `--admin`, no branch an open PR targets, no main worktree removed. The cut was made without a
   head-to-head against the built-in `/ship` and `/steward`, on the owner's decision: they start only from a line the
   user types, so the agent cannot run them in an eval.
+- **Amended 2026-12-23:** merge-when-green never deletes the default or integration branch, the PR's base, `main`,
+  `master`, `development`, `develop` or `dev`, deletes the remote head branch only when its tip is the merged head,
+  and for a fork's PR leaves a same-named local branch with another tip alone, because after a release PR it
+  deleted the integration branch.
 
 ## D32. The skills pass a static security scan in the check
 
