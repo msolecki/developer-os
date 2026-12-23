@@ -1187,7 +1187,7 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Why:** those plugins stayed installed only for these steps; with the steps here they can be uninstalled.
   Named `open-pr`, not `ship`: Claude Code's built-in `/ship` takes that name, and agnix flagged `ship` as a
   side-effect workflow.
-- **Amended 2026-12-23:** after a merged or closed PR the new branch starts at the fetched base, not at the old
+- **Amended 2026-12-23:** after a feature branch's merged or closed PR the new branch starts at the fetched base, not at the old
   branch, whose commits a squash merge leaves outside the base. The PR goes to the base repository, resolved once from
   the PR, the user or project, or the fork's parent; the branch is pushed to the user's push remote. pr-cycle and
   code-review take the base and pull refs from the same remote.

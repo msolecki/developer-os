@@ -326,7 +326,7 @@ commit question; push and thread resolution are one A/B/C question (push and res
 
 [Source](../../plugin/skills/open-pr/SKILL.md). Commits the current change on a feature branch
 (proposing one when it is on the default or integration branch, on a detached HEAD, or when the branch's PR is
-merged or closed; after a merged or closed PR the new branch starts at the fetched base), stages explicit paths only and
+merged or closed; after a feature branch's merged or closed PR the new branch starts at the fetched base), stages explicit paths only and
 leaves out another task's files, plans, generated output and `.env*`, runs the fast check, then asks
 once (commit, push and open the PR; commit only; or stop) unless the request already names the action and
 nothing was left out. It stops on a merge, rebase, cherry-pick or revert in progress. It runs the full suite before the push,

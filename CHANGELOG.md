@@ -139,7 +139,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - cleanup, merge-when-green: removing a worktree no longer silently deletes its git-ignored files (an `.env.local`):
   cleanup names them in its table, and merge-when-green keeps such a worktree and its local branch and lists it under
   Needs you (FLOW-63).
-- open-pr: after a merged or closed PR the new branch starts at the fetched base instead of the old branch, and a branch
+- open-pr: after a feature branch's merged or closed PR the new branch starts at the fetched base instead of the old branch, and a branch
   cut from a non-base branch lists the commits it carries or leaves behind (D34 amended) (FLOW-64).
 - open-pr, pr-cycle, code-review: in a fork's clone the base and pull refs come from the base repository's remote, not
   `origin`, and a PR from a fork is opened with `--head <owner>:<branch>` (FLOW-65).

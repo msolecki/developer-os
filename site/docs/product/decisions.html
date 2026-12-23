@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@c40ea8c686f2">
+<meta name="dos-source" content="docs/product/decisions.md@85caa08e5ff0">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -1223,7 +1223,7 @@ request names the action, nothing is left out and no branch is proposed (T23, T9
 <li><strong>Why:</strong> those plugins stayed installed only for these steps; with the steps here they can be uninstalled.
 Named <code>open-pr</code>, not <code>ship</code>: Claude Code's built-in <code>/ship</code> takes that name, and agnix flagged <code>ship</code> as a
 side-effect workflow.</li>
-<li><strong>Amended 2026-12-23:</strong> after a merged or closed PR the new branch starts at the fetched base, not at the old
+<li><strong>Amended 2026-12-23:</strong> after a feature branch's merged or closed PR the new branch starts at the fetched base, not at the old
 branch, whose commits a squash merge leaves outside the base. The PR goes to the base repository, resolved once from
 the PR, the user or project, or the fork's parent; the branch is pushed to the user's push remote. pr-cycle and
 code-review take the base and pull refs from the same remote.</li>

@@ -26,7 +26,7 @@ The first match decides the class:
 3. **gone**: its upstream was deleted (`git for-each-ref --format='%(refname:short) %(upstream:track)' refs/heads` shows `[gone]`) and checks 1 and 2 did not match. List it under Needs you; never delete it.
 4. **active**: everything else. Keep it.
 
-For each branch note its worktree, whether that worktree is dirty (`git -C <path> status --porcelain`) and its last commit (`git log -1 --format='%cs %s' <branch>`). For a linked worktree also note its ignored files: the `!!` lines of `git -C <path> status --porcelain --ignored`, without dependency and build directories (such as `node_modules/`, `vendor/`, `.venv/`, `target/`, `dist/`, `build/`, `__pycache__/`). `git status --porcelain` hides them and `git worktree remove` deletes them. Show their names only; never open one.
+For each branch note its worktree, whether that worktree is dirty (`git -C <path> status --porcelain`) and its last commit (`git log -1 --format='%cs %s' <branch>`). For a linked worktree also note its ignored files: the `!!` lines of `git -C <path> status --porcelain --ignored --untracked-files=normal` (the flag overrides a `status.showUntrackedFiles=no` setting, which hides them), without dependency and build directories (such as `node_modules/`, `vendor/`, `.venv/`, `target/`, `dist/`, `build/`, `__pycache__/`). `git status --porcelain` hides them and `git worktree remove` deletes them. Show their names only; never open one.
 
 ## 3. Ask once, then delete
 

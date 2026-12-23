@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@a6c8f7ac24f1">
+<meta name="dos-source" content="CHANGELOG.md@3107eb46be54">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -182,7 +182,7 @@ a merged PR only when it was merged into the base (D31 amended) (FLOW-62).</li>
 <li>cleanup, merge-when-green: removing a worktree no longer silently deletes its git-ignored files (an <code>.env.local</code>):
 cleanup names them in its table, and merge-when-green keeps such a worktree and its local branch and lists it under
 Needs you (FLOW-63).</li>
-<li>open-pr: after a merged or closed PR the new branch starts at the fetched base instead of the old branch, and a branch
+<li>open-pr: after a feature branch's merged or closed PR the new branch starts at the fetched base instead of the old branch, and a branch
 cut from a non-base branch lists the commits it carries or leaves behind (D34 amended) (FLOW-64).</li>
 <li>open-pr, pr-cycle, code-review: in a fork's clone the base and pull refs come from the base repository's remote, not
 <code>origin</code>, and a PR from a fork is opened with <code>--head &lt;owner&gt;:&lt;branch&gt;</code> (FLOW-65).</li>
