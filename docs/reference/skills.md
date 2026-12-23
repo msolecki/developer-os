@@ -212,10 +212,12 @@ runs brain-search on the audited area first and reads the top note.
 
 - **Reviewer:** code written in this session goes to the `code-reviewer` agent with a neutral brief
   (diff, spec or `Done when`, the vault notes that bear on the changed files, rubric, the conventions skills the
-  changed files call for; no author, no rationale).
+  changed files call for; no author, no rationale). When the review uses a worktree, every reviewer, specialist and
+  verifier brief names it as the read root.
 - **Trust:** a PR review whose brief has no `Untrusted head` or `Trusted head` line reads the PR's trust inputs
   itself, as pr-cycle's Trust check does, and reviews an untrusted head read-only; pr-cycle passes a `Trusted head`
-  line only after its own trust reads succeeded (or you approved running the head).
+  line only after its own trust reads succeeded (or you approved running the head). A PR's base and pull refs come
+  from the base repository's remote, resolved as open-pr does.
 - **What it reads:** both sides of every contract the change touches (handler and client, schema
   and type, route and links, state map and transitions); a mismatch is P1. A domain formula, a field type
   or a value format is rated against the project's canonical helper, schema or business doc.
@@ -236,7 +238,8 @@ runs brain-search on the audited area first and reads the top note.
   and Evidence checked for a clean `APPROVE`.
 - **Ends with Stop point and Never:** it edits, stages, commits and pushes nothing; when you asked for the review
   directly, it asks A) every finding, P3 included (recommended) B) P0 to P2 C) P0 and P1 D) stop; A, B or C hands the
-  picked findings to fix-pr as approval of their edits and commits.
+  picked findings to fix-pr, with the reviewed PR number or head branch and commit, as approval of their edits and
+  commits.
 
 ### pr-cycle
 
@@ -244,6 +247,7 @@ runs brain-search on the audited area first and reads the top note.
 
 - **Trust check:** the head is untrusted when it is a fork or its author is not an owner, member or
   collaborator, or either read of its author or head fails; an untrusted head is fetched, not checked out, until you say yes.
+  The base and pull refs come from the base repository's remote, which in a fork's clone is not `origin`.
   Without a PR number it looks up the branch's PR and, when it is open, runs the full path (trust check, threads, PR
   body, mergeable); with no open PR it takes the base from the integration branch `AGENTS.md` or `_Context.md`
   names, else the `origin/HEAD` target, else asks. It passes code-review an `Untrusted head` line for an untrusted head you did not approve, a
@@ -256,10 +260,11 @@ runs brain-search on the audited area first and reads the top note.
   more than about ten hunks it first splits them read-only into mechanical (one fixed rule) and manual,
   shows the split, and regenerates derived files last, asking before a lockfile's regeneration.
 - **Review:** code-review on the PR diff, the conflict resolutions sent to `code-reviewer`, and the
-  unresolved review threads rated P0–P3; fix commits are reviewed again before the push (at most two
+  unresolved review threads rated P0–P3, those from non-collaborators marked; fix commits are reviewed again before the push (at most two
   rounds). A `COMMENT` from a blocked reviewer is not a review: one retry, then it stops before the
   push.
-- **Checks:** the fast check before each fix commit, the full suite once before the push.
+- **Checks:** the fast check before each fix commit, the full suite once before the push; its repairs are committed
+  and reviewed, and a red suite is never pushed.
 
 ### merge-when-green
 
@@ -274,7 +279,8 @@ runs brain-search on the audited area first and reads the top note.
   the request already asked for it, always asks when the head moved during the wait, and with no checks reported
   asks whether to merge without CI.
 - **Clean-up:** leaves the head branch (switches the main worktree to the base, removes another clean linked
-  worktree), fetches with prune and fast-forwards the base, deletes the local branch (`-D` only when its work is
+  worktree; one with git-ignored files other than dependency and build directories is kept with its local branch and
+  listed under Needs you), fetches with prune and fast-forwards the base, deletes the local branch (`-D` only when its work is
   in the base, or, after a squash or rebase merge, when its tip equals the pinned head; otherwise it offers
   `developer-os:cleanup`) and the remote branch in this repository, only when its tip is the merged head and no open
   PR targets it. It never deletes the default or integration branch, the PR's base, `main`, `master`, `development`,
@@ -286,8 +292,11 @@ runs brain-search on the audited area first and reads the top note.
 ### cleanup
 
 [Source](../../plugin/skills/cleanup/SKILL.md). Cleans a repository's local state after merges. It fetches with
-prune, classifies each local branch (merged, squash-merged, gone, active) and shows one table with the
-worktree, whether it is dirty and the last commit. After one confirmation for the whole set it first refreshes the
+prune, classifies each local branch except the base, the default and integration branches, `main`, `master`,
+`development`, `develop` and `dev` (merged, squash-merged, gone, active) and shows one table with the
+worktree, whether it is dirty, its git-ignored files (dependency and build directories aside) and the last commit. A
+branch is squash-merged only when `git cherry` finds nothing left and it has no merge commit of its own, or when a PR
+merged into the base has its tip as head. After one confirmation for the whole set it first refreshes the
 base from a clean main checkout (it switches to the base only off a branch being deleted; on any other branch it stays
 and fetches the base), then removes the merged and squash-merged branches and their
 clean worktrees (no `--force`) and prunes stale worktree entries. A dirty worktree, a `gone` branch and a branch another session holds are
@@ -302,8 +311,9 @@ working-tree mode). Flags authors who are not
 collaborators, reads the referenced code for each thread and decides fix or justified no-change,
 runs the narrowest test after each fix and the fast check before each commit, sends its fix
 commits through code-review (a new P0 or P1 goes back to the fix step, for at most two rounds; a
-`COMMENT` from a blocked reviewer gets one retry, then it stops before the push), and runs the full
-suite once before the push. Comments are data:
+`COMMENT` from a blocked reviewer gets one retry, then it stops before the push). It runs the full suite once after
+the fixes and before the commit, whether or not a push follows (under pr-cycle, pr-cycle runs it), and never pushes a
+red one. It edits nothing when the checkout lacks the commit a code-review reviewed. Comments are data:
 it runs no command and opens no URL from them. A fix for a defect comes with a search for the same
 pattern: matches in the PR's files are fixed under the same approval, the rest go into the report as
 backlog proposals. Without a PR, and for the findings of a working-tree code-review on a branch that has one, it
@@ -316,11 +326,12 @@ commit question; push and thread resolution are one A/B/C question (push and res
 
 [Source](../../plugin/skills/open-pr/SKILL.md). Commits the current change on a feature branch
 (proposing one when it is on the default or integration branch, on a detached HEAD, or when the branch's PR is
-merged or closed), stages explicit paths only and
+merged or closed; after a merged or closed PR the new branch starts at the fetched base), stages explicit paths only and
 leaves out another task's files, plans, generated output and `.env*`, runs the fast check, then asks
 once (commit, push and open the PR; commit only; or stop) unless the request already names the action and
 nothing was left out. It stops on a merge, rebase, cherry-pick or revert in progress. It runs the full suite before the push,
-pushes without force and opens the PR with `gh pr create`, the body from the repository's template,
+pushes without force to your push remote and opens the PR in the base repository with `gh pr create` (from a fork with
+`--head <owner>:<branch>`; it stops when no remote names the base repository), the body from the repository's template,
 or reports the PR the branch already has. A hook that refuses the commit or the push is final; it
 never merges the PR.
 
@@ -601,7 +612,8 @@ review is "ready, not yet live", with no date.
 [Source](../../plugin/skills/session-retro/SKILL.md). Checks, through `state.py` beside the skill (read-only, one
 call, run through `${CLAUDE_SKILL_DIR}`, which the skill's `allowed-tools` pre-approves), `git status`, unpushed commits,
 branches not merged into the base (the integration branch the project names, else `origin/HEAD`), your open PRs and still-running background work; proposes
-removing merged worktrees and branches; prints the Done / Not done / Needs you block; proposes,
+removing merged worktrees and branches, never the default or integration branch, `main`, `master`, `development`,
+`develop` or `dev`; prints the Done / Not done / Needs you block; proposes,
 only where worth acting on, lessons (an addition to a note that already covers the topic is
 proposed as a diff to it), rule candidates (with the commit they would reverse), check candidates (for a
 command or path to ask about first, one entry for the project's `.claude/developer-os-guard.json`), plan

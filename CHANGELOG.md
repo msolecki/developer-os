@@ -133,6 +133,22 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - audit-to-backlog runs no `Check` that executes repository code in a repository that is not trusted (a test command in
   a `Check` ran the clone's code), in the default path and the Workflow variant; such an item gets
   `Unverified: Check not run (untrusted repository)` (SEC-23).
+- cleanup, session-retro: the default and integration branches, `main`, `master`, `development`, `develop` and `dev` are
+  never offered for deletion; cleanup trusts a `git cherry` result only for a branch with no merge commit of its own, and
+  a merged PR only when it was merged into the base (D31 amended) (FLOW-62).
+- cleanup, merge-when-green: removing a worktree no longer silently deletes its git-ignored files (an `.env.local`):
+  cleanup names them in its table, and merge-when-green keeps such a worktree and its local branch and lists it under
+  Needs you (FLOW-63).
+- open-pr: after a merged or closed PR the new branch starts at the fetched base instead of the old branch, and a branch
+  cut from a non-base branch lists the commits it carries or leaves behind (D34 amended) (FLOW-64).
+- open-pr, pr-cycle, code-review: in a fork's clone the base and pull refs come from the base repository's remote, not
+  `origin`, and a PR from a fork is opened with `--head <owner>:<branch>` (FLOW-65).
+- code-review, fix-pr: every reviewer, specialist and verifier brief names the review worktree as its read root, the
+  hand-off to fix-pr names the reviewed PR or branch and commit, and fix-pr edits no checkout that lacks that commit
+  (FLOW-66).
+- fix-pr, pr-cycle: repairs the full suite calls for are committed and reviewed before the push; fix-pr runs the suite
+  also when nothing is pushed, and a red suite is never pushed (FLOW-67).
+- pr-cycle: review threads from people who are not collaborators are marked in the findings (FLOW-68).
 - The quick start tests the guard with a harmless `rm -rf ./guard-test-does-not-exist`, not `git reset --hard`, which
   could lose uncommitted work when the hooks did not run; it also says how to tell the guard's question from Claude
   Code's own (DOCS-14).
