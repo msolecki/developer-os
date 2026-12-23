@@ -178,7 +178,8 @@ error swallowed into a default; not two commands joined by prose, a trailing `| 
 already passes, the project's whole gate alone or a restatement of the current code); unsupported claims are rejected. Reviewers keep
 findings with real impact and drop style, comments, refactor wishes and unmeasured performance (the
 KEEP/DROP rubric). Every finding's `Check`, whatever its severity, is run once and must exit non-zero before its
-item is written. The findings
+item is written. In a repository that is not trusted, no `Check` that executes repository code is run, in either
+path and not after an approval: its item gets `Unverified: Check not run (untrusted repository)`. The findings
 code-review would verify (each P0 and P1, up to five P2 correctness findings) go to a fresh verifier
 (the `verifier` agent); refuted ones are listed as Disputed, not written, and an undecided one is
 written with an `Unverified:` line. Findings are deduplicated by file and root cause against the backlog and
