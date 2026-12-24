@@ -1384,6 +1384,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   repository the agents read, such as a frozen clone) and `runRoot` (the checkout the Checks run in), both the current
   directory by default; a path that is not absolute throws, since a wrong root would audit another repository without a
   word (#239).
+- **Amended 2026-12-24:** the item's markdown carries the merged findings too, since implement-backlog closes an item on
+  its `Done when` and `Check`: each adds a `merged criterion` to `Done when` and a `Merged finding` line with its `Where`
+  and problem. Its `Check` is joined to the item's with `&&` when both passed the screen and the joined command tests no
+  less; otherwise (`Manual:`, screened out, a comment, or `||`, `;` or `&`) it is shown on that line (WF-14).
 
 ## D41. lanes.py reads the kernel's process table where `ps` cannot run
 

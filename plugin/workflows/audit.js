@@ -342,6 +342,25 @@ function notRun(cmd) {
   return refused ? 'Check not run (the script screened out ' + oneLine(refused) + ')' : null
 }
 
+// Whether `&&` can join this Check into an item's Check: it passed the screen, no comment swallows what follows, no
+// leading or trailing operator breaks the syntax, and in a later part no `||`, `;` or `&` lets the whole pass although an
+// earlier part failed.
+function joinable(cmd, later) {
+  if (!cmd || notRun(cmd)) return false
+  const bare = cmd.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, 'Q')
+  if (/(?:^|[\s;&|])#|^[;&|]|[;&|]$/.test(bare)) return false
+  return !later || !/\|\||;|(?:^|[^&])&(?!&)/.test(bare)
+}
+
+// A command as a markdown code span, fenced by one backtick more than the longest run it holds.
+function codeSpan(s) {
+  const runs = s.match(/`+/g)
+  if (!runs) return '`' + s + '`'
+  const ticks = '`'.repeat(Math.max(...runs.map(t => t.length)) + 1)
+  return ticks + ' ' + s + ' ' + ticks
+}
+const shownCheck = cmd => (/^Manual:/i.test(cmd) ? cmd : codeSpan(cmd))
+
 function verifyBrief(f, i) {
   const claim = oneLine(f.Where || f.file + ':' + f.line) + ': ' + oneLine(f.problem)
   return [
@@ -505,18 +524,36 @@ const items = kept.map(r => {
   next[prefix] = (Number(next[prefix]) || 0) + 1
   const id = prefix + '-' + String(next[prefix]).padStart(2, '0')
   const cmd = unquote(f.Check)
+  // What was merged into the item is written into it: implement-backlog closes it on its Done when and Check.
+  const also = r.also || []
+  const whereOf = o => '`' + unquote(o.Where || o.file + ':' + o.line) + '`'
+  const criteria = [oneLine(f['Done when'])]
+  const joined = [cmd]
+  const mergedLines = also.map((o, k) => {
+    const n = k + 1
+    criteria.push('merged criterion ' + n + ': ' + (oneLine(o['Done when']) || 'the problem of merged finding ' + n + ' no longer occurs'))
+    const line = '  - Merged finding ' + n + ': Where ' + whereOf(o) + '; Problem: ' + oneLine(o.problem)
+    const c = unquote(o.Check)
+    if (!c) return line
+    if (joinable(cmd, false) && joinable(c, true)) {
+      joined.push(c)
+      return line
+    }
+    const why = /^Manual:/i.test(c) ? '' : notRun(c) ? ' (screened out)' : ' (run it on its own)'
+    return line + '; Check not joined' + why + ': ' + shownCheck(c)
+  })
   const lines = [
     '- [ ] ' + id + ' · ' + f.severity + ' · ' + oneLine(f.title),
-    '  - Where: `' + unquote(f.Where || f.file + ':' + f.line) + '`',
+    '  - Where: ' + whereOf(f),
     '  - Problem: ' + oneLine(f.problem),
     '  - Evidence: ' + oneLine(f.evidence),
     '  - Fix: ' + oneLine(f.fix),
     '  - Size: ' + oneLine(f.size),
-    '  - Done when: ' + oneLine(f['Done when']),
-    '  - Check: ' + (/^Manual:/i.test(cmd) ? cmd : cmd.includes('`') ? '`` ' + cmd + ' ``' :'`' + cmd + '`'),
+    '  - Done when: ' + criteria.filter(Boolean).join(' AND '),
+    '  - Check: ' + shownCheck(joined.join(' && ')),
+    ...mergedLines,
   ]
   if (!notRun(cmd)) {
-    const also = r.also || []
     const unrun = also.filter(o => notRun(unquote(o.Check))).map(o => o.id)
     checks.push(Object.assign({ id, commands: [cmd].concat(also.map(o => unquote(o.Check)).filter(c => !notRun(c))) }, unrun.length ? { unrun } : {}))
   }

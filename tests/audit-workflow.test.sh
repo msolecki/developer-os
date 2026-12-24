@@ -116,6 +116,54 @@ function eq(got, want, what) {
       [['COR-02', 'a.js:1', 'y', 'test -f y'], ['COR-03', 'a.js:1', 'z', 'pytest -q z']], 'the merged findings stay readable')
   })
 
+  // WF-14: implement-backlog reads Done when and Check, so what was merged into an item must be written there.
+  async function mergedItem(list) {
+    const fs_ = list.map((o, i) => finding(Object.assign({ id: 'COR-0' + (i + 1), line: i + 1, Where: 'a.js:' + (i + 1), problem: 'p' + (i + 1), 'Done when': 'd' + (i + 1) }, o)))
+    const { r } = await run({ perspectives: ['correctness'] }, {
+      review: () => report('correctness', fs_),
+      dup: () => ({ groups: [fs_.map((_, i) => i)] }),
+    })
+    eq(r.items.length, 1, 'items')
+    return r.items[0].markdown.split('\n')
+  }
+  const lineOf = (md, name) => md.find(l => l.startsWith('  - ' + name))
+
+  await t('an item writes each merged problem and merged criterion, and joins the runnable Checks', async () => {
+    const md = await mergedItem([
+      { severity: 'P1', Check: 'test -f x || test -f w' },
+      { Check: '`test -f y && grep -q "a;b||c" y`', problem: 'two\nlines' },
+      { Check: 'pytest -q z' },
+      { Check: 'Manual: look - no command', 'Done when': '' },
+    ])
+    eq(lineOf(md, 'Done when'), '  - Done when: d1 AND merged criterion 1: d2 AND merged criterion 2: d3 AND merged criterion 3: the problem of merged finding 3 no longer occurs', 'Done when')
+    eq(lineOf(md, 'Check'), '  - Check: `test -f x || test -f w && test -f y && grep -q "a;b||c" y`', 'Check')
+    eq(md.filter(l => l.startsWith('  - Merged finding')), [
+      '  - Merged finding 1: Where `a.js:2`; Problem: two lines',
+      '  - Merged finding 2: Where `a.js:3`; Problem: p3; Check not joined (screened out): `pytest -q z`',
+      '  - Merged finding 3: Where `a.js:4`; Problem: p4; Check not joined: Manual: look - no command',
+    ], 'merged lines')
+  })
+
+  await t('a merged criterion whose Check would change the joined result is listed, not joined', async () => {
+    for (const c of ['test -f y || test -f z', 'test -f y; test -f z', 'test -f y & test -f z', 'test -f y # note', 'test -f y &&']) {
+      const md = await mergedItem([{ severity: 'P1', Check: 'test -f x' }, { Check: c }])
+      eq(lineOf(md, 'Check'), '  - Check: `test -f x`', 'Check beside ' + c)
+      eq(lineOf(md, 'Merged finding 1'), '  - Merged finding 1: Where `a.js:2`; Problem: p2; Check not joined (run it on its own): `' + c + '`', c)
+    }
+    const comment = await mergedItem([{ severity: 'P1', Check: 'test -f x # note' }, { Check: 'test -f y' }])
+    eq(lineOf(comment, 'Check'), '  - Check: `test -f x # note`', 'nothing is joined after a comment')
+    if (!lineOf(comment, 'Merged finding 1').endsWith('Check not joined (run it on its own): `test -f y`')) throw new Error(comment.join('\n'))
+  })
+
+  await t('a merged criterion keeps its Check visible beside an unrunnable item Check, with backticks quoted', async () => {
+    const manual = await mergedItem([{ severity: 'P1', Check: 'Manual: look - no command' }, { Check: 'test -f y' }])
+    eq(lineOf(manual, 'Check'), '  - Check: Manual: look - no command', 'Manual item Check')
+    eq(lineOf(manual, 'Merged finding 1'), '  - Merged finding 1: Where `a.js:2`; Problem: p2; Check not joined (run it on its own): `test -f y`', 'merged line')
+    const tick = await mergedItem([{ severity: 'P1', Check: 'test -f x' }, { Check: "grep -q 'a``b' a" }])
+    eq(lineOf(tick, 'Check'), '  - Check: `test -f x`', 'Check')
+    eq(lineOf(tick, 'Merged finding 1'), "  - Merged finding 1: Where `a.js:2`; Problem: p2; Check not joined (screened out): ``` grep -q 'a``b' a ```", 'merged line')
+  })
+
   await t('a refuted finding keeps its Check under a key of its own, so one already fixed is told from a wrong one', async () => {
     const { r } = await run({ perspectives: ['correctness'] }, {
       review: () => report('correctness', [finding({ Check: 'test -f x' })]),
