@@ -109,7 +109,7 @@ Out of scope, on purpose:
 
 ## Status
 
-Release 0.5.0; an install gets the latest release tag, not unreleased work on `development`. See [CHANGELOG.md](../../CHANGELOG.md) for what each
+Release 0.6.0; an install gets the latest release tag, not unreleased work on `development`. See [CHANGELOG.md](../../CHANGELOG.md) for what each
 release changed.
 
 ## Primary risks

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@bd7cfbb0afbd">
+<meta name="dos-source" content="CHANGELOG.md@b88dd1f0d0ae">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -47,7 +47,8 @@
     <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/CHANGELOG.md">CHANGELOG.md</a></span></p>
     <p>This project follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>.</p>
     <h2 id="unreleased">[Unreleased]</h2>
-    <h3 id="unreleased-added">Added</h3>
+    <h2 id="060---2026-12-24">[0.6.0] - 2026-12-24</h2>
+    <h3 id="060-added">Added</h3>
 <ul>
 <li>The Site stage checks the text the site quotes from the plugin: an element with <code>data-quote=&quot;plugin/&lt;file&gt;&quot;</code> (or a
 <code>/*quote:plugin/&lt;file&gt;*/</code> string in <code>site/assets/*.js</code>) must occur in that file, filled-in values declared (D28
@@ -74,8 +75,11 @@ check. Added, not yet run; the check now requires a negative case for merge-when
 <li><code>scripts/video/</code>: the source of the landing page's explainer video (narration, picture, renderer), which stops
 when the narration states another number of skills, agents or hooks than <code>plugin/</code> holds (D28 amended).</li>
     </ul>
-    <h3 id="unreleased-changed">Changed</h3>
+    <h3 id="060-changed">Changed</h3>
     <ul>
+<li>Hook changes: <code>_devos.py</code>, <code>_notes.py</code>, <code>_vault.py</code>, <code>brain-nudge.py</code>, <code>capture-nudge.py</code>, <code>guard_core.py</code>,
+<code>notices.py</code>, <code>patterns.py</code>, <code>repeat-failure.py</code>, <code>state-card.py</code> and <code>subagent-rules.py</code> changed since 0.5.0; the
+Changed and Fixed entries in this section say how (<code>_notes.py</code>: docstring only).</li>
 <li>audit-to-backlog's Workflow variant starts no agent per <code>Check</code>: it returns the screened ones as <code>checks</code>, in place of
 <code>dropped</code> and <code>brokenChecks</code>, and the session runs them with the new <code>run_checks.py</code>. The skill names the verifiers in
 the cost it announces, and scout no longer runs a <code>Check</code> (D2 and D40 amended) (#239).</li>
@@ -163,11 +167,11 @@ pr-finish, and the yes, inbox or no answer of brain-capture.</li>
 skipped by brain-search.</li>
 <li>agnix rules XML-001 and XP-003 are enabled (CHECK-16).</li>
     </ul>
-    <h3 id="unreleased-removed">Removed</h3>
+    <h3 id="060-removed">Removed</h3>
     <ul>
 <li>The <code>CC-SK-016</code> suppression in <code>.agnix.toml</code>: no skill holds the <code>$1</code>/<code>$2</code> text it covered.</li>
 </ul>
-    <h3 id="unreleased-fixed">Fixed</h3>
+    <h3 id="060-fixed">Fixed</h3>
 <ul>
 <li>merge-when-green never deletes the default or integration branch, the PR's base, <code>main</code>, <code>master</code>, <code>development</code>,
 <code>develop</code> or <code>dev</code> (after a release PR it deleted the integration branch), deletes the remote head branch only when its
@@ -372,6 +376,8 @@ last, so a <code>Check</code> with relative paths ran in the main checkout (SKIL
 <li>dependency-upgrader runs no command that executes the repository's code or sends an environment value to a registry it
 names (<code>pnpm why</code> ran a <code>.pnpmfile.cjs</code>); it reads the lockfile or returns <code>BLOCKED</code>. project-baseline puts only a
 <code>DONE</code> plan into the item's Fix (AGENT-04).</li>
+<li>client-reply: an offer or promise the user did not give stays out of the message and goes below the draft as a
+suggestion; in 3 of 3 release eval runs the draft offered the client an alert or a list nobody had promised.</li>
 </ul>
     <h2 id="050---2026-12-18">[0.5.0] - 2026-12-18</h2>
     <h3 id="050-added">Added</h3>

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/CURRENT-STATE.md@92b9e6631353">
+<meta name="dos-source" content="docs/CURRENT-STATE.md@0da1b2903222">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -44,9 +44,9 @@
 
   <main id="main" class="prose">
     <h1 id="current-state">Current state</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/CURRENT-STATE.md">docs/CURRENT-STATE.md</a></span><span>Verified 2026-12-23</span></p>
-    <p>Verified at commit: <code>b264e8cc</code></p>
-    <p>What is true at that commit, checked against the code. Entry points are cited by file and name, not line, as
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/CURRENT-STATE.md">docs/CURRENT-STATE.md</a></span><span>Verified 2026-12-24</span></p>
+    <p>Verified at commit: <code>69c95844</code></p>
+    <p>What is true at that commit plus the 0.6.0 release change, checked against the code. Entry points are cited by file and name, not line, as
 <a href="index.html">index.md</a> asks.</p>
     <h2 id="works">Works</h2>
     <ul>
@@ -64,11 +64,10 @@ through <code>_devos.crashed()</code>.</li>
 stage (<code>scripts/check-swallow.py</code>) fails on an <code>except</code> that only passes without a comment saying why.</li>
 <li>Release from a tag: a pushed <code>v*</code> tag runs <code>.github/workflows/release.yml</code>, which creates the GitHub release and
 publishes <code>site/</code> through <code>.github/workflows/pages.yml</code> (D39).</li>
-<li>Release 0.5.0: <code>CHANGELOG.md</code> dates it 2026-12-18 and <code>.claude-plugin/marketplace.json</code> pins <code>ref: v0.5.0</code>,
-which is tagged and published. <code>development</code> is the integration branch and <code>main</code> the release branch (D42).</li>
+<li>Release 0.6.0: <code>CHANGELOG.md</code> dates it 2026-12-24 and <code>.claude-plugin/marketplace.json</code> pins <code>ref: v0.6.0</code>.
+<code>development</code> is the integration branch and <code>main</code> the release branch (D42).</li>
     </ul>
-    <h2 id="in-progress">In progress</h2>
-    <p>Merged into <code>development</code> and not released; an install still gets 0.5.0. <code>CHANGELOG.md</code>, <code>[Unreleased]</code>, has the list:</p>
+    <p>New in 0.6.0; <code>CHANGELOG.md</code>, <code>[0.6.0]</code>, has the full list:</p>
     <ul>
 <li>The guard scopes the writer agents' Bash redirects and asks before they send data out
 (<code>writer_redirects()</code> in <code>plugin/hooks/guard_core.py</code>), and closes many bypasses.</li>
@@ -79,6 +78,9 @@ runs the backlog Checks with one script (<code>plugin/skills/audit-to-backlog/ru
 <li>merge-when-green asks again when the head moved during the CI wait; code-review's question offers every fix first.</li>
 <li>The Site stage checks the text the site quotes from the plugin (<code>scripts/check-site.py</code>).</li>
     </ul>
+    <h2 id="in-progress">In progress</h2>
+    <p>Nothing is merged into <code>development</code> and unreleased as of 0.6.0; later work is listed in <code>CHANGELOG.md</code>,
+<code>[Unreleased]</code>.</p>
     <h2 id="known-broken-or-missing">Known broken or missing</h2>
     <ul>
 <li>The guard passes some destructive commands it should ask about, such as a script given to <code>$B -c</code> or

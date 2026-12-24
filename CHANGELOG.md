@@ -4,6 +4,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-24
+
 ### Added
 
 - The Site stage checks the text the site quotes from the plugin: an element with `data-quote="plugin/<file>"` (or a
@@ -33,6 +35,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Hook changes: `_devos.py`, `_notes.py`, `_vault.py`, `brain-nudge.py`, `capture-nudge.py`, `guard_core.py`,
+  `notices.py`, `patterns.py`, `repeat-failure.py`, `state-card.py` and `subagent-rules.py` changed since 0.5.0; the
+  Changed and Fixed entries in this section say how (`_notes.py`: docstring only).
 - audit-to-backlog's Workflow variant starts no agent per `Check`: it returns the screened ones as `checks`, in place of
   `dropped` and `brokenChecks`, and the session runs them with the new `run_checks.py`. The skill names the verifiers in
   the cost it announces, and scout no longer runs a `Check` (D2 and D40 amended) (#239).
@@ -329,6 +334,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - dependency-upgrader runs no command that executes the repository's code or sends an environment value to a registry it
   names (`pnpm why` ran a `.pnpmfile.cjs`); it reads the lockfile or returns `BLOCKED`. project-baseline puts only a
   `DONE` plan into the item's Fix (AGENT-04).
+- client-reply: an offer or promise the user did not give stays out of the message and goes below the draft as a
+  suggestion; in 3 of 3 release eval runs the draft offered the client an alert or a list nobody had promised.
 
 ## [0.5.0] - 2026-12-18
 
