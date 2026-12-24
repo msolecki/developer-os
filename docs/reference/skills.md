@@ -97,7 +97,7 @@ manager's outdated report, and a missing one becomes a `BASE-NN` backlog item.
 | CHANGELOG | `CHANGELOG.md` in Keep a Changelog format |
 | Docs-vs-code check | a script or CI step checks docs against code |
 | Design system file | a UI project has a root `DESIGN.md` (skipped without a UI); beside a generated theme, also a decision record naming the token source of truth |
-| No runtime dependency two majors behind | the package manager's outdated report shows none; on a yes to a second question, the three furthest behind get an upgrade plan from `dependency-upgrader` as their Fix |
+| No runtime dependency two majors behind | the package manager's outdated report shows none; on a yes to a second question, the three furthest behind get an upgrade plan from `dependency-upgrader` as their Fix (only from a `DONE` report; otherwise the probe's Fix stays and the item notes the blocker) |
 | Dependency release-age cooldown | the update bot or package manager enforces a minimum release age (Dependabot `cooldown`, Renovate or pnpm `minimumReleaseAge`, uv `exclude-newer`; skipped without dependencies) |
 | After-edit lint hook | a `PostToolUse` hook whose matcher covers both Edit and Write lints the edited file and shows only failures (skipped without a linter) |
 | Agent sandbox | `.claude/settings.json` sets `sandbox.enabled: true` and `sandbox.allowUnsandboxedCommands: false`, and denies reads of `~/.ssh`, `~/.aws`, `~/.kube`, `~/.npmrc` and `~/.config/gh` |
@@ -421,8 +421,8 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
 - **While running:** every delegate is the `implementer` agent, on model `sonnet` for `S` and `M` items; every brief names the worktree (a sequential item's is the batch checkout) and the vault notes that bear on the item, and the delegate may write a test file the
   item's `Check` requires but never edits an existing file the `Check` runs unless the item's `Where` names it; a whole-gate `Check`,
   a green plan step and a resumed item's passing `Check` are marked `green before the change`, so the delegate does not stop on them; the skill runs each item's `Check` itself with the
-  delegate's worktree root as the working directory (`git -C`, `pnpm -C` or the tool's own option, not `cd … &&`) on a `DONE`
-  report (for a whole-gate `Check`, also the test the delegate added to pin `Done when`; without one the item stays
+  delegate's worktree root as the working directory (a script outside the repository that changes into it, prints `pwd` and runs
+  the `Check`, the same form the delegate uses, not `cd … &&`) on a `DONE` report (for a whole-gate `Check`, also the test the delegate added to pin `Done when`; without one the item stays
   open for you), the project's regeneration command for derived files once after the last merge, then the full build, types,
   tests and lint for the batch; classifies a failure before editing; stops after three failed
   repair cycles.

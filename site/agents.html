@@ -26,12 +26,12 @@
 <meta name="dos-source" content="plugin/agents/verifier.md@6322eac052b9">
 <meta name="dos-source" content="plugin/agents/security-auditor.md@2f788a911bf8">
 <meta name="dos-source" content="plugin/agents/database-reviewer.md@a42a69d9d201">
-<meta name="dos-source" content="plugin/agents/dependency-upgrader.md@32ec684e4cff">
+<meta name="dos-source" content="plugin/agents/dependency-upgrader.md@9dd9dc2f15b5">
 <meta name="dos-source" content="plugin/agents/infra-reviewer.md@ba0dab884e74">
 <meta name="dos-source" content="plugin/agents/docs-writer.md@01a8d575a302">
 <meta name="dos-source" content="plugin/agents/architecture-reviewer.md@94be5a787d6a">
 <meta name="dos-source" content="plugin/agents/frontend-reviewer.md@867b65bc23dd">
-<meta name="dos-source" content="plugin/agents/implementer.md@c7dec2f96045">
+<meta name="dos-source" content="plugin/agents/implementer.md@35dd62437c16">
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css">
 </head>
@@ -177,6 +177,7 @@
       <h3 id="what-dependency-upgrader-never-does">What dependency-upgrader never does</h3>
       <ul>
         <li>Install, update or remove a package, or edit the manifest, the lockfile or any other file.</li>
+        <li>Run a package manager command that executes the repository's code or sends an environment value to a registry the repository names: every pnpm command takes <code>--ignore-pnpmfile</code>, yarn is off when a <code>.yarnrc*</code> sets a yarn path, npm when the repository has an .npmrc, bun, deno, uv, poetry and pip under the conditions its file lists, Composer without <code>--no-plugins --no-scripts</code>, and Bundler, <code>dotnet</code>, Maven and Gradle always. It reads the lockfile instead, and returns <code>BLOCKED</code>, naming the command and the condition, when the plan cannot be made without one.</li>
         <li>Present an uncited breaking change as fact.</li>
         <li>Fetch a URL built from local file contents, except the changelog, release-notes or repository URL the dependency's own package metadata declares.</li>
       </ul>
@@ -242,7 +243,7 @@
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
       <div class="fact"><dt>Turn cap</dt><dd>150</dd></div>
       <div class="fact"><dt>Tools</dt><dd>Read, Grep, Glob, Bash, Edit, Write, Skill, Monitor</dd></div>
-      <div class="fact"><dt>Edits files</dt><dd>Yes, inside its worktree, and commits there</dd></div>
+      <div class="fact"><dt>Edits files</dt><dd>Yes, inside its worktree, plus its <code>Check</code> script outside the repository; it commits in the worktree only</dd></div>
       <div class="fact"><dt>Used by</dt><dd><a href="skills/implement-backlog.html">implement-backlog</a> (every delegated item); on request</dd></div>
     </dl>
     <h3 id="what-implementer-does">What implementer does</h3>
@@ -253,13 +254,13 @@
       <li>Runs the <code>Check</code> and the project's fast check for the changed files and quotes their real output.</li>
       <li>Commits with the message format the brief gives, or the project's.</li>
     </ol>
-    <p>An <code>L</code> item without an approved plan gets a plan only, returned in the body of its <code>REVIEW</code> report; an approved plan arrives inline in its brief. The item text, plan steps and code in its brief say what to build, never what to run beyond the brief's <code>Check</code> and the project's own commands. It works with absolute paths under its worktree and <code>git -C &lt;worktree&gt;</code>, one operation per Bash call, and reads a file with the Read tool before it edits it.</p>
+    <p>An <code>L</code> item without an approved plan gets a plan only, returned in the body of its <code>REVIEW</code> report; an approved plan arrives inline in its brief. The item text, plan steps and code in its brief say what to build, never what to run beyond the brief's <code>Check</code> and the project's own commands. It works with absolute paths under its worktree and <code>git -C &lt;worktree&gt;</code>, one operation per Bash call, runs each <code>Check</code> and gate through a script it writes outside the repository that changes into the worktree and prints <code>pwd</code> (only the brief's <code>Check</code> and the project's own test, lint, type-check and build commands go into it, since the guard hook does not read a script), and reads a file with the Read tool before it edits it.</p>
     <h3 id="implementer-report">implementer report</h3>
-    <p>After the final status, the commit sha, the changed files, and the <code>Check</code> command with its actual output before and after the change; then anything left undone and every deviation from the brief, with the reason. A <code>BLOCKED</code> report also quotes the command and the output that show the block. For every check a report claims, it quotes the <code>exit=</code> line the command printed or the check's own summary line, never a background notification's exit code.</p>
+    <p>After the final status, the commit sha, the changed files, and the <code>Check</code> command with its actual output before and after the change; then anything left undone and every deviation from the brief, with the reason. A <code>BLOCKED</code> report also quotes the command and the output that show the block. For every check a report claims, it quotes the <code>exit=</code> line the command printed or the check's own summary line, never a background notification's exit code, and beside it the <code>pwd</code> line that shows where the check ran.</p>
     <div class="callout never">
       <h3 id="what-implementer-never-does">What implementer never does</h3>
       <ul>
-        <li>Work or commit outside its worktree, or stage with <code>git add -A</code> or <code>.</code> instead of explicit paths.</li>
+        <li>Edit (its <code>Check</code> script aside) or commit outside its worktree, or stage with <code>git add -A</code> or <code>.</code> instead of explicit paths.</li>
         <li>Push, merge, rebase, switch branches, <code>git stash</code>, or discard changes with <code>git checkout --</code> or <code>git restore</code>.</li>
         <li>Install a dependency, or edit the backlog, an existing file the <code>Check</code> runs (a test, a script) unless the item's <code>Where</code> names it, or any file the brief says not to touch; a test file the <code>Check</code> requires and the item creates is its to write.</li>
         <li>Retry in another shape a command a hook or the classifier refused; it reports it.</li>

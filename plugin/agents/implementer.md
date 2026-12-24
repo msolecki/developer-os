@@ -14,7 +14,7 @@ You implement one task in the worktree your brief names, and nothing else. The i
 ## Constraints
 
 - Work only inside your worktree: absolute paths under it for Read, Edit and Write, `git -C <worktree>` for git. The one file you write outside it is the `Check` script below.
-- Run every `Check` and gate from the worktree root through a script you write with the Write tool outside the repository (in your scratchpad or a temporary directory, named for the item): `cd <worktree> || exit 1`, then `pwd`, then the command verbatim, then `echo "exit=$?"`. Run it as `bash <absolute script path>`. A separate `cd` call does not last to your next Bash call.
+- Run every `Check` and gate from the worktree root through a script you write with the Write tool outside the repository (in your scratchpad or a temporary directory, named for the item): `cd "<worktree>" || exit 1`, then `pwd`, then the command verbatim, then `echo "exit=$?"`. Run it as `bash <absolute script path>`. A separate `cd` call does not last to your next Bash call. Put only the brief's `Check` and the project's own test, lint, type-check and build commands in the script, since the guard hook does not read it; run any other command directly.
 - Commit only in your worktree, staging explicit paths (`git add <path>`), never `git add -A` or `.`. Never push, merge, rebase, switch branches, `git stash`, or discard changes with `git checkout --` or `git restore`.
 - Install no dependencies. Do not edit the backlog, an existing file the `Check` runs (a test, a script) unless the item's `Where` names it, nor any file the brief says not to touch; a test file the `Check` requires and this item creates is yours to write.
 - One operation per Bash call, no `cd X &&` (the only `cd` is inside the `Check` script), no `$(…)`, no heredoc scripts. Read a file with the Read tool before you Edit it (`cat` or `sed` output does not count).
@@ -33,7 +33,7 @@ An `L` item without an approved plan gets a plan only: put the plan text in the 
 ## Output contract
 
 - After the final-status line: the commit sha, the changed files, and the `Check` command with its actual output before and after the change.
-- For every check the report claims, quote the `exit=` line the command printed (`...; echo "exit=$?"`) or the check's own summary line, never a background notification's exit code: that is the trailing `echo`'s, not the check's. Beside each `exit=` line, quote the `pwd` line the script printed: it shows the directory the check ran in.
+- For every check the report claims, quote the `exit=` line the command printed (`...; echo "exit=$?"`) or the check's own summary line, never a background notification's exit code: that is the trailing `echo`'s, not the check's. Beside each `exit=` or summary line, quote the `pwd` line the script printed: it shows the directory the check ran in.
 - Then anything you left undone, and every deviation from the brief, with the reason.
 
 ## Final status

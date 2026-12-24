@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@8846c6af614c">
+<meta name="dos-source" content="CHANGELOG.md@bd7cfbb0afbd">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -366,6 +366,12 @@ any other is shown on the finding's line, to run on its own (D40 amended) (WF-14
 reviewer once without the configured model and names the dropped model (WF-15).</li>
 <li>defensive-coding-conventions: a guard that greps a command matches the raw lines and a view joined only after a
 continuation; joining every line hid a command on a later line (CONV-05).</li>
+<li>implement-backlog: the brief and implementer name one form for running a <code>Check</code> in the worktree, a script outside
+the repository that changes into it and prints <code>pwd</code>, and the report quotes that line; a separate <code>cd</code> call does not
+last, so a <code>Check</code> with relative paths ran in the main checkout (SKILLS-39).</li>
+<li>dependency-upgrader runs no command that executes the repository's code or sends an environment value to a registry it
+names (<code>pnpm why</code> ran a <code>.pnpmfile.cjs</code>); it reads the lockfile or returns <code>BLOCKED</code>. project-baseline puts only a
+<code>DONE</code> plan into the item's Fix (AGENT-04).</li>
 </ul>
     <h2 id="050---2026-12-18">[0.5.0] - 2026-12-18</h2>
     <h3 id="050-added">Added</h3>
