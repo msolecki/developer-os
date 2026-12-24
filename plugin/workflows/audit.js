@@ -21,7 +21,8 @@ export const meta = {
 //   lastIds       the highest number per ID prefix in the todo and done files, e.g. { SEC: 3 }
 //   carried       findings from an earlier report, in the FINDING shape, verified like the reviewers' own
 //   reviewerModel, verifierModel   the plugin options reviewer_model / verifier_model as plain model names; unset keeps the
-//                 agents' own model for reviewers and sonnet for verifiers; a P0 or security verifier stays on opus
+//                 agents' own model for reviewers and sonnet for verifiers; a P0 or security verifier stays on opus. A failed
+//                 dispatch is retried once without the configured model; for reviewers the result names it in modelDropped
 //   readRoot      absolute path of the repository the agents read, e.g. a frozen clone; default the current directory
 //   runRoot       absolute path of the checkout the Checks run in, e.g. the one with the installed tools; default the
 //                 current directory, also when readRoot is given
@@ -399,8 +400,24 @@ groups.forEach(g => {
 
 phase('Review')
 log('Review: ' + groups.map(g => g.key + ' (' + g.perspectives.join(', ') + ')').join('; ') + (dirs.length ? ' over ' + dirs.join(', ') : ''))
-const reports = await parallel(units.map(u => () =>
-  agent(reviewBrief(u.g, u.dir), Object.assign({ label: 'review:' + u.label, phase: 'Review', agentType: u.g.agentType, schema: REPORT }, REVIEWER_MODEL ? { model: REVIEWER_MODEL } : {}))))
+// The configured reviewer model may be unavailable: a failed dispatch with it runs once more on the agent's own model.
+const retried = new Set()
+async function review(u) {
+  const brief = reviewBrief(u.g, u.dir)
+  const opts = { label: 'review:' + u.label, phase: 'Review', agentType: u.g.agentType, schema: REPORT }
+  if (!REVIEWER_MODEL) return agent(brief, opts)
+  try {
+    const r = await agent(brief, Object.assign({}, opts, { model: REVIEWER_MODEL }))
+    if (r) return r
+  } catch (e) { log('Review: ' + u.label + ' failed on ' + REVIEWER_MODEL + ' (' + oneLine(e && e.message) + ')') }
+  retried.add(u.label)
+  return agent(brief, Object.assign({}, opts, { label: 'review-retry:' + u.label }))
+}
+// parallel() turns a throwing thunk into null; the catch keeps that true of a retry that throws.
+const reports = await parallel(units.map(u => () => review(u).catch(e => {
+  log('Review: ' + u.label + ' failed (' + oneLine(e && e.message) + ')')
+  return null
+})))
 
 // A notRead entry that is a whole directory (`dir/`, `dir/**`, `dir/*`) or a split reviewer's own directory.
 const wholeDir = (e, dir) => /\/(?:\*\*?)?$/.test(String(e)) || (dir && dir !== ROOT && String(e).replace(/\/+$/, '') === dir)
@@ -589,6 +606,8 @@ return {
   runRoot: RUN_ROOT,
   perspectives: asked,
   notCovered,
+  // The configured reviewer model, when a dispatch on it failed and was retried without it; the session tells the user.
+  modelDropped: retried.size ? { model: REVIEWER_MODEL, reviewers: units.map(u => u.label).filter(l => retried.has(l)) } : null,
   notRead: Array.from(notRead).sort(),
   counts,
   items,
