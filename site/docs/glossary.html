@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/glossary.md@cbaadab6a4ff">
+<meta name="dos-source" content="docs/glossary.md@c611be4ad90d">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -88,7 +88,7 @@ reference page links there: agents in <a href="reference/agents.html">reference/
           <tr><td>Done when</td><td>A backlog item's acceptance criterion; never edited, only amended by an appended dated line.</td></tr>
           <tr><td>Check</td><td>A backlog item's command that fails while its <code>Done when</code> does not hold.</td></tr>
           <tr><td>Owner</td><td>The worktree an item was dispatched to, with the date (in a tracked backlog, also the <code>git config user.name</code>); written only by implement-backlog.</td></tr>
-          <tr><td>Awaiting</td><td>A backlog item's <code>Awaiting:</code> line: the item waits on the user (a manual check to confirm, a plan decision) and is not dispatched; written only by implement-backlog.</td></tr>
+          <tr><td>Awaiting</td><td>A backlog item's <code>Awaiting:</code> line: the item waits on the user (a manual check to confirm, a plan decision) and is not dispatched; written by implement-backlog, or by the user to hold an item. Confirming a check closes the item; approving a plan dispatches it.</td></tr>
           <tr><td>Ready / waiting / awaiting you / claimed / orphaned</td><td>An open backlog item's one bucket, checked orphaned, waiting, awaiting you, claimed, ready: no open blocker, no <code>Awaiting</code> line and no owner / an open <code>Blocked by</code> / an <code>Awaiting</code> line / an owner of 7 days or less / an owner older than 7 days.</td></tr>
           <tr><td>Final status</td><td>The first line of every agent report: <code>DONE</code>, <code>REVIEW</code>, <code>BLOCKED</code> (with an unblock owner) or <code>CONTINUING</code>.</td></tr>
           <tr><td>Evidence checked</td><td>The files read and commands run that a reviewer lists under an <code>APPROVE</code> with no P0–P2.</td></tr>

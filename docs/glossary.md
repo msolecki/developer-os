@@ -48,7 +48,7 @@ reference page links there: agents in [reference/agents.md](reference/agents.md)
 | Done when | A backlog item's acceptance criterion; never edited, only amended by an appended dated line. |
 | Check | A backlog item's command that fails while its `Done when` does not hold. |
 | Owner | The worktree an item was dispatched to, with the date (in a tracked backlog, also the `git config user.name`); written only by implement-backlog. |
-| Awaiting | A backlog item's `Awaiting:` line: the item waits on the user (a manual check to confirm, a plan decision) and is not dispatched; written only by implement-backlog. |
+| Awaiting | A backlog item's `Awaiting:` line: the item waits on the user (a manual check to confirm, a plan decision) and is not dispatched; written by implement-backlog, or by the user to hold an item. Confirming a check closes the item; approving a plan dispatches it. |
 | Ready / waiting / awaiting you / claimed / orphaned | An open backlog item's one bucket, checked orphaned, waiting, awaiting you, claimed, ready: no open blocker, no `Awaiting` line and no owner / an open `Blocked by` / an `Awaiting` line / an owner of 7 days or less / an owner older than 7 days. |
 | Final status | The first line of every agent report: `DONE`, `REVIEW`, `BLOCKED` (with an unblock owner) or `CONTINUING`. |
 | Evidence checked | The files read and commands run that a reviewer lists under an `APPROVE` with no P0–P2. |

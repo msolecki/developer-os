@@ -412,10 +412,15 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   approval. Its procedures are in `references/` beside `SKILL.md`, the merge procedure shared with parallel-lanes
   (`parallel-lanes/references/merge.md`).
 - **Awaiting:** a `Manual:` item whose code landed, and an `L` plan that waits for the user's decision, get an `Awaiting:` line;
-  such an item is not dispatched until you confirm or amend it, and plan-status counts it as awaiting you. A
-  `FEAT-` item from a spec still in `status: draft` is dropped.
+  such an item is not dispatched while it waits, and plan-status counts it as awaiting you. Confirming a `Manual:`
+  item closes it: it is recorded like any finished item (done file, plan, spec convergence) before the claim, in a
+  record commit on the base, and a run with nothing else to do stops there. Approving a plan dispatches the item
+  and never closes it; the plan waits in `docs/plans/approved/<ID>.pending.md` until you approve or reject it, and
+  is planned again if that file is gone. An `Awaiting` line of any other kind is your own hold and stays until you
+  remove it, as amending an item does. A `FEAT-` item from a spec still in `status: draft` is dropped.
 - **While running:** every delegate is the `implementer` agent, on model `sonnet` for `S` and `M` items; every brief names the worktree (a sequential item's is the batch checkout) and the vault notes that bear on the item, and the delegate may write a test file the
-  item's `Check` requires but never edits an existing file the `Check` runs unless the item's `Where` names it; the skill runs each item's `Check` itself with the
+  item's `Check` requires but never edits an existing file the `Check` runs unless the item's `Where` names it; a whole-gate `Check`,
+  a green plan step and a resumed item's passing `Check` are marked `green before the change`, so the delegate does not stop on them; the skill runs each item's `Check` itself with the
   delegate's worktree root as the working directory (`git -C`, `pnpm -C` or the tool's own option, not `cd … &&`) on a `DONE`
   report (for a whole-gate `Check`, also the test the delegate added to pin `Done when`; without one the item stays
   open for you), the project's regeneration command for derived files once after the last merge, then the full build, types,
@@ -891,8 +896,8 @@ a read-side security fix every reader (grep the field or model, not the function
 status is not collapsed to a boolean; external input is shape-validated before computing; cost
 inputs have no silent default; per-clone setup lives in a script; build artifacts are verified, not
 only the exit code; migrations are forward-only unless the project says otherwise; numeric promises in docs are re-checked after a rewrite; an ordering constraint
-carries its reason; a guard that greps a command joins its lines first; an idempotency key is
-claimed with a status; check and act share one transaction; `LIMIT` has an `ORDER BY`; cleanup covers
+carries its reason; a guard that greps a command matches both its raw lines and a view joined only
+after a continuation; an idempotency key is claimed with a status; check and act share one transaction; `LIMIT` has an `ORDER BY`; cleanup covers
 setup; redaction runs before truncation; money is integers in the smallest unit; only safe calls are
 retried, in one layer; authorization reads server-held facts.
 

@@ -18,7 +18,7 @@ async function run(args, h) {
     opts = opts || {}
     calls.push({ brief, opts })
     const label = opts.label || ''
-    if (label.startsWith('review:')) return h.review ? h.review(opts, brief) : null
+    if (label.startsWith('review:') || label.startsWith('review-retry:')) return h.review ? h.review(opts, brief) : null
     if (label.startsWith('scope:')) return h.scope ? h.scope(opts, brief) : null
     if (label.startsWith('check:')) throw new Error('an agent was started for a Check: ' + label)
     if (label.startsWith('verify')) return h.verify ? h.verify(opts, brief) : { verdict: 'CONFIRMED', evidence: 'a.js:1' }
@@ -114,6 +114,54 @@ function eq(got, want, what) {
     eq(r.checks, [{ id: 'COR-01', commands: ['test -f x', 'test -f y'], unrun: ['COR-03'] }], 'checks')
     eq(r.items[0].merged.map(m => [m.id, m.Where, m.problem, m.Check]),
       [['COR-02', 'a.js:1', 'y', 'test -f y'], ['COR-03', 'a.js:1', 'z', 'pytest -q z']], 'the merged findings stay readable')
+  })
+
+  // WF-14: implement-backlog reads Done when and Check, so what was merged into an item must be written there.
+  async function mergedItem(list) {
+    const fs_ = list.map((o, i) => finding(Object.assign({ id: 'COR-0' + (i + 1), line: i + 1, Where: 'a.js:' + (i + 1), problem: 'p' + (i + 1), 'Done when': 'd' + (i + 1) }, o)))
+    const { r } = await run({ perspectives: ['correctness'] }, {
+      review: () => report('correctness', fs_),
+      dup: () => ({ groups: [fs_.map((_, i) => i)] }),
+    })
+    eq(r.items.length, 1, 'items')
+    return r.items[0].markdown.split('\n')
+  }
+  const lineOf = (md, name) => md.find(l => l.startsWith('  - ' + name))
+
+  await t('an item writes each merged problem and merged criterion, and joins the runnable Checks', async () => {
+    const md = await mergedItem([
+      { severity: 'P1', Check: 'test -f x || test -f w' },
+      { Check: '`test -f y && grep -q "a;b||c" y`', problem: 'two\nlines' },
+      { Check: 'pytest -q z' },
+      { Check: 'Manual: look - no command', 'Done when': '' },
+    ])
+    eq(lineOf(md, 'Done when'), '  - Done when: d1 AND merged criterion 1: d2 AND merged criterion 2: d3 AND merged criterion 3: the problem of merged finding 3 no longer occurs', 'Done when')
+    eq(lineOf(md, 'Check'), '  - Check: `test -f x || test -f w && test -f y && grep -q "a;b||c" y`', 'Check')
+    eq(md.filter(l => l.startsWith('  - Merged finding')), [
+      '  - Merged finding 1: Where `a.js:2`; Problem: two lines',
+      '  - Merged finding 2: Where `a.js:3`; Problem: p3; Check not joined (screened out): `pytest -q z`',
+      '  - Merged finding 3: Where `a.js:4`; Problem: p4; Check not joined: Manual: look - no command',
+    ], 'merged lines')
+  })
+
+  await t('a merged criterion whose Check would change the joined result is listed, not joined', async () => {
+    for (const c of ['test -f y || test -f z', 'test -f y; test -f z', 'test -f y & test -f z', 'test -f y # note', 'test -f y &&']) {
+      const md = await mergedItem([{ severity: 'P1', Check: 'test -f x' }, { Check: c }])
+      eq(lineOf(md, 'Check'), '  - Check: `test -f x`', 'Check beside ' + c)
+      eq(lineOf(md, 'Merged finding 1'), '  - Merged finding 1: Where `a.js:2`; Problem: p2; Check not joined (run it on its own): `' + c + '`', c)
+    }
+    const comment = await mergedItem([{ severity: 'P1', Check: 'test -f x # note' }, { Check: 'test -f y' }])
+    eq(lineOf(comment, 'Check'), '  - Check: `test -f x # note`', 'nothing is joined after a comment')
+    if (!lineOf(comment, 'Merged finding 1').endsWith('Check not joined (run it on its own): `test -f y`')) throw new Error(comment.join('\n'))
+  })
+
+  await t('a merged criterion keeps its Check visible beside an unrunnable item Check, with backticks quoted', async () => {
+    const manual = await mergedItem([{ severity: 'P1', Check: 'Manual: look - no command' }, { Check: 'test -f y' }])
+    eq(lineOf(manual, 'Check'), '  - Check: Manual: look - no command', 'Manual item Check')
+    eq(lineOf(manual, 'Merged finding 1'), '  - Merged finding 1: Where `a.js:2`; Problem: p2; Check not joined (run it on its own): `test -f y`', 'merged line')
+    const tick = await mergedItem([{ severity: 'P1', Check: 'test -f x' }, { Check: "grep -q 'a``b' a" }])
+    eq(lineOf(tick, 'Check'), '  - Check: `test -f x`', 'Check')
+    eq(lineOf(tick, 'Merged finding 1'), "  - Merged finding 1: Where `a.js:2`; Problem: p2; Check not joined (screened out): ``` grep -q 'a``b' a ```", 'merged line')
   })
 
   await t('a refuted finding keeps its Check under a key of its own, so one already fixed is told from a wrong one', async () => {
@@ -431,6 +479,53 @@ function eq(got, want, what) {
       eq('model' in u.calls.find(c => c.opts.label === 'review:correctness').opts, false, 'no reviewer model for ' + JSON.stringify(junk))
       eq(u.calls.find(c => c.opts.label.startsWith('verify:')).opts.model, 'sonnet', 'default verifier for ' + JSON.stringify(junk))
     }
+  })
+
+  // WF-15: an unavailable configured reviewer model must not cost the pass; one retry without it, and the drop is told.
+  const reviewers = calls => calls.filter(c => /^review(-retry)?:/.test(c.opts.label)).map(c => [c.opts.label, c.opts.model || null])
+
+  await t('a null or thrown reviewer with a configured model is retried once without it, and the dropped model is told', async () => {
+    for (const fail of [() => null, () => { throw new Error('model not available') }]) {
+      const { r, calls } = await run({ perspectives: ['correctness', 'security'], reviewerModel: 'nope-1' }, {
+        review: o => {
+          if (o.label === 'review:correctness') return fail()
+          const p = o.label.endsWith(':security') ? 'security' : 'correctness'
+          return report(p, [finding({ id: 'X-01', perspective: p, file: p + '.js', Where: p + '.js:1', problem: p })])
+        },
+      })
+      eq(reviewers(calls).sort(), [['review-retry:correctness', null], ['review:correctness', 'nope-1'], ['review:security', 'nope-1']], 'dispatches')
+      const [first, retry] = ['review:correctness', 'review-retry:correctness'].map(l => calls.find(c => c.opts.label === l))
+      eq([retry.brief, retry.opts.agentType], [first.brief, first.opts.agentType], 'the retry repeats the dispatch')
+      eq([r.items.length, r.notCovered], [2, []], 'items, notCovered')
+      eq(r.modelDropped, { model: 'nope-1', reviewers: ['correctness'] }, 'modelDropped')
+    }
+  })
+
+  await t('a reviewer retry that also fails leaves its perspective in notCovered and keeps the other reports', async () => {
+    for (const fail of [() => null, () => { throw new Error('model not available') }]) {
+      const { r, calls } = await run({ perspectives: ['correctness', 'security'], reviewerModel: 'nope-1' }, {
+        review: o => (o.label.endsWith(':correctness') ? fail() : report('security', [finding({ id: 'SEC-01', perspective: 'security' })])),
+      })
+      eq(reviewers(calls).filter(c => c[0].endsWith(':correctness')), [['review:correctness', 'nope-1'], ['review-retry:correctness', null]], 'one retry')
+      eq(r.notCovered, ['correctness: the reviewer failed'], 'notCovered')
+      eq(r.items.length, 1, 'the other report is kept')
+      eq(r.modelDropped, { model: 'nope-1', reviewers: ['correctness'] }, 'modelDropped')
+    }
+  })
+
+  await t('a reviewer without a configured model is not retried, and no model is reported dropped', async () => {
+    const { r, calls } = await run({ perspectives: ['correctness'], reviewerModel: '${user_config.reviewer_model}' }, { review: () => null })
+    eq(reviewers(calls), [['review:correctness', null]], 'dispatches')
+    eq([r.notCovered, r.modelDropped], [['correctness: the reviewer failed'], null], 'notCovered, modelDropped')
+    const ok = await run({ perspectives: ['correctness'], reviewerModel: 'haiku' }, { review: () => report('correctness', []) })
+    eq([reviewers(ok.calls), ok.r.modelDropped], [[['review:correctness', 'haiku']], null], 'a reviewer that answered')
+  })
+
+  await t('the skill holds the two model options and tells the session to pass on a dropped model', async () => {
+    const dir = process.argv[2].replace(/workflows\/audit\.js$/, 'skills/audit-to-backlog/')
+    const skill = fs.readFileSync(dir + 'SKILL.md', 'utf8')
+    for (const k of ['reviewer_model', 'verifier_model']) if (!skill.includes('${user_config.' + k + '}')) throw new Error('SKILL.md lacks the value of ' + k)
+    if (!/`modelDropped`[^\n]*tell the user/.test(fs.readFileSync(dir + 'references/workflow.md', 'utf8'))) throw new Error('workflow.md does not pass on modelDropped')
   })
 
   await t('the brief and the skill say a Check off the read-only allowlist is not run and is kept as Unverified', async () => {

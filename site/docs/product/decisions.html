@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@32bdcad80c45">
+<meta name="dos-source" content="docs/product/decisions.md@f11c1c000b38">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -1420,6 +1420,10 @@ and it lists those findings under <code>merged</code>. <code>args</code> takes <
 repository the agents read, such as a frozen clone) and <code>runRoot</code> (the checkout the Checks run in), both the current
 directory by default; a path that is not absolute throws, since a wrong root would audit another repository without a
 word (#239).</li>
+<li><strong>Amended 2026-12-24:</strong> the item's markdown carries the merged findings too, since implement-backlog closes an item on
+its <code>Done when</code> and <code>Check</code>: each adds a <code>merged criterion</code> to <code>Done when</code> and a <code>Merged finding</code> line with its <code>Where</code>
+and problem. Its <code>Check</code> is joined to the item's with <code>&amp;&amp;</code> when both passed the screen and the joined command tests no
+less; otherwise (<code>Manual:</code>, screened out, a comment, or <code>||</code>, <code>;</code> or <code>&amp;</code>) it is shown on that line (WF-14).</li>
     </ul>
     <h2 id="d41-lanespy-reads-the-kernels-process-table-where-ps-cannot-run">D41. lanes.py reads the kernel's process table where <code>ps</code> cannot run</h2>
     <ul>

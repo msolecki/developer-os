@@ -21,7 +21,8 @@ export const meta = {
 //   lastIds       the highest number per ID prefix in the todo and done files, e.g. { SEC: 3 }
 //   carried       findings from an earlier report, in the FINDING shape, verified like the reviewers' own
 //   reviewerModel, verifierModel   the plugin options reviewer_model / verifier_model as plain model names; unset keeps the
-//                 agents' own model for reviewers and sonnet for verifiers; a P0 or security verifier stays on opus
+//                 agents' own model for reviewers and sonnet for verifiers; a P0 or security verifier stays on opus. A failed
+//                 dispatch is retried once without the configured model; for reviewers the result names it in modelDropped
 //   readRoot      absolute path of the repository the agents read, e.g. a frozen clone; default the current directory
 //   runRoot       absolute path of the checkout the Checks run in, e.g. the one with the installed tools; default the
 //                 current directory, also when readRoot is given
@@ -342,6 +343,25 @@ function notRun(cmd) {
   return refused ? 'Check not run (the script screened out ' + oneLine(refused) + ')' : null
 }
 
+// Whether `&&` can join this Check into an item's Check: it passed the screen, no comment swallows what follows, no
+// leading or trailing operator breaks the syntax, and in a later part no `||`, `;` or `&` lets the whole pass although an
+// earlier part failed.
+function joinable(cmd, later) {
+  if (!cmd || notRun(cmd)) return false
+  const bare = cmd.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, 'Q')
+  if (/(?:^|[\s;&|])#|^[;&|]|[;&|]$/.test(bare)) return false
+  return !later || !/\|\||;|(?:^|[^&])&(?!&)/.test(bare)
+}
+
+// A command as a markdown code span, fenced by one backtick more than the longest run it holds.
+function codeSpan(s) {
+  const runs = s.match(/`+/g)
+  if (!runs) return '`' + s + '`'
+  const ticks = '`'.repeat(Math.max(...runs.map(t => t.length)) + 1)
+  return ticks + ' ' + s + ' ' + ticks
+}
+const shownCheck = cmd => (/^Manual:/i.test(cmd) ? cmd : codeSpan(cmd))
+
 function verifyBrief(f, i) {
   const claim = oneLine(f.Where || f.file + ':' + f.line) + ': ' + oneLine(f.problem)
   return [
@@ -380,8 +400,24 @@ groups.forEach(g => {
 
 phase('Review')
 log('Review: ' + groups.map(g => g.key + ' (' + g.perspectives.join(', ') + ')').join('; ') + (dirs.length ? ' over ' + dirs.join(', ') : ''))
-const reports = await parallel(units.map(u => () =>
-  agent(reviewBrief(u.g, u.dir), Object.assign({ label: 'review:' + u.label, phase: 'Review', agentType: u.g.agentType, schema: REPORT }, REVIEWER_MODEL ? { model: REVIEWER_MODEL } : {}))))
+// The configured reviewer model may be unavailable: a failed dispatch with it runs once more on the agent's own model.
+const retried = new Set()
+async function review(u) {
+  const brief = reviewBrief(u.g, u.dir)
+  const opts = { label: 'review:' + u.label, phase: 'Review', agentType: u.g.agentType, schema: REPORT }
+  if (!REVIEWER_MODEL) return agent(brief, opts)
+  try {
+    const r = await agent(brief, Object.assign({}, opts, { model: REVIEWER_MODEL }))
+    if (r) return r
+  } catch (e) { log('Review: ' + u.label + ' failed on ' + REVIEWER_MODEL + ' (' + oneLine(e && e.message) + ')') }
+  retried.add(u.label)
+  return agent(brief, Object.assign({}, opts, { label: 'review-retry:' + u.label }))
+}
+// parallel() turns a throwing thunk into null; the catch keeps that true of a retry that throws.
+const reports = await parallel(units.map(u => () => review(u).catch(e => {
+  log('Review: ' + u.label + ' failed (' + oneLine(e && e.message) + ')')
+  return null
+})))
 
 // A notRead entry that is a whole directory (`dir/`, `dir/**`, `dir/*`) or a split reviewer's own directory.
 const wholeDir = (e, dir) => /\/(?:\*\*?)?$/.test(String(e)) || (dir && dir !== ROOT && String(e).replace(/\/+$/, '') === dir)
@@ -505,18 +541,36 @@ const items = kept.map(r => {
   next[prefix] = (Number(next[prefix]) || 0) + 1
   const id = prefix + '-' + String(next[prefix]).padStart(2, '0')
   const cmd = unquote(f.Check)
+  // What was merged into the item is written into it: implement-backlog closes it on its Done when and Check.
+  const also = r.also || []
+  const whereOf = o => '`' + unquote(o.Where || o.file + ':' + o.line) + '`'
+  const criteria = [oneLine(f['Done when'])]
+  const joined = [cmd]
+  const mergedLines = also.map((o, k) => {
+    const n = k + 1
+    criteria.push('merged criterion ' + n + ': ' + (oneLine(o['Done when']) || 'the problem of merged finding ' + n + ' no longer occurs'))
+    const line = '  - Merged finding ' + n + ': Where ' + whereOf(o) + '; Problem: ' + oneLine(o.problem)
+    const c = unquote(o.Check)
+    if (!c) return line
+    if (joinable(cmd, false) && joinable(c, true)) {
+      joined.push(c)
+      return line
+    }
+    const why = /^Manual:/i.test(c) ? '' : notRun(c) ? ' (screened out)' : ' (run it on its own)'
+    return line + '; Check not joined' + why + ': ' + shownCheck(c)
+  })
   const lines = [
     '- [ ] ' + id + ' · ' + f.severity + ' · ' + oneLine(f.title),
-    '  - Where: `' + unquote(f.Where || f.file + ':' + f.line) + '`',
+    '  - Where: ' + whereOf(f),
     '  - Problem: ' + oneLine(f.problem),
     '  - Evidence: ' + oneLine(f.evidence),
     '  - Fix: ' + oneLine(f.fix),
     '  - Size: ' + oneLine(f.size),
-    '  - Done when: ' + oneLine(f['Done when']),
-    '  - Check: ' + (/^Manual:/i.test(cmd) ? cmd : cmd.includes('`') ? '`` ' + cmd + ' ``' :'`' + cmd + '`'),
+    '  - Done when: ' + criteria.filter(Boolean).join(' AND '),
+    '  - Check: ' + shownCheck(joined.join(' && ')),
+    ...mergedLines,
   ]
   if (!notRun(cmd)) {
-    const also = r.also || []
     const unrun = also.filter(o => notRun(unquote(o.Check))).map(o => o.id)
     checks.push(Object.assign({ id, commands: [cmd].concat(also.map(o => unquote(o.Check)).filter(c => !notRun(c))) }, unrun.length ? { unrun } : {}))
   }
@@ -552,6 +606,8 @@ return {
   runRoot: RUN_ROOT,
   perspectives: asked,
   notCovered,
+  // The configured reviewer model, when a dispatch on it failed and was retried without it; the session tells the user.
+  modelDropped: retried.size ? { model: REVIEWER_MODEL, reviewers: units.map(u => u.label).filter(l => retried.has(l)) } : null,
   notRead: Array.from(notRead).sort(),
   counts,
   items,

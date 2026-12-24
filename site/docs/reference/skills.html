@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@963d7f08e57c">
+<meta name="dos-source" content="docs/reference/skills.md@8f8aa9ad9793">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -433,10 +433,15 @@ this machine is offered adopt, re-dispatch or release; integrated worktrees and 
 approval. Its procedures are in <code>references/</code> beside <code>SKILL.md</code>, the merge procedure shared with parallel-lanes
 (<code>parallel-lanes/references/merge.md</code>).</li>
 <li><strong>Awaiting:</strong> a <code>Manual:</code> item whose code landed, and an <code>L</code> plan that waits for the user's decision, get an <code>Awaiting:</code> line;
-such an item is not dispatched until you confirm or amend it, and plan-status counts it as awaiting you. A
-<code>FEAT-</code> item from a spec still in <code>status: draft</code> is dropped.</li>
+such an item is not dispatched while it waits, and plan-status counts it as awaiting you. Confirming a <code>Manual:</code>
+item closes it: it is recorded like any finished item (done file, plan, spec convergence) before the claim, in a
+record commit on the base, and a run with nothing else to do stops there. Approving a plan dispatches the item
+and never closes it; the plan waits in <code>docs/plans/approved/&lt;ID&gt;.pending.md</code> until you approve or reject it, and
+is planned again if that file is gone. An <code>Awaiting</code> line of any other kind is your own hold and stays until you
+remove it, as amending an item does. A <code>FEAT-</code> item from a spec still in <code>status: draft</code> is dropped.</li>
 <li><strong>While running:</strong> every delegate is the <code>implementer</code> agent, on model <code>sonnet</code> for <code>S</code> and <code>M</code> items; every brief names the worktree (a sequential item's is the batch checkout) and the vault notes that bear on the item, and the delegate may write a test file the
-item's <code>Check</code> requires but never edits an existing file the <code>Check</code> runs unless the item's <code>Where</code> names it; the skill runs each item's <code>Check</code> itself with the
+item's <code>Check</code> requires but never edits an existing file the <code>Check</code> runs unless the item's <code>Where</code> names it; a whole-gate <code>Check</code>,
+a green plan step and a resumed item's passing <code>Check</code> are marked <code>green before the change</code>, so the delegate does not stop on them; the skill runs each item's <code>Check</code> itself with the
 delegate's worktree root as the working directory (<code>git -C</code>, <code>pnpm -C</code> or the tool's own option, not <code>cd … &amp;&amp;</code>) on a <code>DONE</code>
 report (for a whole-gate <code>Check</code>, also the test the delegate added to pin <code>Done when</code>; without one the item stays
 open for you), the project's regeneration command for derived files once after the last merge, then the full build, types,
@@ -856,8 +861,8 @@ a read-side security fix every reader (grep the field or model, not the function
 status is not collapsed to a boolean; external input is shape-validated before computing; cost
 inputs have no silent default; per-clone setup lives in a script; build artifacts are verified, not
 only the exit code; migrations are forward-only unless the project says otherwise; numeric promises in docs are re-checked after a rewrite; an ordering constraint
-carries its reason; a guard that greps a command joins its lines first; an idempotency key is
-claimed with a status; check and act share one transaction; <code>LIMIT</code> has an <code>ORDER BY</code>; cleanup covers
+carries its reason; a guard that greps a command matches both its raw lines and a view joined only
+after a continuation; an idempotency key is claimed with a status; check and act share one transaction; <code>LIMIT</code> has an <code>ORDER BY</code>; cleanup covers
 setup; redaction runs before truncation; money is integers in the smallest unit; only safe calls are
 retried, in one layer; authorization reads server-held facts.</p>
     <h3 id="comments-conventions">comments-conventions</h3>
