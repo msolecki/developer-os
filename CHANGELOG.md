@@ -323,6 +323,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   reviewer once without the configured model and names the dropped model (WF-15).
 - defensive-coding-conventions: a guard that greps a command matches the raw lines and a view joined only after a
   continuation; joining every line hid a command on a later line (CONV-05).
+- implement-backlog: the brief and implementer name one form for running a `Check` in the worktree, a script outside
+  the repository that changes into it and prints `pwd`, and the report quotes that line; a separate `cd` call does not
+  last, so a `Check` with relative paths ran in the main checkout (SKILLS-39).
+- dependency-upgrader runs no command that executes the repository's code or sends an environment value to a registry it
+  names (`pnpm why` ran a `.pnpmfile.cjs`); it reads the lockfile or returns `BLOCKED`. project-baseline puts only a
+  `DONE` plan into the item's Fix (AGENT-04).
 
 ## [0.5.0] - 2026-12-18
 

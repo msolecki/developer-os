@@ -569,8 +569,9 @@ its own: its error means no hit from that check, and the others still run. One p
 command too large to scan asks, because a hook that times out would let Claude Code run it unchecked.
 
 **Not a security boundary.** The guard matches command text, so it decides only what needs your
-confirmation: quoting, an alias, a variable built at run time or a script can get past it. The hard
-boundary is Claude Code's permission rules and its sandbox (`sandbox.enabled`, or `/sandbox`), which
+confirmation: quoting, an alias, a variable built at run time or a script can get past it. implementer runs each `Check` through such a
+script, so its file and implement-backlog's brief allow only the screened `Check` and the project's own
+test, lint, type-check and build commands in it. The hard boundary is Claude Code's permission rules and its sandbox (`sandbox.enabled`, or `/sandbox`), which
 restrict writes and network for every command whatever its text.
 
 ## PostToolUse - `patterns.py`

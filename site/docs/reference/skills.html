@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@8f8aa9ad9793">
+<meta name="dos-source" content="docs/reference/skills.md@87f859f92a06">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -132,7 +132,7 @@ manager's outdated report, and a missing one becomes a <code>BASE-NN</code> back
           <tr><td>CHANGELOG</td><td><code>CHANGELOG.md</code> in Keep a Changelog format</td></tr>
           <tr><td>Docs-vs-code check</td><td>a script or CI step checks docs against code</td></tr>
           <tr><td>Design system file</td><td>a UI project has a root <code>DESIGN.md</code> (skipped without a UI); beside a generated theme, also a decision record naming the token source of truth</td></tr>
-          <tr><td>No runtime dependency two majors behind</td><td>the package manager's outdated report shows none; on a yes to a second question, the three furthest behind get an upgrade plan from <code>dependency-upgrader</code> as their Fix</td></tr>
+          <tr><td>No runtime dependency two majors behind</td><td>the package manager's outdated report shows none; on a yes to a second question, the three furthest behind get an upgrade plan from <code>dependency-upgrader</code> as their Fix (only from a <code>DONE</code> report; otherwise the probe's Fix stays and the item notes the blocker)</td></tr>
           <tr><td>Dependency release-age cooldown</td><td>the update bot or package manager enforces a minimum release age (Dependabot <code>cooldown</code>, Renovate or pnpm <code>minimumReleaseAge</code>, uv <code>exclude-newer</code>; skipped without dependencies)</td></tr>
           <tr><td>After-edit lint hook</td><td>a <code>PostToolUse</code> hook whose matcher covers both Edit and Write lints the edited file and shows only failures (skipped without a linter)</td></tr>
           <tr><td>Agent sandbox</td><td><code>.claude/settings.json</code> sets <code>sandbox.enabled: true</code> and <code>sandbox.allowUnsandboxedCommands: false</code>, and denies reads of <code>~/.ssh</code>, <code>~/.aws</code>, <code>~/.kube</code>, <code>~/.npmrc</code> and <code>~/.config/gh</code></td></tr>
@@ -442,8 +442,8 @@ remove it, as amending an item does. A <code>FEAT-</code> item from a spec still
 <li><strong>While running:</strong> every delegate is the <code>implementer</code> agent, on model <code>sonnet</code> for <code>S</code> and <code>M</code> items; every brief names the worktree (a sequential item's is the batch checkout) and the vault notes that bear on the item, and the delegate may write a test file the
 item's <code>Check</code> requires but never edits an existing file the <code>Check</code> runs unless the item's <code>Where</code> names it; a whole-gate <code>Check</code>,
 a green plan step and a resumed item's passing <code>Check</code> are marked <code>green before the change</code>, so the delegate does not stop on them; the skill runs each item's <code>Check</code> itself with the
-delegate's worktree root as the working directory (<code>git -C</code>, <code>pnpm -C</code> or the tool's own option, not <code>cd … &amp;&amp;</code>) on a <code>DONE</code>
-report (for a whole-gate <code>Check</code>, also the test the delegate added to pin <code>Done when</code>; without one the item stays
+delegate's worktree root as the working directory (a script outside the repository that changes into it, prints <code>pwd</code> and runs
+the <code>Check</code>, the same form the delegate uses, not <code>cd … &amp;&amp;</code>) on a <code>DONE</code> report (for a whole-gate <code>Check</code>, also the test the delegate added to pin <code>Done when</code>; without one the item stays
 open for you), the project's regeneration command for derived files once after the last merge, then the full build, types,
 tests and lint for the batch; classifies a failure before editing; stops after three failed
 repair cycles.</li>

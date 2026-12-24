@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@045699dc0ee2">
+<meta name="dos-source" content="docs/reference/hooks.md@df427036261c">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -523,8 +523,9 @@ output. A check that reads the disk or runs git (worktree boundary, project rule
 its own: its error means no hit from that check, and the others still run. One path does not fail open: a
 command too large to scan asks, because a hook that times out would let Claude Code run it unchecked.</p>
     <p><strong>Not a security boundary.</strong> The guard matches command text, so it decides only what needs your
-confirmation: quoting, an alias, a variable built at run time or a script can get past it. The hard
-boundary is Claude Code's permission rules and its sandbox (<code>sandbox.enabled</code>, or <code>/sandbox</code>), which
+confirmation: quoting, an alias, a variable built at run time or a script can get past it. implementer runs each <code>Check</code> through such a
+script, so its file and implement-backlog's brief allow only the screened <code>Check</code> and the project's own
+test, lint, type-check and build commands in it. The hard boundary is Claude Code's permission rules and its sandbox (<code>sandbox.enabled</code>, or <code>/sandbox</code>), which
 restrict writes and network for every command whatever its text.</p>
     <h2 id="posttooluse--patternspy">PostToolUse - <code>patterns.py</code></h2>
     <p>Matcher <code>Edit|Write|MultiEdit|NotebookEdit</code>, timeout 10. It scans only the text the edit adds (<code>new_string</code>, <code>content</code>, each MultiEdit <code>new_string</code>, a NotebookEdit's <code>new_source</code> in a code cell of an <code>.ipynb</code>, read as Python) against a closed table keyed by file extension: <code>eval(</code> and <code>exec(</code> as a call, not a definition (<code>def exec(</code>, <code>function eval(</code> and a method <code>exec(sql) {</code> are silent) (Python, JavaScript, TypeScript), <code>execSync(</code> and <code>child_process.exec(</code> (JavaScript, TypeScript; <code>regex.exec</code>, <code>db.exec</code> and <code>execFileSync</code> are silent), <code>os.system(</code> and <code>os.popen(</code>, <code>pickle.load</code>, <code>yaml.load(</code> without a safe loader, <code>yaml.unsafe_load(</code>, <code>torch.load(</code> (silent with <code>weights_only=True</code> on the line), <code>verify=False</code>, <code>shell=True</code> (Python), <code>.innerHTML =</code> and <code>.insertAdjacentHTML(</code> (JavaScript, TypeScript, HTML, Vue, Svelte), <code>dangerouslySetInnerHTML</code> (JavaScript, TypeScript), <code>${{ github.event.</code> on a non-<code>key:</code> or <code>run:</code> line of a file under <code>.github/workflows/</code>, <code>${{ inputs.</code> or <code>github.head_ref</code> on a <code>run:</code> line, and <code>curl … | sh</code> (shell files). A construct the replaced text already held as often is not new; test paths (guard's definition, <code>spec/</code>, <code>specs/</code> and <code>*.cy.*</code> included), Markdown and vendored directories (<code>node_modules</code>, <code>vendor</code>, <code>third_party</code>, <code>bower_components</code>, <code>site-packages</code>, <code>.venv</code>, <code>venv</code>) are skipped, with the path taken relative to <code>cwd</code>.</p>
