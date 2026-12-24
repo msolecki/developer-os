@@ -11,10 +11,10 @@
         "source": "git-subdir",
         "url": "https://github.com/msolecki/developer-os.git",
         "path": "plugin",
-        "ref": "v0.5.0"
+        "ref": "v0.6.0"
       },
       "description": "Engineering discipline for Claude Code: a command guard, independent code review and evidence-backed backlogs. Long-term memory in an Obsidian vault is optional.",
-      "version": "0.5.0"
+      "version": "0.6.0"
     }
   ]
 }

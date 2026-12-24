@@ -1,14 +1,14 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-23
+last-verified: 2026-12-24
 ---
 
 # Current state
 
-Verified at commit: `b264e8cc`
+Verified at commit: `69c95844`
 
-What is true at that commit, checked against the code. Entry points are cited by file and name, not line, as
+What is true at that commit plus the 0.6.0 release change, checked against the code. Entry points are cited by file and name, not line, as
 [index.md](index.md) asks.
 
 ## Works
@@ -27,12 +27,10 @@ What is true at that commit, checked against the code. Entry points are cited by
   stage (`scripts/check-swallow.py`) fails on an `except` that only passes without a comment saying why.
 - Release from a tag: a pushed `v*` tag runs `.github/workflows/release.yml`, which creates the GitHub release and
   publishes `site/` through `.github/workflows/pages.yml` (D39).
-- Release 0.5.0: `CHANGELOG.md` dates it 2026-12-18 and `.claude-plugin/marketplace.json` pins `ref: v0.5.0`,
-  which is tagged and published. `development` is the integration branch and `main` the release branch (D42).
+- Release 0.6.0: `CHANGELOG.md` dates it 2026-12-24 and `.claude-plugin/marketplace.json` pins `ref: v0.6.0`.
+  `development` is the integration branch and `main` the release branch (D42).
 
-## In progress
-
-Merged into `development` and not released; an install still gets 0.5.0. `CHANGELOG.md`, `[Unreleased]`, has the list:
+New in 0.6.0; `CHANGELOG.md`, `[0.6.0]`, has the full list:
 
 - The guard scopes the writer agents' Bash redirects and asks before they send data out
   (`writer_redirects()` in `plugin/hooks/guard_core.py`), and closes many bypasses.
@@ -42,6 +40,11 @@ Merged into `development` and not released; an install still gets 0.5.0. `CHANGE
   (`plugin/skills/parallel-lanes/lanes.py`).
 - merge-when-green asks again when the head moved during the CI wait; code-review's question offers every fix first.
 - The Site stage checks the text the site quotes from the plugin (`scripts/check-site.py`).
+
+## In progress
+
+Nothing is merged into `development` and unreleased as of 0.6.0; later work is listed in `CHANGELOG.md`,
+`[Unreleased]`.
 
 ## Known broken or missing
 

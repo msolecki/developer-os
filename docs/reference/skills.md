@@ -608,7 +608,7 @@ identifiers, endpoints, migrations, branches, PR and commit references, tool nam
 each into what the client sees; answers each point in the client's order; re-reads the draft
 against the list and removes any term the client did not use first. Asks for a missing date or
 fact instead of inventing it. It calls a change fixed or live only when it is deployed; a change only merged or in
-review is "ready, not yet live", with no date.
+review is "ready, not yet live", with no date. An offer the user did not give goes below the draft, never into it.
 
 ## Session
 
