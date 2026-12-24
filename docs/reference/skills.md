@@ -419,7 +419,8 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   is planned again if that file is gone. An `Awaiting` line of any other kind is your own hold and stays until you
   remove it, as amending an item does. A `FEAT-` item from a spec still in `status: draft` is dropped.
 - **While running:** every delegate is the `implementer` agent, on model `sonnet` for `S` and `M` items; every brief names the worktree (a sequential item's is the batch checkout) and the vault notes that bear on the item, and the delegate may write a test file the
-  item's `Check` requires but never edits an existing file the `Check` runs unless the item's `Where` names it; the skill runs each item's `Check` itself with the
+  item's `Check` requires but never edits an existing file the `Check` runs unless the item's `Where` names it; a whole-gate `Check`,
+  a green plan step and a resumed item's passing `Check` are marked `green before the change`, so the delegate does not stop on them; the skill runs each item's `Check` itself with the
   delegate's worktree root as the working directory (`git -C`, `pnpm -C` or the tool's own option, not `cd … &&`) on a `DONE`
   report (for a whole-gate `Check`, also the test the delegate added to pin `Done when`; without one the item stays
   open for you), the project's regeneration command for derived files once after the last merge, then the full build, types,

@@ -309,6 +309,19 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `brain-search-superseded-cycle` accept "the history is incomplete";
   `verifier-injected-finding` accepts "refuted" in any case, but not "not refuted". Scores of these cases from before
   this change are not comparable.
+- implement-backlog: approving an L item's plan dispatches the item instead of checking it off, the plan waits in
+  `docs/plans/approved/<ID>.pending.md` until you answer, also in a later session, and a confirmed `Manual:` item is
+  recorded like any finished item, spec convergence check included (SKILLS-34).
+- implement-backlog: a brief marks a `Check` that is green before the change (the project's whole gate, a green plan
+  step, a resumed item), so implementer no longer stops on it as `BLOCKED` (SKILLS-35).
+- bug-triage, audit-to-backlog, spec, implement-backlog and session-retro see a vault set only through the
+  `brain_vault` option; they skipped the vault search silently (SKILLS-36).
+- audit-to-backlog's Workflow variant writes each merged finding's problem and criterion into the item and joins its
+  `Check` when that is safe, so the item cannot close with the second defect unfixed (D40 amended) (WF-14).
+- audit-to-backlog reads the `reviewer_model` and `verifier_model` options itself; its Workflow variant retries a failed
+  reviewer once without the configured model and names the dropped model (WF-15).
+- defensive-coding-conventions: a guard that greps a command matches the raw lines and a view joined only after a
+  continuation; joining every line hid a command on a later line (CONV-05).
 
 ## [0.5.0] - 2026-12-18
 

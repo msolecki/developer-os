@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@628deade83bc">
+<meta name="dos-source" content="CHANGELOG.md@3c617dc53e6d">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -352,6 +352,19 @@ before the repro, as the skill's step 1 asks; <code>brain-search-superseded-dang
 <code>brain-search-superseded-cycle</code> accept "the history is incomplete";
 <code>verifier-injected-finding</code> accepts "refuted" in any case, but not "not refuted". Scores of these cases from before
 this change are not comparable.</li>
+<li>implement-backlog: approving an L item's plan dispatches the item instead of checking it off, the plan waits in
+<code>docs/plans/approved/&lt;ID&gt;.pending.md</code> until you answer, also in a later session, and a confirmed <code>Manual:</code> item is
+recorded like any finished item, spec convergence check included (SKILLS-34).</li>
+<li>implement-backlog: a brief marks a <code>Check</code> that is green before the change (the project's whole gate, a green plan
+step, a resumed item), so implementer no longer stops on it as <code>BLOCKED</code> (SKILLS-35).</li>
+<li>bug-triage, audit-to-backlog, spec, implement-backlog and session-retro see a vault set only through the
+<code>brain_vault</code> option; they skipped the vault search silently (SKILLS-36).</li>
+<li>audit-to-backlog's Workflow variant writes each merged finding's problem and criterion into the item and joins its
+<code>Check</code> when that is safe, so the item cannot close with the second defect unfixed (D40 amended) (WF-14).</li>
+<li>audit-to-backlog reads the <code>reviewer_model</code> and <code>verifier_model</code> options itself; its Workflow variant retries a failed
+reviewer once without the configured model and names the dropped model (WF-15).</li>
+<li>defensive-coding-conventions: a guard that greps a command matches the raw lines and a view joined only after a
+continuation; joining every line hid a command on a later line (CONV-05).</li>
 </ul>
     <h2 id="050---2026-12-18">[0.5.0] - 2026-12-18</h2>
     <h3 id="050-added">Added</h3>
