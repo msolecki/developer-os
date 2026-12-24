@@ -316,8 +316,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   step, a resumed item), so implementer no longer stops on it as `BLOCKED` (SKILLS-35).
 - bug-triage, audit-to-backlog, spec, implement-backlog and session-retro see a vault set only through the
   `brain_vault` option; they skipped the vault search silently (SKILLS-36).
-- audit-to-backlog's Workflow variant writes each merged finding's problem and criterion into the item and joins its
-  `Check` when that is safe, so the item cannot close with the second defect unfixed (D40 amended) (WF-14).
+- audit-to-backlog's Workflow variant writes each merged finding's problem and criterion into the item. Its
+  `Check` joins the item's only when both passed the screen, which refuses test runners such as `pytest` and `pnpm`;
+  any other is shown on the finding's line, to run on its own (D40 amended) (WF-14).
 - audit-to-backlog reads the `reviewer_model` and `verifier_model` options itself; its Workflow variant retries a failed
   reviewer once without the configured model and names the dropped model (WF-15).
 - defensive-coding-conventions: a guard that greps a command matches the raw lines and a view joined only after a
