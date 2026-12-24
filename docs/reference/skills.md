@@ -412,8 +412,12 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   approval. Its procedures are in `references/` beside `SKILL.md`, the merge procedure shared with parallel-lanes
   (`parallel-lanes/references/merge.md`).
 - **Awaiting:** a `Manual:` item whose code landed, and an `L` plan that waits for the user's decision, get an `Awaiting:` line;
-  such an item is not dispatched until you confirm or amend it, and plan-status counts it as awaiting you. A
-  `FEAT-` item from a spec still in `status: draft` is dropped.
+  such an item is not dispatched while it waits, and plan-status counts it as awaiting you. Confirming a `Manual:`
+  item closes it: it is recorded like any finished item (done file, plan, spec convergence) before the claim, in a
+  record commit on the base, and a run with nothing else to do stops there. Approving a plan dispatches the item
+  and never closes it; the plan waits in `docs/plans/approved/<ID>.pending.md` until you approve or reject it, and
+  is planned again if that file is gone. An `Awaiting` line of any other kind is your own hold and stays until you
+  remove it, as amending an item does. A `FEAT-` item from a spec still in `status: draft` is dropped.
 - **While running:** every delegate is the `implementer` agent, on model `sonnet` for `S` and `M` items; every brief names the worktree (a sequential item's is the batch checkout) and the vault notes that bear on the item, and the delegate may write a test file the
   item's `Check` requires but never edits an existing file the `Check` runs unless the item's `Where` names it; the skill runs each item's `Check` itself with the
   delegate's worktree root as the working directory (`git -C`, `pnpm -C` or the tool's own option, not `cd … &&`) on a `DONE`
