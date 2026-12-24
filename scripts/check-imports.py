@@ -45,7 +45,8 @@ WRAPPER_VALUE_OPTS = {"sudo": {"-u", "-g", "-C", "-h", "-p", "-r", "-t", "-U"}, 
                       "timeout": {"-s", "-k", "--signal", "--kill-after"},
                       "xargs": {"-I", "-L", "-n", "-P", "-s", "-d", "-E", "-a"}}
 ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
-SHELLS = ("sh", "bash", "/bin/sh", "/bin/bash")
+SHELLS = tuple(name for shell in ("sh", "bash", "zsh", "dash", "ksh")
+               for name in (shell, "/bin/" + shell, "/usr/bin/" + shell))
 # A shell option cluster that holds -c (`-c`, `-lc`, `-ec`): the next word is a command string.
 SHELL_C = re.compile(r"-[A-Za-z]*c[A-Za-z]*$")
 SEPARATORS = set(";&|()\n`")

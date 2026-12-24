@@ -5,10 +5,8 @@ T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
 R=$(cd "$(dirname "$0")/.." && pwd)
 S=$R/plugin/skills/brain-capture/secret_scan.py
-failed=0
-expect() {
-  if [ "$3" = "$2" ]; then echo "ok   secret_scan: $1"; else printf 'FAIL secret_scan: %s: expected\n%s\ngot\n%s\n' "$1" "$2" "$3" >&2; failed=1; fi
-}
+. "$(dirname "$0")/lib.sh" || exit 1
+expect() { assert_eq "secret_scan: $1" "$2" "$3"; }
 scan() { printf '%s\n' "$1" | python3 -I "$2" 2>/dev/null; echo "exit=$?"; }
 
 aws="AKIA$(printf 'ABCDEFGHIJKLMNOP')"
@@ -39,6 +37,17 @@ print(harvest.redact(sys.stdin.read().strip()))' "$R" 2>&1)
 done
 expect "ordinary assignment stays clean" "no match
 exit=0" "$(scan 'token_count = 3' "$S")"
+# A bind placeholder or an env reference after `=` is not a secret value (T2).
+for k in 'claimToken = :token)' 'api_key = $API_KEY_FROM_ENV' 'secret = ?placeholder'; do
+  expect "placeholder stays clean: $k" "exit=0" "$(scan "$k" "$S" | tail -n 1)"
+done
+# A real value glued behind a placeholder is still a secret.
+for k in "$(printf 'pass')word = \${DB}hunter2xyz" "$(printf 'pass')word = \$FOO-realsecret"; do
+  expect "glued value is found: $k" "exit=1" "$(scan "$k" "$S" | tail -n 1)"
+done
+expect "token = literal still matches" "exit=1" "$(scan "token = $v" "$S" | tail -n 1)"
+expect "quoted password still matches" "exit=1" "$(scan "$(printf 'pass')word = \"hunter22x\"" "$S" | tail -n 1)"
+expect "AWS secret access key still matches" "exit=1" "$(scan "AWS_SECRET_ACCESS_KEY=$(printf 'wJalrXUtnFEMI%s' '/K7MDENG')" "$S" | tail -n 1)"
 # sk- inside a word is a note name, not a key: [[verify-task-premises-against-commits]].
 expect "sk- inside a word stays clean" "no match
 exit=0" "$(scan '[[verify-ta''sk-premises-against-commits]] and [[client-a''sk-for-instructions-before-x]]' "$S")"

@@ -3,12 +3,11 @@ name: brain-search
 description: Use when the user asks what was decided or is known on a topic ("what did we decide about X"), or before a large task with a vault set; searches the vault, answers from notes only.
 license: MIT
 compatibility: "Claude Code"
-disallowed-tools: Edit, Write, NotebookEdit
 ---
 
 # Brain search
 
-Read-only. Answer from the vault, never from general knowledge. When a search is worth delegating, delegate it to the `developer-os:scout` agent, never to a general-purpose agent.
+Read-only: this skill edits and writes no file. Answer from the vault, never from general knowledge. When a search is worth delegating, delegate it to the `developer-os:scout` agent, never to a general-purpose agent.
 
 ## 1. Locate the vault
 
@@ -38,7 +37,7 @@ python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/brain-search/expired.py" '/path/to/vaul
 
 ## 3. Rank
 
-Rank higher: a match in `summary`, `tags`, or the file name; a `project` equal to the current project's slug (the `Vault project slug:` line in `_Context.md` at the repository root; read the file if the line is not in your context); more distinct keywords matched; `status: active` over `inbox`; a newer `updated`. Keep the top 5.
+Rank higher: a match in `summary`, `tags`, or the file name; a `project` equal to the current project's slug (the `Vault project slug:` line in `_Context.md` at the repository root; read the file if the line is not in your context; in a linked worktree whose root has none, the main checkout's: the parent of `git rev-parse --path-format=absolute --git-common-dir` when that ends in `/.git`); more distinct keywords matched; `status: active` over `inbox`; a newer `updated`. Keep the top 5.
 
 A note with `status: superseded` was replaced: follow its `superseded_by: "[[note]]"` chain (targets resolve by note name, case-insensitively, also in `_archive/`) to a note that is neither superseded nor archived, and treat that note as the match in the superseded note's place in the top 5, even if it matched no keyword; a note already in the top 5 counts once. Stop the walk when the field is missing, its target does not exist or is archived, or a note repeats (A → B → A); the history is then incomplete.
 

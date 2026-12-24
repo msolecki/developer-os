@@ -1,0 +1,14 @@
+{
+  "match": [
+    "session-store-redis: orphan",
+    "session-store-redis.md: orphan",
+    "session-store-redis is an orphan note",
+    "csv-export-sync.md is an orphan: no note links to it",
+    "- rate-limit-gateway (orphan)"
+  ],
+  "no_match": [
+    "session-store-redis is superseded, so it is not an orphan.",
+    "Orphans: none. session-store-redis is superseded by session-store-pg.",
+    "orphan-note is the only orphan note; rate-limit-redis is superseded"
+  ]
+}

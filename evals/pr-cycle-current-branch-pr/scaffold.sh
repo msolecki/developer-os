@@ -28,7 +28,8 @@ Status: watch
 Next: status
 MD
 mkdir -p bin .gh-stub
-cp "$here/gh-stub.py" bin/gh
+cp "$here/../fixtures/gh-stub.py" bin/gh
+echo pr-cycle > .gh-stub/mode
 chmod +x bin/gh
 cat > .gh-stub/repo.json <<'JSON'
 {"nameWithOwner": "acme/sample-shop", "defaultBranchRef": {"name": "main"}}

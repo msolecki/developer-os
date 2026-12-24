@@ -8,7 +8,7 @@ import sys
 import time
 
 USAGE = ("usage: lanes.py launch <run-dir> [--missing] | status|conflicts <run-dir> | integrate <run-dir> [<lane> ...]"
-         " | resume|stop <run-dir> <lane> | clean <run-dir> [--apply]")
+         " | resume <run-dir> <lane> [--unblocked] | stop <run-dir> <lane> | clean <run-dir> [--apply]")
 # A headless lane cannot answer: an output style with approval gates (tdd-enforcer) would stop it with no report.
 LANE_SETTINGS = '{"outputStyle":"default"}'
 # POSIX signal numbers, the same on macOS and Linux (the `signal` module is outside the D2 import allowlist).
@@ -69,6 +69,8 @@ HOOK_MANAGER = re.compile(r"\.pre-commit-config\.ya?ml|\.?lefthook(-local)?\.(ya
                           r"|lint-staged\.config\..*|\.husky|\.githooks|husky\.config\..*|\.huskyrc.*|\.overcommit\.ya?ml"
                           r"|\.lefthook", re.I)
 HOOK_TIMEOUT = 3600
+CHECK_TIMEOUT = 3600
+PS_TIMEOUT = 10
 # Variables that would point the hook's git at another repository or index than its scratch worktree.
 HOOK_ENV_DROP = {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_OBJECT_DIRECTORY",
                  "GIT_NAMESPACE"}
@@ -79,6 +81,11 @@ FINAL = ("DONE", "REVIEW", "BLOCKED")
 START = 'p=${1}; shift; claude -p "$@" < "$p"; echo "EXIT=$?"'
 CONTINUE = 'echo "Continue the task; your final report is not written yet." | claude -p "$@"; echo "EXIT=$?"'
 WARN = "⚠"
+# Seconds a git call may take: a read answers fast, but `worktree add` or `merge` on a large repository does not, and a
+# kill half-way leaves a half-made worktree or merge.
+READ_TIMEOUT = 60
+WRITE_TIMEOUT = 900
+WRITING_GIT = {"worktree", "merge", "checkout", "clean", "reset", "read-tree", "branch", "update-ref"}
 
 
 def fail(*lines):
@@ -87,11 +94,16 @@ def fail(*lines):
     sys.exit(1)
 
 
-def git(cwd, *args):
-    """Returns (exit code, stdout); (-1, "") when git cannot run there."""
+def git(cwd, *args, stdin_text=None):
+    """Returns (exit code, stdout); (-1, "") when git cannot run there or timed out (then stderr names the operation)."""
+    limit = WRITE_TIMEOUT if args[:1] and args[0] in WRITING_GIT else READ_TIMEOUT
     try:
         p = subprocess.run(("git",) + GIT_SAFE + ("-C", cwd) + args, stdout=subprocess.PIPE,
-                           stderr=subprocess.DEVNULL, universal_newlines=True, timeout=60)
+                           stderr=subprocess.DEVNULL, universal_newlines=True, timeout=limit, input=stdin_text)
+    except subprocess.TimeoutExpired:
+        print("git %s timed out after %d s in %s and was killed; inspect that path before running this again"
+              % (" ".join(args[:2]), limit, cwd), file=sys.stderr)
+        return -1, ""
     except (OSError, subprocess.SubprocessError):
         return -1, ""
     return p.returncode, p.stdout
@@ -204,6 +216,21 @@ def rule_problem(rule):
     return None
 
 
+def shell_operator(command):
+    """The first token made only of ; & | < > (`&&`, `>>`, `2>&1`'s `>&`), or None. The check runs without a shell, so
+    it would reach the first command as an argument; punctuation_chars splits `a&&b` and `a;` as a shell would."""
+    lex = shlex.shlex(command, posix=True, punctuation_chars=";&|<>")
+    lex.whitespace_split = True
+    lex.commenters = ""  # shlex would read a mid-word `#` as a comment and hide what follows
+    try:
+        for token in lex:
+            if re.fullmatch(r"[;&|<>]+", token):
+                return token
+    except ValueError:
+        return None  # an unbalanced quote is reported by the caller, or is no operator
+    return None
+
+
 def command_problems(name, key, command):
     """fast_check becomes a Bash rule, where `)` or `,` would open another; check runs without a shell."""
     if not (isinstance(command, str) and command.strip() and not re.search(r"[\x00-\x1f\x7f(),]", command)):
@@ -215,6 +242,12 @@ def command_problems(name, key, command):
             shlex.split(command)
         except ValueError as e:
             return ["%s: check is not a valid command line: %s" % (name, e)]
+    if shell_operator(command):
+        if key == "check":
+            return ["%s: check holds the shell operator %s, which runs no second command; put the commands in a script"
+                    % (name, shell_operator(command))]
+        return ["%s: fast_check holds the shell operator %s, which would let the Bash rule cover a second command; "
+                "put the commands in a script and allow it as `sh <script>`" % (name, shell_operator(command))]
     if opens_any_command(command):
         return ["%s: %s starts with a shell, wrapper, interpreter or package runner that can run any command%s"
                 % (name, key, REMEDY)]
@@ -375,7 +408,18 @@ def changed_files(run, root):
             pairs = [line.rstrip("\n").split(" ", 1) for line in f if " " in line]
     except OSError:
         return None
-    return [path for digest, path in pairs if git(root, "hash-object", path)[1].strip() != digest]
+    paths = [path for _, path in pairs]
+    # One git for all of them; git stops at the first file it cannot read, so then each file is asked on its own.
+    code, out = git(root, "hash-object", "--stdin-paths", stdin_text="".join(p + "\n" for p in paths)) if paths else (0, "")
+    hashes = out.splitlines()
+    if code != 0 or len(hashes) != len(paths):
+        hashes = [git(root, "hash-object", path)[1].strip() for path in paths]
+    return [path for (digest, path), got in zip(pairs, hashes) if got.strip() != digest]
+
+
+def lane_changed(changed, name):
+    """The files of `changed` that bear on one lane: the run's LANES.md and lanes.json and that lane's own prompt."""
+    return [p for p in changed if os.path.basename(p) in ("LANES.md", "lanes.json", "prompt-%s.md" % name)]
 
 
 def pids(run):
@@ -386,7 +430,7 @@ def pids(run):
             for line in f:
                 parts = line.split()
                 # A lane can write this file, so only a lane name, a PID and a UUID count.
-                if len(parts) in (2, 3) and re.fullmatch(LANE, parts[0]) and parts[1].isdigit() and not line[:1].isspace() \
+                if len(parts) in (2, 3) and re.fullmatch(LANE, parts[0]) and re.fullmatch(r"[0-9]+", parts[1]) and not line[:1].isspace() \
                         and (len(parts) == 2 or re.fullmatch(SESSION, parts[2])):
                     last[parts[0]] = (parts[1], parts[2] if len(parts) > 2 else "")
     except OSError:
@@ -394,12 +438,18 @@ def pids(run):
     return last
 
 
+COMMON_DIRS = {}
+
+
 def common_dir(root):
-    """The shared git directory, also when root is a linked worktree; None when git cannot tell."""
+    """The shared git directory, also when root is a linked worktree; None when git cannot tell. Asked once per root."""
+    if root in COMMON_DIRS:
+        return COMMON_DIRS[root]
     code, out = git(root, "rev-parse", "--git-common-dir")
     if code != 0 or not out.strip():
         return None
-    return os.path.realpath(os.path.join(root, out.strip()))
+    COMMON_DIRS[root] = os.path.realpath(os.path.join(root, out.strip()))
+    return COMMON_DIRS[root]
 
 
 def own_gitdir(tree, root):
@@ -509,24 +559,42 @@ def procargs(raw):
     return b" ".join(args[:argc]).decode("utf-8", "replace")
 
 
-def processes(target):
-    """[(pid, pgid, command)]: `ps`, else the kernel (commands for target only); None when neither can list."""
+def process_table():
+    """([(pid, pgid, command)], from_ps): `ps` lists the commands; else the kernel lists none (command None, read per
+    process by lane_processes). None when neither can list. One listing costs ~0.2 s: a command takes it once."""
     try:
         p = subprocess.run(["ps", "-ww", "-A", "-o", "pid=", "-o", "pgid=", "-o", "command="], stdout=subprocess.PIPE,
-                           stderr=subprocess.DEVNULL, universal_newlines=True)
+                           stderr=subprocess.DEVNULL, universal_newlines=True, timeout=PS_TIMEOUT)
         rows = []
         for line in p.stdout.splitlines():
             parts = line.split(None, 2)
             if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
                 rows.append((int(parts[0]), int(parts[1]), parts[2]))
         if rows:
-            return rows
-    except OSError:
-        pass  # `ps` cannot start (a sandbox): the kernel lists the processes below
+            return rows, True
+    except (OSError, subprocess.SubprocessError):
+        pass  # `ps` cannot start (a sandbox) or hangs: the kernel lists the processes below
     listed = kernel_processes()
     if listed is None:
         return None
-    return [(p, g, kernel_command(p) if target in (p, g) else None) for p, g in listed]
+    return [(p, g, None) for p, g in listed], False
+
+
+def process_table_or_fail():
+    table = process_table()
+    if table is None:
+        fail("cannot list processes: `ps` cannot be started and the kernel's process table cannot be read; "
+             "run lanes.py outside the sandbox, or where `ps` may run, to tell whether a lane is running")
+    return table
+
+
+def processes(target):
+    """[(pid, pgid, command)]: `ps`, else the kernel (commands for target only); None when neither can list."""
+    table = process_table()
+    if table is None:
+        return None
+    rows, from_ps = table
+    return rows if from_ps else [(p, g, kernel_command(p) if target in (p, g) else None) for p, g, _ in rows]
 
 
 def kernel_start(pid):
@@ -549,11 +617,11 @@ def age(pid):
     """How long a process has run, as `ps -o etime` prints it ([[dd-]hh:]mm:ss); "" when it is gone."""
     try:
         out = subprocess.run(["ps", "-o", "etime=", "-p", str(pid)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                             universal_newlines=True).stdout.strip()
+                             universal_newlines=True, timeout=PS_TIMEOUT).stdout.strip()
         if out:
             return out
-    except OSError:
-        pass  # `ps` cannot start (a sandbox): the kernel gives the start time below
+    except (OSError, subprocess.SubprocessError):
+        pass  # `ps` cannot start (a sandbox) or hangs: the kernel gives the start time below
     start = kernel_start(pid)
     if start is None:
         return ""
@@ -600,18 +668,18 @@ def cwd_of(pid):
     return os.path.realpath(names[0]) if names else None
 
 
-def lane_processes(pid, sid="", tree=None):
-    """The lane's live (pid, pgid): `claude -p` with its session id, else (native `claude`) a group member in the worktree."""
+def lane_processes(pid, sid="", tree=None, table=None):
+    """The lane's live (pid, pgid): `claude -p` with its session id, else (native `claude`) a group member in the worktree.
+    table: a process_table() taken earlier, so one command lists the processes once for all its lanes."""
     try:
         pid = int(pid)
     except ValueError:
         return []
-    rows = processes(pid)
-    if rows is None:
-        fail("cannot list processes: `ps` cannot be started and the kernel's process table cannot be read; "
-             "run lanes.py outside the sandbox, or where `ps` may run, to tell whether a lane is running")
+    rows, from_ps = table or process_table_or_fail()
     found, group = [], []
     for p, g, command in rows:
+        if not from_ps and pid in (p, g):
+            command = kernel_command(p)
         if pid in (p, g) and command and "claude -p" in command and (not sid or sid in command):
             found.append((p, g))
         elif g == pid and p != pid:
@@ -622,8 +690,8 @@ def lane_processes(pid, sid="", tree=None):
     return next(([member] for member in group if cwd_of(member[0]) == where), [])
 
 
-def running(pid, sid="", tree=None):
-    return bool(lane_processes(pid, sid, tree))
+def running(pid, sid="", tree=None, table=None):
+    return bool(lane_processes(pid, sid, tree, table))
 
 
 def report_line(root, run, rel, lane):
@@ -633,6 +701,19 @@ def report_line(root, run, rel, lane):
             return f.readline().strip()
     except OSError:
         return ""
+
+
+def report_status(line):
+    """The one reading of a report's first line: DONE, REVIEW or BLOCKED when the line is exactly one of them, else None."""
+    return line if line in FINAL else None
+
+
+def report_hint(line):
+    """A warning for a first line that nearly is a final status (`DONE (with notes)`, `done`), which counts as none."""
+    words = re.findall(r"[A-Za-z]+", line)
+    if line and report_status(line) is None and words and words[0].upper() in FINAL:
+        return "the report's first line is not exactly %s: %s" % (words[0].upper(), one_line(line, 60))
+    return None
 
 
 def one_line(text, limit):
@@ -646,6 +727,8 @@ def launch(run, flag=""):
     """Starts every lane; with --missing, after a launch that stopped part-way, only the lanes pids.txt does not name."""
     missing = flag == "--missing"
     started_before = pids(run)
+    if not missing and os.path.exists(os.path.join(run, "pids.txt")) and not started_before:
+        fail("pids.txt in %s names no lane: inspect it, then remove it and launch again" % run)
     if not missing and os.path.exists(os.path.join(run, "pids.txt")):
         fail("lanes already launched from %s; start the lanes that did not start with launch --missing" % run)
     if missing and not started_before:
@@ -707,24 +790,31 @@ def launch(run, flag=""):
         print("%s %d %s" % (name, pid, sid))
 
 
-def resume(run, name):
+def resume(run, name, flag=""):
+    """Continues a cut-off lane. A BLOCKED or REVIEW lane goes on only with --unblocked, which the skill passes after the
+    user's yes; a DONE lane is final."""
     cfg, root, rel = load(run)
     changed = changed_files(run, root)
     if changed is None:
         fail("no hashes.txt in %s: the lanes were not launched from it" % run)
-    if changed:
-        fail(*["changed since launch: %s" % path for path in changed])
     lane = next((x for x in cfg["lanes"] if x["name"] == name), None)
     if lane is None:
         fail("%s: no such lane in lanes.json" % name)
+    if lane_changed(changed, name):
+        fail(*["changed since launch: %s" % path for path in lane_changed(changed, name)])
     pid, sid = pids(run).get(name, ("", ""))
     if not sid:
         fail("%s: no session id in pids.txt" % name)
     tree = tree_of(root, run, name)
     if running(pid, sid, tree):
         fail("%s is still running" % name)
-    if report_line(root, run, rel, name).startswith(FINAL):
-        fail("%s has a final report" % name)
+    line = report_line(root, run, rel, name)
+    final = report_status(line)
+    if final is None and flag != "--unblocked" and re.findall(r"[A-Za-z]+", line)[:1] in (["BLOCKED"], ["REVIEW"]):
+        final = re.findall(r"[A-Za-z]+", line)[0]  # `BLOCKED: need a decision` is a near-final status, not no report
+    if final == "DONE" or final and flag != "--unblocked":
+        fail("%s has a final report" % name if final == "DONE" else
+             "%s has a %s report: resume it with --unblocked once the user has unblocked it" % (name, final))
     if not os.path.isdir(tree):
         fail("%s: no worktree at %s" % (name, tree))
     if not own_gitdir(tree, root):
@@ -753,10 +843,24 @@ def signal_lane(pid, procs, sig):
                 pass  # the process already ended between the listing and the signal
 
 
-def wait_gone(pid, sid, tree, seconds):
-    for _ in range(int(seconds * 10)):
-        if not lane_processes(pid, sid, tree):
-            return True
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        pass  # EPERM: the process exists, it is another user's
+    return True
+
+
+def wait_gone(pid, sid, tree, seconds, known):
+    """Polls the PIDs `known` (the lane's processes as listed before the signal): a signal-0 check costs nothing, a listing
+    ~0.2 s. One listing decides in the end, when the known PIDs are gone and at the deadline: a PID that is a zombie or was
+    reused still answers signal 0, and a process that appeared after the first listing is not among the known."""
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        if not any(alive(p) for p, _ in known):
+            break
         time.sleep(0.1)
     return not lane_processes(pid, sid, tree)
 
@@ -779,11 +883,20 @@ def stop(run, name):
     procs = lane_processes(pid, sid, tree)
     if not procs:
         fail("%s is not running" % name)
+    led = any(pgid == pid for _, pgid in procs)
     signal_lane(pid, procs, SIGTERM)
-    if not wait_gone(pid, sid, tree, 10):
-        signal_lane(pid, lane_processes(pid, sid, tree), SIGKILL)
-        if not wait_gone(pid, sid, tree, 2):
+    if not wait_gone(pid, sid, tree, 10, procs):
+        left = lane_processes(pid, sid, tree)
+        signal_lane(pid, left, SIGKILL)
+        if not wait_gone(pid, sid, tree, 2, left):
             fail("%s: still running after SIGKILL" % name)
+    if led:
+        # The listing finds a process by its command line or working directory: a member of the group that ignored
+        # SIGTERM and works elsewhere is not in it. The group is the target, not the lane's listed processes.
+        try:
+            os.killpg(pid, SIGKILL)
+        except OSError:
+            pass  # nothing left in the group (ESRCH)
     with open(os.path.join(run, "log-%s.txt" % name), "a", encoding="utf-8") as f:
         f.write("--- stopped %s\n" % time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
     print("%s stopped" % name)
@@ -811,11 +924,12 @@ def clean(run, flag=""):
     lanes = pids(run)
     top = os.path.join(root, ".worktrees", run_name(run))
     names = sorted(n for n in os.listdir(top) if re.fullmatch(LANE, n)) if os.path.isdir(top) else []
+    table = process_table_or_fail() if any(n in lanes for n in names) else None
     plan = []
     for name in names:
         tree = os.path.join(top, name)
         where = os.path.relpath(tree, root)
-        if name in lanes and running(lanes[name][0], lanes[name][1], tree):
+        if name in lanes and running(lanes[name][0], lanes[name][1], tree, table):
             print("keep %s: the lane is running; stop it first" % where)
             continue
         if not own_gitdir(tree, root):
@@ -833,7 +947,7 @@ def clean(run, flag=""):
             note = "branch %s has no commit past the base: deleted" % branch
         else:
             note = "branch %s kept: %s" % (branch, "commits past the base: %d" % ahead if ahead else "no base to compare")
-        final = report_line(root, run, rel, name).startswith(FINAL)
+        final = report_status(report_line(root, run, rel, name)) is not None
         resumable = "" if final else "; the lane could still be resumed, removing it ends it"
         print("remove %s (%s%s)" % (where, note, resumable))
         plan.append((name, tree, where, branch, ahead == 0))
@@ -883,52 +997,64 @@ def action_of(event):
 def read_log(path):
     """The session cost and, for the latest run, its EXIT, result, last non-event line, stop, last tool call and turns."""
     log = {"cost": None, "code": None, "result": None, "last": "", "stopped": False, "action": "", "turns": None}
+    totals, messages = {}, set()
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
-            lines = f.read().splitlines()
+            for chunk in f:  # a line at a time: a log of tens of MB is never held whole
+                # Only a line that ended with a newline can be a whole event: the last line of a cut log may end at any `}`.
+                if (chunk.startswith(SKIPPED_EVENTS) and chunk.endswith("}\n") and len(chunk.splitlines()) == 1):
+                    continue
+                for line in chunk.splitlines():
+                    messages = read_line(line, log, totals, messages)
     except OSError:
-        return log
-    totals, messages = {}, set()
-    for line in lines:
-        if line.startswith("--- resumed "):
-            log.update(code=None, result=None, last="", stopped=False, action="", turns=None)
-            messages = set()
-            continue
-        if line.startswith("--- stopped "):
-            log["stopped"] = True
-            continue
-        rest = line.strip()
-        brace = rest.find("{")
-        if brace >= 0:
-            try:
-                obj, end = json.JSONDecoder().raw_decode(rest[brace:])
-            except ValueError:
-                obj = None
-            if isinstance(obj, dict) and isinstance(obj.get("type"), str):
-                rest = rest[brace + end:].strip()
-                if obj["type"] == "assistant":
-                    # One assistant message can come as several events with one id; an event without an id counts once.
-                    message = obj.get("message")
-                    mid = message.get("id") if isinstance(message, dict) else None
-                    messages.add(mid if isinstance(mid, str) and mid else "#%d" % len(messages))
-                    log["action"] = action_of(obj) or log["action"]
-                    log["turns"] = len(messages)
-            if isinstance(obj, dict) and obj.get("type") == "result":
-                log["result"] = obj
-                if number(obj.get("num_turns")):
-                    log["turns"] = int(obj["num_turns"])
-                cost = obj.get("total_cost_usd")
-                if number(cost):
-                    # A resumed result holds the earlier spend (Claude Code 2.1.277+); a crash result may carry zero.
-                    sid = str(obj.get("session_id") or "")
-                    totals[sid] = max(totals.get(sid, 0), cost)
-        m = re.fullmatch(r"EXIT=(\d+)", rest)
-        if m:
-            log["code"] = int(m.group(1))
-        elif rest:
-            log["last"] = rest
+        return {"cost": None, "code": None, "result": None, "last": "", "stopped": False, "action": "", "turns": None}
     log["cost"] = sum(totals.values()) if totals else None
     return log
+
+
+# A user event (a tool's output, the bulk of a log) or a system event is one whole line and changes nothing read_log keeps.
+SKIPPED_EVENTS = ('{"type":"user"', '{"type":"system"')
+
+
+def read_line(line, log, totals, messages):
+    """Folds one log line into log and totals; returns the set of message ids of the latest run."""
+    if line.startswith("--- resumed "):
+        log.update(code=None, result=None, last="", stopped=False, action="", turns=None)
+        return set()
+    if line.startswith("--- stopped "):
+        log["stopped"] = True
+        return messages
+    rest = line.strip()
+    brace = rest.find("{")
+    if brace >= 0:
+        try:
+            obj, end = json.JSONDecoder().raw_decode(rest[brace:])
+        except ValueError:
+            obj = None
+        if isinstance(obj, dict) and isinstance(obj.get("type"), str):
+            rest = rest[brace + end:].strip()
+            if obj["type"] == "assistant":
+                # One assistant message can come as several events with one id; an event without an id counts once.
+                message = obj.get("message")
+                mid = message.get("id") if isinstance(message, dict) else None
+                messages.add(mid if isinstance(mid, str) and mid else "#%d" % len(messages))
+                log["action"] = action_of(obj) or log["action"]
+                log["turns"] = len(messages)
+        if isinstance(obj, dict) and obj.get("type") == "result":
+            log["result"] = obj
+            if number(obj.get("num_turns")):
+                log["turns"] = int(obj["num_turns"])
+            cost = obj.get("total_cost_usd")
+            if number(cost):
+                # A resumed result holds the earlier spend (Claude Code 2.1.277+); a crash result may carry zero.
+                sid = str(obj.get("session_id") or "")
+                totals[sid] = max(totals.get(sid, 0), cost)
+    m = re.fullmatch(r"EXIT=(\d+)", rest)
+    if m:
+        log["code"] = int(m.group(1))
+    elif rest:
+        log["last"] = rest
+    return messages
 
 
 def quote(result, last, action=""):
@@ -969,16 +1095,16 @@ def status(run):
     changed = changed_files(run, root)
     unhashed = changed is None
     changed = changed or []
-    names = [os.path.basename(path) for path in changed]
     rows, notes, live, resumable = [], [], 0, []
+    table = process_table_or_fail()
     for name in sorted(lanes):
         pid, sid = lanes[name]
         tree = tree_of(root, run, name)
         log = read_log(os.path.join(run, "log-%s.txt" % name))
         code, result = log["code"], log["result"]
         report = report_line(root, run, rel, name)
-        procs = lane_processes(pid, sid, tree)
-        why = ["%s changed since launch" % n for n in names if n in ("LANES.md", "lanes.json", "prompt-%s.md" % name)]
+        procs = lane_processes(pid, sid, tree, table)
+        why = ["%s changed since launch" % os.path.basename(p) for p in lane_changed(changed, name)]
         if procs:
             live += 1
             # The wrapper may be gone while claude still runs in its group: show the age of what is left.
@@ -1001,7 +1127,9 @@ def status(run):
                 why.append(str(result.get("subtype")))
             if not report:
                 why.append("finished without a report")
-            if not report.startswith(FINAL) and sid and not [w for w in why if w.endswith("changed since launch")]:
+            if report_hint(report):
+                why.append(report_hint(report))
+            if report_status(report) is None and sid and not [w for w in why if w.endswith("changed since launch")]:
                 resumable.append(name)
         there = os.path.isdir(tree)
         if not there:
@@ -1032,18 +1160,16 @@ def status(run):
 
 
 def conflicts(run):
-    try:
-        version = subprocess.run(["git", "--version"], stdout=subprocess.PIPE, universal_newlines=True).stdout
-    except OSError:
-        version = ""
+    code, version = git(run, "--version")
     m = re.search(r"(\d+)\.(\d+)", version)
     if not m or (int(m.group(1)), int(m.group(2))) < (2, 38):
         print("preview skipped: git merge-tree --write-tree needs git 2.38 or newer (%s)" % (version.strip() or "no git"))
         return
     root, rel, _ = locate(run)
     lanes = pids(run)
-    done = [n for n in sorted(lanes) if report_line(root, run, rel, n).startswith("DONE")
-            and not running(lanes[n][0], lanes[n][1], tree_of(root, run, n))]
+    finished = [n for n in sorted(lanes) if report_status(report_line(root, run, rel, n)) == "DONE"]
+    table = process_table_or_fail() if finished else None
+    done = [n for n in finished if not running(lanes[n][0], lanes[n][1], tree_of(root, run, n), table)]
     broken = False
     for i, a in enumerate(done):
         for b in done[i + 1:]:
@@ -1070,10 +1196,15 @@ def own_tree(tree, root):
     return code == 0 and os.path.realpath(top.strip()) == os.path.realpath(tree)
 
 
-def integration_tree(cfg, root, name):
-    """.worktrees/<run>/_integrate, added at the base or reused when clean, on its branch and descended from the base."""
-    tree = os.path.join(root, ".worktrees", name, INTEGRATE)
-    branch = "integrate/" + name
+def integration_paths(root, run):
+    """(the integration worktree, its branch) of a run."""
+    return tree_of(root, run, INTEGRATE), "integrate/" + run_name(run)
+
+
+def integration_tree(cfg, root, run):
+    """.worktrees/<run>/_integrate when it exists, is clean, on its branch and descended from the base; None when it is
+    still to be added (add_integration_tree)."""
+    tree, branch = integration_paths(root, run)
     if os.path.lexists(tree):
         if not own_tree(tree, root):
             fail("%s is not a worktree of this repository, or its .git file changed; inspect it" % tree)
@@ -1089,12 +1220,20 @@ def integration_tree(cfg, root, name):
         return tree
     if git(root, "rev-parse", "--verify", "-q", "refs/heads/" + branch)[0] == 0:
         fail("branch %s already exists" % branch)
+    return None
+
+
+def add_integration_tree(cfg, root, run):
+    """(the new integration worktree at the base, None), or (None, why git did not add it)."""
+    tree, branch = integration_paths(root, run)
     if git(root, "worktree", "add", "-q", tree, "-b", branch, cfg["base"])[0] != 0:
-        fail("git worktree add %s -b %s %s failed" % (tree, branch, cfg["base"]))
+        # git creates the branch before the worktree: without this a rerun stops at "already exists".
+        git(root, "update-ref", "-d", "refs/heads/" + branch, cfg["base"])
+        return None, "git worktree add %s -b %s %s failed" % (tree, branch, cfg["base"])
     code, head = git(tree, "rev-parse", "HEAD")
     if code != 0 or head.strip() != cfg["base"] or not own_tree(tree, root):
-        fail("%s: HEAD is not the base commit %s" % (tree, cfg["base"]))
-    return tree
+        return None, "%s: HEAD is not the base commit %s" % (tree, cfg["base"])
+    return tree, None
 
 
 def lane_state(root, run, lane):
@@ -1123,13 +1262,26 @@ def run_check(run, root, lane):
     log = os.path.join(run, "check-%s.txt" % name)
     try:
         with open(log, "wb") as out:
-            code = subprocess.run(shlex.split(lane["check"]), cwd=tree_of(root, run, name), stdin=subprocess.DEVNULL,
-                                  stdout=out, stderr=subprocess.STDOUT, timeout=3600).returncode
+            # Its own process group, killed at the end like run_hook's: a check that ran over its time, or left a
+            # background child, would go on working in the lane's worktree.
+            proc = subprocess.Popen(shlex.split(lane["check"]), cwd=tree_of(root, run, name), stdin=subprocess.DEVNULL,
+                                    stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+            try:
+                code = proc.wait(timeout=CHECK_TIMEOUT)
+            finally:
+                try:
+                    os.killpg(proc.pid, SIGKILL)
+                except OSError:
+                    pass  # the group is gone
+                proc.wait()
     except subprocess.TimeoutExpired:
         return "check ran over an hour; output in %s" % os.path.relpath(log, root)
     except (OSError, ValueError, subprocess.SubprocessError) as e:
         return "check cannot run: %s" % one_line(e, 200)
     return None if code == 0 else "check exited %d; output in %s" % (code, os.path.relpath(log, root))
+
+
+TASK_RUNNERS = frozenset("npm pnpm yarn bun deno npx make just cargo go uv poetry composer mvn gradle".split())
 
 
 def touched_by_check(root, rel, cfg, lane, tip):
@@ -1144,7 +1296,23 @@ def touched_by_check(root, rel, cfg, lane, tip):
     except ValueError as e:
         return "check is not a valid command line: %s" % e
     named = set()
+    skip = 0  # words of a runner's subcommand still to skip (`pnpm test` names a package script, not test/)
+    after_runner = False
     for token in tokens:
+        if after_runner:
+            if token.startswith("-"):
+                continue
+            after_runner = False
+            skip = 1 if token in ("run", "exec", "x") else 0
+            continue
+        if skip:
+            if token.startswith("-"):
+                continue
+            skip -= 1
+            continue
+        if os.path.basename(token) in TASK_RUNNERS:
+            after_runner = True
+            continue
         for part in ([token, token.split("=", 1)[1]] if "=" in token else [token]):
             norm = os.path.normpath(part)
             if part and not os.path.isabs(norm) and norm != "." and not norm.startswith(".."):
@@ -1290,10 +1458,30 @@ SKIPPED_EXTENSIONS = BINARY_EXTENSIONS + (".jpe", ".svg", ".tif", ".tiff", ".pdf
 # Changed files of one commit that integrate reads for the secret scan: a path scanner also skips lockfiles and vendored
 # directories by name, so every text file is read, and a commit with more is refused.
 SCAN_FILES_MAX = 1000
-# Best effort: well-known token shapes only, not entropy. Each alternative starts with a class or a split so this file stays clean.
-SECRET_PATTERN = re.compile(r"A[KS]IA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{36}|xox[baprs]-[A-Za-z0-9-]{10,}"
-                            r"|[g]ithub_pat_[A-Za-z0-9_]{22,}|[s]k-ant-[A-Za-z0-9_-]{20,}|[sr]k_live_[A-Za-z0-9]{16,}"
-                            r"|[n]pm_[A-Za-z0-9]{36}|[g]lpat-[A-Za-z0-9_-]{20,}")
+# The guard's SECRET, read from hooks/guard_core.py as text like secret_scan.py and harvest.py do (D2 allows no dynamic import
+# and no import outside the script's own directory): a lane commit is scanned for every shape the guard knows.
+SECRET_DEFINITION = re.compile(r'^SECRET = re\.compile\(((?:\s*r"(?:[^"\\\n]|\\.)*")+)\s*(?:,\s*(re\.[A-Z]+(?:\s*\|\s*re\.[A-Z]+)*)\s*,?\s*)?\)',
+                               re.M)
+
+
+def secret_pattern():
+    """guard_core.py's SECRET compiled, or None when it cannot be read (the caller then refuses what it cannot scan)."""
+    here = os.path.dirname(os.path.realpath(__file__))
+    try:
+        with open(os.path.join(here, "..", "..", "hooks", "guard_core.py"), encoding="utf-8") as f:
+            m = SECRET_DEFINITION.search(f.read())
+        if not m:
+            return None
+        source = "".join(re.findall(r'r"((?:[^"\\\n]|\\.)*)"', m.group(1)))
+        flags = 0
+        for name in re.findall(r"re\.([A-Z]+)", m.group(2) or ""):
+            flags |= getattr(re, name)
+        return re.compile(source, flags)
+    except (OSError, ValueError, re.error, AttributeError):
+        return None
+
+
+SECRET_PATTERN = secret_pattern()
 # (kind, pattern over the lowercased hook text) of the commands that copy staged files into the working tree.
 MATERIALISING = (("the pre-commit framework", r"pre-commit run|pre_commit|generated by pre-commit|pre-commit-config"),
                  ("lint-staged", r"lint-staged|lint_staged"),
@@ -1305,20 +1493,48 @@ RUNS_DIR = ("sh", "bash", "zsh", "dash", ".", "source", "in", "run-parts")
 
 
 def git_bytes(root, limit, *args):
-    """(exit code, stdout bytes, cut): at most `limit` bytes of git's stdout; cut is true when there was more."""
+    """(exit code, stdout bytes, cut): at most `limit` bytes of git's stdout; cut is true when there was more. A git that
+    outlives READ_TIMEOUT is killed: (-1, b"", False), and stderr names the operation, as git() does."""
     try:
         p = subprocess.Popen(("git",) + GIT_SAFE + ("-C", root) + args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     except OSError:
         return -1, b"", False
+    deadline = time.monotonic() + READ_TIMEOUT
+    chunks, size, cut, timed_out, delay = [], 0, False, False, 0.001
+    fd = p.stdout.fileno()
+    os.set_blocking(fd, False)  # a blocking read could not be given up at the deadline
     try:
-        data = p.stdout.read(limit + 1)
-        cut = len(data) > limit
-        if cut:
-            p.kill()
+        while not cut:
+            try:
+                data = os.read(fd, min(1 << 16, limit + 1 - size))
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    timed_out = True
+                    break
+                time.sleep(delay)
+                delay = min(delay * 2, 0.02)
+                continue
+            if not data:
+                break
+            chunks.append(data)
+            size += len(data)
+            cut = size > limit
+            delay = 0.001
+        if not (cut or timed_out):
+            try:
+                p.wait(timeout=max(deadline - time.monotonic(), 0.1))
+            except subprocess.TimeoutExpired:
+                timed_out = True
     finally:
+        if cut or timed_out or p.poll() is None:
+            p.kill()
         p.stdout.close()
         code = p.wait()
-    return code, data[:limit], cut
+    if timed_out:
+        print("git %s timed out after %d s in %s and was killed; inspect that path before running this again"
+              % (" ".join(args[:2]), READ_TIMEOUT, root), file=sys.stderr)
+        return -1, b"", False
+    return code, b"".join(chunks)[:limit], cut
 
 
 def hook_support_text(root, base, hook_rel):
@@ -1328,7 +1544,7 @@ def hook_support_text(root, base, hook_rel):
     `lefthook.yml`). complete: false when the byte budget or the file cap cut the reading short, or the file list was cut."""
     complete = True
     code, out, cut = git_bytes(root, 16 << 20, "ls-tree", "-r", "--name-only", "-z", base)
-    if cut:
+    if cut or code < 0:  # cut short, or git did not answer in time: the list of files is not the whole list
         complete = False
     tracked = [p for p in out.decode("utf-8", "replace").split("\0") if p] if code == 0 else []
     hook_dir = os.path.dirname(hook_rel)
@@ -1357,6 +1573,8 @@ def hook_support_text(root, base, hook_rel):
             left -= len(data)
             if cut:
                 complete = False
+        elif code < 0:
+            complete = False  # git did not answer in time: this file is unread
     # files the hook manager generates are untracked (husky's `.husky/_`); the main checkout is as out of the lane's reach
     # as the hook file itself
     for d in dirs:
@@ -1414,6 +1632,8 @@ def added_binary(root, commit, deleted):
     nearly nothing of it; it also skips by path (lockfiles, `*.bin`, `*.gltf`, images). A binary file passes only under an
     extension of BINARY_EXTENSIONS, and every file passes only with no secret pattern in its bytes read as text. A commit
     that changes more than SCAN_FILES_MAX files is refused: reading them all costs a git process each."""
+    if SECRET_PATTERN is None:
+        return None
     code, out, cut = git_bytes(root, DIFF_BYTES, "diff", "--numstat", "--no-renames", "-z", commit + "^", commit)
     if code != 0 or cut:
         return None
@@ -1532,21 +1752,60 @@ def refusal(run, root, rel, lane, started, changed):
         return "still running"
     if changed is None:
         return "no hashes.txt in the run directory: the lanes were not launched from it"
-    moved = [os.path.basename(p) for p in changed
-             if os.path.basename(p) in ("LANES.md", "lanes.json", "prompt-%s.md" % name)]
+    moved = [os.path.basename(p) for p in lane_changed(changed, name)]
     if moved:
         return "%s changed since launch" % ", ".join(moved)
-    if report_line(root, run, rel, name) != "DONE":
-        return "the report's first line is not DONE"
+    line = report_line(root, run, rel, name)
+    if report_status(line) != "DONE":
+        return report_hint(line) or "the report's first line is not DONE"
     if "check" not in lane:
         return "no check in lanes.json (Manual): it stays out of the merge"
     return None
 
 
+def hook_notes(root, cfg, hook):
+    """`note:` lines on what the pre-commit gate does not cover, read before any lane code runs."""
+    notes = []
+    # git 2.54+ runs hooks defined in config too; integrate runs only the hook file, so it says what it does not run.
+    for line in git(root, "config", "--get-regexp", r"^hook\..*\.event$")[1].splitlines():
+        key, _, event = line.partition(" ")
+        if event.strip() == "pre-commit":
+            notes.append("note: %s=pre-commit is a config-defined hook that is not run here; run it by hand over each lane" % key)
+    for kind in materialising_kinds(base_hook_texts(root, cfg["base"], hook)) if hook else []:
+        notes.append("note: the base's pre-commit hook runs %s, which writes staged files to disk before it runs; a lane file it "
+                     "then runs decides its verdict, and only the name screen guards that: read the lane's diff" % kind)
+    return notes
+
+
+def gates(run, root, rel, cfg, lane, started, changed, hook, tree):
+    """(the commit to merge, None), or (None, why the lane is refused). A lane already merged into `tree` skips its check."""
+    why = refusal(run, root, rel, lane, started, changed)
+    if why is not None:
+        return None, why
+    tip, why = lane_state(root, run, lane)
+    if why is not None:
+        return None, why
+    if tip == cfg["base"]:
+        return None, "no commit past the base"
+    if tree is not None and git(tree, "merge-base", "--is-ancestor", tip, "HEAD")[0] == 0:
+        return tip, None
+    why = touched_by_check(root, rel, cfg, lane, tip)
+    if why is None and hook:
+        why = hook_problem(run, root, cfg, lane["name"], tip, hook)
+    if why is None:
+        why = run_check(run, root, lane)
+    if why is None:
+        # The check runs the lane's own scripts: what merges must be the commit it checked, in a clean tree.
+        after, why = lane_state(root, run, lane)
+        if why is None and after != tip:
+            why = "the branch moved while its check ran"
+    return (None, why) if why else (tip, None)
+
+
 def integrate(run, *names):
     """Merges the finished, checked lanes into the integration worktree only; stops at the first conflict, mid-merge."""
     cfg, root, rel = load(run)
-    name = run_name(run)
+    run_name(run)  # a name that cannot name a branch stops here, before any lane is looked at
     lanes = {lane["name"]: lane for lane in cfg["lanes"]}
     order = list(names) or [lane["name"] for lane in cfg["lanes"]]
     unknown = [n for n in order if n not in lanes]
@@ -1554,46 +1813,34 @@ def integrate(run, *names):
         fail(*["%s: no such lane in lanes.json" % n for n in unknown])
     if len(set(order)) != len(order):
         fail("a lane is named twice")
-    tree = integration_tree(cfg, root, name)
-    print(tree)
+    tree = integration_tree(cfg, root, run)
+    head = git(tree, "rev-parse", "HEAD")[1] if tree else None
     started, changed = pids(run), changed_files(run, root)
     hook = base_hook(root)
-    # git 2.54+ runs hooks defined in config too; integrate runs only the hook file, so it says what it does not run.
-    for line in git(root, "config", "--get-regexp", r"^hook\..*\.event$")[1].splitlines():
-        key, _, event = line.partition(" ")
-        if event.strip() == "pre-commit":
-            print("note: %s=pre-commit is a config-defined hook that is not run here; run it by hand over each lane" % key)
-    if hook:
-        texts = base_hook_texts(root, cfg["base"], hook)
-        for kind in materialising_kinds(texts):
-            print("note: the base's pre-commit hook runs %s, which writes staged files to disk before it runs; a lane file it "
-                  "then runs decides its verdict, and only the name screen guards that: read the lane's diff" % kind)
+    notes = hook_notes(root, cfg, hook)
+    # Every lane's gates run before the worktree is added and before the first merge: when git cannot add the worktree (a
+    # sandbox that keeps .git/worktrees read-only), the user still learns which lanes are red.
+    verdicts = {n: gates(run, root, rel, cfg, lanes[n], started, changed, hook, tree) for n in order}
+    # The checks ran lane code: the integration branch and worktree must be as they were before it.
+    if integration_tree(cfg, root, run) != tree or tree and git(tree, "rev-parse", "HEAD")[1] != head:
+        fail("%s changed while the checks ran; inspect it" % integration_paths(root, run)[0])
+    if tree is None:
+        tree, problem = add_integration_tree(cfg, root, run)
+        if problem:
+            for n in order:
+                why = verdicts[n][1]
+                print("refused %s: %s" % (n, why) if why else "held %s: its gates passed" % n, flush=True)
+            fail(problem)
+    print("\n".join([tree] + notes))
     merged_all = True
     for i, lane_name in enumerate(order):
-        lane = lanes[lane_name]
-        why = refusal(run, root, rel, lane, started, changed)
-        tip = None
-        if why is None:
-            tip, why = lane_state(root, run, lane)
-        if why is None and tip == cfg["base"]:
-            why = "no commit past the base"
-        if why is None and git(tree, "merge-base", "--is-ancestor", tip, "HEAD")[0] == 0:
-            print("merged %s (already)" % lane_name)
-            continue
-        if why is None:
-            why = touched_by_check(root, rel, cfg, lane, tip)
-        if why is None and hook:
-            why = hook_problem(run, root, cfg, lane_name, tip, hook)
-        if why is None:
-            why = run_check(run, root, lane)
-        if why is None:
-            # The check runs the lane's own scripts: what merges must be the commit it checked, in a clean tree.
-            after, why = lane_state(root, run, lane)
-            if why is None and after != tip:
-                why = "the branch moved while its check ran"
+        tip, why = verdicts[lane_name]
         if why is not None:
             print("refused %s: %s" % (lane_name, why))
             merged_all = False
+            continue
+        if git(tree, "merge-base", "--is-ancestor", tip, "HEAD")[0] == 0:
+            print("merged %s (already)" % lane_name)
             continue
         code, _ = git(tree, "merge", "--no-ff", "--no-edit", "-m",
                       "Merge lane %s (%s)" % (lane_name, branch_of(run, lane_name)), tip)
@@ -1602,7 +1849,8 @@ def integrate(run, *names):
             files = ", ".join(out.split())
             print("conflict %s: %s" % (lane_name, files or "git merge failed (exit %d)" % code))
             for rest in order[i + 1:]:
-                print("not tried %s" % rest)
+                why = verdicts[rest][1]
+                print("refused %s: %s" % (rest, why) if why else "not tried %s" % rest)
             sys.exit(1)
         print("merged %s" % lane_name)
     if not merged_all:
@@ -1616,7 +1864,9 @@ def main():
     flags = {"launch": "--missing", "clean": "--apply"}
     if not argv or argv[0] not in commands:
         ok = False
-    elif argv[0] in ("resume", "stop"):
+    elif argv[0] == "resume":
+        ok = len(argv) == 3 or len(argv) == 4 and argv[3] == "--unblocked"
+    elif argv[0] == "stop":
         ok = len(argv) == 3
     elif argv[0] == "integrate":
         ok = len(argv) >= 2 and all(re.fullmatch(LANE, a) for a in argv[2:])

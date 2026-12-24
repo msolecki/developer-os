@@ -6,40 +6,28 @@
   function svg(tag, attrs) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
   function tint(node, c, s) { node.style.setProperty('--c', 'var(' + c + ')'); if (s) node.style.setProperty('--soft', 'var(' + s + ')'); }
 
-  var STEPS = [
-    { t: 'Session start', who: 'SessionStart hook', c: '--pine', s: '--pine-soft',
-      d: 'The core rules load. After a compaction, resume or fork the state card from docs/plans/.devos-state.md comes back. On a fresh start: the plugin version and an inbox or garden reminder when one is due.' },
-    { t: 'Search before you plan', who: 'brain-search', c: '--ok', s: '--ok-soft',
-      d: 'The agent reads active notes first, cites their paths and says when a hit is still in the inbox. Nothing found is useful too: you are in new territory.' },
-    { t: 'The plan lives in the repository', who: 'docs/plans/<date>-<task>.md', c: '--pine', s: '--pine-soft',
-      d: 'Goal, decisions, steps, next action, updated after each step. The fast check runs before each commit; the guard asks before risky commands.' },
-    { t: 'A decision is made: capture it', who: 'brain-capture', c: '--ask', s: '--ask-soft',
-      d: 'One note in _inbox/ with status: inbox, its type, project and a one-line summary. Secrets are redacted; on a secret-pattern match nothing is written.' },
-    { t: 'End of session', who: 'session-retro · Stop hook', c: '--ask', s: '--ask-soft',
-      d: 'Checks for unpushed work, closes or updates the plan, proposes lessons and rules. After 30+ tool calls the Stop hook offers this once.' },
-    { t: 'Weekly: review the inbox', who: 'brain-review', c: '--ok', s: '--ok-soft',
-      d: 'Keep, merge, reject or supersede, only for the notes you name. Approval is the one step that keeps the vault trustworthy, so it stays human.' },
-    { t: 'Monthly: garden', who: 'brain-garden · brain-compile', c: '--ok', s: '--ok-soft',
-      d: 'A report of stale notes, broken links, duplicates and rules restated across notes. Changes apply only after you approve; brain-compile folds a topic into one note.' }
-  ];
+  /* The text of the steps, the hook cards and the life of a note is in the HTML; each block below enhances it. */
   (function loop() {
     var ring = $('wf-ring'), list = $('wf-steps');
     if (!ring || !list) return;
+    var items = Array.prototype.slice.call(list.children);
+    var STEPS = items.map(function (li) { return { c: li.getAttribute('data-c'), s: li.getAttribute('data-s') }; });
     var R = 110, CX = 150, CY = 150, segs = [], span = (Math.PI * 2) / STEPS.length, gap = 0.06;
     function polar(a, r) { return [CX + r * Math.cos(a), CY + r * Math.sin(a)]; }
+    list.classList.add('live');
+    var controls = $('wf-loop-controls'); if (controls) controls.hidden = false;
     STEPS.forEach(function (st, i) {
       var a0 = -Math.PI / 2 + i * span + gap / 2, a1 = a0 + span - gap, p0 = polar(a0, R), p1 = polar(a1, R);
       var seg = svg('path', { d: 'M' + p0[0] + ' ' + p0[1] + ' A' + R + ' ' + R + ' 0 0 1 ' + p1[0] + ' ' + p1[1], 'class': 'seg' });
       tint(seg, st.c); ring.appendChild(seg); segs.push(seg);
       var lp = polar((a0 + a1) / 2, R + 26), tx = svg('text', { x: lp[0], y: lp[1] + 4, 'text-anchor': 'middle' });
       tx.textContent = i + 1; ring.appendChild(tx);
-      var li = document.createElement('li'); tint(li, st.c, st.s);
+      // The list item's own text moves into a button, so the step is one control with the same words.
+      var li = items[i]; tint(li, st.c, st.s);
       var b = document.createElement('button'); b.type = 'button';
-      b.innerHTML = '<span class="n"></span><span><strong></strong><span class="who"></span><span class="d"></span></span>';
-      b.querySelector('.n').textContent = i + 1; b.querySelector('strong').textContent = st.t;
-      b.querySelector('.who').textContent = st.who; b.querySelector('.d').textContent = st.d;
+      while (li.firstChild) b.appendChild(li.firstChild);
       b.addEventListener('click', function () { go(i); stop(); });
-      li.appendChild(b); list.appendChild(li);
+      li.appendChild(b);
     });
     var c1 = svg('text', { x: CX, y: CY - 4, 'text-anchor': 'middle', 'class': 'center-t' }); c1.textContent = 'the loop'; ring.appendChild(c1);
     var c2 = svg('text', { x: CX, y: CY + 16, 'text-anchor': 'middle' }); c2.textContent = 'session → vault → session'; ring.appendChild(c2);
@@ -66,31 +54,36 @@
 
   (function flow() {
     var btn = $('wf-flow-pause'), map = document.querySelector('.wf-svg');
-    if (!btn || !map || reduce || typeof map.pauseAnimations !== 'function') { if (btn) btn.hidden = true; return; }
+    // The button ships hidden: it shows only where the dots move and can be paused.
+    if (!btn || !map || reduce || typeof map.pauseAnimations !== 'function') return;
+    btn.hidden = false;
     var paused = false;
     btn.addEventListener('click', function () {
       paused = !paused;
       if (paused) map.pauseAnimations(); else map.unpauseAnimations();
+      // The label names the action, so it carries the state; aria-pressed would say it twice.
       btn.textContent = paused ? 'Play the moving dots' : 'Pause the moving dots';
-      btn.setAttribute('aria-pressed', paused ? 'true' : 'false');
     });
   })();
 
   (function life() {
     var note = $('wf-note'), noteSt = $('wf-note-st'), cap = $('wf-cap'), old = $('wf-old'), oldSt = $('wf-old-st'), oldSb = $('wf-old-sb');
     if (!note || !noteSt || !cap || !old || !oldSt || !oldSb) return;
+    // What each decision says is in the HTML list #wf-outcomes, which stays visible without scripts; the buttons and the caption replace it.
     var ACTS = {
-      capture: { col: 0, s: 'inbox', c: '--ask', old: 'active',
-        txt: 'The agent writes the decision to _inbox/ with status: inbox. It is a draft: brain-search shows it with a warning that nobody has reviewed it yet.' },
-      keep: { col: 1, s: 'active', c: '--ok', old: 'active',
-        txt: 'Keep: the summary is fixed if needed, status becomes active and the note moves to its topic folder. From now on it is trusted knowledge.' },
-      merge: { col: 2, s: 'archived', c: '--muted', old: 'active',
-        txt: 'Merge: the new part goes into the active note that already covers it, and the inbox note moves to _archive/ with status: archived.' },
-      reject: { col: 2, s: 'archived', c: '--muted', old: 'active',
-        txt: 'Reject: it was only true for that afternoon. The note moves to _archive/; nothing is deleted, so it can be recovered.' },
-      supersede: { col: 1, s: 'active', c: '--ok', old: 'superseded',
-        txt: 'Supersede: the new note becomes active, the old one gets status: superseded and superseded_by: "[[queue-kafka]]". It stays in its folder as history, and brain-search follows the chain to the current note.' }
+      capture: { col: 0, s: 'inbox', c: '--ask', old: 'active' },
+      keep: { col: 1, s: 'active', c: '--ok', old: 'active' },
+      merge: { col: 2, s: 'archived', c: '--muted', old: 'active' },
+      reject: { col: 2, s: 'archived', c: '--muted', old: 'active' },
+      supersede: { col: 1, s: 'active', c: '--ok', old: 'superseded' }
     };
+    var outcomes = $('wf-outcomes'), actions = document.querySelector('.wf-actions');
+    for (var key in ACTS) {
+      var li = outcomes && outcomes.querySelector('[data-a="' + key + '"]');
+      if (!li) return;
+      ACTS[key].txt = li.textContent.trim();
+    }
+    outcomes.hidden = true; cap.hidden = false; if (actions) actions.hidden = false;
     var btns = document.querySelectorAll('.wf-actions .wf-btn');
     function act(k) {
       var a = ACTS[k], sup = a.old === 'superseded';
@@ -108,32 +101,15 @@
   (function hooks() {
     var track = $('wf-track'), fill = $('wf-fill'), cards = $('wf-hooks');
     if (!track || !fill || !cards) return;
-    var HOOKS = [
-      { at: 4, lbl: 'start', ev: 'SessionStart', c: '--pine', s: '--pine-soft', name: 'core.md · parallel-rules.py · notices.py · brain-index.py',
-        p: 'The core rules on every start, and the parallel-agent rules in a repository with several worktrees. On a fresh start, at most a few one-line notices (a new version, inbox notes older than 7 days or expiring within 7 days, no garden run for 30 days) and one line per vault note of the project.' },
-      { at: 18, lbl: 'git push --force?', ev: 'PreToolUse', c: '--ask', s: '--ask-soft', name: 'guard.py',
-        p: 'Before Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch: asks before destructive commands, cloud deletes, database drops, publish and merge commands, dependency installs and writes to protected files. On git commit it reminds the agent of the fast check.' },
-      { at: 31, lbl: 'agent dispatch', ev: 'PreToolUse', c: '--pine', s: '--pine-soft', name: 'brain-nudge.py',
-        p: 'Before an Agent, Task or Workflow call, once per session: with a vault configured and no brain-search run in the session, one reminder to search the vault first. It never blocks.' },
-      { at: 44, lbl: 'edit adds eval(', ev: 'PostToolUse', c: '--pine', s: '--pine-soft', name: 'patterns.py',
-        p: 'After Edit, Write, MultiEdit and NotebookEdit: when the edit adds a known risky construct, one note with the safer form. It never blocks.' },
-      { at: 57, lbl: 'same failure, third time', ev: 'PostToolUseFailure', c: '--ask', s: '--ask-soft', name: 'repeat-failure.py',
-        p: 'The same failed call a third time in one run: one reminder to change the approach instead of retrying.' },
-      { at: 70, lbl: 'subagent that edits', ev: 'SubagentStart', c: '--pine', s: '--pine-soft', name: 'subagent-rules.py',
-        p: 'A subagent never sees the core rules. When one that can edit files starts, it gets the delegate rules: no skipped tests, red-first tests, no discarded work, explicit staging, no push, ask before installs, evidence for "works". Read-only agents get nothing.' },
-      { at: 83, lbl: 'compaction', ev: 'SessionStart', c: '--pine', s: '--pine-soft', name: 'state-card.py',
-        p: 'After a compaction, resume or fork: a card from the active plan and docs/plans/.devos-state.md, so the agent knows where it stopped.' },
-      { at: 96, lbl: 'end', ev: 'Stop', c: '--ok', s: '--ok-soft', name: 'capture-nudge.py',
-        p: 'After a long session (30+ tool calls) it offers session-retro once, to keep what the session learned.' }
-    ];
-    var evs = [], cs = [];
-    HOOKS.forEach(function (h) {
-      var e = document.createElement('div'); e.className = 'wf-ev'; e.style.left = h.at + '%'; tint(e, h.c);
-      var sp = document.createElement('span'); sp.textContent = h.lbl; e.appendChild(sp); track.appendChild(e); evs.push(e);
-      var c = document.createElement('div'); c.className = 'wf-hook'; tint(c, h.c, h.s);
-      c.innerHTML = '<span class="ev"></span><b></b><span class="p"></span>';
-      c.querySelector('.ev').textContent = h.ev; c.querySelector('b').textContent = h.name; c.querySelector('.p').textContent = h.p;
-      cards.appendChild(c); cs.push(c);
+    // The cards are in the HTML with their text; the timeline and its play button are added here.
+    var cs = Array.prototype.slice.call(cards.children), evs = [];
+    var HOOKS = cs.map(function (c) { return { at: +c.getAttribute('data-at') }; });
+    track.hidden = false;
+    cs.forEach(function (c, i) {
+      var h = HOOKS[i];
+      var e = document.createElement('div'); e.className = 'wf-ev'; e.style.left = h.at + '%'; tint(e, c.getAttribute('data-c'));
+      var sp = document.createElement('span'); sp.textContent = c.getAttribute('data-lbl'); e.appendChild(sp); track.appendChild(e); evs.push(e);
+      tint(c, c.getAttribute('data-c'), c.getAttribute('data-s'));
     });
     function paint(pct) {
       fill.style.width = pct + '%';
@@ -141,7 +117,8 @@
     }
     var btn = $('wf-hooks-play');
     function rest() { fill.style.width = '100%'; evs.forEach(function (e) { e.classList.add('lit'); }); cs.forEach(function (c) { c.classList.remove('lit'); }); }
-    if (reduce) { rest(); if (btn) btn.hidden = true; return; }
+    if (reduce) { rest(); return; }
+    if (btn) btn.hidden = false;
     // One pass, started when the timeline is on screen; the button pauses, resumes and replays it.
     var DUR = 14000, elapsed = 0, last = null, running = false, frameId = null;
     function label(t) { if (btn) btn.textContent = t; }
@@ -167,17 +144,17 @@
   var SESSION = [
     { ch: 'Session starts', lane: 0, lines: [
       ['cmd', '$ claude'],
-      ['hook', 'SessionStart · Vault: 3 inbox notes older than 7 days. Ask for brain-review.']
+      ['hook', 'SessionStart · Vault: 3 inbox notes older than 7 days. ' + /*quote:plugin/hooks/notices.py*/ 'Ask for brain-review.']
     ] },
     { ch: 'Asks before risk', lane: 1, lines: [
       ['you', '> Add retries with backoff to the webhook handler'],
       ['cmd', '$ pnpm add p-retry'],
-      ['ask', 'guard asks · Dependency install, update or removal rewrites dependencies and the lockfile.'],
+      ['ask', 'guard asks · ' + /*quote:plugin/hooks/guard_core.py*/ 'Dependency install, update or removal rewrites dependencies and the lockfile.'],
       ['you', '  Allow? yes']
     ] },
     { ch: 'Stops a retry loop', lane: 2, lines: [
       ['cmd', '$ pnpm test webhooks   ✗ failed (third time)'],
-      ['hook', 'PostToolUseFailure · developer-os: this exact Bash call has failed 3 times, each within 10 minutes of the last. If nothing changed between the runs, do not run it again unchanged: read the error, find the cause, then change the approach or ask the user.']
+      ['hook', 'PostToolUseFailure · ' + /*quote:plugin/hooks/repeat-failure.py fill=Bash,3*/ 'developer-os: this exact Bash call has failed 3 times, each within 10 minutes of the last. If nothing changed between the runs, do not run it again unchanged: read the error, find the cause, then change the approach or ask the user.']
     ] },
     { ch: 'A second agent reviews', lane: 2, lines: [
       ['you', '> review my changes'],
@@ -185,22 +162,26 @@
       ['out', 'Verdict: REQUEST_CHANGES'],
       ['ask', 'P1 src/webhooks/retry.ts:42  a retried event skips the stored result and is processed twice'],
       ['out', 'P3 src/webhooks/retry.ts:18  name the 16000 ms ceiling'],
+      ['ask', /*quote:plugin/skills/code-review/SKILL.md*/ 'A) fix every finding, P3 included (recommended) B) fix the P0, P1 and P2 findings C) fix the P0 and P1 findings D) stop here'],
+      ['you', '  A'],
       ['ok', 'Fixed both; pnpm test webhooks: 18 passed']
     ] },
     { ch: 'Commits with a check', lane: 3, lines: [
       ['cmd', '$ git commit -m "fix: back off webhook retries"'],
-      ['hook', 'PreToolUse · Before this commit, run the project\'s fast check (lint, types, tests of the changed area) if you have not.']
+      ['hook', 'PreToolUse · ' + /*quote:plugin/hooks/guard_core.py*/ 'If the fast check did not pass before this commit, run it now and fix in a new commit (core rules).']
     ] },
     { ch: 'Keeps a decision (vault)', lane: 4, lines: [
       ['you', '> capture the decision: retries back off at 1, 4 and 16 seconds'],
-      ['out', 'Wrote _inbox/retry-backoff-schedule.md'],
-      ['dim', '  type: decision · status: inbox · summary: "Webhook retries back off at 1, 4 and 16 seconds."']
+      ['dim', '  _inbox/retry-backoff-schedule.md · type: decision · summary: "Webhook retries back off at 1, 4 and 16 seconds."'],
+      ['ask', 'Write this note? yes / inbox / no'],
+      ['you', '  inbox'],
+      ['out', 'Wrote _inbox/retry-backoff-schedule.md (status: inbox)']
     ] },
     { ch: 'You decide what stays', lane: 5, lines: [
-      ['hook', 'Stop · developer-os: this session made 34 tool calls. Run the developer-os:session-retro skill: propose the wrap-up to the user and apply only what they approve. If nothing qualifies, end your turn with no output.'],
       ['ok', 'Done: retry backoff; fast check green (lint, types, 18 tests)'],
       ['ask', 'Not done: the e2e retry test, blocked on a staging key'],
       ['acc', 'Needs you: approve the push of fix/webhook-retries'],
+      ['hook', 'Stop · ' + /*quote:plugin/hooks/capture-nudge.py fill=34*/ 'developer-os: this session made 34 tool calls. Run the developer-os:session-retro skill: propose the wrap-up to the user and apply only what they approve. If nothing qualifies, end your turn with no output.'],
       ['out', '1. Promote _inbox/retry-backoff-schedule.md after review   2. Delete the finished plan'],
       ['you', '> 2']
     ] }
@@ -208,6 +189,8 @@
   (function term() {
     var out = $('wf-term'), chips = $('wf-term-steps'), btn = $('wf-term-play');
     if (!out || !chips) return;
+    // The whole transcript is in the HTML for a reader without scripts; the chips and the play button ship hidden and show here.
+    chips.hidden = false; if (btn && btn.parentNode) btn.parentNode.hidden = false;
     var chipEls = [], ops = [], idx = 0, k = 0, cur = null, timer = null, paused = false, started = false;
     function line(kind, text) {
       // Follow the newest line only while the reader is already at the bottom.
@@ -295,11 +278,12 @@
   (function tryGuard() {
     var out = $('try-out'), box = $('try-guard');
     if (!out || !box) return;
+    box.hidden = false;
     var REASONS = {
-      push: 'Force push can overwrite others\' commits; use --force-with-lease alone.',
-      destroy: 'This deletes files outside a temp directory or discards uncommitted work; git cannot bring back uncommitted changes or untracked files.',
-      install: 'Dependency install, update or removal rewrites dependencies and the lockfile.',
-      infra: 'This destroys infrastructure or data, or deploys to production; git cannot bring it back.'
+      push: /*quote:plugin/hooks/guard_core.py*/ 'Force push can overwrite others\' commits; use --force-with-lease alone.',
+      destroy: /*quote:plugin/hooks/guard_core.py*/ 'This deletes files outside a temp directory or discards uncommitted work; git cannot bring back uncommitted changes or untracked files.',
+      install: /*quote:plugin/hooks/guard_core.py*/ 'Dependency install, update or removal rewrites dependencies and the lockfile.',
+      infra: /*quote:plugin/hooks/guard_core.py*/ 'This destroys infrastructure or data, or deploys to production; git cannot bring it back.'
     };
     var btns = box.querySelectorAll('button[data-cmd]'), timer = null;
     function line(kind, text) { var d = document.createElement('div'); d.className = 'tl-' + kind; d.textContent = text; out.appendChild(d); return d; }
@@ -307,6 +291,7 @@
       if (rule) {
         line('ask', 'guard asks · ' + REASONS[rule] + ' [guard:' + rule + '; quiet: add "' + rule + '" to "quiet" in ~/.claude/developer-os-guard.json]');
         line('you', '  Allow? yes / no');
+        out.scrollTop = out.scrollHeight;
       } else {
         line('dim', '  No question: the command is on none of the guard\'s lists, so Claude Code\'s own permission rules decide.');
       }

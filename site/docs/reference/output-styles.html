@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/output-styles.md@9dee0435181e">
+<meta name="dos-source" content="docs/reference/output-styles.md@aa660c6e7029">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,11 +44,11 @@
 
   <main id="main" class="prose">
     <h1 id="output-styles-reference">Output styles reference</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/output-styles.md">docs/reference/output-styles.md</a></span><span>Verified 2026-12-10</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/output-styles.md">docs/reference/output-styles.md</a></span><span>Verified 2026-12-23</span></p>
     <p>The plugin ships 4 output styles in <code>plugin/output-styles/</code>: architect, debug, direct-objective and tdd-enforcer. A style is a Markdown file whose body Claude Code adds to the system prompt while the style is selected. This page lists how to select one, what the frontmatter fields do, and what each style requires, never does and yields to. The one-line behavior table is in <a href="../product/functional-spec.html#4-output-styles">functional-spec.md, Output styles</a>; it is not repeated here.</p>
     <h2 id="selecting-a-style">Selecting a style</h2>
     <p>Select a style with the <code>/output-style</code> command, or set the key in a Claude Code settings file:</p>
-    <pre><code>{"outputStyle": "developer-os:architect"}</code></pre>
+    <pre><code>{&quot;outputStyle&quot;: &quot;developer-os:architect&quot;}</code></pre>
     <p>The <code>developer-os:</code> prefix is required. A bare name such as <code>architect</code> silently falls back to the default style, with no error (<a href="configuration.html">configuration.md</a>, the <code>outputStyle</code> row; <a href="https://github.com/msolecki/developer-os/blob/main/evals/README.md#output-style-cases">evals/README.md</a>).</p>
     <p>The style description is shown in the <code>/config</code> picker and is not sent to the model; the body is sent with every request while the style is selected (<a href="../architecture/overview.html#2-load-model">overview.md, Load model</a>).</p>
     <p>Headless lanes started by parallel-lanes run with <code>outputStyle</code> forced to <code>default</code>, because a lane cannot answer a style's approval gate (<a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/parallel-lanes/references/start.md">start.md</a>; <a href="../product/decisions.html#d23-parallel-lanes-are-headless-sessions-the-user-approves">decisions.md, D23</a>).</p>
@@ -72,7 +72,7 @@
 <li>Output five numbered parts in chat before any code: an ADR (date, status, context, decision, consequences, alternatives rejected, revisit-when), a Mermaid diagram, a trade-off table with a recommendation, a risk register of the top three risks, and an approval step.</li>
 <li>Scale the output to the request. A trivial change gets the choice in one line and a request for approval, with no ADR, diagram or risk register.</li>
 <li>Ask the choice and open questions as numbered questions with options A/B/C, the recommended one marked, answerable in one line.</li>
-<li>After the user approves, write the ADR when the repository has an ADR location: from the project's decision template, frontmatter included, as the next <code>NNNN-slug.md</code>, or as the next entry of the project's decision register.</li>
+<li>After the user approves, write the ADR when the repository has an ADR location: from the project's decision template (without one, from the ADR fields above, with <code>status</code>, <code>owner</code> and <code>last-verified</code> frontmatter), as the next <code>NNNN-slug.md</code>, or as the next entry of the project's decision register.</li>
     </ul>
     <p>What it never does: start implementation before the user approves.</p>
     <p>How it yields: an "ASAP" or "quickly" request overrides the style's template. While a developer-os skill runs, such as <code>fix-pr</code>, <code>pr-cycle</code> or an <code>implement-backlog</code> loop, the skill's steps, output format and approval points replace the style. The core rules on structure and the closing status block still apply.</p>

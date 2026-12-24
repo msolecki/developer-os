@@ -5,10 +5,8 @@ trap 'rm -rf "$T"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 M=$(pwd)/${MOVED_REFS:-plugin/skills/docs-sync/moved_refs.py}
-failed=0
-expect() {
-  if [ "$3" = "$2" ]; then echo "ok   moved_refs: $1"; else printf 'FAIL moved_refs: %s: expected\n%s\ngot\n%s\n' "$1" "$2" "$3" >&2; failed=1; fi
-}
+. "$(dirname "$0")/lib.sh" || exit 1
+expect() { assert_eq "moved_refs: $1" "$2" "$3"; }
 r=$T/repo
 mkdir -p "$r/src" "$r/docs"
 git init -q "$r"
@@ -106,6 +104,23 @@ expect "a reference into a deleted file is reported as removed" "docs/x.md:6	src
 exit=0" "$got"
 code=$(cd "$r" && python3 -I "$M" --base "$base" --head HEAD > /dev/null; echo $?)
 expect "a deleted file's reference exits 1" 1 "$code"
+
+# A truncated or unusual --name-status listing: never exit 1 (findings) for a parse failure; C and T are understood.
+# A stand-in git answers the listing from $FAKE_STATUS and passes every other call to the real git.
+real_git=$(command -v git)
+mkdir -p "$T/fakebin"
+printf '#!/bin/sh\nfor a in "$@"; do\n  if [ "$a" = --name-status ] && [ -n "$FAKE_STATUS" ]; then printf "$FAKE_STATUS"; exit 0; fi\ndone\nexec "%s" "$@"\n' "$real_git" > "$T/fakebin/git"
+chmod +x "$T/fakebin/git"
+git -C "$r" reset -q --hard "$base"
+git -C "$r" mv src/b.py src/c.py
+git -C "$r" commit -qm "rename b"
+out=$(cd "$r" && PATH="$T/fakebin:$PATH" FAKE_STATUS='R100\0src/b.py' python3 -I "$M" --base "$base" --head HEAD docs/x.md 2>&1 >/dev/null; echo "exit=$?")
+case $out in "moved_refs: "*"exit=2") out=ok ;; esac
+expect "a truncated listing exits 2 with a message, not 1" ok "$out"
+got=$(cd "$r" && PATH="$T/fakebin:$PATH" FAKE_STATUS='C100\0src/a.py\0src/zzz\0R100\0src/b.py\0src/c.py\0' python3 -I "$M" --base "$base" --head HEAD docs/x.md | grep 'src/b.py')
+expect "a C entry takes three fields, the rename after it is still read" "docs/x.md:6	src/b.py:2	moved	src/c.py:2" "$got"
+got=$(cd "$r" && PATH="$T/fakebin:$PATH" FAKE_STATUS='T\0src/a.py\0R100\0src/b.py\0src/c.py\0' python3 -I "$M" --base "$base" --head HEAD docs/x.md | grep 'src/b.py')
+expect "a T entry takes two fields, the rename after it is still read" "docs/x.md:6	src/b.py:2	moved	src/c.py:2" "$got"
 
 # A range is checked in full up to 500 lines past its start; a longer one counts as its first line alone.
 r2=$T/repo2

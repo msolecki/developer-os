@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-10
+last-verified: 2026-12-23
 ---
 
 # Agents reference
@@ -23,7 +23,7 @@ Every agent is a file `plugin/agents/<name>.md`. The values below are read from 
 | [dependency-upgrader](../../plugin/agents/dependency-upgrader.md) | sonnet | default | 100 | Read, Grep, Glob, Bash, WebFetch, WebSearch | none | none |
 | [docs-writer](../../plugin/agents/docs-writer.md) | sonnet | default | 100 | Read, Grep, Glob, Bash, Edit, Write | none | none |
 | [frontend-reviewer](../../plugin/agents/frontend-reviewer.md) | sonnet | default | 100 | Read, Grep, Glob, Skill | none | none |
-| [implementer](../../plugin/agents/implementer.md) | sonnet | default | 150 | Read, Grep, Glob, Bash, Edit, Write, Skill | `developer-os:defensive-coding-conventions`, `developer-os:testing-conventions` | none |
+| [implementer](../../plugin/agents/implementer.md) | sonnet | default | 150 | Read, Grep, Glob, Bash, Edit, Write, Skill, Monitor | `developer-os:defensive-coding-conventions`, `developer-os:testing-conventions` | none |
 | [infra-reviewer](../../plugin/agents/infra-reviewer.md) | sonnet | default | 100 | Read, Bash, Glob, Grep, Skill | `developer-os:monitoring-conventions` | none |
 | [performance-engineer](../../plugin/agents/performance-engineer.md) | sonnet | default | 100 | Read, Bash, Glob, Grep, Skill | none | none |
 | [qa-expert](../../plugin/agents/qa-expert.md) | sonnet | default | 100 | Read, Grep, Glob, Bash, Write, Edit, Skill | `developer-os:testing-conventions` | none |
@@ -52,7 +52,7 @@ when dispatched; the "on request" rows are not dispatched by any skill.
 | architecture-reviewer | audit-to-backlog | The types and arch perspectives, in one brief that names both and gets a report section for each |
 | code-reviewer | code-review, audit-to-backlog, pr-cycle, implement-backlog (through code-review) | code-review: when this session wrote the code under review and the brief has no `Untrusted head` line, with a neutral brief (diff, spec, rubric, no author or rationale). audit-to-backlog: the correctness perspective, and the tests perspective with a testing brief that writes nothing; the two are separate dispatches. pr-cycle: the PR review and the review of conflict resolutions and fix commits. implement-backlog: the batch diff, because the delegates' code counts as written in this session |
 | database-reviewer | code-review, audit-to-backlog | code-review: a diff that touches a migration, a schema definition or the query layer. audit-to-backlog: the data perspective, skipped without a database |
-| dependency-upgrader | project-baseline, project-init | One dispatch per dependency, for at most the three furthest behind, after the user says yes to the upgrade question; its steps go into the backlog item's Fix and its estimate into Size. project-init turns that question into one numbered item |
+| dependency-upgrader | project-baseline, project-init | One dispatch per dependency, for at most the three furthest behind, after the user says yes to the upgrade question; the steps of a `DONE` report go into the backlog item's Fix and its estimate into Size, and after any other report the probe's Fix and Size stay and the item notes the blocker. project-init turns that question into one numbered item |
 | docs-writer | docs-sync | Approved items that span more than three docs, when none of those docs has uncommitted changes. The brief holds only the approved items with evidence; the skill then compares the diff with the items hunk by hunk |
 | frontend-reviewer | audit-to-backlog | The ui and a11y perspectives, in one brief, skipped without a user interface |
 | implementer | implement-backlog, the main session under `rules/parallel.md` | Every delegate, one per item, with `model: "sonnet"` for S and M items and the session's model for L items and items marked hard; the brief follows implement-backlog's `references/brief.md`. `rules/parallel.md` sends it a lane that runs as a subagent, docs-writer's included when the lane must commit inside its worktree |
@@ -65,12 +65,17 @@ when dispatched; the "on request" rows are not dispatched by any skill.
 | verifier | code-review, audit-to-backlog, project-init, pr-cycle, implement-backlog | A fresh verifier per P0 or P1 finding and per P2 correctness finding (at most five P2s), given only the claim; `opus` for a P0 or security finding. project-init verifies its conventions findings as audit-to-backlog does. pr-cycle uses it alone on an untrusted head. implement-backlog uses it for the spec convergence check |
 
 The audit workflow script, [plugin/workflows/audit.js](../../plugin/workflows/audit.js), dispatches the same review
-agents, scout and verifier for audit-to-backlog when it runs as a workflow. Scout runs each reviewer-written `Check`
-that passed the script's read-only allowlist; that is the one exception to its read-only commands, stated in both
-scout's contract and the script's brief. For a scope of `.` the script dispatches each review agent once per top-level
+agents, scout and verifier for audit-to-backlog when it runs as a workflow. No agent runs a reviewer-written
+`Check`: the script returns those that passed its read-only allowlist, and the session runs them with
+[run_checks.py](../../plugin/skills/audit-to-backlog/run_checks.py). For a scope of `.` the script dispatches each review agent once per top-level
 directory (and once for the root files), asking scout to list the directories when the caller passes no `dirs`. At
 most 12 directories get reviewers; the others, and names with a character outside `[A-Za-z0-9._@+/-]`, are named in
 `notCovered`.
+
+audit-to-backlog decides trust before dispatching: a repository that is not trusted gets an `Untrusted repository`
+line in every brief, so reviewers read and inspect only; your own project gets `Trusted repository: yes`, without which
+security-auditor runs no installed local scanner. security-auditor, qa-expert and performance-engineer state the
+`Untrusted repository` limits in their own files.
 
 The review skills never send a perspective to a general-purpose agent: it runs on the session's model with no review
 contract (audit-to-backlog). The same holds for searching and collecting, which goes to scout.
@@ -83,16 +88,20 @@ Read-only by guard set: code-reviewer, database-reviewer, dependency-upgrader, i
 
 Read-only by tools: architecture-reviewer, frontend-reviewer, research-analyst and verifier. They have no Bash and no file-writing tool, so they are not in `READ_ONLY` and the guard has no Bash call of theirs to check.
 
+research-analyst and dependency-upgrader have a web tool (`WebFetch`) next to Read, so they rely on their body rule against sending contents anywhere and on the guard's `leaks()` heuristic, which misses a patient leak (see "Known egress misses" in [hooks.md](hooks.md)).
+
+dependency-upgrader runs no package manager command that executes the repository's code or sends an environment value to a registry the repository names: every pnpm command takes `--ignore-pnpmfile`, and its file lists per tool when not to run it (yarn with a `yarnPath`, npm with an `.npmrc`, Bundler always, and so on). It reads the lockfile instead, and returns `BLOCKED` when the plan cannot be made without such a command. This is a body rule; the guard does not enforce it.
+
 Writing: docs-writer, implementer and qa-expert. They have Bash and a file-writing tool, and form the guard's `WRITERS` set. Their limits are:
 
 - docs-writer edits documentation files only, never `CLAUDE.md` or `AGENTS.md` unless the prompt names them, and never commits, also under `isolation: worktree`, where the caller copies the files out.
 - qa-expert writes tests only when the prompt asks for them, and never edits production code.
-- implementer works only in the worktree its brief names, commits there with explicit paths, and never pushes, merges, rebases, switches branches or stashes. Before the change it sees the `Check` fail: a "no such file" or "no tests found" for a file the step creates counts as red, and so does a "not found" for a test id whose file lacks the test the step adds, or a name-filtered vitest or jest `-t` run that exits 0 with all tests skipped. An `L` item without an approved plan gets a plan only, returned in the body of its `REVIEW` report.
+- implementer works only in the worktree its brief names, commits there with explicit paths, and never pushes, merges, rebases, switches branches or stashes. The one file it writes outside the worktree is a script outside the repository that changes into the worktree, prints `pwd` and runs the `Check`: a separate `cd` call does not last to its next Bash call. Only the screened `Check` and the project's own test, lint, type-check and build commands go into it, because the guard does not read a script. Before the change it sees the `Check` fail: a "no such file" or "no tests found" for a file the step creates counts as red, and so does a "not found" for a test id whose file lacks the test the step adds, or a name-filtered vitest or jest `-t` run that exits 0 with all tests skipped. An `L` item without an approved plan gets a plan only, returned in the body of its `REVIEW` report.
 
 How the hooks treat each group:
 
-- The `PreToolUse` guard asks when a Bash call inside a read-only agent writes files, changes git state, or sends data off the machine (rules `readonly` and `egress`). The agent is read from `agent_type`, which is `developer-os:<name>`; the same command in the main session or another agent is not asked. See [the guard](hooks.md#pretooluse-on-bash-monitor-powershell-edit-write-multiedit-notebookedit-and-webfetch---guardpy), the rows "Write inside a read-only agent" and "Egress from a read-only agent".
-- In a writing agent the guard asks on a git write or on a flag that rewrites files (rule `agentgit`), except implementer's `git add` of explicit paths and `git commit` without `-a`. An Edit or Write outside the agent's role asks too (rule `scope`): docs-writer outside documentation or on `CLAUDE.md` or `AGENTS.md`, qa-expert outside tests, implementer on `CLAUDE.md` or `AGENTS.md`. See the rows "Git state in a writer agent" in the same guard section.
+- The `PreToolUse` guard asks when a Bash call inside a read-only agent writes files, changes git state, or sends data off the machine (rules `readonly` and `egress`). The agent is read from `agent_type`, which is `developer-os:<name>`; the same command in the main session or another agent is not asked. See [the guard](hooks.md#pretooluse-on-bash-monitor-powershell-edit-write-multiedit-notebookedit-and-webfetch---guardpy), the rows "Write inside a read-only agent" and "Egress from a read-only or writer agent".
+- In a writing agent the guard asks on a git write or on a flag that rewrites files (rule `agentgit`), except implementer's `git add` of explicit paths and `git commit` without `-a`. An Edit, a Write or a Bash redirect outside the agent's role asks too (rule `scope`): docs-writer outside documentation or on `CLAUDE.md` or `AGENTS.md`, qa-expert outside tests, implementer on `CLAUDE.md` or `AGENTS.md`. A command that sends data off the machine asks as in a read-only agent (rule `egress`). See the rows "Git state in a writer agent", "Write outside a writer agent's role" and "Egress from a read-only or writer agent" in the same guard section.
 - Any subagent, writing or not, asks before `git push`, `merge`, `rebase`, `switch`, `gh pr create` and `gh pr merge` (rule `delegate`), so the orchestrating session does them.
 - The `SubagentStart` hook gives `plugin/rules/delegate.md` as context to every subagent that can change files. It skips the built-in `Explore`, `Plan` and `claude-code-guide` agents and every `developer-os:` agent whose inline `tools:` line names none of Edit, Write, MultiEdit and NotebookEdit. So docs-writer, implementer and qa-expert get the rules, and the other plugin agents do not. See [SubagentStart](hooks.md#subagentstart---subagent-rulespy).
 
@@ -110,7 +119,7 @@ the contract is enforced and read.
 - verifier's second line is its answer. `UNDECIDED` is a complete answer and goes with `DONE`; the caller keeps the finding with an `Unverified:` line and does not retry.
 - scout returns everything inline, after the status line, as a list with a `file:line` or URL for each fact, then one `Not found:` line. A label the brief defines as a lookup on counts or fields (a verdict table with its conditions) is not a judgment: scout applies it and reports the label.
 - research-analyst leads with the answer, labels an uncited claim `ASSUMPTION:` and ends with what it could not establish.
-- implementer reports the commit sha, the changed files and the `Check` output before and after, then anything left undone and every deviation from the brief. For every check it claims, it quotes the `exit=` line the command printed or the check's own summary line, never a background notification's exit code.
+- implementer reports the commit sha, the changed files and the `Check` output before and after, then anything left undone and every deviation from the brief. For every check it claims, it quotes the `exit=` line the command printed or the check's own summary line, never a background notification's exit code, and beside it the `pwd` line that shows where the check ran.
 - docs-writer reports one line per changed file with its code evidence, then open questions and the `git status --short --ignored` state of its edits. It treats a count in prose as a claim: counted on disk, or replaced by the names, and it runs the project's docs check after its edits and reports the result.
 - frontend-reviewer labels each finding MEASURED or INFERRED, as performance-engineer does.
 
@@ -122,7 +131,7 @@ Two plugin options, `reviewer_model` and `verifier_model`, set the `model` of th
 - A model name is passed as the Agent call's `model`. Empty keeps the agent's own model, sonnet.
 - When the dispatch fails because the model is unavailable, the skill dispatches once more without `model` and tells the user which model was unavailable.
 - A P0 finding's verifier, and a security finding's, runs on `opus` whatever `verifier_model` says.
-- code-review reads the options through `${user_config.reviewer_model}` and `${user_config.verifier_model}` in its Model options; audit-to-backlog applies them by pointing at that bullet. No other skill reads them.
+- code-review reads the options through `${user_config.reviewer_model}` and `${user_config.verifier_model}` in its Model options; audit-to-backlog reads them through the same two placeholders in its Delegate step, and in its Workflow variant passes the resolved names to `plugin/workflows/audit.js` as the `reviewerModel` and `verifierModel` args (a name made of plain characters; empty, an unexpanded `${...}` or anything else is ignored). The workflow sets them as the `model` of its reviewer agents and of its non-P0, non-security verifiers, and retries a failed reviewer or verifier once without the configured model (a reviewer only when one is configured); its result names a dropped reviewer model and the reviewers in `modelDropped`, which the session passes on. It does not report a dropped verifier model. No other skill reads them.
 - No option exists for the other agents; they run on the model in their frontmatter unless a caller passes `model`, as implement-backlog does for implementer.
 
 The options live in `pluginConfigs` of the user-level `settings.json`; see [configuration.md](configuration.md) for where

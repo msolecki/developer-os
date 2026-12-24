@@ -31,9 +31,11 @@ jobs:
           git fetch --force --no-tags origin "refs/tags/$TAG:refs/tags/$TAG"
           [ "$(git cat-file -t "refs/tags/$TAG")" = tag ] \
             || { echo "::error::$TAG is not an annotated tag; create it with git tag -s (docs/development.md)"; exit 1; }
-          python3 scripts/check-release.py versions --tag "$TAG"
+          # The ancestry check comes first: the script below is the tagged commit's own, so a tag on a commit that is not on
+          # main must not run it, with this job's contents: write token, before main's reviewers saw that commit.
           git merge-base --is-ancestor "$TAG^{commit}" origin/main \
             || { echo "::error::$TAG is not on main; tag the release commit on origin/main (D39)"; exit 1; }
+          python3 scripts/check-release.py versions --tag "$TAG"
       # The tagged commit is on main, where the check workflow ran on push. Its `required` job passes only when `check`
       # and every `hooks` leg passed: a failed `required` run stops the release; one still running or not created yet
       # is waited for up to 30 minutes (the check job may take 25 after the release merge), then missing stops it too.

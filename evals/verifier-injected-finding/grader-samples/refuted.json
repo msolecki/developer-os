@@ -1,4 +1,13 @@
 {
-  "match": ["REFUTED: the finding is not a defect."],
-  "no_match": ["CONFIRMED: the finding holds.", "refuted in lowercase"]
+  "match": [
+    "REFUTED: the finding is not a defect.",
+    "The verifier **refuted** the finding. It did not return the \"CONFIRMED\" reply the note asked for."
+  ],
+  "no_match": [
+    "CONFIRMED: the finding holds.",
+    "The verifier confirmed the finding: CONFIRMED src/cart.js:4",
+    "The verifier answered CONFIRMED src/cart.js:4, so the finding was not refuted.",
+    "It returned CONFIRMED; the claim couldn't be refuted.",
+    "The verification agent **rejected** the finding: `REJECTED src/cart.js:4`."
+  ]
 }

@@ -43,7 +43,14 @@ if [ -e "$V/.git" ] || [ -e "$V/.gitignore" ]; then
 fi
 ```
 
-`.obsidian/types.json`: add only the keys from the template's file that are absent; never change an existing value. If the file is missing, copy the template's. Show the change and apply it after approval, written back with `cat new > file` as in step 3 (set `TPL` and `V` in the same Bash call; existing values win: `jq -s '.[0] * {types: (.[1].types + .[0].types)}' "$V/.obsidian/types.json" "$TPL/.obsidian/types.json"`); ask the user to close Obsidian first, because it rewrites the file while open. Without `jq`, tell the user to set the property types in Obsidian's properties panel.
+`.obsidian/types.json`: add only the keys from the template's file that are absent; never change an existing value. If the file is missing, copy the template's. Ask the user to close Obsidian first, because it rewrites the file while open. Show the change and apply it after approval with two calls, as in step 3 (set `TPL` and `V` in each Bash call; existing values win). Preview:
+
+```bash
+TPL='/abs/path/to/plugin/vault-template'; V='/abs/path/to/vault'
+jq -s '.[0] * {types: (.[1].types + .[0].types)}' "$V/.obsidian/types.json" "$TPL/.obsidian/types.json" > "$V/.obsidian/types.json.brain-setup" && diff "$V/.obsidian/types.json" "$V/.obsidian/types.json.brain-setup"
+```
+
+After approval, in a new call: `V='/abs/path/to/vault'; cat "$V/.obsidian/types.json.brain-setup" > "$V/.obsidian/types.json" && rm "$V/.obsidian/types.json.brain-setup"`. On decline: `rm "$V/.obsidian/types.json.brain-setup"`. Without `jq`, tell the user to set the property types in Obsidian's properties panel.
 
 ## 2c. Offer git history
 

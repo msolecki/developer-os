@@ -29,7 +29,7 @@ setup() {
 expect() {
   name=$1 want=$2 text=$3
   shift 3
-  out=$(python3 "$script" --root "$r" "$@" 2>&1) && got=pass || got=fail
+  out=$(python3 "$script" "$r" "$@" 2>&1) && got=pass || got=fail
   case $out in *"$text"*) ;; *) got="$got without '$text'" ;; esac
   if [ "$got" = "$want" ]; then echo "ok   check-release: $name"; else echo "FAIL check-release: $name: expected $want, got $got" >&2; printf '%s\n' "$out" >&2; failed=1; fi
 }

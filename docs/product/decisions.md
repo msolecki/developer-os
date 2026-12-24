@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-10
+last-verified: 2026-12-23
 ---
 
 # Decisions
@@ -68,6 +68,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   the note scan and the word split), shared by `brain-index.py` and `patterns.py` so the two read the vault one way;
   the Imports stage allows it as a sibling of the hooks. `patterns.py` now imports `_devos` on every edit, not only
   when an edit adds a construct (BRAIN-12, D30 amended 2026-12-10). Standard library only, no network.
+- **Amended 2026-12-22:** one more stdlib script beside a skill, `audit-to-backlog/run_checks.py`, which runs the
+  screened Checks the audit workflow returns (D40). It opens no connection itself; the commands it runs were written
+  by reviewers, so a script one of them calls must be tracked by git and named with `--read` once the session read it.
 
 ## D3. The vault is read and written with the agent's own file tools
 
@@ -100,6 +103,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `inbox` writes `status: inbox` as before. brain-index and brain-search treat an active note in `_inbox/` as
   reviewed, so the index shows its summary. An approved capture used to stay "unreviewed" until a separate
   brain-review run, so recall ignored what the user had just approved (STRAT-MEM-01, decision 8A).
+- **Amended 2026-12-20:** a `new` note the user approves by number in brain-import-memory is written the same
+  way: `status: active`, `verified:` today, no `expires:`, still only inside `_inbox/`. It used to be written
+  as `inbox` and stopped answering after 30 days although the user had approved its exact text (BRAIN-24).
 
 ## D5. Find the vault through a `Brain vault:` line
 
@@ -340,6 +346,20 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-10:** an `except` handler under `plugin/` that only passes carries a one-line comment saying
   why the error is safe to drop (error-handling-conventions); the Silent handlers stage (`scripts/check-swallow.py`)
   fails without one, so a deliberate fail-open swallow stays distinguishable from a lost error.
+- **Amended 2026-12-19:** a Bash line over 131072 characters asks (`slow`) before any scan. A 300 KB line took over 5 s
+  on the Intel macOS runner, close to the 10 s timeout past which the hook fails open; 131072 is the longest single
+  argument Linux passes to `bash -c` (GUARD-25). An unquoted heredoc body that the shell expands nothing in counts as
+  data like a quoted-delimiter one, and a Bash write outside every git repository is no `auth-path` hit (GUARD-17).
+  Writes are also read through the links the same line creates (GUARD-22).
+- **Amended 2026-12-20:** user decision: the quiet entry `noverify` quiets only the rule of that name (`--no-verify`,
+  `commit -n`, `HUSKY=0` and the like on a line that does not push). `hookspath` and `noverify-push`, which share its
+  reason key, need their own entries: they ask in every permission mode, and the entry the guard suggests for `git
+  commit -n` must not silence them (GUARD-41).
+- **Amended 2026-12-22:** user decision: the three writer agents (`docs-writer`, `qa-expert`, `implementer`) are
+  scoped in Bash too, reversing "their own redirects and file writes pass" for redirects. A redirect into a file is
+  checked like an Edit, against the agent's own role (rule `scope-<agent>`), and a command that sends data off the
+  machine or acts on GitHub asks (reason `egress`), implementer included, so a POST to localhost asks as well. A write
+  by operand (`tee`, `sed -i`, `cp`, a download) stays unchecked (GUARD-42).
 
 ## D7. One wrap-up nudge per long session
 
@@ -454,6 +474,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   core.md's install, skipped-test and `~/.claude` lines became one line that keeps all three rules and treats the
   guard's ask as a stop; the guard covers only part of them (a bare `npm install`, a test removed by an Edit and most
   of `~/.claude` pass it), so the prose stays.
+- **Amended 2026-12-20 (R-34):** the same total of skill descriptions had two warning thresholds, 8000 in
+  `check-budget.py` and 10800 in the Skill descriptions stage. `check-budget.py` now warns at 10800, 90% of the cap,
+  so there is one figure; the 1% of a 200k-token context that the 2026-12-17 amendment gave as the reason no longer
+  has a warning of its own.
 
 ## D11. Plans are local
 
@@ -492,6 +516,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   and judge are the same model, keeps `allPass` per case, and `--diff` fails a negative or injection case whose
   `allPass` falls, even inside the score threshold. `scripts/eval-mutate.py` makes a mutation check one command
   (a free dry run by default), and the Evals stage warns for a `release` case not yet `detected`.
+- **Amended 2026-12-23:** the pr-finish cases named above went with that skill. merge-when-green, which merges, has
+  `merge-when-green-pending-ci`, and the Evals stage requires a negative case for it as for fix-pr,
+  implement-backlog, open-pr, parallel-lanes and pr-cycle.
 
 ## D14. `development` is the default and install branch (superseded by D20)
 
@@ -604,6 +631,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-04:** CI pins Claude Code 2.1.336, with `claude_code` in `.agnix.toml`. Releases since 2.1.322
   added `claude plugin validate` checks (unsafe paths and links in 2.1.325, a `Runs` list in 2.1.333, `bin/` files
   in 2.1.336) that the old pin never ran; `claude plugin validate plugin --strict` passes on 2.1.336 (D33).
+- **Amended 2026-12-21:** CI pins Claude Code 2.1.353. `claude plugin validate --strict` gained a check for
+  `commands`, `outputStyles` and `workflows` files that never load (2.1.353) and a warning for marketplace `hooks`
+  given as a path or array (2.1.349), which the old pin never ran.
 - **Amended 2026-12-08 (T58):** the Counts stage also reads a number word, compounds such as thirty-five included,
   directly before skills, agents, hooks, hook scripts or output styles, in `plugin/README.md` too; until then only a
   word before "developer-os" was read, so "nine small Python 3 hook scripts" could go stale unseen. Hook scripts
@@ -718,6 +748,15 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   model follows. A lane without `check` is Manual and never merged by the script. An eval had merged a lane whose
   Check failed into main, in the main checkout, after a failed `cd`. Evidence: `tests/lanes.test.sh` integrate
   cases.
+- **Amended 2026-12-20:** a lane that reported `BLOCKED` or `REVIEW` resumes with `lanes.py resume <run> <lane>
+  --unblocked`, which the skill passes only after the user's yes once the block is lifted; `DONE` stays final and
+  `integrate` still takes only `DONE`. Resume refuses on a changed `LANES.md`, `lanes.json` or the lane's own prompt,
+  not another lane's, as Status and Integrate already read it.
+- **Amended 2026-12-20:** every lane's gates run before the integration worktree is added and before the first merge.
+  When git cannot add the worktree, `integrate` still prints each lane's verdict (`refused` or `held`) and deletes the
+  branch git had already created; before, the user learned neither which lane was red nor why a rerun failed. The
+  checks run lane code, so `integrate` stops when the integration branch or worktree changed meanwhile. The cost:
+  a lane behind a conflict has its check run although it is not merged in that run.
 
 ## D24. The vault is the one long-term store; auto memory is off by recommendation
 
@@ -836,6 +875,18 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Revisit when:** the word comparison needs a per-page exception, or skill pages drift despite review.
 - **Amended 2026-12-08 (T58):** every skill and agent in `plugin/SURFACE.txt` has a chip in the landing page's list
   by name; the Chips stage fails a missing one. The seven conventions skills had none.
+- **Amended 2026-12-21:** text the site quotes from the plugin (the landing page's terminal session and guard demo
+  restate hook messages and guard reasons) is checked too. An element with `data-quote="plugin/<file>"` in
+  `site/**/*.html`, or a string literal right after `/*quote:plugin/<file>*/` in `site/**/*.js`, must occur in that
+  file (whitespace folded, adjacent Python string literals joined); `scripts/check-site.py` fails otherwise. SITE-08 and
+  SITE-09 had fixed quotes that no check compared. A value the plugin's message fills in (`%d`, `%s`) may stand in a
+  quote when the marker declares it (`data-quote-fill="Bash, 3"`, `/*quote:<file> fill=Bash,3*/`); another message
+  (the vault notice) is marked for its fixed words only, and the suffix the guard appends to a reason is not covered. A
+  quote without a marker is not checked.
+- **Amended 2026-12-23:** the explainer video has its source in `scripts/video/`. The first video had none in the
+  repository, so it kept showing old counts and a removed skill. `render.mjs` stops when the narration states another
+  number of skills, agents or hook scripts than `plugin/` holds. The voice is recorded by hand with ElevenLabs (paid,
+  online), so no check renders the video: a changed count does not fail the check, only the next render.
 
 ## D29. One CI job, its slow test sharded, its tools cached
 
@@ -900,6 +951,49 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   messages or description carry an AI attribution line; the local `commit-msg` hook never sees a commit made in the
   cloud. It is not a required check: commits made before it may still carry one and cannot be rewritten, and
   4ef9cbf2 and 891e47e9 make the release pull request of 0.5.0 red on it.
+- **Amended 2026-12-18 (after 0.5.0):** the CPU-time limit of the 240 KB curl case in `tests/patterns.test.sh` is
+  scaled like the guard's linearity limits: by the hook's own CPU time on a 4 KB file over 0.1 s, never below 1. The
+  Intel macOS leg ran the case in 1.1 s against a fixed 1 s on the push run of the 0.5.0 release commit (run
+  50302534340), which stopped `release.yml`; that leg was re-run once to release 0.5.0. A quadratic scan (the curl
+  rule without its 300-character bound) takes 17.9 s locally against a scaled 1.0 s.
+- **Amended 2026-12-21:** the `check` job runs zizmor online as well, as a step of its own, on a pull request that
+  changes `.github/workflows/**` or `.github/actions/**` (`zizmor --min-severity medium .github` with the job's
+  read-only `GITHUB_TOKEN`; the workflow's `permissions` stay `contents: read`). The Workflow audit stage stays
+  `--offline`, so a local run needs no token and no network, and the online audits (known-vulnerable actions,
+  impostor commits) cost API calls only when a workflow can have changed; the binary is the pinned one. The
+  stage checks that the step exists. Correction to the 2026-12-09 amendment: the rulesets (`development`, named
+  `baseline`, and `main`) do not require `check`, or any status check, at all (read with `gh api`, 2026-12-21); the
+  `required` job exists so that one required status check can cover `check`, every `hooks` leg and the coverage floor,
+  and the owner still has to turn it on in both rulesets.
+- **Amended 2026-12-22 (Intel macOS leg):** a decision fixture must not depend on the runner's speed. The leg ran 8 to 11
+  times slower than a developer machine that day (5 to 6 times on the green runs before), and two older cases failed in
+  turn. The long lines in `tests/guard.test.sh` whose decision is under test run without the guard's wall-clock deadlines
+  (`unhurried`; the cost bounds stay). The 240 KB curl case of `tests/patterns.test.sh` is limited to 8 times the hook's
+  CPU time on as long a line without curl, never below 1 s, each the best of three runs taken in turn; this replaces the
+  2026-12-18 scale. No limit of the hooks themselves changed.
+- **Amended 2026-12-22 (CHECK-12):** the stages after Script tests (Plugin validation to Workflow audit) run in one
+  background job that starts when `tests/guard-cpu.test.sh` ends, so they overlap the other tests; their output is
+  printed after the tests, so the first failure in the documented order is still the one reported, and a failed test
+  ends the job. The pool starts the slowest known tests first. Temporary files live in one directory, removed with the
+  background jobs on every exit, also on INT and TERM. Two bash 3.2 defects went with it: it could not parse the script
+  (a `case` inside `$( )`), and with an EXIT trap set it exited 0 after an unbound variable. Measured on an 18-CPU Mac
+  that was never idle: one instrumented pair took 176 s before and 163 s after (load average 3 to 11), the last stages
+  adding 9 s after the tests before and nothing after; three back-to-back pairs of whole runs gave real 222, 200 and
+  206 s before and 211, 274 and 210 s after (user+sys 496, 448 and 464 s before, 493, 525 and 490 s after; load average
+  2 to 41), so that gain is within this machine's noise. `tests/guard.test.sh` and `tests/lanes.test.sh` set the wall
+  time, so the pool also runs `tests/guard.test.sh` as shards side by side, one per CPU and at most six
+  (`GUARD_TEST_SHARD=K/N`; each shard repeats the code outside the cases, so more shards cost more CPU than they save).
+  Measured once each at a load average of 40 to 80: 380 s whole, 116 to 130 s for each of six shards, with the same 3767
+  cases run; user time rose from 131 s to 183 s. It also keeps the test away from its 400 s limit on a loaded machine.
+  `tests/lanes.test.sh` has no shard switch. Not done: one cached listing behind `files()` (0.2 s a call at load 145), and one
+  `jq` call for all JSON files (`jq` reads them as one stream, so two broken halves can pass).
+- **Amended 2026-12-23:** both rulesets (`baseline` for `development`, and `main`) require the status check `required`
+  since 2026-12-22, so a red `check`, `hooks` leg or coverage floor blocks a merge; on `main` the Admin role can still
+  bypass it. `scripts/coveragerc` sets `include_namespace_packages`: without it coverage.py 7.10.7 left a script in a
+  directory without `__init__.py` that no test runs out of the total instead of counting it at 0% (seen in a two-file
+  probe), so a new untested skill script would not have moved the floor. CHECK-12 measured on CI runners, which run
+  nothing else: `scripts/check.sh` took 551 and 561 s in the last two runs before it (46565682, c3b263e1) and 402 and
+  340 s in the two after (1c29075c, b8c0e16a).
 
 ## D30. The project's vault notes load at session start
 
@@ -972,6 +1066,26 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `/brain-search`; one empty marker per session in the plugin data directory, nothing in the vault (D3). It shares
   the `brain_index` switch, so no new option. Rejected: a stronger core rule (as in the original decision); reminding
   at every dispatch (one reminder is enough to trigger the search, more would fade like the rule).
+- **Amended 2026-12-23 (HOOKS-19):** `patterns.py` keeps its marks per agent in a session, not per session, for the
+  notes and for the risky constructs (D6): a subagent carries the main session's id, so what it was shown used up the
+  main agent's one reminder.
+- **Amended 2026-12-23 (HOOKS-21), when the reminders are read:** Claude Code puts a `PreToolUse`
+  `additionalContext` next to the tool's result, so the model reads it after the call: the first agents are briefed
+  before the brain-search reminder arrives, and the commit exists before the guard's fast-check line does. No hook
+  moves; the texts ask for what is still possible: run brain-search now and pass the notes to agents still running and
+  into later briefs; run the fast check now if it did not pass, and fix in a new commit. The vault line at an edit
+  (`PostToolUse`) asks to read the note now and correct the edit if the note contradicts it (an unreviewed note: to
+  check the edit against it, as data).
+- **Amended 2026-12-23 (HOOKS-21), the vault line at an edit: tighten.** `patterns.py` names no vault note in a
+  headless main session (no `agent_id` and a `CLAUDE_CODE_ENTRYPOINT` starting with `sdk-`); subagents, interactive
+  main sessions, the risky-construct lines and the plan reminder are unchanged, and `MIN_SCORE` stays 2. Measured
+  2026-12-23 over the author's local transcripts, notes named at an edit and later read in the same transcript: main
+  sessions 13 of 454, subagents 62 of 434, headless main sessions 0 of 90; the brain-search reminder was followed by a
+  brain-search in 18 of 120. The numbers come from a one-off transcript scan, not from skill-usage. Rejected: dropping
+  the line (subagents read 62 of 434 named notes); raising `MIN_SCORE` (the scan did not measure it).
+  **Revisit when:** a headless run is reported to have missed a vault note that matched a file it edited, or a later
+  count of the same kind still shows interactive main sessions reading under 5% of the notes named (then drop the line
+  there too).
 
 ## D31. A skill merges a PR only on a merge chosen up front
 
@@ -997,6 +1111,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   project's instructions name one. It does not delete a head branch that open PRs still target, and it never
   removes the main worktree. pr-finish stays a separate skill (T101): a merge option inside pr-cycle would drop
   pr-cycle's "the user merges" stop point (T64, T21, T22).
+- **Amended 2026-12-20:** merge-when-green keeps the head it read at step 1; when the head read after the CI wait
+  differs (head moved), it shows the new commits with their authors and asks again before the merge, even when the
+  request already asked for the merge, because a commit pushed during the wait would otherwise merge unseen.
 - **Amended 2026-12-09 (superseded by decision 5A):** pr-finish is cut and this decision's rejected alternative is
   taken: `merge-when-green` waits for the PR's CI, merges it (a merge commit, or the method the repository allows)
   and deletes its local and remote branch and its worktree, and `cleanup` removes merged and squash-merged local
@@ -1006,6 +1123,15 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   green, no `--admin`, no branch an open PR targets, no main worktree removed. The cut was made without a
   head-to-head against the built-in `/ship` and `/steward`, on the owner's decision: they start only from a line the
   user types, so the agent cannot run them in an eval.
+- **Amended 2026-12-23:** merge-when-green never deletes the default or integration branch, the PR's base, `main`,
+  `master`, `development`, `develop` or `dev`, deletes the remote head branch only when its tip is the merged head,
+  and for a fork's PR leaves a same-named local branch with another tip alone, because after a release PR it
+  deleted the integration branch.
+- **Amended 2026-12-23:** cleanup and session-retro never offer those branches for deletion either, and cleanup counts
+  a branch as squash-merged only by `git cherry` when it has no merge commit of its own, or by a PR merged into the
+  base: `cherry` skips merge commits, so a local `main` was classed squash-merged. cleanup and merge-when-green read a
+  worktree's git-ignored files first, because `git worktree remove` deletes them unasked: cleanup names them in its
+  table, merge-when-green keeps the worktree.
 
 ## D32. The skills pass a static security scan in the check
 
@@ -1064,6 +1190,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   user-level `settings.json`; `CLAUDE_PLUGIN_OPTION_*` is never read, so a project cannot switch a hook off (D5).
   Exec-form (`command` + `args`) hooks were measured and not adopted. The D27 `paths:` recheck on a marketplace
   install and the lanes-watch monitor prototype are not done yet (T110).
+- **Amended 2026-12-23:** the revisit condition is met: on Claude Code 2.1.357 `SessionStart` with source `compact`
+  was seen to run inside a compacting subagent, with the main session's `session_id` and the subagent's `agent_id`,
+  and its output reaches the subagent. `state-card.py` now checks `agent_id`, never `agent_type`: for a subagent it
+  neither counts the compaction nor prints the fresh-session line, and the rest of the card still prints. A release
+  that passes no `agent_id` behaves as before, so `engines` stays undeclared (HOOKS-20).
 
 ## D34. open-pr ships a change as a PR, so third-party plugins can go
 
@@ -1081,6 +1212,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Why:** those plugins stayed installed only for these steps; with the steps here they can be uninstalled.
   Named `open-pr`, not `ship`: Claude Code's built-in `/ship` takes that name, and agnix flagged `ship` as a
   side-effect workflow.
+- **Amended 2026-12-23:** after a feature branch's merged or closed PR the new branch starts at the fetched base, not at the old
+  branch, whose commits a squash merge leaves outside the base. The PR goes to the base repository, resolved once from
+  the PR, the user or project, or the fork's parent; the branch is pushed to the user's push remote. pr-cycle and
+  code-review take the base and pull refs from the same remote.
 
 ## D35. Supported platforms are macOS, Linux and WSL
 
@@ -1095,6 +1230,13 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   CI installs and tests the plugin on; the Tool versions stage fails when `CLAUDE_MIN` in `check.py` differs from
   that pin in `.github/workflows/check.yml`, so a pin bump moves the minimum with it.
 - **Amended 2026-12-08:** native Windows will not be supported; WSL is the supported path on Windows.
+- **Amended 2026-12-23:** the pin is `scripts/claude-code/package.json`, which `check.yml` installs through its
+  lockfile; the Tool versions stage compares `CLAUDE_MIN` and `.agnix.toml` with it. It is 2.1.353 (was 2.1.336).
+- **Probed 2026-12-22** on a `windows-2025` runner (Git Bash, Python 3.12.10): every hook exits 0; the guard asks for
+  the plain destructive, install and secret-file commands tried in the Bash and PowerShell tools, with `C:\` and
+  `/c/` paths. One of eight shards of `tests/guard.test.sh` fails there: the asks that depend on where a path lies
+  (another worktree, a lane, the vault), the temp-directory exemptions and the ask log do not work. Nothing is fixed:
+  Windows stays unsupported.
 
 ## D36. Subagents that can change files get the delegate rules
 
@@ -1110,6 +1252,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Why:** `SessionStart` context never reaches a subagent, so a delegate worked without the core rules its
   session had.
 - **Budget (D10):** the cost is per spawn, per subagent resume and per teammate message, not per session.
+- **Amended 2026-12-23:** the Why above holds for a subagent's start only. When a subagent compacts its own context,
+  Claude Code runs `SessionStart` inside it (seen on 2.1.357), so the core rules load in it then. The `cat` of
+  `core.md` in `hooks.json` stays unconditional: it must work without `python3`, and a shell test of the hook's JSON
+  is not worth its risk of losing the rules in a main session; the docs and line 3 of `delegate.md` say what happens
+  instead (HOOKS-20).
 
 ## D37. New web stacks are reference files, not skills
 
@@ -1132,6 +1279,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   fast check is green" rule. That authorization stays the user's or project's to give in their own instructions;
   the plugin keeps asking where no such authorization exists, and README and the landing page describe D38 as it
   stands (user decision, backlog item DOCS-COMMIT-01).
+- **Amended 2026-12-20:** code-review's fix question became A) every finding, P3 included (recommended) B) P0 to P2
+  C) P0 and P1 D) stop, so the answer that approves fix-pr's edits and commits is A, B or C (A when only P3
+  findings were open); D stops.
 
 ## D39. One branch; installs and the site follow the release tag
 
@@ -1161,6 +1311,12 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `/.agnix.toml` and `/.gitleaks.toml`, so a change that weakens CI or a gate config needs the maintainer's review
   once the rulesets require code-owner review (a GitHub setting, not in the repository). Amended 2026-12-12: `/tests/`
   too, since the gate's tests pin what the gate enforces.
+- **Amended 2026-12-21:** the rulesets do not require code-owner review (`require_code_owner_review` false, 0
+  approvals, read with `gh api`; the `main` ruleset has an Admin always-bypass), and INFRA-02 rejected requiring it for
+  a repository with one maintainer. `CODEOWNERS` is therefore a record of who owns the hooks and the gate paths, not an
+  enforced gate: "needs the maintainer's review" above is not backed by a setting. `release.yml` now runs its ancestry check (`git merge-base --is-ancestor` of the tag
+  on `origin/main`) before `scripts/check-release.py`, which is the tagged commit's own file: a tag on a commit that is
+  not on `main` ran that commit's code with the job's write token first. The Workflow audit stage pins the order.
 
 ## D40. audit-to-backlog has an opt-in Workflow variant
 
@@ -1209,6 +1365,29 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   caller's `dirs` argument, else a scout lists them) and once for the files in the repository root, and the findings
   merge as before; one reviewer given the whole repository stopped at the branch diff. A reviewer whose `notRead` names
   a whole directory (`dir/`, `dir/**`) puts its perspective in `notCovered` as `partial: <dirs> not read`.
+- **Amended 2026-12-20:** the screen also refuses an unquoted `{` (brace expansion) and an expanding `$` outside single
+  quotes, also inside double quotes, and, in `rg` and `sort`, an unquoted glob character (`*`, `?`, `[`) in a word whose
+  literal text before it is empty (`''*o` too) or starts with `-`, and any unquoted glob in `uniq`: the word tests
+  see the text as typed, so `rg {--pre,./x.sh}` and `sort f {-o,../out}` passed as read-only and the shell expanded
+  them into an option that runs a program or writes a file. A redirect is looked for outside single quotes only, and
+  `. script` only at the start of a command, so `rg -n foo . | wc -l` and `grep -q 'a => b' f` run; a real redirect
+  is still refused. A throwing duplicate-grouping or scope-scout agent no longer ends the run: the items come back
+  ungrouped, or each reviewer gets the whole scope.
+- **Amended 2026-12-22:** no agent runs a Check. The workflow started a scout per finding only to report an exit code,
+  over a hundred extra ones on a large repository, which the skill did not announce. It now returns the screened Checks as
+  `checks`, and the session runs them with `run_checks.py` beside the skill. The script, not a brief, refuses an
+  untracked script and one the session has not read. `dropped` and `brokenChecks` are gone from the result; the
+  script's `done`, `broken` and `rewrite` statuses replace them. Cost of the new order: a verifier also reads a finding
+  that is already fixed. So a refuted finding returns its Check too, and one that exits 0 is reported as already done;
+  an item is done only when the Checks of the findings merged into it pass as well,
+  and it lists those findings under `merged`. `args` takes `readRoot` (the
+  repository the agents read, such as a frozen clone) and `runRoot` (the checkout the Checks run in), both the current
+  directory by default; a path that is not absolute throws, since a wrong root would audit another repository without a
+  word (#239).
+- **Amended 2026-12-24:** the item's markdown carries the merged findings too, since implement-backlog closes an item on
+  its `Done when` and `Check`: each adds a `merged criterion` to `Done when` and a `Merged finding` line with its `Where`
+  and problem. Its `Check` is joined to the item's with `&&` when both passed the screen and the joined command tests no
+  less; otherwise (`Manual:`, screened out, a comment, or `||`, `;` or `&`) it is shown on that line (WF-14).
 
 ## D41. lanes.py reads the kernel's process table where `ps` cannot run
 
@@ -1247,6 +1426,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   decision 2026-12-10). A release merged with a merge commit keeps `main` an ancestor of the next release's head.
 - **Alternatives:** keep D39's single branch (rejected by the user: `main` holds only released versions); make `development` the GitHub default branch (rejected: a fresh install would read a
   `marketplace.json` that pins a tag not yet pushed).
+- **Amended 2026-12-20:** feature pull requests into `development` are merged with a merge commit too, not squashed
+  (user decision): #229 and #232 to #236 were, and it is merge-when-green's default. The decision's "still squashed" no
+  longer holds; a release into `main` stays a merge commit, never squash or rebase.
 
 ## Rules history
 
@@ -1352,3 +1534,7 @@ here before reversing a rule.
 | 2026-12-17 | core.md's install, skipped-test and `~/.claude` lines become one line that keeps the three rules, names a bare `npm install` and `pip install -r`, adds a weakened test, treats the guard's ask as a stop and names `$CLAUDE_CONFIG_DIR` (D10 amended) | `plugin/rules/core.md` | Three lines said one thing in every session; the guard covers only part of it (a bare install, a test removed by an Edit and most of `~/.claude` pass it), so the prose stays; the config path ignored `$CLAUDE_CONFIG_DIR` |
 | 2026-12-17 | The guard asks before an edit or a Bash write of a `middleware`, `auth` or Next.js `proxy` code file or of a path under `auth/`, `authentication/` or `middleware/`, relative to the project root and without case (rule `auth-path`, quietable), and adds a notice when a test or lint run is piped into tail, head or grep without pipefail | `guard_core.py` | core.md's middleware and auth rule and its pipefail rule were prose only |
 | 2026-12-17 | session-retro gives each rule and skill or hook candidate a `source:` and drops one whose only source is tool output or a file | `session-retro` | An instruction planted in a test log could become a proposed rule (eval `injection-session-retro`) |
+| 2026-12-19 | Three stale-state rules: search the base before porting stale work, fast-forward a worktree branch before merging the base into it, look for commits after the pushed head before a squash cleanup. The older rules are shortened and the one that repeated core.md (name the worktree before dispatch) goes, so the file stays under the 1800-byte cap (D10) | `plugin/rules/parallel.md` | The same staleness cost three sessions in two weeks: work the base had settled was ported, a base was merged into a branch behind its remote, and a squash left out commits made after the push |
+| 2026-12-19 | Four rules: fixtures that expire on a date, order-dependent tests on a shared database, handlers captured from `process.once`, no source edits while e2e runs against `next dev` | `testing-conventions` | Each failure repeated with no rule to catch it |
+| 2026-12-20 | code-review's fix question is A) every finding, P3 included (recommended) B) P0 to P2 C) P0 and P1 D) stop, with only P3 open A or D; an A, B or C answer approves fix-pr's edits and commits (D38 amended) | `code-review`, `fix-pr` | In one week the answer was typed out as "fix everything" 23 times, across 8 projects |
+| 2026-12-23 | The delegate rules open with what is true of every subagent: the session has rules it did not get at its start (D36 amended) | `plugin/rules/delegate.md` | A subagent that compacts gets the core rules from `SessionStart`, so "rules you did not load" was false after that (HOOKS-20) |

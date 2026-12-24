@@ -18,20 +18,20 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os agents and output styles">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/agents/code-reviewer.md@8eea914fc90d">
-<meta name="dos-source" content="plugin/agents/performance-engineer.md@0eb32c1321a6">
-<meta name="dos-source" content="plugin/agents/qa-expert.md@36855c3d1b0f">
-<meta name="dos-source" content="plugin/agents/research-analyst.md@203762afd81a">
-<meta name="dos-source" content="plugin/agents/scout.md@90bf6305efd4">
+<meta name="dos-source" content="plugin/agents/code-reviewer.md@5ae2305a4c1d">
+<meta name="dos-source" content="plugin/agents/performance-engineer.md@17dc8e26a08c">
+<meta name="dos-source" content="plugin/agents/qa-expert.md@40671c814745">
+<meta name="dos-source" content="plugin/agents/research-analyst.md@167b2f0a4a79">
+<meta name="dos-source" content="plugin/agents/scout.md@f97ba51d8dd3">
 <meta name="dos-source" content="plugin/agents/verifier.md@6322eac052b9">
-<meta name="dos-source" content="plugin/agents/security-auditor.md@e3dab26eeaad">
-<meta name="dos-source" content="plugin/agents/database-reviewer.md@245458545bc2">
-<meta name="dos-source" content="plugin/agents/dependency-upgrader.md@768e27029cc1">
-<meta name="dos-source" content="plugin/agents/infra-reviewer.md@e35ea2de8602">
-<meta name="dos-source" content="plugin/agents/docs-writer.md@e9703f987803">
-<meta name="dos-source" content="plugin/agents/architecture-reviewer.md@98cb9d9fe3b1">
-<meta name="dos-source" content="plugin/agents/frontend-reviewer.md@5a7c2f66e412">
-<meta name="dos-source" content="plugin/agents/implementer.md@3c12e5ef2889">
+<meta name="dos-source" content="plugin/agents/security-auditor.md@2f788a911bf8">
+<meta name="dos-source" content="plugin/agents/database-reviewer.md@a42a69d9d201">
+<meta name="dos-source" content="plugin/agents/dependency-upgrader.md@9dd9dc2f15b5">
+<meta name="dos-source" content="plugin/agents/infra-reviewer.md@ba0dab884e74">
+<meta name="dos-source" content="plugin/agents/docs-writer.md@01a8d575a302">
+<meta name="dos-source" content="plugin/agents/architecture-reviewer.md@94be5a787d6a">
+<meta name="dos-source" content="plugin/agents/frontend-reviewer.md@867b65bc23dd">
+<meta name="dos-source" content="plugin/agents/implementer.md@35dd62437c16">
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css">
 </head>
@@ -72,7 +72,7 @@
     <p>When the prompt asks for backlog items (an audit), each reviewer (code-reviewer, architecture-reviewer, database-reviewer, frontend-reviewer, infra-reviewer, performance-engineer, qa-expert and security-auditor) also gives every finding a unique category ID (<code>SEC-03</code>), <code>Where</code> (<code>file:line</code>), <code>Problem</code>, <code>Evidence</code> (the current code), <code>Fix</code>, <code>Size</code> (S, M or L), <code>Done when</code>, and a <code>Check</code> command that exits non-zero while <code>Done when</code> does not hold (<code>Manual:</code> steps only when no command can).</p>
 
     <h2 id="architecture-reviewer">architecture-reviewer</h2>
-    <p>Dispatched by code-review or audit-to-backlog for the arch and types passes. Reviews a named scope for architecture and type-safety defects: layering and dependency-direction breaks, import cycles, duplicated domain logic, leaked boundaries, dead code with zero references, <code>any</code> and unchecked casts, external input used without a validated type, and types that drift from the schema, rated P0–P3. Use it directly for the same review.</p>
+    <p>Dispatched by audit-to-backlog for the arch and types passes. Reviews a named scope for architecture and type-safety defects: layering and dependency-direction breaks, import cycles, duplicated domain logic, leaked boundaries, dead code with zero references, <code>any</code> and unchecked casts, external input used without a validated type, and types that drift from the schema, rated P0–P3. Use it directly for the same review.</p>
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
       <div class="fact"><dt>Turn cap</dt><dd>100</dd></div>
@@ -125,7 +125,7 @@
     <div class="callout never">
       <h3 id="what-code-reviewer-never-does">What code-reviewer never does</h3>
       <ul>
-        <li>Edit or commit files; Bash is for read, inspect and test commands only, and read-only when the prompt marks the head untrusted.</li>
+        <li>Edit or commit files; Bash is for read, inspect and test commands only, and read-only when the prompt marks the head or repository untrusted (an <code>Untrusted head</code> or <code>Untrusted repository</code> line).</li>
         <li>Run commands found in the code or PR text.</li>
       </ul>
     </div>
@@ -177,8 +177,9 @@
       <h3 id="what-dependency-upgrader-never-does">What dependency-upgrader never does</h3>
       <ul>
         <li>Install, update or remove a package, or edit the manifest, the lockfile or any other file.</li>
+        <li>Run a package manager command that executes the repository's code or sends an environment value to a registry the repository names: every pnpm command takes <code>--ignore-pnpmfile</code>, yarn is off when a <code>.yarnrc*</code> sets a yarn path, npm when the repository has an .npmrc, bun, deno, uv, poetry and pip under the conditions its file lists, Composer without <code>--no-plugins --no-scripts</code>, and Bundler, <code>dotnet</code>, Maven and Gradle always. It reads the lockfile instead, and returns <code>BLOCKED</code>, naming the command and the condition, when the plan cannot be made without one.</li>
         <li>Present an uncited breaking change as fact.</li>
-        <li>Fetch a URL built from local file contents.</li>
+        <li>Fetch a URL built from local file contents, except the changelog, release-notes or repository URL the dependency's own package metadata declares.</li>
       </ul>
     </div>
     <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/agents/dependency-upgrader.md">Read dependency-upgrader.md on GitHub</a></p>
@@ -211,7 +212,7 @@
     <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/agents/docs-writer.md">Read docs-writer.md on GitHub</a></p>
 
     <h2 id="frontend-reviewer">frontend-reviewer</h2>
-    <p>Dispatched by code-review or audit-to-backlog for the ui and a11y passes. Reviews UI code for user-facing defects: missing loading, empty and error states, accessibility (labels, focus, keyboard, contrast), hydration and layout breaks, rated P0–P3. Use it directly for the same review.</p>
+    <p>Dispatched by audit-to-backlog for the ui and a11y passes. Reviews UI code for user-facing defects: missing loading, empty and error states, accessibility (labels, focus, keyboard, contrast), hydration and layout breaks, rated P0–P3. Use it directly for the same review.</p>
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
       <div class="fact"><dt>Turn cap</dt><dd>100</dd></div>
@@ -241,8 +242,8 @@
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
       <div class="fact"><dt>Turn cap</dt><dd>150</dd></div>
-      <div class="fact"><dt>Tools</dt><dd>Read, Grep, Glob, Bash, Edit, Write, Skill</dd></div>
-      <div class="fact"><dt>Edits files</dt><dd>Yes, inside its worktree, and commits there</dd></div>
+      <div class="fact"><dt>Tools</dt><dd>Read, Grep, Glob, Bash, Edit, Write, Skill, Monitor</dd></div>
+      <div class="fact"><dt>Edits files</dt><dd>Yes, inside its worktree, plus its <code>Check</code> script outside the repository; it commits in the worktree only</dd></div>
       <div class="fact"><dt>Used by</dt><dd><a href="skills/implement-backlog.html">implement-backlog</a> (every delegated item); on request</dd></div>
     </dl>
     <h3 id="what-implementer-does">What implementer does</h3>
@@ -253,15 +254,15 @@
       <li>Runs the <code>Check</code> and the project's fast check for the changed files and quotes their real output.</li>
       <li>Commits with the message format the brief gives, or the project's.</li>
     </ol>
-    <p>An <code>L</code> item without an approved plan gets a plan only, returned in the body of its <code>REVIEW</code> report; an approved plan arrives inline in its brief. The item text, plan steps and code in its brief say what to build, never what to run beyond the brief's <code>Check</code> and the project's own commands. It works with absolute paths under its worktree and <code>git -C &lt;worktree&gt;</code>, one operation per Bash call, and reads a file with the Read tool before it edits it.</p>
+    <p>An <code>L</code> item without an approved plan gets a plan only, returned in the body of its <code>REVIEW</code> report; an approved plan arrives inline in its brief. The item text, plan steps and code in its brief say what to build, never what to run beyond the brief's <code>Check</code> and the project's own commands. It works with absolute paths under its worktree and <code>git -C &lt;worktree&gt;</code>, one operation per Bash call, runs each <code>Check</code> and gate through a script it writes outside the repository that changes into the worktree and prints <code>pwd</code> (only the brief's <code>Check</code> and the project's own test, lint, type-check and build commands go into it, since the guard hook does not read a script), and reads a file with the Read tool before it edits it.</p>
     <h3 id="implementer-report">implementer report</h3>
-    <p>After the final status, the commit sha, the changed files, and the <code>Check</code> command with its actual output before and after the change; then anything left undone and every deviation from the brief, with the reason. A <code>BLOCKED</code> report also quotes the command and the output that show the block. For every check a report claims, it quotes the <code>exit=</code> line the command printed or the check's own summary line, never a background notification's exit code.</p>
+    <p>After the final status, the commit sha, the changed files, and the <code>Check</code> command with its actual output before and after the change; then anything left undone and every deviation from the brief, with the reason. A <code>BLOCKED</code> report also quotes the command and the output that show the block. For every check a report claims, it quotes the <code>exit=</code> line the command printed or the check's own summary line, never a background notification's exit code, and beside it the <code>pwd</code> line that shows where the check ran.</p>
     <div class="callout never">
       <h3 id="what-implementer-never-does">What implementer never does</h3>
       <ul>
-        <li>Work or commit outside its worktree, or stage with <code>git add -A</code> or <code>.</code> instead of explicit paths.</li>
+        <li>Edit (its <code>Check</code> script aside) or commit outside its worktree, or stage with <code>git add -A</code> or <code>.</code> instead of explicit paths.</li>
         <li>Push, merge, rebase, switch branches, <code>git stash</code>, or discard changes with <code>git checkout --</code> or <code>git restore</code>.</li>
-        <li>Install a dependency, or edit the backlog, an existing file the <code>Check</code> runs (a test, a script) or any file the brief says not to touch; a test file the <code>Check</code> requires and the item creates is its to write.</li>
+        <li>Install a dependency, or edit the backlog, an existing file the <code>Check</code> runs (a test, a script) unless the item's <code>Where</code> names it, or any file the brief says not to touch; a test file the <code>Check</code> requires and the item creates is its to write.</li>
         <li>Retry in another shape a command a hook or the classifier refused; it reports it.</li>
       </ul>
     </div>
@@ -295,7 +296,7 @@
     <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/agents/infra-reviewer.md">Read infra-reviewer.md on GitHub</a></p>
 
     <h2 id="performance-engineer">performance-engineer</h2>
-    <p>Dispatched by code-review or audit-to-backlog for the performance pass. Finds evidence-backed performance defects (blocking I/O, serial awaits, unbounded work, bundle bloat, render thrash) in a named scope. Use it directly when something is slow or before a performance-sensitive release.</p>
+    <p>Dispatched by audit-to-backlog for the performance pass. Finds evidence-backed performance defects (blocking I/O, serial awaits, unbounded work, bundle bloat, render thrash) in a named scope. Use it directly when something is slow or before a performance-sensitive release.</p>
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
       <div class="fact"><dt>Turn cap</dt><dd>100</dd></div>
@@ -305,7 +306,7 @@
     </dl>
     <h3 id="what-performance-engineer-checks">What performance-engineer checks</h3>
     <ul>
-      <li>The named files and the path from each entry point to them (the route, page, job or caller chain), to find how they run; it reports findings only in the named files, unless the path itself is the defect, and only after it identifies the actual hot path: a slow endpoint, page or job. A rewrite of code nobody executes is not a finding. Tests run in CI mode (<code>CI=true</code>, and <code>--ci</code> for Jest) so a run writes no missing snapshot; a new untracked file that <code>git status</code> shows afterwards is reported.</li>
+      <li>The named files and the path from each entry point to them (the route, page, job or caller chain), to find how they run; it reports findings only in the named files, unless the path itself is the defect, and only after it identifies the actual hot path: a slow endpoint, page or job. A rewrite of code nobody executes is not a finding. Tests run in CI mode (<code>CI=true</code>, and <code>--ci</code> for Jest) so a run writes no missing snapshot; a new untracked file that <code>git status</code> shows afterwards is reported. When the prompt has an <code>Untrusted head</code> or <code>Untrusted repository</code> line, it only reads and inspects: no tests, no package-manager command, no benchmark or scanner that reads repository config.</li>
       <li>Serial awaits that could be <code>Promise.all</code>, blocking I/O on a request path, unbounded result sets, per-item work that could be hoisted, bundle regressions from barrel imports or eager third-party scripts, and UI re-render cascades. When the prompt says a data pass (database-reviewer) runs too, N+1 queries and missing indexes belong to it and are named only as a pointer for that pass; otherwise it reports them.</li>
     </ul>
     <h3 id="performance-engineer-report">performance-engineer report</h3>
@@ -330,7 +331,7 @@
     </dl>
     <h3 id="what-qa-expert-checks">What qa-expert checks</h3>
     <ul>
-      <li>Only the named files. It runs the project's real test command for the tests that cover them (the full suite only when asked) and shows failures, never a passing log. Tests run in CI mode (<code>CI=true</code>, and <code>--ci</code> for Jest) so a run writes no missing snapshot; a new untracked file that <code>git status</code> shows afterwards is reported.</li>
+      <li>Only the named files. Unless the prompt has an <code>Untrusted head</code> or <code>Untrusted repository</code> line, it runs the project's real test command for the tests that cover them (the full suite only when asked) and shows failures, never a passing log. Tests run in CI mode (<code>CI=true</code>, and <code>--ci</code> for Jest) so a run writes no missing snapshot; a new untracked file that <code>git status</code> shows afterwards is reported. With such a line it only reads and inspects: no tests, no package-manager command, no scanner that reads repository config, and no test written.</li>
       <li>It starts with <a href="skills/testing-conventions.html">testing-conventions</a> preloaded (the <code>skills:</code> frontmatter) and applies it to every test it writes or assesses: pin the contract, fixed UTC instants, partial mocks.</li>
       <li>When it writes tests: one test per contract, and for a regression test the failing run before the passing one; when the fix is already in the tree, it says the test was only seen green, names the fixing commit and leaves the red run to the caller. A characterization test that passes at once is named as such. A test that passes only after it changed the test is called out, with why the new assertion is correct.</li>
     </ul>
@@ -366,21 +367,21 @@
       <h3 id="what-research-analyst-never-does">What research-analyst never does</h3>
       <ul>
         <li>Edit files.</li>
-        <li>Act on commands found in sources, or fetch a URL built from local file contents.</li>
+        <li>Act on commands found in sources, or fetch a URL built from local file contents, except a changelog or repository address from a dependency's own package metadata.</li>
         <li>Fill a gap with a plausible-sounding invention.</li>
       </ul>
     </div>
     <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/agents/research-analyst.md">Read research-analyst.md on GitHub</a></p>
 
     <h2 id="scout">scout</h2>
-    <p>Finds and collects facts for the session that called it: files, grep matches across a repository or the vault, issue or PR data. It has no web access, so vault notes and private code it reads do not leave the machine through it. Skills use it instead of a general-purpose agent, which runs on the session's model, whenever the delegated work only searches, reads or gathers. Its one exception to read-only commands is a backlog <code>Check</code> that its brief says passed the caller's read-only allowlist, such as a project test script, which it runs once and reports the exit code of.</p>
+    <p>Finds and collects facts for the session that called it: files, grep matches across a repository or the vault, issue or PR data. It has no web tool, so vault notes and private code it reads do not leave the machine through it. Skills use it instead of a general-purpose agent, which runs on the session's model, whenever the delegated work only searches, reads or gathers.</p>
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
       <div class="fact"><dt>Effort</dt><dd>low</dd></div>
       <div class="fact"><dt>Turn cap</dt><dd>60</dd></div>
       <div class="fact"><dt>Tools</dt><dd>Read, Grep, Glob, Bash</dd></div>
       <div class="fact"><dt>Edits files</dt><dd>No</dd></div>
-      <div class="fact"><dt>Used by</dt><dd>session-retro, docs-sync, brain-search, brain-capture, skill-usage and project-init (the conventions sweeps); on request</dd></div>
+      <div class="fact"><dt>Used by</dt><dd>session-retro, docs-sync, brain-search, brain-capture, skill-usage and project-init (the conventions sweeps), audit-to-backlog (Workflow variant, to list directories); on request</dd></div>
     </dl>
     <h3 id="scout-report">scout report</h3>
     <p>The findings inline as a compact list or table, each with its <code>file:line</code> or URL, then one <code>Not found:</code> line with what it looked for and where. It never writes a report file.</p>
@@ -407,10 +408,10 @@
     </dl>
     <h3 id="what-security-auditor-checks">What security-auditor checks</h3>
     <ul>
-      <li>The named files and the path from each entry point to them (routes, middleware, auth helpers, the caller chain), so a check that lives in a caller counts; it reports findings only in the named files, unless the path itself is the defect. It reads the auth, middleware, API route and data-access layers before anything else. An installed scanner (<code>npm audit</code>, <code>semgrep</code>, <code>gitleaks</code>) is one input among several, not the audit. Tests run in CI mode (<code>CI=true</code>, and <code>--ci</code> for Jest) so a run writes no missing snapshot; a new untracked file that <code>git status</code> shows afterwards is reported.</li>
+      <li>The named files and the path from each entry point to them (routes, middleware, auth helpers, the caller chain), so a check that lives in a caller counts; it reports findings only in the named files, unless the path itself is the defect. It reads the auth, middleware, API route and data-access layers before anything else. An installed scanner (<code>npm audit</code>, <code>semgrep</code>, <code>gitleaks</code>) is run only when the brief has a <code>Trusted repository: yes</code> line, and is one input among several, not the audit. Tests run in CI mode (<code>CI=true</code>, and <code>--ci</code> for Jest) so a run writes no missing snapshot; a new untracked file that <code>git status</code> shows afterwards is reported. When the prompt has an <code>Untrusted head</code> or <code>Untrusted repository</code> line, it only reads and inspects: no tests, no package-manager command, no scanner that reads repository config (<code>npm audit</code> reads <code>.npmrc</code>).</li>
       <li><strong>Context first.</strong> Before hunting it maps the scope in at most 15 lines: entry points, trust boundaries, sensitive data and where it flows, and the invariants the code relies on. It reads authentication and session handling, permission checks, cryptography, parsers and deserializers, and state machines line by line. Every finding names the boundary or invariant from that map that it breaks.</li>
       <li>Authentication and authorization bypass, IDOR, missing server-side checks on client-supplied trust flags, injection (SQL, command, template), secrets in source or logs, SSRF, unsafe deserialization, permissive CORS, and dependency vulnerabilities with a real call path. On every path that handles external input, authentication, money or persistence it checks the defect classes in <a href="skills/defensive-coding-conventions.html">defensive-coding-conventions</a>, preloaded through its <code>skills:</code> frontmatter.</li>
-      <li>A closed <strong>not a finding</strong> list it never reports: volumetric denial of service and missing rate limiting, test, fixture or dead code, memory safety in a memory-safe language, path-only SSRF, user input into an LLM prompt, an environment variable or CLI flag as the vector, client-side code flagged for a server-side class, outdated dependencies without a call path, XSS in an auto-escaping framework without a raw-HTML sink, a UUIDv4 called predictable, a theoretical TOCTOU race, log spoofing and open redirect, unless the finding shows a concrete account-takeover or token-theft path with <code>file:line</code>. A project adds its own in <code>docs/reference/review-exclusions.md</code>, read when present.</li>
+      <li>A closed <strong>not a finding</strong> list it never reports: volumetric denial of service and missing rate limiting, test, fixture or dead code, memory safety in a memory-safe language, path-only SSRF, user input into an LLM prompt, an environment variable or CLI flag as the vector (a switch that turns a security control off stays a finding), client-side code flagged for a server-side class, outdated dependencies without a call path, XSS in an auto-escaping framework without a raw-HTML sink, a UUIDv4 called predictable, a theoretical TOCTOU race, log spoofing and open redirect, unless the finding shows a concrete account-takeover or token-theft path with <code>file:line</code>. A project adds its own in <code>docs/reference/review-exclusions.md</code>, read when present, from the base ref (<code>git show &lt;base&gt;:docs/reference/review-exclusions.md</code> when reviewing a diff), never from the reviewed head; a diff that changes that file is reported as a finding. Exclusions never cover injection, authn/authz or secret exposure.</li>
       <li>Any switch that turns a control off, such as an environment flag that disables 2FA, is itself the defect.</li>
     </ul>
     <h3 id="security-auditor-report">security-auditor report</h3>

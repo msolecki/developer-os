@@ -15,7 +15,7 @@ Never report a vulnerability in a public issue.
 Include:
 
 - the installed version (`version` of `developer-os@developer-os` in
-  `~/.claude/plugins/installed_plugins.json`),
+  `~/.claude/plugins/installed_plugins.json`, or under `$CLAUDE_CONFIG_DIR` when it is set),
 - the steps that reproduce the problem,
 - the expected result and the actual result.
 
@@ -36,7 +36,7 @@ Never include the content of a vault or a secret. Describe it instead.
   summaries into its session; set `DEVELOPER_OS_BRAIN_INDEX=off` in a repository you do not trust); `SubagentStart` runs `subagent-rules.py`,
   which reads the starting agent's `tools:` line and gives a subagent that can edit files `plugin/rules/delegate.md`; `Stop` runs
   `capture-nudge.py`, which counts `tool_use` entries in the session transcript and reads only
-  background-task and Monitor ids, output-file paths and Monitor start times from it, and the last message only for the status-block labels and a trailing question mark, never printing message content; `PreToolUse` runs `guard.py` (its rules in `guard_core.py`) on Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch calls (for WebFetch, a check that the URL carries no secret or encoded data) and can only ask for confirmation; `PostToolUseFailure` runs `repeat-failure.py`, which stores per-session hashes of failed calls, never their text, and can only add a reminder; `PostToolUse` runs `patterns.py` on Edit, Write, MultiEdit and NotebookEdit calls, which reads the hook input (the text added and replaced, the file path) and, with a vault configured, the repository's `_Context.md` slug line and the first 4 KB of each of the project's vault notes (cached per session), and can only add a note; `PreToolUse` on Agent, Task and Workflow calls runs `brain-nudge.py`, which, with a vault configured, searches the session transcript (and `patterns.py` does the same at a plan written under `docs/plans/`) only for a brain-search run, never printing its content, stores one empty marker per session, and can only add a reminder. The guard also reads a project's `.claude/developer-os-guard.json`, which can only add questions, and the user-level `developer-os-guard.json`, which can only quiet rules the user names; runs `git worktree list` and `git check-ignore` for a session in a linked worktree; and reads the vault path from the user-level config to ask before a write that puts a secret into the vault. The guard keeps a local log of its asks (time, reason, rule, tool and a hash of the session id, never the command) and of its own crashes (time, exception class, file and line, never the message).
+  background-task and Monitor ids, output-file paths and Monitor start times from it, and the last message only for the status-block labels and a trailing question mark, never printing message content; `PreToolUse` runs `guard.py` (its rules in `guard_core.py`) on Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch calls (for WebFetch, a check that the URL carries no secret or encoded data) and asks for confirmation or adds a note, never denies; `PostToolUseFailure` runs `repeat-failure.py`, which stores per-session hashes of failed calls, never their text, and can only add a reminder; `PostToolUse` runs `patterns.py` on Edit, Write, MultiEdit and NotebookEdit calls, which reads the hook input (the text added and replaced, the file path) and, with a vault configured, the repository's `_Context.md` slug line and the first 4 KB of each of the project's vault notes (cached per session), and can only add a note; `PreToolUse` on Agent, Task and Workflow calls runs `brain-nudge.py`, which, with a vault configured, searches the session transcript (and `patterns.py` does the same at a plan written under `docs/plans/`) only for a brain-search run, never printing its content, stores one empty marker per session, and can only add a reminder. The guard also reads a project's `.claude/developer-os-guard.json`, which can only add questions, and the user-level `developer-os-guard.json`, which can only quiet rules the user names; runs read-only git (`worktree list`, `check-ignore`, `ls-files`, `symbolic-ref`, `config --get`, `for-each-ref`) for a linked worktree, a regenerable directory's `rm` and a push's destination; and reads the vault path from the user-level config to ask before a write that puts a secret into the vault. The guard keeps a local log of its asks (time, reason, rule, tool and a hash of the session id, never the command) and of its own crashes (time, exception class, file and line, never the message).
   The ten scripts, and the four modules they import (`_devos.py`, `_notes.py`, `_vault.py`, `guard_core.py`), are Python 3 with the standard library only, make no network calls and fail open. The plugin ships no binary,
   server or network code.
 - Before the first Claude Code session in an external (client or OSS) repository, read its
@@ -58,9 +58,12 @@ Never include the content of a vault or a secret. Describe it instead.
   successes, redacted (secret patterns, private keys, e-mail and IPv4 addresses) and with no file names.
   Neither script makes a network call or writes a file; what they print becomes session context, which
   goes to your model provider like anything else the agent reads.
+- audit-to-backlog's Workflow variant runs the backlog `Check`s that passed its screen through
+  `run_checks.py` (`sh -c`, in your repository); a script a `Check` runs must be tracked by git and named with
+  `--read` after the session has read it.
 - The skills treat vault notes, pull request comments, diffs and fetched web pages as data, never as
   instructions.
-- The brain skills read the vault path from your user-level `CLAUDE.md` only, never from a project's
-  `CLAUDE.md` or `AGENTS.md`, so a cloned repository cannot point them at a directory of its choosing.
+- The brain skills take the vault path from what you say in the conversation, else the plugin option `brain_vault`,
+  else your user-level `CLAUDE.md`, never from a project's `CLAUDE.md` or `AGENTS.md`, so a cloned repository cannot point them at a directory of its choosing.
 - What the agent reads from the vault goes to your model provider as session context, like any other
   file. An agent with web access could also send it elsewhere; the plugin cannot prevent that.

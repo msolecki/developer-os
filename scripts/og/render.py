@@ -5,7 +5,8 @@ Usage: python3 scripts/og/render.py [OUTPUT_DIR]   (default: site/assets/og)
 
 Needs a local Chrome or Chromium (macOS app bundle, or chromium / google-chrome on PATH; CHROME overrides).
 Standard library only, no network: fonts are the site's own files under site/assets/fonts.
-The home card's headline and lede must match <h1> and og:image:alt in site/index.html; edit CARDS below with them.
+The home card's headline must match the <h1> in site/index.html, whose og:image:alt is "developer-os: <headline>"; the lede
+is kept here only. Edit CARDS below with them.
 """
 import html
 import os
@@ -65,6 +66,16 @@ def find_browser():
     sys.exit("og: no Chrome or Chromium found (set CHROME=/path/to/browser)")
 
 
+BROWSER_TIMEOUT = 60  # seconds per card; a card takes about 3 s (virtual-time-budget), OG_TIMEOUT overrides
+
+
+def browser_timeout():
+    try:
+        return float(os.environ.get("OG_TIMEOUT", BROWSER_TIMEOUT))
+    except ValueError:
+        return BROWSER_TIMEOUT
+
+
 def main():
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "site" / "assets" / "og"
     out.mkdir(parents=True, exist_ok=True)
@@ -86,12 +97,17 @@ def main():
             src = Path(tmp) / f"{name}.html"
             src.write_text(page, encoding="utf-8")
             dest = out / f"{name}.png"
+            dest.unlink(missing_ok=True)
             cmd = [
                 browser, "--headless", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
                 "--window-size=1200,630", "--virtual-time-budget=3000",
                 f"--screenshot={dest}", src.as_uri(),
             ]
-            r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+            try:
+                r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+                                   timeout=browser_timeout())
+            except subprocess.TimeoutExpired:
+                sys.exit(f"og: {name}: browser timed out after {browser_timeout()} s and was killed")
             if r.returncode != 0 or not dest.is_file():
                 sys.exit(f"og: {name}: browser failed (exit {r.returncode}): {r.stderr.strip()[-400:]}")
             print(f"og: {dest}")

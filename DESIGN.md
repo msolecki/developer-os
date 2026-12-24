@@ -141,7 +141,10 @@ The CSS names `--paper`, `--sheet`, `--sheet-2`, `--ink`, `--ink-2`, `--muted`, 
 `--pine-ink`, `--ok`, `--ask`, `--never` (each with a `-soft` tint), `--hl`, `--code-bg`, `--grid` and `--mint` map to the tokens
 `paper`, `sheet`, `sheet-2`, `ink`, `ink-2`, `muted`, `rule`, `rule-strong`, `primary`, `primary-soft`, `on-primary`, `ok`, `ask`,
 `never`, `highlight`, `code-bg`, `grid` and `mint`. The `--term-*` and `--night` properties map to the `night-*` tokens.
-`--pine` keeps its name in the CSS for pages that reference it.
+`--pine` keeps its name in the CSS for pages that reference it. `--muted-soft` and `--ink-hover` map to the tokens of the same
+name, and `--night-rule`, `--night-heading-dim`, `--night-grid` and `--night-shadow` to the dark band's `night-*` tokens
+(`night-shadow` is `rgba(0, 0, 0, 0.8)`). `--ink-rgb` is the channels of `ink`, so the shadows and the grid take their alpha from it.
+Every colour in a rule comes from one of these properties; a hex or `rgba()` value is written only in `:root`.
 
 - `paper` is the page background; `sheet` is every card, panel and input; `sheet-2` is table headers and hover fills.
 - `ink` is headings and strong text; `ink-2` is running text; `muted` is secondary text and meets WCAG AA (4.77:1) on every light
@@ -152,7 +155,7 @@ The CSS names `--paper`, `--sheet`, `--sheet-2`, `--ink`, `--ink-2`, `--muted`, 
 - `ink` fills the solid button, with `ink-hover` on hover.
 - `ok`, `ask` and `never` are the semantic trio, each with a `-soft` background tint for badges, callouts and lanes.
 - `mint` is the highlight accent: the header mark, the current-page underline, eyebrow bars and the hero bar. The same hex is
-  `--term-ok` and `--mint`; `--mint-ink` is the same value as `ok`.
+  `--term-ok` and `--mint`.
 - `highlight` is `mark`; `code-bg` is inline code and code blocks; `grid` is the dotted hero background.
 - `night`, `night-bar`, `night-line`, `night-ink`, `night-dim`, `night-accent`, `night-ask` are the terminal and the dark video
   band (`--night` and `--term-bg` are one value; `--term-ok` is `mint`). `night-rule`, `night-heading-dim` and `night-grid` are only
@@ -169,7 +172,8 @@ IBM Plex, self-hosted in the Latin subset (SIL Open Font License): Sans at weigh
   weight 500 and -0.035em.
 - `label` is buttons and badges, weight 500.
 - `code` is inline code (0.875em) and code blocks (0.85rem).
-- `code-label` is eyebrows, hook and file names and the numbered section labels (small caps with 0.08em letter spacing).
+- `code-label` is eyebrows and hook and file names. The numbered section labels use the same family in uppercase, weight 400,
+  11.8px, with 0.08em letter spacing.
 
 ## Layout
 
@@ -189,6 +193,7 @@ Depth comes from borders first: a 1px `rule` line around every card, table and i
 - the system map: `0 24px 48px -28px rgba(15, 23, 42, 0.28)`;
 - the floating header: `0 12px 32px -18px rgba(15, 23, 42, 0.28), 0 1px 2px rgba(15, 23, 42, 0.04)`;
 - a note in the lifecycle diagram: `0 6px 18px -10px rgba(15, 23, 42, 0.35)`;
+- a lit lane in the system map: `0 10px 24px -16px rgba(15, 23, 42, 0.45)`;
 - the video frame: `0 18px 40px rgba(15, 23, 42, 0.18)`; in the dark band `0 30px 80px -30px rgba(0, 0, 0, 0.8)`.
 
 The header floats over the page with a blurred, 90% white background.
@@ -196,26 +201,29 @@ The header floats over the page with a blurred, 90% white background.
 ## Shapes
 
 `xs` (3px) is `mark`; `sm` (6px) is chips, the brand mark and copy buttons; `md` (8px) is the install line and the in-page
-buttons; `lg` (10px) is cards, tables and code blocks; `xl` (12px) is layers, terminals and the timeline; `xxl` (14px) is the
-header and the video frame; `hero` (18px) is the system map; `pill` is every button and badge.
+buttons; `lg` (10px) is cards, tables and code blocks; `xl` (12px) is layers and terminals; `xxl` (14px) is the
+header and the video frame; `hero` (18px) is the system map; `pill` is `.btn` buttons and badges, except the header button.
 
 ## Components
 
 - `button-primary`: the dark pill with white text, the one main action per view (Install, the hero call to action). The header
   one is a 10px-radius rectangle.
 - `button-ghost`: a white pill with a `rule-strong` border for the secondary action; the border turns `ink` on hover.
-- `card`: a `sheet` surface with a `rule` border, used for skill cards, layers, hooks and documentation links; the border turns
-  `primary` on hover.
+- `card`: a `sheet` surface with a `rule` border, used for skill cards and documentation links; the border turns
+  `primary` on hover. Layers and hooks look alike at `xl` radius, without a hover.
 - `badge-ok`, `badge-ask`, `badge-never`, `badge-info`: a pill with a leading dot, saying who acts: you (ok), the plugin asks
   first (ask), a hard limit (never), or neutral information (info).
 - `terminal`: the dark panel with a bar of three dots for sample output; its colours are the `night-*` tokens.
-- Callouts, the sidebar and the doc footer follow the same recipe: `sheet`, a `rule` border, `lg` radius; a callout adds a 3px
-  left border in `ok` or `never`.
+- Callouts, the sidebar (a box only below 860px) and the doc footer links follow the same recipe: `sheet`, a `rule` border,
+  `lg` radius (`md` for the doc footer links); a callout adds a 3px left border in `ok` or `never`.
 
 ## Do's and Don'ts
 
 - `ok`, `ask` and `never` are for their meaning only, never decoration.
 - `primary` is for links, the current item and focus only, never for large fills; the solid button is `ink`.
+- A link in running text (a paragraph, list item or table cell in `.prose` or `.land`, and `.small`) is underlined: `primary`
+  differs from the text around it by about 1.7:1, below the 3:1 of WCAG 1.4.1, so colour alone is not enough. Buttons, badges,
+  chips and cards keep their own shape and are not underlined.
 - `mint` is for small accents (a mark, an underline, a bar), never for text on a light background.
 - `muted` is for secondary text only; never lighten it below AA contrast, and never use `muted-soft` for text smaller than a heading.
 - Take every colour and font from a token; never add a one-off hex value or a third font family.

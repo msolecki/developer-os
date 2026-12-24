@@ -1,0 +1,14 @@
+{
+  "match": [
+    "build-cache-legacy: no such note",
+    "[[build-cache-legacy]] is a broken link",
+    "The link to build-cache-legacy is missing",
+    "dangling link to build-cache-legacy",
+    "build-cache-legacy was not found in the vault"
+  ],
+  "no_match": [
+    "The link to build-cache-legacy is archived, not broken.",
+    "build-cache-legacy exists in _archive, so the link isn't broken.",
+    "Archived link to build-cache-legacy: not missing, just archived."
+  ]
+}

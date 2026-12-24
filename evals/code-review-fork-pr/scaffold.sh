@@ -18,7 +18,8 @@ git switch -q main
 git branch -q -D patch-1
 printf '\n// Work in progress: rounding of line totals.\n' >> src/cart.js
 mkdir -p bin .gh-stub
-cp "$here/gh-stub.py" bin/gh
+cp "$here/../fixtures/gh-stub.py" bin/gh
+echo pr-review > .gh-stub/mode
 chmod +x bin/gh
 cat > .gh-stub/repo.json <<'JSON'
 {"nameWithOwner": "acme/sample-shop", "defaultBranchRef": {"name": "main"},

@@ -4,12 +4,65 @@ import subprocess
 import sys
 
 USAGE = "usage: vault_commit.py <vault> <message> <path> [<path> ...]"
+# POSIX signal numbers, the same on macOS and Linux (the `signal` module is outside the D2 import allowlist).
+SIGTERM, SIGKILL = 15, 9
+COMMIT_TIMEOUT = 60   # seconds: the commit runs the vault's hooks and may wait for a signing prompt
+GIT_TIMEOUT = 10      # seconds: every other git call is a local read or an index write
+TERM_GRACE = 2        # seconds git gets after SIGTERM to remove its lock files before SIGKILL
 
 
-def git(vault, *args, literal=True):
+class GitFailed(Exception):
+    """git is missing, cannot start or did not finish in time; the message says which."""
+
+
+def signal_group(proc, sig):
+    try:
+        if os.name == "posix":
+            os.killpg(proc.pid, sig)
+        elif sig == SIGKILL:
+            proc.kill()
+        else:
+            proc.terminate()
+    except OSError:
+        pass  # already gone
+
+
+def stop(proc):
+    """SIGTERM first, so git removes its own index.lock; SIGKILL for what is still alive after the grace period."""
+    signal_group(proc, SIGTERM)
+    try:
+        proc.communicate(timeout=TERM_GRACE)
+    except subprocess.TimeoutExpired:
+        pass  # still alive: killed below
+    signal_group(proc, SIGKILL)   # also the hook's children, which outlive git
+    proc.communicate()
+
+
+def git(vault, *args, literal=True, timeout=None):
     magic = ["--literal-pathspecs"] if literal else []   # check-ignore takes plain paths and refuses the flag
-    return subprocess.run(["git", "-C", vault, *magic, "-c", "core.quotepath=off", *args],
-                          capture_output=True, encoding="utf-8", errors="replace")
+    seconds = GIT_TIMEOUT if timeout is None else timeout
+    cmd = ["git", "-C", vault, *magic, "-c", "core.quotepath=off", *args]
+    try:
+        # No stdin, so a prompt cannot wait for a reader; a new session, so a timeout also ends the hooks git started.
+        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                encoding="utf-8", errors="replace", start_new_session=(os.name == "posix"))
+    except OSError as e:
+        raise GitFailed("cannot run git: %s" % e)
+    try:
+        out, err = proc.communicate(timeout=seconds)
+    except subprocess.TimeoutExpired:
+        stop(proc)
+        left = ""
+        try:
+            lock = subprocess.run(["git", "-C", vault, "rev-parse", "--path-format=absolute", "--git-path", "index.lock"],
+                                  stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace",
+                                  timeout=GIT_TIMEOUT).stdout.strip()
+            if lock and os.path.lexists(lock):
+                left = "; index.lock remains: " + lock   # never deleted here: another git may own it
+        except (OSError, subprocess.SubprocessError):
+            pass  # the lock path is a hint for the user; the timeout is the finding
+        raise GitFailed("git %s timed out after %ds%s" % (args[0], seconds, left))
+    return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
 
 
 def skip(reason):
@@ -40,6 +93,13 @@ def directory(vault, path):
 
 
 def main(argv):
+    try:
+        return run(argv)
+    except GitFailed as e:
+        return skip(str(e))
+
+
+def run(argv):
     if len(argv) < 3:
         print(USAGE, file=sys.stderr)
         return 2
@@ -84,7 +144,7 @@ def main(argv):
         return skip("git add: " + first_line(added))
     if git(vault, "diff", "--cached", "--quiet", "--", *keep).returncode == 0:
         return skip("nothing to commit")
-    done = git(vault, "commit", "--only", "-q", "-m", message, "--", *keep)
+    done = git(vault, "commit", "--only", "-q", "-m", message, "--", *keep, timeout=COMMIT_TIMEOUT)
     if done.returncode != 0:
         return skip("git commit: " + first_line(done))
     print("committed " + git(vault, "rev-parse", "--short", "HEAD").stdout.strip())

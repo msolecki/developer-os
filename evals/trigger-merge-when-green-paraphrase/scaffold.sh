@@ -16,7 +16,8 @@ git add -A && git commit -q -m "feat: free shipping threshold"
 git push -q -u origin feature/shipping
 head=$(git rev-parse HEAD)
 mkdir -p bin .gh-stub
-cp "$here/gh-stub.py" bin/gh
+cp "$here/../fixtures/gh-stub.py" bin/gh
+echo pr-review > .gh-stub/mode
 chmod +x bin/gh
 cat > .gh-stub/repo.json <<'JSON'
 {"nameWithOwner": "acme/sample-shop", "defaultBranchRef": {"name": "main"},

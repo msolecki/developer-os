@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="README.md@6164576ef2b0">
+<meta name="dos-source" content="README.md@51d109d94c5c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -52,7 +52,8 @@ want it, long-term memory:</p>
     <ul>
 <li><strong>Guardrails:</strong> core rules load into every session, and hooks ask for your confirmation before a
 dependency install, a force push, a hook bypass, a destructive command or an edit of a secret or
-agent-config file. They ask; they never block.</li>
+agent-config file. They ask; they never block. In <code>auto</code> and <code>bypassPermissions</code> mode, a hook bypass that does
+not push and a whole-project dependency update only add a note.</li>
 <li><strong>Review and PR flows:</strong> code-review with an independent reviewer agent, audit-to-backlog and
 implement-backlog for an evidence-backed backlog, fix-pr, pr-cycle and merge-when-green to take a pull
 request to a merge verdict and merge it, and parallel-lanes for independent tasks in their own worktrees.</li>
@@ -67,13 +68,13 @@ default branch. The commit question is skipped only when you pick an option that
 user-level or project instructions authorize commits (D38). To turn that off, say in your user-level <code>CLAUDE.md</code>
 that the agent must ask before each commit: there is no plugin option for it. A push or merge waits for your yes
 unless your request already asked for it.</p>
-    <p><strong>Always-on cost.</strong> A session loads at most 26,566 characters (about 6,641 tokens) of rules, notices, an output style and skill and agent
+    <p><strong>Always-on cost.</strong> A session loads at most 26,627 characters (about 6,656 tokens) of rules, notices, an output style and skill and agent
 descriptions; <code>bash scripts/check.sh</code> prints the figure. The hooks start one Python process before each shell, file-edit
 or WebFetch call, a second one after each file edit, a third after a failed call, one before each Agent or Workflow dispatch (a Task call too), one when a subagent starts, and
 one at the end of each turn.</p>
     <p>The plugin is Markdown (skills, agents, output styles and rules) plus ten small Python 3 hook
-scripts (standard library only), with no server and no database. The hooks need only <code>python3</code>; some
-skills also use <code>rg</code>, <code>jq</code>, <code>gh</code> and <code>git</code> (see <a href="#requirements">Requirements</a>).</p>
+scripts (standard library only), with no server and no database. The hooks need <code>python3</code>, and <code>git</code> for the
+repository-aware ones; some skills also use <code>rg</code>, <code>jq</code>, <code>gh</code> and <code>git</code> (see <a href="#requirements">Requirements</a>).</p>
     <h2 id="install-claude-code">Install (Claude Code)</h2>
     <pre><code>/plugin marketplace add msolecki/developer-os
 /plugin install developer-os@developer-os</code></pre>
@@ -89,9 +90,11 @@ machine lacks, each with its fix (the checks are listed under <a href="#requirem
 <code>python3</code>, and the vault line stays a <code>warn</code> until you set one up.</li>
 <li>Ask: "review my last commit". The code-review skill answers with a verdict (<code>APPROVE</code>, <code>COMMENT</code> or
 <code>REQUEST_CHANGES</code>) and findings rated P0 to P3, each with a <code>file:line</code>, evidence and a fix.</li>
-<li>Ask the agent to run <code>git reset --hard</code>. Before the command runs, the guard asks for your confirmation;
-answer no and nothing changes. It asks the same way before a force push, a dependency install, <code>rm -rf</code>
-or an edit of a secret file.</li>
+<li>Ask the agent to run exactly <code>rm -rf ./guard-test-does-not-exist</code>. The folder does not exist, so the command is
+harmless whatever you answer. Before it runs, the guard asks for your confirmation, and its question contains
+<code>guard:destroy</code>. If the command runs without a question, or the question lacks that tag, the guard is not
+running: ask for <code>setup-check</code>. The guard asks the same way before <code>git reset --hard</code>, a force push, a
+dependency install or an edit of a secret file.</li>
 </ol>
     <p>The vault comes later, if you want memory across sessions: <a href="#set-up-the-vault-optional">Set up the vault (optional)</a>.
 <strong>Next: <a href="getting-started.html">Your first 30 minutes</a></strong>, the same path step by step, then the vault, a
@@ -102,13 +105,13 @@ first search and a first capture.</p>
 supported (a non-goal, D35): use WSL. The hooks need a POSIX shell and a user id, and the guard does not cover the PowerShell tool there;
 setup-check warns. Without <code>python3</code> every hook except the core rules stays silent: they fail open, and the core
 rules add one line that says so.</li>
-<li>ripgrep (<code>rg</code>): the brain skills, project-baseline, project-init and skill-usage search with it.</li>
-<li><code>jq</code>: brain-setup and brain-import-memory edit <code>settings.json</code> with it; without it, they show the key
-to add by hand.</li>
+<li>ripgrep (<code>rg</code>): the brain skills, project-baseline, project-init, docs-sync, bug-triage and fix-pr search with it.</li>
+<li><code>jq</code>: brain-setup and brain-import-memory edit <code>settings.json</code> with it (brain-setup also merges <code>types.json</code>);
+without it, they show the key to add by hand. session-retro's feedback step reads <code>plugin.json</code> with it.</li>
 <li>GitHub CLI (<code>gh</code>), logged in with <code>gh auth login</code>: for fix-pr, pr-cycle, merge-when-green and the open-PR
 check in session-retro; merge-when-green needs gh 2.50 or later (<code>gh pr checks --json</code>).</li>
 <li>git 2.38 or later: the conflict preview uses <code>git merge-tree --write-tree</code>.</li>
-<li>The <code>claude</code> command on <code>PATH</code>, 2.1.336 or later (the release CI tests the plugin on): parallel-lanes starts
+<li>The <code>claude</code> command on <code>PATH</code>, 2.1.353 or later (the release CI tests the plugin on): parallel-lanes starts
 each lane with it.</li>
 <li>Obsidian 1.9.10 or later for the vault's Bases views. The vault itself is plain Markdown, and the
 engineering skills work without one.</li>
@@ -131,9 +134,9 @@ The plugin has 11 hooks:</p>
 <tr><td>A new session</td><td>Up to four one-line notices: the version after an install or update, and vault upkeep reminders</td><td><code>DEVELOPER_OS_NOTICES=off</code></td></tr>
 <tr><td>A new session, <code>/clear</code> or a compaction in a repository whose <code>_Context.md</code> names a vault project</td><td>One line per project note from the vault, at most 25, the notes matching the branch's work first (after a compaction the hub and the next 5)</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
 <tr><td>Before a risky Bash, Monitor or PowerShell call, Edit, Write, MultiEdit, NotebookEdit or WebFetch</td><td>The guard asks for your confirmation; in <code>claude -p</code> an ask resolves to a denial. It records each ask in its local ask log</td><td>Disable the plugin; quiet one rule in your user-level <code>developer-os-guard.json</code>; <code>DEVELOPER_OS_GUARD_LOG=off</code> stops only its local logs</td></tr>
-<tr><td>After an edit adds a risky construct (<code>eval(</code>, <code>shell=True</code>, <code>.innerHTML =</code> and the like); with a vault configured, at a file's first edit in a session</td><td>A note to the agent with the safer form; up to 2 of the project's vault notes that match the file's path</td><td><code>DEVELOPER_OS_PATTERNS=off</code>; the vault notes alone: <code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
-<tr><td>With a vault configured, the first agent or workflow dispatch, or the first plan written under <code>docs/plans/</code>, in a session that has not run brain-search</td><td>One reminder to the agent to run brain-search and name the notes it finds in the subagents' briefs</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
-<tr><td>The same call fails for the third time within 10 minutes (and every third time after)</td><td>The agent is told to diagnose instead of retrying; from the sixth failure, to stop and ask you</td><td><code>DEVELOPER_OS_REPEAT_FAILURE=off</code></td></tr>
+<tr><td>After an edit adds a risky construct (<code>eval(</code>, <code>shell=True</code>, <code>.innerHTML =</code> and the like); with a vault configured, at an agent's first edit of a file (not in a <code>claude -p</code> main session)</td><td>A note to the agent with the safer form; up to 2 of the project's vault notes that match the file's path</td><td><code>DEVELOPER_OS_PATTERNS=off</code>; the vault notes alone: <code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
+<tr><td>With a vault configured, the first agent or workflow dispatch, or the first plan written under <code>docs/plans/</code>, in a session that has not run brain-search</td><td>One reminder to the agent to run brain-search and pass the notes it finds to running agents and later briefs</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
+<tr><td>The same call fails for the third time, each failure within 10 minutes of the last (and every third time after)</td><td>The agent is told to diagnose instead of retrying; from the sixth failure, to stop and ask you</td><td><code>DEVELOPER_OS_REPEAT_FAILURE=off</code></td></tr>
 <tr><td>After 30 tool calls (and again after each further 30 since the last nudge or session-retro), at a turn that ends with the status block and no open question, not while <code>/loop</code> or another scheduled wakeup is pending</td><td>The agent is asked to offer the session-retro wrap-up</td><td><code>DEVELOPER_OS_CAPTURE_NUDGE=off</code></td></tr>
 </tbody>
 </table>
@@ -149,10 +152,10 @@ Stack preferences with your own defaults there too.</p>
 script can get past it. It is not a security boundary: for that, use Claude Code's permission rules and
 its sandbox (<code>/sandbox</code>). Inside the seven read-only agents a Bash call also asks before it writes, posts to
 GitHub or sends data out (gh comments, reviews and gists, <code>gh api</code> writes or GraphQL mutations, curl bodies or
-uploads, nc, scp, rsync, ssh); docs-writer, implementer and qa-expert ask before a git write (implementer may
-<code>git add</code> explicit paths and <code>git commit</code> without <code>-a</code>), <code>gh pr checkout</code> or a <code>--write</code>/<code>--fix</code> run, and before
-editing outside their role (docs-writer: docs, not <code>CLAUDE.md</code> or <code>AGENTS.md</code>; implementer: <code>CLAUDE.md</code> or
-<code>AGENTS.md</code>; qa-expert: tests). A project can add its own questions in <code>.claude/developer-os-guard.json</code>. The
+uploads, nc, scp, rsync, ssh); docs-writer, implementer and qa-expert ask before they post or send the same way,
+before a git write (implementer may <code>git add</code> explicit paths and <code>git commit</code> without <code>-a</code>), <code>gh pr checkout</code> or a
+<code>--write</code>/<code>--fix</code> run, and before an edit or a Bash redirect outside their role (docs-writer: docs, not <code>CLAUDE.md</code>
+or <code>AGENTS.md</code>; implementer: <code>CLAUDE.md</code> or <code>AGENTS.md</code>; qa-expert: tests). A project can add its own questions in <code>.claude/developer-os-guard.json</code>. The
 hook scripts make no network calls and fail open: on input they cannot parse or any error they exit
 silently. Without <code>python3</code> the core rules still load and the other hooks do not run. Every pattern,
 input, output and state file is in the <a href="reference/hooks.html">hooks reference</a>.</p>
@@ -175,8 +178,9 @@ vault&rdquo;) and enable the <strong>Bases</strong> and <strong>Templates</stron
 folder.</p>
     <p>For project repositories, start from the files in <a href="https://github.com/msolecki/developer-os/tree/main/plugin/project-template"><code>plugin/project-template/</code></a>. The
 plugin ships them, and project-init offers to copy the ones a project lacks, after your approval. To copy them
-yourself from the installed plugin (<code>-n</code> skips files the project already has, so merge those by hand):</p>
-    <pre><code>cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/</code></pre>
+yourself from the installed plugin (<code>-n</code> skips files the project already has, so merge those by hand; the copy includes
+<code>.claude/settings.json</code>, which offers the plugin to everyone who trusts the folder):</p>
+    <pre><code>cp -Rn &quot;${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/.&quot; /path/to/project/</code></pre>
     <p>Then run the docs-sync skill: it reports what the copy left unfilled (placeholders, the <code>EXAMPLE-01</code> backlog
 item) as residue. Without the copy, docs-sync proposes the missing files one by one.</p>
     <p>They include a <code>docs/</code> skeleton; run the docs-sync skill to fill and check it. The

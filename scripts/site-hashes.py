@@ -11,17 +11,27 @@ site-hashes.py              refreshes the pages under site/docs/ only; the Site 
 site-hashes.py PAGE|SOURCE  refreshes every hash on a page named, and a named source's hash on the pages that name
                             it (site/agents.html names every agent: naming one agent leaves the others stale).
 """
-import hashlib
 import pathlib
 import re
+import subprocess
 import sys
+
+from _common import source_digest as digest
 
 META = re.compile(r'(<meta name="dos-source" content="([^"@]+)@)([^"]*)(">)')
 
 
-def digest(src):
-    text = re.sub(rb"(?m)^last-verified: .*\n", b"", pathlib.Path(src).read_bytes())
-    return hashlib.sha256(text).hexdigest()[:12]
+def check_source(src):
+    """Raise ValueError unless SRC resolves inside the working directory (the repository root) and git tracks it."""
+    root = pathlib.Path.cwd().resolve()
+    try:
+        pathlib.Path(src).resolve().relative_to(root)
+    except ValueError:
+        raise ValueError("dos-source %s is outside the repository" % src) from None
+    tracked = subprocess.run(["git", "ls-files", "--error-unmatch", "--", src],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    if tracked.returncode != 0:
+        raise ValueError("dos-source %s is not tracked by git" % src)
 
 
 def refresher(only=None):
@@ -30,6 +40,7 @@ def refresher(only=None):
         src = match.group(2)
         if not pathlib.Path(src).is_file() or (only is not None and src not in only):
             return match.group(0)
+        check_source(src)
         return match.group(1) + digest(src) + match.group(4)
     return refresh
 
@@ -41,14 +52,23 @@ def main(names):
     if unknown:
         print("site-hashes: %s names no page under site/ and no dos-source" % ", ".join(unknown), file=sys.stderr)
         return 1
+    changes, refused = [], False
     for page in pages:
         key = page.as_posix()
         only = None if not names or key in names else sources[key] & set(names)
         chosen = (only is None or bool(only)) if names else key.startswith("site/docs/")
         old = page.read_text(encoding="utf-8")
-        new = META.sub(refresher(only), old)
-        if new == old:
+        try:
+            new = META.sub(refresher(only), old)
+        except ValueError as e:
+            print("site-hashes: %s: %s" % (key, e), file=sys.stderr)
+            refused = True
             continue
+        if new != old:
+            changes.append((page, new, chosen))
+    if refused:  # no page is written when any page is refused, so a refusal leaves the tree as it was
+        return 1
+    for page, new, chosen in changes:
         if chosen:
             page.write_text(new, encoding="utf-8")
             print(f"updated {page}")

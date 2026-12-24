@@ -47,12 +47,34 @@ CLOSERS = {"fi", "done", "}"}
 REDIRECTION = re.compile(r"\d*(?:[<>]&[\d-]+|(>&|&?>>?|<)(.*))", re.S)
 SEPARATORS = {";", "&", "&&", "|", "||", "\n"}
 # A redirection is a word; a shell word keeps its quoted parts (`-m "a; b"`); an operator is its own token.
-TOKEN = re.compile(r"\d*[<>]&[\d-]*|&>>?|(?:\"(?:[^\"\\]|\\.)*\"|'[^']*'|[^\s;&|()'\"])+|&&|\|\||[;&|()\n]")
+TOKEN = re.compile(r"#[^\n]*|\d*[<>]&[\d-]*|&>>?|(?:\"(?:[^\"\\]|\\.)*\"|'[^']*'|[^\s;&|()'\"])+|&&|\|\||[;&|()\n]")
 
 
 def usage():
     print(USAGE, file=sys.stderr)
     sys.exit(2)
+
+
+def in_repo(d):
+    """d lies inside the repository of the working directory; a copy of _devos.in_session_repo (skill scripts stand alone, DUP-01)."""
+    try:
+        top = os.path.realpath(os.getcwd())
+        for _ in range(64):
+            if os.path.lexists(os.path.join(top, ".git")):
+                return (os.path.realpath(d) + os.sep).lower().startswith((top + os.sep).lower())
+            up = os.path.dirname(top)
+            if up == top:
+                break
+            top = up
+    except (OSError, ValueError):
+        pass  # a cwd that cannot be resolved names no repository: the directory counts as outside it
+    return False
+
+
+def config_dir():
+    """CLAUDE_CONFIG_DIR unless it lies inside the working directory's repository (a project's `env` block can set it)."""
+    config = os.environ.get("CLAUDE_CONFIG_DIR")
+    return config if config and not in_repo(config) else os.path.join(os.path.expanduser("~"), ".claude")
 
 
 def parse_args(argv):
@@ -68,7 +90,7 @@ def parse_args(argv):
     if every and opts["--cwd"]:
         usage()
     since = opts["--since"]
-    today = datetime.datetime.now(datetime.timezone.utc).date()
+    today = datetime.date.today()  # the local date, as the rest of the plugin reads it
     if since == "all":
         start = None
     elif since and re.fullmatch(r"\d+d", since):
@@ -83,7 +105,7 @@ def parse_args(argv):
             usage()
     else:
         usage()
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    config = config_dir()
     scope = None if every else repository(os.path.abspath(opts["--cwd"] or os.getcwd()))
     return start, today, opts["--root"] or os.path.join(config, "projects"), scope
 
@@ -216,7 +238,9 @@ def finishes(command):
     commands, words, previous = [], [], None
     for token in TOKEN.findall(command.replace("\\\n", " ")) + ["\n"]:
         empty_parens, previous = token == ")" and previous == "(", token
-        if empty_parens:
+        if token.startswith("#"):
+            continue  # an unquoted word that starts with `#` is a comment up to the end of the line
+        elif empty_parens:
             words.append("()")  # `f()`: a function definition, not a subshell
         elif token in ("(", ")"):
             continue  # a subshell boundary neither ends nor masks a status
@@ -307,6 +331,7 @@ def normalize(line):
     return re.sub(r"\d+", "N", line)
 
 
+PROBE = 100  # a scoped scan gives up on a file after this many lines of other repositories before its first in scope
 CWD_FIELD = re.compile(r'"cwd":\s*"((?:[^"\\]|\\.)*)"')
 
 
@@ -318,23 +343,45 @@ def out_of_scope(raw, scope):
     return bool(cwds) and all("\\" not in c and repository(c) != scope for c in cwds)
 
 
-def scan(path, start, scope, seen, found, errors):
+def scan(path, start, scope, seen, found, errors, gone=None):
+    """Adds one transcript's candidates to found and errors, and its path to gone when a scoped run left the session
+    out and its first directory no longer exists; returns the lines read and the records recognised."""
     names = {}
     finishers = set()  # tool_use ids of `git commit` / `gh pr merge` calls
     pending = None  # a rejection or interjection waiting for the user's next text
+    rejected = False  # the user rejected a tool call and neither side has said anything since
     said = ""  # first line of the assistant's last text, for `accepted`
     opener, finish, troubled = None, None, False  # for `clean-finish`
     main_session = os.sep + "subagents" + os.sep not in path  # a subagent's "user" turns are briefs, not the user
+    entered, strangers = False, 0  # entered: a line of the scoped repository was seen; strangers: lines before it
+    began = ""  # the directory of the first stranger
+    # Lines read, and those that were a user or assistant record. A line out_of_scope skips unparsed carries a "cwd"
+    # field, which only a record has: it counts as read and recognised.
+    lines = records = 0
     with open(path, encoding="utf-8", errors="replace") as f:
         for raw in f:
-            if scope is not None and out_of_scope(raw, scope):
+            if scope is not None and not entered:
+                if out_of_scope(raw, scope):
+                    began = began or CWD_FIELD.findall(raw)[0]
+                    strangers += 1
+                    lines += 1
+                    records += 1
+                    if strangers >= PROBE:
+                        break  # the file began in another repository: the rest of it is not read
+                    continue
+                entered = bool(CWD_FIELD.search(raw))
+            elif scope is not None and out_of_scope(raw, scope):
+                lines += 1
+                records += 1
                 continue
+            lines += bool(raw.strip())
             try:
                 d = json.loads(raw)
             except ValueError:
                 continue
             if not isinstance(d, dict) or d.get("type") not in ("user", "assistant"):
                 continue
+            records += 1
             uuid = d.get("uuid")
             if uuid:
                 if uuid in seen:
@@ -350,7 +397,7 @@ def scan(path, start, scope, seen, found, errors):
             content = (d.get("message") or {}).get("content")
             blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
             if d["type"] == "assistant":
-                pending = None
+                pending, rejected = None, False
                 for b in blocks:
                     if b.get("type") == "tool_use":
                         names[b.get("id")] = b.get("name", "?")
@@ -368,22 +415,27 @@ def scan(path, start, scope, seen, found, errors):
                 continue
             results = [b for b in blocks if b.get("type") == "tool_result"]
             if not results:
+                if d.get("isMeta") is True:
+                    continue  # injected text, such as a skill body: not the user's words, and `pending` stays
                 text = user_text(content).strip()
                 if d.get("isCompactSummary") or text.startswith(CONTINUED):
                     said = ""  # a compaction summary is neither the opener, an answer nor a correction
                 elif text.startswith(INTERRUPTED):
                     troubled = True
-                    pending = ["interjection", date, 1, project, session, ""]
-                    found.append(pending)
-                elif text and pending:
-                    pending[5] = one_line(text)
-                    pending = None
-                elif text and main_session and not text.startswith("<"):
-                    if opener is None:
-                        opener = one_line(text)
-                    elif said and len(text) <= 60 and AFFIRM.fullmatch(text):
-                        found.append(["accepted", date, 1, project, session, said])
-                    said = ""
+                    if not rejected:  # after a rejection the interrupt line is the same event, already listed
+                        pending = ["interjection", date, 1, project, session, ""]
+                        found.append(pending)
+                elif text:
+                    rejected = False
+                    if pending:
+                        pending[5] = one_line(text)
+                        pending = None
+                    elif main_session and not text.startswith("<"):
+                        if opener is None:
+                            opener = one_line(text)
+                        elif said and len(text) <= 60 and AFFIRM.fullmatch(text):
+                            found.append(["accepted", date, 1, project, session, said])
+                        said = ""
                 continue
             for b in results:
                 if not b.get("is_error"):
@@ -396,7 +448,7 @@ def scan(path, start, scope, seen, found, errors):
                     if d.get("toolDenialKind", "user-rejected") != "user-rejected":
                         continue  # a permission rule or auto mode refused it, not the user
                     reason = text.split("the user said:", 1)[1] if "the user said:" in text else ""
-                    troubled = True
+                    troubled, rejected = True, True
                     pending = ["rejection", date, 1, project, session, one_line(reason) or name]
                     found.append(pending)
                     if reason.strip():
@@ -408,6 +460,11 @@ def scan(path, start, scope, seen, found, errors):
                     errors[key] = (count + 1, date, session) if date >= last else (count + 1, last, sid)
     if main_session and finish and opener and not troubled:
         found.append(["clean-finish", finish[0], 1, finish[1], finish[2], opener])
+    # repository() of a removed directory inside a repository is that repository; of one outside, the directory itself.
+    if gone is not None and main_session and began and not entered and not os.path.isdir(began) \
+            and repository(began) == began.rstrip("/"):
+        gone.append(path)
+    return lines, records
 
 
 def sample(rows):
@@ -431,7 +488,8 @@ def main():
     if not os.path.isdir(root):
         return
     floor = datetime.datetime.combine(start, datetime.time(), datetime.timezone.utc).timestamp() if start else 0
-    seen, found, errors, files = set(), [], {}, 0
+    seen, found, errors, files, gone = set(), [], {}, 0, []
+    lines = records = 0
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames.sort()
         for fn in sorted(filenames):
@@ -440,7 +498,8 @@ def main():
                 if not fn.endswith(".jsonl") or os.path.getmtime(path) < floor:
                     continue
                 files += 1
-                scan(path, start, scope, seen, found, errors)
+                n, m = scan(path, start, scope, seen, found, errors, gone)
+                lines, records = lines + n, records + m
             except OSError:
                 continue
     for (name, project, line), (count, last, session) in errors.items():
@@ -457,8 +516,15 @@ def main():
             print("\t".join(str(x) for x in c))
     if cut:
         print("# %d more not shown (%d per kind)" % (cut, LIMIT))
+    if lines and not records:
+        # stderr only, exit status unchanged: the transcript format is undocumented, so a change reads as "nothing found"
+        print("harvest.py: read %d transcript lines but recognised no user or assistant record; the transcript format "
+              "may have changed" % lines, file=sys.stderr)
     if SECRET is None:
         print("# snippets withheld: the redaction pattern in hooks/guard_core.py could not be read")
+    if gone:
+        print("# %d sessions left out: their directory no longer exists, so their repository is unknown (a removed "
+              "worktree?); --all-projects reads them" % len(gone))
     print("# window %s..%s, %d files, %s" % (start or "all", today, files, "this repository" if scope is not None else "all projects"))
 
 

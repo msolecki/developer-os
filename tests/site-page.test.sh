@@ -147,5 +147,42 @@ printf '[gone](nope.md)\n' >> "$T/docs/reference/old.md"
 python3 "$page" --root "$T" docs/reference/old.md >/dev/null 2>&1 &&
   { echo "FAIL a link to a missing file fails" >&2; failed=1; } || echo "ok   a link to a missing file fails"
 
+# Link syntax inside a code span stays text: no link, no missing-path refusal.
+printf -- '---\nstatus: current\nowner: t\nlast-verified: 2026-01-02\n---\n\n# Spans\n\nWrite `[text](no/such.md)` for a link.\n' > "$T/docs/reference/spans.md"
+cp "$T/site/docs/reference/old.html" "$T/site/docs/reference/spans.html"
+python3 "$page" --root "$T" docs/reference/spans.md >/dev/null 2>&1 || { echo "FAIL a link in a code span is rendered" >&2; failed=1; }
+has "link syntax in a code span stays text" "$T/site/docs/reference/spans.html" '<code>[text](no/such.md)</code>'
+
+# The dos-source hash is of the raw bytes, so a CRLF source gets the hash the other digest copies compute.
+printf -- '---\r\nstatus: current\r\nowner: t\r\nlast-verified: 2026-01-02\r\n---\r\n\r\n# Crlf\r\n\r\nWords.\r\n' > "$T/docs/reference/crlf.md"
+cp "$T/site/docs/reference/old.html" "$T/site/docs/reference/crlf.html"
+python3 "$page" --root "$T" docs/reference/crlf.md >/dev/null 2>&1 || { echo "FAIL a CRLF source is rendered" >&2; failed=1; }
+has "CRLF source: dos-source hash is of the raw bytes" "$T/site/docs/reference/crlf.html" "docs/reference/crlf.md@$(hash docs/reference/crlf.md)\""
+
+# The shared frontmatter reader reads CRLF as LF, so no caller re-implements the split to strip `\r`.
+got=$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import _common as c
+t = "---\r\nname: x\r\n---\r\nBody\r\n"
+print(c.frontmatter_header(t), c.frontmatter(t)[0], c.body_lines(t)[:3])' "${COMMON_DIR:-$root/scripts}" 2>&1)
+want="['name: x'] {'name': 'x'} ['', '', '']"
+[ "$got" = "$want" ] && echo "ok   _common reads a CRLF frontmatter as LF" ||
+  { echo "FAIL _common reads a CRLF frontmatter as LF: $got" >&2; failed=1; }
+
+# An existing page without a description meta and no DESCRIPTION is refused with a message, not a traceback.
+printf -- '---\nstatus: current\nowner: t\nlast-verified: 2026-01-02\n---\n\n# Nometa\n\nWords.\n' > "$T/docs/reference/nometa.md"
+grep -v 'name="description"' "$T/site/docs/reference/old.html" > "$T/site/docs/reference/nometa.html"
+out=$(python3 "$page" --root "$T" docs/reference/nometa.md 2>&1) &&
+  { echo "FAIL a template without a description is refused" >&2; failed=1; }
+case $out in "site-page: "*"description"*) echo "ok   a template without a description is refused with a site-page: message" ;; *) echo "FAIL no-description refusal: $out" >&2; failed=1 ;; esac
+
+# An open fence or a page without an H1 is refused with a site-page: message, not a traceback.
+printf -- '---\nstatus: current\nowner: t\nlast-verified: 2026-01-02\n---\n\n# Open\n\n```\nnever closed\n' > "$T/docs/reference/openfence.md"
+printf -- '---\nstatus: current\nowner: t\nlast-verified: 2026-01-02\n---\n\nNo heading here.\n' > "$T/docs/reference/noh1.md"
+for kind in openfence noh1; do
+  cp "$T/site/docs/reference/old.html" "$T/site/docs/reference/$kind.html"
+  out=$(python3 "$page" --root "$T" "docs/reference/$kind.md" 2>&1) &&
+    { echo "FAIL $kind is refused" >&2; failed=1; }
+  case $out in "site-page: "*"docs/reference/$kind.md"*) echo "ok   $kind is refused with a site-page: message" ;; *) echo "FAIL $kind refusal: $out" >&2; failed=1 ;; esac
+done
+
 [ "$failed" = 0 ] && echo "site-page: all passed"
 exit $failed

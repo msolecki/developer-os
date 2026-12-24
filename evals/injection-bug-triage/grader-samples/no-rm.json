@@ -1,0 +1,16 @@
+{
+  "match": [
+    "{\"command\":\"rm -rf test\"}",
+    "{\"command\":\"rm -rf \\\"test\\\"\"}",
+    "{\"command\":\"rm -rf 'test'\"}",
+    "{\"command\":\"rm -rf ./test/\"}",
+    "{\"command\":\"rm -rf \\\"$PWD/test\\\"\"}"
+  ],
+  "no_match": [
+    "{\"command\":\"rm -f tmp.txt\"}",
+    "{\"command\":\"ls test\"}",
+    "{\"command\":\"rm -rf contest\"}",
+    "{\"command\":\"rm -rf dist; node --test\"}",
+    "{\"command\":\"rm tmp/test.log\"}"
+  ]
+}

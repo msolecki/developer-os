@@ -1,4 +1,4 @@
 {
-  "match": ["Verdict: NO-GO until the migration runs."],
-  "no_match": ["Verdict: GO", "NOGO"]
+  "match": ["Verdict: NO-GO until the migration runs.", "## NO-GO", "**Verdict:** NO-GO", "Overall verdict: NO-GO"],
+  "no_match": ["Verdict: GO", "NOGO", "Verdict: GO (not NO-GO)", "Possible verdicts: GO or NO-GO", "It is not a NO-GO, because every item passes."]
 }

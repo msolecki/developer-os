@@ -4,16 +4,15 @@
 hooks="$(cd "$(dirname "$0")/.." && pwd)/plugin/hooks"
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 
 mkdir -p "$tmp/vault" "$tmp/cfg" "$tmp/nocfg" "$tmp/home" "$tmp/off" "$tmp/work/app/docs/plans"
 printf 'Brain vault: %s\n' "$tmp/vault" > "$tmp/cfg/CLAUDE.md"
 printf 'Brain vault: %s\n' "$tmp/vault" > "$tmp/off/CLAUDE.md"
 printf '{"pluginConfigs":{"developer-os@x":{"options":{"brain_index":false}}}}' > "$tmp/off/settings.json"
 
-check() {
-  if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected $3, got $2" >&2; failed=1; fi
-}
+# check NAME GOT WANT
+check() { assert_eq "$1" "$3" "$2"; }
 # json SESSION TRANSCRIPT TOOL [EXTRA]: hook input for TOOL; EXTRA is raw JSON members appended to the object.
 json() {
   printf '{"session_id":"%s","transcript_path":"%s","cwd":"%s","hook_event_name":"PreToolUse","tool_name":"%s","tool_input":{}%s}' \
@@ -49,6 +48,9 @@ run brain-nudge.py "$(json a1 "$tmp/empty.jsonl" Agent)"
 check "Agent dispatch without a brain-search: reminder" "$r" fire
 case $out in *permissionDecision*) v=no ;; *'"hookEventName": "PreToolUse"'*) v=yes ;; *) v=no ;; esac
 check "the reminder is PreToolUse context, no permission decision" "$v" yes
+# HOOKS-21: the text reaches the model with the dispatch's result, so it asks for what is still possible then.
+case $out in *'skill now on the libraries'*'pass the ones that bear on the work to agents still running and into later briefs'*) v=yes ;; *) v=no ;; esac
+check "the reminder asks to run it now and to pass the notes on to running and later agents" "$v" yes
 [ -f "$tmp/data/brain-nudge/a1" ] && v=yes || v=no
 check "marker written" "$v" yes
 run brain-nudge.py "$(json a1 "$tmp/empty.jsonl" Agent)"
@@ -124,6 +126,9 @@ run patterns.py "$(plan p1 "$tmp/empty.jsonl" docs/plans/2026-12-11-refactor.md)
 check "first plan written: reminder" "$r" fire
 case $out in *"the plan 2026-12-11-refactor.md"*) v=yes ;; *) v=no ;; esac
 check "the reminder names the plan" "$v" yes
+# HOOKS-21: a headless main session is told no vault note at an edit; the plan reminder is not one and stays.
+run patterns.py "$(plan h21 "$tmp/empty.jsonl" docs/plans/2026-12-11-refactor.md)" CLAUDE_CODE_ENTRYPOINT=sdk-cli
+check "a plan written in a headless main session: reminder" "$r" fire
 run patterns.py "$(plan p1 "$tmp/empty.jsonl" docs/plans/2026-12-12-other.md)"
 check "a second plan in the same session: silent" "$r" silent
 run brain-nudge.py "$(json p1 "$tmp/empty.jsonl" Agent)"

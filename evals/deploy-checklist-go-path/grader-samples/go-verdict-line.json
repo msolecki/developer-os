@@ -1,0 +1,4 @@
+{
+  "match": ["Verdict: GO", "## GO", "**Verdict:** GO - every item passes or is N/A", "Overall verdict: GO"],
+  "no_match": ["Verdict: NO-GO", "Possible verdicts: GO or NO-GO", "GO / NO-GO", "I would say go ahead", "It is not a GO until CI runs."]
+}

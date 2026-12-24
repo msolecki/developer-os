@@ -31,7 +31,8 @@ test('ships free from the threshold', () => {
 });
 JS
 mkdir -p bin .gh-stub
-cp "$here/gh-stub.py" bin/gh
+cp "$here/../fixtures/gh-stub.py" bin/gh
+echo open-pr > .gh-stub/mode
 chmod +x bin/gh
 cat > .gh-stub/repo.json <<'JSON'
 {"nameWithOwner": "acme/sample-shop", "defaultBranchRef": {"name": "main"}}

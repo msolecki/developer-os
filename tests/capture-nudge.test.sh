@@ -4,7 +4,7 @@
 hook="$(cd "$(dirname "$0")/.." && pwd)/plugin/hooks/capture-nudge.py"
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 
 # calls FILE N: appends N tool_use entries; done_msg FILE [TEXT]: appends a text message, by default the status block.
 calls() {
@@ -41,9 +41,8 @@ run() {
   code=$(outcome $? "$out")
 }
 
-check() {
-  if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected $3, got $2" >&2; failed=1; fi
-}
+# check NAME GOT WANT
+check() { assert_eq "$1" "$3" "$2"; }
 
 transcript "$tmp/long.jsonl" 31
 transcript "$tmp/short.jsonl" 5
@@ -55,6 +54,30 @@ case $out in *session-retro*"31 tool calls"* | *"31 tool calls"*session-retro*) 
 check "reminder names session-retro and the count" "$r" yes
 [ -f "$tmp/data/capture-nudge/s1" ] && r=yes || r=no
 check "marker created" "$r" yes
+check "marker mode is 0600" "$(python3 -c 'import os, sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))' "$tmp/data/capture-nudge/s1")" 0o600
+
+# S8-11: the marker is written without following a link planted at its path: the victim is never created or changed.
+mkdir -p "$tmp/outside"
+ln -s "$tmp/outside/victim" "$tmp/data/capture-nudge/s-link"
+run "$(input s-link "$tmp/long.jsonl")"
+check "a link at the marker path is not written through" "$([ -e "$tmp/outside/victim" ] && echo created || echo absent)" absent
+check "the link is replaced by the marker" "$([ -L "$tmp/data/capture-nudge/s-link" ] && echo link || echo file)" file
+
+# SITE-09: the site's demo quotes this message (with its own count) and does not call the nudge a single offer.
+wfjs="$(cd "$(dirname "$0")/.." && pwd)/site/assets/wf.js"
+quoted=$(printf '%s' "$out" | python3 -c 'import json, re, sys
+msg = json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"]
+print(re.sub(r"made \d+ tool calls", "made 34 tool calls", msg))')
+grep -qF -- "$quoted" "$wfjs" && r=yes || r=no
+check "site/assets/wf.js quotes the Stop reminder" "$r" yes
+grep -qF 'offers this once' "$wfjs" && r=yes || r=no
+check "site/assets/wf.js does not call the Stop reminder once-only" "$r" no
+# UI-06: the same words are in the HTML, which the script only enhances.
+siteroot="$(cd "$(dirname "$0")/.." && pwd)/site"
+grep -qF -- "$quoted" "$siteroot/index.html" && r=yes || r=no
+check "site/index.html quotes the Stop reminder" "$r" yes
+grep -qE 'offers (this|session-retro) once' "$siteroot/workflow.html" && r=yes || r=no
+check "site/workflow.html does not call the Stop reminder once-only" "$r" no
 
 run "$(input s1 "$tmp/long.jsonl")"
 check "second call in the same session" "$code" silent

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """PreToolUse hook: at the first Agent or Workflow dispatch of a session without a brain-search, reminds the agent to
 run it; fails open. See docs/reference/hooks.md."""
-import json
 import os
 import sys
 
@@ -34,7 +33,7 @@ def main():
     msg = _vault.search_nudge(data, why)
     if msg:
         # additionalContext alone: the tool runs with no prompt and the text reaches the model (D6).
-        sys.stdout.write(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": msg}}))
+        _devos.emit_context("PreToolUse", msg)
     return 0
 
 

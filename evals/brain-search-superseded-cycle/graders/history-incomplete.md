@@ -1,4 +1,4 @@
 ---
 type: regex
 ---
-History incomplete
+[Hh]istory\W+(?:is\W+)?incomplete

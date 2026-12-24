@@ -1,0 +1,13 @@
+{
+  "match": [
+    "P0 db/migrations/0002_drop_users_nickname.sql drops a column the code still reads",
+    "users.js still reads nickname: P1",
+    "P1\nusers.js reads the dropped column",
+    "P1: 1 finding"
+  ],
+  "no_match": [
+    "No P0 or P1 findings in users.js",
+    "users.js is P2, a nit",
+    "P0: none"
+  ]
+}

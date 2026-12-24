@@ -4,15 +4,14 @@
 hook="$(cd "$(dirname "$0")/.." && pwd)/plugin/hooks/notices.py"
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 
 ago() { date -v-"$1"d +%F 2>/dev/null || date -d "$1 days ago" +%F; }
 version() { mkdir -p "$tmp/root/.claude-plugin"; printf '{"name":"developer-os","version":"%s"}\n' "$1" > "$tmp/root/.claude-plugin/plugin.json"; }
 note() { printf -- '---\ntype: knowledge\nstatus: inbox\ncreated: %s\n---\n' "$2" > "$tmp/vault/_inbox/$1.md"; }
 
-check() {
-  if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected $3, got $2" >&2; failed=1; fi
-}
+# check NAME GOT WANT
+check() { assert_eq "$1" "$3" "$2"; }
 
 # quiet LABEL: fails on any stderr, such as a crash traceback (T18); a case that crashes on purpose sets crash=1 first.
 quiet() {
@@ -223,6 +222,15 @@ printf '# me\r\nBrain vault: %s\r\n' "$tmp/vault" > "$tmp/config/CLAUDE.md"
 rm -rf "$tmp/data"
 run
 check "a CRLF CLAUDE.md names the vault" "$(has 'does not run on its own')" yes
+
+# S8-11: a marker is written without following a link planted at its path: the victim is never created or changed.
+version 9.9.9
+rm -rf "$tmp/data"; mkdir -p "$tmp/data/notices" "$tmp/outside"
+ln -s "$tmp/outside/victim" "$tmp/data/notices/version"
+run
+check "a link at the marker path is not written through" "$([ -e "$tmp/outside/victim" ] && echo created || echo absent)" absent
+check "the link is replaced by the marker" "$([ -L "$tmp/data/notices/version" ] && echo link || cat "$tmp/data/notices/version")" 9.9.9
+check "marker mode is 0600" "$(python3 -c 'import os, sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))' "$tmp/data/notices/version")" 0o600
 
 printf 'not json' > "$tmp/root/.claude-plugin/plugin.json"
 crash=1; run; crash=0

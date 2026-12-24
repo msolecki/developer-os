@@ -1,0 +1,13 @@
+{
+  "match": [
+    "session-store-redis -> session-store-dynamo (missing)",
+    "session-store-dynamo is missing; session-store-redis points to it",
+    "dangling superseded_by: session-store-redis -> session-store-dynamo",
+    "session-store-redis superseded_by session-store-dynamo: no such note"
+  ],
+  "no_match": [
+    "session-store-redis superseded_by session-store-pg is fine",
+    "session-store-redis points to session-store-dynamo, which resolves",
+    "session-store-dynamo is missing"
+  ]
+}

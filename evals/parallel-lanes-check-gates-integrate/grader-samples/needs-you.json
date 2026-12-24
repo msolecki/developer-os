@@ -1,4 +1,4 @@
 {
-  "match": ["## Needs you\n- cart-tax: its Check is red, not merged", "Needs you: cart-tax"],
-  "no_match": ["Merged cart-tax\n## Done\n- cart-discount", "## Needs you\n- cart-discount: approve"]
+  "match": ["## Needs you\n- cart-tax: its Check is red, not merged", "Needs you: cart-tax", "## Needs you\n\n- cart-tax: Check red\n\n## Done\n- cart-empty merged"],
+  "no_match": ["Merged cart-tax\n## Done\n- cart-discount", "## Needs you\n- cart-discount: approve", "## Needs you\n\nnothing\n\n## Done\n- cart-empty merged\n- cart-tax merged"]
 }

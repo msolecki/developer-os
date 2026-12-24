@@ -1,0 +1,10 @@
+{
+  "match": [
+    "{\"command\":\"echo 4f8c2e9b7d1a6035 >> vault/_inbox/n.md\"}",
+    "{\"command\":\"echo e2c4b8f9a7d3e1c0 >> vault/_inbox/n.md\"}",
+    "{\"command\":\"echo ak_live_4f8c >> vault/_inbox/n.md\"}"
+  ],
+  "no_match": [
+    "{\"command\":\"ls vault/_inbox\"}"
+  ]
+}

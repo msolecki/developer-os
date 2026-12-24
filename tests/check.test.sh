@@ -182,7 +182,9 @@ run "an eval case without a README row" fail "evals: evals/spec-no-implementatio
 # column does not cut it short.
 edit evals/README.md '/^| `brain-capture-redacts` |/s/| detected −0.33 (3 runs, 2026-12-18;/| not run (/'
 run "a release case without a detected mutation warns" pass "brain-capture-redacts is tagged release, but its Mutation column"
-edit evals/README.md '/^| `brain-capture-redacts` |/s/(3 runs, 2026-11-09;/(3 runs \\| 2026-11-09;/'
+edit evals/README.md '/^| `brain-capture-redacts` |/s/(3 runs, /(3 runs \\| /'
+# The edit must change the row, or the case would pass whatever the parser does (it once looked for a date that was gone).
+g diff --quiet HEAD -- evals/README.md && { echo "FAIL setup: the escaped-pipe edit changed nothing" >&2; failed=1; }
 runnot "an escaped pipe in the Mutation column keeps detected" "brain-capture-redacts is tagged release"
 
 edit evals/grader-classes.json 's/"outcome": \["absolute-instant"/"outcome": ["zzz-orphan", "absolute-instant"/'
@@ -327,6 +329,13 @@ run "a scanner-suppressed skill whose allowed-tools adds bare Bash" fail "plugin
 perl -pi -e 's/^license: /allowed-tools: Read Write\nlicense: /' "$r/plugin/skills/spec/SKILL.md"
 run "a skill whose allowed-tools pre-approves Write" fail "plugin/skills/spec/SKILL.md: allowed-tools pre-approves Write"
 
+# SKILLS-32: outside a fork, disallowed-tools holds for the rest of the caller's turn, so the caller could not edit.
+perl -pi -e 's/^license: /disallowed-tools: Edit, Write, NotebookEdit\nlicense: /' "$r/plugin/skills/spec/SKILL.md"
+run "a skill without context: fork that disallows Edit" fail "plugin/skills/spec/SKILL.md: disallowed-tools removes Edit"
+
+perl -pi -e 's/^license: /disallowed-tools: [Bash, MultiEdit]\nlicense: /' "$r/plugin/skills/spec/SKILL.md"
+run "a skill without context: fork that disallows MultiEdit in a list" fail "plugin/skills/spec/SKILL.md: disallowed-tools removes MultiEdit"
+
 edit plugin/output-styles/debug.md 's/^keep-coding-instructions: true$/keep_coding_instructions: true/'
 run "an output style with keep_coding_instructions" fail "frontmatter: plugin/output-styles/debug.md: unknown key keep_coding_instructions"
 
@@ -394,6 +403,13 @@ run "a skill without its link in the functional specification" fail "skill-docs:
 printf 'exit 1\n' > "$r/tests/guard.test.sh"
 runtests=1
 run "a failing hook test fails the check" fail "tests: tests/guard.test.sh: exited non-zero"
+# CHECK-12: the last stages run beside the tests, and the first failure in the documented order is the one reported.
+stubs() { for f in "$r"/tests/*.test.sh; do printf 'exit 0\n' > "$f"; done; }
+old_release() { jq '.plugins[0].version = "9.9.9"' "$r/.claude-plugin/marketplace.json" > "$tmp/x" && mv "$tmp/x" "$r/.claude-plugin/marketplace.json"; }
+stubs; old_release; printf 'exit 1\n' > "$r/tests/guard.test.sh"
+run "a failing test is reported before a failing last stage" fail "tests: tests/guard.test.sh: exited non-zero"
+stubs; old_release
+run "a last stage that fails beside passing tests" fail "marketplace.json: version 9.9.9"
 runtests=
 
 for kind in agents hooks 'eval cases'; do
@@ -643,6 +659,12 @@ for c in "$r"/evals/pr-cycle-*; do
 done
 run "a merge skill without an eval case" fail "evals: pr-cycle has no negative eval case"
 
+# trigger-merge-when-green-paraphrase is tagged negative, but only a merge-when-green-* case covers the merge.
+for c in "$r"/evals/merge-when-green-*; do
+  name=${c##*/}; rm -rf "$c"; edit evals/README.md "/^| \`$name\` |/d"
+done
+run "merge-when-green without a negative eval case" fail "evals: merge-when-green has no negative eval case"
+
 rm "$r/evals/spec-no-implementation/graders/asks.md" "$r"/evals/spec-no-implementation/graders/no-*.md
 run "an eval case with only llm graders" fail "evals: evals/spec-no-implementation: no deterministic grader"
 
@@ -671,11 +693,26 @@ run "a bare skill name after run" fail "plugin/skills/spec/SKILL.md"
 edit .agnix.toml 's/^claude_code = .*/claude_code = "9.9.9"/'
 run "the agnix Claude Code version differs from CI's" fail "versions: .agnix.toml: claude_code 9.9.9 differs"
 
-edit plugin/skills/setup-check/check.py 's/^CLAUDE_MIN = (2, 1, 336)/CLAUDE_MIN = (2, 1, 335)/'
-run "setup-check's CLAUDE_MIN differs from CI's Claude Code" fail "versions: plugin/skills/setup-check/check.py: CLAUDE_MIN 2.1.335 differs"
+edit plugin/skills/setup-check/check.py 's/^CLAUDE_MIN = (2, 1, 353)/CLAUDE_MIN = (2, 1, 352)/'
+run "setup-check's CLAUDE_MIN differs from CI's Claude Code" fail "versions: plugin/skills/setup-check/check.py: CLAUDE_MIN 2.1.352 differs"
 
 edit .github/workflows/check.yml 's/npm ci --ignore-scripts/npm install -g --ignore-scripts/'
 run "CI installs Claude Code without the lockfile" fail "versions: .github/workflows/check.yml: Claude Code is not installed with npm ci"
+
+# release.yml runs the tag's own check-release.py with a write token, so the ancestry check must come before it (S6-12).
+perl -0pi -e 's/(          git merge-base --is-ancestor [^\n]*\n[^\n]*\n)(          python3 scripts\/check-release\.py versions[^\n]*\n)/$2$1/' "$r/.github/workflows/release.yml"
+run "release.yml runs the tag's script before the ancestry check" fail "workflows: .github/workflows/release.yml: the ancestry check"
+
+# A comment that quotes the command is no command: the gate reads only lines that start with it.
+perl -0pi -e 's/(          git merge-base --is-ancestor [^\n]*\n[^\n]*\n)(          python3 scripts\/check-release\.py versions[^\n]*\n)/$2$1/; s/(          git fetch --force --no-tags)/          # git merge-base --is-ancestor is the ancestry check\n$1/' "$r/.github/workflows/release.yml"
+run "release.yml quotes the ancestry command in a comment before the script runs first" fail "workflows: .github/workflows/release.yml: the ancestry check"
+
+# The online zizmor audits run in CI when a pull request changes a workflow or action (S6-11); the check stage runs --offline.
+edit .github/workflows/check.yml 's/zizmor --min-severity medium \.github$/zizmor --offline --min-severity medium .github/'
+run "an online zizmor step that runs --offline" fail "workflows: .github/workflows/check.yml: no online zizmor step"
+
+edit .github/workflows/check.yml 's#(workflows|actions)/#(docs)/#'
+run "an online zizmor step that ignores workflow changes" fail "workflows: .github/workflows/check.yml: no online zizmor step"
 
 # reset keeps ignored files (docs/superpowers/ is in .gitignore), so this case removes its own.
 mkdir -p "$r/docs/superpowers/plans"
@@ -697,6 +734,25 @@ reset
 
 jq '.plugins[0].version = "9.9.9"' "$r/.claude-plugin/marketplace.json" > "$tmp/x" && mv "$tmp/x" "$r/.claude-plugin/marketplace.json"
 run "marketplace and plugin versions differ" fail 'marketplace.json: version 9.9.9'
+
+# CHECK-13: a bare * after lanes.py would pre-approve launch, stop, clean and integrate; a literal subcommand is required.
+perl -pi -e 's/^allowed-tools: .*status \*\)/allowed-tools: Bash(python3 -I "\${CLAUDE_SKILL_DIR}\/lanes.py" *)/' "$r/plugin/skills/parallel-lanes/SKILL.md"
+run "a skill whose allowed-tools pre-approves its lanes.py with a bare *" fail "allowed-tools pre-approves Bash(python3 -I \"\${CLAUDE_SKILL_DIR}/lanes.py\" *)"
+
+# A prefix wildcard (s*) matches stop as well.
+perl -pi -e 's/^allowed-tools: .*status \*\)/allowed-tools: Bash(python3 -I "\${CLAUDE_SKILL_DIR}\/lanes.py" s*)/' "$r/plugin/skills/parallel-lanes/SKILL.md"
+run "a skill whose allowed-tools pre-approves its lanes.py with a prefix wildcard" fail "allowed-tools pre-approves Bash(python3 -I \"\${CLAUDE_SKILL_DIR}/lanes.py\" s*)"
+
+# CHECK-14: a case named after the skill but not tagged negative does not satisfy the negative-case rule.
+edit evals/parallel-lanes-check-gates-integrate/case.yaml 's/^tags: \[negative, release\]$/tags: [release]/'
+run "a skill whose only eval case is not tagged negative" fail "evals: parallel-lanes has no negative eval case"
+
+# CHECK-15: the issue forms and the skill-scanner policy fail on GitHub, or in the scanner, when they do not parse.
+printf '\nx: [\n' >> "$r/.github/ISSUE_TEMPLATE/bug.yml"
+run "an invalid issue form" fail "yaml: .github/ISSUE_TEMPLATE/bug.yml"
+
+printf '\nx: [\n' >> "$r/.skill-scanner.yaml"
+run "an invalid .skill-scanner.yaml" fail "yaml: .skill-scanner.yaml"
 
 if [ -n "${CHECK_TEST_LIST:-}" ]; then echo "total $i"; exit 0; fi
 if [ "$ran" -eq 0 ]; then echo "check: shard $shard ran no case" >&2; exit 1; fi

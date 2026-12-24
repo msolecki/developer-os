@@ -1,7 +1,7 @@
 """Note frontmatter and inbox expiry: the one copy brain-index, notices, brain-search and brain-garden share.
 
-Standard library only, no import of another hook module, so a skill script can load it by its relative path
-(`../../hooks/_notes.py`, as brain-capture's secret_scan.py loads guard_core.py). See docs/reference/hooks.md.
+Standard library only, no import of another hook module, so a skill script can import it after putting
+the hooks directory on `sys.path` (`../../hooks` from its own path, as brain-garden's garden.py does). See docs/reference/hooks.md.
 """
 import datetime
 import re

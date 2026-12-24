@@ -1,41 +1,48 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-10
+last-verified: 2026-12-23
 ---
 
 # Product overview
 
 ## The problem
 
-An AI coding agent starts every session from zero. Decisions made last week, the reason one library
-was rejected, the bug that took an afternoon: none of it survives the session unless someone writes
-it down where the next session will look. At the same time, the agent's defaults are not the habits
-of a careful engineer: it commits without running the right checks, claims "fixed" without
-evidence, reviews its own code, installs dependencies unasked and forgets the user's language
-after compaction.
+An AI coding agent's defaults are not the habits of a careful engineer: it can run a destructive command
+or install a dependency unasked, reviews its own code, commits without running the right checks, claims
+"fixed" without evidence and forgets the user's language after compaction. It also starts every session
+from zero: decisions made last week, the reason one library was rejected, the bug that took an afternoon
+do not survive the session unless someone writes them down where the next session will look.
 
 ## What developer-os is
 
-A Claude Code plugin, installed from this repository as a plugin marketplace, that adds two things:
+A Claude Code plugin, installed from this repository as a plugin marketplace, that adds two things, the
+second of them optional:
 
-1. **Long-term memory in an Obsidian vault.** Eight `brain-*` skills let the agent search the vault
+1. **An engineering operating model.** A guard hook asks before the destructive commands it recognizes (it is
+   not a security boundary), and code-review gives code the agent wrote to a reviewer agent that did not write
+   it. Around them: core rules loaded into every
+   session, workflow skills (review, spec, audit, backlog, PR cycle, triage, deploy checklist, docs sync,
+   session wrap-up), conventions skills, fourteen agents (eleven specialists, an implementer, a collector and
+   a verifier), four output styles and small hooks. The guard covers Bash, Monitor, PowerShell, Edit, Write,
+   MultiEdit, NotebookEdit and WebFetch.
+2. **Long-term memory in an Obsidian vault (optional).** Eight `brain-*` skills let the agent search the vault
    before a task, capture decisions and lessons into the vault's `_inbox/` while it works, and help
    the user review, garden and consolidate what was captured. The vault is plain Markdown; the agent
    reads and writes it with its own file tools. The user approves everything that becomes knowledge.
-2. **An engineering operating model.** Core rules loaded into every session, workflow skills
-   (review, spec, audit, backlog, PR cycle, triage, deploy checklist, docs sync, session wrap-up),
-   conventions skills, fourteen agents (eleven specialists, an implementer, a collector and a verifier), four output styles and small hooks, among them a guard on Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch.
 
 The plugin is Markdown and JSON plus ten Python 3 hook scripts (standard library only). There is no server, database,
-stored index, binary or network call in the plugin's hooks. Six skill scripts start other programs, only on your behalf: `git` in brain-capture,
+stored index, binary or network call in the plugin's hooks. Seven skill scripts start other programs, only on your behalf: `git` in brain-capture,
 brain-garden, docs-sync, session-retro and parallel-lanes, `gh auth status` (which asks GitHub whether the login
-works) and version checks in setup-check, and the `claude -p` lanes you approved in parallel-lanes.
+works) and version checks in setup-check, the `claude -p` lanes you approved in parallel-lanes, and `git ls-files`
+and the screened backlog `Check`s (`sh -c`) in audit-to-backlog's `run_checks.py`, used by its Workflow variant only;
+a script a `Check` runs must be tracked and named with `--read`.
 
 ## Who it is for
 
 - The primary user is a developer working alone or in a small team on several client and product
-  repositories with Claude Code, who wants decisions to outlive sessions and repositories.
+  repositories with Claude Code every day, who wants to be asked before a risky command and to have code
+  reviewed by someone other than its author. Decisions that outlive sessions and repositories are an extra.
 
 ## Product principles
 
@@ -102,7 +109,7 @@ Out of scope, on purpose:
 
 ## Status
 
-Release 0.5.0; an install gets the latest release tag, not unreleased work on `development`. See [CHANGELOG.md](../../CHANGELOG.md) for what each
+Release 0.6.0; an install gets the latest release tag, not unreleased work on `development`. See [CHANGELOG.md](../../CHANGELOG.md) for what each
 release changed.
 
 ## Primary risks

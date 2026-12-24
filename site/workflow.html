@@ -78,7 +78,7 @@
         <g class="wf-dot"><circle r="5" fill="var(--pine)"><animateMotion dur="2.8s" begin="1.4s" repeatCount="indefinite"><mpath href="#wf-p-plan"/></animateMotion></circle></g>
       </svg>
     </div>
-    <div class="wf-controls"><button class="wf-btn" id="wf-flow-pause" type="button" aria-pressed="false">Pause the moving dots</button></div>
+    <div class="wf-controls"><button class="wf-btn" id="wf-flow-pause" type="button" hidden>Pause the moving dots</button></div>
     <div class="wf-legend">
       <span style="--c: var(--ok)">vault knowledge into the session</span>
       <span style="--c: var(--ask)">a new decision into <code>_inbox/</code></span>
@@ -109,7 +109,7 @@
       <article class="layer">
         <span class="k">guard rails</span>
         <h3>Hooks that ask, never deny</h3>
-        <p>Eleven small hooks on six events: two load the rules and, after a compaction, resume or fork, the state card, one loads the parallel-agent rules in a repository with several worktrees, one gives a subagent that can edit files the delegate rules, one shows version and vault-upkeep notices on a new session, one lists the project's vault notes for the agent on a new session, <code>/clear</code> or a compaction, one runs the guard, which asks before risky commands, one reminds the agent once per session to search the vault before it dispatches agents, one notes a risky construct an edit adds, one tells the agent to stop retrying a call that failed three times, one suggests a wrap-up after a long session. They make no network calls and fail open.</p>
+        <p>Eleven small hooks on six events: two load the rules and, after a compaction, resume or fork, the state card, one loads the parallel-agent rules in a repository with several worktrees, one gives a subagent that can edit files the delegate rules, one shows version and vault-upkeep notices on a new session, one lists the project's vault notes for the agent on a new session, <code>/clear</code> or a compaction, one runs the guard, which asks before risky commands, one reminds the agent once per session, when it dispatches agents, to search the vault, one notes a risky construct an edit adds, one tells the agent to stop retrying a call that failed three times, one suggests a wrap-up after a long session. They make no network calls and fail open.</p>
         <ul>
           <li><span>Network calls</span><span>none</span></li>
           <li><span>On a parse error</span><span>exit silently</span></li>
@@ -119,12 +119,20 @@
     <p class="small">The landing page names every skill and agent: <a href="index.html#inside">What ships in the plugin</a>.</p>
 
     <h2 id="the-daily-loop">The daily loop</h2>
-    <p>A rhythm, not another tool to babysit: the plugin connects moments where you already make decisions. Nothing in the loop runs on its own: you start every skill. Hooks only remind and guard. Select a step, or let the loop play. The full text is in <a href="docs/workflow.html#the-daily-loop">How to work: brain + code</a>.</p>
+    <p>A rhythm, not another tool to babysit: the plugin connects moments where you already make decisions. Some skills start when the agent sees they apply or a hook asks; changes wait for your approval. Hooks only remind and guard. Select a step, or let the loop play. The full text is in <a href="docs/workflow.html#the-daily-loop">How to work: brain + code</a>.</p>
     <div class="wf-stage wf-loop">
       <svg class="wf-ring" viewBox="0 0 300 300" aria-hidden="true" id="wf-ring"></svg>
       <div>
-        <ol class="wf-steps" id="wf-steps"></ol>
-        <div class="wf-controls">
+        <ol class="wf-steps" id="wf-steps">
+          <li data-c="--pine" data-s="--pine-soft"><span class="n">1</span><span><strong>Session start</strong><span class="who">SessionStart hook</span><span class="d">The core rules load. After a compaction, resume or fork the state card from docs/plans/.devos-state.md comes back. On a fresh start: the plugin version and an inbox or garden reminder when one is due.</span></span></li>
+          <li data-c="--ok" data-s="--ok-soft"><span class="n">2</span><span><strong>Search before you plan</strong><span class="who">brain-search</span><span class="d">The agent reads active notes first, cites their paths and says when a hit is still in the inbox. Nothing found is useful too: you are in new territory.</span></span></li>
+          <li data-c="--pine" data-s="--pine-soft"><span class="n">3</span><span><strong>The plan lives in the repository</strong><span class="who">docs/plans/&lt;date&gt;-&lt;task&gt;.md</span><span class="d">Goal, decisions, steps, next action, updated after each step. The fast check runs before each commit; the guard asks before risky commands.</span></span></li>
+          <li data-c="--ask" data-s="--ask-soft"><span class="n">4</span><span><strong>A decision is made: capture it</strong><span class="who">brain-capture</span><span class="d">The note is shown first, with its type, project and a one-line summary; it is written to _inbox/ only after you answer yes / inbox / no. Secrets are redacted; on a secret-pattern match nothing is written.</span></span></li>
+          <li data-c="--ask" data-s="--ask-soft"><span class="n">5</span><span><strong>End of session</strong><span class="who">session-retro · Stop hook</span><span class="d">Checks for unpushed work, closes or updates the plan, proposes lessons and rules. After 30+ tool calls the Stop hook offers this, and again after 30 more.</span></span></li>
+          <li data-c="--ok" data-s="--ok-soft"><span class="n">6</span><span><strong>Weekly: review the inbox</strong><span class="who">brain-review</span><span class="d">Keep, merge, reject or supersede, only for the notes you name. Approval is the one step that keeps the vault trustworthy, so it stays human.</span></span></li>
+          <li data-c="--ok" data-s="--ok-soft"><span class="n">7</span><span><strong>Monthly: garden</strong><span class="who">brain-garden · brain-compile</span><span class="d">A report of stale notes, broken links, duplicates and rules restated across notes. Changes apply only after you approve; brain-compile folds a topic into one note.</span></span></li>
+        </ol>
+        <div class="wf-controls" id="wf-loop-controls" hidden>
           <button class="wf-btn" id="wf-play" type="button">Pause</button>
           <span id="wf-pos"></span>
         </div>
@@ -135,9 +143,9 @@
     <p>Folders by topic (<code>_inbox/</code>, <code>PROJECTS/</code>, <code>DEV/</code>, <code>TOOLS/</code>, <code>INFRA/</code>, <code>QA/</code>, <code>_archive/</code>, <code>_reports/</code>, <code>templates/</code>), one frontmatter shape for every note, and Bases views for the inbox, stale notes and notes by project. brain-setup connects your existing vault by adding only what is missing; in <code>.obsidian/types.json</code> it adds absent keys after your approval and never changes an existing value. <a href="docs/workflow.html#vault-layout">Vault layout</a></p>
 
     <h2 id="the-life-of-a-note">The life of a note</h2>
-    <p>The agent writes only to <code>_inbox/</code>. Everything after that happens in brain-review, after your yes, and nothing is deleted. Pick a review decision to see where the note goes and how its frontmatter changes.</p>
+    <p>The agent writes new notes only to <code>_inbox/</code>; an addition you approve goes into the note that already covers the topic. What happens to a note next is decided in brain-review, after your yes, and nothing is deleted. Pick a review decision to see where the note goes and how its frontmatter changes.</p>
     <div class="wf-stage">
-      <div class="wf-actions" role="group" aria-label="brain-review decision">
+      <div class="wf-actions" role="group" aria-label="brain-review decision" hidden>
         <button class="wf-btn" type="button" data-a="capture">brain-capture</button>
         <button class="wf-btn" type="button" data-a="keep">Keep</button>
         <button class="wf-btn" type="button" data-a="merge">Merge</button>
@@ -146,7 +154,7 @@
       </div>
       <div class="wf-life">
         <div class="wf-cols">
-          <div class="wf-col inbox"><b>_inbox/</b><small>status: inbox · a draft, not a fact</small></div>
+          <div class="wf-col inbox"><b>_inbox/</b><small>status: inbox (a draft) or active (you said yes), until filed</small></div>
           <div class="wf-col topic"><b>DEV/ · PROJECTS/</b><small>status: active · trusted knowledge</small></div>
           <div class="wf-col arch"><b>_archive/</b><small>status: archived · out of search, recoverable</small></div>
         </div>
@@ -159,7 +167,14 @@
           <div class="fm">type: decision<br>status: <span class="st" id="wf-note-st">inbox</span><br>summary: "Events go through Kafka"</div>
         </div>
       </div>
-      <p class="wf-cap" id="wf-cap" role="status"></p>
+      <ul id="wf-outcomes">
+        <li data-a="capture">The agent shows the note and asks yes / inbox / no. Here the answer is inbox: the decision goes to _inbox/ as a draft with status: inbox. brain-search marks it unreviewed, and it expires in 30 days. On yes it would be an active note that stays in _inbox/ until filed.</li>
+        <li data-a="keep">Keep: the summary is fixed if needed, status becomes active and the note moves to its topic folder. From now on it is trusted knowledge.</li>
+        <li data-a="merge">Merge: the new part goes into the active note that already covers it, and the inbox note moves to _archive/ with status: archived.</li>
+        <li data-a="reject">Reject: it was only true for that afternoon. The note moves to _archive/; nothing is deleted, so it can be recovered.</li>
+        <li data-a="supersede">Supersede: the new note becomes active, the old one gets status: superseded and superseded_by: "[[queue-kafka]]". It stays in its folder as history, and brain-search follows the chain to the current note.</li>
+      </ul>
+      <p class="wf-cap" id="wf-cap" role="status" hidden></p>
     </div>
 
     <h2 id="it-proposes-you-approve-then-it-acts">It proposes. You approve. Then it acts.</h2>
@@ -168,11 +183,11 @@
       <table>
         <thead><tr><th scope="col">Action</th><th scope="col">Policy</th><th scope="col">Where it is enforced</th></tr></thead>
         <tbody>
-          <tr><td>Write in the vault outside <code>_inbox/</code>, move, merge or archive a note</td><td><span class="badge ok">only what you name</span></td><td>brain-review, brain-garden, brain-project-refresh, brain-import-memory</td></tr>
+          <tr><td>Write in the vault outside <code>_inbox/</code>, move, merge or archive a note</td><td><span class="badge ok">only what you name</span></td><td>brain-review, brain-garden, brain-project-refresh, brain-import-memory; brain-capture for an addition to a note</td></tr>
           <tr><td>Delete a note</td><td><span class="badge never">never</span></td><td>No skill deletes; notes retire to <code>_archive/</code></td></tr>
           <tr><td>Edit <code>~/.claude/CLAUDE.md</code> or <code>settings.json</code></td><td><span class="badge ok">diff first</span></td><td>brain-setup, brain-import-memory</td></tr>
-          <tr><td>Edit an instruction file, create backlog files or add backlog items</td><td><span class="badge ok">after approval</span></td><td>instruction-review and session-retro show the diff; audit-to-backlog, project-baseline, project-init and spec write the backlog</td></tr>
-          <tr><td>Edit code for review findings, commit, push</td><td><span class="badge ask">asks you</span></td><td>fix-pr asks per edit, per commit and before each push; pr-cycle commits the base merge after a green fast check and fixes after one A/B/C answer, then asks before pushing; implement-backlog commits only green batch work and never pushes</td></tr>
+          <tr><td>Edit an instruction file, create backlog files or add backlog items</td><td><span class="badge ok">after approval</span></td><td>instruction-review and session-retro show the diff; audit-to-backlog, project-baseline, project-init, spec, implement-backlog and session-retro write the backlog</td></tr>
+          <tr><td>Edit code for review findings, commit, push</td><td><span class="badge ask">asks you</span></td><td>fix-pr asks per edit, per commit and before each push; pr-cycle commits the base merge after a green fast check and fixes after one A/B/C answer, then asks before pushing; implement-backlog commits only green batch work and pushes only its batch branch, only when you ask for a PR; open-pr commits and pushes a feature branch after one question, skipped when your request already answers it</td></tr>
           <tr><td>Merge a PR</td><td><span class="badge ask">asks you</span></td><td>Only merge-when-green, and only when you asked for the merge or said yes to its question and CI is green; no other skill merges</td></tr>
           <tr><td>Push to a base branch, force-push, rebase a pushed branch</td><td><span class="badge never">never</span></td><td>No skill does this</td></tr>
           <tr><td>Send email, chat messages or issues</td><td><span class="badge never">never</span></td><td>client-reply drafts; session-retro prints a command for you</td></tr>
@@ -184,15 +199,24 @@
     <h2 id="hooks-in-one-session">Hooks in one session</h2>
     <p>Small Python scripts with no dependencies and no network. They ask instead of blocking, and stay silent when they fail. Details are in the <a href="docs/reference/hooks.html">hooks reference</a>.</p>
     <div class="wf-stage">
-      <div class="wf-track" id="wf-track"><div class="wf-fill" id="wf-fill"></div></div>
-      <div class="wf-hooks" id="wf-hooks"></div>
-      <div class="wf-controls"><button class="wf-btn" id="wf-hooks-play" type="button">Pause</button></div>
+      <div class="wf-track" id="wf-track" hidden><div class="wf-fill" id="wf-fill"></div></div>
+      <div class="wf-hooks" id="wf-hooks">
+        <div class="wf-hook" data-at="4" data-lbl="start" data-c="--pine" data-s="--pine-soft"><span class="ev">SessionStart</span><b>core.md · parallel-rules.py · notices.py · brain-index.py</b><span class="p">The core rules on every start, and the parallel-agent rules in a repository with several worktrees. On a fresh start, at most a few one-line notices (a new version, inbox notes older than 7 days or expiring within 7 days, no garden run for 30 days). On a fresh start, <code>/clear</code> or a compaction, one line per vault note of the project, up to a limit.</span></div>
+        <div class="wf-hook" data-at="18" data-lbl="git push --force?" data-c="--ask" data-s="--ask-soft"><span class="ev">PreToolUse</span><b>guard.py</b><span class="p">Before Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch: asks before destructive commands, cloud deletes, database drops, publish and merge commands, dependency installs and writes to protected files. On git commit it reminds the agent of the fast check.</span></div>
+        <div class="wf-hook" data-at="31" data-lbl="agent dispatch" data-c="--pine" data-s="--pine-soft"><span class="ev">PreToolUse</span><b>brain-nudge.py</b><span class="p">Before an Agent, Task or Workflow call, once per session: with a vault configured and no brain-search run in the session, one reminder, read with the call's result, to search the vault now and pass the notes to running and later agents. The same reminder can come instead at an edit of a plan under docs/plans/. It never blocks.</span></div>
+        <div class="wf-hook" data-at="44" data-lbl="edit adds eval(" data-c="--pine" data-s="--pine-soft"><span class="ev">PostToolUse</span><b>patterns.py</b><span class="p">After Edit, Write, MultiEdit and NotebookEdit: when the edit adds a known risky construct, one note with the safer form. At an agent's first edit of a file it also names up to 2 vault notes about that file, except in a headless main session. It never blocks.</span></div>
+        <div class="wf-hook" data-at="57" data-lbl="same failure, third time" data-c="--ask" data-s="--ask-soft"><span class="ev">PostToolUseFailure</span><b>repeat-failure.py</b><span class="p">Every third failure of the same call in one run: a reminder to change the approach instead of retrying; from the sixth, "stop and ask the user".</span></div>
+        <div class="wf-hook" data-at="70" data-lbl="subagent that edits" data-c="--pine" data-s="--pine-soft"><span class="ev">SubagentStart</span><b>subagent-rules.py</b><span class="p">A subagent does not start with the core rules. When one that can edit files starts, it gets the delegate rules: no skipped tests, red-first tests, no discarded work, explicit staging, no push, ask before installs, evidence for "works". Read-only agents get nothing.</span></div>
+        <div class="wf-hook" data-at="83" data-lbl="compaction" data-c="--pine" data-s="--pine-soft"><span class="ev">SessionStart</span><b>state-card.py</b><span class="p">After a compaction, resume or fork: a card from the active plan and docs/plans/.devos-state.md, so the agent knows where it stopped.</span></div>
+        <div class="wf-hook" data-at="96" data-lbl="end" data-c="--ok" data-s="--ok-soft"><span class="ev">Stop</span><b>capture-nudge.py</b><span class="p">After a long session (30+ tool calls) it offers session-retro to keep what the session learned, and again after 30 more calls.</span></div>
+      </div>
+      <div class="wf-controls"><button class="wf-btn" id="wf-hooks-play" type="button" hidden>Pause</button></div>
     </div>
     <p>What the timeline leaves out:</p>
     <ul>
-      <li>The guard asks before installs with a package argument, force pushes, git-hook bypasses, commands that destroy uncommitted work and edits of secret or agent-config files; a project can add its own questions. It never denies; in headless <code>claude -p</code> an ask becomes a denial.</li>
+      <li>The guard asks before installs with a package argument, force pushes, pushes to a default branch, git-hook bypasses, commands that destroy uncommitted work and edits of secret or agent-config files; a project can add its own questions. In auto and bypassPermissions modes <code>--no-verify</code> or <code>HUSKY=0</code> on a command other than a push, a test-runner exclusion and a whole-project update only add a note. It never denies; in headless <code>claude -p</code> an ask becomes a denial.</li>
       <li>The risky constructs are ones such as <code>eval(</code>, <code>shell=True</code> or <code>verify=False</code>; the agent is told once per pattern and file, with the safer form.</li>
-      <li>The failure reminder comes at the third identical failed call within 10 minutes of the last.</li>
+      <li>The failure reminder comes at every third identical failed call, each within 10 minutes of the last; from the sixth it says "stop and ask the user".</li>
       <li>The state card is at most 1 KB.</li>
       <li>The Stop hook reads tool-call counts and background-task ids, paths and times, and the last message only for the status-block labels and a trailing question mark; it prints no message content.</li>
     </ul>

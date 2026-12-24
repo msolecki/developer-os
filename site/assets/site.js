@@ -46,19 +46,30 @@
   var root = document.documentElement.getAttribute('data-root') || '';
   var here = location.pathname.replace(/index\.html$/, '');
 
-  function isCurrent(href) {
+  function resolvePath(href) {
     var a = document.createElement('a');
     a.href = root + href;
-    return a.pathname.replace(/index\.html$/, '') === here;
+    return a.pathname.replace(/index\.html$/, '');
+  }
+
+  var home = resolvePath('index.html');
+
+  // The one test both menus use. With inSection, a section's index page (docs/index.html, skills/index.html) stands for every
+  // page below its folder; the site's own index.html never does, or it would be current everywhere.
+  function isCurrent(href, inSection) {
+    var p = resolvePath(href);
+    if (p === here) return true;
+    return !!inSection && p !== home && p.charAt(p.length - 1) === '/' && here.indexOf(p) === 0;
   }
 
   var side = document.getElementById('sidebar-nav');
   if (side) {
     var html = '';
-    NAV.forEach(function (group) {
-      html += '<h2>' + group[0] + '</h2><ul>';
+    NAV.forEach(function (group, gi) {
+      // Plain text titles, not headings: the menu comes before the page's h1, and the list is named by its title.
+      html += '<p class="nav-title" id="nav-title-' + gi + '">' + group[0] + '</p><ul aria-labelledby="nav-title-' + gi + '">';
       group[1].forEach(function (item) {
-        var cur = isCurrent(item[0]) || (item[0] === 'skills/index.html' && /\/skills\/[^/]+$/.test(location.pathname)) ? ' aria-current="page"' : '';
+        var cur = isCurrent(item[0], item[0] === 'skills/index.html') ? ' aria-current="page"' : '';
         html += '<li><a href="' + root + item[0] + '"' + cur + '>' + item[1] + '</a></li>';
       });
       html += '</ul>';
@@ -75,7 +86,7 @@
 
   document.querySelectorAll('.site-nav a').forEach(function (a) {
     var h = a.getAttribute('href');
-    if (h && h.charAt(0) !== '#' && h.indexOf(':') < 0 && isCurrent(h.slice(root.length))) a.setAttribute('aria-current', 'page');
+    if (h && h.charAt(0) !== '#' && h.indexOf(':') < 0 && isCurrent(h.slice(root.length), true)) a.setAttribute('aria-current', 'page');
   });
 
   var article = document.querySelector('.prose');
@@ -86,6 +97,12 @@
     a.href = '#' + h.id;
     a.setAttribute('aria-label', 'Link to this section');
     a.textContent = '#';
+    // The heading is named by its own text, not by the link inside it.
+    var label = document.createElement('span');
+    label.id = h.id + '-label';
+    while (h.firstChild) label.appendChild(h.firstChild);
+    h.appendChild(label);
+    h.setAttribute('aria-labelledby', label.id);
     h.appendChild(a);
   });
 
@@ -113,6 +130,13 @@
     toc.remove();
   }
 
+  // One status region says the result of a copy: a live region on the button itself is often not announced when only its text changes.
+  var copyStatus = document.createElement('div');
+  copyStatus.className = 'sr-only';
+  copyStatus.setAttribute('role', 'status');
+  document.body.appendChild(copyStatus);
+  function say(msg) { copyStatus.textContent = ''; setTimeout(function () { copyStatus.textContent = msg; }, 50); }
+
   var copyCount = 0;
   document.querySelectorAll('pre, .install-line').forEach(function (pre) {
     if (!pre.hasAttribute('tabindex')) pre.setAttribute('tabindex', '0');
@@ -123,39 +147,46 @@
     btn.className = 'copy';
     btn.textContent = 'Copy';
     btn.setAttribute('aria-label', pre.classList.contains('install-line') ? 'Copy install command' : 'Copy code block ' + copyCount);
-    btn.setAttribute('aria-live', 'polite');
     btn.addEventListener('click', function () {
       var code = pre.querySelector('code') || pre;
-      if (!navigator.clipboard) { btn.textContent = 'Select and copy'; return; }
+      if (!navigator.clipboard) { btn.textContent = 'Select and copy'; say('Copying is not available here; select the text and copy it'); return; }
       navigator.clipboard.writeText(code.textContent.replace(/\n$/, '')).then(function () {
-        btn.textContent = 'Copied';
+        btn.textContent = 'Copied'; say('Copied');
         setTimeout(function () { btn.textContent = 'Copy'; }, 1600);
-      }, function () { btn.textContent = 'Select and copy'; });
+      }, function () { btn.textContent = 'Select and copy'; say('Copying failed; select the text and copy it'); });
     });
     pre.appendChild(btn);
   });
 
-  document.querySelectorAll('[role="tablist"]').forEach(function (list) {
-    var tabs = list.querySelectorAll('[role="tab"]');
-    function select(tab) {
-      tabs.forEach(function (t) {
-        var on = t === tab;
-        t.setAttribute('aria-selected', on ? 'true' : 'false');
-        t.tabIndex = on ? 0 : -1;
-        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
-      });
+  // A box that scrolls sideways takes focus and has a name, so the keyboard can scroll it and a screen reader says what it holds.
+  var scrollBoxes = document.querySelectorAll('.table-wrap, .wf-scroll');
+  function scrollName(box) {
+    for (var n = box; n && n.nodeType === 1 && n !== document.body; n = n.parentElement) {
+      for (var e = n.previousElementSibling; e; e = e.previousElementSibling) {
+        if (/^H[1-4]$/.test(e.tagName)) {
+          var copy = e.cloneNode(true);
+          copy.querySelectorAll('.anchor').forEach(function (a) { a.remove(); });
+          return copy.textContent.trim();
+        }
+      }
     }
-    tabs.forEach(function (t, i) {
-      t.addEventListener('click', function () { select(t); });
-      t.addEventListener('keydown', function (e) {
-        var k = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
-        if (!k) return;
-        e.preventDefault();
-        var next = tabs[(i + k + tabs.length) % tabs.length];
-        select(next); next.focus();
-      });
+    return box.querySelector('table') ? 'Table' : 'Diagram';
+  }
+  function markScrollBoxes() {
+    scrollBoxes.forEach(function (box) {
+      if (box.scrollWidth > box.clientWidth + 1) {
+        if (box.hasAttribute('data-scroll-set') || !box.hasAttribute('tabindex')) {
+          box.setAttribute('tabindex', '0'); box.setAttribute('data-scroll-set', '');
+          box.setAttribute('role', 'region'); box.setAttribute('aria-label', scrollName(box));
+        }
+      } else if (box.hasAttribute('data-scroll-set')) {
+        ['tabindex', 'role', 'aria-label', 'data-scroll-set'].forEach(function (a) { box.removeAttribute(a); });
+      }
     });
-  });
+  }
+  markScrollBoxes();
+  window.addEventListener('load', markScrollBoxes);
+  window.addEventListener('resize', markScrollBoxes);
 
   // The on-page contents step aside while a wide diagram passes them.
   var figs = document.querySelectorAll('.table-wrap.wide-fig');

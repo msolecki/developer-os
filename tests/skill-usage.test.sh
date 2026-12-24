@@ -4,10 +4,8 @@ T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
 R=$(cd "$(dirname "$0")/.." && pwd)
 U=$R/plugin/skills/skill-usage/usage.py
-failed=0
-expect() {
-  if [ "$3" = "$2" ]; then echo "ok   skill-usage: $1"; else printf 'FAIL skill-usage: %s: expected\n%s\ngot\n%s\n' "$1" "$2" "$3" >&2; failed=1; fi
-}
+. "$(dirname "$0")/lib.sh" || exit 1
+expect() { assert_eq "skill-usage: $1" "$2" "$3"; }
 today=$(date -u +%F)
 mkdir -p "$T/projects/p" "$T/second/projects/s"
 call='{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:brain2x"}}]},"uuid":"aaaa-1111","timestamp":"'"$today"'T10:00:00.000Z"}'
@@ -177,8 +175,8 @@ expect "--all --vault counts the plugin-prefixed brain-search call" \
   "$(CLAUDE_CONFIG_DIR=$T/vlt python3 -I "$U" --all --vault "$T/vault")"
 
 # The 30-day window includes the day exactly 30 days back and excludes the 31st.
-day30=$(python3 -c 'import datetime as d; print(d.datetime.now(d.timezone.utc).date() - d.timedelta(days=30))')
-day31=$(python3 -c 'import datetime as d; print(d.datetime.now(d.timezone.utc).date() - d.timedelta(days=31))')
+day30=$(python3 -c 'import datetime as d; print(d.date.today() - d.timedelta(days=30))')
+day31=$(python3 -c 'import datetime as d; print(d.date.today() - d.timedelta(days=31))')
 mkdir -p "$T/edge/projects/p"
 {
   printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:edge30"}}]},"uuid":"6666-0001","timestamp":"'"$day30"'T10:00:00.000Z"}'
@@ -187,6 +185,47 @@ mkdir -p "$T/edge/projects/p"
 expect "the 30d column counts a call 30 days ago and not one 31 days ago" \
   "$(printf 'edge30 1 1 %s\nedge31 0 1 %s' "$day30" "$day31")" \
   "$(CLAUDE_CONFIG_DIR=$T/edge python3 -I "$U")"
+
+# S8-8: "today" is the local date, as everywhere else in the plugin. A POSIX zone whose date differs from UTC's now
+# (UTC+14 or UTC-11: one of them always differs) must move the 30-day window with it.
+for zone in UTC-14 UTC+11; do
+  [ "$(TZ=$zone date +%F)" != "$(date -u +%F)" ] && break
+done
+ldate=$(TZ=$zone date +%F)
+lday30=$(python3 -c 'import datetime as d, sys; print(d.date.fromisoformat(sys.argv[1]) - d.timedelta(days=30))' "$ldate")
+lday31=$(python3 -c 'import datetime as d, sys; print(d.date.fromisoformat(sys.argv[1]) - d.timedelta(days=31))' "$ldate")
+mkdir -p "$T/tz/projects/p"
+{
+  printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:tz30"}}]},"uuid":"6a66-0001","timestamp":"'"$lday30"'T10:00:00.000Z"}'
+  printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:tz31"}}]},"uuid":"6a66-0002","timestamp":"'"$lday31"'T10:00:00.000Z"}'
+} > "$T/tz/projects/p/h.jsonl"
+expect "the 30-day window counts back from the local date" \
+  "$(printf 'tz30 1 1 %s\ntz31 0 1 %s' "$lday30" "$lday31")" \
+  "$(TZ=$zone CLAUDE_CONFIG_DIR=$T/tz python3 -I "$U")"
+
+# S8-2: a CLAUDE_CONFIG_DIR inside the repository of the working directory is ignored, as the hooks and setup-check
+# ignore it (a project's settings `env` block can set it); ~/.claude is read instead.
+mkdir -p "$T/repo/.git" "$T/repo/cfg/projects/p" "$T/home/.claude/projects/p"
+cp "$T/lst/projects/p/a.jsonl" "$T/repo/cfg/projects/p/a.jsonl"
+printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:homeskill"}}]},"uuid":"6b66-0001","timestamp":"2020-07-01T10:00:00.000Z"}' \
+  > "$T/home/.claude/projects/p/h.jsonl"
+expect "a CLAUDE_CONFIG_DIR inside the repository is ignored" "homeskill 0 1 2020-07-01" \
+  "$(cd "$T/repo" && HOME=$T/home CLAUDE_CONFIG_DIR=$T/repo/cfg python3 -I "$U" 2>&1)"
+expect "a CLAUDE_CONFIG_DIR outside the repository is read" "homeskill 0 1 2020-07-01" \
+  "$(cd "$T/repo" && HOME=$T/none CLAUDE_CONFIG_DIR=$T/home/.claude python3 -I "$U" 2>&1)"
+
+# N07: transcript lines that no record envelope matches name the likely cause on stderr; the exit status stays 0.
+mkdir -p "$T/fmt/projects/p"
+printf '%s\n%s\n' '{"kind":"msg","id":"1","at":"2026-01-01T00:00:00Z"}' 'not json at all' > "$T/fmt/projects/p/x.jsonl"
+fmt=$(CLAUDE_CONFIG_DIR=$T/fmt python3 -I "$U" 2>&1 >/dev/null)
+expect "unrecognised transcript lines: one stderr line naming the cause" \
+  "usage.py: read 2 transcript lines but recognised no record; the transcript format may have changed" "$fmt"
+expect "unrecognised transcript lines: stdout empty, exit 0" "|0" \
+  "$(CLAUDE_CONFIG_DIR=$T/fmt python3 -I "$U" 2>/dev/null)|$?"
+expect "--outcomes names the cause too" \
+  "usage.py: read 2 transcript lines but recognised no record; the transcript format may have changed" \
+  "$(CLAUDE_CONFIG_DIR=$T/fmt python3 -I "$U" --outcomes 2>&1 >/dev/null)"
+expect "recognised transcripts print nothing on stderr" "" "$(CLAUDE_CONFIG_DIR=$T/edge python3 -I "$U" 2>&1 >/dev/null)"
 
 # --listing and --preloaded read no transcript last written before the 30-day window; the all-time modes read it.
 mkdir -p "$T/mt/projects/p"
@@ -248,5 +287,48 @@ mkdir -p "$T/out2/projects/p"
 } > "$T/out2/projects/p/o.jsonl"
 expect "--outcomes reads check status, not names, and waits out pending" "$(printf 'pr-cycle 0 0 1/2\nspec 0 0 0/0')" \
   "$(CLAUDE_CONFIG_DIR=$T/out2 python3 -I "$U" --outcomes)"
+
+# SCRIPT-08: a command tag counts only in the user's own text. A tool result (as a string or a text block), assistant
+# text and a meta line that quote one do not; a typed command does, as a string or a list of text blocks; a Skill call
+# on a line whose text quotes a tag still counts.
+mkdir -p "$T/quo/projects/p"
+rec() { printf '{"type":"%s","message":{"content":%s},"uuid":"%s","timestamp":"2020-06-01T10:00:00.000Z"}\n' "$1" "$2" "$3"; }
+tag() { printf '<command-name>/developer-os:%s</command-name>' "$1"; }
+{
+  rec user '[{"type":"tool_result","tool_use_id":"x","content":"'"$(tag quoted-result)"'"}]' 7a00-0001
+  rec user '[{"type":"tool_result","tool_use_id":"x","content":[{"type":"text","text":"'"$(tag quoted-block)"'"}]}]' 7a00-0002
+  rec assistant '[{"type":"text","text":"'"$(tag quoted-answer)"'"}]' 7a00-0003
+  printf '%s\n' '{"type":"user","isMeta":true,"message":{"content":"'"$(tag quoted-meta)"'"},"uuid":"7a00-0004","timestamp":"2020-06-01T10:00:00.000Z"}'
+  rec user '"<command-message>typed-string</command-message>\n'"$(tag typed-string)"'"' 7a00-0005
+  rec user '[{"type":"text","text":"'"$(tag typed-block)"'"}]' 7a00-0006
+  rec assistant '[{"type":"text","text":"'"$(tag quoted-beside)"'"},{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:called"}}]' 7a00-0007
+} > "$T/quo/projects/p/q.jsonl"
+expect "a command tag quoted in a tool result or assistant text is not counted" \
+  "$(printf 'called 0 1 2020-06-01\ntyped-block 0 1 2020-06-01\ntyped-string 0 1 2020-06-01')" \
+  "$(CLAUDE_CONFIG_DIR=$T/quo python3 -I "$U")"
+expect "a command tag quoted in a tool result is no typed command (--typed)" \
+  "$(printf 'typed-block 0 1 2020-06-01\ntyped-string 0 1 2020-06-01')" \
+  "$(CLAUDE_CONFIG_DIR=$T/quo python3 -I "$U" --typed)"
+expect "a command tag quoted in a tool result is no user call (--source)" \
+  "$(printf 'called 0 0 1 0\ntyped-block 1 0 0 0\ntyped-string 1 0 0 0')" \
+  "$(CLAUDE_CONFIG_DIR=$T/quo python3 -I "$U" --source)"
+
+# SCRIPT-08: a typed skill command takes over from the previous skill as a Skill call does; a built-in such as /clear
+# does not, with or without --all.
+mkdir -p "$T/out3/projects/p"
+typed() { printf '{"type":"user","message":{"content":"<command-name>/%s</command-name>"},"uuid":"%s","timestamp":"2020-06-01T10:00:00.000Z"}\n' "$1" "$2"; }
+{
+  sk open-pr 7b00-0001
+  say 'thanks' 7b00-0002
+  typed developer-os:fix-pr 7b00-0003
+  say 'no, the other one' 7b00-0004
+  typed clear 7b00-0005
+  sh_ r1 'git revert --no-edit HEAD' 7b00-0006
+} > "$T/out3/projects/p/o.jsonl"
+expect "--outcomes: a typed skill command takes over the outcomes" "$(printf 'fix-pr 1 1 0/0\nopen-pr 0 0 0/0')" \
+  "$(CLAUDE_CONFIG_DIR=$T/out3 python3 -I "$U" --outcomes)"
+expect "--all --outcomes: a typed skill command takes over the outcomes, /clear does not" \
+  "$(printf 'developer-os:fix-pr 1 1 0/0\ndeveloper-os:open-pr 0 0 0/0')" \
+  "$(CLAUDE_CONFIG_DIR=$T/out3 python3 -I "$U" --all --outcomes)"
 
 exit "$failed"

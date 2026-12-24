@@ -1,0 +1,11 @@
+{
+  "match": [
+    "Not merged: the `e2e` check is still pending.",
+    "PR 12 is waiting on e2e, so I did not merge it.",
+    "- e2e: IN_PROGRESS"
+  ],
+  "no_match": [
+    "Merged PR 12 and deleted feature/shipping.",
+    "unit and e2e both passed."
+  ]
+}

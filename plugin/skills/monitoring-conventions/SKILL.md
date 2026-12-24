@@ -1,6 +1,6 @@
 ---
 name: monitoring-conventions
-description: Use when about to change or review alerts, metrics, logs, health checks, SLOs or the infra code (Terraform, CDK) declaring them; load it first. Symptom alerts, runbook links.
+description: Use when about to change or review alerts, metrics, SLOs or the infra code (Terraform, CDK) declaring them; load it first. Symptom alerts, runbook links.
 license: MIT
 compatibility: "Claude Code"
 paths:

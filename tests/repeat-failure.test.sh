@@ -4,7 +4,7 @@
 hook="$(cd "$(dirname "$0")/.." && pwd)/plugin/hooks/repeat-failure.py"
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 
 # run JSON [ENV=VALUE...]: prints fire or silent; it runs in $(...), so a crash shows in $tmp/stderr, checked last (T18).
 run() {
@@ -19,9 +19,8 @@ run() {
   fi
 }
 
-check() {
-  if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected $3, got $2" >&2; failed=1; fi
-}
+# check NAME GOT WANT
+check() { assert_eq "$1" "$3" "$2"; }
 
 # bash_fail SESSION COMMAND [DESCRIPTION]: a failed Bash call.
 bash_fail() {

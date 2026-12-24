@@ -73,6 +73,54 @@ def prune(d, days=8):
         pass  # no directory to prune: the caller's work is already done
 
 
+def write_file(path, text):
+    """Replace path with text, mode 0600, through a temporary file in the same directory: a reader never sees half a file,
+    and a link planted at path is replaced, not written through (O_NOFOLLOW also refuses a planted temporary). May raise OSError."""
+    tmp = "%s.%d.tmp" % (path, os.getpid())
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass  # already gone, or never created: nothing left to clean up
+        raise
+
+
+def emit_context(event, text, system_message=None):
+    """Print the hook output that adds text to the model's context for the event (and, with system_message, shows the
+    user a line); json.dumps defaults, so the bytes are the same for every hook."""
+    out = {} if system_message is None else {"systemMessage": system_message}
+    out["hookSpecificOutput"] = {"hookEventName": event, "additionalContext": text}
+    sys.stdout.write(json.dumps(out))
+
+
+def skill_started(entry, skill):
+    """entry, one parsed transcript line, shows a run of SKILL: an assistant Skill call of it (also as `<plugin>:SKILL`) or a
+    typed `/SKILL` command in the user's own text; a tool result that quotes either form is neither."""
+    try:
+        content = entry["message"]["content"]
+        kind = entry.get("type")
+    except (TypeError, KeyError, AttributeError):
+        return False
+    if kind == "user":
+        typed = re.compile(r"<command-name>/(?:[A-Za-z0-9_-]+:)?%s</command-name>" % re.escape(skill))
+        if isinstance(content, str):
+            return typed.search(content) is not None
+        return isinstance(content, list) and any(
+            isinstance(c, dict) and c.get("type") == "text" and isinstance(c.get("text"), str) and typed.search(c["text"])
+            for c in content)
+
+    def named(n):
+        return isinstance(n, str) and (n == skill or n.endswith(":" + skill))
+    return kind == "assistant" and isinstance(content, list) and any(
+        isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") == "Skill"
+        and isinstance(c.get("input"), dict) and named(c["input"].get("skill")) for c in content)
+
+
 def read_regular(path, size, links=True):
     """A FIFO or device would block open() until the hook timeout; links=False also refuses a symlink."""
     if not stat.S_ISREG((os.stat if links else os.lstat)(path).st_mode):
@@ -183,19 +231,28 @@ def crashed(hook):
     kind, _, tb = sys.exc_info()
     frames = traceback.extract_tb(tb)
     at = "%s:%s" % (os.path.basename(frames[-1].filename), frames[-1].lineno) if frames else ""
+    append_line("", "errors.jsonl", json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "hook": hook,
+                "error": kind.__name__ if kind else "", "at": at}, separators=(",", ":")) + "\n", ERRORS_BYTES)
+
+
+def append_line(sub, name, line, limit):
+    """Append line to <data base>/<sub>/<name> (sub "" is the base itself), rotated to <name>.1 at limit bytes. Nothing is
+    written unless the base and sub are this user's own directories and no links; may raise OSError."""
+    if uid() is None:
+        return
     base = data_base()
+    d = os.path.join(base, sub) if sub else base
     old = os.umask(0o077)
     try:
         if os.path.islink(base):  # before makedirs, which would create the directory behind the link
             return
-        os.makedirs(base, exist_ok=True)
-        if os.path.islink(base) or os.lstat(base).st_uid != uid():
-            return
-        path = base + "/errors.jsonl"
-        if os.path.lexists(path) and os.lstat(path).st_size >= ERRORS_BYTES:
+        os.makedirs(d, exist_ok=True)
+        for p in (d, base):
+            if os.path.islink(p) or os.lstat(p).st_uid != uid():
+                return
+        path = os.path.join(d, name)
+        if os.path.lexists(path) and os.lstat(path).st_size >= limit:
             os.replace(path, path + ".1")
-        line = json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "hook": hook,
-                           "error": kind.__name__ if kind else "", "at": at}, separators=(",", ":")) + "\n"
         # O_NOFOLLOW: no write through a planted link; O_NONBLOCK: a FIFO there fails instead of blocking.
         fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
         try:

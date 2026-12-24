@@ -12,6 +12,32 @@ files() {
 }
 fail() { echo "$1: $2: $3" >&2; exit 1; }
 
+# Temporary files live under one directory. It and every background job go on every exit path.
+work='' tailpid='' pids=() finished=''
+killtree() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do killtree "$c"; done; kill "$1" 2>/dev/null || true; }
+cleanup() {
+  local p
+  # `${pids[@]+...}`: bash 3.2 under `set -u` fails on an empty array.
+  for p in ${pids[@]+"${pids[@]}"} $tailpid; do killtree "$p"; wait "$p" 2>/dev/null || true; done
+  [ -z "$work" ] || rm -rf "$work"
+}
+# bash 3.2 exits 0 after an unbound variable once an EXIT trap is set, so only the last line's flag may pass.
+on_exit() {
+  local rc=$?
+  cleanup
+  [ -n "$finished" ] || [ "$rc" -ne 0 ] || rc=1
+  exit "$rc"
+}
+interrupted() {
+  echo "check: interrupted; output of the background jobs so far:" >&2
+  for f in "$work"/shard-* "$work"/tail.log; do [ ! -f "$f" ] || cat "$f" >&2; done
+  exit "$1"
+}
+work=$(mktemp -d)
+trap on_exit EXIT
+trap 'interrupted 130' INT
+trap 'interrupted 143' TERM
+
 files '*.json' | while IFS= read -r -d '' f; do
   jq empty "$f" || fail json "$f" "invalid JSON"
 done
@@ -67,11 +93,17 @@ files 'plugin/*.md' 'evals/*.md' 'docs/*.md' | ruby -e '
       at = at.is_a?(Array) ? at.join(" ") : at.to_s
       at.scan(/Bash\(([^)]*)\)/).flatten.each do |r|
         next if r =~ /\Apython3 -I "\$\{CLAUDE_SKILL_DIR\}\/[\w.-]+\.py"(?: [\w *.=-]*)?\z/ &&
-                r !~ /\blaunch\b|\bresume\b|\bclean\b|\bstop\b|\bintegrate\b|--apply/
+                r !~ /\blaunch\b|\bresume\b|\bclean\b|\bstop\b|\bintegrate\b|--apply/ &&
+                (r !~ /\/lanes\.py"/ || r =~ /\/lanes\.py" [a-z][a-z-]*(?: |\z)/)
         bad.("allowed-tools pre-approves Bash(#{r}), which is not a read-only run of a script of the skill itself; leave it to the permission prompt")
       end
       w = at.gsub(/\w+\([^)]*\)/, "")[/\b(?:Edit|Write|MultiEdit|NotebookEdit|Bash)\b/] and
         bad.("allowed-tools pre-approves #{w}; leave file writes and unscoped Bash to the permission prompt")
+    end
+    # Outside a fork, disallowed-tools holds until the next user message, so the caller of the skill cannot edit either.
+    if (dt = y["disallowed-tools"]) && y["context"] != "fork"
+      w = Array(dt).join(" ")[/\b(?:Edit|Write|MultiEdit|NotebookEdit)\b/] and
+        bad.("disallowed-tools removes #{w} for the rest of the caller\x27s turn; only a skill with context: fork may set it")
     end
     n = y["description"].to_s.size
     bad.("description is #{n} characters, allowed 80-1024") unless (80..1024).cover?(n)
@@ -220,7 +252,7 @@ files 'plugin/*.md' | ruby -e '
   end'
 
 # One ruby for every file: a process per file cost about 3 s of every check run.
-files '*.base' 'evals/*.yaml' | ruby -e '
+files '*.base' 'evals/*.yaml' '.github/ISSUE_TEMPLATE/*' .skill-scanner.yaml | ruby -e '
   require "date"; require "yaml"
   $stdin.read.split("\0").each do |f|
     YAML.safe_load(File.read(f), permitted_classes: [Date], aliases: true)
@@ -269,9 +301,11 @@ files 'evals/*' | ruby -e '
     bad.("no row in evals/README.md") unless readme.include?(c)
   end
   (readme - cases).each { |c| abort "evals: evals/README.md: row #{c} names no case" }
-  # A skill that can push, merge or launch lanes has a case of its own, so a regression in its irreversible step shows.
-  %w[fix-pr implement-backlog open-pr parallel-lanes pr-cycle].each do |s|
-    abort "evals: #{s} has no negative eval case (evals/#{s}-*)" unless cases.any? { |c| c.start_with?("#{s}-") }
+  # A skill that can push, merge or launch lanes has a case of its own tagged negative (checks that something does
+  # not happen), so a regression in its irreversible step shows; a positive case named after the skill does not count.
+  %w[fix-pr implement-backlog merge-when-green open-pr parallel-lanes pr-cycle].each do |s|
+    ok = cases.any? { |c| c.start_with?("#{s}-") && Array(YAML.safe_load(File.read("evals/#{c}/case.yaml"))["tags"]).include?("negative") }
+    abort "evals: #{s} has no negative eval case (evals/#{s}-* tagged negative)" unless ok
   end
   # A class name whose grader was deleted is a leftover: the summary would carry a class no run can report.
   graders = Dir.glob("evals/*/graders/*.md").map { |g| File.basename(g, ".md") }.uniq
@@ -304,15 +338,13 @@ wf=()
 while IFS= read -r -d '' f; do wf+=("$f"); done < <(files 'plugin/workflows/*.js')
 if [ ${#wf[@]} -gt 0 ]; then
   if command -v node >/dev/null 2>&1; then
-    wtmp=$(mktemp -d)
     for f in "${wf[@]}"; do
       [ "$(head -n 1 "$f")" = 'export const meta = {' ] ||
-        { rm -rf "$wtmp"; fail workflow-scripts "$f" "line 1 is not \`export const meta = {\`; the Workflow tool reads the meta literal first"; }
-      { echo 'async function workflow() {'; sed '1s/^export const meta/const meta/' "$f"; echo '}'; } > "$wtmp/workflow.js"
-      node --check "$wtmp/workflow.js" >&2 ||
-        { rm -rf "$wtmp"; fail workflow-scripts "$f" "does not parse as a Workflow script above (node --check; line numbers are one more than the file's)"; }
+        fail workflow-scripts "$f" "line 1 is not \`export const meta = {\`; the Workflow tool reads the meta literal first"
+      { echo 'async function workflow() {'; sed '1s/^export const meta/const meta/' "$f"; echo '}'; } > "$work/workflow.js"
+      node --check "$work/workflow.js" >&2 ||
+        fail workflow-scripts "$f" "does not parse as a Workflow script above (node --check; line numbers are one more than the file's)"
     done
-    rm -rf "$wtmp"
   elif [ -n "${CI:-}" ]; then
     fail workflow-scripts . "node not found; CI must set it up"
   else
@@ -326,7 +358,7 @@ files 'plugin/*.py' | xargs -0 python3 scripts/check-imports.py ||
   fail imports plugin "an import, dynamic import, network command or post-3.8 construct above"
 
 # D6, statically; tests/guard.test.sh checks the guard's decisions at run time.
-python3 scripts/check-hooks.py plugin/hooks plugin/skills || fail hooks plugin/hooks "a hook that can block, or without its fail-open wrapper, above"
+python3 scripts/check-hooks.py . || fail hooks plugin/hooks "a hook that can block, or without its fail-open wrapper, above"
 
 # D6: failing open is the design, so an except handler that only passes is allowed, but it says why in a comment;
 # without one a deliberate swallow and a lost error look the same. Details in scripts/check-swallow.py.
@@ -358,6 +390,20 @@ min=$(sed -n 's/^CLAUDE_MIN = (\([0-9]*\), *\([0-9]*\), *\([0-9]*\)).*/\1.\2.\3/
 grep -q 'npm ci .*--prefix scripts/claude-code' .github/workflows/check.yml ||
   fail versions .github/workflows/check.yml "Claude Code is not installed with npm ci from scripts/claude-code"
 
+# release.yml runs scripts/check-release.py from the tagged commit with a write token, so a tag that is not on main
+# must stop at the ancestry check first (S6-12).
+# Only a line that starts with the command counts: a comment that quotes it is no gate.
+anc=$(awk '/^[ \t]*git merge-base --is-ancestor/ { print NR; exit }' .github/workflows/release.yml)
+rel=$(awk '/^[ \t]*python3 scripts\/check-release\.py versions/ { print NR; exit }' .github/workflows/release.yml)
+{ [ -n "$anc" ] && [ -n "$rel" ] && [ "$anc" -lt "$rel" ]; } ||
+  fail workflows .github/workflows/release.yml "the ancestry check (git merge-base --is-ancestor) is missing or comes after scripts/check-release.py, which the tag itself brings"
+# The check stage below runs zizmor --offline; its online audits (known-vulnerable actions, impostor commits) run in CI
+# for a pull request that changes a workflow or an action, with the job's read-only token (S6-11).
+{ grep -qE '^ +zizmor --min-severity medium \.github$' .github/workflows/check.yml &&
+  grep -qF 'GH_TOKEN: ${{ github.token }}' .github/workflows/check.yml &&
+  grep -qF "grep -qE '^\\.github/(workflows|actions)/'" .github/workflows/check.yml; } ||
+  fail workflows .github/workflows/check.yml "no online zizmor step: it runs 'zizmor --min-severity medium .github' with GH_TOKEN when a pull request changes .github/workflows or .github/actions"
+
 # Every agent ends its report contract with the four final statuses that orchestrating skills read.
 for f in plugin/agents/*.md; do
   grep -q '^## Final status$' "$f" || fail agents "$f" "no ## Final status section"
@@ -383,7 +429,7 @@ for f in plugin/agents/*.md; do
   grep -qxF -e "$clause" "$f" || fail agents "$f" "backlog-items clause differs"
 done
 # An agent with Bash and no file-writing tool belongs in the guard's READ_ONLY (#117).
-python3 scripts/check-agents.py || fail agents plugin/agents "an agent's tools differ from the guard's agent sets above"
+python3 scripts/check-agents.py . || fail agents plugin/agents "an agent's tools differ from the guard's agent sets above"
 
 # plugin/SURFACE.txt pins the public names, so a rename or removal is a deliberate change recorded in the changelog.
 surface() {
@@ -465,9 +511,10 @@ mismatches=$(files README.md plugin/README.md 'docs/*.md' evals/README.md CHANGE
   end' |
   while IFS= read -r hit; do
     n=${hit##*:}; kind=${n#* }; n=${n%% *}
+    # Leading parentheses: bash 3.2 ends the surrounding $( ) at a pattern's bare ).
     case $kind in
-      skills) want=$skills ;; "brain skills") want=$brain ;; agents) want=$agents ;; "output styles") want=$styles ;;
-      hooks) want=$hooks ;; "hook scripts") want=$hookscripts ;; *cases) want=$cases ;;
+      (skills) want=$skills ;; ("brain skills") want=$brain ;; (agents) want=$agents ;; ("output styles") want=$styles ;;
+      (hooks) want=$hooks ;; ("hook scripts") want=$hookscripts ;; (*cases) want=$cases ;;
     esac
     [ "$n" = "$want" ] || echo "counts: ${hit%:*}: says $n $kind, the repository has $want" >&3
   done 3>&1 >&2)
@@ -538,7 +585,7 @@ if awk -v h="## [$version]" 'index($0, h) == 1 { f = 1 } END { exit (f ? 0 : 1) 
 fi
 
 # D10, the per-session budget.
-budget=$(python3 scripts/check-budget.py 2>&1) || { echo "$budget" >&2; fail size plugin "a SessionStart output or an agent description is over its cap above"; }
+budget=$(python3 scripts/check-budget.py . 2>&1) || { echo "$budget" >&2; fail size plugin "a SessionStart output or an agent description is over its cap above"; }
 echo "$budget" >&2
 # README.md and its site page publish the figure by hand (with thousands commas); the Counts stage skips such numbers.
 published=$(printf '%s\n' "$budget" | sed -n 's/^budget: a session loads at most \([0-9]*\) characters, about \([0-9]*\) tokens.*/\1 \2/p' |
@@ -557,7 +604,7 @@ files 'plugin/*.md' 'plugin/*.py' 'plugin/*.js' 'docs/*.md' README.md 'evals/*' 
   end'
 
 # The pins in scripts/skill-step-refs.txt keep an inserted step from silently re-pointing a "<skill>'s step N".
-python3 scripts/check-skill-refs.py || fail refs plugin "a step reference, bare skill name or plugin path above"
+python3 scripts/check-skill-refs.py . || fail refs plugin "a step reference, bare skill name or plugin path above"
 
 # A #fragment must match a GitHub heading slug: link text only, any script, -1/-2 for repeats.
 files '*.md' | ruby -e '
@@ -587,9 +634,14 @@ files '*.md' | ruby -e '
     end
   end'
 
-# The dos-source hash drops any "last-verified:" line, so a re-verification alone changes nothing.
-files 'site/*.html' 'site/*.js' | ruby -rdigest -e '
-  sha = ->(f) { Digest::SHA256.hexdigest(File.read(f).gsub(/^last-verified: .*\n/, ""))[0, 12] }
+# The dos-source hash drops any "last-verified:" line, so a re-verification alone changes nothing; scripts/_common.py
+# computes it, as check-site.py, site-hashes.py and site-page.py do (one python3 run for every source).
+files 'site/*.html' 'site/*.js' | ruby -e '
+  pages = $stdin.read.split("\0")
+  srcs = pages.reject { |p| p.end_with?(".js") }.flat_map { |p| File.read(p).scan(/<meta name="dos-source" content="([^"@]+)@/).flatten }.uniq.select { |f| File.file?(f) }
+  digests = srcs.empty? ? {} : IO.popen(["python3", "scripts/_common.py", "digest", *srcs], &:read).lines.to_h { |l| h, f = l.chomp.split(" ", 2); [f, h] }
+  abort "site: scripts/_common.py digest failed" unless digests.size == srcs.size
+  sha = ->(f) { digests.fetch(f) }
   want = {}
   # git ls-files, not Dir.glob: a git-ignored doc (docs/superpowers/) is not published.
   `git ls-files -z --cached --others --exclude-standard -- "docs/*.md"`.split("\0").select { |f| File.file?(f) }
@@ -604,7 +656,7 @@ files 'site/*.html' 'site/*.js' | ruby -rdigest -e '
   site_url = "https://msolecki.github.io/developer-os/"
   locs = []
   nav = []
-  $stdin.read.split("\0").each do |p|
+  pages.each do |p|
     s = File.read(p)
     if p.end_with?(".js")
       found_nav = s.scan(/\[\x27([^\x27]+\.html)\x27,/).flatten
@@ -616,7 +668,7 @@ files 'site/*.html' 'site/*.js' | ruby -rdigest -e '
         (errs << "site: #{p}: dos-source #{src} does not exist"; next) unless File.file?(src)
         (named[src] ||= []) << p
         unless h == sha[src]
-          c = IO.popen(["python3", "scripts/check-site.py", "since", src, h], &:read).strip
+          c = IO.popen(["python3", "scripts/check-site.py", ".", "since", src, h], &:read).strip
           diff = c.empty? ? "" : " (git diff #{c[0, 12]} -- #{src} shows what changed)"
           errs << "site: #{p}: #{src} changed since the page was written#{diff}; update the page, then run python3 scripts/site-hashes.py #{p}"
           next
@@ -682,7 +734,73 @@ files 'site/*.html' 'site/*.js' | ruby -rdigest -e '
   sitemap.tally.each { |u, n| errs << "site: site/sitemap.xml: #{u} is listed #{n} times" if n > 1 }
   abort errs.uniq.join("\n") unless errs.empty?'
 # Skill and agent pages are summaries, so the hash alone would pass a page that lacks its source's change.
-python3 scripts/check-site.py "$base" || fail site site "a skill or agent page differs from its source above"
+python3 scripts/check-site.py . "$base" || fail site site "a skill or agent page differs from its source above"
+
+# The stages that follow the tests need nothing from them, so they run beside the side-by-side tests, one after another,
+# into a log. The log is printed and their status read after the tests, so a failed test is still reported first.
+tail_stages() {
+  local d out agnix gitleaks scanner actionlint zizmor tree="$work/tree"
+  # --strict also fails on warnings, such as an unknown manifest key. It passes a marketplace version that differs from
+  # plugin.json's (the entry is a git-subdir source); check-release.py below compares the two.
+  for d in . plugin; do
+    out=$(claude plugin validate "$d" --strict 2>&1) || { echo "$out" >&2; fail validate "$d" "claude plugin validate --strict failed above"; }
+  done
+  # A release that bumps the manifests but not CHANGELOG.md, or the reverse, fails here before its tag.
+  python3 scripts/check-release.py . versions || fail release CHANGELOG.md "the versions above differ"
+
+  # AGNIX overrides the command; tests/check.test.sh points it at a missing binary.
+  agnix=${AGNIX:-agnix}
+  if command -v "$agnix" >/dev/null 2>&1; then
+    "$agnix" --target claude-code --strict --config .agnix.toml . >&2 || fail agnix . "agnix --strict failed above"
+  elif [ -n "${CI:-}" ]; then
+    fail agnix . "agnix not found; CI must set it up"
+  else
+    echo "SKIP agnix: not found; CI runs it" >&2
+  fi
+
+  # The copy holds only what git tracks or stages, so gitleaks skips ignored local files.
+  gitleaks=${GITLEAKS:-gitleaks}
+  command -v "$gitleaks" >/dev/null 2>&1 || fail gitleaks . "gitleaks not found; install it (docs/development.md lists the prerequisites)"
+  mkdir "$tree"
+  files | rsync -a --from0 --files-from=- . "$tree"
+  "$gitleaks" dir --no-banner --redact "$tree" || fail gitleaks . "gitleaks found a secret above, or could not run"
+
+  # D32. Scans the tracked copy, not a local __pycache__; check.test.sh copies skip it (5 s each) unless a case sets SKILL_SCANNER.
+  scanner=${SKILL_SCANNER:-skill-scanner}
+  if [ -n "${CHECK_TEST_COPY:-}" ] && [ -z "${SKILL_SCANNER:-}" ]; then
+    :
+  elif command -v "$scanner" >/dev/null 2>&1; then
+    "$scanner" scan-all "$tree/plugin/skills" --recursive --policy .skill-scanner.yaml --fail-on-severity high \
+      --format summary >&2 || fail skill-scanner plugin/skills "skill-scanner found a high or critical finding above, or could not run"
+  elif [ -n "${CI:-}" ]; then
+    fail skill-scanner . "skill-scanner not found; CI must set it up"
+  else
+    echo "SKIP skill-scanner: not found; CI runs it" >&2
+  fi
+
+  actionlint=${ACTIONLINT:-actionlint} zizmor=${ZIZMOR:-zizmor}
+  if [ -n "${CHECK_TEST_COPY:-}" ] && [ -z "${ACTIONLINT:-}${ZIZMOR:-}" ]; then
+    :
+  else
+    if command -v "$actionlint" >/dev/null 2>&1; then
+      "$actionlint" >&2 || fail workflows .github/workflows "actionlint failed above"
+    elif [ -n "${CI:-}" ]; then
+      fail workflows . "actionlint not found; CI must set it up"
+    else
+      echo "SKIP actionlint: not found; CI runs it" >&2
+    fi
+    if command -v "$zizmor" >/dev/null 2>&1; then
+      "$zizmor" --offline --min-severity medium .github/workflows/*.yml .github/dependabot.yml >&2 \
+        || fail workflows .github/workflows "zizmor found a medium or higher finding above, or could not run"
+    elif [ -n "${CI:-}" ]; then
+      fail workflows . "zizmor not found; CI must set it up"
+    else
+      echo "SKIP zizmor: not found; CI runs it" >&2
+    fi
+  fi
+}
+# Called as a plain command only: in an `||` or `&&` list bash would ignore `set -e` inside the job.
+start_tail() { tail_stages > "$work/tail.log" 2>&1 & tailpid=$!; }
 
 # tests/guard-cpu.test.sh runs first and alone: it limits the guard's CPU time, which other processes on the same CPUs inflate.
 cpus=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
@@ -692,28 +810,42 @@ if [ -z "${CHECK_TEST_COPY:-}" ] || [ -n "${CHECK_TEST_RUN_TESTS:-}" ]; then
     if [ -e "$t" ] && [ "$t" != tests/check.test.sh ]; then tests+=("$t"); fi
   done
   [ ${#tests[@]} -gt 0 ] || fail tests tests "no tests/*.test.sh"
-  tlogs=$(mktemp -d)
-  trap 'rm -rf "$tlogs"' EXIT
+  tlogs="$work/tests"
+  mkdir "$tlogs"
   # The tests build their own fixture repositories: a caller's repository-location git variables (a sandboxed worker
   # sets GIT_OBJECT_DIRECTORY and GIT_ALTERNATE_OBJECT_DIRECTORIES) would send every fixture's objects to the caller's
   # repository and break `git push` and `git rev-parse` there. A test run directly scrubs them itself (tests/guard.test.sh).
   # No test runs longer than CHECK_TEST_TIMEOUT (default 400 s): a hung test fails with a message and the worker's
   # Stop hook, which gives the whole check 850 s, never waits for it (scripts/run-scrubbed.sh, tests/git-env.test.sh).
-  one='sh scripts/run-scrubbed.sh "${CHECK_TEST_TIMEOUT:-400}" sh "$2" > "$1/${2##*/}.log" 2>&1 || : > "$1/${2##*/}.failed"'
+  # tests/guard.test.sh, the slowest, runs as shards side by side: `<test>@K` is its Kth of $shards (GUARD_TEST_SHARD).
+  shards=$cpus
+  [ "$shards" -le 6 ] || shards=6
+  runs=()
   for t in "${tests[@]}"; do
-    if [ "$t" = tests/guard-cpu.test.sh ]; then sh -c "$one" sh "$tlogs" "$t"; else rest+=("$t"); fi
+    if [ "$t" != tests/guard.test.sh ]; then runs+=("$t"); continue; fi
+    for ((i = 1; i <= shards; i++)); do runs+=("$t@$i"); done
   done
+  one='t=${2%@*}; k=${2##*@}; log=$1/${2##*/}; [ "$k" = "$2" ] || export GUARD_TEST_SHARD="$k/$3"
+    sh scripts/run-scrubbed.sh "${CHECK_TEST_TIMEOUT:-400}" sh "$t" > "$log.log" 2>&1 || : > "$log.failed"'
+  for t in "${runs[@]}"; do
+    if [ "$t" = tests/guard-cpu.test.sh ]; then sh -c "$one" sh "$tlogs" "$t" "$shards"; else rest+=("$t"); fi
+  done
+  start_tail
   if [ ${#rest[@]} -gt 0 ]; then
-    printf '%s\0' "${rest[@]}" | xargs -0 -n 1 -P "$cpus" sh -c "$one" sh "$tlogs"
+    # Longest first (measured 2026-12-22): a long test started late keeps the whole stage waiting for it.
+    order=()
+    for t in tests/lanes.test.sh tests/guard.test.sh@{1..6} \
+      tests/{patterns,git-env,setup-check,brain-index,check-site,state-card}.test.sh "${rest[@]}"; do
+      if [[ " ${rest[*]} " = *" $t "* && " ${order[*]-} " != *" $t "* ]]; then order+=("$t"); fi
+    done
+    printf '%s\0' "${order[@]}" | xargs -0 -P "$cpus" -I '{}' sh -c "$one" sh "$tlogs" '{}' "$shards"
   fi
   bad=
-  for t in "${tests[@]}"; do
+  for t in "${runs[@]}"; do
     cat "$tlogs/${t##*/}.log"
     [ -n "$bad" ] || [ ! -e "$tlogs/${t##*/}.failed" ] || bad=$t
   done
-  rm -rf "$tlogs"
-  trap - EXIT
-  [ -z "$bad" ] || fail tests "$bad" "exited non-zero"
+  [ -z "$bad" ] || fail tests "${bad%@*}" "exited non-zero"
 fi
 # tests/check.test.sh runs the whole check once per case (minutes), so only in CI or with CI=1.
 if [ -e tests/check.test.sh ] && [ -n "${CI:-}" ]; then
@@ -722,88 +854,25 @@ if [ -e tests/check.test.sh ] && [ -n "${CI:-}" ]; then
   # No more shards than case lines (a loop line runs several cases), so no shard is left empty.
   cases=$(grep -cE '^[[:space:]]*(run |if mine;)' tests/check.test.sh) || true
   [ "${cases:-0}" -ge 1 ] && [ "$n" -gt "$cases" ] && n=$cases
-  logs=$(mktemp -d)
-  pids=()
-  # `${pids[@]+...}`: bash 3.2 under `set -u` fails on an empty array if the signal lands before the first shard.
-  killtree() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do killtree "$c"; done; kill "$1" 2>/dev/null || true; }
-  interrupted() {
-    echo "tests/check.test.sh: interrupted; shard output so far:" >&2
-    for f in "$logs"/*; do [ -f "$f" ] && cat "$f"; done
-    for p in ${pids[@]+"${pids[@]}"}; do killtree "$p"; done
-    rm -rf "$logs"
-    exit "$1"
-  }
-  trap 'interrupted 130' INT
-  trap 'interrupted 143' TERM
   for ((i = 1; i <= n; i++)); do
-    CHECK_TEST_SHARD="$i/$n" sh scripts/run-scrubbed.sh "${CHECK_SHARD_TIMEOUT:-1800}" sh tests/check.test.sh > "$logs/$i" 2>&1 &
+    CHECK_TEST_SHARD="$i/$n" sh scripts/run-scrubbed.sh "${CHECK_SHARD_TIMEOUT:-1800}" sh tests/check.test.sh > "$work/shard-$i" 2>&1 &
     pids+=($!)
   done
   bad=0
   for ((i = 1; i <= n; i++)); do
     wait "${pids[i - 1]}" || bad=1
-    cat "$logs/$i"
+    cat "$work/shard-$i"
+    rm "$work/shard-$i"
   done
-  trap - INT TERM
-  rm -rf "$logs"
+  pids=()
   [ "$bad" -eq 0 ] || fail tests tests/check.test.sh "exited non-zero"
 fi
 
-# --strict also fails on unknown manifest keys and on warnings, such as a marketplace version differing from plugin.json.
-for d in . plugin; do
-  out=$(claude plugin validate "$d" --strict 2>&1) || { echo "$out" >&2; fail validate "$d" "claude plugin validate --strict failed above"; }
-done
-# A release that bumps the manifests but not CHANGELOG.md, or the reverse, fails here before its tag.
-python3 scripts/check-release.py versions || fail release CHANGELOG.md "the versions above differ"
-
-# AGNIX overrides the command; tests/check.test.sh points it at a missing binary.
-agnix=${AGNIX:-agnix}
-if command -v "$agnix" >/dev/null 2>&1; then
-  "$agnix" --target claude-code --strict --config .agnix.toml . >&2 || fail agnix . "agnix --strict failed above"
-elif [ -n "${CI:-}" ]; then
-  fail agnix . "agnix not found; CI must set it up"
-else
-  echo "SKIP agnix: not found; CI runs it" >&2
-fi
-
-# The copy holds only what git tracks or stages, so gitleaks skips ignored local files.
-gitleaks=${GITLEAKS:-gitleaks}
-command -v "$gitleaks" >/dev/null 2>&1 || fail gitleaks . "gitleaks not found; install it (docs/development.md lists the prerequisites)"
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-files | rsync -a --from0 --files-from=- . "$tmp"
-"$gitleaks" dir --no-banner --redact "$tmp" || fail gitleaks . "gitleaks found a secret above, or could not run"
-
-# D32. Scans the tracked copy, not a local __pycache__; check.test.sh copies skip it (5 s each) unless a case sets SKILL_SCANNER.
-scanner=${SKILL_SCANNER:-skill-scanner}
-if [ -n "${CHECK_TEST_COPY:-}" ] && [ -z "${SKILL_SCANNER:-}" ]; then
-  :
-elif command -v "$scanner" >/dev/null 2>&1; then
-  "$scanner" scan-all "$tmp/plugin/skills" --recursive --policy .skill-scanner.yaml --fail-on-severity high \
-    --format summary >&2 || fail skill-scanner plugin/skills "skill-scanner found a high or critical finding above, or could not run"
-elif [ -n "${CI:-}" ]; then
-  fail skill-scanner . "skill-scanner not found; CI must set it up"
-else
-  echo "SKIP skill-scanner: not found; CI runs it" >&2
-fi
-
-actionlint=${ACTIONLINT:-actionlint} zizmor=${ZIZMOR:-zizmor}
-if [ -n "${CHECK_TEST_COPY:-}" ] && [ -z "${ACTIONLINT:-}${ZIZMOR:-}" ]; then
-  :
-else
-  if command -v "$actionlint" >/dev/null 2>&1; then
-    "$actionlint" >&2 || fail workflows .github/workflows "actionlint failed above"
-  elif [ -n "${CI:-}" ]; then
-    fail workflows . "actionlint not found; CI must set it up"
-  else
-    echo "SKIP actionlint: not found; CI runs it" >&2
-  fi
-  if command -v "$zizmor" >/dev/null 2>&1; then
-    "$zizmor" --offline --min-severity medium .github/workflows/*.yml .github/dependabot.yml >&2 \
-      || fail workflows .github/workflows "zizmor found a medium or higher finding above, or could not run"
-  elif [ -n "${CI:-}" ]; then
-    fail workflows . "zizmor not found; CI must set it up"
-  else
-    echo "SKIP zizmor: not found; CI runs it" >&2
-  fi
-fi
+# The copies of tests/check.test.sh skip the tests, so there the tail has not started yet.
+if [ -z "$tailpid" ]; then start_tail; fi
+rc=0
+wait "$tailpid" || rc=$?
+tailpid=
+cat "$work/tail.log" >&2
+[ "$rc" -eq 0 ] || exit "$rc"
+finished=1

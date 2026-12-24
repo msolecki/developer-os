@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/glossary.md@f8594f29c292">
+<meta name="dos-source" content="docs/glossary.md@c611be4ad90d">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="glossary">Glossary</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/glossary.md">docs/glossary.md</a></span><span>Verified 2026-12-10</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/glossary.md">docs/glossary.md</a></span><span>Verified 2026-12-23</span></p>
     <p>Terms used across the developer-os docs, skills and agents, with the meaning they carry here. A term with its own
 reference page links there: agents in <a href="reference/agents.html">reference/agents.md</a>, rule files in
 <a href="reference/rules.html">reference/rules.md</a>, output styles in <a href="reference/output-styles.html">reference/output-styles.md</a>.</p>
@@ -88,7 +88,7 @@ reference page links there: agents in <a href="reference/agents.html">reference/
           <tr><td>Done when</td><td>A backlog item's acceptance criterion; never edited, only amended by an appended dated line.</td></tr>
           <tr><td>Check</td><td>A backlog item's command that fails while its <code>Done when</code> does not hold.</td></tr>
           <tr><td>Owner</td><td>The worktree an item was dispatched to, with the date (in a tracked backlog, also the <code>git config user.name</code>); written only by implement-backlog.</td></tr>
-          <tr><td>Awaiting</td><td>A backlog item's <code>Awaiting:</code> line: the item waits on the user (a manual check to confirm, a plan decision) and is not dispatched; written only by implement-backlog.</td></tr>
+          <tr><td>Awaiting</td><td>A backlog item's <code>Awaiting:</code> line: the item waits on the user (a manual check to confirm, a plan decision) and is not dispatched; written by implement-backlog, or by the user to hold an item. Confirming a check closes the item; approving a plan dispatches it.</td></tr>
           <tr><td>Ready / waiting / awaiting you / claimed / orphaned</td><td>An open backlog item's one bucket, checked orphaned, waiting, awaiting you, claimed, ready: no open blocker, no <code>Awaiting</code> line and no owner / an open <code>Blocked by</code> / an <code>Awaiting</code> line / an owner of 7 days or less / an owner older than 7 days.</td></tr>
           <tr><td>Final status</td><td>The first line of every agent report: <code>DONE</code>, <code>REVIEW</code>, <code>BLOCKED</code> (with an unblock owner) or <code>CONTINUING</code>.</td></tr>
           <tr><td>Evidence checked</td><td>The files read and commands run that a reviewer lists under an <code>APPROVE</code> with no P0–P2.</td></tr>
@@ -104,7 +104,7 @@ reference page links there: agents in <a href="reference/agents.html">reference/
           <tr><td>Delegate</td><td>A subagent implement-backlog dispatches for one backlog item, in its own worktree and branch, reporting a final status.</td></tr>
           <tr><td>Unblock owner</td><td>Who must act on a <code>BLOCKED</code> report: <code>user</code>, <code>orchestrator</code> or the ID of the item it waits on.</td></tr>
           <tr><td>Docs finding</td><td>A review finding that the change makes a doc false; fixed in the same batch.</td></tr>
-          <tr><td>Integration branch</td><td>The local branch the parallel branches merge into, in its own worktree (<code>integrate/&lt;run&gt;</code>, <code>batch-&lt;batch&gt;/integrate</code>), never in the main checkout.</td></tr>
+          <tr><td>Integration branch</td><td>Two meanings: the local branch the parallel branches merge into, in its own worktree (<code>integrate/&lt;run&gt;</code>, <code>batch-&lt;batch&gt;/integrate</code>), never in the main checkout; and the branch a project's <code>AGENTS.md</code> or <code>_Context.md</code> names as the base pull requests target, which open-pr, pr-cycle and cleanup read.</td></tr>
           <tr><td>Hub note</td><td>A project's note in the vault, <code>PROJECTS/&lt;slug&gt;.md</code>, found by its <code>Vault project slug:</code>; it keeps what outlives the repository, and brain-project-refresh updates it.</td></tr>
           <tr><td>Untrusted head</td><td>A pull-request head from a fork or an author who is not <code>OWNER</code>, <code>MEMBER</code> or <code>COLLABORATOR</code> (or when either read fails); never checked out before the user says yes, and reviewed read-only.</td></tr>
           <tr><td><code>stale:</code> item</td><td>A backlog item implement-backlog's triage dropped (its <code>Where</code> is gone, its <code>Check</code> already passes, its <code>Evidence</code> no longer holds when the <code>Check</code> is the whole gate, an open PR touches it, or a decision contradicts it), reported as <code>stale: &lt;ID&gt; · &lt;point&gt; · &lt;evidence&gt;</code>.</td></tr>

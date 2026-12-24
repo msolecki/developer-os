@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-10
+last-verified: 2026-12-23
 ---
 
 # Templates reference
@@ -22,7 +22,7 @@ The template is used by `project-init` and `docs-sync`. `project-init` copies th
 | [DESIGN.md](../../plugin/project-template/DESIGN.md) | Design tokens and rules for a project with a UI | project-init, docs-sync, project-baseline | Only when the project lacks it and has a UI |
 | [TODO.md](../../plugin/project-template/TODO.md) | Example of the backlog item format | Read by the Backlog example check; created for a project by audit-to-backlog, project-baseline or spec | Not copied by project-init |
 | [.gitignore](../../plugin/project-template/.gitignore) | Entries the plugin's hooks and skills rely on | project-init copies it; docs-sync checks the same two paths | Only when the project lacks it |
-| [.claude/settings.json](../../plugin/project-template/.claude/settings.json) | Offers the plugin to every teammate who trusts the folder | project-init, as its own settings item | Never copied as a file; merged as a diff |
+| [.claude/settings.json](../../plugin/project-template/.claude/settings.json) | Offers the plugin to every teammate who trusts the folder | project-init, as its own settings item | project-init never copies it as a file, it merges it as a diff; the manual `cp -Rn` does copy it |
 | [docs/index.md](../../plugin/project-template/docs/index.md) | Routes a task to the one doc to read first | project-init, docs-sync | Only when the project lacks it |
 | [docs/CURRENT-STATE.md](../../plugin/project-template/docs/CURRENT-STATE.md) | What works, what is in progress, what is broken, verified at a commit | docs-sync | Only when the project lacks it |
 | [docs/pitfalls.md](../../plugin/project-template/docs/pitfalls.md) | Deliberate settings that look like defects | docs-sync | Only when the project lacks it |
@@ -86,7 +86,7 @@ One `## <Area>` section per area: Naming, Layout, Errors, Tests and Tooling. Eac
 
 A runbook for an optional `PostToolUse` hook that lints each file the agent edits and shows the agent only the failures. It has three parts:
 
-- **Install:** save a shell script as `.claude/hooks/after-edit.sh` with one lint line per stack (eslint, ruff, shellcheck), add a `PostToolUse` entry with the matcher `Edit|Write` to `.claude/settings.json`, and commit both files.
+- **Install:** save a shell script as `.claude/hooks/after-edit.sh` with one lint line per stack (eslint, ruff, shellcheck), add a `PostToolUse` entry with the matcher `Edit|Write|MultiEdit` to `.claude/settings.json`, and commit both files.
 - **Check it:** edit a file so that it breaks a lint rule and confirm the session shows the message.
 - **Keep it fast:** lint the one edited file, and remove the line of a stack whose linter is not installed.
 
@@ -156,7 +156,7 @@ The four example notes link each other. Delete or archive all four together.
 
 ### README.md
 
-[README.md](../../plugin/vault-template/README.md) is the manual setup for someone who does not use brain-setup: copy or merge the folders, enable the Bases and Templates core plugins with `templates` as the Templates folder, add the `Brain vault:` line and the `permissions.additionalDirectories` entry, open the Inbox view, and retire the example notes. It also explains how to mark a note superseded.
+[README.md](../../plugin/vault-template/README.md) is the manual setup for someone who does not use brain-setup: copy or merge the folders (and date the example inbox note today, because an inbox note expires 30 days after `created`), enable the Bases and Templates core plugins with `templates` as the Templates folder, add the `Brain vault:` line and the `permissions.additionalDirectories` entry, open the Inbox view, and retire the example notes. It also explains how to mark a note superseded.
 
 ## How the templates are kept in sync
 

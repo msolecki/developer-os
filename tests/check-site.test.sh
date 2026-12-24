@@ -89,7 +89,7 @@ edit() { sed "$2" "$T/$1" > "$T/x" && mv "$T/x" "$T/$1"; }
 
 base
 expect "the base fixture passes" pass ""
-expect "the base fixture passes with a base and no diff" pass ""  HEAD
+expect "the base fixture passes with a base and no diff" pass "" . HEAD
 edit site/skills/demo.html '/<li>Merge.<\/li>/d'
 expect "a page missing a Never rule fails" fail "site: site/skills/demo.html: plugin/skills/demo/SKILL.md has 2 Never rules, the page's Never callout 1"
 printf -- '- Deploy.\n' >> "$T/plugin/skills/demo/SKILL.md"
@@ -113,27 +113,51 @@ expect "an agent without its section fails" fail "site: site/agents.html: no <h2
 rm "$T/plugin/agents/scout.md"
 expect "a section for a removed agent fails" fail "section scout has a Tools fact but no plugin/agents/scout.md"
 
+# Sizes: the rules docs state each size of the file they describe (core.md is 100 bytes here, 1750 for parallel.md).
+sizes() {
+  mkdir -p "$T/plugin/rules" "$T/docs/reference" "$T/docs/architecture"
+  printf '%0100d' 0 > "$T/plugin/rules/core.md"
+  printf '%01750d' 0 > "$T/plugin/rules/parallel.md"
+  printf '| [core.md](x) | Governs | Loaded | Main | 7100 bytes (`CORE_CAP`) | %s bytes | None |\n' "${1:-100}" > "$T/docs/reference/rules.md"
+  printf '| [parallel.md](x) | Governs | Loaded | Main | 1800 bytes | 1750 bytes | Off |\n' >> "$T/docs/reference/rules.md"
+  printf 'Works.\n  (%s of its 7100 bytes) and warns.\n' "${2:-100}" > "$T/docs/CURRENT-STATE.md"
+  printf '| `rules/core.md` | Every start | About %s KB | 7100 bytes |\n| `rules/parallel.md` | Start | About %s KB | 1800 bytes |\n' 0.1 "${3:-1.8}" > "$T/docs/architecture/overview.md"
+}
+sizes
+expect "sizes that match the files pass" pass ""
+sizes 99
+expect "a rules.md size that differs from the file fails" fail "docs/reference/rules.md: the core.md row says 99 bytes, plugin/rules/core.md is 100 bytes"
+sizes 100 99
+expect "a CURRENT-STATE size that differs from the file fails" fail "docs/CURRENT-STATE.md: says core.md is 99 bytes, plugin/rules/core.md is 100 bytes"
+sizes 100 100 1.4
+expect "an overview size that differs from the file fails" fail "the rules/parallel.md row says 1.4 KB, plugin/rules/parallel.md is 1.8 KB"
+sizes
+printf '| An agent'"'"'s body | When used | 9.9–9.9 KB per file | - |\n' >> "$T/docs/architecture/overview.md"
+expect "an agent size range that differs from the files fails" fail "the An agent's body row says 9.9–9.9 KB, plugin/agents/*.md hold"
+
 # The hash-only warning reads the diff against the base it is given, working tree included.
 edit site/skills/demo.html 's/@[0-9a-f]*"/@000000000000"/'
-expect "a page whose diff changes only its hash warns" pass "warning: site: site/skills/demo.html: only its dos-source hash changed since HEAD" HEAD
+expect "a page whose diff changes only its hash warns" pass "warning: site: site/skills/demo.html: only its dos-source hash changed since HEAD" . HEAD
 edit site/skills/demo.html 's/@[0-9a-f]*"/@000000000000"/'
 edit site/skills/demo.html 's/The report is shown./The report is printed./'
-out=$(cd "$T" && python3 "$check" HEAD 2>&1)
-case $out in *warning*) echo "FAIL check-site: a page with a text change does not warn" >&2; failed=1 ;; *) echo "ok   check-site: a page with a text change does not warn" ;; esac
+out=$(cd "$T" && python3 "$check" . HEAD 2>&1); rc=$?
+case $rc:$out in 0:*warning*) echo "FAIL check-site: a page with a text change does not warn" >&2; failed=1 ;; 0:*) echo "ok   check-site: a page with a text change does not warn" ;; *) echo "FAIL check-site: a page with a text change: exit $rc: $out" >&2; failed=1 ;; esac
 base
 edit site/docs/guide.html 's/@[0-9a-f]*"/@000000000000"/'
-out=$(cd "$T" && python3 "$check" HEAD 2>&1)
-case $out in *warning*) echo "FAIL check-site: a site/docs page is left to the word comparison" >&2; failed=1 ;; *) echo "ok   check-site: a site/docs page is left to the word comparison" ;; esac
+out=$(cd "$T" && python3 "$check" . HEAD 2>&1); rc=$?
+case $rc:$out in 0:*warning*) echo "FAIL check-site: a site/docs page is left to the word comparison" >&2; failed=1 ;; 0:*) echo "ok   check-site: a site/docs page is left to the word comparison" ;; *) echo "FAIL check-site: a site/docs page: exit $rc: $out" >&2; failed=1 ;; esac
 base
 
 old=$(hash plugin/skills/demo/SKILL.md)
 first=$(g rev-parse HEAD)
 printf -- '- Deploy.\n' >> "$T/plugin/skills/demo/SKILL.md"
 g commit -qam more
-got=$(cd "$T" && python3 "$check" since plugin/skills/demo/SKILL.md "$old")
+got=$(cd "$T" && python3 "$check" . since plugin/skills/demo/SKILL.md "$old")
 if [ "$got" = "$first" ]; then echo "ok   check-site: since names the commit with the page's hash"; else echo "FAIL check-site: since: expected $first, got '$got'" >&2; failed=1; fi
-got=$(cd "$T" && python3 "$check" since plugin/skills/demo/SKILL.md 000000000000)
-if [ -z "$got" ]; then echo "ok   check-site: since prints nothing for an unknown hash"; else echo "FAIL check-site: since: expected nothing, got '$got'" >&2; failed=1; fi
+got=$(cd "$T" && python3 "$check" . since plugin/skills/demo/SKILL.md 000000000000 2>&1); rc=$?
+if [ "$rc" = 0 ] && [ -z "$got" ]; then echo "ok   check-site: since prints nothing for an unknown hash"; else echo "FAIL check-site: since: expected nothing, got '$got'" >&2; failed=1; fi
+got=$(cd "$T" && python3 "$check" since plugin/skills/demo/SKILL.md "$old" 2>&1)
+if [ "$got" = "$first" ]; then echo "ok   check-site: since without a root uses ."; else echo "FAIL check-site: since without a root: expected $first, got '$got'" >&2; failed=1; fi
 base
 
 echo 'More.' >> "$T/docs/guide.md"
@@ -151,7 +175,143 @@ base
 echo 'x' >> "$T/plugin/agents/scout.md"
 python3 "$hashes" --root "$T" plugin/agents/scout.md >/dev/null
 if grep -q "@$(hash plugin/agents/scout.md)\"" "$T/site/agents.html"; then echo "ok   site-hashes: refreshes the page of a named source"; else echo "FAIL site-hashes: refreshes the page of a named source" >&2; failed=1; fi
+base
+# A dos-source outside the repository or not tracked by git is never hashed: the run fails and the page keeps its hash.
+printf 'secret\n' > "$T/../site-hashes-outside.md"
+printf 'new\n' > "$T/docs/untracked.md"
+for src in ../site-hashes-outside.md docs/untracked.md; do
+  printf '<meta name="dos-source" content="%s@000000000000">\n' "$src" > "$T/site/docs/bad.html"
+  if out=$(python3 "$hashes" --root "$T" 2>&1); then
+    echo "FAIL site-hashes: a dos-source $src is refused" >&2; printf '%s\n' "$out" >&2; failed=1
+  elif grep -q '@000000000000' "$T/site/docs/bad.html"; then echo "ok   site-hashes: a dos-source $src is refused"
+  else echo "FAIL site-hashes: a dos-source $src was rewritten" >&2; failed=1; fi
+done
+rm -f "$T/site/docs/bad.html"
+# A refused page leaves every page as it was, also one that sorts before it and is stale.
+echo 'More.' >> "$T/docs/guide.md"
+printf '<meta name="dos-source" content="../site-hashes-outside.md@000000000000">\n' > "$T/site/zz-bad.html"
+before=$(cat "$T/site/docs/guide.html")
+if out=$(python3 "$hashes" --root "$T" 2>&1); then
+  echo "FAIL site-hashes: a refused page fails the run" >&2; failed=1
+elif [ "$(cat "$T/site/docs/guide.html")" = "$before" ]; then echo "ok   site-hashes: a refused page leaves every page unwritten"
+else echo "FAIL site-hashes: a refused page left an earlier page rewritten" >&2; failed=1; fi
+rm -f "$T/../site-hashes-outside.md" "$T/site/zz-bad.html"
+base
 if python3 "$hashes" --root "$T" site/nope.html 2>/dev/null; then echo "FAIL site-hashes: an unknown name fails" >&2; failed=1; else echo "ok   site-hashes: an unknown name fails"; fi
+
+# Quotes of plugin output: an element with data-quote="<plugin file>" (HTML), or a string literal right after
+# /*quote:<plugin file>*/ (site/assets/*.js), must occur verbatim in that file (whitespace folded, adjacent Python
+# string literals joined), so a reworded hook message cannot leave a stale copy on the site.
+quote_fixture() {
+  mkdir -p "$T/plugin/hooks"
+  cat > "$T/plugin/hooks/h.py" <<'EOF'
+msg = ("developer-os: this exact %s call has failed %d times. If nothing "
+       "changed between the runs, do not run it again: it's a loop & a waste.")
+COMMIT = "Run the fast check first if you have not (core rules)."
+EOF
+}
+quote_fixture
+printf '<div class="tl-hook">PostToolUseFailure · <span data-quote="plugin/hooks/h.py">If nothing changed between the\n runs, do not run it again: it&#39;s a loop &amp; a waste.</span></div>\n<p data-quote="plugin/hooks/h.py">Run the fast check first if you have not (core rules).</p>\n' > "$T/site/q.html"
+mkdir -p "$T/site/assets"; printf "var A = [/*quote:plugin/hooks/h.py*/ 'Run the fast check first if you have not (core rules).'];\nvar B = 'free text';\n" > "$T/site/assets/q.js"
+expect "quotes that occur in their plugin file pass" pass ""
+quote_fixture
+printf '<p data-quote="plugin/hooks/h.py">Run the fast check first if you have not (core rule).</p>\n' > "$T/site/q.html"
+expect "an html quote that differs from its plugin file fails" fail "site: site/q.html: the text quoted from plugin/hooks/h.py is not in it: \"Run the fast check first if you have not (core rule).\""
+quote_fixture
+printf '<p data-quote="plugin/hooks/gone.py">Anything.</p>\n' > "$T/site/q.html"
+expect "an html quote of a missing plugin file fails" fail "site: site/q.html: data-quote names plugin/hooks/gone.py, which does not exist"
+quote_fixture
+printf '<p data-quote="../secret.txt">Anything.</p>\n' > "$T/site/q.html"
+expect "an html quote outside plugin/ fails" fail "data-quote must name a file under plugin/"
+quote_fixture
+printf '<p data-quote="plugin/hooks/h.py" data-quote-fill="Bash, 3">developer-os: this exact Bash call has failed 3 times. If nothing changed between the runs, do not run it again: it&#39;s a loop &amp; a waste.</p>\n' > "$T/site/q.html"
+mkdir -p "$T/site/assets"; printf "var A = [/*quote:plugin/hooks/h.py fill=Bash,3*/ 'developer-os: this exact Bash call has failed 3 times. If nothing changed between the runs, do not run it again: it\\\\'s a loop & a waste.'];\n" > "$T/site/assets/q.js"
+expect "a quote with its filled-in values declared passes" pass ""
+quote_fixture
+printf '<p data-quote="plugin/hooks/h.py" data-quote-fill="Bash">developer-os: this exact Bash call has failed 3 times. If nothing changed between the runs, do not run it again: it&#39;s a loop &amp; a waste.</p>\n' > "$T/site/q.html"
+expect "a number that is not declared as filled in must match the source" fail "the text quoted from plugin/hooks/h.py is not in it: \"developer-os: this exact Bash call has failed 3 times."
+quote_fixture
+printf '<p data-quote="plugin/hooks/h.py" data-quote-fill="Bash, 3">developer-os: this exact Bash call has failed 3 times. If nothing changed between the runs, do not run it twice: it&#39;s a loop &amp; a waste.</p>\n' > "$T/site/q.html"
+expect "a declared fill does not excuse a reworded sentence" fail "the text quoted from plugin/hooks/h.py is not in it"
+quote_fixture
+mkdir -p "$T/site/assets"; printf "var A = [/*quote:plugin/hooks/h.py*/ 'Run the fast check first, if you have not.'];\n" > "$T/site/assets/q.js"
+expect "a js quote that differs from its plugin file fails" fail "site: site/assets/q.js: the text quoted from plugin/hooks/h.py is not in it: \"Run the fast check first, if you have not.\""
+
+# The home Open Graph card's headline is the landing page's <h1>.
+base
+mkdir -p "$T/scripts/og"
+printf 'CARDS = {"home": ("pill", "Careful and asks first.", "Lede.", 59, 65, 378, 221, 26)}\n' > "$T/scripts/og/render.py"
+printf '<h1>Careful <span>and asks first.</span></h1>\n' > "$T/site/index.html"
+expect "a home card headline equal to the landing h1 passes" pass ""
+printf '<h1>Careful and asks later.</h1>\n' > "$T/site/index.html"
+expect "a home card headline that differs from the landing h1 fails" fail "site: scripts/og/render.py: the home card headline \"Careful and asks first.\" is not the <h1> of site/index.html \"Careful and asks later.\""
+base
+
+# The repository root is the first positional argument, whatever the current directory (the convention of every check-*.py).
+edit site/skills/demo.html '/<li>Merge.<\/li>/d'
+out=$(cd / && python3 "$check" "$T" 2>&1) && got=pass || got=fail
+case $out in *"has 2 Never rules, the page's Never callout 1"*) ;; *) got="$got without the Never message" ;; esac
+if [ "$got" = fail ]; then echo "ok   check-site: ROOT names the tree to check"; else echo "FAIL check-site: ROOT names the tree to check: $got: $out" >&2; failed=1; fi
+base
+
+# scripts/_common.py: the dos-source digest check.sh, check-site.py, site-hashes.py and site-page.py share.
+common="$root/scripts/_common.py"
+printf -- '---\nstatus: current\nlast-verified: 2026-01-01\n---\nbody\n' > "$T/d.md"
+printf -- '---\nstatus: current\nlast-verified: 2026-02-02\n---\nbody\n' > "$T/d2.md"
+want=$(sed '/^last-verified: /d' "$T/d.md" | shasum -a 256 | cut -c1-12)
+got=$(python3 "$common" digest "$T/d.md" "$T/d2.md" 2>&1)
+if [ "$got" = "$want $T/d.md
+$want $T/d2.md" ]; then echo "ok   _common: digest matches the documented sed|shasum command and ignores last-verified"; else echo "FAIL _common: digest: expected '$want' twice, got '$got'" >&2; failed=1; fi
+if python3 "$common" digest "$T/missing.md" >/dev/null 2>&1; then echo "FAIL _common: a missing file fails" >&2; failed=1; else echo "ok   _common: a missing file fails"; fi
+
+# site/assets/site.js marks the top menu's current item for any page inside that item's section (S8-14). Run in node
+# against a minimal DOM stub; SITE_JS names the script to run (the red check points it at an older copy).
+site_js=${SITE_JS:-$root/site/assets/site.js}
+if command -v node >/dev/null 2>&1; then
+  out=$(node - "$site_js" <<'JS' 2>&1
+const fs = require('fs'), vm = require('vm');
+const src = fs.readFileSync(process.argv[2], 'utf8');
+const cases = [
+  // [page path, data-root, expected current top-menu hrefs (relative to site/)]
+  ['/dos/skills/review.html', '../', ['skills/index.html']],
+  ['/dos/skills/index.html', '../', ['skills/index.html']],
+  ['/dos/docs/reference/hooks.html', '../../', ['docs/index.html']],
+  ['/dos/docs/index.html', '../', ['docs/index.html']],
+  ['/dos/agents.html', '', ['agents.html']],
+  ['/dos/workflow.html', '', []],
+];
+const items = ['index.html', 'docs/index.html', 'skills/index.html', 'agents.html'];
+let bad = 0;
+for (const [pathname, root, want] of cases) {
+  const links = items.map(h => ({ h, attrs: {}, getAttribute(n) { return n === 'href' ? root + h : this.attrs[n] ?? null; }, setAttribute(n, v) { this.attrs[n] = v; } }));
+  const stub = () => Object.assign([], { forEach: Array.prototype.forEach, length: 0 });
+  const el = () => ({ setAttribute() {}, appendChild() {}, style: {}, classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } } });
+  const document = {
+    documentElement: { getAttribute: () => root, classList: el().classList },
+    body: el(),
+    createElement(tag) {
+      if (tag !== 'a') return el();
+      let p = '';
+      return { set href(v) { p = new URL(v, 'https://x.test' + pathname).pathname; }, get pathname() { return p; } };
+    },
+    querySelectorAll(sel) { return sel === '.site-nav a' ? links : stub(); },
+    querySelector() { return null; },
+    getElementById() { return null; },
+  };
+  const window = { addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) };
+  vm.runInNewContext(src, { document, window, location: { pathname, search: '' } });
+  const got = links.filter(l => l.attrs['aria-current'] === 'page').map(l => l.h);
+  if (JSON.stringify(got) !== JSON.stringify(want)) { bad++; console.log('FAIL site.js top menu on ' + pathname + ': expected [' + want + '], got [' + got + ']'); }
+}
+process.exit(bad ? 1 : 0);
+JS
+  ); rc=$?
+  if [ "$rc" -eq 0 ]; then echo "ok   site.js: the top menu marks the item whose section holds the page"; else echo "FAIL site.js: the top menu marks the item whose section holds the page" >&2; printf '%s\n' "$out" >&2; failed=1; fi
+elif [ -n "${CI:-}" ]; then
+  echo "FAIL site.js: node not found" >&2; failed=1
+else
+  echo "SKIP site.js top menu: node not found; CI runs it"
+fi
 
 [ "$failed" -eq 0 ] && echo "check-site: all passed"
 exit "$failed"

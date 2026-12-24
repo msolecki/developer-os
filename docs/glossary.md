@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-10
+last-verified: 2026-12-23
 ---
 
 # Glossary
@@ -48,7 +48,7 @@ reference page links there: agents in [reference/agents.md](reference/agents.md)
 | Done when | A backlog item's acceptance criterion; never edited, only amended by an appended dated line. |
 | Check | A backlog item's command that fails while its `Done when` does not hold. |
 | Owner | The worktree an item was dispatched to, with the date (in a tracked backlog, also the `git config user.name`); written only by implement-backlog. |
-| Awaiting | A backlog item's `Awaiting:` line: the item waits on the user (a manual check to confirm, a plan decision) and is not dispatched; written only by implement-backlog. |
+| Awaiting | A backlog item's `Awaiting:` line: the item waits on the user (a manual check to confirm, a plan decision) and is not dispatched; written by implement-backlog, or by the user to hold an item. Confirming a check closes the item; approving a plan dispatches it. |
 | Ready / waiting / awaiting you / claimed / orphaned | An open backlog item's one bucket, checked orphaned, waiting, awaiting you, claimed, ready: no open blocker, no `Awaiting` line and no owner / an open `Blocked by` / an `Awaiting` line / an owner of 7 days or less / an owner older than 7 days. |
 | Final status | The first line of every agent report: `DONE`, `REVIEW`, `BLOCKED` (with an unblock owner) or `CONTINUING`. |
 | Evidence checked | The files read and commands run that a reviewer lists under an `APPROVE` with no P0–P2. |
@@ -64,7 +64,7 @@ reference page links there: agents in [reference/agents.md](reference/agents.md)
 | Delegate | A subagent implement-backlog dispatches for one backlog item, in its own worktree and branch, reporting a final status. |
 | Unblock owner | Who must act on a `BLOCKED` report: `user`, `orchestrator` or the ID of the item it waits on. |
 | Docs finding | A review finding that the change makes a doc false; fixed in the same batch. |
-| Integration branch | The local branch the parallel branches merge into, in its own worktree (`integrate/<run>`, `batch-<batch>/integrate`), never in the main checkout. |
+| Integration branch | Two meanings: the local branch the parallel branches merge into, in its own worktree (`integrate/<run>`, `batch-<batch>/integrate`), never in the main checkout; and the branch a project's `AGENTS.md` or `_Context.md` names as the base pull requests target, which open-pr, pr-cycle and cleanup read. |
 | Hub note | A project's note in the vault, `PROJECTS/<slug>.md`, found by its `Vault project slug:`; it keeps what outlives the repository, and brain-project-refresh updates it. |
 | Untrusted head | A pull-request head from a fork or an author who is not `OWNER`, `MEMBER` or `COLLABORATOR` (or when either read fails); never checked out before the user says yes, and reviewed read-only. |
 | `stale:` item | A backlog item implement-backlog's triage dropped (its `Where` is gone, its `Check` already passes, its `Evidence` no longer holds when the `Check` is the whole gate, an open PR touches it, or a decision contradicts it), reported as `stale: <ID> · <point> · <evidence>`. |

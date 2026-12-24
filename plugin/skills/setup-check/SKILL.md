@@ -4,7 +4,6 @@ description: Use when the user asks to check the setup ("why do the hooks not ru
 license: MIT
 compatibility: "Claude Code"
 allowed-tools: Bash(python3 -I "${CLAUDE_SKILL_DIR}/check.py" *)
-disallowed-tools: Edit, Write, NotebookEdit
 ---
 
 # Setup check
@@ -28,9 +27,9 @@ Show every line as printed, then one fix per line that is not `ok`. Name the ins
 | Line | What breaks | Fix |
 |---|---|---|
 | `platform` warn | Native Windows is not supported: the hooks need a POSIX shell and a user id, and the guard does not see the PowerShell tool. | Run Claude Code inside WSL. |
-| `python3` missing or older than 3.8 | Every hook except the core rules: parallel rules, state card, notices, note index, guard, patterns, repeat-failure and wrap-up nudge. Their command cannot start, so no plugin code runs; Claude Code shows at most a hook error, and the core-rules hook adds one line saying python3 is missing. This is the usual answer to "why do the hooks not run". | Install Python 3.8 or later so that `python3` is on `PATH` (on macOS, Homebrew or the Command Line Tools), then restart Claude Code. |
-| `rg` missing | The skills that search with ripgrep: skill-usage, project-baseline, project-init and the brain skills. | Install ripgrep. |
-| `jq` missing | brain-setup and brain-import-memory, which edit `settings.json` through `jq`. | Install jq. |
+| `python3` missing or older than 3.8 | Every hook except the core rules: parallel rules, state card, notices, note index, brain-search reminder, subagent rules, guard, patterns, repeat-failure and wrap-up nudge. Their command cannot start, so no plugin code runs; Claude Code shows at most a hook error, and the core-rules hook adds one line saying python3 is missing. This is the usual answer to "why do the hooks not run". | Install Python 3.8 or later so that `python3` is on `PATH` (on macOS, Homebrew or the Command Line Tools), then restart Claude Code. |
+| `rg` missing | The skills that search with ripgrep: project-baseline, project-init, docs-sync, bug-triage, fix-pr and the brain skills. | Install ripgrep. |
+| `jq` missing | brain-setup and brain-import-memory, which edit `settings.json` through `jq` (brain-setup also merges `types.json`), and session-retro's feedback step, which reads the repository from `plugin.json` with it. | Install jq. |
 | `gh` missing | The pull-request skills (pr-cycle, fix-pr) and the open-PR check in session-retro. | Install the GitHub CLI. |
 | `gh` older than 2.50 | merge-when-green, which reads `gh pr checks --json`. | Upgrade the GitHub CLI. |
 | `gh auth` warn | The same skills: `gh` is there but has no working login. | The user runs `gh auth login` in their own terminal. |
@@ -39,7 +38,7 @@ Show every line as printed, then one fix per line that is not `ok`. Name the ins
 | `vault` missing | The configured path is not a readable directory (moved, unmounted or mistyped). | Correct the path with `/developer-os:brain-setup`, or mount or restore the directory. |
 | `autoMemoryEnabled` warn | Claude Code's auto memory keeps a second, unreviewed store beside the vault. Advised only once the configured vault holds a promoted note (an active note outside `_inbox/` that the vault template did not ship, D24 amended 2026-12-09): without a vault the line is `ok` (not checked), since the vault is optional, and with a vault that holds none it is `ok` (advice held back). | `/developer-os:brain-setup` offers `"autoMemoryEnabled": false` in the user-level `settings.json`; with existing memory files, `/developer-os:brain-import-memory` first. A recommendation, not an error. |
 | `claude` missing | The `claude` command is not on `PATH`, so parallel-lanes cannot start a lane. | Add the Claude Code CLI to `PATH`. |
-| `claude` older than 2.1.336 | Nothing at once: CI tests developer-os on Claude Code 2.1.336, so an older release may lack a hook field, a skill field or a `claude plugin` check the plugin relies on. | Update Claude Code. |
+| `claude` older than 2.1.353 | Nothing at once: CI tests developer-os on Claude Code 2.1.353, so an older release may lack a hook field, a skill field or a `claude plugin` check the plugin relies on. | Update Claude Code. |
 | `hook errors` warn | A hook crashed in the last 7 days and failed open, so it skipped its work for that call; the line gives the count per hook with the error class and `file:line`. | Rerun the action with `DEVELOPER_OS_HOOK_TRACE=1` set to see the traceback, and report it with the line. |
 
 Then check one thing no script can see, your own context: the core rules load as SessionStart hook output whose first line is `# developer-os core rules`. Say whether that heading is in this session's context (answer from what you were given, not from this file). Without it, no rule of the plugin applies in this session: the plugin is not enabled, hooks are off (`disableAllHooks` in a settings file, or a managed policy), or the session started before the plugin was installed; the fix is `/plugin` to enable it, `/hooks` to see what is registered, and a new session.

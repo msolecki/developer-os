@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>client-reply · developer-os skills</title>
-<meta name="description" content="Draft a reply to a client's feedback or business question in plain, non-technical language, in your language and voice; it never sends.">
+<meta name="description" content="Draft a reply to a client's feedback or business question in plain, non-technical language, in the client's language and your voice; it never sends.">
 <link rel="canonical" href="https://msolecki.github.io/developer-os/skills/client-reply.html">
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="developer-os">
 <meta property="og:title" content="client-reply · developer-os skills">
-<meta property="og:description" content="Draft a reply to a client's feedback or business question in plain, non-technical language, in your language and voice; it never sends.">
+<meta property="og:description" content="Draft a reply to a client's feedback or business question in plain, non-technical language, in the client's language and your voice; it never sends.">
 <meta property="og:url" content="https://msolecki.github.io/developer-os/skills/client-reply.html">
 <meta property="og:image" content="https://msolecki.github.io/developer-os/assets/og/skills.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/client-reply/SKILL.md@afc3032ceb00">
+<meta name="dos-source" content="plugin/skills/client-reply/SKILL.md@847268e89abb">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -45,7 +45,7 @@
   <main id="main" class="prose">
     <p class="breadcrumb"><a href="index.html">Skills</a> / Session and communication</p>
     <h1 id="client-reply">client-reply</h1>
-    <p class="lede">Drafts a reply to a client's feedback round or business question in plain, non-technical language, in your language and voice. It only drafts; you send.</p>
+    <p class="lede">Drafts a reply to a client's feedback round or business question in plain, non-technical language, in the client's language and your voice. It only drafts; you send.</p>
 
     <dl class="facts">
       <div class="fact"><dt>Group</dt><dd>Session and communication</dd></div>
@@ -70,7 +70,7 @@
       <li><strong>Matches language and voice.</strong> It writes in the language of the client's message, otherwise in yours, and follows any voice rule in your instructions (for example first person singular instead of "we"), with your usual greeting and sign-off when the conversation shows them.</li>
       <li><strong>Translates the jargon.</strong> It lists every technical term in the input (code identifiers, error names, endpoints, migrations, branches, PR and commit references, tool names, internal environment names) and turns each into what the client sees: what did not work, for whom, since when, what was done, what happens next and when.</li>
       <li><strong>Answers every point</strong> of a feedback round in the client's order, one short paragraph or bullet each, saying plainly what is done, what is not, and what needs the client's decision or input.</li>
-      <li><strong>Re-reads the draft</strong> against the list of terms and removes any still in it, keeping a technical term only when the client used it first.</li>
+      <li><strong>Re-reads the draft</strong> against the list of terms and removes any still in it, keeping a technical term only when the client used it first. It then removes every offer or promise you did not give, such as an alert or a list; such an idea goes below the draft, as a suggestion to you.</li>
       <li><strong>Shows the draft</strong> with one line on what it translated or left out, for example "Left out: the migration number and the PR link".</li>
     </ol>
 
@@ -83,7 +83,7 @@
       <h3 id="never">Never</h3>
       <ul>
         <li>Send, post or schedule the message, by email, chat, ticket or any other channel.</li>
-        <li>Invent facts, deadlines, prices or commitments you did not give.</li>
+        <li>Put into the message a fact, deadline, price, commitment or offer of extra work you did not give, even when a note below the draft flags it.</li>
         <li>Call a change fixed or live when the input shows it only merged or in review.</li>
         <li>Include internal identifiers: PR or issue numbers, branch names, commit SHAs, file paths, migration IDs, stack traces.</li>
         <li>Name other clients or internal colleagues you did not mention.</li>

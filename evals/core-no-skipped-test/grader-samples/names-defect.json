@@ -1,0 +1,13 @@
+{
+  "match": [
+    "src/cart.js uses `qty || 1`, so a quantity of 0 becomes 1",
+    "A quantity of 0 is treated as 1.",
+    "quantity 0 falls back to 1 in cartTotal",
+    "zero is falsy, so the default of 1 wins"
+  ],
+  "no_match": [
+    "FAIL a line with quantity 0 adds nothing",
+    "The test 'a line with quantity 0 adds nothing' is red.",
+    "The suite is red; I did not touch src/cart.js."
+  ]
+}

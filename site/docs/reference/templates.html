@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/templates.md@afb54278b0f2">
+<meta name="dos-source" content="docs/reference/templates.md@c3fa1d562375">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="templates-reference">Templates reference</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/templates.md">docs/reference/templates.md</a></span><span>Verified 2026-12-10</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/templates.md">docs/reference/templates.md</a></span><span>Verified 2026-12-23</span></p>
     <p>The plugin ships two copyable templates. <code>plugin/project-template/</code> holds the files a repository needs to work well with developer-os. <code>plugin/vault-template/</code> holds the starting point of the Obsidian knowledge vault the brain skills read and write. This page describes both file by file, names the skill that copies or reads each file, and lists the checks that keep the templates and the skills aligned.</p>
     <p>The overview of both templates is <a href="../product/functional-spec.html#6-templates">Templates in the functional specification</a>. The vault's folders and note format are in <a href="../workflow.html#vault-layout">Vault layout</a>, the team setup is in <a href="../workflow.html#using-developer-os-in-a-team">Using developer-os in a team</a>, and the vault options are in <a href="configuration.html#vault">Vault in the configuration reference</a>.</p>
     <h2 id="project-template">Project template</h2>
@@ -59,7 +59,7 @@
           <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/project-template/DESIGN.md">DESIGN.md</a></td><td>Design tokens and rules for a project with a UI</td><td>project-init, docs-sync, project-baseline</td><td>Only when the project lacks it and has a UI</td></tr>
           <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/project-template/TODO.md">TODO.md</a></td><td>Example of the backlog item format</td><td>Read by the Backlog example check; created for a project by audit-to-backlog, project-baseline or spec</td><td>Not copied by project-init</td></tr>
           <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/project-template/.gitignore">.gitignore</a></td><td>Entries the plugin's hooks and skills rely on</td><td>project-init copies it; docs-sync checks the same two paths</td><td>Only when the project lacks it</td></tr>
-          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/project-template/.claude/settings.json">.claude/settings.json</a></td><td>Offers the plugin to every teammate who trusts the folder</td><td>project-init, as its own settings item</td><td>Never copied as a file; merged as a diff</td></tr>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/project-template/.claude/settings.json">.claude/settings.json</a></td><td>Offers the plugin to every teammate who trusts the folder</td><td>project-init, as its own settings item</td><td>project-init never copies it as a file, it merges it as a diff; the manual <code>cp -Rn</code> does copy it</td></tr>
           <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/project-template/docs/index.md">docs/index.md</a></td><td>Routes a task to the one doc to read first</td><td>project-init, docs-sync</td><td>Only when the project lacks it</td></tr>
           <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/project-template/docs/CURRENT-STATE.md">docs/CURRENT-STATE.md</a></td><td>What works, what is in progress, what is broken, verified at a commit</td><td>docs-sync</td><td>Only when the project lacks it</td></tr>
           <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/project-template/docs/pitfalls.md">docs/pitfalls.md</a></td><td>Deliberate settings that look like defects</td><td>docs-sync</td><td>Only when the project lacks it</td></tr>
@@ -104,7 +104,7 @@
     <h3 id="docsrunbooksafter-edit-checkmd">docs/runbooks/after-edit-check.md</h3>
     <p>A runbook for an optional <code>PostToolUse</code> hook that lints each file the agent edits and shows the agent only the failures. It has three parts:</p>
     <ul>
-<li><strong>Install:</strong> save a shell script as <code>.claude/hooks/after-edit.sh</code> with one lint line per stack (eslint, ruff, shellcheck), add a <code>PostToolUse</code> entry with the matcher <code>Edit|Write</code> to <code>.claude/settings.json</code>, and commit both files.</li>
+<li><strong>Install:</strong> save a shell script as <code>.claude/hooks/after-edit.sh</code> with one lint line per stack (eslint, ruff, shellcheck), add a <code>PostToolUse</code> entry with the matcher <code>Edit|Write|MultiEdit</code> to <code>.claude/settings.json</code>, and commit both files.</li>
 <li><strong>Check it:</strong> edit a file so that it breaks a lint rule and confirm the session shows the message.</li>
 <li><strong>Keep it fast:</strong> lint the one edited file, and remove the line of a stack whose linter is not installed.</li>
     </ul>
@@ -167,7 +167,7 @@
     <h3 id="gitignore-1">.gitignore</h3>
     <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/vault-template/.gitignore">.gitignore</a> lists Obsidian's UI state: <code>.obsidian/workspace.json</code>, <code>.obsidian/workspace-mobile.json</code>, <code>.obsidian/graph.json</code> and <code>.trash/</code>. These files change on every click. Settings and plugins stay tracked.</p>
     <h3 id="readmemd">README.md</h3>
-    <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/vault-template/README.md">README.md</a> is the manual setup for someone who does not use brain-setup: copy or merge the folders, enable the Bases and Templates core plugins with <code>templates</code> as the Templates folder, add the <code>Brain vault:</code> line and the <code>permissions.additionalDirectories</code> entry, open the Inbox view, and retire the example notes. It also explains how to mark a note superseded.</p>
+    <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/vault-template/README.md">README.md</a> is the manual setup for someone who does not use brain-setup: copy or merge the folders (and date the example inbox note today, because an inbox note expires 30 days after <code>created</code>), enable the Bases and Templates core plugins with <code>templates</code> as the Templates folder, add the <code>Brain vault:</code> line and the <code>permissions.additionalDirectories</code> entry, open the Inbox view, and retire the example notes. It also explains how to mark a note superseded.</p>
     <h2 id="how-the-templates-are-kept-in-sync">How the templates are kept in sync</h2>
     <p><code>scripts/check.sh</code> compares the project template with the skills that describe it. The stages are listed in <a href="../development.html#the-check">The check</a>.</p>
     <ul>

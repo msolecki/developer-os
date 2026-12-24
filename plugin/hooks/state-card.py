@@ -27,16 +27,14 @@ def compactions(data):
     sid = _devos.field(data, "session_id")
     if _devos.field(data, "source") != "compact" or not _devos.valid_sid(sid):
         return 0
+    # A compacting subagent runs this hook with the main session's id and its own agent_id: not the session's
+    # compaction, and it has no user to send to a fresh session. agent_type is no test: `claude --agent` sets it too.
+    if _devos.field(data, "agent_id"):
+        return 0
     d = _devos.data_dir("compactions")
     if not d:
         return 0
-    for name in os.listdir(d):
-        p = os.path.join(d, name)
-        try:
-            if time.time() - os.lstat(p).st_mtime > WEEK:
-                os.unlink(p)
-        except OSError:
-            pass  # a parallel session pruned it first
+    _devos.prune(d, days=7)
     p = os.path.join(d, sid)
     try:
         with open(p, encoding="ascii") as f:
@@ -44,8 +42,7 @@ def compactions(data):
     except (OSError, ValueError):
         n = 0
     n += 1
-    with open(p, "w", encoding="ascii") as f:
-        f.write("%d\n" % n)
+    _devos.write_file(p, "%d\n" % n)
     return n
 
 
@@ -67,25 +64,35 @@ def age(path):
     return "%d min" % (s // 60) if s < 3600 else "%d h" % (s // 3600) if s < 172800 else "%d d" % (s // 86400)
 
 
+def norm(path):
+    """Case-folded: a case-insensitive volume reads Docs/plans as docs/plans, so the spellings are one file. Not
+    NFC-normalized: `unicodedata` is outside the D2 import allowlist, and docs/plans paths are ASCII in practice."""
+    return path.casefold()
+
+
 def tracked_plans():
-    return set(git("ls-files", "docs/plans")[1].decode("utf-8", "replace").splitlines())
+    """Normalized tracked paths under docs/plans, or None when git cannot say (then nothing counts as untracked)."""
+    code, out = git("ls-files", "-z", ":(icase)docs/plans")
+    if code != 0:
+        return None
+    return {norm(p) for p in out.decode("utf-8", "replace").split("\0") if p}
 
 
 def local_state(tracked):
     """Only a fresh, untracked, ignored regular file, so a cloned repository cannot plant instructions there."""
-    return (os.path.isfile(STATE) and not any(os.path.islink(p) for p in (STATE, "docs/plans", "docs"))
-            and STATE not in tracked and git("check-ignore", "-q", STATE)[0] == 0 and fresh(STATE))
+    return (tracked is not None and os.path.isfile(STATE) and not any(os.path.islink(p) for p in (STATE, "docs/plans", "docs"))
+            and norm(STATE) not in tracked and git("check-ignore", "-q", STATE)[0] == 0 and fresh(STATE))
 
 
 def newest_plan(tracked):
     """Newest untracked plan of the last 7 days with a plain name (no byte can carry text into the card)."""
-    if os.path.islink("docs") or os.path.islink("docs/plans") or not os.path.isdir("docs/plans"):
+    if tracked is None or os.path.islink("docs") or os.path.islink("docs/plans") or not os.path.isdir("docs/plans"):
         return ""
-    skip, backlogs = set(tracked), _devos.backlog_paths(".")
+    skip, backlogs = tracked, _devos.backlog_paths(".")
     plans = []
     for name in os.listdir("docs/plans"):
         path = "docs/plans/" + name
-        if re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*\.md", name) and path not in skip and path.lower() not in backlogs \
+        if re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*\.md", name) and norm(path) not in skip and path.lower() not in backlogs \
                 and os.path.isfile(path) and fresh(path):
             plans.append((os.stat(path).st_mtime, path))
     return max(plans)[1] if plans else ""
