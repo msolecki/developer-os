@@ -4,6 +4,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- implementer and the implement-backlog brief: a new `Check` script file for each run, and Read before Write over an
+  existing file, own helper scripts included; rewriting the same scratch script failed with "File has not been read
+  yet" (41 subagent errors in one week).
+
 ## [0.6.0] - 2026-12-24
 
 ### Added
