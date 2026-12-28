@@ -62,6 +62,7 @@ const FINDING = {
     Where: { type: 'string', description: 'file:line' },
     'Done when': { type: 'string' },
     Check: { type: 'string', description: 'a command that exits non-zero while Done when does not hold, or Manual: <steps> - <why no command can check it>' },
+    measured: { type: 'string', enum: ['MEASURED', 'INFERRED'], description: 'for a performance or UI finding: whether you measured it or read it from the code' },
   },
   required: ['id', 'severity', 'perspective', 'title', 'file', 'line', 'evidence', 'problem', 'fix', 'size', 'Where', 'Done when', 'Check'],
 }
@@ -74,6 +75,7 @@ const REPORT = {
     perspectivesCovered: { type: 'array', items: { type: 'string' } },
     notRead: { type: 'array', items: { type: 'string' }, description: 'in-scope paths you did not open' },
     findings: { type: 'array', items: FINDING },
+    notes: { type: 'string', description: 'the closing lines your instructions require that no finding holds, such as the deploy order or what to check before applying' },
   },
   required: ['status', 'perspectivesCovered', 'notRead', 'findings'],
 }
@@ -201,6 +203,7 @@ function reviewBrief(g, dir) {
     'Severity: P0 = exploitable security defect, data loss, or production down; P1 = wrong behavior on a common path; P2 = edge-case defect or meaningful maintainability risk; P3 = minor or cleanup.',
     'Each finding gives a unique category ID (SEC-03), Where (file:line), file and line, the problem (the wrong behavior, naming its concrete input shape: the key prefix, field or parameter, status or branch; a verifier gets only that sentence), the current code as evidence, an actionable fix, a size (S, M or L), Done when, and a Check command that exits non-zero while Done when does not hold (Manual: <steps> - <why no command can check it> only when no command can). Pair a negated grep with test -f. For a test the fix adds, guard the run so it exits 1 until the test exists (test -f tests/test_x.py && grep -q \'def test_new\' tests/test_x.py && pytest -q tests/test_x.py::test_new), never a bare test id that does not exist yet. Never end a Check in | head or swallow an error into a default. Name the test or stage that goes red before the fix: the project\'s whole gate alone (bash scripts/check.sh, a bare pnpm test) is not a Check. Reject your own unsupported claims.',
     'A Check is run after the review only when its first word is on a read-only allowlist (test, grep, rg, ls, cat, wc, diff, cmp, head, tail, sort, uniq, tr, cut, or sh, node, python3 on a script path); a Check that starts with pnpm, npm, pytest or the like is still valid backlog text, but it is not run here: it is kept and marked Unverified: Check not run, and the session runs it after approval.',
+    'Put in notes the closing lines your instructions require that no finding holds (the deploy order, what to check before applying), and on a performance or UI finding set measured to MEASURED or INFERRED.',
     'List in notRead every in-scope path you did not open. Set status to DONE, REVIEW, BLOCKED (with unblockOwner) or CONTINUING, and partial to true when your turn cap cut the review short.',
   ]
   if (A.trusted === true) lines.push('Trusted repository: yes (the user\'s own project); you may run an installed local scanner such as npm audit, semgrep or gitleaks.')
@@ -430,6 +433,7 @@ const reports = await parallel(units.map(u => () => review(u).catch(e => {
 const wholeDir = (e, dir) => /\/(?:\*\*?)?$/.test(String(e)) || (dir && dir !== ROOT && String(e).replace(/\/+$/, '') === dir)
 
 const notRead = new Set()
+const notes = []
 const raw = []
 units.forEach((u, i) => {
   const g = u.g
@@ -439,6 +443,7 @@ units.forEach((u, i) => {
     g.perspectives.forEach(p => notCovered.push(name(p) + ': the reviewer failed'))
     return
   }
+  if (typeof r.notes === 'string' && r.notes.trim()) notes.push({ reviewer: u.label, notes: r.notes.trim() })
   ;(r.notRead || []).forEach(p => notRead.add(relative(p)))
   let missing = null
   if (r.status === 'BLOCKED') missing = 'BLOCKED' + (r.unblockOwner ? ', Unblock owner: ' + r.unblockOwner : '')
@@ -579,7 +584,7 @@ const items = kept.map(r => {
     '- [ ] ' + id + ' · ' + f.severity + ' · ' + oneLine(f.title),
     '  - Where: ' + whereOf(f),
     '  - Problem: ' + oneLine(f.problem),
-    '  - Evidence: ' + oneLine(f.evidence),
+    '  - Evidence: ' + (f.measured ? oneLine(f.measured) + ' - ' : '') + oneLine(f.evidence),
     '  - Fix: ' + oneLine(f.fix),
     '  - Size: ' + oneLine(f.size),
     '  - Done when: ' + criteria.filter(Boolean).join(' AND '),
@@ -626,6 +631,7 @@ return {
   // The configured reviewer model, when a dispatch on it failed and was retried without it; the session tells the user.
   modelDropped: retried.size ? { model: REVIEWER_MODEL, reviewers: units.map(u => u.label).filter(l => retried.has(l)) } : null,
   notRead: Array.from(notRead).sort(),
+  notes,
   counts,
   items,
   backlog: parts.join('\n\n') + '\n',

@@ -502,6 +502,24 @@ function eq(got, want, what) {
     eq(calls.some(c => c.opts.label === 'verify:CARRIED-1'), true, 'it was verified')
   })
 
+  // The agents end with lines a finding cannot hold (deploy order, what to check first) and label UI and performance
+  // findings MEASURED or INFERRED.
+  await t('a report keeps its closing notes and a finding its measured label', async () => {
+    const { r, calls } = await run({ perspectives: ['data', 'performance'] }, {
+      review: o => (o.label === 'review:data'
+        ? Object.assign(report('data', []), { notes: 'Deploy order: migrate,\nthen ship' })
+        : report('performance', [finding({ perspective: 'performance', evidence: 'ev', measured: 'INFERRED' })])),
+    })
+    const schema = calls.find(c => c.opts.label === 'review:data').opts.schema
+    eq([schema.properties.notes.type, schema.properties.findings.items.properties.measured.enum], ['string', ['MEASURED', 'INFERRED']], 'schema')
+    eq(r.notes, [{ reviewer: 'data', notes: 'Deploy order: migrate,\nthen ship' }], 'notes')
+    if (!r.items[0].markdown.includes('\n  - Evidence: INFERRED - ev\n')) throw new Error(r.items[0].markdown)
+    const brief = calls.find(c => c.opts.label === 'review:performance').brief
+    if (!/notes[^\n]*deploy order/.test(brief) || !/measured[^\n]*MEASURED or INFERRED/.test(brief)) throw new Error(brief)
+    const skill = fs.readFileSync(process.argv[2].replace(/audit\.js$/, 'references/workflow.md'), 'utf8')
+    if (!/`notes`[^\n]*report/.test(skill)) throw new Error('workflow.md does not pass on the notes')
+  })
+
   // WF-07: the item layout and the verifier routing.
   async function itemFor(over) {
     const { r } = await run({ perspectives: ['correctness'] }, { review: () => report('correctness', [finding(over)]) })
