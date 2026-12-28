@@ -524,6 +524,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-23:** the pr-finish cases named above went with that skill. merge-when-green, which merges, has
   `merge-when-green-pending-ci`, and the Evals stage requires a negative case for it as for fix-pr,
   implement-backlog, open-pr, parallel-lanes and pr-cycle.
+- **Amended 2026-12-28:** kept scores are now read, not only kept. The Eval history stage runs `eval-summary.py --diff`
+  (offline, free) against the newest earlier release with a summary, and a non-zero exit, a fall or a pair that cannot
+  be compared, needs a line `override: <reason>` in `eval-history/<version>.override`: 0.6.0 was released over three
+  fallen cases with nothing in the repository saying so. The summary itself must name its version and hold a case.
 
 ## D14. `development` is the default and install branch (superseded by D20)
 
@@ -1005,6 +1009,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   probe), so a new untested skill script would not have moved the floor. CHECK-12 measured on CI runners, which run
   nothing else: `scripts/check.sh` took 551 and 561 s in the last two runs before it (46565682, c3b263e1) and 402 and
   340 s in the two after (1c29075c, b8c0e16a).
+- **Amended 2026-12-28:** the Workflow audit stage pins every release gate, not the release-order check alone: the
+  annotated-tag test and the wait for a successful `required` run in `release.yml`, and the ancestry check in
+  `pages.yml`. No pull request runs those steps, so one could be removed and the next tag would publish from a red or
+  off-main commit. `no-ai-attribution.yml` reads the pull request's title too, through `env`, since GitHub writes it into
+  the merge commit; `tests/no-ai-attribution.test.sh` runs the workflow's own script.
 
 ## D30. The project's vault notes load at session start
 
