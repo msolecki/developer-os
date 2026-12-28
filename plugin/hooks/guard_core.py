@@ -3463,6 +3463,19 @@ def linked(cwd):
             return LINKED[cwd]
         out = raw.decode("utf-8", "replace")
         paths = [line[9:] for line in out.splitlines() if line.startswith("worktree ")]
+        # For a submodule the first entry is its git directory; core.worktree there names the checkout.
+        if paths and not os.path.lexists(os.path.join(paths[0], ".git")):
+            try:
+                code, raw = devos().run_git("config", "--file", os.path.join(paths[0], "config"), "--get", "core.worktree",
+                                            timeout=git_timeout())
+            except OSError:
+                return LINKED[cwd]
+            checkout = raw.decode("utf-8", "replace").strip() if code == 0 else ""
+            if checkout:
+                checkout = os.path.join(paths[0], checkout)
+                if resolve(checkout).lower() == top.lower():  # the submodule's own checkout is its main one: no check
+                    return LINKED[cwd]
+                paths.insert(0, checkout)
     # Compared without case, as protected() does: on a macOS volume `MAIN/a.txt` is the main checkout's file.
     trees = [resolve(p).lower() for p in paths]
     if top.lower() in trees:  # a submodule's `.git` is a file too
@@ -3477,14 +3490,10 @@ RULE_WORD = re.compile(r"[A-Za-z0-9._:/@=+-]{1,64}")
 RULE_GLOB = re.compile(r"[A-Za-z0-9._/@+*?-]{1,128}")
 
 
-def project_rules(cwd):
-    """(project root, command rules, path rules) from RULES_FILE; anything malformed voids the whole file."""
-    none = (None, [], [])
+def rules_file(path):
+    """(command rules, path rules) of one RULES_FILE; anything malformed voids the whole file."""
+    none = ([], [])
     try:
-        root = toplevel(cwd) or (resolve(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd) else None)
-        if not root:
-            return none
-        path = os.path.join(root, RULES_FILE)
         if os.path.islink(path) or not os.path.isfile(path) or os.path.getsize(path) > RULES_BYTES:
             return none
         with open(path, "rb") as f:
@@ -3503,9 +3512,27 @@ def project_rules(cwd):
                 globs.append(g)
             else:
                 return none
-        return root, commands, globs
+        return commands, globs
     except (OSError, ValueError):
         return none
+
+
+def project_rules(cwd):
+    """(project root, command rules, path rules) from the root's RULES_FILE and, in a linked worktree, the main checkout's,
+    which may be untracked there. A rule only adds a question, so the two add up."""
+    try:
+        root = toplevel(cwd) or (resolve(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd) else None)
+        if not root:
+            return None, [], []
+        trees = worktree_paths(root) if os.path.isfile(os.path.join(root, ".git")) else None
+        commands, globs = [], []
+        for d in [root] + (trees or [])[:1]:
+            c, g = rules_file(os.path.join(d, RULES_FILE))
+            commands += c
+            globs += g
+        return root, commands, globs
+    except (OSError, ValueError):
+        return None, [], []
 
 
 def glob_match(pat, s):

@@ -1188,6 +1188,17 @@ for c in 'git status' 'git log -1' 'git fetch origin' 'git merge-base HEAD main'
 done
 check ctx "$(fdg "$wt/a" 'git commit -m x')"
 rm -rf "$wt"
+# a submodule's linked worktree: `git worktree list` names the git directory first, so core.worktree names the checkout
+sm=$(mktemp -d) && git init -q "$sm/lib" &&
+  git -C "$sm/lib" -c commit.gpgsign=false commit -q --allow-empty -m init && git init -q "$sm/super" &&
+  git -C "$sm/super" -c protocol.file.allow=always submodule add -q "$sm/lib" sub 2>/dev/null &&
+  git -C "$sm/super/sub" worktree add -q "$sm/wt" -b lane-s 2>/dev/null || { fail=1; echo "FAIL: could not build the submodule fixture"; }
+check ask "$(fc "$sm/wt" Write "$sm/super/sub/a.txt")" "another worktree"
+check ask "$(fcx "$sm/wt" "echo x > $sm/super/sub/a.txt")" "another worktree"
+check pass "$(fc "$sm/wt" Write "$sm/wt/a.txt")"
+check pass "$(fc "$sm/wt" Write "$sm/super/a.txt")"
+check pass "$(fc "$sm/super/sub" Write "$sm/wt/a.txt")"
+rm -rf "$sm"
 
 # D4: tighten-only project rules in .claude/developer-os-guard.json
 pr=$(mktemp -d) && mkdir -p "$pr/.claude" "$pr/.git" "$pr/infra/prod/eu" "$pr/sub"
@@ -1253,6 +1264,24 @@ rules '{"ask":[{"command":["make","deploy"]}]}'
 mv "$pr/.claude/developer-os-guard.json" "$pr/real.json" && ln -s ../real.json "$pr/.claude/developer-os-guard.json"
 check pass "$(fcx "$pr" 'make deploy')"
 rm -rf "$pr"
+# a linked worktree also reads the main checkout's rules file, which may be untracked there
+pw=$(mktemp -d) && git init -q "$pw/main" &&
+  git -C "$pw/main" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q --allow-empty -m init &&
+  git -C "$pw/main" worktree add -q "$pw/a" -b lane-a 2>/dev/null &&
+  mkdir -p "$pw/main/.claude" "$pw/a/.claude" || { fail=1; echo "FAIL: could not build the worktree rules fixture"; }
+printf '{"ask":[{"command":["make","deploy"]},{"path":"infra/prod/**"}]}' > "$pw/main/.claude/developer-os-guard.json"
+check ask "$(fcx "$pw/a" 'make deploy')" "$fixed"
+check ask "$(fc "$pw/a" Write "$pw/a/infra/prod/a.tf")" "$fixed"
+check ask "$(fcx "$pw/main" 'make deploy')" "$fixed"
+check pass "$(fcx "$pw/a" 'make build')"
+# the worktree's own file only adds: the main checkout's rules stay, also next to a malformed own file
+printf '{"ask":[{"command":["make","build"]}]}' > "$pw/a/.claude/developer-os-guard.json"
+check ask "$(fcx "$pw/a" 'make build')" "$fixed"
+check ask "$(fcx "$pw/a" 'make deploy')" "$fixed"
+check pass "$(fcx "$pw/main" 'make build')"
+printf 'not json' > "$pw/a/.claude/developer-os-guard.json"
+check ask "$(fcx "$pw/a" 'make deploy')" "$fixed"
+rm -rf "$pw"
 # the rules file itself is a protected path
 check ask "$(fe Edit /x/.claude/developer-os-guard.json)" "guard rules"
 check ask "$(fe Write /x/.claude/developer-os-guard.json)" "guard rules"
