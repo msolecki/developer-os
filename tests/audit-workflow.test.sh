@@ -227,7 +227,9 @@ function eq(got, want, what) {
 
   await t('the skill has the session read a script before it is run, and says what stops it', async () => {
     const skill = fs.readFileSync(process.argv[2].replace(/audit\.js$/, 'references/workflow.md'), 'utf8')
-    if (!/Read each script and every file it calls; when none reaches the network, writes outside the repository, installs a package or changes git state/.test(skill)) throw new Error('workflow.md lacks the rule')
+    if (!/Read each script and every file it calls; when each is safe by the definition of a safe `Check` in \[triage\.md\]\(\.\.\/\.\.\/implement-backlog\/references\/triage\.md\), run again/.test(skill)) throw new Error('workflow.md lacks the rule')
+    const main = fs.readFileSync(process.argv[2].replace(/audit\.js$/, 'SKILL.md'), 'utf8')
+    if (!/screened by the definition of a safe `Check` in \[triage\.md\]\(\.\.\/implement-backlog\/references\/triage\.md\)/.test(main)) throw new Error('SKILL.md does not link the definition')
   })
 
   await t('the skill turns a diff reference into a file list before the call, since some reviewers have no shell', async () => {
