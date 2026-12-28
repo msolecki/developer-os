@@ -346,7 +346,7 @@ fi
 
 # The Workflow tool runs a script as an async function body; a plain module rejects its top-level `return`.
 wf=()
-while IFS= read -r -d '' f; do wf+=("$f"); done < <(files 'plugin/skills/*.js')
+while IFS= read -r -d '' f; do wf+=("$f"); done < <(files 'plugin/skills/*.js' 'plugin/workflows/*.js')
 if [ ${#wf[@]} -gt 0 ]; then
   if command -v node >/dev/null 2>&1; then
     for f in "${wf[@]}"; do
@@ -404,20 +404,29 @@ grep -q 'npm ci .*--prefix scripts/claude-code' .github/workflows/check.yml ||
 # release.yml runs scripts/check-release.py from the tagged commit with a write token, so a tag that is not on main
 # must stop at the ancestry check first (S6-12).
 # Only a line that starts with the command counts: a comment that quotes it is no gate.
+# gate FILE PATTERN MESSAGE: PATTERN is the start of a command line, as above, a line continued with \ read as one.
+gate() {
+  local joined
+  joined=$(awk '/\\$/ { sub(/\\$/, ""); printf "%s", $0; next } 1' "$1")
+  grep -qE "^[[:space:]]*$2" <<<"$joined" || fail workflows "$1" "$3"
+}
+# stops ends a gate's pattern with its failing half: a test that no longer exits the step stops nothing.
+stops='.*\|\| \{.*exit 1; \}'
 anc=$(awk '/^[ \t]*git merge-base --is-ancestor/ { print NR; exit }' .github/workflows/release.yml)
 rel=$(awk '/^[ \t]*python3 scripts\/check-release\.py versions/ { print NR; exit }' .github/workflows/release.yml)
 { [ -n "$anc" ] && [ -n "$rel" ] && [ "$anc" -lt "$rel" ]; } ||
   fail workflows .github/workflows/release.yml "the ancestry check (git merge-base --is-ancestor) is missing or comes after scripts/check-release.py, which the tag itself brings"
-# The other release gates run only on a tag or a dispatch, so no pull request run would notice one removed. Each pattern
-# is the start of a command line, as above.
-gate() { grep -qE "^[[:space:]]*$2" "$1" || fail workflows "$1" "$3"; }
-gate .github/workflows/release.yml '\[ "\$\(git cat-file -t "refs/tags/\$TAG"\)" = tag \]' \
-  "no annotated-tag test (git cat-file -t)"
-for line in 'runs=\$\(gh api "repos/\$GH_REPO/commits/\$GITHUB_SHA/check-runs\?check_name=required' '\[ "\$c" = success \]'; do
+# The other release gates run only on a tag or a dispatch, so no pull request run would notice one removed.
+gate .github/workflows/release.yml "git merge-base --is-ancestor$stops" \
+  "the ancestry check (git merge-base --is-ancestor) does not exit 1 when it fails"
+gate .github/workflows/release.yml '\[ "\$\(git cat-file -t "refs/tags/\$TAG"\)" = tag \]'"$stops" \
+  "no annotated-tag test (git cat-file -t) that exits 1"
+for line in 'runs=\$\(gh api "repos/\$GH_REPO/commits/\$GITHUB_SHA/check-runs\?check_name=required' \
+    '\[ -n "\$runs" \]'"$stops" '\[ "\$c" = success \]'"$stops"; do
   gate .github/workflows/release.yml "$line" "no wait for a successful required run on the tagged commit"
 done
-gate .github/workflows/pages.yml 'git merge-base --is-ancestor "\$GITHUB_SHA" origin/main' \
-  "no ancestry check (git merge-base --is-ancestor) for a dispatch from a tag"
+gate .github/workflows/pages.yml 'git merge-base --is-ancestor "\$GITHUB_SHA" origin/main'"$stops" \
+  "no ancestry check (git merge-base --is-ancestor) that exits 1 for a dispatch from a tag"
 # The check stage below runs zizmor --offline; its online audits (known-vulnerable actions, impostor commits) run in CI
 # for a pull request that changes a workflow or an action, with the job's read-only token (S6-11).
 { grep -qE '^ +zizmor --min-severity medium \.github$' .github/workflows/check.yml &&
@@ -597,16 +606,17 @@ if awk -v h="## [$version]" 'index($0, h) == 1 { f = 1 } END { exit (f ? 0 : 1) 
     fail eval-history "eval-history/$version.json" "release $version has no eval-history/$version.json or non-empty eval-history/$version.skip"
   summary="eval-history/$version.json"
   if [ -e "$summary" ]; then
-    { [ -s "$summary" ] && jq -e --arg v "$version" '.version == $v and (.cases | type == "object" and length > 0)' "$summary" >/dev/null; } ||
-      fail eval-history "$summary" "not a summary of $version with at least one case; write it with scripts/eval-summary.py"
-    # Compared with the newest earlier release that kept one; a comparison that fails, or cannot run, is accepted only
-    # by a recorded `override: <reason>` line.
+    { [ -s "$summary" ] && jq -e --arg v "$version" '.version == $v and (.cases | type == "object" and length > 0
+        and all(.[]; .with | type == "number"))' "$summary" >/dev/null; } ||
+      fail eval-history "$summary" "not a summary of $version with at least one case and a numeric with-plugin score in each; write it with scripts/eval-summary.py"
+    # Compared with the newest earlier release that kept one; a comparison that fails, or cannot run, is printed, and
+    # accepted only by a recorded `override: <reason>` line.
     for v in $(awk -v h="## [$version]" 'index($0, h) == 1 { f = 1; next } f && /^## \[[0-9]/ { sub(/^## \[/, ""); sub(/\].*/, ""); print }' CHANGELOG.md); do
       [ -f "eval-history/$v.json" ] || continue
-      if ! compared=$(python3 -I scripts/eval-summary.py --diff "eval-history/$v.json" "$summary" 2>&1) &&
-          ! grep -qsE '^override: [^[:space:]]' "eval-history/$version.override"; then
+      if ! compared=$(python3 -I scripts/eval-summary.py --diff "eval-history/$v.json" "$summary" 2>&1); then
         echo "$compared" >&2
-        fail eval-history "eval-history/$version.override" "eval-summary.py --diff against $v did not pass (above); run the cases again, or record a line \"override: <reason>\" there"
+        grep -qsE '^override: [^[:space:]]' "eval-history/$version.override" ||
+          fail eval-history "eval-history/$version.override" "eval-summary.py --diff against $v did not pass (above); run the cases again, or record a line \"override: <reason>\" there"
       fi
       break
     done
@@ -659,8 +669,10 @@ files '*.md' | ruby -e '
   $stdin.read.split("\0").each do |f|
     fence = false
     text = File.foreach(f).map do |line|
-      fence = !fence if line =~ /\A\s*(```|~~~)/
-      fence ? "\n" : line
+      mark = line =~ /\A\s*(```|~~~)/
+      fence = !fence if mark
+      # Both fence lines are blanked: the backticks of a kept one would pair with later ones in its block.
+      mark || fence ? "\n" : line
     end.join
     # Read block by block, so a link wrapped onto the next line is seen and an unpaired backtick stays in its block.
     text.split(/\n[ \t]*\n|\n(?=[ \t]*(?:[-*+]|\d+\.)[ \t]|\||#+[ \t])/).each do |block|

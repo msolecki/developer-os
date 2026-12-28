@@ -8,10 +8,11 @@ docs/development.md "The site" defines the hash.
 site-hashes.py              refreshes the pages under site/docs/ only; the Site stage still fails each of them
                             until its words match its source. A stale skill, agent or output-style page (a summary,
                             not a copy) is listed as skipped: carry its source's change into it, then name it.
-site-hashes.py PAGE|SOURCE  refreshes every hash on a page named, and a named source's hash on the pages that name
-                            it (site/agents.html names every agent: naming one agent leaves the others stale). For a
-                            skill page it also records in scripts/site-rules.txt the hash of the skill's ## Never and
-                            ## Stop point sections.
+site-hashes.py PAGE|SOURCE  refreshes every dos-source hash on a page named, and a named source's hash on the pages
+                            that name it (site/agents.html names every agent: naming one agent leaves the others stale).
+site-hashes.py --rules PAGE...  records in scripts/site-rules.txt, for each skill page named, the hash of its skill's
+                            ## Never and ## Stop point sections, and nothing else: it says the page was checked
+                            against them, so no other run does it.
 """
 import pathlib
 import re
@@ -22,12 +23,13 @@ from _common import RULES_FILE, read_rules, rules_digest
 from _common import source_digest as digest
 
 META = re.compile(r'(<meta name="dos-source" content="([^"@]+)@)([^"]*)(">)')
-RULES_HEADER = "# <skill page> <hash of its skill's ## Never and ## Stop point>; scripts/site-hashes.py <page> writes it.\n"
+RULES_HEADER = ("# <skill page> <hash of its skill's ## Never and ## Stop point>; "
+                "scripts/site-hashes.py --rules <page> writes it.\n")
 
 
-def refresh_rules(sources, names):
-    """Record, for each skill page named (or whose source is named), the hash of its skill's ## Never and ## Stop point
-    sections: naming the page says it was checked against them. Without names, only list the stale ones."""
+def refresh_rules(sources, names, record):
+    """With RECORD, write the hash of the skill's ## Never and ## Stop point sections for each skill page named (or
+    whose source is named). Without it, only list the stale ones, of those pages or of all when none is named."""
     stored = read_rules()
     wanted = {}
     for page in sources:
@@ -38,13 +40,14 @@ def refresh_rules(sources, names):
     for page, (src, want) in sorted(wanted.items()):
         if stored.get(page) == want:
             continue
-        if page in names or sources[page] & set(names):
+        named = page in names or bool(sources[page] & set(names))
+        if record and named:
             new[page] = want
             print(f"updated {RULES_FILE} for {page}")
-        elif not names:
+        elif named or not names:
             print(f"skipped {page}: {src}'s ## Never or ## Stop point changed; carry it into the page, then run "
-                  f"python3 scripts/site-hashes.py {page}")
-    if names and new != stored:
+                  f"python3 scripts/site-hashes.py --rules {page}")
+    if record and new != stored:
         path = pathlib.Path(RULES_FILE)
         path.parent.mkdir(exist_ok=True)
         path.write_text(RULES_HEADER + "".join(f"{p} {h}\n" for p, h in sorted(new.items())), encoding="utf-8")
@@ -75,12 +78,21 @@ def refresher(only=None):
 
 
 def main(names):
+    record = names[:1] == ["--rules"]
+    if record:
+        names = names[1:]
+        if not names:
+            print("usage: site-hashes.py --rules PAGE...", file=sys.stderr)
+            return 2
     pages = sorted(pathlib.Path("site").rglob("*.html"))
     sources = {p.as_posix(): {m.group(2) for m in META.finditer(p.read_text(encoding="utf-8"))} for p in pages}
     unknown = [n for n in names if n not in sources and not any(n in s for s in sources.values())]
     if unknown:
         print("site-hashes: %s names no page under site/ and no dos-source" % ", ".join(unknown), file=sys.stderr)
         return 1
+    if record:
+        refresh_rules(sources, names, record)
+        return 0
     changes, refused = [], False
     for page in pages:
         key = page.as_posix()
@@ -104,7 +116,7 @@ def main(names):
         elif not names:
             print(f"skipped {page}: its source changed; carry the change into the page, then run "
                   f"python3 scripts/site-hashes.py {page}")
-    refresh_rules(sources, names)
+    refresh_rules(sources, names, record)
     return 0
 
 
