@@ -434,7 +434,7 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   and never closes it; the plan waits in `docs/plans/approved/<ID>.pending.md` until you approve or reject it, and
   is planned again if that file is gone. An `Awaiting` line of any other kind is your own hold and stays until you
   remove it, as amending an item does. A `FEAT-` item from a spec still in `status: draft` is dropped.
-- **While running:** every delegate is the `implementer` agent, on model `sonnet` for `S` and `M` items; every brief names the worktree (a sequential item's is the batch checkout) and the vault notes that bear on the item, and the delegate may write a test file the
+- **While running:** every delegate is the `implementer` agent, on model `sonnet` for `S` and `M` items not marked hard; every brief names the worktree (a sequential item's is the batch checkout) and the vault notes that bear on the item, and the delegate may write a test file the
   item's `Check` requires but never edits an existing file the `Check` runs unless the item's `Where` names it; a whole-gate `Check`,
   a green plan step and a resumed item's passing `Check` are marked `green before the change`, so the delegate does not stop on them; the skill runs each item's `Check` itself with the
   delegate's worktree root as the working directory (a script outside the repository that changes into it, prints `pwd` and runs
@@ -452,7 +452,8 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   `batch/<batch>, unmerged` in the done file, drops the mark once the work is merged, and proposes moving an item
   back to the todo file when its PR was closed or its batch branch is gone.
 - **Spec convergence:** when the batch closes the last open item that cites a spec, checks each
-  acceptance criterion against the code (exists, not a stub, wired into a caller) and proposes each
+  acceptance criterion against the code (exists, not a stub, wired into a caller; the verifier gets the claim
+  that the criterion is not met, so `CONFIRMED` is a gap and `REFUTED` means met) and proposes each
   gap as a `FEAT-` item for your approval; when every `FEAT-` item the spec's plan links is done, the
   record commit sets that plan's `Status: in progress` to `Status: done`.
 
