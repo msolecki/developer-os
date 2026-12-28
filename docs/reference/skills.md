@@ -395,7 +395,9 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   `Check` that is the whole gate never counts toward dropping the item, and a
   `Test` that names a file an open step creates is red, not broken.
 - **`Check` screening:** never runs a `Check` that pipes into a shell, fetches from the network or
-  writes outside the repository; reads any script a `Check` calls first.
+  writes outside the repository; reads any script a `Check` calls first; asks first for one that changes git
+  state, installs a package or deletes or rewrites files (build and test output aside). The definition is in
+  `implement-backlog/references/triage.md`.
 - **Triage:** before the claim, checks every batch item itself, read-only: its `Where` still
   exists (for a `FEAT-`, `BASE-` or `PLAN-` item, its nearest existing ancestor must lie inside the repository, so a new directory passes), its `Check` fails
   now (exit 126 or 127, a grep exit 2 or a "no such file" or "no tests found" message is a broken
