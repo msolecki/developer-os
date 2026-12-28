@@ -5,9 +5,11 @@ page that lacks the change still fails. Pages under site/docs/ are compared word
 The repository root is the first argument, default `.` (every check-*.py that takes a root does the same).
 
 check-site.py [ROOT [BASE]] fails on the rules docs/development.md lists under the Site stage, exit 1; it also fails when a
-size in docs/reference/rules.md, docs/CURRENT-STATE.md or docs/architecture/overview.md differs from the file. With BASE it also
+size in docs/reference/rules.md, docs/CURRENT-STATE.md or docs/architecture/overview.md differs from the file, or when a
+skill's ## Never or ## Stop point has another hash than scripts/site-rules.txt keeps for its page. With BASE it also
 warns, without changing the exit status, for each skill, agent or output-style page whose diff against BASE changes
-only dos-source lines: a refreshed hash with no text change is the likely mistake.
+only dos-source lines (a refreshed hash with no text change is the likely mistake), and for each skill page left as it
+was while another file of the skill (references/, scripts) changed.
 
 It also fails when text the site quotes from the plugin is not in the file it names: an element with
 data-quote="plugin/<file>" in site/**/*.html, or a string literal right after /*quote:plugin/<file>*/ in site/**/*.js;
@@ -23,7 +25,7 @@ import re
 import subprocess
 import sys
 
-from _common import digest, frontmatter, frontmatter_header, tool_names, tools_field
+from _common import RULES_FILE, digest, frontmatter, frontmatter_header, read_rules, rules_digest, tool_names, tools_field
 
 SECTION = r"^## %s[ \t]*$(.*?)(?=^## |\Z)"
 SUMMARY_PAGES = ["site/skills", "site/agents.html", "site/output-styles.html"]
@@ -55,6 +57,38 @@ def skill_errors(src, page):
         if " ".join(phrase.split()) not in chips:
             errs.append("site: %s: the trigger \"%s\" in %s's description is not a chip on the page" % (page, phrase, src))
     return errs
+
+
+def rules_errors():
+    """Each skill page was last checked against the current wording of its skill's ## Never and ## Stop point: the
+    bullet count and the dos-source hash both pass a page that keeps a reworded limit."""
+    errs, stored, pages = [], read_rules(), set()
+    for src in sorted(glob.glob("plugin/skills/*/SKILL.md")):
+        page = "site/skills/%s.html" % os.path.basename(os.path.dirname(src))
+        want = rules_digest(src)
+        if want is None or not os.path.isfile(page):
+            continue
+        pages.add(page)
+        if stored.get(page) != want:
+            errs.append("site: %s: %s's ## Never or ## Stop point changed since the page was checked against them; carry "
+                        "the change into the page, then run python3 scripts/site-hashes.py %s" % (page, src, page))
+    for page in sorted(set(stored) - pages):
+        errs.append("site: %s: %s is no skill page with a ## Never or ## Stop point; remove its line" % (RULES_FILE, page))
+    return errs
+
+
+def support_pages(base):
+    """(page, files): skills whose files beside SKILL.md changed against BASE (untracked included) while their page did
+    not. The page summarizes references/ and scripts too, and no hash covers them."""
+    changed = git("diff", "--name-only", "-z", base, "--", "plugin/skills", "site/skills")
+    changed += git("ls-files", "-z", "--others", "--exclude-standard", "--", "plugin/skills")
+    paths = set(changed.decode("utf-8", "replace").split("\0"))
+    skills = {}
+    for p in sorted(paths):
+        parts = p.split("/")
+        if parts[:2] == ["plugin", "skills"] and len(parts) > 3 and "__pycache__" not in parts:
+            skills.setdefault("site/skills/%s.html" % parts[2], []).append(p)
+    return [(page, files) for page, files in sorted(skills.items()) if os.path.isfile(page) and page not in paths]
 
 
 def agent_tools(src):
@@ -141,12 +175,12 @@ def size_errors():
         found = sizes(pattern)
         row = re.search(r"^\| %s \|.*$" % re.escape(label), text, re.M)
         m = re.search(r"\| ([\d.]+)–([\d.]+) KB", row.group(0)) if row else None
-        if not found or not m:
+        if not found:
             continue
         want = (kb(min(found)), kb(max(found)))
-        if m.groups() != want:
-            errs.append("docs: docs/architecture/overview.md: the %s row says %s–%s KB, %s hold %s–%s KB"
-                        % (label, m.group(1), m.group(2), pattern, want[0], want[1]))
+        if not m or m.groups() != want:
+            errs.append("docs: docs/architecture/overview.md: the %s row says %s, %s hold %s–%s KB"
+                        % (label, "%s–%s KB" % m.groups() if m else "no size", pattern, want[0], want[1]))
     return errs
 
 
@@ -260,6 +294,7 @@ def main(argv):
         page = "site/skills/%s.html" % os.path.basename(os.path.dirname(src))
         if os.path.isfile(page):
             errs += skill_errors(src, page)
+    errs += rules_errors()
     errs += agent_errors()
     errs += size_errors()
     errs += quote_errors()
@@ -268,6 +303,10 @@ def main(argv):
         for page in hash_only_pages(argv[0]):
             print("warning: site: %s: only its dos-source hash changed since %s; carry the source change into its "
                   "text, or confirm the change does not touch what the page says" % (page, argv[0][:12]),
+                  file=sys.stderr)
+        for page, files in support_pages(argv[0]):
+            print("warning: site: %s: %s changed since %s, the page did not; carry the change into its text, or "
+                  "confirm the change does not touch what the page says" % (page, ", ".join(files), argv[0][:12]),
                   file=sys.stderr)
     for e in errs:
         print(e, file=sys.stderr)

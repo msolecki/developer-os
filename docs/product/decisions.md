@@ -480,6 +480,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `check-budget.py` and 10800 in the Skill descriptions stage. `check-budget.py` now warns at 10800, 90% of the cap,
   so there is one figure; the 1% of a 200k-token context that the 2026-12-17 amendment gave as the reason no longer
   has a warning of its own.
+- **Amended 2026-12-28:** the printed total also counts what the listing adds around each description: the
+  `developer-os:` name of every listed skill and agent, an agent's tool list, and the listing entry of a Workflow script
+  (its `meta` name, description and `whenToUse`). The figure said "at most" while leaving about 2,500 characters out.
+  The line format is an approximation of what Claude Code prints. The per-description caps and the 12000 total still
+  count description text only.
 
 ## D11. Plans are local
 
@@ -525,6 +530,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   a score failed in a with-plugin run of the new summary, whatever the old one holds. One leaked key in three runs
   moved a release case's score by less than the threshold and passed. The Evals stage requires every case but the
   probe `output-style-probe` to have an `outcome` grader that counts toward its score.
+- **Amended 2026-12-28:** kept scores are now read, not only kept. The Eval history stage runs `eval-summary.py --diff`
+  (offline, free) against the newest earlier release with a summary, and a non-zero exit, a fall or a pair that cannot
+  be compared, needs a line `override: <reason>` in `eval-history/<version>.override`: 0.6.0 was released over three
+  fallen cases with nothing in the repository saying so. The summary itself must name its version and hold a case.
 
 ## D14. `development` is the default and install branch (superseded by D20)
 
@@ -903,6 +912,12 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   repository, so it kept showing old counts and a removed skill. `render.mjs` stops when the narration states another
   number of skills, agents or hook scripts than `plugin/` holds. The voice is recorded by hand with ElevenLabs (paid,
   online), so no check renders the video: a changed count does not fail the check, only the next render.
+- **Amended 2026-12-28:** two things the `dos-source` hash and the bullet count let through. A reworded `## Never` rule
+  or `## Stop point` passed once the hash was refreshed, so those two sections have their own hash, kept in
+  `scripts/site-rules.txt` rather than on 39 pages, and moved only when `site-hashes.py` is given the page. A change to
+  a skill's `references/` or scripts flags no page (the `lanes.py integrate` gate on a lane's own `Check` never reached
+  the parallel-lanes page), so a skill page left unchanged beside such a change warns. It is a warning, not a failure:
+  most script changes change nothing a summary page says.
 
 ## D29. One CI job, its slow test sharded, its tools cached
 
@@ -1010,6 +1025,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   probe), so a new untested skill script would not have moved the floor. CHECK-12 measured on CI runners, which run
   nothing else: `scripts/check.sh` took 551 and 561 s in the last two runs before it (46565682, c3b263e1) and 402 and
   340 s in the two after (1c29075c, b8c0e16a).
+- **Amended 2026-12-28:** the Workflow audit stage pins every release gate, not the release-order check alone: the
+  annotated-tag test and the wait for a successful `required` run in `release.yml`, and the ancestry check in
+  `pages.yml`. No pull request runs those steps, so one could be removed and the next tag would publish from a red or
+  off-main commit. `no-ai-attribution.yml` reads the pull request's title too, through `env`, since GitHub writes it into
+  the merge commit; `tests/no-ai-attribution.test.sh` runs the workflow's own script.
 
 ## D30. The project's vault notes load at session start
 

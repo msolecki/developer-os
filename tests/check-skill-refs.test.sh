@@ -45,6 +45,21 @@ expect "a step inserted before a referenced one fails" fail "plugin/skills/use/S
 tree; use 'As cap'"'"'s step 9 says.'
 expect "a step that does not exist fails" fail "cap has no step 9"
 
+tree; use 'As cap'"'"'s
+step 9 says.'
+expect "a reference wrapped onto the next line fails" fail "use/SKILL.md:5: cap has no step 9"
+
+tree; use '- As `developer-os:cap`'"'"'s step 8 says.'
+expect "a reference to a backticked skill name fails" fail "cap has no step 8"
+
+tree; use 'New lessons go through
+cap.'
+expect "a bare name wrapped after its verb fails" fail "use/SKILL.md:6: bare skill name cap"
+
+tree; use 'Read with the **Decide**
+step of `developer-os:cyc`.'
+expect "a wrapped label reference fails" fail "cyc has no step labelled **Decide**"
+
 tree; use "$valid"
 printf 'cap 1 Locate\n' >> "$T/r/scripts/skill-step-refs.txt"
 expect "a pin no reference uses fails" fail "the pin \`cap 1\` names no reference"

@@ -9,16 +9,45 @@ site-hashes.py              refreshes the pages under site/docs/ only; the Site 
                             until its words match its source. A stale skill, agent or output-style page (a summary,
                             not a copy) is listed as skipped: carry its source's change into it, then name it.
 site-hashes.py PAGE|SOURCE  refreshes every hash on a page named, and a named source's hash on the pages that name
-                            it (site/agents.html names every agent: naming one agent leaves the others stale).
+                            it (site/agents.html names every agent: naming one agent leaves the others stale). For a
+                            skill page it also records in scripts/site-rules.txt the hash of the skill's ## Never and
+                            ## Stop point sections.
 """
 import pathlib
 import re
 import subprocess
 import sys
 
+from _common import RULES_FILE, read_rules, rules_digest
 from _common import source_digest as digest
 
 META = re.compile(r'(<meta name="dos-source" content="([^"@]+)@)([^"]*)(">)')
+RULES_HEADER = "# <skill page> <hash of its skill's ## Never and ## Stop point>; scripts/site-hashes.py <page> writes it.\n"
+
+
+def refresh_rules(sources, names):
+    """Record, for each skill page named (or whose source is named), the hash of its skill's ## Never and ## Stop point
+    sections: naming the page says it was checked against them. Without names, only list the stale ones."""
+    stored = read_rules()
+    wanted = {}
+    for page in sources:
+        src = pathlib.Path("plugin/skills", pathlib.Path(page).stem, "SKILL.md")
+        if page.startswith("site/skills/") and src.is_file() and rules_digest(src):
+            wanted[page] = (src.as_posix(), rules_digest(src))
+    new = {p: stored[p] for p in stored if p in wanted}
+    for page, (src, want) in sorted(wanted.items()):
+        if stored.get(page) == want:
+            continue
+        if page in names or sources[page] & set(names):
+            new[page] = want
+            print(f"updated {RULES_FILE} for {page}")
+        elif not names:
+            print(f"skipped {page}: {src}'s ## Never or ## Stop point changed; carry it into the page, then run "
+                  f"python3 scripts/site-hashes.py {page}")
+    if names and new != stored:
+        path = pathlib.Path(RULES_FILE)
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(RULES_HEADER + "".join(f"{p} {h}\n" for p, h in sorted(new.items())), encoding="utf-8")
 
 
 def check_source(src):
@@ -75,6 +104,7 @@ def main(names):
         elif not names:
             print(f"skipped {page}: its source changed; carry the change into the page, then run "
                   f"python3 scripts/site-hashes.py {page}")
+    refresh_rules(sources, names)
     return 0
 
 

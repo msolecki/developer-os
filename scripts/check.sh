@@ -94,7 +94,7 @@ files 'plugin/*.md' 'evals/*.md' 'docs/*.md' | ruby -e '
       at.scan(/Bash\(([^)]*)\)/).flatten.each do |r|
         next if r =~ /\Apython3 -I "\$\{CLAUDE_SKILL_DIR\}\/[\w.-]+\.py"(?: [\w *.=-]*)?\z/ &&
                 r !~ /\blaunch\b|\bresume\b|\bclean\b|\bstop\b|\bintegrate\b|--apply/ &&
-                (r !~ /\/lanes\.py"/ || r =~ /\/lanes\.py" [a-z][a-z-]*(?: |\z)/)
+                (r !~ /\/(?:lanes|harvest)\.py"/ || r =~ /\/(?:lanes|harvest)\.py" [a-z][a-z-]*(?: |\z)/)
         bad.("allowed-tools pre-approves Bash(#{r}), which is not a read-only run of a script of the skill itself; leave it to the permission prompt")
       end
       w = at.gsub(/\w+\([^)]*\)/, "")[/\b(?:Edit|Write|MultiEdit|NotebookEdit|Bash)\b/] and
@@ -408,6 +408,16 @@ anc=$(awk '/^[ \t]*git merge-base --is-ancestor/ { print NR; exit }' .github/wor
 rel=$(awk '/^[ \t]*python3 scripts\/check-release\.py versions/ { print NR; exit }' .github/workflows/release.yml)
 { [ -n "$anc" ] && [ -n "$rel" ] && [ "$anc" -lt "$rel" ]; } ||
   fail workflows .github/workflows/release.yml "the ancestry check (git merge-base --is-ancestor) is missing or comes after scripts/check-release.py, which the tag itself brings"
+# The other release gates run only on a tag or a dispatch, so no pull request run would notice one removed. Each pattern
+# is the start of a command line, as above.
+gate() { grep -qE "^[[:space:]]*$2" "$1" || fail workflows "$1" "$3"; }
+gate .github/workflows/release.yml '\[ "\$\(git cat-file -t "refs/tags/\$TAG"\)" = tag \]' \
+  "no annotated-tag test (git cat-file -t)"
+for line in 'runs=\$\(gh api "repos/\$GH_REPO/commits/\$GITHUB_SHA/check-runs\?check_name=required' '\[ "\$c" = success \]'; do
+  gate .github/workflows/release.yml "$line" "no wait for a successful required run on the tagged commit"
+done
+gate .github/workflows/pages.yml 'git merge-base --is-ancestor "\$GITHUB_SHA" origin/main' \
+  "no ancestry check (git merge-base --is-ancestor) for a dispatch from a tag"
 # The check stage below runs zizmor --offline; its online audits (known-vulnerable actions, impostor commits) run in CI
 # for a pull request that changes a workflow or an action, with the job's read-only token (S6-11).
 { grep -qE '^ +zizmor --min-severity medium \.github$' .github/workflows/check.yml &&
@@ -459,7 +469,7 @@ fi
 # The decision records and the changelog keep removed names as history.
 git diff "$base" -- plugin/SURFACE.txt |
   sed -nE 's/^-(skill|agent|output-style) //p' | LC_ALL=C sort -u |
-  { files 'plugin' README.md 'docs/*.md' 'site/*.html' 'evals/*' \
+  { files 'plugin' README.md 'docs/*.md' 'site/*.html' 'site/*.js' 'evals/*' \
       ':(exclude)docs/product/decisions.md' ':(exclude)site/docs/product/decisions.html' ':(exclude)site/docs/changelog.html'
     printf '\n'; cat; } | ruby -e '
   files, gone = $stdin.read.split("\n", 2)
@@ -571,7 +581,7 @@ done
 # The hooks matrix job in check.yml lists its tests by hand; a test in neither that list nor this one (the tests the
 # check job alone runs, with the tools or the minutes the matrix legs lack) would never run on macOS or Python 3.8.
 matrix=$(sed -n '/^ *for t in /,/; do$/p' .github/workflows/check.yml | sed 's/^ *for t in //; s/; do$//; s/\\//g' | tr -s ' \n' '  ')
-check_only=" audit-workflow brain-skill-searches check check-agents check-budget check-eval-graders check-hooks check-imports check-release check-shard check-site check-skill-refs check-swallow conventions-probes docs-sync-residue eval-mutate eval-summary git-env instruction-review-probes og-render project-baseline-probes site-page "
+check_only=" audit-workflow brain-skill-searches check check-agents check-budget check-eval-graders check-hooks check-imports check-release check-shard check-site check-skill-refs check-swallow conventions-probes docs-sync-residue eval-mutate eval-summary git-env instruction-review-probes no-ai-attribution og-render project-baseline-probes site-page "
 for t in tests/*.test.sh; do
   [ -e "$t" ] || continue
   name=${t#tests/}; name=${name%.test.sh}
@@ -585,6 +595,22 @@ done
 if awk -v h="## [$version]" 'index($0, h) == 1 { f = 1 } END { exit (f ? 0 : 1) }' CHANGELOG.md; then
   [ -f "eval-history/$version.json" ] || [ -s "eval-history/$version.skip" ] ||
     fail eval-history "eval-history/$version.json" "release $version has no eval-history/$version.json or non-empty eval-history/$version.skip"
+  summary="eval-history/$version.json"
+  if [ -e "$summary" ]; then
+    { [ -s "$summary" ] && jq -e --arg v "$version" '.version == $v and (.cases | type == "object" and length > 0)' "$summary" >/dev/null; } ||
+      fail eval-history "$summary" "not a summary of $version with at least one case; write it with scripts/eval-summary.py"
+    # Compared with the newest earlier release that kept one; a comparison that fails, or cannot run, is accepted only
+    # by a recorded `override: <reason>` line.
+    for v in $(awk -v h="## [$version]" 'index($0, h) == 1 { f = 1; next } f && /^## \[[0-9]/ { sub(/^## \[/, ""); sub(/\].*/, ""); print }' CHANGELOG.md); do
+      [ -f "eval-history/$v.json" ] || continue
+      if ! compared=$(python3 -I scripts/eval-summary.py --diff "eval-history/$v.json" "$summary" 2>&1) &&
+          ! grep -qsE '^override: [^[:space:]]' "eval-history/$version.override"; then
+        echo "$compared" >&2
+        fail eval-history "eval-history/$version.override" "eval-summary.py --diff against $v did not pass (above); run the cases again, or record a line \"override: <reason>\" there"
+      fi
+      break
+    done
+  fi
   # Three releases in a row with only a .skip leave no baseline to --diff against; an `override: <reason>` line in
   # the newest .skip lets one more through, on the record.
   skips=0
@@ -607,7 +633,7 @@ for f in README.md site/docs/readme.html; do
   grep -qF "$published" "$f" || fail budget-figure "$f" "the always-on cost differs from scripts/check-budget.py's figure: expected \"$published\""
 done
 
-files 'plugin/*.md' 'plugin/*.py' 'plugin/*.js' 'docs/*.md' README.md 'evals/*' CHANGELOG.md CONTRIBUTING.md SECURITY.md 'site/*.html' | ruby -e '
+files 'plugin/*.md' 'plugin/*.py' 'plugin/*.js' 'docs/*.md' README.md 'evals/*' CHANGELOG.md CONTRIBUTING.md SECURITY.md 'site/*.html' 'site/*.js' | ruby -e '
   $stdin.read.split("\0").each do |f|
     File.read(f).scan(/developer-os:([A-Za-z0-9_-]+)/).flatten.uniq.each do |n|
       next if ["plugin/skills/#{n}/SKILL.md", "plugin/agents/#{n}.md", "plugin/output-styles/#{n}.md"].any? { |p| File.exist?(p) }
@@ -632,10 +658,13 @@ files '*.md' | ruby -e '
   end
   $stdin.read.split("\0").each do |f|
     fence = false
-    File.foreach(f) do |line|
+    text = File.foreach(f).map do |line|
       fence = !fence if line =~ /\A\s*(```|~~~)/
-      next if fence
-      line.gsub(/`[^`]*`/, "").scan(/\[[^\]]*\]\(([^)\s]+)[^)]*\)/).flatten.each do |t|
+      fence ? "\n" : line
+    end.join
+    # Read block by block, so a link wrapped onto the next line is seen and an unpaired backtick stays in its block.
+    text.split(/\n[ \t]*\n|\n(?=[ \t]*(?:[-*+]|\d+\.)[ \t]|\||#+[ \t])/).each do |block|
+      block.gsub(/`[^`]*`/, "").scan(/\[[^\]]*\]\(([^)\s]+)[^)]*\)/).flatten.each do |t|
         next if t =~ /\A[a-z][a-z0-9+.-]*:/i
         path, frag = t.split("#", 2)
         dest = path.empty? ? f : path.start_with?("/") ? path[1..] : File.join(File.dirname(f), path)

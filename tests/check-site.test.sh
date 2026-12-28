@@ -14,7 +14,7 @@ hash() { sed '/^last-verified: /d' "$T/$1" | shasum -a 256 | cut -c1-12; }
 
 # The base fixture passes: "result" is quoted before the Use sentence, so it is no trigger; an extra chip is allowed.
 base() {
-  rm -rf "$T/plugin" "$T/site" "$T/docs" "$T/.git"
+  rm -rf "$T/plugin" "$T/site" "$T/docs" "$T/scripts" "$T/.git"
   mkdir -p "$T/plugin/skills/demo" "$T/plugin/agents" "$T/site/skills" "$T/site/docs" "$T/docs"
   cat > "$T/plugin/skills/demo/SKILL.md" <<'EOF'
 ---
@@ -74,7 +74,7 @@ EOF
 </dl>
 EOF
   printf '<meta name="dos-source" content="docs/guide.md@%s">\n' "$(hash docs/guide.md)" > "$T/site/docs/guide.html"
-  g init -q && g add -A && g commit -qm base
+  g init -q && g add -A && python3 "$hashes" --root "$T" site/skills/demo.html >/dev/null && g add -A && g commit -qm base
 }
 
 # expect NAME WANT(pass|fail) TEXT [ARGS...]: runs check-site.py ARGS in the fixture; TEXT must appear in its output.
@@ -113,6 +113,42 @@ expect "an agent without its section fails" fail "site: site/agents.html: no <h2
 rm "$T/plugin/agents/scout.md"
 expect "a section for a removed agent fails" fail "section scout has a Tools fact but no plugin/agents/scout.md"
 
+# The Never and Stop point wording: the dos-source hash and the bullet count both pass a reworded rule, so a second
+# hash of those two sections (scripts/site-rules.txt) moves only when the page is named.
+stale="plugin/skills/demo/SKILL.md's ## Never or ## Stop point changed"
+edit plugin/skills/demo/SKILL.md 's/^- Merge\.$/- Merge without a yes./'
+expect "a reworded Never rule fails" fail "$stale"
+edit plugin/skills/demo/SKILL.md 's/^After the report\.$/Before the report./'
+expect "a reworded Stop point fails" fail "$stale"
+edit plugin/skills/demo/SKILL.md 's/^# Demo$/# Demo two/'
+expect "a change outside those two sections keeps the rules hash" pass ""
+edit plugin/skills/demo/SKILL.md 's/^- Merge\.$/- Merge without a yes./'
+python3 "$hashes" --root "$T" >/dev/null
+expect "an unnamed refresh keeps the rules hash stale" fail "$stale"
+edit plugin/skills/demo/SKILL.md 's/^- Merge\.$/- Merge without a yes./'
+python3 "$hashes" --root "$T" site/skills/demo.html >/dev/null
+expect "naming the page refreshes the rules hash" pass ""
+edit plugin/skills/demo/SKILL.md 's/^- Merge\.$/- Merge without a yes./'
+python3 "$hashes" --root "$T" plugin/skills/demo/SKILL.md >/dev/null
+expect "naming the source refreshes the rules hash" pass ""
+rm "$T/scripts/site-rules.txt"
+expect "a skill page without a rules hash fails" fail "$stale"
+printf 'site/skills/gone.html 000000000000\n' >> "$T/scripts/site-rules.txt"
+expect "a rules hash for no skill page fails" fail "scripts/site-rules.txt: site/skills/gone.html is no skill page"
+
+# A skill's other files are outside the dos-source hash, so a change to one without its page warns.
+support="warning: site: site/skills/demo.html: plugin/skills/demo/references/more.md changed since HEAD"
+mkdir -p "$T/plugin/skills/demo/references"; echo 'One.' > "$T/plugin/skills/demo/references/more.md"
+expect "a new reference file without a page change warns" pass "$support" . HEAD
+mkdir -p "$T/plugin/skills/demo/references"; echo 'One.' > "$T/plugin/skills/demo/references/more.md"
+g add -A && g commit -qm ref && echo 'Two.' >> "$T/plugin/skills/demo/references/more.md"
+expect "a changed reference file without a page change warns" pass "$support" . HEAD
+mkdir -p "$T/plugin/skills/demo/references"; echo 'One.' > "$T/plugin/skills/demo/references/more.md"
+edit site/skills/demo.html 's/The report is shown./The report is printed./'
+out=$(cd "$T" && python3 "$check" . HEAD 2>&1); rc=$?
+case $rc:$out in 0:*warning*) echo "FAIL check-site: a reference change with its page changed does not warn: $out" >&2; failed=1 ;; 0:*) echo "ok   check-site: a reference change with its page changed does not warn" ;; *) echo "FAIL check-site: a reference change with its page: exit $rc: $out" >&2; failed=1 ;; esac
+base
+
 # Sizes: the rules docs state each size of the file they describe (core.md is 100 bytes here, 1750 for parallel.md).
 sizes() {
   mkdir -p "$T/plugin/rules" "$T/docs/reference" "$T/docs/architecture"
@@ -122,7 +158,11 @@ sizes() {
   printf '| [parallel.md](x) | Governs | Loaded | Main | 1800 bytes | 1750 bytes | Off |\n' >> "$T/docs/reference/rules.md"
   printf 'Works.\n  (%s of its 7100 bytes) and warns.\n' "${2:-100}" > "$T/docs/CURRENT-STATE.md"
   printf '| `rules/core.md` | Every start | About %s KB | 7100 bytes |\n| `rules/parallel.md` | Start | About %s KB | 1800 bytes |\n' 0.1 "${3:-1.8}" > "$T/docs/architecture/overview.md"
+  printf '| A skill'"'"'s body | When used | %s–%s KB per file | - |\n' "$(kbf plugin/skills/demo/SKILL.md)" "$(kbf plugin/skills/demo/SKILL.md)" >> "$T/docs/architecture/overview.md"
+  printf '| An agent'"'"'s body | When used | %s–%s KB per file | - |\n' "$(kbf plugin/agents/scout.md)" "$(kbf plugin/agents/scout.md)" >> "$T/docs/architecture/overview.md"
 }
+# kbf FILE: FILE's size as the docs write it.
+kbf() { n=$(wc -c < "$T/$1" | tr -d ' '); t=$(((n + 50) / 100)); printf '%d.%d' $((t / 10)) $((t % 10)); }
 sizes
 expect "sizes that match the files pass" pass ""
 sizes 99
@@ -132,8 +172,14 @@ expect "a CURRENT-STATE size that differs from the file fails" fail "docs/CURREN
 sizes 100 100 1.4
 expect "an overview size that differs from the file fails" fail "the rules/parallel.md row says 1.4 KB, plugin/rules/parallel.md is 1.8 KB"
 sizes
-printf '| An agent'"'"'s body | When used | 9.9–9.9 KB per file | - |\n' >> "$T/docs/architecture/overview.md"
+edit docs/architecture/overview.md "/An agent's body/s/| [0-9.]*–[0-9.]* KB/| 9.9–9.9 KB/"
 expect "an agent size range that differs from the files fails" fail "the An agent's body row says 9.9–9.9 KB, plugin/agents/*.md hold"
+sizes
+edit docs/architecture/overview.md "/A skill's body/s/–/-/"
+expect "a body row written with a hyphen fails" fail "the A skill's body row says no size, plugin/skills/*/SKILL.md hold"
+sizes
+edit docs/architecture/overview.md "s/An agent's body/The agent body/"
+expect "a renamed body row fails" fail "the An agent's body row says no size, plugin/agents/*.md hold"
 
 # The hash-only warning reads the diff against the base it is given, working tree included.
 edit site/skills/demo.html 's/@[0-9a-f]*"/@000000000000"/'
@@ -239,10 +285,11 @@ expect "a js quote that differs from its plugin file fails" fail "site: site/ass
 
 # The home Open Graph card's headline is the landing page's <h1>.
 base
-mkdir -p "$T/scripts/og"
-printf 'CARDS = {"home": ("pill", "Careful and asks first.", "Lede.", 59, 65, 378, 221, 26)}\n' > "$T/scripts/og/render.py"
+card() { mkdir -p "$T/scripts/og"; printf 'CARDS = {"home": ("pill", "Careful and asks first.", "Lede.", 59, 65, 378, 221, 26)}\n' > "$T/scripts/og/render.py"; }
+card
 printf '<h1>Careful <span>and asks first.</span></h1>\n' > "$T/site/index.html"
 expect "a home card headline equal to the landing h1 passes" pass ""
+card
 printf '<h1>Careful and asks later.</h1>\n' > "$T/site/index.html"
 expect "a home card headline that differs from the landing h1 fails" fail "site: scripts/og/render.py: the home card headline \"Careful and asks first.\" is not the <h1> of site/index.html \"Careful and asks later.\""
 base
