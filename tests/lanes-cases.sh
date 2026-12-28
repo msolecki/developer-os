@@ -525,6 +525,27 @@ l resume "$R" a --unblocked > /dev/null 2>&1
 expect "that lane resumes with --unblocked (review)" 0 $?
 settle
 
+# status, resume and clean read one answer to "can this lane be resumed".
+mkrepo resumestate
+l launch "$R" > /dev/null 2>&1
+settle
+mkdir -p "$repo/.worktrees/run/a/docs/plans/lanes/run" "$repo/.worktrees/run/b/docs/plans/lanes/run"
+printf 'BLOCKED: need a key\n' > "$repo/.worktrees/run/a/docs/plans/lanes/run/REPORT-a.md"
+printf 'BLOCKED\n' > "$repo/.worktrees/run/b/docs/plans/lanes/run/REPORT-b.md"
+expect "status lists no BLOCKED lane as resumable, also not 'BLOCKED: need a key'" "Resumable: none" \
+  "$(l status "$R" | grep -o 'Resumable: .*')"
+out=$(l clean "$R")
+has "clean warns that a 'BLOCKED: need a key' lane can still be resumed" "lanes/run/a has no commit past the base: deleted; the lane could still be resumed with --unblocked, removing it ends it" "$out"
+has "clean warns that a BLOCKED lane can still be resumed" "lanes/run/b has no commit past the base: deleted; the lane could still be resumed with --unblocked, removing it ends it" "$out"
+printf 'REVIEW\n' > "$repo/.worktrees/run/b/docs/plans/lanes/run/REPORT-b.md"
+has "clean warns that a REVIEW lane can still be resumed" "lanes/run/b has no commit past the base: deleted; the lane could still be resumed with --unblocked" "$(l clean "$R")"
+printf 'CONTINUING\n' > "$repo/.worktrees/run/a/docs/plans/lanes/run/REPORT-a.md"
+has "clean warns about a CONTINUING lane without the flag" "lanes/run/a has no commit past the base: deleted; the lane could still be resumed, removing it ends it" "$(l clean "$R")"
+rm "$R/hashes.txt"
+expect "without hashes.txt, status lists no lane as resumable, as resume refuses" "Resumable: none" \
+  "$(l status "$R" | grep -o 'Resumable: .*')"
+hasnt "without hashes.txt, clean promises no resume" "could still be resumed" "$(l clean "$R")"
+
 mkrepo dupname
 sed 's/"name": "b"/"name": "a"/' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
 l launch "$R" > /dev/null 2>&1

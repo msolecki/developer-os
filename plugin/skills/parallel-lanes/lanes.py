@@ -725,6 +725,22 @@ def report_hint(line):
     return None
 
 
+def near_final(line):
+    """BLOCKED or REVIEW when the line starts with that word (`BLOCKED: need a decision` is no "no report"), else None."""
+    words = re.findall(r"[A-Za-z]+", line)[:1]
+    return words[0] if words in (["BLOCKED"], ["REVIEW"]) else None
+
+
+def resume_state(line, sid, changed, name):
+    """The one answer of status, resume and clean to "can this lane be resumed", from its report's first line, session id
+    and changed_files(): "done" (never), "no" (resume refuses), "unblock" (only with --unblocked) or "resumable"."""
+    if report_status(line) == "DONE":
+        return "done"
+    if not sid or changed is None or lane_changed(changed, name):
+        return "no"
+    return "unblock" if report_status(line) or near_final(line) else "resumable"
+
+
 def one_line(text, limit):
     # Lane output is data: a terminal escape sequence in it must not reach the user's terminal.
     text = re.sub(r"\x1b\[[0-9;?]*[ -/]*[@-~]|[\x00-\x1f\x7f-\x9f]", " ", str(text))
@@ -818,12 +834,12 @@ def resume(run, name, flag=""):
     if running(pid, sid, tree):
         fail("%s is still running" % name)
     line = report_line(root, run, rel, name)
-    final = report_status(line)
-    if final is None and flag != "--unblocked" and re.findall(r"[A-Za-z]+", line)[:1] in (["BLOCKED"], ["REVIEW"]):
-        final = re.findall(r"[A-Za-z]+", line)[0]  # `BLOCKED: need a decision` is a near-final status, not no report
-    if final == "DONE" or final and flag != "--unblocked":
-        fail("%s has a final report" % name if final == "DONE" else
-             "%s has a %s report: resume it with --unblocked once the user has unblocked it" % (name, final))
+    state = resume_state(line, sid, changed, name)
+    if state == "done":
+        fail("%s has a final report" % name)
+    if state == "unblock" and flag != "--unblocked":
+        fail("%s has a %s report: resume it with --unblocked once the user has unblocked it"
+             % (name, report_status(line) or near_final(line)))
     if not os.path.isdir(tree):
         fail("%s: no worktree at %s" % (name, tree))
     if not own_gitdir(tree, root):
@@ -934,6 +950,7 @@ def clean(run, flag=""):
     top = os.path.join(root, ".worktrees", run_name(run))
     names = sorted(n for n in os.listdir(top) if re.fullmatch(LANE, n)) if os.path.isdir(top) else []
     table = process_table_or_fail() if any(n in lanes for n in names) else None
+    changed = changed_files(run, root) if names else None
     plan = []
     for name in names:
         tree = os.path.join(top, name)
@@ -956,8 +973,9 @@ def clean(run, flag=""):
             note = "branch %s has no commit past the base: deleted" % branch
         else:
             note = "branch %s kept: %s" % (branch, "commits past the base: %d" % ahead if ahead else "no base to compare")
-        final = report_status(report_line(root, run, rel, name)) is not None
-        resumable = "" if final else "; the lane could still be resumed, removing it ends it"
+        state = resume_state(report_line(root, run, rel, name), lanes.get(name, ("", ""))[1], changed, name)
+        resumable = {"resumable": "; the lane could still be resumed, removing it ends it",
+                     "unblock": "; the lane could still be resumed with --unblocked, removing it ends it"}.get(state, "")
         print("remove %s (%s%s)" % (where, note, resumable))
         plan.append((name, tree, where, branch, ahead == 0))
     if os.path.lexists(os.path.join(top, INTEGRATE)):
@@ -1101,9 +1119,8 @@ def status(run):
     lanes = pids(run)
     if not lanes:
         fail("no lanes launched from %s" % run)
-    changed = changed_files(run, root)
-    unhashed = changed is None
-    changed = changed or []
+    hashed = changed_files(run, root)
+    changed = hashed or []
     rows, notes, live, resumable = [], [], 0, []
     table = process_table_or_fail()
     for name in sorted(lanes):
@@ -1138,7 +1155,7 @@ def status(run):
                 why.append("finished without a report")
             if report_hint(report):
                 why.append(report_hint(report))
-            if report_status(report) is None and sid and not [w for w in why if w.endswith("changed since launch")]:
+            if resume_state(report, sid, hashed, name) == "resumable":
                 resumable.append(name)
         there = os.path.isdir(tree)
         if not there:
@@ -1161,7 +1178,7 @@ def status(run):
             notes.append("%s %s: %s; %s" % (WARN, name, "; ".join(why), quote(result, log["last"], log["action"])))
     print("| Lane | State | Idle for | Report | Commits | Uncommitted | Cost | Turns | Last action |")
     print("|---|---|---|---|---|---|---|---|---|")
-    if unhashed:
+    if hashed is None:
         notes.append("%s no hashes.txt in %s: changes since launch cannot be checked, and resume refuses" % (WARN, run))
     for line in rows + notes + ["changed since launch: %s" % path for path in changed]:
         print(line)

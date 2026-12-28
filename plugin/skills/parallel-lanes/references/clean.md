@@ -6,7 +6,7 @@ For a run the user is done with: integrated, or abandoned with lanes left in Nee
 python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/parallel-lanes/lanes.py" clean "<run dir>"
 ```
 
-It prints one line per lane worktree under `.worktrees/<run>/`. A `keep` line names its reason: a running lane (stop it first), uncommitted changes, or a `.git` file that is not the one `git worktree add` wrote. A `remove` line says whether the lane's branch is deleted (it has no commit past the base commit) or kept (it has commits past the base, which stay on the branch), and whether the lane could still be resumed. The integration worktree is never removed here; remove it as [merge.md](merge.md) says.
+It prints one line per lane worktree under `.worktrees/<run>/`. A `keep` line names its reason: a running lane (stop it first), uncommitted changes, or a `.git` file that is not the one `git worktree add` wrote. A `remove` line says whether the lane's branch is deleted (it has no commit past the base commit) or kept (it has commits past the base, which stay on the branch), and whether the lane could still be resumed (a `BLOCKED` or `REVIEW` one with `--unblocked`; a lane `resume` would refuse, such as one never launched or with a changed prompt, gets no such note). The integration worktree is never removed here; remove it as [merge.md](merge.md) says.
 
 Show the plan, then ask once: **Remove these N worktrees? A: yes  C: no.** Name the lanes that could still be resumed, because removing their worktrees ends them. Run only after A:
 
