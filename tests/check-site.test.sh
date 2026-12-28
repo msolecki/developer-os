@@ -122,7 +122,11 @@ sizes() {
   printf '| [parallel.md](x) | Governs | Loaded | Main | 1800 bytes | 1750 bytes | Off |\n' >> "$T/docs/reference/rules.md"
   printf 'Works.\n  (%s of its 7100 bytes) and warns.\n' "${2:-100}" > "$T/docs/CURRENT-STATE.md"
   printf '| `rules/core.md` | Every start | About %s KB | 7100 bytes |\n| `rules/parallel.md` | Start | About %s KB | 1800 bytes |\n' 0.1 "${3:-1.8}" > "$T/docs/architecture/overview.md"
+  printf '| A skill'"'"'s body | When used | %s–%s KB per file | - |\n' "$(kbf plugin/skills/demo/SKILL.md)" "$(kbf plugin/skills/demo/SKILL.md)" >> "$T/docs/architecture/overview.md"
+  printf '| An agent'"'"'s body | When used | %s–%s KB per file | - |\n' "$(kbf plugin/agents/scout.md)" "$(kbf plugin/agents/scout.md)" >> "$T/docs/architecture/overview.md"
 }
+# kbf FILE: FILE's size as the docs write it.
+kbf() { n=$(wc -c < "$T/$1" | tr -d ' '); t=$(((n + 50) / 100)); printf '%d.%d' $((t / 10)) $((t % 10)); }
 sizes
 expect "sizes that match the files pass" pass ""
 sizes 99
@@ -132,8 +136,14 @@ expect "a CURRENT-STATE size that differs from the file fails" fail "docs/CURREN
 sizes 100 100 1.4
 expect "an overview size that differs from the file fails" fail "the rules/parallel.md row says 1.4 KB, plugin/rules/parallel.md is 1.8 KB"
 sizes
-printf '| An agent'"'"'s body | When used | 9.9–9.9 KB per file | - |\n' >> "$T/docs/architecture/overview.md"
+edit docs/architecture/overview.md "/An agent's body/s/| [0-9.]*–[0-9.]* KB/| 9.9–9.9 KB/"
 expect "an agent size range that differs from the files fails" fail "the An agent's body row says 9.9–9.9 KB, plugin/agents/*.md hold"
+sizes
+edit docs/architecture/overview.md "/A skill's body/s/–/-/"
+expect "a body row written with a hyphen fails" fail "the A skill's body row says no size, plugin/skills/*/SKILL.md hold"
+sizes
+edit docs/architecture/overview.md "s/An agent's body/The agent body/"
+expect "a renamed body row fails" fail "the An agent's body row says no size, plugin/agents/*.md hold"
 
 # The hash-only warning reads the diff against the base it is given, working tree included.
 edit site/skills/demo.html 's/@[0-9a-f]*"/@000000000000"/'

@@ -141,12 +141,12 @@ def size_errors():
         found = sizes(pattern)
         row = re.search(r"^\| %s \|.*$" % re.escape(label), text, re.M)
         m = re.search(r"\| ([\d.]+)–([\d.]+) KB", row.group(0)) if row else None
-        if not found or not m:
+        if not found:
             continue
         want = (kb(min(found)), kb(max(found)))
-        if m.groups() != want:
-            errs.append("docs: docs/architecture/overview.md: the %s row says %s–%s KB, %s hold %s–%s KB"
-                        % (label, m.group(1), m.group(2), pattern, want[0], want[1]))
+        if not m or m.groups() != want:
+            errs.append("docs: docs/architecture/overview.md: the %s row says %s, %s hold %s–%s KB"
+                        % (label, "%s–%s KB" % m.groups() if m else "no size", pattern, want[0], want[1]))
     return errs
 
 
