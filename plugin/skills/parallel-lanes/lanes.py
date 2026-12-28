@@ -376,9 +376,19 @@ def lane_env():
     return env
 
 
+def open_private(path, mode, **kwargs):
+    """open() for a file that holds a lane's, a check's or a hook's output: mode 0600, also when it already exists, and
+    never through a symlink. The umask stays as it is: it would change the modes of the files a lane commits."""
+    def opener(name, flags):
+        fd = os.open(name, flags | os.O_NOFOLLOW, 0o600)
+        os.fchmod(fd, 0o600)
+        return fd
+    return open(path, mode, opener=opener, **kwargs)
+
+
 def spawn(script, args, cwd, log, mode):
     """Starts the lane as the leader of a new session (setsid), so the end of the caller's turn does not kill it."""
-    with open(log, mode) as out:
+    with open_private(log, mode) as out:
         p = subprocess.Popen(["sh", "-c", script, "lane"] + args, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out,
                              stderr=subprocess.STDOUT, start_new_session=True, env=lane_env())
     keep_awake(p.pid)
@@ -845,7 +855,7 @@ def resume(run, name, flag=""):
     if not own_gitdir(tree, root):
         fail("%s: worktree .git file changed; do not resume it, inspect the worktree" % name)
     log = os.path.join(run, "log-%s.txt" % name)
-    with open(log, "a", encoding="utf-8") as f:
+    with open_private(log, "a", encoding="utf-8") as f:
         f.write("--- resumed %s\n" % time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
     pid = spawn(CONTINUE, ["--resume", sid] + lane_args(cfg, lane), tree, log, "ab")
     with open(os.path.join(run, "pids.txt"), "a", encoding="utf-8") as f:
@@ -922,7 +932,7 @@ def stop(run, name):
             os.killpg(pid, SIGKILL)
         except OSError:
             pass  # nothing left in the group (ESRCH)
-    with open(os.path.join(run, "log-%s.txt" % name), "a", encoding="utf-8") as f:
+    with open_private(os.path.join(run, "log-%s.txt" % name), "a", encoding="utf-8") as f:
         f.write("--- stopped %s\n" % time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
     print("%s stopped" % name)
 
@@ -1287,7 +1297,7 @@ def run_check(run, root, lane):
     name = lane["name"]
     log = os.path.join(run, "check-%s.txt" % name)
     try:
-        with open(log, "wb") as out:
+        with open_private(log, "wb") as out:
             # Its own process group, killed at the end like run_hook's: a check that ran over its time, or left a
             # background child, would go on working in the lane's worktree.
             proc = subprocess.Popen(shlex.split(lane["check"]), cwd=tree_of(root, run, name), stdin=subprocess.DEVNULL,
@@ -1431,7 +1441,7 @@ def hook_problem(run, root, cfg, name, tip, hook):
         env = {k: v for k, v in os.environ.items() if k not in HOOK_ENV_DROP}
         # A lane's .gitattributes must not decide what `git diff --cached` shows (git 2.40+; older git ignores this).
         env["GIT_ATTR_SOURCE"] = cfg["base"]
-        with open(log, "wb") as out:
+        with open_private(log, "wb") as out:
             for commit in commits:
                 # One scratch worktree, moved from commit to commit: the working tree and untracked state are the base's (forced,
                 # and cleaned of what the last run left); HEAD is the commit's parent and the index its tree, neither touching

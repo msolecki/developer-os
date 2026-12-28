@@ -525,7 +525,8 @@ a lane that only searches, collects or verifies gets `"model": "sonnet"`, passed
 lane is a detached `claude -p` in its own worktree `.worktrees/<run>/<lane>` on `lanes/<run>/<lane>` (`<run>` is the
 run directory's name: letters, digits, `-` and `_`) and its own session, so it outlives the turn; the worktree
 starts from the base commit recorded in `lanes.json`, which the launch checks. Each lane runs with a
-recorded `--session-id`, a `--max-turns` cap, `--max-budget-usd`, `--output-format stream-json --verbose`,
+recorded `--session-id`, a log readable by its owner only (mode 0600, as are the check's and the hook's output),
+a `--max-turns` cap, `--max-budget-usd`, `--output-format stream-json --verbose`,
 `--settings '{"outputStyle":"default"}'` (a user output style cannot add an approval gate a headless lane cannot
 answer), and
 `--disallowedTools` for edits to the manifest,

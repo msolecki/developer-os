@@ -124,6 +124,10 @@ pgid() { python3 -I -c 'import os, sys; print(os.getpgid(int(sys.argv[1])))' "$1
 # group_alive PGID: a process of the group still lives.
 group_alive() { python3 -I -c 'import os, sys; os.killpg(int(sys.argv[1]), 0)' "$1" 2>/dev/null; }
 
+# The usual umask, so a case sees the mode lanes.py itself gives a file.
+umask 022
+# mode FILE: its permission bits in octal.
+mode() { python3 -I -c 'import os, sys; print("%o" % (os.stat(sys.argv[1]).st_mode & 0o777))' "$1" 2>/dev/null; }
 # mkrepo NAME: a repository with f.txt and g.txt, and run `run` of it (addrun).
 mkrepo() {
   repo="$T/$1"
@@ -315,6 +319,11 @@ hasnt "the other lane lacks the extra tool" "checks/a.mjs" "$argsb"
 hasnt "a lane without a model runs on the default one" "--model" "$argsb"
 has "the other lane keeps the whole deny list" "Edit(.claude/**) Write(.claude/**)" "$argsb"
 expect "the log ends with the EXIT line" "EXIT=0" "$(tail -1 "$R/log-a.txt")"
+expect "a lane's log, which holds its tool output, is readable by its owner only" 600 "$(mode "$R/log-a.txt")"
+chmod 644 "$R/log-b.txt"
+l resume "$R" b > /dev/null 2>&1
+settle
+expect "resume makes an older log readable by its owner only" 600 "$(mode "$R/log-b.txt")"
 
 # --- status
 out=$(l status "$R")
@@ -1081,6 +1090,7 @@ expect "each lane is merged with --no-ff" 2 "$(git -C "$repo" rev-list --merges 
 expect "both lanes' files are on integrate/run" "from a from b" "$(cat "$it/f.txt" "$it/g.txt" | tr '\n' ' ' | sed 's/ $//')"
 expect "integrate leaves the main checkout's branch, HEAD, tree and index unchanged" "$before" "$(mainstate)"
 has "the check's output is kept in the run directory" "check ran" "$(cat "$R/check-a.txt" 2>/dev/null)"
+expect "the check's output is readable by its owner only" 600 "$(mode "$R/check-a.txt")"
 out=$(l integrate "$R" a 2>&1)
 expect "integrating a merged lane again exits 0" 0 $?
 has "a merged lane is not merged twice" "merged a (already)" "$out"
@@ -1292,6 +1302,7 @@ has "the refusal points at the hook's output" "hook-a.txt" "$out"
 has "the clean lane still merges" "merged b" "$out"
 hasnt "the rejected lane is not merged" "merged a" "$out"
 has "the hook's output is kept in the run directory" "secret found" "$(cat "$R/hook-a.txt" 2>/dev/null)"
+expect "the hook's output is readable by its owner only" 600 "$(mode "$R/hook-a.txt")"
 has "the hook saw the lane's changes as staged" "hook saw: code.txt g.txt" "$(cat "$R/hook-b.txt" 2>/dev/null)"
 expect "the rejected lane's file is not on integrate/run" "one" "$(git -C "$repo" show integrate/run:f.txt)"
 expect "the hook's scratch worktree is removed" 0 "$(git -C "$repo" worktree list | grep -c '_hook')"
