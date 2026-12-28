@@ -795,6 +795,29 @@ for c in 'make -C api' 'make -f x.mk test' 'make -C /tmp test' 'make -C ../main 
   'npm run -w web' 'npm run --prefix web' 'pnpm run --filter web' 'yarn run --prefix web' 'npm run -w web --silent'; do
   expect "rule '$c' is refused: nothing safe names a target" refused "$(rules "$c")"
 done
+# A runner with only options and their values names no subcommand or script: its rule is open to any.
+for c in 'npm -w web' 'npm --prefix web' 'npm --workspace=web' 'pnpm -r' 'pnpm --filter web' 'pnpm -C web' 'pnpm -w' \
+  'yarn --cwd web' 'yarn workspace web' 'uv --directory x' 'poetry -C x' 'uv tool' 'npm run --loglevel silent' \
+  'npm --loglevel silent' 'pnpm run --reporter silent'; do
+  expect "rule '$c' is refused: options name no target" refused "$(rules "$c")"
+done
+for c in 'npm run test' 'pnpm --filter web test' 'pnpm -w test' 'pnpm --silent test' 'yarn --cwd web build' \
+  'yarn workspace web test' 'npm run --silent test' 'npm run --loglevel=silent test' 'uv -q run pytest' 'poetry -C x run pytest' \
+  'uv tool list'; do
+  expect "rule '$c' is allowed: a target follows its options" allowed "$(rules "$c")"
+done
+# Without the screen (resume, integrate) a rule or fast_check that is bare Bash is still refused.
+unscreened() { python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes_rules", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+why = m.command_problems("a", "fast_check", sys.argv[3], False) if sys.argv[2] == "fast_check" else m.rule_problem(sys.argv[3], False)
+print("refused" if why else "allowed")' "$rules_py" "$1" "$2"; }
+for rule in 'Bash(*)' 'Bash(:*)' 'Bash(**)' 'Bash( *)' 'Bash(*:*)'; do
+  expect "without the screen allow '$rule' is refused" refused "$(unscreened allow "$rule")"
+done
+for c in '*' ':*'; do
+  expect "without the screen fast_check '$c' is refused" refused "$(unscreened fast_check "$c")"
+done
+expect "without the screen a named prefix stays allowed" allowed "$(unscreened allow 'Bash(docker container run:*)')"
 # LANES-02: a runner followed by a shell or code flag, a `*` word, and runners and wrappers that run any command.
 for c in 'pnpm exec sh' 'npm exec -- sh' 'bun x sh' 'uv run bash -c' 'uv run python -c' 'pnpm exec node -e' \
   'pnpm exec bash' 'yarn dlx sh' 'uv run -- sh' 'pnpm --filter x exec sh' 'pipx run sh' 'uv tool run sh' 'uv run node -e' \
@@ -1405,6 +1428,18 @@ for pair in 'pnpm test|test/x' 'pnpm run test:unit|test:unit' 'npm run test|test
   expect "check '${pair%|*}' does not refuse a lane that edits ${pair#*|} (review)" allowed "$(touchmsg "${pair%|*}" "${pair#*|}")"
 done
 
+# A glob guards the directory before its first wildcard, or without one the paths it can match.
+for pair in "sh -c 'for f in checks/*.sh; do sh \$f; done'|checks/a.sh" "pytest tests/test_?.py|tests/test_a.py" \
+  "eslint 'src/**/*.ts'|src/a/b.ts" "sh -c 'for f in *.sh; do sh \$f; done'|a.sh" "node --test 'check*/run.mjs'|checks/run.mjs" \
+  "sh -c 'for f in check[s]/a.sh; do sh \$f; done'|checks/a.sh" "node --test '**/*.test.js'|a/b/c.test.js" \
+  "pytest --rootdir=conf*|conftest.py"; do
+  has "check \"${pair%|*}\" refuses a lane that edits ${pair##*|}" "a file its check runs" "$(touchmsg "${pair%|*}" "${pair##*|}")"
+done
+for pair in "sh -c 'for f in checks/*.sh; do sh \$f; done'|src/a.sh" "sh -c 'for f in *.sh; do sh \$f; done'|docs/a.md" \
+  "sh -c '[ -f verify ] && sh verify'|src/a.sh"; do
+  expect "check \"${pair%|*}\" does not refuse a lane that edits ${pair##*|}" allowed "$(touchmsg "${pair%|*}" "${pair##*|}")"
+done
+
 # A check may be a shell line now: the files its quoted script names are guarded too.
 has "check 'sh -c \"sh verify\"' refuses a lane that edits verify" "a file its check runs" "$(touchmsg 'sh -c "sh verify"' verify)"
 # A run launched by an older version, whose lanes.json the screen of today refuses, still resumes and integrates.
@@ -1470,6 +1505,22 @@ expect "the rejected lane's file is not on integrate/run" "one" "$(git -C "$repo
 expect "the hook's scratch worktree is removed" 0 "$(git -C "$repo" worktree list | grep -c '_hook')"
 [ ! -e "$repo/.worktrees/run/_hook" ] && ok "the hook's scratch directory is gone" || bad "the hook's scratch directory is left"
 expect "the hook run leaves the main checkout unchanged" "$before" "$(mainstate)"
+git -C "$repo" config core.hooksPath /dev/null
+
+# A hook that adds a worktree inside the scratch one: neither the next commit's clean nor the removal at the end deletes it.
+mkinteg hooknest
+work a f.txt 'from a' 0 DONE
+printf 'more\n' >> "$repo/.worktrees/run/a/f.txt"
+commit "$repo/.worktrees/run/a" "lane a second commit"
+git -C "$repo" config --unset core.hooksPath
+printf '#!/bin/sh\nif mkdir "%s" 2>/dev/null; then\n  git worktree add -q .worktrees/in -b inner-nested && printf "uncommitted work\\n" > .worktrees/in/new.txt\nfi\nexit 0\n' \
+  "$T/nest-made" > "$repo/.git/hooks/pre-commit"
+chmod +x "$repo/.git/hooks/pre-commit"
+out=$(l integrate "$R" a 2>&1)
+has "a scratch worktree that holds another is not cleaned for the next commit" "refused a: cannot stage commit" "$out"
+has "and integrate says why it keeps it" "it holds another worktree" "$out"
+expect "the worktree a hook added keeps its uncommitted file" "uncommitted work" \
+  "$(cat "$repo/.worktrees/run/_hook/.worktrees/in/new.txt" 2>/dev/null)"
 git -C "$repo" config core.hooksPath /dev/null
 
 # A hook the lane wrote does not replace the base's: the main checkout's hook runs, the lane's never.
@@ -2470,15 +2521,16 @@ leader = subprocess.Popen(["sh", "-c", 'sleep 60 & echo $! > "%s"%s' % (pidfile,
 while not (os.path.exists(pidfile) and open(pidfile).read().endswith("\n")):
     time.sleep(0.05)
 member = int(open(pidfile).read())
-started = m.kernel_start(leader.pid) or 0
+ident = m.process_identity(leader.pid) or "0"
 if gone:
     leader.wait()
-    started = 0 if case == "gone-unknown" else 12345.0
+    ident = "0" if case == "gone-unknown" else "12345.000000"
 elif case == "reused":
-    started -= 100
+    head, colon, tail = ident.rpartition(":")
+    ident = "%s:%d" % (head, int(tail) - 100) if colon else "%f" % (float(ident) - 100)
 with open(record, "w") as f:
-    f.write("%d %f" % (leader.pid, started))
-if case == "boot":
+    f.write("%d %s" % (leader.pid, ident))
+if case.endswith("boot"):  # an mtime before this boot, as a record left by a reboot, or a clock stepped forward, has
     os.utime(record, (1000, 1000))
 
 
@@ -2509,7 +2561,10 @@ has "a record with no start time proves nothing by itself" "member alive" "$(orp
 has "a group with a member under .worktrees/<run>/ is the run's own" "member killed" \
   "$(orphan gone-own "$T/orphans/.worktrees/r/a")"
 has "a leader with another start time is another process" "member alive" "$(orphan reused "$T/orphans/.worktrees/r/a")"
-has "a record written before this boot is dropped" "member alive record removed" "$(orphan boot "$T/orphans/elsewhere")"
+has "a record written before this boot is dropped" "member alive record removed" \
+  "$(orphan gone-boot "$T/orphans/.worktrees/r/a")"
+has "a leader with the recorded identity is killed, whatever the record's mtime says" "member killed" \
+  "$(orphan same-boot "$T/orphans/elsewhere")"
 has "a leader with the recorded start time is killed with its group" "member killed" "$(orphan same "$T/orphans/elsewhere")"
 
 # --- one lanes.py at a time acts on a run: launch, resume, integrate and clean --apply take the run's lock
@@ -2528,13 +2583,19 @@ done
 l status "$R" > /dev/null 2>&1
 expect "status needs no lock" 0 $?
 has "the busy message names the lock file" "$R/lock.1" "$(l integrate "$R" a 2>&1)"
-# A lock names its owner's start time: the same PID on another process is no owner.
-started=$(python3 -I -c 'import importlib.util, sys
+# A lock names its owner's identity: the same PID on another process is no owner, and a matching one holds the run
+# although the file's mtime reads as before this boot (a clock stepped forward).
+identity() { python3 -I -c 'import importlib.util, sys
 s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
-print("%f" % m.kernel_start(int(sys.argv[2])))' "$lanes" "$owner")
-printf '%s %s' "$owner" "$started" > "$R/lock.1"
-has "a lock with its owner's start time holds the run" "another lanes.py (PID $owner)" "$(l integrate "$R" a 2>&1)"
-printf '%s 1000.000000' "$owner" > "$R/lock.1"
+i = m.process_identity(int(sys.argv[2]))
+if sys.argv[3] == "other":
+    i = i.rsplit(":", 1)[0] + ":1" if ":" in i else "1000.000000"
+print(i)' "$lanes" "$1" "$2"; }
+printf '%s %s' "$owner" "$(identity "$owner" own)" > "$R/lock.1"
+has "a lock with its owner's identity holds the run" "another lanes.py (PID $owner)" "$(l integrate "$R" a 2>&1)"
+python3 -I -c 'import os, sys; os.utime(sys.argv[1], (1000, 1000))' "$R/lock.1"
+has "and holds it with an mtime before this boot" "another lanes.py (PID $owner)" "$(l integrate "$R" a 2>&1)"
+printf '%s %s' "$owner" "$(identity "$owner" other)" > "$R/lock.1"
 l clean "$R" --apply > /dev/null 2>&1
 expect "a lock whose PID another process reused is taken over" 0 $?
 printf '%s' "$owner" > "$R/lock.1"
@@ -2546,9 +2607,48 @@ s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.
 with open(m.lock_run(sys.argv[2])) as f:
     pid, started = f.read().split()
 import os
-print(int(int(pid) == os.getpid() and abs(float(started) - m.kernel_start(os.getpid())) < 2))' "$lanes" "$R" 2>&1)
-expect "a lock records its owner's PID and start time" 1 "$taken"
+print(int(int(pid) == os.getpid() and started == m.process_identity(os.getpid())))' "$lanes" "$R" 2>&1)
+expect "a lock records its owner's PID and identity" 1 "$taken"
 rm -f "$R"/lock.*
+# The identity on both platforms, with the /proc and sysctl readers faked: a clock step changes neither.
+cat > "$T/identity.py" <<'PY'
+import importlib.util, os, sys, time
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+lock = os.path.join(sys.argv[2], "identity.lock")
+open(lock, "w").close()
+owner = os.getppid()
+proc = {"stat": b"1 (a) b) " + b"0 " * 19 + b"500 0", "boot": b"boot-a\n", "uptime": b"100.0 0"}
+m.read_proc = lambda path: proc.get("boot" if path.endswith("boot_id") else path.rsplit("/", 1)[1])
+m.sysctl = lambda mib, size=None: None
+clock = time.time
+
+
+def holds(recorded, before=False):
+    m.before_boot = lambda path: before
+    return int(m.holds_lock(lock, owner, recorded))
+
+
+first = m.process_identity(owner)
+m.time.time = lambda: clock() + 3600
+print("linux", first, int(m.process_identity(owner) == first), holds(first, before=True))
+print("other", holds("boot-a:499"), holds("boot-b:500"))
+# the earlier format on Linux, a start time taken from the clock, and a record with none
+print("older", holds("1000.000000"), holds(""), holds("1000.000000", before=True), m.same_process(owner, "1000.000000"))
+proc["boot"] = None
+print("unknown", m.process_identity(owner), holds("boot-a:500"))
+m.read_proc = lambda path: None
+raw = bytearray(600)
+raw[0:8] = (1700000000).to_bytes(8, sys.byteorder)
+raw[40:44] = owner.to_bytes(4, sys.byteorder)
+m.sysctl = lambda mib, size=None: bytes(raw)
+print("darwin", m.process_identity(owner), holds("1700000000.000000", before=True), holds("1000.000000"), holds("boot-a:500"))
+PY
+expect "a lock's identity on Linux and macOS, under a clock step and in an older format" \
+  "linux boot-a:500 1 1
+other 0 0
+older 1 1 0 None
+unknown None 1
+darwin 1700000000.000000 1 0 1" "$(python3 -I "$T/identity.py" "$lanes" "$T" 2>&1)"
 # A file system without hard links, and a loser whose lock the winner removed first: a message, no traceback.
 cat > "$T/lockfail.py" <<'PY'
 import importlib.util, os, sys

@@ -34,9 +34,14 @@ BUILD_FLAGS = {
     "cargo": {"-q", "--quiet", "--offline", "--locked", "--frozen", "-v", "--verbose"},
 }
 BUILD_VALUES = {"make": ("-C", "--directory"), "go": ("-C",), "mvn": ("-pl", "--projects", "-T", "--threads")}
-# Package managers whose `run` takes a script name of package.json, and their options that take the next word.
+# Package managers whose `run` takes a script name of package.json.
 SCRIPT_RUNNERS = {"npm", "pnpm", "yarn"}
-SCRIPT_VALUES = {"-w", "--workspace", "--prefix", "--filter", "-F", "-C", "--dir", "--cwd"}
+# Runner options that take no value; any other option without `=` is read as taking the next word.
+RUNNER_FLAGS = {"--", "-r", "--recursive", "-s", "--silent", "-q", "--quiet", "-v", "--verbose", "-W", "--if-present",
+                "--workspaces", "--workspace-root", "--include-workspace-root", "--parallel", "--sequential", "--stream",
+                "--aggregate-output", "--no-bail", "--offline", "--frozen", "--locked", "--frozen-lockfile",
+                "--ignore-scripts", "--foreground-scripts", "--no-sync", "--no-project", "--no-cache", "--color",
+                "--no-color"}
 # Specifiers deno downloads and runs: a lane must name a local script.
 REMOTE_SPECS = ("http:", "https:", "npm:", "jsr:")
 # Interpreter subcommands that run program text, the equivalent of `node -e`.
@@ -120,12 +125,13 @@ def lacks_target(words):
     return False
 
 
-def lacks_script(tail):
-    """True when the words after a package manager's `run` name no script: only options and their values."""
-    i = 0
-    while i < len(tail) and tail[i].startswith("-"):
-        i += 2 if tail[i] in SCRIPT_VALUES else 1
-    return i >= len(tail)
+def target_at(runner, words, i):
+    """The index of the first word from words[i] that is no option and no option's value; len(words) or more when there
+    is none, so the rule names no subcommand or script."""
+    flags = RUNNER_FLAGS | {"-w"} if runner == "pnpm" else RUNNER_FLAGS  # `-w` takes a workspace's name in npm
+    while i < len(words) and words[i].startswith("-"):
+        i += 1 if "=" in words[i] or words[i] in flags else 2
+    return i
 
 
 def opens_any_command(command):
@@ -144,14 +150,21 @@ def opens_any_command(command):
     if first in RUNNER_SUBS:
         if len(words) < 2 or words[1].startswith(":") or "*" in words[1]:
             return True  # `npm:*` alone or `pnpm *:*` (any subcommand)
-        if first in SCRIPT_RUNNERS and any(lacks_script(words[sub + 1:])
+        at = target_at(first, words, 1)
+        if first == "yarn" and words[at:at + 1] == ["workspace"]:
+            at = target_at(first, words, at + 2)  # `yarn workspace <name>` is itself a runner
+        if at >= len(words):
+            return True  # `npm -w web:*`, `pnpm -r:*`: options and their values name no subcommand or script
+        if first in SCRIPT_RUNNERS and any(target_at(first, words, sub + 1) >= len(words)
                                            for sub in runner_subs(words, 1, {"run", "run-script"})):
             return True  # `npm run:*`: any script of package.json
         for sub in runner_subs(words, 1, RUNNER_SUBS[first]):
             tail = words[sub + 1:]
             if words[sub] == "tool":
                 plain = [i for i, w in enumerate(tail) if not w.startswith("-")]
-                if not plain or tail[plain[0]] != "run":
+                if not plain:
+                    return True  # `uv tool:*` covers `uv tool run <anything>`
+                if tail[plain[0]] != "run":
                     continue  # only `uv tool run` runs a package
                 tail = tail[plain[0] + 1:]
             rest = [w for w in tail if not w.startswith("-")]
@@ -185,6 +198,11 @@ def opens_any_command(command):
     return words[1].startswith("-")
 
 
+def every_command(prefix):
+    """True for a prefix that is empty or only `*`: its rule is bare Bash, refused also where the screen is off."""
+    return not prefix.strip("*: \t'\"\\")
+
+
 def rule_problem(rule, screen=True):
     """Returns why an `allow` rule may not reach a lane, or None. One tool rule, no wildcard Bash, no path outside."""
     m = re.fullmatch(r"([A-Za-z_]+)(?:\(([^(),\n]+)\))?", rule)
@@ -194,7 +212,10 @@ def rule_problem(rule, screen=True):
     if tool == "Bash":
         if inner is None:
             return "allows every Bash command; name a command prefix such as Bash(node check.mjs:*)"
-        if screen and opens_any_command(inner[:-2] if inner.endswith(":*") else inner):
+        prefix = inner[:-2] if inner.endswith(":*") else inner
+        if not screen and every_command(prefix):
+            return "allows every Bash command; name a command prefix such as Bash(node check.mjs:*)"
+        if screen and opens_any_command(prefix):
             return "allows a shell, wrapper, interpreter or package runner that can run any command" + REMEDY
     if tool in FILE_TOOLS and inner is not None:
         path = inner.strip()
@@ -236,6 +257,8 @@ def command_problems(name, key, command, screen=True):
                     % (name, shell_operator(command))]
         return ["%s: fast_check holds the shell operator %s, which would let the Bash rule cover a second command; "
                 "put the commands in a script and allow it as `sh <script>`" % (name, shell_operator(command))]
+    if key != "check" and not screen and every_command(command):
+        return ["%s: %s allows every Bash command; name a command" % (name, key)]
     if key != "check" and screen and opens_any_command(command):
         return ["%s: %s starts with a shell, wrapper, interpreter or package runner that can run any command%s"
                 % (name, key, REMEDY)]
