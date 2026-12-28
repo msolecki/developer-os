@@ -53,6 +53,7 @@ Verdicts are suggestions, not actions, each a lookup on the columns above (count
 - `merge`: two skills cover the same request; name the pair.
 - `remove`: never called, not preloaded, and another skill already does the job; name it.
 - `rewrite-description`: never called, or not in the last 30 days, and its description reached the model; the description likely does not match how the user asks (check for trigger phrases the user types that the description lacks).
+- `typed-only, unused`: a skill with `disable-model-invocation: true`, never called or not in the last 30 days; the model never sees its description, so keeping or removing it is the user's call.
 
 Below the table, list names found in the transcripts that are not current skills (renamed or removed) with their counts, and state the date range covered. For what each skill costs in context, point the user to the built-in `/skill-doctor` (Claude Code 2.1.252 or later) instead of estimating it.
 
