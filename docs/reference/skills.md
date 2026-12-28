@@ -605,7 +605,8 @@ worktree is added and before the first merge; when git cannot add it, the script
 plan. A conflict only in derived lines takes either side; after the last lane merge it runs the project's
 regeneration command for derived files once (in developer-os, `scripts/site-hashes.py`). Integration creates
 `.worktrees/<run>/_integrate` on `integrate/<run>` at the base commit, never merging in the main checkout, then runs
-the full suite on `integrate/<run>` in its own worktree, and stops on a `REQUEST_CHANGES` review.
+the full suite on `integrate/<run>` in its own worktree, and stops on a `REQUEST_CHANGES` review; after your yes it
+fixes the confirmed P0 and P1 there, reruns the checks and gets one more review.
 
 ## Communication
 
