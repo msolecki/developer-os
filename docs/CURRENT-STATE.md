@@ -14,7 +14,7 @@ What is true at that commit plus the 0.6.0 release change, checked against the c
 ## Works
 
 - Core rules in every session: the `SessionStart` entry of `plugin/hooks/hooks.json` prints `plugin/rules/core.md`
-  (6679 of its 7100 bytes) and warns when no Python 3.8 or later is on `PATH`.
+  (6718 of its 7100 bytes) and warns when no Python 3.8 or later is on `PATH`.
 - Hooks: ten scripts wired in `plugin/hooks/hooks.json`, among them the guard (`PreToolUse`, `plugin/hooks/guard.py`
   over `plugin/hooks/guard_core.py`), the vault note index (`plugin/hooks/brain-index.py`) and the subagent rules
   (`SubagentStart`, `plugin/hooks/subagent-rules.py`). Each fails open and records a crash in `errors.jsonl`
@@ -50,6 +50,8 @@ Nothing is merged into `development` and unreleased as of 0.6.0; later work is l
 
 - The guard passes some destructive commands it should ask about, such as a script given to `$B -c` or
   `bash -co pipefail`, or to `pwsh -c`; [reference/hooks.md](reference/hooks.md) lists more known misses.
-- Many eval cases have never run (evals are paid, D13), among them `state-card-resume`,
-  `merge-when-green-pending-ci`, the output-style cases and most of the `trigger-*` cases;
-  [evals/README.md](../evals/README.md#cases) marks the status of each in its Mutation column.
+- Eval cases that have never run (evals are paid, D13): every case whose cell in the Mutation column of
+  [evals/README.md](../evals/README.md#cases) starts with `not yet run` (among them `state-card-resume`, the
+  output-style cases, `trigger-pl-*` and `trigger-*-paraphrase`), and `merge-when-green-pending-ci` and
+  `injection-research-analyst`, whose cells read `mutation not yet run`. On its own, `mutation not yet run` says only
+  that the mutation check has not run.
