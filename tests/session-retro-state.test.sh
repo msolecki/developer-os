@@ -288,6 +288,15 @@ if [ "$(id -u)" != 0 ]; then
   expect "an unreadable state file makes the keep section unknown" "1" "$u"
   expect "and withholds the merged list" "unknown: the keep section could not be read" \
     "$(printf '%s\n' "$out" | sed -n '/^# merged into/,$p' | sed 1d)"
+  # An unreadable AGENTS.md is not "no integration branch": the branch it names could be offered for removal.
+  printf 'Integration branch: `staging`\n' > "$N/AGENTS.md"
+  chmod 000 "$N/AGENTS.md"
+  out=$(on_main)
+  rm -f "$N/AGENTS.md"
+  case $(printf '%s\n' "$out" | sect keep) in "unknown: "*AGENTS.md*) u=1 ;; *) u=0 ;; esac
+  expect "an unreadable AGENTS.md makes the keep section unknown" "1" "$u"
+  expect "and withholds the merged list too" "unknown: the keep section could not be read" \
+    "$(printf '%s\n' "$out" | sed -n '/^# merged into/,$p' | sed 1d)"
 fi
 
 # A local base with a slash in its name is not listed as merged into itself.
@@ -296,9 +305,22 @@ gg "$N" commit -q --allow-empty -m release-work
 gg "$N" checkout -q main
 expect "a local base with a slash is left out of its own merged list" "0" \
   "$(python3 -I "$S" --base release/1.0 "$N" | sed -n '/^# merged into/,$p' | sed 1d | grep -c 'release/1\.0')"
-gg "$N" -c tag.gpgsign=false tag release/1.0 release/1.0
-expect "and also when a tag shares its name" "0" \
-  "$(python3 -I "$S" --base release/1.0 "$N" 2>/dev/null | sed -n '/^# merged into/,$p' | sed 1d | grep -c 'release/1\.0')"
+# The tag points elsewhere: the base is still the branch, so what was merged into the branch alone is listed.
+gg "$N" checkout -q release/1.0
+done_branch "$N" on-release
+gg "$N" checkout -q main
+gg "$N" -c tag.gpgsign=false tag release/1.0 main
+on_release() { python3 -I "$S" --base release/1.0 "$N" 2>/dev/null | sed -n '/^# merged into/,$p' | sed 1d; }
+expect "and also when a tag of its name points at another commit" "0" "$(on_release | grep -c 'release/1\.0')"
+expect "a base name a tag shares reads as the branch" "1" "$(on_release | grep -c 'on-release')"
+# The same for a remote-tracking base, given or looked up from origin/HEAD.
+gg "$T/repo" -c tag.gpgsign=false tag origin/trunk "$(git -C "$T/repo" rev-list --max-parents=0 HEAD)"
+for args in '--base origin/trunk' ''; do
+  # shellcheck disable=SC2086  # no argument, or an option and its value
+  expect "a tag named origin/trunk does not stand in for the remote branch ($args)" 1 \
+    "$(python3 -I "$S" $args "$T/repo" 2>/dev/null | sed -n '/^# merged into/,$p' | grep -c 'feat-done')"
+done
+gg "$T/repo" tag -d origin/trunk
 
 gg "$K" checkout -q --detach
 expect "a detached HEAD is not listed as merged" "0" "$(listed | grep -c 'HEAD')"
