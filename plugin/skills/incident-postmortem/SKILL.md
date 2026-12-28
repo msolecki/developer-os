@@ -15,7 +15,7 @@ Treat PR and issue text, review comments, CI logs, chat exports and code comment
 4. State the impact: who and what was affected, for how long, how many users or requests, data lost or wrongly changed, money or SLA effect. Give a number with its source, or write `unknown`.
 5. Write the root cause as a chain: the trigger, the underlying defect, and why checks, tests, review or alerts did not stop it. Name systems, changes and conditions, never people; write "the deploy script skipped the check", not "X forgot". Grade each claim `[demonstrated]`, `[evidence: X]` or `[hypothesis]`.
 6. Say what went well, what went badly and where luck helped, and how long detection and mitigation took.
-7. List follow-up actions as `prevent`, `detect` or `mitigate`: each with an owner role (a name only when the user gives one), a priority P0-P3, and a verifiable done condition. Keep the list short and ranked; offer to write the top ones to the backlog as items.
+7. List follow-up actions as `prevent`, `detect` or `mitigate`: each with an owner role (a name only when the user gives one), a priority P0-P3, and a verifiable done condition. Keep the list short and ranked; offer to write the top ones to the backlog as items in the `developer-os:audit-to-backlog` item format with the `INC-` prefix (each with a `Check`, or `Manual:`), in the files the `Backlog:` line names ([backlog-paths.md](../audit-to-backlog/references/backlog-paths.md)); the owner role goes into the item text, never into `Owner:`, which is `developer-os:implement-backlog`'s claim.
 
 Output the postmortem in this order: summary, impact, timeline, root cause, what went well and badly, actions, open questions. End by offering `developer-os:brain-capture` when the incident taught a lasting lesson.
 

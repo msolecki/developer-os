@@ -466,7 +466,8 @@ the observation that would falsify the leader, each claim graded `[hypothesis]`,
 `[ruled out: X because Y]` or `[demonstrated]`. A root cause is `[demonstrated]` only when toggling
 one condition switches the failure on and off, or moves a measured rate to `0/N`. Library or vendor behaviour goes to
 `research-analyst` for a sourced answer. Proposes mitigation, root-cause fix, regression test,
-variants (the same pattern searched across the repository once the root cause is demonstrated) and
+variants (the same pattern searched across the repository once the root cause is demonstrated; one proposed as a
+backlog item takes the audit-to-backlog item format, `BUG-` prefix) and
 rollback criteria; applies none of them. With a vault configured it runs brain-search on the
 symptom, after the repro and before the hypotheses, and reads the top note; without one it skips that silently.
 
@@ -480,7 +481,8 @@ resolved), marking a time `[inferred]` or `[reported]`; states the impact with a
 writes the root cause as a chain (trigger, defect, why checks, tests, review or alerts did not stop it), naming
 systems and changes, never people, each claim graded `[demonstrated]`, `[evidence: X]` or `[hypothesis]`; and lists
 ranked `prevent`, `detect` or `mitigate` actions with an owner role, a P0–P3 priority and a verifiable done
-condition. It never queries or changes production. It stops after the postmortem text; backlog items, tickets and
+condition. It never queries or changes production. It stops after the postmortem text; backlog items (in the
+audit-to-backlog item format, `INC-` prefix, the owner role never in `Owner:`), tickets and
 publishing are separate steps the user starts.
 
 ### deploy-checklist
