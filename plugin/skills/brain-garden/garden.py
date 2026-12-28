@@ -147,7 +147,7 @@ def garden(vault, today):
                 tgt.add(t.lower())
         crd, upd_day = notes_mod.parse_day(cr), notes_mod.parse_day(up)   # dates compare as dates, not as raw text
         built = notes_mod.parse_day(cp) or upd_day   # a promotion raises `updated`, so it cannot date the synthesis
-        if comp and built:
+        if comp and built and st not in ("superseded", "archived"):   # brain-compile never refreshes a retired one
             cmp[f] = built   # a compiled note is out of date once a source is updated after this day
         if st != "superseded":
             for link in links[nl0:]:

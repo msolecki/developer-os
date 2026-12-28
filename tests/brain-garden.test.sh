@@ -201,6 +201,10 @@ expect "a compiled note whose source was archived is reported" \
 "./DEV/in-place.md: status: archived outside _archive/
 ./DEV/summary.md: source [[moved]] is archived, refresh with brain-compile
 ./DEV/summary.md: source [[in-place]] is archived, refresh with brain-compile" "$(garden "$A" | grep -v -e orphan -e totals)"
+# brain-compile never refreshes a retired compiled note, so the garden does not ask for it.
+sed 's/^status: active$/status: superseded\nsuperseded_by: "[[summary]]"/' "$A/DEV/summary.md" > "$A/DEV/replaced.md"
+sed 's/^status: active$/status: "Archived"/' "$A/DEV/summary.md" > "$A/DEV/shelved.md"
+expect "a superseded or archived compiled note is not reported as out of date" "" "$(garden "$A" | grep -E '(replaced|shelved)\.md: (source|compiled)')"
 
 out=$(python3 -I "$G" "$V" yesterday 2>&1)
 expect "a bad date is a usage error" "2 usage: garden.py <vault> [<today YYYY-MM-DD>]" "$? $out"

@@ -794,7 +794,7 @@ regex and a case-insensitive same-name check first, never overwriting a file, so
 
 [Source](../../plugin/skills/brain-compile/SKILL.md). Takes 2–8 active notes on a topic (an approved
 `status: active` note in `_inbox/` counts; no `status: inbox`, archived or compiled notes). When a compiled note for the
-topic already exists (in `_inbox/` or filed), it shows the diff against it and asks A refresh it in place
+topic already exists (in `_inbox/` or filed; a superseded, archived or rejected one does not count, and its `superseded_by` is followed), it shows the diff against it and asks A refresh it in place
 (recommended), B write a new `-2` note, C stop, so garden's out-of-date line clears with no new file. The note
 records the day its sources were read in `compiled:`; when only that date is behind, A writes the date alone, except in
 an expired inbox note, where A refreshes it and renews `expires`. It links
