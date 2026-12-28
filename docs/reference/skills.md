@@ -267,7 +267,11 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
   rounds). A `COMMENT` from a blocked reviewer is not a review: one retry, then it stops before the
   push.
 - **Checks:** the fast check before each fix commit, the full suite once before the push; its repairs are committed
-  and reviewed, and a red suite is never pushed.
+  and reviewed, and a red suite is never pushed. The push of the base merge alone, offered after C, runs the full
+  suite first too.
+- **Resume:** its state section keeps the step, your fix choice and the approved findings. An interrupted run
+  continues at the recorded step (at the conflict step while the merge is in progress), and from the fix step on
+  asks whether uncommitted edits are its own.
 
 ### merge-when-green
 
