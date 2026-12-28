@@ -745,6 +745,14 @@ function eq(got, want, what) {
     }
   })
 
+  await t('the reviewer is asked for the concrete input shape the verifier needs, in the schema and in the brief', async () => {
+    const { calls } = await run({ perspectives: ['correctness'] }, { review: () => report('correctness', []) })
+    const review = calls.find(c => c.opts.label === 'review:correctness')
+    const shape = /concrete input shape[^\n]*key prefix, field or parameter, status or branch/
+    if (!shape.test(review.opts.schema.properties.findings.items.properties.problem.description)) throw new Error('the problem description does not ask for it')
+    if (!shape.test(review.brief)) throw new Error('the brief does not ask for it: ' + review.brief)
+  })
+
   // #216: a bare node id of a test not written yet reads as "not found"; the reviewer brief asks for the guarded form.
   await t('the reviewer brief asks for a guarded Check for a test the fix adds', async () => {
     const { calls } = await run({ perspectives: ['correctness'] }, {
