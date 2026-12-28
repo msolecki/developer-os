@@ -516,7 +516,7 @@ Claude Code ships commands that overlap with some developer-os skills. The names
 |---|---|---|---|
 | `/code-review` (`/review`) | Reviews the current diff, a PR, branch or path for correctness | code-review, pr-cycle | The project's conventions, the P0–P3 scale, an independent reviewer for your own code, or a merge-ready PR cycle matter |
 | `/security-review` | Reviews the branch's changes against `origin` for vulnerabilities | `security-auditor` agent (through audit-to-backlog, and code-review for security-relevant diffs) | You want findings with attack paths merged into a backlog |
-| `/ship`, `/commit-push-pr` | Commit, push and open a PR (`/ship` also watches it) | open-pr | You want the fast check before the commit, unrelated files left out and one question at most |
+| `/ship`, `/commit-push-pr` | Commit, push and open a PR (`/ship` also watches it) | open-pr | You want the fast check before the commit, an independent review of agent-written code before the push, unrelated files left out and one question at most |
 | `/steward` | Watches a PR's CI and comments until merged or closed | merge-when-green | You want the merge, once the checks are green, pinned to the head you saw green, with the branches and worktree cleaned up; use `/steward` for a long CI wait without a merge |
 | `/code-review --fix`, `/simplify` | Applies built-in review or cleanup fixes to the working tree | code-review + fix-pr | You want P0–P3 findings and an approval before each edit |
 | `/recap` | One-line summary of the session | session-retro | You want git state, cleanup, the status block, and lessons routed to the vault or the instructions |

@@ -330,6 +330,9 @@ merged or closed; after a feature branch's merged or closed PR the new branch st
 leaves out another task's files, plans, generated output and `.env*`, runs the fast check, then asks
 once (commit, push and open the PR; commit only; or stop) unless the request already names the action and
 nothing was left out. It stops on a merge, rebase, cherry-pick or revert in progress. It runs the full suite before the push,
+then, for agent-written code (an unclear or mixed author counts), reviews the committed diff against the base through
+code-review with a reviewer other than the author, or reuses a passing review from the session that covers it; an open
+P0 or P1, or no passing verdict, leaves the commit local and offers fix-pr. It then
 pushes without force to your push remote and opens the PR in the base repository with `gh pr create` (from a fork with
 `--head <owner>:<branch>`; it stops when no remote names the base repository), the body from the repository's template,
 or reports the PR the branch already has. A hook that refuses the commit or the push is final; it

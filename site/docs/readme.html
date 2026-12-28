@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="README.md@51d109d94c5c">
+<meta name="dos-source" content="README.md@a0c08b890375">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -195,7 +195,7 @@ in <a href="workflow.html#built-in-commands-with-similar-names">when to use whic
 <tbody>
 <tr><td><code>/code-review</code></td><td>Reviews the current diff, a PR, branch or path for correctness</td><td>code-review, pr-cycle</td><td>The project's conventions, the P0–P3 scale, an independent reviewer for your own code, or a merge-ready PR cycle matter</td></tr>
 <tr><td><code>/security-review</code></td><td>Reviews the branch's changes against <code>origin</code> for vulnerabilities</td><td><code>security-auditor</code> agent (through audit-to-backlog, and code-review for security-relevant diffs)</td><td>You want findings with attack paths merged into a backlog</td></tr>
-<tr><td><code>/ship</code></td><td>Commits, pushes and opens a PR, then watches it</td><td>open-pr</td><td>You want the fast check before the commit, unrelated files left out and one question at most</td></tr>
+<tr><td><code>/ship</code></td><td>Commits, pushes and opens a PR, then watches it</td><td>open-pr</td><td>You want the fast check before the commit, an independent review of agent-written code before the push, unrelated files left out and one question at most</td></tr>
 <tr><td><code>/steward</code></td><td>Watches a PR's CI and comments until merged or closed</td><td>merge-when-green</td><td>You want the merge, once the checks are green, pinned to the head you saw green, with the branches and worktree cleaned up; use <code>/steward</code> for a long CI wait without a merge</td></tr>
 <tr><td><code>/simplify</code></td><td>Applies built-in cleanup fixes to the working tree</td><td>code-review + fix-pr</td><td>You want P0–P3 findings and an approval before each edit</td></tr>
 <tr><td>Built-in auto memory</td><td>Claude Code keeps notes per project on its own</td><td>The brain skills and an Obsidian vault</td><td>You want memory you review and approve; without a vault, auto memory stays as it is</td></tr>
@@ -207,7 +207,7 @@ in <a href="workflow.html#built-in-commands-with-similar-names">when to use whic
 <li><strong>Brain skills:</strong> brain-setup, brain-search, brain-capture, brain-review, brain-garden,
 brain-compile, brain-project-refresh (bring the repository's project hub note up to date),
 brain-import-memory (move a project's Claude Code auto memory into the vault, item by item). They read and write the vault with the agent's own file tools.</li>
-<li><strong>Engineering skills:</strong> code-review, spec, audit-to-backlog, implement-backlog, fix-pr, open-pr (commit, push and open a PR after the fast check and one question), pr-cycle,
+<li><strong>Engineering skills:</strong> code-review, spec, audit-to-backlog, implement-backlog, fix-pr, open-pr (commit, push and open a PR after the fast check, one question and, for agent-written code, an independent review), pr-cycle,
 merge-when-green (wait for green CI, merge, delete the branches and worktree), cleanup (remove merged local branches and worktrees after one confirmation), bug-triage, incident-postmortem (a blameless postmortem of a resolved incident), deploy-checklist, release-changelog (draft a CHANGELOG section from the git history since the last tag), instruction-review (add <code>--prune</code> for a periodic cut), plan-status,
 client-reply, docs-sync, project-baseline, project-init (adopt developer-os in a repository in one
 pass), parallel-lanes (independent tasks as headless lanes, one worktree each, integrated locally).</li>
