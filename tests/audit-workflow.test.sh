@@ -1,10 +1,10 @@
 #!/bin/sh
-# Tests plugin/workflows/audit.js with stubbed agent, pipeline and parallel: merge, done-drop, lastIds numbering and
-# session chunking. Run from the repository root: sh tests/audit-workflow.test.sh
+# Tests plugin/skills/audit-to-backlog/audit.js with stubbed agent, pipeline and parallel: merge, done-drop, lastIds
+# numbering and session chunking. Run from the repository root: sh tests/audit-workflow.test.sh
 command -v node >/dev/null 2>&1 || { [ -n "${CI:-}" ] && { echo "FAIL audit-workflow: node not found" >&2; exit 1; }; echo "SKIP audit-workflow: node not found"; exit 0; }
 root=$(cd "$(dirname "$0")/.." && pwd) || exit 1
-[ -f "$root/plugin/workflows/audit.js" ] || { echo "FAIL audit-workflow: $root/plugin/workflows/audit.js missing" >&2; exit 1; }
-node - "$root/plugin/workflows/audit.js" <<'JS'
+[ -f "$root/plugin/skills/audit-to-backlog/audit.js" ] || { echo "FAIL audit-workflow: $root/plugin/skills/audit-to-backlog/audit.js missing" >&2; exit 1; }
+node - "$root/plugin/skills/audit-to-backlog/audit.js" <<'JS'
 const fs = require('fs')
 const src = fs.readFileSync(process.argv[2], 'utf8').replace(/^export const meta = \{[\s\S]*?\n\}\n/, '')
 const AF = Object.getPrototypeOf(async function () {}).constructor
@@ -210,7 +210,7 @@ function eq(got, want, what) {
   })
 
   await t('the skill has the session read a script before it is run, and says what stops it', async () => {
-    const skill = fs.readFileSync(process.argv[2].replace(/workflows\/audit\.js$/, 'skills/audit-to-backlog/references/workflow.md'), 'utf8')
+    const skill = fs.readFileSync(process.argv[2].replace(/audit\.js$/, 'references/workflow.md'), 'utf8')
     if (!/Read each script and every file it calls; when none reaches the network, writes outside the repository, installs a package or changes git state/.test(skill)) throw new Error('workflow.md lacks the rule')
   })
 
@@ -249,6 +249,17 @@ function eq(got, want, what) {
     const sessions = (r.backlog.match(/^Session \d+: .*$/gm) || []).map(l => l.replace(/^Session \d+: /, '').split(', '))
     eq(sessions.map(s => s.length), [1, 6, 2], 'session sizes')
     eq(sessions[0], ['COR-01'], 'P1 session first')
+  })
+
+  await t('missing or text args throw before any agent starts, so a direct run cannot fan out over the repository', async () => {
+    for (const bad of [undefined, null, '', 'src/api', '{"scope":"src"}', 7, ['src']]) {
+      let calls = 0
+      let err = null
+      const count = () => { calls++; return report('correctness', []) }
+      try { await run(bad, { review: count, scope: () => { calls++; return { dirs: ['src'] } } }) } catch (e) { err = e }
+      if (!err || !/audit-to-backlog/.test(err.message)) throw new Error('expected a throw naming audit-to-backlog for ' + JSON.stringify(bad) + ', got ' + (err && err.message))
+      eq(calls, 0, 'agent calls for ' + JSON.stringify(bad))
+    }
   })
 
   await t('only unknown perspectives are rejected, not reported as a clean audit', async () => {
@@ -305,7 +316,7 @@ function eq(got, want, what) {
 
   await t('plain read-only Checks pass the screen', async () => {
     const good = [
-      'test -f plugin/workflows/audit.js', "grep -q 'a|b' plugin/workflows/audit.js", 'test -f a && grep -q x a',
+      'test -f plugin/skills/audit-to-backlog/audit.js', "grep -q 'a|b' plugin/skills/audit-to-backlog/audit.js", 'test -f a && grep -q x a',
       '! grep -q x a', 'sh tests/audit-workflow.test.sh', 'node scripts/x.js', 'python3 scripts/x.py a',
       "grep -c 'x' a | wc -l", '[ -f a ]', 'ls a | head -n 1', 'diff a b', 'cmp a b', 'cat a', 'rg -q x a',
       'sort a', 'sort -u a', 'grep x a | sort -u', 'uniq -c a', 'grep x a | uniq', 'python3 -I scripts/x.py a',
@@ -522,7 +533,7 @@ function eq(got, want, what) {
   })
 
   await t('the skill holds the two model options and tells the session to pass on a dropped model', async () => {
-    const dir = process.argv[2].replace(/workflows\/audit\.js$/, 'skills/audit-to-backlog/')
+    const dir = process.argv[2].replace(/audit\.js$/, '')
     const skill = fs.readFileSync(dir + 'SKILL.md', 'utf8')
     for (const k of ['reviewer_model', 'verifier_model']) if (!skill.includes('${user_config.' + k + '}')) throw new Error('SKILL.md lacks the value of ' + k)
     if (!/`modelDropped`[^\n]*tell the user/.test(fs.readFileSync(dir + 'references/workflow.md', 'utf8'))) throw new Error('workflow.md does not pass on modelDropped')
@@ -532,7 +543,7 @@ function eq(got, want, what) {
     const { calls } = await run({ perspectives: ['correctness'] }, { review: () => report('correctness', []) })
     const brief = calls.find(c => c.opts.label === 'review:correctness').brief
     if (!/only when its first word is on a read-only allowlist[^\n]*it is not run here[^\n]*Unverified: Check not run/.test(brief)) throw new Error('the reviewer brief does not say an off-allowlist Check is not run: ' + brief)
-    const skill = fs.readFileSync(process.argv[2].replace(/workflows\/audit\.js$/, 'skills/audit-to-backlog/references/workflow.md'), 'utf8')
+    const skill = fs.readFileSync(process.argv[2].replace(/audit\.js$/, 'references/workflow.md'), 'utf8')
     if (!/first word is not on its read-only allowlist/.test(skill)) throw new Error('workflow.md does not describe the off-allowlist Check')
     const { r } = await run({ perspectives: ['correctness'] }, {
       review: () => report('correctness', [finding({ severity: 'P2', Check: 'pnpm vitest run a.test.ts' })]),
@@ -643,7 +654,7 @@ function eq(got, want, what) {
     const types = new Set(calls.filter(c => c.opts.label.startsWith('review:')).map(c => c.opts.agentType))
     if (types.size < 6) throw new Error('expected the reviewer agent types, got ' + Array.from(types).join(', '))
     for (const ty of types) {
-      const file = require('path').join(require('path').dirname(process.argv[2]), '..', 'agents', ty.replace(/^developer-os:/, '') + '.md')
+      const file = require('path').join(require('path').dirname(process.argv[2]), '..', '..', 'agents', ty.replace(/^developer-os:/, '') + '.md')
       const tools = (/^tools:(.*)$/m.exec(fs.readFileSync(file, 'utf8')) || [])[1] || ''
       if (!/\bSkill\b/.test(tools)) throw new Error(ty + ' has no Skill tool: tools:' + tools)
     }

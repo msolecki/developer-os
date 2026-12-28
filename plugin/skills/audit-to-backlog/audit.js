@@ -9,7 +9,7 @@ export const meta = {
   ],
 }
 
-// args (all optional):
+// args, an object (required; anything else throws); every key is optional:
 //   scope         paths or a diff reference to audit, default '.'
 //   perspectives  any of PERSPECTIVES, default all; a reviewer returns no findings for one the scope lacks;
 //                 an unknown name goes to notCovered, and a list with no known name throws
@@ -97,7 +97,12 @@ const DUPLICATES = {
   required: ['groups'],
 }
 
-const A = args && typeof args === 'object' ? args : {}
+// A direct run with no args or a typed scope would default to the whole repository and fan out without the skill's
+// questions, so only the skill's args object is accepted.
+if (!args || typeof args !== 'object' || Array.isArray(args)) {
+  throw new Error('args must be an object, such as { scope: "src" }, not a JSON string; run this through the developer-os:audit-to-backlog skill, which builds them')
+}
+const A = args
 const SCOPE = typeof A.scope === 'string' && A.scope.trim() ? A.scope.trim() : '.'
 const notCovered = []
 const wanted = Array.isArray(A.perspectives) && A.perspectives.length ? A.perspectives : null

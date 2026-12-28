@@ -74,4 +74,3 @@ skill spec
 skill testing-conventions
 skill typescript-conventions
 skill web-framework-conventions
-workflow audit.js

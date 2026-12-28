@@ -103,7 +103,7 @@ Validate that every item is evidence-backed, actionable, unique, and absent from
 
 ## Workflow variant
 
-The steps above stay the default path. Only when the user asks for the audit as a workflow ("use a workflow") or ultracode is on, read [references/workflow.md](references/workflow.md) and follow it: the Delegate and Verify steps run as one Workflow call of `${CLAUDE_PLUGIN_ROOT}/workflows/audit.js`, then you run the returned Checks with `${CLAUDE_PLUGIN_ROOT}/skills/audit-to-backlog/run_checks.py` (when these still read as a literal `${...}`: `../../workflows/audit.js` and `run_checks.py` in this skill's base directory) and do Merge the backlog yourself.
+The steps above stay the default path. Only when the user asks for the audit as a workflow ("use a workflow") or ultracode is on, read [references/workflow.md](references/workflow.md) and follow it: the Delegate and Verify steps run as one Workflow call with `scriptPath` `${CLAUDE_PLUGIN_ROOT}/skills/audit-to-backlog/audit.js`, then you run the returned Checks with `${CLAUDE_PLUGIN_ROOT}/skills/audit-to-backlog/run_checks.py` (when these still read as a literal `${...}`: `audit.js` and `run_checks.py` in this skill's base directory) and do Merge the backlog yourself.
 
 ## Stop point
 
