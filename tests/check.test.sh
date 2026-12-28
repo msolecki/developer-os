@@ -211,6 +211,10 @@ run "a Workflow script that does not parse" fail "workflow-scripts: plugin/skill
 edit plugin/skills/audit-to-backlog/audit.js '1s/^/\/\/ a comment first\n/'
 run "a Workflow script whose first line is not its meta" fail "workflow-scripts: plugin/skills/audit-to-backlog/audit.js: line 1 is not"
 
+mkdir -p "$r/plugin/workflows"
+{ cat "$r/plugin/skills/audit-to-backlog/audit.js"; echo '}'; } > "$r/plugin/workflows/zzz.js"
+run "a Workflow script under plugin/workflows/ that does not parse" fail "workflow-scripts: plugin/workflows/zzz.js: does not parse"
+
 echo 'See /Users/bob/x.' >> "$r/plugin/agents/qa-expert.md"
 run "a local path in an agent" fail "local path"
 
@@ -233,6 +237,13 @@ run "a broken relative link in a skill" fail "links: plugin/skills/spec/SKILL.md
 
 printf 'See [the missing\nrunbook](no-such-file.md).\n' >> "$r/evals/README.md"
 run "a broken relative link wrapped onto the next line" fail "links: evals/README.md: no-such-file.md does not resolve"
+
+printf '\n```sh\necho\n```\n[bad](references/none.md) then `x`.\n' >> "$r/plugin/skills/spec/SKILL.md"
+run "a broken link right after a closing fence" fail "links: plugin/skills/spec/SKILL.md: references/none.md does not resolve"
+
+# The first link is inline code, so the one reported is the second.
+printf '\n```sh\necho\n```\n`[code](references/in-code.md)`\n\n[bad](references/none.md)\n' >> "$r/plugin/skills/spec/SKILL.md"
+run "a link in inline code right after a closing fence" fail "links: plugin/skills/spec/SKILL.md: references/none.md does not resolve"
 
 echo '[bad](#no-such-heading)' >> "$r/docs/development.md"
 run "a link to a missing heading" fail "names no heading"
@@ -631,7 +642,7 @@ fall
 run "a score fall from the previous release without an override" fail "eval-history: eval-history/$cur.override"
 fall
 echo 'override: the case is known to be noisy' > "$r/eval-history/$cur.override"
-run "a recorded override with a reason accepts a score fall" pass
+run "a recorded override with a reason accepts a score fall" pass "c 1 -> 0"
 fall
 echo 'override: ' > "$r/eval-history/$cur.override"
 run "an override without a reason accepts nothing" fail "eval-history: eval-history/$cur.override"
@@ -641,6 +652,8 @@ run "an override without a reason accepts nothing" fail "eval-history: eval-hist
 run "an empty eval summary" fail "eval-history: eval-history/$cur.json: not a summary"
 summary "$cur" '{}'
 run "an eval summary with no case" fail "eval-history: eval-history/$cur.json: not a summary"
+summary "$cur" '{"c":{"with":1},"d":{"with":null}}'
+run "an eval summary with a case without a score" fail "eval-history: eval-history/$cur.json: not a summary"
 summary "$cur" '{"c":{"with":1}}'
 edit "eval-history/$cur.json" "s/\"version\":\"$cur\"/\"version\":\"$prev\"/"
 run "an eval summary of another version" fail "eval-history: eval-history/$cur.json: not a summary"
@@ -787,6 +800,22 @@ run "release.yml that accepts a required run that did not succeed" fail "workflo
 
 edit .github/workflows/pages.yml '/git merge-base --is-ancestor/d'
 run "pages.yml without the ancestry check" fail "workflows: .github/workflows/pages.yml: no ancestry check"
+
+# A gate whose test stays but whose failure no longer stops the job is no gate.
+edit .github/workflows/release.yml '/is not an annotated tag/s/exit 1/exit 0/'
+run "release.yml whose annotated-tag test lets the job go on" fail "workflows: .github/workflows/release.yml: no annotated-tag test"
+
+edit .github/workflows/release.yml '/is not on main; tag the release commit/s/exit 1/exit 0/'
+run "release.yml whose ancestry check lets the job go on" fail "workflows: .github/workflows/release.yml: the ancestry check"
+
+edit .github/workflows/release.yml '/no check run named required/s/exit 1/exit 0/'
+run "release.yml that goes on without a required run" fail "workflows: .github/workflows/release.yml: no wait for a successful required run"
+
+edit .github/workflows/release.yml '/a required run on .* ended/s/exit 1/exit 0/'
+run "release.yml that goes on after a failed required run" fail "workflows: .github/workflows/release.yml: no wait for a successful required run"
+
+edit .github/workflows/pages.yml '/publish only a release tagged/s/exit 1/exit 0/'
+run "pages.yml whose ancestry check lets the job go on" fail "workflows: .github/workflows/pages.yml: no ancestry check"
 
 # The online zizmor audits run in CI when a pull request changes a workflow or action (S6-11); the check stage runs --offline.
 edit .github/workflows/check.yml 's/zizmor --min-severity medium \.github$/zizmor --offline --min-severity medium .github/'
