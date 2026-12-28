@@ -203,6 +203,9 @@ between two findings without such evidence); neither is written until you pick. 
 `Not read:` lines (in-scope paths they did not open). For a backlog whose base commit is old, or after
 a large rename, it recommends re-verifying it before implement-backlog. With a vault configured it
 runs brain-search on the audited area first and reads the top note.
+Git-ignored backlog and plan files are read and written in the main checkout, also from a linked worktree
+([the shared rule](../../plugin/skills/audit-to-backlog/references/backlog-paths.md), which spec, implement-backlog
+and plan-status follow too); run directories and `.devos-state.md` stay in the current worktree.
 
 ## Code review and pull requests
 
@@ -213,7 +216,7 @@ runs brain-search on the audited area first and reads the top note.
 - **Reviewer:** code written in this session goes to the `code-reviewer` agent with a neutral brief
   (diff, spec or `Done when`, the vault notes that bear on the changed files, rubric, the conventions skills the
   changed files call for; no author, no rationale). When the review uses a worktree, every reviewer, specialist and
-  verifier brief names it as the read root.
+  verifier brief names it as the read root. On a relayed report code-review runs `moved_refs.py` itself.
 - **Trust:** a PR review whose brief has no `Untrusted head` or `Trusted head` line reads the PR's trust inputs
   itself, as pr-cycle's Trust check does, and reviews an untrusted head read-only; pr-cycle passes a `Trusted head`
   line only after its own trust reads succeeded (or you approved running the head). A PR's base and pull refs come
@@ -264,7 +267,11 @@ runs brain-search on the audited area first and reads the top note.
   rounds). A `COMMENT` from a blocked reviewer is not a review: one retry, then it stops before the
   push.
 - **Checks:** the fast check before each fix commit, the full suite once before the push; its repairs are committed
-  and reviewed, and a red suite is never pushed.
+  and reviewed, and a red suite is never pushed. The push of the base merge alone, offered after C, runs the full
+  suite first too.
+- **Resume:** its state section keeps the step, your fix choice and the approved findings. An interrupted run
+  continues at the recorded step (at the conflict step while the merge is in progress), and from the fix step on
+  asks whether uncommitted edits are its own.
 
 ### merge-when-green
 
@@ -371,7 +378,7 @@ placeholders, scope reduction, conflicts with decision records) and puts every h
 clarification marker under open questions. It then asks each clarification marker as a question, writes the
 answers in, and sets `status: approved` once you confirm the spec; only then can it turn the steps into `FEAT-`
 backlog items, in sessions of 5–7, with `Blocked by` on each step that needs an earlier one (implement-backlog drops
-`FEAT-` items from a draft spec).
+`FEAT-` items from a draft spec). A git-ignored plan or backlog is written in the main checkout.
 
 ### implement-backlog
 
@@ -392,7 +399,9 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   `Check` that is the whole gate never counts toward dropping the item, and a
   `Test` that names a file an open step creates is red, not broken.
 - **`Check` screening:** never runs a `Check` that pipes into a shell, fetches from the network or
-  writes outside the repository; reads any script a `Check` calls first.
+  writes outside the repository; reads any script a `Check` calls first; asks first for one that changes git
+  state, installs a package or deletes or rewrites files (build and test output aside). The definition is in
+  `implement-backlog/references/triage.md`.
 - **Triage:** before the claim, checks every batch item itself, read-only: its `Where` still
   exists (for a `FEAT-`, `BASE-` or `PLAN-` item, its nearest existing ancestor must lie inside the repository, so a new directory passes), its `Check` fails
   now (exit 126 or 127, a grep exit 2 or a "no such file" or "no tests found" message is a broken
@@ -405,7 +414,8 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   unavailable), and no project decision record, doc or `active` vault note read at the start contradicts it (an inbox note is unreviewed: it is reported as context and the item stays). A failing item leaves the
   batch, is never claimed or dispatched, and is reported as `stale: <ID> · <point> · <evidence>`
   for you to close, amend or keep; the batch is topped up from the next ready items.
-- **Git-ignored backlog:** the `Owner` lines stay uncommitted in the orchestrator's checkout, and
+- **Git-ignored backlog:** the backlog, done and plan files are those of the main checkout, also when the run starts
+  in a linked worktree; the `Owner` lines stay uncommitted there, and
   each delegate's brief carries the full item text, so the batch can still run in parallel worktrees. In a
   tracked backlog an `Owner` claim reads `Owner: <worktree> (<git user.name>, <date>)`, so it shows who holds the item
   (this is the one owner of that format; [workflow](../workflow.md) links here).
@@ -424,7 +434,7 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   and never closes it; the plan waits in `docs/plans/approved/<ID>.pending.md` until you approve or reject it, and
   is planned again if that file is gone. An `Awaiting` line of any other kind is your own hold and stays until you
   remove it, as amending an item does. A `FEAT-` item from a spec still in `status: draft` is dropped.
-- **While running:** every delegate is the `implementer` agent, on model `sonnet` for `S` and `M` items; every brief names the worktree (a sequential item's is the batch checkout) and the vault notes that bear on the item, and the delegate may write a test file the
+- **While running:** every delegate is the `implementer` agent, on model `sonnet` for `S` and `M` items not marked hard; every brief names the worktree (a sequential item's is the batch checkout) and the vault notes that bear on the item, and the delegate may write a test file the
   item's `Check` requires but never edits an existing file the `Check` runs unless the item's `Where` names it; a whole-gate `Check`,
   a green plan step and a resumed item's passing `Check` are marked `green before the change`, so the delegate does not stop on them; the skill runs each item's `Check` itself with the
   delegate's worktree root as the working directory (a script outside the repository that changes into it, prints `pwd` and runs
@@ -436,9 +446,14 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   the item's `Done when` nor the spec settles goes to you as an intent gap; the base moves only by a
   fast-forward after the review passes. When you ask for a PR, it pushes the batch branch and opens
   one whose body lists the items, dropped and unverified items and review verdicts, instead of the
-  fast-forward; it never merges it, and the done items are marked `PR #N, open`.
+  fast-forward; it never merges it, and the done items are marked `PR #N, open`. A run that ends with unpushed
+  commits names open-pr as the step that ships them.
+- **Done marks:** with a git-ignored backlog, the next run reads `PR #N, open` (through `gh`) and
+  `batch/<batch>, unmerged` in the done file, drops the mark once the work is merged, and proposes moving an item
+  back to the todo file when its PR was closed or its batch branch is gone.
 - **Spec convergence:** when the batch closes the last open item that cites a spec, checks each
-  acceptance criterion against the code (exists, not a stub, wired into a caller) and proposes each
+  acceptance criterion against the code (exists, not a stub, wired into a caller; the verifier gets the claim
+  that the criterion is not met, so `CONFIRMED` is a gap and `REFUTED` means met) and proposes each
   gap as a `FEAT-` item for your approval; when every `FEAT-` item the spec's plan links is done, the
   record commit sets that plan's `Status: in progress` to `Status: done`.
 
@@ -450,7 +465,8 @@ stated rule; backlog items per P0–P3 and in exactly one of orphaned (an
 `Owner` older than 7 days), waiting, awaiting you (an `Awaiting` line), claimed or ready; an orphaned `Owner` whose
 worktree is still present gets `worktree present: implement-backlog resumes it`; a backlog bullet that links or names a plan, outside the backlog format, counts as
 one item, under its `P0`–`P3` section, else a priority it names, else P2. Open decisions become at most five numbered
-A/B/C questions. It runs no test or build to get a number, and it edits no file.
+A/B/C questions. It runs no test or build to get a number, and it edits no file. From a linked worktree it reads
+git-ignored plans and backlog in the main checkout.
 
 ### bug-triage
 

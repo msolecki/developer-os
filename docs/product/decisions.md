@@ -1457,6 +1457,7 @@ here before reversing a rule.
 | Date | Change | Target | Reason |
 |---|---|---|---|
 | 2026-10-15 | Task state that must survive compaction lives in `docs/plans/.devos-state.md` | `plugin/rules/core.md` | The state card after compaction (sources proposal #2) |
+| 2026-12-28 | A worktree session reads and writes git-ignored backlog and plan files in the main checkout, not only the plan it edits; the skills link one rule (`audit-to-backlog/references/backlog-paths.md`) | `plugin/rules/core.md`, `audit-to-backlog`, `spec`, `implement-backlog`, `plan-status` | A worktree does not hold ignored files, so a skill there saw no backlog, started a second one with its own numbering and lost it with the worktree |
 | 2026-10-15 | Hook normalization rule shortened to the `tr` call and one example | `plugin/rules/core.md` | Room for the state-card line under the 8192-byte cap |
 | 2026-10-15 | A doc the diff makes false is a P2 docs finding; pr-cycle and implement-backlog fix it before the commit or PR | `code-review`, `code-reviewer`, `pr-cycle`, `implement-backlog` | Project docs were kept current only when the user ran docs-sync; review is the step every merge path already runs |
 | 2026-10-16 | The task-state file is `docs/plans/.devos-state.md` at a fixed path, not in the planning location | `plugin/rules/core.md`, `pr-cycle`, `implement-backlog`, `audit-to-backlog`, `session-retro`, `docs-sync` | The `SessionStart` hook reads only that path; a moved planning location hid the state card (D16 amendment) |
