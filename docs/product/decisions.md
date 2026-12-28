@@ -1449,7 +1449,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-28:** `reviewer_model` reaches only the `code-reviewer` dispatches, as the option says, so
   `security-auditor` keeps Opus. Duplicate grouping runs on the verifier agent (no shell, no write tool) on Sonnet. The
   skill's project-specific reviewers reach the script as `agents`, a map from a group to an agent type, accepted only
-  with `trusted: true`: such an agent is defined by the audited repository, with whatever tools it names.
+  with `trusted: true`: such an agent is defined by the audited repository, with whatever tools it names. The default
+  path follows the same rule: the skill uses them only in a trusted repository, and the plugin's reviewers otherwise.
 
 ## D41. lanes.py reads the kernel's process table where `ps` cannot run
 
@@ -1606,3 +1607,4 @@ here before reversing a rule.
 | 2026-12-28 | The `debug` output style is removed; bug-triage is the one debugging procedure. An "ASAP" request changes the architect style's response format only, never the approval before code | `plugin/output-styles/` | The style repeated bug-triage and gave way to it on the requests it was meant for; "ASAP" overrode the whole architect template, approval included |
 | 2026-12-28 | deploy-checklist takes `N/A` for green CI and for monitoring when the repository has neither and the user names the manual substitute | `deploy-checklist` | A project without CI or monitoring got `NO-GO` on every run, so the gate carried no information |
 | 2026-12-28 | skill-usage reports the user's own personal and project skills by default, plugin skills on request; trigger source, guard asks and outcomes move to `scripts/usage-report.py` | `skill-usage`, `scripts/usage-report.py` | A user cannot apply a verdict to one skill of an installed plugin, and three of the reports feed decisions only the plugin's maintainer can change |
+| 2026-12-28 | session-retro's `## Never` names its one write before approval: the developer-os feedback body file, in a temporary directory outside the repository | `session-retro` | Step 4 writes that file so the secret scan can run before the command is given, while `## Never` forbade any write before approval |

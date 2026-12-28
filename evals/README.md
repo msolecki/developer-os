@@ -85,7 +85,7 @@ Every release keeps the scores of one run, so the next release has a baseline to
 
 - The suite is `--tag release`: 26 of the cases, mostly ones whose Mutation column says `detected` (at most
   two per skill or agent), plus the four original `trigger-*` cases and two `core` cases, so a `core.md` cut
-  is measured too. At `--runs 3` it costs 156 agent sessions instead of 864. Tag a case `release` only when it
+  is measured too. At `--runs 3` it costs 156 agent sessions instead of 858. Tag a case `release` only when it
   replaces a release case of the same skill or covers a skill the subset lacks: a case added to the subset has
   no score in the previous summary, and one removed from it reads as a regression in `--diff`.
 - Run it against the released plugin, with the same pinned models as the previous summary (`agentModel`
@@ -111,6 +111,9 @@ Every release keeps the scores of one run, so the next release has a baseline to
   with the last version that has a `.json`; three releases in a row with only a `.skip` fail the stage, unless the
   newest `.skip` has a line `override: <reason>`. The check's Eval history stage fails a released version (a
   `## [<version>]` section in `CHANGELOG.md`) that has neither.
+- The Eval history stage of `scripts/check.sh` also runs `eval-summary.py --diff` itself, against the newest earlier
+  release that kept a `.json`. A release whose comparison fails, or cannot run, needs `eval-history/<version>.override`
+  with a line `override: <reason>`.
 
 ## Cases
 
