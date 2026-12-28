@@ -235,8 +235,9 @@ html.fig-lock { overflow: hidden; }
 .cta-row { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-bottom: 1.5rem; }
 .cta-row .btn { padding: 0.78rem 1.15rem; font-size: 0.95rem; }
 .install-line { display: flex; align-items: center; gap: 0.75rem; max-width: 520px; font: 400 0.84rem "IBM Plex Mono", monospace; background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 0.55rem 0.55rem 0.55rem 0.85rem; color: var(--ink-2); }
-.install-line code { background: none; border: 0; padding: 0; flex: 1; overflow-x: auto; white-space: pre; }
-.install-line .copy { position: static; }
+.install-line + .install-line { margin-top: 0.5rem; }
+.install-line code { background: none; border: 0; padding: 0; flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.install-line .copy { position: static; flex: none; }
 .hero-meta { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.25rem; }
 @media (max-width: 960px) { .hero { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; padding-block: 3.25rem 3rem; } }
 
@@ -318,6 +319,7 @@ html.fig-lock { overflow: hidden; }
 .install-cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 3rem; align-items: start; }
 @media (max-width: 860px) { .install-cols { grid-template-columns: minmax(0, 1fr); } }
 ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 0; }
+ol.steps pre code { white-space: pre-wrap; overflow-wrap: anywhere; } /* a command wraps clear of its Copy button */
 ol.steps > li { counter-increment: step; position: relative; padding-left: 2.9rem; padding-bottom: 1.6rem; }
 ol.steps > li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 1.9rem; height: 1.9rem; border-radius: 8px; background: var(--pine-soft); color: var(--pine); display: grid; place-items: center; font: 600 0.85rem "IBM Plex Mono", monospace; }
 ol.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 0.95rem; top: 2.2rem; bottom: 0.3rem; border-left: 1px solid var(--rule); }
