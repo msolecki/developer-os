@@ -28,9 +28,17 @@ def git(repo, *args):
 
 
 def read(path):
+    """The text of a file, or None when there is none; one that cannot be read raises OSError."""
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
             return f.read(1 << 20)
+    except FileNotFoundError:
+        return None
+
+
+def read_optional(path):
+    try:
+        return read(path)
     except OSError:
         return None
 
@@ -56,9 +64,9 @@ def integration_branch(root, main=""):
     """The branch the first of AGENTS.md, CLAUDE.md and _Context.md names, else ''. _Context.md is often git-ignored,
     so a checkout without one reads the main checkout's."""
     for name in ("AGENTS.md", "CLAUDE.md", "_Context.md"):
-        text = read(os.path.join(root, name))
+        text = read_optional(os.path.join(root, name))
         if text is None and name == "_Context.md" and main:
-            text = read(os.path.join(main, name))
+            text = read_optional(os.path.join(main, name))
         m = INTEGRATION.search(text or "")
         if m:
             return m.group(1) or m.group(2).rstrip(".")
@@ -108,7 +116,8 @@ def holds(entry, entries):
 
 def kept(repo, entries, base, never):
     """(code, lines, branches): what must stay and why. `never` holds the names that are never classified."""
-    code, text = git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads")
+    # not %(refname:short): it prints `heads/<name>` for a branch that shares its name with a tag
+    code, text = git(repo, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads")
     if code:
         return code, [text], set()
     branches = [b for b in text.splitlines() if b not in never]
@@ -120,13 +129,16 @@ def kept(repo, entries, base, never):
             held.add(entry["branch"])
     merged, trunk = set(), set()
     if base:
-        for args, found in ((("for-each-ref", "--merged", base, "--format=%(refname:short)", "refs/heads"), merged),
+        for args, found in ((("for-each-ref", "--merged", base, "--format=%(refname:lstrip=2)", "refs/heads"), merged),
                             (("rev-list", "--first-parent", base), trunk)):
             code, text = git(repo, *args)
             if code:
                 return code, [text], set()
             found.update(text.splitlines())
-    runs = active_runs(entries)
+    try:
+        runs = active_runs(entries)
+    except OSError as e:  # which runs are active is unknown, so no branch can be offered for removal
+        return 1, [str(e)], set()
     for branch in branches:
         if run_of(branch) in runs:
             lines.append("branch %s: active run %s" % (branch, run_of(branch)))
@@ -138,6 +150,14 @@ def kept(repo, entries, base, never):
             continue
         held.add(branch)
     return 0, lines, held
+
+
+def branch_of(repo, ref):
+    """The branch name a ref stands for, without refs/heads/ or refs/remotes/<remote>/, else ''."""
+    full = git(repo, "rev-parse", "--symbolic-full-name", ref)[1]
+    if full.startswith("refs/heads/"):
+        return full[len("refs/heads/"):]
+    return full[len("refs/remotes/"):].partition("/")[2] if full.startswith("refs/remotes/") else ""
 
 
 def state(repo, base=""):
@@ -174,7 +194,8 @@ def state(repo, base=""):
         section("not merged into " + base, git(repo, "branch", "--no-merged", base))
     section("worktrees", git(repo, "worktree", "list"))
     section("stashes", git(repo, "stash", "list"))
-    never = set(PROTECTED) | {default, integration, base.partition("/")[2]}
+    # `base` itself too: a name a tag shares resolves to no symbolic name
+    never = set(PROTECTED) | {default, integration, base, branch_of(repo, base) if base else ""}
     keep_code, lines, held = kept(repo, entries, base, never) if not trees_code else (trees_code, [], set())
     section("keep", (keep_code, "\n".join(lines)))
     if base:

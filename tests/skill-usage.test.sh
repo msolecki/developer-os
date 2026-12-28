@@ -105,6 +105,16 @@ printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Agent","input":
 expect "--all --preloaded counts the user's own agents" \
   "$(printf 'developer-os:spec qa 0\ndeveloper-os:testing-conventions qa,rev 1\nmy-skill mine 1')" \
   "$(CLAUDE_CONFIG_DIR=$T/pre python3 -I "$T/plug/skills/skill-usage/usage.py" --all --preloaded)"
+# One agent home reached twice (here through a symlink), and a project agent named as a user agent, count once.
+ln -s "$T/pre" "$T/pre-link"
+expect "--preloaded counts an agent home given twice once" \
+  "$(printf 'developer-os:spec qa 0\ndeveloper-os:testing-conventions qa,rev 1\nmy-skill mine 1')" \
+  "$(CLAUDE_CONFIG_DIR=$T/pre python3 -I "$T/plug/skills/skill-usage/usage.py" --all --preloaded "$T/pre-link")"
+mkdir -p "$T/prj/.git" "$T/prj/.claude/agents"
+cp "$T/pre/agents/mine.md" "$T/prj/.claude/agents/mine.md"
+expect "--preloaded counts same-named user and project agents once" \
+  "$(printf 'developer-os:spec qa 0\ndeveloper-os:testing-conventions qa,rev 1\nmy-skill mine 1')" \
+  "$(cd "$T/prj" && CLAUDE_CONFIG_DIR=$T/pre python3 -I "$T/plug/skills/skill-usage/usage.py" --all --preloaded)"
 
 # --asks: per-rule counts from the guard ask log and its rotated file, and the sessions the asks came from.
 G=$T/ask/plugins/data/developer-os-developer-os/guard

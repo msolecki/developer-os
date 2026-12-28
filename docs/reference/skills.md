@@ -661,7 +661,8 @@ review is "ready, not yet live", with no date. An offer the user did not give go
 call, run through `${CLAUDE_SKILL_DIR}`, which the skill's `allowed-tools` pre-approves), `git status`, unpushed commits,
 branches not merged into the base (the integration branch the project names, else `origin/HEAD`), your open PRs and still-running background work; offers
 `developer-os:cleanup` for merged branches instead of giving removal commands, and lists what must stay (a worktree
-holding another one, a locked one, the branches of an active run, a branch with no commits of its own). The default or
+holding another one, a locked one, the branches of an active run, a branch with no commits of its own; when a
+`.devos-state.md` exists but cannot be read, the list reads `unknown` and no merged branch is offered). The default or
 integration branch, `main`, `master`, `development`, `develop` and `dev` are never proposed; prints the Done / Not done / Needs you block; proposes,
 only where worth acting on, lessons (an addition to a note that already covers the topic is
 proposed as a diff to it), rule candidates (with the commit they would reverse), check candidates (for a
