@@ -440,7 +440,8 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   the item's `Done when` nor the spec settles goes to you as an intent gap; the base moves only by a
   fast-forward after the review passes. When you ask for a PR, it pushes the batch branch and opens
   one whose body lists the items, dropped and unverified items and review verdicts, instead of the
-  fast-forward; it never merges it, and the done items are marked `PR #N, open`.
+  fast-forward; it never merges it, and the done items are marked `PR #N, open`. A run that ends with unpushed
+  commits names open-pr as the step that ships them.
 - **Spec convergence:** when the batch closes the last open item that cites a spec, checks each
   acceptance criterion against the code (exists, not a stub, wired into a caller) and proposes each
   gap as a `FEAT-` item for your approval; when every `FEAT-` item the spec's plan links is done, the
