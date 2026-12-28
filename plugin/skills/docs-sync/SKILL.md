@@ -37,7 +37,9 @@ Propose only pieces that would carry real content now; say which you skip as emp
 
 ## 2. Missing pieces
 
-List each piece of the standard that is absent, with the content it would start with. Docs without the three frontmatter keys count as one item, listing the files.
+List each piece of the standard that is absent, with the content it would start with. Docs without the three frontmatter keys count as one item, listing the files. A `_Context.md` that holds only the `Vault project slug:` line is a missing signpost.
+
+A root `CLAUDE.md` that holds instructions and does not import `AGENTS.md` (no `@AGENTS.md` line, and neither file is a symlink to the other) is one item, never a plain `AGENTS.md` scaffold: move its text into `AGENTS.md` (merged into the existing one, or into a new one that adds the standard's missing sections from the code) and leave `CLAUDE.md` as the one line `@AGENTS.md`. Both files change together. When `CLAUDE.md` is git-ignored, the item says that the move would put private text into a tracked file.
 
 ## 3. Drift
 
