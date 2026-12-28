@@ -503,6 +503,19 @@ function eq(got, want, what) {
     eq(r.notRead, ['a/', 'm/', 'z/'], 'notRead')
   })
 
+  await t('the backlog names the Not read paths at its top, also when no pass is missing', async () => {
+    const { r } = await run({ perspectives: ['correctness'] }, {
+      review: () => Object.assign(report('correctness', [finding({})]), { notRead: ['b.js', 'a/c.js'] }),
+    })
+    eq(r.backlog.split('\n\n')[0], 'Not read: a/c.js, b.js', 'first block')
+    const gap = await run({ perspectives: ['correctness'] }, {
+      review: () => Object.assign(report('correctness', []), { notRead: ['lib/'] }),
+    })
+    eq(gap.r.backlog, 'Not covered: correctness: partial: lib/ not read\n\nNot read: lib/\n', 'beside a missing pass')
+    const all = await run({ perspectives: ['correctness'] }, { review: () => report('correctness', []) })
+    eq(all.r.backlog, '\n', 'nothing unread, no line')
+  })
+
   await t('carried findings are verified like the reviewers own; an invalid entry is skipped', async () => {
     const carried = [
       { severity: 'P2', file: 'b.js', line: 4, Where: 'b.js:4', problem: 'old', Check: 'test -f nothing' },

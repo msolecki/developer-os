@@ -618,6 +618,7 @@ const sessions = []
 
 const parts = []
 if (notCovered.length) parts.push('Not covered: ' + notCovered.join('; '))
+if (notRead.size) parts.push('Not read: ' + Array.from(notRead).sort().map(oneLine).join(', '))
 SEVERITIES.forEach(s => {
   const its = items.filter(it => it.severity === s)
   if (its.length) parts.push('## ' + s + '\n\n' + its.map(it => it.markdown).join('\n\n'))
