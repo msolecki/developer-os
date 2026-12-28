@@ -216,7 +216,7 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
 - **Reviewer:** code written in this session goes to the `code-reviewer` agent with a neutral brief
   (diff, spec or `Done when`, the vault notes that bear on the changed files, rubric, the conventions skills the
   changed files call for; no author, no rationale). When the review uses a worktree, every reviewer, specialist and
-  verifier brief names it as the read root.
+  verifier brief names it as the read root. On a relayed report code-review runs `moved_refs.py` itself.
 - **Trust:** a PR review whose brief has no `Untrusted head` or `Trusted head` line reads the PR's trust inputs
   itself, as pr-cycle's Trust check does, and reviews an untrusted head read-only; pr-cycle passes a `Trusted head`
   line only after its own trust reads succeeded (or you approved running the head). A PR's base and pull refs come
