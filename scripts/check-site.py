@@ -96,7 +96,8 @@ def agent_tools(src):
     return tools_field(frontmatter_header(open(src, encoding="utf-8").read()))
 
 
-def agent_errors(page="site/agents.html"):
+def agent_errors():
+    page = "site/agents.html"
     if not os.path.isfile(page):
         return []
     page_html = open(page, encoding="utf-8").read()

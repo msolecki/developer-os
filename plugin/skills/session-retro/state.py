@@ -36,13 +36,6 @@ def read(path):
         return None
 
 
-def read_optional(path):
-    try:
-        return read(path)
-    except OSError:
-        return None
-
-
 def worktrees(repo):
     """(code, entries) of `git worktree list`, the main worktree first."""
     code, text = git(repo, "worktree", "list", "--porcelain")
@@ -62,11 +55,11 @@ def worktrees(repo):
 
 def integration_branch(root, main=""):
     """The branch the first of AGENTS.md, CLAUDE.md and _Context.md names, else ''. _Context.md is often git-ignored,
-    so a checkout without one reads the main checkout's."""
+    so a checkout without one reads the main checkout's. A file that cannot be read raises OSError: it may name one."""
     for name in ("AGENTS.md", "CLAUDE.md", "_Context.md"):
-        text = read_optional(os.path.join(root, name))
+        text = read(os.path.join(root, name))
         if text is None and name == "_Context.md" and main:
-            text = read_optional(os.path.join(main, name))
+            text = read(os.path.join(main, name))
         m = INTEGRATION.search(text or "")
         if m:
             return m.group(1) or m.group(2).rstrip(".")
@@ -160,6 +153,15 @@ def branch_of(repo, ref):
     return full[len("refs/remotes/"):].partition("/")[2] if full.startswith("refs/remotes/") else ""
 
 
+def full_ref(repo, name):
+    """The branch a base name stands for, local then remote-tracking: git itself takes a tag of that name first. Any
+    other name (a full ref, a commit) is returned as it is."""
+    for ref in ("refs/heads/" + name, "refs/remotes/" + name, "refs/remotes/origin/" + name):
+        if git(repo, "rev-parse", "--verify", "-q", ref)[0] == 0:
+            return ref
+    return name
+
+
 def state(repo, base=""):
     code, inside = git(repo, "rev-parse", "--is-inside-work-tree")
     if code or inside != "true":
@@ -181,25 +183,35 @@ def state(repo, base=""):
     has_upstream = git(repo, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")[0] == 0
     section("unpushed", git(repo, "log", "--oneline", "@{u}..") if has_upstream else (0, ""),
             "none" if has_upstream else "no upstream")
-    code, head = git(repo, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
-    head = head if code == 0 and head else ""
+    # not --short: with a tag `origin/<name>` it prints `remotes/origin/<name>`
+    code, head = git(repo, "symbolic-ref", "refs/remotes/origin/HEAD")
+    head = head[len("refs/remotes/"):] if code == 0 and head.startswith("refs/remotes/") else ""
     default = head.partition("/")[2]
     trees_code, entries = worktrees(repo)
-    integration = integration_branch(root, entries[0]["path"] if entries else "")
+    integration, unread = "", ""
+    try:
+        integration = integration_branch(root, entries[0]["path"] if entries else "")
+    except OSError as e:  # the branch it may name is unknown, so no branch can be offered for removal
+        unread = str(e)
     if not base:
         named = integration and git(repo, "rev-parse", "--verify", "-q", "refs/remotes/origin/" + integration)[0] == 0
         base = "origin/" + integration if named else head
     out.append("# base: " + (base or "unset"))
+    ref = full_ref(repo, base) if base else ""
     if base:
-        section("not merged into " + base, git(repo, "branch", "--no-merged", base))
+        section("not merged into " + base, git(repo, "branch", "--no-merged", ref))
     section("worktrees", git(repo, "worktree", "list"))
     section("stashes", git(repo, "stash", "list"))
-    # `base` itself too: a name a tag shares resolves to no symbolic name
-    never = set(PROTECTED) | {default, integration, base, branch_of(repo, base) if base else ""}
-    keep_code, lines, held = kept(repo, entries, base, never) if not trees_code else (trees_code, [], set())
+    never = set(PROTECTED) | {default, integration, base, branch_of(repo, ref) if base else ""}
+    if unread:
+        keep_code, lines, held = 1, [unread], set()
+    elif trees_code:
+        keep_code, lines, held = trees_code, [], set()
+    else:
+        keep_code, lines, held = kept(repo, entries, ref, never)
     section("keep", (keep_code, "\n".join(lines)))
     if base:
-        code, text = git(repo, "branch", "--no-color", "--no-column", "--merged", base)
+        code, text = git(repo, "branch", "--no-color", "--no-column", "--merged", ref)
         if keep_code:
             code, text = keep_code, "the keep section could not be read"
         if not code:  # a line is a two-character marker and the name; a detached HEAD is listed as `(HEAD ...)`

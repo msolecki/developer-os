@@ -422,20 +422,67 @@ def processes(target):
     return rows if from_ps else [(p, g, kernel_command(p) if target in (p, g) else None) for p, g, _ in rows]
 
 
-def kernel_start(pid):
-    """When a process started, in seconds since the epoch, from /proc or macOS KERN_PROC_PID; None when it is gone."""
+def read_proc(path):
+    """The bytes of a /proc file, or None."""
     try:
-        with open("/proc/%d/stat" % pid, "rb") as f:
-            ticks = int(f.read().rsplit(b")", 1)[1].split()[19])
-        with open("/proc/uptime", "rb") as f:
-            uptime = float(f.read().split()[0])
-        return time.time() - uptime + ticks / os.sysconf("SC_CLK_TCK")
-    except (OSError, IndexError, ValueError):
-        pass  # no /proc (macOS) or the process is gone: ask sysctl next
+        with open(path, "rb") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def proc_ticks(pid):
+    """Field 22 of /proc/<pid>/stat, the start in clock ticks since boot, which no clock step moves; None without it."""
+    try:
+        return int(read_proc("/proc/%d/stat" % pid).rsplit(b")", 1)[1].split()[19])
+    except (AttributeError, IndexError, ValueError):
+        return None  # no /proc (macOS) or the process is gone
+
+
+def sysctl_start(pid):
+    """The start time macOS recorded for a process, in seconds since the epoch; None when it is gone."""
     raw = sysctl([CTL_KERN, KERN_PROC, KERN_PROC_PID, pid], 4096)
     if not raw or len(raw) < KP_PGID + 4 or int32(raw, KP_PID) != pid:
         return None
     return int.from_bytes(raw[:8], sys.byteorder, signed=True) + int32(raw, 8) / 1e6
+
+
+def kernel_start(pid):
+    """When a process started, in seconds since the epoch, to show its age; None when it is gone."""
+    ticks = proc_ticks(pid)
+    if ticks is not None:
+        try:
+            uptime = float(read_proc("/proc/uptime").split()[0])
+            return time.time() - uptime + ticks / os.sysconf("SC_CLK_TCK")
+        except (AttributeError, IndexError, ValueError):
+            pass  # no uptime to read
+    return sysctl_start(pid)
+
+
+def process_identity(pid):
+    """What a lock and child.txt record of a process, the same after a clock step: `<boot id>:<start ticks>` with /proc,
+    else macOS's recorded start time. None when it cannot be told."""
+    ticks = proc_ticks(pid)
+    if ticks is None:
+        start = sysctl_start(pid)
+        return None if start is None else "%f" % start
+    boot = (read_proc("/proc/sys/kernel/random/boot_id") or b"").decode("ascii", "replace").strip()
+    return "%s:%d" % (boot, ticks) if boot else None
+
+
+def same_process(pid, recorded):
+    """Whether the live PID is the process `recorded` names; None when there is nothing to compare: no record, no process,
+    or a start time an older version wrote on Linux, which it took from the clock."""
+    now = process_identity(pid)
+    if now is None or recorded in ("", "0"):
+        return None
+    if ":" in now:
+        return recorded == now if ":" in recorded else None
+    try:
+        started = float(recorded)
+    except ValueError:
+        return None
+    return abs(started - float(now)) < 2 if started > 0 else None
 
 
 def age(pid):
@@ -703,34 +750,34 @@ def unlink_if_there(path):
 
 
 def lock_files(run):
-    """[(path, number, owner PID or 0, owner's start time or 0)] of the run directory's lock.<N> files."""
+    """[(path, number, owner PID or 0, owner's identity or "")] of the run directory's lock.<N> files."""
     found = []
     for name in os.listdir(run):
         m = re.fullmatch(r"lock\.([0-9]+)", name)
         if m:
             try:
                 with open(os.path.join(run, name), encoding="utf-8") as f:
-                    words = f.read(64).split()
-                owner, started = int(words[0]), float(words[1]) if len(words) > 1 else 0.0
+                    words = f.read(128).split()
+                owner, recorded = int(words[0]), words[1] if len(words) > 1 else ""
             except (OSError, ValueError, IndexError):
-                owner, started = 0, 0.0
-            found.append((os.path.join(run, name), int(m.group(1)), owner, started))
+                owner, recorded = 0, ""
+            found.append((os.path.join(run, name), int(m.group(1)), owner, recorded))
     return found
 
 
-def holds_lock(path, owner, started):
-    """Whether the lock's owner still runs: a live PID that started when the lock says, not a later process that reuses the
-    PID. With no start time to compare, a live PID counts, unless the lock is from before this boot."""
-    if owner <= 0 or owner == os.getpid() or not alive(owner) or before_boot(path):
+def holds_lock(path, owner, recorded):
+    """Whether the lock's owner still runs: a live PID with the recorded identity, not a later process that reuses the
+    PID. With no identity to compare, a live PID counts, unless the lock is from before this boot."""
+    if owner <= 0 or owner == os.getpid() or not alive(owner):
         return False
-    now = kernel_start(owner)
-    return started <= 0 or now is None or abs(now - started) < 2
+    same = same_process(owner, recorded)
+    return not before_boot(path) if same is None else same
 
 
 def lock_owner(run, mine=None):
     """(PID, lock file) of another live lanes.py that holds the run, or None."""
-    return next(((owner, path) for path, _, owner, started in lock_files(run)
-                 if path != mine and holds_lock(path, owner, started)), None)
+    return next(((owner, path) for path, _, owner, recorded in lock_files(run)
+                 if path != mine and holds_lock(path, owner, recorded)), None)
 
 
 def lock_run(run):
@@ -747,7 +794,7 @@ def lock_run(run):
     mine = os.path.join(run, "lock.%d" % (max([x[1] for x in lock_files(run)], default=0) + 1))
     temp = "%s.%d" % (mine, os.getpid())
     with open_private(temp, "w", encoding="utf-8") as f:
-        f.write("%d %f" % (os.getpid(), kernel_start(os.getpid()) or 0))
+        f.write("%d %s" % (os.getpid(), process_identity(os.getpid()) or 0))
     try:
         os.link(temp, mine)  # the lock appears with its owner already in it, and only when no one else made it
     except FileExistsError:
@@ -779,7 +826,7 @@ def run_group(argv, cwd, out, timeout, env=None, record=None):
     try:
         if record:
             with open_private(record, "w", encoding="utf-8") as f:
-                f.write("%d %f" % (proc.pid, kernel_start(proc.pid) or 0))
+                f.write("%d %s" % (proc.pid, process_identity(proc.pid) or 0))
         return proc.wait(timeout=timeout)
     finally:
         try:
@@ -818,29 +865,28 @@ def before_boot(path):
 
 def kill_orphan(record, trees):
     """Kills the check's or hook's group that a killed lanes.py left running, only when it is proven to be the run's own:
-    its leader has the recorded start time or, with no leader or no recorded time to compare, a member works under trees
-    (.worktrees/<run>/). Any other group is left and named."""
+    its leader has the recorded identity or, with no leader or no identity to compare, a member works under trees
+    (.worktrees/<run>/) and the record is from this boot. Any other group is left and named."""
     try:
         with open(record, encoding="utf-8") as f:
-            pid, started = f.read(64).split()
-        pid, started = int(pid), float(started)
+            pid, recorded = f.read(128).split()
+        pid = int(pid)
     except (OSError, ValueError):
         return
-    if pid > 1 and pid != os.getpgrp() and not before_boot(record):
-        now = kernel_start(pid)
-        table = None
-        if started > 0 and now is not None:
-            own = abs(now - started) < 2
-        else:
+    same = same_process(pid, recorded) if pid > 1 and pid != os.getpgrp() else False
+    if pid > 1 and pid != os.getpgrp() and not (same is None and before_boot(record)):
+        own, named = same, True
+        if same is None:
             table = process_table()
             members = [p for p, g, _ in table[0] if g == pid] if table else []
             own = any(inside(where, trees) for where in map(cwd_of, members) if where)
+            named = table is None or bool(members) or process_identity(pid) is not None
         if own:
             try:
                 os.killpg(pid, SIGKILL)
             except OSError:
                 pass  # the group ended on its own
-        elif now is not None or table is None or members:
+        elif named:
             print("note: left process group %d, which %s names: it is not proven to be this run's check or hook"
                   % (pid, record), file=sys.stderr)
     os.unlink(record)
@@ -1390,8 +1436,24 @@ def run_check(run, root, lane):
 TASK_RUNNERS = frozenset("npm pnpm yarn bun deno npx make just cargo go uv poetry composer mvn gradle".split())
 
 
+def glob_part(word):
+    """A regex for one path component of a shell glob; a `[...]` class counts as any one character."""
+    return "".join(".*" if t == "*" else "." if t == "?" or len(t) > 1 and t[0] == "[" else re.escape(t)
+                   for t in re.findall(r"\[[^\]]+\]|.", word))
+
+
+def glob_reaches(pattern, path):
+    """Whether a glob with no directory before its first wildcard can reach the path: its components match the path's
+    first ones (`check*/a.sh`, and everything in a directory `test*` names); with `**`, the last one matches the name."""
+    words, parts = pattern.split("/"), path.split("/")
+    if "**" in words:
+        words, parts = words[-1:], parts[-1:]
+    return len(parts) >= len(words) and all(re.fullmatch(glob_part(w), p) for w, p in zip(words, parts))
+
+
 def touched_by_check(root, rel, cfg, lane, tip):
-    """Why the lane may not merge because its diff changes a file its check runs (or lanes.json), or None.
+    """Why the lane may not merge because its diff changes a file its check runs (or lanes.json), or None. A glob guards
+    the directory before its first wildcard, or without one the paths it can match.
     --no-renames: a rename lists both names, so moving a file away cannot hide it."""
     code, out = git(root, "diff", "--no-renames", "--name-only", "-z", cfg["base"], tip)
     if code != 0:
@@ -1401,7 +1463,7 @@ def touched_by_check(root, rel, cfg, lane, tip):
         tokens = shlex.split(lane["check"])
     except ValueError as e:
         return "check is not a valid command line: %s" % e
-    named = set()
+    named, globs = set(), set()
     skip = 0  # words of a runner's subcommand still to skip (`pnpm test` names a package script, not test/)
     after_runner = False
     for token in tokens:
@@ -1425,9 +1487,16 @@ def touched_by_check(root, rel, cfg, lane, tip):
         for part in parts:
             norm = os.path.normpath(part)
             if part and not os.path.isabs(norm) and norm != "." and not norm.startswith(".."):
-                named.add(norm)
+                before = norm[:re.search(r"[*?\[]|$", norm).start()]
+                if before == norm:
+                    named.add(norm)
+                elif "/" in before:
+                    named.add(before.rpartition("/")[0])
+                else:
+                    globs.add(norm)
     named.add(os.path.normpath(os.path.join(rel, "lanes.json")))
-    hits = [p for p in changed if any(p == n or p.startswith(n + "/") for n in named)]
+    hits = [p for p in changed if any(p == n or p.startswith(n + "/") for n in named)
+            or any(glob_reaches(g, p) for g in globs)]
     if hits:
         return "its diff changes %s, a file its check runs" % ", ".join(hits[:5])
     return None

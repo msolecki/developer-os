@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@261ccbf476dc">
+<meta name="dos-source" content="docs/reference/skills.md@9d51a82cc8df">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -488,8 +488,10 @@ commits names open-pr as the step that ships them.</li>
 <li><strong>Done marks:</strong> with a git-ignored backlog, the next run reads <code>PR #N, open</code> (through <code>gh</code>) and
 <code>batch/&lt;batch&gt;, unmerged</code> in the done file, drops the mark once the work is merged, and proposes moving an item
 back to the todo file when its PR was closed or its batch branch is gone. A batch branch that is gone or fails the
-ancestor test is first looked up with <code>gh pr list --head</code>: a merged PR drops the mark, an open one turns it into
-<code>PR #N, open</code>, and a failed <code>gh</code> changes nothing.</li>
+ancestor test is first looked up with <code>gh pr list --head</code>: a merged PR drops the mark when it is not
+cross-repository, its base is the integration branch and its head is the branch's tip, an open one turns it into
+<code>PR #N, open</code>, and a failed <code>gh</code> changes nothing. With the branch gone there is no tip to compare, so a merged PR
+leaves the mark and the item is reported until you confirm the merge.</li>
 <li><strong>Spec convergence:</strong> when the batch closes the last open item that cites a spec, checks each
 acceptance criterion against the code (exists, not a stub, wired into a caller; the verifier gets the claim
 that the criterion is not met, so <code>CONFIRMED</code> is a gap and <code>REFUTED</code> means met) and proposes each
@@ -571,9 +573,10 @@ the turn cap and, per lane, its budget, optional model, fast check and extra too
 a lane that only searches, collects or verifies gets <code>&quot;model&quot;: &quot;sonnet&quot;</code>, passed as <code>--model</code>;
 <code>lanes.py</code>, a standard-library script beside the skill, launches, reports, stops, resumes, integrates and cleans up the lanes
 (it is the one entry point; what a <code>lanes.json</code> may ask for is checked in <code>lanes_rules.py</code> beside it;
-<code>launch</code>, <code>resume</code>, <code>integrate</code> and <code>clean --apply</code> take a lock with their PID and start time in the run directory, so
+<code>launch</code>, <code>resume</code>, <code>integrate</code> and <code>clean --apply</code> take a lock with their PID and an identity that a clock step does
+not move (Linux: boot id and start ticks; macOS: the recorded start time) in the run directory, so
 only one acts on a run at a time, and a PID that another process reused holds nothing; an <code>integrate</code> that was killed is cleaned up by the next one, which ends the check or hook it left
-running, only when that process group is proven to be the run's own (the recorded start time, or a member working
+running, only when that process group is proven to be the run's own (the recorded identity, or a member working
 under <code>.worktrees/&lt;run&gt;/</code>), and removes its <code>_hook</code> worktree; run integrate in the background). Each
 lane is a detached <code>claude -p</code> in its own worktree <code>.worktrees/&lt;run&gt;/&lt;lane&gt;</code> on <code>lanes/&lt;run&gt;/&lt;lane&gt;</code> (<code>&lt;run&gt;</code> is the
 run directory's name: letters, digits, <code>-</code> and <code>_</code>) and its own session, so it outlives the turn; the worktree
@@ -588,7 +591,7 @@ it and a <code>.git</code> in a subdirectory: a lane that rewrote its worktree's
 subdirectory, could point git at a config of its own. <code>lanes.py</code>
 refuses a <code>lanes.json</code> with an unknown key, a budget or turn cap that is not a finite number, a <code>model</code>
 that is not an alias or model id, a <code>fast_check</code> or <code>check</code> holding a parenthesis, a comma, a control character or a shell operator (<code>&amp;&amp;</code>, <code>||</code>, <code>|</code>, <code>;</code>, <code>&amp;</code>, <code>&lt;</code>, <code>&gt;</code>), a <code>fast_check</code>, <code>check</code> or <code>allow</code> entry that runs git, a <code>fast_check</code> or <code>allow</code> entry that
-opens any command (a bare <code>Bash</code>, a shell, a wrapper or an interpreter with no script after it, a package runner such as <code>pnpm exec</code>, <code>uv run</code>, <code>poetry run</code>, <code>bundle exec</code> or <code>mise x</code> with nothing or a shell or code flag after it, a build tool with no target (<code>make</code>, <code>just</code>, <code>go</code>, <code>cargo</code>, <code>gradle</code>, <code>mvn</code>, <code>docker</code>, <code>podman</code>, <code>go run</code>, <code>docker run</code>, <code>docker container run</code>, <code>npm run</code>, <code>npm run -w web</code>; only options that run no file of their own may come before the target, as in <code>mvn -B verify</code> or <code>make -C api test</code>; a named target still takes further arguments, so it is no sandbox), a <code>*</code> in any word; <code>check</code> is exempt from this rule, because integrate runs it and no lane is granted it, and <code>resume</code> and <code>integrate</code> do not apply it to a run already launched), an <code>allow</code> entry that
+opens any command (a bare <code>Bash</code>, a shell, a wrapper or an interpreter with no script after it, a package runner such as <code>pnpm exec</code>, <code>uv run</code>, <code>poetry run</code>, <code>bundle exec</code> or <code>mise x</code> with nothing or a shell or code flag after it, a package runner with only options and their values, such as <code>npm -w web</code> or <code>pnpm -r</code>, a build tool with no target (<code>make</code>, <code>just</code>, <code>go</code>, <code>cargo</code>, <code>gradle</code>, <code>mvn</code>, <code>docker</code>, <code>podman</code>, <code>go run</code>, <code>docker run</code>, <code>docker container run</code>, <code>npm run</code>, <code>npm run -w web</code>; only options that run no file of their own may come before the target, as in <code>mvn -B verify</code> or <code>make -C api test</code>; a named target still takes further arguments, so it is no sandbox), a <code>*</code> in any word; <code>check</code> is exempt from this rule, because integrate runs it and no lane is granted it, and <code>resume</code> and <code>integrate</code> do not apply it to a run already launched, except that they still refuse a command prefix that is empty or only <code>*</code>), an <code>allow</code> entry that
 is not one tool rule, or a file rule with an absolute, <code>~</code> or <code>..</code> path; its prompt allows only the lane's
 paths and commits in the worktree, and its report's first line is exactly one status (<code>DONE</code>, <code>REVIEW</code> or <code>BLOCKED</code>, which are final, or <code>CONTINUING</code>; <code>DONE (with notes)</code> counts as none, and the status table says so) and lists what is not
 started, what is not verified and If-X-then-Y contingencies. The status table reads
@@ -656,7 +659,8 @@ worktree. <code>lanes.py integrate &lt;run-dir&gt; &lt;lane&gt;...</code> takes 
 <code>git merge --no-ff</code> in <code>.worktrees/&lt;run&gt;/_integrate</code> on <code>integrate/&lt;run&gt;</code> only, each lane that has finished,
 reports <code>DONE</code>, is clean at its branch tip, has an unchanged prompt, <code>LANES.md</code> and <code>lanes.json</code>, and whose
 <code>lanes.json</code> <code>check</code> exits 0 in its worktree; a lane without <code>check</code> is Manual, and a lane whose diff changes a file
-its own <code>check</code> names (or <code>lanes.json</code>) is refused before the check runs. Every lane's gates run before the
+its own <code>check</code> names (or <code>lanes.json</code>) is refused before the check runs; a glob in the <code>check</code> guards the directory
+before its first wildcard, or without one the files it can match. Every lane's gates run before the
 worktree is added and before the first merge; when git cannot add it, the script still prints each lane's verdict
 (<code>refused</code> or <code>held</code>). It stops at the first conflict, mid-merge. A lane with a file outside its owned paths goes to Needs you. Before the first merge it previews conflicts between the <code>DONE</code> lanes
 (<code>lanes.py conflicts</code>, git 2.38 or later; it moves no ref and changes no working-tree file, though git stores the trial merge's tree objects) and puts them on a <code>Conflicts:</code> line of the merge
@@ -683,7 +687,8 @@ call, run through <code>${CLAUDE_SKILL_DIR}</code>, which the skill's <code>allo
 branches not merged into the base (the integration branch the project names, else <code>origin/HEAD</code>), your open PRs and still-running background work; offers
 <code>developer-os:cleanup</code> for merged branches instead of giving removal commands, and lists what must stay (a worktree
 holding another one, a locked one, the branches of an active run, a branch with no commits of its own; when a
-<code>.devos-state.md</code> exists but cannot be read, the list reads <code>unknown</code> and no merged branch is offered). The default or
+<code>.devos-state.md</code>, <code>AGENTS.md</code>, <code>CLAUDE.md</code> or <code>_Context.md</code> exists but cannot be read, the list reads <code>unknown</code> and no
+merged branch is offered). A base name that a tag shares reads as the branch. The default or
 integration branch, <code>main</code>, <code>master</code>, <code>development</code>, <code>develop</code> and <code>dev</code> are never proposed; prints the Done / Not done / Needs you block; proposes,
 only where worth acting on, lessons (an addition to a note that already covers the topic is
 proposed as a diff to it), rule candidates (with the commit they would reverse), check candidates (for a
