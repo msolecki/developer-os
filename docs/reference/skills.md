@@ -132,7 +132,7 @@ standard.
   agents, skills and `*.md.disabled` agents (a disabled agent is proposed for deletion, with a warning when it is untracked);
   `path:line` references that still resolve but whose line the code has since moved, rewritten or
   deleted, found by `moved_refs.py` over the range from the merge base with the base branch (the integration
-  branch `AGENTS.md` or `_Context.md` names, else `origin/HEAD`; on that branch, from the `CURRENT-STATE.md` commit), skipping doc lines the range itself changed; history
+  branch `AGENTS.md`, `CLAUDE.md` or `_Context.md` names, else `origin/HEAD`; on that branch, from the `CURRENT-STATE.md` commit), skipping doc lines the range itself changed; history
   (dates, hashes, deploy or run ids, phrasing that describes a past change rather than a current
   rule) in `AGENTS.md`, `CLAUDE.md`, project agents and skills, except the evidence under
   `## Likely agent mistakes here`; full model ids where an alias would do (a `model` field in a
@@ -286,14 +286,16 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
   the request already asked for it, always asks when the head moved during the wait, and with no checks reported
   asks whether to merge without CI.
 - **Clean-up:** leaves the head branch (switches the main worktree to the base, removes another clean linked
-  worktree; one with git-ignored files other than dependency and build directories is kept with its local branch and
-  listed under Needs you), fetches with prune and fast-forwards the base, deletes the local branch (`-D` only when its work is
+  worktree; one with git-ignored files other than dependency and build directories, one that is locked and one that
+  holds another registered worktree are kept with their local branch and listed under Needs you), fetches with prune and fast-forwards the base, deletes the local branch (`-D` only when its work is
   in the base, or, after a squash or rebase merge, when its tip equals the pinned head; otherwise it offers
-  `developer-os:cleanup`) and the remote branch in this repository, only when its tip is the merged head and no open
+  `developer-os:cleanup`) and the remote branch in this repository (or the user's fork), only when its tip is the merged head and no open
   PR targets it. It never deletes the default or integration branch, the PR's base, `main`, `master`, `development`,
   `develop` or `dev`: after a release PR with such a head it switches no checkout and removes no worktree, and
   fast-forwards the base only when the main checkout is already on it. For a fork's PR it touches a same-named local
   branch only when its tip is the merged head.
+- **Fork clone:** it uses the base repository's remote as open-pr does, and deletes the head branch on the push remote
+  when the PR's head is in that repository, never in a contributor's fork.
 - **Ends with Stop point and Never:** it does not review or fix the PR (that is pr-cycle) and deploys nothing.
 
 ### cleanup
@@ -301,7 +303,12 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
 [Source](../../plugin/skills/cleanup/SKILL.md). Cleans a repository's local state after merges. It fetches with
 prune, classifies each local branch except the base, the default and integration branches, `main`, `master`,
 `development`, `develop` and `dev` (merged, squash-merged, gone, active) and shows one table with the
-worktree, whether it is dirty, its git-ignored files (dependency and build directories aside) and the last commit. A
+worktree, whether it is dirty, its git-ignored files (dependency and build directories aside) and the last commit.
+Before classifying, it runs session-retro's `state.py` (another skill's script, so that call asks for permission), whose
+`keep` section holds back a worktree with another registered worktree inside it (shown with each inner path and whether
+it is dirty) or a lock, the branches of an active parallel-lanes run or implement-backlog batch, and a branch with no
+commits of its own; those are listed under Needs you, and a failed read deletes nothing. In a fork clone it compares
+with the base repository's remote and accepts a merged PR from the user's own fork. A
 branch is squash-merged only when `git cherry` finds nothing left and it has no merge commit of its own, or when a PR
 merged into the base has its tip as head. After one confirmation for the whole set it first refreshes the
 base from a clean main checkout (it switches to the base only off a branch being deleted; on any other branch it stays
@@ -638,23 +645,26 @@ review is "ready, not yet live", with no date. An offer the user did not give go
 
 [Source](../../plugin/skills/session-retro/SKILL.md). Checks, through `state.py` beside the skill (read-only, one
 call, run through `${CLAUDE_SKILL_DIR}`, which the skill's `allowed-tools` pre-approves), `git status`, unpushed commits,
-branches not merged into the base (the integration branch the project names, else `origin/HEAD`), your open PRs and still-running background work; proposes
-removing merged worktrees and branches, never the default or integration branch, `main`, `master`, `development`,
-`develop` or `dev`; prints the Done / Not done / Needs you block; proposes,
+branches not merged into the base (the integration branch the project names, else `origin/HEAD`), your open PRs and still-running background work; offers
+`developer-os:cleanup` for merged branches instead of giving removal commands, and lists what must stay (a worktree
+holding another one, a locked one, the branches of an active run, a branch with no commits of its own). The default or
+integration branch, `main`, `master`, `development`, `develop` and `dev` are never proposed; prints the Done / Not done / Needs you block; proposes,
 only where worth acting on, lessons (an addition to a note that already covers the topic is
 proposed as a diff to it), rule candidates (with the commit they would reverse), check candidates (for a
 command or path to ask about first, one entry for the project's `.claude/developer-os-guard.json`), plan
 and docs updates (open items of a finished plan become `PLAN-` backlog items, P2 by default, with a
 session line), developer-os feedback (a misfired skill, hook or rule, as an issue draft and the command to file it) and
-skill or hook candidates, each labeled `persistent` or `this-task`. It lists expiring
+skill or hook candidates, each labeled `persistent` or `this-task`. The issue body is written to a temporary directory
+outside the repository before approval, the one file it writes then, so it can be scanned. It lists expiring
 inbox notes (not expired, ending within 7 days, today included; the start notice's window; soonest first, each with
 its end date) with brain-search's `expired.py _inbox --expiring 7`, another skill's script, so that call asks for
 permission and a session started by the Stop hook skips the item.
 Every check result names the commit it ran on (`<command>: <result> at <short SHA>`, plus
 `+ uncommitted: <changed files>` on a dirty tree).
 With a window argument (`14d`, a date or `all`) it follows `references/harvest.md` and runs `harvest.py` beside the
-skill. The script reads the past session transcripts of the current repository, its worktrees included (every
-project only with `--all-projects`). A session whose directory no longer exists outside any repository, such as a
+skill. `harvest.py repo --since <window>`, the one shape the skill pre-approves, reads the past session transcripts of
+the current repository, its worktrees included (every project only with `--all-projects`, without `repo`, which asks
+for permission). A session whose directory no longer exists outside any repository, such as a
 removed worktree beside it, cannot be assigned: the footer counts those left out. It uses the Python 3 standard library only and prints no file names. It lists
 rejected tool calls, user interruptions, agent retractions, tool errors repeated at least twice, accepted replies
 (approval words of English, Polish, German, Spanish, French and Portuguese only: a session held in another language

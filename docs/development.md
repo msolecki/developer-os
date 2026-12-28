@@ -378,7 +378,8 @@ guard and flags each of them;
 on temporary vaults and expects every existing line intact, also without a final newline, and a second run to add
 nothing;
 `tests/session-retro-state.test.sh` runs session-retro's `state.py` on throwaway repositories with and without
-`origin/HEAD` and outside git;
+`origin/HEAD` and outside git, the one lookup of the integration branch, and the `keep` section (a worktree holding a
+dirty one, a locked one, an active run's branches, a branch with no commits of its own);
 `tests/session-retro-harvest.test.sh` runs session-retro's `harvest.py` on the synthetic transcript in
 `tests/fixtures/session-retro/` and expects one line per seeded rejection, retraction and repeated
 error and none for the negatives (a permission-rule denial, an `api-request-blob` copy, a single error,
