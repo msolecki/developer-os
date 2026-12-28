@@ -13,7 +13,8 @@ passes), an `npx <package>` the project does not have (npx_fetches(): npx downlo
 a tool call),
 a force push (--force, -f, a +refspec or remote.<name>.push=+; a --force-with-lease alone passes),
 `git commit -n`, a --no-verify, HUSKY=0, LEFTHOOK=0 or SKIP= in a line that runs git or a hook runner (or as a
-leading assignment), or core.hooksPath in any form, a git config key that makes git run a program
+leading assignment), core.hooksPath set by git (`-c`, a `git config` write) or a GIT_CONFIG_* variable (a read
+or a mention passes), a git config key that makes git run a program
 (core.fsmonitor, core.sshCommand, ... : gitconfig_exec()), and before a
 command that destroys uncommitted or untracked work: `rm` with both a recursive and a force flag,
 `git reset --hard`, `git clean -f` (not a dry run), `git checkout -f`, `git switch --discard-changes`,
@@ -161,9 +162,15 @@ SECRET = re.compile(r"-----BEGIN|A[KS]IA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|
                     r"|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{36}|whsec_[A-Za-z0-9+/=]{20,}|(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}"
                     r"|(?<![A-Za-z0-9])[sr]k_(live|test)_[A-Za-z0-9]{16,}|AIza[0-9A-Za-z_-]{35}|(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}\.eyJ|eyJ[A-Za-z0-9_-]{10,1024}\.eyJ|xox[baprs]-"
                     r"|hooks\.slack\.com/services/T[A-Za-z0-9]+/|[Bb]earer[ \t]+[A-Za-z0-9._~+/-]{20,}"
-                    r"|://[^/\s:]{1,256}:[^@\s]{1,256}@|(?i:password|passwd|secret|token|api_?key|private_?key|access_?key)(?i:(?:[_-]?(?:access|secret|private|api|auth|key|token|base)){0,4})\s*=\s*\"?(?!(?:\$\{?(?:[A-Z_][A-Z0-9_]*|[a-z_]+)\}?|[:?][A-Za-z_]*)(?:[\s\"';,)\]\[&#]|\.(?:\s|$)|$))[^\]\s\"\[]{6,}"
-                    r"|(?i:password|passwd|secret|token|api_?key|private_?key|access_?key)(?i:(?:[_-]?(?:access|secret|private|api|auth|key|token|base)){0,4})[\"']?[ \t]*:[ \t]*[\"']?"
-                    r"(?=[^\s\"',\]\[]{0,256}[0-9])(?=[^\s\"',\]\[]{0,256}[A-Za-z])[^\s\"',\]\[]{8,}")
+                    r"|://[^/\s:]{0,256}:(?!\d{1,5}[/?#])[^@\s]{1,256}@|(?i:password|passwd|secret|token|api_?key|private_?key|access_?key|_(?:pass|pwd)(?![A-Za-z0-9_-]))(?i:(?:[_-]?(?:access|secret|private|api|auth|key|token|base)){0,4})\s*=\s*\"?(?!(?:\$\{?(?:[A-Z_][A-Z0-9_]*|[a-z_]+)\}?|[:?][A-Za-z_]*)(?:[\s\"';,)\]\[&#]|\.(?:\s|$)|$))[^\]\s\"\[]{6,}"
+                    r"|(?i:password|passwd|secret|token|api_?key|private_?key|access_?key|_(?:pass|pwd)(?![A-Za-z0-9_-]))(?i:(?:[_-]?(?:access|secret|private|api|auth|key|token|base)){0,4})[\"']?[ \t]*:[ \t]*[\"']?"
+                    r"(?=[^\s\"',\]\[]{0,256}[0-9])(?=[^\s\"',\]\[]{0,256}[A-Za-z])[^\s\"',\]\[]{8,}"
+                    r"|[Bb]asic[ \t]+(?=[A-Za-z0-9+/]{0,256}[a-z0-9+][A-Z])[A-Za-z0-9+/]{16,}"
+                    r"|curl(?![\w-])(?:[^\n;|&]|\\\n){0,200}?[ \t](?:-[A-Za-z]{0,8}u[ \t]*|--user[ \t=]+)[\"']?[^\s\"':]{1,64}:"
+                    r"(?!(?:\$\{?(?:[A-Z_][A-Z0-9_]*|[a-z_]+)\}?|<[^\s<>]{0,64}>|\[[^\]\s]{0,64}\]|\*{3,})(?:[\s\"']|$))[^\s\"']{4,}"
+                    r"|xapp-[0-9]-[A-Za-z0-9-]{20,}|(?<![A-Za-z0-9])SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}"
+                    r"|(?<![A-Za-z0-9_])hf_[A-Za-z0-9]{30,}|pypi-AgE[A-Za-z0-9_-]{16,}|ya29\.[A-Za-z0-9_-]{20,}"
+                    r"|do[opr]_v1_[A-Fa-f0-9]{40,}|shp(?:at|ca|pa|ss)_[A-Fa-f0-9]{32,}|AGE-SECRET-KEY-1[0-9A-Z]{20,}")
 INSTALL = {"i", "in", "ins", "inst", "insta", "instal", "install", "isnt", "isnta", "isntal", "isntall", "it", "add", "a",
            "update", "up", "upgrade", "remove", "rm", "uninstall", "un"}
 # Read after the call: a PreToolUse additionalContext arrives with the tool's result, so the commit exists by then.
@@ -1061,6 +1068,21 @@ def restores_all(rest):
     return False
 
 
+def options_part(rest):
+    """The words before `--` or a comment: only there is a flag read as one."""
+    return rest[:next((k for k, x in enumerate(rest) if x == "--" or x.startswith("#")), len(rest))]
+
+
+def helps(rest, takes_value, names=("--help",)):
+    """A help flag of its own prints help and changes nothing; as the value of an option (`--body --help`) it is text."""
+    part = options_part(rest)
+    return any(x in names and (k == 0 or not takes_value(part[k - 1])) for k, x in enumerate(part))
+
+
+# git options whose next word is a value, also last in a cluster (`git clean -fe --help` excludes a file of that name).
+GIT_HELP_VALUE = re.compile(r"-[A-Za-z]*[esm]|--exclude|--source|--message")
+
+
 def destroys(words, pos=None, env=False):
     """A git or `find -delete` command that discards work; pos is starts(words) when the caller has it, here and below.
     env: the whole line sets clean.requireForce through the environment (`export GIT_CONFIG_KEY_0=...` in an earlier segment)."""
@@ -1068,6 +1090,8 @@ def destroys(words, pos=None, env=False):
     # GIT_CONFIG_KEY_<n>/GIT_CONFIG_PARAMETERS in the same command set config for it, like `-c`
     env_cfg = env or any(ENV_CLEAN.match(w) for w in words)
     for sub, rest, cfgs in git_subs(words, pos, conf=True):
+        if helps(rest, GIT_HELP_VALUE.fullmatch):
+            continue
         whole = sub in ("checkout", "restore") and restores_all(rest)
         force = any(long(x, "--force", 3) or short(x, "f") for x in rest)  # `--f`: the one option of that letter
         if sub == "config" and not any(x in ("--get", "--get-all", "get", "--list", "-l") for x in rest) and any(
@@ -1236,8 +1260,22 @@ def applies_plan(rest):
     return False
 
 
+INFRA_DRY = {"kubectl": "--dry-run", "helm": "--dry-run", "pulumi": "--preview-only"}
+INFRA_HELP = {"terraform": ("--help", "-help"), "tofu": ("--help", "-help")}
+
+
+def infra_dry(name, rest):
+    """The tool's dry-run flag, the last one deciding; `=none` and `=false` run for real."""
+    flag, runs = INFRA_DRY.get(name), []
+    for x in options_part(rest) if flag else ():
+        word, eq, value = x.partition("=")
+        if word == flag:
+            runs.append(not eq or value.lower() in ("client", "server", "true"))
+    return bool(runs) and runs[-1]
+
+
 def infra(words, pos=None):
-    """A command from INFRA in command position, also after RUNNERS."""
+    """A command from INFRA in command position, also after RUNNERS; a dry run and a help flag pass."""
     for i in starts(words) if pos is None else pos:
         while i < len(words) and words[i].rsplit("/", 1)[-1] in RUNNERS:
             i += 1
@@ -1246,6 +1284,8 @@ def infra(words, pos=None):
         if i >= len(words) or words[i].rsplit("/", 1)[-1] not in INFRA_NAMES:  # the name first: see installs()
             continue
         name, rest = words[i].rsplit("/", 1)[-1], words[i + 1:]
+        if helps(rest, INFRA_VALUE.__contains__, INFRA_HELP.get(name, ("--help",))) or infra_dry(name, rest):
+            continue
         ops = [x for k, x in enumerate(rest) if not x.startswith("-") and (k == 0 or rest[k - 1] not in INFRA_VALUE)]
         flags = {x.split("=")[0] for x in rest if x.startswith("-")}
         if name == "vercel" and any(x == "--target=production" or (x == "--target" and rest[k + 1:k + 2] == ["production"])
@@ -1485,8 +1525,7 @@ def classes(words, pos=None):
             continue
         rest = words[i + 1:]
         values = CLI_VALUE.get(name, ())
-        # `--help` as a flag of its own prints help; as the value of an option (`--body --help`) it is text.
-        if any(x == "--help" and (k == 0 or rest[k - 1] not in values) for k, x in enumerate(rest)):
+        if helps(rest, values.__contains__):
             continue
         ops = [x for k, x in enumerate(rest) if not x.startswith("-") and (k == 0 or rest[k - 1] not in values)]
         flags = {x.split("=")[0] for x in rest if x.startswith("-")}
@@ -1781,25 +1820,54 @@ def drops_tests(words, pos=None):
 
 # Facts about the Bash line that a view no longer shows (it drops `$`), set by main() before the scan.
 LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True, "pushcfg": True,
-        "substvar": True, "spaced": False, "dlsub": False}
+        "substvar": True, "spaced": False, "dlsub": False, "lostvalue": False,
+        "tempvars": frozenset()}
 # Only `$TMPDIR`/`${TMPDIR}` before `/` or the word's end name the temp root; `${TMPDIR:-x}` is any other expansion.
 TMPDIR_REF = re.compile(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s'\";&|()<>`]|\\[\"ntr]|$)")
-# A push whose own command holds `$` or a backquote: the views drop `$`, so its refspec cannot be read.
-# Each command is read once from its first `push` (a pattern tried from every `push` was quadratic on `push push …`).
-PUSH_WORD = re.compile(r"\bpush\b")
-PUSH_END = re.compile(r"[;&|]|\\n")
+# A `git push` whose own command holds `$` or a backquote: the views drop `$`, so its refspec cannot be read.
+# Each command is read word by word, once (a pattern tried from every `push` was quadratic on `push push …`).
+PUSH_END = re.compile(r"[;&|\n]")
 EXPANSION = re.compile(r"[$`]")
+# A quoted string, an unclosed one to the end: always succeeds, so no scan is repeated from a later quote.
+QUOTED = re.compile(r""""(?:[^"\\]|\\.)*(?:"|\Z)|'[^']*(?:'|\Z)""", re.S)
+SHELL_WORD = re.compile(r"\S+")
 # `git` in a view, then `--git-dir` or `--work-tree` anywhere after it: searched once from the first `git`.
 GIT_START = re.compile(r"(?:^|[\s/])git(?=\s)")
 GIT_ELSEWHERE = re.compile(r"\s(?:--git-dir|--work-tree)(?:[\s=]|$)")
 
 
+def git_push_end(piece):
+    """The index past the first `push` that is git's subcommand (past its global options), None without one. A word
+    that expands (`"$d"`, `$(pwd)`) is skipped, so it does not stand in for the subcommand."""
+    git = value = False
+    for m in SHELL_WORD.finditer(piece):
+        word = m.group(0).strip("\"'\\(){}`")
+        if word.rsplit("/", 1)[-1].lower() in ("git", "$git"):
+            git, value = True, False
+        elif not git:
+            continue
+        elif value:
+            value = False
+        elif word.startswith("-"):
+            value = word in GIT_GLOBAL_VALUE or word == "--config-env"
+        elif word == "push":
+            return m.end()
+        elif not EXPANSION.search(word) and not word.endswith(")"):
+            git = False
+    return None
+
+
 def push_var(cmd):
-    """A push whose own command (up to `;`, `&`, `|` or a newline) holds `$` or a backquote after it."""
-    for piece in PUSH_END.split(cmd):
-        m = PUSH_WORD.search(piece)
-        if m and EXPANSION.search(piece, m.end()):
-            return True
+    """A `git push` whose own command (up to `;`, `&`, `|` or a newline) holds `$` or a backquote after it. Read twice:
+    as written, for a command inside quotes (`sh -c "git push $B"`), and with each quoted string as one word, for an
+    option value that holds spaces."""
+    s = decoded(cmd)
+    s = re.sub(r"\$\{IFS[^}\s]*\}|\$IFS", " ", cmd if s is None else s)
+    for piece in PUSH_END.split(s):
+        for reading in (piece, QUOTED.sub(lambda m: re.sub(r"\s", "_", m.group(0)), piece)):
+            end = git_push_end(reading)
+            if end is not None and EXPANSION.search(piece, end):
+                return True
     return False
 
 
@@ -2113,6 +2181,34 @@ def find_xargs_rm(segs):
 RM_LISTED = re.compile(r"(?:^|[^\w-])rm\s+(?:-\S+\s+)*[(`]\s*(?:find|git\s+ls-files)\b", re.I)
 
 
+GIT_CONFIG_READS = ("--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l")
+# A `git config core.hooksPath` value the views lose: an empty quote pair, or one that starts with a substitution.
+HOOKS_LOST = re.compile(r"(?i)core\.hookspath[\"']?[ \t]+(?:\"\"|''|\"?(?:\$[({]|`))")
+
+
+def writes_hookspath(rest, fed):
+    """The words after `git config` set or remove core.hooksPath; a read or a key without a value is none.
+    fed: a feeder (`xargs`) hands the command a value the line does not show."""
+    k = next((j for j, x in enumerate(rest) if x.lower().endswith("core.hookspath")), None)
+    if k is None:
+        return False
+    before = rest[:k]
+    first = [w for w in before if not w.startswith("-")][:1]
+    if any(x in GIT_CONFIG_READS for x in before) or first in (["get"], ["list"]):
+        return False
+    if any(x in ("--unset", "--unset-all") for x in before) or first == ["unset"]:
+        return True
+    skip = False
+    for x in rest[k + 1:]:
+        if skip:
+            skip = False
+        elif REDIRECT_WORD.match(x):
+            skip = REDIRECT_WORD.fullmatch(x) is not None
+        elif not x.startswith("-"):
+            return True
+    return fed or LINE["lostvalue"]
+
+
 def scan(line):
     """Yields each hit's REASONS key or (key, rule) in order, so a quieted hit does not hide a later one (loud())."""
     segs = []
@@ -2150,13 +2246,18 @@ def scan(line):
         hit = classes(words, cmd)
         if hit:
             yield hit
-        hookspath = False
+        runs_git = loose or any(GIT_WORD.search(words[i]) for i in at)
+        fed_value = any(w.rsplit("/", 1)[-1] in FEEDERS for w in words)
+        # `git config core.hooksPath x`: it outlives the command
+        hookspath = any(sub == "config" and writes_hookspath(rest, fed_value)
+                        for sub, rest in git_subs(words, None if loose else at))
         for i, x in enumerate(words):
             bypass = NO_VERIFY.fullmatch(x) or x in ("HUSKY=0", "LEFTHOOK=0") or x.startswith("SKIP=")
             low = x.lower()
-            if (bypass and (i in at or loose or hooked)) or "core.hookspath=" in low:
+            setting = x.startswith("GIT_CONFIG_")
+            if (bypass and (i in at or loose or hooked)) or ((setting or runs_git) and "core.hookspath=" in low):
                 bypassed = True
-            elif low.endswith("core.hookspath"):  # `git config core.hooksPath x`: it outlives the command
+            elif setting and low.endswith("core.hookspath"):
                 hookspath = True
             if GIT_WORD.search(x) and (i in at or loose):
                 git = True
@@ -2716,9 +2817,35 @@ def joined(cmd):
     return json.dumps("".join(out), ensure_ascii=False)[1:-1]
 
 
+TEMP_ASSIGN = re.compile(r"(?:^|;|&&|\n)[ \t]*(?:export[ \t]+)?([A-Za-z_]\w*)=(\"?)\$\(mktemp -d(?: -t [\w.-]+)?\)\2[ \t]*"
+                         r"(?=;|&&|\n|$)")
+
+
+def temp_vars(s):
+    """The names whose `$name` is a directory the line itself makes with `mktemp -d`, so a view's `name/...` is scratch.
+    s is the shell's text. Each name is set once and nowhere else mentioned but as an expansion: a second assignment,
+    `read name`, a literal path `name/x` or a single-quoted `'$name'` keeps it unknown. A line that sets TMPDIR or makes
+    a link has none: either may lead the directory out of the temp roots."""
+    if "mktemp" not in s or "TMPDIR=" in s or LINKING.search(s):
+        return frozenset()
+    quoted = [q for q in QUOTED.findall(s) if q.startswith("'")]
+    found = set()
+    for m in TEMP_ASSIGN.finditer(s):
+        name = m.group(1)
+        if name in ("HOME", "PWD", "OLDPWD"):
+            continue
+        use = re.compile(r"\$\{?%s(?!\w)" % name)
+        first = use.search(s)
+        if (len(re.findall(r"(?<![\w$-])(?<!\$\{)%s(?!\w)" % name, s)) == 1 and not (first and first.start() < m.start())
+                and not re.search(r"\\\$\{?%s(?!\w)|(?<![\w-])-[A-Za-z]+%s/" % (name, name), s)
+                and not any(use.search(q) for q in quoted)):
+            found.add(name)
+    return frozenset(found)
+
+
 def scratch(path):
     t = os.path.normpath(path)
-    if t in ("/dev/null", "/dev/stdout", "/dev/stderr") or t.startswith("/dev/fd/"):
+    if t in ("/dev/null", "/dev/stdout", "/dev/stderr") or t.startswith("/dev/fd/") or t.split("/", 1)[0] in LINE["tempvars"]:
         return True
     if not (t + "/").startswith(TEMP):
         return False
@@ -3360,6 +3487,19 @@ def linked(cwd):
             return LINKED[cwd]
         out = raw.decode("utf-8", "replace")
         paths = [line[9:] for line in out.splitlines() if line.startswith("worktree ")]
+        # For a submodule the first entry is its git directory; core.worktree there names the checkout.
+        if paths and not os.path.lexists(os.path.join(paths[0], ".git")):
+            try:
+                code, raw = devos().run_git("config", "--file", os.path.join(paths[0], "config"), "--get", "core.worktree",
+                                            timeout=git_timeout())
+            except OSError:
+                return LINKED[cwd]
+            checkout = raw.decode("utf-8", "replace").strip() if code == 0 else ""
+            if checkout:
+                checkout = os.path.join(paths[0], checkout)
+                if resolve(checkout).lower() == top.lower():  # the submodule's own checkout is its main one: no check
+                    return LINKED[cwd]
+                paths.insert(0, checkout)
     # Compared without case, as protected() does: on a macOS volume `MAIN/a.txt` is the main checkout's file.
     trees = [resolve(p).lower() for p in paths]
     if top.lower() in trees:  # a submodule's `.git` is a file too
@@ -3374,14 +3514,10 @@ RULE_WORD = re.compile(r"[A-Za-z0-9._:/@=+-]{1,64}")
 RULE_GLOB = re.compile(r"[A-Za-z0-9._/@+*?-]{1,128}")
 
 
-def project_rules(cwd):
-    """(project root, command rules, path rules) from RULES_FILE; anything malformed voids the whole file."""
-    none = (None, [], [])
+def rules_file(path):
+    """(command rules, path rules) of one RULES_FILE; anything malformed voids the whole file."""
+    none = ([], [])
     try:
-        root = toplevel(cwd) or (resolve(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd) else None)
-        if not root:
-            return none
-        path = os.path.join(root, RULES_FILE)
         if os.path.islink(path) or not os.path.isfile(path) or os.path.getsize(path) > RULES_BYTES:
             return none
         with open(path, "rb") as f:
@@ -3400,9 +3536,27 @@ def project_rules(cwd):
                 globs.append(g)
             else:
                 return none
-        return root, commands, globs
+        return commands, globs
     except (OSError, ValueError):
         return none
+
+
+def project_rules(cwd):
+    """(project root, command rules, path rules) from the root's RULES_FILE and, in a linked worktree, the main checkout's,
+    which may be untracked there. A rule only adds a question, so the two add up."""
+    try:
+        root = toplevel(cwd) or (resolve(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd) else None)
+        if not root:
+            return None, [], []
+        trees = worktree_paths(root) if os.path.isfile(os.path.join(root, ".git")) else None
+        commands, globs = [], []
+        for d in [root] + (trees or [])[:1]:
+            c, g = rules_file(os.path.join(d, RULES_FILE))
+            commands += c
+            globs += g
+        return root, commands, globs
+    except (OSError, ValueError):
+        return None, [], []
 
 
 def glob_match(pat, s):
@@ -4740,6 +4894,8 @@ def main():
     plain = cmd if plain is None else plain
     LINE["substvar"] = GCE_SUBST.search(cmd) is not None or GCE_SUBST.search(plain) is not None
     LINE["spaced"] = spaced_config_runs(plain)
+    LINE["lostvalue"] = HOOKS_LOST.search(plain) is not None
+    LINE["tempvars"] = temp_vars(plain) if read_only(raw) else frozenset()
     LINE["dlsub"] = "curl" in plain.lower() or "wget" in plain.lower()
     LINE["dlsub"] = LINE["dlsub"] and arg_download(plain)
     # Quotes are not tracked: an extra ask costs one click, a missed install rewrites the lockfile.

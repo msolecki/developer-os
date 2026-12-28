@@ -18,7 +18,11 @@ export DEVELOPER_OS_HOOK_TRACE=1
 gerr=$(mktemp)
 # Every non-empty output, for one JSON shape check at the end (T90): a substring match passes a malformed decision.
 shapes=$(mktemp)
-trap 'rm -rf "$qc" "$gerr" "$shapes"' EXIT
+sweep=
+# sweep: the F11 fixture in the checkout, which an interrupted run would otherwise leave behind with its links in /tmp
+trap 'rm -rf "$qc" "$gerr" "$shapes" ${sweep:+"$sweep"}; rm -f "/tmp/dos-sweep-link-$$" "/tmp/dos-sweep-link2-$$"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 # The fixture repositories ignore the developer's global and system git config (a gpgsign, a hooksPath, a template).
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
@@ -161,6 +165,21 @@ check ask "$(fx 'git push origin \\+main')"
 check ask "$(fx 'git push -\\-force')"
 check ask "$(fx 'git commit --no\\-verify')"
 check ask "$(fx 'git -c core\\.hooksPath=/dev/null commit')"
+# A read, a search or a mention of core.hooksPath runs no hooks around anything: only a git write or GIT_CONFIG_* asks.
+for c in 'git config --get core.hooksPath' 'git config --global --get-all core.hooksPath' 'git config get core.hooksPath' \
+  'git config core.hooksPath' 'git config core.hooksPath >/dev/null' 'git config core.hooksPath 2>&1 | cat' \
+  'git config -l' 'd=$(git config core.hooksPath)' 'grep -rn core.hooksPath docs' 'rg -n \"core.hooksPath\" plugin' \
+  'git log --grep core.hooksPath' 'git grep core.hooksPath' 'echo \"see core.hooksPath\"' 'grep -rn \"core.hooksPath=\" docs' \
+  'echo git config core.hooksPath x'; do
+  check pass "$(fx "$c")"
+done
+for c in 'git config set core.hooksPath x' 'git config --file f core.hooksPath x' 'git config --add core.hooksPath x' \
+  'git config --unset core.hooksPath' "git config core.hooksPath ''" 'git config core.hooksPath \"\"' \
+  'git config core.hooksPath $(pwd)/hooks' 'git config core.hooksPath \"$(mktemp -d)\"' 'git config core.hooksPath `pwd`' \
+  'git -C sub config core.hooksPath x' 'export GIT_CONFIG_KEY_0=core.hooksPath' 'echo /tmp/h | xargs git config core.hooksPath' \
+  'echo \"git config core.hooksPath x\" | sh'; do
+  check ask "$(fx "$c")" "[guard:hookspath"
+done
 check ask "$(fx 'HUSKY\\=0 git commit')"
 check ask "$(fx 'pnpm add -D \"\n\" zod')"
 check ask "$(fx 'pnpm add --filter \"web\n\" zod')"
@@ -765,6 +784,21 @@ for c in 'terraform plan' 'terraform apply' 'prisma migrate dev' 'npx drizzle-ki
   'echo vercel --target production' 'echo terraform destroy' 'grep -rn \"kubectl delete\" docs'; do
   check pass "$(fx "$c")"
 done
+# A dry run and `--help` change nothing, for these tools and for `git reset --hard` too.
+for c in 'kubectl delete -f k.yaml --dry-run=client' 'kubectl delete pod x --dry-run=server' 'kubectl delete pod x --dry-run' \
+  'helm uninstall x --dry-run' 'helm uninstall x --help' 'cdk destroy --help' 'pulumi destroy --preview-only' \
+  'npx prisma migrate reset --help' 'terraform destroy -help' 'docker compose down -v --help' 'vercel --prod --help' \
+  'git reset --hard --help' 'git clean -f --help'; do
+  check pass "$(fx "$c")"
+done
+for c in 'kubectl delete pod x --dry-run=none' 'helm uninstall x --dry-run=false' 'kubectl delete pod x --dry-run --dry-run=none' \
+  'pulumi destroy --preview-only=false' 'cdk destroy --dry-run' 'terraform destroy -auto-approve # --help' \
+  'kubectl delete pod x -- --help' 'kubectl delete pod x && helm uninstall y --dry-run'; do
+  check ask "$(fx "$c")" "infrastructure"
+done
+for c in 'git clean -f -e --help' 'git rm -f -- --help' 'git reset --hard # --help'; do
+  check ask "$(fx "$c")" "deletes files"
+done
 
 # SEC-16: heredoc commit message; the body of a quoted-delimiter heredoc is never expanded
 check ctx "$(fx 'git commit -m \"$(cat <<'"'"'EOF'"'"'\nfix npm install bug\n\nrm -rf old\nEOF\n)\"')" "fast check"
@@ -802,6 +836,19 @@ for c in 'git diff --out=src/x.patch' 'git diff --outp src/x.patch' 'git format-
   check ask "$(fa $r "$c")" "read-only"
 done
 check pass "$(fa $r 'git diff --out=/tmp/x.patch')"
+# A read-only agent writes into the directory its own line makes with `mktemp -d`.
+for c in 'd=$(mktemp -d); echo x > $d/f' 'd=$(mktemp -d) && echo x > \"$d/f\" && cat $d/f' 'd=\"$(mktemp -d)\"\necho x > \"${d}\"/f' \
+  'export d=$(mktemp -d); mkdir -p $d/sub && cp a.ts $d/ && git diff > $d/x.diff' 'tmp=$(mktemp -d -t probe); tee $tmp/a'; do
+  check pass "$(fa $r "$c")"
+done
+for c in 'echo x > $d/f' 'd=$(mktemp -d); d=.; echo x > $d/f' 'd=$(mktemp -d); read d; echo x > $d/f' \
+  'd=$(mktemp -d); for d in .; do echo x > $d/f; done' 'd=$(mktemp -d); echo x > d/f' 'd=$(mktemp -d); echo x > ./d/f' \
+  'd=$(mktemp -d); git diff -od/x.patch' 'd=$(mktemp -d); echo x > $d/../f' 'd=$(mktemp -d); echo x > $dd/f' \
+  'd=$(mktemp -d ./x.XXXX); echo x > $d/f' 'd=$(mktemp -d -p .); echo x > $d/f' 'TMPDIR=.; d=$(mktemp -d); echo x > $d/f' \
+  'd=$(mktemp -d) echo x > $d/f' 'echo x > $d/f; d=$(mktemp -d)' "d=\$(mktemp -d); echo x > '\$d/f'" \
+  'd=$(mktemp -d); ln -s $PWD $d/l; echo x > $d/l/f' 'PWD=$(mktemp -d); cd src; echo x > $PWD/f'; do
+  check ask "$(fa $r "$c")" "read-only"
+done
 # FLOW-57: a vendored test directory is not a project test
 for c in 'rm node_modules/p/test/x.js' 'rm vendor/a/tests/b.php' 'rm .venv/lib/x/tests/a.py' 'git rm node_modules/p/test/x.js'; do
   check pass "$(fx "$c")"
@@ -1161,6 +1208,17 @@ for c in 'git status' 'git log -1' 'git fetch origin' 'git merge-base HEAD main'
 done
 check ctx "$(fdg "$wt/a" 'git commit -m x')"
 rm -rf "$wt"
+# a submodule's linked worktree: `git worktree list` names the git directory first, so core.worktree names the checkout
+sm=$(mktemp -d) && git init -q "$sm/lib" &&
+  git -C "$sm/lib" -c commit.gpgsign=false commit -q --allow-empty -m init && git init -q "$sm/super" &&
+  git -C "$sm/super" -c protocol.file.allow=always submodule add -q "$sm/lib" sub 2>/dev/null &&
+  git -C "$sm/super/sub" worktree add -q "$sm/wt" -b lane-s 2>/dev/null || { fail=1; echo "FAIL: could not build the submodule fixture"; }
+check ask "$(fc "$sm/wt" Write "$sm/super/sub/a.txt")" "another worktree"
+check ask "$(fcx "$sm/wt" "echo x > $sm/super/sub/a.txt")" "another worktree"
+check pass "$(fc "$sm/wt" Write "$sm/wt/a.txt")"
+check pass "$(fc "$sm/wt" Write "$sm/super/a.txt")"
+check pass "$(fc "$sm/super/sub" Write "$sm/wt/a.txt")"
+rm -rf "$sm"
 
 # D4: tighten-only project rules in .claude/developer-os-guard.json
 pr=$(mktemp -d) && mkdir -p "$pr/.claude" "$pr/.git" "$pr/infra/prod/eu" "$pr/sub"
@@ -1226,6 +1284,24 @@ rules '{"ask":[{"command":["make","deploy"]}]}'
 mv "$pr/.claude/developer-os-guard.json" "$pr/real.json" && ln -s ../real.json "$pr/.claude/developer-os-guard.json"
 check pass "$(fcx "$pr" 'make deploy')"
 rm -rf "$pr"
+# a linked worktree also reads the main checkout's rules file, which may be untracked there
+pw=$(mktemp -d) && git init -q "$pw/main" &&
+  git -C "$pw/main" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q --allow-empty -m init &&
+  git -C "$pw/main" worktree add -q "$pw/a" -b lane-a 2>/dev/null &&
+  mkdir -p "$pw/main/.claude" "$pw/a/.claude" || { fail=1; echo "FAIL: could not build the worktree rules fixture"; }
+printf '{"ask":[{"command":["make","deploy"]},{"path":"infra/prod/**"}]}' > "$pw/main/.claude/developer-os-guard.json"
+check ask "$(fcx "$pw/a" 'make deploy')" "$fixed"
+check ask "$(fc "$pw/a" Write "$pw/a/infra/prod/a.tf")" "$fixed"
+check ask "$(fcx "$pw/main" 'make deploy')" "$fixed"
+check pass "$(fcx "$pw/a" 'make build')"
+# the worktree's own file only adds: the main checkout's rules stay, also next to a malformed own file
+printf '{"ask":[{"command":["make","build"]}]}' > "$pw/a/.claude/developer-os-guard.json"
+check ask "$(fcx "$pw/a" 'make build')" "$fixed"
+check ask "$(fcx "$pw/a" 'make deploy')" "$fixed"
+check pass "$(fcx "$pw/main" 'make build')"
+printf 'not json' > "$pw/a/.claude/developer-os-guard.json"
+check ask "$(fcx "$pw/a" 'make deploy')" "$fixed"
+rm -rf "$pw"
 # the rules file itself is a protected path
 check ask "$(fe Edit /x/.claude/developer-os-guard.json)" "guard rules"
 check ask "$(fe Write /x/.claude/developer-os-guard.json)" "guard rules"
@@ -2248,6 +2324,16 @@ for c in 'git push origin main' 'git push origin master' 'git push origin develo
 done
 for c in 'git push -o ci.skip -n origin main' 'git push origin feat && echo $?' 'git push origin feat\necho $HOME'; do
   check pass "$(fx "$c")"
+done
+# Only a `git push` with its own `$` cannot be read: another program's or word's `push` is no such push.
+for c in 'docker push \"$IMAGE\" && git push origin v1.2.3' 'echo \"push $BRANCH\" && git push -u origin feat' \
+  'git stash push -- \"$f\" && git push origin feat' 'git -C \"$d\" push origin feat'; do
+  check pass "$(fcx /x/gone "$c")"
+done
+check ctx "$(fcx /x/gone 'git commit -m \"push $x\" && git push origin feat')" "fast check"
+for c in 'git -C x push origin \"$B\"' 'git -c a.b=c push origin $B' '/usr/bin/git push origin $B' \
+  'sh -c \"git push origin $B\"' 'echo \"git push origin $B\" | sh' 'git${IFS}push origin $B'; do
+  check ask "$(fx "$c")" "guard:push-default"
 done
 check ask "$(fx 'git push origin +main')" "guard:push;"
 for c in 'git push origin feat' 'git push origin main:feat' 'git push -u origin feature/main-fix' 'git push origin v1.0' \
@@ -3464,14 +3550,21 @@ done
 rm -rf "$nx9"
 # F11: a symlink in /tmp is no scratch, and a $TMPDIR outside the temp roots is no temp directory.
 # the link leads out of the temp roots: into a directory beside the plugin, not into mktemp's
-sp="$(cd "$(dirname "$guard")/../.." && pwd)/.sweep-scratch-$$"
-mkdir -p "$sp/src" && ln -s "$sp" "/tmp/dos-sweep-link-$$" || { fail=1; echo "FAIL: could not build the scratch-link fixture"; }
-check ask "$(fag developer-os:scout "echo x > /tmp/dos-sweep-link-$$/src/a.ts")" "read-only"
-check ask "$(fag developer-os:scout "ln -s $sp /tmp/dos-sweep-link2-$$ && echo x > /tmp/dos-sweep-link2-$$/src/a.ts")" "read-only"
-check ask "$(fag developer-os:implementer "echo x > /tmp/dos-sweep-link-$$/src/middleware.ts")"
+checkout=$(cd "$(dirname "$guard")/../.." && pwd -P)
+case $checkout/ in
+  # there a link into the checkout still leads into a temp root, which the guard rightly passes
+  /tmp/* | /private/tmp/* | /var/tmp/* | /private/var/tmp/* | /var/folders/* | /private/var/folders/*)
+    echo "SKIP scratch-link cases: the checkout is under a temp directory" ;;
+  *)
+    sweep="$checkout/.sweep-scratch-$$"
+    mkdir -p "$sweep/src" && ln -s "$sweep" "/tmp/dos-sweep-link-$$" || { fail=1; echo "FAIL: could not build the scratch-link fixture"; }
+    check ask "$(fag developer-os:scout "echo x > /tmp/dos-sweep-link-$$/src/a.ts")" "read-only"
+    check ask "$(fag developer-os:scout "ln -s $sweep /tmp/dos-sweep-link2-$$ && echo x > /tmp/dos-sweep-link2-$$/src/a.ts")" "read-only"
+    check ask "$(fag developer-os:implementer "echo x > /tmp/dos-sweep-link-$$/src/middleware.ts")"
+    rm -f "/tmp/dos-sweep-link-$$" "/tmp/dos-sweep-link2-$$"; rm -rf "$sweep" ;;
+esac
 check pass "$(fag developer-os:scout 'echo x > /tmp/dos-sweep-plain.txt')"
 check pass "$(fag developer-os:scout 'git diff > /tmp/x.diff')"
-rm -f "/tmp/dos-sweep-link-$$" "/tmp/dos-sweep-link2-$$"; rm -rf "$sp"
 otmp9=${TMPDIR-}
 export TMPDIR=/custom/tmp
 check ask "$(fag developer-os:scout 'git diff > /custom/tmp/x.diff')" "read-only"
