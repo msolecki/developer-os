@@ -20,9 +20,9 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="dos-source" content="plugin/agents/code-reviewer.md@5ae2305a4c1d">
 <meta name="dos-source" content="plugin/agents/performance-engineer.md@17dc8e26a08c">
-<meta name="dos-source" content="plugin/agents/qa-expert.md@40671c814745">
+<meta name="dos-source" content="plugin/agents/qa-expert.md@e90434700599">
 <meta name="dos-source" content="plugin/agents/research-analyst.md@167b2f0a4a79">
-<meta name="dos-source" content="plugin/agents/scout.md@f97ba51d8dd3">
+<meta name="dos-source" content="plugin/agents/scout.md@c868f519d91e">
 <meta name="dos-source" content="plugin/agents/verifier.md@6322eac052b9">
 <meta name="dos-source" content="plugin/agents/security-auditor.md@2f788a911bf8">
 <meta name="dos-source" content="plugin/agents/database-reviewer.md@a42a69d9d201">
@@ -384,7 +384,7 @@
       <div class="fact"><dt>Used by</dt><dd>session-retro, docs-sync, brain-search, brain-capture, skill-usage and project-init (the conventions sweeps), audit-to-backlog (Workflow variant, to list directories); on request</dd></div>
     </dl>
     <h3 id="scout-report">scout report</h3>
-    <p>The findings inline as a compact list or table, each with its <code>file:line</code> or URL, then one <code>Not found:</code> line with what it looked for and where. It never writes a report file.</p>
+    <p>The findings inline as a compact list or table, each with its <code>file:line</code> or URL, then one <code>Not found:</code> line with what it looked for and where. It never writes a report file. It retries a transient failure (network, timeout) at most twice; a failure only a person can fix, such as an expired <code>gh</code> login, quota, a missing secret or an unclear brief, is <code>BLOCKED</code> at once.</p>
     <div class="callout never">
       <h3 id="what-scout-never-does">What scout never does</h3>
       <ul>

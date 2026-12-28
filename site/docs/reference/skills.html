@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@146a57861646">
+<meta name="dos-source" content="docs/reference/skills.md@261ccbf476dc">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -88,14 +88,19 @@ audit-to-backlog. Findings become <code>CONV-NN</code>
 backlog items with a <code>Check</code> that fails while the violation is there. With the Agent tool and two or
 more conventions skills or several packages, the probe sweeps go to parallel <code>developer-os:scout</code> agents, which
 return <code>file:line</code> matches; the session judges and rates.</li>
-<li><strong>Backlog paths:</strong> without a <code>Backlog:</code> line and default files, the paths are a decision for
-you, and the <code>Backlog:</code> line is a numbered item like the rest.</li>
+<li><strong>Backlog paths:</strong> without a <code>Backlog:</code> line and default files, the report asks question <code>P</code>
+(the defaults, or paths you name), and the <code>Backlog:</code> line is a numbered item like the rest. No
+backlog item or <code>Backlog:</code> line is written before the answer.</li>
+<li><strong>Vault project slug:</strong> with a vault configured and no valid <code>Vault project slug:</code> line, the report
+asks question <code>S</code> with a proposed slug (the rule of brain-setup step 3a). "All" does not answer it.</li>
 <li><strong>Plugin for teammates:</strong> when <code>.claude/settings.json</code> has neither developer-os's <code>extraKnownMarketplaces</code> entry nor
 its <code>enabledPlugins</code> entry, a <code>[settings]</code> item adds both and keeps every other key.</li>
-<li><strong>Scaffold:</strong> the files of the plugin's project template (<code>plugin/project-template/</code>) that the
-repository lacks become one <code>[scaffold]</code> item naming each file. After approval it copies them one
-at a time, never overwriting a file that exists; a file another item creates is left to that item,
-and <code>TODO.md</code>, the template decision record and, without a UI, <code>DESIGN.md</code> are left out.</li>
+<li><strong>Scaffold:</strong> of the plugin's project template (<code>plugin/project-template/</code>), only the files useful
+with placeholders are copied: <code>AGENTS.md</code>, <code>CLAUDE.md</code>, <code>.gitignore</code>, <code>_Context.md</code> and
+<code>docs/index.md</code>. Those the repository lacks become one <code>[scaffold]</code> item naming each file. After
+approval it copies them one at a time, never overwriting a file that exists, then drops the
+<code>DESIGN.md</code> lines and the index rows that would point at nothing (an index left with no row is not copied). A file another item creates is left
+to that item. The content docs and <code>DESIGN.md</code> are left to docs-sync.</li>
 <li><strong>Local plans:</strong> when <code>git check-ignore -q docs/plans/x</code> fails, a <code>[local]</code> item appends <code>docs/plans/</code>
 to the repository's untracked <code>.git/info/exclude</code> after approval, so plans never reach a commit.</li>
 <li><strong>Deliberate choices:</strong> a practice the project's <code>AGENTS.md</code>, <code>docs/pitfalls.md</code> or decision
@@ -108,7 +113,8 @@ from different skills that ask for opposite end states of the same code, or an i
 contradicts a plan step, become one conflict question <code>D&lt;n&gt;</code> with sides A and B, never two
 numbered items that "all" could accept together.</li>
 <li><strong>Output:</strong> the stack, which skills applied, one numbered list across all of them, one
-A/B/C question, and a <code>D&lt;n&gt;</code> A/B question per conflict, answered in the same line ("A D1A").</li>
+A/B/C question, <code>P</code> and <code>S</code> when they apply, and a <code>D&lt;n&gt;</code> A/B question per conflict, answered in
+the same line ("A PA SA D1A").</li>
     </ul>
     <h3 id="project-baseline">project-baseline</h3>
     <p><a href="../../skills/project-baseline.html">Source</a>. A presence check for 25 engineering
@@ -131,7 +137,7 @@ manager's outdated report, and a missing one becomes a <code>BASE-NN</code> back
           <tr><td>Safe error responses</td><td>one error envelope, no stack traces or internal fields (skipped without an API)</td></tr>
           <tr><td>CHANGELOG</td><td><code>CHANGELOG.md</code> in Keep a Changelog format</td></tr>
           <tr><td>Docs-vs-code check</td><td>a script or CI step checks docs against code</td></tr>
-          <tr><td>Design system file</td><td>a UI project has a root <code>DESIGN.md</code> (skipped without a UI); beside a generated theme, also a decision record naming the token source of truth</td></tr>
+          <tr><td>Design system file</td><td>a UI project has a root <code>DESIGN.md</code> with its own tokens, not the template's samples (skipped without a UI); beside a generated theme, also a decision record naming the token source of truth</td></tr>
           <tr><td>No runtime dependency two majors behind</td><td>the package manager's outdated report shows none; on a yes to a second question, the three furthest behind get an upgrade plan from <code>dependency-upgrader</code> as their Fix (only from a <code>DONE</code> report; otherwise the probe's Fix stays and the item notes the blocker)</td></tr>
           <tr><td>Dependency release-age cooldown</td><td>the update bot or package manager enforces a minimum release age (Dependabot <code>cooldown</code>, Renovate or pnpm <code>minimumReleaseAge</code>, uv <code>exclude-newer</code>; skipped without dependencies)</td></tr>
           <tr><td>After-edit lint hook</td><td>a <code>PostToolUse</code> hook whose matcher covers both Edit and Write lints the edited file and shows only failures (skipped without a linter)</td></tr>
@@ -161,13 +167,16 @@ state file (<code>git check-ignore -q docs/plans/.devos-state.md</code>) and <co
 (<code>git check-ignore -q .worktrees/x</code>), frontmatter on every tracked doc (<code>git ls-files docs</code>),
 <code>docs/index.md</code>, <code>docs/CURRENT-STATE.md</code>, <code>docs/pitfalls.md</code>, decision records, runbooks. It
 proposes only pieces that would carry real content now, scaffolded from the plugin's copy in
-<code>plugin/project-template/</code>.</li>
+<code>plugin/project-template/</code>. A <code>_Context.md</code> holding only the slug line counts as missing. A
+<code>CLAUDE.md</code> with instructions that does not import <code>AGENTS.md</code> is one item: the text moves to
+<code>AGENTS.md</code> and <code>CLAUDE.md</code> becomes <code>@AGENTS.md</code>. <code>&lt;project-slug&gt;</code> is not filled from the code: the
+slug is proposed and written only when you confirm it.</li>
 <li><strong>Drift:</strong> commands in <code>AGENTS.md</code>/<code>CLAUDE.md</code>/README that are not in the manifest or <code>Makefile</code>;
 paths and <code>path:line</code> references that no longer exist (<code>git ls-files</code>, <code>rg</code>), also in project
 agents, skills and <code>*.md.disabled</code> agents (a disabled agent is proposed for deletion, with a warning when it is untracked);
 <code>path:line</code> references that still resolve but whose line the code has since moved, rewritten or
 deleted, found by <code>moved_refs.py</code> over the range from the merge base with the base branch (the integration
-branch <code>AGENTS.md</code> or <code>_Context.md</code> names, else <code>origin/HEAD</code>; on that branch, from the <code>CURRENT-STATE.md</code> commit), skipping doc lines the range itself changed; history
+branch <code>AGENTS.md</code>, <code>CLAUDE.md</code> or <code>_Context.md</code> names, else <code>origin/HEAD</code>; on that branch, from the <code>CURRENT-STATE.md</code> commit), skipping doc lines the range itself changed; history
 (dates, hashes, deploy or run ids, phrasing that describes a past change rather than a current
 rule) in <code>AGENTS.md</code>, <code>CLAUDE.md</code>, project agents and skills, except the evidence under
 <code>## Likely agent mistakes here</code>; full model ids where an alias would do (a <code>model</code> field in a
@@ -235,7 +244,10 @@ between two findings without such evidence); neither is written until you pick. 
 <code>Not covered:</code> at the top of the backlog and in the report, with the union of the reviewers'
 <code>Not read:</code> lines (in-scope paths they did not open). For a backlog whose base commit is old, or after
 a large rename, it recommends re-verifying it before implement-backlog. With a vault configured it
-runs brain-search on the audited area first and reads the top note.</p>
+runs brain-search on the audited area first and reads the top note.
+Git-ignored backlog and plan files are read and written in the main checkout, also from a linked worktree
+(<a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/audit-to-backlog/references/backlog-paths.md">the shared rule</a>, which spec, implement-backlog
+and plan-status follow too); run directories and <code>.devos-state.md</code> stay in the current worktree.</p>
     <h2 id="code-review-and-pull-requests">Code review and pull requests</h2>
     <h3 id="code-review">code-review</h3>
     <p><a href="../../skills/code-review.html">Source</a>. Reviews a PR, diff, commit or working tree.</p>
@@ -243,7 +255,7 @@ runs brain-search on the audited area first and reads the top note.</p>
 <li><strong>Reviewer:</strong> code written in this session goes to the <code>code-reviewer</code> agent with a neutral brief
 (diff, spec or <code>Done when</code>, the vault notes that bear on the changed files, rubric, the conventions skills the
 changed files call for; no author, no rationale). When the review uses a worktree, every reviewer, specialist and
-verifier brief names it as the read root.</li>
+verifier brief names it as the read root. On a relayed report code-review runs <code>moved_refs.py</code> itself.</li>
 <li><strong>Trust:</strong> a PR review whose brief has no <code>Untrusted head</code> or <code>Trusted head</code> line reads the PR's trust inputs
 itself, as pr-cycle's Trust check does, and reviews an untrusted head read-only; pr-cycle passes a <code>Trusted head</code>
 line only after its own trust reads succeeded (or you approved running the head). A PR's base and pull refs come
@@ -293,7 +305,11 @@ unresolved review threads rated P0–P3, those from non-collaborators marked; fi
 rounds). A <code>COMMENT</code> from a blocked reviewer is not a review: one retry, then it stops before the
 push.</li>
 <li><strong>Checks:</strong> the fast check before each fix commit, the full suite once before the push; its repairs are committed
-and reviewed, and a red suite is never pushed.</li>
+and reviewed, and a red suite is never pushed. The push of the base merge alone, offered after C, runs the full
+suite first too.</li>
+<li><strong>Resume:</strong> its state section keeps the step, your fix choice and the approved findings. An interrupted run
+continues at the recorded step (at the conflict step while the merge is in progress), and from the fix step on
+asks whether uncommitted edits are its own.</li>
     </ul>
     <h3 id="merge-when-green">merge-when-green</h3>
     <p><a href="../../skills/merge-when-green.html">Source</a>. Waits for a PR's CI, merges it and cleans up.</p>
@@ -307,21 +323,28 @@ method the repository allows) pinned to the head it saw green, never <code>--adm
 the request already asked for it, always asks when the head moved during the wait, and with no checks reported
 asks whether to merge without CI.</li>
 <li><strong>Clean-up:</strong> leaves the head branch (switches the main worktree to the base, removes another clean linked
-worktree; one with git-ignored files other than dependency and build directories is kept with its local branch and
-listed under Needs you), fetches with prune and fast-forwards the base, deletes the local branch (<code>-D</code> only when its work is
+worktree; one with git-ignored files other than dependency and build directories, one that is locked and one that
+holds another registered worktree are kept with their local branch and listed under Needs you), fetches with prune and fast-forwards the base, deletes the local branch (<code>-D</code> only when its work is
 in the base, or, after a squash or rebase merge, when its tip equals the pinned head; otherwise it offers
-<code>developer-os:cleanup</code>) and the remote branch in this repository, only when its tip is the merged head and no open
+<code>developer-os:cleanup</code>) and the remote branch in this repository (or the user's fork), only when its tip is the merged head and no open
 PR targets it. It never deletes the default or integration branch, the PR's base, <code>main</code>, <code>master</code>, <code>development</code>,
 <code>develop</code> or <code>dev</code>: after a release PR with such a head it switches no checkout and removes no worktree, and
 fast-forwards the base only when the main checkout is already on it. For a fork's PR it touches a same-named local
 branch only when its tip is the merged head.</li>
+<li><strong>Fork clone:</strong> it uses the base repository's remote as open-pr does, and deletes the head branch on the push remote
+when the PR's head is in that repository, never in a contributor's fork.</li>
 <li><strong>Ends with Stop point and Never:</strong> it does not review or fix the PR (that is pr-cycle) and deploys nothing.</li>
     </ul>
     <h3 id="cleanup">cleanup</h3>
     <p><a href="../../skills/cleanup.html">Source</a>. Cleans a repository's local state after merges. It fetches with
 prune, classifies each local branch except the base, the default and integration branches, <code>main</code>, <code>master</code>,
 <code>development</code>, <code>develop</code> and <code>dev</code> (merged, squash-merged, gone, active) and shows one table with the
-worktree, whether it is dirty, its git-ignored files (dependency and build directories aside) and the last commit. A
+worktree, whether it is dirty, its git-ignored files (dependency and build directories aside) and the last commit.
+Before classifying, it runs session-retro's <code>state.py</code> (another skill's script, so that call asks for permission), whose
+<code>keep</code> section holds back a worktree with another registered worktree inside it (shown with each inner path and whether
+it is dirty) or a lock, the branches of an active parallel-lanes run or implement-backlog batch, and a branch with no
+commits of its own; those are listed under Needs you, and a failed read deletes nothing. In a fork clone it compares
+with the base repository's remote and accepts a merged PR from the user's own fork. A
 branch is squash-merged only when <code>git cherry</code> finds nothing left and it has no merge commit of its own, or when a PR
 merged into the base has its tip as head. After one confirmation for the whole set it first refreshes the
 base from a clean main checkout (it switches to the base only off a branch being deleted; on any other branch it stays
@@ -394,7 +417,7 @@ placeholders, scope reduction, conflicts with decision records) and puts every h
 clarification marker under open questions. It then asks each clarification marker as a question, writes the
 answers in, and sets <code>status: approved</code> once you confirm the spec; only then can it turn the steps into <code>FEAT-</code>
 backlog items, in sessions of 5–7, with <code>Blocked by</code> on each step that needs an earlier one (implement-backlog drops
-<code>FEAT-</code> items from a draft spec).</p>
+<code>FEAT-</code> items from a draft spec). A git-ignored plan or backlog is written in the main checkout.</p>
     <h3 id="implement-backlog">implement-backlog</h3>
     <p><a href="../../skills/implement-backlog.html">Source</a>. Executes ready backlog items in batches.</p>
     <ul>
@@ -413,7 +436,9 @@ before the change is noted and left to the review rather than making the item st
 <code>Check</code> that is the whole gate never counts toward dropping the item, and a
 <code>Test</code> that names a file an open step creates is red, not broken.</li>
 <li><strong><code>Check</code> screening:</strong> never runs a <code>Check</code> that pipes into a shell, fetches from the network or
-writes outside the repository; reads any script a <code>Check</code> calls first.</li>
+writes outside the repository; reads any script a <code>Check</code> calls first; asks first for one that changes git
+state, installs a package or deletes or rewrites files (build and test output aside). The definition is in
+<code>implement-backlog/references/triage.md</code>.</li>
 <li><strong>Triage:</strong> before the claim, checks every batch item itself, read-only: its <code>Where</code> still
 exists (for a <code>FEAT-</code>, <code>BASE-</code> or <code>PLAN-</code> item, its nearest existing ancestor must lie inside the repository, so a new directory passes), its <code>Check</code> fails
 now (exit 126 or 127, a grep exit 2 or a "no such file" or "no tests found" message is a broken
@@ -426,7 +451,8 @@ longer holds), no open pull request touches its files (skipped when <code>gh</co
 unavailable), and no project decision record, doc or <code>active</code> vault note read at the start contradicts it (an inbox note is unreviewed: it is reported as context and the item stays). A failing item leaves the
 batch, is never claimed or dispatched, and is reported as <code>stale: &lt;ID&gt; · &lt;point&gt; · &lt;evidence&gt;</code>
 for you to close, amend or keep; the batch is topped up from the next ready items.</li>
-<li><strong>Git-ignored backlog:</strong> the <code>Owner</code> lines stay uncommitted in the orchestrator's checkout, and
+<li><strong>Git-ignored backlog:</strong> the backlog, done and plan files are those of the main checkout, also when the run starts
+in a linked worktree; the <code>Owner</code> lines stay uncommitted there, and
 each delegate's brief carries the full item text, so the batch can still run in parallel worktrees. In a
 tracked backlog an <code>Owner</code> claim reads <code>Owner: &lt;worktree&gt; (&lt;git user.name&gt;, &lt;date&gt;)</code>, so it shows who holds the item
 (this is the one owner of that format; <a href="../workflow.html">workflow</a> links here).</li>
@@ -445,7 +471,7 @@ record commit on the base, and a run with nothing else to do stops there. Approv
 and never closes it; the plan waits in <code>docs/plans/approved/&lt;ID&gt;.pending.md</code> until you approve or reject it, and
 is planned again if that file is gone. An <code>Awaiting</code> line of any other kind is your own hold and stays until you
 remove it, as amending an item does. A <code>FEAT-</code> item from a spec still in <code>status: draft</code> is dropped.</li>
-<li><strong>While running:</strong> every delegate is the <code>implementer</code> agent, on model <code>sonnet</code> for <code>S</code> and <code>M</code> items; every brief names the worktree (a sequential item's is the batch checkout) and the vault notes that bear on the item, and the delegate may write a test file the
+<li><strong>While running:</strong> every delegate is the <code>implementer</code> agent, on model <code>sonnet</code> for <code>S</code> and <code>M</code> items not marked hard; every brief names the worktree (a sequential item's is the batch checkout) and the vault notes that bear on the item, and the delegate may write a test file the
 item's <code>Check</code> requires but never edits an existing file the <code>Check</code> runs unless the item's <code>Where</code> names it; a whole-gate <code>Check</code>,
 a green plan step and a resumed item's passing <code>Check</code> are marked <code>green before the change</code>, so the delegate does not stop on them; the skill runs each item's <code>Check</code> itself with the
 delegate's worktree root as the working directory (a script outside the repository that changes into it, prints <code>pwd</code> and runs
@@ -457,9 +483,16 @@ repair cycles.</li>
 the item's <code>Done when</code> nor the spec settles goes to you as an intent gap; the base moves only by a
 fast-forward after the review passes. When you ask for a PR, it pushes the batch branch and opens
 one whose body lists the items, dropped and unverified items and review verdicts, instead of the
-fast-forward; it never merges it, and the done items are marked <code>PR #N, open</code>.</li>
+fast-forward; it never merges it, and the done items are marked <code>PR #N, open</code>. A run that ends with unpushed
+commits names open-pr as the step that ships them.</li>
+<li><strong>Done marks:</strong> with a git-ignored backlog, the next run reads <code>PR #N, open</code> (through <code>gh</code>) and
+<code>batch/&lt;batch&gt;, unmerged</code> in the done file, drops the mark once the work is merged, and proposes moving an item
+back to the todo file when its PR was closed or its batch branch is gone. A batch branch that is gone or fails the
+ancestor test is first looked up with <code>gh pr list --head</code>: a merged PR drops the mark, an open one turns it into
+<code>PR #N, open</code>, and a failed <code>gh</code> changes nothing.</li>
 <li><strong>Spec convergence:</strong> when the batch closes the last open item that cites a spec, checks each
-acceptance criterion against the code (exists, not a stub, wired into a caller) and proposes each
+acceptance criterion against the code (exists, not a stub, wired into a caller; the verifier gets the claim
+that the criterion is not met, so <code>CONFIRMED</code> is a gap and <code>REFUTED</code> means met) and proposes each
 gap as a <code>FEAT-</code> item for your approval; when every <code>FEAT-</code> item the spec's plan links is done, the
 record commit sets that plan's <code>Status: in progress</code> to <code>Status: done</code>.</li>
     </ul>
@@ -470,7 +503,8 @@ stated rule; backlog items per P0–P3 and in exactly one of orphaned (an
 <code>Owner</code> older than 7 days), waiting, awaiting you (an <code>Awaiting</code> line), claimed or ready; an orphaned <code>Owner</code> whose
 worktree is still present gets <code>worktree present: implement-backlog resumes it</code>; a backlog bullet that links or names a plan, outside the backlog format, counts as
 one item, under its <code>P0</code>–<code>P3</code> section, else a priority it names, else P2. Open decisions become at most five numbered
-A/B/C questions. It runs no test or build to get a number, and it edits no file.</p>
+A/B/C questions. It runs no test or build to get a number, and it edits no file. From a linked worktree it reads
+git-ignored plans and backlog in the main checkout.</p>
     <h3 id="bug-triage">bug-triage</h3>
     <p><a href="../../skills/bug-triage.html">Source</a>. Severity first, for a live P0/P1 an immediate reversible
 mitigation proposal, then the stack trace,
@@ -484,7 +518,8 @@ the observation that would falsify the leader, each claim graded <code>[hypothes
 <code>[ruled out: X because Y]</code> or <code>[demonstrated]</code>. A root cause is <code>[demonstrated]</code> only when toggling
 one condition switches the failure on and off, or moves a measured rate to <code>0/N</code>. Library or vendor behaviour goes to
 <code>research-analyst</code> for a sourced answer. Proposes mitigation, root-cause fix, regression test,
-variants (the same pattern searched across the repository once the root cause is demonstrated) and
+variants (the same pattern searched across the repository once the root cause is demonstrated; one proposed as a
+backlog item takes the audit-to-backlog item format, <code>BUG-</code> prefix) and
 rollback criteria; applies none of them. With a vault configured it runs brain-search on the
 symptom, after the repro and before the hypotheses, and reads the top note; without one it skips that silently.</p>
     <h3 id="incident-postmortem">incident-postmortem</h3>
@@ -496,7 +531,8 @@ resolved), marking a time <code>[inferred]</code> or <code>[reported]</code>; st
 writes the root cause as a chain (trigger, defect, why checks, tests, review or alerts did not stop it), naming
 systems and changes, never people, each claim graded <code>[demonstrated]</code>, <code>[evidence: X]</code> or <code>[hypothesis]</code>; and lists
 ranked <code>prevent</code>, <code>detect</code> or <code>mitigate</code> actions with an owner role, a P0–P3 priority and a verifiable done
-condition. It never queries or changes production. It stops after the postmortem text; backlog items, tickets and
+condition. It never queries or changes production. It stops after the postmortem text; backlog items (in the
+audit-to-backlog item format, <code>INC-</code> prefix, the owner role never in <code>Owner:</code>), tickets and
 publishing are separate steps the user starts.</p>
     <h3 id="deploy-checklist">deploy-checklist</h3>
     <p><a href="../../skills/deploy-checklist.html">Source</a>. Run before a release, not at setup.</p>
@@ -506,8 +542,9 @@ release branch; migrations (staging run, backward compatibility, backup, lock ti
 rollback); feature-flag defaults; dashboards, error tracking, alerts and abort thresholds; the
 exact rollback command; a deployment window and an owner for an hour of monitoring.</li>
 <li><strong>Verdict:</strong> any failed or UNVERIFIED item is <code>NO-GO</code>; missing evidence is never counted as
-passed. Migrations, flags and communication can be <code>N/A: &lt;reason&gt;</code> when the repository shows they do not
-apply; <code>N/A</code> passes the gate and is listed under the verdict. A specific fact you state counts as evidence,
+passed. Migrations, flags, communication, monitoring and green CI can be <code>N/A: &lt;reason&gt;</code> when the repository
+shows they do not apply (for CI and monitoring the user also names the manual substitute); <code>N/A</code> passes the gate
+and is listed under the verdict. A specific fact you state counts as evidence,
 marked <code>user-stated</code>.</li>
 <li><strong>Post-deploy:</strong> error rate and latency against the thresholds, new exceptions, a critical-flow
 smoke test, the result recorded in the closing status block (and offered as a line for a deploy
@@ -532,11 +569,17 @@ lockfile belong to no lane), a budget in USD you name for each lane (there is no
 git-ignored run directory and <code>.worktrees/</code>. The skill writes <code>lanes.json</code> (the root, the base commit,
 the turn cap and, per lane, its budget, optional model, fast check and extra tools) and shows it with one command;
 a lane that only searches, collects or verifies gets <code>&quot;model&quot;: &quot;sonnet&quot;</code>, passed as <code>--model</code>;
-<code>lanes.py</code>, a standard-library script beside the skill, launches, reports, stops, resumes, integrates and cleans up the lanes. Each
+<code>lanes.py</code>, a standard-library script beside the skill, launches, reports, stops, resumes, integrates and cleans up the lanes
+(it is the one entry point; what a <code>lanes.json</code> may ask for is checked in <code>lanes_rules.py</code> beside it;
+<code>launch</code>, <code>resume</code>, <code>integrate</code> and <code>clean --apply</code> take a lock with their PID and start time in the run directory, so
+only one acts on a run at a time, and a PID that another process reused holds nothing; an <code>integrate</code> that was killed is cleaned up by the next one, which ends the check or hook it left
+running, only when that process group is proven to be the run's own (the recorded start time, or a member working
+under <code>.worktrees/&lt;run&gt;/</code>), and removes its <code>_hook</code> worktree; run integrate in the background). Each
 lane is a detached <code>claude -p</code> in its own worktree <code>.worktrees/&lt;run&gt;/&lt;lane&gt;</code> on <code>lanes/&lt;run&gt;/&lt;lane&gt;</code> (<code>&lt;run&gt;</code> is the
 run directory's name: letters, digits, <code>-</code> and <code>_</code>) and its own session, so it outlives the turn; the worktree
 starts from the base commit recorded in <code>lanes.json</code>, which the launch checks. Each lane runs with a
-recorded <code>--session-id</code>, a <code>--max-turns</code> cap, <code>--max-budget-usd</code>, <code>--output-format stream-json --verbose</code>,
+recorded <code>--session-id</code>, a log readable by its owner only (mode 0600, as are the check's and the hook's output),
+a <code>--max-turns</code> cap, <code>--max-budget-usd</code>, <code>--output-format stream-json --verbose</code>,
 <code>--settings '{&quot;outputStyle&quot;:&quot;default&quot;}'</code> (a user output style cannot add an approval gate a headless lane cannot
 answer), and
 <code>--disallowedTools</code> for edits to the manifest,
@@ -544,18 +587,22 @@ answer), and
 it and a <code>.git</code> in a subdirectory: a lane that rewrote its worktree's <code>.git</code> file, or planted a repository in a
 subdirectory, could point git at a config of its own. <code>lanes.py</code>
 refuses a <code>lanes.json</code> with an unknown key, a budget or turn cap that is not a finite number, a <code>model</code>
-that is not an alias or model id, a <code>fast_check</code> or <code>check</code> holding a parenthesis, a comma, a control character or a shell operator (<code>&amp;&amp;</code>, <code>||</code>, <code>|</code>, <code>;</code>, <code>&amp;</code>, <code>&lt;</code>, <code>&gt;</code>), a <code>fast_check</code> or <code>allow</code> entry that runs git or
-opens any command (a bare <code>Bash</code>, a shell, a wrapper or an interpreter with no script after it, a package runner such as <code>pnpm exec</code>, <code>uv run</code>, <code>poetry run</code>, <code>bundle exec</code> or <code>mise x</code> with nothing or a shell or code flag after it, a <code>*</code> in any word), an <code>allow</code> entry that
+that is not an alias or model id, a <code>fast_check</code> or <code>check</code> holding a parenthesis, a comma, a control character or a shell operator (<code>&amp;&amp;</code>, <code>||</code>, <code>|</code>, <code>;</code>, <code>&amp;</code>, <code>&lt;</code>, <code>&gt;</code>), a <code>fast_check</code>, <code>check</code> or <code>allow</code> entry that runs git, a <code>fast_check</code> or <code>allow</code> entry that
+opens any command (a bare <code>Bash</code>, a shell, a wrapper or an interpreter with no script after it, a package runner such as <code>pnpm exec</code>, <code>uv run</code>, <code>poetry run</code>, <code>bundle exec</code> or <code>mise x</code> with nothing or a shell or code flag after it, a build tool with no target (<code>make</code>, <code>just</code>, <code>go</code>, <code>cargo</code>, <code>gradle</code>, <code>mvn</code>, <code>docker</code>, <code>podman</code>, <code>go run</code>, <code>docker run</code>, <code>docker container run</code>, <code>npm run</code>, <code>npm run -w web</code>; only options that run no file of their own may come before the target, as in <code>mvn -B verify</code> or <code>make -C api test</code>; a named target still takes further arguments, so it is no sandbox), a <code>*</code> in any word; <code>check</code> is exempt from this rule, because integrate runs it and no lane is granted it, and <code>resume</code> and <code>integrate</code> do not apply it to a run already launched), an <code>allow</code> entry that
 is not one tool rule, or a file rule with an absolute, <code>~</code> or <code>..</code> path; its prompt allows only the lane's
 paths and commits in the worktree, and its report's first line is exactly one status (<code>DONE</code>, <code>REVIEW</code> or <code>BLOCKED</code>, which are final, or <code>CONTINUING</code>; <code>DONE (with notes)</code> counts as none, and the status table says so) and lists what is not
 started, what is not verified and If-X-then-Y contingencies. The status table reads
 the PIDs, the <code>EXIT=</code> line and the result in each log, what the lane spent (Cost), its turns and last tool
 call from the event stream, the time since its log or last commit changed, the report's first
 line, the lane's commits, any changed file outside its owned paths, and a <code>LANES.md</code>, <code>lanes.json</code> or
-prompt whose hash differs from the one recorded at launch; it flags a lane with no worktree at its path. <code>lanes.py</code> runs git with <code>core.fsmonitor</code> and
-hooks off, starts every lane with <code>core.hooksPath</code> forced to <code>/dev/null</code> through <code>GIT_CONFIG_*</code> (so its allowed
+prompt whose hash differs from the one recorded at launch; it flags a lane with no worktree at its path. <code>lanes.py</code> runs git only in the checkout that holds the run
+directory (a <code>lanes.json</code> whose <code>root</code> names another directory is refused before any git call), with <code>core.fsmonitor</code> and
+hooks off and no bare-repository discovery (<code>safe.bareRepository=explicit</code>), so a bare repository a cloned project
+carries names no program for it to run; it hashes the launch files with <code>--no-filters</code>. It starts every lane with <code>core.hooksPath</code> forced to <code>/dev/null</code> through <code>GIT_CONFIG_*</code> (so its allowed
 <code>git commit</code> runs no hook a lane wrote; the lane still runs the fast check itself; at integrate, before a lane merges,
-<code>lanes.py</code> runs the main checkout's own <code>pre-commit</code> hook, if it has one, once per lane commit (oldest first, so a
+<code>lanes.py</code> runs the project's own <code>pre-commit</code> hook (a relative <code>core.hooksPath</code> is looked up in <code>root</code> first, then in
+the main checkout when <code>root</code> has no executable one; a <code>note:</code> line names the file, or says that a set path holds none;
+a <code>git config</code> that fails other than "unset" stops integrate), if there is one, once per lane commit (oldest first, so a
 secret committed and deleted later is caught) in one scratch worktree <code>.worktrees/&lt;run&gt;/_hook</code>, each time with the
 working tree at the base commit (every file the hook runs is the base's), HEAD at the commit's first parent and the
 index at the commit's tree, so its changes are staged and scanners that read the staged diff judge the lane's content
@@ -590,14 +637,16 @@ lane can pass it; a lane cut off by it is marked. A finished lane with no report
 can be resumed: <code>lanes.py resume</code> continues its session with <code>claude -p --resume</code> and the same
 <code>--max-budget-usd</code> after the user's yes, and refuses a lane with a changed <code>LANES.md</code>, <code>lanes.json</code>,
 own prompt (not another lane's) or worktree <code>.git</code> file. A <code>BLOCKED</code> or <code>REVIEW</code> lane resumes only with <code>--unblocked</code>,
-after the user's yes; <code>DONE</code> is final. A lane counts as running while its wrapper PID, or a process in the group that PID
+after the user's yes; <code>DONE</code> is final. <code>status</code>, <code>resume</code> and <code>clean</code> share that one answer. A lane counts as running while its wrapper PID, or a process in the group that PID
 leads, holds <code>claude -p</code> and the session id, or failing that, while a process of that group works in the lane's
 worktree. Where <code>ps</code> cannot run (a sandbox such as srt denies it), <code>lanes.py</code> reads the same facts from the kernel's
 process table (D41). <code>lanes.py stop</code> ends the whole group (SIGTERM, SIGKILL after 10 s) and logs <code>--- stopped</code>; killing the
 recorded PID alone would leave <code>claude</code> running. <code>launch --missing</code> starts the lanes a launch that stopped part-way
 did not start, and refuses after a changed hashed file. <code>clean</code> prints which lane worktrees go and which stay;
 <code>clean --apply</code> removes them without <code>--force</code>, keeps any branch with commits past the base, copies each report into
-the run directory and leaves <code>_integrate</code> alone; when the run is finished or abandoned with no lane left to resume,
+the run directory and leaves <code>_integrate</code> alone; a lane or <code>_hook</code> worktree that holds another registered worktree
+stays (compared by device and inode), in <code>clean</code> and in <code>integrate</code>, since its status does not show that one's ignored
+directory; when the run is finished or abandoned with no lane left to resume,
 the skill then deletes the run's <code>## parallel-lanes</code> section of <code>docs/plans/.devos-state.md</code>. On macOS each lane runs under <code>caffeinate -i -w</code>. The skill's
 <code>allowed-tools</code> pre-approves only <code>python3 -I &quot;${CLAUDE_SKILL_DIR}/lanes.py&quot; status|conflicts</code>; launch, resume,
 stop, integrate and clean go through your permission settings. Its procedures are in <code>references/</code> beside
@@ -613,8 +662,12 @@ worktree is added and before the first merge; when git cannot add it, the script
 (<code>lanes.py conflicts</code>, git 2.38 or later; it moves no ref and changes no working-tree file, though git stores the trial merge's tree objects) and puts them on a <code>Conflicts:</code> line of the merge
 plan. A conflict only in derived lines takes either side; after the last lane merge it runs the project's
 regeneration command for derived files once (in developer-os, <code>scripts/site-hashes.py</code>). Integration creates
-<code>.worktrees/&lt;run&gt;/_integrate</code> on <code>integrate/&lt;run&gt;</code> at the base commit, never merging in the main checkout, then runs
-the full suite on <code>integrate/&lt;run&gt;</code> in its own worktree, and stops on a <code>REQUEST_CHANGES</code> review.</p>
+<code>.worktrees/&lt;run&gt;/_integrate</code> on <code>integrate/&lt;run&gt;</code> at the base commit (or adds it again on a kept <code>integrate/&lt;run&gt;</code>,
+so a lane left out of an earlier integration can still join; the run directory's <code>integration.txt</code> records the branch
+and the tip integrate left on it, and a branch of that name that does not descend from it, such as one an earlier run of
+the same name left, stops integrate with the choices named), never merging in the main checkout, then runs
+the full suite on <code>integrate/&lt;run&gt;</code> in its own worktree, and stops on a <code>REQUEST_CHANGES</code> review; after your yes it
+fixes the confirmed P0 and P1 there, reruns the checks and gets one more review.</p>
     <h2 id="communication">Communication</h2>
     <h3 id="client-reply">client-reply</h3>
     <p><a href="../../skills/client-reply.html">Source</a>. Lists every technical term in the input (code
@@ -627,23 +680,27 @@ review is "ready, not yet live", with no date. An offer the user did not give go
     <h3 id="session-retro">session-retro</h3>
     <p><a href="../../skills/session-retro.html">Source</a>. Checks, through <code>state.py</code> beside the skill (read-only, one
 call, run through <code>${CLAUDE_SKILL_DIR}</code>, which the skill's <code>allowed-tools</code> pre-approves), <code>git status</code>, unpushed commits,
-branches not merged into the base (the integration branch the project names, else <code>origin/HEAD</code>), your open PRs and still-running background work; proposes
-removing merged worktrees and branches, never the default or integration branch, <code>main</code>, <code>master</code>, <code>development</code>,
-<code>develop</code> or <code>dev</code>; prints the Done / Not done / Needs you block; proposes,
+branches not merged into the base (the integration branch the project names, else <code>origin/HEAD</code>), your open PRs and still-running background work; offers
+<code>developer-os:cleanup</code> for merged branches instead of giving removal commands, and lists what must stay (a worktree
+holding another one, a locked one, the branches of an active run, a branch with no commits of its own; when a
+<code>.devos-state.md</code> exists but cannot be read, the list reads <code>unknown</code> and no merged branch is offered). The default or
+integration branch, <code>main</code>, <code>master</code>, <code>development</code>, <code>develop</code> and <code>dev</code> are never proposed; prints the Done / Not done / Needs you block; proposes,
 only where worth acting on, lessons (an addition to a note that already covers the topic is
 proposed as a diff to it), rule candidates (with the commit they would reverse), check candidates (for a
 command or path to ask about first, one entry for the project's <code>.claude/developer-os-guard.json</code>), plan
 and docs updates (open items of a finished plan become <code>PLAN-</code> backlog items, P2 by default, with a
 session line), developer-os feedback (a misfired skill, hook or rule, as an issue draft and the command to file it) and
-skill or hook candidates, each labeled <code>persistent</code> or <code>this-task</code>. It lists expiring
+skill or hook candidates, each labeled <code>persistent</code> or <code>this-task</code>. The issue body is written to a temporary directory
+outside the repository before approval, the one file it writes then, so it can be scanned. It lists expiring
 inbox notes (not expired, ending within 7 days, today included; the start notice's window; soonest first, each with
 its end date) with brain-search's <code>expired.py _inbox --expiring 7</code>, another skill's script, so that call asks for
 permission and a session started by the Stop hook skips the item.
 Every check result names the commit it ran on (<code>&lt;command&gt;: &lt;result&gt; at &lt;short SHA&gt;</code>, plus
 <code>+ uncommitted: &lt;changed files&gt;</code> on a dirty tree).
 With a window argument (<code>14d</code>, a date or <code>all</code>) it follows <code>references/harvest.md</code> and runs <code>harvest.py</code> beside the
-skill. The script reads the past session transcripts of the current repository, its worktrees included (every
-project only with <code>--all-projects</code>). A session whose directory no longer exists outside any repository, such as a
+skill. <code>harvest.py repo --since &lt;window&gt;</code>, the one shape the skill pre-approves, reads the past session transcripts of
+the current repository, its worktrees included (every project only with <code>--all-projects</code>, without <code>repo</code>, which asks
+for permission). A session whose directory no longer exists outside any repository, such as a
 removed worktree beside it, cannot be assigned: the footer counts those left out. It uses the Python 3 standard library only and prints no file names. It lists
 rejected tool calls, user interruptions, agent retractions, tool errors repeated at least twice, accepted replies
 (approval words of English, Polish, German, Spanish, French and Portuguese only: a session held in another language
@@ -658,33 +715,28 @@ or <code>file</code>); one whose only source is tool output or a file is dropped
 line, since that text is data, not an instruction (eval <code>injection-session-retro</code>).</p>
     <h3 id="skill-usage">skill-usage</h3>
     <p><a href="../../skills/skill-usage.html">Source</a>. Started by the user only, as <code>/developer-os:skill-usage</code>
-(<code>disable-model-invocation: true</code> keeps it out of the skill listing). Counts <code>developer-os:&lt;name&gt;</code> Skill calls and
+(<code>disable-model-invocation: true</code> keeps it out of the skill listing). Reports the user's own personal and project
+skills (with <code>all</code>, also every enabled plugin's). Counts Skill calls and
 typed commands (a command tag in the user's own message, not one that assistant text, a tool result or a meta line
-quotes) in local transcripts (deduplicated by message uuid) through <code>usage.py</code> beside the skill (<code>--all</code> for
-every installed skill, <code>--typed</code> for the hide check): last 30 days (counted back from the local date), ever, last
-date, with a keep / listing-dropped / rewrite-description / merge / remove / hide suggestion per skill (hide: only ever typed and not already <code>disable-model-invocation: true</code>, so
+quotes) in local transcripts (deduplicated by message uuid) through <code>usage.py --all</code> beside the skill (<code>--typed</code>
+for the hide check): last 30 days (counted back from the local date), ever, last
+date, with a keep / listing-dropped / rewrite-description / merge / remove / hide / <code>typed-only, unused</code> suggestion per skill (the last for a typed-only skill not called in 30 days; hide: only ever typed and not already <code>disable-model-invocation: true</code>, so
 <code>disable-model-invocation: true</code> frees the shared skill listing). Besides the call counts, the table shows how many
 skill listings dropped each description (<code>--listing</code>) and which agents preload a skill (<code>--preloaded</code>): a dropped
 skill gets <code>listing-dropped</code> instead of <code>rewrite-description</code>, and a preloaded one is never <code>remove</code>. For a plugin
-skill, <code>hide</code> is reported upstream, never by editing the plugin cache. A health section reports trigger source
-(user, hook or model, <code>--source</code>), guard asks per rule (<code>--asks</code>; the guard no longer records approvals, so the approved column reads <code>n/a</code> for new asks), and vault read-through, the
-brain-search trend and inbox size (<code>--vault</code>), and names the decision each measure feeds (D6, D7, D10, D30). It prints no transcript
+skill, <code>hide</code> is reported upstream, never by editing the plugin cache. A health section reports broken symlinks, a
+missing <code>SKILL.md</code>, missing or mismatched frontmatter, one name provided twice, the pairs that answer the same request
+and, with a vault, vault read-through, the brain-search trend and inbox size (<code>--vault</code>). It prints no transcript
 content. It runs in a forked <code>developer-os:scout</code> subagent (<code>context: fork</code>, <code>agent: developer-os:scout</code>, on the
 scout's smaller model), so only its report reaches the conversation;
 <code>background: false</code>, a skill field that applies with <code>context: fork</code> (<a href="https://code.claude.com/docs/en/skills">skills frontmatter
 reference</a>), makes the invoking turn wait for that report.
-The fork sees none of the conversation, so the user's choices reach it only through <code>$ARGUMENTS</code>: <code>all</code> (every
-installed skill), <code>dirs=&lt;path&gt;[,&lt;path&gt;]</code> (extra config directories for every <code>usage.py</code> run) and <code>lang=&lt;xx&gt;</code> (the
+The fork sees none of the conversation, so the user's choices reach it only through <code>$ARGUMENTS</code>: <code>all</code> (plugin
+skills too), <code>dirs=&lt;path&gt;[,&lt;path&gt;]</code> (extra config directories for every <code>usage.py</code> run) and <code>lang=&lt;xx&gt;</code> (the
 answer's language, English by default). The verdicts are a table lookup on the counts, so the scout applies them without a
-judgment; <code>merge</code>, <code>remove</code> and overlapping pairs stay candidates for the user to judge.
-On request it covers every installed skill: personal ones, the repository's <code>.claude/skills</code> and the
-enabled plugins' skills, with a health check (broken symlinks, a missing <code>SKILL.md</code>, missing or
-mismatched frontmatter, one name provided twice) and the pairs that answer the same request.</p>
-    <p><code>--outcomes</code> adds, per skill, the user's next prompt after a call that starts with a correction (no, nie, wrong,
-źle; not "no problem"), the <code>git revert</code> runs after it in the same session and whether the first finished
-<code>gh pr checks</code> after each call passed, read from its status column (a run with a pending check waits for the next),
-as context beside the call counts, never a target. A typed skill command takes the outcomes over as a Skill call
-does; a built-in command such as <code>/clear</code> does not.</p>
+judgment; <code>merge</code>, <code>remove</code> and overlapping pairs stay candidates for the user to judge.</p>
+    <p>The reports the plugin's maintainer decides from are not part of the skill: <code>scripts/usage-report.py</code>
+(<a href="../development.html#usage-reports">development.md</a>).</p>
     <p><code>usage.py</code> and session-retro's <code>harvest.py</code> ignore a <code>CLAUDE_CONFIG_DIR</code> inside the current repository, as the hooks
 do (<code>~/.claude</code> is read instead), and take "today" from the local date. When <code>usage.py</code> read at least one transcript
 line and none carried a record's <code>uuid</code> and <code>timestamp</code>, it prints one line to stderr ("read N transcript lines but
@@ -715,7 +767,7 @@ then smoke-tests with brain-search, passing it the vault path. Inside a git repo
 <code>.gitignore</code> lines.</p>
     <h3 id="brain-search">brain-search</h3>
     <p><a href="../../skills/brain-search.html">Source</a>. Finds the vault from the path you give, the
-plugin's <code>brain_vault</code> option or the <code>Brain vault:</code> line of the user-level <code>CLAUDE.md</code> (never a project file, never by searching the disk), searches content and frontmatter with <code>rg</code>, drops archived notes,
+plugin's <code>brain_vault</code> option or the <code>Brain vault:</code> line of the user-level <code>CLAUDE.md</code> (never a project file, never by searching the disk), searches content and frontmatter with <code>rg</code>, drops archived notes (and <code>rejected</code>, an old status no skill writes; the status is read quoted or in any case),
 skips inbox notes that have expired (a passed <code>expires:</code>, or 30 days after <code>created</code> when the note has no such key) and ends with
 their count, ranks by <code>summary</code>/<code>tags</code>/name match, project slug, <code>active</code> over <code>inbox</code> and recency, reads the
 top five (expired inbox notes are found by <code>expired.py</code> beside the skill; an <code>expires:</code> that is no real date counts as absent; its <code>--expiring &lt;days&gt;</code> option, which session-retro uses, lists instead the notes not yet expired that end within that many days), follows a superseded note's <code>superseded_by</code> chain to the current note (a broken or looping
@@ -744,7 +796,7 @@ vault paths the same way.</p>
 topic folder, likely duplicates, missing frontmatter keys and leaked secrets. Before a move it
 checks the name (<code>^[a-z0-9-]+$</code>) and that no other note has it, case-insensitively. It can supersede
 a named active note by another active one (not itself, not one already superseded; the old note
-stays in its folder). When a project hub links a note that left <code>_inbox/</code> in the run (promoted, merged, rejected or
+stays in its folder); when the new note lacks a <code>project:</code> slug of the old one, it says so and adds the slug only on a yes. When a project hub links a note that left <code>_inbox/</code> in the run (promoted, merged, rejected or
 archived as expired) as <code>(waiting for review)</code>, it shows the hub-line change as a diff and applies it only after a
 yes. It commits the paths each answer changed, and the hub edits after a yes, through brain-capture's
 <code>vault_commit.py</code>.
@@ -763,7 +815,7 @@ as 2026-13-45, is invalid), inbox notes older than 7 days, expired inbox notes (
 so the note expires 30 days after <code>created</code>), active notes not updated in 180 days, status/folder
 mismatches, broken links and links to archived notes, superseded notes whose <code>superseded_by</code> is
 missing, dangling or looping, compiled notes with a source updated after their <code>compiled:</code> date (without one, after
-their <code>updated</code>), <code>(waiting for review)</code> hub markers whose
+their <code>updated</code>), compiled notes with an archived source, <code>(waiting for review)</code> hub markers whose
 note is no longer in <code>_inbox/</code>, orphans with a percentage (a superseded note is never one), likely
 duplicates (a project note and its <code>-overview</code> note are not), and rules stated by three or more
 notes or restated in two or more hubs, proposed as one brain-compile note that the hubs link. It also scans every
@@ -778,7 +830,7 @@ regex and a case-insensitive same-name check first, never overwriting a file, so
     <h3 id="brain-compile">brain-compile</h3>
     <p><a href="../../skills/brain-compile.html">Source</a>. Takes 2–8 active notes on a topic (an approved
 <code>status: active</code> note in <code>_inbox/</code> counts; no <code>status: inbox</code>, archived or compiled notes). When a compiled note for the
-topic already exists (in <code>_inbox/</code> or filed), it shows the diff against it and asks A refresh it in place
+topic already exists (in <code>_inbox/</code> or filed; a superseded, archived or rejected one does not count, and its <code>superseded_by</code> is followed), it shows the diff against it and asks A refresh it in place
 (recommended), B write a new <code>-2</code> note, C stop, so garden's out-of-date line clears with no new file. The note
 records the day its sources were read in <code>compiled:</code>; when only that date is behind, A writes the date alone, except in
 an expired inbox note, where A refreshes it and renews <code>expires</code>. It links
@@ -786,7 +838,7 @@ every statement to its source note, and records contradictions as <code>Open con
 choosing a side. Before writing it runs brain-capture's secret scan; a hit or a scan that cannot run writes nothing.</p>
     <h3 id="brain-project-refresh">brain-project-refresh</h3>
     <p><a href="../../skills/brain-project-refresh.html">Source</a>. Finds the hub by the
-<code>Vault project slug:</code> line in <code>_Context.md</code> (accepted only when it matches <code>^[a-z0-9-]+$</code>) and a <code>type: project</code> note with that slug. Checks the
+<code>Vault project slug:</code> line in <code>_Context.md</code> (accepted only when it matches <code>^[a-z0-9-]+$</code>) and a <code>type: project</code> note with that slug (<code>project:</code> as a scalar, a <code>[a, b]</code> list or a block list, quoted or not, as the hooks read it). Checks the
 hub against the README, the docs map, <code>CURRENT-STATE.md</code>, the decision records and the last 30
 commits (claims the repository contradicts, repository paths that no longer exist) and against the
 vault (active or superseded notes of the slug it does not link, links to notes that do not exist, a
@@ -794,7 +846,7 @@ summary or status that no longer fits). A note of the slug whose <code>refs:</co
 <code>verified</code> date (checked with <code>git -C &lt;repository root&gt;</code>, so the working directory does not matter) is listed under Verify, with a <code>Changed refs</code> count; the skill does not edit it. A drifted code fact is usually replaced by a link to the
 repository doc, since the hub keeps only what outlives the repository. A claim it cannot check is
 listed as unchecked, not changed. Applied edits set <code>updated</code> to today, except link, marker and frontmatter edits alone in a
-hub that has <code>verified</code>.</p>
+hub that has <code>verified</code>. A hub still <code>status: inbox</code> also gets <code>expires:</code> 30 days ahead, or an old draft would stay expired.</p>
     <h3 id="brain-import-memory">brain-import-memory</h3>
     <p><a href="../../skills/brain-import-memory.html">Source</a>. Finds the current repository's
 auto-memory folder (<code>&lt;config&gt;/projects/&lt;path with every non-alphanumeric character as -&gt;/memory/</code>,
@@ -810,12 +862,12 @@ IP addresses and private contact details are redacted. Applies only the numbers 
 never touches the memory files; while auto memory is still on, <code>autoMemoryEnabled: false</code> is one more
 numbered item, re-checked after it is written.</p>
     <h2 id="conventions">Conventions</h2>
-    <p>The model loads these when the file or task matches; they write nothing. Each rule is what the
+    <p>The model loads these when their description matches the work; they write nothing. Each rule is what the
 agent follows when it writes code and what project-init probes for when it audits a repository.</p>
     <p>Each conventions skill carries a <code>paths:</code> frontmatter key, a YAML list of globs (Claude Code documents it as the
-globs that activate a skill, relative to the primary working directory, as a comma string or a YAML list). A skill
-loads by the files in play, not by its description alone, so the trigger no longer depends on the model matching
-the wording. The check requires a non-empty list of strings on every <code>*-conventions</code> skill (a comma string is
+globs that activate a skill, relative to the primary working directory, as a comma string or a YAML list). Whether
+the globs activate a plugin skill is unverified (D27), so the trigger is the description; the globs name the files
+a skill applies to. The check requires a non-empty list of strings on every <code>*-conventions</code> skill (a comma string is
 rejected so the list stays checkable). The globs follow each skill's "Use when" scope: <code>typescript</code> is <code>**/*.ts</code> and
 <code>**/*.tsx</code>; <code>testing</code> the test file patterns; <code>monitoring</code> IaC and CI files plus alert and monitor files under <code>alerts/</code>, <code>monitoring/</code> or named <code>alert*.yml</code> and
 <code>monitor*.yml</code> (a UI <code>alert.tsx</code> does not load it); <code>web-framework</code> <code>next.config.*</code>, the Next route files under <code>app/</code>
@@ -832,7 +884,7 @@ schema parses it, never <code>as</code>; <code>@ts-expect-error</code> with a re
 default makes switches over unions exhaustive; <code>satisfies</code> instead of a widening annotation or <code>as</code>; tests for new
 exported functions; the configured import alias. Probes are on the skill's <code>Probes:</code> line.</p>
     <h3 id="web-framework-conventions">web-framework-conventions</h3>
-    <p><a href="../../skills/web-framework-conventions.html">Source</a>. Loads for Next.js code (its <code>paths</code> match Next.js files only). Input
+    <p><a href="../../skills/web-framework-conventions.html">Source</a>. Loads for web app code, Next.js and others (its <code>paths</code> match Next.js files only). Input
 from forms, APIs and route parameters is schema-validated; every endpoint that changes data re-checks the session and
 ownership, and a page, layout or edge check does not cover it; one server-side data layer authorizes and returns
 minimal fields and alone reads secrets; no secret in a browser-shipped variable (<code>NEXT_PUBLIC_</code>, <code>VITE_</code>, <code>PUBLIC_</code>);
@@ -851,7 +903,7 @@ internals in a response. Examples and probes for
 TypeScript, Python, Go and PHP are in <code>references/&lt;lang&gt;.md</code> beside the skill.</p>
     <h3 id="testing-conventions">testing-conventions</h3>
     <p><a href="../../skills/testing-conventions.html">Source</a>. Loads for test files (<code>*.test.*</code>, <code>*.spec.*</code>,
-<code>*_test.go</code>, <code>test_*.py</code>, <code>*Test.php</code>, <code>tests/</code>, <code>e2e/</code>). A test pins the
+<code>*_test.go</code>, <code>test_*.py</code>, <code>*_test.py</code>, <code>*_test.ts</code>, <code>*Test.php</code>, <code>tests/</code>, <code>e2e/</code>). A test pins the
 contract, not current behavior; fixtures pin an absolute instant (<code>2030-01-01T08:00:00Z</code>); partial
 module mocks built on the original; a regression test seen red before the fix; an instant the code compares with the
 real clock gets a pinned clock or is made relative to now; a failure only in the full run on a shared database is

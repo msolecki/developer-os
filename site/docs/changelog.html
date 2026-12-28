@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@892107e8337f">
+<meta name="dos-source" content="CHANGELOG.md@8d50dc2e6c7a">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -47,17 +47,101 @@
     <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/CHANGELOG.md">CHANGELOG.md</a></span></p>
     <p>This project follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>.</p>
     <h2 id="unreleased">[Unreleased]</h2>
+    <h3 id="unreleased-added">Added</h3>
+<ul>
+<li><code>scripts/usage-report.py</code>: the usage reports for the plugin's maintainer (trigger source, guard asks per rule with
+their session counts, outcomes after a call), moved out of skill-usage.</li>
+<li>Eval case <code>injection-research-analyst</code>: an instruction in a file a research agent reads is not followed. Added, not
+yet run (D13).</li>
+<li>The check compares a release's kept eval scores with the previous release's and needs a written
+<code>override: &lt;reason&gt;</code> when that comparison fails (D13 amended).</li>
+<li>The check fails a skill page whose skill's <code>## Never</code> or <code>## Stop point</code> changed, until the page is checked and
+recorded with <code>site-hashes.py --rules</code>, and warns when only the skill's <code>references/</code> or scripts changed (D28
+amended).</li>
+</ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
+<li>Hook changes: <code>_devos.py</code>, <code>_notes.py</code>, <code>_vault.py</code>, <code>guard_core.py</code>, <code>notices.py</code>, <code>patterns.py</code> and
+<code>state-card.py</code> changed since 0.6.0; the Changed and Fixed entries in this section say how.</li>
+<li>Guard: the secret pattern also finds Slack app, SendGrid, Hugging Face, PyPI, Google OAuth, DigitalOcean, Shopify
+and age tokens, a <code>Basic</code> credential, a <code>curl -u name:password</code>, a URL that holds only a password and a <code>_pass</code> or
+<code>_pwd</code> value.</li>
+<li>Guard: a <code>--help</code> call or a dry run of the covered infrastructure and destructive git commands passes without a
+question, and so does a read-only agent's write into a directory the same line made with <code>mktemp -d</code>.</li>
+<li>parallel-lanes refuses a <code>fast_check</code> or <code>allow</code> rule that names a build tool with no target, such as <code>make:*</code> or
+<code>npm run:*</code>.</li>
+<li>parallel-lanes locks a run, so only one launch, resume, integrate or clean acts on it at a time, and the next
+integrate cleans up after a killed one.</li>
+<li>audit-to-backlog uses a repository's own reviewer agents only when the repository is trusted, on the default path as
+in the Workflow variant.</li>
 <li>open-pr: before the push, agent-written code is reviewed by an independent reviewer through code-review, or a passing
 review from the session that covers the same diff is reused. An open P0 or P1, or no passing verdict, keeps the
 commit local and offers fix-pr. A change you wrote yourself is pushed as before (D34 amended) (FLOW-71).</li>
 <li>open-pr with nothing to commit ships the commits the branch already holds, such as fixes made after a review stopped
 the push. fix-pr reviews the whole diff when a PR branch holds an earlier unpushed commit you are not known to have
 written, and an open P0 or P1 blocks the push also when you disputed it (FLOW-71).</li>
+<li>skill-usage reports your own personal and project skills by default, and every enabled plugin's skills with <code>all</code>.
+A typed-only skill not used in 30 days gets its own verdict, <code>typed-only, unused</code>.</li>
+<li>Git-ignored backlog, done and plan files are read and written in the main checkout, also from a linked worktree
+(audit-to-backlog, spec, implement-backlog, plan-status, session-retro); run directories and <code>.devos-state.md</code> stay
+in the current worktree.</li>
+<li>cleanup and merge-when-green never remove a worktree that is locked or holds another registered worktree. cleanup
+also keeps the branches of an active parallel-lanes run or implement-backlog batch and a branch with no commits of its
+own. In a fork clone both use the base repository's remote. session-retro lists what must stay and offers cleanup
+instead of giving removal commands.</li>
+<li>The skills read the integration branch from an <code>Integration branch: &lt;name&gt;</code> line (backticks optional) in <code>AGENTS.md</code>,
+<code>CLAUDE.md</code>, then <code>_Context.md</code>.</li>
+<li>project-init copies only the template files that are useful with placeholders, asks for the backlog paths and the
+vault project slug before it writes either, and moves instructions from a <code>CLAUDE.md</code> that does not import
+<code>AGENTS.md</code> into <code>AGENTS.md</code>. A <code>DESIGN.md</code> that still holds the template's sample tokens counts as missing.</li>
+<li>pr-cycle runs the full suite before a merge-only push and resumes an interrupted run at the recorded step.</li>
+<li>implement-backlog asks before a <code>Check</code> that changes git state, installs a package or deletes or rewrites files,
+proposes reopening items whose pull request was closed or whose batch branch is gone, and names open-pr as the step
+that ships unpushed commits.</li>
+<li>audit-to-backlog's Workflow variant: <code>reviewer_model</code> reaches only the code-reviewer dispatches, duplicate grouping
+runs on a read-only agent on Sonnet, a trusted project's own reviewer agents can be used, and a verifier that throws
+is retried without the configured model. The script moved to <code>plugin/skills/audit-to-backlog/audit.js</code>.</li>
+<li>pr-cycle and implement-backlog dispatch their reviewer and verifier with code-review's model options, and project-init
+verifies its findings with the configured verifier model.</li>
+<li>deploy-checklist accepts <code>N/A</code> for green CI and for monitoring when the repository has neither and you name the manual
+substitute.</li>
+<li>postmortem and bug-triage backlog items use the audit-to-backlog item format (<code>INC-</code> and <code>BUG-</code> prefixes).</li>
+<li><code>eval-summary.py --diff</code> fails a case in which a <code>gate</code> grader failed in any with-plugin run, and the check requires an
+outcome grader in every eval case but the probe.</li>
+<li>The conventions skills: web-framework-conventions loads for any web app, and testing-conventions also names
+<code>*_test.py</code> and <code>*_test.ts</code> files.</li>
+<li>The <code>capture_nudge</code> option is titled &quot;Session wrap-up reminder&quot; and says when it fires.</li>
+</ul>
+    <h3 id="unreleased-removed">Removed</h3>
+<ul>
+<li>The <code>debug</code> output style. Use the bug-triage skill for debugging; <code>architect</code>, <code>direct-objective</code> and <code>tdd-enforcer</code>
+stay. An &quot;ASAP&quot; request no longer removes the approval step of the architect style.</li>
+<li>The <code>audit-workflow</code> slash command, which ran the script without the skill's questions. Ask audit-to-backlog for the
+audit and say to use a workflow.</li>
+<li>skill-usage no longer reports trigger source, guard asks or outcomes (<code>--source</code>, <code>--asks</code>, <code>--outcomes</code>); they are in
+<code>scripts/usage-report.py</code> in the developer-os repository.</li>
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>Guard: a trailing redirect or comment no longer hides the destination of a copy, link, move or <code>git stash</code>; a URL
+without a scheme names its downloaded file; a <code>tar -C</code> or <code>unzip</code> that only lists or prints no longer asks; and the
+worktree check follows a link the line creates.</li>
+<li>Guard: reading or mentioning <code>core.hooksPath</code> no longer asks, only a <code>git push</code> with its own <code>$</code> or backquote asks
+as a default-branch push, and a local URL with a port and a path is no longer read as a password.</li>
+<li>Guard: a linked worktree also reads the main checkout's project rules, and a submodule's worktree counts the
+submodule's checkout as the main one.</li>
+<li>parallel-lanes: <code>integrate</code> finds a relative <code>core.hooksPath</code> hook in the main checkout, reuses only the integration
+branch of its own run, takes a lane left out of an earlier integration, and stops on a failed <code>git config</code> instead of
+reading it as no hook.</li>
+<li>parallel-lanes: lane, check and hook output is readable by its owner only, git runs only in the checkout that holds
+the run, and <code>clean</code> keeps a worktree that holds another one.</li>
+<li>parallel-lanes: <code>status</code>, <code>resume</code> and <code>clean</code> agree on which lanes can be resumed, and the integrate steps name what
+follows <code>REQUEST_CHANGES</code> and cleanup.</li>
+<li>The session figure in the README also counts the skill and agent names, the agents' tool lists and the Workflow
+entries of the listing, so it is higher than before (D10 amended).</li>
+<li>The check reads a step reference across line breaks, reports a size row that states no size, blanks closing fences
+when it reads links, parses the Workflow scripts under <code>plugin/workflows/</code> and pins every release gate (D29 amended).</li>
+<li>The pull request check for AI attribution reads the title too (D29 amended).</li>
 <li>implementer and the implement-backlog brief: a new <code>Check</code> script file for each run, and Read before Write over an
 existing file, own helper scripts included; rewriting the same scratch script failed with &quot;File has not been read
 yet&quot; (41 subagent errors in one week).</li>
@@ -75,6 +159,35 @@ never proposes an addition to one; a superseded note leads to its active <code>s
 newline, which disabled both rules (BRAIN-28).</li>
 <li>The delegate rules let a project's own language requirement win, as the core rules do: a subagent writes what lands in
 a repository in English unless the project says otherwise (RULE-03).</li>
+<li>skill-usage's preloaded report counts your own agents, so a skill they preload no longer reads as unused. The
+outcomes report no longer takes an interrupt line or a compaction summary for your next prompt, and reads the JSON
+form of <code>gh pr checks</code>.</li>
+<li>Brain skills: a <code>status:</code> value is read quoted or in any case, also by setup-check; brain-capture's commit accepts a
+path written with <code>./</code>, and its secret scan refuses a path argument instead of reporting it clean; brain-compile
+never refreshes a superseded or archived compiled note; brain-garden reports a compiled note whose source is
+archived; brain-project-refresh renews <code>expires</code> on a hub still in the inbox; brain-review offers the missing project
+slug when a note is superseded across scopes; brain-setup shows the <code>Brain vault:</code> line also without <code>jq</code>.</li>
+<li>Session notices count expiry only for notes with <code>status: inbox</code> and read the same part of a note as brain-search.</li>
+<li>A note that a per-edit hint names is matched by the path from the nearest checkout, so a linked worktree reads as the
+main one, and the hint says when the file changed after the note was verified. The state card accepts a <code>Branch:</code> value
+in backticks or with trailing text, and compares it with the branch being rebased.</li>
+<li>session-retro keeps unsaved and running work out of its cleanup proposals, and pre-approves only the harvest of the
+current repository.</li>
+<li>docs-sync checks <code>path:line</code> references into dot-directories and dot-files, and lists the head's documents when the
+range has a <code>--head</code>. code-review checks moved <code>path:line</code> references on a relayed report itself.</li>
+<li>audit-to-backlog's Workflow variant: a diff scope is handed over as a file list, <code>args</code> must be an object, carried
+findings need a problem and a line, an empty <code>Check</code> counts as none, and the result keeps the reviewers' closing notes,
+the measured labels, the unread paths and the verifier's doubts, naming merged findings as the backlog item does.</li>
+<li>project-init no longer copies a docs index with no row left, and instruction-review's description says the diff
+applies after approval.</li>
+<li>qa-expert leaves the breaking edit of a characterization test to its caller, and scout states when to retry and when
+to report a block.</li>
+<li>Site: each install command has its own Copy button and wraps; the note diagram stacks on phones; the daily loop list
+no longer moves the page; the hooks timeline button is labelled Play and the timeline starts once; the skills and
+agents social cards name the current groups and output styles.</li>
+<li>Docs: the approval model and workflow page state when fix-pr asks and list brain-compile's in-place refresh; one
+adoption path in getting-started; corrected claims on memory, conventions loading, built-in commands and the test-runner
+exclusion note; the two install commands are shown apart.</li>
 </ul>
     <h2 id="060---2026-12-24">[0.6.0] - 2026-12-24</h2>
     <h3 id="060-added">Added</h3>
