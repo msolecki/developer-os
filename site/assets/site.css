@@ -399,12 +399,12 @@ ol.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 0
 /* Phones: the folders stack, each row tall enough for its note; the middle row holds both notes. !important beats the
    old note's inline position, which the page needs without scripts. */
 @media (max-width: 600px) {
-  .wf-life { height: calc(39rem + 24px); }
-  .wf-cols { grid-template-columns: minmax(0, 1fr); grid-template-rows: 11rem 17rem 11rem; }
+  .wf-life { height: calc(42.5rem + 24px); }
+  .wf-cols { grid-template-columns: minmax(0, 1fr); grid-template-rows: 12rem 18.5rem 12rem; }
   .wf-note { width: calc(100% - 16px); top: 4.75rem; }
-  #wf-note[data-col="1"] { left: 8px; top: calc(15.75rem + 12px); }
-  #wf-note[data-col="2"] { left: 8px; top: calc(32.75rem + 24px); }
-  #wf-old { left: 8px !important; top: calc(22rem + 12px) !important; }
+  #wf-note[data-col="1"] { left: 8px; top: calc(16.75rem + 12px); }
+  #wf-note[data-col="2"] { left: 8px; top: calc(35.25rem + 24px); }
+  #wf-old { left: 8px !important; top: calc(23.75rem + 12px) !important; }
 }
 
 .wf-track { position: relative; height: 6px; background: var(--rule); border-radius: 3px; margin: 3rem 0.5rem 0; }
