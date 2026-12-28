@@ -95,7 +95,7 @@ dependency-upgrader runs no package manager command that executes the repository
 Writing: docs-writer, implementer and qa-expert. They have Bash and a file-writing tool, and form the guard's `WRITERS` set. Their limits are:
 
 - docs-writer edits documentation files only, never `CLAUDE.md` or `AGENTS.md` unless the prompt names them, and never commits, also under `isolation: worktree`, where the caller copies the files out.
-- qa-expert writes tests only when the prompt asks for them, and never edits production code.
+- qa-expert writes tests only when the prompt asks for them, and never edits production code. So it does not run the breaking edit that sees a characterization test red: it names the one-line mutation and leaves that run to the caller.
 - implementer works only in the worktree its brief names, commits there with explicit paths, and never pushes, merges, rebases, switches branches or stashes. The one file it writes outside the worktree is a script outside the repository that changes into the worktree, prints `pwd` and runs the `Check`: a separate `cd` call does not last to its next Bash call. Only the screened `Check` and the project's own test, lint, type-check and build commands go into it, because the guard does not read a script. Before the change it sees the `Check` fail: a "no such file" or "no tests found" for a file the step creates counts as red, and so does a "not found" for a test id whose file lacks the test the step adds, or a name-filtered vitest or jest `-t` run that exits 0 with all tests skipped. An `L` item without an approved plan gets a plan only, returned in the body of its `REVIEW` report.
 
 How the hooks treat each group:
