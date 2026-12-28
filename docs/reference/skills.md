@@ -64,7 +64,7 @@ and audit skills below in one pass.
   with placeholders are copied: `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `_Context.md` and
   `docs/index.md`. Those the repository lacks become one `[scaffold]` item naming each file. After
   approval it copies them one at a time, never overwriting a file that exists, then drops the
-  `DESIGN.md` lines and the index rows that would point at nothing. A file another item creates is left
+  `DESIGN.md` lines and the index rows that would point at nothing (an index left with no row is not copied). A file another item creates is left
   to that item. The content docs and `DESIGN.md` are left to docs-sync.
 - **Local plans:** when `git check-ignore -q docs/plans/x` fails, a `[local]` item appends `docs/plans/`
   to the repository's untracked `.git/info/exclude` after approval, so plans never reach a commit.
