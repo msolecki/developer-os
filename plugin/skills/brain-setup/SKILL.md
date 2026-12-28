@@ -73,6 +73,8 @@ C="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"; S="$C/settings.json"; V='/abs/path/to/v
 { cat "$S" 2>/dev/null || echo '{}'; } | jq --arg p "$V" --argjson am "$AM" '.permissions.additionalDirectories //= [] | if any(.permissions.additionalDirectories[]; . == $p) then . else .permissions.additionalDirectories += [$p] end | if $am then .autoMemoryEnabled = false else . end' > "$S.brain-setup" && diff -N "$S" "$S.brain-setup"
 ```
 
+If `jq` is missing or `settings.json` is not valid JSON (the preview fails), remove `$S.brain-setup`, leave `settings.json` as it is and show the user the keys to add by hand. The `Brain vault:` line needs no `jq`: show it too and, after approval, run the block below without its `cat "$S.brain-setup"` line.
+
 After approval, in a new call:
 
 ```bash
@@ -100,8 +102,6 @@ P='/abs/path/to/repo'; SLUG='my-app'; f="$P/_Context.md"; t=$(mktemp)
 ```
 
 On a no, write nothing and say the hook stays silent here until the line exists. A note about this project needs `project: <slug>` in its frontmatter to be listed.
-
-If `jq` is missing or `settings.json` is not valid JSON, remove `$S.brain-setup`, change nothing else, and show the user the key to add by hand.
 
 ## 4. Smoke test
 
