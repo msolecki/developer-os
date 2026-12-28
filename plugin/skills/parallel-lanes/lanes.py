@@ -105,14 +105,15 @@ def branch_of(run, lane):
     return "lanes/%s/%s" % (run_name(run), lane)
 
 
-def load(run):
-    """Returns the validated lanes.json, its real root and the run directory's path relative to that root."""
+def load(run, screen=True):
+    """Returns the validated lanes.json, its real root and the run directory's path relative to that root. screen=False:
+    for a run already launched, whose lanes.json resume and integrate refuse to use once it has changed."""
     try:
         with open(os.path.join(run, "lanes.json"), encoding="utf-8") as f:
             cfg = json.load(f)
     except (OSError, ValueError) as e:
         fail("lanes.json: cannot read: %s" % e)
-    errors = validate(cfg)
+    errors = validate(cfg, screen)
     if errors:
         fail(*errors)
     root = checkout_root(run, cfg["root"])
@@ -629,7 +630,7 @@ def launch(run, flag=""):
 def resume(run, name, flag=""):
     """Continues a cut-off lane. A BLOCKED or REVIEW lane goes on only with --unblocked, which the skill passes after the
     user's yes; a DONE lane is final."""
-    cfg, root, rel = load(run)
+    cfg, root, rel = load(run, screen=False)
     changed = changed_files(run, root)
     if changed is None:
         fail("no hashes.txt in %s: the lanes were not launched from it" % run)
@@ -1376,7 +1377,10 @@ def touched_by_check(root, rel, cfg, lane, tip):
         if os.path.basename(token) in TASK_RUNNERS:
             after_runner = True
             continue
-        for part in ([token, token.split("=", 1)[1]] if "=" in token else [token]):
+        parts = [token, token.split("=", 1)[1]] if "=" in token else [token]
+        if len(token.split()) > 1:  # a quoted shell line (`sh -c 'sh verify'`): the files its words name
+            parts += [w for w in re.split(r"[\s;&|<>]+", token) if w]
+        for part in parts:
             norm = os.path.normpath(part)
             if part and not os.path.isabs(norm) and norm != "." and not norm.startswith(".."):
                 named.add(norm)
@@ -1882,7 +1886,7 @@ def gates(run, root, rel, cfg, lane, started, changed, hook, merged):
 
 def integrate(run, *names):
     """Merges the finished, checked lanes into the integration worktree only; stops at the first conflict, mid-merge."""
-    cfg, root, rel = load(run)
+    cfg, root, rel = load(run, screen=False)
     run_name(run)  # a name that cannot name a branch stops here, before any lane is looked at
     lanes = {lane["name"]: lane for lane in cfg["lanes"]}
     order = list(names) or [lane["name"] for lane in cfg["lanes"]]

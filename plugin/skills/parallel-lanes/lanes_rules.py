@@ -21,10 +21,22 @@ INTERPRETERS = re.compile(r"(ba|z|da|k|mk|a|c|tc)?sh|fish|python[0-9.]*|pypy[0-9
 RUNNER_SUBS = {"npm": {"exec", "x"}, "pnpm": {"exec", "dlx"}, "yarn": {"exec", "dlx"}, "bun": {"x", "run", "exec"},
                "uv": {"run", "tool"}, "pipx": {"run"}, "deno": {"run", "task", "x"}, "poetry": {"run"}, "pipenv": {"run"},
                "bundle": {"exec"}, "mise": {"x", "exec"}, "nix": {"develop", "run", "shell"}}
-# Build tools that run whatever file they are pointed at (`make -f x.mk`, `go run x.go`): the rule names a target first.
+# Build tools that run whatever file they are pointed at (`make -f x.mk`, `go run x.go`): the rule names a target, after
+# nothing but the options below.
 TARGET_TOOLS = re.compile(r"g?make|just|go|cargo|gradlew?|mvnw?|docker|podman")
-# Package managers whose `run` takes a script name of package.json.
+# Per build tool, the options that may come before its target: flags, and options whose value is a directory or module.
+BUILD_FLAGS = {
+    "make": {"-k", "--keep-going", "-s", "--silent", "-B", "--always-make"},
+    "mvn": {"-B", "--batch-mode", "-q", "--quiet", "-o", "--offline", "-ntp", "--no-transfer-progress", "-U",
+            "--update-snapshots", "-e", "--errors"},
+    "gradle": {"--no-daemon", "--offline", "-q", "--quiet", "--info", "--stacktrace", "--continue", "--parallel",
+               "--no-build-cache", "--console=plain"},
+    "cargo": {"-q", "--quiet", "--offline", "--locked", "--frozen", "-v", "--verbose"},
+}
+BUILD_VALUES = {"make": ("-C", "--directory"), "go": ("-C",), "mvn": ("-pl", "--projects", "-T", "--threads")}
+# Package managers whose `run` takes a script name of package.json, and their options that take the next word.
 SCRIPT_RUNNERS = {"npm", "pnpm", "yarn"}
+SCRIPT_VALUES = {"-w", "--workspace", "--prefix", "--filter", "-F", "-C", "--dir", "--cwd"}
 # Specifiers deno downloads and runs: a lane must name a local script.
 REMOTE_SPECS = ("http:", "https:", "npm:", "jsr:")
 # Interpreter subcommands that run program text, the equivalent of `node -e`.
@@ -60,22 +72,60 @@ def runner_subs(words, i, subs):
     return found
 
 
+def after_options(words, i, flags, values):
+    """The index of the first word from words[i] that is none of the flags and no value option with a path inside the
+    worktree. Any other option stops the walk: it could name a file to run (`make -f x.mk`)."""
+    while i < len(words):
+        option, eq, value = words[i].partition("=")
+        if words[i] in flags:
+            i += 1
+        elif option in values:
+            if not eq:
+                value = words[i + 1] if i + 1 < len(words) else ""
+            if not value or value.startswith(("/", "~", "$", "-")) or ".." in value.split("/"):
+                break
+            i += 1 if eq else 2
+        else:
+            break
+    return i
+
+
 def lacks_target(words):
-    """True when a build tool's rule names no target or subcommand before its options, or `go run`, `docker run`, `docker
-    exec` or `docker compose` names none after it."""
+    """True when a build tool's rule names no target or subcommand after the options that run no file of their own, or
+    `go run`, `docker run`, `docker exec` or `docker compose` names none after it."""
     def named(i):
         return len(words) > i and not words[i].startswith(("-", ":", "+"))
 
     first = os.path.basename(words[0]).lower()
-    if not named(1):
+    tool = {"gmake": "make", "gradlew": "gradle", "mvnw": "mvn"}.get(first, first)
+    if tool == "make":
+        words = re.sub(r"(?<!\S)(?:-j ?\d*|--jobs(?:=\d+)?)(?!\S)", " ", " ".join(words)).split()
+    at = 1
+    while tool == "cargo" and len(words) > at and words[at].startswith("+"):
+        at += 1
+    at = after_options(words, at, BUILD_FLAGS.get(tool, ()), BUILD_VALUES.get(tool, ()))
+    if not named(at):
         return True
-    if first == "go":
-        return words[1] == "run" and not named(2)
-    if first in ("docker", "podman"):
-        if words[1] == "compose":
-            return not named(2) or words[2] in ("run", "exec") and not named(3)
-        return words[1] in ("run", "exec") and not named(2)
+    if tool == "go" or tool == "cargo" and at > 1:
+        return words[at] == "run" and not named(at + 1)
+    if tool in ("docker", "podman"):
+        if words[at] == "compose":
+            sub = after_options(words, at + 1, (), ("-f", "--file"))
+            if sub > at + 1:  # after `-f <file>` only a named service's run or exec, not `up` of whatever the file holds
+                return not (named(sub) and words[sub] in ("run", "exec") and named(sub + 1))
+            return not named(sub) or words[sub] in ("run", "exec") and not named(sub + 1)
+        if words[at] == "container":
+            return not named(at + 1) or words[at + 1] in ("run", "exec") and not named(at + 2)
+        return words[at] in ("run", "exec") and not named(at + 1)
     return False
+
+
+def lacks_script(tail):
+    """True when the words after a package manager's `run` name no script: only options and their values."""
+    i = 0
+    while i < len(tail) and tail[i].startswith("-"):
+        i += 2 if tail[i] in SCRIPT_VALUES else 1
+    return i >= len(tail)
 
 
 def opens_any_command(command):
@@ -94,7 +144,7 @@ def opens_any_command(command):
     if first in RUNNER_SUBS:
         if len(words) < 2 or words[1].startswith(":") or "*" in words[1]:
             return True  # `npm:*` alone or `pnpm *:*` (any subcommand)
-        if first in SCRIPT_RUNNERS and any(all(w.startswith("-") for w in words[sub + 1:])
+        if first in SCRIPT_RUNNERS and any(lacks_script(words[sub + 1:])
                                            for sub in runner_subs(words, 1, {"run", "run-script"})):
             return True  # `npm run:*`: any script of package.json
         for sub in runner_subs(words, 1, RUNNER_SUBS[first]):
@@ -135,7 +185,7 @@ def opens_any_command(command):
     return words[1].startswith("-")
 
 
-def rule_problem(rule):
+def rule_problem(rule, screen=True):
     """Returns why an `allow` rule may not reach a lane, or None. One tool rule, no wildcard Bash, no path outside."""
     m = re.fullmatch(r"([A-Za-z_]+)(?:\(([^(),\n]+)\))?", rule)
     if not m:
@@ -144,7 +194,7 @@ def rule_problem(rule):
     if tool == "Bash":
         if inner is None:
             return "allows every Bash command; name a command prefix such as Bash(node check.mjs:*)"
-        if opens_any_command(inner[:-2] if inner.endswith(":*") else inner):
+        if screen and opens_any_command(inner[:-2] if inner.endswith(":*") else inner):
             return "allows a shell, wrapper, interpreter or package runner that can run any command" + REMEDY
     if tool in FILE_TOOLS and inner is not None:
         path = inner.strip()
@@ -168,8 +218,9 @@ def shell_operator(command):
     return None
 
 
-def command_problems(name, key, command):
-    """fast_check becomes a Bash rule, where `)` or `,` would open another; check runs without a shell."""
+def command_problems(name, key, command, screen=True):
+    """fast_check becomes a Bash rule, where `)` or `,` would open another; check runs without a shell, and integrate runs
+    it itself, so no lane is granted it and the rule on commands that run anything does not apply to it."""
     if not (isinstance(command, str) and command.strip() and not re.search(r"[\x00-\x1f\x7f(),]", command)):
         return ["%s: %s is not a one-line command without ( ) , or control characters" % (name, key)]
     if GIT_RULE.search(command):
@@ -185,14 +236,15 @@ def command_problems(name, key, command):
                     % (name, shell_operator(command))]
         return ["%s: fast_check holds the shell operator %s, which would let the Bash rule cover a second command; "
                 "put the commands in a script and allow it as `sh <script>`" % (name, shell_operator(command))]
-    if opens_any_command(command):
+    if key != "check" and screen and opens_any_command(command):
         return ["%s: %s starts with a shell, wrapper, interpreter or package runner that can run any command%s"
                 % (name, key, REMEDY)]
     return []
 
 
-def validate(cfg):
-    """Returns the reasons lanes.json cannot be launched; an empty list when it can."""
+def validate(cfg, screen=True):
+    """Returns the reasons lanes.json cannot be launched; an empty list when it can. screen=False, for resume and
+    integrate, skips the rule on commands that run anything: the launch applied the one of its version."""
     if not isinstance(cfg, dict):
         return ["lanes.json: not an object"]
     errors = ["lanes.json: unknown key %s" % k for k in sorted(set(cfg) - {"root", "base", "max_turns", "manifests", "lanes"})]
@@ -224,7 +276,7 @@ def validate(cfg):
             errors.append("%s: budget_usd is required: a positive number of US dollars, there is no default" % name)
         if "model" in lane and not (isinstance(lane["model"], str) and re.fullmatch(MODEL, lane["model"])):
             errors.append("%s: model is not a model alias or id such as sonnet or claude-sonnet-5-5" % name)
-        errors += command_problems(name, "fast_check", lane.get("fast_check"))
+        errors += command_problems(name, "fast_check", lane.get("fast_check"), screen)
         if "check" in lane:
             errors += command_problems(name, "check", lane["check"])
         allow = lane.get("allow", [])
@@ -233,7 +285,7 @@ def validate(cfg):
         elif any(GIT_RULE.search(x) for x in allow):
             errors.append("%s: allow names a git command; a lane gets only git status, add and commit" % name)
         else:
-            errors += ["%s: allow entry %s %s" % (name, x, rule_problem(x)) for x in allow if rule_problem(x)]
+            errors += ["%s: allow entry %s %s" % (name, x, rule_problem(x, screen)) for x in allow if rule_problem(x, screen)]
         drop = lane.get("drop_deny", [])
         known = DENY + (cfg["manifests"] if strings(cfg.get("manifests")) else [])
         if not (strings(drop) and all(p in known for p in drop)):

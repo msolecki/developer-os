@@ -771,7 +771,7 @@ for c in 'deno run' 'deno run -A' 'deno task' 'deno x' 'pnpm -r exec' 'pnpm --fi
   expect "rule '$c' is refused" refused "$(rules "$c")"
 done
 # A build tool with no target runs whatever file the lane writes for it (`make -f x.mk`, `go run x.go`).
-for c in 'make' 'make -f' 'make -C x build' 'gmake' 'just' 'just -f x' 'go' 'go run' 'go run -x' 'cargo' 'cargo +nightly run' \
+for c in 'make' 'make -f' 'gmake' 'just' 'just -f x' 'go' 'go run' 'go run -x' 'cargo' 'cargo +nightly run' \
   'gradle' './gradlew' 'mvn' './mvnw -q' 'docker' 'docker run' 'docker run --rm' 'docker exec' 'docker compose' \
   'docker compose run' 'docker compose -f x up' 'podman' 'podman run' 'npm run' 'pnpm run' 'yarn run' 'npm --prefix . run'; do
   expect "rule '$c' is refused: it names no target" refused "$(rules "$c")"
@@ -779,8 +779,21 @@ done
 for c in 'make check' 'just lint' 'go test ./...' 'go run ./cmd/check' 'go vet' 'cargo test' 'cargo clippy' 'gradle test' \
   './gradlew check' 'mvn -q verify' 'mvn verify' 'docker compose run app' 'docker compose config' 'docker run alpine' \
   'npm run lint' 'pnpm run test:unit' 'yarn run build'; do
-  case $c in 'mvn -q verify') want=refused ;; *) want=allowed ;; esac
-  expect "rule '$c' is $want: the target comes first" "$want" "$(rules "$c")"
+  expect "rule '$c' is allowed: it names a target" allowed "$(rules "$c")"
+done
+# Options that name no file to run may come before the target.
+for c in 'mvn -B verify' 'mvn -q test' './mvnw -B -ntp verify' './gradlew --no-daemon test' 'make -C api test' 'make -C x build' \
+  'make -j4 test' 'make -j 4 test' 'make -s -k check' 'cargo +nightly test' 'go -C svc test ./...' \
+  'docker compose -f ci.yml run app pytest' 'npm run -w web lint' 'npm run --prefix web lint' 'pnpm run --filter web test' \
+  'docker container ls'; do
+  expect "rule '$c' is allowed: options before a named target" allowed "$(rules "$c")"
+done
+for c in 'make -C api' 'make -f x.mk test' 'make -C /tmp test' 'make -C ../main test' 'make -j4' 'make --eval=x test' \
+  'mvn -f other.xml verify' './gradlew -I x.gradle test' 'cargo +nightly' 'go -C svc run' 'go -C svc' \
+  'docker compose -f ci.yml' 'docker compose -f ci.yml run' 'docker compose -f /tmp/c.yml run app' 'docker container' \
+  'docker container run' 'docker container exec' 'podman container run --rm' 'podman container exec' \
+  'npm run -w web' 'npm run --prefix web' 'pnpm run --filter web' 'yarn run --prefix web' 'npm run -w web --silent'; do
+  expect "rule '$c' is refused: nothing safe names a target" refused "$(rules "$c")"
 done
 # LANES-02: a runner followed by a shell or code flag, a `*` word, and runners and wrappers that run any command.
 for c in 'pnpm exec sh' 'npm exec -- sh' 'bun x sh' 'uv run bash -c' 'uv run python -c' 'pnpm exec node -e' \
@@ -854,6 +867,13 @@ has "the check refusal says it runs no second command (LANES-06)" "runs no secon
 msg=$(cmdmsg fast_check 'node a.js && node b.js')
 hasnt "the fast_check refusal does not claim it runs no second command (LANES-06)" "runs no second command" "$msg"
 has "the fast_check refusal says the rule would cover a second command (LANES-06)" "Bash rule cover a second command" "$msg"
+
+# The rule on commands that run anything covers what a lane is granted: integrate runs `check` itself, no lane does.
+for c in 'make -f ci.mk test' 'sh -c true' 'env A=1 pytest'; do
+  expect "check '$c' is allowed: no lane is granted it" allowed "$(cmdprob check "$c")"
+  expect "fast_check '$c' is refused" refused "$(cmdprob fast_check "$c")"
+done
+expect "a check that runs git is still refused" refused "$(cmdprob check 'sh -c "git log"')"
 
 # LANES-08: a mutating git call has a limit of its own and a timeout names the operation and the path. A stub git sleeps
 # 2 s on `worktree` and `rev-parse`; the read limit is 1 s and the write limit 6 s.
@@ -1340,6 +1360,22 @@ done
 for pair in 'pnpm test|test/x' 'pnpm run test:unit|test:unit' 'npm run test|test'; do
   expect "check '${pair%|*}' does not refuse a lane that edits ${pair#*|} (review)" allowed "$(touchmsg "${pair%|*}" "${pair#*|}")"
 done
+
+# A check may be a shell line now: the files its quoted script names are guarded too.
+has "check 'sh -c \"sh verify\"' refuses a lane that edits verify" "a file its check runs" "$(touchmsg 'sh -c "sh verify"' verify)"
+# A run launched by an older version, whose lanes.json the screen of today refuses, still resumes and integrates.
+mkinteg older
+sed 's/Bash(node checks\/a.mjs:\*)/Bash(docker container run:*)/' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+grep -v '/lanes.json$' "$R/hashes.txt" > "$R/hashes.tmp"
+printf '%s docs/plans/lanes/run/lanes.json\n' "$(git -C "$repo" hash-object --no-filters "$R/lanes.json")" >> "$R/hashes.tmp"
+mv "$R/hashes.tmp" "$R/hashes.txt"
+l resume "$R" b > /dev/null 2>&1
+expect "resume continues a run whose commands today's launch would refuse" 0 $?
+settle
+work a f.txt 'from a' 0 DONE
+has "integrate merges a lane of such a run" "merged a" "$(l integrate "$R" a 2>&1)"
+has "a launch of such a lanes.json is refused" "a: allow entry Bash(docker container run:*)" \
+  "$(rm -f "$R/pids.txt"; l launch "$R" 2>&1)"
 
 mkrepo badquote
 sed 's/"fast_check": "sh check.sh"/&, "check": "sh check.sh \\"x"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
@@ -1925,9 +1961,9 @@ fi
 if part rules; then
 mkrepo badcheck
 sed 's/"fast_check": "sh check.sh"/&, "check": "sh -c x"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
-err=$(l launch "$R" 2>&1)
-expect "a check that opens any command is refused" 1 $?
-has "the refusal names check" "a: check starts with a shell" "$err"
+l launch "$R" > /dev/null 2>&1
+expect "a check that opens any command launches: integrate runs it, no lane is granted it" 0 $?
+settle
 mkrepo gitcheck2
 sed 's/"fast_check": "sh check.sh"/&, "check": "git status"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
 err=$(l launch "$R" 2>&1)
