@@ -756,7 +756,7 @@ vault paths the same way.
 topic folder, likely duplicates, missing frontmatter keys and leaked secrets. Before a move it
 checks the name (`^[a-z0-9-]+$`) and that no other note has it, case-insensitively. It can supersede
 a named active note by another active one (not itself, not one already superseded; the old note
-stays in its folder). When a project hub links a note that left `_inbox/` in the run (promoted, merged, rejected or
+stays in its folder); when the new note lacks a `project:` slug of the old one, it says so and adds the slug only on a yes. When a project hub links a note that left `_inbox/` in the run (promoted, merged, rejected or
 archived as expired) as `(waiting for review)`, it shows the hub-line change as a diff and applies it only after a
 yes. It commits the paths each answer changed, and the hub edits after a yes, through brain-capture's
 `vault_commit.py`.
