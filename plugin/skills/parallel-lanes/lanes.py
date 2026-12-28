@@ -690,51 +690,62 @@ def alive(pid):
 
 
 def lock_files(run):
-    """[(path, number, owner PID or 0)] of the run directory's lock.<N> files."""
+    """[(path, number, owner PID or 0, owner's start time or 0)] of the run directory's lock.<N> files."""
     found = []
     for name in os.listdir(run):
         m = re.fullmatch(r"lock\.([0-9]+)", name)
         if m:
             try:
                 with open(os.path.join(run, name), encoding="utf-8") as f:
-                    owner = int(f.read(16))
-            except (OSError, ValueError):
-                owner = 0
-            found.append((os.path.join(run, name), int(m.group(1)), owner))
+                    words = f.read(64).split()
+                owner, started = int(words[0]), float(words[1]) if len(words) > 1 else 0.0
+            except (OSError, ValueError, IndexError):
+                owner, started = 0, 0.0
+            found.append((os.path.join(run, name), int(m.group(1)), owner, started))
     return found
 
 
+def holds_lock(path, owner, started):
+    """Whether the lock's owner still runs: a live PID that started when the lock says, not a later process that reuses the
+    PID. With no start time to compare, a live PID counts, unless the lock is from before this boot."""
+    if owner <= 0 or owner == os.getpid() or not alive(owner) or before_boot(path):
+        return False
+    now = kernel_start(owner)
+    return started <= 0 or now is None or abs(now - started) < 2
+
+
 def lock_owner(run, mine=None):
-    """The PID of another live lanes.py that holds the run, or None."""
-    return next((owner for path, _, owner in lock_files(run)
-                 if path != mine and owner > 0 and owner != os.getpid() and alive(owner)), None)
+    """(PID, lock file) of another live lanes.py that holds the run, or None."""
+    return next(((owner, path) for path, _, owner, started in lock_files(run)
+                 if path != mine and holds_lock(path, owner, started)), None)
 
 
 def lock_run(run):
     """Takes the run for this process, so two of launch, resume, integrate and clean --apply cannot both check and then
     act; returns the lock file, which the caller removes. A lock whose owner is gone is stale, and the next number takes
     over: of two processes that see it stale, one creates that number and the other is refused."""
-    def busy(owner):
-        fail("another lanes.py (PID %s) is working on this run: wait for it to end, then run this again" % owner)
+    def busy(owner, lock):
+        fail("another lanes.py (PID %s) is working on this run: wait for it to end, then run this again (lock file %s)"
+             % (owner, lock))
 
-    owner = lock_owner(run)
-    if owner:
-        busy(owner)
-    mine = os.path.join(run, "lock.%d" % (max([n for _, n, _ in lock_files(run)], default=0) + 1))
+    held = lock_owner(run)
+    if held:
+        busy(*held)
+    mine = os.path.join(run, "lock.%d" % (max([x[1] for x in lock_files(run)], default=0) + 1))
     temp = "%s.%d" % (mine, os.getpid())
     with open_private(temp, "w", encoding="utf-8") as f:
-        f.write(str(os.getpid()))
+        f.write("%d %f" % (os.getpid(), kernel_start(os.getpid()) or 0))
     try:
         os.link(temp, mine)  # the lock appears with its owner already in it, and only when no one else made it
     except FileExistsError:
-        busy("unknown")
+        busy("unknown", mine)
     finally:
         os.unlink(temp)
-    owner = lock_owner(run, mine)
-    if owner:
+    held = lock_owner(run, mine)
+    if held:
         os.unlink(mine)
-        busy(owner)
-    for path, _, _ in lock_files(run):
+        busy(*held)
+    for path in [x[0] for x in lock_files(run)]:
         if path != mine:
             try:
                 os.unlink(path)

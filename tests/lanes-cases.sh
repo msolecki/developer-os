@@ -2418,6 +2418,28 @@ for sub in launch "resume a" integrate "clean --apply"; do
 done
 l status "$R" > /dev/null 2>&1
 expect "status needs no lock" 0 $?
+has "the busy message names the lock file" "$R/lock.1" "$(l integrate "$R" a 2>&1)"
+# A lock names its owner's start time: the same PID on another process is no owner.
+started=$(python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print("%f" % m.kernel_start(int(sys.argv[2])))' "$lanes" "$owner")
+printf '%s %s' "$owner" "$started" > "$R/lock.1"
+has "a lock with its owner's start time holds the run" "another lanes.py (PID $owner)" "$(l integrate "$R" a 2>&1)"
+printf '%s 1000.000000' "$owner" > "$R/lock.1"
+l clean "$R" --apply > /dev/null 2>&1
+expect "a lock whose PID another process reused is taken over" 0 $?
+printf '%s' "$owner" > "$R/lock.1"
+python3 -I -c 'import os, sys; os.utime(sys.argv[1], (1000, 1000))' "$R/lock.1"
+l clean "$R" --apply > /dev/null 2>&1
+expect "a lock written before this boot is taken over" 0 $?
+taken=$(python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+with open(m.lock_run(sys.argv[2])) as f:
+    pid, started = f.read().split()
+import os
+print(int(int(pid) == os.getpid() and abs(float(started) - m.kernel_start(os.getpid())) < 2))' "$lanes" "$R" 2>&1)
+expect "a lock records its owner's PID and start time" 1 "$taken"
+rm -f "$R"/lock.*
 kill "$owner"
 wait "$owner" 2>/dev/null
 l clean "$R" > /dev/null 2>&1

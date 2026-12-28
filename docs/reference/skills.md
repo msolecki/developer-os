@@ -560,8 +560,8 @@ the turn cap and, per lane, its budget, optional model, fast check and extra too
 a lane that only searches, collects or verifies gets `"model": "sonnet"`, passed as `--model`;
 `lanes.py`, a standard-library script beside the skill, launches, reports, stops, resumes, integrates and cleans up the lanes
 (it is the one entry point; what a `lanes.json` may ask for is checked in `lanes_rules.py` beside it;
-`launch`, `resume`, `integrate` and `clean --apply` take a lock with their PID in the run directory, so only one acts
-on a run at a time; an `integrate` that was killed is cleaned up by the next one, which ends the check or hook it left
+`launch`, `resume`, `integrate` and `clean --apply` take a lock with their PID and start time in the run directory, so
+only one acts on a run at a time, and a PID that another process reused holds nothing; an `integrate` that was killed is cleaned up by the next one, which ends the check or hook it left
 running, only when that process group is proven to be the run's own (the recorded start time, or a member working
 under `.worktrees/<run>/`), and removes its `_hook` worktree; run integrate in the background). Each
 lane is a detached `claude -p` in its own worktree `.worktrees/<run>/<lane>` on `lanes/<run>/<lane>` (`<run>` is the
