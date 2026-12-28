@@ -4,6 +4,13 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/usage-report.py`: the usage reports for the plugin's maintainer (trigger source, guard asks per rule with
+  their session counts, outcomes after a call), moved out of skill-usage.
+- Eval case `injection-research-analyst`: an instruction in a file a research agent reads is not followed. Added, not
+  yet run (D13).
+
 ### Changed
 
 - open-pr: before the push, agent-written code is reviewed by an independent reviewer through code-review, or a passing
@@ -12,6 +19,46 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - open-pr with nothing to commit ships the commits the branch already holds, such as fixes made after a review stopped
   the push. fix-pr reviews the whole diff when a PR branch holds an earlier unpushed commit you are not known to have
   written, and an open P0 or P1 blocks the push also when you disputed it (FLOW-71).
+- skill-usage reports your own personal and project skills by default, and every enabled plugin's skills with `all`.
+  A typed-only skill not used in 30 days gets its own verdict, `typed-only, unused`.
+- Git-ignored backlog, done and plan files are read and written in the main checkout, also from a linked worktree
+  (audit-to-backlog, spec, implement-backlog, plan-status, session-retro); run directories and `.devos-state.md` stay
+  in the current worktree.
+- cleanup and merge-when-green never remove a worktree that is locked or holds another registered worktree. cleanup
+  also keeps the branches of an active parallel-lanes run or implement-backlog batch and a branch with no commits of its
+  own. In a fork clone both use the base repository's remote. session-retro lists what must stay and offers cleanup
+  instead of giving removal commands.
+- The skills read the integration branch from an `Integration branch: <name>` line (backticks optional) in `AGENTS.md`,
+  `CLAUDE.md`, then `_Context.md`.
+- project-init copies only the template files that are useful with placeholders, asks for the backlog paths and the
+  vault project slug before it writes either, and moves instructions from a `CLAUDE.md` that does not import
+  `AGENTS.md` into `AGENTS.md`. A `DESIGN.md` that still holds the template's sample tokens counts as missing.
+- pr-cycle runs the full suite before a merge-only push and resumes an interrupted run at the recorded step.
+- implement-backlog asks before a `Check` that changes git state, installs a package or deletes or rewrites files,
+  proposes reopening items whose pull request was closed or whose batch branch is gone, and names open-pr as the step
+  that ships unpushed commits.
+- audit-to-backlog's Workflow variant: `reviewer_model` reaches only the code-reviewer dispatches, duplicate grouping
+  runs on a read-only agent on Sonnet, a trusted project's own reviewer agents can be used, and a verifier that throws
+  is retried without the configured model. The script moved to `plugin/skills/audit-to-backlog/audit.js`.
+- pr-cycle and implement-backlog dispatch their reviewer and verifier with code-review's model options, and project-init
+  verifies its findings with the configured verifier model.
+- deploy-checklist accepts `N/A` for green CI and for monitoring when the repository has neither and you name the manual
+  substitute.
+- postmortem and bug-triage backlog items use the audit-to-backlog item format (`INC-` and `BUG-` prefixes).
+- `eval-summary.py --diff` fails a case in which a `gate` grader failed in any with-plugin run, and the check requires an
+  outcome grader in every eval case but the probe.
+- The conventions skills: web-framework-conventions loads for any web app, and testing-conventions also names
+  `*_test.py` and `*_test.ts` files.
+- The `capture_nudge` option is titled "Session wrap-up reminder" and says when it fires.
+
+### Removed
+
+- The `debug` output style. Use the bug-triage skill for debugging; `architect`, `direct-objective` and `tdd-enforcer`
+  stay. An "ASAP" request no longer removes the approval step of the architect style.
+- The `/developer-os:audit-workflow` command, which ran the script without the skill's questions. Ask audit-to-backlog
+  for the audit and say to use a workflow.
+- skill-usage no longer reports trigger source, guard asks or outcomes (`--source`, `--asks`, `--outcomes`); they are in
+  `scripts/usage-report.py` in the developer-os repository.
 
 ### Fixed
 
@@ -32,6 +79,35 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   newline, which disabled both rules (BRAIN-28).
 - The delegate rules let a project's own language requirement win, as the core rules do: a subagent writes what lands in
   a repository in English unless the project says otherwise (RULE-03).
+- skill-usage's preloaded report counts your own agents, so a skill they preload no longer reads as unused. The
+  outcomes report no longer takes an interrupt line or a compaction summary for your next prompt, and reads the JSON
+  form of `gh pr checks`.
+- Brain skills: a `status:` value is read quoted or in any case, also by setup-check; brain-capture's commit accepts a
+  path written with `./`, and its secret scan refuses a path argument instead of reporting it clean; brain-compile
+  never refreshes a superseded or archived compiled note; brain-garden reports a compiled note whose source is
+  archived; brain-project-refresh renews `expires` on a hub still in the inbox; brain-review offers the missing project
+  slug when a note is superseded across scopes; brain-setup shows the `Brain vault:` line also without `jq`.
+- Session notices count expiry only for notes with `status: inbox` and read the same part of a note as brain-search.
+- A note that a per-edit hint names is matched by the path from the nearest checkout, so a linked worktree reads as the
+  main one, and the hint says when the file changed after the note was verified. The state card accepts a `Branch:` value
+  in backticks or with trailing text, and compares it with the branch being rebased.
+- session-retro keeps unsaved and running work out of its cleanup proposals, and pre-approves only the harvest of the
+  current repository.
+- docs-sync checks `path:line` references into dot-directories and dot-files, and lists the head's documents when the
+  range has a `--head`. code-review checks moved `path:line` references on a relayed report itself.
+- audit-to-backlog's Workflow variant: a diff scope is handed over as a file list, `args` must be an object, carried
+  findings need a problem and a line, an empty `Check` counts as none, and the result keeps the reviewers' closing notes,
+  the measured labels, the unread paths and the verifier's doubts, naming merged findings as the backlog item does.
+- project-init no longer copies a docs index with no row left, and instruction-review's description says the diff
+  applies after approval.
+- qa-expert leaves the breaking edit of a characterization test to its caller, and scout states when to retry and when
+  to report a block.
+- Site: each install command has its own Copy button and wraps; the note diagram stacks on phones; the daily loop list
+  no longer moves the page; the hooks timeline button is labelled Play and the timeline starts once; the skills and
+  agents social cards name the current groups and output styles.
+- Docs: the approval model and workflow page state when fix-pr asks and list brain-compile's in-place refresh; one
+  adoption path in getting-started; corrected claims on memory, conventions loading, built-in commands and the test-runner
+  exclusion note; the two install commands are shown apart.
 
 ## [0.6.0] - 2026-12-24
 
