@@ -10,7 +10,7 @@ export const meta = {
 }
 
 // args, an object (required; anything else throws); every key is optional:
-//   scope         paths or a diff reference to audit, default '.'
+//   scope         directories or files to audit, default '.'; the session resolves a diff reference to its file list
 //   perspectives  any of PERSPECTIVES, default all; a reviewer returns no findings for one the scope lacks;
 //                 an unknown name goes to notCovered, and a list with no known name throws
 //   dirs          with scope '.', the top-level directories to give one reviewer each (default: a scout lists them);

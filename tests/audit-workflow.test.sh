@@ -214,6 +214,12 @@ function eq(got, want, what) {
     if (!/Read each script and every file it calls; when none reaches the network, writes outside the repository, installs a package or changes git state/.test(skill)) throw new Error('workflow.md lacks the rule')
   })
 
+  await t('the skill turns a diff reference into a file list before the call, since some reviewers have no shell', async () => {
+    const skill = fs.readFileSync(process.argv[2].replace(/audit\.js$/, 'references/workflow.md'), 'utf8')
+    if (!/diff reference[^\n]*git diff --name-only[^\n]*as `scope`/.test(skill)) throw new Error('workflow.md lacks the rule')
+    if (!/empty list[^\n]*make no call/.test(skill)) throw new Error('workflow.md does not stop on an empty diff, which would audit the whole repository')
+  })
+
   await t('runRoot defaults to the current directory when only readRoot is given', async () => {
     const { r } = await run({ perspectives: ['correctness'], readRoot: '/tmp/x' }, { review: () => report('correctness', []) })
     eq([r.readRoot, r.runRoot], ['/tmp/x', '.'], 'roots')
