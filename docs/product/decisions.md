@@ -1132,6 +1132,14 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   base: `cherry` skips merge commits, so a local `main` was classed squash-merged. cleanup and merge-when-green read a
   worktree's git-ignored files first, because `git worktree remove` deletes them unasked: cleanup names them in its
   table, merge-when-green keeps the worktree.
+- **Amended 2026-12-28:** cleanup and merge-when-green never remove a worktree that holds another registered worktree or
+  is locked: the outer one looks clean, and removing it deletes the inner one's uncommitted work. cleanup also keeps the
+  branches and worktrees of an active run (one a `## parallel-lanes` or `## implement-backlog` section of a
+  `.devos-state.md` names) and every branch with no commits of its own, which `merge-base --is-ancestor` calls merged;
+  `session-retro/state.py` finds both, and session-retro offers cleanup instead of giving removal commands. In a fork
+  clone both skills use the base repository's remote, and treat a PR head in the push remote's repository as the user's
+  own. Every skill reads the integration branch from an `Integration branch: <name>` line, backticks optional, in
+  `AGENTS.md`, `CLAUDE.md`, then `_Context.md` (the main checkout's when the checkout has none).
 
 ## D32. The skills pass a static security scan in the check
 

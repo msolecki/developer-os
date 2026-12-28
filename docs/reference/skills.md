@@ -132,7 +132,7 @@ standard.
   agents, skills and `*.md.disabled` agents (a disabled agent is proposed for deletion, with a warning when it is untracked);
   `path:line` references that still resolve but whose line the code has since moved, rewritten or
   deleted, found by `moved_refs.py` over the range from the merge base with the base branch (the integration
-  branch `AGENTS.md` or `_Context.md` names, else `origin/HEAD`; on that branch, from the `CURRENT-STATE.md` commit), skipping doc lines the range itself changed; history
+  branch `AGENTS.md`, `CLAUDE.md` or `_Context.md` names, else `origin/HEAD`; on that branch, from the `CURRENT-STATE.md` commit), skipping doc lines the range itself changed; history
   (dates, hashes, deploy or run ids, phrasing that describes a past change rather than a current
   rule) in `AGENTS.md`, `CLAUDE.md`, project agents and skills, except the evidence under
   `## Likely agent mistakes here`; full model ids where an alias would do (a `model` field in a
@@ -279,14 +279,16 @@ runs brain-search on the audited area first and reads the top note.
   the request already asked for it, always asks when the head moved during the wait, and with no checks reported
   asks whether to merge without CI.
 - **Clean-up:** leaves the head branch (switches the main worktree to the base, removes another clean linked
-  worktree; one with git-ignored files other than dependency and build directories is kept with its local branch and
-  listed under Needs you), fetches with prune and fast-forwards the base, deletes the local branch (`-D` only when its work is
+  worktree; one with git-ignored files other than dependency and build directories, one that is locked and one that
+  holds another registered worktree are kept with their local branch and listed under Needs you), fetches with prune and fast-forwards the base, deletes the local branch (`-D` only when its work is
   in the base, or, after a squash or rebase merge, when its tip equals the pinned head; otherwise it offers
-  `developer-os:cleanup`) and the remote branch in this repository, only when its tip is the merged head and no open
+  `developer-os:cleanup`) and the remote branch in this repository (or the user's fork), only when its tip is the merged head and no open
   PR targets it. It never deletes the default or integration branch, the PR's base, `main`, `master`, `development`,
   `develop` or `dev`: after a release PR with such a head it switches no checkout and removes no worktree, and
   fast-forwards the base only when the main checkout is already on it. For a fork's PR it touches a same-named local
   branch only when its tip is the merged head.
+- **Fork clone:** it uses the base repository's remote as open-pr does, and deletes the head branch on the push remote
+  when the PR's head is in that repository, never in a contributor's fork.
 - **Ends with Stop point and Never:** it does not review or fix the PR (that is pr-cycle) and deploys nothing.
 
 ### cleanup
@@ -294,7 +296,12 @@ runs brain-search on the audited area first and reads the top note.
 [Source](../../plugin/skills/cleanup/SKILL.md). Cleans a repository's local state after merges. It fetches with
 prune, classifies each local branch except the base, the default and integration branches, `main`, `master`,
 `development`, `develop` and `dev` (merged, squash-merged, gone, active) and shows one table with the
-worktree, whether it is dirty, its git-ignored files (dependency and build directories aside) and the last commit. A
+worktree, whether it is dirty, its git-ignored files (dependency and build directories aside) and the last commit.
+Before classifying, it runs session-retro's `state.py` (another skill's script, so that call asks for permission), whose
+`keep` section holds back a worktree with another registered worktree inside it (shown with each inner path and whether
+it is dirty) or a lock, the branches of an active parallel-lanes run or implement-backlog batch, and a branch with no
+commits of its own; those are listed under Needs you, and a failed read deletes nothing. In a fork clone it compares
+with the base repository's remote and accepts a merged PR from the user's own fork. A
 branch is squash-merged only when `git cherry` finds nothing left and it has no merge commit of its own, or when a PR
 merged into the base has its tip as head. After one confirmation for the whole set it first refreshes the
 base from a clean main checkout (it switches to the base only off a branch being deleted; on any other branch it stays
