@@ -1790,22 +1790,50 @@ LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True,
         "substvar": True, "spaced": False, "dlsub": False, "lostvalue": False}
 # Only `$TMPDIR`/`${TMPDIR}` before `/` or the word's end name the temp root; `${TMPDIR:-x}` is any other expansion.
 TMPDIR_REF = re.compile(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s'\";&|()<>`]|\\[\"ntr]|$)")
-# A push whose own command holds `$` or a backquote: the views drop `$`, so its refspec cannot be read.
-# Each command is read once from its first `push` (a pattern tried from every `push` was quadratic on `push push …`).
-PUSH_WORD = re.compile(r"\bpush\b")
-PUSH_END = re.compile(r"[;&|]|\\n")
+# A `git push` whose own command holds `$` or a backquote: the views drop `$`, so its refspec cannot be read.
+# Each command is read word by word, once (a pattern tried from every `push` was quadratic on `push push …`).
+PUSH_END = re.compile(r"[;&|\n]")
 EXPANSION = re.compile(r"[$`]")
+# A quoted string, an unclosed one to the end: always succeeds, so no scan is repeated from a later quote.
+QUOTED = re.compile(r""""(?:[^"\\]|\\.)*(?:"|\Z)|'[^']*(?:'|\Z)""", re.S)
+SHELL_WORD = re.compile(r"\S+")
 # `git` in a view, then `--git-dir` or `--work-tree` anywhere after it: searched once from the first `git`.
 GIT_START = re.compile(r"(?:^|[\s/])git(?=\s)")
 GIT_ELSEWHERE = re.compile(r"\s(?:--git-dir|--work-tree)(?:[\s=]|$)")
 
 
+def git_push_end(piece):
+    """The index past the first `push` that is git's subcommand (past its global options), None without one. A word
+    that expands (`"$d"`, `$(pwd)`) is skipped, so it does not stand in for the subcommand."""
+    git = value = False
+    for m in SHELL_WORD.finditer(piece):
+        word = m.group(0).strip("\"'\\(){}`")
+        if word.rsplit("/", 1)[-1].lower() in ("git", "$git"):
+            git, value = True, False
+        elif not git:
+            continue
+        elif value:
+            value = False
+        elif word.startswith("-"):
+            value = word in GIT_GLOBAL_VALUE or word == "--config-env"
+        elif word == "push":
+            return m.end()
+        elif not EXPANSION.search(word) and not word.endswith(")"):
+            git = False
+    return None
+
+
 def push_var(cmd):
-    """A push whose own command (up to `;`, `&`, `|` or a newline) holds `$` or a backquote after it."""
-    for piece in PUSH_END.split(cmd):
-        m = PUSH_WORD.search(piece)
-        if m and EXPANSION.search(piece, m.end()):
-            return True
+    """A `git push` whose own command (up to `;`, `&`, `|` or a newline) holds `$` or a backquote after it. Read twice:
+    as written, for a command inside quotes (`sh -c "git push $B"`), and with each quoted string as one word, for an
+    option value that holds spaces."""
+    s = decoded(cmd)
+    s = re.sub(r"\$\{IFS[^}\s]*\}|\$IFS", " ", cmd if s is None else s)
+    for piece in PUSH_END.split(s):
+        for reading in (piece, QUOTED.sub(lambda m: re.sub(r"\s", "_", m.group(0)), piece)):
+            end = git_push_end(reading)
+            if end is not None and EXPANSION.search(piece, end):
+                return True
     return False
 
 

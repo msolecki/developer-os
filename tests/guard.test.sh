@@ -2212,6 +2212,16 @@ done
 for c in 'git push -o ci.skip -n origin main' 'git push origin feat && echo $?' 'git push origin feat\necho $HOME'; do
   check pass "$(fx "$c")"
 done
+# Only a `git push` with its own `$` cannot be read: another program's or word's `push` is no such push.
+for c in 'docker push \"$IMAGE\" && git push origin v1.2.3' 'echo \"push $BRANCH\" && git push -u origin feat' \
+  'git stash push -- \"$f\" && git push origin feat' 'git -C \"$d\" push origin feat'; do
+  check pass "$(fcx /x/gone "$c")"
+done
+check ctx "$(fcx /x/gone 'git commit -m \"push $x\" && git push origin feat')" "fast check"
+for c in 'git -C x push origin \"$B\"' 'git -c a.b=c push origin $B' '/usr/bin/git push origin $B' \
+  'sh -c \"git push origin $B\"' 'echo \"git push origin $B\" | sh' 'git${IFS}push origin $B'; do
+  check ask "$(fx "$c")" "guard:push-default"
+done
 check ask "$(fx 'git push origin +main')" "guard:push;"
 for c in 'git push origin feat' 'git push origin main:feat' 'git push -u origin feature/main-fix' 'git push origin v1.0' \
   'git push --tags origin' 'git push -n origin main' 'git push --dry-run origin main' 'git push origin --delete feat' \
