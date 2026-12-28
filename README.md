@@ -13,11 +13,12 @@ want it, long-term memory:
 - **Guardrails:** core rules load into every session, and hooks ask for your confirmation before a
   dependency install, a force push, a hook bypass, a destructive command or an edit of a secret or
   agent-config file. They ask; they never block. In `auto` and `bypassPermissions` mode, a hook bypass that does
-  not push and a whole-project dependency update only add a note.
+  not push, an added test-runner exclusion and a whole-project dependency update only add a note.
 - **Review and PR flows:** code-review with an independent reviewer agent, audit-to-backlog and
   implement-backlog for an evidence-backed backlog, fix-pr, pr-cycle and merge-when-green to take a pull
   request to a merge verdict and merge it, and parallel-lanes for independent tasks in their own worktrees.
-- **Memory (optional):** agent sessions forget everything between runs. The brain skills search your Obsidian
+- **Memory (optional):** Claude Code's own memory is per repository and written without your review. The vault
+  holds notes you approved and shares them across projects. The brain skills search your Obsidian
   vault before a task, capture decisions into the inbox while the agent works, and help you review and
   tidy what was captured. You approve the text of every note: an approved capture is active at once and
   brain-review files it later; a capture you answer "inbox" waits for review and expires after 30 days
@@ -31,8 +32,7 @@ unless your request already asked for it.
 
 **Always-on cost.** A session loads at most 26,627 characters (about 6,656 tokens) of rules, notices, an output style and skill and agent
 descriptions; `bash scripts/check.sh` prints the figure. The hooks start one Python process before each shell, file-edit
-or WebFetch call, a second one after each file edit, a third after a failed call, one before each Agent or Workflow dispatch (a Task call too), one when a subagent starts, and
-one at the end of each turn.
+or WebFetch call, a second one after each file edit, a third after a failed call, one before each Agent or Workflow dispatch (a Task call too), one when a subagent starts, one at the end of each turn, and up to four at a session start or compaction.
 
 The plugin is Markdown (skills, agents, output styles and rules) plus ten small Python 3 hook
 scripts (standard library only), with no server and no database. The hooks need `python3`, and `git` for the
@@ -176,11 +176,14 @@ in [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
 
 | Built-in | What it does | developer-os | Use developer-os when |
 |---|---|---|---|
-| `/code-review` | Reviews the current diff, a PR, branch or path for correctness | code-review, pr-cycle | The project's conventions, the P0–P3 scale, an independent reviewer for your own code, or a merge-ready PR cycle matter |
+| `/code-review` | Reviews the current diff, a PR, branch or path for correctness | code-review, pr-cycle | You want P0, P1 and up to five P2 correctness findings checked by a fresh verifier (refuted ones listed as Disputed), an `APPROVE`, `COMMENT` or `REQUEST_CHANGES` verdict, database, infra and security reviewers where the diff calls for them, a hand-off to fix-pr, or a merge-ready PR cycle |
 | `/security-review` | Reviews the branch's changes against `origin` for vulnerabilities | `security-auditor` agent (through audit-to-backlog, and code-review for security-relevant diffs) | You want findings with attack paths merged into a backlog |
-| `/ship` | Commits, pushes and opens a PR, then watches it | open-pr | You want the fast check before the commit, an independent review of agent-written code before the push, unrelated files left out and one question at most |
+| `/ship` | Commits, pushes and opens a PR, reviews the change, then fixes problems and watches it | open-pr | You want the fast check before the commit, an independent review of agent-written code before the push, unrelated files left out and one question at most |
+| `/autofix-pr` | Pushes fixes when CI fails or reviewers leave comments | fix-pr | You want to approve each planned change before any edit and to be asked before the push |
 | `/steward` | Watches a PR's CI and comments until merged or closed | merge-when-green | You want the merge, once the checks are green, pinned to the head you saw green, with the branches and worktree cleaned up; use `/steward` for a long CI wait without a merge |
 | `/simplify` | Applies built-in cleanup fixes to the working tree | code-review + fix-pr | You want P0–P3 findings and an approval before each edit |
+| `/batch` | Splits a change into units, one background subagent per unit in its own worktree, each opening a PR | parallel-lanes | You want a `Check` each lane must pass before it is merged, one local integration branch instead of a PR per unit, and a budget you name per lane |
+| Background sessions (`claude --bg`, `claude agents`) | Sessions that keep running without a terminal, each in its own worktree | parallel-lanes | You want the same: the per-lane `Check`, the local integration and the per-lane budget |
 | Built-in auto memory | Claude Code keeps notes per project on its own | The brain skills and an Obsidian vault | You want memory you review and approve; without a vault, auto memory stays as it is |
 
 ## What's inside
@@ -200,9 +203,11 @@ in [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
 - **Conventions skills:** comments-conventions,
   error-handling-conventions, defensive-coding-conventions, monitoring-conventions,
   testing-conventions, typescript-conventions, web-framework-conventions. Conventions skills are stack-specific:
-  TS/Next.js; other stacks on demand. They load by file path (`paths:` globs).
-- **Built-in overlaps:** `/code-review`, `/security-review`, `/ship`, `/commit-push-pr`, `/steward`, `/simplify`,
-  `/recap`, `/insights`, `/goal`, `/skill-doctor`, `/doctor` and `/init` cover similar ground; [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
+  TS/Next.js; other stacks on demand. They load when their description matches the work; `paths:` globs name the
+  files they apply to.
+- **Built-in overlaps:** `/code-review`, `/security-review`, `/ship`, `/autofix-pr`, `/steward`, `/simplify`,
+  `/batch`, background sessions, `/recap`, `/insights`, `/goal`, `/skill-doctor`, `/doctor` and `/init`, and
+  `/commit-push-pr` from the separate commit-commands plugin, cover similar ground; [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
 - **Agents:** architecture-reviewer, code-reviewer, database-reviewer, dependency-upgrader, docs-writer,
   frontend-reviewer, implementer, infra-reviewer, performance-engineer, qa-expert, research-analyst, scout,
   security-auditor, verifier.

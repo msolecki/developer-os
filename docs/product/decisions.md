@@ -757,6 +757,13 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   branch git had already created; before, the user learned neither which lane was red nor why a rerun failed. The
   checks run lane code, so `integrate` stops when the integration branch or worktree changed meanwhile. The cost:
   a lane behind a conflict has its check run although it is not merged in that run.
+- **Amended 2026-12-28:** two built-in routes were not compared above. `/batch` runs one background subagent per unit
+  in its own worktree and each opens a PR; background sessions (`claude --bg`, `claude agents`) keep running without a
+  terminal, in their own worktrees. Lanes stay for what neither is known to give: a `Check` gate per lane, one local
+  integration branch instead of a PR per unit, and a budget named per lane.
+- **Revisit when:** background sessions are out of research preview and can be started with a per-session budget and a
+  fixed tool list, and listed, stopped and resumed by a script; then move launch, status, stop and resume onto them and
+  keep only `integrate`.
 
 ## D24. The vault is the one long-term store; auto memory is off by recommendation
 
@@ -860,6 +867,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   reason for adopting them is not recorded, and the marketplace recheck above is still open (D33), so whether the
   globs activate a plugin skill is unverified; the descriptions still carry the trigger. The `if:` and
   `PreCompact` parts stand.
+- **Amended 2026-12-28:** README and the skills reference now say the conventions skills load when their description
+  matches, and that the `paths:` globs name the files they apply to. The paid re-test with a marketplace install stays
+  open.
 
 ## D28. Site pages are checked against their sources in two ways
 
