@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@946d48d7a578">
+<meta name="dos-source" content="docs/development.md@c08733e1f427">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -390,6 +390,9 @@ dropped, a skip for a merge in progress, a detached HEAD, a refused commit and n
 nothing committed for <code>.</code>, a trailing slash, a directory (also one deleted on disk) and a path into <code>.git</code>;
 <code>tests/brain-secret-scan.test.sh</code> checks that brain-capture's <code>secret_scan.py</code> reads the <code>SECRET</code> patterns from the
 guard and flags each of them;
+<code>tests/brain-setup-gitignore.test.sh</code> runs the <code>.gitignore</code> block of brain-setup's step 2b, taken from its <code>SKILL.md</code>,
+on temporary vaults and expects every existing line intact, also without a final newline, and a second run to add
+nothing;
 <code>tests/session-retro-state.test.sh</code> runs session-retro's <code>state.py</code> on throwaway repositories with and without
 <code>origin/HEAD</code> and outside git;
 <code>tests/session-retro-harvest.test.sh</code> runs session-retro's <code>harvest.py</code> on the synthetic transcript in
