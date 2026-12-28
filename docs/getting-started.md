@@ -57,8 +57,8 @@ Do not test with a command that could lose work: without a working `python3` the
 
 The guard asks the same way before `git reset --hard`, a dependency install, a force push, a skipped
 git hook or an edit of a secret or agent-config file. It asks and never blocks on its own; in `auto` and
-`bypassPermissions` mode a skipped git hook that does not push and a whole-project dependency update only
-add a note. In `claude -p`, where nobody can answer, an ask resolves to a denial.
+`bypassPermissions` mode a skipped git hook that does not push, an added test-runner exclusion and a
+whole-project dependency update only add a note. In `claude -p`, where nobody can answer, an ask resolves to a denial.
 
 ## Bring a project in
 
