@@ -321,6 +321,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   log carries no `id` and no `ran` line, and approval rates per rule are no longer recorded (`usage.py --asks` reports
   `n/a` for them). Hooks read the user id only through `_devos.uid()`; `scripts/check-hooks.py` fails on `os.getuid`
   elsewhere.
+- **Amended 2026-12-28:** the ask log's `session` hash is now read: `scripts/usage-report.py --asks` reports the
+  number of sessions per rule, which replaces the `approved/tracked` column that no current line can fill.
 - **Amended 2026-12-09:** the guard reads no environment variable that quiets an ask: a project's
   `.claude/settings.json` `env` block reaches the hook's environment, so a cloned repository could turn asks off. A
   rule is quieted only in the user-level `developer-os-guard.json` under `$CLAUDE_CONFIG_DIR` or `~/.claude`, never one
@@ -1550,3 +1552,4 @@ here before reversing a rule.
 | 2026-12-28 | open-pr runs, or reuses, an independent code-review of agent-written code before the push; an open P0 or P1 leaves the commit local, and fix-pr does not push it past that finding (D34 amended) | `open-pr`, `fix-pr` | core.md requires the review before a push or PR, and "commit and open a PR" pushed after the full suite alone (FLOW-71) |
 | 2026-12-28 | The `debug` output style is removed; bug-triage is the one debugging procedure. An "ASAP" request changes the architect style's response format only, never the approval before code | `plugin/output-styles/` | The style repeated bug-triage and gave way to it on the requests it was meant for; "ASAP" overrode the whole architect template, approval included |
 | 2026-12-28 | deploy-checklist takes `N/A` for green CI and for monitoring when the repository has neither and the user names the manual substitute | `deploy-checklist` | A project without CI or monitoring got `NO-GO` on every run, so the gate carried no information |
+| 2026-12-28 | skill-usage reports the user's own personal and project skills by default, plugin skills on request; trigger source, guard asks and outcomes move to `scripts/usage-report.py` | `skill-usage`, `scripts/usage-report.py` | A user cannot apply a verdict to one skill of an installed plugin, and three of the reports feed decisions only the plugin's maintainer can change |

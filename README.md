@@ -194,8 +194,8 @@ in [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
   pass), parallel-lanes (independent tasks as headless lanes, one worktree each, integrated locally).
 - **Session skills:** session-retro (end-of-session wrap-up: state check, cleanup proposals,
   Done / Not done / Needs you, plan update or close, approval-gated capture) and skill-usage
-  (read-only report of how often each developer-os skill fired locally, with
-  keep/merge/rewrite-description/remove suggestions; on request every installed skill, with a health check), and setup-check (read-only report of what the
+  (read-only report of how often your personal and project skills fired locally, with
+  keep/merge/rewrite-description/remove suggestions and a health check; plugin skills on request), and setup-check (read-only report of what the
   machine lacks; the checks are listed under [Requirements](#requirements)).
 - **Conventions skills:** comments-conventions,
   error-handling-conventions, defensive-coding-conventions, monitoring-conventions,

@@ -554,7 +554,8 @@ Asks per rule, most frequent first:
 jq -r .rule "${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-$(id -u)}/guard/asks.jsonl" | sort | uniq -c | sort -rn
 ```
 
-The skill-usage skill reports the same counts per rule through `usage.py --asks`.
+In the developer-os repository, `python3 -I scripts/usage-report.py --asks` reports, per rule, the asks of the last 30
+days, the asks ever and the number of sessions they came from.
 
 `CLAUDE_PLUGIN_DATA` is set only inside Claude Code; in your own shell use the plugin's data directory
 (`~/.claude/plugins/data/<plugin id>/`). The directory is created with mode 700 and the file with mode

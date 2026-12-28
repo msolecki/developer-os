@@ -520,8 +520,8 @@ Claude Code ships commands that overlap with some developer-os skills. The names
 | `/steward` | Watches a PR's CI and comments until merged or closed | merge-when-green | You want the merge, once the checks are green, pinned to the head you saw green, with the branches and worktree cleaned up; use `/steward` for a long CI wait without a merge |
 | `/code-review --fix`, `/simplify` | Applies built-in review or cleanup fixes to the working tree | code-review + fix-pr | You want P0–P3 findings and an approval before each edit |
 | `/recap` | One-line summary of the session | session-retro | You want git state, cleanup, the status block, and lessons routed to the vault or the instructions |
-| `/insights` | HTML report on recent sessions | skill-usage | You want call counts for developer-os skills and keep/merge/remove suggestions |
+| `/insights` | HTML report on recent sessions | skill-usage | You want call counts for your own skills and keep/merge/remove suggestions |
 | `/goal` | Keeps working across turns until a condition holds | implement-backlog | The work is a backlog of evidence-backed items with per-item checks, worktrees and review |
-| `/skill-doctor` | Context cost and usage of every skill | skill-usage | You want the developer-os verdicts; use `/skill-doctor` for the context cost |
+| `/skill-doctor` | Context cost and usage of every skill | skill-usage | You want a keep/merge/remove verdict per skill; use `/skill-doctor` for the context cost |
 | `/init` | Writes a `CLAUDE.md` from the codebase | project-init | You want the repository checked against the baseline, the docs standard, its instructions and the conventions, with one approval for every change |
 | `/doctor` | Checks installation, settings and `CLAUDE.md` | instruction-review | You want an evidence-backed diff or a line-by-line prune of a project's instruction file |

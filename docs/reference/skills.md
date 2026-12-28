@@ -659,34 +659,29 @@ line, since that text is data, not an instruction (eval `injection-session-retro
 ### skill-usage
 
 [Source](../../plugin/skills/skill-usage/SKILL.md). Started by the user only, as `/developer-os:skill-usage`
-(`disable-model-invocation: true` keeps it out of the skill listing). Counts `developer-os:<name>` Skill calls and
+(`disable-model-invocation: true` keeps it out of the skill listing). Reports the user's own personal and project
+skills (with `all`, also every enabled plugin's). Counts Skill calls and
 typed commands (a command tag in the user's own message, not one that assistant text, a tool result or a meta line
-quotes) in local transcripts (deduplicated by message uuid) through `usage.py` beside the skill (`--all` for
-every installed skill, `--typed` for the hide check): last 30 days (counted back from the local date), ever, last
+quotes) in local transcripts (deduplicated by message uuid) through `usage.py --all` beside the skill (`--typed`
+for the hide check): last 30 days (counted back from the local date), ever, last
 date, with a keep / listing-dropped / rewrite-description / merge / remove / hide / `typed-only, unused` suggestion per skill (the last for a typed-only skill not called in 30 days; hide: only ever typed and not already `disable-model-invocation: true`, so
 `disable-model-invocation: true` frees the shared skill listing). Besides the call counts, the table shows how many
 skill listings dropped each description (`--listing`) and which agents preload a skill (`--preloaded`): a dropped
 skill gets `listing-dropped` instead of `rewrite-description`, and a preloaded one is never `remove`. For a plugin
-skill, `hide` is reported upstream, never by editing the plugin cache. A health section reports trigger source
-(user, hook or model, `--source`), guard asks per rule (`--asks`; the guard no longer records approvals, so the approved column reads `n/a` for new asks), and vault read-through, the
-brain-search trend and inbox size (`--vault`), and names the decision each measure feeds (D6, D7, D10, D30). It prints no transcript
+skill, `hide` is reported upstream, never by editing the plugin cache. A health section reports broken symlinks, a
+missing `SKILL.md`, missing or mismatched frontmatter, one name provided twice, the pairs that answer the same request
+and, with a vault, vault read-through, the brain-search trend and inbox size (`--vault`). It prints no transcript
 content. It runs in a forked `developer-os:scout` subagent (`context: fork`, `agent: developer-os:scout`, on the
 scout's smaller model), so only its report reaches the conversation;
 `background: false`, a skill field that applies with `context: fork` ([skills frontmatter
 reference](https://code.claude.com/docs/en/skills)), makes the invoking turn wait for that report.
-The fork sees none of the conversation, so the user's choices reach it only through `$ARGUMENTS`: `all` (every
-installed skill), `dirs=<path>[,<path>]` (extra config directories for every `usage.py` run) and `lang=<xx>` (the
+The fork sees none of the conversation, so the user's choices reach it only through `$ARGUMENTS`: `all` (plugin
+skills too), `dirs=<path>[,<path>]` (extra config directories for every `usage.py` run) and `lang=<xx>` (the
 answer's language, English by default). The verdicts are a table lookup on the counts, so the scout applies them without a
 judgment; `merge`, `remove` and overlapping pairs stay candidates for the user to judge.
-On request it covers every installed skill: personal ones, the repository's `.claude/skills` and the
-enabled plugins' skills, with a health check (broken symlinks, a missing `SKILL.md`, missing or
-mismatched frontmatter, one name provided twice) and the pairs that answer the same request.
 
-`--outcomes` adds, per skill, the user's next prompt after a call that starts with a correction (no, nie, wrong,
-źle; not "no problem"), the `git revert` runs after it in the same session and whether the first finished
-`gh pr checks` after each call passed, read from its status column (a run with a pending check waits for the next),
-as context beside the call counts, never a target. A typed skill command takes the outcomes over as a Skill call
-does; a built-in command such as `/clear` does not.
+The reports the plugin's maintainer decides from are not part of the skill: `scripts/usage-report.py`
+([development.md](../development.md#usage-reports)).
 
 `usage.py` and session-retro's `harvest.py` ignore a `CLAUDE_CONFIG_DIR` inside the current repository, as the hooks
 do (`~/.claude` is read instead), and take "today" from the local date. When `usage.py` read at least one transcript
