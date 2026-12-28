@@ -8,6 +8,9 @@
 - digest(data), source_digest(path): the `dos-source` hash docs/development.md "The site" defines, the first 12 hex
   digits of SHA-256 with every "last-verified:" line removed, so re-verifying a doc changes nothing.
 
+- rules_digest(path), read_rules(): the second hash of a skill's `## Never` and `## Stop point` sections, and the file
+  that keeps the hash each skill page was last checked against (check-site.py compares, site-hashes.py writes).
+
 `python3 scripts/_common.py digest FILE...` prints `<hash> <file>` per file, one line each (scripts/check.sh reads it).
 """
 import hashlib
@@ -25,6 +28,28 @@ def digest(data):
 def source_digest(path):
     with open(path, "rb") as fh:
         return digest(fh.read())
+
+
+RULES_FILE = "scripts/site-rules.txt"
+
+
+def rules_digest(path):
+    """The hash of a skill's `## Never` and `## Stop point` sections, or None when it has neither."""
+    with open(path, encoding="utf-8") as fh:
+        body = frontmatter(fh.read())[1]
+    found = [re.search(r"^## %s[ \t]*$.*?(?=^## |\Z)" % name, body, re.M | re.S) for name in ("Never", "Stop point")]
+    sections = [m.group(0).rstrip() for m in found if m]
+    return digest("\n".join(sections).encode("utf-8")) if sections else None
+
+
+def read_rules():
+    """{page: hash} of RULES_FILE, `<page> <hash>` lines and `#` comments; empty without the file."""
+    try:
+        with open(RULES_FILE, encoding="utf-8") as fh:
+            pairs = [line.split() for line in fh if line.strip() and not line.startswith("#")]
+    except FileNotFoundError:
+        return {}
+    return {p[0]: p[1] for p in pairs if len(p) == 2}
 
 
 def frontmatter_header(text):

@@ -892,6 +892,12 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   repository, so it kept showing old counts and a removed skill. `render.mjs` stops when the narration states another
   number of skills, agents or hook scripts than `plugin/` holds. The voice is recorded by hand with ElevenLabs (paid,
   online), so no check renders the video: a changed count does not fail the check, only the next render.
+- **Amended 2026-12-28:** two things the `dos-source` hash and the bullet count let through. A reworded `## Never` rule
+  or `## Stop point` passed once the hash was refreshed, so those two sections have their own hash, kept in
+  `scripts/site-rules.txt` rather than on 39 pages, and moved only when `site-hashes.py` is given the page. A change to
+  a skill's `references/` or scripts flags no page (the `lanes.py integrate` gate on a lane's own `Check` never reached
+  the parallel-lanes page), so a skill page left unchanged beside such a change warns. It is a warning, not a failure:
+  most script changes change nothing a summary page says.
 
 ## D29. One CI job, its slow test sharded, its tools cached
 
