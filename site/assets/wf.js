@@ -48,7 +48,23 @@
     // The text under the reader's cursor or focus does not change while they read it.
     ['mouseenter', 'focusin'].forEach(function (e) { list.addEventListener(e, function () { held = true; }); });
     ['mouseleave', 'focusout'].forEach(function (e) { list.addEventListener(e, function () { held = false; }); });
+    // Only one step's text is open, so the list is held at its tallest state: a tick never moves the page below it.
+    function level() {
+      var tall = 0;
+      list.classList.add('measuring');
+      list.style.minHeight = '';
+      items.forEach(function (open) {
+        items.forEach(function (li) { li.classList.toggle('on', li === open); });
+        tall = Math.max(tall, list.offsetHeight);
+      });
+      go(cur);
+      list.style.minHeight = tall + 'px';
+      list.classList.remove('measuring');
+    }
     go(0);
+    level();
+    window.addEventListener('resize', level);
+    if (document.fonts) document.fonts.ready.then(level);
     if (reduce) { stop(); if (play) play.hidden = true; } else start();
   })();
 

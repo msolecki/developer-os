@@ -370,9 +370,12 @@ ol.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 0
 .wf-steps .d { display: block; color: var(--ink-2); font-size: 0.9rem; }
 /* Without scripts each step is a plain list item with its text shown; wf.js adds .live and turns it into a button. */
 .wf-steps:not(.live) li { display: grid; grid-template-columns: 1.4rem 1fr; gap: 0.5rem; padding: 0.55rem 0.7rem; }
-.wf-steps.live .d { max-height: 0; overflow: hidden; transition: max-height 0.4s; }
+/* Only the opening text animates: the closing one goes at once, so the list never grows past its tallest state. */
+.wf-steps.live { align-content: start; }
+.wf-steps.live .d { max-height: 0; overflow: hidden; }
 .wf-steps li.on button { background: var(--soft); border-color: var(--c); }
-.wf-steps.live li.on .d { max-height: 14em; margin-top: 0.25rem; }
+.wf-steps.live li.on .d { max-height: 14em; margin-top: 0.25rem; transition: max-height 0.4s; }
+.wf-steps.measuring .d { transition: none !important; }
 .wf-controls { display: flex; gap: 0.75rem; align-items: center; margin-top: 0.75rem; font-size: 0.8rem; color: var(--muted); }
 
 .wf-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.9rem; }
