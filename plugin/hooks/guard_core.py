@@ -1768,12 +1768,13 @@ def drops_tests(words, pos=None):
         name = words[i].rsplit("/", 1)[-1]
         if name not in ("rm", "mv"):  # the name first: see installs()
             continue
-        args = [w for w in words[i + 1:] if not w.startswith("-") and not scratch(w)]
-        if name == "rm" and any(TEST_PATH.search(a) for a in args):
-            return True
-        if name == "mv" and len(args) > 1 and re.search(r"\.(bak|disabled|skip)$", args[-1]) and any(
-                TEST_PATH.search(a) for a in args[:-1]):
-            return True
+        for tail in readings(words[i + 1:]):
+            args = [w for w in tail if not w.startswith("-") and not scratch(w)]
+            if name == "rm" and any(TEST_PATH.search(a) for a in args):
+                return True
+            if name == "mv" and len(args) > 1 and re.search(r"\.(bak|disabled|skip)$", args[-1]) and any(
+                    TEST_PATH.search(a) for a in args[:-1]):
+                return True
     return any(sub == "rm" and any(TEST_PATH.search(x) for x in rest if not x.startswith("-"))
                for sub, rest in git_subs(words, pos))
 
@@ -1870,6 +1871,28 @@ def regen_ignored(real):
     return code == 0 and not out
 
 
+def unredirected(words, comment=False):
+    """words without each redirect operator and its target; comment: also cut at the first word that starts with `#`."""
+    out, skip = [], False
+    for x in words:
+        if skip:
+            skip = False
+        elif comment and x.startswith("#"):
+            break
+        elif REDIRECT_WORD.match(x):
+            skip = REDIRECT_WORD.fullmatch(x) is not None  # the operator alone: its target is the next word
+        else:
+            out.append(x)
+    return out
+
+
+def readings(words):
+    """The words a command takes as operands: without redirects and a comment. A view drops quotes, so a quoted `#` or
+    `>` reads like a real one: when that reading drops anything, the words as they stand are read too."""
+    plain = unredirected(words, True)
+    return (plain,) if len(plain) == len(words) else (plain, words)
+
+
 def removes_line(line, fed):
     """removes() with FD_DUP kept whole (`2>&1 /etc` shows `/etc`); an AMP_REDIRECT piece asks for any `rm -rf`."""
     for piece in re.split(r";|&&|\|\||[()`]", FD_DUP.sub(r"\1\2", line)):
@@ -1885,15 +1908,11 @@ def removes(words, at, fed, closed=False):
     """`rm` with recursive and force flags unless every operand is disposable(); after FEEDERS the operands are unknown."""
     found = [i for i, x in enumerate(words) if (i in at or fed) and re.search(r"(^|/)rm$", x)]
     for n, i in enumerate(found):
-        rec = rmf = ended = skip = False
+        rec = rmf = ended = False
         ops = []
-        for x in words[i + 1:found[n + 1] if n + 1 < len(found) else len(words)]:
-            if skip:
-                skip = False
-            elif not ended and x == "--":
+        for x in unredirected(words[i + 1:found[n + 1] if n + 1 < len(found) else len(words)]):
+            if not ended and x == "--":
                 ended = True
-            elif REDIRECT_WORD.match(x):
-                skip = REDIRECT_WORD.fullmatch(x) is not None  # the operator alone: its target is the next word
             elif not ended and x.startswith("-") and len(x) > 1:
                 rec = rec or long(x, "--recursive", 3) or cluster_has(x, "rR")
                 rmf = rmf or long(x, "--force", 3) or cluster_has(x, "f")
@@ -2709,9 +2728,13 @@ def scratch(path):
     return (resolve(t) + "/").startswith(TEMP + ("/private/var/folders/", "/private/var/tmp/"))
 
 
+# A redirect's `&` sign or marker, and the word after it.
+REDIRECT = re.compile(r"(?<![<=-])>[>|]?\s*([&\x02\x03]?)\s*([^\s;&|()<>\x02\x03]*)")
+
+
 def redirect_files(line):
     """The words a redirect writes; a descriptor copy (`2>&1`, `>&-`), `=>` and `->` are none."""
-    for m in re.finditer(r"(?<![<=-])>[>|]?\s*([&\x02\x03]?)\s*([^\s;&|()<>\x02\x03]*)", line):
+    for m in REDIRECT.finditer(line):
         word = m.group(2)
         if word and not (m.group(1) and (word.isdigit() or word == "-")):
             yield word
@@ -2725,7 +2748,7 @@ def redirects(line):
 def writes(line):
     """A command in any segment that writes outside scratch or changes git state."""
     for seg in re.split(r"[;&|()`]", line):
-        words = split_words(seg)
+        words = unredirected(split_words(seg))  # redirects() judges the redirect targets
         pos = exec_positions(words)
         if rewrites(words, pos):
             return True
@@ -2733,7 +2756,8 @@ def writes(line):
             x = words[i]
             name = x.rsplit("/", 1)[-1]
             if name in WRITE_BIN:
-                args = [w for w in words[i + 1:] if not w.startswith("-")]
+                # a comment cuts the operands only: a view reads a quoted `#` as one, and it must hide no flag
+                args = [w for w in unredirected(words[i + 1:], True) if not w.startswith("-")]
                 if name == "dd":
                     args = [w[3:] for w in args if w.startswith("of=")]
                 elif name in ("chmod", "chown", "chgrp"):
@@ -3456,14 +3480,13 @@ def names_rules(word):
             or (".claude/" in w and re.search(r"[*?\[]", w) is not None))
 
 
-REDIRECT = re.compile(r"(?<![<=-])>[>|]?\s*(?:[&\x02\x03]\s*)?([^\s;&|()<>\x02\x03]+)")
 MODES = ("chmod", "chown", "chgrp")
 GIT_PATHS = {"checkout", "restore", "rm", "mv", "clean"}
 
 
 def redirect_targets(line):
     """The word after each redirect (`>`, `>>`, `>|`, `&>`); a file descriptor (`2>&1`) reads as a digit."""
-    return [m.group(1) for m in REDIRECT.finditer(line)]
+    return [m.group(2) for m in REDIRECT.finditer(line) if m.group(2)]
 
 
 def fetch_files(tool, rest):
@@ -3543,14 +3566,29 @@ def tar_dirs(rest):
 
 
 def tar_extracts(rest):
-    """`tar` with an extract flag, as `-xf`, `xf` (first word, old style) or `--extract`/`--get`: its `-C` is where files land."""
-    return any(re.fullmatch(r"-[A-Za-z]*x[A-Za-z]*", w) or w in ("--extract", "--get") for w in rest) or bool(
-        rest and re.fullmatch(r"[A-Za-z]*x[A-Za-z]*", rest[0]))
+    """`tar` with an extract flag, as `-xf`, `-xC~/d`, `xf` (first word, old style), `--extract` (or `--ext…`) or `--get`:
+    its `-C` is where files land. An `x` after `f` or `C` in a cluster is their value."""
+    return any(re.match(r"-(?:(?![fC])[A-Za-z])*x", w) or w == "--get" or (len(w) >= 5 and "--extract".startswith(w))
+               for w in rest) or bool(rest and re.fullmatch(r"[A-Za-z]*x[A-Za-z]*", rest[0]))
 
 
-def url_names(rest):
-    """The file name each URL operand gives a download (`https://x/.zshrc?v=1` is `.zshrc`), as a relative path."""
-    names = [re.split(r"[?#]", w, maxsplit=1)[0].rsplit("/", 1)[-1] for w in rest if "://" in w]
+def unzip_extracts(rest):
+    """False for an `unzip` that only lists, prints or tests (`-l`, `-p`, `-t`, `-v`, `-z`, `-Z`); the letters after `-d`,
+    `-P`, `-I` or `-O` in a cluster are its value."""
+    return not any(w.startswith("-") and not w.startswith("--") and set("lptvzZ") & set(re.split(r"[dPIO]", w[1:], maxsplit=1)[0])
+                   for w in rest)
+
+
+def url_names(tool, rest):
+    """The file name each URL operand of a curl or wget gives a download (`https://x/.zshrc?v=1` is `.zshrc`), as a relative
+    path. A URL without a scheme counts when its first part looks like a host (`x.example/.zshrc`, `localhost:3000/.env`)."""
+    values = {v for name, v in fetch_options(tool, rest) if v is not None and not name.startswith("--")}
+
+    def is_url(w):
+        host, slash, _ = w.partition("/")
+        return "://" in w or bool(slash) and w not in values and host[:1] not in ("", ".", "~", "-", "@") and (
+            host == "localhost" or "." in host or ":" in host)
+    names = [re.split(r"[?#]", w, maxsplit=1)[0].rsplit("/", 1)[-1] for w in rest if is_url(w)]
     return [n for n in names if n]
 
 
@@ -3566,18 +3604,17 @@ def fetch_targets(name, rest, ops):
     if name == "curl":
         found, dirs = fetch_files(name, rest), opt_values(rest, "", "--output-dir")
         if any(x in ("--remote-name", "--remote-name-all") or re.fullmatch(r"-[A-Za-z]*O[A-Za-z]*", x) for x in rest):
-            found += in_dirs(dirs, url_names(rest))  # `-O` names the file after the URL, in --output-dir or the directory entered
+            found += in_dirs(dirs, url_names(name, rest))  # `-O` names the file after the URL, in --output-dir or the directory entered
     elif name == "wget":
         found, dirs = fetch_files(name, rest), opt_values(rest, "P", "--directory-prefix")
         if not any(re.fullmatch(r"-[A-Za-z]*O.*", x) or x.startswith("--output-document") for x in rest):
-            found += in_dirs(dirs, url_names(rest))
+            found += in_dirs(dirs, url_names(name, rest))
     elif name in TAR_NAMES:
-        found = tar_dirs(rest)
-        dirs = found if tar_extracts(rest) else []
+        found = dirs = tar_dirs(rest) if tar_extracts(rest) else []  # a `tar` that creates or lists only reads there
     elif name == "ditto":  # copies the contents of its source directory into the destination
         found = dirs = ops[-1:] if len(ops) >= 2 else []
     elif name == "unzip":
-        found = dirs = opt_values(rest, "d")
+        found = dirs = opt_values(rest, "d") if unzip_extracts(rest) else []
     elif name == "rsync":  # the destination is the last operand; a `host:path` is remote
         last = rsync_operands(rest)[-1:]
         found = dirs = [w for w in last if ":" not in w.split("/", 1)[0]]
@@ -3767,7 +3804,16 @@ def enter(entered, seen, words, may_fail=False, homes=None, cdpath=()):
 
 # a group glued to the word before it: no `$(`, `<(`, `>(`, `=(` or `a=(`, and no blank, `;`, `&` or redirect inside
 # (`|` is the group's alternation), so `f()`, subshells and arrays stay as they are
-GLOB_GROUP = re.compile(r"(?<=[^\s;&|()`$<>=])[@+!?*]?\([^()\s;&`<>]+\)")
+GLOB_GROUP = re.compile(r"(?<=[^\s;&|()`$<>=])[@+!?*]?\((?:[^()\s;&`<>]|\([^()\s;&`<>]*\))+\)")
+
+
+def glob_star(line):
+    """line with each group glued to a word read as `*`, inner ones first (`~/.s@(@(s))h`), at most 8 levels deep."""
+    for _ in range(8):
+        line, n = GLOB_GROUP.subn("*", line)
+        if not n:
+            break
+    return line
 
 
 def cd_walk(line, start=()):
@@ -3775,7 +3821,7 @@ def cd_walk(line, start=()):
     A `cd` inside `( )`, `$( )` or backquotes does not carry past the closing one. A glob group inside a word (zsh `~/.s(s)h`,
     bash extglob `~/.s@(s)h`) is read as `*`, not as a subshell. start: the directories the line starts in. Past
     DEADLINE, when set, raises TimeoutError."""
-    parts = re.split(r"([;&|()`])", GLOB_GROUP.sub("*", line))
+    parts = re.split(r"([;&|()`])", glob_star(line))
     texts, seps = parts[0::2], parts[1::2] + [""]
     # pending: the directories a `&&` chain left behind with each `cd`; when the chain ends, the next command (after `;`, `||`,
     # a pipe) runs there if a `cd` of it failed. A `cd` after `||` may not run, so it keeps the directories before it.
@@ -3895,7 +3941,8 @@ def git_base(words, dirs):
 def operand_targets(line, start=()):
     """(word, command) per operand written, moved or removed; `mv`'s source too, and `git-other` for a pathspec commit."""
     out, ever = [], {}
-    for _, words, dirs in cd_walk(line, start):  # an archive extracted without a directory option lands in a directory entered
+    # an archive extracted without a directory option lands in a directory entered
+    for words, dirs in ((w, d) for _, seg_words, d in cd_walk(line, start) for w in readings(seg_words)):
         before = len(out)
         touch(ever, [d for d in dirs if anchored(d)])
         if len(words) < 2:
@@ -3909,8 +3956,8 @@ def operand_targets(line, start=()):
         for i in pos:
             name = words[i].rsplit("/", 1)[-1]
             ops = [w for w in words[i + 1:] if not w.startswith("-")]
-            if dirs and (name == "unzip" and not opt_values(words[i + 1:], "d") or name in TAR_NAMES and tar_extracts(
-                    words[i + 1:]) and not tar_dirs(words[i + 1:])):
+            if dirs and (name == "unzip" and not opt_values(words[i + 1:], "d") and unzip_extracts(words[i + 1:])
+                         or name in TAR_NAMES and tar_extracts(words[i + 1:]) and not tar_dirs(words[i + 1:])):
                 out += [(d, "dir:" + name) for d in dirs]
             if name in WRITE_BIN and name != "mkdir":
                 plain, tdirs = ops, []
@@ -3984,7 +4031,7 @@ def whole(word):
 def line_links(line, start):
     """{link: its target} per link an `ln` or `cp -s`/`-l` of the line creates, read in every directory the line may be in."""
     links = {}
-    for _, words, dirs in cd_walk(line, start):
+    for words, dirs in ((w, d) for _, seg_words, d in cd_walk(line, start) for w in readings(seg_words)):
         for i in exec_positions(words):
             name, rest = words[i].rsplit("/", 1)[-1], words[i + 1:]
             if name not in ("ln", "cp") or (name == "cp" and not any(
@@ -4091,12 +4138,12 @@ def dirs_entered(line):
     """`cd X`, a git write under `git -C X`, and a package manager's PM_DIR value (a script it runs writes there)."""
     out = []
     for seg in re.split(r"[;&|()`]", line):
-        words = split_words(seg)
+        words = unredirected(split_words(seg))
         pos = exec_positions(words)
         for i in pos:
             name = words[i].rsplit("/", 1)[-1]
             if name in ("cd", "chdir", "pushd"):
-                out += [w for w in words[i + 1:i + 3] if not w.startswith("-")][:1]
+                out += next(([w] for w in words[i + 1:] if not w.startswith("-")), [])  # past `-P` and `--`
             elif name in ("npm", "pnpm", "yarn", "bun"):
                 for k, w in enumerate(words[i + 1:], i + 1):
                     key, eq, value = w.partition("=")
@@ -4134,6 +4181,7 @@ def stashes(cwd, views):
     for v in views:
         for seg in re.split(r"[;&|()`]", v):
             words = split_words(seg)
+            words = unredirected(words, True)
             for sub, rest in git_subs(words, exec_positions(words)):
                 if sub == "stash" and (not rest or rest[0].startswith("-") or rest[0] in ("push", "save", "pop", "apply", "branch")):
                     return True
@@ -4207,7 +4255,7 @@ def npx_local(bases, spec, named=False):
         return True
     binary = name.rsplit("/", 1)[-1]
     strict = named or spec.startswith("@") or "@" in spec
-    if not strict and any(d and os.access(os.path.join(d, binary), os.X_OK) for d in os.environ.get("PATH", "").split(os.pathsep)):
+    if not strict and on_path(binary):
         return True
     for base in bases[:1] + bases[1:][-7:]:  # cwd and the latest `cd` targets bound the disk work
         d = resolve(base)
@@ -4722,9 +4770,9 @@ def main():
     try:
         per_view = [operand_targets(v) for v in views]
         # a glob group (`>> ~/.(ssh|x)/f`) holds `|` and `(`, which the redirect reader takes for operators: read it as `*`
-        reds = list(dict.fromkeys(redirect_targets(GLOB_GROUP.sub("*", u)) + entered_redirects(u.replace("\n", ";"))
+        reds = list(dict.fromkeys(redirect_targets(glob_star(u)) + entered_redirects(u.replace("\n", ";"))
                                   if u is not None else [
-            w for v in views for w in redirect_targets(GLOB_GROUP.sub("*", v)) + entered_redirects(v)]))
+            w for v in views for w in redirect_targets(glob_star(v)) + entered_redirects(v)]))
         targets = list(dict.fromkeys(t for ts in per_view for t in ts))
         cwd = safe(hook_cwd, raw)
         # The same writes read from the hook's directory, where a relative `cd` or link matters: every path is absolute then.
@@ -4765,7 +4813,7 @@ def main():
             ask("rules", "rules", shell)
         elif kind := safe(protected_written, targets + linked_to + (rooted if LINE["cd"] else []), reds):
             ask(kind, kind, shell)
-        elif safe(worktree_written, cwd, targets, reds, views) and loud("worktree", "worktree-bash"):
+        elif safe(worktree_written, cwd, targets + linked_to, reds, views) and loud("worktree", "worktree-bash"):
             ask("worktree", "worktree-bash", shell)
         elif safe(stashes, cwd, views) and loud("stash"):
             ask("stash", "stash", shell)
