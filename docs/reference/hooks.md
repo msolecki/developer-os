@@ -198,7 +198,7 @@ directories and the vault-root `README.md`, at most 5000 files and 2 s, reading 
 (symlinks, FIFOs, devices and macOS dataless cloud placeholders skipped); when either limit cuts the scan, the line
 `Partial list: the scan stopped at 5000 files or 2 s; brain-search reads the whole vault.` follows the header. A note whose frontmatter does not close within those 4 KB is not listed. A
 note is listed when its frontmatter has `project: <slug>` (quoted, inside a `[a, b]` list, or as a `- <slug>` line
-of a block list under `project:`) and its `status` is not `superseded`, `archived` or `rejected`. An inbox note
+of a block list under `project:`) and its `status` is not `superseded`, `archived` or `rejected` (an old value that no skill writes: reject archives the note). An inbox note
 (`status: inbox`) past its `expires:` date, or more than 30 days after `created` without one, is skipped, as in
 brain-search; any other inbox note, and any note with `origin: external`, is unreviewed, so only its path is listed,
 marked `(inbox)` or `(external)` and followed by `— unreviewed, summary not shown`. A note in `_inbox/` whose `status` is `active` is

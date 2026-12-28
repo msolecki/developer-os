@@ -22,7 +22,7 @@ Sources are only `status: active` notes: those in topic folders, and those in `_
 ```bash
 V='/path/to/vault'
 rg -il0 -g '*.md' -g '!_archive/' -g '!templates/' -g '!_views/' -g '!_reports/' -e 'release' -e 'changelog' "$V" |
-  xargs -0 -r rg -l0 '^status: active' | xargs -0 -r rg -U --files-without-match '(?m)^tags:[^\n]*(?:\n[ \t]+-[^\n]*)*?[^a-z\n-]compiled(?:[^a-z-]|$)'
+  xargs -0 -r rg -il0 "^status:[ \t]*[\"']?active" | xargs -0 -r rg -U --files-without-match '(?m)^tags:[^\n]*(?:\n[ \t]+-[^\n]*)*?[^a-z\n-]compiled(?:[^a-z-]|$)'
 ```
 
 Read the `summary` and `tags` of each candidate first (`rg -H '^(summary|tags):'`), then read in full at most 8 that are actually about the topic. If fewer than two remain, stop and say a compiled note needs at least two sources.
