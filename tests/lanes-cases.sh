@@ -2272,6 +2272,33 @@ expect "clean --apply deletes the empty branch and keeps the others" "lanes/run/
   "$(git -C "$repo" for-each-ref --format='%(refname:short)' 'refs/heads/lanes/run/' | tr '\n' ' ' | sed 's/ $//')"
 expect "clean --apply keeps the lane's report in the run directory" "BLOCKED" "$(cat "$R/REPORT-b.md" 2>/dev/null)"
 
+# --- clean --apply keeps a lane worktree that holds another registered worktree: its status does not show the ignored
+# .worktrees/ directory, so removing it would delete the inner one's uncommitted files
+mkrepo nested
+l launch "$R" > /dev/null 2>&1
+settle
+git -C "$repo/.worktrees/run/a" worktree add -q "$repo/.worktrees/run/a/.worktrees/in" -b inner "$base"
+printf 'uncommitted work\n' > "$repo/.worktrees/run/a/.worktrees/in/new.txt"
+out=$(l clean "$R" --apply 2>&1)
+has "clean says why it keeps a worktree that holds another" "keep .worktrees/run/a: it holds another worktree" "$out"
+expect "clean --apply keeps the inner worktree's uncommitted file" "uncommitted work" \
+  "$(cat "$repo/.worktrees/run/a/.worktrees/in/new.txt" 2>/dev/null)"
+[ ! -e "$repo/.worktrees/run/b" ] && ok "clean --apply still removes a lane that holds no worktree" || bad "worktree b is still there"
+# The comparison is by device and inode, not by path text: another spelling of the lane's directory finds the same.
+ln -s "$repo/.worktrees/run/a" "$T/nested-alias"
+has "another spelling of the directory finds the inner worktree" "it holds another worktree" "$(python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print(m.holds_worktree(sys.argv[2], sys.argv[3]))' "$lanes" "$repo" "$T/nested-alias" 2>&1)"
+# ... integrate's own removal of the scratch worktree keeps it too
+git -C "$repo" worktree add -q --detach "$repo/.worktrees/run/_hook" "$base"
+git -C "$repo" worktree add -q "$repo/.worktrees/run/_hook/.worktrees/in" -b inner-hook "$base"
+printf 'uncommitted work\n' > "$repo/.worktrees/run/_hook/.worktrees/in/new.txt"
+has "clean keeps a scratch worktree that holds another" "keep .worktrees/run/_hook: it holds another worktree" "$(l clean "$R" 2>&1)"
+l integrate "$R" b > /dev/null 2>&1
+l clean "$R" --apply > /dev/null 2>&1
+expect "integrate and clean --apply keep the worktree inside _hook" "uncommitted work" \
+  "$(cat "$repo/.worktrees/run/_hook/.worktrees/in/new.txt" 2>/dev/null)"
+
 # --- clean --apply: a report that is a symlink, or over 1 MiB, is never copied out and its worktree stays
 mkrepo badreport
 l launch "$R" > /dev/null 2>&1

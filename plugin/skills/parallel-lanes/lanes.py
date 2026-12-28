@@ -784,6 +784,40 @@ def kill_orphan(record):
     os.unlink(record)
 
 
+def inside(path, directory):
+    """Whether path is directory or below it, comparing (dev, ino) along path's ancestors: another spelling of a directory
+    (a symlink, a macOS firmlink, another letter case) is still that directory."""
+    try:
+        want = os.stat(directory)
+    except OSError:
+        return False
+    while True:
+        try:
+            got = os.stat(path)
+        except OSError:
+            got = None  # gone: an ancestor may still be inside
+        if got and (got.st_dev, got.st_ino) == (want.st_dev, want.st_ino):
+            return True
+        parent = os.path.dirname(path)
+        if parent == path:
+            return False
+        path = parent
+
+
+def holds_worktree(root, tree):
+    """Why removing tree would take another registered worktree with it, or None. Its uncommitted files do not show in
+    tree's status where its directory is ignored, so `git worktree remove` does not refuse."""
+    code, out = git(root, "worktree", "list", "--porcelain")
+    if code != 0:
+        return "git worktree list failed"
+    for line in out.splitlines():
+        if line.startswith("worktree "):
+            other = line[len("worktree "):]
+            if os.path.lexists(other) and inside(os.path.dirname(other), tree):
+                return "it holds another worktree, %s" % one_line(other, 200)
+    return None
+
+
 def recover(run, root):
     """`note:` lines on what it removed of a killed integrate: the check or hook still running and the _hook worktree.
     Call it only with the run's lock held, so no live integrate owns either."""
@@ -792,6 +826,9 @@ def recover(run, root):
     if not (os.path.lexists(tree) and own_tree(tree, root)):
         return []
     where = os.path.relpath(tree, root)
+    held = holds_worktree(root, tree)
+    if held:
+        return ["note: kept %s: %s" % (where, held)]
     if git(root, "worktree", "remove", "--force", tree)[0] != 0:
         return ["note: cannot remove %s, left by a stopped integrate" % where]
     return ["note: removed %s, left by a stopped integrate" % where]
@@ -885,6 +922,10 @@ def clean(run, flag=""):
         if code != 0 or out.strip():
             print("keep %s: %s" % (where, "uncommitted changes" if code == 0 else "git status failed"))
             continue
+        held = holds_worktree(root, tree)
+        if held:
+            print("keep %s: %s" % (where, held))
+            continue
         branch = branch_of(run, name)
         code, out = git(root, "rev-list", branch, "^%s" % base) if base else (-1, "")
         ahead = len(out.splitlines()) if code == 0 else None
@@ -903,7 +944,10 @@ def clean(run, flag=""):
     scratch = os.path.join(top, HOOK_TREE)
     leftover = os.path.lexists(scratch) and not lock_owner(run) and own_tree(scratch, root)
     if leftover:
-        print("remove %s (a scratch worktree a stopped integrate left)" % os.path.relpath(scratch, root))
+        held = holds_worktree(root, scratch)
+        leftover = not held
+        where = os.path.relpath(scratch, root)
+        print("keep %s: %s" % (where, held) if held else "remove %s (a scratch worktree a stopped integrate left)" % where)
     if not apply:
         print("Nothing changed. %d to remove; after the user's yes: lanes.py clean <run-dir> --apply"
               % (len(plan) + bool(leftover)))
@@ -1383,7 +1427,9 @@ def hook_problem(run, root, cfg, name, tip, hook):
                 # One scratch worktree, moved from commit to commit: the working tree and untracked state are the base's (forced,
                 # and cleaned of what the last run left); HEAD is the commit's parent and the index its tree, neither touching
                 # the files, so every file the hook runs is the base's and `git diff --cached` is exactly the commit's changes.
-                if (not own_tree(tree, root) or git(tree, "checkout", "-q", "-f", "--detach", cfg["base"])[0] != 0
+                # `clean -ff` would delete a worktree an earlier commit's hook run added here.
+                if (not own_tree(tree, root) or holds_worktree(root, tree)
+                        or git(tree, "checkout", "-q", "-f", "--detach", cfg["base"])[0] != 0
                         or git(tree, "clean", "-ffdxq")[0] != 0 or git(tree, "reset", "-q", "--soft", commit + "^")[0] != 0
                         or git(tree, "read-tree", commit)[0] != 0):
                     return "cannot stage commit %s in %s" % (commit[:10], os.path.relpath(tree, root))
@@ -1400,7 +1446,11 @@ def hook_problem(run, root, cfg, name, tip, hook):
                     return "pre-commit hook exited %d on commit %s; output in %s" % (code, commit[:10], os.path.relpath(log, root))
         return None
     finally:
-        git(root, "worktree", "remove", "--force", tree)
+        held = holds_worktree(root, tree)
+        if held:
+            print("kept %s: %s" % (os.path.relpath(tree, root), held), file=sys.stderr)
+        else:
+            git(root, "worktree", "remove", "--force", tree)
 
 
 def raw_changes(root, old, new):
