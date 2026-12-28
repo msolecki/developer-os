@@ -28,7 +28,6 @@
   --muted-soft: #7b8aa1;    /* the second tone of a large heading only, never small text */
   --ink-hover: #1e293b;
   --ink-rgb: 15, 23, 42;    /* --ink as channels, for the shadows and the grid, which need an alpha */
-  --hl: #dfe7ff;
   --code-bg: #eef2f7;
   --term-bg: #0b1220;
   --term-bar: #111a2c;
@@ -57,11 +56,10 @@ a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .prose :is(.doc-grid, .lib, .say, .wf-chips, .doc-foot) a, .land :is(.doc-grid, .lib, .say, .wf-chips) a { text-decoration: none; }
 a:focus-visible, button:focus-visible, summary:focus-visible, pre:focus-visible, input:focus-visible, .table-wrap:focus-visible, .wf-scroll:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; border-radius: 4px; }
 h1, h2, h3, h4 { font-family: inherit; font-weight: 600; line-height: 1.2; letter-spacing: -0.015em; color: var(--ink); }
-code, pre, kbd { font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.875em; }
+code, pre {font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.875em; }
 code { background: var(--code-bg); border: 1px solid var(--rule); padding: 0.05em 0.35em; border-radius: 5px; overflow-wrap: anywhere; }
 pre { position: relative; background: var(--code-bg); border: 1px solid var(--rule); padding: 1rem 4.75rem 1rem 1.1rem; border-radius: 10px; overflow-x: auto; line-height: 1.55; margin: 0 0 1.25rem; }
 pre code { background: none; border: 0; padding: 0; overflow-wrap: normal; font-size: 0.85rem; }
-mark { background: var(--hl); color: inherit; padding: 0.05em 0.2em; border-radius: 3px; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .wrap { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
 @media (min-width: 720px) { .wrap { padding: 0 28px; } }
