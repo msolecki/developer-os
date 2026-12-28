@@ -97,18 +97,18 @@ Next: &lt;one line&gt;</code></pre>
     <h2 id="boundaries">Boundaries</h2>
     <div class="callout">
       <h3 id="stops-when">Stops when</h3>
-      <p>The batch is committed locally, or its PR is opened when you asked for one, or earlier at a red baseline, after three failed repair cycles, or after two review rounds without a pass. It deletes its <code>## implement-backlog</code> section of the state file (the file only when no section is left) and returns the validation evidence, the review additions and the next batch. On any stop, even before claiming, each item found blocked is reported as <code>&lt;ID&gt; · BLOCKED · Unblock owner: …</code> with the command and output that show the block, and each item the triage dropped as its <code>stale:</code> line. Claimed items still open lose their <code>Owner</code> line in the record commit when the batch lands, otherwise in a release commit on the base, made from a clean checkout of the base while the batch branch stays untouched for you, so the next run can take them.</p>
+      <p>The batch is committed locally, or its PR is opened when you asked for one; a run with confirmations to record and nothing to dispatch stops after that record, naming the branch that holds its commit (or the files edited in place); or earlier at a red baseline, after three failed repair cycles, or after two review rounds without a pass. It deletes its <code>## implement-backlog</code> section of the state file (the file only when no section is left) and returns the validation evidence, the review additions and the next batch. On any stop, even before claiming, each item found blocked is reported as <code>&lt;ID&gt; · BLOCKED · Unblock owner: …</code> with the command and output that show the block, and each item the triage dropped as its <code>stale:</code> line. Claimed items still open lose their <code>Owner</code> line in the record commit when the batch lands, otherwise in a release commit on the base, made from a clean checkout of the base while the batch branch stays untouched for you, so the next run can take them.</p>
     </div>
     <div class="callout never">
       <h3 id="never">Never</h3>
       <ul>
         <li>Claim, dispatch or start an item that failed the triage.</li>
-        <li>Force-push, rebase a shared branch or merge into one other than by <code>--ff-only</code>, or merge a PR; push or open a PR other than the batch branch's PR you asked for, after the review passes. The only writes to the base are the claim and release commits and the local <code>git merge --ff-only</code> of the batch branch after the review passes.</li>
+        <li>Force-push, rebase a shared branch or merge into one other than by <code>--ff-only</code>, or merge a PR; push or open a PR other than the batch branch's PR you asked for, after the review passes. The only writes to the base are the claim, release and confirmation record commits and the local <code>git merge --ff-only</code> of the batch branch after the review passes.</li>
         <li>Commit to, merge into or fast-forward the default branch or the integration branch (any protected branch): started on one, the run works on the <code>batch/&lt;date&gt;-&lt;slug&gt;</code> base it creates.</li>
         <li>Dispatch an item with an <code>Awaiting</code> line.</li>
         <li>Include authentication or security items you did not approve up front.</li>
         <li>Delete or skip tests, or change assertions for a contract that did not change.</li>
-        <li>Commit red work or files outside the batch, other than the docs a docs finding named and the <code>Owner</code> claim and release commits, which touch only the backlog file.</li>
+        <li>Commit red work or files outside the batch, other than the docs a docs finding named, the confirmation record commit and the <code>Owner</code> claim and release commits, which touch only the backlog file (none when it is git-ignored).</li>
         <li>Edit or delete a <code>Done when</code>, or take an item another worktree owns, other than this machine's interrupted one you chose to adopt or re-dispatch.</li>
         <li>Merge in the main checkout when <code>.worktrees/</code> is ignored, or remove a worktree holding uncommitted or unintegrated work.</li>
         <li>Implement a backlog item itself while a delegate is running.</li>
