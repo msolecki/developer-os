@@ -105,7 +105,7 @@ Only for notes the user explicitly named. Never delete a note.
 - **Merge**: fold the new content and its links into the surviving note first (show the merged text, scan it as step 4 describes, set its `updated`), then archive the inbox note.
 - **Reject**: archive the note.
 - **Archive the expired ones**: this names the `Expired` group you showed in this run, and nothing else: archive each note listed in it. A note that expired without being shown in the group, or any note outside it, is not covered.
-- **Supersede N by M** ("supersede DEV/queue-sqs.md by queue-kafka"): N must be an `active` note that is not M and has no `superseded_by` yet, and M must be an `active` note (when M is an inbox note, promote it first as in step 4). If any of this fails, ask the user and change nothing. Then edit N in place: `status: superseded`, add `superseded_by: "[[M]]"`, `updated:` to today. N stays in its folder as history; brain-search answers from M.
+- **Supersede N by M** ("supersede DEV/queue-sqs.md by queue-kafka"): N must be an `active` note that is not M and has no `superseded_by` yet, and M must be an `active` note (when M is an inbox note, promote it first as in step 4). If any of this fails, ask the user and change nothing. Then edit N in place: `status: superseded`, add `superseded_by: "[[M]]"`, `updated:` to today. N stays in its folder as history; brain-search answers from M. When N's `project:` names a slug that M's lacks, the note list and the edit reminder of that project now show neither note: say so in the report and ask "Add <slug> to M's project?". Only on a yes, set M's `project:` to the list of its own slugs and the missing ones (`project: [shop, billing]`; leave `updated` as it is when M has `verified`) and commit M as `brain-review: project of <M>`.
 
 To archive, in this order: run step 4's checks 1 and 2 (archiving keeps the file name), move the note to `_archive/<name>.md`, and only then set `status: archived` and `updated:` to today. A failed check changes nothing.
 
@@ -133,7 +133,7 @@ The user can also review directly in Obsidian through the `_views/Inbox.base` vi
 
 ## Stop point
 
-Stops after the proposal list, expired notes shown as one group, with the question "Approve which ones?"; above 20 inbox notes, after the first page of 20 with a recommendation per note. After the user answers, promotes, merges, archives or supersedes only the named notes, or the `Expired` group when the user names it, and reports what moved where, what stayed in `_inbox/` and the commit line; when a hub links any note that left `_inbox/` with the `(waiting for review)` marker, the report ends with the hub diff and "Apply these hub edits?".
+Stops after the proposal list, expired notes shown as one group, with the question "Approve which ones?"; above 20 inbox notes, after the first page of 20 with a recommendation per note. After the user answers, promotes, merges, archives or supersedes only the named notes, or the `Expired` group when the user names it, and reports what moved where, what stayed in `_inbox/` and the commit line; when a hub links any note that left `_inbox/` with the `(waiting for review)` marker, the report ends with the hub diff and "Apply these hub edits?"; after a supersede whose new note lacks a `project:` slug of the old one, it asks whether to add it.
 
 ## Never
 

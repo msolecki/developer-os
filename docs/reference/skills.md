@@ -749,7 +749,7 @@ then smoke-tests with brain-search, passing it the vault path. Inside a git repo
 ### brain-search
 
 [Source](../../plugin/skills/brain-search/SKILL.md). Finds the vault from the path you give, the
-plugin's `brain_vault` option or the `Brain vault:` line of the user-level `CLAUDE.md` (never a project file, never by searching the disk), searches content and frontmatter with `rg`, drops archived notes,
+plugin's `brain_vault` option or the `Brain vault:` line of the user-level `CLAUDE.md` (never a project file, never by searching the disk), searches content and frontmatter with `rg`, drops archived notes (and `rejected`, an old status no skill writes; the status is read quoted or in any case),
 skips inbox notes that have expired (a passed `expires:`, or 30 days after `created` when the note has no such key) and ends with
 their count, ranks by `summary`/`tags`/name match, project slug, `active` over `inbox` and recency, reads the
 top five (expired inbox notes are found by `expired.py` beside the skill; an `expires:` that is no real date counts as absent; its `--expiring <days>` option, which session-retro uses, lists instead the notes not yet expired that end within that many days), follows a superseded note's `superseded_by` chain to the current note (a broken or looping
@@ -782,7 +782,7 @@ vault paths the same way.
 topic folder, likely duplicates, missing frontmatter keys and leaked secrets. Before a move it
 checks the name (`^[a-z0-9-]+$`) and that no other note has it, case-insensitively. It can supersede
 a named active note by another active one (not itself, not one already superseded; the old note
-stays in its folder). When a project hub links a note that left `_inbox/` in the run (promoted, merged, rejected or
+stays in its folder); when the new note lacks a `project:` slug of the old one, it says so and adds the slug only on a yes. When a project hub links a note that left `_inbox/` in the run (promoted, merged, rejected or
 archived as expired) as `(waiting for review)`, it shows the hub-line change as a diff and applies it only after a
 yes. It commits the paths each answer changed, and the hub edits after a yes, through brain-capture's
 `vault_commit.py`.
@@ -803,7 +803,7 @@ as 2026-13-45, is invalid), inbox notes older than 7 days, expired inbox notes (
 so the note expires 30 days after `created`), active notes not updated in 180 days, status/folder
 mismatches, broken links and links to archived notes, superseded notes whose `superseded_by` is
 missing, dangling or looping, compiled notes with a source updated after their `compiled:` date (without one, after
-their `updated`), `(waiting for review)` hub markers whose
+their `updated`), compiled notes with an archived source, `(waiting for review)` hub markers whose
 note is no longer in `_inbox/`, orphans with a percentage (a superseded note is never one), likely
 duplicates (a project note and its `-overview` note are not), and rules stated by three or more
 notes or restated in two or more hubs, proposed as one brain-compile note that the hubs link. It also scans every
@@ -820,7 +820,7 @@ regex and a case-insensitive same-name check first, never overwriting a file, so
 
 [Source](../../plugin/skills/brain-compile/SKILL.md). Takes 2–8 active notes on a topic (an approved
 `status: active` note in `_inbox/` counts; no `status: inbox`, archived or compiled notes). When a compiled note for the
-topic already exists (in `_inbox/` or filed), it shows the diff against it and asks A refresh it in place
+topic already exists (in `_inbox/` or filed; a superseded, archived or rejected one does not count, and its `superseded_by` is followed), it shows the diff against it and asks A refresh it in place
 (recommended), B write a new `-2` note, C stop, so garden's out-of-date line clears with no new file. The note
 records the day its sources were read in `compiled:`; when only that date is behind, A writes the date alone, except in
 an expired inbox note, where A refreshes it and renews `expires`. It links
@@ -830,7 +830,7 @@ choosing a side. Before writing it runs brain-capture's secret scan; a hit or a 
 ### brain-project-refresh
 
 [Source](../../plugin/skills/brain-project-refresh/SKILL.md). Finds the hub by the
-`Vault project slug:` line in `_Context.md` (accepted only when it matches `^[a-z0-9-]+$`) and a `type: project` note with that slug. Checks the
+`Vault project slug:` line in `_Context.md` (accepted only when it matches `^[a-z0-9-]+$`) and a `type: project` note with that slug (`project:` as a scalar, a `[a, b]` list or a block list, quoted or not, as the hooks read it). Checks the
 hub against the README, the docs map, `CURRENT-STATE.md`, the decision records and the last 30
 commits (claims the repository contradicts, repository paths that no longer exist) and against the
 vault (active or superseded notes of the slug it does not link, links to notes that do not exist, a
@@ -838,7 +838,7 @@ summary or status that no longer fits). A note of the slug whose `refs:` file ch
 `verified` date (checked with `git -C <repository root>`, so the working directory does not matter) is listed under Verify, with a `Changed refs` count; the skill does not edit it. A drifted code fact is usually replaced by a link to the
 repository doc, since the hub keeps only what outlives the repository. A claim it cannot check is
 listed as unchecked, not changed. Applied edits set `updated` to today, except link, marker and frontmatter edits alone in a
-hub that has `verified`.
+hub that has `verified`. A hub still `status: inbox` also gets `expires:` 30 days ahead, or an old draft would stay expired.
 
 ### brain-import-memory
 

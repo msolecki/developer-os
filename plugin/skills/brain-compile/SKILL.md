@@ -15,14 +15,14 @@ Use a vault path the user or the calling skill gave you in this conversation (re
 
 ## 2. Find the source notes
 
-Look for an earlier compiled note on this topic outside `_archive/` (`find "$V" -iname '<topic>-compiled*.md' -not -path '*/templates/*' -not -path '*/_archive/*'`), in `_inbox/` or filed in a topic folder. Remember it as `E`; steps 3 and 4 use it. With more than one earlier compiled note (for example `<topic>-compiled.md` and `<topic>-compiled-2.md`), `E` is the one with the latest `updated` date; name the others as earlier compiles in the summary, or ask which one is `E` when the dates tie or are missing.
+Look for an earlier compiled note on this topic outside `_archive/` (`find "$V" -iname '<topic>-compiled*.md' -not -path '*/templates/*' -not -path '*/_archive/*'`), in `_inbox/` or filed in a topic folder. Remember it as `E`; steps 3 and 4 use it. A note with `status: superseded`, `archived` or `rejected` is never `E`: brain-search and the hooks skip it, so a refresh there would never be read. For a superseded one follow `superseded_by` (and on, while that note is superseded too): when the chain ends in an `active` or `inbox` compiled note on this topic, that note is `E`; otherwise the retired note gives no `E`. Name the retired note in the summary either way. With more than one earlier compiled note (for example `<topic>-compiled.md` and `<topic>-compiled-2.md`), `E` is the one with the latest `updated` date; name the others as earlier compiles in the summary, or ask which one is `E` when the dates tie or are missing.
 
 Sources are only `status: active` notes: those in topic folders, and those in `_inbox/` with `status: active` (a capture the user approved, D4). Skip `status: inbox` notes, `_archive/`, `templates/`, `_views/`, `_reports/`, and notes tagged `compiled`.
 
 ```bash
 V='/path/to/vault'
 rg -il0 -g '*.md' -g '!_archive/' -g '!templates/' -g '!_views/' -g '!_reports/' -e 'release' -e 'changelog' "$V" |
-  xargs -0 -r rg -l0 '^status: active' | xargs -0 -r rg -U --files-without-match '(?m)^tags:[^\n]*(?:\n[ \t]+-[^\n]*)*?[^a-z\n-]compiled(?:[^a-z-]|$)'
+  xargs -0 -r rg -il0 "^status:[ \t]*[\"']?active" | xargs -0 -r rg -U --files-without-match '(?m)^tags:[^\n]*(?:\n[ \t]+-[^\n]*)*?[^a-z\n-]compiled(?:[^a-z-]|$)'
 ```
 
 Read the `summary` and `tags` of each candidate first (`rg -H '^(summary|tags):'`), then read in full at most 8 that are actually about the topic. If fewer than two remain, stop and say a compiled note needs at least two sources.

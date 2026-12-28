@@ -188,9 +188,9 @@ done
 # Notes expiring within 7 days (on `expires:`, or 30 days after `created`) are counted next to the stale ones.
 ahead() { date -v+"$1"d +%F 2>/dev/null || date -d "$1 days" +%F; }
 mkdir -p "$tmp/vault3/_inbox"
-for d in 23 22 30 31; do printf -- '---\ncreated: %s\n---\n' "$(ago "$d")" > "$tmp/vault3/_inbox/c$d.md"; done
-printf -- '---\ncreated: %s\nexpires: "%s"\n---\n' "$(ago 2)" "$(ahead 3)" > "$tmp/vault3/_inbox/soon.md"
-printf -- '---\ncreated: %s\nexpires: %s\n---\n' "$(ago 2)" "$(ago 1)" > "$tmp/vault3/_inbox/gone.md"
+for d in 23 22 30 31; do printf -- '---\nstatus: inbox\ncreated: %s\n---\n' "$(ago "$d")" > "$tmp/vault3/_inbox/c$d.md"; done
+printf -- '---\nstatus: "Inbox"\ncreated: %s\nexpires: "%s"\n---\n' "$(ago 2)" "$(ahead 3)" > "$tmp/vault3/_inbox/soon.md"
+printf -- '---\nstatus: inbox\ncreated: %s\nexpires: %s\n---\n' "$(ago 2)" "$(ago 1)" > "$tmp/vault3/_inbox/gone.md"
 opt "$tmp/vault3"
 rm -rf "$tmp/data"
 run
@@ -205,6 +205,22 @@ rm -rf "$tmp/data"
 run
 check "an active note without expires counts as old, not as expiring" "$(has 'Vault: 1 inbox note older than 7 days, 1 expiring within 7 days. Ask')" yes
 rm "$tmp/vault3/_inbox/approved.md"
+# Only `status: inbox` expires, as brain-search and brain-garden read it: another status, or none, counts by age only.
+for s in superseded rejected archived ''; do
+  printf -- '---\nstatus: %s\ncreated: %s\n---\n' "$s" "$(ago 25)" > "$tmp/vault3/_inbox/other-$s.md"
+done
+rm -rf "$tmp/data"
+run
+check "only an inbox-status note is counted as expiring" "$(has 'Vault: 4 inbox notes older than 7 days, 1 expiring within 7 days. Ask')" yes
+rm "$tmp/vault3/_inbox/other-"*.md
+# A long `sources:` list still closes within the head that expired.py reads.
+{ printf -- '---\nstatus: inbox\ncreated: %s\nsources:\n' "$(ago 25)"
+  i=0; while [ "$i" -lt 200 ]; do printf '  - "[[a-source-note-with-a-long-name-%s]]"\n' "$i"; i=$((i + 1)); done
+  printf -- '---\n'; } > "$tmp/vault3/_inbox/long.md"
+rm -rf "$tmp/data"
+run
+check "a note with over 4 KB of frontmatter is counted" "$(has 'Vault: 1 inbox note older than 7 days, 2 expiring within 7 days. Ask')" yes
+rm "$tmp/vault3/_inbox/long.md"
 rm -f "$tmp/config/settings.json"
 
 rm -rf "$tmp/data"

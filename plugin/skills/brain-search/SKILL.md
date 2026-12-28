@@ -23,10 +23,10 @@ rg -il -g '*.md' -g '!/README.md' -g '!_archive/' -g '!templates/' -g '!_views/'
 rg -i -g '*.md' -g '!/README.md' -g '!_archive/' -g '!templates/' -g '!_views/' -g '!_reports/' -e '^(summary|tags|project):.*(release|changelog)'
 ```
 
-Drop notes with `status: archived` unless the user asked for them (Bash calls keep no variables or `cd`, so set `V` again):
+Drop notes with `status: archived`, or `rejected` (an old value no skill writes), unless the user asked for them (Bash calls keep no variables or `cd`, so set `V` again):
 
 ```bash
-V='/path/to/vault'; rg -l '^status: archived' -g '*.md' -g '!_archive/' "$V"
+V='/path/to/vault'; rg -il "^status:[ \t]*[\"']?(archived|rejected)" -g '*.md' -g '!_archive/' "$V"
 ```
 
 Drop expired inbox notes the same way, unless the user asked for expired or unreviewed notes. A note with `status: inbox` is expired when today is after its `expires:` date, or more than 30 days after `created` when it has no such key or the key is not a real date (`never`, `2026-13-45`); an `active` note never expires. The script `expired.py` in this skill's directory prints the expired ones (relative to this skill's base directory when `${CLAUDE_PLUGIN_ROOT}` reads as a literal `${...}`):
@@ -45,7 +45,7 @@ A note with `status: superseded` was replaced: follow its `superseded_by: "[[not
 
 Read the top notes in full. Answer the question, and attach the vault-relative path to every claim. Mark every claim drawn from an `_inbox/` note with `status: inbox` as unreviewed; an `_inbox/` note with `status: active` is an approved capture, answered from like any active note.
 
-Never cite or mention a note in `_archive/` or with `status: archived` unless the user asked for archived notes, and never answer from or name an expired inbox note unless the user asked for those. When expired notes matched the keywords, end the answer with their count and no names: "Skipped <N> expired inbox notes; brain-review can promote or archive them." Archived is not history: only notes reached through a `superseded_by` chain are named as history.
+Never cite or mention a note in `_archive/` or with `status: archived` or `rejected` unless the user asked for archived notes, and never answer from or name an expired inbox note unless the user asked for those. When expired notes matched the keywords, end the answer with their count and no names: "Skipped <N> expired inbox notes; brain-review can promote or archive them." Archived is not history: only notes reached through a `superseded_by` chain are named as history.
 
 For a superseded chain, answer from its end note and name every superseded note on the way as history, with its `## Why`. When the chain broke or looped, say "History incomplete: <note> points to [[<target>]], which <does not exist | is archived | loops back to <note>>", cite the notes you reached as history, and name no note as current.
 

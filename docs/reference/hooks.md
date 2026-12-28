@@ -20,7 +20,7 @@ command of a named skill, which `capture-nudge.py` and the brain-search reminder
 every call, imports it only on the path that needs it. `plugin/hooks/_vault.py` holds the vault reading that
 `brain-index.py`, `patterns.py` and `brain-nudge.py` share: the project slug, the note scan, the word split and the
 brain-search reminder. `plugin/hooks/_notes.py` is the
-one copy of the note frontmatter parser, `RETENTION_DAYS` (30), `parse_day`, `valid_date` and `expires_on`; `_vault.py`,
+one copy of the note frontmatter parser, `RETENTION_DAYS` (30), `HEAD` (the 64 KB of a note that `notices.py` and `expired.py` read), `parse_day`, `valid_date`, `unreviewed` and `expires_on`; `_vault.py`,
 `notices.py`, brain-search's `expired.py` and brain-garden's `garden.py` use it (the two skill scripts add the hooks directory, found from
 their own path, to `sys.path` and import it; `scripts/check-imports.py` allows that import in those two files only), so a date such as `2026-12-31 # extended`
 is valid everywhere. `_devos.uid()` is the only place a hook reads
@@ -147,12 +147,12 @@ the hook print nothing, the vault notices included.
 |---|---|---|
 | `developer-os <version> is active. What's new: <changelog page>. To see which tools this machine lacks (rg, jq, gh, git), ask for setup-check.`, then either "Vault upkeep does not run on its own: ask for brain-review weekly and brain-garden monthly." or, with no vault, "No vault configured yet: ask for brain-setup." | No version marker: a fresh install, or the first session after updating from a release without this hook | Once |
 | `developer-os updated <old> -> <new>. What's new: <changelog page>` | The marker holds another version | Once per version |
-| `Vault: <n> inbox notes older than 7 days[, <k> expiring within 7 days]. Ask for brain-review.` or `Vault: <k> inbox notes expiring within 7 days. Ask for brain-review.` | A note in `_inbox/` has a `created:` date more than 7 days back, or expires within 7 days (`expires:`, else `created` + 30 days; a note with `status: active` never expires, so only its age counts) | At most every 7 days |
+| `Vault: <n> inbox notes older than 7 days[, <k> expiring within 7 days]. Ask for brain-review.` or `Vault: <k> inbox notes expiring within 7 days. Ask for brain-review.` | A note in `_inbox/` has a `created:` date more than 7 days back, or expires within 7 days (`expires:`, else `created` + 30 days; only a `status: inbox` note expires, so of any other only the age counts) | At most every 7 days |
 | `Vault: no brain-garden run in 30 days (last run <date>). Ask for brain-garden.` | The last line of `_reports/garden-log.md` and the last garden notice are both 30 days old or more | At most every 30 days |
 
 The changelog page is `https://msolecki.github.io/developer-os/docs/changelog.html`. Without a garden
 log and without an earlier notice, the first run only starts the 30-day clock. The hook counts notes;
-it never prints a vault file name. It reads the first 2 KB of at most 1000 `_inbox/*.md` files
+it never prints a vault file name. It reads the first 64 KB of at most 1000 `_inbox/*.md` files
 (symlinks skipped; only `created:` inside the frontmatter counts) and the last 4 KB of the garden log
 when it is a regular file. The inbox scan itself runs at most every 7 days, also when it finds no
 stale note.
@@ -198,7 +198,7 @@ directories and the vault-root `README.md`, at most 5000 files and 2 s, reading 
 (symlinks, FIFOs, devices and macOS dataless cloud placeholders skipped); when either limit cuts the scan, the line
 `Partial list: the scan stopped at 5000 files or 2 s; brain-search reads the whole vault.` follows the header. A note whose frontmatter does not close within those 4 KB is not listed. A
 note is listed when its frontmatter has `project: <slug>` (quoted, inside a `[a, b]` list, or as a `- <slug>` line
-of a block list under `project:`) and its `status` is not `superseded`, `archived` or `rejected`. An inbox note
+of a block list under `project:`) and its `status` is not `superseded`, `archived` or `rejected` (an old value that no skill writes: reject archives the note). An inbox note
 (`status: inbox`) past its `expires:` date, or more than 30 days after `created` without one, is skipped, as in
 brain-search; any other inbox note, and any note with `origin: external`, is unreviewed, so only its path is listed,
 marked `(inbox)` or `(external)` and followed by `— unreviewed, summary not shown`. A note in `_inbox/` whose `status` is `active` is

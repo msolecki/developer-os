@@ -10,7 +10,7 @@ import re
 import time
 
 import _devos
-from _notes import expires_on, frontmatter, parse_day, unquote
+from _notes import expires_on, frontmatter, parse_day, unquote, unreviewed
 
 HEAD, MAX_FILES = 4096, 5000
 SCAN_SECONDS = 2.0  # a vault on a cloud or network mount stops the scan here, inside the hook's 10 s timeout
@@ -109,7 +109,7 @@ def note(path, rel, is_hub, slug, today, tags=()):
     if cross and not (tags and status == "active" and origin != "external"
                       and tagset(meta.get("tags")) & set(tags)):
         return None
-    if status == "inbox" and expired(meta, today):
+    if unreviewed(meta) and expired(meta, today):
         return None
     summary = unquote(meta.get("summary", "")) or unquote(meta.get("title", ""))
     when = parse_day(meta.get("updated")) or parse_day(meta.get("created")) or datetime.date.min

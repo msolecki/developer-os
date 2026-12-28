@@ -34,6 +34,11 @@ expect "a move commits" "committed" "$(vc "$V" 'brain-review: promote new-note' 
 expect "both sides of the move" "D	vault/_inbox/new-note.md
 A	vault/DEV/new-note.md" "$(git -C "$r" show --no-renames --name-status --format= HEAD | sort -r)"
 
+# garden.py prints its paths with `./`; git prints them without it.
+printf 'edited\n' >> "$V/DEV/new-note.md"
+expect "a ./ path commits" "committed" "$(vc "$V" 'brain-garden: new-note' ./DEV/new-note.md)"
+expect "only the ./ path" "vault/DEV/new-note.md" "$(git -C "$r" show --name-only --format= HEAD)"
+
 # A move already staged (or left staged by a refused commit) commits both sides too.
 mv "$V/DEV/new-note.md" "$V/_archive/new-note.md"
 git -C "$r" add -A vault

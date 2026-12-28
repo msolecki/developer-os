@@ -64,7 +64,7 @@ Show the edits as a diff and apply them only after the user approves:
 
 - `$C/CLAUDE.md`: append `Brain vault: <V>` (skip if the line is already there). Tell the user the plugin's optional `brain_vault` option (`/config` or the plugin dialog) wins over this line when set, so a later move changes both or clears the option.
 - `$C/settings.json`: add `<V>` to `permissions.additionalDirectories` (skip if present).
-- Recommended, asked as a separate yes/no only once the vault holds a promoted note (D24 amended 2026-12-09), `$C/settings.json`: `"autoMemoryEnabled": false` (skip if already `false`). A promoted note is an active note outside `_inbox/` that the template did not ship: `rg -l '^status: active' -g '*.md' -g '!_inbox/' -g '!_archive/' -g '!templates/' -g '!_views/' -g '!_reports/' -g '!example-shop.md' -g '!obsidian-bases-cheat-sheet.md' -g '!write-the-note-you-wanted-to-find.md' "$V"` prints a path. When it prints nothing (a new vault, or one without reviewed notes), do not ask: set `AM=false` and say that `developer-os:setup-check` advises it once the first note is promoted, since auto memory is still the only store that holds anything. Say why in one line: Claude Code's auto memory keeps a second, unreviewed store per project and machine, and developer-os keeps long-term knowledge in the vault (D24). Ask it before building the preview and set `AM=true` on a yes, `AM=false` on a no (or when it is already `false`); if the answer changes after the preview, build the preview again before applying.
+- Recommended, asked as a separate yes/no only once the vault holds a promoted note (D24 amended 2026-12-09), `$C/settings.json`: `"autoMemoryEnabled": false` (skip if already `false`). A promoted note is an active note outside `_inbox/` that the template did not ship: `rg -il "^status:[ \t]*[\"']?active" -g '*.md' -g '!_inbox/' -g '!_archive/' -g '!templates/' -g '!_views/' -g '!_reports/' -g '!example-shop.md' -g '!obsidian-bases-cheat-sheet.md' -g '!write-the-note-you-wanted-to-find.md' "$V"` prints a path. When it prints nothing (a new vault, or one without reviewed notes), do not ask: set `AM=false` and say that `developer-os:setup-check` advises it once the first note is promoted, since auto memory is still the only store that holds anything. Say why in one line: Claude Code's auto memory keeps a second, unreviewed store per project and machine, and developer-os keeps long-term knowledge in the vault (D24). Ask it before building the preview and set `AM=true` on a yes, `AM=false` on a no (or when it is already `false`); if the answer changes after the preview, build the preview again before applying.
 
 Bash calls do not keep variables: set `C`, `S` and `V` at the top of each call. Preview:
 
@@ -72,6 +72,8 @@ Bash calls do not keep variables: set `C`, `S` and `V` at the top of each call. 
 C="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"; S="$C/settings.json"; V='/abs/path/to/vault'; AM=true
 { cat "$S" 2>/dev/null || echo '{}'; } | jq --arg p "$V" --argjson am "$AM" '.permissions.additionalDirectories //= [] | if any(.permissions.additionalDirectories[]; . == $p) then . else .permissions.additionalDirectories += [$p] end | if $am then .autoMemoryEnabled = false else . end' > "$S.brain-setup" && diff -N "$S" "$S.brain-setup"
 ```
+
+If `jq` is missing or `settings.json` is not valid JSON (the preview fails), remove `$S.brain-setup`, leave `settings.json` as it is and show the user the keys to add by hand. The `Brain vault:` line needs no `jq`: show it too and, after approval, run the block below without its `cat "$S.brain-setup"` line.
 
 After approval, in a new call:
 
@@ -100,8 +102,6 @@ P='/abs/path/to/repo'; SLUG='my-app'; f="$P/_Context.md"; t=$(mktemp)
 ```
 
 On a no, write nothing and say the hook stays silent here until the line exists. A note about this project needs `project: <slug>` in its frontmatter to be listed.
-
-If `jq` is missing or `settings.json` is not valid JSON, remove `$S.brain-setup`, change nothing else, and show the user the key to add by hand.
 
 ## 4. Smoke test
 
