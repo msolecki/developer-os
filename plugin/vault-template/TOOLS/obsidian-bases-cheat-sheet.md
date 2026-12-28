@@ -15,9 +15,9 @@ plugins: Settings, Core plugins.
 
 ## Decision
 
-- `_views/Inbox.base`: notes in `_inbox/`. Review them there: change `status` in the
-  properties panel and move the file to a topic folder, or set `status: archived` and move it to
-  `_archive/`.
+- `_views/Inbox.base`: notes in `_inbox/`. Review them there: in the properties
+  panel set `status: active`, and `updated` and `verified` to today, then move the file to a topic
+  folder; or set `status: archived` and move it to `_archive/`.
 - `_views/Stale.base`: active notes whose `updated` date is more than 180 days old.
 - `_views/By project.base`: active notes grouped by `project`.
 - A `.base` file is YAML with `filters`, `formulas`, `properties` and `views`. Edit it in the Bases

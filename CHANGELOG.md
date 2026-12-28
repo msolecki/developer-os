@@ -15,8 +15,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - implementer and the implement-backlog brief: a new `Check` script file for each run, and Read before Write over an
   existing file, own helper scripts included; rewriting the same scratch script failed with "File has not been read
   yet" (41 subagent errors in one week).
-- Confirming a stale note or promoting an inbox note now sets `verified:`, and a metadata-only garden fix or hub marker
-  edit leaves `updated` alone on a verified note, so the session list no longer marks unchanged notes as changed since
+- Confirming a stale note or promoting an inbox note now sets `verified:`, and a metadata-only garden fix, project
+  refresh or hub marker edit leaves `updated` alone on a verified note, so the session list no longer marks unchanged notes as changed since
   verified. brain-compile records a `compiled:` date and brain-garden compares a compiled note's sources with it, so a
   source changed after compilation is still reported once the note is promoted (BRAIN-25).
 - session-retro's "Expiring inbox notes" lists only notes that are not expired and end within 7 days, today included

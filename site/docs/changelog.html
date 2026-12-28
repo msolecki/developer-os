@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@d9728b9bc828">
+<meta name="dos-source" content="CHANGELOG.md@f5e1a46c94dc">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -58,8 +58,8 @@ commit local and offers fix-pr. A change you wrote yourself is pushed as before 
 <li>implementer and the implement-backlog brief: a new <code>Check</code> script file for each run, and Read before Write over an
 existing file, own helper scripts included; rewriting the same scratch script failed with &quot;File has not been read
 yet&quot; (41 subagent errors in one week).</li>
-<li>Confirming a stale note or promoting an inbox note now sets <code>verified:</code>, and a metadata-only garden fix or hub marker
-edit leaves <code>updated</code> alone on a verified note, so the session list no longer marks unchanged notes as changed since
+<li>Confirming a stale note or promoting an inbox note now sets <code>verified:</code>, and a metadata-only garden fix, project
+refresh or hub marker edit leaves <code>updated</code> alone on a verified note, so the session list no longer marks unchanged notes as changed since
 verified. brain-compile records a <code>compiled:</code> date and brain-garden compares a compiled note's sources with it, so a
 source changed after compilation is still reported once the note is promoted (BRAIN-25).</li>
 <li>session-retro's &quot;Expiring inbox notes&quot; lists only notes that are not expired and end within 7 days, today included

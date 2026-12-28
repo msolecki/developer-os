@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@c8af073231b0">
+<meta name="dos-source" content="docs/product/decisions.md@2fedf1dafe2a">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -1254,8 +1254,8 @@ the PR, the user or project, or the fork's parent; the branch is pushed to the u
 code-review take the base and pull refs from the same remote.</li>
 <li><strong>Amended 2026-12-28:</strong> on the push answer, after the full suite, agent-written code is reviewed before the push: the
 committed diff against the base goes through code-review to <code>developer-os:code-reviewer</code>, never its author, or a
-passing review from the session that covers the same diff is reused. An unclear author and a mixed change count as
-agent-written; a change the user wrote needs none. Without a pass (an open P0 or P1, an unanswered open question, no
+passing review from the session that covers the same diff is reused. An unclear author and a mixed diff count as
+agent-written; only a diff the user wrote whole, earlier commits included, needs none. Without a pass (an open P0 or P1, an unanswered open question, no
 verdict) the commit stays local and fix-pr is offered. open-pr asks no further question and edits no code. The core
 rules require this review before a push or PR, and open-pr skipped it (FLOW-71).</li>
     </ul>

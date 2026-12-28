@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@326ce74ea4fe">
+<meta name="dos-source" content="docs/reference/skills.md@5c57fb687fa1">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -775,7 +775,8 @@ regex and a case-insensitive same-name check first, never overwriting a file, so
 <code>status: active</code> note in <code>_inbox/</code> counts; no <code>status: inbox</code>, archived or compiled notes). When a compiled note for the
 topic already exists (in <code>_inbox/</code> or filed), it shows the diff against it and asks A refresh it in place
 (recommended), B write a new <code>-2</code> note, C stop, so garden's out-of-date line clears with no new file. The note
-records the day its sources were read in <code>compiled:</code>; when only that date is behind, A writes the date alone. It links
+records the day its sources were read in <code>compiled:</code>; when only that date is behind, A writes the date alone, except in
+an expired inbox note, where A refreshes it and renews <code>expires</code>. It links
 every statement to its source note, and records contradictions as <code>Open conflict:</code> instead of
 choosing a side. Before writing it runs brain-capture's secret scan; a hit or a scan that cannot run writes nothing.</p>
     <h3 id="brain-project-refresh">brain-project-refresh</h3>
@@ -787,7 +788,8 @@ vault (active or superseded notes of the slug it does not link, links to notes t
 summary or status that no longer fits). A note of the slug whose <code>refs:</code> file changed since its
 <code>verified</code> date (checked with <code>git -C &lt;repository root&gt;</code>, so the working directory does not matter) is listed under Verify, with a <code>Changed refs</code> count; the skill does not edit it. A drifted code fact is usually replaced by a link to the
 repository doc, since the hub keeps only what outlives the repository. A claim it cannot check is
-listed as unchecked, not changed.</p>
+listed as unchecked, not changed. Applied edits set <code>updated</code> to today, except link, marker and frontmatter edits alone in a
+hub that has <code>verified</code>.</p>
     <h3 id="brain-import-memory">brain-import-memory</h3>
     <p><a href="../../skills/brain-import-memory.html">Source</a>. Finds the current repository's
 auto-memory folder (<code>&lt;config&gt;/projects/&lt;path with every non-alphanumeric character as -&gt;/memory/</code>,

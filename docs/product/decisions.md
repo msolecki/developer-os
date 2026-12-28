@@ -1218,8 +1218,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   code-review take the base and pull refs from the same remote.
 - **Amended 2026-12-28:** on the push answer, after the full suite, agent-written code is reviewed before the push: the
   committed diff against the base goes through code-review to `developer-os:code-reviewer`, never its author, or a
-  passing review from the session that covers the same diff is reused. An unclear author and a mixed change count as
-  agent-written; a change the user wrote needs none. Without a pass (an open P0 or P1, an unanswered open question, no
+  passing review from the session that covers the same diff is reused. An unclear author and a mixed diff count as
+  agent-written; only a diff the user wrote whole, earlier commits included, needs none. Without a pass (an open P0 or P1, an unanswered open question, no
   verdict) the commit stays local and fix-pr is offered. open-pr asks no further question and edits no code. The core
   rules require this review before a push or PR, and open-pr skipped it (FLOW-71).
 

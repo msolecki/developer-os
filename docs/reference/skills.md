@@ -791,7 +791,8 @@ regex and a case-insensitive same-name check first, never overwriting a file, so
 `status: active` note in `_inbox/` counts; no `status: inbox`, archived or compiled notes). When a compiled note for the
 topic already exists (in `_inbox/` or filed), it shows the diff against it and asks A refresh it in place
 (recommended), B write a new `-2` note, C stop, so garden's out-of-date line clears with no new file. The note
-records the day its sources were read in `compiled:`; when only that date is behind, A writes the date alone. It links
+records the day its sources were read in `compiled:`; when only that date is behind, A writes the date alone, except in
+an expired inbox note, where A refreshes it and renews `expires`. It links
 every statement to its source note, and records contradictions as `Open conflict:` instead of
 choosing a side. Before writing it runs brain-capture's secret scan; a hit or a scan that cannot run writes nothing.
 
@@ -805,7 +806,8 @@ vault (active or superseded notes of the slug it does not link, links to notes t
 summary or status that no longer fits). A note of the slug whose `refs:` file changed since its
 `verified` date (checked with `git -C <repository root>`, so the working directory does not matter) is listed under Verify, with a `Changed refs` count; the skill does not edit it. A drifted code fact is usually replaced by a link to the
 repository doc, since the hub keeps only what outlives the repository. A claim it cannot check is
-listed as unchecked, not changed.
+listed as unchecked, not changed. Applied edits set `updated` to today, except link, marker and frontmatter edits alone in a
+hub that has `verified`.
 
 ### brain-import-memory
 

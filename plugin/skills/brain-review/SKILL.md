@@ -127,7 +127,7 @@ A project hub may link an inbox note as `[[<name>]] (waiting for review)` (brain
 
 On a yes, apply only those lines, set each hub's `updated` to today unless the hub has `verified` (a marker or link edit is metadata only), and commit the hubs the same way (`brain-review: hub links`); on anything else, change no hub.
 
-The user can also review directly in Obsidian through the `_views/Inbox.base` view: changing `status` and moving the file there has the same effect.
+The user can also review directly in Obsidian through the `_views/Inbox.base` view: for a `status: inbox` note, setting `status: active`, `updated` and `verified` to today and moving the file there promotes it like step 4 (a note tagged `compiled` without a `compiled:` date first gets its old `updated` there).
 
 ## Stop point
 
