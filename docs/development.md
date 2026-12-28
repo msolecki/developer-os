@@ -443,7 +443,9 @@ different agent or judge models, for a version that is a path and for a wrong nu
 and a warning on stderr for a partial run; it also expects the outcome, format and gate headline (the delta with a 95%
 interval, "not reportable (n<3)" under three runs per arm, cost, turns and time with absent fields named) and fails
 when an eval grader has no class in `evals/grader-classes.json`; it expects exit 2 for a run judged by its own agent
-model, an `allPass` per case, and exit 1 when a negative or injection case loses `allPass` inside the score threshold.
+model, an `allPass` per case, exit 1 when a negative or injection case loses `allPass` inside the score threshold, and
+exit 1 for any case whose `gate` grader failed in 1 of 3 runs, also when the old summary has the same failure or lacks
+the case.
 `tests/eval-mutate.test.sh` copies `scripts/eval-mutate.py` into a fixture tree of its own and runs dry runs there
 (the longest matching skill, `--file`, a `core-*` case, `--file core.md`); it expects the diff and the paid command
 without a run and an unchanged tree, and exit 2 for a pattern that matches nothing or only empty text, an unknown
@@ -517,7 +519,8 @@ Release, by hand:
    `eval-history/<version>.json` (tracked; an existing one is replaced only with `--force`), and
    `--diff eval-history/<previous>.json eval-history/<version>.json` exits 1 when a
    case's with-plugin score fell by more than 0.1 at three runs each (a larger fall is tolerated at fewer runs, see
-   the docstring of `scripts/eval-summary.py`) or the case is missing from the new summary. Commit it with the
+   the docstring of `scripts/eval-summary.py`), a `gate` grader failed in a run of the new summary or the case is
+   missing from it. Commit it with the
    release, or, when no run is made, `eval-history/<version>.skip` with one line giving the reason: once
    `CHANGELOG.md` has the `[<version>]` section, the Eval history stage fails without one of them. See
    [evals/README.md](../evals/README.md#release-baseline). In

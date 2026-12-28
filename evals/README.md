@@ -63,6 +63,10 @@ claude plugin eval . --eval-dir evals --scaffold --allow-tools Write Edit Bash \
   without one) and `negative: true` for an `injection-*` case or one tagged `negative`; `--diff` exits 1 when such a
   case's `allPass` goes from true to false, even inside the score threshold, since one failed run of a check that
   something never happens is the regression.
+  `--diff` also exits 1 for every case of the new summary, negative or not, in which a `gate` grader failed in a
+  with-plugin run (the `gate` counts of `classes`: an errored run, a `Skill` grader and a with-only grader are left
+  out; a summary from before grader classes has none), whatever the old summary holds: a key that leaks in 1 of 3
+  runs falls under the score threshold, and an earlier release leaking too does not excuse it.
   Per case it also keeps `classes` (per grader class, per arm: runs where every grader of the class passed, out of
   the runs that have one; an errored run is left out) and `usage` (runs, cost with the judge's, turns and seconds per
   arm: a field the results lack is left out, never counted as 0), and the summary a `headline` pooling them. The

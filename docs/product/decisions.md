@@ -519,6 +519,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-23:** the pr-finish cases named above went with that skill. merge-when-green, which merges, has
   `merge-when-green-pending-ci`, and the Evals stage requires a negative case for it as for fix-pr,
   implement-backlog, open-pr, parallel-lanes and pr-cycle.
+- **Amended 2026-12-28:** `--diff` also fails every case, negative or not, in which a `gate` grader that counts toward
+  a score failed in a with-plugin run of the new summary, whatever the old one holds. One leaked key in three runs
+  moved a release case's score by less than the threshold and passed.
 
 ## D14. `development` is the default and install branch (superseded by D20)
 
