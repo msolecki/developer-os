@@ -146,7 +146,9 @@ may read and write it from any project (with `CLAUDE_CONFIG_DIR` set, both files
 note outside `_inbox/` that the template did not ship), it also asks, separately, whether to set
 `"autoMemoryEnabled": false`: recommended, because Claude Code's auto memory is a second, unreviewed
 store per project that drifts from the vault. Before that, auto memory stays on and setup-check advises turning
-it off after the first promotion. If you already have auto memory, run the
+it off after the first promotion. Two more writes are asked for separately: `git init` in a vault outside a git work
+tree (a new vault is also committed), and, inside a git repository, a `Vault project slug:` line in that repository's
+`_Context.md`, creating the file if needed, so the project's notes are listed at session start. If you already have auto memory, run the
 `brain-import-memory` skill in each project to move it into the vault; the memory files are not
 touched. The full recommended configuration is in
 [docs/workflow.md](docs/workflow.md#recommended-configuration). Then open the vault folder in Obsidian ("Open folder as

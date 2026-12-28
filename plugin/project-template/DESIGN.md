@@ -1,4 +1,5 @@
 ---
+# PLACEHOLDER-TOKENS: sample values, not this project's design. Delete this line after replacing them.
 version: alpha
 name: "<Project name>"
 description: "<One line: what the product looks like and for whom.>"

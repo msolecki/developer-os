@@ -1,6 +1,6 @@
 ---
 name: instruction-review
-description: Use when the user asks to improve or review project instructions ("improve CLAUDE.md"); proposes a minimal evidence-backed diff to CLAUDE.md or AGENTS.md, never applies it.
+description: Use when the user asks to improve or review project instructions ("improve CLAUDE.md"); proposes a minimal diff to CLAUDE.md or AGENTS.md, applied only after approval.
 license: MIT
 compatibility: "Claude Code"
 argument-hint: "[--prune]"

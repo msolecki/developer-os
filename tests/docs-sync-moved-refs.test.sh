@@ -52,7 +52,10 @@ code=$(cd "$r" && python3 -I "$M" --base "$base" --head HEAD docs/x.md docs/new.
 expect "moved, removed, range, relative, dot-relative, renamed file and doc, non-UTF-8 doc; touched and new doc lines skipped" "$want" "$got"
 expect "findings exit 1" 1 "$code"
 
+change=$(git -C "$r" rev-parse HEAD)
 git -C "$r" reset -q --hard "$base"
+got=$(cd "$r" && python3 -I "$M" --base "$base" --head "$change" | grep '^docs/moved.md')
+expect "a doc renamed in a head that is not checked out is read under its new name" "docs/moved.md:1	src/a.py:8	moved	src/a.py:9" "$got"
 sed 's/^a8$/a8 edited/' "$r/src/a.py" > "$T/a.py"
 cp "$T/a.py" "$r/src/a.py"
 got=$(cd "$r" && python3 -I "$M" --base "$base" docs/x.md)
@@ -104,6 +107,35 @@ expect "a reference into a deleted file is reported as removed" "docs/x.md:6	src
 exit=0" "$got"
 code=$(cd "$r" && python3 -I "$M" --base "$base" --head HEAD > /dev/null; echo $?)
 expect "a deleted file's reference exits 1" 1 "$code"
+
+r3=$T/repo3
+mkdir -p "$r3/.github/workflows" "$r3/.claude" "$r3/docs"
+git init -q "$r3"
+git -C "$r3" config core.hooksPath /dev/null
+seq 1 5 | sed 's/^/w/' > "$r3/.github/workflows/release.yml"
+seq 1 5 | sed 's/^/s/' > "$r3/.claude/settings.json"
+seq 1 5 | sed 's/^/e/' > "$r3/.env.example"
+printf '%s\n' \
+  'CI `.github/workflows/release.yml:3`.' \
+  'Settings .claude/settings.json:2 here.' \
+  'Dot-file `.env.example:4`.' \
+  'Dot-relative `./.github/workflows/release.yml:4`.' \
+  'From docs `../.claude/settings.json:5`.' > "$r3/docs/dot.md"
+git -C "$r3" add -A -f
+git -C "$r3" commit -qm base
+base3=$(git -C "$r3" rev-parse HEAD)
+for f in .github/workflows/release.yml .claude/settings.json .env.example; do
+  { echo new; cat "$r3/$f"; } > "$T/dot.tmp"
+  cp "$T/dot.tmp" "$r3/$f"
+done
+want="docs/dot.md:1	.github/workflows/release.yml:3	moved	.github/workflows/release.yml:4
+docs/dot.md:2	.claude/settings.json:2	moved	.claude/settings.json:3
+docs/dot.md:3	.env.example:4	moved	.env.example:5
+docs/dot.md:4	./.github/workflows/release.yml:4	moved	.github/workflows/release.yml:5
+docs/dot.md:5	../.claude/settings.json:5	moved	.claude/settings.json:6
+checked 5 references in 1 docs; 5 moved, changed or removed"
+got=$(cd "$r3" && python3 -I "$M" --base "$base3" docs/dot.md)
+expect "references into dot-directories and dot-files are checked" "$want" "$got"
 
 # A truncated or unusual --name-status listing: never exit 1 (findings) for a parse failure; C and T are understood.
 # A stand-in git answers the listing from $FAKE_STATUS and passes every other call to the real git.

@@ -53,14 +53,19 @@ and audit skills below in one pass.
   backlog items with a `Check` that fails while the violation is there. With the Agent tool and two or
   more conventions skills or several packages, the probe sweeps go to parallel `developer-os:scout` agents, which
   return `file:line` matches; the session judges and rates.
-- **Backlog paths:** without a `Backlog:` line and default files, the paths are a decision for
-  you, and the `Backlog:` line is a numbered item like the rest.
+- **Backlog paths:** without a `Backlog:` line and default files, the report asks question `P`
+  (the defaults, or paths you name), and the `Backlog:` line is a numbered item like the rest. No
+  backlog item or `Backlog:` line is written before the answer.
+- **Vault project slug:** with a vault configured and no valid `Vault project slug:` line, the report
+  asks question `S` with a proposed slug (the rule of brain-setup step 3a). "All" does not answer it.
 - **Plugin for teammates:** when `.claude/settings.json` has neither developer-os's `extraKnownMarketplaces` entry nor
   its `enabledPlugins` entry, a `[settings]` item adds both and keeps every other key.
-- **Scaffold:** the files of the plugin's project template (`plugin/project-template/`) that the
-  repository lacks become one `[scaffold]` item naming each file. After approval it copies them one
-  at a time, never overwriting a file that exists; a file another item creates is left to that item,
-  and `TODO.md`, the template decision record and, without a UI, `DESIGN.md` are left out.
+- **Scaffold:** of the plugin's project template (`plugin/project-template/`), only the files useful
+  with placeholders are copied: `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `_Context.md` and
+  `docs/index.md`. Those the repository lacks become one `[scaffold]` item naming each file. After
+  approval it copies them one at a time, never overwriting a file that exists, then drops the
+  `DESIGN.md` lines and the index rows that would point at nothing (an index left with no row is not copied). A file another item creates is left
+  to that item. The content docs and `DESIGN.md` are left to docs-sync.
 - **Local plans:** when `git check-ignore -q docs/plans/x` fails, a `[local]` item appends `docs/plans/`
   to the repository's untracked `.git/info/exclude` after approval, so plans never reach a commit.
 - **Deliberate choices:** a practice the project's `AGENTS.md`, `docs/pitfalls.md` or decision
@@ -73,7 +78,8 @@ and audit skills below in one pass.
   contradicts a plan step, become one conflict question `D<n>` with sides A and B, never two
   numbered items that "all" could accept together.
 - **Output:** the stack, which skills applied, one numbered list across all of them, one
-  A/B/C question, and a `D<n>` A/B question per conflict, answered in the same line ("A D1A").
+  A/B/C question, `P` and `S` when they apply, and a `D<n>` A/B question per conflict, answered in
+  the same line ("A PA SA D1A").
 
 ### project-baseline
 
@@ -96,7 +102,7 @@ manager's outdated report, and a missing one becomes a `BASE-NN` backlog item.
 | Safe error responses | one error envelope, no stack traces or internal fields (skipped without an API) |
 | CHANGELOG | `CHANGELOG.md` in Keep a Changelog format |
 | Docs-vs-code check | a script or CI step checks docs against code |
-| Design system file | a UI project has a root `DESIGN.md` (skipped without a UI); beside a generated theme, also a decision record naming the token source of truth |
+| Design system file | a UI project has a root `DESIGN.md` with its own tokens, not the template's samples (skipped without a UI); beside a generated theme, also a decision record naming the token source of truth |
 | No runtime dependency two majors behind | the package manager's outdated report shows none; on a yes to a second question, the three furthest behind get an upgrade plan from `dependency-upgrader` as their Fix (only from a `DONE` report; otherwise the probe's Fix stays and the item notes the blocker) |
 | Dependency release-age cooldown | the update bot or package manager enforces a minimum release age (Dependabot `cooldown`, Renovate or pnpm `minimumReleaseAge`, uv `exclude-newer`; skipped without dependencies) |
 | After-edit lint hook | a `PostToolUse` hook whose matcher covers both Edit and Write lints the edited file and shows only failures (skipped without a linter) |
@@ -126,7 +132,10 @@ standard.
   (`git check-ignore -q .worktrees/x`), frontmatter on every tracked doc (`git ls-files docs`),
   `docs/index.md`, `docs/CURRENT-STATE.md`, `docs/pitfalls.md`, decision records, runbooks. It
   proposes only pieces that would carry real content now, scaffolded from the plugin's copy in
-  `plugin/project-template/`.
+  `plugin/project-template/`. A `_Context.md` holding only the slug line counts as missing. A
+  `CLAUDE.md` with instructions that does not import `AGENTS.md` is one item: the text moves to
+  `AGENTS.md` and `CLAUDE.md` becomes `@AGENTS.md`. `<project-slug>` is not filled from the code: the
+  slug is proposed and written only when you confirm it.
 - **Drift:** commands in `AGENTS.md`/`CLAUDE.md`/README that are not in the manifest or `Makefile`;
   paths and `path:line` references that no longer exist (`git ls-files`, `rg`), also in project
   agents, skills and `*.md.disabled` agents (a disabled agent is proposed for deletion, with a warning when it is untracked);

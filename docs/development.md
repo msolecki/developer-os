@@ -115,7 +115,7 @@ its rules always, so there a red check stops only a merge made without the bypas
 `plugin/hooks/**` and enforces nothing.
 Before the check it puts agnix on `PATH` for the agnix stage (`agent-sh/agnix` v0.61.0, `--strict`, target `claude-code`),
 a static lint of skills, hooks and manifests configured in `.agnix.toml`; every rule disabled there carries its reason.
-It puts gitleaks (v8.30.1), ripgrep (15.1.0; `tests/conventions-probes.test.sh`, `tests/project-baseline-probes.test.sh` and `tests/instruction-review-probes.test.sh` run it), actionlint (1.7.12) and zizmor (1.33.1, both for the Workflow audit stage) there too. Each of the five is a release
+It puts gitleaks (v8.30.1), ripgrep (15.1.0; `tests/conventions-probes.test.sh`, `tests/project-baseline-probes.test.sh`, `tests/instruction-review-probes.test.sh` and `tests/docs-sync-residue.test.sh` run it), actionlint (1.7.12) and zizmor (1.33.1, both for the Workflow audit stage) there too. Each of the five is a release
 tarball pinned by its SHA-256 in the workflow and checked on every run. The tarballs are kept in an
 `actions/cache` entry keyed by the workflow file, so a run downloads them only after the file changes; a corrupt entry
 is downloaded again on every run until the file changes, since a cache key is never overwritten. `curl` retries transient
@@ -355,6 +355,8 @@ instruction-review's `references/history.md` against fixture briefings (hits, a 
 the provenance marker and one with it mid-line, a plain number, a doc outside the briefings, clean briefings, an
 unreadable briefing that only stderr tells from a clean run); an `rg` error fails the case instead of reading as a miss, and without
 `rg` on `PATH` they skip locally and fail when `CI` is set;
+`tests/docs-sync-residue.test.sh` runs docs-sync's template residue probe over filled copies of the project
+template: sample design tokens are reported, an `AGENTS.md` with its placeholders filled is not;
 `tests/skill-usage.test.sh` runs skill-usage's `usage.py` against synthetic transcripts (a model call, the same call
 repeated in one file and in a resumed transcript, a typed command, a quoted pattern, a `wireToolInputs` copy, an extra
 config directory) and expects one count per message, `--typed` and `--all` counts, and a usage error for an unknown
