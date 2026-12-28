@@ -777,7 +777,7 @@ as 2026-13-45, is invalid), inbox notes older than 7 days, expired inbox notes (
 so the note expires 30 days after `created`), active notes not updated in 180 days, status/folder
 mismatches, broken links and links to archived notes, superseded notes whose `superseded_by` is
 missing, dangling or looping, compiled notes with a source updated after their `compiled:` date (without one, after
-their `updated`), `(waiting for review)` hub markers whose
+their `updated`), compiled notes with an archived source, `(waiting for review)` hub markers whose
 note is no longer in `_inbox/`, orphans with a percentage (a superseded note is never one), likely
 duplicates (a project note and its `-overview` note are not), and rules stated by three or more
 notes or restated in two or more hubs, proposed as one brain-compile note that the hubs link. It also scans every

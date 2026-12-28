@@ -95,6 +95,7 @@ expect "every check, exact output" "./DEV/archived-here.md: status: archived out
 ./DEV/queue-old.md: superseded_by [[gone]]: archived note
 ./DEV/queue-sqs.md: superseded_by [[queue-kafka]]: no such note
 ./DEV/compiled.md: compiled 2026-08-01, source [[api-coerce]] updated 2026-10-02
+./DEV/compiled.md: source [[gone]] is archived, refresh with brain-compile
 ./PROJECTS/hub.md → [[Api-Coerce]]: (waiting for review), but the note is not in _inbox/
 ./PROJECTS/hub.md → [[vanished]]: (waiting for review), but the note is not in _inbox/
 ./DEV/lonely.md: orphan
@@ -189,6 +190,17 @@ expect "a source updated after compiled: is reported even when the compiled note
 ./DEV/legacy.md: compiled 2026-12-01, source [[source]] updated 2026-12-05
 ./DEV/promoted.md: compiled 2026-12-01, source [[source]] updated 2026-12-05
 ./DEV/unreadable.md: compiled 2026-12-01, source [[source]] updated 2026-12-05" "$(garden "$C" | grep -v -e orphan -e totals)"
+
+# A retired source is reported whether it moved to _archive/ or only says `status: archived`, also from `sources:` alone.
+A=$T/retired
+mkdir -p "$A/DEV" "$A/_archive"
+printf -- '---\ntype: decision\nstatus: archived\ncreated: 2026-12-01\nupdated: 2026-12-05\nproject: shop\ntags: [x]\nsummary: "x"\n---\n' > "$A/_archive/moved.md"
+cp "$A/_archive/moved.md" "$A/DEV/in-place.md"
+printf -- '---\ntype: knowledge\nstatus: active\ncreated: 2026-12-01\nupdated: 2026-12-10\ncompiled: 2026-12-10\nproject: shop\ntags: [compiled]\nsummary: "x"\nsources:\n  - "[[moved]]"\n  - "[[in-place]]"\n---\n' > "$A/DEV/summary.md"
+expect "a compiled note whose source was archived is reported" \
+"./DEV/in-place.md: status: archived outside _archive/
+./DEV/summary.md: source [[moved]] is archived, refresh with brain-compile
+./DEV/summary.md: source [[in-place]] is archived, refresh with brain-compile" "$(garden "$A" | grep -v -e orphan -e totals)"
 
 out=$(python3 -I "$G" "$V" yesterday 2>&1)
 expect "a bad date is a usage error" "2 usage: garden.py <vault> [<today YYYY-MM-DD>]" "$? $out"

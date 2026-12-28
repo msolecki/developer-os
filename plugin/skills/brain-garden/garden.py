@@ -253,7 +253,11 @@ def garden(vault, today):
             chains.append(sbf[n] + ": superseded_by leads into a cycle")
     out.extend(sorted(chains))
     for src, t, _, _, s in links:
-        if s and src in cmp and upd.get(t.lower()) and upd[t.lower()] > cmp[src]:
+        if not s or src not in cmp:
+            continue
+        if t.lower() in arch and t.lower() not in live:
+            out.append(src + ": source [[" + t + "]] is archived, refresh with brain-compile")
+        elif upd.get(t.lower()) and upd[t.lower()] > cmp[src]:
             out.append(src + ": compiled " + cmp[src].isoformat() + ", source [[" + t + "]] updated " + upd[t.lower()].isoformat())
     out.extend(src + " → [[" + t + "]]: (waiting for review), but the note is not in _inbox/"
                for src, t in waiting if t.lower() not in inb)
