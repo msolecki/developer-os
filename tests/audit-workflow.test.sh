@@ -384,6 +384,37 @@ function eq(got, want, what) {
     eq(r.disputed.length, 1, 'disputed')
   })
 
+  const unavailable = o => { if (o.model === 'nope-1') throw new Error('model not available') }
+
+  await t('a verifier that throws on the configured model is retried without it', async () => {
+    const { r, calls } = await run({ perspectives: ['correctness'], verifierModel: 'nope-1' }, {
+      review: () => report('correctness', [finding({})]),
+      verify: o => { unavailable(o); return Object.assign({ verdict: 'CONFIRMED' }, full) },
+    })
+    eq(calls.filter(c => c.opts.label.startsWith('verify')).map(c => [c.opts.label, c.opts.model]),
+      [['verify:COR-01', 'nope-1'], ['verify-retry:COR-01', 'sonnet']], 'dispatches')
+    if (/Unverified/.test(r.items[0].markdown)) throw new Error(r.items[0].markdown)
+  })
+
+  await t('a deeper verifier that throws is retried too, and a finding whose verifiers all throw is kept as failed twice', async () => {
+    let n = 0
+    const deeper = await run({ perspectives: ['correctness'] }, {
+      review: () => report('correctness', [finding({})]),
+      verify: () => {
+        n++
+        if (n === 2) throw new Error('stalled')
+        return Object.assign({ verdict: n === 1 ? 'REFUTED' : 'CONFIRMED' }, full, n === 1 ? { claims_checked: 1 } : {})
+      },
+    })
+    eq([n, deeper.r.items.length, /Unverified/.test(deeper.r.items[0].markdown)], [3, 1, false], 'verifiers, items, Unverified')
+    const dead = await run({ perspectives: ['correctness'] }, {
+      review: () => report('correctness', [finding({})]),
+      verify: () => { throw new Error('stalled') },
+    })
+    const line = dead.r.items[0].markdown.split('\n').pop()
+    eq(line, '  - Unverified: the verifier failed twice', 'Unverified line')
+  })
+
   // WF-05: an uncovered perspective is named in notCovered, never reported as a clean audit.
   async function coverage(rep) {
     const { r } = await run({ perspectives: ['correctness'] }, { review: () => rep })

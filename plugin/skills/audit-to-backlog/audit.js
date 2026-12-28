@@ -490,15 +490,21 @@ const records = await pipeline(findings,
     if (rank(f.severity) > 2) return { f, state: 'keep', unverified }
     // P0 and security findings get the stronger verifier, as audit-to-backlog and code-review dispatch them.
     const strong = f.severity === 'P0' || f.perspective === 'security' || f.source === 'security'
-    const opts = { label: 'verify:' + f.id, phase: 'Verify', agentType: 'developer-os:verifier', model: strong ? 'opus' : VERIFIER_MODEL || 'sonnet', schema: VERDICT }
-    let v = await agent(verifyBrief(f, i), opts)
-    // The retry drops a configured model (it may be the unavailable one), as code-review's Model options do.
-    if (!v) v = await agent(verifyBrief(f, i), Object.assign({}, opts, { label: 'verify-retry:' + f.id, model: strong ? 'opus' : 'sonnet' }))
+    const opts = { phase: 'Verify', agentType: 'developer-os:verifier', model: strong ? 'opus' : VERIFIER_MODEL || 'sonnet', schema: VERDICT }
+    // A dispatch that throws counts as no answer. The retry drops a configured model (it may be the unavailable one),
+    // as code-review's Model options do.
+    const attempt = async (brief, o) => {
+      try { return await agent(brief, o) } catch (e) { log('Verify: ' + o.label + ' failed (' + oneLine(e && e.message) + ')') }
+      return null
+    }
+    const ask = async (brief, label) => await attempt(brief, Object.assign({}, opts, { label: label + ':' + f.id })) ||
+      attempt(brief, Object.assign({}, opts, { label: label + '-retry:' + f.id, model: strong ? 'opus' : 'sonnet' }))
+    let v = await ask(verifyBrief(f, i), 'verify')
     if (!v) return { f, state: 'keep', unverified: unverified || 'the verifier failed twice' }
     if (v.verdict === 'REFUTED' && shallow(v)) {
-      const again = await agent(verifyBrief(f, i) + '\n\nA first verifier answered REFUTED from a shallow read (a ledger shorter than the claims, or another input shape than the finding names). Go through every claim, one ledger line each, tracing the input shape the finding names.', Object.assign({}, opts, { label: 'verify-deeper:' + f.id }))
+      const again = await ask(verifyBrief(f, i) + '\n\nA first verifier answered REFUTED from a shallow read (a ledger shorter than the claims, or another input shape than the finding names). Go through every claim, one ledger line each, tracing the input shape the finding names.', 'verify-deeper')
       if (again && !(again.verdict === 'REFUTED' && shallow(again))) v = again
-      else return { f, state: 'keep', unverified: unverified || 'a REFUTED answer came from a shallow read twice' }
+      else return { f, state: 'keep', unverified: unverified || (again ? 'a REFUTED answer came from a shallow read twice' : 'a REFUTED answer came from a shallow read and the second verifier failed twice') }
     }
     if (v.verdict === 'REFUTED') return { f, state: 'disputed', evidence: oneLine(v.evidence) }
     if (v.verdict === 'UNDECIDED') return { f, state: 'keep', unverified: unverified || 'verifier undecided: ' + oneLine(v.evidence) }
