@@ -530,7 +530,7 @@ if (kept.length > 1) {
     'Group these audit findings by root cause: two findings are duplicates when they name the same file and the same root cause, so one fix closes both. Return only groups of two or more indexes; leave a finding that has no duplicate out.',
     FENCE_NOTE,
     fence(list, 'audit findings', 'm'),
-  ].join('\n\n'), { label: 'merge:duplicates', phase: 'Merge', schema: DUPLICATES }) } catch (e) { log('Merge: the duplicate grouping failed (' + oneLine(e && e.message) + '); no grouping') }
+  ].join('\n\n'), { label: 'merge:duplicates', phase: 'Merge', agentType: 'developer-os:verifier', model: 'sonnet', effort: 'low', schema: DUPLICATES }) } catch (e) { log('Merge: the duplicate grouping failed (' + oneLine(e && e.message) + '); no grouping') }
   const drop = new Set()
   ;((dup && dup.groups) || []).forEach(g => {
     const idx = g.filter(n => Number.isInteger(n) && n >= 0 && n < kept.length && !drop.has(n))

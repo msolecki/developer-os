@@ -65,7 +65,9 @@ when dispatched; the "on request" rows are not dispatched by any skill.
 | verifier | code-review, audit-to-backlog, project-init, pr-cycle, implement-backlog | A fresh verifier per P0 or P1 finding and per P2 correctness finding (at most five P2s), given only the claim; `opus` for a P0 or security finding. project-init verifies its conventions findings as audit-to-backlog does. pr-cycle uses it alone on an untrusted head. implement-backlog uses it for the spec convergence check |
 
 The audit workflow script, [audit.js](../../plugin/skills/audit-to-backlog/audit.js), dispatches the same review
-agents, scout and verifier for audit-to-backlog when it runs as a workflow. No agent runs a reviewer-written
+agents, scout and verifier for audit-to-backlog when it runs as a workflow. It also groups duplicate findings with the
+verifier agent, on sonnet: that step reads text a reviewer wrote after reading the repository, so it gets no shell and
+no write tool. No agent runs a reviewer-written
 `Check`: the script returns those that passed its read-only allowlist, and the session runs them with
 [run_checks.py](../../plugin/skills/audit-to-backlog/run_checks.py). For a scope of `.` the script dispatches each review agent once per top-level
 directory (and once for the root files), asking scout to list the directories when the caller passes no `dirs`. At
