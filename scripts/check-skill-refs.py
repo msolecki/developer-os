@@ -13,7 +13,9 @@ import sys
 from _common import body_lines
 
 PIN_FILE = "scripts/skill-step-refs.txt"
-NUM_REF = re.compile(r"(?:\b([a-z][a-z0-9-]*)'s|\b(its)) (?:own )?steps?[ -](\d+(?:(?:,? and |, | or |–)\d+)*)")
+NUM_REF = re.compile(r"(?:\b([a-z][a-z0-9-]*)`?'s|\b(its)) (?:own )?steps?[ -](\d+(?:(?:,? and |, | or |–)\d+)*)")
+BLOCK_START = re.compile(r"\s*(?:[-*+]\s|\d+\.\s)")
+QUOTE = re.compile(r"^\s*(?:>\s*)*")
 LABEL_REF = re.compile(r"(\bits )?\*\*([^*]+?)\*\* step(?: of `?developer-os:([a-z0-9-]+))?")
 PREFIXED = re.compile(r"developer-os:([a-z0-9-]+)")
 ROOT_PATH = re.compile(r"\$\{CLAUDE_PLUGIN_ROOT\}(/[^\s`\"'\\)]*)?")
@@ -48,6 +50,35 @@ def norm(label):
     return label.strip().rstrip(".").lower()
 
 
+def blocks(lines, markdown):
+    """(text, [(offset, line number)]) per Markdown block, its soft line breaks joined with one space, so a reference
+    wrapped onto the next line is read whole. A fenced line, a heading, a table row, and each line of a script stand
+    alone."""
+    text, marks, fenced = "", [], False
+    for n, line in enumerate(lines, 1):
+        fence = markdown and line.lstrip().startswith(("```", "~~~"))
+        alone = not markdown or fenced or fence or line.lstrip().startswith(("#", "|"))
+        fenced ^= fence
+        if text and (alone or not line.strip() or BLOCK_START.match(line)):
+            yield text, marks
+            text, marks = "", []
+        if not line.strip():
+            continue
+        if text:
+            line = " " + QUOTE.sub("", line)
+        marks.append((len(text), n))
+        text += line
+        if alone:
+            yield text, marks
+            text, marks = "", []
+    if text:
+        yield text, marks
+
+
+def line_at(marks, pos):
+    return [n for offset, n in marks if offset <= pos][-1]
+
+
 def main(root):
     os.chdir(root)
     skills = sorted(os.path.basename(os.path.dirname(p)) for p in glob.glob("plugin/skills/*/SKILL.md"))
@@ -71,54 +102,57 @@ def main(root):
         is_md = f.endswith(".md")
         # The bare-name rule covers what the model follows as a procedure; plugin/rules/core.md sits at its size cap.
         invokes = is_md and f.startswith(("plugin/skills/", "plugin/agents/"))
-        for n, line in enumerate(body(open(f, encoding="utf-8").read()), 1):
-            where = "refs: %s:%d:" % (f, n)
+        for text, marks in blocks(body(open(f, encoding="utf-8").read()), is_md):
+
+            def where(m):
+                return "refs: %s:%d:" % (f, line_at(marks, m.start()))
 
             def owner_at(name, its, pos):
                 if its:
-                    named = PREFIXED.findall(line[:pos])
+                    named = PREFIXED.findall(text[:pos])
                     return named[-1] if named else None
                 return name
 
-            for m in NUM_REF.finditer(line):
+            for m in NUM_REF.finditer(text):
                 owner = owner_at(m.group(1), m.group(2), m.start())
                 if owner not in step_of or owner == own:
                     continue
                 for num in map(int, re.findall(r"\d+", m.group(3))):
                     title = step_of[owner].get(num)
                     if title is None:
-                        errs.append("%s %s has no step %d" % (where, owner, num))
+                        errs.append("%s %s has no step %d" % (where(m), owner, num))
                         continue
                     used.add((owner, num))
                     pin = pins.get((owner, num))
                     if pin is None:
                         errs.append("%s %s's step %d (%s) has no pin; add `%s %d %s` to %s"
-                                    % (where, owner, num, title, owner, num, title, PIN_FILE))
+                                    % (where(m), owner, num, title, owner, num, title, PIN_FILE))
                     elif pin != title:
                         errs.append("%s %s's step %d is now \"%s\", pinned \"%s\" in %s: a step was inserted, removed "
-                                    "or renamed; re-point the references, then the pin" % (where, owner, num, title, pin, PIN_FILE))
-            for m in LABEL_REF.finditer(line):
+                                    "or renamed; re-point the references, then the pin"
+                                    % (where(m), owner, num, title, pin, PIN_FILE))
+            for m in LABEL_REF.finditer(text):
                 owner = m.group(3) or owner_at(None, m.group(1), m.start())
                 if owner is None:
                     continue
                 if owner not in step_of:
-                    errs.append("%s developer-os:%s is no skill" % (where, owner))
+                    errs.append("%s developer-os:%s is no skill" % (where(m), owner))
                 elif norm(m.group(2)) not in {norm(t) for t in step_of[owner].values()}:
-                    errs.append("%s %s has no step labelled **%s**" % (where, owner, m.group(2)))
+                    errs.append("%s %s has no step labelled **%s**" % (where(m), owner, m.group(2)))
             if not is_md:
                 continue
-            for m in bare.finditer(line if invokes else ""):
-                verb = re.search(r"\b%s (?:the )?`?$" % VERBS, line[:m.start()], re.I)
+            for m in bare.finditer(text if invokes else ""):
+                verb = re.search(r"\b%s (?:the )?`?$" % VERBS, text[:m.start()], re.I)
                 # "run cap's step 5" points at a step (checked above), not at the skill.
-                if line[m.end():].startswith("'s"):
+                if text[m.end():].startswith("'s"):
                     continue
-                if (verb or re.match(r" skill\b", line[m.end():])) and m.group(1) != own:
+                if (verb or re.match(r" skill\b", text[m.end():])) and m.group(1) != own:
                     errs.append("%s bare skill name %s; write `developer-os:%s`, a bare name may resolve to a user skill"
-                                % (where, m.group(1), m.group(1)))
-            for m in ROOT_PATH.finditer(line):
+                                % (where(m), m.group(1), m.group(1)))
+            for m in ROOT_PATH.finditer(text):
                 rel = (m.group(1) or "").rstrip(".,;:")
                 if rel and not glob.glob("plugin" + re.sub(r"<[^>]*>", "*", rel)):
-                    errs.append("%s ${CLAUDE_PLUGIN_ROOT}%s does not exist under plugin/" % (where, rel))
+                    errs.append("%s ${CLAUDE_PLUGIN_ROOT}%s does not exist under plugin/" % (where(m), rel))
     for key in sorted(set(pins) - used):
         errs.append("refs: %s: the pin `%s %d` names no reference; remove it" % (PIN_FILE, key[0], key[1]))
     for e in errs:
