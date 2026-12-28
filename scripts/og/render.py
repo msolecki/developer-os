@@ -37,7 +37,7 @@ CARDS = {
     "skills": (
         "skills",
         "The skill library",
-        "Brain, engineering, session and conventions skills: when each runs, what it writes, where it stops.",
+        "Memory, engineering, project hygiene, session and communication, and conventions skills: when each runs, what it writes, where it stops.",
         73, 80, 346, 242, 28,
     ),
     "agents": (

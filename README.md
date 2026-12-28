@@ -40,8 +40,13 @@ repository-aware ones; some skills also use `rg`, `jq`, `gh` and `git` (see [Req
 
 ## Install (Claude Code)
 
+Run the two commands one at a time:
+
 ```
 /plugin marketplace add msolecki/developer-os
+```
+
+```
 /plugin install developer-os@developer-os
 ```
 

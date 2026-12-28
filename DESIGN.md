@@ -22,7 +22,6 @@ colors:
   ask-soft: "#fdf1e1"
   never: "#c0362c"
   never-soft: "#fbeceb"
-  highlight: "#dfe7ff"
   code-bg: "#eef2f7"
   grid: "rgba(15, 23, 42, 0.06)"
   mint: "#5fd3a6"
@@ -138,9 +137,9 @@ The colours carry meaning: green is what you approve, amber is "it asks first", 
 ## Colors
 
 The CSS names `--paper`, `--sheet`, `--sheet-2`, `--ink`, `--ink-2`, `--muted`, `--rule`, `--rule-strong`, `--pine`, `--pine-soft`,
-`--pine-ink`, `--ok`, `--ask`, `--never` (each with a `-soft` tint), `--hl`, `--code-bg`, `--grid` and `--mint` map to the tokens
+`--pine-ink`, `--ok`, `--ask`, `--never` (each with a `-soft` tint), `--code-bg`, `--grid` and `--mint` map to the tokens
 `paper`, `sheet`, `sheet-2`, `ink`, `ink-2`, `muted`, `rule`, `rule-strong`, `primary`, `primary-soft`, `on-primary`, `ok`, `ask`,
-`never`, `highlight`, `code-bg`, `grid` and `mint`. The `--term-*` and `--night` properties map to the `night-*` tokens.
+`never`, `code-bg`, `grid` and `mint`. The `--term-*` and `--night` properties map to the `night-*` tokens.
 `--pine` keeps its name in the CSS for pages that reference it. `--muted-soft` and `--ink-hover` map to the tokens of the same
 name, and `--night-rule`, `--night-heading-dim`, `--night-grid` and `--night-shadow` to the dark band's `night-*` tokens
 (`night-shadow` is `rgba(0, 0, 0, 0.8)`). `--ink-rgb` is the channels of `ink`, so the shadows and the grid take their alpha from it.
@@ -156,7 +155,7 @@ Every colour in a rule comes from one of these properties; a hex or `rgba()` val
 - `ok`, `ask` and `never` are the semantic trio, each with a `-soft` background tint for badges, callouts and lanes.
 - `mint` is the highlight accent: the header mark, the current-page underline, eyebrow bars and the hero bar. The same hex is
   `--term-ok` and `--mint`.
-- `highlight` is `mark`; `code-bg` is inline code and code blocks; `grid` is the dotted hero background.
+- `code-bg` is inline code and code blocks; `grid` is the dotted hero background.
 - `night`, `night-bar`, `night-line`, `night-ink`, `night-dim`, `night-accent`, `night-ask` are the terminal and the dark video
   band (`--night` and `--term-bg` are one value; `--term-ok` is `mint`). `night-rule`, `night-heading-dim` and `night-grid` are only
   the dark band's border, second heading tone and grid lines.
@@ -200,7 +199,7 @@ The header floats over the page with a blurred, 90% white background.
 
 ## Shapes
 
-`xs` (3px) is `mark`; `sm` (6px) is chips, the brand mark and copy buttons; `md` (8px) is the install line and the in-page
+`xs` (3px) is the timeline track; `sm` (6px) is chips, the brand mark and copy buttons; `md` (8px) is the install line and the in-page
 buttons; `lg` (10px) is cards, tables and code blocks; `xl` (12px) is layers and terminals; `xxl` (14px) is the
 header and the video frame; `hero` (18px) is the system map; `pill` is `.btn` buttons and badges, except the header button.
 

@@ -28,7 +28,6 @@
   --muted-soft: #7b8aa1;    /* the second tone of a large heading only, never small text */
   --ink-hover: #1e293b;
   --ink-rgb: 15, 23, 42;    /* --ink as channels, for the shadows and the grid, which need an alpha */
-  --hl: #dfe7ff;
   --code-bg: #eef2f7;
   --term-bg: #0b1220;
   --term-bar: #111a2c;
@@ -57,11 +56,10 @@ a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .prose :is(.doc-grid, .lib, .say, .wf-chips, .doc-foot) a, .land :is(.doc-grid, .lib, .say, .wf-chips) a { text-decoration: none; }
 a:focus-visible, button:focus-visible, summary:focus-visible, pre:focus-visible, input:focus-visible, .table-wrap:focus-visible, .wf-scroll:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; border-radius: 4px; }
 h1, h2, h3, h4 { font-family: inherit; font-weight: 600; line-height: 1.2; letter-spacing: -0.015em; color: var(--ink); }
-code, pre, kbd { font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.875em; }
+code, pre {font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.875em; }
 code { background: var(--code-bg); border: 1px solid var(--rule); padding: 0.05em 0.35em; border-radius: 5px; overflow-wrap: anywhere; }
 pre { position: relative; background: var(--code-bg); border: 1px solid var(--rule); padding: 1rem 4.75rem 1rem 1.1rem; border-radius: 10px; overflow-x: auto; line-height: 1.55; margin: 0 0 1.25rem; }
 pre code { background: none; border: 0; padding: 0; overflow-wrap: normal; font-size: 0.85rem; }
-mark { background: var(--hl); color: inherit; padding: 0.05em 0.2em; border-radius: 3px; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .wrap { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
 @media (min-width: 720px) { .wrap { padding: 0 28px; } }
@@ -235,8 +233,9 @@ html.fig-lock { overflow: hidden; }
 .cta-row { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-bottom: 1.5rem; }
 .cta-row .btn { padding: 0.78rem 1.15rem; font-size: 0.95rem; }
 .install-line { display: flex; align-items: center; gap: 0.75rem; max-width: 520px; font: 400 0.84rem "IBM Plex Mono", monospace; background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 0.55rem 0.55rem 0.55rem 0.85rem; color: var(--ink-2); }
-.install-line code { background: none; border: 0; padding: 0; flex: 1; overflow-x: auto; white-space: pre; }
-.install-line .copy { position: static; }
+.install-line + .install-line { margin-top: 0.5rem; }
+.install-line code { background: none; border: 0; padding: 0; flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.install-line .copy { position: static; flex: none; }
 .hero-meta { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.25rem; }
 @media (max-width: 960px) { .hero { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; padding-block: 3.25rem 3rem; } }
 
@@ -318,6 +317,7 @@ html.fig-lock { overflow: hidden; }
 .install-cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 3rem; align-items: start; }
 @media (max-width: 860px) { .install-cols { grid-template-columns: minmax(0, 1fr); } }
 ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 0; }
+ol.steps pre code { white-space: pre-wrap; overflow-wrap: anywhere; } /* a command wraps clear of its Copy button */
 ol.steps > li { counter-increment: step; position: relative; padding-left: 2.9rem; padding-bottom: 1.6rem; }
 ol.steps > li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 1.9rem; height: 1.9rem; border-radius: 8px; background: var(--pine-soft); color: var(--pine); display: grid; place-items: center; font: 600 0.85rem "IBM Plex Mono", monospace; }
 ol.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 0.95rem; top: 2.2rem; bottom: 0.3rem; border-left: 1px solid var(--rule); }
@@ -370,9 +370,12 @@ ol.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 0
 .wf-steps .d { display: block; color: var(--ink-2); font-size: 0.9rem; }
 /* Without scripts each step is a plain list item with its text shown; wf.js adds .live and turns it into a button. */
 .wf-steps:not(.live) li { display: grid; grid-template-columns: 1.4rem 1fr; gap: 0.5rem; padding: 0.55rem 0.7rem; }
-.wf-steps.live .d { max-height: 0; overflow: hidden; transition: max-height 0.4s; }
+/* Only the opening text animates: the closing one goes at once, so the list never grows past its tallest state. */
+.wf-steps.live { align-content: start; }
+.wf-steps.live .d { max-height: 0; overflow: hidden; }
 .wf-steps li.on button { background: var(--soft); border-color: var(--c); }
-.wf-steps.live li.on .d { max-height: 14em; margin-top: 0.25rem; }
+.wf-steps.live li.on .d { max-height: 14em; margin-top: 0.25rem; transition: max-height 0.4s; }
+.wf-steps.measuring .d { transition: none !important; }
 .wf-controls { display: flex; gap: 0.75rem; align-items: center; margin-top: 0.75rem; font-size: 0.8rem; color: var(--muted); }
 
 .wf-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.9rem; }
@@ -384,12 +387,23 @@ ol.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 0
 .wf-col.inbox b { color: var(--ask); }
 .wf-col.topic b { color: var(--ok); }
 .wf-col.arch b { color: var(--muted); }
-.wf-note { position: absolute; width: calc((100% - 24px) / 3 - 16px); top: 96px; left: 8px; background: var(--sheet); border: 1px solid var(--rule); border-left: 4px solid var(--nc, var(--ask)); border-radius: 6px; padding: 0.55rem; font-size: 0.78rem; line-height: 1.4; box-shadow: 0 6px 18px -10px rgba(var(--ink-rgb), 0.35); transition: left 0.9s cubic-bezier(.6,.05,.3,1), top 0.9s cubic-bezier(.6,.05,.3,1), opacity 0.6s; }
+#wf-note[data-col="1"] { left: calc((100% + 12px) / 3 + 8px); }
+#wf-note[data-col="2"] { left: calc(2 * (100% + 12px) / 3 + 8px); }
+.wf-note { position: absolute; width: calc((100% - 24px) / 3 - 16px); top: 96px; left: 8px;background: var(--sheet); border: 1px solid var(--rule); border-left: 4px solid var(--nc, var(--ask)); border-radius: 6px; padding: 0.55rem; font-size: 0.78rem; line-height: 1.4; box-shadow: 0 6px 18px -10px rgba(var(--ink-rgb), 0.35); transition: left 0.9s cubic-bezier(.6,.05,.3,1), top 0.9s cubic-bezier(.6,.05,.3,1), opacity 0.6s; }
 .wf-note .fn { font-family: "IBM Plex Mono", monospace; font-weight: 500; overflow-wrap: anywhere; color: var(--ink); }
 .wf-note .fm { font-family: "IBM Plex Mono", monospace; color: var(--muted); font-size: 0.7rem; margin-top: 0.25rem; overflow-wrap: anywhere; }
 .wf-note .st { color: var(--nc, var(--ask)); }
 .wf-cap { color: var(--ink-2); min-height: 3em; margin: 0.9rem 0 0; }
-@media (max-width: 600px) { .wf-life { height: 400px; } .wf-note .fm { display: none; } }
+/* Phones: the folders stack, each row tall enough for its note; the middle row holds both notes. !important beats the
+   old note's inline position, which the page needs without scripts. */
+@media (max-width: 600px) {
+  .wf-life { height: calc(42.5rem + 24px); }
+  .wf-cols { grid-template-columns: minmax(0, 1fr); grid-template-rows: 12rem 18.5rem 12rem; }
+  .wf-note { width: calc(100% - 16px); top: 4.75rem; }
+  #wf-note[data-col="1"] { left: 8px; top: calc(16.75rem + 12px); }
+  #wf-note[data-col="2"] { left: 8px; top: calc(35.25rem + 24px); }
+  #wf-old { left: 8px !important; top: calc(23.75rem + 12px) !important; }
+}
 
 .wf-track { position: relative; height: 6px; background: var(--rule); border-radius: 3px; margin: 3rem 0.5rem 0; }
 .wf-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--ask); border-radius: 3px; }
