@@ -875,6 +875,12 @@ for c in 'make -f ci.mk test' 'sh -c true' 'env A=1 pytest'; do
 done
 expect "a check that runs git is still refused" refused "$(cmdprob check 'sh -c "git log"')"
 
+# The script's directory is searched last, so a file beside it cannot stand in for a standard module (`ctypes.py`).
+expect "lanes.py adds its directory after the standard library" "False True" "$(python3 -I -c 'import os, runpy, sys
+runpy.run_path(sys.argv[1])
+here = os.path.dirname(sys.argv[1])
+print(sys.path[0] == here, here in sys.path)' "$lanes" 2>&1)"
+
 # LANES-08: a mutating git call has a limit of its own and a timeout names the operation and the path. A stub git sleeps
 # 2 s on `worktree` and `rev-parse`; the read limit is 1 s and the write limit 6 s.
 mkdir -p "$T/slowgit" "$T/slowdir"
@@ -1029,6 +1035,10 @@ out=$(l status "$R")
 esc=$(printf '\033')
 case $out in *"$esc"*) bad "an escape sequence from a lane reached the status output" ;; *) ok "status strips escape sequences from lane output" ;; esac
 has "the text around the escape is kept" 'red text end' "$out"
+printf '0000000000000000000000000000000000000000 docs/%s[31mred.md\n' "$esc" >> "$R/hashes.txt"
+out=$(l status "$R")
+case $out in *"$esc"*) bad "an escape sequence in a hashes.txt path reached the status output" ;; *) ok "status strips escape sequences from hashed paths" ;; esac
+has "and still names the changed path" "changed since launch: docs/ red.md" "$out"
 
 # --- two runs that share lane names keep their own worktrees, branches, reports and conflicts
 mkrepo tworuns
@@ -1242,6 +1252,38 @@ git -C "$repo" branch -q -f integrate/run "$(git -C "$repo" commit-tree -m other
 err=$(l integrate "$R" b 2>&1)
 has "a branch of that name that lacks the base is refused" "integrate/run does not descend from the base commit" "$err"
 
+# --- an integrate/<run> branch an earlier run of the same name left is not reused: the run records what it created
+mkinteg stalebranch
+work a f.txt 'from a' 0 DONE
+git -C "$repo" worktree add -q -b integrate/run "$T/earlier" "$base"
+printf 'from an earlier run\n' > "$T/earlier/old.txt"
+commit "$T/earlier" "earlier run"
+git -C "$repo" worktree remove "$T/earlier"
+old=$(git -C "$repo" rev-parse integrate/run)
+out=$(l integrate "$R" a 2>&1)
+expect "integrate stops at a branch this run did not create" 1 $?
+has "it names the branch and the choices" "branch integrate/run is not one this run created: rename it" "$out"
+expect "the branch is left as it was" "$old" "$(git -C "$repo" rev-parse integrate/run)"
+[ ! -e "$repo/.worktrees/run/_integrate" ] && ok "no integration worktree is added for it" || bad "_integrate was added on a foreign branch"
+git -C "$repo" worktree add -q "$repo/.worktrees/run/_integrate" integrate/run
+has "nor is its worktree reused" "branch integrate/run is not one this run created" "$(l integrate "$R" a 2>&1)"
+git -C "$repo" worktree remove "$repo/.worktrees/run/_integrate"
+git -C "$repo" branch -q -D integrate/run
+out=$(l integrate "$R" a 2>&1)
+has "without it the lane merges" "merged a" "$out"
+expect "the run records the branch and its tip" "integrate/run $(git -C "$repo" rev-parse integrate/run)" \
+  "$(cat "$R/integration.txt" 2>/dev/null)"
+git -C "$repo" worktree remove "$repo/.worktrees/run/_integrate"
+git -C "$repo" branch -q -f integrate/run "$old"
+has "a branch that does not descend from the record is not reused" "branch integrate/run is not one this run created" \
+  "$(l integrate "$R" b 2>&1)"
+rm -f "$R/pids.txt"
+git -C "$repo/.worktrees/run/a" reset -q --hard "$base"
+[ -f "$R/integration.txt" ] || printf 'integrate/run %s\n' "$base" > "$R/integration.txt"
+l launch "$R" > /dev/null 2>&1
+settle
+[ ! -e "$R/integration.txt" ] && ok "a new launch drops the earlier run's record" || bad "launch left integration.txt"
+
 # --- four refusals: a lane branch that moves during its check, a missing hashes.txt at resume and at integrate, a _hook path
 # that is no scratch worktree, and a PID in pids.txt that is no lane
 mkinteg movedlane
@@ -1284,6 +1326,7 @@ work a f.txt 'from a' 0 DONE
 work b g.txt 'from b' 1 DONE
 it="$repo/.worktrees/run/_integrate"
 git -C "$repo" worktree add -q "$it" -b integrate/run "$base"
+printf 'integrate/run %s\n' "$base" > "$R/integration.txt"  # as the run's own integrate would have recorded it
 printf 'from the integration\n' > "$it/f.txt"
 commit "$it" "integration change"
 out=$(l integrate "$R" a b 2>&1)
@@ -1308,6 +1351,7 @@ expect "a branch integrate did not create is kept" 0 $?
 rogue integmoved 'git -C ../_integrate commit -q --allow-empty -m rogue'
 it="$repo/.worktrees/run/_integrate"
 git -C "$repo" worktree add -q "$it" -b integrate/run "$base"
+printf 'integrate/run %s\n' "$base" > "$R/integration.txt"
 out=$(l integrate "$R" a 2>&1)
 expect "an integration branch that moves during the checks stops integrate" 1 $?
 has "the failure says the worktree changed" "changed while the checks ran" "$out"
@@ -1685,7 +1729,36 @@ git -C "$main" config core.hooksPath nowhere
 out=$(l integrate "$R" a 2>&1)
 has "a set hooksPath with no hook is named in a note" "note: core.hooksPath is nowhere, which holds no pre-commit hook" "$out"
 has "the lane merges without a hook" "merged a" "$out"
+# A relative core.hooksPath: the hook of the linked worktree the run lives in comes first; the main checkout's only when
+# root has no executable one. integrate says which file it is.
+git -C "$main" config core.hooksPath myhooks
+mkdir -p "$main/myhooks" "$repo/myhooks"
+printf '#!/bin/sh\necho "main hook"\nexit 1\n' > "$main/myhooks/pre-commit"
+printf '#!/bin/sh\necho "root hook"\nexit 0\n' > "$repo/myhooks/pre-commit"
+chmod +x "$main/myhooks/pre-commit" "$repo/myhooks/pre-commit"
+work b g.txt 'from b again' 0 DONE
+git -C "$repo/.worktrees/run/b" reset -q --hard "$base"
+work b g.txt 'from b again' 0 DONE
+out=$(l integrate "$R" b 2>&1)
+has "root's hook runs before the main checkout's" "merged b" "$out"
+has "integrate names the hook file" "note: pre-commit hook file: $repo/myhooks/pre-commit" "$out"
+expect "root's hook is what ran" "root hook" "$(grep hook "$R/hook-b.txt")"
+chmod -x "$repo/myhooks/pre-commit"
+git -C "$repo" worktree remove "$repo/.worktrees/run/_integrate"
+git -C "$repo" branch -q -D integrate/run
+out=$(l integrate "$R" b 2>&1)
+has "a root hook git would skip leaves the main checkout's" "refused b: pre-commit hook exited 1" "$out"
+has "and names that file" "note: pre-commit hook file: $main/myhooks/pre-commit" "$out"
 git -C "$main" config core.hooksPath /dev/null
+
+# A git config that cannot be read is not "no hooksPath": integrate stops.
+mkdir -p "$T/badconfig"
+printf '#!/bin/sh\ncase " $* " in *" config --type=path "*) echo "fatal: bad config" >&2; exit 128 ;; esac\nexec "%s" "$@"\n' \
+  "$(command -v git)" > "$T/badconfig/git"
+chmod +x "$T/badconfig/git"
+err=$(PATH="$T/badconfig:$PATH" python3 -I "$lanes" integrate "$R" a 2>&1)
+expect "integrate stops when git config fails" 1 $?
+has "it says which setting it could not read" "cannot read core.hooksPath: git config exited 128: fatal: bad config" "$err"
 
 # A hook that runs a manager (pre-commit) is decided by the base's config text: the script its entry names is refused too.
 withpcc=1
@@ -2475,6 +2548,31 @@ with open(m.lock_run(sys.argv[2])) as f:
 import os
 print(int(int(pid) == os.getpid() and abs(float(started) - m.kernel_start(os.getpid())) < 2))' "$lanes" "$R" 2>&1)
 expect "a lock records its owner's PID and start time" 1 "$taken"
+rm -f "$R"/lock.*
+# A file system without hard links, and a loser whose lock the winner removed first: a message, no traceback.
+cat > "$T/lockfail.py" <<'PY'
+import importlib.util, os, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+run, case = sys.argv[2], sys.argv[3]
+if case == "nolink":
+    def link(a, b):
+        raise OSError(1, "Operation not permitted")
+    m.os.link = link
+else:
+    def lock_owner(run, mine=None):
+        if mine is None:
+            return None
+        os.unlink(mine)
+        return 4242, os.path.join(run, "lock.1")
+    m.lock_owner = lock_owner
+m.lock_run(run)
+PY
+out=$(python3 -I "$T/lockfail.py" "$lanes" "$R" nolink 2>&1)
+has "without hard links the message says so" "needs a file system with hard links" "$out"
+hasnt "and there is no traceback" "Traceback" "$out"
+out=$(python3 -I "$T/lockfail.py" "$lanes" "$R" race 2>&1)
+has "a racing loser gets the busy message" "another lanes.py (PID 4242)" "$out"
+hasnt "and no traceback" "Traceback" "$out"
 rm -f "$R"/lock.*
 kill "$owner"
 wait "$owner" 2>/dev/null

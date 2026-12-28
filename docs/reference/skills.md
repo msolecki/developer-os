@@ -589,8 +589,9 @@ directory (a `lanes.json` whose `root` names another directory is refused before
 hooks off and no bare-repository discovery (`safe.bareRepository=explicit`), so a bare repository a cloned project
 carries names no program for it to run; it hashes the launch files with `--no-filters`. It starts every lane with `core.hooksPath` forced to `/dev/null` through `GIT_CONFIG_*` (so its allowed
 `git commit` runs no hook a lane wrote; the lane still runs the fast check itself; at integrate, before a lane merges,
-`lanes.py` runs the main checkout's own `pre-commit` hook (a relative `core.hooksPath` is looked up there first, then
-in `root`; a set one with no hook gets a `note:` line), if it has one, once per lane commit (oldest first, so a
+`lanes.py` runs the project's own `pre-commit` hook (a relative `core.hooksPath` is looked up in `root` first, then in
+the main checkout when `root` has no executable one; a `note:` line names the file, or says that a set path holds none;
+a `git config` that fails other than "unset" stops integrate), if there is one, once per lane commit (oldest first, so a
 secret committed and deleted later is caught) in one scratch worktree `.worktrees/<run>/_hook`, each time with the
 working tree at the base commit (every file the hook runs is the base's), HEAD at the commit's first parent and the
 index at the commit's tree, so its changes are staged and scanners that read the staged diff judge the lane's content
@@ -651,7 +652,9 @@ worktree is added and before the first merge; when git cannot add it, the script
 plan. A conflict only in derived lines takes either side; after the last lane merge it runs the project's
 regeneration command for derived files once (in developer-os, `scripts/site-hashes.py`). Integration creates
 `.worktrees/<run>/_integrate` on `integrate/<run>` at the base commit (or adds it again on a kept `integrate/<run>`,
-so a lane left out of an earlier integration can still join), never merging in the main checkout, then runs
+so a lane left out of an earlier integration can still join; the run directory's `integration.txt` records the branch
+and the tip integrate left on it, and a branch of that name that does not descend from it, such as one an earlier run of
+the same name left, stops integrate with the choices named), never merging in the main checkout, then runs
 the full suite on `integrate/<run>` in its own worktree, and stops on a `REQUEST_CHANGES` review; after your yes it
 fixes the confirmed P0 and P1 there, reruns the checks and gets one more review.
 

@@ -7,8 +7,9 @@ import subprocess
 import sys
 import time
 
-# `python3 -I` leaves the script's own directory off the path; the modules beside this file are imported from it.
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# `python3 -I` leaves the script's own directory off the path; the modules beside this file are imported from it, searched
+# last so no file there stands in for a standard module.
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True  # no __pycache__ in the installed plugin
 
 from lanes_rules import DENY, LANE, number, validate  # noqa: E402
@@ -52,6 +53,8 @@ HOOK_TIMEOUT = 3600
 CHECK_TIMEOUT = 3600
 # In the run directory: the process group of the check or hook integrate is running now.
 CHILD_RECORD = "child.txt"
+# In the run directory: the integration branch this run created and its tip.
+BRANCH_RECORD = "integration.txt"
 PS_TIMEOUT = 10
 # Variables that would point the hook's git at another repository or index than its scratch worktree.
 HOOK_ENV_DROP = {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_OBJECT_DIRECTORY",
@@ -577,7 +580,7 @@ def launch(run, flag=""):
         if changed is None:
             fail("no hashes.txt in %s: the lanes were not launched from it" % run)
         if changed:
-            fail(*["changed since launch: %s" % path for path in changed])
+            fail(*["changed since launch: %s" % one_line(path, 200) for path in changed])
     todo = [lane for lane in cfg["lanes"] if lane["name"] not in started_before]
     if not todo:
         fail("every lane of %s has started; check them with status" % run)
@@ -613,6 +616,8 @@ def launch(run, flag=""):
     if not missing:
         with open(os.path.join(run, "hashes.txt"), "w", encoding="utf-8") as f:
             f.writelines(lines)
+        # An earlier run's integration branch in this directory is not this run's.
+        unlink_if_there(os.path.join(run, BRANCH_RECORD))
     started = sorted(started_before)
     for (name, sid, _), argv in zip(plans, argvs):
         try:
@@ -638,7 +643,7 @@ def resume(run, name, flag=""):
     if lane is None:
         fail("%s: no such lane in lanes.json" % name)
     if lane_changed(changed, name):
-        fail(*["changed since launch: %s" % path for path in lane_changed(changed, name)])
+        fail(*["changed since launch: %s" % one_line(path, 200) for path in lane_changed(changed, name)])
     pid, sid = pids(run).get(name, ("", ""))
     if not sid:
         fail("%s: no session id in pids.txt" % name)
@@ -688,6 +693,13 @@ def alive(pid):
     except OSError:
         pass  # EPERM: the process exists, it is another user's
     return True
+
+
+def unlink_if_there(path):
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass  # already removed: a lock the winner cleared, or no earlier record
 
 
 def lock_files(run):
@@ -740,11 +752,14 @@ def lock_run(run):
         os.link(temp, mine)  # the lock appears with its owner already in it, and only when no one else made it
     except FileExistsError:
         busy("unknown", mine)
+    except OSError as e:
+        fail("cannot make the lock file %s: %s; the run directory needs a file system with hard links"
+             % (mine, e.strerror))
     finally:
         os.unlink(temp)
     held = lock_owner(run, mine)
     if held:
-        os.unlink(mine)
+        unlink_if_there(mine)
         busy(*held)
     for path in [x[0] for x in lock_files(run)]:
         if path != mine:
@@ -1201,7 +1216,7 @@ def status(run):
     print("|---|---|---|---|---|---|---|---|---|")
     if hashed is None:
         notes.append("%s no hashes.txt in %s: changes since launch cannot be checked, and resume refuses" % (WARN, run))
-    for line in rows + notes + ["changed since launch: %s" % path for path in changed]:
+    for line in rows + notes + ["changed since launch: %s" % one_line(path, 200) for path in changed]:
         print(line)
     print("%d running, %d finished. Resumable: %s" % (live, len(lanes) - live, ", ".join(resumable) or "none"))
 
@@ -1265,9 +1280,32 @@ def checked_out_at(root, branch):
     return None
 
 
+def record_branch(run, branch, tip):
+    """Notes in the run directory the integration branch this run created and the tip integrate last left on it."""
+    with open_private(os.path.join(run, BRANCH_RECORD), "w", encoding="utf-8") as f:
+        f.write("%s %s\n" % (branch, tip))
+
+
+def require_own_branch(run, root, branch, tip):
+    """Stops at an integrate/<run> this run did not create, such as one an earlier run of the same name left: the branch
+    must descend from the tip the run directory records for it."""
+    try:
+        with open(os.path.join(run, BRANCH_RECORD), encoding="utf-8") as f:
+            name, recorded = f.read(512).split()
+    except (OSError, ValueError):
+        name = recorded = ""
+    if (name == branch and re.fullmatch(r"[0-9a-f]{40,64}", recorded)
+            and git(root, "merge-base", "--is-ancestor", recorded, tip)[0] == 0):
+        return
+    fail("branch %s is not one this run created: rename it (git branch -m %s <new name>) or delete it (git branch -D %s), "
+         "removing the worktree that has it first, then integrate again; if it is this run's own, write '%s <its commit>' "
+         "to %s. Nothing was merged." % (branch, branch, branch, branch, os.path.join(run, BRANCH_RECORD)))
+
+
 def integration_tree(cfg, root, run):
     """.worktrees/<run>/_integrate when it exists, is clean, on its branch and descended from the base; None when it is
-    still to be added (add_integration_tree), also on a kept integrate/<run> that nothing has checked out."""
+    still to be added (add_integration_tree), also on a kept integrate/<run> that nothing has checked out. A branch of
+    that name that this run did not create stops the run."""
     tree, branch = integration_paths(root, run)
     if os.path.lexists(tree):
         if not own_tree(tree, root):
@@ -1281,6 +1319,7 @@ def integration_tree(cfg, root, run):
             fail("%s has uncommitted changes" % tree)
         if git(tree, "merge-base", "--is-ancestor", cfg["base"], "HEAD")[0] != 0:
             fail("%s does not descend from the base commit %s" % (tree, cfg["base"]))
+        require_own_branch(run, root, branch, branch_tip(root, branch))
         return tree
     tip = branch_tip(root, branch)
     if tip is not None:
@@ -1291,6 +1330,7 @@ def integration_tree(cfg, root, run):
         if git(root, "merge-base", "--is-ancestor", cfg["base"], tip)[0] != 0:
             fail("branch %s does not descend from the base commit %s: rename or delete it, then integrate again"
                  % (branch, cfg["base"]))
+        require_own_branch(run, root, branch, tip)
     return None
 
 
@@ -1304,6 +1344,8 @@ def add_integration_tree(cfg, root, run, tip):
             # git creates the branch before the worktree: without this a rerun stops at "already exists".
             git(root, "update-ref", "-d", "refs/heads/" + branch, cfg["base"])
         return None, "git worktree add %s failed" % " ".join(args)
+    if not tip:
+        record_branch(run, branch, cfg["base"])
     code, head = git(tree, "rev-parse", "HEAD")
     if code != 0 or head.strip() != (tip or cfg["base"]) or not own_tree(tree, root):
         return None, "%s: HEAD is not the commit %s" % (tree, tip or cfg["base"])
@@ -1392,13 +1434,16 @@ def touched_by_check(root, rel, cfg, lane, tip):
 
 
 def hooks_path(root):
-    """The configured core.hooksPath, or "" for git's default hooks directory."""
+    """The configured core.hooksPath, or "" when it is unset (git's default hooks directory). Stops when git cannot tell:
+    reading that as unset would skip the project's hook."""
     try:
         p = subprocess.run(["git", "-C", root, "config", "--type=path", "--get", "core.hooksPath"], stdin=subprocess.DEVNULL,
-                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True, timeout=READ_TIMEOUT)
-        return p.stdout.strip() if p.returncode == 0 else ""
-    except (OSError, subprocess.SubprocessError):
-        return ""  # no readable config: git's default hooks directory
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=READ_TIMEOUT)
+    except (OSError, subprocess.SubprocessError) as e:
+        fail("cannot read core.hooksPath: %s" % one_line(e, 200))
+    if p.returncode not in (0, 1):
+        fail("cannot read core.hooksPath: git config exited %d: %s" % (p.returncode, one_line(p.stderr, 200)))
+    return p.stdout.strip() if p.returncode == 0 else ""
 
 
 def main_checkout(root):
@@ -1409,11 +1454,11 @@ def main_checkout(root):
 
 def base_hook(root):
     """The pre-commit hook the project runs (core.hooksPath, else <git dir>/hooks), or None. A relative core.hooksPath is
-    looked up in the main checkout, then in root: a linked worktree where install never ran has no generated hook files.
-    Both are outside every lane's reach; a file git would not run (not executable) is no hook."""
+    looked up in root, as git does there, then in the main checkout: a linked worktree where install never ran has no
+    generated hook files. Both are outside every lane's reach; a file git would not run (not executable) is no hook."""
     configured = hooks_path(root)
     if configured:
-        dirs = [os.path.join(top, configured) for top in (main_checkout(root), root) if top]
+        dirs = [os.path.join(top, configured) for top in (root, main_checkout(root)) if top]
     else:
         common = common_dir(root)
         dirs = [os.path.join(common, "hooks")] if common else []
@@ -1842,13 +1887,16 @@ def refusal(run, root, rel, lane, started, changed):
 
 def hook_notes(root, cfg, hook):
     """`note:` lines on what the pre-commit gate does not cover, read before any lane code runs."""
-    notes = []
+    notes = ["note: pre-commit hook file: %s" % one_line(hook, 1000)] if hook else []
     configured = "" if hook else hooks_path(root)
     if configured and configured != os.devnull:
         notes.append("note: core.hooksPath is %s, which holds no pre-commit hook in the main checkout or in root: no hook "
                      "gates these lanes" % one_line(configured, 200))
     # git 2.54+ runs hooks defined in config too; integrate runs only the hook file, so it says what it does not run.
-    for line in git(root, "config", "--get-regexp", r"^hook\..*\.event$")[1].splitlines():
+    code, events = git(root, "config", "--get-regexp", r"^hook\..*\.event$")
+    if code not in (0, 1):  # 1: no such key
+        fail("cannot read the hooks git config defines: git config exited %d" % code)
+    for line in events.splitlines():
         key, _, event = line.partition(" ")
         if event.strip() == "pre-commit":
             notes.append("note: %s=pre-commit is a config-defined hook that is not run here; run it by hand over each lane" % key)
@@ -1938,6 +1986,7 @@ def integrate(run, *names):
                 why = verdicts[rest][1]
                 print("refused %s: %s" % (rest, why) if why else "not tried %s" % rest)
             sys.exit(1)
+        record_branch(run, branch, git(tree, "rev-parse", "HEAD")[1].strip())
         print("merged %s" % lane_name)
     if not merged_all:
         sys.exit(1)
@@ -1972,7 +2021,7 @@ def main():
         commands[argv[0]](run, *argv[2:])
     finally:
         if lock:
-            os.unlink(lock)
+            unlink_if_there(lock)
 
 
 if __name__ == "__main__":
