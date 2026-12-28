@@ -125,7 +125,7 @@ The file is the template of Obsidian's Templates plugin. Its frontmatter fields 
 - `tags`: an empty list.
 - `summary`: an empty quoted string, one sentence a search result can show on its own.
 
-The comment in the frontmatter block also names the optional keys `superseded_by` (only on superseded notes), `expires` (inbox notes: `created` plus 30 days), `refs`, `verified` (the day the text was last confirmed) and `compiled` (compiled notes only). The body has the four headings `## Context`, `## Decision`, `## Why` and `## Links`.
+The comment in the frontmatter block also names the optional keys `superseded_by` (only on superseded notes), `expires` (inbox notes: `created` plus 30 days), `refs`, `verified` (the day the text was last confirmed, against its `refs` files when it has any) and `compiled` (compiled notes only). The body has the four headings `## Context`, `## Decision`, `## Why` and `## Links`.
 
 ### Bases views
 

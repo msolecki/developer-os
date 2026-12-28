@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/workflow.md@698e14291d46">
+<meta name="dos-source" content="docs/workflow.md@9060ae4ea041">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -193,7 +193,7 @@ project: &lt;project slug or empty&gt;
 tags: []
 summary: "&lt;one sentence&gt;"
 sources: []  # optional, compiled notes only
-verified: YYYY-MM-DD  # optional, the day the text was last confirmed
+verified: YYYY-MM-DD  # optional, the day the text was last confirmed, against its refs files when it has any
 compiled: YYYY-MM-DD  # compiled notes only
 ---</code></pre>
     <p><code>summary</code> is always double-quoted, so a colon in the sentence does not break the YAML. The note
@@ -255,7 +255,7 @@ each further 30 calls; you approve each item.</p>
     <p>Open <code>_views/Inbox.base</code> in Obsidian, or ask for <strong>brain-review</strong> to summarize the inbox and propose
 what to keep. For each note:</p>
     <ul>
-<li><strong>Keep</strong>: fix the summary if needed, set <code>status: active</code>, set <code>updated</code> and <code>verified</code> to today,
+<li><strong>Keep</strong>: fix the summary if needed, re-check the files its <code>refs</code> name, set <code>status: active</code>, set <code>updated</code> and <code>verified</code> to today,
 move it to its topic folder.</li>
 <li><strong>Merge</strong>: if an active note already covers it, add the new part there, then move the inbox note
 to <code>_archive/</code> with <code>status: archived</code>.</li>
@@ -276,7 +276,7 @@ vault trustworthy, so it stays human.</p>
 not updated in 180 days), <code>_inbox/</code> notes older than 7 days, notes whose folder and <code>status</code>
 disagree, broken links, duplicates, rules restated across several notes, notes without a summary,
 and superseded notes whose <code>superseded_by</code> is missing, points nowhere or loops. It proposes changes
-and applies them only after you approve. A stale note gets re-read and then updated, archived, or confirmed by
+and applies them only after you approve. A stale note gets re-read, with the files its <code>refs</code> name, and then updated, archived, or confirmed by
 setting <code>verified</code> (and <code>updated</code>) to today. A metadata-only fix leaves <code>updated</code> as it is in a note that has
 <code>verified</code>, so the session list does not mark it changed since verified.</p>
     <p>Links resolve by note name, case-insensitively. A link to an archived note (in <code>_archive/</code> or with

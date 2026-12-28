@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@f5e1a46c94dc">
+<meta name="dos-source" content="CHANGELOG.md@892107e8337f">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -52,6 +52,9 @@
 <li>open-pr: before the push, agent-written code is reviewed by an independent reviewer through code-review, or a passing
 review from the session that covers the same diff is reused. An open P0 or P1, or no passing verdict, keeps the
 commit local and offers fix-pr. A change you wrote yourself is pushed as before (D34 amended) (FLOW-71).</li>
+<li>open-pr with nothing to commit ships the commits the branch already holds, such as fixes made after a review stopped
+the push. fix-pr reviews the whole diff when a PR branch holds an earlier unpushed commit you are not known to have
+written, and an open P0 or P1 blocks the push also when you disputed it (FLOW-71).</li>
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
@@ -61,7 +64,8 @@ yet&quot; (41 subagent errors in one week).</li>
 <li>Confirming a stale note or promoting an inbox note now sets <code>verified:</code>, and a metadata-only garden fix, project
 refresh or hub marker edit leaves <code>updated</code> alone on a verified note, so the session list no longer marks unchanged notes as changed since
 verified. brain-compile records a <code>compiled:</code> date and brain-garden compares a compiled note's sources with it, so a
-source changed after compilation is still reported once the note is promoted (BRAIN-25).</li>
+source changed after compilation is still reported once the note is promoted. For a note with <code>refs</code>, the skill names
+those files before it sets the date, so a confirmation covers them too (BRAIN-25).</li>
 <li>session-retro's &quot;Expiring inbox notes&quot; lists only notes that are not expired and end within 7 days, today included
 (the start notice's window), each with its end date; long-expired notes no longer take its three places. brain-search's
 <code>expired.py</code> gained <code>--expiring &lt;days&gt;</code> (BRAIN-26).</li>

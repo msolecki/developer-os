@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/templates.md@9e9c96083b24">
+<meta name="dos-source" content="docs/reference/templates.md@16bf11e2c07c">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -141,7 +141,7 @@
 <li><code>tags</code>: an empty list.</li>
 <li><code>summary</code>: an empty quoted string, one sentence a search result can show on its own.</li>
     </ul>
-    <p>The comment in the frontmatter block also names the optional keys <code>superseded_by</code> (only on superseded notes), <code>expires</code> (inbox notes: <code>created</code> plus 30 days), <code>refs</code>, <code>verified</code> (the day the text was last confirmed) and <code>compiled</code> (compiled notes only). The body has the four headings <code>## Context</code>, <code>## Decision</code>, <code>## Why</code> and <code>## Links</code>.</p>
+    <p>The comment in the frontmatter block also names the optional keys <code>superseded_by</code> (only on superseded notes), <code>expires</code> (inbox notes: <code>created</code> plus 30 days), <code>refs</code>, <code>verified</code> (the day the text was last confirmed, against its <code>refs</code> files when it has any) and <code>compiled</code> (compiled notes only). The body has the four headings <code>## Context</code>, <code>## Decision</code>, <code>## Why</code> and <code>## Links</code>.</p>
     <h3 id="bases-views">Bases views</h3>
     <p>The three views are Bases files in <code>_views/</code>. Each is a table view, and each shows <code>file.name</code> under the column title "Note".</p>
     <div class="table-wrap">

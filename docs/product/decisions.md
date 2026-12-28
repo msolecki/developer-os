@@ -1221,7 +1221,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   passing review from the session that covers the same diff is reused. An unclear author and a mixed diff count as
   agent-written; only a diff the user wrote whole, earlier commits included, needs none. Without a pass (an open P0 or P1, an unanswered open question, no
   verdict) the commit stays local and fix-pr is offered. open-pr asks no further question and edits no code. The core
-  rules require this review before a push or PR, and open-pr skipped it (FLOW-71).
+  rules require this review before a push or PR, and open-pr skipped it (FLOW-71). With nothing to commit, open-pr ships
+  the commits the branch already holds, so fixes made after a stop reach the push; fix-pr on a PR branch with an earlier
+  unpushed commit reviews the whole diff, and a disputed P0 or P1 does not lift the stop.
 
 ## D35. Supported platforms are macOS, Linux and WSL
 
@@ -1545,4 +1547,4 @@ here before reversing a rule.
 | 2026-12-20 | code-review's fix question is A) every finding, P3 included (recommended) B) P0 to P2 C) P0 and P1 D) stop, with only P3 open A or D; an A, B or C answer approves fix-pr's edits and commits (D38 amended) | `code-review`, `fix-pr` | In one week the answer was typed out as "fix everything" 23 times, across 8 projects |
 | 2026-12-23 | The delegate rules open with what is true of every subagent: the session has rules it did not get at its start (D36 amended) | `plugin/rules/delegate.md` | A subagent that compacts gets the core rules from `SessionStart`, so "rules you did not load" was false after that (HOOKS-20) |
 | 2026-12-28 | The delegate rules write what lands in a repository in English unless the project says otherwise; the install line ends "only when the brief asks", 7 bytes shorter with the same meaning, so the file is 1194 of its 1200 bytes | `plugin/rules/delegate.md` | core.md and D15 let a project's own language requirement win, but the delegate rules lifted the English rule only for the brief, so an implementer in a project with Polish copy was told to write English (RULE-03) |
-| 2026-12-28 | open-pr runs, or reuses, an independent code-review of agent-written code before the push; an open P0 or P1 leaves the commit local (D34 amended) | `open-pr` | core.md requires the review before a push or PR, and "commit and open a PR" pushed after the full suite alone (FLOW-71) |
+| 2026-12-28 | open-pr runs, or reuses, an independent code-review of agent-written code before the push; an open P0 or P1 leaves the commit local, and fix-pr does not push it past that finding (D34 amended) | `open-pr`, `fix-pr` | core.md requires the review before a push or PR, and "commit and open a PR" pushed after the full suite alone (FLOW-71) |

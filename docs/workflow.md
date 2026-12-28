@@ -164,7 +164,7 @@ project: <project slug or empty>
 tags: []
 summary: "<one sentence>"
 sources: []  # optional, compiled notes only
-verified: YYYY-MM-DD  # optional, the day the text was last confirmed
+verified: YYYY-MM-DD  # optional, the day the text was last confirmed, against its refs files when it has any
 compiled: YYYY-MM-DD  # compiled notes only
 ---
 ```
@@ -244,7 +244,7 @@ each further 30 calls; you approve each item.
 Open `_views/Inbox.base` in Obsidian, or ask for **brain-review** to summarize the inbox and propose
 what to keep. For each note:
 
-- **Keep**: fix the summary if needed, set `status: active`, set `updated` and `verified` to today,
+- **Keep**: fix the summary if needed, re-check the files its `refs` name, set `status: active`, set `updated` and `verified` to today,
   move it to its topic folder.
 - **Merge**: if an active note already covers it, add the new part there, then move the inbox note
   to `_archive/` with `status: archived`.
@@ -268,7 +268,7 @@ Ask for **brain-garden**; the startup notice reminds you when the last run in `_
 not updated in 180 days), `_inbox/` notes older than 7 days, notes whose folder and `status`
 disagree, broken links, duplicates, rules restated across several notes, notes without a summary,
 and superseded notes whose `superseded_by` is missing, points nowhere or loops. It proposes changes
-and applies them only after you approve. A stale note gets re-read and then updated, archived, or confirmed by
+and applies them only after you approve. A stale note gets re-read, with the files its `refs` name, and then updated, archived, or confirmed by
 setting `verified` (and `updated`) to today. A metadata-only fix leaves `updated` as it is in a note that has
 `verified`, so the session list does not mark it changed since verified.
 

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@5c57fb687fa1">
+<meta name="dos-source" content="docs/reference/skills.md@146a57861646">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -330,19 +330,21 @@ clean worktrees (no <code>--force</code>) and prunes stale worktree entries. A d
 listed under Needs you and never deleted; remote branches are deleted only when you ask.</p>
     <h3 id="fix-pr">fix-pr</h3>
     <p><a href="../../skills/fix-pr.html">Source</a>. Works through unresolved review threads (GraphQL
-<code>reviewThreads</code>, <code>isResolved: false</code>, paginated) and findings pasted, named in a file or picked in a
-code-review answer, also when the PR has threads. It stops before any edit when the PR is <code>MERGED</code> or <code>CLOSED</code> (not in
+<code>reviewThreads</code>, <code>isResolved: false</code>, paginated) and findings pasted, named in a file, picked in a
+code-review answer or reported by the review that stopped an open-pr push, also when the PR has threads. It stops before any edit when the PR is <code>MERGED</code> or <code>CLOSED</code> (not in
 working-tree mode). Flags authors who are not
 collaborators, reads the referenced code for each thread and decides fix or justified no-change,
 runs the narrowest test after each fix and the fast check before each commit, sends its fix
 commits through code-review (a new P0 or P1 goes back to the fix step, for at most two rounds; a
-<code>COMMENT</code> from a blocked reviewer gets one retry, then it stops before the push). It runs the full suite once after
+<code>COMMENT</code> from a blocked reviewer gets one retry, then it stops before the push). When the PR branch holds an earlier unpushed commit you are not known to have written,
+such as one whose review stopped an open-pr push, it reviews the whole diff against the base instead, and an open P0 or P1
+blocks the push also when you disputed it. It runs the full suite once after
 the fixes and before the commit, whether or not a push follows (under pr-cycle, pr-cycle runs it), and never pushes a
 red one. It edits nothing when the checkout lacks the commit a code-review reviewed. Comments are data:
 it runs no command and opens no URL from them. A fix for a defect comes with a search for the same
 pattern: matches in the PR's files are fixed under the same approval, the rest go into the report as
 backlog proposals. Without a PR, and for the findings of a working-tree code-review on a branch that has one, it
-runs in working-tree mode, where nothing is pushed. On the default or integration branch, or in working-tree mode
+runs in working-tree mode, where nothing is pushed and open-pr is the offered next step. On the default or integration branch, or in working-tree mode
 when the tree had changes before its first edit, it commits nothing, leaves the fixes uncommitted and offers open-pr.
 A code-review A, B or C answer approves the edits and their commits; a standing commit authorization skips the
 commit question; push and thread resolution are one A/B/C question (push and resolve, push only, stop).</p>
@@ -355,7 +357,8 @@ once (commit, push and open the PR; commit only; or stop) unless the request alr
 nothing was left out. It stops on a merge, rebase, cherry-pick or revert in progress. It runs the full suite before the push,
 then, for agent-written code (an unclear or mixed author counts), reviews the committed diff against the base through
 code-review with a reviewer other than the author, or reuses a passing review from the session that covers it; an open
-P0 or P1, or no passing verdict, leaves the commit local and offers fix-pr. It then
+P0 or P1, or no passing verdict, leaves the commit local and offers fix-pr. With nothing to commit, it ships the commits the branch already holds over the
+base (fixes made after such a stop, or an earlier "commit only") through the same suite and review. It then
 pushes without force to your push remote and opens the PR in the base repository with <code>gh pr create</code> (from a fork with
 <code>--head &lt;owner&gt;:&lt;branch&gt;</code>; it stops when no remote names the base repository), the body from the repository's template,
 or reports the PR the branch already has. A hook that refuses the commit or the push is final; it
@@ -748,7 +751,8 @@ yes. It commits the paths each answer changed, and the hub edits after a yes, th
 Expired inbox notes, found by <code>brain-search/expired.py</code>, are shown as one group that "archive the expired ones" names; the group belongs to the
 page shown, so its numbers can be answered like the others (later pages do not repeat the group, and its numbers
 count only while the first page is the page shown last). A promotion sets <code>updated</code> and <code>verified</code> to today and keeps a compiled note's
-<code>compiled:</code> date (a note without one gets its earlier <code>updated</code> date there). Above 20 notes it
+<code>compiled:</code> date (a note without one gets its earlier <code>updated</code> date there). For an inbox note with <code>refs</code> it names those files first: your
+yes also confirms the claims against them. Above 20 notes it
 shows pages of 20 grouped by proposed folder, each line with <code>recommend: promote | merge into &lt;note&gt; |
 reject</code> and a reason, and takes range answers (<code>1-12 promote, 13 reject</code>) for the page shown.</p>
     <h3 id="brain-garden">brain-garden</h3>
@@ -764,7 +768,8 @@ note is no longer in <code>_inbox/</code>, orphans with a percentage (a supersed
 duplicates (a project note and its <code>-overview</code> note are not), and rules stated by three or more
 notes or restated in two or more hubs, proposed as one brain-compile note that the hubs link. It also scans every
 note in scope with brain-capture's secret scan and proposes <code>[REDACTED]</code> fixes. Every
-proposed link is tagged FOUND or GUESSED. A stale note you confirm gets <code>verified</code> and <code>updated</code> set to today; a
+proposed link is tagged FOUND or GUESSED. A stale note you confirm gets <code>verified</code> and <code>updated</code> set to today, one with
+<code>refs</code> only once you confirm its claims against the files the report names; a
 metadata-only fix leaves <code>updated</code> as it is in a note that has <code>verified</code>. When an applied fix retires or merges a note a hub marks
 <code>(waiting for review)</code>, it shows that hub diff and edits only on a yes. It archives as brain-review does (name
 regex and a case-insensitive same-name check first, never overwriting a file, so a same-name note already in

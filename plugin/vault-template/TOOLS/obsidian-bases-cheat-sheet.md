@@ -15,8 +15,8 @@ plugins: Settings, Core plugins.
 
 ## Decision
 
-- `_views/Inbox.base`: notes in `_inbox/`. Review them there: in the properties
-  panel set `status: active`, and `updated` and `verified` to today, then move the file to a topic
+- `_views/Inbox.base`: notes in `_inbox/`. Review them there: re-check the
+  files a note's `refs` name, in the properties panel set `status: active`, and `updated` and `verified` to today, then move the file to a topic
   folder; or set `status: archived` and move it to `_archive/`.
 - `_views/Stale.base`: active notes whose `updated` date is more than 180 days old.
 - `_views/By project.base`: active notes grouped by `project`.
@@ -28,7 +28,7 @@ plugins: Settings, Core plugins.
 ## Why
 
 This note's `updated` date is old on purpose, so `Stale.base` has something to show. Re-read a
-stale note, then either set `verified` and `updated` to today, rewrite it, or set `status: archived`.
+stale note, and the files its `refs` name, then either set `verified` and `updated` to today, rewrite it, or set `status: archived`.
 
 ## Links
 
