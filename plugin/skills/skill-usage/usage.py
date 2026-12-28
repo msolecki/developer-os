@@ -228,10 +228,10 @@ def agent_skills(files):
             if ln.startswith("skills:"):
                 rest = ln[len("skills:"):].strip().strip("[]")
                 for s in filter(None, (x.strip() for x in rest.split(","))):
-                    out.setdefault(s, []).append(agent)
+                    out.setdefault(s, set()).add(agent)
                 inlist = not rest
             elif inlist and ln.lstrip().startswith("- "):
-                out.setdefault(ln.lstrip()[2:].strip(), []).append(agent)
+                out.setdefault(ln.lstrip()[2:].strip(), set()).add(agent)
             else:
                 inlist = False
     return out
@@ -260,7 +260,12 @@ def agent_files(plugin, configs):
     homes = [(plugin, "developer-os:")] + [(c, "") for c in configs]
     if repo:
         homes.append((os.path.join(repo, ".claude"), ""))
+    seen = set()
     for home, prefix in homes:
+        real = os.path.realpath(home)
+        if real in seen:
+            continue
+        seen.add(real)
         for f in sorted(glob.glob(os.path.join(home, "agents", "*.md"))):
             name = agent_name(f)
             if SKILL_NAME.fullmatch(name):
