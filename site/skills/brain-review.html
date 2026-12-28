@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/brain-review/SKILL.md@f68c2e5daf9d">
+<meta name="dos-source" content="plugin/skills/brain-review/SKILL.md@c4302db489c1">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -92,7 +92,7 @@ Approve which ones? (e.g. "promote 1 and 2", "promote 1 to TOOLS/", "merge 1 int
     <h2 id="boundaries">Boundaries</h2>
     <div class="callout">
       <h3 id="stops-when">Stops when</h3>
-      <p>The proposal list is shown with the question "Approve which ones?". After you answer, it promotes, merges, archives or supersedes only the notes you named, by name, by a range on the page shown or as the shown expired group (which belongs to that page), and reports what moved where, what stayed in <code>_inbox/</code> and the commit line; when a hub links any note that left <code>_inbox/</code> with the <code>(waiting for review)</code> marker, the report ends with the hub diff and "Apply these hub edits?".</p>
+      <p>The proposal list is shown with the question "Approve which ones?". After you answer, it promotes, merges, archives or supersedes only the notes you named, by name, by a range on the page shown or as the shown expired group (which belongs to that page), and reports what moved where, what stayed in <code>_inbox/</code> and the commit line; when a hub links any note that left <code>_inbox/</code> with the <code>(waiting for review)</code> marker, the report ends with the hub diff and "Apply these hub edits?". After a supersede whose new note lacks a <code>project:</code> slug of the old one, it asks whether to add it.</p>
     </div>
     <div class="callout never">
       <h3 id="never">Never</h3>

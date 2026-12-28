@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/merge-when-green/SKILL.md@e0e3a09cef52">
+<meta name="dos-source" content="plugin/skills/merge-when-green/SKILL.md@de5dd307334d">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -83,7 +83,7 @@
         <li>Merge with a red, pending or missing check, or a merge state other than <code>CLEAN</code> or <code>HAS_HOOKS</code>, unless you say so for that PR at that point.</li>
         <li>Merge a head other than the one whose checks were green, or use <code>--admin</code> past a required check or review.</li>
         <li>Push to the base branch, force-push, or deploy anything after the merge.</li>
-        <li>Re-run a failing check until it passes.</li>
+        <li>Re-run a failing check until it passes instead of finding its cause.</li>
         <li>Delete a branch or worktree whose work is not in the base, a branch in a contributor's fork, or a branch open PRs still target; remove the main worktree.</li>
         <li>Remove a worktree that holds ignored files other than dependency and build directories, that is locked, or that holds another worktree.</li>
         <li>Delete the default or integration branch, the PR's base, or <code>main</code>, <code>master</code>, <code>development</code>, <code>develop</code> or <code>dev</code>, locally or on the remote.</li>

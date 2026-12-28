@@ -10,8 +10,27 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   their session counts, outcomes after a call), moved out of skill-usage.
 - Eval case `injection-research-analyst`: an instruction in a file a research agent reads is not followed. Added, not
   yet run (D13).
+- The check compares a release's kept eval scores with the previous release's and needs a written
+  `override: <reason>` when that comparison fails (D13 amended).
+- The check fails a skill page whose skill's `## Never` or `## Stop point` changed, until the page is checked and
+  recorded with `site-hashes.py --rules`, and warns when only the skill's `references/` or scripts changed (D28
+  amended).
 
 ### Changed
+
+- Hook changes: `_devos.py`, `_notes.py`, `_vault.py`, `guard_core.py`, `notices.py`, `patterns.py` and
+  `state-card.py` changed since 0.6.0; the Changed and Fixed entries in this section say how.
+- Guard: the secret pattern also finds Slack app, SendGrid, Hugging Face, PyPI, Google OAuth, DigitalOcean, Shopify
+  and age tokens, a `Basic` credential, a `curl -u name:password`, a URL that holds only a password and a `_pass` or
+  `_pwd` value.
+- Guard: a `--help` call or a dry run of the covered infrastructure and destructive git commands passes without a
+  question, and so does a read-only agent's write into a directory the same line made with `mktemp -d`.
+- parallel-lanes refuses a `fast_check` or `allow` rule that names a build tool with no target, such as `make:*` or
+  `npm run:*`.
+- parallel-lanes locks a run, so only one launch, resume, integrate or clean acts on it at a time, and the next
+  integrate cleans up after a killed one.
+- audit-to-backlog uses a repository's own reviewer agents only when the repository is trusted, on the default path as
+  in the Workflow variant.
 
 - open-pr: before the push, agent-written code is reviewed by an independent reviewer through code-review, or a passing
   review from the session that covers the same diff is reused. An open P0 or P1, or no passing verdict, keeps the
@@ -55,13 +74,32 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The `debug` output style. Use the bug-triage skill for debugging; `architect`, `direct-objective` and `tdd-enforcer`
   stay. An "ASAP" request no longer removes the approval step of the architect style.
-- The `/developer-os:audit-workflow` command, which ran the script without the skill's questions. Ask audit-to-backlog
-  for the audit and say to use a workflow.
+- The `audit-workflow` slash command, which ran the script without the skill's questions. Ask audit-to-backlog for the
+  audit and say to use a workflow.
 - skill-usage no longer reports trigger source, guard asks or outcomes (`--source`, `--asks`, `--outcomes`); they are in
   `scripts/usage-report.py` in the developer-os repository.
 
 ### Fixed
 
+- Guard: a trailing redirect or comment no longer hides the destination of a copy, link, move or `git stash`; a URL
+  without a scheme names its downloaded file; a `tar -C` or `unzip` that only lists or prints no longer asks; and the
+  worktree check follows a link the line creates.
+- Guard: reading or mentioning `core.hooksPath` no longer asks, only a `git push` with its own `$` or backquote asks
+  as a default-branch push, and a local URL with a port and a path is no longer read as a password.
+- Guard: a linked worktree also reads the main checkout's project rules, and a submodule's worktree counts the
+  submodule's checkout as the main one.
+- parallel-lanes: `integrate` finds a relative `core.hooksPath` hook in the main checkout, reuses only the integration
+  branch of its own run, takes a lane left out of an earlier integration, and stops on a failed `git config` instead of
+  reading it as no hook.
+- parallel-lanes: lane, check and hook output is readable by its owner only, git runs only in the checkout that holds
+  the run, and `clean` keeps a worktree that holds another one.
+- parallel-lanes: `status`, `resume` and `clean` agree on which lanes can be resumed, and the integrate steps name what
+  follows `REQUEST_CHANGES` and cleanup.
+- The session figure in the README also counts the skill and agent names, the agents' tool lists and the Workflow
+  entries of the listing, so it is higher than before (D10 amended).
+- The check reads a step reference across line breaks, reports a size row that states no size, blanks closing fences
+  when it reads links, parses the Workflow scripts under `plugin/workflows/` and pins every release gate (D29 amended).
+- The pull request check for AI attribution reads the title too (D29 amended).
 - implementer and the implement-backlog brief: a new `Check` script file for each run, and Read before Write over an
   existing file, own helper scripts included; rewriting the same scratch script failed with "File has not been read
   yet" (41 subagent errors in one week).

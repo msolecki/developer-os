@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="SECURITY.md@2acffc781a68">
+<meta name="dos-source" content="SECURITY.md@fd86c318aa2d">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -90,7 +90,7 @@ update (<code>git diff v&lt;installed&gt;..v&lt;new&gt;</code> in a clone); auto
 you turn it on.</li>
 <li>Two skill scripts read your local Claude Code session transcripts (the <code>*.jsonl</code> files under
 <code>${CLAUDE_CONFIG_DIR:-~/.claude}/projects</code>), and only when you run that skill. skill-usage's <code>usage.py</code>
-reads all of them and prints counts only (skill calls, typed commands, listings, trigger sources, vault
+reads all of them and prints counts only (skill calls, typed commands, listings, vault
 reads), never content, file names or paths. session-retro's <code>harvest.py</code> runs only when you give
 session-retro a window (<code>14d</code>, a date or <code>all</code>): it reads the transcripts of the current repository and
 its worktrees (every project only with <code>--all-projects</code>) and prints one-line snippets of corrections and
