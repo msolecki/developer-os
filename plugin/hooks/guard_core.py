@@ -1068,6 +1068,21 @@ def restores_all(rest):
     return False
 
 
+def options_part(rest):
+    """The words before `--` or a comment: only there is a flag read as one."""
+    return rest[:next((k for k, x in enumerate(rest) if x == "--" or x.startswith("#")), len(rest))]
+
+
+def helps(rest, takes_value, names=("--help",)):
+    """A help flag of its own prints help and changes nothing; as the value of an option (`--body --help`) it is text."""
+    part = options_part(rest)
+    return any(x in names and (k == 0 or not takes_value(part[k - 1])) for k, x in enumerate(part))
+
+
+# git options whose next word is a value, also last in a cluster (`git clean -fe --help` excludes a file of that name).
+GIT_HELP_VALUE = re.compile(r"-[A-Za-z]*[esm]|--exclude|--source|--message")
+
+
 def destroys(words, pos=None, env=False):
     """A git or `find -delete` command that discards work; pos is starts(words) when the caller has it, here and below.
     env: the whole line sets clean.requireForce through the environment (`export GIT_CONFIG_KEY_0=...` in an earlier segment)."""
@@ -1075,6 +1090,8 @@ def destroys(words, pos=None, env=False):
     # GIT_CONFIG_KEY_<n>/GIT_CONFIG_PARAMETERS in the same command set config for it, like `-c`
     env_cfg = env or any(ENV_CLEAN.match(w) for w in words)
     for sub, rest, cfgs in git_subs(words, pos, conf=True):
+        if helps(rest, GIT_HELP_VALUE.fullmatch):
+            continue
         whole = sub in ("checkout", "restore") and restores_all(rest)
         force = any(long(x, "--force", 3) or short(x, "f") for x in rest)  # `--f`: the one option of that letter
         if sub == "config" and not any(x in ("--get", "--get-all", "get", "--list", "-l") for x in rest) and any(
@@ -1243,8 +1260,22 @@ def applies_plan(rest):
     return False
 
 
+INFRA_DRY = {"kubectl": "--dry-run", "helm": "--dry-run", "pulumi": "--preview-only"}
+INFRA_HELP = {"terraform": ("--help", "-help"), "tofu": ("--help", "-help")}
+
+
+def infra_dry(name, rest):
+    """The tool's dry-run flag, the last one deciding; `=none` and `=false` run for real."""
+    flag, runs = INFRA_DRY.get(name), []
+    for x in options_part(rest) if flag else ():
+        word, eq, value = x.partition("=")
+        if word == flag:
+            runs.append(not eq or value.lower() in ("client", "server", "true"))
+    return bool(runs) and runs[-1]
+
+
 def infra(words, pos=None):
-    """A command from INFRA in command position, also after RUNNERS."""
+    """A command from INFRA in command position, also after RUNNERS; a dry run and a help flag pass."""
     for i in starts(words) if pos is None else pos:
         while i < len(words) and words[i].rsplit("/", 1)[-1] in RUNNERS:
             i += 1
@@ -1253,6 +1284,8 @@ def infra(words, pos=None):
         if i >= len(words) or words[i].rsplit("/", 1)[-1] not in INFRA_NAMES:  # the name first: see installs()
             continue
         name, rest = words[i].rsplit("/", 1)[-1], words[i + 1:]
+        if helps(rest, INFRA_VALUE.__contains__, INFRA_HELP.get(name, ("--help",))) or infra_dry(name, rest):
+            continue
         ops = [x for k, x in enumerate(rest) if not x.startswith("-") and (k == 0 or rest[k - 1] not in INFRA_VALUE)]
         flags = {x.split("=")[0] for x in rest if x.startswith("-")}
         if name == "vercel" and any(x == "--target=production" or (x == "--target" and rest[k + 1:k + 2] == ["production"])
@@ -1492,8 +1525,7 @@ def classes(words, pos=None):
             continue
         rest = words[i + 1:]
         values = CLI_VALUE.get(name, ())
-        # `--help` as a flag of its own prints help; as the value of an option (`--body --help`) it is text.
-        if any(x == "--help" and (k == 0 or rest[k - 1] not in values) for k, x in enumerate(rest)):
+        if helps(rest, values.__contains__):
             continue
         ops = [x for k, x in enumerate(rest) if not x.startswith("-") and (k == 0 or rest[k - 1] not in values)]
         flags = {x.split("=")[0] for x in rest if x.startswith("-")}

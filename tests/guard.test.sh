@@ -770,6 +770,21 @@ for c in 'terraform plan' 'terraform apply' 'prisma migrate dev' 'npx drizzle-ki
   'echo vercel --target production' 'echo terraform destroy' 'grep -rn \"kubectl delete\" docs'; do
   check pass "$(fx "$c")"
 done
+# A dry run and `--help` change nothing, for these tools and for `git reset --hard` too.
+for c in 'kubectl delete -f k.yaml --dry-run=client' 'kubectl delete pod x --dry-run=server' 'kubectl delete pod x --dry-run' \
+  'helm uninstall x --dry-run' 'helm uninstall x --help' 'cdk destroy --help' 'pulumi destroy --preview-only' \
+  'npx prisma migrate reset --help' 'terraform destroy -help' 'docker compose down -v --help' 'vercel --prod --help' \
+  'git reset --hard --help' 'git clean -f --help'; do
+  check pass "$(fx "$c")"
+done
+for c in 'kubectl delete pod x --dry-run=none' 'helm uninstall x --dry-run=false' 'kubectl delete pod x --dry-run --dry-run=none' \
+  'pulumi destroy --preview-only=false' 'cdk destroy --dry-run' 'terraform destroy -auto-approve # --help' \
+  'kubectl delete pod x -- --help' 'kubectl delete pod x && helm uninstall y --dry-run'; do
+  check ask "$(fx "$c")" "infrastructure"
+done
+for c in 'git clean -f -e --help' 'git rm -f -- --help' 'git reset --hard # --help'; do
+  check ask "$(fx "$c")" "deletes files"
+done
 
 # SEC-16: heredoc commit message; the body of a quoted-delimiter heredoc is never expanded
 check ctx "$(fx 'git commit -m \"$(cat <<'"'"'EOF'"'"'\nfix npm install bug\n\nrm -rf old\nEOF\n)\"')" "fast check"
