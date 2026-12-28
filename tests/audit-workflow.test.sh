@@ -164,6 +164,22 @@ function eq(got, want, what) {
     eq(lineOf(tick, 'Merged finding 1'), "  - Merged finding 1: Where `a.js:2`; Problem: p2; Check not joined (screened out): ``` grep -q 'a``b' a ```", 'merged line')
   })
 
+  await t('an empty Check is no Check: it is never returned to run, so it cannot void the other Checks', async () => {
+    for (const empty of ['', '``', '  ']) {
+      const { r } = await run({ perspectives: ['correctness'] }, {
+        review: () => report('correctness', [
+          finding({ id: 'COR-01', line: 1, problem: 'x', Check: empty }),
+          finding({ id: 'COR-02', line: 2, problem: 'y', Check: 'test -f y' }),
+          finding({ id: 'COR-03', line: 3, problem: 'z', Check: empty }),
+        ]),
+        verify: o => ({ verdict: o.label === 'verify:COR-03' ? 'REFUTED' : 'CONFIRMED', evidence: 'a.js:1', claims: 1, claims_checked: 1, shapeTraced: true }),
+      })
+      eq(r.checks, [{ id: 'COR-02', commands: ['test -f y'] }], 'checks for ' + JSON.stringify(empty))
+      const md = r.items[0].markdown.split('\n')
+      eq([md[7].startsWith('  - Check: Manual: '), md[8]], [true, '  - Unverified: no Check'], 'item lines for ' + JSON.stringify(empty))
+    }
+  })
+
   await t('a refuted finding keeps its Check under a key of its own, so one already fixed is told from a wrong one', async () => {
     const { r } = await run({ perspectives: ['correctness'] }, {
       review: () => report('correctness', [finding({ Check: 'test -f x' })]),

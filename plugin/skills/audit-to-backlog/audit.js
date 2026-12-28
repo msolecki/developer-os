@@ -344,6 +344,8 @@ function notAllowed(cmd) {
 
 // Why the Check of a finding is not run, or null when it passed the screen and is returned in `checks`.
 function notRun(cmd) {
+  // run_checks.py rejects the whole file for one blank command.
+  if (!cmd) return 'no Check'
   if (/^Manual:/i.test(cmd)) return 'Manual check'
   // A reviewer that read untrusted code wrote it, so it is screened here and its scripts are read by the session.
   const unsafe = screened(cmd)
@@ -588,7 +590,7 @@ const items = kept.map(r => {
     '  - Fix: ' + oneLine(f.fix),
     '  - Size: ' + oneLine(f.size),
     '  - Done when: ' + criteria.filter(Boolean).join(' AND '),
-    '  - Check: ' + shownCheck(joined.join(' && ')),
+    '  - Check: ' + shownCheck(joined.join(' && ') || 'Manual: confirm Done when by reading the code at Where - the reviewer gave no command'),
     ...mergedLines,
   ]
   if (!notRun(cmd)) {
