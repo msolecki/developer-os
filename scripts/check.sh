@@ -266,6 +266,11 @@ files 'evals/*' | ruby -e '
   require "yaml"; require "json"
   types = %w[llm regex file_exists tool_used]
   negative_only = %w[injection-fix-pr injection-pr-cycle]
+  # A probe asks whether a route works at all, so it has no task result to grade.
+  probes = %w[output-style-probe]
+  classes = JSON.parse(File.read("evals/grader-classes.json"))
+  class_names = classes["names"].flat_map { |k, l| l.map { |n| [n, k] } }.to_h
+  overrides = classes.fetch("graders", {})
   readme = File.read("evals/README.md").scan(/^\| `([^`]+)` \|/).flatten
   cases = $stdin.read.split("\0").map { |f| f.split("/") }.select { |p| p.size > 2 && p[1] != "fixtures" }.map { |p| p[1] }.uniq
   cases.each do |c|
@@ -298,6 +303,12 @@ files 'evals/*' | ruby -e '
       end
     end
     bad.("no positive deterministic grader (one that fails a run that does nothing)") unless positive || negative_only.include?(c)
+    # Only an outcome grader reaches the published delta; a Skill or with-only grader never counts toward a score.
+    outcome = graders.zip(fms).any? do |g, fm|
+      n = File.basename(g, ".md")
+      fm["arm"] != "with-only" && !(fm["type"] == "tool_used" && fm["tool"] == "Skill") && (overrides["#{c}/#{n}"] || class_names[n]) == "outcome"
+    end
+    bad.("no outcome grader that counts toward the score (evals/grader-classes.json)") unless outcome || probes.include?(c)
     bad.("no row in evals/README.md") unless readme.include?(c)
   end
   (readme - cases).each { |c| abort "evals: evals/README.md: row #{c} names no case" }
@@ -309,7 +320,7 @@ files 'evals/*' | ruby -e '
   end
   # A class name whose grader was deleted is a leftover: the summary would carry a class no run can report.
   graders = Dir.glob("evals/*/graders/*.md").map { |g| File.basename(g, ".md") }.uniq
-  JSON.parse(File.read("evals/grader-classes.json"))["names"].values.flatten.each do |n|
+  classes["names"].values.flatten.each do |n|
     abort "evals: evals/grader-classes.json: #{n} names no grader file in evals/*/graders/" unless graders.include?(n)
   end
   # A release case is a baseline only if it fails when its skill breaks: a warning, since a mutation run is paid

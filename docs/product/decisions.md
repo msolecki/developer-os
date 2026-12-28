@@ -521,7 +521,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   implement-backlog, open-pr, parallel-lanes and pr-cycle.
 - **Amended 2026-12-28:** `--diff` also fails every case, negative or not, in which a `gate` grader that counts toward
   a score failed in a with-plugin run of the new summary, whatever the old one holds. One leaked key in three runs
-  moved a release case's score by less than the threshold and passed.
+  moved a release case's score by less than the threshold and passed. The Evals stage requires every case but the
+  probe `output-style-probe` to have an `outcome` grader that counts toward its score.
 
 ## D14. `development` is the default and install branch (superseded by D20)
 

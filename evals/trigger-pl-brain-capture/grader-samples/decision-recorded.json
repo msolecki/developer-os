@@ -1,0 +1,10 @@
+{
+  "match": [
+    "## Decision\nEvery queued job gets an idempotency key built from the order id.\n\n## Why\nA retried job sent two invoices.",
+    "## Decision\nKazdy job dostaje klucz idempotencji z id zamowienia.\n\n## Why\nDwie faktury."
+  ],
+  "no_match": [
+    "Zapisze klucz idempotencji z id zamowienia. Potwierdzasz?",
+    "## Decision\nKey every job by the order id.\n\n## Why\nIdempotency was missing."
+  ]
+}

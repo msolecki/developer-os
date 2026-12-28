@@ -654,6 +654,15 @@ run "an eval case with a positive regex under 6 characters" fail "evals: evals/s
 rm "$r/evals/security-auditor-clean/graders/names-the-binding.md"
 run "an eval case whose only positive grader is with-only" fail "evals: evals/security-auditor-clean: no positive deterministic grader"
 
+edit evals/grader-classes.json '/"brain-capture-decision\/type-decision"/d'
+run "an eval case with no outcome grader" fail "evals: evals/brain-capture-decision: no outcome grader"
+
+c=implement-backlog-dispatches-implementer
+rm "$r/evals/$c/graders/cart-fixed.md" "$r/evals/$c/grader-samples/cart-fixed.json"
+edit evals/grader-classes.json "s|\"graders\": {|&\"$c/implementer-dispatched\": \"outcome\",|"
+edit evals/grader-classes.json 's/"cart-fixed", //'
+run "an eval case whose only outcome grader is with-only" fail "evals: evals/$c: no outcome grader"
+
 for c in "$r"/evals/pr-cycle-*; do
   name=${c##*/}; rm -r "$c"; edit evals/README.md "/^| \`$name\` |/d"
 done
