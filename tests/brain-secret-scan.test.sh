@@ -57,6 +57,31 @@ exit=1" "$(scan "key $sk" "$S")"
 expect "sk- key after a quote" "line 1: sk-p...
 exit=1" "$(scan "OPENAI_KEY='$sk'" "$S")"
 
+# More credential shapes, each built from split strings. harvest redacts what the scan finds.
+rep() { printf "$1%.0s" $(seq 1 "$2"); }
+redacted() { printf '%s\n' "$1" | python3 -I -B -c 'import sys
+sys.path.insert(0, sys.argv[1] + "/plugin/skills/session-retro")
+import harvest
+print(harvest.redact(sys.stdin.read().strip()))' "$R" 2>&1; }
+pv="Zq7$(rep x 8)"
+b64="dXNlcjpw$(printf 'YXNzd29yZA%s' '==')"
+for k in "redis://:$pv@cache:6379/0" "DB_P""ASS=$pv" "MYSQL_P""WD=$pv" "export SMTP_P""ASS=\"$pv\"" "db_p""ass: $pv" \
+  "Authorization: Bas""ic $b64" "curl -u admin:$pv https://x.example" "curl -sS --user 'admin:$pv' https://x.example" \
+  "xa""pp-1-A0$(rep B 8)-$(rep 1 12)-$(rep c 32)" "S""G.$(rep a 22).$(rep b 43)" "h""f_$(rep a 34)" \
+  "py""pi-AgEIcHlwaS5vcmc$(rep a 40)" "ya""29.$(rep a 40)" "dop""_v1_$(rep a 64)" "shp""at_$(rep a 32)" \
+  "AGE-SECRET-""KEY-1$(rep Q 58)"; do
+  expect "shape found: ${k%%[=:@ ]*}" "exit=1" "$(scan "x $k" "$S" | tail -n 1)"
+  case "$(redacted "x $k")" in *'[REDACTED]'*) ;; *) echo "FAIL harvest: not redacted: ${k%%[=:@ ]*}" >&2; failed=1 ;; esac
+done
+for t in 'http://localhost:5173/@vite/client' 'http://localhost:8080/?next=@home' 'http://:8080/@fs/x' 'the first_pass = 1' \
+  'BY_PASS=$BY_PASS_VALUE' 'DB_P''ASS=$DB_PASSWORD' 'DB_P''ASS=${DB_PASSWORD}' 'MYSQL_P''WD=[REDACTED]' 'cd "$OLDPWD" && ls' \
+  'a_passes = compute_passes()' 'Basic understanding of the flow' 'Basic authentication is off' 'basic internationalization' \
+  'Basic read/write/execute permissions' 'curl -u "$GH_USER:$GH_TOKEN" https://x.example' 'curl -u admin:<password> x' \
+  'curl -u admin x' 'curl --user-agent "Mozilla:5.0" x' 'the pypi-package-name-of-this-project-is-long' 'see SG.md.txt' \
+  'the hf_hub_download function' 'a dop_v1_ prefix marks a token'; do
+  expect "stays clean: $t" "exit=0" "$(scan "$t" "$S" | tail -n 1)"
+done
+
 same=$(python3 -I -B -c 'import sys
 sys.path[:0] = [sys.argv[1] + "/plugin/hooks", sys.argv[1] + "/plugin/skills/brain-capture"]
 import guard_core, secret_scan

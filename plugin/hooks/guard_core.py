@@ -161,9 +161,15 @@ SECRET = re.compile(r"-----BEGIN|A[KS]IA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|
                     r"|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{36}|whsec_[A-Za-z0-9+/=]{20,}|(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}"
                     r"|(?<![A-Za-z0-9])[sr]k_(live|test)_[A-Za-z0-9]{16,}|AIza[0-9A-Za-z_-]{35}|(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}\.eyJ|eyJ[A-Za-z0-9_-]{10,1024}\.eyJ|xox[baprs]-"
                     r"|hooks\.slack\.com/services/T[A-Za-z0-9]+/|[Bb]earer[ \t]+[A-Za-z0-9._~+/-]{20,}"
-                    r"|://[^/\s:]{1,256}:[^@\s]{1,256}@|(?i:password|passwd|secret|token|api_?key|private_?key|access_?key)(?i:(?:[_-]?(?:access|secret|private|api|auth|key|token|base)){0,4})\s*=\s*\"?(?!(?:\$\{?(?:[A-Z_][A-Z0-9_]*|[a-z_]+)\}?|[:?][A-Za-z_]*)(?:[\s\"';,)\]\[&#]|\.(?:\s|$)|$))[^\]\s\"\[]{6,}"
-                    r"|(?i:password|passwd|secret|token|api_?key|private_?key|access_?key)(?i:(?:[_-]?(?:access|secret|private|api|auth|key|token|base)){0,4})[\"']?[ \t]*:[ \t]*[\"']?"
-                    r"(?=[^\s\"',\]\[]{0,256}[0-9])(?=[^\s\"',\]\[]{0,256}[A-Za-z])[^\s\"',\]\[]{8,}")
+                    r"|://[^/\s:]{0,256}:(?!\d{1,5}[/?#])[^@\s]{1,256}@|(?i:password|passwd|secret|token|api_?key|private_?key|access_?key|_(?:pass|pwd)(?![A-Za-z0-9_-]))(?i:(?:[_-]?(?:access|secret|private|api|auth|key|token|base)){0,4})\s*=\s*\"?(?!(?:\$\{?(?:[A-Z_][A-Z0-9_]*|[a-z_]+)\}?|[:?][A-Za-z_]*)(?:[\s\"';,)\]\[&#]|\.(?:\s|$)|$))[^\]\s\"\[]{6,}"
+                    r"|(?i:password|passwd|secret|token|api_?key|private_?key|access_?key|_(?:pass|pwd)(?![A-Za-z0-9_-]))(?i:(?:[_-]?(?:access|secret|private|api|auth|key|token|base)){0,4})[\"']?[ \t]*:[ \t]*[\"']?"
+                    r"(?=[^\s\"',\]\[]{0,256}[0-9])(?=[^\s\"',\]\[]{0,256}[A-Za-z])[^\s\"',\]\[]{8,}"
+                    r"|[Bb]asic[ \t]+(?=[A-Za-z0-9+/]{0,256}[a-z0-9+][A-Z])[A-Za-z0-9+/]{16,}"
+                    r"|curl(?![\w-])(?:[^\n;|&]|\\\n){0,200}?[ \t](?:-[A-Za-z]{0,8}u[ \t]*|--user[ \t=]+)[\"']?[^\s\"':]{1,64}:"
+                    r"(?!(?:\$\{?(?:[A-Z_][A-Z0-9_]*|[a-z_]+)\}?|<[^\s<>]{0,64}>|\[[^\]\s]{0,64}\]|\*{3,})(?:[\s\"']|$))[^\s\"']{4,}"
+                    r"|xapp-[0-9]-[A-Za-z0-9-]{20,}|(?<![A-Za-z0-9])SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}"
+                    r"|(?<![A-Za-z0-9_])hf_[A-Za-z0-9]{30,}|pypi-AgE[A-Za-z0-9_-]{16,}|ya29\.[A-Za-z0-9_-]{20,}"
+                    r"|do[opr]_v1_[A-Fa-f0-9]{40,}|shp(?:at|ca|pa|ss)_[A-Fa-f0-9]{32,}|AGE-SECRET-KEY-1[0-9A-Z]{20,}")
 INSTALL = {"i", "in", "ins", "inst", "insta", "instal", "install", "isnt", "isnta", "isntal", "isntall", "it", "add", "a",
            "update", "up", "upgrade", "remove", "rm", "uninstall", "un"}
 # Read after the call: a PreToolUse additionalContext arrives with the tool's result, so the commit exists by then.
