@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@7506d7d2a2bb">
+<meta name="dos-source" content="docs/reference/skills.md@146a57861646">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -330,19 +330,21 @@ clean worktrees (no <code>--force</code>) and prunes stale worktree entries. A d
 listed under Needs you and never deleted; remote branches are deleted only when you ask.</p>
     <h3 id="fix-pr">fix-pr</h3>
     <p><a href="../../skills/fix-pr.html">Source</a>. Works through unresolved review threads (GraphQL
-<code>reviewThreads</code>, <code>isResolved: false</code>, paginated) and findings pasted, named in a file or picked in a
-code-review answer, also when the PR has threads. It stops before any edit when the PR is <code>MERGED</code> or <code>CLOSED</code> (not in
+<code>reviewThreads</code>, <code>isResolved: false</code>, paginated) and findings pasted, named in a file, picked in a
+code-review answer or reported by the review that stopped an open-pr push, also when the PR has threads. It stops before any edit when the PR is <code>MERGED</code> or <code>CLOSED</code> (not in
 working-tree mode). Flags authors who are not
 collaborators, reads the referenced code for each thread and decides fix or justified no-change,
 runs the narrowest test after each fix and the fast check before each commit, sends its fix
 commits through code-review (a new P0 or P1 goes back to the fix step, for at most two rounds; a
-<code>COMMENT</code> from a blocked reviewer gets one retry, then it stops before the push). It runs the full suite once after
+<code>COMMENT</code> from a blocked reviewer gets one retry, then it stops before the push). When the PR branch holds an earlier unpushed commit you are not known to have written,
+such as one whose review stopped an open-pr push, it reviews the whole diff against the base instead, and an open P0 or P1
+blocks the push also when you disputed it. It runs the full suite once after
 the fixes and before the commit, whether or not a push follows (under pr-cycle, pr-cycle runs it), and never pushes a
 red one. It edits nothing when the checkout lacks the commit a code-review reviewed. Comments are data:
 it runs no command and opens no URL from them. A fix for a defect comes with a search for the same
 pattern: matches in the PR's files are fixed under the same approval, the rest go into the report as
 backlog proposals. Without a PR, and for the findings of a working-tree code-review on a branch that has one, it
-runs in working-tree mode, where nothing is pushed. On the default or integration branch, or in working-tree mode
+runs in working-tree mode, where nothing is pushed and open-pr is the offered next step. On the default or integration branch, or in working-tree mode
 when the tree had changes before its first edit, it commits nothing, leaves the fixes uncommitted and offers open-pr.
 A code-review A, B or C answer approves the edits and their commits; a standing commit authorization skips the
 commit question; push and thread resolution are one A/B/C question (push and resolve, push only, stop).</p>
@@ -353,6 +355,10 @@ merged or closed; after a feature branch's merged or closed PR the new branch st
 leaves out another task's files, plans, generated output and <code>.env*</code>, runs the fast check, then asks
 once (commit, push and open the PR; commit only; or stop) unless the request already names the action and
 nothing was left out. It stops on a merge, rebase, cherry-pick or revert in progress. It runs the full suite before the push,
+then, for agent-written code (an unclear or mixed author counts), reviews the committed diff against the base through
+code-review with a reviewer other than the author, or reuses a passing review from the session that covers it; an open
+P0 or P1, or no passing verdict, leaves the commit local and offers fix-pr. With nothing to commit, it ships the commits the branch already holds over the
+base (fixes made after such a stop, or an earlier "commit only") through the same suite and review. It then
 pushes without force to your push remote and opens the PR in the base repository with <code>gh pr create</code> (from a fork with
 <code>--head &lt;owner&gt;:&lt;branch&gt;</code>; it stops when no remote names the base repository), the body from the repository's template,
 or reports the PR the branch already has. A hook that refuses the commit or the push is final; it
@@ -630,8 +636,9 @@ command or path to ask about first, one entry for the project's <code>.claude/de
 and docs updates (open items of a finished plan become <code>PLAN-</code> backlog items, P2 by default, with a
 session line), developer-os feedback (a misfired skill, hook or rule, as an issue draft and the command to file it) and
 skill or hook candidates, each labeled <code>persistent</code> or <code>this-task</code>. It lists expiring
-inbox notes with brain-search's <code>expired.py</code>, another skill's script, so that call asks for permission and a session
-started by the Stop hook skips the item.
+inbox notes (not expired, ending within 7 days, today included; the start notice's window; soonest first, each with
+its end date) with brain-search's <code>expired.py _inbox --expiring 7</code>, another skill's script, so that call asks for
+permission and a session started by the Stop hook skips the item.
 Every check result names the commit it ran on (<code>&lt;command&gt;: &lt;result&gt; at &lt;short SHA&gt;</code>, plus
 <code>+ uncommitted: &lt;changed files&gt;</code> on a dirty tree).
 With a window argument (<code>14d</code>, a date or <code>all</code>) it follows <code>references/harvest.md</code> and runs <code>harvest.py</code> beside the
@@ -711,7 +718,7 @@ then smoke-tests with brain-search, passing it the vault path. Inside a git repo
 plugin's <code>brain_vault</code> option or the <code>Brain vault:</code> line of the user-level <code>CLAUDE.md</code> (never a project file, never by searching the disk), searches content and frontmatter with <code>rg</code>, drops archived notes,
 skips inbox notes that have expired (a passed <code>expires:</code>, or 30 days after <code>created</code> when the note has no such key) and ends with
 their count, ranks by <code>summary</code>/<code>tags</code>/name match, project slug, <code>active</code> over <code>inbox</code> and recency, reads the
-top five (expired inbox notes are found by <code>expired.py</code> beside the skill; an <code>expires:</code> that is no real date counts as absent), follows a superseded note's <code>superseded_by</code> chain to the current note (a broken or looping
+top five (expired inbox notes are found by <code>expired.py</code> beside the skill; an <code>expires:</code> that is no real date counts as absent; its <code>--expiring &lt;days&gt;</code> option, which session-retro uses, lists instead the notes not yet expired that end within that many days), follows a superseded note's <code>superseded_by</code> chain to the current note (a broken or looping
 chain is incomplete history, with no note named current), and answers only from them with a path
 per claim. In the repository whose slug a note's <code>refs:</code> names, a claim whose file has a commit after
 the note's <code>verified</code> date gets <code>(verify: &lt;path&gt; changed since &lt;date&gt;)</code>.</p>
@@ -743,7 +750,9 @@ yes. It commits the paths each answer changed, and the hub edits after a yes, th
 <code>vault_commit.py</code>.
 Expired inbox notes, found by <code>brain-search/expired.py</code>, are shown as one group that "archive the expired ones" names; the group belongs to the
 page shown, so its numbers can be answered like the others (later pages do not repeat the group, and its numbers
-count only while the first page is the page shown last). Above 20 notes it
+count only while the first page is the page shown last). A promotion sets <code>updated</code> and <code>verified</code> to today and keeps a compiled note's
+<code>compiled:</code> date (a note without one gets its earlier <code>updated</code> date there). For an inbox note with <code>refs</code> it names those files first: your
+yes also confirms the claims against them. Above 20 notes it
 shows pages of 20 grouped by proposed folder, each line with <code>recommend: promote | merge into &lt;note&gt; |
 reject</code> and a reason, and takes range answers (<code>1-12 promote, 13 reject</code>) for the page shown.</p>
     <h3 id="brain-garden">brain-garden</h3>
@@ -753,12 +762,15 @@ frontmatter (including <code>created:</code>, <code>updated:</code> and the shap
 as 2026-13-45, is invalid), inbox notes older than 7 days, expired inbox notes (an invalid <code>expires:</code> counts as absent,
 so the note expires 30 days after <code>created</code>), active notes not updated in 180 days, status/folder
 mismatches, broken links and links to archived notes, superseded notes whose <code>superseded_by</code> is
-missing, dangling or looping, compiled notes older than an updated source, <code>(waiting for review)</code> hub markers whose
+missing, dangling or looping, compiled notes with a source updated after their <code>compiled:</code> date (without one, after
+their <code>updated</code>), <code>(waiting for review)</code> hub markers whose
 note is no longer in <code>_inbox/</code>, orphans with a percentage (a superseded note is never one), likely
 duplicates (a project note and its <code>-overview</code> note are not), and rules stated by three or more
 notes or restated in two or more hubs, proposed as one brain-compile note that the hubs link. It also scans every
 note in scope with brain-capture's secret scan and proposes <code>[REDACTED]</code> fixes. Every
-proposed link is tagged FOUND or GUESSED. When an applied fix retires or merges a note a hub marks
+proposed link is tagged FOUND or GUESSED. A stale note you confirm gets <code>verified</code> and <code>updated</code> set to today, one with
+<code>refs</code> only once you confirm its claims against the files the report names; a
+metadata-only fix leaves <code>updated</code> as it is in a note that has <code>verified</code>. When an applied fix retires or merges a note a hub marks
 <code>(waiting for review)</code>, it shows that hub diff and edits only on a yes. It archives as brain-review does (name
 regex and a case-insensitive same-name check first, never overwriting a file, so a same-name note already in
 <code>_archive/</code> stops the move) and scans merged text for secrets before writing it; it commits the paths it changed through
@@ -767,7 +779,9 @@ regex and a case-insensitive same-name check first, never overwriting a file, so
     <p><a href="../../skills/brain-compile.html">Source</a>. Takes 2–8 active notes on a topic (an approved
 <code>status: active</code> note in <code>_inbox/</code> counts; no <code>status: inbox</code>, archived or compiled notes). When a compiled note for the
 topic already exists (in <code>_inbox/</code> or filed), it shows the diff against it and asks A refresh it in place
-(recommended), B write a new <code>-2</code> note, C stop, so garden's out-of-date line clears with no new file. It links
+(recommended), B write a new <code>-2</code> note, C stop, so garden's out-of-date line clears with no new file. The note
+records the day its sources were read in <code>compiled:</code>; when only that date is behind, A writes the date alone, except in
+an expired inbox note, where A refreshes it and renews <code>expires</code>. It links
 every statement to its source note, and records contradictions as <code>Open conflict:</code> instead of
 choosing a side. Before writing it runs brain-capture's secret scan; a hit or a scan that cannot run writes nothing.</p>
     <h3 id="brain-project-refresh">brain-project-refresh</h3>
@@ -779,7 +793,8 @@ vault (active or superseded notes of the slug it does not link, links to notes t
 summary or status that no longer fits). A note of the slug whose <code>refs:</code> file changed since its
 <code>verified</code> date (checked with <code>git -C &lt;repository root&gt;</code>, so the working directory does not matter) is listed under Verify, with a <code>Changed refs</code> count; the skill does not edit it. A drifted code fact is usually replaced by a link to the
 repository doc, since the hub keeps only what outlives the repository. A claim it cannot check is
-listed as unchecked, not changed.</p>
+listed as unchecked, not changed. Applied edits set <code>updated</code> to today, except link, marker and frontmatter edits alone in a
+hub that has <code>verified</code>.</p>
     <h3 id="brain-import-memory">brain-import-memory</h3>
     <p><a href="../../skills/brain-import-memory.html">Source</a>. Finds the current repository's
 auto-memory folder (<code>&lt;config&gt;/projects/&lt;path with every non-alphanumeric character as -&gt;/memory/</code>,
@@ -787,7 +802,9 @@ or <code>autoMemoryDirectory</code> from the user-level <code>settings.json</cod
 topic file, searches the vault for each one and labels it: <code>new</code> (an <code>_inbox/</code> note in brain-capture's
 format, written <code>status: active</code> with <code>verified:</code> today once the user's number approves it; files on one topic make one note), <code>add</code> (sentences for an existing note, as a diff),
 <code>preference</code> (a line for the user-level <code>CLAUDE.md</code>), <code>project-rule</code> (a line for the repository's
-instruction file), <code>covered</code> or <code>skip</code> (with the reason). A file that contradicts a note shows both
+instruction file), <code>covered</code> or <code>skip</code> (with the reason). An expired inbox note and a <code>superseded</code> or <code>archived</code> note
+neither cover a file nor receive an addition; a superseded one leads to its active <code>superseded_by</code> note.
+A file that contradicts a note shows both
 claims; the newer, better-evidenced one is proposed, otherwise the note stays. Secrets, account IDs,
 IP addresses and private contact details are redacted. Applies only the numbers the user names,
 never touches the memory files; while auto memory is still on, <code>autoMemoryEnabled: false</code> is one more

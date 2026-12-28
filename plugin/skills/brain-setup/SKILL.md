@@ -39,6 +39,8 @@ for d in DEV INFRA PROJECTS QA TOOLS _archive _inbox _reports _views templates; 
 (cd "$TPL" && for f in _views/*.base templates/note.md; do [ -e "$V/$f" ] || cp "$f" "$V/$f"; done)
 if [ -e "$V/.git" ] || [ -e "$V/.gitignore" ]; then
   touch "$V/.gitignore"
+  # end an unterminated last line, or the first rule added would be glued onto it
+  [ -s "$V/.gitignore" ] && [ -n "$(tail -c1 "$V/.gitignore")" ] && echo >> "$V/.gitignore"
   while IFS= read -r l; do case "$l" in ''|'#'*) continue;; esac; grep -qxF "$l" "$V/.gitignore" || printf '%s\n' "$l" >> "$V/.gitignore"; done < "$TPL/.gitignore"
 fi
 ```

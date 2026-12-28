@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/glossary.md@c611be4ad90d">
+<meta name="dos-source" content="docs/glossary.md@62d150be77ac">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -69,7 +69,7 @@ reference page links there: agents in <a href="reference/agents.html">reference/
           <tr><td>Promote</td><td>Move an inbox note the user names to a topic folder, as <code>status: active</code> (brain-review).</td></tr>
           <tr><td>Archive</td><td>Move a note to <code>_archive/</code> with <code>status: archived</code>. The plugin's replacement for deletion.</td></tr>
           <tr><td>Superseded note</td><td>A note replaced by a newer one: <code>status: superseded</code> and <code>superseded_by: "[[note]]"</code>, kept in its topic folder as history.</td></tr>
-          <tr><td>Compiled note</td><td>A brain-compile note synthesized from at least two active notes, with a <code>sources:</code> list and the <code>compiled</code> tag.</td></tr>
+          <tr><td>Compiled note</td><td>A brain-compile note synthesized from at least two active notes, with a <code>sources:</code> list, a <code>compiled:</code> date (the day the sources were read) and the <code>compiled</code> tag.</td></tr>
           <tr><td>Stale note</td><td>An active note whose <code>updated</code> is more than 180 days old.</td></tr>
           <tr><td>Orphan</td><td>A note outside <code>_inbox/</code> and <code>_archive/</code>, not superseded, that no wiki link targets.</td></tr>
           <tr><td>FOUND / GUESSED</td><td>brain-garden's tag on a proposed link: stated in both notes, or inferred. "Apply all" covers only FOUND.</td></tr>

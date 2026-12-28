@@ -365,7 +365,8 @@ not counted, and that a typed skill command takes over the `--outcomes` counts;
 `tests/brain-garden.test.sh` runs brain-garden's `garden.py` with a fixed today on a fixture vault and expects the exact
 report (supersede cycles and chains, expiry, compiled notes, refs, archived and broken links, `(waiting for review)`
 hub markers whose note left `_inbox/`, orphans, skipped folders, git-ignored notes), and that the vault template has
-no such marker, and runs the skill's secret-scan loop on a note named `a|b&c.md`; `tests/brain-expired.test.sh` runs `brain-search/expired.py` on the whole vault and on `_inbox`;
+no such marker, and runs the skill's secret-scan loop on a note named `a|b&c.md`; `tests/brain-expired.test.sh` runs `brain-search/expired.py` on the whole vault and on `_inbox`, and its
+`--expiring` window with a fixed today (today and day 7 in, yesterday and day 8 out, soonest first) and its usage errors;
 `tests/brain-vault-commit.test.sh` runs `plugin/skills/brain-capture/vault_commit.py` in a temporary repository whose
 vault is a subdirectory and checks that only the named paths are committed while an unrelated staged file stays
 staged, both sides of a move (also when the move is already staged), a never-tracked move source and an ignored path
@@ -373,6 +374,9 @@ dropped, a skip for a merge in progress, a detached HEAD, a refused commit and n
 nothing committed for `.`, a trailing slash, a directory (also one deleted on disk) and a path into `.git`;
 `tests/brain-secret-scan.test.sh` checks that brain-capture's `secret_scan.py` reads the `SECRET` patterns from the
 guard and flags each of them;
+`tests/brain-setup-gitignore.test.sh` runs the `.gitignore` block of brain-setup's step 2b, taken from its `SKILL.md`,
+on temporary vaults and expects every existing line intact, also without a final newline, and a second run to add
+nothing;
 `tests/session-retro-state.test.sh` runs session-retro's `state.py` on throwaway repositories with and without
 `origin/HEAD` and outside git;
 `tests/session-retro-harvest.test.sh` runs session-retro's `harvest.py` on the synthetic transcript in

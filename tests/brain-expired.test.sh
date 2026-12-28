@@ -38,10 +38,11 @@ $V/_inbox/by-expires.md: expired 2026-10-14
 $V/_inbox/crlf.md: expired 30 days after 2026-01-02
 $V/_inbox/impossible.md: expired 30 days after 2026-09-02
 $V/_inbox/never.md: expired 30 days after 2026-09-01" "$(python3 -I "$E" "$V" _inbox 2026-10-15)"
+U="usage: expired.py <vault> [<folder>] [--expiring <days>] [<today YYYY-MM-DD>]"
 out=$(python3 -I "$E" "$V" no-such-folder 2>&1)
-expect "a missing folder is a usage error" "2 usage: expired.py <vault> [<folder>] [<today YYYY-MM-DD>]" "$? $out"
+expect "a missing folder is a usage error" "2 $U" "$? $out"
 out=$(python3 -I "$E" "$V" 2026-13-45 2>&1)
-expect "an impossible today is a usage error" "2 usage: expired.py <vault> [<folder>] [<today YYYY-MM-DD>]" "$? $out"
+expect "an impossible today is a usage error" "2 $U" "$? $out"
 expect "today defaults to the current date" "" "$(python3 -I "$E" "$V" 2>&1 | grep -v ': expired ')"
 
 # ARCH-01: one reading of `expires:` for brain-search and brain-garden (a trailing comment is no reason to call it invalid).
@@ -61,5 +62,32 @@ H=$T/hooks-read
 mkdir -p "$H/_inbox"
 printf -- '---  \nstatus: Inbox\ncreated: 2026-09-01\n---\t\n' > "$H/_inbox/upper.md"
 expect "a status in another case and a fence with trailing blanks are read as the hooks read them" "$H/_inbox/upper.md: expired 30 days after 2026-09-01" "$(python3 -I "$E" "$H" _inbox 2026-10-15)"
+
+# BRAIN-26: --expiring lists only the notes not expired today that end within <days>, inclusive, soonest first.
+# The window is the start notice's (today <= end <= today + 7); the file names are not in date order.
+V=$T/window
+mkdir -p "$V/_inbox"
+note _inbox/a-day-7.md inbox 2026-10-10 2026-10-22
+note _inbox/b-today.md inbox 2026-10-10 2026-10-15
+note _inbox/c-by-created.md inbox 2026-09-20
+note _inbox/d-long-expired.md inbox 2026-06-01
+note _inbox/e-day-8.md inbox 2026-10-10 2026-10-23
+note _inbox/f-yesterday.md inbox 2026-10-10 2026-10-14
+note _inbox/g-approved.md active 2026-10-10 2026-10-18
+want="$V/_inbox/b-today.md: expires 2026-10-15
+$V/_inbox/c-by-created.md: expires 2026-10-20
+$V/_inbox/a-day-7.md: expires 2026-10-22"
+expect "expiring within 7 days" "$want" "$(python3 -I "$E" "$V" _inbox --expiring 7 2026-10-15 2>&1)"
+expect "expiring within 0 days is today alone" "$V/_inbox/b-today.md: expires 2026-10-15" "$(python3 -I "$E" "$V" _inbox --expiring 0 2026-10-15 2>&1)"
+# Without a today the window starts on the current date.
+now=$(python3 -I -c 'import datetime; print(datetime.date.today().isoformat())')
+note _inbox/h-now.md inbox "$now" "$now"
+expect "--expiring without a today" "$V/_inbox/h-now.md: expires $now" "$(python3 -I "$E" "$V" _inbox --expiring 0 2>&1)"
+for bad in "" x -1 1.5 123456; do
+  out=$(python3 -I "$E" "$V" _inbox --expiring "$bad" 2026-10-15 2>&1)
+  expect "--expiring '$bad' is a usage error" "2 $U" "$? $out"
+done
+out=$(python3 -I "$E" "$V" _inbox --expiring 2>&1)
+expect "--expiring with no value is a usage error" "2 $U" "$? $out"
 
 exit "$failed"

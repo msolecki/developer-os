@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/open-pr/SKILL.md@65828b0969fa">
+<meta name="dos-source" content="plugin/skills/open-pr/SKILL.md@ba6cf9e02ad7">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -45,7 +45,7 @@
   <main id="main" class="prose">
     <p class="breadcrumb"><a href="index.html">Skills</a> / Engineering</p>
     <h1 id="open-pr">open-pr</h1>
-    <p class="lede">Commits the current change on a feature branch, pushes it and opens a pull request against the integration branch after the fast check, leaving unrelated files out.</p>
+    <p class="lede">Commits the current change on a feature branch, pushes it and opens a pull request against the integration branch after the fast check, leaving unrelated files out. Agent-written code is pushed only after a passing independent review.</p>
 
     <dl class="facts">
       <div class="fact"><dt>Group</dt><dd>Engineering</dd></div>
@@ -65,18 +65,19 @@
     <h2 id="what-it-does">What it does</h2>
     <ol>
       <li><strong>Reads the state.</strong> A merge, cherry-pick, revert or rebase in progress stops it, for you to finish or abort. Then the working tree, the current branch, the <code>origin</code> remote, the integration branch (the one the project names, else the remote's default; with neither, the question asks for the base) and, with <code>gh</code>, the branch's PR. On the default or integration branch, on a detached HEAD, or on a branch whose PR is merged or closed (it says so, with the URL), it proposes a feature branch named from the change; it never commits there. It also resolves the base repository (the PR's URL, else what you or the project name, else <code>gh repo view</code>: the parent of a fork) and fetches and compares the base and pull refs through the remote that names it; where the commands on this page say <code>origin</code> for them, that remote is meant. When no remote matches, it stops and names the <code>git remote add</code> for you to run. Without <code>gh</code> it uses <code>origin</code>, and asks when an <code>upstream</code> remote exists too.</li>
-      <li><strong>Picks the files.</strong> It groups the changed files into this change and the rest, and leaves out another task's files, <code>docs/plans/</code>, generated output, <code>.env*</code> and keys, tokens or other secrets in the diff, listing them. It stages explicit paths only.</li>
+      <li><strong>Picks the files.</strong> It groups the changed files into this change and the rest, and leaves out another task's files, <code>docs/plans/</code>, generated output, <code>.env*</code> and keys, tokens or other secrets in the diff, listing them. It stages explicit paths only. With nothing to commit, it ships the commits the branch already holds over the base, such as fixes committed after a review stopped the push or an earlier "commit only": it shows them, offers push and open the PR or stop, skips the fast check and the commit, and runs the same full suite and review; the PR title is the oldest commit's subject. It stops when there is no such commit or no <code>origin</code>, when the feature branch's PR is merged or closed, or when the open PR already holds the current commit.</li>
       <li><strong>Runs the fast check.</strong> Lint, types and the tests of the changed area; on red it shows the failures and stops.</li>
       <li><strong>Asks once.</strong> It drafts the commit message in the repository's convention, with only the trailers the repository's or your instructions ask for, shows the branch, the files, the left-out files and the message, and asks: commit, push and open the PR (recommended), commit only, or stop. Without an <code>origin</code> remote the first answer is not offered. When no branch was proposed, nothing was left out, the base is known and your request already names an available action ("commit and open a PR", "just commit it"), it still shows the list and the message but skips the question. When a branch is proposed and the current branch is not the base, it also fetches and shows the commits since the base: the ones the new branch carries or, when it starts at the fetched base, the ones that stay on the old branch.</li>
       <li><strong>Commits</strong> with explicit paths. After a feature branch's PR was merged or closed, the new branch starts at the fetched base, not at the old branch, and the fast check runs again (from the default or integration branch, whose merged PR is a release, it starts at the current commit, so unpushed commits are kept); a failed fetch or local changes that conflict stop it. A hook that refuses the commit is final: it shows the output and stops, never skipping hooks.</li>
-      <li><strong>Pushes and opens the PR.</strong> It runs the full suite once and pushes without force to your push remote (your fork in a contributor's clone, never the parent's); a hook that refuses the push is final. When the branch already has a PR it reports that one; otherwise it opens the PR with <code>gh pr create</code> in the base repository against the integration branch (or the feature branch this one was cut from), naming the head as <code>owner:branch</code> from a fork, the body from the repository's PR template or, without one, what changed, why, how it was verified and the risks. It scans the body file for secrets first with brain-capture's script; a hit stops it and shows the lines, and so does a scan that did not run. Without <code>gh</code> it stops after the push and gives the base repository's compare URL.</li>
-      <li><strong>Reports</strong> the branch, the commit, the files committed and left out, the checks with their results and the PR URL, and offers <a href="pr-cycle.html">pr-cycle</a> to take the PR to a merge verdict, or <a href="merge-when-green.html">merge-when-green</a> to merge it once CI is green; for a long CI wait with no merge, you can type <code>/steward</code> to watch the PR.</li>
+      <li><strong>Reviews before the push.</strong> On the push answer it runs the full suite once; on red it stops with the commit local. After a green suite, agent-written code needs an independent review: it is skipped only when the skill knows you wrote everything the push sends, the whole diff against the base with earlier commits on the branch included, so an unclear author and a mixed diff count as agent-written. A passing review from this session is reused when it covers that whole diff: one of the same commit, or, when this commit is the branch's only one over the base, one of exactly the change it holds with nothing edited since. Otherwise the committed diff goes through <a href="code-review.html">code-review</a> to the <code>code-reviewer</code> agent, never the author. You did not ask for that review, so it asks no fix question, and no code is edited. It passes on <code>APPROVE</code>, or on a <code>COMMENT</code> whose open question you answered so that no P0 or P1 remains; a blocked reviewer is dispatched once more. Without a pass (an open P0 or P1, an unanswered open question, no verdict) nothing is pushed: it reports the findings or the blocker, the branch and the commit, and offers <a href="fix-pr.html">fix-pr</a>; without a PR, fix-pr commits the fixes and pushes nothing, so running open-pr again pushes them.</li>
+      <li><strong>Pushes and opens the PR.</strong> It pushes without force to your push remote (your fork in a contributor's clone, never the parent's); a hook that refuses the push is final. When the branch already has a PR it reports that one; otherwise it opens the PR with <code>gh pr create</code> in the base repository against the integration branch (or the feature branch this one was cut from), naming the head as <code>owner:branch</code> from a fork, the body from the repository's PR template or, without one, what changed, why, how it was verified and the risks. It scans the body file for secrets first with brain-capture's script; a hit stops it and shows the lines, and so does a scan that did not run. Without <code>gh</code> it stops after the push and gives the base repository's compare URL.</li>
+      <li><strong>Reports</strong> the branch, the commit, the files committed and left out, the checks with their results, the review (its verdict with the P2, P3 and disputed findings, or why none ran) and the PR URL, and offers <a href="pr-cycle.html">pr-cycle</a> to take the PR to a merge verdict, or <a href="merge-when-green.html">merge-when-green</a> to merge it once CI is green; for a long CI wait with no merge, you can type <code>/steward</code> to watch the PR.</li>
     </ol>
 
     <h2 id="boundaries">Boundaries</h2>
     <div class="callout">
       <h3 id="stops-when">Stops when</h3>
-      <p>The PR is open, the commit is made on "commit only" or without an <code>origin</code> remote, a git operation is in progress, no remote names the base repository, a check is red or a hook refuses, or you answer stop with nothing committed. Review, fixes and merging are separate steps you start.</p>
+      <p>The PR is open, the commit is made on "commit only" or without an <code>origin</code> remote, a git operation is in progress, no remote names the base repository, a check is red or a hook refuses, the review does not pass (the commit stays local), there is nothing to commit and no commit to ship, or you answer stop with nothing committed. Fixes and merging are separate steps you start.</p>
     </div>
     <div class="callout never">
       <h3 id="never">Never</h3>
@@ -85,6 +86,7 @@
         <li>Force-push, amend or rebase a pushed commit, or skip hooks with <code>--no-verify</code>.</li>
         <li>Stage with <code>git add -A</code> or <code>git add .</code>, or commit files the list did not show.</li>
         <li>Commit or push before your answer when it asks, or push with a red full suite.</li>
+        <li>Push agent-written code without a passing independent review, or edit code to clear one of its findings.</li>
         <li>Merge the pull request.</li>
       </ul>
     </div>
@@ -93,7 +95,8 @@
     <ul>
       <li><a href="pr-cycle.html">pr-cycle</a> takes the opened PR to a merge verdict.</li>
       <li><a href="merge-when-green.html">merge-when-green</a> merges it once CI is green.</li>
-      <li><a href="code-review.html">code-review</a> reviews the change before or after you open the PR.</li>
+      <li><a href="code-review.html">code-review</a> runs the review before the push, and reviews the change whenever you ask.</li>
+      <li><a href="fix-pr.html">fix-pr</a> works through the findings that stopped a push.</li>
     </ul>
 
     <nav class="doc-foot" aria-label="Source">

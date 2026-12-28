@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@f11c1c000b38">
+<meta name="dos-source" content="docs/product/decisions.md@4bbd7d92c938">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="decisions">Decisions</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/product/decisions.md">docs/product/decisions.md</a></span><span>Verified 2026-12-23</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/product/decisions.md">docs/product/decisions.md</a></span><span>Verified 2026-12-28</span></p>
     <p>One register for the plugin era. Each entry: date, decision, why, and the commit that put it in the code.
 Alternatives are listed only where the history records them. Never renumber; when a decision is replaced, mark it superseded and
 add a new entry. Decisions of the CLI era are not carried over; their history is at the git tag
@@ -1252,6 +1252,14 @@ side-effect workflow.</li>
 branch, whose commits a squash merge leaves outside the base. The PR goes to the base repository, resolved once from
 the PR, the user or project, or the fork's parent; the branch is pushed to the user's push remote. pr-cycle and
 code-review take the base and pull refs from the same remote.</li>
+<li><strong>Amended 2026-12-28:</strong> on the push answer, after the full suite, agent-written code is reviewed before the push: the
+committed diff against the base goes through code-review to <code>developer-os:code-reviewer</code>, never its author, or a
+passing review from the session that covers the same diff is reused. An unclear author and a mixed diff count as
+agent-written; only a diff the user wrote whole, earlier commits included, needs none. Without a pass (an open P0 or P1, an unanswered open question, no
+verdict) the commit stays local and fix-pr is offered. open-pr asks no further question and edits no code. The core
+rules require this review before a push or PR, and open-pr skipped it (FLOW-71). With nothing to commit, open-pr ships
+the commits the branch already holds, so fixes made after a stop reach the push; fix-pr on a PR branch with an earlier
+unpushed commit reviews the whole diff, and a disputed P0 or P1 does not lift the stop.</li>
     </ul>
     <h2 id="d35-supported-platforms-are-macos-linux-and-wsl">D35. Supported platforms are macOS, Linux and WSL</h2>
     <ul>
@@ -1574,6 +1582,8 @@ here before reversing a rule.</p>
           <tr><td>2026-12-19</td><td>Four rules: fixtures that expire on a date, order-dependent tests on a shared database, handlers captured from <code>process.once</code>, no source edits while e2e runs against <code>next dev</code></td><td><code>testing-conventions</code></td><td>Each failure repeated with no rule to catch it</td></tr>
           <tr><td>2026-12-20</td><td>code-review's fix question is A) every finding, P3 included (recommended) B) P0 to P2 C) P0 and P1 D) stop, with only P3 open A or D; an A, B or C answer approves fix-pr's edits and commits (D38 amended)</td><td><code>code-review</code>, <code>fix-pr</code></td><td>In one week the answer was typed out as "fix everything" 23 times, across 8 projects</td></tr>
           <tr><td>2026-12-23</td><td>The delegate rules open with what is true of every subagent: the session has rules it did not get at its start (D36 amended)</td><td><code>plugin/rules/delegate.md</code></td><td>A subagent that compacts gets the core rules from <code>SessionStart</code>, so "rules you did not load" was false after that (HOOKS-20)</td></tr>
+          <tr><td>2026-12-28</td><td>The delegate rules write what lands in a repository in English unless the project says otherwise; the install line ends "only when the brief asks", 7 bytes shorter with the same meaning, so the file is 1194 of its 1200 bytes</td><td><code>plugin/rules/delegate.md</code></td><td>core.md and D15 let a project's own language requirement win, but the delegate rules lifted the English rule only for the brief, so an implementer in a project with Polish copy was told to write English (RULE-03)</td></tr>
+          <tr><td>2026-12-28</td><td>open-pr runs, or reuses, an independent code-review of agent-written code before the push; an open P0 or P1 leaves the commit local, and fix-pr does not push it past that finding (D34 amended)</td><td><code>open-pr</code>, <code>fix-pr</code></td><td>core.md requires the review before a push or PR, and "commit and open a PR" pushed after the full suite alone (FLOW-71)</td></tr>
         </tbody>
       </table>
     </div>

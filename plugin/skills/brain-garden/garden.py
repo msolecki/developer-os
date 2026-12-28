@@ -69,7 +69,7 @@ def garden(vault, today):
         seen = {}
         fm = nfm = 0
         has = set()
-        st = ty = cr = up = sm = sb = ex = vf = rf = key = sec = ""
+        st = ty = cr = up = sm = sb = ex = vf = cp = rf = key = sec = ""
         comp = code = False
         with open(os.path.join(vault, rel), encoding="utf-8", errors="replace", newline="") as fh:
             text = fh.read()
@@ -109,6 +109,8 @@ def garden(vault, today):
                             ex = v
                         elif key == "verified":
                             vf = v
+                        elif key == "compiled":
+                            cp = v
                 if key == "refs":
                     v = re.sub(r"^refs:", "", line, count=1)
                     rf += "," + re.sub(r"^[ \t]*-[ \t]*", "", v, count=1)
@@ -144,8 +146,9 @@ def garden(vault, today):
                 links.append(link)
                 tgt.add(t.lower())
         crd, upd_day = notes_mod.parse_day(cr), notes_mod.parse_day(up)   # dates compare as dates, not as raw text
-        if comp and upd_day:
-            cmp[f] = upd_day     # a compiled note is out of date once a source is updated after it
+        built = notes_mod.parse_day(cp) or upd_day   # a promotion raises `updated`, so it cannot date the synthesis
+        if comp and built:
+            cmp[f] = built   # a compiled note is out of date once a source is updated after this day
         if st != "superseded":
             for link in links[nl0:]:
                 link[3] = False     # superseded_by elsewhere is a plain link
@@ -184,6 +187,8 @@ def garden(vault, today):
             ex = ""
         if "verified" in has and not valid_date(vf):
             out.append(f + ": invalid verified: " + vf)
+        if "compiled" in has and not notes_mod.parse_day(cp):
+            out.append(f + ": invalid compiled: " + cp)
         if "refs" in has:   # shape only: "<slug>:<repo-relative path>"; the files are checked by brain-search
             if "verified" not in has:
                 out.append(f + ": refs without verified")
