@@ -403,8 +403,10 @@ branch, also one followed by `else` or `elif`, or a `{ …; }` block, also befor
 `>& log`, a commit followed by `&&` and a construct such as `&& { …; }` or `&& if …; fi`, which counts only when
 nothing after that construct masks it, and one in a condition, an `else` branch,
 a loop or a function body, also with its `{` on the next line, which never counts) and `AFFIRM` once per case;
-`tests/lanes.test.sh` runs parallel-lanes' `lanes.py` in a temporary repository with a stub `claude` first on
-`PATH` and checks the launch (one `pids.txt` line per lane, the `.git` deny rules, and a second launch, a
+`tests/lanes.test.sh`, `tests/lanes-rules.test.sh`, `tests/lanes-integrate.test.sh`, `tests/lanes-hook.test.sh`,
+`tests/lanes-scan.test.sh` and `tests/lanes-stop.test.sh` are the parts of one suite (`tests/lanes-cases.sh`,
+sourced by each with its `LANES_PART`, so they run side by side). It runs parallel-lanes' `lanes.py` in a temporary repository with a stub `claude` first on
+`PATH` and checks that no git runs outside the checkout that holds the run directory, the launch (one `pids.txt` line per lane, the `.git` deny rules, and a second launch, a
 moved worktree `HEAD`, a lane without a budget or with an infinite one, a duplicate or path-like lane name, a
 `fast_check` with a bracket, a `drop_deny` path outside the deny list or naming `.git`, and a `base` that is
 no full commit id refused), the status table (a changed prompt, a rewritten worktree `.git` file, a reused PID
@@ -422,7 +424,7 @@ again with a `ps` and an `lsof` first on `PATH` that answer nothing, so `lanes.p
 (D41); the running case runs once more where the only `ps` on `PATH` cannot be executed, so starting it raises
 `OSError` as in srt; and the macOS `KERN_PROCARGS2` parser is fed crafted answers (a truncated one, an argc larger
 than its arguments, an empty `argv[0]`, padding of another length);
-`sh tests/lanes.test.sh --load N` runs N busy loops beside it; it locates `lanes.py` from its
+`sh tests/lanes.test.sh --load N`, and the same for every other part, runs N busy loops beside it; it locates `lanes.py` from its
 own path, so it runs from any directory;
 `tests/docs-sync-moved-refs.test.sh` runs docs-sync's `moved_refs.py` in a temporary repository. It expects a
 finding for a cited line that moved, was removed or was rewritten (one line printed as `path:N`), and none for a
