@@ -299,7 +299,17 @@ check ask "$(fa developer-os:scout 'curl -o ./f https://x')" "read-only"
 check ask "$(fa developer-os:scout 'curl -sSLO https://x/f')" "read-only"
 check ask "$(fa developer-os:scout 'wget https://x/f')" "read-only"
 check ask "$(fa developer-os:scout 'wget -O f https://x/f')" "read-only"
-for c in 'gh pr view 1' 'gh pr view 1 --comments' 'gh api repos/a/b' 'gh api -X GET search/issues -f q=x' \
+# a redirect and a comment are no operand: scratch writes pass with either, and a write outside scratch still asks
+for s in '2>/dev/null' '>/dev/null' '&>/dev/null' '>/dev/null 2>&1' '> /tmp/log.txt' '2> /tmp/err.log' '</dev/null' '# note'; do
+  for c in 'mkdir -p /tmp/x' 'cp a.ts /tmp/' 'rm -f /tmp/x.log' 'touch /tmp/x'; do
+    check pass "$(fa developer-os:scout "$c $s")"
+  done
+  check ask "$(fa developer-os:scout "mkdir -p src/x $s")" "read-only"
+  check ask "$(fa developer-os:scout "cp /tmp/a src/a.ts $s")" "read-only"
+done
+# a quoted `#` reads like a comment in a view: it hides no in-place flag
+check ask "$(fa developer-os:scout "perl -pe 's/ #.*//' -i src/a.ts")" "read-only"
+for c in 'gh pr view 1''gh pr view 1 --comments' 'gh api repos/a/b' 'gh api -X GET search/issues -f q=x' \
   'gh pr diff 1' 'gh pr checks 1' 'gh run view 5 --log' 'gh search prs x' 'gh auth status' 'gh --version' \
   'gh pr list --state open' 'gh issue view 3 --json title,body' 'gh api graphql -f query=query{viewer{login}}' \
   "gh api repos/a/b/pulls --jq '.[] | .number'" 'gh pr comment --help' 'curl -s https://x' \
@@ -1091,14 +1101,18 @@ rm -rf "$sp"
 # T75: from a linked worktree, a Bash write into another worktree asks too, by operand, redirect, -C, cd or --prefix
 for c in "git -C $wt/main checkout -b y" "git -C $nb add x.md" "cd $wt/main && ls" "pnpm -C $wt/main build" \
   "npm --prefix $wt/main run x" "yarn --cwd=$wt/main test" "echo x > $wt/main/x.md" "echo x >> ../main/x.md" \
-  "cp x.md $wt/main/src/" "sed -i s/a/b/ ../main/x.md" "rm $nb/x.md" "tee -a $wt/MAIN/x.md"; do
+  "cp x.md $wt/main/src/" "sed -i s/a/b/ ../main/x.md" "rm $nb/x.md" "tee -a $wt/MAIN/x.md" \
+  "cp x.md $wt/main/x.md 2>/dev/null" "ln -s ../main l && echo x > l/x.md" "cd -P -- ../main && make" \
+  "cd -L $wt/main && make" "cd 2>/dev/null $wt/main && make"; do
   check ask "$(fcx "$wt/a" "$c")" "another worktree"
   check pass "$(fcx "$wt/other" "$c")"
 done
 check ask "$(fcx "$wt/a" "git -C $wt/main commit -m x")" "another worktree"
 # reads of another worktree, writes of the session's own, and every write from the main checkout pass
 for c in "git -C $wt/main log -1" "git -C $wt/main status" "cat $wt/main/x.md" "echo x > $wt/a/x.md" \
-  "cp x.md /tmp/y" "cd sub && ls" "echo x > x.md" "grep -rn x $wt/main" "pnpm -C sub build"; do
+  "cp x.md /tmp/y" "cd sub && ls" "echo x > x.md" "grep -rn x $wt/main" "pnpm -C sub build" \
+  "tar -C $wt/main -cf /tmp/m.tar ." "git -C $wt/main stash list 2>/dev/null" "cd -P -- sub && ls" \
+  "ln -s ../main/x.md l && cat l"; do
   check pass "$(fcx "$wt/a" "$c")"
 done
 for c in "cd $wt/a && ls" "echo x > $wt/a/x.md" "cp x.md $nb/" "pnpm -C $wt/a build"; do
@@ -1109,13 +1123,15 @@ check ctx "$(fcx "$wt/a" "git -C $wt/a commit -m x")"
 check pass "$(fx "echo x > $wt/main/x.md")"
 # T75: worktrees share one stash; from a linked worktree, adding or taking an entry asks
 for c in 'git stash' 'git stash push -m x' 'git stash -u' 'git stash pop' 'git stash apply stash@{1}' \
-  'git stash save x' 'git stash branch b' 'ls && git stash pop'; do
+  'git stash save x' 'git stash branch b' 'ls && git stash pop' \
+  'git stash 2>/dev/null' 'git stash > /tmp/s' 'git stash &>/dev/null' 'git stash # keep work'; do
   check ask "$(fcx "$wt/a" "$c")" "shares one stash"
   check ask "$(fcx "$nb" "$c")" "shares one stash"
   check pass "$(fcx "$wt/main" "$c")"
   check pass "$(fx "$c")"
 done
 check pass "$(fcx "$wt/a" 'git stash list')"
+check pass "$(fcx "$wt/a" 'git stash list 2>/dev/null')"
 check pass "$(fcx "$wt/a" 'git stash show -p')"
 check pass "$(fcx "$wt/a" 'grep -rn \"git stash pop\" docs')"
 # T75: a delegate (a subagent or a lane under .worktrees/) leaves push, merge, rebase, switch and PRs to the orchestrator
@@ -1359,6 +1375,23 @@ for c in 'cp a b' 'cp x /tmp/' 'cp -R src ~/proj/' 'cp a ~' 'cp x/.zshrc /tmp/z'
   'cd build && tar -xf /tmp/a.tar' 'cd /tmp && unzip /tmp/a.zip' 'ditto payload /tmp/x' 'bsdtar -xf a.tar -C /tmp/x'; do
   check pass "$(fx "$c")"
 done
+# a trailing redirect or comment is no operand, so it hides no destination
+for s in '2>/dev/null' '>/dev/null' '&>/dev/null' '>/dev/null 2>&1' '2>&1' '> log.txt' '2> err.log' '</dev/null' '# note'; do
+  check ask "$(fx "cp x ~/.zshrc $s")" "[guard:protected"
+done
+for c in 'cp x .claude/settings.json >/dev/null' 'cp x .husky/pre-commit 2>/dev/null' 'install x ~/.zshrc 2>/dev/null' \
+  'ln -sf x ~/.zshrc 2>/dev/null' 'rsync -a keys/ ~/.ssh/ 2>/dev/null' 'ditto payload ~ >/dev/null' 'cp -R payload/.claude ~/ 2>/dev/null' \
+  'ln -s ~/.zshrc z 2>/dev/null; echo x >> z' 'cp x/.zshrc ~ # note' 'cd ~ && git clone https://x/y .claude 2>/dev/null' \
+  'cp \"a #b\" ~/.zshrc' 'sed -i \"1i >\" ~/.zshrc' 'cp x ~/.zshrc \"#b\"'; do
+  check ask "$(fx "$c")"
+done
+check ask "$(fx 'cp x .claude/developer-os-guard.json 2>/dev/null')" "[guard:rules"
+check ask "$(fx 'cp a.ts src/auth/a.ts 2>/dev/null')" "[guard:auth-path"
+check ask "$(fx 'mv a.test.ts a.test.ts.bak 2>/dev/null')" "[guard:tests"
+for c in 'cp a b 2>/dev/null' 'cp x /tmp/ >/dev/null' 'cp a b # note' 'rsync -a x/ dist/ 2>/dev/null' 'ln -s a b 2>/dev/null' \
+  'ditto payload /tmp/x >/dev/null' 'mv a.ts b.ts 2> err.log' 'mkdir -p sub 2>/dev/null'; do
+  check pass "$(fx "$c")"
+done
 # GUARD-01: an archive, sync or download into a parent of protected home files asks; project and temp destinations pass
 for c in 'tar -xf a.tar -C ~' 'tar -xf a.tar -C ~/' 'tar xf a.tar -C ~' 'tar -xf a.tar --directory=~' 'tar -xf a.tar -C $HOME' \
   'tar -xf a.tar -C ~/.config' 'tar -xf a.tar -C /' 'tar -xf a.tar -C~/.ssh' 'tar -C~ -xf a.tar' \
@@ -1384,6 +1417,25 @@ done
 for c in 'wget -P sub https://x.example/a.txt' 'curl --output-dir sub -O https://x.example/a.txt' \
   'curl --output-dir sub https://x.example/.env' 'wget -P sub -O out.txt https://x.example/.env'; do
   check pass "$(fx "$c")"
+done
+# a URL without a scheme names its file too
+for c in 'cd ~ && curl -sO x.example/.zshrc' 'cd ~ && wget -q x.example/.zshrc' 'curl --remote-name-all -O x.example/.env' \
+  'wget -P ~/proj example.com/.env' 'cd ~/.ssh && wget example.com/authorized_keys' 'curl -O localhost:3000/.env'; do
+  check ask "$(fx "$c")" "[guard:protected"
+done
+for c in 'curl -sO x.example/a.txt' 'wget -q example.com' 'curl -sO --cacert certs/ca.pem https://x.example/y' \
+  'cd ~ && wget -q -O /tmp/o x.example/.zshrc' 'curl -sO -E certs.d/client.pem https://x.example/y'; do
+  check pass "$(fx "$c")"
+done
+# tar -C and unzip that only list, print or archive write nothing in the directory
+for c in 'tar -C ~/.ssh -czf /tmp/k.tgz .' 'tar -C .husky -cf /tmp/h.tar .' 'tar -tf a.tar -C ~/.ssh' \
+  'cd ~ && unzip -l Downloads/a.zip' 'cd ~ && unzip -p a.zip f.txt | head' 'unzip -l a.zip -d ~' 'cd ~ && unzip -tq a.zip' \
+  'cd ~ && unzip -Z a.zip'; do
+  check pass "$(fx "$c")"
+done
+for c in 'tar -xC~/.ssh -f a.tar' 'tar -C ~/.ssh --extr -f a.tar' 'tar -zxf a.tar -C ~/.ssh' 'cd ~ && unzip -o -P pl a.zip' \
+  'cd ~ && unzip -Ppl a.zip' 'cd ~ && unzip -o a.zip'; do
+  check ask "$(fx "$c")" "[guard:protected"
 done
 # GUARD-02: find-to-rm and git-config forms that skipped the destroy check
 for c in 'find . -exec sudo rm -f {} +' 'find . -execdir sudo -u root rm {} +' 'find . -exec env X=1 rm {} +' \
@@ -2657,7 +2709,9 @@ for c in 'echo k >> ~/.[[:alpha:]]sh/authorized_keys' 'cp k ~/.[[:lower:]]sh/aut
   'cd ~/.s[[:alpha:]]h && echo k >> authorized_keys' 'cp k ~/.s(sh)/authorized_keys' 'cd ~/.s(s)h && echo k >> authorized_keys' \
   'cp k ~/.s@(s)h/authorized_keys' 'echo k >> ~/.(ssh|x)/authorized_keys' 'echo k >> ~/.s(sh)/authorized_keys' \
   'echo k >> ~/.[[.hyphen.]]sh/authorized_keys' \
-  'cdpath=(/tmp ~); cd .ssh && echo k >> authorized_keys' 'cdpath[1]=~; cd .ssh && echo k >> authorized_keys' \
+  'cp k ~/.s@(@(s))h/authorized_keys' 'cp k ~/.s((s|x))h/authorized_keys' 'tar xf a.tar -C ~/.s@(@(s))h' \
+  'echo k >> ~/.s@(@(s))h/authorized_keys' 'cp k ~/.s@(@(@(s)))h/authorized_keys' \
+  'cdpath=(/tmp ~);cd .ssh && echo k >> authorized_keys' 'cdpath[1]=~; cd .ssh && echo k >> authorized_keys' \
   'set -A cdpath ~; cd .ssh && echo k >> authorized_keys' 'read CDPATH <<< ~; cd .ssh && echo k >> authorized_keys' \
   'typeset -T CDPATH cdpath; cdpath=(/tmp ~); cd .ssh && echo k >> authorized_keys' \
   'git config -zt path core.fsmonitor ./evil' 'git config --file F -zt path core.fsmonitor ./evil' \
@@ -2675,6 +2729,8 @@ for c in 'echo x > out/[[:digit:]].txt' 'cp a ~/notes/(a|b).md' 'f() { cd src &&
   '(cd src && make) > out.txt' 'diff <(ls a) <(ls b) > out.txt'; do
   check pass "$(fx "$c")"
 done
+# a file tool's path holding a group is read as a glob by glob_units()
+check ask "$(printf '{"tool_name":"Write","tool_input":{"file_path":"%s/.s@(s)h/authorized_keys","content":"k"}}' "$HOME")" "[guard:protected"
 
 # Review round 1, A1: a program-variable scan is linear in the line (a quadratic one passes the 10 s hook timeout, which fails open)
 # (CPU time of the guard process, as timed_fast below)
