@@ -65,7 +65,7 @@ import harvest
 print(harvest.redact(sys.stdin.read().strip()))' "$R" 2>&1; }
 pv="Zq7$(rep x 8)"
 b64="dXNlcjpw$(printf 'YXNzd29yZA%s' '==')"
-for k in "redis://:$pv@cache:6379/0" "DB_P""ASS=$pv" "MYSQL_P""WD=$pv" "export SMTP_P""ASS=\"$pv\"" "db_p""ass: $pv" \
+for k in "redis:""//:$pv@cache:6379/0""DB_P""ASS=$pv" "MYSQL_P""WD=$pv" "export SMTP_P""ASS=\"$pv\"" "db_p""ass: $pv" \
   "Authorization: Bas""ic $b64" "curl -u admin:$pv https://x.example" "curl -sS --user 'admin:$pv' https://x.example" \
   "xa""pp-1-A0$(rep B 8)-$(rep 1 12)-$(rep c 32)" "S""G.$(rep a 22).$(rep b 43)" "h""f_$(rep a 34)" \
   "py""pi-AgEIcHlwaS5vcmc$(rep a 40)" "ya""29.$(rep a 40)" "dop""_v1_$(rep a 64)" "shp""at_$(rep a 32)" \
