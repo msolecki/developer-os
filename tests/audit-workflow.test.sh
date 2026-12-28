@@ -554,6 +554,25 @@ function eq(got, want, what) {
     if (!/`notes`[^\n]*report/.test(skill)) throw new Error('workflow.md does not pass on the notes')
   })
 
+  await t('carried findings need a problem and a line, and one that lacks them is named, not merged away', async () => {
+    const carried = [
+      { severity: 'P2', file: 'b.js', Check: 'test -f x', line: 4 },
+      { severity: 'P2', file: 'b.js', Check: 'test -f y', problem: 'no line' },
+      { severity: 'P2', file: 'b.js', Check: 'test -f z', problem: 'from Where', Where: 'b.js:7' },
+    ]
+    const { r } = await run({ perspectives: ['correctness'], carried }, { review: () => report('correctness', []) })
+    eq(r.items.map(i => [i.was, i.line]), [['CARRIED-3', 7]], 'items')
+    eq(r.notCovered, [1, 2].map(n => 'carried finding ' + n + ': skipped, it needs severity P0-P3, file, problem, Check and a line or a Where with one'), 'notCovered')
+  })
+
+  await t('a carried finding gets paths relative to the repository, and a SEC one the security verifier', async () => {
+    const carried = [{ id: 'SEC-04', severity: 'P2', file: '/tmp/c/b.js', line: 4, Where: '/private/tmp/c/b.js:4', problem: 'old', Check: 'test -f x' }]
+    const { r, calls } = await run({ perspectives: ['correctness'], carried, readRoot: '/tmp/c' }, { review: () => report('correctness', []) })
+    eq(r.items.map(i => i.file), ['b.js'], 'file')
+    if (!r.items[0].markdown.includes('  - Where: `b.js:4`')) throw new Error(r.items[0].markdown)
+    eq(calls.find(c => c.opts.label === 'verify:SEC-04').opts.model, 'opus', 'verifier model')
+  })
+
   // WF-07: the item layout and the verifier routing.
   async function itemFor(over) {
     const { r } = await run({ perspectives: ['correctness'] }, { review: () => report('correctness', [finding(over)]) })

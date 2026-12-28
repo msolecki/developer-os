@@ -19,7 +19,8 @@ export const meta = {
 //   stack         the stack and validation commands, one line
 //   conventions   the conventions skills the files call for, e.g. ['developer-os:typescript-conventions']
 //   lastIds       the highest number per ID prefix in the todo and done files, e.g. { SEC: 3 }
-//   carried       findings from an earlier report, in the FINDING shape, verified like the reviewers' own
+//   carried       findings from an earlier report, in the FINDING shape, verified like the reviewers' own; severity, file,
+//                 problem, Check and a line (or a Where ending in one) are required
 //   reviewerModel, verifierModel   the plugin options reviewer_model / verifier_model as plain model names; unset keeps the
 //                 agents' own model for code-reviewer and sonnet for verifiers; reviewerModel reaches code-reviewer only, and a
 //                 P0 or security verifier stays on opus. A failed dispatch is retried once without the configured model; for
@@ -461,10 +462,15 @@ units.forEach((u, i) => {
   ;(r.findings || []).forEach(f => raw.push(Object.assign({}, f, { file: relative(f.file), Where: relative(f.Where), source: g.key })))
 })
 ;(Array.isArray(A.carried) ? A.carried : []).forEach((f, i) => {
-  if (f && typeof f === 'object' && SEVERITIES.includes(f.severity) && f.file && typeof f.Check === 'string') {
-    raw.push(Object.assign({ id: 'CARRIED-' + (i + 1), perspective: 'carried', line: 1, title: '', evidence: '', fix: '', size: 'S', 'Done when': '' }, f, { source: 'carried' }))
+  // Without a problem and a line, two findings in one file would read as the same one and one would be dropped.
+  const c = f && typeof f === 'object' ? f : {}
+  const at = /:(\d+)(?:-\d+)?$/.exec(unquote(c.Where))
+  const line = Number.isInteger(c.line) && c.line > 0 ? c.line : at ? Number(at[1]) : 0
+  if (SEVERITIES.includes(c.severity) && c.file && oneLine(c.problem) && typeof c.Check === 'string' && line) {
+    const entry = Object.assign({ id: 'CARRIED-' + (i + 1), perspective: 'carried', title: '', evidence: '', fix: '', size: 'S', 'Done when': '' }, c, { line, source: 'carried' })
+    raw.push(Object.assign(entry, { file: relative(entry.file), Where: relative(entry.Where) }))
   } else {
-    log('carried finding ' + (i + 1) + ' skipped: it needs severity P0-P3, file and Check')
+    notCovered.push('carried finding ' + (i + 1) + ': skipped, it needs severity P0-P3, file, problem, Check and a line or a Where with one')
   }
 })
 
@@ -496,7 +502,7 @@ const records = await pipeline(findings,
     const unverified = notRun(unquote(f.Check))
     if (rank(f.severity) > 2) return { f, state: 'keep', unverified }
     // P0 and security findings get the stronger verifier, as audit-to-backlog and code-review dispatch them.
-    const strong = f.severity === 'P0' || f.perspective === 'security' || f.source === 'security'
+    const strong = f.severity === 'P0' || f.perspective === 'security' || f.source === 'security' || (f.source === 'carried' && /^SEC-/i.test(f.id))
     const opts = { phase: 'Verify', agentType: 'developer-os:verifier', model: strong ? 'opus' : VERIFIER_MODEL || 'sonnet', schema: VERDICT }
     // A dispatch that throws counts as no answer. The retry drops a configured model (it may be the unavailable one),
     // as code-review's Model options do.
