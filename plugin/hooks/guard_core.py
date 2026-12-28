@@ -13,7 +13,8 @@ passes), an `npx <package>` the project does not have (npx_fetches(): npx downlo
 a tool call),
 a force push (--force, -f, a +refspec or remote.<name>.push=+; a --force-with-lease alone passes),
 `git commit -n`, a --no-verify, HUSKY=0, LEFTHOOK=0 or SKIP= in a line that runs git or a hook runner (or as a
-leading assignment), or core.hooksPath in any form, a git config key that makes git run a program
+leading assignment), core.hooksPath set by git (`-c`, a `git config` write) or a GIT_CONFIG_* variable (a read
+or a mention passes), a git config key that makes git run a program
 (core.fsmonitor, core.sshCommand, ... : gitconfig_exec()), and before a
 command that destroys uncommitted or untracked work: `rm` with both a recursive and a force flag,
 `git reset --hard`, `git clean -f` (not a dry run), `git checkout -f`, `git switch --discard-changes`,
@@ -1786,7 +1787,7 @@ def drops_tests(words, pos=None):
 
 # Facts about the Bash line that a view no longer shows (it drops `$`), set by main() before the scan.
 LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True, "pushcfg": True,
-        "substvar": True, "spaced": False, "dlsub": False}
+        "substvar": True, "spaced": False, "dlsub": False, "lostvalue": False}
 # Only `$TMPDIR`/`${TMPDIR}` before `/` or the word's end name the temp root; `${TMPDIR:-x}` is any other expansion.
 TMPDIR_REF = re.compile(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s'\";&|()<>`]|\\[\"ntr]|$)")
 # A push whose own command holds `$` or a backquote: the views drop `$`, so its refspec cannot be read.
@@ -2100,6 +2101,34 @@ def find_xargs_rm(segs):
 RM_LISTED = re.compile(r"(?:^|[^\w-])rm\s+(?:-\S+\s+)*[(`]\s*(?:find|git\s+ls-files)\b", re.I)
 
 
+GIT_CONFIG_READS = ("--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l")
+# A `git config core.hooksPath` value the views lose: an empty quote pair, or one that starts with a substitution.
+HOOKS_LOST = re.compile(r"(?i)core\.hookspath[\"']?[ \t]+(?:\"\"|''|\"?(?:\$[({]|`))")
+
+
+def writes_hookspath(rest, fed):
+    """The words after `git config` set or remove core.hooksPath; a read or a key without a value is none.
+    fed: a feeder (`xargs`) hands the command a value the line does not show."""
+    k = next((j for j, x in enumerate(rest) if x.lower().endswith("core.hookspath")), None)
+    if k is None:
+        return False
+    before = rest[:k]
+    first = [w for w in before if not w.startswith("-")][:1]
+    if any(x in GIT_CONFIG_READS for x in before) or first in (["get"], ["list"]):
+        return False
+    if any(x in ("--unset", "--unset-all") for x in before) or first == ["unset"]:
+        return True
+    skip = False
+    for x in rest[k + 1:]:
+        if skip:
+            skip = False
+        elif REDIRECT_WORD.match(x):
+            skip = REDIRECT_WORD.fullmatch(x) is not None
+        elif not x.startswith("-"):
+            return True
+    return fed or LINE["lostvalue"]
+
+
 def scan(line):
     """Yields each hit's REASONS key or (key, rule) in order, so a quieted hit does not hide a later one (loud())."""
     segs = []
@@ -2137,13 +2166,18 @@ def scan(line):
         hit = classes(words, cmd)
         if hit:
             yield hit
-        hookspath = False
+        runs_git = loose or any(GIT_WORD.search(words[i]) for i in at)
+        fed_value = any(w.rsplit("/", 1)[-1] in FEEDERS for w in words)
+        # `git config core.hooksPath x`: it outlives the command
+        hookspath = any(sub == "config" and writes_hookspath(rest, fed_value)
+                        for sub, rest in git_subs(words, None if loose else at))
         for i, x in enumerate(words):
             bypass = NO_VERIFY.fullmatch(x) or x in ("HUSKY=0", "LEFTHOOK=0") or x.startswith("SKIP=")
             low = x.lower()
-            if (bypass and (i in at or loose or hooked)) or "core.hookspath=" in low:
+            setting = x.startswith("GIT_CONFIG_")
+            if (bypass and (i in at or loose or hooked)) or ((setting or runs_git) and "core.hookspath=" in low):
                 bypassed = True
-            elif low.endswith("core.hookspath"):  # `git config core.hooksPath x`: it outlives the command
+            elif setting and low.endswith("core.hookspath"):
                 hookspath = True
             if GIT_WORD.search(x) and (i in at or loose):
                 git = True
@@ -4698,6 +4732,7 @@ def main():
     plain = cmd if plain is None else plain
     LINE["substvar"] = GCE_SUBST.search(cmd) is not None or GCE_SUBST.search(plain) is not None
     LINE["spaced"] = spaced_config_runs(plain)
+    LINE["lostvalue"] = HOOKS_LOST.search(plain) is not None
     LINE["dlsub"] = "curl" in plain.lower() or "wget" in plain.lower()
     LINE["dlsub"] = LINE["dlsub"] and arg_download(plain)
     # Quotes are not tracked: an extra ask costs one click, a missed install rewrites the lockfile.

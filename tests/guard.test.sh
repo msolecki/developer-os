@@ -161,6 +161,21 @@ check ask "$(fx 'git push origin \\+main')"
 check ask "$(fx 'git push -\\-force')"
 check ask "$(fx 'git commit --no\\-verify')"
 check ask "$(fx 'git -c core\\.hooksPath=/dev/null commit')"
+# A read, a search or a mention of core.hooksPath runs no hooks around anything: only a git write or GIT_CONFIG_* asks.
+for c in 'git config --get core.hooksPath' 'git config --global --get-all core.hooksPath' 'git config get core.hooksPath' \
+  'git config core.hooksPath' 'git config core.hooksPath >/dev/null' 'git config core.hooksPath 2>&1 | cat' \
+  'git config -l' 'd=$(git config core.hooksPath)' 'grep -rn core.hooksPath docs' 'rg -n \"core.hooksPath\" plugin' \
+  'git log --grep core.hooksPath' 'git grep core.hooksPath' 'echo \"see core.hooksPath\"' 'grep -rn \"core.hooksPath=\" docs' \
+  'echo git config core.hooksPath x'; do
+  check pass "$(fx "$c")"
+done
+for c in 'git config set core.hooksPath x' 'git config --file f core.hooksPath x' 'git config --add core.hooksPath x' \
+  'git config --unset core.hooksPath' "git config core.hooksPath ''" 'git config core.hooksPath \"\"' \
+  'git config core.hooksPath $(pwd)/hooks' 'git config core.hooksPath \"$(mktemp -d)\"' 'git config core.hooksPath `pwd`' \
+  'git -C sub config core.hooksPath x' 'export GIT_CONFIG_KEY_0=core.hooksPath' 'echo /tmp/h | xargs git config core.hooksPath' \
+  'echo \"git config core.hooksPath x\" | sh'; do
+  check ask "$(fx "$c")" "[guard:hookspath"
+done
 check ask "$(fx 'HUSKY\\=0 git commit')"
 check ask "$(fx 'pnpm add -D \"\n\" zod')"
 check ask "$(fx 'pnpm add --filter \"web\n\" zod')"
