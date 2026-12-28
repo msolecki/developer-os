@@ -11,16 +11,20 @@ tells you when to use them and where each piece of knowledge belongs.
 
 ## The idea
 
-- **Agent sessions forget.** Every new session starts from zero. What you explained yesterday, the
-  bug you chased for an hour, the reason you chose one library over another: gone.
-- **The vault remembers.** An Obsidian vault of plain Markdown files holds what should survive the
-  session. The agent reads it with its own file tools; no server, no index, no database.
+- **Agent memory is narrow.** Claude Code's own memory is per repository and written without your
+  review. What you explained in another project, or the reason you chose one library over another,
+  may not be there when you need it.
+- **The vault remembers.** An Obsidian vault of plain Markdown files holds notes you approved and
+  shares them across projects. The agent reads it with its own file tools; no server, no index, no
+  database.
 - **The repository remembers the code.** Plans, ADRs and code facts stay next to the code they
   describe, in the repository. Plans are gitignored and deleted when done unless the project's
   `AGENTS.md` says otherwise.
 - **You decide what becomes knowledge.** The agent creates notes only in `_inbox/`; it edits or moves
   any other note only after you approve (brain-review, brain-garden, brain-project-refresh for the
-  project hub, brain-import-memory and session-retro for an addition to a note). A hub line that links a
+  project hub, brain-import-memory and session-retro for an addition to a note). After your answer A,
+  brain-capture appends a dated paragraph to a note that already covers the topic, and brain-compile
+  refreshes the existing compiled note in place. A hub line that links a
   reviewed inbox note is changed only after brain-review shows the diff and you say yes. A note becomes
   `status: active` only after you approve its text: at capture, or later in brain-review. An unreviewed agent note
   (`status: inbox`) is a draft, not a fact.
@@ -40,8 +44,8 @@ The [README](../README.md) has the short version; this is the full one.
    turn Claude Code's auto memory off (`"autoMemoryEnabled": false`, recommended; see
    [Recommended configuration](#recommended-configuration)). Connecting an existing vault adds
    only the missing pieces (folders, views, the note template, `.gitignore` lines, and, after your
-   approval, the missing property types in `.obsidian/types.json`) and never overwrites an existing file. Brain skills ask once for the vault path when the line is missing, and stop if you have none; the core
-   rules run brain-search only when the line exists.
+   approval, the missing property types in `.obsidian/types.json`) and never overwrites an existing file. Brain skills ask once for the vault path when none is configured, and stop if you have none; the core
+   rules run brain-search only when a vault is configured (the `brain_vault` plugin option or the line).
 3. Open the vault folder in Obsidian ("Open folder as vault"; Bases needs Obsidian 1.9.10 or
    later). In Settings, Core plugins: enable **Bases** and **Templates**; set the Templates folder
    to `templates`.
@@ -514,14 +518,20 @@ Claude Code ships commands that overlap with some developer-os skills. The names
 
 | Built-in | What it does | developer-os | Use developer-os when |
 |---|---|---|---|
-| `/code-review` (`/review`) | Reviews the current diff, a PR, branch or path for correctness | code-review, pr-cycle | The project's conventions, the P0–P3 scale, an independent reviewer for your own code, or a merge-ready PR cycle matter |
+| `/code-review` (`/review`) | Reviews the current diff, a PR, branch or path for correctness | code-review, pr-cycle | You want P0, P1 and up to five P2 correctness findings checked by a fresh verifier (refuted ones listed as Disputed), an `APPROVE`, `COMMENT` or `REQUEST_CHANGES` verdict, database, infra and security reviewers where the diff calls for them, a hand-off to fix-pr, or a merge-ready PR cycle |
 | `/security-review` | Reviews the branch's changes against `origin` for vulnerabilities | `security-auditor` agent (through audit-to-backlog, and code-review for security-relevant diffs) | You want findings with attack paths merged into a backlog |
-| `/ship`, `/commit-push-pr` | Commit, push and open a PR (`/ship` also watches it) | open-pr | You want the fast check before the commit, an independent review of agent-written code before the push, unrelated files left out and one question at most |
+| `/ship` | Commits, pushes and opens a PR, reviews the change, then fixes problems and watches it | open-pr | You want the fast check before the commit, an independent review of agent-written code before the push, unrelated files left out and one question at most |
+| `/commit-push-pr` (not built in: the separate commit-commands plugin) | Commits, pushes and opens a PR | open-pr | The same |
+| `/autofix-pr` | Pushes fixes when CI fails or reviewers leave comments | fix-pr | You want to approve each planned change before any edit and to be asked before the push |
 | `/steward` | Watches a PR's CI and comments until merged or closed | merge-when-green | You want the merge, once the checks are green, pinned to the head you saw green, with the branches and worktree cleaned up; use `/steward` for a long CI wait without a merge |
 | `/code-review --fix`, `/simplify` | Applies built-in review or cleanup fixes to the working tree | code-review + fix-pr | You want P0–P3 findings and an approval before each edit |
+| `/batch` | Splits a change into units, one background subagent per unit in its own worktree, each opening a PR | parallel-lanes | You want a `Check` each lane must pass before it is merged, one local integration branch instead of a PR per unit, and a budget you name per lane |
+| Background sessions (`claude --bg`, `claude agents`) | Sessions that keep running without a terminal, each in its own worktree | parallel-lanes | You want the same: the per-lane `Check`, the local integration and the per-lane budget |
 | `/recap` | One-line summary of the session | session-retro | You want git state, cleanup, the status block, and lessons routed to the vault or the instructions |
 | `/insights` | HTML report on recent sessions | skill-usage | You want call counts for developer-os skills and keep/merge/remove suggestions |
 | `/goal` | Keeps working across turns until a condition holds | implement-backlog | The work is a backlog of evidence-backed items with per-item checks, worktrees and review |
 | `/skill-doctor` | Context cost and usage of every skill | skill-usage | You want the developer-os verdicts; use `/skill-doctor` for the context cost |
 | `/init` | Writes a `CLAUDE.md` from the codebase | project-init | You want the repository checked against the baseline, the docs standard, its instructions and the conventions, with one approval for every change |
-| `/doctor` | Checks installation, settings and `CLAUDE.md` | instruction-review | You want an evidence-backed diff or a line-by-line prune of a project's instruction file |
+| `/doctor`, `/doctor prompt-audit` | `/doctor` checks the installation and settings; `prompt-audit` looks for outdated or conflicting text in `CLAUDE.md`, `AGENTS.md`, rules and skills and proposes edits | instruction-review | You want an evidence-backed diff or a line-by-line prune of a project's instruction file |
+
+Recheck this table, and the README's, at every Claude Code version bump.

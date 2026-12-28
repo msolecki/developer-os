@@ -832,13 +832,13 @@ numbered item, re-checked after it is written.
 
 ## Conventions
 
-The model loads these when the file or task matches; they write nothing. Each rule is what the
+The model loads these when their description matches the work; they write nothing. Each rule is what the
 agent follows when it writes code and what project-init probes for when it audits a repository.
 
 Each conventions skill carries a `paths:` frontmatter key, a YAML list of globs (Claude Code documents it as the
-globs that activate a skill, relative to the primary working directory, as a comma string or a YAML list). A skill
-loads by the files in play, not by its description alone, so the trigger no longer depends on the model matching
-the wording. The check requires a non-empty list of strings on every `*-conventions` skill (a comma string is
+globs that activate a skill, relative to the primary working directory, as a comma string or a YAML list). Whether
+the globs activate a plugin skill is unverified (D27), so the trigger is the description; the globs name the files
+a skill applies to. The check requires a non-empty list of strings on every `*-conventions` skill (a comma string is
 rejected so the list stays checkable). The globs follow each skill's "Use when" scope: `typescript` is `**/*.ts` and
 `**/*.tsx`; `testing` the test file patterns; `monitoring` IaC and CI files plus alert and monitor files under `alerts/`, `monitoring/` or named `alert*.yml` and
 `monitor*.yml` (a UI `alert.tsx` does not load it); `web-framework` `next.config.*`, the Next route files under `app/`
