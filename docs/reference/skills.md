@@ -625,8 +625,9 @@ command or path to ask about first, one entry for the project's `.claude/develop
 and docs updates (open items of a finished plan become `PLAN-` backlog items, P2 by default, with a
 session line), developer-os feedback (a misfired skill, hook or rule, as an issue draft and the command to file it) and
 skill or hook candidates, each labeled `persistent` or `this-task`. It lists expiring
-inbox notes with brain-search's `expired.py`, another skill's script, so that call asks for permission and a session
-started by the Stop hook skips the item.
+inbox notes (not expired, ending within 7 days, today included; the start notice's window; soonest first, each with
+its end date) with brain-search's `expired.py _inbox --expiring 7`, another skill's script, so that call asks for
+permission and a session started by the Stop hook skips the item.
 Every check result names the commit it ran on (`<command>: <result> at <short SHA>`, plus
 `+ uncommitted: <changed files>` on a dirty tree).
 With a window argument (`14d`, a date or `all`) it follows `references/harvest.md` and runs `harvest.py` beside the
@@ -719,7 +720,7 @@ then smoke-tests with brain-search, passing it the vault path. Inside a git repo
 plugin's `brain_vault` option or the `Brain vault:` line of the user-level `CLAUDE.md` (never a project file, never by searching the disk), searches content and frontmatter with `rg`, drops archived notes,
 skips inbox notes that have expired (a passed `expires:`, or 30 days after `created` when the note has no such key) and ends with
 their count, ranks by `summary`/`tags`/name match, project slug, `active` over `inbox` and recency, reads the
-top five (expired inbox notes are found by `expired.py` beside the skill; an `expires:` that is no real date counts as absent), follows a superseded note's `superseded_by` chain to the current note (a broken or looping
+top five (expired inbox notes are found by `expired.py` beside the skill; an `expires:` that is no real date counts as absent; its `--expiring <days>` option, which session-retro uses, lists instead the notes not yet expired that end within that many days), follows a superseded note's `superseded_by` chain to the current note (a broken or looping
 chain is incomplete history, with no note named current), and answers only from them with a path
 per claim. In the repository whose slug a note's `refs:` names, a claim whose file has a commit after
 the note's `verified` date gets `(verify: <path> changed since <date>)`.
