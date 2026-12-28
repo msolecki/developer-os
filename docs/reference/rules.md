@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-23
+last-verified: 2026-12-28
 ---
 
 # Rules reference
@@ -10,13 +10,13 @@ The plugin ships three rule files in `plugin/rules/`: `core.md`, `parallel.md` a
 
 ## The rule files
 
-Sizes were measured with `wc -c` on 2026-12-16.
+Sizes were measured with `wc -c` on 2026-12-28.
 
 | File | Governs | Loaded by | Receives it | Budget | Size | Switch |
 |---|---|---|---|---|---|---|
 | [core.md](../../plugin/rules/core.md) | Security, workflow, communication and stack defaults for every task | `SessionStart`, no matcher: startup, resume, clear, compact and fork | The main session, and a subagent after its own compaction | 7100 bytes (`CORE_CAP` in `scripts/check-budget.py`) | 6679 bytes | None; disable the plugin or override a rule in `~/.claude/CLAUDE.md` |
 | [parallel.md](../../plugin/rules/parallel.md) | Running several agents or sessions in git worktrees | `SessionStart` on startup, clear, compact, resume and fork, through `parallel-rules.py`, only when the repository has two or more live worktrees | The main session, and a subagent after its own compaction | 1800 bytes (`CAP` in `parallel-rules.py`) | 1744 bytes | `DEVELOPER_OS_PARALLEL_RULES=off` or the plugin option `parallel_rules` set to `false` |
-| [delegate.md](../../plugin/rules/delegate.md) | The work of a subagent that can change files | `SubagentStart`, through `subagent-rules.py`, for every agent except a read-only one | A subagent, never the main session | 1200 bytes (`CAP` in `subagent-rules.py`) | 1167 bytes | `DEVELOPER_OS_DELEGATE_RULES=off` or the plugin option `delegate_rules` set to `false` |
+| [delegate.md](../../plugin/rules/delegate.md) | The work of a subagent that can change files | `SubagentStart`, through `subagent-rules.py`, for every agent except a read-only one | A subagent, never the main session | 1200 bytes (`CAP` in `subagent-rules.py`) | 1194 bytes | `DEVELOPER_OS_DELEGATE_RULES=off` or the plugin option `delegate_rules` set to `false` |
 
 The core rules are printed by a `cat` in `hooks.json`, not by a script, so they do not depend on Python. The same command prints a warning when no `python3` 3.8 or later is on `PATH`, because every other hook needs it.
 
@@ -103,7 +103,7 @@ The file is one flat list of eight rules under the heading "developer-os delegat
 - Never discard work with `git checkout --`, `git restore`, `git reset --hard`, `git clean` or `git stash`; report what would be discarded.
 - Stage explicit paths, commit only when the brief says so, and never push.
 - Ask before a dependency install, and change authentication or security code only when the brief asks.
-- Write everything that lands in a repository in English.
+- Write everything that lands in a repository in English, unless the project says otherwise.
 - Back every "works" or "fixed" with a command result, and report what is not done or not verified.
 
 ## Budgets
@@ -120,7 +120,7 @@ On a pass it prints the most a session loads with a token estimate. That total c
 
 ## Overriding the rules
 
-A user overrides any core rule by stating the override in the user-level `~/.claude/CLAUDE.md`, which loads alongside the core rules in every session. The core rules' Stack preferences can be replaced the same way ([functional-spec.md](../product/functional-spec.md#1-always-on-core-rules); [README.md](../../README.md)). The core rules' own text names two overrides a project's `AGENTS.md` may state: the plan location, and the language of what lands in the repository. The delegate rules say only that the subagent's brief may change them.
+A user overrides any core rule by stating the override in the user-level `~/.claude/CLAUDE.md`, which loads alongside the core rules in every session. The core rules' Stack preferences can be replaced the same way ([functional-spec.md](../product/functional-spec.md#1-always-on-core-rules); [README.md](../../README.md)). The core rules' own text names two overrides a project's `AGENTS.md` may state: the plan location, and the language of what lands in the repository. The delegate rules say that the subagent's brief may change them, and name one project override: the language of what lands in the repository.
 
 The other way off is a switch: disable the plugin to drop the core rules, or use the per-file switch in the table above. Option and environment names are in [configuration.md](configuration.md).
 

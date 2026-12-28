@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-23
+last-verified: 2026-12-28
 ---
 
 # Decisions
@@ -1538,3 +1538,4 @@ here before reversing a rule.
 | 2026-12-19 | Four rules: fixtures that expire on a date, order-dependent tests on a shared database, handlers captured from `process.once`, no source edits while e2e runs against `next dev` | `testing-conventions` | Each failure repeated with no rule to catch it |
 | 2026-12-20 | code-review's fix question is A) every finding, P3 included (recommended) B) P0 to P2 C) P0 and P1 D) stop, with only P3 open A or D; an A, B or C answer approves fix-pr's edits and commits (D38 amended) | `code-review`, `fix-pr` | In one week the answer was typed out as "fix everything" 23 times, across 8 projects |
 | 2026-12-23 | The delegate rules open with what is true of every subagent: the session has rules it did not get at its start (D36 amended) | `plugin/rules/delegate.md` | A subagent that compacts gets the core rules from `SessionStart`, so "rules you did not load" was false after that (HOOKS-20) |
+| 2026-12-28 | The delegate rules write what lands in a repository in English unless the project says otherwise; the install line ends "only when the brief asks", 7 bytes shorter with the same meaning, so the file is 1194 of its 1200 bytes | `plugin/rules/delegate.md` | core.md and D15 let a project's own language requirement win, but the delegate rules lifted the English rule only for the brief, so an implementer in a project with Polish copy was told to write English (RULE-03) |
