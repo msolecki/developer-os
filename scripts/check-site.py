@@ -71,7 +71,7 @@ def rules_errors():
         pages.add(page)
         if stored.get(page) != want:
             errs.append("site: %s: %s's ## Never or ## Stop point changed since the page was checked against them; carry "
-                        "the change into the page, then run python3 scripts/site-hashes.py %s" % (page, src, page))
+                        "the change into the page, then run python3 scripts/site-hashes.py --rules %s" % (page, src, page))
     for page in sorted(set(stored) - pages):
         errs.append("site: %s: %s is no skill page with a ## Never or ## Stop point; remove its line" % (RULES_FILE, page))
     return errs

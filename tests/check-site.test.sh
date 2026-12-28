@@ -74,7 +74,8 @@ EOF
 </dl>
 EOF
   printf '<meta name="dos-source" content="docs/guide.md@%s">\n' "$(hash docs/guide.md)" > "$T/site/docs/guide.html"
-  g init -q && g add -A && python3 "$hashes" --root "$T" site/skills/demo.html >/dev/null && g add -A && g commit -qm base
+  g init -q && g add -A && python3 "$hashes" --root "$T" site/skills/demo.html >/dev/null &&
+    python3 "$hashes" --root "$T" --rules site/skills/demo.html >/dev/null && g add -A && g commit -qm base
 }
 
 # expect NAME WANT(pass|fail) TEXT [ARGS...]: runs check-site.py ARGS in the fixture; TEXT must appear in its output.
@@ -114,7 +115,7 @@ rm "$T/plugin/agents/scout.md"
 expect "a section for a removed agent fails" fail "section scout has a Tools fact but no plugin/agents/scout.md"
 
 # The Never and Stop point wording: the dos-source hash and the bullet count both pass a reworded rule, so a second
-# hash of those two sections (scripts/site-rules.txt) moves only when the page is named.
+# hash of those two sections (scripts/site-rules.txt) moves only with --rules.
 stale="plugin/skills/demo/SKILL.md's ## Never or ## Stop point changed"
 edit plugin/skills/demo/SKILL.md 's/^- Merge\.$/- Merge without a yes./'
 expect "a reworded Never rule fails" fail "$stale"
@@ -127,10 +128,17 @@ python3 "$hashes" --root "$T" >/dev/null
 expect "an unnamed refresh keeps the rules hash stale" fail "$stale"
 edit plugin/skills/demo/SKILL.md 's/^- Merge\.$/- Merge without a yes./'
 python3 "$hashes" --root "$T" site/skills/demo.html >/dev/null
-expect "naming the page refreshes the rules hash" pass ""
+expect "the normal refresh of a named page keeps the rules hash stale" fail "python3 scripts/site-hashes.py --rules site/skills/demo.html"
 edit plugin/skills/demo/SKILL.md 's/^- Merge\.$/- Merge without a yes./'
 python3 "$hashes" --root "$T" plugin/skills/demo/SKILL.md >/dev/null
-expect "naming the source refreshes the rules hash" pass ""
+expect "the normal refresh of a named source keeps the rules hash stale" fail "$stale"
+edit plugin/skills/demo/SKILL.md 's/^- Merge\.$/- Merge without a yes./'
+python3 "$hashes" --root "$T" --rules site/skills/demo.html >/dev/null
+python3 "$hashes" --root "$T" site/skills/demo.html >/dev/null
+expect "--rules records the rules hash" pass ""
+edit plugin/skills/demo/SKILL.md 's/^- Merge\.$/- Merge without a yes./'
+if python3 "$hashes" --root "$T" --rules >/dev/null 2>&1; then echo "FAIL site-hashes: --rules without a page fails" >&2; failed=1; else echo "ok   site-hashes: --rules without a page fails"; fi
+base
 rm "$T/scripts/site-rules.txt"
 expect "a skill page without a rules hash fails" fail "$stale"
 printf 'site/skills/gone.html 000000000000\n' >> "$T/scripts/site-rules.txt"

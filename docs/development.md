@@ -244,10 +244,11 @@ output-style pages are summaries, which `scripts/check-site.py` checks in part (
 "Stops when" callout, the quoted triggers as chips, each agent's tools, model and turn cap) and code-review checks
 beyond that (D28). A summary page whose diff changes only its hash is a warning. The wording of a skill's `## Never`
 and `## Stop point` sections has a second hash, one line per skill page in `scripts/site-rules.txt`: when they change,
-carry the change into the page, then run `python3 scripts/site-hashes.py site/skills/<name>.html`, which alone moves
-that line. A change to a skill's `references/` or scripts moves no hash, so it only warns while the page is left as it
-was. A new doc or skill needs a new page (a new skill page is named to `site-hashes.py` once, which adds its line), and
-a new doc an entry in `NAV`.
+carry the change into the page, then run `python3 scripts/site-hashes.py --rules site/skills/<name>.html`, which alone
+moves that line: a run without `--rules` refreshes `dos-source` hashes and only lists a stale rules line, so the second
+gate stays until the page was checked. A change to a skill's `references/` or scripts moves no hash, so it only warns
+while the page is left as it was. A new doc or skill needs a new page (a new skill page is named to
+`site-hashes.py --rules` once, which adds its line), and a new doc an entry in `NAV`.
 `python3 scripts/site-page.py docs/<path>.md ["<description>"]` writes the page of a doc from its Markdown, with a
 fresh hash: an existing page keeps its chrome, description and pagination, and a new one (listed in `NAV` first,
 with a description) copies the chrome of a page at the same depth and takes its pagination from `NAV`. It renders
@@ -521,8 +522,8 @@ is dropped as stale by implement-backlog's triage, so its case never claims or d
    checked; fix any the check reports.
 8. Add the `### <name>` section to [reference/skills.md](reference/skills.md) (the Skill docs stage).
 9. Write the page `site/skills/<name>.html` with its `dos-source` meta, add it to `site/sitemap.xml` and to
-   `site/skills/index.html`, and run `python3 scripts/site-hashes.py site/skills/<name>.html`, which also records the
-   hash of its `## Never` and `## Stop point` ([The site](#the-site)). Refresh the pages of the docs you edited too;
+   `site/skills/index.html`, and run `python3 scripts/site-hashes.py site/skills/<name>.html`, then the same with
+   `--rules`, which records the hash of its `## Never` and `## Stop point` ([The site](#the-site)). Refresh the pages of the docs you edited too;
    the Site stage names each one.
 
 Changing `plugin/rules/core.md`: keep it under the 7100-byte cap (`wc -c < plugin/rules/core.md`).
