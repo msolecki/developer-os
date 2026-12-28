@@ -203,6 +203,9 @@ between two findings without such evidence); neither is written until you pick. 
 `Not read:` lines (in-scope paths they did not open). For a backlog whose base commit is old, or after
 a large rename, it recommends re-verifying it before implement-backlog. With a vault configured it
 runs brain-search on the audited area first and reads the top note.
+Git-ignored backlog and plan files are read and written in the main checkout, also from a linked worktree
+([the shared rule](../../plugin/skills/audit-to-backlog/references/backlog-paths.md), which spec, implement-backlog
+and plan-status follow too); run directories and `.devos-state.md` stay in the current worktree.
 
 ## Code review and pull requests
 
@@ -371,7 +374,7 @@ placeholders, scope reduction, conflicts with decision records) and puts every h
 clarification marker under open questions. It then asks each clarification marker as a question, writes the
 answers in, and sets `status: approved` once you confirm the spec; only then can it turn the steps into `FEAT-`
 backlog items, in sessions of 5–7, with `Blocked by` on each step that needs an earlier one (implement-backlog drops
-`FEAT-` items from a draft spec).
+`FEAT-` items from a draft spec). A git-ignored plan or backlog is written in the main checkout.
 
 ### implement-backlog
 
@@ -405,7 +408,8 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   unavailable), and no project decision record, doc or `active` vault note read at the start contradicts it (an inbox note is unreviewed: it is reported as context and the item stays). A failing item leaves the
   batch, is never claimed or dispatched, and is reported as `stale: <ID> · <point> · <evidence>`
   for you to close, amend or keep; the batch is topped up from the next ready items.
-- **Git-ignored backlog:** the `Owner` lines stay uncommitted in the orchestrator's checkout, and
+- **Git-ignored backlog:** the backlog, done and plan files are those of the main checkout, also when the run starts
+  in a linked worktree; the `Owner` lines stay uncommitted there, and
   each delegate's brief carries the full item text, so the batch can still run in parallel worktrees. In a
   tracked backlog an `Owner` claim reads `Owner: <worktree> (<git user.name>, <date>)`, so it shows who holds the item
   (this is the one owner of that format; [workflow](../workflow.md) links here).
@@ -450,7 +454,8 @@ stated rule; backlog items per P0–P3 and in exactly one of orphaned (an
 `Owner` older than 7 days), waiting, awaiting you (an `Awaiting` line), claimed or ready; an orphaned `Owner` whose
 worktree is still present gets `worktree present: implement-backlog resumes it`; a backlog bullet that links or names a plan, outside the backlog format, counts as
 one item, under its `P0`–`P3` section, else a priority it names, else P2. Open decisions become at most five numbered
-A/B/C questions. It runs no test or build to get a number, and it edits no file.
+A/B/C questions. It runs no test or build to get a number, and it edits no file. From a linked worktree it reads
+git-ignored plans and backlog in the main checkout.
 
 ### bug-triage
 
