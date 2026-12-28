@@ -12,7 +12,7 @@ The overview of both templates is [Templates in the functional specification](..
 
 ## Project template
 
-The template is used by `project-init` and `docs-sync`. `project-init` copies the files a repository lacks, after one approval, with `cp -n`, so an existing file is never overwritten. `docs-sync` scaffolds a missing piece of the docs standard from the copy in the template and reports leftover placeholders as residue. Each file keeps its placeholders (`<Project name>`, `<name or team>`, `YYYY-MM-DD`) until someone fills them.
+The template is used by `project-init` and `docs-sync`. `project-init` scaffolds only `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `_Context.md` and `docs/index.md` (the table below says what each is for): it copies those a repository lacks, after one approval, with `cp -n`, so an existing file is never overwritten. `docs-sync` scaffolds a missing piece of the docs standard from the copy in the template and reports leftover placeholders as residue. Each file keeps its placeholders (`<Project name>`, `<name or team>`, `YYYY-MM-DD`) until someone fills them.
 
 | File | Purpose | Skill that scaffolds or reads it | When it is copied |
 |---|---|---|---|
