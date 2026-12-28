@@ -17,6 +17,8 @@ summary: ""
      refs: optional, the repository files the note's claims rest on, as
        ["<project slug>:<repo-relative path>"], with verified: the date they were last checked;
        brain-search marks a claim "verify" when such a file changed after that date
+     verified: optional, the day the text was last confirmed; set it (and updated) when you confirm a note
+     compiled: compiled notes only, the day brain-compile read the sources
      project: the project slug from the repository's _Context.md, or empty for a cross-project note
      summary: one sentence that a search result can show on its own
      Decision: what you chose; in a lesson, the lesson itself -->

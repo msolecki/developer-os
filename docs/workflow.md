@@ -164,6 +164,8 @@ project: <project slug or empty>
 tags: []
 summary: "<one sentence>"
 sources: []  # optional, compiled notes only
+verified: YYYY-MM-DD  # optional, the day the text was last confirmed
+compiled: YYYY-MM-DD  # compiled notes only
 ---
 ```
 
@@ -242,7 +244,8 @@ each further 30 calls; you approve each item.
 Open `_views/Inbox.base` in Obsidian, or ask for **brain-review** to summarize the inbox and propose
 what to keep. For each note:
 
-- **Keep**: fix the summary if needed, set `status: active`, move it to its topic folder.
+- **Keep**: fix the summary if needed, set `status: active`, set `updated` and `verified` to today,
+  move it to its topic folder.
 - **Merge**: if an active note already covers it, add the new part there, then move the inbox note
   to `_archive/` with `status: archived`.
 - **Reject**: if it was only true for that afternoon, move it to `_archive/` with
@@ -266,7 +269,8 @@ not updated in 180 days), `_inbox/` notes older than 7 days, notes whose folder 
 disagree, broken links, duplicates, rules restated across several notes, notes without a summary,
 and superseded notes whose `superseded_by` is missing, points nowhere or loops. It proposes changes
 and applies them only after you approve. A stale note gets re-read and then updated, archived, or confirmed by
-bumping `updated`.
+setting `verified` (and `updated`) to today. A metadata-only fix leaves `updated` as it is in a note that has
+`verified`, so the session list does not mark it changed since verified.
 
 Links resolve by note name, case-insensitively. A link to an archived note (in `_archive/` or with
 `status: archived`) is an info line with no fix: archiving keeps the name on purpose. Links in a
@@ -282,7 +286,8 @@ When several notes circle the same topic, **brain-compile** drafts one consolida
 also into the inbox for your review. brain-garden proposes it for a rule that three or more notes,
 or two or more hubs, restate; once the compiled note is active, the next garden run proposes linking
 it from the hubs that still restate the rule. Only `active` notes are sources; the compiled note
-lists them in `sources:` as quoted links (`"[[note-name]]"`).
+lists them in `sources:` as quoted links (`"[[note-name]]"`) and the day it read them in `compiled:`.
+brain-garden reports the compiled note once a source is updated after that day, also after you promote it.
 
 ## Away from the desk (optional)
 

@@ -755,7 +755,8 @@ yes. It commits the paths each answer changed, and the hub edits after a yes, th
 `vault_commit.py`.
 Expired inbox notes, found by `brain-search/expired.py`, are shown as one group that "archive the expired ones" names; the group belongs to the
 page shown, so its numbers can be answered like the others (later pages do not repeat the group, and its numbers
-count only while the first page is the page shown last). Above 20 notes it
+count only while the first page is the page shown last). A promotion sets `updated` and `verified` to today and keeps a compiled note's
+`compiled:` date (a note without one gets its earlier `updated` date there). Above 20 notes it
 shows pages of 20 grouped by proposed folder, each line with `recommend: promote | merge into <note> |
 reject` and a reason, and takes range answers (`1-12 promote, 13 reject`) for the page shown.
 
@@ -767,12 +768,14 @@ frontmatter (including `created:`, `updated:` and the shape of `expires:`, `refs
 as 2026-13-45, is invalid), inbox notes older than 7 days, expired inbox notes (an invalid `expires:` counts as absent,
 so the note expires 30 days after `created`), active notes not updated in 180 days, status/folder
 mismatches, broken links and links to archived notes, superseded notes whose `superseded_by` is
-missing, dangling or looping, compiled notes older than an updated source, `(waiting for review)` hub markers whose
+missing, dangling or looping, compiled notes with a source updated after their `compiled:` date (without one, after
+their `updated`), `(waiting for review)` hub markers whose
 note is no longer in `_inbox/`, orphans with a percentage (a superseded note is never one), likely
 duplicates (a project note and its `-overview` note are not), and rules stated by three or more
 notes or restated in two or more hubs, proposed as one brain-compile note that the hubs link. It also scans every
 note in scope with brain-capture's secret scan and proposes `[REDACTED]` fixes. Every
-proposed link is tagged FOUND or GUESSED. When an applied fix retires or merges a note a hub marks
+proposed link is tagged FOUND or GUESSED. A stale note you confirm gets `verified` and `updated` set to today; a
+metadata-only fix leaves `updated` as it is in a note that has `verified`. When an applied fix retires or merges a note a hub marks
 `(waiting for review)`, it shows that hub diff and edits only on a yes. It archives as brain-review does (name
 regex and a case-insensitive same-name check first, never overwriting a file, so a same-name note already in
 `_archive/` stops the move) and scans merged text for secrets before writing it; it commits the paths it changed through
@@ -783,7 +786,8 @@ regex and a case-insensitive same-name check first, never overwriting a file, so
 [Source](../../plugin/skills/brain-compile/SKILL.md). Takes 2–8 active notes on a topic (an approved
 `status: active` note in `_inbox/` counts; no `status: inbox`, archived or compiled notes). When a compiled note for the
 topic already exists (in `_inbox/` or filed), it shows the diff against it and asks A refresh it in place
-(recommended), B write a new `-2` note, C stop, so garden's out-of-date line clears with no new file. It links
+(recommended), B write a new `-2` note, C stop, so garden's out-of-date line clears with no new file. The note
+records the day its sources were read in `compiled:`; when only that date is behind, A writes the date alone. It links
 every statement to its source note, and records contradictions as `Open conflict:` instead of
 choosing a side. Before writing it runs brain-capture's secret scan; a hit or a scan that cannot run writes nothing.
 

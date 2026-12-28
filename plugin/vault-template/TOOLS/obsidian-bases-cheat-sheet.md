@@ -28,7 +28,7 @@ plugins: Settings, Core plugins.
 ## Why
 
 This note's `updated` date is old on purpose, so `Stale.base` has something to show. Re-read a
-stale note, then either bump `updated`, rewrite it, or set `status: archived`.
+stale note, then either set `verified` and `updated` to today, rewrite it, or set `status: archived`.
 
 ## Links
 

@@ -39,6 +39,7 @@ type: knowledge
 status: inbox
 created: 2026-10-14
 updated: 2026-10-14
+compiled: 2026-10-14
 project:
 tags: [release, compiled]
 summary: "How releases are prepared, versioned, and documented."
@@ -71,6 +72,7 @@ Compiled from four active notes on releases.
 - [[releasing]]
 ```
 
+- `compiled`: today, the day you read the sources. brain-garden reports a source whose `updated` is later, and promoting the note keeps the date.
 - `sources`: a quoted `"[[name]]"` link for every note you used, and only those; name-only links survive moves.
 - `project`: the sources' slug when they all have the same non-empty one, otherwise empty.
 - Every statement links the note it comes from, and every linked note is in `sources`. Do not add facts that are not in a source.
@@ -78,7 +80,7 @@ Compiled from four active notes on releases.
 - Carry no secrets over; replace any with `[REDACTED]` and tell the user.
 - `summary` in double quotes.
 
-With `E`, build the refreshed text the same way from the current sources, keeping `E`'s path, `status`, `created`, `project`, `tags` and any key you do not change, and setting `updated` to today. When `E` is `status: inbox`, also set `expires:` to today plus 30 days (expiry counts from `expires` or `created`, never from `updated`, so without it an old compiled note stays expired and brain-search keeps skipping it); an `active` note has no expiry. Show the diff against `E`, then ask: **A: refresh <E> in place (recommended)  B: write a new note (`-2` suffix)  C: stop.** Change nothing before the answer. A replaces `E`'s text with the refreshed text (a changed note the user may rely on, so only after A, D4); because `updated` is now later than every source, brain-garden stops reporting it as out of date and no `-2` file appears. B writes a new `_inbox/<topic>-compiled-2.md` as above and names `E` as `Earlier compile`. C writes nothing. When the refreshed text equals `E` apart from `updated`, say it is already current and stop.
+With `E`, build the refreshed text the same way from the current sources, keeping `E`'s path, `status`, `created`, `project`, `tags` and any key you do not change, and setting `updated` and `compiled` to today (and `verified`, when `E` has it: the answer A confirms the text). When `E` is `status: inbox`, also set `expires:` to today plus 30 days (expiry counts from `expires` or `created`, never from `updated`, so without it an old compiled note stays expired and brain-search keeps skipping it); an `active` note has no expiry. Show the diff against `E`, then ask: **A: refresh <E> in place (recommended)  B: write a new note (`-2` suffix)  C: stop.** Change nothing before the answer. A replaces `E`'s text with the refreshed text (a changed note the user may rely on, so only after A, D4); because `compiled` is now today, brain-garden stops reporting it as out of date and no `-2` file appears. B writes a new `_inbox/<topic>-compiled-2.md` as above and names `E` as `Earlier compile`. C writes nothing. When the refreshed text equals `E` apart from `updated`, `compiled`, `verified` and `expires`, say it is already current. Stop there unless a source's `updated` is later than `E`'s `compiled` (without that key, its `updated`), which brain-garden keeps reporting: then ask **A: record today's `compiled:` date, nothing else (recommended)  C: stop.**
 
 Before writing, run brain-capture's step 5 secret scan on the note exactly as you will write it. Anything but a clean result writes nothing: for a hit, name the lines it printed and ask the user how to redact them; for a scan that did not run, say so.
 
