@@ -541,8 +541,10 @@ started, what is not verified and If-X-then-Y contingencies. The status table re
 the PIDs, the `EXIT=` line and the result in each log, what the lane spent (Cost), its turns and last tool
 call from the event stream, the time since its log or last commit changed, the report's first
 line, the lane's commits, any changed file outside its owned paths, and a `LANES.md`, `lanes.json` or
-prompt whose hash differs from the one recorded at launch; it flags a lane with no worktree at its path. `lanes.py` runs git with `core.fsmonitor` and
-hooks off, starts every lane with `core.hooksPath` forced to `/dev/null` through `GIT_CONFIG_*` (so its allowed
+prompt whose hash differs from the one recorded at launch; it flags a lane with no worktree at its path. `lanes.py` runs git only in the checkout that holds the run
+directory (a `lanes.json` whose `root` names another directory is refused before any git call), with `core.fsmonitor` and
+hooks off and no bare-repository discovery (`safe.bareRepository=explicit`), so a bare repository a cloned project
+carries names no program for it to run; it hashes the launch files with `--no-filters`. It starts every lane with `core.hooksPath` forced to `/dev/null` through `GIT_CONFIG_*` (so its allowed
 `git commit` runs no hook a lane wrote; the lane still runs the fast check itself; at integrate, before a lane merges,
 `lanes.py` runs the main checkout's own `pre-commit` hook, if it has one, once per lane commit (oldest first, so a
 secret committed and deleted later is caught) in one scratch worktree `.worktrees/<run>/_hook`, each time with the

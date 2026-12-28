@@ -417,6 +417,57 @@ hasnt "a lane with a rewritten .git is not resumable" "Resumable: a" "$out"
 err=$(l resume "$R" a 2>&1)
 expect "resume refuses a lane with a rewritten .git" 1 $?
 
+# A cloned project can carry a bare repository whose config names a program (a clean filter). No lanes.json may send git
+# into it: status is pre-approved, so nobody is asked first.
+mkrepo planted
+mkdir -p "$repo/vendor"
+git init -q --bare "$repo/vendor/fx.git"
+git -C "$repo/vendor/fx.git" config filter.x.clean "touch '$T/planted-marker'; cat"
+printf '* filter=x\n' > "$repo/vendor/fx.git/info/attributes"
+sh -c 'exit 0' &
+pid=$!
+wait "$pid"
+printf 'a %s 00000000-0000-4000-8000-000000000000\n' "$pid" > "$R/pids.txt"
+printf '0000000000000000000000000000000000000000 HEAD\n' > "$R/hashes.txt"
+cp "$R/lanes.json" "$R/lanes.good"
+for planted in vendor/fx.git "$repo/vendor/fx.git" "$T"; do
+  sed "s#\"root\": \"[^\"]*\"#\"root\": \"$planted\"#" "$R/lanes.good" > "$R/lanes.json"
+  rm -f "$T/planted-marker"
+  for sub in status clean integrate; do
+    err=$(cd "$repo" && l "$sub" "$R" 2>&1)
+    expect "$sub refuses the root $planted" 1 $?
+    has "$sub says why it refuses the root $planted" "lanes.json: root" "$err"
+  done
+  [ ! -e "$T/planted-marker" ] && ok "no filter of a carried bare repository ran (root $planted)" ||
+    bad "a carried bare repository's filter ran (root $planted)"
+done
+ln -s "$repo" "$T/planted-link"
+sed "s#\"root\": \"[^\"]*\"#\"root\": \"$T/planted-link\"#" "$R/lanes.good" > "$R/lanes.json"
+has "a root that names the checkout through a symlink is the checkout" "0 running, 1 finished" "$(l status "$R" 2>&1)"
+# The second layer: git itself does not discover a bare repository when lanes.py calls it.
+cat > "$T/bare.py" <<'PY'
+import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print("code", m.git(sys.argv[2], "rev-parse", "--git-dir")[0], m.git(sys.argv[2], "hash-object", "HEAD")[0])
+PY
+rm -f "$T/planted-marker"
+out=$(python3 -I "$T/bare.py" "$lanes" "$repo/vendor/fx.git" 2>&1)
+has "lanes.py's git does not discover a bare repository" "code 128 " "$out"
+[ ! -e "$T/planted-marker" ] && ok "lanes.py's git ran no filter of a bare repository" || bad "lanes.py's git ran a bare repository's filter"
+# The hashes of the launch files are of their bytes: no filter of the repository runs on them.
+mkrepo hashfilter
+git -C "$repo" config filter.y.clean "touch '$T/filter-marker'; cat"
+printf '* filter=y\n' > "$repo/.git/info/attributes"
+l launch "$R" > /dev/null 2>&1
+expect "launch with a clean filter on every path exits 0" 0 $?
+[ ! -e "$T/filter-marker" ] && ok "launch hashes without filters" || bad "a clean filter ran while launch hashed"
+settle
+out=$(python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print("changed", m.changed_files(sys.argv[2], sys.argv[3]))' "$lanes" "$R" "$repo" 2>&1)
+expect "the hashes of the launch files still match" "changed []" "$out"
+[ ! -e "$T/filter-marker" ] && ok "the launch files are checked without filters" || bad "a clean filter ran while lanes.py checked the hashes"
+
 # LANES-11: another lane's prompt changing blocks neither the lane's resume nor its place in Status's list.
 mkrepo otherprompt
 l launch "$R" > /dev/null 2>&1

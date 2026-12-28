@@ -43,8 +43,8 @@ EVAL_SUBS = {"deno": {"eval", "repl"}}
 SAFE_OPTIONS = {"-m", "--test"}
 REMEDY = "; put the command in a script and allow it as `sh <script>` or `node <script>`"
 FILE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit", "Read"}
-# No lane-chosen config may run a command when this script itself calls git.
-GIT_SAFE = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null")
+# No lane-chosen config may run a command when this script itself calls git; nor may a bare repository a project carries.
+GIT_SAFE = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "safe.bareRepository=explicit")
 LANE = r"[a-z0-9][a-z0-9-]*"
 # The run directory's name becomes a path segment and a branch segment: no dot, so no `..` and no `.lock`.
 RUN = r"[A-Za-z0-9][A-Za-z0-9_-]*"
@@ -314,30 +314,38 @@ def load(run):
     errors = validate(cfg)
     if errors:
         fail(*errors)
-    root = os.path.realpath(cfg["root"])
-    rel = os.path.relpath(run, root)
-    if rel.startswith(".."):
-        fail("lanes.json: the run directory is not inside root %s" % root)
-    return cfg, root, rel
+    root = checkout_root(run, cfg["root"])
+    return cfg, root, os.path.relpath(run, root)
+
+
+def checkout_root(run, named=None):
+    """The checkout that holds the run directory: the nearest directory at or above it with a .git entry, read from the
+    filesystem, so no git runs before the root is known. `named`, the root lanes.json gives, must be that directory (same
+    device and inode): lanes.json is repository text, and git run elsewhere could read a config that names a program."""
+    top = os.path.realpath(run)
+    while not os.path.lexists(os.path.join(top, ".git")):
+        parent = os.path.dirname(top)
+        if parent == top:
+            fail("%s: not inside a git repository" % run)
+        top = parent
+    if named is not None and not (os.path.isabs(named) and os.path.isdir(named) and os.path.samefile(named, top)):
+        fail("lanes.json: root %s is not %s, the checkout that holds the run directory" % (one_line(named, 200), top))
+    return top
 
 
 def locate(run):
     """For the read-only subcommands: (root, run dir relative to it, base commit or None), also without lanes.json."""
-    root = base = None
+    named = base = None
     try:
         with open(os.path.join(run, "lanes.json"), encoding="utf-8") as f:
             cfg = json.load(f)
-        if isinstance(cfg.get("root"), str) and os.path.isdir(cfg["root"]):
-            root = os.path.realpath(cfg["root"])
+        if isinstance(cfg.get("root"), str):
+            named = cfg["root"]
         if isinstance(cfg.get("base"), str) and re.fullmatch(r"[0-9a-f]{7,64}", cfg["base"]):
             base = cfg["base"]
     except (OSError, ValueError, AttributeError):
-        pass  # no lanes.json or a malformed one: the root comes from git below
-    if not root:
-        code, out = git(run, "rev-parse", "--show-toplevel")
-        if code != 0 or not out.strip():
-            fail("%s: no lanes.json with a root, and not inside a git repository" % run)
-        root = os.path.realpath(out.strip())
+        pass  # no lanes.json or a malformed one: the root is the checkout above the run directory
+    root = checkout_root(run, named)
     return root, os.path.relpath(run, root), base
 
 
@@ -410,10 +418,11 @@ def changed_files(run, root):
         return None
     paths = [path for _, path in pairs]
     # One git for all of them; git stops at the first file it cannot read, so then each file is asked on its own.
-    code, out = git(root, "hash-object", "--stdin-paths", stdin_text="".join(p + "\n" for p in paths)) if paths else (0, "")
+    code, out = git(root, "hash-object", "--no-filters", "--stdin-paths",
+                    stdin_text="".join(p + "\n" for p in paths)) if paths else (0, "")
     hashes = out.splitlines()
     if code != 0 or len(hashes) != len(paths):
-        hashes = [git(root, "hash-object", path)[1].strip() for path in paths]
+        hashes = [git(root, "hash-object", "--no-filters", path)[1].strip() for path in paths]
     return [path for (digest, path), got in zip(pairs, hashes) if got.strip() != digest]
 
 
@@ -763,7 +772,7 @@ def launch(run, flag=""):
         fail(*problems)
     lines = []
     for path in [] if missing else hashed_files(run):
-        code, out = git(root, "hash-object", path)
+        code, out = git(root, "hash-object", "--no-filters", path)
         if code != 0:
             fail("cannot hash %s" % path)
         lines.append("%s %s\n" % (out.strip(), os.path.relpath(path, root)))
