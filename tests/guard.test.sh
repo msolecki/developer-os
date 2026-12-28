@@ -822,6 +822,19 @@ for c in 'git diff --out=src/x.patch' 'git diff --outp src/x.patch' 'git format-
   check ask "$(fa $r "$c")" "read-only"
 done
 check pass "$(fa $r 'git diff --out=/tmp/x.patch')"
+# A read-only agent writes into the directory its own line makes with `mktemp -d`.
+for c in 'd=$(mktemp -d); echo x > $d/f' 'd=$(mktemp -d) && echo x > \"$d/f\" && cat $d/f' 'd=\"$(mktemp -d)\"\necho x > \"${d}\"/f' \
+  'export d=$(mktemp -d); mkdir -p $d/sub && cp a.ts $d/ && git diff > $d/x.diff' 'tmp=$(mktemp -d -t probe); tee $tmp/a'; do
+  check pass "$(fa $r "$c")"
+done
+for c in 'echo x > $d/f' 'd=$(mktemp -d); d=.; echo x > $d/f' 'd=$(mktemp -d); read d; echo x > $d/f' \
+  'd=$(mktemp -d); for d in .; do echo x > $d/f; done' 'd=$(mktemp -d); echo x > d/f' 'd=$(mktemp -d); echo x > ./d/f' \
+  'd=$(mktemp -d); git diff -od/x.patch' 'd=$(mktemp -d); echo x > $d/../f' 'd=$(mktemp -d); echo x > $dd/f' \
+  'd=$(mktemp -d ./x.XXXX); echo x > $d/f' 'd=$(mktemp -d -p .); echo x > $d/f' 'TMPDIR=.; d=$(mktemp -d); echo x > $d/f' \
+  'd=$(mktemp -d) echo x > $d/f' 'echo x > $d/f; d=$(mktemp -d)' "d=\$(mktemp -d); echo x > '\$d/f'" \
+  'd=$(mktemp -d); ln -s $PWD $d/l; echo x > $d/l/f' 'PWD=$(mktemp -d); cd src; echo x > $PWD/f'; do
+  check ask "$(fa $r "$c")" "read-only"
+done
 # FLOW-57: a vendored test directory is not a project test
 for c in 'rm node_modules/p/test/x.js' 'rm vendor/a/tests/b.php' 'rm .venv/lib/x/tests/a.py' 'git rm node_modules/p/test/x.js'; do
   check pass "$(fx "$c")"

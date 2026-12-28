@@ -1819,7 +1819,8 @@ def drops_tests(words, pos=None):
 
 # Facts about the Bash line that a view no longer shows (it drops `$`), set by main() before the scan.
 LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True, "pushcfg": True,
-        "substvar": True, "spaced": False, "dlsub": False, "lostvalue": False}
+        "substvar": True, "spaced": False, "dlsub": False, "lostvalue": False,
+        "tempvars": frozenset()}
 # Only `$TMPDIR`/`${TMPDIR}` before `/` or the word's end name the temp root; `${TMPDIR:-x}` is any other expansion.
 TMPDIR_REF = re.compile(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s'\";&|()<>`]|\\[\"ntr]|$)")
 # A `git push` whose own command holds `$` or a backquote: the views drop `$`, so its refspec cannot be read.
@@ -2797,9 +2798,35 @@ def joined(cmd):
     return json.dumps("".join(out), ensure_ascii=False)[1:-1]
 
 
+TEMP_ASSIGN = re.compile(r"(?:^|;|&&|\n)[ \t]*(?:export[ \t]+)?([A-Za-z_]\w*)=(\"?)\$\(mktemp -d(?: -t [\w.-]+)?\)\2[ \t]*"
+                         r"(?=;|&&|\n|$)")
+
+
+def temp_vars(s):
+    """The names whose `$name` is a directory the line itself makes with `mktemp -d`, so a view's `name/...` is scratch.
+    s is the shell's text. Each name is set once and nowhere else mentioned but as an expansion: a second assignment,
+    `read name`, a literal path `name/x` or a single-quoted `'$name'` keeps it unknown. A line that sets TMPDIR or makes
+    a link has none: either may lead the directory out of the temp roots."""
+    if "mktemp" not in s or "TMPDIR=" in s or LINKING.search(s):
+        return frozenset()
+    quoted = [q for q in QUOTED.findall(s) if q.startswith("'")]
+    found = set()
+    for m in TEMP_ASSIGN.finditer(s):
+        name = m.group(1)
+        if name in ("HOME", "PWD", "OLDPWD"):
+            continue
+        use = re.compile(r"\$\{?%s(?!\w)" % name)
+        first = use.search(s)
+        if (len(re.findall(r"(?<![\w$-])(?<!\$\{)%s(?!\w)" % name, s)) == 1 and not (first and first.start() < m.start())
+                and not re.search(r"\\\$\{?%s(?!\w)|(?<![\w-])-[A-Za-z]+%s/" % (name, name), s)
+                and not any(use.search(q) for q in quoted)):
+            found.add(name)
+    return frozenset(found)
+
+
 def scratch(path):
     t = os.path.normpath(path)
-    if t in ("/dev/null", "/dev/stdout", "/dev/stderr") or t.startswith("/dev/fd/"):
+    if t in ("/dev/null", "/dev/stdout", "/dev/stderr") or t.startswith("/dev/fd/") or t.split("/", 1)[0] in LINE["tempvars"]:
         return True
     if not (t + "/").startswith(TEMP):
         return False
@@ -4793,6 +4820,7 @@ def main():
     LINE["substvar"] = GCE_SUBST.search(cmd) is not None or GCE_SUBST.search(plain) is not None
     LINE["spaced"] = spaced_config_runs(plain)
     LINE["lostvalue"] = HOOKS_LOST.search(plain) is not None
+    LINE["tempvars"] = temp_vars(plain) if read_only(raw) else frozenset()
     LINE["dlsub"] = "curl" in plain.lower() or "wget" in plain.lower()
     LINE["dlsub"] = LINE["dlsub"] and arg_download(plain)
     # Quotes are not tracked: an extra ask costs one click, a missed install rewrites the lockfile.
