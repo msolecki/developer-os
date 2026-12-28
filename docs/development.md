@@ -115,7 +115,7 @@ its rules always, so there a red check stops only a merge made without the bypas
 `plugin/hooks/**` and enforces nothing.
 Before the check it puts agnix on `PATH` for the agnix stage (`agent-sh/agnix` v0.61.0, `--strict`, target `claude-code`),
 a static lint of skills, hooks and manifests configured in `.agnix.toml`; every rule disabled there carries its reason.
-It puts gitleaks (v8.30.1), ripgrep (15.1.0; `tests/conventions-probes.test.sh`, `tests/project-baseline-probes.test.sh`, `tests/instruction-review-probes.test.sh` and `tests/docs-sync-residue.test.sh` run it), actionlint (1.7.12) and zizmor (1.33.1, both for the Workflow audit stage) there too. Each of the five is a release
+It puts gitleaks (v8.30.1), ripgrep (15.1.0; `tests/brain-skill-searches.test.sh`, `tests/conventions-probes.test.sh`, `tests/project-baseline-probes.test.sh`, `tests/instruction-review-probes.test.sh` and `tests/docs-sync-residue.test.sh` run it), actionlint (1.7.12) and zizmor (1.33.1, both for the Workflow audit stage) there too. Each of the five is a release
 tarball pinned by its SHA-256 in the workflow and checked on every run. The tarballs are kept in an
 `actions/cache` entry keyed by the workflow file, so a run downloads them only after the file changes; a corrupt entry
 is downloaded again on every run until the file changes, since a cache key is never overwritten. `curl` retries transient

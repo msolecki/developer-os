@@ -11,7 +11,7 @@ expect() { assert_eq "brain-skill-searches: $1" "$2" "$3"; }
 # run COMMAND VAULT: the command with the vault in place of the placeholder; prints the file names, sorted.
 run() {
   cmd=$(printf '%s\n' "$1" | sed "s#'/path/to/vault'#'$2'#g")
-  bash -c "$cmd" 2>&1 | sed "s#^$2/##" | sort
+  bash -c "$cmd" 2>&1 | sed "s#^$2/##" | LC_ALL=C sort
 }
 
 # brain-project-refresh step 2: the hub search finds `project:` in every form the hooks accept.
