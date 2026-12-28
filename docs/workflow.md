@@ -33,9 +33,12 @@ tells you when to use them and where each piece of knowledge belongs.
 
 The [README](../README.md) has the short version; this is the full one.
 
-1. Install the plugin in Claude Code:
+1. Install the plugin in Claude Code. Run the two commands one at a time:
    ```
    /plugin marketplace add msolecki/developer-os
+   ```
+
+   ```
    /plugin install developer-os@developer-os
    ```
 2. Ask Claude Code to run `brain-setup`; it creates or connects the vault and, after your approval,
@@ -62,7 +65,7 @@ and `_Context.md`. `CLAUDE.md` is one line, `@AGENTS.md`, so Claude Code and any
 the project has no UI. `TODO.md` shows the backlog item format with one example item to replace. The template
 also holds `.claude/settings.json`, which offers the plugin to teammates.
 `.gitignore` keeps `docs/plans/` out of git; merge it into an existing one.
-The plugin ships the template, and project-init offers to copy the files a project lacks, after approval:
+The plugin ships the template, and project-init offers to copy the files useful with placeholders that a project lacks, after approval:
 `cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/` copies
 them by hand and, with `-n`, skips every file the project already has. Then run the docs-sync skill: it reports what the
 copy left unfilled (placeholders, the `EXAMPLE-01` backlog item) as residue. Without the copy,
@@ -526,12 +529,15 @@ Claude Code ships commands that overlap with some developer-os skills. The names
 | `/steward` | Watches a PR's CI and comments until merged or closed | merge-when-green | You want the merge, once the checks are green, pinned to the head you saw green, with the branches and worktree cleaned up; use `/steward` for a long CI wait without a merge |
 | `/code-review --fix`, `/simplify` | Applies built-in review or cleanup fixes to the working tree | code-review + fix-pr | You want P0–P3 findings and an approval before each edit |
 | `/batch` | Splits a change into units, one background subagent per unit in its own worktree, each opening a PR | parallel-lanes | You want a `Check` each lane must pass before it is merged, one local integration branch instead of a PR per unit, and a budget you name per lane |
-| Background sessions (`claude --bg`, `claude agents`) | Sessions that keep running without a terminal, each in its own worktree | parallel-lanes | You want the same: the per-lane `Check`, the local integration and the per-lane budget |
+| Background sessions (`claude --bg`, `claude agents`) | Sessions that keep running without a terminal, each in its own worktree before it edits files | parallel-lanes | You want the same: the per-lane `Check`, the local integration and the per-lane budget |
 | `/recap` | One-line summary of the session | session-retro | You want git state, cleanup, the status block, and lessons routed to the vault or the instructions |
 | `/insights` | HTML report on recent sessions | skill-usage | You want call counts for your own skills and keep/merge/remove suggestions |
 | `/goal` | Keeps working across turns until a condition holds | implement-backlog | The work is a backlog of evidence-backed items with per-item checks, worktrees and review |
 | `/skill-doctor` | Context cost and usage of every skill | skill-usage | You want a keep/merge/remove verdict per skill; use `/skill-doctor` for the context cost |
 | `/init` | Writes a `CLAUDE.md` from the codebase | project-init | You want the repository checked against the baseline, the docs standard, its instructions and the conventions, with one approval for every change |
 | `/doctor`, `/doctor prompt-audit` | `/doctor` checks the installation and settings; `prompt-audit` looks for outdated or conflicting text in `CLAUDE.md`, `AGENTS.md`, rules and skills and proposes edits | instruction-review | You want an evidence-backed diff or a line-by-line prune of a project's instruction file |
+
+The setting `"skillOverrides": {"code-review": "user-invocable-only"}` stops Claude from starting the built-in
+`/code-review` itself, and you can still type it.
 
 Recheck this table, and the README's, at every Claude Code version bump.

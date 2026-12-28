@@ -161,7 +161,8 @@ vault") and enable the **Bases** and **Templates** core plugins, with `templates
 folder.
 
 For project repositories, start from the files in [`plugin/project-template/`](plugin/project-template/). The
-plugin ships them, and project-init offers to copy the ones a project lacks, after your approval. To copy them
+plugin ships them, and project-init offers to copy the ones that are useful with placeholders and that a project
+lacks, after your approval. To copy them
 yourself from the installed plugin (`-n` skips files the project already has, so merge those by hand; the copy includes
 `.claude/settings.json`, which offers the plugin to everyone who trusts the folder):
 
@@ -190,7 +191,7 @@ in [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
 | `/steward` | Watches a PR's CI and comments until merged or closed | merge-when-green | You want the merge, once the checks are green, pinned to the head you saw green, with the branches and worktree cleaned up; use `/steward` for a long CI wait without a merge |
 | `/simplify` | Applies built-in cleanup fixes to the working tree | code-review + fix-pr | You want P0–P3 findings and an approval before each edit |
 | `/batch` | Splits a change into units, one background subagent per unit in its own worktree, each opening a PR | parallel-lanes | You want a `Check` each lane must pass before it is merged, one local integration branch instead of a PR per unit, and a budget you name per lane |
-| Background sessions (`claude --bg`, `claude agents`) | Sessions that keep running without a terminal, each in its own worktree | parallel-lanes | You want the same: the per-lane `Check`, the local integration and the per-lane budget |
+| Background sessions (`claude --bg`, `claude agents`) | Sessions that keep running without a terminal, each in its own worktree before it edits files | parallel-lanes | You want the same: the per-lane `Check`, the local integration and the per-lane budget |
 | Built-in auto memory | Claude Code keeps notes per project on its own | The brain skills and an Obsidian vault | You want memory you review and approve; without a vault, auto memory stays as it is |
 
 ## What's inside

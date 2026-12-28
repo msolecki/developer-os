@@ -13,10 +13,13 @@ examples; your text will differ.
 
 ## Install
 
-In Claude Code, type:
+In Claude Code, run the two commands one at a time:
 
 ```
 /plugin marketplace add msolecki/developer-os
+```
+
+```
 /plugin install developer-os@developer-os
 ```
 

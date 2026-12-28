@@ -200,6 +200,11 @@ printf -- '---\nstatus: active\n---\n' > "$tmp/vault/PROJECTS/example-shop.md"
 printf 'status: active\n' > "$tmp/vault/DEV/no-frontmatter.md"
 run
 check "an approved capture in _inbox/, an inbox note, an archived one, a template and a shipped sample do not count" "$(status autoMemoryEnabled)" ok
+# The brain skills search `status:` with `rg -i` and optional quotes; a note they find active counts here too.
+printf -- "---\nstatus: 'Active'\n---\n" > "$tmp/vault/DEV/capitalized.md"
+run
+check "a quoted, capitalized active status is a promoted note" "$(status autoMemoryEnabled)" warn
+rm "$tmp/vault/DEV/capitalized.md"
 printf -- '---\ntitle: "x"\nstatus: "active"\n---\n' > "$tmp/vault/DEV/promoted.md"
 run
 check "a promoted note makes auto memory on a warning" "$(status autoMemoryEnabled)" warn

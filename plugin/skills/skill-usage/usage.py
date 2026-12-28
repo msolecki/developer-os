@@ -289,7 +289,7 @@ def vault_report(scan, day, vault):
     recent = [s for d, s in scan.reads.values() if d >= since]
     search = [d for n, d, _ in scan.calls.values() if n == ("developer-os:brain-search" if scan.every else "brain-search")]
     inbox = 0
-    for base, dirs, files in os.walk(os.path.join(vault, "_inbox")):
+    for _, dirs, files in os.walk(os.path.join(vault, "_inbox")):
         dirs[:] = [d for d in dirs if not d.startswith(".")]
         inbox += sum(f.endswith(".md") for f in files)
     listed = {s: shown for s, (d, shown) in scan.lists.items() if d >= since}
