@@ -291,6 +291,7 @@ def own_gitdir(tree, root):
 # Without `ps` (srt denies its exec) the kernel is asked (D41); macOS LP64 kinfo_proc: start timeval 0, pid 40, pgid 564.
 KP_PID, KP_PGID = 40, 564
 CTL_KERN, KERN_ARGMAX, KERN_PROC, KERN_PROC_ALL, KERN_PROC_PID, KERN_PROCARGS2 = 1, 8, 14, 0, 1, 49
+KERN_BOOTTIME = 21
 PROC_PIDVNODEPATHINFO, VNODE_INFO_SIZE, MAXPATHLEN = 9, 152, 1024
 
 
@@ -766,21 +767,55 @@ def run_group(argv, cwd, out, timeout, env=None, record=None):
                 pass  # never written
 
 
-def kill_orphan(record):
-    """Kills the check's or hook's group that a killed lanes.py left running. Its leader must still be the recorded
-    process (same start time) or be gone: a group's id is not reused while the group has members."""
+def boot_time():
+    """When this boot began, in seconds since the epoch, from /proc/stat or macOS kern.boottime; None when unknown."""
+    try:
+        with open("/proc/stat", "rb") as f:
+            for line in f:
+                if line.startswith(b"btime "):
+                    return int(line.split()[1])
+    except (OSError, IndexError, ValueError):
+        pass  # no /proc (macOS): ask sysctl next
+    raw = sysctl([CTL_KERN, KERN_BOOTTIME], 16)
+    return int.from_bytes(raw[:8], sys.byteorder, signed=True) if raw and len(raw) >= 8 else None
+
+
+def before_boot(path):
+    """A file last written before this boot names processes that are gone: their PIDs now belong to others."""
+    boot = boot_time()
+    try:
+        return boot is not None and os.stat(path).st_mtime < boot
+    except OSError:
+        return False
+
+
+def kill_orphan(record, trees):
+    """Kills the check's or hook's group that a killed lanes.py left running, only when it is proven to be the run's own:
+    its leader has the recorded start time or, with no leader or no recorded time to compare, a member works under trees
+    (.worktrees/<run>/). Any other group is left and named."""
     try:
         with open(record, encoding="utf-8") as f:
             pid, started = f.read(64).split()
         pid, started = int(pid), float(started)
     except (OSError, ValueError):
         return
-    now = kernel_start(pid)
-    if pid > 1 and pid != os.getpgrp() and (now is None or abs(now - started) < 2):
-        try:
-            os.killpg(pid, SIGKILL)
-        except OSError:
-            pass  # the group ended on its own
+    if pid > 1 and pid != os.getpgrp() and not before_boot(record):
+        now = kernel_start(pid)
+        table = None
+        if started > 0 and now is not None:
+            own = abs(now - started) < 2
+        else:
+            table = process_table()
+            members = [p for p, g, _ in table[0] if g == pid] if table else []
+            own = any(inside(where, trees) for where in map(cwd_of, members) if where)
+        if own:
+            try:
+                os.killpg(pid, SIGKILL)
+            except OSError:
+                pass  # the group ended on its own
+        elif now is not None or table is None or members:
+            print("note: left process group %d, which %s names: it is not proven to be this run's check or hook"
+                  % (pid, record), file=sys.stderr)
     os.unlink(record)
 
 
@@ -821,8 +856,8 @@ def holds_worktree(root, tree):
 def recover(run, root):
     """`note:` lines on what it removed of a killed integrate: the check or hook still running and the _hook worktree.
     Call it only with the run's lock held, so no live integrate owns either."""
-    kill_orphan(os.path.join(run, CHILD_RECORD))
-    tree = os.path.join(root, ".worktrees", run_name(run), HOOK_TREE)
+    kill_orphan(os.path.join(run, CHILD_RECORD), os.path.join(root, ".worktrees", run_name(run)))
+    tree =os.path.join(root, ".worktrees", run_name(run), HOOK_TREE)
     if not (os.path.lexists(tree) and own_tree(tree, root)):
         return []
     where = os.path.relpath(tree, root)

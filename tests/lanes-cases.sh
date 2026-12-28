@@ -2345,6 +2345,64 @@ has "clean names a leftover _hook worktree" "remove .worktrees/run/_hook (a scra
 l clean "$R" --apply > /dev/null 2>&1
 [ ! -e "$repo/.worktrees/run/_hook" ] && ok "clean --apply removes a leftover _hook" || bad "clean --apply left _hook"
 
+# --- the group a killed integrate recorded in child.txt is killed only when it is proven to be the run's own. Every
+# process here is this case's own: a shell in its own session, with a `sleep` in its group.
+cat > "$T/orphan.py" <<'PY'
+import importlib.util, os, subprocess, sys, time
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+root, where, case = sys.argv[2], sys.argv[3], sys.argv[4]
+run = os.path.join(root, "r")
+os.makedirs(run, exist_ok=True)
+os.makedirs(where, exist_ok=True)
+pidfile, record = os.path.join(root, case + ".pid"), os.path.join(run, "child.txt")
+gone = case.startswith("gone")  # the leader ends and leaves its `sleep` in the group
+leader = subprocess.Popen(["sh", "-c", 'sleep 60 & echo $! > "%s"%s' % (pidfile, "" if gone else "; wait")],
+                          cwd=where, start_new_session=True)
+while not (os.path.exists(pidfile) and open(pidfile).read().endswith("\n")):
+    time.sleep(0.05)
+member = int(open(pidfile).read())
+started = m.kernel_start(leader.pid) or 0
+if gone:
+    leader.wait()
+    started = 0 if case == "gone-unknown" else 12345.0
+elif case == "reused":
+    started -= 100
+with open(record, "w") as f:
+    f.write("%d %f" % (leader.pid, started))
+if case == "boot":
+    os.utime(record, (1000, 1000))
+
+
+def alive():
+    out = subprocess.run(["ps", "-o", "stat=", "-p", str(member)], stdout=subprocess.PIPE, universal_newlines=True).stdout
+    return bool(out.strip()) and not out.strip().startswith("Z")
+
+
+try:
+    m.recover(run, root)
+    for _ in range(40):
+        if not alive():
+            break
+        time.sleep(0.05)
+    print("member", "alive" if alive() else "killed", "record", "left" if os.path.exists(record) else "removed")
+finally:
+    try:
+        os.killpg(leader.pid, 9)
+    except OSError:
+        pass
+PY
+mkdir -p "$T/orphans"
+orphan() { python3 -I "$T/orphan.py" "$lanes" "$T/orphans" "$2" "$1" 2>&1; }
+out=$(orphan gone-unproven "$T/orphans/elsewhere")
+has "a group whose leader is gone and that works elsewhere is left running" "member alive record removed" "$out"
+has "and it says which group it left" "left process group" "$out"
+has "a record with no start time proves nothing by itself" "member alive" "$(orphan gone-unknown "$T/orphans/elsewhere")"
+has "a group with a member under .worktrees/<run>/ is the run's own" "member killed" \
+  "$(orphan gone-own "$T/orphans/.worktrees/r/a")"
+has "a leader with another start time is another process" "member alive" "$(orphan reused "$T/orphans/.worktrees/r/a")"
+has "a record written before this boot is dropped" "member alive record removed" "$(orphan boot "$T/orphans/elsewhere")"
+has "a leader with the recorded start time is killed with its group" "member killed" "$(orphan same "$T/orphans/elsewhere")"
+
 # --- one lanes.py at a time acts on a run: launch, resume, integrate and clean --apply take the run's lock
 mkinteg locked
 sleep 3600 &

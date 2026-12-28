@@ -562,7 +562,8 @@ a lane that only searches, collects or verifies gets `"model": "sonnet"`, passed
 (it is the one entry point; what a `lanes.json` may ask for is checked in `lanes_rules.py` beside it;
 `launch`, `resume`, `integrate` and `clean --apply` take a lock with their PID in the run directory, so only one acts
 on a run at a time; an `integrate` that was killed is cleaned up by the next one, which ends the check or hook it left
-running and removes its `_hook` worktree; run integrate in the background). Each
+running, only when that process group is proven to be the run's own (the recorded start time, or a member working
+under `.worktrees/<run>/`), and removes its `_hook` worktree; run integrate in the background). Each
 lane is a detached `claude -p` in its own worktree `.worktrees/<run>/<lane>` on `lanes/<run>/<lane>` (`<run>` is the
 run directory's name: letters, digits, `-` and `_`) and its own session, so it outlives the turn; the worktree
 starts from the base commit recorded in `lanes.json`, which the launch checks. Each lane runs with a
