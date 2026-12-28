@@ -862,7 +862,7 @@ exported functions; the configured import alias. Probes are on the skill's `Prob
 
 ### web-framework-conventions
 
-[Source](../../plugin/skills/web-framework-conventions/SKILL.md). Loads for Next.js code (its `paths` match Next.js files only). Input
+[Source](../../plugin/skills/web-framework-conventions/SKILL.md). Loads for web app code, Next.js and others (its `paths` match Next.js files only). Input
 from forms, APIs and route parameters is schema-validated; every endpoint that changes data re-checks the session and
 ownership, and a page, layout or edge check does not cover it; one server-side data layer authorizes and returns
 minimal fields and alone reads secrets; no secret in a browser-shipped variable (`NEXT_PUBLIC_`, `VITE_`, `PUBLIC_`);
@@ -885,7 +885,7 @@ TypeScript, Python, Go and PHP are in `references/<lang>.md` beside the skill.
 ### testing-conventions
 
 [Source](../../plugin/skills/testing-conventions/SKILL.md). Loads for test files (`*.test.*`, `*.spec.*`,
-`*_test.go`, `test_*.py`, `*Test.php`, `tests/`, `e2e/`). A test pins the
+`*_test.go`, `test_*.py`, `*_test.py`, `*_test.ts`, `*Test.php`, `tests/`, `e2e/`). A test pins the
 contract, not current behavior; fixtures pin an absolute instant (`2030-01-01T08:00:00Z`); partial
 module mocks built on the original; a regression test seen red before the fix; an instant the code compares with the
 real clock gets a pinned clock or is made relative to now; a failure only in the full run on a shared database is
