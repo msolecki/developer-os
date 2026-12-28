@@ -2228,6 +2228,58 @@ has "clean names the lane whose report is over 1 MiB" "kept .worktrees/run/b: it
 [ -d "$repo/.worktrees/run/a" ] && [ -d "$repo/.worktrees/run/b" ] && ok "clean --apply keeps both worktrees" || bad "a worktree with an uncopyable report was removed"
 [ ! -e "$R/REPORT-a.md" ] && [ ! -e "$R/REPORT-b.md" ] && ok "clean --apply writes no report for either" || bad "an uncopyable report reached the run directory"
 
+# --- a killed integrate leaves its hook running and a _hook worktree: the next integrate ends both and goes on
+mkinteg killed
+work a f.txt 'from a' 0 DONE
+git -C "$repo" config --unset core.hooksPath
+: > "$T/slow-hook"
+printf '#!/bin/sh\nif mkdir "%s" 2>/dev/null; then\n  echo $$ > "%s"\n  while [ -e "%s" ]; do sleep 0.1; done\nfi\nexit 0\n' \
+  "$T/first-hook" "$T/killed-hook-pid" "$T/slow-hook" > "$repo/.git/hooks/pre-commit"
+chmod +x "$repo/.git/hooks/pre-commit"
+python3 -I "$lanes" integrate "$R" a > /dev/null 2>&1 &
+integrating=$!
+busy="$busy $integrating"
+hook_up() { [ -s "$T/killed-hook-pid" ]; }
+within 120 "the hook of the integrate to kill did not start within 120 s" hook_up
+kill "$integrating"
+wait "$integrating" 2>/dev/null
+orphan=$(cat "$T/killed-hook-pid")
+kill -0 "$orphan" 2>/dev/null && ok "the hook outlives the killed integrate (the fixture)" || bad "the hook did not outlive integrate"
+out=$(l integrate "$R" a 2>&1)
+expect "integrate after a killed one exits 0" 0 $?
+has "the lane merges" "merged a" "$out"
+has "it says what it removed" "note: removed .worktrees/run/_hook, left by a stopped integrate" "$out"
+within 10 "the orphaned hook was not killed" gone "$orphan"
+[ ! -e "$repo/.worktrees/run/_hook" ] && ok "the leftover scratch worktree is gone" || bad "the leftover scratch worktree is left"
+rm -f "$T/slow-hook"
+git -C "$repo" config core.hooksPath /dev/null
+# ... and clean lists and removes a _hook that no integrate owns
+git -C "$repo" worktree add -q --detach "$repo/.worktrees/run/_hook" "$base"
+has "clean names a leftover _hook worktree" "remove .worktrees/run/_hook (a scratch worktree a stopped integrate left)" "$(l clean "$R")"
+l clean "$R" --apply > /dev/null 2>&1
+[ ! -e "$repo/.worktrees/run/_hook" ] && ok "clean --apply removes a leftover _hook" || bad "clean --apply left _hook"
+
+# --- one lanes.py at a time acts on a run: launch, resume, integrate and clean --apply take the run's lock
+mkinteg locked
+sleep 3600 &
+owner=$!
+busy="$busy $owner"
+printf '%s' "$owner" > "$R/lock.1"
+for sub in launch "resume a" integrate "clean --apply"; do
+  # shellcheck disable=SC2086  # the subcommand and its argument are two words
+  set -- $sub
+  err=$(l "$1" "$R" ${2:+"$2"} 2>&1)
+  expect "$sub is refused while another lanes.py holds the run" 1 $?
+  has "$sub names the process that holds the run" "another lanes.py (PID $owner)" "$err"
+done
+l status "$R" > /dev/null 2>&1
+expect "status needs no lock" 0 $?
+kill "$owner"
+wait "$owner" 2>/dev/null
+l clean "$R" > /dev/null 2>&1
+l integrate "$R" a > /dev/null 2>&1
+[ -z "$(ls "$R" | grep '^lock')" ] && ok "a stale lock is taken over and no lock is left" || bad "a lock is left: $(ls "$R")"
+
 # --- status: a log cut before its EXIT line, and a lane whose worktree is gone
 mkrepo gone
 l launch "$R" > /dev/null 2>&1

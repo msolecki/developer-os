@@ -70,6 +70,8 @@ HOOK_MANAGER = re.compile(r"\.pre-commit-config\.ya?ml|\.?lefthook(-local)?\.(ya
                           r"|\.lefthook", re.I)
 HOOK_TIMEOUT = 3600
 CHECK_TIMEOUT = 3600
+# In the run directory: the process group of the check or hook integrate is running now.
+CHILD_RECORD = "child.txt"
 PS_TIMEOUT = 10
 # Variables that would point the hook's git at another repository or index than its scratch worktree.
 HOOK_ENV_DROP = {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_OBJECT_DIRECTORY",
@@ -888,6 +890,115 @@ def alive(pid):
     return True
 
 
+def lock_files(run):
+    """[(path, number, owner PID or 0)] of the run directory's lock.<N> files."""
+    found = []
+    for name in os.listdir(run):
+        m = re.fullmatch(r"lock\.([0-9]+)", name)
+        if m:
+            try:
+                with open(os.path.join(run, name), encoding="utf-8") as f:
+                    owner = int(f.read(16))
+            except (OSError, ValueError):
+                owner = 0
+            found.append((os.path.join(run, name), int(m.group(1)), owner))
+    return found
+
+
+def lock_owner(run, mine=None):
+    """The PID of another live lanes.py that holds the run, or None."""
+    return next((owner for path, _, owner in lock_files(run)
+                 if path != mine and owner > 0 and owner != os.getpid() and alive(owner)), None)
+
+
+def lock_run(run):
+    """Takes the run for this process, so two of launch, resume, integrate and clean --apply cannot both check and then
+    act; returns the lock file, which the caller removes. A lock whose owner is gone is stale, and the next number takes
+    over: of two processes that see it stale, one creates that number and the other is refused."""
+    def busy(owner):
+        fail("another lanes.py (PID %s) is working on this run: wait for it to end, then run this again" % owner)
+
+    owner = lock_owner(run)
+    if owner:
+        busy(owner)
+    mine = os.path.join(run, "lock.%d" % (max([n for _, n, _ in lock_files(run)], default=0) + 1))
+    temp = "%s.%d" % (mine, os.getpid())
+    with open_private(temp, "w", encoding="utf-8") as f:
+        f.write(str(os.getpid()))
+    try:
+        os.link(temp, mine)  # the lock appears with its owner already in it, and only when no one else made it
+    except FileExistsError:
+        busy("unknown")
+    finally:
+        os.unlink(temp)
+    owner = lock_owner(run, mine)
+    if owner:
+        os.unlink(mine)
+        busy(owner)
+    for path, _, _ in lock_files(run):
+        if path != mine:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass  # already removed by the run that left it
+    return mine
+
+
+def run_group(argv, cwd, out, timeout, env=None, record=None):
+    """The exit code of a check or a hook, run without a shell as the leader of its own process group, which is killed at
+    the end: one that ran over its time, or left a background child, takes it along. record: the file that names the group
+    while it runs, so a later run can end it when this process was killed (kill_orphan)."""
+    proc = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                            start_new_session=True)
+    try:
+        if record:
+            with open_private(record, "w", encoding="utf-8") as f:
+                f.write("%d %f" % (proc.pid, kernel_start(proc.pid) or 0))
+        return proc.wait(timeout=timeout)
+    finally:
+        try:
+            os.killpg(proc.pid, SIGKILL)
+        except OSError:
+            pass  # the group is gone
+        proc.wait()
+        if record:
+            try:
+                os.unlink(record)
+            except OSError:
+                pass  # never written
+
+
+def kill_orphan(record):
+    """Kills the check's or hook's group that a killed lanes.py left running. Its leader must still be the recorded
+    process (same start time) or be gone: a group's id is not reused while the group has members."""
+    try:
+        with open(record, encoding="utf-8") as f:
+            pid, started = f.read(64).split()
+        pid, started = int(pid), float(started)
+    except (OSError, ValueError):
+        return
+    now = kernel_start(pid)
+    if pid > 1 and pid != os.getpgrp() and (now is None or abs(now - started) < 2):
+        try:
+            os.killpg(pid, SIGKILL)
+        except OSError:
+            pass  # the group ended on its own
+    os.unlink(record)
+
+
+def recover(run, root):
+    """`note:` lines on what it removed of a killed integrate: the check or hook still running and the _hook worktree.
+    Call it only with the run's lock held, so no live integrate owns either."""
+    kill_orphan(os.path.join(run, CHILD_RECORD))
+    tree = os.path.join(root, ".worktrees", run_name(run), HOOK_TREE)
+    if not (os.path.lexists(tree) and own_tree(tree, root)):
+        return []
+    where = os.path.relpath(tree, root)
+    if git(root, "worktree", "remove", "--force", tree)[0] != 0:
+        return ["note: cannot remove %s, left by a stopped integrate" % where]
+    return ["note: removed %s, left by a stopped integrate" % where]
+
+
 def wait_gone(pid, sid, tree, seconds, known):
     """Polls the PIDs `known` (the lane's processes as listed before the signal): a signal-0 check costs nothing, a listing
     ~0.2 s. One listing decides in the end, when the known PIDs are gone and at the deadline: a PID that is a zombie or was
@@ -991,9 +1102,16 @@ def clean(run, flag=""):
     if os.path.lexists(os.path.join(top, INTEGRATE)):
         print("keep %s: the integration worktree; remove it as merge.md says"
               % os.path.relpath(os.path.join(top, INTEGRATE), root))
+    scratch = os.path.join(top, HOOK_TREE)
+    leftover = os.path.lexists(scratch) and not lock_owner(run) and own_tree(scratch, root)
+    if leftover:
+        print("remove %s (a scratch worktree a stopped integrate left)" % os.path.relpath(scratch, root))
     if not apply:
-        print("Nothing changed. %d to remove; after the user's yes: lanes.py clean <run-dir> --apply" % len(plan))
+        print("Nothing changed. %d to remove; after the user's yes: lanes.py clean <run-dir> --apply"
+              % (len(plan) + bool(leftover)))
         return
+    for note in recover(run, root):
+        print(note)
     failed = False
     for name, tree, where, branch, empty in plan:
         report = os.path.join(tree, rel, "REPORT-%s.md" % name)
@@ -1325,18 +1443,8 @@ def run_check(run, root, lane):
     log = os.path.join(run, "check-%s.txt" % name)
     try:
         with open_private(log, "wb") as out:
-            # Its own process group, killed at the end like run_hook's: a check that ran over its time, or left a
-            # background child, would go on working in the lane's worktree.
-            proc = subprocess.Popen(shlex.split(lane["check"]), cwd=tree_of(root, run, name), stdin=subprocess.DEVNULL,
-                                    stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
-            try:
-                code = proc.wait(timeout=CHECK_TIMEOUT)
-            finally:
-                try:
-                    os.killpg(proc.pid, SIGKILL)
-                except OSError:
-                    pass  # the group is gone
-                proc.wait()
+            code = run_group(shlex.split(lane["check"]), tree_of(root, run, name), out, CHECK_TIMEOUT,
+                             record=os.path.join(run, CHILD_RECORD))
     except subprocess.TimeoutExpired:
         return "check ran over an hour; output in %s" % os.path.relpath(log, root)
     except (OSError, ValueError, subprocess.SubprocessError) as e:
@@ -1461,7 +1569,7 @@ def hook_problem(run, root, cfg, name, tip, hook):
     tree = os.path.join(root, ".worktrees", run_name(run), HOOK_TREE)
     log = os.path.join(run, "hook-%s.txt" % name)
     if os.path.lexists(tree):
-        return "%s exists; remove it (git worktree remove --force) and integrate again" % os.path.relpath(tree, root)
+        return "%s exists and is no scratch worktree left by integrate; inspect it, remove it and integrate again" % tree
     if git(root, "worktree", "add", "-q", "--detach", tree, cfg["base"])[0] != 0:  # never a lane's files on disk
         return "git worktree add %s failed" % os.path.relpath(tree, root)
     try:
@@ -1480,7 +1588,7 @@ def hook_problem(run, root, cfg, name, tip, hook):
                 out.write(("== commit %s ==\n" % commit).encode())
                 out.flush()
                 try:
-                    code = run_hook(hook, tree, env, out)
+                    code = run_group([hook], tree, out, HOOK_TIMEOUT, env, os.path.join(run, CHILD_RECORD))
                 except subprocess.TimeoutExpired:
                     limit = "an hour" if HOOK_TIMEOUT == 3600 else "%d s" % HOOK_TIMEOUT
                     return "pre-commit hook ran over %s on commit %s; output in %s" % (limit, commit[:10], os.path.relpath(log, root))
@@ -1491,20 +1599,6 @@ def hook_problem(run, root, cfg, name, tip, hook):
         return None
     finally:
         git(root, "worktree", "remove", "--force", tree)
-
-
-def run_hook(hook, tree, env, out):
-    """The hook's exit code; its own process group, so a hook that runs over its time takes its children with it."""
-    proc = subprocess.Popen([hook], cwd=tree, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
-                            start_new_session=True)
-    try:
-        return proc.wait(timeout=HOOK_TIMEOUT)
-    finally:
-        try:
-            os.killpg(proc.pid, SIGKILL)
-        except OSError:
-            pass  # the group is gone
-        proc.wait()
 
 
 def raw_changes(root, old, new):
@@ -1899,12 +1993,13 @@ def integrate(run, *names):
         fail(*["%s: no such lane in lanes.json" % n for n in unknown])
     if len(set(order)) != len(order):
         fail("a lane is named twice")
+    recovered = recover(run, root)
     tree = integration_tree(cfg, root, run)
     branch = integration_paths(root, run)[1]
     kept = branch_tip(root, branch)
     started, changed = pids(run), changed_files(run, root)
     hook = base_hook(root)
-    notes = hook_notes(root, cfg, hook)
+    notes = recovered + hook_notes(root, cfg, hook)
     # Every lane's gates run before the worktree is added and before the first merge: when git cannot add the worktree (a
     # sandbox that keeps .git/worktrees read-only), the user still learns which lanes are red.
     verdicts = {n: gates(run, root, rel, cfg, lanes[n], started, changed, hook, kept) for n in order}
@@ -1969,7 +2064,13 @@ def main():
     run = os.path.realpath(argv[1])
     if not os.path.isdir(run):
         fail("%s: not a directory" % argv[1])
-    commands[argv[0]](run, *argv[2:])
+    locked = argv[0] in ("launch", "resume", "integrate") or argv[0] == "clean" and len(argv) == 3
+    lock = lock_run(run) if locked else None
+    try:
+        commands[argv[0]](run, *argv[2:])
+    finally:
+        if lock:
+            os.unlink(lock)
 
 
 if __name__ == "__main__":
