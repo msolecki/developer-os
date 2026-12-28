@@ -500,21 +500,24 @@ const records = await pipeline(findings,
     const ask = async (brief, label) => await attempt(brief, Object.assign({}, opts, { label: label + ':' + f.id })) ||
       attempt(brief, Object.assign({}, opts, { label: label + '-retry:' + f.id, model: strong ? 'opus' : 'sonnet' }))
     let v = await ask(verifyBrief(f, i), 'verify')
-    if (!v) return { f, state: 'keep', unverified: unverified || 'the verifier failed twice' }
+    // `unverified` is about the Check, `doubt` about the verifier: the item states both.
+    if (!v) return { f, state: 'keep', unverified, doubt: 'the verifier failed twice' }
     if (v.verdict === 'REFUTED' && shallow(v)) {
       const again = await ask(verifyBrief(f, i) + '\n\nA first verifier answered REFUTED from a shallow read (a ledger shorter than the claims, or another input shape than the finding names). Go through every claim, one ledger line each, tracing the input shape the finding names.', 'verify-deeper')
       if (again && !(again.verdict === 'REFUTED' && shallow(again))) v = again
-      else return { f, state: 'keep', unverified: unverified || (again ? 'a REFUTED answer came from a shallow read twice' : 'a REFUTED answer came from a shallow read and the second verifier failed twice') }
+      else return { f, state: 'keep', unverified, doubt: again ? 'a REFUTED answer came from a shallow read twice' : 'a REFUTED answer came from a shallow read and the second verifier failed twice' }
     }
     if (v.verdict === 'REFUTED') return { f, state: 'disputed', evidence: oneLine(v.evidence) }
-    if (v.verdict === 'UNDECIDED') return { f, state: 'keep', unverified: unverified || 'verifier undecided: ' + oneLine(v.evidence) }
+    if (v.verdict === 'UNDECIDED') return { f, state: 'keep', unverified, doubt: 'verifier undecided: ' + oneLine(v.evidence) }
     return { f, state: 'keep', unverified }
   })
 
 const disputed = []
 let kept = []
+const doubts = new Map()
 records.forEach((r, i) => {
-  if (!r) { kept.push({ f: findings[i], unverified: 'verification failed' }); return }
+  if (!r) r = { f: findings[i], state: 'keep', unverified: notRun(unquote(findings[i].Check)), doubt: 'verification failed' }
+  if (r.doubt) doubts.set(r.f, r.doubt)
   if (r.state === 'disputed') disputed.push({ key: 'disputed-' + (disputed.length + 1), id: r.f.id, title: r.f.title, Where: oneLine(r.f.Where), evidence: r.evidence, Check: unquote(r.f.Check) })
   else kept.push(r)
 })
@@ -587,7 +590,8 @@ const items = kept.map(r => {
     const unrun = also.filter(o => notRun(unquote(o.Check))).map(o => o.id)
     checks.push(Object.assign({ id, commands: [cmd].concat(also.map(o => unquote(o.Check)).filter(c => !notRun(c))) }, unrun.length ? { unrun } : {}))
   }
-  if (r.unverified) lines.push('  - Unverified: ' + oneLine(r.unverified))
+  const reasons = [r.unverified, doubts.get(f)].concat(also.map((o, k) => doubts.has(o) && 'merged finding ' + (k + 1) + ': ' + doubts.get(o))).filter(Boolean)
+  if (reasons.length) lines.push('  - Unverified: ' + oneLine(reasons.join('; ')))
   return { id, was: f.id, severity: f.severity, file: f.file, line: f.line, perspective: f.perspective, markdown: lines.join('\n'),
     merged: (r.also || []).map(o => ({ id: o.id, severity: o.severity, Where: oneLine(o.Where), problem: oneLine(o.problem), Check: unquote(o.Check) })) }
 })

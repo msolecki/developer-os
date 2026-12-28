@@ -415,6 +415,35 @@ function eq(got, want, what) {
     eq(line, '  - Unverified: the verifier failed twice', 'Unverified line')
   })
 
+  await t('a screened or Manual Check reason does not hide that the verifier could not confirm the finding', async () => {
+    for (const [answer, doubt] of [
+      [() => Object.assign({ verdict: 'UNDECIDED' }, full), 'verifier undecided: a.js:1'],
+      [() => Object.assign({ verdict: 'REFUTED' }, full, { claims_checked: 0 }), 'a REFUTED answer came from a shallow read twice'],
+      [() => null, 'the verifier failed twice'],
+    ]) {
+      const { r } = await run({ perspectives: ['correctness'] }, {
+        review: () => report('correctness', [finding({ Check: 'Manual: look - no command' })]),
+        verify: answer,
+      })
+      eq(r.items[0].markdown.split('\n').pop(), '  - Unverified: Manual check; ' + doubt, 'Unverified line')
+    }
+  })
+
+  await t('the doubt about a merged finding reaches the Unverified line of the item it was merged into', async () => {
+    const { r } = await run({ perspectives: ['correctness'] }, {
+      review: () => report('correctness', [
+        finding({ id: 'COR-01', severity: 'P1', line: 1, problem: 'x' }),
+        finding({ id: 'COR-02', line: 2, problem: 'y' }),
+        finding({ id: 'COR-03', line: 3, problem: 'z' }),
+      ]),
+      verify: o => Object.assign({ verdict: o.label === 'verify:COR-01' ? 'CONFIRMED' : 'UNDECIDED' }, full),
+      dup: () => ({ groups: [[1, 2], [0, 1]] }),
+    })
+    eq(r.items.length, 1, 'items')
+    const last = r.items[0].markdown.split('\n').pop()
+    eq(last, '  - Unverified: merged finding 1: verifier undecided: a.js:1; merged finding 2: verifier undecided: a.js:1', 'Unverified line')
+  })
+
   // WF-05: an uncovered perspective is named in notCovered, never reported as a clean audit.
   async function coverage(rep) {
     const { r } = await run({ perspectives: ['correctness'] }, { review: () => rep })
