@@ -35,9 +35,17 @@ long() { python3 -c "import sys; print('x' * int(sys.argv[1]))" "$1"; }
 
 base
 # 5 + 1800 + 1024 + 3000 (state card and brain index on compact) + 1000 notices + 13 (the longest output style)
-# + 9 + 11 descriptions; the hidden skill is not counted.
-expect "the base fixture passes and prints the budget" pass "budget: a session loads at most 6862 characters, about 1715 tokens"
+# + 9 + 11 descriptions + 19 (`- developer-os:a: ` and the newline) + 37 (the agent's name and tool list); the hidden
+# skill is not counted.
+expect "the base fixture passes and prints the budget" pass "budget: a session loads at most 6918 characters, about 1729 tokens"
 expect "notices and the longest output style are counted" pass "notices <= 1000, output style <= 13,"
+expect "listing names and agent tool lists are counted" pass "listing names and agent tools 56, workflow entries 0"
+mkdir -p "$T/plugin/workflows"
+printf "export const meta = {\n  name: 'wf',\n  description: 'Does it.',\n  whenToUse: 'When asked',\n  phases: [\n    { title: 'A' },\n  ],\n}\n" > "$T/plugin/workflows/w.js"
+expect "a workflow's listing entry is counted" pass "a session loads at most 6959 characters"
+mkdir -p "$T/plugin/workflows"
+printf 'export const meta = {\n  name: "wf",\n}\n' > "$T/plugin/workflows/w.js"
+expect "a workflow whose meta cannot be read fails" fail "size: plugin/workflows/w.js: no one-line name and description in meta"
 printf 'LIMIT = 10\n' > "$T/plugin/hooks/notices.py"
 expect "notices.py without CAP fails" fail "size: plugin/hooks/notices.py: no module-level CAP"
 warn="--skill-warn 8"

@@ -478,6 +478,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `check-budget.py` and 10800 in the Skill descriptions stage. `check-budget.py` now warns at 10800, 90% of the cap,
   so there is one figure; the 1% of a 200k-token context that the 2026-12-17 amendment gave as the reason no longer
   has a warning of its own.
+- **Amended 2026-12-28:** the printed total also counts what the listing adds around each description: the
+  `developer-os:` name of every listed skill and agent, an agent's tool list, and the listing entry of a Workflow script
+  (its `meta` name, description and `whenToUse`). The figure said "at most" while leaving about 2,500 characters out.
+  The line format is an approximation of what Claude Code prints. The per-description caps and the 12000 total still
+  count description text only.
 
 ## D11. Plans are local
 
