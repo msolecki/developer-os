@@ -52,7 +52,10 @@ code=$(cd "$r" && python3 -I "$M" --base "$base" --head HEAD docs/x.md docs/new.
 expect "moved, removed, range, relative, dot-relative, renamed file and doc, non-UTF-8 doc; touched and new doc lines skipped" "$want" "$got"
 expect "findings exit 1" 1 "$code"
 
+change=$(git -C "$r" rev-parse HEAD)
 git -C "$r" reset -q --hard "$base"
+got=$(cd "$r" && python3 -I "$M" --base "$base" --head "$change" | grep '^docs/moved.md')
+expect "a doc renamed in a head that is not checked out is read under its new name" "docs/moved.md:1	src/a.py:8	moved	src/a.py:9" "$got"
 sed 's/^a8$/a8 edited/' "$r/src/a.py" > "$T/a.py"
 cp "$T/a.py" "$r/src/a.py"
 got=$(cd "$r" && python3 -I "$M" --base "$base" docs/x.md)
