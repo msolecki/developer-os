@@ -23,6 +23,9 @@ def pattern():
 
 
 def main(argv):
+    if argv:
+        print("usage: secret_scan.py < <file>", file=sys.stderr)
+        return 2
     try:
         secret = pattern()
         text = sys.stdin.buffer.read().decode("utf-8", "replace")

@@ -25,6 +25,10 @@ line 3: pass...
 exit=1" "$(scan "$aws
 ok
 $pw" "$S")"
+# A file named as an argument is not scanned, so it must never read as clean.
+printf 'key %s\n' "$aws" > "$T/note.md"
+expect "a path argument is a usage error, not a clean scan" "usage: secret_scan.py < <file>
+exit=2" "$(python3 -I "$S" "$T/note.md" </dev/null 2>&1; echo "exit=$?")"
 
 v=$(printf 'abcd%s' '1234efgh5678')
 for k in "AWS_SECRET_ACCESS_KEY=wJalr$v" "SECRET_KEY=django-insecure-$v" "PRIVATE_KEY=$v" "\"secret_key\": \"$v\""; do
