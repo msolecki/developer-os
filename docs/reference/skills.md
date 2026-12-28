@@ -546,7 +546,8 @@ directory (a `lanes.json` whose `root` names another directory is refused before
 hooks off and no bare-repository discovery (`safe.bareRepository=explicit`), so a bare repository a cloned project
 carries names no program for it to run; it hashes the launch files with `--no-filters`. It starts every lane with `core.hooksPath` forced to `/dev/null` through `GIT_CONFIG_*` (so its allowed
 `git commit` runs no hook a lane wrote; the lane still runs the fast check itself; at integrate, before a lane merges,
-`lanes.py` runs the main checkout's own `pre-commit` hook, if it has one, once per lane commit (oldest first, so a
+`lanes.py` runs the main checkout's own `pre-commit` hook (a relative `core.hooksPath` is looked up there first, then
+in `root`; a set one with no hook gets a `note:` line), if it has one, once per lane commit (oldest first, so a
 secret committed and deleted later is caught) in one scratch worktree `.worktrees/<run>/_hook`, each time with the
 working tree at the base commit (every file the hook runs is the base's), HEAD at the commit's first parent and the
 index at the commit's tree, so its changes are staged and scanners that read the staged diff judge the lane's content

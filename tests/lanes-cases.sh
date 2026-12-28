@@ -1503,6 +1503,40 @@ expect "the husky hook did not run for the refused lane" "" "$(cat "$R/hook-a.tx
 has "an ordinary lane still merges under the husky hook" "merged b" "$out"
 git -C "$repo" config core.hooksPath /dev/null
 
+# The run lives in a linked worktree where install has not run: a relative hooksPath is the main checkout's hook, and the
+# screen reads the files behind it there.
+withcheck=1
+withhusky=1
+mkrepo hooklinked
+withcheck=
+withhusky=
+for lane in a b; do
+  git -C "$repo" worktree remove "$repo/.worktrees/run/$lane"
+  git -C "$repo" branch -q -D "lanes/run/$lane"
+done
+main=$repo
+git -C "$main" config core.hooksPath .husky/_
+git -C "$main" worktree add -q "$T/linked" -b linked "$base"
+repo="$T/linked"
+addrun run
+sed 's/"fast_check": "sh check.sh"/&, "check": "sh check.sh"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+l launch "$R" > /dev/null 2>&1
+settle
+printf 'touch "%s"\nexit 0\n' "$T/linked-lane-script-ran" > "$repo/.worktrees/run/b/scripts/secret-scan.sh"
+work a f.txt 'SECRET token' 0 DONE
+work b g.txt 'from b' 0 DONE
+out=$(l integrate "$R" a b 2>&1)
+has "the main checkout's relative hooksPath hook gates a run in a linked worktree" "refused a: pre-commit hook exited 1" "$out"
+has "the files behind the main checkout's hook name the lane's script" "refused b: its diff changes scripts/secret-scan.sh" "$out"
+[ ! -e "$T/linked-lane-script-ran" ] && ok "the lane's script never ran under the main checkout's hook" ||
+  bad "the lane's script ran inside the main checkout's hook"
+# A hooksPath that is set but holds no hook merges, and says that nothing gated it.
+git -C "$main" config core.hooksPath nowhere
+out=$(l integrate "$R" a 2>&1)
+has "a set hooksPath with no hook is named in a note" "note: core.hooksPath is nowhere, which holds no pre-commit hook" "$out"
+has "the lane merges without a hook" "merged a" "$out"
+git -C "$main" config core.hooksPath /dev/null
+
 # A hook that runs a manager (pre-commit) is decided by the base's config text: the script its entry names is refused too.
 withpcc=1
 mkinteg hookpcc

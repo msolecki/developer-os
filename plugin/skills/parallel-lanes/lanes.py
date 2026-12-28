@@ -1333,25 +1333,41 @@ def touched_by_check(root, rel, cfg, lane, tip):
     return None
 
 
-def base_hook(root):
-    """The pre-commit hook the main checkout runs, found as git finds it (core.hooksPath, else <git dir>/hooks), or None.
-    It sits in the main checkout, outside every lane's reach; a file git would not run (not executable) is no hook."""
-    configured = ""
+def hooks_path(root):
+    """The configured core.hooksPath, or "" for git's default hooks directory."""
     try:
         p = subprocess.run(["git", "-C", root, "config", "--type=path", "--get", "core.hooksPath"], stdin=subprocess.DEVNULL,
                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True, timeout=60)
-        configured = p.stdout.strip() if p.returncode == 0 else ""
+        return p.stdout.strip() if p.returncode == 0 else ""
     except (OSError, subprocess.SubprocessError):
-        pass  # no readable config: git's default hooks directory below
+        return ""  # no readable config: git's default hooks directory
+
+
+def main_checkout(root):
+    """The main checkout of root's repository, or None when its git directory is not a `.git` inside one."""
+    common = common_dir(root)
+    return os.path.dirname(common) if common and os.path.basename(common) == ".git" else None
+
+
+def base_hook(root):
+    """The pre-commit hook the project runs (core.hooksPath, else <git dir>/hooks), or None. A relative core.hooksPath is
+    looked up in the main checkout, then in root: a linked worktree where install never ran has no generated hook files.
+    Both are outside every lane's reach; a file git would not run (not executable) is no hook."""
+    configured = hooks_path(root)
     if configured:
-        hooks = os.path.join(root, configured)
+        dirs = [os.path.join(top, configured) for top in (main_checkout(root), root) if top]
     else:
         common = common_dir(root)
-        if common is None:
-            return None
-        hooks = os.path.join(common, "hooks")
-    path = os.path.join(hooks, "pre-commit")
-    return path if os.path.isfile(path) and os.access(path, os.X_OK) else None
+        dirs = [os.path.join(common, "hooks")] if common else []
+    for path in (os.path.join(d, "pre-commit") for d in dirs):
+        if os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
+    return None
+
+
+def hook_checkout(root, hook):
+    """The checkout the hook file belongs to: its relative path and the untracked files behind it are read there."""
+    return root if hook.startswith(root + os.sep) else main_checkout(root) or root
 
 
 def base_hook_texts(root, base, hook):
@@ -1361,7 +1377,8 @@ def base_hook_texts(root, base, hook):
             text = f.read(1 << 20).decode("utf-8", "replace")
     except OSError:
         return ""
-    scripts, configs, _ = hook_support_text(root, base, os.path.relpath(hook, root))
+    top = hook_checkout(root, hook)
+    scripts, configs, _ = hook_support_text(root, base, os.path.relpath(hook, top), top)
     return "\n".join((text, scripts, configs))
 
 
@@ -1379,8 +1396,9 @@ def hook_problem(run, root, cfg, name, tip, hook):
             hook_text = f.read(1 << 20).decode("utf-8", "replace")
     except OSError as e:
         return "cannot read the pre-commit hook: %s" % one_line(e, 200)
-    hook_rel = os.path.relpath(hook, root)
-    scripts, configs, complete = hook_support_text(root, cfg["base"], hook_rel)
+    top = hook_checkout(root, hook)
+    hook_rel = os.path.relpath(hook, top)
+    scripts, configs, complete = hook_support_text(root, cfg["base"], hook_rel, top)
     if not complete:
         return "cannot read the files behind the pre-commit hook in full"
     why = hook_screen(root, commits, hook_text + "\n" + scripts, configs, hook_rel)
@@ -1546,9 +1564,9 @@ def git_bytes(root, limit, *args):
     return code, b"".join(chunks)[:limit], cut
 
 
-def hook_support_text(root, base, hook_rel):
+def hook_support_text(root, base, hook_rel, files_top=None):
     """(scripts, configs, complete): the text of the files the hook could run through a hook manager, from the base commit and the
-    main checkout, never the lane. scripts: the hook's directory and its parent when that is `.husky` (husky v9's shim
+    checkout that holds the hook (files_top, else root), never the lane. scripts: the hook's directory and its parent when that is `.husky` (husky v9's shim
     sources `.husky/_/h`, which runs `.husky/pre-commit`); configs: each base file of a hook manager (`.pre-commit-config.yaml`,
     `lefthook.yml`). complete: false when the byte budget or the file cap cut the reading short, or the file list was cut."""
     complete = True
@@ -1587,7 +1605,7 @@ def hook_support_text(root, base, hook_rel):
     # files the hook manager generates are untracked (husky's `.husky/_`); the main checkout is as out of the lane's reach
     # as the hook file itself
     for d in dirs:
-        top = os.path.join(root, d)
+        top = os.path.join(files_top or root, d)
         for dirpath, _, files in os.walk(top):
             for f in files:
                 full = os.path.join(dirpath, f)
@@ -1775,6 +1793,10 @@ def refusal(run, root, rel, lane, started, changed):
 def hook_notes(root, cfg, hook):
     """`note:` lines on what the pre-commit gate does not cover, read before any lane code runs."""
     notes = []
+    configured = "" if hook else hooks_path(root)
+    if configured and configured != os.devnull:
+        notes.append("note: core.hooksPath is %s, which holds no pre-commit hook in the main checkout or in root: no hook "
+                     "gates these lanes" % one_line(configured, 200))
     # git 2.54+ runs hooks defined in config too; integrate runs only the hook file, so it says what it does not run.
     for line in git(root, "config", "--get-regexp", r"^hook\..*\.event$")[1].splitlines():
         key, _, event = line.partition(" ")
