@@ -304,7 +304,7 @@ def validate(cfg):
     seen = set()
     for lane in lanes:
         name = lane.get("name") if isinstance(lane, dict) else None
-        if not (isinstance(name, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]*", name)):
+        if not (isinstance(name, str) and re.fullmatch(LANE, name)):
             errors.append("lanes.json: a lane's name is not [a-z0-9-]: %r" % (name,))
             continue
         if name in seen:
@@ -815,8 +815,7 @@ def launch(run, flag=""):
             problems.append("%s: no prompt-%s.md in the run directory" % (name, name))
         tree = tree_of(root, run, name)
         # A plain directory answers rev-parse with the checkout's HEAD, so the lane would commit on the user's branch.
-        code, top = git(tree, "rev-parse", "--show-toplevel")
-        if code != 0 or os.path.realpath(top.strip()) != os.path.realpath(tree) or not own_gitdir(tree, root):
+        if not own_tree(tree, root):
             problems.append("%s: %s is not a git worktree of this repository (git worktree add)" % (name, tree))
             continue
         code, head = git(tree, "rev-parse", "HEAD")
@@ -1177,9 +1176,13 @@ def action_of(event):
     return action
 
 
+def empty_log():
+    return {"cost": None, "code": None, "result": None, "last": "", "stopped": False, "action": "", "turns": None}
+
+
 def read_log(path):
     """The session cost and, for the latest run, its EXIT, result, last non-event line, stop, last tool call and turns."""
-    log = {"cost": None, "code": None, "result": None, "last": "", "stopped": False, "action": "", "turns": None}
+    log = empty_log()
     totals, messages = {}, set()
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
@@ -1190,7 +1193,7 @@ def read_log(path):
                 for line in chunk.splitlines():
                     messages = read_line(line, log, totals, messages)
     except OSError:
-        return {"cost": None, "code": None, "result": None, "last": "", "stopped": False, "action": "", "turns": None}
+        return empty_log()
     log["cost"] = sum(totals.values()) if totals else None
     return log
 
@@ -1527,7 +1530,7 @@ def hooks_path(root):
     """The configured core.hooksPath, or "" for git's default hooks directory."""
     try:
         p = subprocess.run(["git", "-C", root, "config", "--type=path", "--get", "core.hooksPath"], stdin=subprocess.DEVNULL,
-                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True, timeout=60)
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True, timeout=READ_TIMEOUT)
         return p.stdout.strip() if p.returncode == 0 else ""
     except (OSError, subprocess.SubprocessError):
         return ""  # no readable config: git's default hooks directory

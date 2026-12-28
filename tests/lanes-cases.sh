@@ -263,6 +263,16 @@ expect "a model that reads as a flag is refused" 1 $?
 has "the refusal names the model" "a: model" "$err"
 [ ! -e "$R/pids.txt" ] && ok "nothing starts with a flag as the model" || bad "pids.txt written with a flag as the model"
 
+# git must not run in a worktree whose .git a lane rewrote: launch checks the file first.
+mkrepo rewritten
+printf 'gitdir: fk\n' > "$repo/.worktrees/run/a/.git"
+mkdir -p "$T/seen"
+printf '#!/bin/sh\necho "$*" >> "%s/seen.log"\nexec %s "$@"\n' "$T" "$(command -v git)" > "$T/seen/git"
+chmod +x "$T/seen/git"
+err=$(PATH="$T/seen:$PATH" l launch "$R" 2>&1)
+has "launch refuses a lane with a rewritten .git file" "is not a git worktree" "$err"
+hasnt "no git runs in that worktree" "-C $repo/.worktrees/run/a " "$(cat "$T/seen.log")"
+
 mkrepo moved
 printf 'two\n' > "$repo/.worktrees/run/a/f.txt"
 commit "$repo/.worktrees/run/a" "moved"
