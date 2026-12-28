@@ -24,7 +24,7 @@ second of them optional:
    it. Around them: core rules loaded into every
    session, workflow skills (review, spec, audit, backlog, PR cycle, triage, deploy checklist, docs sync,
    session wrap-up), conventions skills, fourteen agents (eleven specialists, an implementer, a collector and
-   a verifier), four output styles and small hooks. The guard covers Bash, Monitor, PowerShell, Edit, Write,
+   a verifier), three output styles and small hooks. The guard covers Bash, Monitor, PowerShell, Edit, Write,
    MultiEdit, NotebookEdit and WebFetch.
 2. **Long-term memory in an Obsidian vault (optional).** Eight `brain-*` skills let the agent search the vault
    before a task, capture decisions and lessons into the vault's `_inbox/` while it works, and help
@@ -79,7 +79,7 @@ In scope for the first release:
 | Session skills | 3 (session-retro, skill-usage, setup-check) | `plugin/skills/` |
 | Conventions skills | 7 (`*-conventions`) | `plugin/skills/` |
 | Agents | 14 | `plugin/agents/` |
-| Output styles | 4 | `plugin/output-styles/` |
+| Output styles | 3 | `plugin/output-styles/` |
 | Hooks | 11 (five on `SessionStart`, one on `SubagentStart`, one on `Stop`, two on `PreToolUse` (the guard and the brain-search reminder), one on `PostToolUse`, one on `PostToolUseFailure`) | `plugin/hooks/hooks.json` |
 | Rules | 3 files: core rules for every session, delegate and parallel rules ([rules reference](../reference/rules.md)) | `plugin/rules/` |
 | Vault template | 1 | `plugin/vault-template/` |

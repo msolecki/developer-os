@@ -336,13 +336,13 @@ run "a skill without context: fork that disallows Edit" fail "plugin/skills/spec
 perl -pi -e 's/^license: /disallowed-tools: [Bash, MultiEdit]\nlicense: /' "$r/plugin/skills/spec/SKILL.md"
 run "a skill without context: fork that disallows MultiEdit in a list" fail "plugin/skills/spec/SKILL.md: disallowed-tools removes MultiEdit"
 
-edit plugin/output-styles/debug.md 's/^keep-coding-instructions: true$/keep_coding_instructions: true/'
-run "an output style with keep_coding_instructions" fail "frontmatter: plugin/output-styles/debug.md: unknown key keep_coding_instructions"
+edit plugin/output-styles/architect.md 's/^keep-coding-instructions: true$/keep_coding_instructions: true/'
+run "an output style with keep_coding_instructions" fail "frontmatter: plugin/output-styles/architect.md: unknown key keep_coding_instructions"
 
-edit plugin/output-styles/debug.md '/^keep-coding-instructions: true$/d'
-run "an output style without keep-coding-instructions" fail "frontmatter: plugin/output-styles/debug.md: keep-coding-instructions is not true"
+edit plugin/output-styles/architect.md '/^keep-coding-instructions: true$/d'
+run "an output style without keep-coding-instructions" fail "frontmatter: plugin/output-styles/architect.md: keep-coding-instructions is not true"
 
-printf '%2600s\n' x >> "$r/plugin/output-styles/debug.md"
+printf '%2600s\n' x >> "$r/plugin/output-styles/architect.md"
 run "an output style over 2500 bytes" fail "bytes, limit 2500: the style goes into the system prompt"
 
 printf '%s\n' "awk '{ print \$1 }'" >> "$r/plugin/skills/plan-status/SKILL.md"

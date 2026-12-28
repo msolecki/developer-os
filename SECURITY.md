@@ -51,7 +51,7 @@ Never include the content of a vault or a secret. Describe it instead.
   you turn it on.
 - Two skill scripts read your local Claude Code session transcripts (the `*.jsonl` files under
   `${CLAUDE_CONFIG_DIR:-~/.claude}/projects`), and only when you run that skill. skill-usage's `usage.py`
-  reads all of them and prints counts only (skill calls, typed commands, listings, trigger sources, vault
+  reads all of them and prints counts only (skill calls, typed commands, listings, vault
   reads), never content, file names or paths. session-retro's `harvest.py` runs only when you give
   session-retro a window (`14d`, a date or `all`): it reads the transcripts of the current repository and
   its worktrees (every project only with `--all-projects`) and prints one-line snippets of corrections and

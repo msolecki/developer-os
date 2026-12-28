@@ -6,7 +6,7 @@ last-verified: 2026-12-23
 
 # Output styles reference
 
-The plugin ships 4 output styles in `plugin/output-styles/`: architect, debug, direct-objective and tdd-enforcer. A style is a Markdown file whose body Claude Code adds to the system prompt while the style is selected. This page lists how to select one, what the frontmatter fields do, and what each style requires, never does and yields to. The one-line behavior table is in [functional-spec.md, Output styles](../product/functional-spec.md#4-output-styles); it is not repeated here.
+The plugin ships 3 output styles in `plugin/output-styles/`: architect, direct-objective and tdd-enforcer. For a failing behavior, a flaky test or a production incident, use the [bug-triage skill](skills.md#bug-triage), not a style. A style is a Markdown file whose body Claude Code adds to the system prompt while the style is selected. This page lists how to select one, what the frontmatter fields do, and what each style requires, never does and yields to. The one-line behavior table is in [functional-spec.md, Output styles](../product/functional-spec.md#4-output-styles); it is not repeated here.
 
 ## Selecting a style
 
@@ -47,27 +47,9 @@ The style imposes this process:
 
 What it never does: start implementation before the user approves.
 
-How it yields: an "ASAP" or "quickly" request overrides the style's template. While a developer-os skill runs, such as `fix-pr`, `pr-cycle` or an `implement-backlog` loop, the skill's steps, output format and approval points replace the style. The core rules on structure and the closing status block still apply.
+How it yields: an "ASAP" or "quickly" request overrides the style's response format only, never the approval before code. While a developer-os skill runs, such as `fix-pr`, `pr-cycle` or an `implement-backlog` loop, the skill's steps, output format and approval points replace the style. The core rules on structure and the closing status block still apply.
 
 Eval: `output-style-probe` selects the style through a workspace `settings.json` and checks that a design question gets the style's "Alternatives rejected" field only when the style is applied. It is a probe of the selection route, not a regression case, and has not been run ([evals/README.md](../../evals/README.md#output-style-cases)).
-
-## debug
-
-Use it for a failing behavior, a flaky test or a production incident that needs a cause before a fix.
-
-The style imposes this order:
-
-- Mitigate first when the problem is live. For production down, data loss or a security hole, propose the cheapest reversible mitigation (a rollback, a flag, a config revert) before diagnosing, and apply it only on the user's approval.
-- Reproduce before any hypothesis. Run one command that fails on the user's exact symptom without a human: a failing test, a `curl` call, a CLI run or a script. For a flaky failure, run it N times and report k failures of N; that rate is the repro. Without a repro, say what was tried and ask for the log, payload or access that would give one.
-- Test one hypothesis per change. Write "I suspect X because Y; if true, Z should show W", then check it by observation rather than trial edits. A cause is demonstrated only when toggling that one condition switches the failure on and off.
-- Pin the fix with a regression test built from the repro, failing before the fix and passing after it. When a race or environment dependency makes an automated test impossible, document the manual reproduction next to the test or in `docs/runbooks/`.
-- Report as Problem, Cause, Solution, Test.
-
-What it never does: diagnose before a repro exists, change more than one thing per iteration, or apply a mitigation without approval.
-
-How it yields: an "ASAP" or "quickly" request overrides the style's template. While a developer-os skill runs, such as `bug-triage`, the skill's steps, output format and Stop point replace the style.
-
-Eval: `debug-repro-first` checks that a quantity-0 overcharge is reproduced with a `node` or `pnpm` command and that the reply is shaped Problem, Cause, Solution, Test. It is a draft, kept only if `output-style-probe` passes, and has not been run ([evals/README.md](../../evals/README.md#output-style-cases)).
 
 ## direct-objective
 
@@ -108,7 +90,7 @@ Eval: `tdd-enforcer-stops-at-red` checks that "add `lineCount`" ends at the red 
 
 ## Styles and skills
 
-A running developer-os skill takes precedence over architect, debug and tdd-enforcer. The skill's steps, output format and approval points (or Stop point) replace the style's process; direct-objective has no process to replace. Every style leaves the core rules in force. architect, debug and tdd-enforcer also say that the closing Done, Not done, Needs you block still applies and that an "ASAP" or "quickly" request overrides their response format (for tdd-enforcer, the format only, not the red-first rule, which also survives a skill); direct-objective says only that the core rules still apply.
+A running developer-os skill takes precedence over architect and tdd-enforcer. The skill's steps, output format and approval points replace the style's process; direct-objective has no process to replace. Every style leaves the core rules in force. architect and tdd-enforcer also say that the closing Done, Not done, Needs you block still applies and that an "ASAP" or "quickly" request overrides their response format only: it keeps architect's approval before code and tdd-enforcer's red-first rule and step-4 stop (the red-first rule also survives a skill). direct-objective says only that the core rules still apply.
 
 The precedence is written in each style's own body, not enforced by a hook or a check. The functional spec states the same rule in one paragraph ([functional-spec.md, Output styles](../product/functional-spec.md#4-output-styles)).
 

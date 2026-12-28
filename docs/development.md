@@ -357,13 +357,14 @@ unreadable briefing that only stderr tells from a clean run); an `rg` error fail
 `rg` on `PATH` they skip locally and fail when `CI` is set;
 `tests/docs-sync-residue.test.sh` runs docs-sync's template residue probe over filled copies of the project
 template: sample design tokens are reported, an `AGENTS.md` with its placeholders filled is not;
-`tests/skill-usage.test.sh` runs skill-usage's `usage.py` against synthetic transcripts (a model call, the same call
+`tests/skill-usage.test.sh` runs skill-usage's `usage.py` and `scripts/usage-report.py` against synthetic transcripts (a model call, the same call
 repeated in one file and in a resumed transcript, a typed command, a quoted pattern, a `wireToolInputs` copy, an extra
 config directory) and expects one count per message, `--typed` and `--all` counts, and a usage error for an unknown
 flag; it checks the `--listing`, `--source`, `--preloaded`, `--asks` and `--vault` reports against fixtures (a dropped
-description, a Stop-hook nudge followed by a call, an agent `skills:` list, a rotated ask log with and without ids,
-vault reads inside and beside the vault), that a command tag quoted by a tool result, assistant text or a meta line is
-not counted, and that a typed skill command takes over the `--outcomes` counts;
+description, a Stop-hook nudge followed by a call, an agent `skills:` list, a rotated ask log with and without
+sessions, vault reads inside and beside the vault), that a command tag quoted by a tool result, assistant text or a
+meta line is not counted, that a typed skill command takes over the `--outcomes` counts, and that an interrupt line or
+a compaction summary is not taken for the user's next prompt;
 `tests/brain-garden.test.sh` runs brain-garden's `garden.py` with a fixed today on a fixture vault and expects the exact
 report (supersede cycles and chains, expiry, compiled notes, refs, archived and broken links, `(waiting for review)`
 hub markers whose note left `_inbox/`, orphans, skipped folders, git-ignored notes), and that the vault template has
@@ -467,6 +468,22 @@ argument order or output stream), `tests/site-page.test.sh` (it greps a file), `
 `tests/audit-workflow.test.sh` (their assertions are Python and Node).
 After changing a hook, run its test from the repository root, for example `sh tests/guard.test.sh`,
 and add a fixture for the case you changed.
+
+## Usage reports
+
+`scripts/usage-report.py` reads your local transcripts and the guard's ask log and prints counts only, for the
+decisions of this plugin; the skill-usage skill, which users run, does not carry these reports. Each takes extra
+Claude config directories as arguments.
+
+- `python3 -I scripts/usage-report.py --asks`: per guard rule, the asks of the last 30 days, the asks ever and the
+  sessions they came from. A rule that asks often is a candidate to narrow or to quiet (D6).
+- `python3 -I scripts/usage-report.py --source`: per skill, calls typed by the user, started by a hook, started by
+  the model, and hook requests. The follow-through of session-retro feeds D7.
+- `python3 -I scripts/usage-report.py --outcomes [--all]`: per skill, the user's corrections after a call, the
+  `git revert` runs and the first finished `gh pr checks`. Context, never a target.
+
+The listing column of skill-usage (`usage.py --listing`) feeds D10, and its vault figures (`usage.py --vault`) feed
+D30's "Revisit when".
 
 ## Evals
 

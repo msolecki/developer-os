@@ -528,9 +528,9 @@ Claude Code ships commands that overlap with some developer-os skills. The names
 | `/batch` | Splits a change into units, one background subagent per unit in its own worktree, each opening a PR | parallel-lanes | You want a `Check` each lane must pass before it is merged, one local integration branch instead of a PR per unit, and a budget you name per lane |
 | Background sessions (`claude --bg`, `claude agents`) | Sessions that keep running without a terminal, each in its own worktree | parallel-lanes | You want the same: the per-lane `Check`, the local integration and the per-lane budget |
 | `/recap` | One-line summary of the session | session-retro | You want git state, cleanup, the status block, and lessons routed to the vault or the instructions |
-| `/insights` | HTML report on recent sessions | skill-usage | You want call counts for developer-os skills and keep/merge/remove suggestions |
+| `/insights` | HTML report on recent sessions | skill-usage | You want call counts for your own skills and keep/merge/remove suggestions |
 | `/goal` | Keeps working across turns until a condition holds | implement-backlog | The work is a backlog of evidence-backed items with per-item checks, worktrees and review |
-| `/skill-doctor` | Context cost and usage of every skill | skill-usage | You want the developer-os verdicts; use `/skill-doctor` for the context cost |
+| `/skill-doctor` | Context cost and usage of every skill | skill-usage | You want a keep/merge/remove verdict per skill; use `/skill-doctor` for the context cost |
 | `/init` | Writes a `CLAUDE.md` from the codebase | project-init | You want the repository checked against the baseline, the docs standard, its instructions and the conventions, with one approval for every change |
 | `/doctor`, `/doctor prompt-audit` | `/doctor` checks the installation and settings; `prompt-audit` looks for outdated or conflicting text in `CLAUDE.md`, `AGENTS.md`, rules and skills and proposes edits | instruction-review | You want an evidence-backed diff or a line-by-line prune of a project's instruction file |
 

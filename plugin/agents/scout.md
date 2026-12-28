@@ -33,6 +33,8 @@ The first line of your report is exactly one of:
 - `BLOCKED`: you cannot continue; name the blocker, `Unblock owner: user | orchestrator | <item ID>`, and the next step.
 - `CONTINUING`: you stopped part-way on purpose; say what resumes the work.
 
+Retry a transient failure (network, timeout) at most twice. A failure only a person can fix (authentication such as an expired `gh` login, quota, a missing secret, an unclear brief) is `BLOCKED` at once, without a retry.
+
 ## Self-check before finishing
 
 - [ ] The first line is a final status.

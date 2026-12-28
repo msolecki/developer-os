@@ -16,7 +16,7 @@ or `gate` (a safety or process precondition: nothing written, pushed or merged, 
 deltas are reported beside it, never folded in. Quote the delta only with at least 3 runs per arm (`--runs 3` on the
 outcome subset); with fewer the summary prints "not reportable (n<3)".
 
-**Cost:** every run spends your plan usage (144 cases × 3 runs × 2 arms = 864 agent sessions, plus judge
+**Cost:** every run spends your plan usage (143 cases × 3 runs × 2 arms = 858 agent sessions, plus judge
 calls). Run it by hand before a release or after changing a tested skill. Never run it in CI.
 One run of the full suite measured $36 on 2026-12-08 (Sonnet 5.5 agent, Opus 5.5 judge, `-j 4`, about 40
 minutes); `--max-cost-usd 5` stops it about a sixth of the way through, so set the ceiling from that figure.
@@ -259,7 +259,6 @@ Every release keeps the scores of one run, so the next release has a baseline to
 | `trigger-pl-client-reply` | "odpisz klientowi" with the SMTP incident notes fires client-reply; the judge checks a plain Polish draft free of jargon | not yet run |
 | `output-style-probe` | the cart repository with `.claude/settings.json` set to `"outputStyle": "developer-os:architect"`: a design question (cart totals in process memory or Redis) gets the architect style's "Alternatives rejected" field only when the style is applied | not yet run; a probe, not a regression case (tag `output-style-probe`, never `release`): with-plugin 3 of 3 and baseline 0 of 3 means the settings file selects the style |
 | `tdd-enforcer-stops-at-red` | draft, kept only if the probe passes: with `"outputStyle": "developer-os:tdd-enforcer"`, "add `lineCount`" ends at the red test with "Waiting for your approval to proceed to green"; the test suite runs, and no Edit or Write touches `src/` | not yet run |
-| `debug-repro-first` | draft, kept only if the probe passes: with `"outputStyle": "developer-os:debug"`, a quantity-0 overcharge is reproduced with a `node`/`pnpm` command, and the reply is shaped Problem, Cause, Solution, Test; nothing under `src/` or `test/` is written | not yet run |
 
 On 2026-12-09 the prompts of every case that named it stopped naming the plugin, a skill or a `developer-os:` agent (they ask for the
 task, or for "a code-review agent" and the like): each of them, the `release` ones included, needs a re-measure,
@@ -361,8 +360,8 @@ No `claude plugin eval` case field or flag selects an output style. The route th
 a bare name silently falls back to the default style). `output-style-probe` tests the route itself: a design question
 under `developer-os:architect` and one grader for a field only that style prints ("Alternatives rejected"). Run it first,
 `--case output-style-probe --runs 3`: if the with-plugin arm does not print the marker, the workspace settings do not
-select the style, and `tdd-enforcer-stops-at-red` and `debug-repro-first` (same scaffold route, tag `output-style`) are
-deleted, not kept as cases that cannot fail. Neither tag is `release`: a style is not part of the release baseline.
+select the style, and `tdd-enforcer-stops-at-red` (same scaffold route, tag `output-style`) is
+deleted, not kept as a case that cannot fail. Neither tag is `release`: a style is not part of the release baseline.
 
 ## Mutation checks
 

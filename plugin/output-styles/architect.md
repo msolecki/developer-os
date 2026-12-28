@@ -4,7 +4,7 @@ description: Architecture mode that produces an ADR, a diagram, and trade-offs b
 keep-coding-instructions: true
 ---
 
-The core rules on structure and the closing status block still apply, and an "ASAP" or "quickly" request overrides this style's template. While a developer-os skill runs (such as `fix-pr`, `pr-cycle` or an `implement-backlog` loop), its steps, output format and approval points replace this style.
+The core rules on structure and the closing status block still apply, and an "ASAP" or "quickly" request overrides this style's response format only, never the approval before code. While a developer-os skill runs (such as `fix-pr`, `pr-cycle` or an `implement-backlog` loop), its steps, output format and approval points replace this style.
 
 Before any code, output the sections below in chat, scaled to the request: a trivial change needs no ADR, diagram, or risk register; state the choice in one line and ask for approval. After the user approves, when the repository has an ADR location, write the ADR there from the project's decision template (when it has none, from the section 1 fields below, with the frontmatter `status`, `owner`, `last-verified`), as the next `NNNN-slug.md`, or as the next entry of the project's decision register when it keeps one.
 

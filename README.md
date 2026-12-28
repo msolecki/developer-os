@@ -204,8 +204,8 @@ in [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
   pass), parallel-lanes (independent tasks as headless lanes, one worktree each, integrated locally).
 - **Session skills:** session-retro (end-of-session wrap-up: state check, cleanup proposals,
   Done / Not done / Needs you, plan update or close, approval-gated capture) and skill-usage
-  (read-only report of how often each developer-os skill fired locally, with
-  keep/merge/rewrite-description/remove suggestions; on request every installed skill, with a health check), and setup-check (read-only report of what the
+  (read-only report of how often your personal and project skills fired locally, with
+  keep/merge/rewrite-description/remove suggestions and a health check; plugin skills on request), and setup-check (read-only report of what the
   machine lacks; the checks are listed under [Requirements](#requirements)).
 - **Conventions skills:** comments-conventions,
   error-handling-conventions, defensive-coding-conventions, monitoring-conventions,
@@ -218,8 +218,9 @@ in [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
 - **Agents:** architecture-reviewer, code-reviewer, database-reviewer, dependency-upgrader, docs-writer,
   frontend-reviewer, implementer, infra-reviewer, performance-engineer, qa-expert, research-analyst, scout,
   security-auditor, verifier.
-- **Output styles:** architect, debug, direct-objective, tdd-enforcer. Select one with
+- **Output styles:** architect, direct-objective, tdd-enforcer. Select one with
   `/output-style`, or set `"outputStyle": "developer-os:architect"` in settings (the plugin prefix is required).
+  For debugging, use the bug-triage skill.
 - **Eleven hooks on six events:** `SessionStart` loads `plugin/rules/core.md` (plus a state card after compaction, resume or fork, the parallel rules in a repository with worktrees, version and vault-upkeep notices on a new session, and the project's vault notes on a new session, `/clear` or a compaction), `SubagentStart` gives a subagent that can edit files the delegate rules, `Stop` suggests a session wrap-up
   after a long stretch of work, `PreToolUse` asks before installs, force pushes, hook bypasses, destructive commands and edits of secret or agent-config files and, with a vault, reminds once per session to run brain-search before an agent or workflow dispatch, `PostToolUse` notes a risky construct an edit adds, and `PostToolUseFailure`
   tells the agent to stop retrying a call that failed three times (see [What changes after install](#what-changes-after-install)).

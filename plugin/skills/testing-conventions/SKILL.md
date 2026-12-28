@@ -8,6 +8,8 @@ paths:
   - "**/*.spec.*"
   - "**/*_test.go"
   - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/*_test.ts"
   - "**/*Test.php"
   - "__tests__/**"
   - "**/__tests__/**"

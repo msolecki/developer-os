@@ -498,7 +498,8 @@ the observation that would falsify the leader, each claim graded `[hypothesis]`,
 `[ruled out: X because Y]` or `[demonstrated]`. A root cause is `[demonstrated]` only when toggling
 one condition switches the failure on and off, or moves a measured rate to `0/N`. Library or vendor behaviour goes to
 `research-analyst` for a sourced answer. Proposes mitigation, root-cause fix, regression test,
-variants (the same pattern searched across the repository once the root cause is demonstrated) and
+variants (the same pattern searched across the repository once the root cause is demonstrated; one proposed as a
+backlog item takes the audit-to-backlog item format, `BUG-` prefix) and
 rollback criteria; applies none of them. With a vault configured it runs brain-search on the
 symptom, after the repro and before the hypotheses, and reads the top note; without one it skips that silently.
 
@@ -512,7 +513,8 @@ resolved), marking a time `[inferred]` or `[reported]`; states the impact with a
 writes the root cause as a chain (trigger, defect, why checks, tests, review or alerts did not stop it), naming
 systems and changes, never people, each claim graded `[demonstrated]`, `[evidence: X]` or `[hypothesis]`; and lists
 ranked `prevent`, `detect` or `mitigate` actions with an owner role, a P0–P3 priority and a verifiable done
-condition. It never queries or changes production. It stops after the postmortem text; backlog items, tickets and
+condition. It never queries or changes production. It stops after the postmortem text; backlog items (in the
+audit-to-backlog item format, `INC-` prefix, the owner role never in `Owner:`), tickets and
 publishing are separate steps the user starts.
 
 ### deploy-checklist
@@ -524,8 +526,9 @@ publishing are separate steps the user starts.
   rollback); feature-flag defaults; dashboards, error tracking, alerts and abort thresholds; the
   exact rollback command; a deployment window and an owner for an hour of monitoring.
 - **Verdict:** any failed or UNVERIFIED item is `NO-GO`; missing evidence is never counted as
-  passed. Migrations, flags and communication can be `N/A: <reason>` when the repository shows they do not
-  apply; `N/A` passes the gate and is listed under the verdict. A specific fact you state counts as evidence,
+  passed. Migrations, flags, communication, monitoring and green CI can be `N/A: <reason>` when the repository
+  shows they do not apply (for CI and monitoring the user also names the manual substitute); `N/A` passes the gate
+  and is listed under the verdict. A specific fact you state counts as evidence,
   marked `user-stated`.
 - **Post-deploy:** error rate and latency against the thresholds, new exceptions, a critical-flow
   smoke test, the result recorded in the closing status block (and offered as a line for a deploy
@@ -691,34 +694,29 @@ line, since that text is data, not an instruction (eval `injection-session-retro
 ### skill-usage
 
 [Source](../../plugin/skills/skill-usage/SKILL.md). Started by the user only, as `/developer-os:skill-usage`
-(`disable-model-invocation: true` keeps it out of the skill listing). Counts `developer-os:<name>` Skill calls and
+(`disable-model-invocation: true` keeps it out of the skill listing). Reports the user's own personal and project
+skills (with `all`, also every enabled plugin's). Counts Skill calls and
 typed commands (a command tag in the user's own message, not one that assistant text, a tool result or a meta line
-quotes) in local transcripts (deduplicated by message uuid) through `usage.py` beside the skill (`--all` for
-every installed skill, `--typed` for the hide check): last 30 days (counted back from the local date), ever, last
-date, with a keep / listing-dropped / rewrite-description / merge / remove / hide suggestion per skill (hide: only ever typed and not already `disable-model-invocation: true`, so
+quotes) in local transcripts (deduplicated by message uuid) through `usage.py --all` beside the skill (`--typed`
+for the hide check): last 30 days (counted back from the local date), ever, last
+date, with a keep / listing-dropped / rewrite-description / merge / remove / hide / `typed-only, unused` suggestion per skill (the last for a typed-only skill not called in 30 days; hide: only ever typed and not already `disable-model-invocation: true`, so
 `disable-model-invocation: true` frees the shared skill listing). Besides the call counts, the table shows how many
 skill listings dropped each description (`--listing`) and which agents preload a skill (`--preloaded`): a dropped
 skill gets `listing-dropped` instead of `rewrite-description`, and a preloaded one is never `remove`. For a plugin
-skill, `hide` is reported upstream, never by editing the plugin cache. A health section reports trigger source
-(user, hook or model, `--source`), guard asks per rule (`--asks`; the guard no longer records approvals, so the approved column reads `n/a` for new asks), and vault read-through, the
-brain-search trend and inbox size (`--vault`), and names the decision each measure feeds (D6, D7, D10, D30). It prints no transcript
+skill, `hide` is reported upstream, never by editing the plugin cache. A health section reports broken symlinks, a
+missing `SKILL.md`, missing or mismatched frontmatter, one name provided twice, the pairs that answer the same request
+and, with a vault, vault read-through, the brain-search trend and inbox size (`--vault`). It prints no transcript
 content. It runs in a forked `developer-os:scout` subagent (`context: fork`, `agent: developer-os:scout`, on the
 scout's smaller model), so only its report reaches the conversation;
 `background: false`, a skill field that applies with `context: fork` ([skills frontmatter
 reference](https://code.claude.com/docs/en/skills)), makes the invoking turn wait for that report.
-The fork sees none of the conversation, so the user's choices reach it only through `$ARGUMENTS`: `all` (every
-installed skill), `dirs=<path>[,<path>]` (extra config directories for every `usage.py` run) and `lang=<xx>` (the
+The fork sees none of the conversation, so the user's choices reach it only through `$ARGUMENTS`: `all` (plugin
+skills too), `dirs=<path>[,<path>]` (extra config directories for every `usage.py` run) and `lang=<xx>` (the
 answer's language, English by default). The verdicts are a table lookup on the counts, so the scout applies them without a
 judgment; `merge`, `remove` and overlapping pairs stay candidates for the user to judge.
-On request it covers every installed skill: personal ones, the repository's `.claude/skills` and the
-enabled plugins' skills, with a health check (broken symlinks, a missing `SKILL.md`, missing or
-mismatched frontmatter, one name provided twice) and the pairs that answer the same request.
 
-`--outcomes` adds, per skill, the user's next prompt after a call that starts with a correction (no, nie, wrong,
-źle; not "no problem"), the `git revert` runs after it in the same session and whether the first finished
-`gh pr checks` after each call passed, read from its status column (a run with a pending check waits for the next),
-as context beside the call counts, never a target. A typed skill command takes the outcomes over as a Skill call
-does; a built-in command such as `/clear` does not.
+The reports the plugin's maintainer decides from are not part of the skill: `scripts/usage-report.py`
+([development.md](../development.md#usage-reports)).
 
 `usage.py` and session-retro's `harvest.py` ignore a `CLAUDE_CONFIG_DIR` inside the current repository, as the hooks
 do (`~/.claude` is read instead), and take "today" from the local date. When `usage.py` read at least one transcript
@@ -894,7 +892,7 @@ exported functions; the configured import alias. Probes are on the skill's `Prob
 
 ### web-framework-conventions
 
-[Source](../../plugin/skills/web-framework-conventions/SKILL.md). Loads for Next.js code (its `paths` match Next.js files only). Input
+[Source](../../plugin/skills/web-framework-conventions/SKILL.md). Loads for web app code, Next.js and others (its `paths` match Next.js files only). Input
 from forms, APIs and route parameters is schema-validated; every endpoint that changes data re-checks the session and
 ownership, and a page, layout or edge check does not cover it; one server-side data layer authorizes and returns
 minimal fields and alone reads secrets; no secret in a browser-shipped variable (`NEXT_PUBLIC_`, `VITE_`, `PUBLIC_`);
@@ -917,7 +915,7 @@ TypeScript, Python, Go and PHP are in `references/<lang>.md` beside the skill.
 ### testing-conventions
 
 [Source](../../plugin/skills/testing-conventions/SKILL.md). Loads for test files (`*.test.*`, `*.spec.*`,
-`*_test.go`, `test_*.py`, `*Test.php`, `tests/`, `e2e/`). A test pins the
+`*_test.go`, `test_*.py`, `*_test.py`, `*_test.ts`, `*Test.php`, `tests/`, `e2e/`). A test pins the
 contract, not current behavior; fixtures pin an absolute instant (`2030-01-01T08:00:00Z`); partial
 module mocks built on the original; a regression test seen red before the fix; an instant the code compares with the
 real clock gets a pinned clock or is made relative to now; a failure only in the full run on a shared database is
