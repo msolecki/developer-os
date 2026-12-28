@@ -1237,9 +1237,26 @@ def integration_paths(root, run):
     return tree_of(root, run, INTEGRATE), "integrate/" + run_name(run)
 
 
+def branch_tip(root, branch):
+    """The commit the branch names, or None when there is no such branch."""
+    code, out = git(root, "rev-parse", "--verify", "-q", "refs/heads/%s^{commit}" % branch)
+    return out.strip() if code == 0 else None
+
+
+def checked_out_at(root, branch):
+    """The worktree that has the branch checked out, or None."""
+    where = None
+    for line in git(root, "worktree", "list", "--porcelain")[1].splitlines():
+        if line.startswith("worktree "):
+            where = line[len("worktree "):]
+        elif line == "branch refs/heads/" + branch:
+            return where
+    return None
+
+
 def integration_tree(cfg, root, run):
     """.worktrees/<run>/_integrate when it exists, is clean, on its branch and descended from the base; None when it is
-    still to be added (add_integration_tree)."""
+    still to be added (add_integration_tree), also on a kept integrate/<run> that nothing has checked out."""
     tree, branch = integration_paths(root, run)
     if os.path.lexists(tree):
         if not own_tree(tree, root):
@@ -1254,21 +1271,31 @@ def integration_tree(cfg, root, run):
         if git(tree, "merge-base", "--is-ancestor", cfg["base"], "HEAD")[0] != 0:
             fail("%s does not descend from the base commit %s" % (tree, cfg["base"]))
         return tree
-    if git(root, "rev-parse", "--verify", "-q", "refs/heads/" + branch)[0] == 0:
-        fail("branch %s already exists" % branch)
+    tip = branch_tip(root, branch)
+    if tip is not None:
+        where = checked_out_at(root, branch)
+        if where:
+            fail("branch %s is checked out at %s: switch that checkout to another branch, then integrate again"
+                 % (branch, where))
+        if git(root, "merge-base", "--is-ancestor", cfg["base"], tip)[0] != 0:
+            fail("branch %s does not descend from the base commit %s: rename or delete it, then integrate again"
+                 % (branch, cfg["base"]))
     return None
 
 
-def add_integration_tree(cfg, root, run):
-    """(the new integration worktree at the base, None), or (None, why git did not add it)."""
+def add_integration_tree(cfg, root, run, tip):
+    """(the new integration worktree, None), or (None, why git did not add it). tip: the kept branch's commit, or None
+    to create the branch at the base."""
     tree, branch = integration_paths(root, run)
-    if git(root, "worktree", "add", "-q", tree, "-b", branch, cfg["base"])[0] != 0:
-        # git creates the branch before the worktree: without this a rerun stops at "already exists".
-        git(root, "update-ref", "-d", "refs/heads/" + branch, cfg["base"])
-        return None, "git worktree add %s -b %s %s failed" % (tree, branch, cfg["base"])
+    args = (tree, branch) if tip else (tree, "-b", branch, cfg["base"])
+    if git(root, "worktree", "add", "-q", *args)[0] != 0:
+        if not tip:
+            # git creates the branch before the worktree: without this a rerun stops at "already exists".
+            git(root, "update-ref", "-d", "refs/heads/" + branch, cfg["base"])
+        return None, "git worktree add %s failed" % " ".join(args)
     code, head = git(tree, "rev-parse", "HEAD")
-    if code != 0 or head.strip() != cfg["base"] or not own_tree(tree, root):
-        return None, "%s: HEAD is not the base commit %s" % (tree, cfg["base"])
+    if code != 0 or head.strip() != (tip or cfg["base"]) or not own_tree(tree, root):
+        return None, "%s: HEAD is not the commit %s" % (tree, tip or cfg["base"])
     return tree, None
 
 
@@ -1835,8 +1862,9 @@ def hook_notes(root, cfg, hook):
     return notes
 
 
-def gates(run, root, rel, cfg, lane, started, changed, hook, tree):
-    """(the commit to merge, None), or (None, why the lane is refused). A lane already merged into `tree` skips its check."""
+def gates(run, root, rel, cfg, lane, started, changed, hook, merged):
+    """(the commit to merge, None), or (None, why the lane is refused). A lane already in `merged`, the integration
+    branch's commit, skips its check."""
     why = refusal(run, root, rel, lane, started, changed)
     if why is not None:
         return None, why
@@ -1845,7 +1873,7 @@ def gates(run, root, rel, cfg, lane, started, changed, hook, tree):
         return None, why
     if tip == cfg["base"]:
         return None, "no commit past the base"
-    if tree is not None and git(tree, "merge-base", "--is-ancestor", tip, "HEAD")[0] == 0:
+    if merged is not None and git(root, "merge-base", "--is-ancestor", tip, merged)[0] == 0:
         return tip, None
     why = touched_by_check(root, rel, cfg, lane, tip)
     if why is None and hook:
@@ -1872,18 +1900,21 @@ def integrate(run, *names):
     if len(set(order)) != len(order):
         fail("a lane is named twice")
     tree = integration_tree(cfg, root, run)
-    head = git(tree, "rev-parse", "HEAD")[1] if tree else None
+    branch = integration_paths(root, run)[1]
+    kept = branch_tip(root, branch)
     started, changed = pids(run), changed_files(run, root)
     hook = base_hook(root)
     notes = hook_notes(root, cfg, hook)
     # Every lane's gates run before the worktree is added and before the first merge: when git cannot add the worktree (a
     # sandbox that keeps .git/worktrees read-only), the user still learns which lanes are red.
-    verdicts = {n: gates(run, root, rel, cfg, lanes[n], started, changed, hook, tree) for n in order}
+    verdicts = {n: gates(run, root, rel, cfg, lanes[n], started, changed, hook, kept) for n in order}
     # The checks ran lane code: the integration branch and worktree must be as they were before it.
-    if integration_tree(cfg, root, run) != tree or tree and git(tree, "rev-parse", "HEAD")[1] != head:
+    if kept is None and tree is None and branch_tip(root, branch) is not None:
+        fail("branch %s already exists" % branch)
+    if integration_tree(cfg, root, run) != tree or branch_tip(root, branch) != kept:
         fail("%s changed while the checks ran; inspect it" % integration_paths(root, run)[0])
     if tree is None:
-        tree, problem = add_integration_tree(cfg, root, run)
+        tree, problem = add_integration_tree(cfg, root, run, kept)
         if problem:
             for n in order:
                 why = verdicts[n][1]

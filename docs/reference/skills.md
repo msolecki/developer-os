@@ -606,7 +606,8 @@ worktree is added and before the first merge; when git cannot add it, the script
 (`lanes.py conflicts`, git 2.38 or later; it moves no ref and changes no working-tree file, though git stores the trial merge's tree objects) and puts them on a `Conflicts:` line of the merge
 plan. A conflict only in derived lines takes either side; after the last lane merge it runs the project's
 regeneration command for derived files once (in developer-os, `scripts/site-hashes.py`). Integration creates
-`.worktrees/<run>/_integrate` on `integrate/<run>` at the base commit, never merging in the main checkout, then runs
+`.worktrees/<run>/_integrate` on `integrate/<run>` at the base commit (or adds it again on a kept `integrate/<run>`,
+so a lane left out of an earlier integration can still join), never merging in the main checkout, then runs
 the full suite on `integrate/<run>` in its own worktree, and stops on a `REQUEST_CHANGES` review; after your yes it
 fixes the confirmed P0 and P1 there, reruns the checks and gets one more review.
 

@@ -1176,6 +1176,29 @@ out=$(l integrate "$R" a b 2>&1)
 has "the rerun merges the green lane" "merged a" "$out"
 has "the rerun refuses the red lane" "refused b: check exited 1" "$out"
 
+# ... and after the cleanup, a lane left out joins the kept integrate/<run>: its worktree is added again
+mkinteg integagain
+work a f.txt 'from a' 0 DONE
+work b g.txt 'from b' 1 DONE
+l integrate "$R" > /dev/null 2>&1
+git -C "$repo" worktree remove "$repo/.worktrees/run/a"
+git -C "$repo" worktree remove "$repo/.worktrees/run/_integrate"
+printf '0\n' > "$repo/.worktrees/run/b/code.txt"
+commit "$repo/.worktrees/run/b" "lane b turns green"
+out=$(l integrate "$R" b 2>&1)
+expect "integrate after the cleanup exits 0" 0 $?
+has "the lane left out merges into the kept branch" "merged b" "$out"
+expect "both lanes are on integrate/run" "from a from b" \
+  "$({ git -C "$repo" show integrate/run:f.txt; git -C "$repo" show integrate/run:g.txt; } | tr '\n' ' ' | sed 's/ $//')"
+git -C "$repo" worktree remove "$repo/.worktrees/run/_integrate"
+git -C "$repo" worktree add -q "$T/elsewhere" integrate/run
+err=$(l integrate "$R" b 2>&1)
+has "a kept branch that is checked out elsewhere is named with its place" "integrate/run is checked out at $T/elsewhere" "$err"
+git -C "$repo" worktree remove "$T/elsewhere"
+git -C "$repo" branch -q -f integrate/run "$(git -C "$repo" commit-tree -m other "$base^{tree}")"
+err=$(l integrate "$R" b 2>&1)
+has "a branch of that name that lacks the base is refused" "integrate/run does not descend from the base commit" "$err"
+
 # ... and a red lane after a conflict is named as red, not as untried
 mkinteg integconflictred
 work a f.txt 'from a' 0 DONE
