@@ -504,12 +504,20 @@ function eq(got, want, what) {
           return report(p, [finding({ id: 'X-01', perspective: p, file: p + '.js', Where: p + '.js:1', problem: p })])
         },
       })
-      eq(reviewers(calls).sort(), [['review-retry:correctness', null], ['review:correctness', 'nope-1'], ['review:security', 'nope-1']], 'dispatches')
+      eq(reviewers(calls).sort(), [['review-retry:correctness', null], ['review:correctness', 'nope-1'], ['review:security', null]], 'dispatches')
       const [first, retry] = ['review:correctness', 'review-retry:correctness'].map(l => calls.find(c => c.opts.label === l))
       eq([retry.brief, retry.opts.agentType], [first.brief, first.opts.agentType], 'the retry repeats the dispatch')
       eq([r.items.length, r.notCovered], [2, []], 'items, notCovered')
       eq(r.modelDropped, { model: 'nope-1', reviewers: ['correctness'] }, 'modelDropped')
     }
+  })
+
+  await t('reviewerModel reaches only the code-reviewer dispatches, so security-auditor and the rest keep their own model', async () => {
+    const { calls } = await run({ reviewerModel: 'haiku' }, { review: () => null })
+    const bad = calls.filter(c => /^review:/.test(c.opts.label))
+      .filter(c => ('model' in c.opts) !== (c.opts.agentType === 'developer-os:code-reviewer'))
+    eq(bad.map(c => [c.opts.label, c.opts.model || null]), [], 'dispatches with the wrong model')
+    eq(calls.filter(c => c.opts.model === 'haiku').map(c => c.opts.label).sort(), ['review:correctness', 'review:tests'], 'on the configured model')
   })
 
   await t('a reviewer retry that also fails leaves its perspective in notCovered and keeps the other reports', async () => {

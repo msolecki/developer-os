@@ -21,8 +21,9 @@ export const meta = {
 //   lastIds       the highest number per ID prefix in the todo and done files, e.g. { SEC: 3 }
 //   carried       findings from an earlier report, in the FINDING shape, verified like the reviewers' own
 //   reviewerModel, verifierModel   the plugin options reviewer_model / verifier_model as plain model names; unset keeps the
-//                 agents' own model for reviewers and sonnet for verifiers; a P0 or security verifier stays on opus. A failed
-//                 dispatch is retried once without the configured model; for reviewers the result names it in modelDropped
+//                 agents' own model for code-reviewer and sonnet for verifiers; reviewerModel reaches code-reviewer only, and a
+//                 P0 or security verifier stays on opus. A failed dispatch is retried once without the configured model; for
+//                 reviewers the result names it in modelDropped
 //   readRoot      absolute path of the repository the agents read, e.g. a frozen clone; default the current directory
 //   runRoot       absolute path of the checkout the Checks run in, e.g. the one with the installed tools; default the
 //                 current directory, also when readRoot is given
@@ -410,7 +411,8 @@ const retried = new Set()
 async function review(u) {
   const brief = reviewBrief(u.g, u.dir)
   const opts = { label: 'review:' + u.label, phase: 'Review', agentType: u.g.agentType, schema: REPORT }
-  if (!REVIEWER_MODEL) return agent(brief, opts)
+  // The option names the code-reviewer agent only: security-auditor must keep its own, stronger model.
+  if (!REVIEWER_MODEL || u.g.agentType !== 'developer-os:code-reviewer') return agent(brief, opts)
   try {
     const r = await agent(brief, Object.assign({}, opts, { model: REVIEWER_MODEL }))
     if (r) return r
