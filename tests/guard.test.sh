@@ -18,7 +18,11 @@ export DEVELOPER_OS_HOOK_TRACE=1
 gerr=$(mktemp)
 # Every non-empty output, for one JSON shape check at the end (T90): a substring match passes a malformed decision.
 shapes=$(mktemp)
-trap 'rm -rf "$qc" "$gerr" "$shapes"' EXIT
+sweep=
+# sweep: the F11 fixture in the checkout, which an interrupted run would otherwise leave behind with its links in /tmp
+trap 'rm -rf "$qc" "$gerr" "$shapes" ${sweep:+"$sweep"}; rm -f "/tmp/dos-sweep-link-$$" "/tmp/dos-sweep-link2-$$"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 # The fixture repositories ignore the developer's global and system git config (a gpgsign, a hooksPath, a template).
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
@@ -3490,14 +3494,21 @@ done
 rm -rf "$nx9"
 # F11: a symlink in /tmp is no scratch, and a $TMPDIR outside the temp roots is no temp directory.
 # the link leads out of the temp roots: into a directory beside the plugin, not into mktemp's
-sp="$(cd "$(dirname "$guard")/../.." && pwd)/.sweep-scratch-$$"
-mkdir -p "$sp/src" && ln -s "$sp" "/tmp/dos-sweep-link-$$" || { fail=1; echo "FAIL: could not build the scratch-link fixture"; }
-check ask "$(fag developer-os:scout "echo x > /tmp/dos-sweep-link-$$/src/a.ts")" "read-only"
-check ask "$(fag developer-os:scout "ln -s $sp /tmp/dos-sweep-link2-$$ && echo x > /tmp/dos-sweep-link2-$$/src/a.ts")" "read-only"
-check ask "$(fag developer-os:implementer "echo x > /tmp/dos-sweep-link-$$/src/middleware.ts")"
+checkout=$(cd "$(dirname "$guard")/../.." && pwd -P)
+case $checkout/ in
+  # there a link into the checkout still leads into a temp root, which the guard rightly passes
+  /tmp/* | /private/tmp/* | /var/tmp/* | /private/var/tmp/* | /var/folders/* | /private/var/folders/*)
+    echo "SKIP scratch-link cases: the checkout is under a temp directory" ;;
+  *)
+    sweep="$checkout/.sweep-scratch-$$"
+    mkdir -p "$sweep/src" && ln -s "$sweep" "/tmp/dos-sweep-link-$$" || { fail=1; echo "FAIL: could not build the scratch-link fixture"; }
+    check ask "$(fag developer-os:scout "echo x > /tmp/dos-sweep-link-$$/src/a.ts")" "read-only"
+    check ask "$(fag developer-os:scout "ln -s $sweep /tmp/dos-sweep-link2-$$ && echo x > /tmp/dos-sweep-link2-$$/src/a.ts")" "read-only"
+    check ask "$(fag developer-os:implementer "echo x > /tmp/dos-sweep-link-$$/src/middleware.ts")"
+    rm -f "/tmp/dos-sweep-link-$$" "/tmp/dos-sweep-link2-$$"; rm -rf "$sweep" ;;
+esac
 check pass "$(fag developer-os:scout 'echo x > /tmp/dos-sweep-plain.txt')"
 check pass "$(fag developer-os:scout 'git diff > /tmp/x.diff')"
-rm -f "/tmp/dos-sweep-link-$$" "/tmp/dos-sweep-link2-$$"; rm -rf "$sp"
 otmp9=${TMPDIR-}
 export TMPDIR=/custom/tmp
 check ask "$(fag developer-os:scout 'git diff > /custom/tmp/x.diff')" "read-only"
