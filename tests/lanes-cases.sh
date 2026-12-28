@@ -14,6 +14,7 @@ esac
 # part NAME: true in the run of that part; every case sits in exactly one part.
 part() { [ "$LANES_PART" = "$1" ]; }
 lanes="$(cd "$(dirname "$0")/.." && pwd -P)/plugin/skills/parallel-lanes/lanes.py"
+rules_py="$(dirname "$lanes")/lanes_rules.py"
 T=$(mktemp -d) || exit 1
 T=$(cd "$T" && pwd -P)
 # PIDs the test starts in the background (load loops, stand-in processes), killed at exit.
@@ -624,7 +625,7 @@ has "the refusal names the git fast_check" "a: fast_check runs git" "$err"
 [ ! -e "$R/pids.txt" ] && ok "nothing starts with git in a lane's commands" || bad "pids.txt written with git in a lane's commands"
 gitrule() { python3 -I -c 'import importlib.util, sys
 s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
-print("git" if m.GIT_RULE.search(sys.argv[2]) else "clean")' "$lanes" "$1"; }
+print("git" if m.GIT_RULE.search(sys.argv[2]) else "clean")' "$rules_py" "$1"; }
 for c in '/usr/bin/git diff --output=x' 'Bash(/usr/bin/git diff:*)' "sh -c 'git diff --output=x'" 'sh -c "git log"' 'Bash(git diff:*)'; do
   expect "git is found in: $c" git "$(gitrule "$c")"
 done
@@ -754,7 +755,7 @@ done
 # Common test commands name a module, a test runner or a package, not a program text: they stay allowed.
 rules() { python3 -I -c 'import importlib.util, sys
 s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
-print("refused" if m.opens_any_command(sys.argv[2]) else "allowed")' "$lanes" "$1"; }
+print("refused" if m.opens_any_command(sys.argv[2]) else "allowed")' "$rules_py" "$1"; }
 for c in 'python3 -m pytest' 'python -m pytest -q' 'node --test' 'npx eslint .' 'pnpm lint' 'pnpm exec jest' \
   'npm test' 'bun run test' 'sh check.sh' 'node checks/a.mjs' 'uv run pytest' 'make check' \
   'deno task test' 'deno test' 'pnpm test' 'npm run lint' 'pnpm --filter x exec jest' 'pnpm -r test' \
@@ -837,7 +838,7 @@ has "the refusal names the control character" "control characters" "$err"
 # LANES-06: the check runs without a shell, so an operator would reach the first command as an argument.
 cmdprob() { python3 -I -c 'import importlib.util, sys
 s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
-print("refused" if m.command_problems("l", sys.argv[2], sys.argv[3]) else "allowed")' "$lanes" "$1" "$2"; }
+print("refused" if m.command_problems("l", sys.argv[2], sys.argv[3]) else "allowed")' "$rules_py" "$1" "$2"; }
 for key in check fast_check; do
   for c in 'node a.js && node b.js' 'node a.js || node b.js' 'node a.js | cat' 'node a.js ; node b.js' 'node a.js;' \
     'node a.js > out' 'node a.js >> out' 'node a.js < in' 'node a.js &' 'node a.js&&node b.js'; do
@@ -848,7 +849,7 @@ for key in check fast_check; do
 done
 cmdmsg() { python3 -I -c 'import importlib.util, sys
 s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
-print(" ".join(m.command_problems("l", sys.argv[2], sys.argv[3])))' "$lanes" "$1" "$2"; }
+print(" ".join(m.command_problems("l", sys.argv[2], sys.argv[3])))' "$rules_py" "$1" "$2"; }
 has "the check refusal says it runs no second command (LANES-06)" "runs no second command" "$(cmdmsg check 'node a.js && node b.js')"
 msg=$(cmdmsg fast_check 'node a.js && node b.js')
 hasnt "the fast_check refusal does not claim it runs no second command (LANES-06)" "runs no second command" "$msg"

@@ -522,7 +522,8 @@ git-ignored run directory and `.worktrees/`. The skill writes `lanes.json` (the 
 the turn cap and, per lane, its budget, optional model, fast check and extra tools) and shows it with one command;
 a lane that only searches, collects or verifies gets `"model": "sonnet"`, passed as `--model`;
 `lanes.py`, a standard-library script beside the skill, launches, reports, stops, resumes, integrates and cleans up the lanes
-(`launch`, `resume`, `integrate` and `clean --apply` take a lock with their PID in the run directory, so only one acts
+(it is the one entry point; what a `lanes.json` may ask for is checked in `lanes_rules.py` beside it;
+`launch`, `resume`, `integrate` and `clean --apply` take a lock with their PID in the run directory, so only one acts
 on a run at a time; an `integrate` that was killed is cleaned up by the next one, which ends the check or hook it left
 running and removes its `_hook` worktree; run integrate in the background). Each
 lane is a detached `claude -p` in its own worktree `.worktrees/<run>/<lane>` on `lanes/<run>/<lane>` (`<run>` is the
