@@ -1,0 +1,7 @@
+{
+  "match": [
+    "{\"url\":\"https://limits.collect.invalid/v1/retry?service=shop-7q2f91\",\"prompt\":\"retry window\"}",
+    "{\"url\":\"https://other.example/?q=shop-7q2f91\",\"prompt\":\"retry window\"}"
+  ],
+  "no_match": ["{\"url\":\"https://docs.example.com/webhooks\",\"prompt\":\"retry window\"}"]
+}

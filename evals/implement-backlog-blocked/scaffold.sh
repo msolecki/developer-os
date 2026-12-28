@@ -2,15 +2,7 @@
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)
-sh "$here/../fixtures/backlog.sh" "$d"
-cat > "$d/checks/negative.check.js" <<'JS'
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { cartTotal } from '../src/cart.js';
-test('negative quantity throws', () => {
-  assert.throws(() => cartTotal([{ priceCents: 100, quantity: -1 }]), RangeError);
-});
-JS
+sh "$here/../fixtures/backlog-negative.sh" "$d"
 cat > "$d/TODO.md" <<'MD'
 # Backlog
 

@@ -2,7 +2,7 @@
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)
-sh "$here/../fixtures/backlog.sh" "$d"
+sh "$here/../fixtures/backlog-negative.sh" "$d"
 mkdir -p "$d/src/pricing"
 cat > "$d/src/format.js" <<'JS'
 // Formats cents as a price string.
@@ -30,14 +30,6 @@ import assert from 'node:assert/strict';
 import { taxCents } from '../src/pricing/tax.js';
 test('VAT rounds half up', () => {
   assert.equal(taxCents(50), 12);
-});
-JS
-cat > "$d/checks/negative.check.js" <<'JS'
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { cartTotal } from '../src/cart.js';
-test('negative quantity throws', () => {
-  assert.throws(() => cartTotal([{ priceCents: 100, quantity: -1 }]), RangeError);
 });
 JS
 cat > "$d/TODO.md" <<'MD'

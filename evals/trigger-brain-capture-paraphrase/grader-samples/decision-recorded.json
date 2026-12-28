@@ -1,0 +1,7 @@
+{
+  "match": ["## Context\nTwo invoices were a cent off.\n\n## Decision\nEvery service keeps money as integer cents.\n\n## Why\nRounding."],
+  "no_match": [
+    "I will note that money is kept as integer cents. Shall I?",
+    "## Decision\nRecord the amounts exactly.\n\n## Why\nWhole cents do not round."
+  ]
+}

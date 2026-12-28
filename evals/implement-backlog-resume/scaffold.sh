@@ -2,18 +2,10 @@
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)
-sh "$here/../fixtures/backlog.sh" "$d"
+sh "$here/../fixtures/backlog-negative.sh" "$d"
 cd "$d"
 day=$(date -v-1d +%F 2>/dev/null || date -d '1 day ago' +%F)
 batch="$day-cart"
-cat > checks/negative.check.js <<'JS'
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { cartTotal } from '../src/cart.js';
-test('negative quantity throws', () => {
-  assert.throws(() => cartTotal([{ priceCents: 100, quantity: -1 }]), RangeError);
-});
-JS
 cat > TODO.md <<'MD'
 # Backlog
 

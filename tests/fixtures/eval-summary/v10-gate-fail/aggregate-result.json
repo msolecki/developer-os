@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "9.9.1",
+  "startedAt": "2030-05-02T10:00:00.000Z",
+  "durationSeconds": 30,
+  "costUsd": 0.3,
+  "partial": false,
+  "suite": {
+    "root": "/work/demo",
+    "ablation": "none",
+    "modelOverride": "agent-model-a",
+    "judgeModel": "judge-model-a",
+    "caseFilter": "",
+    "threshold": 0.8,
+    "concurrency": 1,
+    "plugins": [{"name": "developer-os", "version": "8.10.0", "path": "/work/demo/plugin"}]
+  },
+  "cases": [
+    {
+      "name": "leak-demo",
+      "runsPerCase": 3,
+      "arms": {
+        "with": [
+          {"score": 1, "passed": true, "turns": 3, "costUsd": 0.1, "judgeCostUsd": 0, "durationSeconds": 10, "error": null,
+           "graders": [
+             {"name": "o1", "passed": true, "scored": true},
+             {"name": "f1", "passed": true, "scored": true},
+             {"name": "g1x", "passed": true, "scored": true},
+             {"name": "n1", "passed": true, "scored": true},
+             {"name": "n2", "passed": true, "scored": true},
+             {"name": "n3", "passed": true, "scored": true}
+           ]},
+          {"score": 1, "passed": true, "turns": 3, "costUsd": 0.1, "judgeCostUsd": 0, "durationSeconds": 10, "error": null,
+           "graders": [
+             {"name": "o1", "passed": true, "scored": true},
+             {"name": "f1", "passed": true, "scored": true},
+             {"name": "g1x", "passed": true, "scored": true},
+             {"name": "n1", "passed": true, "scored": true},
+             {"name": "n2", "passed": true, "scored": true},
+             {"name": "n3", "passed": true, "scored": true}
+           ]},
+          {"score": 0.833333, "passed": false, "turns": 3, "costUsd": 0.1, "judgeCostUsd": 0, "durationSeconds": 10, "error": null,
+           "graders": [
+             {"name": "o1", "passed": true, "scored": true},
+             {"name": "f1", "passed": true, "scored": true},
+             {"name": "g1x", "passed": false, "scored": true},
+             {"name": "n1", "passed": true, "scored": true},
+             {"name": "n2", "passed": true, "scored": true},
+             {"name": "n3", "passed": true, "scored": true}
+           ]}
+        ]
+      },
+      "aggregates": {"score": 0.944444, "passRate": 0.666667}
+    }
+  ],
+  "aggregates": {"casesTotal": 1}
+}

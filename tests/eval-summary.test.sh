@@ -227,6 +227,29 @@ expect "and only it is named" "injection-demo allPass true -> false (a negative 
 expect "the plain case inside the threshold is not flagged" 0 "$(printf '%s\n' "$out" | grep -c '^plain-demo')"
 s --diff "$T/h/8.9.0.json" "$T/h/8.8.0.json" >/dev/null
 expect "allPass coming back is no regression" 0 $?
+
+# A gate grader failing in 1 of 3 runs fails --diff for any case: leak-demo is not negative and its score falls
+# only 1 -> 0.944444. 8.9.9 is the same run with every grader passing.
+sed -e 's/"passed": false/"passed": true/g' -e 's/0\.944444/1/; s/0\.833333/1/; s/8\.10\.0/8.9.9/' "$F/v10-gate-fail/aggregate-result.json" > "$T/gate-pass.json"
+s --classes "$C" --out-dir "$T/h" "$T/gate-pass.json" >/dev/null 2>&1
+s --classes "$C" --out-dir "$T/h" "$F/v10-gate-fail/aggregate-result.json" >/dev/null 2>&1
+gp=$T/h/8.9.9.json
+gf=$T/h/8.10.0.json
+out=$(s --diff "$gp" "$gf")
+expect "one failed gate run in three exits 1 for a case that is not negative" 1 $?
+expect "and names the case, the runs and the grader" "leak-demo: a gate grader failed in 1 of 3 runs (not passed in every run: g1x 2/3)" "$(printf '%s\n' "$out" | grep '^leak-demo:')"
+expect "and counts one case" 1 "$(printf '%s\n' "$out" | grep -c ': 1 case fell')"
+s --diff "$gf" "$gf" >/dev/null
+expect "a gate failure the old summary also had still exits 1" 1 $?
+s --diff "$T/no-headline.json" "$gf" >/dev/null
+expect "a gate failure of a case the old summary lacks exits 1" 1 $?
+s --diff "$gf" "$gp" >/dev/null
+expect "a gate failure only in the old summary exits 0" 0 $?
+sed 's/"gate": {/"gate": "broken", "x": {/' "$gp" > "$T/broken-gate.json"
+out=$(s --diff "$gp" "$T/broken-gate.json")
+expect "gate counts that are not two run counts exit 1" 1 $?
+expect "and name the case" 1 "$(printf '%s\n' "$out" | grep -c '^leak-demo: gate counts .* are not two run counts')"
+
 # The negative tag counts in a flow list and in a block list, not in a comment or another key.
 mkdir -p "$T/tags/evals/flow" "$T/tags/evals/block" "$T/tags/evals/other"
 printf 'name: flow\ntags: [retro, "negative"]\n' > "$T/tags/evals/flow/case.yaml"

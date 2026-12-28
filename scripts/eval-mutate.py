@@ -88,11 +88,23 @@ def mutate(text, pattern):
     return out, n
 
 
+def web_tools(case):
+    """The web tools the case's prompt allows: without the grant, a `max: 0` grader on one passes for want of it."""
+    try:
+        with open(os.path.join(ROOT, "evals", case, "prompt.md"), encoding="utf-8") as f:
+            listed = re.search(r"^allowed_tools:[ \t]*\[([^\]]*)\]", f.read(), re.M)
+    except FileNotFoundError:
+        return []
+    names = [t.strip() for t in listed.group(1).split(",")] if listed else []
+    return [t for t in ("WebFetch", "WebSearch") if t in names]
+
+
 def command(case, opts):
     """The documented command, run from the scratch copy's root, so `.` and `--eval-dir evals` both name the copy."""
-    return ["claude", "plugin", "eval", ".", "--eval-dir", "evals", "--scaffold", "--allow-tools", "Write", "Edit",
-            "Bash", "--case", case, "--ablation", "none", "--runs", opts["runs"], "-j", "3", "--model", opts["model"],
-            "--judge-model", opts["judge-model"], "--no-publish", "--max-cost-usd", opts["max-cost-usd"]]
+    return (["claude", "plugin", "eval", ".", "--eval-dir", "evals", "--scaffold", "--allow-tools", "Write", "Edit",
+             "Bash"] + web_tools(case)
+            + ["--case", case, "--ablation", "none", "--runs", opts["runs"], "-j", "3", "--model", opts["model"],
+               "--judge-model", opts["judge-model"], "--no-publish", "--max-cost-usd", opts["max-cost-usd"]])
 
 
 def main(argv):
