@@ -161,13 +161,13 @@ def usage_of(runs):
     return out
 
 
-def wilson(k, n, z=Z95):
+def wilson(k, n):
     if n == 0:
         return 0.0, 1.0
     p = k / n
-    d = 1 + z * z / n
-    centre = (p + z * z / (2 * n)) / d
-    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    d = 1 + Z95 * Z95 / n
+    centre = (p + Z95 * Z95 / (2 * n)) / d
+    half = Z95 * math.sqrt(p * (1 - p) / n + Z95 * Z95 / (4 * n * n)) / d
     return max(0.0, centre - half), min(1.0, centre + half)
 
 
