@@ -1418,6 +1418,16 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   its `Done when` and `Check`: each adds a `merged criterion` to `Done when` and a `Merged finding` line with its `Where`
   and problem. Its `Check` is joined to the item's with `&&` when both passed the screen and the joined command tests no
   less; otherwise (`Manual:`, screened out, a comment, or `||`, `;` or `&`) it is shown on that line (WF-14).
+- **Amended 2026-12-28:** Claude Code does load a plugin's `workflows/` directory and registers each script there as
+  `/<plugin>:<name>`, so the file was a command of its own, `/developer-os:audit-workflow`, that skipped the skill's
+  questions, and a typed scope reached it as text and became `.` (up to 104 reviewers). The script moved to
+  `plugin/skills/audit-to-backlog/audit.js`, which no directory scan reads; the skill starts it by `scriptPath`, and it
+  throws unless `args` is an object. The "Consequences" paths and the "Claude Code loads workflows from plugins"
+  trigger above are superseded.
+- **Amended 2026-12-28:** `reviewer_model` reaches only the `code-reviewer` dispatches, as the option says, so
+  `security-auditor` keeps Opus. Duplicate grouping runs on the verifier agent (no shell, no write tool) on Sonnet. The
+  skill's project-specific reviewers reach the script as `agents`, a map from a group to an agent type, accepted only
+  with `trusted: true`: such an agent is defined by the audited repository, with whatever tools it names.
 
 ## D41. lanes.py reads the kernel's process table where `ps` cannot run
 

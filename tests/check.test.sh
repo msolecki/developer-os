@@ -195,11 +195,11 @@ edit evals/session-retro-lint/graders/check-candidates.md 's/^check candidates?$
 run "an unbalanced grader regex" fail "evals: evals/session-retro-lint/graders/check-candidates.md: Invalid regular expression"
 
 # Needs node too. A stray brace in a Workflow script; then a script whose meta literal is not first.
-printf '}\n' >> "$r/plugin/workflows/audit.js"
-run "a Workflow script that does not parse" fail "workflow-scripts: plugin/workflows/audit.js: does not parse"
+printf '}\n' >> "$r/plugin/skills/audit-to-backlog/audit.js"
+run "a Workflow script that does not parse" fail "workflow-scripts: plugin/skills/audit-to-backlog/audit.js: does not parse"
 
-edit plugin/workflows/audit.js '1s/^/\/\/ a comment first\n/'
-run "a Workflow script whose first line is not its meta" fail "workflow-scripts: plugin/workflows/audit.js: line 1 is not"
+edit plugin/skills/audit-to-backlog/audit.js '1s/^/\/\/ a comment first\n/'
+run "a Workflow script whose first line is not its meta" fail "workflow-scripts: plugin/skills/audit-to-backlog/audit.js: line 1 is not"
 
 echo 'See /Users/bob/x.' >> "$r/plugin/agents/qa-expert.md"
 run "a local path in an agent" fail "local path"
@@ -227,8 +227,8 @@ run "a link to a missing heading" fail "names no heading"
 echo '# developer-os:nonexistent' >> "$r/plugin/hooks/guard.py"
 run "a dangling reference in a hook" fail "references: plugin/hooks/guard.py"
 
-edit plugin/workflows/audit.js "s/developer-os:verifier'/developer-os:verifierx'/"
-run "an agent audit.js names that does not exist" fail "references: plugin/workflows/audit.js: developer-os:verifierx"
+edit plugin/skills/audit-to-backlog/audit.js "s/developer-os:verifier'/developer-os:verifierx'/"
+run "an agent audit.js names that does not exist" fail "references: plugin/skills/audit-to-backlog/audit.js: developer-os:verifierx"
 
 perl -pi -e 's/^## \[Unreleased\]$/$&\n\nShips 99 skills./' "$r/CHANGELOG.md"
 run "a stale count in the Unreleased section of CHANGELOG.md" fail "counts: CHANGELOG.md"
@@ -388,11 +388,12 @@ disable-model-invocation: true/' \
   "$r/plugin/skills/spec/SKILL.md" > "$r/plugin/skills/zzz-new/SKILL.md"
 run "a new skill missing from SURFACE.txt" fail "surface: plugin/SURFACE.txt: differs from the plugin"
 
-cp "$r/plugin/workflows/audit.js" "$r/plugin/workflows/zzz.js"
+mkdir -p "$r/plugin/workflows"
+cp "$r/plugin/skills/audit-to-backlog/audit.js" "$r/plugin/workflows/zzz.js"
 run "a Workflow script missing from SURFACE.txt" fail "surface: plugin/SURFACE.txt: differs from the plugin"
 
-edit plugin/SURFACE.txt '/^workflow audit\.js$/d'
-run "a Workflow script SURFACE.txt no longer lists" fail "surface: plugin/SURFACE.txt: differs from the plugin"
+echo 'workflow audit.js' >> "$r/plugin/SURFACE.txt"
+run "a Workflow script SURFACE.txt lists and the plugin does not ship" fail "surface: plugin/SURFACE.txt: differs from the plugin"
 
 edit docs/reference/skills.md 's/^### release-changelog$/#### release-changelog/'
 run "a skill without its section in the skills reference" fail "skill-docs: docs/reference/skills.md: no ### section for release-changelog"

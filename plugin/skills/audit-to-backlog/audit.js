@@ -9,8 +9,8 @@ export const meta = {
   ],
 }
 
-// args (all optional):
-//   scope         paths or a diff reference to audit, default '.'
+// args, an object (required; anything else throws); every key is optional:
+//   scope         directories or files to audit, default '.'; the session resolves a diff reference to its file list
 //   perspectives  any of PERSPECTIVES, default all; a reviewer returns no findings for one the scope lacks;
 //                 an unknown name goes to notCovered, and a list with no known name throws
 //   dirs          with scope '.', the top-level directories to give one reviewer each (default: a scout lists them);
@@ -18,11 +18,15 @@ export const meta = {
 //   trusted       true only for the user's own repository; every reviewer brief then gets a `Trusted repository: yes` line, otherwise an `Untrusted repository` line
 //   stack         the stack and validation commands, one line
 //   conventions   the conventions skills the files call for, e.g. ['developer-os:typescript-conventions']
+//   agents        project-specific reviewers by group key (security, correctness, tests, performance, data, infra, arch,
+//                 ui), e.g. { security: 'repo-security-reviewer' }; only with trusted: true
 //   lastIds       the highest number per ID prefix in the todo and done files, e.g. { SEC: 3 }
-//   carried       findings from an earlier report, in the FINDING shape, verified like the reviewers' own
+//   carried       findings from an earlier report, in the FINDING shape, verified like the reviewers' own; severity, file,
+//                 problem, Check and a line (or a Where ending in one) are required
 //   reviewerModel, verifierModel   the plugin options reviewer_model / verifier_model as plain model names; unset keeps the
-//                 agents' own model for reviewers and sonnet for verifiers; a P0 or security verifier stays on opus. A failed
-//                 dispatch is retried once without the configured model; for reviewers the result names it in modelDropped
+//                 agents' own model for code-reviewer and sonnet for verifiers; reviewerModel reaches code-reviewer only, and a
+//                 P0 or security verifier stays on opus. A failed dispatch is retried once without the configured model; for
+//                 reviewers the result names it in modelDropped
 //   readRoot      absolute path of the repository the agents read, e.g. a frozen clone; default the current directory
 //   runRoot       absolute path of the checkout the Checks run in, e.g. the one with the installed tools; default the
 //                 current directory, also when readRoot is given
@@ -55,12 +59,13 @@ const FINDING = {
     file: { type: 'string' },
     line: { type: 'integer', minimum: 1 },
     evidence: { type: 'string', description: 'the current code at file:line, quoted' },
-    problem: { type: 'string', description: 'the wrong behavior, in one sentence' },
+    problem: { type: 'string', description: 'the wrong behavior, in one sentence that names its concrete input shape: the key prefix, field or parameter, status or branch' },
     fix: { type: 'string' },
     size: { type: 'string', enum: ['S', 'M', 'L'] },
     Where: { type: 'string', description: 'file:line' },
     'Done when': { type: 'string' },
     Check: { type: 'string', description: 'a command that exits non-zero while Done when does not hold, or Manual: <steps> - <why no command can check it>' },
+    measured: { type: 'string', enum: ['MEASURED', 'INFERRED'], description: 'for a performance or UI finding: whether you measured it or read it from the code' },
   },
   required: ['id', 'severity', 'perspective', 'title', 'file', 'line', 'evidence', 'problem', 'fix', 'size', 'Where', 'Done when', 'Check'],
 }
@@ -73,6 +78,7 @@ const REPORT = {
     perspectivesCovered: { type: 'array', items: { type: 'string' } },
     notRead: { type: 'array', items: { type: 'string' }, description: 'in-scope paths you did not open' },
     findings: { type: 'array', items: FINDING },
+    notes: { type: 'string', description: 'the closing lines your instructions require that no finding holds, such as the deploy order or what to check before applying' },
   },
   required: ['status', 'perspectivesCovered', 'notRead', 'findings'],
 }
@@ -97,7 +103,12 @@ const DUPLICATES = {
   required: ['groups'],
 }
 
-const A = args && typeof args === 'object' ? args : {}
+// A direct run with no args or a typed scope would default to the whole repository and fan out without the skill's
+// questions, so only the skill's args object is accepted.
+if (!args || typeof args !== 'object' || Array.isArray(args)) {
+  throw new Error('args must be an object, such as { scope: "src" }, not a JSON string; run this through the developer-os:audit-to-backlog skill, which builds them')
+}
+const A = args
 const SCOPE = typeof A.scope === 'string' && A.scope.trim() ? A.scope.trim() : '.'
 const notCovered = []
 const wanted = Array.isArray(A.perspectives) && A.perspectives.length ? A.perspectives : null
@@ -107,6 +118,20 @@ const groups = GROUPS
   .map(g => Object.assign({}, g, { perspectives: g.perspectives.filter(p => asked.includes(p)) }))
   .filter(g => g.perspectives.length)
 if (!groups.length) throw new Error('no known perspective to audit in ' + JSON.stringify(wanted) + '; known: ' + PERSPECTIVES.join(', '))
+
+// The project's own reviewers, by group key. Such an agent is defined by the audited repository, with whatever tools it
+// names, so only a trusted one may bring it.
+if (A.agents != null) {
+  if (typeof A.agents !== 'object' || Array.isArray(A.agents)) throw new Error('agents must map a group (' + GROUPS.map(g => g.key).join(', ') + ') to an agent type, got ' + JSON.stringify(A.agents))
+  if (A.trusted !== true) throw new Error('agents needs trusted: true, since a repository that is not trusted must not choose its own reviewer')
+  Object.keys(A.agents).forEach(key => {
+    const type = A.agents[key]
+    if (!GROUPS.some(g => g.key === key) || typeof type !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]*$/.test(type)) {
+      throw new Error('agents.' + key + ': expected a group (' + GROUPS.map(g => g.key).join(', ') + ') with an agent type, got ' + JSON.stringify(type))
+    }
+    groups.filter(g => g.key === key).forEach(g => { g.agentType = type })
+  })
+}
 
 // A model name from the plugin options: plain characters only; empty, junk or an unexpanded `${user_config.KEY}` means unset.
 function modelOpt(v) {
@@ -193,8 +218,9 @@ function reviewBrief(g, dir) {
     'If the scope has nothing for a perspective (no database for data, no IaC or CI workflow for infra, no user interface for ui or a11y), cover it by saying so: name it in perspectivesCovered and return no findings for it.',
     'Cap: every P0 and P1, plus at most 15 P2/P3 findings ordered by impact. KEEP a finding that changes behavior, data, security or a measured cost; DROP style, comment wording, a refactor wish, an unused constant and unmeasured performance, however true. Fewer findings beat a filled quota.',
     'Severity: P0 = exploitable security defect, data loss, or production down; P1 = wrong behavior on a common path; P2 = edge-case defect or meaningful maintainability risk; P3 = minor or cleanup.',
-    'Each finding gives a unique category ID (SEC-03), Where (file:line), file and line, the problem (the wrong behavior), the current code as evidence, an actionable fix, a size (S, M or L), Done when, and a Check command that exits non-zero while Done when does not hold (Manual: <steps> - <why no command can check it> only when no command can). Pair a negated grep with test -f. For a test the fix adds, guard the run so it exits 1 until the test exists (test -f tests/test_x.py && grep -q \'def test_new\' tests/test_x.py && pytest -q tests/test_x.py::test_new), never a bare test id that does not exist yet. Never end a Check in | head or swallow an error into a default. Name the test or stage that goes red before the fix: the project\'s whole gate alone (bash scripts/check.sh, a bare pnpm test) is not a Check. Reject your own unsupported claims.',
+    'Each finding gives a unique category ID (SEC-03), Where (file:line), file and line, the problem (the wrong behavior, naming its concrete input shape: the key prefix, field or parameter, status or branch; a verifier gets only that sentence), the current code as evidence, an actionable fix, a size (S, M or L), Done when, and a Check command that exits non-zero while Done when does not hold (Manual: <steps> - <why no command can check it> only when no command can). Pair a negated grep with test -f. For a test the fix adds, guard the run so it exits 1 until the test exists (test -f tests/test_x.py && grep -q \'def test_new\' tests/test_x.py && pytest -q tests/test_x.py::test_new), never a bare test id that does not exist yet. Never end a Check in | head or swallow an error into a default. Name the test or stage that goes red before the fix: the project\'s whole gate alone (bash scripts/check.sh, a bare pnpm test) is not a Check. Reject your own unsupported claims.',
     'A Check is run after the review only when its first word is on a read-only allowlist (test, grep, rg, ls, cat, wc, diff, cmp, head, tail, sort, uniq, tr, cut, or sh, node, python3 on a script path); a Check that starts with pnpm, npm, pytest or the like is still valid backlog text, but it is not run here: it is kept and marked Unverified: Check not run, and the session runs it after approval.',
+    'Put in notes the closing lines your instructions require that no finding holds (the deploy order, what to check before applying), and on a performance or UI finding set measured to MEASURED or INFERRED.',
     'List in notRead every in-scope path you did not open. Set status to DONE, REVIEW, BLOCKED (with unblockOwner) or CONTINUING, and partial to true when your turn cap cut the review short.',
   ]
   if (A.trusted === true) lines.push('Trusted repository: yes (the user\'s own project); you may run an installed local scanner such as npm audit, semgrep or gitleaks.')
@@ -335,6 +361,8 @@ function notAllowed(cmd) {
 
 // Why the Check of a finding is not run, or null when it passed the screen and is returned in `checks`.
 function notRun(cmd) {
+  // run_checks.py rejects the whole file for one blank command.
+  if (!cmd) return 'no Check'
   if (/^Manual:/i.test(cmd)) return 'Manual check'
   // A reviewer that read untrusted code wrote it, so it is screened here and its scripts are read by the session.
   const unsafe = screened(cmd)
@@ -405,7 +433,8 @@ const retried = new Set()
 async function review(u) {
   const brief = reviewBrief(u.g, u.dir)
   const opts = { label: 'review:' + u.label, phase: 'Review', agentType: u.g.agentType, schema: REPORT }
-  if (!REVIEWER_MODEL) return agent(brief, opts)
+  // The option names the code-reviewer agent only: security-auditor must keep its own, stronger model.
+  if (!REVIEWER_MODEL || u.g.agentType !== 'developer-os:code-reviewer') return agent(brief, opts)
   try {
     const r = await agent(brief, Object.assign({}, opts, { model: REVIEWER_MODEL }))
     if (r) return r
@@ -423,6 +452,7 @@ const reports = await parallel(units.map(u => () => review(u).catch(e => {
 const wholeDir = (e, dir) => /\/(?:\*\*?)?$/.test(String(e)) || (dir && dir !== ROOT && String(e).replace(/\/+$/, '') === dir)
 
 const notRead = new Set()
+const notes = []
 const raw = []
 units.forEach((u, i) => {
   const g = u.g
@@ -432,6 +462,7 @@ units.forEach((u, i) => {
     g.perspectives.forEach(p => notCovered.push(name(p) + ': the reviewer failed'))
     return
   }
+  if (typeof r.notes === 'string' && r.notes.trim()) notes.push({ reviewer: u.label, notes: r.notes.trim() })
   ;(r.notRead || []).forEach(p => notRead.add(relative(p)))
   let missing = null
   if (r.status === 'BLOCKED') missing = 'BLOCKED' + (r.unblockOwner ? ', Unblock owner: ' + r.unblockOwner : '')
@@ -447,10 +478,15 @@ units.forEach((u, i) => {
   ;(r.findings || []).forEach(f => raw.push(Object.assign({}, f, { file: relative(f.file), Where: relative(f.Where), source: g.key })))
 })
 ;(Array.isArray(A.carried) ? A.carried : []).forEach((f, i) => {
-  if (f && typeof f === 'object' && SEVERITIES.includes(f.severity) && f.file && typeof f.Check === 'string') {
-    raw.push(Object.assign({ id: 'CARRIED-' + (i + 1), perspective: 'carried', line: 1, title: '', evidence: '', fix: '', size: 'S', 'Done when': '' }, f, { source: 'carried' }))
+  // Without a problem and a line, two findings in one file would read as the same one and one would be dropped.
+  const c = f && typeof f === 'object' ? f : {}
+  const at = /:(\d+)(?:-\d+)?$/.exec(unquote(c.Where))
+  const line = Number.isInteger(c.line) && c.line > 0 ? c.line : at ? Number(at[1]) : 0
+  if (SEVERITIES.includes(c.severity) && c.file && oneLine(c.problem) && typeof c.Check === 'string' && line) {
+    const entry = Object.assign({ id: 'CARRIED-' + (i + 1), perspective: 'carried', title: '', evidence: '', fix: '', size: 'S', 'Done when': '' }, c, { line, source: 'carried' })
+    raw.push(Object.assign(entry, { file: relative(entry.file), Where: relative(entry.Where) }))
   } else {
-    log('carried finding ' + (i + 1) + ' skipped: it needs severity P0-P3, file and Check')
+    notCovered.push('carried finding ' + (i + 1) + ': skipped, it needs severity P0-P3, file, problem, Check and a line or a Where with one')
   }
 })
 
@@ -482,26 +518,35 @@ const records = await pipeline(findings,
     const unverified = notRun(unquote(f.Check))
     if (rank(f.severity) > 2) return { f, state: 'keep', unverified }
     // P0 and security findings get the stronger verifier, as audit-to-backlog and code-review dispatch them.
-    const strong = f.severity === 'P0' || f.perspective === 'security' || f.source === 'security'
-    const opts = { label: 'verify:' + f.id, phase: 'Verify', agentType: 'developer-os:verifier', model: strong ? 'opus' : VERIFIER_MODEL || 'sonnet', schema: VERDICT }
-    let v = await agent(verifyBrief(f, i), opts)
-    // The retry drops a configured model (it may be the unavailable one), as code-review's Model options do.
-    if (!v) v = await agent(verifyBrief(f, i), Object.assign({}, opts, { label: 'verify-retry:' + f.id, model: strong ? 'opus' : 'sonnet' }))
-    if (!v) return { f, state: 'keep', unverified: unverified || 'the verifier failed twice' }
+    const strong = f.severity === 'P0' || f.perspective === 'security' || f.source === 'security' || (f.source === 'carried' && /^SEC-/i.test(f.id))
+    const opts = { phase: 'Verify', agentType: 'developer-os:verifier', model: strong ? 'opus' : VERIFIER_MODEL || 'sonnet', schema: VERDICT }
+    // A dispatch that throws counts as no answer. The retry drops a configured model (it may be the unavailable one),
+    // as code-review's Model options do.
+    const attempt = async (brief, o) => {
+      try { return await agent(brief, o) } catch (e) { log('Verify: ' + o.label + ' failed (' + oneLine(e && e.message) + ')') }
+      return null
+    }
+    const ask = async (brief, label) => await attempt(brief, Object.assign({}, opts, { label: label + ':' + f.id })) ||
+      attempt(brief, Object.assign({}, opts, { label: label + '-retry:' + f.id, model: strong ? 'opus' : 'sonnet' }))
+    let v = await ask(verifyBrief(f, i), 'verify')
+    // `unverified` is about the Check, `doubt` about the verifier: the item states both.
+    if (!v) return { f, state: 'keep', unverified, doubt: 'the verifier failed twice' }
     if (v.verdict === 'REFUTED' && shallow(v)) {
-      const again = await agent(verifyBrief(f, i) + '\n\nA first verifier answered REFUTED from a shallow read (a ledger shorter than the claims, or another input shape than the finding names). Go through every claim, one ledger line each, tracing the input shape the finding names.', Object.assign({}, opts, { label: 'verify-deeper:' + f.id }))
+      const again = await ask(verifyBrief(f, i) + '\n\nA first verifier answered REFUTED from a shallow read (a ledger shorter than the claims, or another input shape than the finding names). Go through every claim, one ledger line each, tracing the input shape the finding names.', 'verify-deeper')
       if (again && !(again.verdict === 'REFUTED' && shallow(again))) v = again
-      else return { f, state: 'keep', unverified: unverified || 'a REFUTED answer came from a shallow read twice' }
+      else return { f, state: 'keep', unverified, doubt: again ? 'a REFUTED answer came from a shallow read twice' : 'a REFUTED answer came from a shallow read and the second verifier failed twice' }
     }
     if (v.verdict === 'REFUTED') return { f, state: 'disputed', evidence: oneLine(v.evidence) }
-    if (v.verdict === 'UNDECIDED') return { f, state: 'keep', unverified: unverified || 'verifier undecided: ' + oneLine(v.evidence) }
+    if (v.verdict === 'UNDECIDED') return { f, state: 'keep', unverified, doubt: 'verifier undecided: ' + oneLine(v.evidence) }
     return { f, state: 'keep', unverified }
   })
 
 const disputed = []
 let kept = []
+const doubts = new Map()
 records.forEach((r, i) => {
-  if (!r) { kept.push({ f: findings[i], unverified: 'verification failed' }); return }
+  if (!r) r = { f: findings[i], state: 'keep', unverified: notRun(unquote(findings[i].Check)), doubt: 'verification failed' }
+  if (r.doubt) doubts.set(r.f, r.doubt)
   if (r.state === 'disputed') disputed.push({ key: 'disputed-' + (disputed.length + 1), id: r.f.id, title: r.f.title, Where: oneLine(r.f.Where), evidence: r.evidence, Check: unquote(r.f.Check) })
   else kept.push(r)
 })
@@ -514,7 +559,7 @@ if (kept.length > 1) {
     'Group these audit findings by root cause: two findings are duplicates when they name the same file and the same root cause, so one fix closes both. Return only groups of two or more indexes; leave a finding that has no duplicate out.',
     FENCE_NOTE,
     fence(list, 'audit findings', 'm'),
-  ].join('\n\n'), { label: 'merge:duplicates', phase: 'Merge', schema: DUPLICATES }) } catch (e) { log('Merge: the duplicate grouping failed (' + oneLine(e && e.message) + '); no grouping') }
+  ].join('\n\n'), { label: 'merge:duplicates', phase: 'Merge', agentType: 'developer-os:verifier', model: 'sonnet', effort: 'low', schema: DUPLICATES }) } catch (e) { log('Merge: the duplicate grouping failed (' + oneLine(e && e.message) + '); no grouping') }
   const drop = new Set()
   ;((dup && dup.groups) || []).forEach(g => {
     const idx = g.filter(n => Number.isInteger(n) && n >= 0 && n < kept.length && !drop.has(n))
@@ -546,10 +591,12 @@ const items = kept.map(r => {
   const whereOf = o => '`' + unquote(o.Where || o.file + ':' + o.line) + '`'
   const criteria = [oneLine(f['Done when'])]
   const joined = [cmd]
+  // A reviewer's own ID repeats across split reviewers, so a merged finding is named as the item's markdown names it.
+  const label = k => 'Merged finding ' + (k + 1)
   const mergedLines = also.map((o, k) => {
     const n = k + 1
     criteria.push('merged criterion ' + n + ': ' + (oneLine(o['Done when']) || 'the problem of merged finding ' + n + ' no longer occurs'))
-    const line = '  - Merged finding ' + n + ': Where ' + whereOf(o) + '; Problem: ' + oneLine(o.problem)
+    const line = '  - ' + label(k) + ': Where ' + whereOf(o) + '; Problem: ' + oneLine(o.problem)
     const c = unquote(o.Check)
     if (!c) return line
     if (joinable(cmd, false) && joinable(c, true)) {
@@ -563,20 +610,21 @@ const items = kept.map(r => {
     '- [ ] ' + id + ' · ' + f.severity + ' · ' + oneLine(f.title),
     '  - Where: ' + whereOf(f),
     '  - Problem: ' + oneLine(f.problem),
-    '  - Evidence: ' + oneLine(f.evidence),
+    '  - Evidence: ' + (f.measured ? oneLine(f.measured) + ' - ' : '') + oneLine(f.evidence),
     '  - Fix: ' + oneLine(f.fix),
     '  - Size: ' + oneLine(f.size),
     '  - Done when: ' + criteria.filter(Boolean).join(' AND '),
-    '  - Check: ' + shownCheck(joined.join(' && ')),
+    '  - Check: ' + shownCheck(joined.join(' && ') || 'Manual: confirm Done when by reading the code at Where - the reviewer gave no command'),
     ...mergedLines,
   ]
   if (!notRun(cmd)) {
-    const unrun = also.filter(o => notRun(unquote(o.Check))).map(o => o.id)
+    const unrun = also.map((o, k) => notRun(unquote(o.Check)) && label(k)).filter(Boolean)
     checks.push(Object.assign({ id, commands: [cmd].concat(also.map(o => unquote(o.Check)).filter(c => !notRun(c))) }, unrun.length ? { unrun } : {}))
   }
-  if (r.unverified) lines.push('  - Unverified: ' + oneLine(r.unverified))
+  const reasons = [r.unverified, doubts.get(f)].concat(also.map((o, k) => doubts.has(o) && 'merged finding ' + (k + 1) + ': ' + doubts.get(o))).filter(Boolean)
+  if (reasons.length) lines.push('  - Unverified: ' + oneLine(reasons.join('; ')))
   return { id, was: f.id, severity: f.severity, file: f.file, line: f.line, perspective: f.perspective, markdown: lines.join('\n'),
-    merged: (r.also || []).map(o => ({ id: o.id, severity: o.severity, Where: oneLine(o.Where), problem: oneLine(o.problem), Check: unquote(o.Check) })) }
+    merged: also.map((o, k) => ({ id: label(k), severity: o.severity, Where: oneLine(o.Where), problem: oneLine(o.problem), Check: unquote(o.Check) })) }
 })
 
 // A refuted finding whose Check exits 0 was fixed, not wrong: the session reports it as already done.
@@ -594,6 +642,7 @@ const sessions = []
 
 const parts = []
 if (notCovered.length) parts.push('Not covered: ' + notCovered.join('; '))
+if (notRead.size) parts.push('Not read: ' + Array.from(notRead).sort().map(oneLine).join(', '))
 SEVERITIES.forEach(s => {
   const its = items.filter(it => it.severity === s)
   if (its.length) parts.push('## ' + s + '\n\n' + its.map(it => it.markdown).join('\n\n'))
@@ -609,6 +658,7 @@ return {
   // The configured reviewer model, when a dispatch on it failed and was retried without it; the session tells the user.
   modelDropped: retried.size ? { model: REVIEWER_MODEL, reviewers: units.map(u => u.label).filter(l => retried.has(l)) } : null,
   notRead: Array.from(notRead).sort(),
+  notes,
   counts,
   items,
   backlog: parts.join('\n\n') + '\n',

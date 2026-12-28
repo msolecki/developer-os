@@ -35,11 +35,11 @@ plugin/                           the installed payload
   hooks/repeat-failure.py         PostToolUseFailure: stop retrying a call that failed 3 times
   hooks/capture-nudge.py          Stop hook: session wrap-up nudge
   skills/<name>/SKILL.md          38 skills
+  skills/audit-to-backlog/audit.js  audit-to-backlog's Workflow variant
   agents/<name>.md                14 agents
   output-styles/<name>.md         4 output styles
   vault-template/                 copied by brain-setup
   project-template/               project template, copied by project-init
-  workflows/audit.js              audit-to-backlog's Workflow variant
 evals/                            claude plugin eval cases (not installed)
 eval-history/                     eval scores per release; scripts/eval-summary.py creates it on its first run
 tests/*.test.sh                   script tests: hooks, skill scripts, check.sh, skill-usage block

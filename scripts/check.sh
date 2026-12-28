@@ -346,7 +346,7 @@ fi
 
 # The Workflow tool runs a script as an async function body; a plain module rejects its top-level `return`.
 wf=()
-while IFS= read -r -d '' f; do wf+=("$f"); done < <(files 'plugin/workflows/*.js')
+while IFS= read -r -d '' f; do wf+=("$f"); done < <(files 'plugin/skills/*.js')
 if [ ${#wf[@]} -gt 0 ]; then
   if command -v node >/dev/null 2>&1; then
     for f in "${wf[@]}"; do
@@ -449,7 +449,8 @@ surface() {
   for f in plugin/output-styles/*.md; do f=${f##*/}; echo "output-style ${f%.md}"; done
   jq -r '.hooks | keys[] | "hook " + .' plugin/hooks/hooks.json
   for f in plugin/hooks/*.py; do echo "hook-script ${f##*/}"; done
-  for f in plugin/workflows/*.js; do echo "workflow ${f##*/}"; done
+  # A script here is a slash command of its own, so one that appears must be listed; there is none today.
+  for f in plugin/workflows/*.js; do [ ! -e "$f" ] || echo "workflow ${f##*/}"; done
 }
 if ! surface | LC_ALL=C sort | diff -u plugin/SURFACE.txt - >&2; then
   fail surface plugin/SURFACE.txt "differs from the plugin above; update SURFACE.txt and CHANGELOG.md"
