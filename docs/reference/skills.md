@@ -466,7 +466,9 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   commits names open-pr as the step that ships them.
 - **Done marks:** with a git-ignored backlog, the next run reads `PR #N, open` (through `gh`) and
   `batch/<batch>, unmerged` in the done file, drops the mark once the work is merged, and proposes moving an item
-  back to the todo file when its PR was closed or its batch branch is gone.
+  back to the todo file when its PR was closed or its batch branch is gone. A batch branch that is gone or fails the
+  ancestor test is first looked up with `gh pr list --head`: a merged PR drops the mark, an open one turns it into
+  `PR #N, open`, and a failed `gh` changes nothing.
 - **Spec convergence:** when the batch closes the last open item that cites a spec, checks each
   acceptance criterion against the code (exists, not a stub, wired into a caller; the verifier gets the claim
   that the criterion is not met, so `CONFIRMED` is a gap and `REFUTED` means met) and proposes each
