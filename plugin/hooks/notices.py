@@ -53,7 +53,7 @@ def stale_inbox(vault, today):
         try:
             if not (e.name.lower().endswith(".md") and e.is_file(follow_symlinks=False)):
                 continue
-            meta = _notes.frontmatter(_devos.read_regular(e.path, 2048, links=False))
+            meta = _notes.frontmatter(_devos.read_regular(e.path, _notes.HEAD, links=False))
         except OSError:
             continue
         if not meta:
@@ -61,8 +61,8 @@ def stale_inbox(vault, today):
         created = _notes.parse_day(meta.get("created"))
         if created and created < today - datetime.timedelta(days=INBOX_DAYS):
             stale += 1
-        if _notes.unquote(meta.get("status", "")).lower() == "active":
-            continue  # an approved note never expires (D4)
+        if not _notes.unreviewed(meta):
+            continue
         expires = _notes.expires_on(meta)
         if expires and today <= expires <= today + datetime.timedelta(days=EXPIRE_SOON):
             expiring += 1

@@ -7,6 +7,7 @@ import datetime
 import re
 
 RETENTION_DAYS = 30  # an unreviewed (`status: inbox`) note expires this long after `created`, unless it sets `expires:`
+HEAD = 65536  # how much of a note notices and expired.py read for its frontmatter; brain-index keeps its own, shorter
 # Group 2 is non-empty when text is glued to the day (`2026-01-01x`, `2026-01-011`).
 DATE = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})((?![ \tT]|$).)?")
 
@@ -56,6 +57,11 @@ def frontmatter(text):
         elif line.strip():
             listing = None  # any other text ends the block list
     return meta
+
+
+def unreviewed(meta):
+    """Only such a note expires (D4); the status is read in any case, with or without quotes."""
+    return unquote(meta.get("status", "")).lower() == "inbox"
 
 
 def expires_on(meta):
