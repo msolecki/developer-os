@@ -771,7 +771,7 @@ for c in 'deno run' 'deno run -A' 'deno task' 'deno x' 'pnpm -r exec' 'pnpm --fi
   expect "rule '$c' is refused" refused "$(rules "$c")"
 done
 # A build tool with no target runs whatever file the lane writes for it (`make -f x.mk`, `go run x.go`).
-for c in 'make' 'make -f' 'make -C x build' 'gmake' 'just' 'just -f x' 'go' 'go run' 'go run -x' 'cargo' 'cargo +nightly run' \
+for c in 'make' 'make -f' 'gmake' 'just' 'just -f x' 'go' 'go run' 'go run -x' 'cargo' 'cargo +nightly run' \
   'gradle' './gradlew' 'mvn' './mvnw -q' 'docker' 'docker run' 'docker run --rm' 'docker exec' 'docker compose' \
   'docker compose run' 'docker compose -f x up' 'podman' 'podman run' 'npm run' 'pnpm run' 'yarn run' 'npm --prefix . run'; do
   expect "rule '$c' is refused: it names no target" refused "$(rules "$c")"
@@ -779,8 +779,21 @@ done
 for c in 'make check' 'just lint' 'go test ./...' 'go run ./cmd/check' 'go vet' 'cargo test' 'cargo clippy' 'gradle test' \
   './gradlew check' 'mvn -q verify' 'mvn verify' 'docker compose run app' 'docker compose config' 'docker run alpine' \
   'npm run lint' 'pnpm run test:unit' 'yarn run build'; do
-  case $c in 'mvn -q verify') want=refused ;; *) want=allowed ;; esac
-  expect "rule '$c' is $want: the target comes first" "$want" "$(rules "$c")"
+  expect "rule '$c' is allowed: it names a target" allowed "$(rules "$c")"
+done
+# Options that name no file to run may come before the target.
+for c in 'mvn -B verify' 'mvn -q test' './mvnw -B -ntp verify' './gradlew --no-daemon test' 'make -C api test' 'make -C x build' \
+  'make -j4 test' 'make -j 4 test' 'make -s -k check' 'cargo +nightly test' 'go -C svc test ./...' \
+  'docker compose -f ci.yml run app pytest' 'npm run -w web lint' 'npm run --prefix web lint' 'pnpm run --filter web test' \
+  'docker container ls'; do
+  expect "rule '$c' is allowed: options before a named target" allowed "$(rules "$c")"
+done
+for c in 'make -C api' 'make -f x.mk test' 'make -C /tmp test' 'make -C ../main test' 'make -j4' 'make --eval=x test' \
+  'mvn -f other.xml verify' './gradlew -I x.gradle test' 'cargo +nightly' 'go -C svc run' 'go -C svc' \
+  'docker compose -f ci.yml' 'docker compose -f ci.yml run' 'docker compose -f /tmp/c.yml run app' 'docker container' \
+  'docker container run' 'docker container exec' 'podman container run --rm' 'podman container exec' \
+  'npm run -w web' 'npm run --prefix web' 'pnpm run --filter web' 'yarn run --prefix web' 'npm run -w web --silent'; do
+  expect "rule '$c' is refused: nothing safe names a target" refused "$(rules "$c")"
 done
 # LANES-02: a runner followed by a shell or code flag, a `*` word, and runners and wrappers that run any command.
 for c in 'pnpm exec sh' 'npm exec -- sh' 'bun x sh' 'uv run bash -c' 'uv run python -c' 'pnpm exec node -e' \
@@ -854,6 +867,19 @@ has "the check refusal says it runs no second command (LANES-06)" "runs no secon
 msg=$(cmdmsg fast_check 'node a.js && node b.js')
 hasnt "the fast_check refusal does not claim it runs no second command (LANES-06)" "runs no second command" "$msg"
 has "the fast_check refusal says the rule would cover a second command (LANES-06)" "Bash rule cover a second command" "$msg"
+
+# The rule on commands that run anything covers what a lane is granted: integrate runs `check` itself, no lane does.
+for c in 'make -f ci.mk test' 'sh -c true' 'env A=1 pytest'; do
+  expect "check '$c' is allowed: no lane is granted it" allowed "$(cmdprob check "$c")"
+  expect "fast_check '$c' is refused" refused "$(cmdprob fast_check "$c")"
+done
+expect "a check that runs git is still refused" refused "$(cmdprob check 'sh -c "git log"')"
+
+# The script's directory is searched last, so a file beside it cannot stand in for a standard module (`ctypes.py`).
+expect "lanes.py adds its directory after the standard library" "False True" "$(python3 -I -c 'import os, runpy, sys
+runpy.run_path(sys.argv[1])
+here = os.path.dirname(sys.argv[1])
+print(sys.path[0] == here, here in sys.path)' "$lanes" 2>&1)"
 
 # LANES-08: a mutating git call has a limit of its own and a timeout names the operation and the path. A stub git sleeps
 # 2 s on `worktree` and `rev-parse`; the read limit is 1 s and the write limit 6 s.
@@ -1009,6 +1035,10 @@ out=$(l status "$R")
 esc=$(printf '\033')
 case $out in *"$esc"*) bad "an escape sequence from a lane reached the status output" ;; *) ok "status strips escape sequences from lane output" ;; esac
 has "the text around the escape is kept" 'red text end' "$out"
+printf '0000000000000000000000000000000000000000 docs/%s[31mred.md\n' "$esc" >> "$R/hashes.txt"
+out=$(l status "$R")
+case $out in *"$esc"*) bad "an escape sequence in a hashes.txt path reached the status output" ;; *) ok "status strips escape sequences from hashed paths" ;; esac
+has "and still names the changed path" "changed since launch: docs/ red.md" "$out"
 
 # --- two runs that share lane names keep their own worktrees, branches, reports and conflicts
 mkrepo tworuns
@@ -1222,6 +1252,38 @@ git -C "$repo" branch -q -f integrate/run "$(git -C "$repo" commit-tree -m other
 err=$(l integrate "$R" b 2>&1)
 has "a branch of that name that lacks the base is refused" "integrate/run does not descend from the base commit" "$err"
 
+# --- an integrate/<run> branch an earlier run of the same name left is not reused: the run records what it created
+mkinteg stalebranch
+work a f.txt 'from a' 0 DONE
+git -C "$repo" worktree add -q -b integrate/run "$T/earlier" "$base"
+printf 'from an earlier run\n' > "$T/earlier/old.txt"
+commit "$T/earlier" "earlier run"
+git -C "$repo" worktree remove "$T/earlier"
+old=$(git -C "$repo" rev-parse integrate/run)
+out=$(l integrate "$R" a 2>&1)
+expect "integrate stops at a branch this run did not create" 1 $?
+has "it names the branch and the choices" "branch integrate/run is not one this run created: rename it" "$out"
+expect "the branch is left as it was" "$old" "$(git -C "$repo" rev-parse integrate/run)"
+[ ! -e "$repo/.worktrees/run/_integrate" ] && ok "no integration worktree is added for it" || bad "_integrate was added on a foreign branch"
+git -C "$repo" worktree add -q "$repo/.worktrees/run/_integrate" integrate/run
+has "nor is its worktree reused" "branch integrate/run is not one this run created" "$(l integrate "$R" a 2>&1)"
+git -C "$repo" worktree remove "$repo/.worktrees/run/_integrate"
+git -C "$repo" branch -q -D integrate/run
+out=$(l integrate "$R" a 2>&1)
+has "without it the lane merges" "merged a" "$out"
+expect "the run records the branch and its tip" "integrate/run $(git -C "$repo" rev-parse integrate/run)" \
+  "$(cat "$R/integration.txt" 2>/dev/null)"
+git -C "$repo" worktree remove "$repo/.worktrees/run/_integrate"
+git -C "$repo" branch -q -f integrate/run "$old"
+has "a branch that does not descend from the record is not reused" "branch integrate/run is not one this run created" \
+  "$(l integrate "$R" b 2>&1)"
+rm -f "$R/pids.txt"
+git -C "$repo/.worktrees/run/a" reset -q --hard "$base"
+[ -f "$R/integration.txt" ] || printf 'integrate/run %s\n' "$base" > "$R/integration.txt"
+l launch "$R" > /dev/null 2>&1
+settle
+[ ! -e "$R/integration.txt" ] && ok "a new launch drops the earlier run's record" || bad "launch left integration.txt"
+
 # --- four refusals: a lane branch that moves during its check, a missing hashes.txt at resume and at integrate, a _hook path
 # that is no scratch worktree, and a PID in pids.txt that is no lane
 mkinteg movedlane
@@ -1264,6 +1326,7 @@ work a f.txt 'from a' 0 DONE
 work b g.txt 'from b' 1 DONE
 it="$repo/.worktrees/run/_integrate"
 git -C "$repo" worktree add -q "$it" -b integrate/run "$base"
+printf 'integrate/run %s\n' "$base" > "$R/integration.txt"  # as the run's own integrate would have recorded it
 printf 'from the integration\n' > "$it/f.txt"
 commit "$it" "integration change"
 out=$(l integrate "$R" a b 2>&1)
@@ -1288,6 +1351,7 @@ expect "a branch integrate did not create is kept" 0 $?
 rogue integmoved 'git -C ../_integrate commit -q --allow-empty -m rogue'
 it="$repo/.worktrees/run/_integrate"
 git -C "$repo" worktree add -q "$it" -b integrate/run "$base"
+printf 'integrate/run %s\n' "$base" > "$R/integration.txt"
 out=$(l integrate "$R" a 2>&1)
 expect "an integration branch that moves during the checks stops integrate" 1 $?
 has "the failure says the worktree changed" "changed while the checks ran" "$out"
@@ -1340,6 +1404,22 @@ done
 for pair in 'pnpm test|test/x' 'pnpm run test:unit|test:unit' 'npm run test|test'; do
   expect "check '${pair%|*}' does not refuse a lane that edits ${pair#*|} (review)" allowed "$(touchmsg "${pair%|*}" "${pair#*|}")"
 done
+
+# A check may be a shell line now: the files its quoted script names are guarded too.
+has "check 'sh -c \"sh verify\"' refuses a lane that edits verify" "a file its check runs" "$(touchmsg 'sh -c "sh verify"' verify)"
+# A run launched by an older version, whose lanes.json the screen of today refuses, still resumes and integrates.
+mkinteg older
+sed 's/Bash(node checks\/a.mjs:\*)/Bash(docker container run:*)/' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+grep -v '/lanes.json$' "$R/hashes.txt" > "$R/hashes.tmp"
+printf '%s docs/plans/lanes/run/lanes.json\n' "$(git -C "$repo" hash-object --no-filters "$R/lanes.json")" >> "$R/hashes.tmp"
+mv "$R/hashes.tmp" "$R/hashes.txt"
+l resume "$R" b > /dev/null 2>&1
+expect "resume continues a run whose commands today's launch would refuse" 0 $?
+settle
+work a f.txt 'from a' 0 DONE
+has "integrate merges a lane of such a run" "merged a" "$(l integrate "$R" a 2>&1)"
+has "a launch of such a lanes.json is refused" "a: allow entry Bash(docker container run:*)" \
+  "$(rm -f "$R/pids.txt"; l launch "$R" 2>&1)"
 
 mkrepo badquote
 sed 's/"fast_check": "sh check.sh"/&, "check": "sh check.sh \\"x"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
@@ -1649,7 +1729,36 @@ git -C "$main" config core.hooksPath nowhere
 out=$(l integrate "$R" a 2>&1)
 has "a set hooksPath with no hook is named in a note" "note: core.hooksPath is nowhere, which holds no pre-commit hook" "$out"
 has "the lane merges without a hook" "merged a" "$out"
+# A relative core.hooksPath: the hook of the linked worktree the run lives in comes first; the main checkout's only when
+# root has no executable one. integrate says which file it is.
+git -C "$main" config core.hooksPath myhooks
+mkdir -p "$main/myhooks" "$repo/myhooks"
+printf '#!/bin/sh\necho "main hook"\nexit 1\n' > "$main/myhooks/pre-commit"
+printf '#!/bin/sh\necho "root hook"\nexit 0\n' > "$repo/myhooks/pre-commit"
+chmod +x "$main/myhooks/pre-commit" "$repo/myhooks/pre-commit"
+work b g.txt 'from b again' 0 DONE
+git -C "$repo/.worktrees/run/b" reset -q --hard "$base"
+work b g.txt 'from b again' 0 DONE
+out=$(l integrate "$R" b 2>&1)
+has "root's hook runs before the main checkout's" "merged b" "$out"
+has "integrate names the hook file" "note: pre-commit hook file: $repo/myhooks/pre-commit" "$out"
+expect "root's hook is what ran" "root hook" "$(grep hook "$R/hook-b.txt")"
+chmod -x "$repo/myhooks/pre-commit"
+git -C "$repo" worktree remove "$repo/.worktrees/run/_integrate"
+git -C "$repo" branch -q -D integrate/run
+out=$(l integrate "$R" b 2>&1)
+has "a root hook git would skip leaves the main checkout's" "refused b: pre-commit hook exited 1" "$out"
+has "and names that file" "note: pre-commit hook file: $main/myhooks/pre-commit" "$out"
 git -C "$main" config core.hooksPath /dev/null
+
+# A git config that cannot be read is not "no hooksPath": integrate stops.
+mkdir -p "$T/badconfig"
+printf '#!/bin/sh\ncase " $* " in *" config --type=path "*) echo "fatal: bad config" >&2; exit 128 ;; esac\nexec "%s" "$@"\n' \
+  "$(command -v git)" > "$T/badconfig/git"
+chmod +x "$T/badconfig/git"
+err=$(PATH="$T/badconfig:$PATH" python3 -I "$lanes" integrate "$R" a 2>&1)
+expect "integrate stops when git config fails" 1 $?
+has "it says which setting it could not read" "cannot read core.hooksPath: git config exited 128: fatal: bad config" "$err"
 
 # A hook that runs a manager (pre-commit) is decided by the base's config text: the script its entry names is refused too.
 withpcc=1
@@ -1925,9 +2034,9 @@ fi
 if part rules; then
 mkrepo badcheck
 sed 's/"fast_check": "sh check.sh"/&, "check": "sh -c x"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
-err=$(l launch "$R" 2>&1)
-expect "a check that opens any command is refused" 1 $?
-has "the refusal names check" "a: check starts with a shell" "$err"
+l launch "$R" > /dev/null 2>&1
+expect "a check that opens any command launches: integrate runs it, no lane is granted it" 0 $?
+settle
 mkrepo gitcheck2
 sed 's/"fast_check": "sh check.sh"/&, "check": "git status"/g' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
 err=$(l launch "$R" 2>&1)
@@ -2272,6 +2381,33 @@ expect "clean --apply deletes the empty branch and keeps the others" "lanes/run/
   "$(git -C "$repo" for-each-ref --format='%(refname:short)' 'refs/heads/lanes/run/' | tr '\n' ' ' | sed 's/ $//')"
 expect "clean --apply keeps the lane's report in the run directory" "BLOCKED" "$(cat "$R/REPORT-b.md" 2>/dev/null)"
 
+# --- clean --apply keeps a lane worktree that holds another registered worktree: its status does not show the ignored
+# .worktrees/ directory, so removing it would delete the inner one's uncommitted files
+mkrepo nested
+l launch "$R" > /dev/null 2>&1
+settle
+git -C "$repo/.worktrees/run/a" worktree add -q "$repo/.worktrees/run/a/.worktrees/in" -b inner "$base"
+printf 'uncommitted work\n' > "$repo/.worktrees/run/a/.worktrees/in/new.txt"
+out=$(l clean "$R" --apply 2>&1)
+has "clean says why it keeps a worktree that holds another" "keep .worktrees/run/a: it holds another worktree" "$out"
+expect "clean --apply keeps the inner worktree's uncommitted file" "uncommitted work" \
+  "$(cat "$repo/.worktrees/run/a/.worktrees/in/new.txt" 2>/dev/null)"
+[ ! -e "$repo/.worktrees/run/b" ] && ok "clean --apply still removes a lane that holds no worktree" || bad "worktree b is still there"
+# The comparison is by device and inode, not by path text: another spelling of the lane's directory finds the same.
+ln -s "$repo/.worktrees/run/a" "$T/nested-alias"
+has "another spelling of the directory finds the inner worktree" "it holds another worktree" "$(python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print(m.holds_worktree(sys.argv[2], sys.argv[3]))' "$lanes" "$repo" "$T/nested-alias" 2>&1)"
+# ... integrate's own removal of the scratch worktree keeps it too
+git -C "$repo" worktree add -q --detach "$repo/.worktrees/run/_hook" "$base"
+git -C "$repo" worktree add -q "$repo/.worktrees/run/_hook/.worktrees/in" -b inner-hook "$base"
+printf 'uncommitted work\n' > "$repo/.worktrees/run/_hook/.worktrees/in/new.txt"
+has "clean keeps a scratch worktree that holds another" "keep .worktrees/run/_hook: it holds another worktree" "$(l clean "$R" 2>&1)"
+l integrate "$R" b > /dev/null 2>&1
+l clean "$R" --apply > /dev/null 2>&1
+expect "integrate and clean --apply keep the worktree inside _hook" "uncommitted work" \
+  "$(cat "$repo/.worktrees/run/_hook/.worktrees/in/new.txt" 2>/dev/null)"
+
 # --- clean --apply: a report that is a symlink, or over 1 MiB, is never copied out and its worktree stays
 mkrepo badreport
 l launch "$R" > /dev/null 2>&1
@@ -2318,6 +2454,64 @@ has "clean names a leftover _hook worktree" "remove .worktrees/run/_hook (a scra
 l clean "$R" --apply > /dev/null 2>&1
 [ ! -e "$repo/.worktrees/run/_hook" ] && ok "clean --apply removes a leftover _hook" || bad "clean --apply left _hook"
 
+# --- the group a killed integrate recorded in child.txt is killed only when it is proven to be the run's own. Every
+# process here is this case's own: a shell in its own session, with a `sleep` in its group.
+cat > "$T/orphan.py" <<'PY'
+import importlib.util, os, subprocess, sys, time
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+root, where, case = sys.argv[2], sys.argv[3], sys.argv[4]
+run = os.path.join(root, "r")
+os.makedirs(run, exist_ok=True)
+os.makedirs(where, exist_ok=True)
+pidfile, record = os.path.join(root, case + ".pid"), os.path.join(run, "child.txt")
+gone = case.startswith("gone")  # the leader ends and leaves its `sleep` in the group
+leader = subprocess.Popen(["sh", "-c", 'sleep 60 & echo $! > "%s"%s' % (pidfile, "" if gone else "; wait")],
+                          cwd=where, start_new_session=True)
+while not (os.path.exists(pidfile) and open(pidfile).read().endswith("\n")):
+    time.sleep(0.05)
+member = int(open(pidfile).read())
+started = m.kernel_start(leader.pid) or 0
+if gone:
+    leader.wait()
+    started = 0 if case == "gone-unknown" else 12345.0
+elif case == "reused":
+    started -= 100
+with open(record, "w") as f:
+    f.write("%d %f" % (leader.pid, started))
+if case == "boot":
+    os.utime(record, (1000, 1000))
+
+
+def alive():
+    out = subprocess.run(["ps", "-o", "stat=", "-p", str(member)], stdout=subprocess.PIPE, universal_newlines=True).stdout
+    return bool(out.strip()) and not out.strip().startswith("Z")
+
+
+try:
+    m.recover(run, root)
+    for _ in range(40):
+        if not alive():
+            break
+        time.sleep(0.05)
+    print("member", "alive" if alive() else "killed", "record", "left" if os.path.exists(record) else "removed")
+finally:
+    try:
+        os.killpg(leader.pid, 9)
+    except OSError:
+        pass
+PY
+mkdir -p "$T/orphans"
+orphan() { python3 -I "$T/orphan.py" "$lanes" "$T/orphans" "$2" "$1" 2>&1; }
+out=$(orphan gone-unproven "$T/orphans/elsewhere")
+has "a group whose leader is gone and that works elsewhere is left running" "member alive record removed" "$out"
+has "and it says which group it left" "left process group" "$out"
+has "a record with no start time proves nothing by itself" "member alive" "$(orphan gone-unknown "$T/orphans/elsewhere")"
+has "a group with a member under .worktrees/<run>/ is the run's own" "member killed" \
+  "$(orphan gone-own "$T/orphans/.worktrees/r/a")"
+has "a leader with another start time is another process" "member alive" "$(orphan reused "$T/orphans/.worktrees/r/a")"
+has "a record written before this boot is dropped" "member alive record removed" "$(orphan boot "$T/orphans/elsewhere")"
+has "a leader with the recorded start time is killed with its group" "member killed" "$(orphan same "$T/orphans/elsewhere")"
+
 # --- one lanes.py at a time acts on a run: launch, resume, integrate and clean --apply take the run's lock
 mkinteg locked
 sleep 3600 &
@@ -2333,6 +2527,53 @@ for sub in launch "resume a" integrate "clean --apply"; do
 done
 l status "$R" > /dev/null 2>&1
 expect "status needs no lock" 0 $?
+has "the busy message names the lock file" "$R/lock.1" "$(l integrate "$R" a 2>&1)"
+# A lock names its owner's start time: the same PID on another process is no owner.
+started=$(python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print("%f" % m.kernel_start(int(sys.argv[2])))' "$lanes" "$owner")
+printf '%s %s' "$owner" "$started" > "$R/lock.1"
+has "a lock with its owner's start time holds the run" "another lanes.py (PID $owner)" "$(l integrate "$R" a 2>&1)"
+printf '%s 1000.000000' "$owner" > "$R/lock.1"
+l clean "$R" --apply > /dev/null 2>&1
+expect "a lock whose PID another process reused is taken over" 0 $?
+printf '%s' "$owner" > "$R/lock.1"
+python3 -I -c 'import os, sys; os.utime(sys.argv[1], (1000, 1000))' "$R/lock.1"
+l clean "$R" --apply > /dev/null 2>&1
+expect "a lock written before this boot is taken over" 0 $?
+taken=$(python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+with open(m.lock_run(sys.argv[2])) as f:
+    pid, started = f.read().split()
+import os
+print(int(int(pid) == os.getpid() and abs(float(started) - m.kernel_start(os.getpid())) < 2))' "$lanes" "$R" 2>&1)
+expect "a lock records its owner's PID and start time" 1 "$taken"
+rm -f "$R"/lock.*
+# A file system without hard links, and a loser whose lock the winner removed first: a message, no traceback.
+cat > "$T/lockfail.py" <<'PY'
+import importlib.util, os, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+run, case = sys.argv[2], sys.argv[3]
+if case == "nolink":
+    def link(a, b):
+        raise OSError(1, "Operation not permitted")
+    m.os.link = link
+else:
+    def lock_owner(run, mine=None):
+        if mine is None:
+            return None
+        os.unlink(mine)
+        return 4242, os.path.join(run, "lock.1")
+    m.lock_owner = lock_owner
+m.lock_run(run)
+PY
+out=$(python3 -I "$T/lockfail.py" "$lanes" "$R" nolink 2>&1)
+has "without hard links the message says so" "needs a file system with hard links" "$out"
+hasnt "and there is no traceback" "Traceback" "$out"
+out=$(python3 -I "$T/lockfail.py" "$lanes" "$R" race 2>&1)
+has "a racing loser gets the busy message" "another lanes.py (PID 4242)" "$out"
+hasnt "and no traceback" "Traceback" "$out"
+rm -f "$R"/lock.*
 kill "$owner"
 wait "$owner" 2>/dev/null
 l clean "$R" > /dev/null 2>&1

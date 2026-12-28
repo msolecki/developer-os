@@ -560,9 +560,10 @@ the turn cap and, per lane, its budget, optional model, fast check and extra too
 a lane that only searches, collects or verifies gets `"model": "sonnet"`, passed as `--model`;
 `lanes.py`, a standard-library script beside the skill, launches, reports, stops, resumes, integrates and cleans up the lanes
 (it is the one entry point; what a `lanes.json` may ask for is checked in `lanes_rules.py` beside it;
-`launch`, `resume`, `integrate` and `clean --apply` take a lock with their PID in the run directory, so only one acts
-on a run at a time; an `integrate` that was killed is cleaned up by the next one, which ends the check or hook it left
-running and removes its `_hook` worktree; run integrate in the background). Each
+`launch`, `resume`, `integrate` and `clean --apply` take a lock with their PID and start time in the run directory, so
+only one acts on a run at a time, and a PID that another process reused holds nothing; an `integrate` that was killed is cleaned up by the next one, which ends the check or hook it left
+running, only when that process group is proven to be the run's own (the recorded start time, or a member working
+under `.worktrees/<run>/`), and removes its `_hook` worktree; run integrate in the background). Each
 lane is a detached `claude -p` in its own worktree `.worktrees/<run>/<lane>` on `lanes/<run>/<lane>` (`<run>` is the
 run directory's name: letters, digits, `-` and `_`) and its own session, so it outlives the turn; the worktree
 starts from the base commit recorded in `lanes.json`, which the launch checks. Each lane runs with a
@@ -575,8 +576,8 @@ answer), and
 it and a `.git` in a subdirectory: a lane that rewrote its worktree's `.git` file, or planted a repository in a
 subdirectory, could point git at a config of its own. `lanes.py`
 refuses a `lanes.json` with an unknown key, a budget or turn cap that is not a finite number, a `model`
-that is not an alias or model id, a `fast_check` or `check` holding a parenthesis, a comma, a control character or a shell operator (`&&`, `||`, `|`, `;`, `&`, `<`, `>`), a `fast_check` or `allow` entry that runs git or
-opens any command (a bare `Bash`, a shell, a wrapper or an interpreter with no script after it, a package runner such as `pnpm exec`, `uv run`, `poetry run`, `bundle exec` or `mise x` with nothing or a shell or code flag after it, a build tool with no target first (`make`, `just`, `go`, `cargo`, `gradle`, `mvn`, `docker`, `podman`, `go run`, `docker run`, `npm run`; a named target still takes further arguments, so it is no sandbox), a `*` in any word), an `allow` entry that
+that is not an alias or model id, a `fast_check` or `check` holding a parenthesis, a comma, a control character or a shell operator (`&&`, `||`, `|`, `;`, `&`, `<`, `>`), a `fast_check`, `check` or `allow` entry that runs git, a `fast_check` or `allow` entry that
+opens any command (a bare `Bash`, a shell, a wrapper or an interpreter with no script after it, a package runner such as `pnpm exec`, `uv run`, `poetry run`, `bundle exec` or `mise x` with nothing or a shell or code flag after it, a build tool with no target (`make`, `just`, `go`, `cargo`, `gradle`, `mvn`, `docker`, `podman`, `go run`, `docker run`, `docker container run`, `npm run`, `npm run -w web`; only options that run no file of their own may come before the target, as in `mvn -B verify` or `make -C api test`; a named target still takes further arguments, so it is no sandbox), a `*` in any word; `check` is exempt from this rule, because integrate runs it and no lane is granted it, and `resume` and `integrate` do not apply it to a run already launched), an `allow` entry that
 is not one tool rule, or a file rule with an absolute, `~` or `..` path; its prompt allows only the lane's
 paths and commits in the worktree, and its report's first line is exactly one status (`DONE`, `REVIEW` or `BLOCKED`, which are final, or `CONTINUING`; `DONE (with notes)` counts as none, and the status table says so) and lists what is not
 started, what is not verified and If-X-then-Y contingencies. The status table reads
@@ -588,8 +589,9 @@ directory (a `lanes.json` whose `root` names another directory is refused before
 hooks off and no bare-repository discovery (`safe.bareRepository=explicit`), so a bare repository a cloned project
 carries names no program for it to run; it hashes the launch files with `--no-filters`. It starts every lane with `core.hooksPath` forced to `/dev/null` through `GIT_CONFIG_*` (so its allowed
 `git commit` runs no hook a lane wrote; the lane still runs the fast check itself; at integrate, before a lane merges,
-`lanes.py` runs the main checkout's own `pre-commit` hook (a relative `core.hooksPath` is looked up there first, then
-in `root`; a set one with no hook gets a `note:` line), if it has one, once per lane commit (oldest first, so a
+`lanes.py` runs the project's own `pre-commit` hook (a relative `core.hooksPath` is looked up in `root` first, then in
+the main checkout when `root` has no executable one; a `note:` line names the file, or says that a set path holds none;
+a `git config` that fails other than "unset" stops integrate), if there is one, once per lane commit (oldest first, so a
 secret committed and deleted later is caught) in one scratch worktree `.worktrees/<run>/_hook`, each time with the
 working tree at the base commit (every file the hook runs is the base's), HEAD at the commit's first parent and the
 index at the commit's tree, so its changes are staged and scanners that read the staged diff judge the lane's content
@@ -631,7 +633,9 @@ process table (D41). `lanes.py stop` ends the whole group (SIGTERM, SIGKILL afte
 recorded PID alone would leave `claude` running. `launch --missing` starts the lanes a launch that stopped part-way
 did not start, and refuses after a changed hashed file. `clean` prints which lane worktrees go and which stay;
 `clean --apply` removes them without `--force`, keeps any branch with commits past the base, copies each report into
-the run directory and leaves `_integrate` alone; when the run is finished or abandoned with no lane left to resume,
+the run directory and leaves `_integrate` alone; a lane or `_hook` worktree that holds another registered worktree
+stays (compared by device and inode), in `clean` and in `integrate`, since its status does not show that one's ignored
+directory; when the run is finished or abandoned with no lane left to resume,
 the skill then deletes the run's `## parallel-lanes` section of `docs/plans/.devos-state.md`. On macOS each lane runs under `caffeinate -i -w`. The skill's
 `allowed-tools` pre-approves only `python3 -I "${CLAUDE_SKILL_DIR}/lanes.py" status|conflicts`; launch, resume,
 stop, integrate and clean go through your permission settings. Its procedures are in `references/` beside
@@ -648,7 +652,9 @@ worktree is added and before the first merge; when git cannot add it, the script
 plan. A conflict only in derived lines takes either side; after the last lane merge it runs the project's
 regeneration command for derived files once (in developer-os, `scripts/site-hashes.py`). Integration creates
 `.worktrees/<run>/_integrate` on `integrate/<run>` at the base commit (or adds it again on a kept `integrate/<run>`,
-so a lane left out of an earlier integration can still join), never merging in the main checkout, then runs
+so a lane left out of an earlier integration can still join; the run directory's `integration.txt` records the branch
+and the tip integrate left on it, and a branch of that name that does not descend from it, such as one an earlier run of
+the same name left, stops integrate with the choices named), never merging in the main checkout, then runs
 the full suite on `integrate/<run>` in its own worktree, and stops on a `REQUEST_CHANGES` review; after your yes it
 fixes the confirmed P0 and P1 there, reruns the checks and gets one more review.
 
