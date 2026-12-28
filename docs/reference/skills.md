@@ -96,7 +96,7 @@ manager's outdated report, and a missing one becomes a `BASE-NN` backlog item.
 | Safe error responses | one error envelope, no stack traces or internal fields (skipped without an API) |
 | CHANGELOG | `CHANGELOG.md` in Keep a Changelog format |
 | Docs-vs-code check | a script or CI step checks docs against code |
-| Design system file | a UI project has a root `DESIGN.md` (skipped without a UI); beside a generated theme, also a decision record naming the token source of truth |
+| Design system file | a UI project has a root `DESIGN.md` with its own tokens, not the template's samples (skipped without a UI); beside a generated theme, also a decision record naming the token source of truth |
 | No runtime dependency two majors behind | the package manager's outdated report shows none; on a yes to a second question, the three furthest behind get an upgrade plan from `dependency-upgrader` as their Fix (only from a `DONE` report; otherwise the probe's Fix stays and the item notes the blocker) |
 | Dependency release-age cooldown | the update bot or package manager enforces a minimum release age (Dependabot `cooldown`, Renovate or pnpm `minimumReleaseAge`, uv `exclude-newer`; skipped without dependencies) |
 | After-edit lint hook | a `PostToolUse` hook whose matcher covers both Edit and Write lints the edited file and shows only failures (skipped without a linter) |

@@ -18,10 +18,10 @@
 Read `_Context.md` first: it says where to look and holds the project's vault slug.
 
 <!-- Projects with a UI keep DESIGN.md next to this file; delete the line below otherwise. -->
-UI work: read `DESIGN.md` first; take every value from its tokens.
+UI work: read `DESIGN.md` first; take every value from its tokens. While it has a `PLACEHOLDER-TOKENS` line they are samples: follow the app's own theme.
 
 <!-- Optional: where audit-to-backlog writes and implement-backlog reads the backlog.
-     Without this line they use TODO.md and TODO-done.md; TODO.md in this template shows the item format.
+     Without this line they use TODO.md and TODO-done.md, in the developer-os:audit-to-backlog item format.
      e.g. Backlog: docs/backlog/TODO.md, docs/backlog/TODO-done.md -->
 
 <!-- Optional: the planning and spec locations the skills read when the instructions name them.
@@ -47,7 +47,7 @@ Full suite (before push/PR): <the whole test suite and build>
 <!-- At most three mistakes an agent has actually made in this repository, each with its
      evidence. The docs-sync skill proposes them from history. Delete an item once a check
      or a rule prevents it.
-     - <mistake and the correct action> - evidence: commit <sha> or session <YYYY-MM-DD> -->
+     Form: "- the mistake and the correct action - evidence: commit <sha> or session, with its date" -->
 
 ## Stack
 

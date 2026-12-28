@@ -19,16 +19,16 @@ The template is used by `project-init` and `docs-sync`. `project-init` copies th
 | [AGENTS.md](../../plugin/project-template/AGENTS.md) | Project-specific instructions, under 100 lines | project-init copies it, docs-sync scaffolds it, instruction-review reviews it | Only when the project lacks it |
 | [CLAUDE.md](../../plugin/project-template/CLAUDE.md) | One line, `@AGENTS.md`, that imports the instructions | project-init, docs-sync | Only when the project lacks it |
 | [_Context.md](../../plugin/project-template/_Context.md) | Navigation signpost and the vault project slug | project-init, docs-sync; brain-setup writes the slug line | Only when the project lacks it |
-| [DESIGN.md](../../plugin/project-template/DESIGN.md) | Design tokens and rules for a project with a UI | project-init, docs-sync, project-baseline | Only when the project lacks it and has a UI |
+| [DESIGN.md](../../plugin/project-template/DESIGN.md) | Design tokens and rules for a project with a UI | docs-sync, project-baseline | Not copied by project-init; docs-sync drafts it from the app's theme |
 | [TODO.md](../../plugin/project-template/TODO.md) | Example of the backlog item format | Read by the Backlog example check; created for a project by audit-to-backlog, project-baseline or spec | Not copied by project-init |
 | [.gitignore](../../plugin/project-template/.gitignore) | Entries the plugin's hooks and skills rely on | project-init copies it; docs-sync checks the same two paths | Only when the project lacks it |
 | [.claude/settings.json](../../plugin/project-template/.claude/settings.json) | Offers the plugin to every teammate who trusts the folder | project-init, as its own settings item | project-init never copies it as a file, it merges it as a diff; the manual `cp -Rn` does copy it |
 | [docs/index.md](../../plugin/project-template/docs/index.md) | Routes a task to the one doc to read first | project-init, docs-sync | Only when the project lacks it |
-| [docs/CURRENT-STATE.md](../../plugin/project-template/docs/CURRENT-STATE.md) | What works, what is in progress, what is broken, verified at a commit | docs-sync | Only when the project lacks it |
-| [docs/pitfalls.md](../../plugin/project-template/docs/pitfalls.md) | Deliberate settings that look like defects | docs-sync | Only when the project lacks it |
+| [docs/CURRENT-STATE.md](../../plugin/project-template/docs/CURRENT-STATE.md) | What works, what is in progress, what is broken, verified at a commit | docs-sync | Not copied by project-init |
+| [docs/pitfalls.md](../../plugin/project-template/docs/pitfalls.md) | Deliberate settings that look like defects | docs-sync | Not copied by project-init |
 | [docs/decisions/0001-template.md](../../plugin/project-template/docs/decisions/0001-template.md) | Copy source for a decision record | docs-sync | Never kept: project-init leaves it out and docs-sync reports a tracked copy as residue |
-| [docs/reference/conventions.md](../../plugin/project-template/docs/reference/conventions.md) | The conventions the code already follows | project-init proposes its rules, docs-sync reports it when missing | project-init's conventions item replaces the scaffold copy with the observed rules |
-| [docs/runbooks/after-edit-check.md](../../plugin/project-template/docs/runbooks/after-edit-check.md) | Install guide for an after-edit lint hook | project-init copies it; project-baseline checks for the hook | Only when the project lacks it |
+| [docs/reference/conventions.md](../../plugin/project-template/docs/reference/conventions.md) | The conventions the code already follows | project-init proposes its rules, docs-sync reports it when missing | Not copied by project-init; its conventions item writes the observed rules |
+| [docs/runbooks/after-edit-check.md](../../plugin/project-template/docs/runbooks/after-edit-check.md) | Install guide for an after-edit lint hook | project-baseline checks for the hook | Not copied by project-init |
 
 ### AGENTS.md
 
@@ -42,11 +42,11 @@ The 100-line limit is the one `docs-sync` states in its standard and `instructio
 
 ### _Context.md
 
-A signpost of at most 25 lines. Its fields are Purpose, Vault project slug, Key code paths, Ignore, Hard rules and a dated "State as of". The `Vault project slug:` value is the `project:` frontmatter value of the project's notes in the vault. The brain skills read it to rank and file notes, and `brain-setup` writes the line after the user confirms a slug. A freshness rule at the end says to update "State as of" after every material session.
+A signpost of at most 25 lines. Its fields are Purpose, Vault project slug, Key code paths, Ignore, Hard rules and a dated "State as of". The `Vault project slug:` value is the `project:` frontmatter value of the project's notes in the vault. The brain skills read it to rank and file notes, and `brain-setup`, `project-init` or `docs-sync` writes the line after the user confirms a slug. A freshness rule at the end says to update "State as of" after every material session.
 
 ### DESIGN.md
 
-YAML frontmatter with design tokens (`colors`, `typography`, `rounded`, `spacing`, `components`) followed by the sections Overview, Colors, Typography, Layout, Elevation & Depth, Shapes, Components and Do's and Don'ts. The comment says the token wins when the prose and a token disagree, and suggests `npx @google/design.md lint DESIGN.md` for the user to run. The token values are placeholders to replace. `project-init` leaves the file out for a project without a UI.
+YAML frontmatter with design tokens (`colors`, `typography`, `rounded`, `spacing`, `components`) followed by the sections Overview, Colors, Typography, Layout, Elevation & Depth, Shapes, Components and Do's and Don'ts. The comment says the token wins when the prose and a token disagree, and suggests `npx @google/design.md lint DESIGN.md` for the user to run. The token values are placeholders to replace, and the `# PLACEHOLDER-TOKENS` line in the frontmatter says so: docs-sync reports the line as residue and project-baseline counts such a file as missing. Delete the line once the tokens are the project's own. `project-init` does not copy the file.
 
 ### TODO.md
 
