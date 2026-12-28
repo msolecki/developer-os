@@ -759,6 +759,18 @@ for c in 'deno run' 'deno run -A' 'deno task' 'deno x' 'pnpm -r exec' 'pnpm --fi
   'deno task https://x.y/a.ts' 'deno run -A --allow-net x://y'; do
   expect "rule '$c' is refused" refused "$(rules "$c")"
 done
+# A build tool with no target runs whatever file the lane writes for it (`make -f x.mk`, `go run x.go`).
+for c in 'make' 'make -f' 'make -C x build' 'gmake' 'just' 'just -f x' 'go' 'go run' 'go run -x' 'cargo' 'cargo +nightly run' \
+  'gradle' './gradlew' 'mvn' './mvnw -q' 'docker' 'docker run' 'docker run --rm' 'docker exec' 'docker compose' \
+  'docker compose run' 'docker compose -f x up' 'podman' 'podman run' 'npm run' 'pnpm run' 'yarn run' 'npm --prefix . run'; do
+  expect "rule '$c' is refused: it names no target" refused "$(rules "$c")"
+done
+for c in 'make check' 'just lint' 'go test ./...' 'go run ./cmd/check' 'go vet' 'cargo test' 'cargo clippy' 'gradle test' \
+  './gradlew check' 'mvn -q verify' 'mvn verify' 'docker compose run app' 'docker compose config' 'docker run alpine' \
+  'npm run lint' 'pnpm run test:unit' 'yarn run build'; do
+  case $c in 'mvn -q verify') want=refused ;; *) want=allowed ;; esac
+  expect "rule '$c' is $want: the target comes first" "$want" "$(rules "$c")"
+done
 # LANES-02: a runner followed by a shell or code flag, a `*` word, and runners and wrappers that run any command.
 for c in 'pnpm exec sh' 'npm exec -- sh' 'bun x sh' 'uv run bash -c' 'uv run python -c' 'pnpm exec node -e' \
   'pnpm exec bash' 'yarn dlx sh' 'uv run -- sh' 'pnpm --filter x exec sh' 'pipx run sh' 'uv tool run sh' 'uv run node -e' \

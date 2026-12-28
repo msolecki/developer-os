@@ -35,6 +35,10 @@ INTERPRETERS = re.compile(r"(ba|z|da|k|mk|a|c|tc)?sh|fish|python[0-9.]*|pypy[0-9
 RUNNER_SUBS = {"npm": {"exec", "x"}, "pnpm": {"exec", "dlx"}, "yarn": {"exec", "dlx"}, "bun": {"x", "run", "exec"},
                "uv": {"run", "tool"}, "pipx": {"run"}, "deno": {"run", "task", "x"}, "poetry": {"run"}, "pipenv": {"run"},
                "bundle": {"exec"}, "mise": {"x", "exec"}, "nix": {"develop", "run", "shell"}}
+# Build tools that run whatever file they are pointed at (`make -f x.mk`, `go run x.go`): the rule names a target first.
+TARGET_TOOLS = re.compile(r"g?make|just|go|cargo|gradlew?|mvnw?|docker|podman")
+# Package managers whose `run` takes a script name of package.json.
+SCRIPT_RUNNERS = {"npm", "pnpm", "yarn"}
 # Specifiers deno downloads and runs: a lane must name a local script.
 REMOTE_SPECS = ("http:", "https:", "npm:", "jsr:")
 # Interpreter subcommands that run program text, the equivalent of `node -e`.
@@ -149,8 +153,27 @@ def runner_subs(words, i, subs):
     return found
 
 
+def lacks_target(words):
+    """True when a build tool's rule names no target or subcommand before its options, or `go run`, `docker run`, `docker
+    exec` or `docker compose` names none after it."""
+    def named(i):
+        return len(words) > i and not words[i].startswith(("-", ":", "+"))
+
+    first = os.path.basename(words[0]).lower()
+    if not named(1):
+        return True
+    if first == "go":
+        return words[1] == "run" and not named(2)
+    if first in ("docker", "podman"):
+        if words[1] == "compose":
+            return not named(2) or words[2] in ("run", "exec") and not named(3)
+        return words[1] in ("run", "exec") and not named(2)
+    return False
+
+
 def opens_any_command(command):
-    """True when a command prefix lets its rule run any command: a shell, a wrapper or an interpreter without a script."""
+    """True when a command prefix lets its rule run any command: a shell, a wrapper, an interpreter without a script, or
+    a build tool or `npm run` without a target."""
     # Quotes and backslashes join a word for the shell (`s''h` is `sh`), so they are removed, not read as a space.
     words = re.sub(r"['\"\\]", "", command).split()
     if not words or words[0] in ("*", ":*") or any("*" in w for w in words):
@@ -159,9 +182,14 @@ def opens_any_command(command):
     first = os.path.basename(words[0]).lower()
     if WRAPPERS.fullmatch(first) or "=" in words[0]:
         return True
+    if TARGET_TOOLS.fullmatch(first):
+        return lacks_target(words)
     if first in RUNNER_SUBS:
         if len(words) < 2 or words[1].startswith(":") or "*" in words[1]:
             return True  # `npm:*` alone or `pnpm *:*` (any subcommand)
+        if first in SCRIPT_RUNNERS and any(all(w.startswith("-") for w in words[sub + 1:])
+                                           for sub in runner_subs(words, 1, {"run", "run-script"})):
+            return True  # `npm run:*`: any script of package.json
         for sub in runner_subs(words, 1, RUNNER_SUBS[first]):
             tail = words[sub + 1:]
             if words[sub] == "tool":
