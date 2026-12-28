@@ -52,9 +52,6 @@ def budgeted_git(*args):
     return _devos.run_git(*args, timeout=min(3, left)) if left > 0.1 else (-1, b"")
 
 
-git = budgeted_git
-
-
 def fresh(path):
     return time.time() - os.lstat(path).st_mtime < WEEK
 
@@ -72,7 +69,7 @@ def norm(path):
 
 def tracked_plans():
     """Normalized tracked paths under docs/plans, or None when git cannot say (then nothing counts as untracked)."""
-    code, out = git("ls-files", "-z", ":(icase)docs/plans")
+    code, out = budgeted_git("ls-files", "-z", ":(icase)docs/plans")
     if code != 0:
         return None
     return {norm(p) for p in out.decode("utf-8", "replace").split("\0") if p}
@@ -81,7 +78,7 @@ def tracked_plans():
 def local_state(tracked):
     """Only a fresh, untracked, ignored regular file, so a cloned repository cannot plant instructions there."""
     return (tracked is not None and os.path.isfile(STATE) and not any(os.path.islink(p) for p in (STATE, "docs/plans", "docs"))
-            and norm(STATE) not in tracked and git("check-ignore", "-q", STATE)[0] == 0 and fresh(STATE))
+            and norm(STATE) not in tracked and budgeted_git("check-ignore", "-q", STATE)[0] == 0 and fresh(STATE))
 
 
 def newest_plan(tracked):
@@ -99,10 +96,10 @@ def newest_plan(tracked):
 
 
 def branch_line():
-    name = git("branch", "--show-current")[1].strip()
+    name = budgeted_git("branch", "--show-current")[1].strip()
     if name:
         return name.decode("utf-8", "replace")
-    code, sha = git("rev-parse", "--short", "-q", "--verify", "HEAD")
+    code, sha = budgeted_git("rev-parse", "--short", "-q", "--verify", "HEAD")
     return "detached at " + sha.strip().decode("ascii", "replace") if code == 0 and sha.strip() else "detached"
 
 
@@ -112,7 +109,19 @@ def in_progress(gitdir):
 
 def state_branch(text):
     m = re.search(r"^Branch:[ \t]*(\S+)", text, re.M)
-    return m.group(1) if m else ""
+    return m.group(1).strip("`,;.:") if m else ""  # written as `name` or followed by more text
+
+
+def rebasing(gitdir):
+    """The branch a stopped rebase is on (HEAD is detached then), or ""."""
+    for sub in ("rebase-merge", "rebase-apply"):
+        try:
+            name = _devos.read_regular(os.path.join(gitdir, sub, "head-name"), 1024, links=False).strip()
+        except OSError:
+            continue
+        if name.startswith("refs/heads/"):
+            return name[len("refs/heads/"):]
+    return ""
 
 
 def sections(state):
@@ -197,14 +206,15 @@ def main():
     card += ("Newest plan%s: %s\n" % (where, plan)).encode()
     if own:
         parts = sections(state)
+        here = rebasing(gitdir) or on
         for part in parts:
             named, skill = state_branch(part.decode("utf-8", "replace")), section_name(part)
-            if named and named != on:
+            if named and named != here:
                 card += ("Warning: %s names branch %s, this session is on %s; it may be another task's state.\n"
-                         % ("state section %s" % skill if skill else "the state file", named, on)).encode()
+                         % ("state section %s" % skill if skill else "the state file", named, here)).encode()
         head = ("State (%s, changed %s ago):\n" % (STATE, age(STATE))).encode()
         card += head + b"\n".join(fit(parts, CAP - 40 - len(card) - len(head))) + b"\n"
-    card += b"Worktrees:\n" + b"".join(git("worktree", "list")[1].splitlines(True)[:10])
+    card += b"Worktrees:\n" + b"".join(budgeted_git("worktree", "list")[1].splitlines(True)[:10])
     card = re.sub(rb"[\x00-\x08\x0b-\x1f\x7f]", b"", card).rstrip(b"\n") + b"\n"
 
     # Over the cap: cut by bytes, drop the partial last line (it may end inside a UTF-8 character), say so.

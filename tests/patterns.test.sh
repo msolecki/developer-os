@@ -376,7 +376,7 @@ check "the session's note index is cached" "$(has 'webhook-retry-limits.md')" ye
 vrun v7 src/webhook/retry.ts 'retry(3)'
 check "a new session reads the vault again" "$(has 'webhook-retry-limits')" no
 vrun v10 src/billing.ts 'x = 3'
-printf '{"%s": {"top": "%s", "vault": "%s", "notes": [["DEV/x.md", 5, "", "", "bad", [], []], "junk"]}}' \
+printf '{"%s": {"top": "%s", "vault": "%s", "notes": [["DEV/x.md", 5, "", "", "bad", [], [], ""], "junk"]}}' \
   "$repo" "$repo" "$vault" > "$tmp/data/patterns/v10.vault.json"
 rm -f "$tmp/data/errors.jsonl"
 vrun v10 src/webhook/retry.ts 'retry(3)'
@@ -421,6 +421,41 @@ check "an interactive main session is told the note" "$(has 'payout-rounding.md'
 json=$(printf '{"session_id":"v18","agent_id":"a1","cwd":"%s","tool_name":"Edit","tool_input":{"file_path":"%s/src/payout.ts","old_string":"a","new_string":"b"}}' "$repo" "$repo")
 run "$json" CLAUDE_CONFIG_DIR="$tmp/cfg" HOME="$tmp/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 CLAUDE_CODE_ENTRYPOINT=sdk-cli
 check "a subagent of a headless session is told the note" "$(has 'payout-rounding.md')" yes
+# A note changed after it was last verified says so at the edit, as the session list does.
+vnote DEV/cache-ttl.md active "Cache entries live one hour." "refs: [\"demo-app:src/cache.ts\"]\nverified: 2026-01-01\n"
+vrun v19 src/cache.ts 'x = 1'
+check "a stale note carries the flag" "$(has '(Cache entries live one hour) [changed since verified 2026-01-01]. Read it now')" yes
+vrun v19b src/payout.ts 'round(x)'
+check "a note without verified carries no flag" "$(has 'changed since verified')" no
+# The path is relative to the nearest checkout, so a file of a linked worktree under .worktrees/ reads as in the main one.
+vnote DEV/worktree-cleanup.md active "Remove lanes after merge."
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$repo" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$repo" worktree add -q -b lane "$repo/.worktrees/batch-1/CART-1" 2>/dev/null
+mkdir -p "$repo/.worktrees/batch-1/CART-1/src/legacy"
+vrun w1 .worktrees/batch-1/CART-1/src/legacy/importer.ts 'x = 1'
+check "a linked worktree's file matches a refs: path" "$(has 'vendor-quirk.md')" yes
+vrun w2 .worktrees/batch-1/CART-1/src/billing.ts 'x = 1'
+check "the worktree's directory names add no words" "$(result 'vault note')" silent
+# A refs: path written from the checkout root still names a file of a nested repository or submodule.
+vnote DEV/nested-dep.md active "Pinned fork." "refs: [\"demo-app:libs/dep/a.ts\"]\n"
+mkdir -p "$repo/libs/dep/.git"
+vrun w3 libs/dep/a.ts 'x = 1'
+check "a nested repository's file matches its path from the checkout root" "$(has 'nested-dep.md')" yes
+# The plan reminder reads the Backlog: line at the repository root, also in a session started in a subdirectory.
+: > "$tmp/transcript.jsonl"
+mkdir -p "$repo/apps/web"
+printf 'Backlog: docs/plans/todo.md\n' > "$repo/AGENTS.md"
+# prun SESSION PATH: a Write of PATH (relative to the repository) by a session whose cwd is apps/web.
+prun() {
+  json=$(printf '{"session_id":"%s","transcript_path":"%s","cwd":"%s/apps/web","tool_name":"Write","tool_input":{"file_path":"%s/%s","content":"# Plan"}}' \
+    "$1" "$tmp/transcript.jsonl" "$repo" "$repo" "$2")
+  run "$json" CLAUDE_CONFIG_DIR="$tmp/cfg" HOME="$tmp/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+}
+prun b1 docs/plans/todo.md
+check "a subdirectory session: the root's Backlog: file is no plan" "$(has 'brain-search')" no
+prun b1 docs/plans/refactor.md
+check "a subdirectory session: a plan still reminds" "$(has 'brain-search')" yes
+rm "$repo/AGENTS.md"
 printf 'Purpose: none.\n' > "$repo/_Context.md"
 vrun v8 src/webhook/retry.ts 'retry(3)'
 check "no slug: silent" "$(result 'vault note')" silent
