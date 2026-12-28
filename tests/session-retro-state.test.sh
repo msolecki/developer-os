@@ -262,6 +262,44 @@ branch batch/2026-01-02-x: active run 2026-01-02-x" "$(keep)"
 rm "$T/orch/docs/plans/.devos-state.md"
 expect "no state section, no active run" "none" "$(keep)"
 
+# A tag with a branch's name makes git's short ref name `heads/<name>`: the branch must still be matched.
+git init -q -b main "$T/t"
+N=$T/t
+gg "$N" commit -q --allow-empty -m root
+done_branch "$N" lanes/run1/a
+gg "$N" -c tag.gpgsign=false tag lanes/run1/a
+gg "$N" branch idle
+gg "$N" -c tag.gpgsign=false tag idle
+expect "the fixture has both tags" "idle
+lanes/run1/a" "$(git -C "$N" for-each-ref '--format=%(refname:lstrip=2)' refs/tags)"
+mkdir -p "$N/docs/plans"
+printf '## parallel-lanes\nPlan: docs/plans/lanes/run1\n' > "$N/docs/plans/.devos-state.md"
+on_main() { python3 -I "$S" --base main "$N"; }
+expect "a tag of the same name does not hide an active run's branch or an untouched one" "branch idle: no commits of its own
+branch lanes/run1/a: active run run1" "$(on_main | sect keep | LC_ALL=C sort)"
+expect "and neither is listed as merged" "none" "$(on_main | sed -n '/^# merged into/,$p' | sed 1d)"
+
+# A state file that exists but cannot be read is not "no active run". Root reads it anyway.
+if [ "$(id -u)" != 0 ]; then
+  chmod 000 "$N/docs/plans/.devos-state.md"
+  out=$(on_main)
+  chmod 600 "$N/docs/plans/.devos-state.md"
+  case $(printf '%s\n' "$out" | sect keep) in "unknown: "*.devos-state.md*) u=1 ;; *) u=0 ;; esac
+  expect "an unreadable state file makes the keep section unknown" "1" "$u"
+  expect "and withholds the merged list" "unknown: the keep section could not be read" \
+    "$(printf '%s\n' "$out" | sed -n '/^# merged into/,$p' | sed 1d)"
+fi
+
+# A local base with a slash in its name is not listed as merged into itself.
+gg "$N" checkout -q -b release/1.0
+gg "$N" commit -q --allow-empty -m release-work
+gg "$N" checkout -q main
+expect "a local base with a slash is left out of its own merged list" "0" \
+  "$(python3 -I "$S" --base release/1.0 "$N" | sed -n '/^# merged into/,$p' | sed 1d | grep -c 'release/1\.0')"
+gg "$N" -c tag.gpgsign=false tag release/1.0 release/1.0
+expect "and also when a tag shares its name" "0" \
+  "$(python3 -I "$S" --base release/1.0 "$N" 2>/dev/null | sed -n '/^# merged into/,$p' | sed 1d | grep -c 'release/1\.0')"
+
 gg "$K" checkout -q --detach
 expect "a detached HEAD is not listed as merged" "0" "$(listed | grep -c 'HEAD')"
 
