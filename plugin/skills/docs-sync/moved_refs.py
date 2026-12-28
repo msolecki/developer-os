@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 USAGE = "usage: moved_refs.py --base <commit> [--head <commit>] [<doc> ...]"
-REF = re.compile(r"(?<![\w./-])((?:\.\.?/)*[A-Za-z0-9_][\w.-]*(?:/[\w.-]+)*\.[A-Za-z0-9]+):(\d+)(?:-(\d+))?(?!\d)")
+REF = re.compile(r"(?<![\w./-])((?:\.\.?/)*\.?[A-Za-z0-9_][\w.-]*(?:/[\w.-]+)*\.[A-Za-z0-9]+):(\d+)(?:-(\d+))?(?!\d)")
 MAX_RANGE = 500
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
