@@ -558,11 +558,16 @@ lockfile belong to no lane), a budget in USD you name for each lane (there is no
 git-ignored run directory and `.worktrees/`. The skill writes `lanes.json` (the root, the base commit,
 the turn cap and, per lane, its budget, optional model, fast check and extra tools) and shows it with one command;
 a lane that only searches, collects or verifies gets `"model": "sonnet"`, passed as `--model`;
-`lanes.py`, a standard-library script beside the skill, launches, reports, stops, resumes, integrates and cleans up the lanes. Each
+`lanes.py`, a standard-library script beside the skill, launches, reports, stops, resumes, integrates and cleans up the lanes
+(it is the one entry point; what a `lanes.json` may ask for is checked in `lanes_rules.py` beside it;
+`launch`, `resume`, `integrate` and `clean --apply` take a lock with their PID in the run directory, so only one acts
+on a run at a time; an `integrate` that was killed is cleaned up by the next one, which ends the check or hook it left
+running and removes its `_hook` worktree; run integrate in the background). Each
 lane is a detached `claude -p` in its own worktree `.worktrees/<run>/<lane>` on `lanes/<run>/<lane>` (`<run>` is the
 run directory's name: letters, digits, `-` and `_`) and its own session, so it outlives the turn; the worktree
 starts from the base commit recorded in `lanes.json`, which the launch checks. Each lane runs with a
-recorded `--session-id`, a `--max-turns` cap, `--max-budget-usd`, `--output-format stream-json --verbose`,
+recorded `--session-id`, a log readable by its owner only (mode 0600, as are the check's and the hook's output),
+a `--max-turns` cap, `--max-budget-usd`, `--output-format stream-json --verbose`,
 `--settings '{"outputStyle":"default"}'` (a user output style cannot add an approval gate a headless lane cannot
 answer), and
 `--disallowedTools` for edits to the manifest,
@@ -571,17 +576,20 @@ it and a `.git` in a subdirectory: a lane that rewrote its worktree's `.git` fil
 subdirectory, could point git at a config of its own. `lanes.py`
 refuses a `lanes.json` with an unknown key, a budget or turn cap that is not a finite number, a `model`
 that is not an alias or model id, a `fast_check` or `check` holding a parenthesis, a comma, a control character or a shell operator (`&&`, `||`, `|`, `;`, `&`, `<`, `>`), a `fast_check` or `allow` entry that runs git or
-opens any command (a bare `Bash`, a shell, a wrapper or an interpreter with no script after it, a package runner such as `pnpm exec`, `uv run`, `poetry run`, `bundle exec` or `mise x` with nothing or a shell or code flag after it, a `*` in any word), an `allow` entry that
+opens any command (a bare `Bash`, a shell, a wrapper or an interpreter with no script after it, a package runner such as `pnpm exec`, `uv run`, `poetry run`, `bundle exec` or `mise x` with nothing or a shell or code flag after it, a build tool with no target first (`make`, `just`, `go`, `cargo`, `gradle`, `mvn`, `docker`, `podman`, `go run`, `docker run`, `npm run`; a named target still takes further arguments, so it is no sandbox), a `*` in any word), an `allow` entry that
 is not one tool rule, or a file rule with an absolute, `~` or `..` path; its prompt allows only the lane's
 paths and commits in the worktree, and its report's first line is exactly one status (`DONE`, `REVIEW` or `BLOCKED`, which are final, or `CONTINUING`; `DONE (with notes)` counts as none, and the status table says so) and lists what is not
 started, what is not verified and If-X-then-Y contingencies. The status table reads
 the PIDs, the `EXIT=` line and the result in each log, what the lane spent (Cost), its turns and last tool
 call from the event stream, the time since its log or last commit changed, the report's first
 line, the lane's commits, any changed file outside its owned paths, and a `LANES.md`, `lanes.json` or
-prompt whose hash differs from the one recorded at launch; it flags a lane with no worktree at its path. `lanes.py` runs git with `core.fsmonitor` and
-hooks off, starts every lane with `core.hooksPath` forced to `/dev/null` through `GIT_CONFIG_*` (so its allowed
+prompt whose hash differs from the one recorded at launch; it flags a lane with no worktree at its path. `lanes.py` runs git only in the checkout that holds the run
+directory (a `lanes.json` whose `root` names another directory is refused before any git call), with `core.fsmonitor` and
+hooks off and no bare-repository discovery (`safe.bareRepository=explicit`), so a bare repository a cloned project
+carries names no program for it to run; it hashes the launch files with `--no-filters`. It starts every lane with `core.hooksPath` forced to `/dev/null` through `GIT_CONFIG_*` (so its allowed
 `git commit` runs no hook a lane wrote; the lane still runs the fast check itself; at integrate, before a lane merges,
-`lanes.py` runs the main checkout's own `pre-commit` hook, if it has one, once per lane commit (oldest first, so a
+`lanes.py` runs the main checkout's own `pre-commit` hook (a relative `core.hooksPath` is looked up there first, then
+in `root`; a set one with no hook gets a `note:` line), if it has one, once per lane commit (oldest first, so a
 secret committed and deleted later is caught) in one scratch worktree `.worktrees/<run>/_hook`, each time with the
 working tree at the base commit (every file the hook runs is the base's), HEAD at the commit's first parent and the
 index at the commit's tree, so its changes are staged and scanners that read the staged diff judge the lane's content
@@ -616,7 +624,7 @@ lane can pass it; a lane cut off by it is marked. A finished lane with no report
 can be resumed: `lanes.py resume` continues its session with `claude -p --resume` and the same
 `--max-budget-usd` after the user's yes, and refuses a lane with a changed `LANES.md`, `lanes.json`,
 own prompt (not another lane's) or worktree `.git` file. A `BLOCKED` or `REVIEW` lane resumes only with `--unblocked`,
-after the user's yes; `DONE` is final. A lane counts as running while its wrapper PID, or a process in the group that PID
+after the user's yes; `DONE` is final. `status`, `resume` and `clean` share that one answer. A lane counts as running while its wrapper PID, or a process in the group that PID
 leads, holds `claude -p` and the session id, or failing that, while a process of that group works in the lane's
 worktree. Where `ps` cannot run (a sandbox such as srt denies it), `lanes.py` reads the same facts from the kernel's
 process table (D41). `lanes.py stop` ends the whole group (SIGTERM, SIGKILL after 10 s) and logs `--- stopped`; killing the
@@ -639,8 +647,10 @@ worktree is added and before the first merge; when git cannot add it, the script
 (`lanes.py conflicts`, git 2.38 or later; it moves no ref and changes no working-tree file, though git stores the trial merge's tree objects) and puts them on a `Conflicts:` line of the merge
 plan. A conflict only in derived lines takes either side; after the last lane merge it runs the project's
 regeneration command for derived files once (in developer-os, `scripts/site-hashes.py`). Integration creates
-`.worktrees/<run>/_integrate` on `integrate/<run>` at the base commit, never merging in the main checkout, then runs
-the full suite on `integrate/<run>` in its own worktree, and stops on a `REQUEST_CHANGES` review.
+`.worktrees/<run>/_integrate` on `integrate/<run>` at the base commit (or adds it again on a kept `integrate/<run>`,
+so a lane left out of an earlier integration can still join), never merging in the main checkout, then runs
+the full suite on `integrate/<run>` in its own worktree, and stops on a `REQUEST_CHANGES` review; after your yes it
+fixes the confirmed P0 and P1 there, reruns the checks and gets one more review.
 
 ## Communication
 
