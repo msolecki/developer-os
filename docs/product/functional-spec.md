@@ -179,18 +179,17 @@ code behind every claim it writes. Each agent's frontmatter, dispatchers and hoo
 ## 4. Output styles
 
 Selected with `/output-style` or `"outputStyle": "developer-os:<name>"` in settings; the prefix is
-required. All four set `keep-coding-instructions: true`, so Claude Code's coding instructions stay.
+required. All three set `keep-coding-instructions: true`, so Claude Code's coding instructions stay. For debugging there is no style; the [bug-triage](../../plugin/skills/bug-triage/SKILL.md) skill covers it.
 
 | Style | Behavior |
 |---|---|
 | [architect](../../plugin/output-styles/architect.md) | ADR, Mermaid diagram, trade-off table and top-3 risk register before code, scaled to the request; the ADR is shown in chat and written after approval; asks A/B/C; waits for approval |
-| [debug](../../plugin/output-styles/debug.md) | Mitigation first when live, repro before any hypothesis (k-of-N for flaky), one hypothesis per change, regression test from the repro |
 | [direct-objective](../../plugin/output-styles/direct-objective.md) | Pushes back with file and line evidence before doing the work; implementation replies say what changed and why |
 | [tdd-enforcer](../../plugin/output-styles/tdd-enforcer.md) | One failing test, show the red, wait for approval, minimum code, the tests of the changed area with the pass count in one line (the full suite stays at the push/PR step) |
 
-While a developer-os skill runs, its steps, format and approval points replace the architect, debug and
-tdd-enforcer processes; tdd-enforcer exempts
-changes with no observable behavior from the red test. Each style's process and frontmatter:
+While a developer-os skill runs, its steps, format and approval points replace the architect and
+tdd-enforcer processes; an "ASAP" request changes their response format only, never the approval before code;
+tdd-enforcer exempts changes with no observable behavior from the red test. Each style's process and frontmatter:
 [reference/output-styles.md](../reference/output-styles.md).
 
 ## 5. Hooks

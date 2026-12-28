@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Output styles · developer-os</title>
-<meta name="description" content="The four developer-os output styles, architect, debug, direct-objective and tdd-enforcer, and how each changes the way Claude responds.">
+<meta name="description" content="The three developer-os output styles, architect, direct-objective and tdd-enforcer, and how each changes the way Claude responds.">
 <link rel="canonical" href="https://msolecki.github.io/developer-os/output-styles.html">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="developer-os">
 <meta property="og:title" content="Output styles · developer-os">
-<meta property="og:description" content="The four developer-os output styles, architect, debug, direct-objective and tdd-enforcer, and how each changes the way Claude responds.">
+<meta property="og:description" content="The three developer-os output styles, architect, direct-objective and tdd-enforcer, and how each changes the way Claude responds.">
 <meta property="og:url" content="https://msolecki.github.io/developer-os/output-styles.html">
 <meta property="og:image" content="https://msolecki.github.io/developer-os/assets/og/agents.png">
 <meta property="og:image:width" content="1200">
@@ -19,7 +19,6 @@
 <meta property="og:image:alt" content="developer-os agents and output styles">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="dos-source" content="plugin/output-styles/architect.md@daedb9c5270a">
-<meta name="dos-source" content="plugin/output-styles/debug.md@71749b3f3a05">
 <meta name="dos-source" content="plugin/output-styles/direct-objective.md@d98e178bba47">
 <meta name="dos-source" content="plugin/output-styles/tdd-enforcer.md@21e96c25dfa8">
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
@@ -48,14 +47,14 @@
   <main id="main" class="prose">
     <h1 id="output-styles">Output styles</h1>
     <p class="lede">Output styles change how Claude structures its answers for a kind of work. You select one with <code>/output-style</code>, or with <code>"outputStyle": "developer-os:&lt;name&gt;"</code> in your settings; the prefix is required.</p>
-    <p>The plugin ships 4 output styles. Each sets <code>keep-coding-instructions: true</code>, so Claude Code's own coding instructions stay in place, and the developer-os core rules still apply alongside the style.</p>
+    <p>The plugin ships 3 output styles. Each sets <code>keep-coding-instructions: true</code>, so Claude Code's own coding instructions stay in place, and the developer-os core rules still apply alongside the style. For debugging, use the <a href="skills/bug-triage.html">bug-triage</a> skill.</p>
 
     <h2 id="architect">architect</h2>
     <p>Architecture mode that produces an ADR, a diagram and trade-offs before any code.</p>
     <dl class="facts">
       <div class="fact"><dt>Select</dt><dd><code>developer-os:architect</code></dd></div>
       <div class="fact"><dt>Waits for</dt><dd>Your approval of an option</dd></div>
-      <div class="fact"><dt>Overridden by</dt><dd>"ASAP" or "quickly" (the template); a running developer-os skill (its steps, format and approval points)</dd></div>
+      <div class="fact"><dt>Overridden by</dt><dd>"ASAP" or "quickly" (the response format only); a running developer-os skill (its steps, format and approval points)</dd></div>
     </dl>
     <h3 id="what-architect-does">What architect does</h3>
     <p>Before any code it shows these sections in chat, scaled to the request: a trivial change gets no ADR, diagram or risk register, only the choice in one line and a request for approval. After you approve, when the repository has an ADR location, the ADR is written there from the project's decision template (when it has none, from the ADR fields above, with the frontmatter <code>status</code>, <code>owner</code>, <code>last-verified</code>), as the next <code>NNNN-slug.md</code>, or as the next entry of the project's decision register when it keeps one.</p>
@@ -66,24 +65,8 @@
       <li><strong>Risk register.</strong> The top three risks with likelihood, impact and mitigation.</li>
       <li><strong>Approval.</strong> It asks the choice and any open questions as numbered questions with options A/B/C, the recommended one marked, answerable in one line, and starts implementation only after you approve.</li>
     </ol>
-    <p>An "ASAP" or "quickly" request overrides the template. While a developer-os skill runs (such as <a href="skills/fix-pr.html">fix-pr</a>, <a href="skills/pr-cycle.html">pr-cycle</a> or an <a href="skills/implement-backlog.html">implement-backlog</a> loop), its steps, output format and approval points replace this style. The core rules on structure and the closing status block still apply.</p>
+    <p>An "ASAP" or "quickly" request changes only the response format, never the approval before code. While a developer-os skill runs (such as <a href="skills/fix-pr.html">fix-pr</a>, <a href="skills/pr-cycle.html">pr-cycle</a> or an <a href="skills/implement-backlog.html">implement-backlog</a> loop), its steps, output format and approval points replace this style. The core rules on structure and the closing status block still apply.</p>
     <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/output-styles/architect.md">Read architect.md on GitHub</a></p>
-
-    <h2 id="debug">debug</h2>
-    <p>Diagnostic mode that reproduces before any hypothesis, tests one hypothesis per change, and ends with a regression test.</p>
-    <dl class="facts">
-      <div class="fact"><dt>Select</dt><dd><code>developer-os:debug</code></dd></div>
-      <div class="fact"><dt>Overridden by</dt><dd>"ASAP" or "quickly" (the template); a running developer-os skill such as <a href="skills/bug-triage.html">bug-triage</a> (its steps, format and Stop point)</dd></div>
-    </dl>
-    <h3 id="what-debug-does">What debug does</h3>
-    <ol>
-      <li><strong>Mitigate first when it is live.</strong> For production down, data loss or a security hole, it proposes the cheapest reversible mitigation (a rollback, a flag, a config revert) before diagnosing, and applies it only on your approval.</li>
-      <li><strong>Reproduce before any hypothesis.</strong> It runs one command that fails on your exact symptom without a human: a failing test, a <code>curl</code> call, a CLI run, a script. For a flaky or racy failure it runs it N times and reports k failures of N; that rate is the repro. Without a repro it says what it tried and asks for the log, payload or access that would give one.</li>
-      <li><strong>One hypothesis, one change.</strong> It writes "I suspect X because Y; if true, Z should show W", then checks it by observation (a log, a debugger, the repro) rather than trial edits, and changes one thing per iteration. A cause is demonstrated only when toggling that one condition switches the failure on and off (for a flaky repro, the rate drops to 0 of the same N).</li>
-      <li><strong>A regression test from the repro,</strong> failing before the fix and passing after it. When a race or an environment dependency makes an automated test impossible, the manual reproduction goes next to the test or into <code>docs/runbooks/</code>.</li>
-    </ol>
-    <p>It reports as Problem (the symptom and the repro with its failing output), Cause (the demonstrated hypothesis, or the leader and the evidence still missing), Solution and Test.</p>
-    <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/output-styles/debug.md">Read debug.md on GitHub</a></p>
 
     <h2 id="direct-objective">direct-objective</h2>
     <p>A strict senior engineer who pushes back with file and line evidence and keeps implementation replies to what changed and why.</p>

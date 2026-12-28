@@ -19,7 +19,7 @@ What is true at that commit plus the 0.6.0 release change, checked against the c
   over `plugin/hooks/guard_core.py`), the vault note index (`plugin/hooks/brain-index.py`) and the subagent rules
   (`SubagentStart`, `plugin/hooks/subagent-rules.py`). Each fails open and records a crash in `errors.jsonl`
   through `_devos.crashed()`.
-- Components: 38 skills under `plugin/skills/`, 14 agents under `plugin/agents/`, 4 output styles under
+- Components: 38 skills under `plugin/skills/`, 14 agents under `plugin/agents/`, 3 output styles under
   `plugin/output-styles/`, the project template in `plugin/project-template/`, the vault template in
   `plugin/vault-template/`.
 - The check: `scripts/check.sh` exits 0 at the commit above; CI runs it in the `check` job of
