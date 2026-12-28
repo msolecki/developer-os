@@ -1221,6 +1221,42 @@ git -C "$repo" branch -q -f integrate/run "$(git -C "$repo" commit-tree -m other
 err=$(l integrate "$R" b 2>&1)
 has "a branch of that name that lacks the base is refused" "integrate/run does not descend from the base commit" "$err"
 
+# --- four refusals: a lane branch that moves during its check, a missing hashes.txt at resume and at integrate, a _hook path
+# that is no scratch worktree, and a PID in pids.txt that is no lane
+mkinteg movedlane
+work a f.txt 'from a' 0 DONE
+printf 'git commit -q --allow-empty -m late\n' > "$T/late.sh"
+sed "s|\"check\": \"sh check.sh\"|\"check\": \"sh $T/late.sh\"|g" "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+(cd "$repo" && for f in "$R/LANES.md" "$R/lanes.json" "$R"/prompt-*.md; do echo "$(git hash-object "$f") ${f#"$repo"/}"; done) > "$R/hashes.txt"
+out=$(l integrate "$R" a 2>&1)
+has "a lane whose branch moves while its check runs is refused" "refused a: the branch moved while its check ran" "$out"
+hasnt "nothing unchecked merges" "merged a" "$out"
+mkinteg nohashes
+work a f.txt 'from a' 0 DONE
+mv "$R/hashes.txt" "$R/hashes.kept"
+err=$(l resume "$R" a 2>&1)
+expect "resume without hashes.txt is refused" 1 $?
+has "resume says the lanes were not launched from the directory" "no hashes.txt in" "$err"
+has "integrate refuses a lane without hashes.txt" "refused a: no hashes.txt in the run directory" "$(l integrate "$R" a 2>&1)"
+git -C "$repo" worktree remove "$repo/.worktrees/run/_integrate"
+mv "$R/hashes.kept" "$R/hashes.txt"
+git -C "$repo" config --unset core.hooksPath
+printf '#!/bin/sh\nexit 0\n' > "$repo/.git/hooks/pre-commit"
+chmod +x "$repo/.git/hooks/pre-commit"
+mkdir -p "$repo/.worktrees/run/_hook"
+: > "$repo/.worktrees/run/_hook/keep"
+out=$(l integrate "$R" a 2>&1)
+has "a _hook path that integrate did not make refuses the lane" "refused a: $repo/.worktrees/run/_hook exists" "$out"
+[ -e "$repo/.worktrees/run/_hook/keep" ] && ok "and is left as it was" || bad "integrate removed a directory it did not make"
+git -C "$repo" config core.hooksPath /dev/null
+printf 'a 1 00000000-0000-4000-8000-000000000000\n' >> "$R/pids.txt"
+err=$(l stop "$R" a 2>&1)
+has "stop refuses PID 1 from pids.txt" "a: pids.txt names PID 1, which is not a lane" "$err"
+# exec keeps the shell's PID, so lanes.py finds its own PID in pids.txt
+err=$(sh -c 'printf "a %s 00000000-0000-4000-8000-000000000000\n" "$$" >> "$1/pids.txt"; exec python3 -I "$2" stop "$1" a' \
+  own "$R" "$lanes" 2>&1)
+has "stop refuses its own PID from pids.txt" "which is not a lane" "$err"
+
 # ... and a red lane after a conflict is named as red, not as untried
 mkinteg integconflictred
 work a f.txt 'from a' 0 DONE
