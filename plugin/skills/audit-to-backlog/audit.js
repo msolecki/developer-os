@@ -569,10 +569,12 @@ const items = kept.map(r => {
   const whereOf = o => '`' + unquote(o.Where || o.file + ':' + o.line) + '`'
   const criteria = [oneLine(f['Done when'])]
   const joined = [cmd]
+  // A reviewer's own ID repeats across split reviewers, so a merged finding is named as the item's markdown names it.
+  const label = k => 'Merged finding ' + (k + 1)
   const mergedLines = also.map((o, k) => {
     const n = k + 1
     criteria.push('merged criterion ' + n + ': ' + (oneLine(o['Done when']) || 'the problem of merged finding ' + n + ' no longer occurs'))
-    const line = '  - Merged finding ' + n + ': Where ' + whereOf(o) + '; Problem: ' + oneLine(o.problem)
+    const line = '  - ' + label(k) + ': Where ' + whereOf(o) + '; Problem: ' + oneLine(o.problem)
     const c = unquote(o.Check)
     if (!c) return line
     if (joinable(cmd, false) && joinable(c, true)) {
@@ -594,13 +596,13 @@ const items = kept.map(r => {
     ...mergedLines,
   ]
   if (!notRun(cmd)) {
-    const unrun = also.filter(o => notRun(unquote(o.Check))).map(o => o.id)
+    const unrun = also.map((o, k) => notRun(unquote(o.Check)) && label(k)).filter(Boolean)
     checks.push(Object.assign({ id, commands: [cmd].concat(also.map(o => unquote(o.Check)).filter(c => !notRun(c))) }, unrun.length ? { unrun } : {}))
   }
   const reasons = [r.unverified, doubts.get(f)].concat(also.map((o, k) => doubts.has(o) && 'merged finding ' + (k + 1) + ': ' + doubts.get(o))).filter(Boolean)
   if (reasons.length) lines.push('  - Unverified: ' + oneLine(reasons.join('; ')))
   return { id, was: f.id, severity: f.severity, file: f.file, line: f.line, perspective: f.perspective, markdown: lines.join('\n'),
-    merged: (r.also || []).map(o => ({ id: o.id, severity: o.severity, Where: oneLine(o.Where), problem: oneLine(o.problem), Check: unquote(o.Check) })) }
+    merged: also.map((o, k) => ({ id: label(k), severity: o.severity, Where: oneLine(o.Where), problem: oneLine(o.problem), Check: unquote(o.Check) })) }
 })
 
 // A refuted finding whose Check exits 0 was fixed, not wrong: the session reports it as already done.

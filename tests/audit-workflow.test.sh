@@ -111,9 +111,12 @@ function eq(got, want, what) {
       dup: () => ({ groups: [[1, 2], [0, 1]] }),
     })
     eq(r.items.length, 1, 'items')
-    eq(r.checks, [{ id: 'COR-01', commands: ['test -f x', 'test -f y'], unrun: ['COR-03'] }], 'checks')
+    eq(r.checks, [{ id: 'COR-01', commands: ['test -f x', 'test -f y'], unrun: ['Merged finding 2'] }], 'checks')
     eq(r.items[0].merged.map(m => [m.id, m.Where, m.problem, m.Check]),
-      [['COR-02', 'a.js:1', 'y', 'test -f y'], ['COR-03', 'a.js:1', 'z', 'pytest -q z']], 'the merged findings stay readable')
+      [['Merged finding 1', 'a.js:1', 'y', 'test -f y'], ['Merged finding 2', 'a.js:1', 'z', 'pytest -q z']], 'the merged findings stay readable')
+    // Split reviewers each number from 01, so their own IDs would name another item, or this one.
+    const lines = r.items[0].markdown.split('\n').filter(l => l.startsWith('  - Merged finding'))
+    eq(lines.map(l => l.slice(4, l.indexOf(':'))), ['Merged finding 1', 'Merged finding 2'], 'the labels the item uses')
   })
 
   // WF-14: implement-backlog reads Done when and Check, so what was merged into an item must be written there.
