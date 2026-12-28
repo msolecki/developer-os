@@ -5,7 +5,8 @@ import os
 import re
 import sys
 
-USAGE = "usage: harvest.py --since 14d|YYYY-MM-DD|all [--root <projects dir>] [--cwd <path> | --all-projects]"
+USAGE = ("usage: harvest.py repo --since 14d|YYYY-MM-DD|all\n"
+         "       harvest.py --since 14d|YYYY-MM-DD|all [--root <projects dir>] [--cwd <path> | --all-projects]")
 LIMIT = 15
 REDACTED = "[REDACTED]"
 # The definition secret_scan.py parses: the pattern is read from guard_core.py's text, since D2 allows no dynamic import.
@@ -78,6 +79,11 @@ def config_dir():
 
 
 def parse_args(argv):
+    # `repo` is the shape the skill pre-approves (`harvest.py" repo *`), so it takes nothing that widens the scope.
+    if argv[:1] == ["repo"]:
+        argv = argv[1:]
+        if len(argv) != 2 or argv[0] != "--since":
+            usage()
     opts = {"--since": None, "--root": None, "--cwd": None}
     every = "--all-projects" in argv
     argv = [a for a in argv if a != "--all-projects"]

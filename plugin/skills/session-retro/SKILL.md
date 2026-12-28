@@ -4,7 +4,7 @@ description: Use when the session ends or the Stop hook asks ("wrap up the sessi
 license: MIT
 compatibility: "Claude Code"
 argument-hint: "[14d | YYYY-MM-DD | all]"
-allowed-tools: Bash(python3 -I "${CLAUDE_SKILL_DIR}/state.py") Bash(python3 -I "${CLAUDE_SKILL_DIR}/harvest.py" *)
+allowed-tools: Bash(python3 -I "${CLAUDE_SKILL_DIR}/state.py") Bash(python3 -I "${CLAUDE_SKILL_DIR}/harvest.py" repo *)
 ---
 
 # Session retro
