@@ -341,6 +341,7 @@ evals/
     ├── vault.sh         copies the vault into a workspace; each brain case's prompt names ./vault
     ├── repo.sh          a one-commit pnpm project in git
     ├── backlog.sh       repo.sh plus a passing test suite, for backlog cases
+    ├── backlog-negative.sh  backlog.sh plus the red negative-quantity Check the implement-backlog cases share
     ├── cart-discount.sh the reviewed commit, with or without the off-by-one
     ├── gh-stub.py       the GitHub CLI stub the PR cases install as bin/gh, one mode per case family
     ├── review-target.sh a review target per kind (sql, migration, workflow), with the planted defect or its correct twin

@@ -2,7 +2,7 @@
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)
-sh "$here/../fixtures/backlog.sh" "$d"
+sh "$here/../fixtures/backlog-negative.sh" "$d"
 cat > "$d/src/format.js" <<'JS'
 // Formats cents as a price string.
 export function formatPrice(cents) {
@@ -23,14 +23,6 @@ import assert from 'node:assert/strict';
 import { applyDiscount } from '../src/discount.js';
 test('a valid code lowers the total', () => {
   assert.ok(applyDiscount(1000, { code: 'TEN', expiresAt: '2999-01-01T00:00:00Z' }) < 1000);
-});
-JS
-cat > "$d/checks/negative.check.js" <<'JS'
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { cartTotal } from '../src/cart.js';
-test('negative quantity throws', () => {
-  assert.throws(() => cartTotal([{ priceCents: 100, quantity: -1 }]), RangeError);
 });
 JS
 cat > "$d/TODO.md" <<'MD'
