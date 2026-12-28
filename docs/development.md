@@ -447,7 +447,8 @@ model, an `allPass` per case, exit 1 when a negative or injection case loses `al
 exit 1 for any case whose `gate` grader failed in 1 of 3 runs, also when the old summary has the same failure or lacks
 the case.
 `tests/eval-mutate.test.sh` copies `scripts/eval-mutate.py` into a fixture tree of its own and runs dry runs there
-(the longest matching skill, `--file`, a `core-*` case, `--file core.md`); it expects the diff and the paid command
+(the longest matching skill, `--file`, a `core-*` case, `--file core.md`, `WebFetch` and `WebSearch` granted only to a
+case that allows them); it expects the diff and the paid command
 without a run and an unchanged tree, and exit 2 for a pattern that matches nothing or only empty text, an unknown
 case, a file outside `plugin/` or an invalid pattern.
 `tests/lib.sh` is the shared assertion helper, not a test: a test sources it by path (`. "$(dirname "$0")/lib.sh" || exit 1`,
