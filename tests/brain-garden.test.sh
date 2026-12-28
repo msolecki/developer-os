@@ -170,6 +170,26 @@ mkdir -p "$L/DEV"
 printf -- '---\ntype: decision\nstatus: active\ncreated: %s\nupdated: %s\nproject: shop\ntags: [x]\nsummary: "x"\n---\n\n[[v1.2-notes]] [[diagram.PNG]] [[spec.pdf]] [[a.b.png]]\n' $d $d > "$L/DEV/hub.md"
 expect "a broken link with a dot is reported; an attachment is not" "./DEV/hub.md → [[v1.2-notes]]: no such note" "$(garden "$L" | grep -v -e orphan -e totals)"
 
+# BRAIN-25: sources are compared with `compiled:`, so a later `updated` on the compiled note (a promotion) hides
+# no source change; without a readable `compiled:` they are compared with `updated`.
+C=$T/compiled
+mkdir -p "$C/DEV"
+comp() {   # name updated extra-frontmatter
+  printf -- "---\ntype: knowledge\nstatus: active\ncreated: 2026-12-01\nupdated: %s\nproject: shop\ntags: [compiled]\nsummary: \"x\"\n$3sources:\n  - \"[[source]]\"\n---\n" \
+    "$2" > "$C/DEV/$1.md"
+}
+printf -- '---\ntype: decision\nstatus: active\ncreated: 2026-12-01\nupdated: 2026-12-05\nproject: shop\ntags: [x]\nsummary: "x"\n---\n' > "$C/DEV/source.md"
+comp promoted 2026-12-10 'compiled: 2026-12-01\n'
+comp current 2026-12-01 'compiled: 2026-12-05\n'
+comp legacy 2026-12-01 ''
+comp legacy-newer 2026-12-10 ''
+comp unreadable 2026-12-01 'compiled: 2026-13-45\n'
+expect "a source updated after compiled: is reported even when the compiled note is newer" \
+"./DEV/unreadable.md: invalid compiled: 2026-13-45
+./DEV/legacy.md: compiled 2026-12-01, source [[source]] updated 2026-12-05
+./DEV/promoted.md: compiled 2026-12-01, source [[source]] updated 2026-12-05
+./DEV/unreadable.md: compiled 2026-12-01, source [[source]] updated 2026-12-05" "$(garden "$C" | grep -v -e orphan -e totals)"
+
 out=$(python3 -I "$G" "$V" yesterday 2>&1)
 expect "a bad date is a usage error" "2 usage: garden.py <vault> [<today YYYY-MM-DD>]" "$? $out"
 out=$(python3 -I "$G" "$V" 2026-13-45 2>&1)

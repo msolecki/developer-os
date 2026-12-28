@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@7506d7d2a2bb">
+<meta name="dos-source" content="docs/reference/skills.md@3e243523b579">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -743,7 +743,8 @@ yes. It commits the paths each answer changed, and the hub edits after a yes, th
 <code>vault_commit.py</code>.
 Expired inbox notes, found by <code>brain-search/expired.py</code>, are shown as one group that "archive the expired ones" names; the group belongs to the
 page shown, so its numbers can be answered like the others (later pages do not repeat the group, and its numbers
-count only while the first page is the page shown last). Above 20 notes it
+count only while the first page is the page shown last). A promotion sets <code>updated</code> and <code>verified</code> to today and keeps a compiled note's
+<code>compiled:</code> date (a note without one gets its earlier <code>updated</code> date there). Above 20 notes it
 shows pages of 20 grouped by proposed folder, each line with <code>recommend: promote | merge into &lt;note&gt; |
 reject</code> and a reason, and takes range answers (<code>1-12 promote, 13 reject</code>) for the page shown.</p>
     <h3 id="brain-garden">brain-garden</h3>
@@ -753,12 +754,14 @@ frontmatter (including <code>created:</code>, <code>updated:</code> and the shap
 as 2026-13-45, is invalid), inbox notes older than 7 days, expired inbox notes (an invalid <code>expires:</code> counts as absent,
 so the note expires 30 days after <code>created</code>), active notes not updated in 180 days, status/folder
 mismatches, broken links and links to archived notes, superseded notes whose <code>superseded_by</code> is
-missing, dangling or looping, compiled notes older than an updated source, <code>(waiting for review)</code> hub markers whose
+missing, dangling or looping, compiled notes with a source updated after their <code>compiled:</code> date (without one, after
+their <code>updated</code>), <code>(waiting for review)</code> hub markers whose
 note is no longer in <code>_inbox/</code>, orphans with a percentage (a superseded note is never one), likely
 duplicates (a project note and its <code>-overview</code> note are not), and rules stated by three or more
 notes or restated in two or more hubs, proposed as one brain-compile note that the hubs link. It also scans every
 note in scope with brain-capture's secret scan and proposes <code>[REDACTED]</code> fixes. Every
-proposed link is tagged FOUND or GUESSED. When an applied fix retires or merges a note a hub marks
+proposed link is tagged FOUND or GUESSED. A stale note you confirm gets <code>verified</code> and <code>updated</code> set to today; a
+metadata-only fix leaves <code>updated</code> as it is in a note that has <code>verified</code>. When an applied fix retires or merges a note a hub marks
 <code>(waiting for review)</code>, it shows that hub diff and edits only on a yes. It archives as brain-review does (name
 regex and a case-insensitive same-name check first, never overwriting a file, so a same-name note already in
 <code>_archive/</code> stops the move) and scans merged text for secrets before writing it; it commits the paths it changed through
@@ -767,7 +770,8 @@ regex and a case-insensitive same-name check first, never overwriting a file, so
     <p><a href="../../skills/brain-compile.html">Source</a>. Takes 2–8 active notes on a topic (an approved
 <code>status: active</code> note in <code>_inbox/</code> counts; no <code>status: inbox</code>, archived or compiled notes). When a compiled note for the
 topic already exists (in <code>_inbox/</code> or filed), it shows the diff against it and asks A refresh it in place
-(recommended), B write a new <code>-2</code> note, C stop, so garden's out-of-date line clears with no new file. It links
+(recommended), B write a new <code>-2</code> note, C stop, so garden's out-of-date line clears with no new file. The note
+records the day its sources were read in <code>compiled:</code>; when only that date is behind, A writes the date alone. It links
 every statement to its source note, and records contradictions as <code>Open conflict:</code> instead of
 choosing a side. Before writing it runs brain-capture's secret scan; a hit or a scan that cannot run writes nothing.</p>
     <h3 id="brain-project-refresh">brain-project-refresh</h3>
