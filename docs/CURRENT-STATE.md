@@ -50,4 +50,6 @@ Nothing is merged into `development` and unreleased as of 0.6.0; later work is l
 
 - The guard passes some destructive commands it should ask about, such as a script given to `$B -c` or
   `bash -co pipefail`, or to `pwsh -c`; [reference/hooks.md](reference/hooks.md) lists more known misses.
-- Two eval cases have never run: `state-card-resume` and `merge-when-green-pending-ci` (evals are paid, D13).
+- Many eval cases have never run (evals are paid, D13), among them `state-card-resume`,
+  `merge-when-green-pending-ci`, the output-style cases and most of the `trigger-*` cases;
+  [evals/README.md](../evals/README.md#cases) marks the status of each in its Mutation column.
