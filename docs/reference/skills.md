@@ -622,15 +622,17 @@ review is "ready, not yet live", with no date. An offer the user did not give go
 
 [Source](../../plugin/skills/session-retro/SKILL.md). Checks, through `state.py` beside the skill (read-only, one
 call, run through `${CLAUDE_SKILL_DIR}`, which the skill's `allowed-tools` pre-approves), `git status`, unpushed commits,
-branches not merged into the base (the integration branch the project names, else `origin/HEAD`), your open PRs and still-running background work; proposes
-removing merged worktrees and branches, never the default or integration branch, `main`, `master`, `development`,
-`develop` or `dev`; prints the Done / Not done / Needs you block; proposes,
+branches not merged into the base (the integration branch the project names, else `origin/HEAD`), your open PRs and still-running background work; offers
+`developer-os:cleanup` for merged branches instead of giving removal commands, and lists what must stay (a worktree
+holding another one, a locked one, the branches of an active run, a branch with no commits of its own). The default or
+integration branch, `main`, `master`, `development`, `develop` and `dev` are never proposed; prints the Done / Not done / Needs you block; proposes,
 only where worth acting on, lessons (an addition to a note that already covers the topic is
 proposed as a diff to it), rule candidates (with the commit they would reverse), check candidates (for a
 command or path to ask about first, one entry for the project's `.claude/developer-os-guard.json`), plan
 and docs updates (open items of a finished plan become `PLAN-` backlog items, P2 by default, with a
 session line), developer-os feedback (a misfired skill, hook or rule, as an issue draft and the command to file it) and
-skill or hook candidates, each labeled `persistent` or `this-task`. It lists expiring
+skill or hook candidates, each labeled `persistent` or `this-task`. The issue body is written to a temporary directory
+outside the repository before approval, the one file it writes then, so it can be scanned. It lists expiring
 inbox notes (not expired, ending within 7 days, today included; the start notice's window; soonest first, each with
 its end date) with brain-search's `expired.py _inbox --expiring 7`, another skill's script, so that call asks for
 permission and a session started by the Stop hook skips the item.
