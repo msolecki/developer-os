@@ -467,8 +467,10 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
 - **Done marks:** with a git-ignored backlog, the next run reads `PR #N, open` (through `gh`) and
   `batch/<batch>, unmerged` in the done file, drops the mark once the work is merged, and proposes moving an item
   back to the todo file when its PR was closed or its batch branch is gone. A batch branch that is gone or fails the
-  ancestor test is first looked up with `gh pr list --head`: a merged PR drops the mark, an open one turns it into
-  `PR #N, open`, and a failed `gh` changes nothing.
+  ancestor test is first looked up with `gh pr list --head`: a merged PR drops the mark when it is not
+  cross-repository, its base is the integration branch and its head is the branch's tip, an open one turns it into
+  `PR #N, open`, and a failed `gh` changes nothing. With the branch gone there is no tip to compare, so a merged PR
+  leaves the mark and the item is reported until you confirm the merge.
 - **Spec convergence:** when the batch closes the last open item that cites a spec, checks each
   acceptance criterion against the code (exists, not a stub, wired into a caller; the verifier gets the claim
   that the criterion is not met, so `CONFIRMED` is a gap and `REFUTED` means met) and proposes each
@@ -560,9 +562,10 @@ the turn cap and, per lane, its budget, optional model, fast check and extra too
 a lane that only searches, collects or verifies gets `"model": "sonnet"`, passed as `--model`;
 `lanes.py`, a standard-library script beside the skill, launches, reports, stops, resumes, integrates and cleans up the lanes
 (it is the one entry point; what a `lanes.json` may ask for is checked in `lanes_rules.py` beside it;
-`launch`, `resume`, `integrate` and `clean --apply` take a lock with their PID and start time in the run directory, so
+`launch`, `resume`, `integrate` and `clean --apply` take a lock with their PID and an identity that a clock step does
+not move (Linux: boot id and start ticks; macOS: the recorded start time) in the run directory, so
 only one acts on a run at a time, and a PID that another process reused holds nothing; an `integrate` that was killed is cleaned up by the next one, which ends the check or hook it left
-running, only when that process group is proven to be the run's own (the recorded start time, or a member working
+running, only when that process group is proven to be the run's own (the recorded identity, or a member working
 under `.worktrees/<run>/`), and removes its `_hook` worktree; run integrate in the background). Each
 lane is a detached `claude -p` in its own worktree `.worktrees/<run>/<lane>` on `lanes/<run>/<lane>` (`<run>` is the
 run directory's name: letters, digits, `-` and `_`) and its own session, so it outlives the turn; the worktree
@@ -577,7 +580,7 @@ it and a `.git` in a subdirectory: a lane that rewrote its worktree's `.git` fil
 subdirectory, could point git at a config of its own. `lanes.py`
 refuses a `lanes.json` with an unknown key, a budget or turn cap that is not a finite number, a `model`
 that is not an alias or model id, a `fast_check` or `check` holding a parenthesis, a comma, a control character or a shell operator (`&&`, `||`, `|`, `;`, `&`, `<`, `>`), a `fast_check`, `check` or `allow` entry that runs git, a `fast_check` or `allow` entry that
-opens any command (a bare `Bash`, a shell, a wrapper or an interpreter with no script after it, a package runner such as `pnpm exec`, `uv run`, `poetry run`, `bundle exec` or `mise x` with nothing or a shell or code flag after it, a build tool with no target (`make`, `just`, `go`, `cargo`, `gradle`, `mvn`, `docker`, `podman`, `go run`, `docker run`, `docker container run`, `npm run`, `npm run -w web`; only options that run no file of their own may come before the target, as in `mvn -B verify` or `make -C api test`; a named target still takes further arguments, so it is no sandbox), a `*` in any word; `check` is exempt from this rule, because integrate runs it and no lane is granted it, and `resume` and `integrate` do not apply it to a run already launched), an `allow` entry that
+opens any command (a bare `Bash`, a shell, a wrapper or an interpreter with no script after it, a package runner such as `pnpm exec`, `uv run`, `poetry run`, `bundle exec` or `mise x` with nothing or a shell or code flag after it, a package runner with only options and their values, such as `npm -w web` or `pnpm -r`, a build tool with no target (`make`, `just`, `go`, `cargo`, `gradle`, `mvn`, `docker`, `podman`, `go run`, `docker run`, `docker container run`, `npm run`, `npm run -w web`; only options that run no file of their own may come before the target, as in `mvn -B verify` or `make -C api test`; a named target still takes further arguments, so it is no sandbox), a `*` in any word; `check` is exempt from this rule, because integrate runs it and no lane is granted it, and `resume` and `integrate` do not apply it to a run already launched, except that they still refuse a command prefix that is empty or only `*`), an `allow` entry that
 is not one tool rule, or a file rule with an absolute, `~` or `..` path; its prompt allows only the lane's
 paths and commits in the worktree, and its report's first line is exactly one status (`DONE`, `REVIEW` or `BLOCKED`, which are final, or `CONTINUING`; `DONE (with notes)` counts as none, and the status table says so) and lists what is not
 started, what is not verified and If-X-then-Y contingencies. The status table reads
@@ -645,7 +648,8 @@ worktree. `lanes.py integrate <run-dir> <lane>...` takes the lanes in the planne
 `git merge --no-ff` in `.worktrees/<run>/_integrate` on `integrate/<run>` only, each lane that has finished,
 reports `DONE`, is clean at its branch tip, has an unchanged prompt, `LANES.md` and `lanes.json`, and whose
 `lanes.json` `check` exits 0 in its worktree; a lane without `check` is Manual, and a lane whose diff changes a file
-its own `check` names (or `lanes.json`) is refused before the check runs. Every lane's gates run before the
+its own `check` names (or `lanes.json`) is refused before the check runs; a glob in the `check` guards the directory
+before its first wildcard, or without one the files it can match. Every lane's gates run before the
 worktree is added and before the first merge; when git cannot add it, the script still prints each lane's verdict
 (`refused` or `held`). It stops at the first conflict, mid-merge. A lane with a file outside its owned paths goes to Needs you. Before the first merge it previews conflicts between the `DONE` lanes
 (`lanes.py conflicts`, git 2.38 or later; it moves no ref and changes no working-tree file, though git stores the trial merge's tree objects) and puts them on a `Conflicts:` line of the merge
@@ -678,7 +682,8 @@ call, run through `${CLAUDE_SKILL_DIR}`, which the skill's `allowed-tools` pre-a
 branches not merged into the base (the integration branch the project names, else `origin/HEAD`), your open PRs and still-running background work; offers
 `developer-os:cleanup` for merged branches instead of giving removal commands, and lists what must stay (a worktree
 holding another one, a locked one, the branches of an active run, a branch with no commits of its own; when a
-`.devos-state.md` exists but cannot be read, the list reads `unknown` and no merged branch is offered). The default or
+`.devos-state.md`, `AGENTS.md`, `CLAUDE.md` or `_Context.md` exists but cannot be read, the list reads `unknown` and no
+merged branch is offered). A base name that a tag shares reads as the branch. The default or
 integration branch, `main`, `master`, `development`, `develop` and `dev` are never proposed; prints the Done / Not done / Needs you block; proposes,
 only where worth acting on, lessons (an addition to a note that already covers the topic is
 proposed as a diff to it), rule candidates (with the commit they would reverse), check candidates (for a

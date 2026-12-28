@@ -26,7 +26,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Guard: a `--help` call or a dry run of the covered infrastructure and destructive git commands passes without a
   question, and so does a read-only agent's write into a directory the same line made with `mktemp -d`.
 - parallel-lanes refuses a `fast_check` or `allow` rule that names a build tool with no target, such as `make:*` or
-  `npm run:*`.
+  `npm run:*`, or a package runner with only options, such as `npm -w web:*` or `pnpm -r:*`.
 - parallel-lanes locks a run, so only one launch, resume, integrate or clean acts on it at a time, and the next
   integrate cleans up after a killed one.
 - audit-to-backlog uses a repository's own reviewer agents only when the repository is trusted, on the default path as
@@ -81,6 +81,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- parallel-lanes: `integrate` refuses a lane that changes a file a glob in its `check` reaches, such as `checks/a.sh`
+  under `checks/*.sh`, instead of running the lane's own version of the check.
+- cleanup, session-retro: a branch or base name that a tag shares reads as the branch, and session-retro offers no
+  merged branch when `AGENTS.md`, `CLAUDE.md` or `_Context.md` cannot be read.
 - Guard: a trailing redirect or comment no longer hides the destination of a copy, link, move or `git stash`; a URL
   without a scheme names its downloaded file; a `tar -C` or `unzip` that only lists or prints no longer asks; and the
   worktree check follows a link the line creates.
