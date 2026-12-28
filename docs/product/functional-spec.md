@@ -166,8 +166,8 @@ Dispatched by skills or by the main agent. All treat code, diffs, PR text and fe
 | [infra-reviewer](../../plugin/agents/infra-reviewer.md) | sonnet | Read, Bash, Glob, Grep, Skill | No; calls no cloud API | audit-to-backlog (infra), code-review (IaC or CI diffs) |
 
 Every agent starts its report with a final status: `DONE` (with evidence), `REVIEW`, `BLOCKED` (with
-`Unblock owner: user | orchestrator | <item ID>`) or `CONTINUING`; it retries transient failures at
-most twice and blocks at once on what only a person can fix. Reviewer agents use the same P0–P3
+`Unblock owner: user | orchestrator | <item ID>`) or `CONTINUING`; every agent but the verifier, which
+runs no command, retries transient failures at most twice and blocks at once on what only a person can fix. Reviewer agents use the same P0–P3
 scale and verdicts as code-review; code-reviewer reads both sides of every changed contract, names the trigger of every P0 and P1, and
 lists Evidence checked under an `APPROVE` without P0–P2. qa-expert ends with
 `VERIFIED` or `UNVERIFIED: <what>`; performance-engineer labels each finding MEASURED or INFERRED;
