@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@cc72d67776c8">
+<meta name="dos-source" content="docs/reference/skills.md@326ce74ea4fe">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -795,7 +795,9 @@ or <code>autoMemoryDirectory</code> from the user-level <code>settings.json</cod
 topic file, searches the vault for each one and labels it: <code>new</code> (an <code>_inbox/</code> note in brain-capture's
 format, written <code>status: active</code> with <code>verified:</code> today once the user's number approves it; files on one topic make one note), <code>add</code> (sentences for an existing note, as a diff),
 <code>preference</code> (a line for the user-level <code>CLAUDE.md</code>), <code>project-rule</code> (a line for the repository's
-instruction file), <code>covered</code> or <code>skip</code> (with the reason). A file that contradicts a note shows both
+instruction file), <code>covered</code> or <code>skip</code> (with the reason). An expired inbox note and a <code>superseded</code> or <code>archived</code> note
+neither cover a file nor receive an addition; a superseded one leads to its active <code>superseded_by</code> note.
+A file that contradicts a note shows both
 claims; the newer, better-evidenced one is proposed, otherwise the note stays. Secrets, account IDs,
 IP addresses and private contact details are redacted. Applies only the numbers the user names,
 never touches the memory files; while auto memory is still on, <code>autoMemoryEnabled: false</code> is one more

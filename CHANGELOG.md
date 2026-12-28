@@ -4,11 +4,30 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- open-pr: before the push, agent-written code is reviewed by an independent reviewer through code-review, or a passing
+  review from the session that covers the same diff is reused. An open P0 or P1, or no passing verdict, keeps the
+  commit local and offers fix-pr. A change you wrote yourself is pushed as before (D34 amended) (FLOW-71).
+
 ### Fixed
 
 - implementer and the implement-backlog brief: a new `Check` script file for each run, and Read before Write over an
   existing file, own helper scripts included; rewriting the same scratch script failed with "File has not been read
   yet" (41 subagent errors in one week).
+- Confirming a stale note or promoting an inbox note now sets `verified:`, and a metadata-only garden fix or hub marker
+  edit leaves `updated` alone on a verified note, so the session list no longer marks unchanged notes as changed since
+  verified. brain-compile records a `compiled:` date and brain-garden compares a compiled note's sources with it, so a
+  source changed after compilation is still reported once the note is promoted (BRAIN-25).
+- session-retro's "Expiring inbox notes" lists only notes that are not expired and end within 7 days, today included
+  (the start notice's window), each with its end date; long-expired notes no longer take its three places. brain-search's
+  `expired.py` gained `--expiring <days>` (BRAIN-26).
+- brain-import-memory no longer counts an expired, superseded or archived vault note as covering a memory file, and
+  never proposes an addition to one; a superseded note leads to its active `superseded_by` note (BRAIN-27).
+- brain-setup no longer glues its first ignore rule onto the last line of a vault's `.gitignore` that has no final
+  newline, which disabled both rules (BRAIN-28).
+- The delegate rules let a project's own language requirement win, as the core rules do: a subagent writes what lands in
+  a repository in English unless the project says otherwise (RULE-03).
 
 ## [0.6.0] - 2026-12-24
 

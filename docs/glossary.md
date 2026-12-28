@@ -29,7 +29,7 @@ reference page links there: agents in [reference/agents.md](reference/agents.md)
 | Promote | Move an inbox note the user names to a topic folder, as `status: active` (brain-review). |
 | Archive | Move a note to `_archive/` with `status: archived`. The plugin's replacement for deletion. |
 | Superseded note | A note replaced by a newer one: `status: superseded` and `superseded_by: "[[note]]"`, kept in its topic folder as history. |
-| Compiled note | A brain-compile note synthesized from at least two active notes, with a `sources:` list and the `compiled` tag. |
+| Compiled note | A brain-compile note synthesized from at least two active notes, with a `sources:` list, a `compiled:` date (the day the sources were read) and the `compiled` tag. |
 | Stale note | An active note whose `updated` is more than 180 days old. |
 | Orphan | A note outside `_inbox/` and `_archive/`, not superseded, that no wiki link targets. |
 | FOUND / GUESSED | brain-garden's tag on a proposed link: stated in both notes, or inferred. "Apply all" covers only FOUND. |

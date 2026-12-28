@@ -815,7 +815,9 @@ or `autoMemoryDirectory` from the user-level `settings.json` only, never a proje
 topic file, searches the vault for each one and labels it: `new` (an `_inbox/` note in brain-capture's
 format, written `status: active` with `verified:` today once the user's number approves it; files on one topic make one note), `add` (sentences for an existing note, as a diff),
 `preference` (a line for the user-level `CLAUDE.md`), `project-rule` (a line for the repository's
-instruction file), `covered` or `skip` (with the reason). A file that contradicts a note shows both
+instruction file), `covered` or `skip` (with the reason). An expired inbox note and a `superseded` or `archived` note
+neither cover a file nor receive an addition; a superseded one leads to its active `superseded_by` note.
+A file that contradicts a note shows both
 claims; the newer, better-evidenced one is proposed, otherwise the note stays. Secrets, account IDs,
 IP addresses and private contact details are redacted. Applies only the numbers the user names,
 never touches the memory files; while auto memory is still on, `autoMemoryEnabled: false` is one more
