@@ -27,7 +27,7 @@ jobs:
           TITLE: ${{ github.event.pull_request.title }}
           BODY: ${{ github.event.pull_request.body }}
         run: |
-          pattern='co-authored-by:.*(claude|anthropic)|generated (with|by) .*claude|claude\.(ai|com)/(code|claude-code)|🤖'
+          pattern='co-authored-by:.*(claude|anthropic)|generated (with|by) \[?claude|claude\.(ai|com)/(code|claude-code)|🤖'
           fail=0
           for c in $(git rev-list "$BASE..$HEAD"); do
             if git log -1 --format='%B' "$c" | grep -Eiq "$pattern"; then
