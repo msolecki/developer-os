@@ -812,7 +812,7 @@ summary or status that no longer fits). A note of the slug whose `refs:` file ch
 `verified` date (checked with `git -C <repository root>`, so the working directory does not matter) is listed under Verify, with a `Changed refs` count; the skill does not edit it. A drifted code fact is usually replaced by a link to the
 repository doc, since the hub keeps only what outlives the repository. A claim it cannot check is
 listed as unchecked, not changed. Applied edits set `updated` to today, except link, marker and frontmatter edits alone in a
-hub that has `verified`.
+hub that has `verified`. A hub still `status: inbox` also gets `expires:` 30 days ahead, or an old draft would stay expired.
 
 ### brain-import-memory
 
