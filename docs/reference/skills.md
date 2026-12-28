@@ -492,8 +492,9 @@ publishing are separate steps the user starts.
   rollback); feature-flag defaults; dashboards, error tracking, alerts and abort thresholds; the
   exact rollback command; a deployment window and an owner for an hour of monitoring.
 - **Verdict:** any failed or UNVERIFIED item is `NO-GO`; missing evidence is never counted as
-  passed. Migrations, flags and communication can be `N/A: <reason>` when the repository shows they do not
-  apply; `N/A` passes the gate and is listed under the verdict. A specific fact you state counts as evidence,
+  passed. Migrations, flags, communication, monitoring and green CI can be `N/A: <reason>` when the repository
+  shows they do not apply (for CI and monitoring the user also names the manual substitute); `N/A` passes the gate
+  and is listed under the verdict. A specific fact you state counts as evidence,
   marked `user-stated`.
 - **Post-deploy:** error rate and latency against the thresholds, new exceptions, a critical-flow
   smoke test, the result recorded in the closing status block (and offered as a line for a deploy
