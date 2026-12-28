@@ -87,7 +87,7 @@
     var btns = document.querySelectorAll('.wf-actions .wf-btn');
     function act(k) {
       var a = ACTS[k], sup = a.old === 'superseded';
-      note.style.left = 'calc(' + a.col + ' * (100% + 12px) / 3 + 8px)';
+      note.setAttribute('data-col', a.col);
       note.style.setProperty('--nc', 'var(' + a.c + ')'); noteSt.textContent = a.s;
       oldSt.textContent = a.old; oldSb.innerHTML = sup ? '<br>superseded_by: "[[queue-kafka]]"' : '';
       old.style.setProperty('--nc', sup ? 'var(--muted)' : 'var(--ok)'); old.style.opacity = sup ? '0.7' : '1';

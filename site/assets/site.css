@@ -384,12 +384,23 @@ ol.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 0
 .wf-col.inbox b { color: var(--ask); }
 .wf-col.topic b { color: var(--ok); }
 .wf-col.arch b { color: var(--muted); }
-.wf-note { position: absolute; width: calc((100% - 24px) / 3 - 16px); top: 96px; left: 8px; background: var(--sheet); border: 1px solid var(--rule); border-left: 4px solid var(--nc, var(--ask)); border-radius: 6px; padding: 0.55rem; font-size: 0.78rem; line-height: 1.4; box-shadow: 0 6px 18px -10px rgba(var(--ink-rgb), 0.35); transition: left 0.9s cubic-bezier(.6,.05,.3,1), top 0.9s cubic-bezier(.6,.05,.3,1), opacity 0.6s; }
+#wf-note[data-col="1"] { left: calc((100% + 12px) / 3 + 8px); }
+#wf-note[data-col="2"] { left: calc(2 * (100% + 12px) / 3 + 8px); }
+.wf-note { position: absolute; width: calc((100% - 24px) / 3 - 16px); top: 96px; left: 8px;background: var(--sheet); border: 1px solid var(--rule); border-left: 4px solid var(--nc, var(--ask)); border-radius: 6px; padding: 0.55rem; font-size: 0.78rem; line-height: 1.4; box-shadow: 0 6px 18px -10px rgba(var(--ink-rgb), 0.35); transition: left 0.9s cubic-bezier(.6,.05,.3,1), top 0.9s cubic-bezier(.6,.05,.3,1), opacity 0.6s; }
 .wf-note .fn { font-family: "IBM Plex Mono", monospace; font-weight: 500; overflow-wrap: anywhere; color: var(--ink); }
 .wf-note .fm { font-family: "IBM Plex Mono", monospace; color: var(--muted); font-size: 0.7rem; margin-top: 0.25rem; overflow-wrap: anywhere; }
 .wf-note .st { color: var(--nc, var(--ask)); }
 .wf-cap { color: var(--ink-2); min-height: 3em; margin: 0.9rem 0 0; }
-@media (max-width: 600px) { .wf-life { height: 400px; } .wf-note .fm { display: none; } }
+/* Phones: the folders stack, each row tall enough for its note; the middle row holds both notes. !important beats the
+   old note's inline position, which the page needs without scripts. */
+@media (max-width: 600px) {
+  .wf-life { height: calc(39rem + 24px); }
+  .wf-cols { grid-template-columns: minmax(0, 1fr); grid-template-rows: 11rem 17rem 11rem; }
+  .wf-note { width: calc(100% - 16px); top: 4.75rem; }
+  #wf-note[data-col="1"] { left: 8px; top: calc(15.75rem + 12px); }
+  #wf-note[data-col="2"] { left: 8px; top: calc(32.75rem + 24px); }
+  #wf-old { left: 8px !important; top: calc(22rem + 12px) !important; }
+}
 
 .wf-track { position: relative; height: 6px; background: var(--rule); border-radius: 3px; margin: 3rem 0.5rem 0; }
 .wf-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--ask); border-radius: 3px; }
