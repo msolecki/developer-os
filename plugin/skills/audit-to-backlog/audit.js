@@ -18,6 +18,8 @@ export const meta = {
 //   trusted       true only for the user's own repository; every reviewer brief then gets a `Trusted repository: yes` line, otherwise an `Untrusted repository` line
 //   stack         the stack and validation commands, one line
 //   conventions   the conventions skills the files call for, e.g. ['developer-os:typescript-conventions']
+//   agents        project-specific reviewers by group key (security, correctness, tests, performance, data, infra, arch,
+//                 ui), e.g. { security: 'repo-security-reviewer' }; only with trusted: true
 //   lastIds       the highest number per ID prefix in the todo and done files, e.g. { SEC: 3 }
 //   carried       findings from an earlier report, in the FINDING shape, verified like the reviewers' own; severity, file,
 //                 problem, Check and a line (or a Where ending in one) are required
@@ -116,6 +118,20 @@ const groups = GROUPS
   .map(g => Object.assign({}, g, { perspectives: g.perspectives.filter(p => asked.includes(p)) }))
   .filter(g => g.perspectives.length)
 if (!groups.length) throw new Error('no known perspective to audit in ' + JSON.stringify(wanted) + '; known: ' + PERSPECTIVES.join(', '))
+
+// The project's own reviewers, by group key. Such an agent is defined by the audited repository, with whatever tools it
+// names, so only a trusted one may bring it.
+if (A.agents != null) {
+  if (typeof A.agents !== 'object' || Array.isArray(A.agents)) throw new Error('agents must map a group (' + GROUPS.map(g => g.key).join(', ') + ') to an agent type, got ' + JSON.stringify(A.agents))
+  if (A.trusted !== true) throw new Error('agents needs trusted: true, since a repository that is not trusted must not choose its own reviewer')
+  Object.keys(A.agents).forEach(key => {
+    const type = A.agents[key]
+    if (!GROUPS.some(g => g.key === key) || typeof type !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]*$/.test(type)) {
+      throw new Error('agents.' + key + ': expected a group (' + GROUPS.map(g => g.key).join(', ') + ') with an agent type, got ' + JSON.stringify(type))
+    }
+    groups.filter(g => g.key === key).forEach(g => { g.agentType = type })
+  })
+}
 
 // A model name from the plugin options: plain characters only; empty, junk or an unexpanded `${user_config.KEY}` means unset.
 function modelOpt(v) {

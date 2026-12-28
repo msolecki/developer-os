@@ -732,6 +732,32 @@ function eq(got, want, what) {
     eq(/^tools:(.*)$/m.exec(fs.readFileSync(file, 'utf8'))[1].trim(), 'Read, Grep, Glob', 'tools')
   })
 
+  await t('args.agents gives a perspective group the project\'s own reviewer, in a trusted repository', async () => {
+    const agents = { security: 'repo-security', ui: 'acme:ui-reviewer' }
+    const { calls } = await run({ agents, trusted: true, reviewerModel: 'haiku' }, { review: () => null })
+    const type = k => calls.find(c => c.opts.label === 'review:' + k).opts.agentType
+    eq([type('security'), type('ui'), type('data')], ['repo-security', 'acme:ui-reviewer', 'developer-os:database-reviewer'], 'agent types')
+    const own = await run({ agents: { correctness: 'repo-reviewer' }, trusted: true, reviewerModel: 'haiku', perspectives: ['correctness'] }, { review: () => null })
+    eq('model' in own.calls.find(c => c.opts.label === 'review:correctness').opts, false, 'the project agent keeps its own model')
+    const skill = fs.readFileSync(process.argv[2].replace(/audit\.js$/, 'references/workflow.md'), 'utf8')
+    if (!/`agents`[^\n]*project-specific reviewer/.test(skill)) throw new Error('workflow.md does not say how project reviewers are used')
+  })
+
+  await t('args.agents is refused for a repository that is not trusted, and with an unknown group or a junk name', async () => {
+    for (const [args, named] of [
+      [{ agents: { security: 'repo-security' } }, /trusted/],
+      [{ agents: { sec: 'repo-security' }, trusted: true }, /sec/],
+      [{ agents: { security: 'a b' }, trusted: true }, /security/],
+      [{ agents: 'repo-security', trusted: true }, /agents/],
+    ]) {
+      let calls = 0
+      let err = null
+      try { await run(args, { review: () => { calls++; return null } }) } catch (e) { err = e }
+      if (!err || !named.test(err.message)) throw new Error('expected a throw for ' + JSON.stringify(args) + ', got ' + (err && err.message))
+      eq(calls, 0, 'reviewer calls')
+    }
+  })
+
   // WF-09: a whole-repository audit splits each group into one reviewer per top-level directory.
   await t('an audit of . with dirs dispatches one reviewer per group and directory, scoped to it, and merges the findings', async () => {
     const { r, calls } = await run({ perspectives: ['correctness', 'security'], dirs: ['plugin/hooks', 'scripts'] }, {

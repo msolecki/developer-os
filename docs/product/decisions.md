@@ -1402,6 +1402,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `plugin/skills/audit-to-backlog/audit.js`, which no directory scan reads; the skill starts it by `scriptPath`, and it
   throws unless `args` is an object. The "Consequences" paths and the "Claude Code loads workflows from plugins"
   trigger above are superseded.
+- **Amended 2026-12-28:** `reviewer_model` reaches only the `code-reviewer` dispatches, as the option says, so
+  `security-auditor` keeps Opus. Duplicate grouping runs on the verifier agent (no shell, no write tool) on Sonnet. The
+  skill's project-specific reviewers reach the script as `agents`, a map from a group to an agent type, accepted only
+  with `trusted: true`: such an agent is defined by the audited repository, with whatever tools it names.
 
 ## D41. lanes.py reads the kernel's process table where `ps` cannot run
 
