@@ -235,6 +235,37 @@ git config -f get core.hooksPath /dev/null
 git config --file list core.hooksPath /dev/null
 EOF
 check ask "$(fx 'git config --global core.hooksPath \\ ')" "core.hooksPath"  # the value is one space
+# a reader's output in a file the line then runs is a command, not text
+table ask 'core.hooksPath' <<'EOF'
+echo 'git config core.hooksPath x' > s.sh; sh s.sh
+echo 'git config core.hooksPath x' > s.sh && bash ./s.sh
+echo 'git config core.hooksPath x' > s.sh; . ./s.sh
+echo 'git config core.hooksPath x' > s.sh; source s.sh
+echo 'git config core.hooksPath x' > s.sh; bash < s.sh
+echo 'git config core.hooksPath x' > s.sh; chmod +x s.sh; ./s.sh
+echo 'git config core.hooksPath x' >> s.sh; sudo sh s.sh
+{ echo 'git config core.hooksPath x'; } > s.sh; sh s.sh
+(echo 'git config core.hooksPath x') > s.sh; sh s.sh
+echo 'git config core.hooksPath x' | cat > s.sh; zsh s.sh
+sed -n '/core.hooksPath/p' f > s.sh; sh s.sh
+sed -n '/core.hooksPath/p' f | sh
+sed -i -n '/core.hooksPath/p' f
+sed -n -i.bak '/core.hooksPath/p' f
+sed -n '/core.hooksPath/w s.sh' f
+sed -n '/core.hooksPath/e' f
+sed '/core.hooksPath/d' f
+sed -n -f x.sed core.hooksPath
+n=$(grep core.hooksPath f)
+EOF
+table pass '' <<'EOF'
+echo 'git config core.hooksPath x' > s.sh
+grep -rn core.hooksPath docs > out.txt; cat out.txt
+grep -rn core.hooksPath docs 2>/dev/null; sh x.sh
+echo core.hooksPath >/dev/null; sh x.sh
+sed -n '/core.hooksPath/p' f
+sed -nE '/core\.hooksPath/,/^$/p' f
+n=$(grep -c core.hooksPath f)
+EOF
 table pass '' <<'EOF'
 git config core.hooksPath
 git config --get core.hooksPath
@@ -955,6 +986,10 @@ f() { d=$(mktemp -d); }; rm -r $d/src
 (d=$(mktemp -d)); rm -r $d/src
 d=$(mktemp -d); rm -r ${d/*}/etc
 d=$(mktemp -d); echo x > ${d/*/src}/x
+d=$(mktemp -d); cp a.ts "${d//*/src}/a.ts"
+d=$(mktemp -d); touch "${d/*/src}/a.ts"
+d=$(mktemp -d); touch ${d/$d/src}/a.ts
+d=$(mktemp -d); touch "${d/#*/$PWD}/a.ts"
 d=$(mktemp -d); . ./env.sh; touch $d/x
 d=$(mktemp -d); source ./env.sh; touch $d/x
 d=$(mktemp -d); eval "$(cat f)"; touch $d/x
@@ -1291,6 +1326,14 @@ for c in "git -C $wt/main log -1" "git -C $wt/main status" "cat $wt/main/x.md" "
 done
 for c in "cd $wt/a && ls" "echo x > $wt/a/x.md" "cp x.md $nb/" "pnpm -C $wt/a build"; do
   check pass "$(fcx "$wt/main" "$c")"
+done
+# a link-making `cp` writes only the link it makes; a later write through that link still asks
+for c in "cp -al $wt/main/node_modules node_modules" "cp -l $wt/main/src/a.ts src/b.ts" "cp -s $wt/main/src/a.ts src/b.ts"; do
+  check pass "$(fcx "$wt/a" "$c")"
+done
+for c in "cp -s $wt/main/src/a.ts src/b.ts; echo 1 > src/b.ts" "cp -s $wt/main/src/a.ts src/b.ts; cp z src/b.ts" \
+  "cp -al $wt/main/node_modules node_modules; touch node_modules/x" "ln -s $wt/main/src x; cp a x/" "cp -l a.ts $wt/main/x.md"; do
+  check ask "$(fcx "$wt/a" "$c")" "another worktree"
 done
 check ctx "$(fcx "$wt/main" "git -C $wt/a commit -m x")"
 check ctx "$(fcx "$wt/a" "git -C $wt/a commit -m x")"
@@ -1629,6 +1672,15 @@ done
 for c in 'curl -sO x.example/a.txt' 'wget -q example.com' 'curl -sO --cacert certs/ca.pem https://x.example/y' \
   'cd ~ && wget -q -O /tmp/o x.example/.zshrc' 'curl -sO -E certs.d/client.pem https://x.example/y'; do
   check pass "$(fx "$c")"
+done
+# the value of a long option or a quoted header is no URL operand
+for c in 'wget --header \"Referer: a.com/.env\" https://example.com/x' 'curl -O -H \"Referer: a.com/.env\" https://example.com/x' \
+  'curl --cacert conf.d/ca.pem -O https://example.com/x.tgz' 'curl -O --referer a.com/.env https://example.com/x'; do
+  check pass "$(fx "$c")"
+done
+for c in 'curl -L --remote-name x.example/.env' 'curl --silent x.example/.env -O' 'curl -O --url x.example/.env' \
+  'sh -c \"curl -O x.example/.env\"' 'curl -O -H \"x: y\" x.example/.env'; do
+  check ask "$(fx "$c")" "[guard:protected"
 done
 # tar -C and unzip that only list, print or archive write nothing in the directory
 for c in 'tar -C ~/.ssh -czf /tmp/k.tgz .' 'tar -C .husky -cf /tmp/h.tar .' 'tar -tf a.tar -C ~/.ssh' \

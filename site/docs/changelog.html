@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@f7683f9cc6e6">
+<meta name="dos-source" content="CHANGELOG.md@e13340d9400b">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -130,8 +130,9 @@ merged branch when <code>AGENTS.md</code>, <code>CLAUDE.md</code> or <code>_Cont
 <li>Guard: a trailing redirect or comment no longer hides the destination of a copy, link, move or <code>git stash</code>; a URL
 without a scheme names its downloaded file; a <code>tar -C</code> or <code>unzip</code> that only lists or prints no longer asks; and the
 worktree check follows a link the line creates.</li>
-<li>Guard: reading or mentioning <code>core.hooksPath</code> no longer asks, only a <code>git push</code> with its own <code>$</code> or backquote asks
-as a default-branch push, and a local URL with a port and a path is no longer read as a password.</li>
+<li>Guard: a complete <code>git config</code> read of <code>core.hooksPath</code>, and a <code>grep</code>, <code>echo</code>, <code>sed -n</code> print or <code>git log</code> of it,
+no longer ask; any other mention does. Only a <code>git push</code> with its own <code>$</code> or backquote asks as a default-branch
+push, and a web URL with a port and a path is no longer read as a password.</li>
 <li>Guard: a linked worktree also reads the main checkout's project rules, and a submodule's worktree counts the
 submodule's checkout as the main one.</li>
 <li>parallel-lanes: <code>integrate</code> finds a relative <code>core.hooksPath</code> hook in the main checkout, reuses only the integration

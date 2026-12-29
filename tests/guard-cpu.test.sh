@@ -115,6 +115,27 @@ sys.exit(time.process_time() - t > float(sys.argv[2]))' "$(dirname "$0")/../plug
     { fail=1; echo "FAIL: cd_path over 300000 CDPATH mentions took over $limit s of CPU"; }
 fi
 
+# 120 KB of `mktemp -d` assignments, and 60 KB of escaped quotes after one, before a scout's write: both ask (a
+# per-quote rescan of the line's quoted strings was quadratic)
+if [ -n "${CHECK_TEST_COPY:-}" ]; then
+  echo "SKIP temporary directory CPU time: inside tests/check.test.sh"
+else
+  for gen in "''.join('AB%d=\$(mktemp -d);' % i for i in range(6000))[:120000].rsplit(';', 1)[0] + '; touch src/evil.ts'" \
+    "'d=\$(mktemp -d); touch src/evil.ts; echo ' + (chr(92) + chr(34)) * 30000"; do
+    out=$(python3 -c "import json,resource,subprocess,sys
+c = $gen
+try:
+    p = subprocess.run([sys.executable, sys.argv[1]], input=json.dumps({'tool_name': 'Bash', 'agent_type': 'developer-os:scout', 'tool_input': {'command': c}}).encode(),
+                       capture_output=True, timeout=30)
+except subprocess.TimeoutExpired:
+    print('timed out')
+    sys.exit()
+u = resource.getrusage(resource.RUSAGE_CHILDREN)
+print('slow %.1fs' % (u.ru_utime + u.ru_stime) if u.ru_utime + u.ru_stime > float(sys.argv[2]) else p.stdout.decode())" "$guard" "$limit")
+    case "$out" in *'"ask"'*) ;; *) fail=1; echo "FAIL: $gen: $(printf '%.200s' "$out")" ;; esac
+  done
+fi
+
 # GUARD-35: 240 KB of `eyJ` through the secret patterns and through a WebFetch URL (a quadratic JWT pattern took 16 s)
 if [ -n "${CHECK_TEST_COPY:-}" ]; then
   echo "SKIP eyJ CPU time: inside tests/check.test.sh"
