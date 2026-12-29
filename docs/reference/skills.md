@@ -302,12 +302,12 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
   asks whether to merge without CI.
 - **Clean-up:** leaves the head branch (switches the main worktree to the base, removes another clean linked
   worktree; one with git-ignored files other than dependency and build directories, one that is locked and one that
-  holds another registered worktree are kept with their local branch and listed under Needs you), fetches with prune and fast-forwards the base, deletes the local branch (`-D` only when its work is
+  holds another registered worktree are kept with their local branch and listed under Needs you), fetches with prune and fast-forwards the local base (a pull on a main checkout that is on it, a fetch without a switch when no worktree holds it; a base held by a linked worktree or diverged is listed under Needs you, and a missing one is not created), deletes the local branch (`-D` only when its work is
   in the base, or, after a squash or rebase merge, when its tip equals the pinned head; otherwise it offers
   `developer-os:cleanup`) and the remote branch in this repository (or the user's fork), only when its tip is the merged head and no open
   PR targets it. It never deletes the default or integration branch, the PR's base, `main`, `master`, `development`,
   `develop` or `dev`: after a release PR with such a head it switches no checkout and removes no worktree, and
-  fast-forwards the base only when the main checkout is already on it. For a fork's PR it touches a same-named local
+  still fast-forwards the base as above. For a fork's PR it touches a same-named local
   branch only when its tip is the merged head.
 - **Fork clone:** it uses the base repository's remote as open-pr does, and deletes the head branch on the push remote
   when the PR's head is in that repository, never in a contributor's fork.
