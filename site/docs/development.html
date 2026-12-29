@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@d5b525e31cff">
+<meta name="dos-source" content="docs/development.md@a515630f3991">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -373,7 +373,7 @@ named); <code>tests/audit-workflow.test.sh</code> runs <code>plugin/skills/audit
 per entry (done, red, broken, rewrite, timeout), no run of an untracked script, of a directory, of a quoted
 separator read as a script name or of a script not named with <code>--read</code>, and exit 2 on bad input or a wrong root;
 <code>tests/conventions-probes.test.sh</code> runs the <code>rg</code> probes on the <code>Probes:</code> lines of the conventions skills against
-positive and negative snippets, <code>tests/project-baseline-probes.test.sh</code> runs the two <code>rg</code> probes of
+positive and negative snippets and fails when a file with such a line lacks either, <code>tests/project-baseline-probes.test.sh</code> runs the two <code>rg</code> probes of
 project-baseline against a fixture workflow, and <code>tests/instruction-review-probes.test.sh</code> runs the history probe of
 instruction-review's <code>references/history.md</code> against fixture briefings (hits, a nested rules file, a line ending in
 the provenance marker and one with it mid-line, a plain number, a doc outside the briefings, clean briefings, an
