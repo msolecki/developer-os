@@ -66,7 +66,7 @@ What occupies the context of a session, and when:
 | Skill names and descriptions | Every session, by Claude Code's skill listing; a skill with `disable-model-invocation: true` lists no description | About 6,350 characters: the descriptions of 36 of the 38 skills (release-changelog and skill-usage set `disable-model-invocation: true`), each at most 200 characters since 2026-12-17, as the Skill descriptions stage of `scripts/check.sh` counts them | 80–1024 each, 12000 total of the listed ones (`scripts/check.sh`); the listing's own character budget, 1% of the context window, is shared with every other plugin and skill, and the least-invoked skills lose their descriptions first (D10) |
 | Agent descriptions | Every session, in the Agent tool's listing of the 14 agents | Small | 450 characters each, on one line (`scripts/check-budget.py`) |
 | Output-style descriptions | Shown in the `/config` output-style picker, not sent to the model; the model gets a style's body with every request only while the style is selected | Small | - |
-| A skill's body | When the model or the user invokes it | 1.7–19.9 KB per `SKILL.md` file (the size of the whole file, frontmatter included; 1000 bytes to the KB) | One screen where possible (CONTRIBUTING) |
+| A skill's body | When the model or the user invokes it | 1.7–20.5 KB per `SKILL.md` file (the size of the whole file, frontmatter included; 1000 bytes to the KB) | One screen where possible (CONTRIBUTING) |
 | An agent's body | When a skill or the main agent dispatches it, in the subagent's own context | 2.4–7.9 KB per file (the size of the whole file, frontmatter included) | - |
 | An output style | When selected; replaces the default style but keeps coding instructions | 0.6–2.4 KB | 2500 bytes each, only `name`, `description` and `keep-coding-instructions: true` in the frontmatter (Frontmatter stage of `scripts/check.sh`) |
 
@@ -213,7 +213,7 @@ project-baseline, docs-sync and instruction-review up to their reports, loads ea
 sends blocking findings to the verifier as audit-to-backlog does. audit-to-backlog also
 dispatches database-reviewer (data) and infra-reviewer (infra); code-review adds them for migration,
 schema, query, IaC or CI diffs, and security-auditor for auth, session, permission, middleware, tenant, crypto,
-deserialization or input-built outbound-request diffs; docs-sync may hand approved items to docs-writer; project-baseline asks
+deserialization or input-built outbound-request diffs; docs-sync may hand approved documentation items to docs-writer; project-baseline asks
 dependency-upgrader for the three dependencies furthest behind; session-retro, docs-sync, brain-search and
 brain-capture hand any searching or collecting they delegate to scout. The backlog contract shared by audit-to-backlog, project-baseline and
 implement-backlog is the `Backlog: <todo path>, <done path>` line, defaulting to `TODO.md` and

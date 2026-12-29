@@ -67,7 +67,9 @@ and audit skills below in one pass.
   `DESIGN.md` lines and the index rows that would point at nothing (an index left with no row is not copied). A file another item creates is left
   to that item. The content docs and `DESIGN.md` are left to docs-sync.
 - **Local plans:** when `git check-ignore -q docs/plans/x` fails, a `[local]` item appends `docs/plans/`
-  to the repository's untracked `.git/info/exclude` after approval, so plans never reach a commit.
+  to the repository's untracked `.git/info/exclude` after approval, so plans never reach a commit. That item
+  is the only one for ignoring `docs/plans/`: it covers docs-sync's state file too, so docs-sync's
+  `.gitignore` item keeps only its other lines.
 - **Deliberate choices:** a practice the project's `AGENTS.md`, `docs/pitfalls.md` or decision
   records reject on purpose is reported as `deliberate`, never proposed; a P0 or P1 finding against
   one is asked as a conflict question instead.
@@ -154,8 +156,9 @@ standard.
   commit, as a diff.
 - **Likely agent mistakes:** at most three, from reverts and repeated fix commits in git history
   and from corrections in the current conversation, each with a commit or session as evidence.
-- **Applying:** approved items that span more than three docs without uncommitted changes may go
-  to the `docs-writer` agent; any hunk no approved item covers is listed and kept only on a yes.
+- **Applying:** approved documentation items that span more than three docs without uncommitted changes
+  may go to the `docs-writer` agent, while `.gitignore` and instruction-file items are applied by the
+  session itself; any hunk no approved item covers is listed and kept only on a yes.
 
 ### instruction-review
 

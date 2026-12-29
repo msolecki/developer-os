@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@9d51a82cc8df">
+<meta name="dos-source" content="docs/reference/skills.md@ea4e1bf07039">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -102,7 +102,9 @@ approval it copies them one at a time, never overwriting a file that exists, the
 <code>DESIGN.md</code> lines and the index rows that would point at nothing (an index left with no row is not copied). A file another item creates is left
 to that item. The content docs and <code>DESIGN.md</code> are left to docs-sync.</li>
 <li><strong>Local plans:</strong> when <code>git check-ignore -q docs/plans/x</code> fails, a <code>[local]</code> item appends <code>docs/plans/</code>
-to the repository's untracked <code>.git/info/exclude</code> after approval, so plans never reach a commit.</li>
+to the repository's untracked <code>.git/info/exclude</code> after approval, so plans never reach a commit. That item
+is the only one for ignoring <code>docs/plans/</code>: it covers docs-sync's state file too, so docs-sync's
+<code>.gitignore</code> item keeps only its other lines.</li>
 <li><strong>Deliberate choices:</strong> a practice the project's <code>AGENTS.md</code>, <code>docs/pitfalls.md</code> or decision
 records reject on purpose is reported as <code>deliberate</code>, never proposed; a P0 or P1 finding against
 one is asked as a conflict question instead.</li>
@@ -189,8 +191,9 @@ sources.</li>
 commit, as a diff.</li>
 <li><strong>Likely agent mistakes:</strong> at most three, from reverts and repeated fix commits in git history
 and from corrections in the current conversation, each with a commit or session as evidence.</li>
-<li><strong>Applying:</strong> approved items that span more than three docs without uncommitted changes may go
-to the <code>docs-writer</code> agent; any hunk no approved item covers is listed and kept only on a yes.</li>
+<li><strong>Applying:</strong> approved documentation items that span more than three docs without uncommitted changes
+may go to the <code>docs-writer</code> agent, while <code>.gitignore</code> and instruction-file items are applied by the
+session itself; any hunk no approved item covers is listed and kept only on a yes.</li>
     </ul>
     <h3 id="instruction-review">instruction-review</h3>
     <p><a href="../../skills/instruction-review.html">Source</a>. Reviews <code>CLAUDE.md</code>/<code>AGENTS.md</code> (the
