@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@d43929a18943">
+<meta name="dos-source" content="docs/development.md@2f8d6ac77da3">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -490,6 +490,12 @@ own path, so it runs from any directory;
 finding for a cited line that moved, was removed or was rewritten (one line printed as <code>path:N</code>), and none for a
 doc line the range changed, a new doc or a missing file. It also checks the working tree as the head, a run from a
 subdirectory, <code>diff.interHunkContext</code> and a textconv driver, and the exit codes (0, 1, 2);
+<code>tests/worktree-hooks.test.sh</code> runs implement-backlog's <code>worktree_hooks.py</code> on temporary repositories with a linked
+worktree. It first shows git skipping a <code>pre-push</code> that a relative, git-ignored <code>core.hooksPath</code> leaves out of the
+worktree, then expects that hook to be named, husky's shims without a project hook to be left out, a
+husky hook only the main checkout wrote and one missing from a submodule's worktree to be named, silence for hooks
+every worktree shares, and the exit codes (0, 1, 2; 2 also for a bare repository or a separate git directory with a
+relative path);
 <code>tests/patterns.test.sh</code> feeds edits to <code>patterns.py</code> and expects the note for each pattern and silence
 for a test path, a Markdown file and an edit that adds nothing, a state directory of mode 700 with files of
 mode 600, a session file 9 days old removed while newer ones stay, and the list of shown notes cut to its

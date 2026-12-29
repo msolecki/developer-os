@@ -58,8 +58,8 @@ What occupies the context of a session, and when:
 
 | Part | When it loads | Size today | Limit |
 |---|---|---|---|
-| `rules/core.md` | Every `SessionStart`: startup, resume, `/clear`, compaction, fork | About 6.7 KB | 7100 bytes (`scripts/check-budget.py`); Claude Code caps each hook's output at 10,000 characters |
-| `rules/parallel.md` | `SessionStart` (startup, resume, `/clear`, compaction, fork) in a repository with more than one worktree | About 1.7 KB | 1800 bytes (`CAP` in `parallel-rules.py`) |
+| `rules/core.md` | Every `SessionStart`: startup, resume, `/clear`, compaction, fork | About 6.8 KB | 7100 bytes (`scripts/check-budget.py`); Claude Code caps each hook's output at 10,000 characters |
+| `rules/parallel.md` | `SessionStart` (startup, resume, `/clear`, compaction, fork) in a repository with more than one worktree | About 1.8 KB | 1800 bytes (`CAP` in `parallel-rules.py`) |
 | `rules/delegate.md` | `SubagentStart`, in each subagent that can edit files (not in the session) | About 1.2 KB | 1200 bytes (`CAP` in `subagent-rules.py`) |
 | State card | After a compaction, resume or fork inside a git repository | Up to 1024 bytes | The `CAP` in `state-card.py`; `scripts/check-budget.py` keeps each hook's `CAP` under 10,000 on its own (D30) |
 | Project note index | On startup and `/clear`, inside a git repository whose `_Context.md` names a vault project slug that has notes; after a compaction, the hub and the next 5 | Up to 3000 bytes | `CAP` and `MAX_NOTES` (25) in `brain-index.py`; a separate hook output, so it has its own 10,000-character cap (D30) |
