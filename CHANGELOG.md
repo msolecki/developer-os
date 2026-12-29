@@ -145,6 +145,25 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (SCRIPT-10).
 - The check refuses a skill whose `allowed-tools` pre-approves a scoped file-writing rule, such as `Edit(**)` or
   `Write(*)`; before, it caught only the bare tool names (CHECK-17).
+- merge-when-green re-reads an `UNKNOWN` merge state up to three times before it stops, and stops on `UNSTABLE` with the
+  failing or pending status named. pr-cycle gives a review-only verdict for a PR whose head is the default or
+  integration branch (FLOW-69).
+- merge-when-green fast-forwards the local base without a switch when no worktree holds it, also after a release PR, and
+  reads the remote head's tip right before it deletes that branch (FLOW-72).
+- release-changelog: the tag command puts a final release above its prereleases, a prerelease of an unreleased version no
+  longer counts as the last release, and a second read finds merges with changes of their own, such as conflict
+  resolutions (FLOW-70).
+- plan-status and session-retro no longer read `.devos-audit/` or another dot-directory as a plan set, and plan-status
+  no longer counts the project template's `EXAMPLE-01` item as work (SKILLS-37).
+- project-init lists one item for ignoring `docs/plans/`. docs-sync's residue probe catches the unfilled fields of
+  `_Context.md` and the `DESIGN.md` description, and docs-sync no longer hands `.gitignore` or instruction-file items to
+  docs-writer. The template docs index no longer links to a missing `decisions/` (SKILLS-38).
+- The PHP date probe also matches the `T` form and `\DateTimeImmutable`, and the Server Action probe finds an inline
+  `'use server'`. implementer loads monitoring-conventions and comments-conventions, and code review checks the comments
+  a diff adds against comments-conventions (CONV-06).
+- The `brain_index` option description names all three things it turns off (the note list, the notes named at edits and
+  the brain-search reminder), and the configuration reference no longer says the hooks read `brain_vault` from managed
+  settings (HOOKS-24).
 - skill-usage's preloaded report counts your own agents, so a skill they preload no longer reads as unused. The
   outcomes report no longer takes an interrupt line or a compaction summary for your next prompt, and reads the JSON
   form of `gh pr checks`.
