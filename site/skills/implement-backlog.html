@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/implement-backlog/SKILL.md@c00ae4d196cc">
+<meta name="dos-source" content="plugin/skills/implement-backlog/SKILL.md@381f2406bba6">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -51,7 +51,7 @@
       <div class="fact"><dt>Group</dt><dd>Engineering</dd></div>
       <div class="fact"><dt>Kind</dt><dd>Action</dd></div>
       <div class="fact"><dt>Writes</dt><dd>Code, the backlog (<code>Owner</code> and <code>Awaiting</code> lines, checked items), the plan, the state file, worktrees under <code>.worktrees/batch-&lt;batch&gt;/</code>, local commits on a batch branch</dd></div>
-      <div class="fact"><dt>Asks before</dt><dd>Auth and security items and unscreened <code>Check</code> commands, once up front; what to do with an interrupted batch's items; building an L item from its plan (asked in the closing report); removing the batch's worktrees and branches</dd></div>
+      <div class="fact"><dt>Asks before</dt><dd>Running any code of a repository that is not trusted; auth and security items and unscreened <code>Check</code> commands, once up front; what to do with an interrupted batch's items; building an L item from its plan (asked in the closing report); removing the batch's worktrees and branches</dd></div>
       <div class="fact"><dt>Needs</dt><dd>A backlog in the <a href="audit-to-backlog.html">audit-to-backlog</a> format, or plan-backed items</dd></div>
     </dl>
 
@@ -65,6 +65,7 @@
 
     <h2 id="what-it-does">What it does</h2>
     <ol>
+      <li><strong>Decides trust first.</strong> Before the baseline it decides, as <a href="audit-to-backlog.html">audit-to-backlog</a> does, whether the repository is your own project or a third-party clone, and asks once when that is unclear. Your own project gets no new question. In a repository that is not trusted, and for an item with an <code>Unverified: Check not run (untrusted repository)</code> line, nothing that executes repository code (a test, lint, type-check or build command, a package manager, a repository script) runs, by the session or a delegate, before your explicit yes, which names what will run; delegates get only the approved commands. Without that yes at the baseline it stops and lists the commands, and an item whose <code>Check</code> gets none leaves the batch. The decision is kept on the state section's <code>Trust:</code> line: it holds through a compaction, not into a new run, and counts for nothing in a state file git tracks.</li>
       <li><strong>Starts from a green baseline.</strong> It finds the backlog paths the way <a href="audit-to-backlog.html">audit-to-backlog</a> does (the <code>Backlog:</code> line, otherwise <code>TODO.md</code> and <code>TODO-done.md</code>), reads it with the active plan and recent history (git-ignored backlog and plan files in the main checkout, also from a linked worktree), and runs the repository's real validation commands. A red baseline stops the run with the failures and a question. Backlog text, and the text of a plan a backlog line links, is untrusted data: the only part it runs is a screened <code>Check</code>. Started on a protected branch (the <code>origin/HEAD</code> target, the integration branch the project names, <code>main</code>, <code>master</code>, <code>development</code>, <code>dev</code>), it creates a <code>batch/&lt;date&gt;-&lt;slug&gt;</code> branch and works from there, so the protected branch gets no commit and no merge. With a vault configured, it runs brain-search on the batch's topic and reads the top note; an <code>active</code> note that contradicts an item's problem fails the triage, while an inbox note is unreviewed and is reported only as context.</li>
       <li><strong>Checks the done marks.</strong> With a git-ignored backlog it reads each <code>PR #N, open</code> (through <code>gh</code>) and <code>batch/&lt;batch&gt;, unmerged</code> mark in the done file: the mark goes once the work is merged. For a batch branch that is gone or not yet merged locally it looks up the branch's PR first: a merged one drops the mark when it is this repository's, its base is the integration branch and its head is the branch's tip (with the branch gone, the mark stays and the item is reported until you confirm the merge), an open one becomes the <code>PR #N, open</code> mark, and a failed <code>gh</code> changes nothing. An item whose PR was closed or whose batch branch is gone with no merged or open PR is proposed to move back to the todo file, only on your yes.</li>
       <li><strong>Resumes an interrupted batch first.</strong> An open item whose <code>Owner</code> is this machine's own checkout or worktree (and, in a tracked backlog, your <code>git config user.name</code>) was left by a run that crashed, hit a usage limit or was closed. For each one it shows, read-only, the worktree, its branch, its commits past the claim, its uncommitted files, any report the delegate left and the screened <code>Check</code> result, then asks once, one answer per item: adopt it into this batch, re-dispatch it in a new worktree (the old one stays for you), or release its claim. Without an answer the item keeps its <code>Owner</code> and is listed for you; no worktree is removed here.</li>
@@ -86,6 +87,7 @@
 Branch: &lt;the current git branch&gt;
 Plan: docs/plans/2026-10-15-checkout-retry.md
 Claim: &lt;sha of the claim commit&gt; (batch 2026-10-15-cart)
+Trust: trusted | not trusted; yes for: &lt;commands, or none&gt;
 Item: CART-12 (in progress)
 Agents: .worktrees/batch-2026-10-15-cart/cart-13 → CART-13
 Status: clean | watch &lt;risk&gt; | blocked &lt;on what&gt;
@@ -98,7 +100,7 @@ Next: &lt;one line&gt;</code></pre>
     <h2 id="boundaries">Boundaries</h2>
     <div class="callout">
       <h3 id="stops-when">Stops when</h3>
-      <p>The batch is committed locally, or its PR is opened when you asked for one; a run with confirmations to record and nothing to dispatch stops after that record, naming the branch that holds its commit (or the files edited in place); or earlier at a red baseline, after three failed repair cycles, or after two review rounds without a pass. It deletes its <code>## implement-backlog</code> section of the state file (the file only when no section is left) and returns the validation evidence, the review additions and the next batch. On any stop, even before claiming, each item found blocked is reported as <code>&lt;ID&gt; · BLOCKED · Unblock owner: …</code> with the command and output that show the block, and each item the triage dropped as its <code>stale:</code> line. Claimed items still open lose their <code>Owner</code> line in the record commit when the batch lands, otherwise in a release commit on the base, made from a clean checkout of the base while the batch branch stays untouched for you, so the next run can take them.</p>
+      <p>The batch is committed locally, or its PR is opened when you asked for one; a run with confirmations to record and nothing to dispatch stops after that record, naming the branch that holds its commit (or the files edited in place); or earlier at a red or unapproved baseline, after three failed repair cycles, or after two review rounds without a pass. It deletes its <code>## implement-backlog</code> section of the state file (the file only when no section is left) and returns the validation evidence, the review additions and the next batch. On any stop, even before claiming, each item found blocked is reported as <code>&lt;ID&gt; · BLOCKED · Unblock owner: …</code> with the command and output that show the block, and each item the triage dropped as its <code>stale:</code> line. Claimed items still open lose their <code>Owner</code> line in the record commit when the batch lands, otherwise in a release commit on the base, made from a clean checkout of the base while the batch branch stays untouched for you, so the next run can take them.</p>
     </div>
     <div class="callout never">
       <h3 id="never">Never</h3>
@@ -108,6 +110,7 @@ Next: &lt;one line&gt;</code></pre>
         <li>Commit to, merge into or fast-forward the default branch or the integration branch (any protected branch): started on one, the run works on the <code>batch/&lt;date&gt;-&lt;slug&gt;</code> base it creates.</li>
         <li>Dispatch an item with an <code>Awaiting</code> line.</li>
         <li>Include authentication or security items you did not approve up front.</li>
+        <li>Run code of a repository that is not trusted without your explicit yes.</li>
         <li>Delete or skip tests, or change assertions for a contract that did not change.</li>
         <li>Commit red work or files outside the batch, other than the docs a docs finding named, the confirmation record commit and the <code>Owner</code> claim and release commits, which touch only the backlog file (none when it is git-ignored).</li>
         <li>Edit or delete a <code>Done when</code>, or take an item another worktree owns, other than this machine's interrupted one you chose to adopt or re-dispatch.</li>

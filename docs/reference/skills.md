@@ -406,6 +406,12 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   backlog item, or run it through parallel-lanes); screens every `Check`, then asks once up front about
   auth/security items and any `Check` the screen did not clear, then triages, then claims. With a
   vault configured it runs brain-search on the batch's topic and reads the top note.
+- **Trust:** before the baseline it decides, as audit-to-backlog does, whether the repository is your own project or a
+  third-party clone (it asks once when unclear); your own project gets no new question. In a repository that is not
+  trusted, and for an item with an `Unverified: Check not run (untrusted repository)` line, nothing that executes
+  repository code (tests, lint, type-check, build, a package manager, a repository script) runs, by the session or a
+  delegate, before your explicit yes, which names what will run. Without it at the baseline the run stops and lists the
+  commands. The decision is kept on the state section's `Trust:` line, for this run only, and ignored in a state file git tracks.
 - **Plan-backed items:** a backlog bullet, checkbox or plain, that links or names one plan in the planning
   location whose open steps state `What`, `Where` and `Test`, and is not in the backlog format, is one item named after the plan file:
   `Where` from the steps, `Done when` from each `What`, a `Check` per step from a `Test` that is one

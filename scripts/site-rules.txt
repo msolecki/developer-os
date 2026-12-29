@@ -14,7 +14,7 @@ site/skills/code-review.html 36f651d43f46
 site/skills/deploy-checklist.html a8b26ab962a8
 site/skills/docs-sync.html 13a75397424c
 site/skills/fix-pr.html b17c66cdf19e
-site/skills/implement-backlog.html 8e5e926a674c
+site/skills/implement-backlog.html 38cdae78af0d
 site/skills/incident-postmortem.html 4f50b27fbaeb
 site/skills/instruction-review.html c815a5c4d60f
 site/skills/merge-when-green.html 41a51a68e0a4

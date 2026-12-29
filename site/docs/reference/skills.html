@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@9d51a82cc8df">
+<meta name="dos-source" content="docs/reference/skills.md@891e31e7c4ce">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -427,6 +427,12 @@ lists every other open line as <code>unformatted</code> with its next step (comp
 backlog item, or run it through parallel-lanes); screens every <code>Check</code>, then asks once up front about
 auth/security items and any <code>Check</code> the screen did not clear, then triages, then claims. With a
 vault configured it runs brain-search on the batch's topic and reads the top note.</li>
+<li><strong>Trust:</strong> before the baseline it decides, as audit-to-backlog does, whether the repository is your own project or a
+third-party clone (it asks once when unclear); your own project gets no new question. In a repository that is not
+trusted, and for an item with an <code>Unverified: Check not run (untrusted repository)</code> line, nothing that executes
+repository code (tests, lint, type-check, build, a package manager, a repository script) runs, by the session or a
+delegate, before your explicit yes, which names what will run. Without it at the baseline the run stops and lists the
+commands. The decision is kept on the state section's <code>Trust:</code> line, for this run only, and ignored in a state file git tracks.</li>
 <li><strong>Plan-backed items:</strong> a backlog bullet, checkbox or plain, that links or names one plan in the planning
 location whose open steps state <code>What</code>, <code>Where</code> and <code>Test</code>, and is not in the backlog format, is one item named after the plan file:
 <code>Where</code> from the steps, <code>Done when</code> from each <code>What</code>, a <code>Check</code> per step from a <code>Test</code> that is one
