@@ -356,7 +356,7 @@ named); `tests/audit-workflow.test.sh` runs `plugin/skills/audit-to-backlog/audi
 per entry (done, red, broken, rewrite, timeout), no run of an untracked script, of a directory, of a quoted
 separator read as a script name or of a script not named with `--read`, and exit 2 on bad input or a wrong root;
 `tests/conventions-probes.test.sh` runs the `rg` probes on the `Probes:` lines of the conventions skills against
-positive and negative snippets, `tests/project-baseline-probes.test.sh` runs the two `rg` probes of
+positive and negative snippets and fails when a file with such a line lacks either, `tests/project-baseline-probes.test.sh` runs the two `rg` probes of
 project-baseline against a fixture workflow, and `tests/instruction-review-probes.test.sh` runs the history probe of
 instruction-review's `references/history.md` against fixture briefings (hits, a nested rules file, a line ending in
 the provenance marker and one with it mid-line, a plain number, a doc outside the briefings, clean briefings, an

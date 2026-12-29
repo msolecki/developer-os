@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@9d51a82cc8df">
+<meta name="dos-source" content="docs/reference/skills.md@05984bce6944">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -894,8 +894,8 @@ from forms, APIs and route parameters is schema-validated; every endpoint that c
 ownership, and a page, layout or edge check does not cover it; one server-side data layer authorizes and returns
 minimal fields and alone reads secrets; no secret in a browser-shipped variable (<code>NEXT_PUBLIC_</code>, <code>VITE_</code>, <code>PUBLIC_</code>);
 UI mutations return <code>{ ok, data? | error }</code>; analytics through the wrapper behind consent. Framework rules and
-probes are in <code>references/&lt;framework&gt;.md</code> (<code>nextjs</code>: Server Components by default, every <code>use server</code> function is a
-public POST endpoint, <code>proxy.ts</code> is optimistic, a <code>server-only</code> Data Access Layer with DTOs, bracket params are input).</p>
+probes are in <code>references/&lt;framework&gt;.md</code> (<code>nextjs</code>: Server Components by default, every Server Action, inline ones
+included, exported or not, is a public POST endpoint, <code>proxy.ts</code> is optimistic, a <code>server-only</code> Data Access Layer with DTOs, bracket params are input).</p>
     <h3 id="error-handling-conventions">error-handling-conventions</h3>
     <p><a href="../../skills/error-handling-conventions.html">Source</a>. Loads for error handling in
 server and library code, in any language. An error raised while handling another keeps the original as

@@ -9,4 +9,4 @@
 | Failure message | `self::assertSame(200, $res->getStatusCode(), (string) $res->getBody())` | a bare `assertTrue($ok)` |
 | No hidden flake | find the race; wait on the state the test depends on | a retry attribute or extension, `sleep()`, a raised time limit |
 
-Probes: `rg -n "new DateTime(Immutable)?\('[0-9-]+ [0-9:]+'\)" tests` for fixtures without an offset; `rg -n 'createMock\(' tests`; `rg -n 'sleep\(|retry' tests phpunit.xml*`.
+Probes: `rg -n "new \x5c?DateTime(Immutable)?\('[0-9-]+[T ][0-9:]+'\)" tests` for fixtures without an offset; `rg -n 'createMock\(' tests`; `rg -n 'sleep\(|retry' tests phpunit.xml*`.

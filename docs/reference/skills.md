@@ -921,8 +921,8 @@ from forms, APIs and route parameters is schema-validated; every endpoint that c
 ownership, and a page, layout or edge check does not cover it; one server-side data layer authorizes and returns
 minimal fields and alone reads secrets; no secret in a browser-shipped variable (`NEXT_PUBLIC_`, `VITE_`, `PUBLIC_`);
 UI mutations return `{ ok, data? | error }`; analytics through the wrapper behind consent. Framework rules and
-probes are in `references/<framework>.md` (`nextjs`: Server Components by default, every `use server` function is a
-public POST endpoint, `proxy.ts` is optimistic, a `server-only` Data Access Layer with DTOs, bracket params are input).
+probes are in `references/<framework>.md` (`nextjs`: Server Components by default, every Server Action, inline ones
+included, exported or not, is a public POST endpoint, `proxy.ts` is optimistic, a `server-only` Data Access Layer with DTOs, bracket params are input).
 
 ### error-handling-conventions
 
