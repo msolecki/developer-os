@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@2ba7cf231508">
+<meta name="dos-source" content="docs/development.md@d43929a18943">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -217,7 +217,7 @@ diagrams on <code>workflow.html</code>; each diagram's element ids exist on one 
 one renders at rest;</li>
 <li><code>assets/fonts/</code>, IBM Plex Sans (one variable file for the weights 400 to 600) and IBM Plex Mono (400 and 500)
 as Latin-subset woff2 files, with their license in <code>OFL.txt</code>; <code>site.css</code> declares them with <code>font-display: swap</code>
-and every page preloads the sans file, so a page loads nothing from another host;</li>
+and every page preloads the sans file, so the one thing a page loads from another host is the visit statistics (<code>assets/analytics.js</code>, D43);</li>
 <li><code>assets/og/</code>, the 1200×630 link-preview cards (<code>home</code>, <code>docs</code>, <code>skills</code>, <code>agents</code>), and the favicons;</li>
 <li><code>sitemap.xml</code>, one <code>&lt;loc&gt;</code> per indexable page (every page but those with <code>noindex</code>).</li>
     </ul>
@@ -232,6 +232,33 @@ both, then record with <code>node scripts/video/voice.mjs &lt;build dir&gt;</cod
 <code>node scripts/video/render.mjs &lt;build dir&gt;</code> (offline; needs Node 22, ffmpeg and Chrome). The render stops when the
 narration states another number of skills, agents or hook scripts than <code>plugin/</code> holds. Then update the video's
 <code>duration</code> and <code>uploadDate</code> in the JSON-LD of <code>site/index.html</code>.</p>
+    <h3 id="site-analytics">Site analytics</h3>
+    <p><code>site.js</code> loads <code>assets/analytics.js</code> on every page. It adds the footer notice, then sends events to the PostHog EU
+project <code>developer os</code> (424178) only from <code>msolecki.github.io/developer-os/</code>, and not with Do Not Track, Global Privacy
+Control or the saved <code>?analytics=off</code>; a local copy, a preview or a fork sends nothing. PostHog's own events
+(<code>$pageview</code>, <code>$pageleave</code>, <code>$autocapture</code>, <code>$web_vitals</code>, <code>$exception</code>) and these carry <code>page_type</code> (<code>landing</code>, <code>docs</code>,
+<code>skill</code>, <code>skills_index</code>, <code>overview</code>, <code>not_found</code>):</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Event</th><th scope="col">Sent when</th><th scope="col">Properties</th></tr></thead>
+        <tbody>
+          <tr><td><code>install_command_copied</code></td><td>An install command is copied: the site's conversion</td><td><code>method</code> (<code>button</code>, <code>selection</code>), <code>area</code></td></tr>
+          <tr><td><code>code_copied</code></td><td>Another code block's Copy button is clicked</td><td><code>area</code></td></tr>
+          <tr><td><code>cta_clicked</code></td><td>A button-styled link that does not go to GitHub is clicked</td><td><code>cta</code>, <code>area</code></td></tr>
+          <tr><td><code>github_clicked</code></td><td>A link to GitHub is clicked</td><td><code>target</code> (<code>repository</code>, <code>issues</code>, <code>file</code>, <code>other</code>), <code>area</code></td></tr>
+          <tr><td><code>section_viewed</code></td><td>A landing section stays in the middle of the screen for a second</td><td><code>section</code></td></tr>
+          <tr><td><code>guard_demo_used</code></td><td>A command is tried in the guard demo</td><td><code>command</code></td></tr>
+          <tr><td><code>faq_opened</code></td><td>A question on the landing page is opened</td><td><code>question</code></td></tr>
+          <tr><td><code>video_played</code>, <code>video_progress</code>, <code>video_completed</code></td><td>The explainer starts, reaches 25, 50 or 75 percent (skipping ahead counts only the furthest), ends</td><td><code>percent</code></td></tr>
+          <tr><td><code>skill_filter_used</code></td><td>The skills index was filtered</td><td><code>source</code> (<code>typed</code>, <code>address</code>), <code>results</code>; never the text</td></tr>
+          <tr><td><code>page_not_found</code></td><td>The 404 page opens</td><td><code>path</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><code>area</code> is the id of the landing section, or <code>hero</code>, <code>header</code>, <code>footer</code>, <code>sidebar</code> or <code>content</code>. A new event needs a row here,
+a case in <code>tests/site-analytics.test.sh</code> and, when it records something new about a visitor, a line in
+<a href="workflow.html#this-website">This website</a>. The project token in the file is public and write-only. The numbers are a
+floor: many developers block PostHog, and cookieless counting sees the same person on another day as a new visitor.</p>
     <p>A link to a file in this repository on GitHub points at <code>main</code> (<code>.../blob/main/&lt;path&gt;</code> or <code>.../tree/main/&lt;path&gt;</code>),
 the default branch, which changes only by a release (D42).</p>
     <p>A diagram wider than the text column sits in a <code>table-wrap wide-fig</code> element. From a viewport of 1181px it
@@ -366,7 +393,9 @@ line to fail, shell text in a title to stay text, and both to reach it through <
 <code>scripts/og/render.py</code>'s <code>find_browser()</code> with a <code>CHROME</code> override, with a non-executable one and with no browser
 (a message naming <code>CHROME</code>, exit 1), checks the home card's headline against the <code>&lt;h1&gt;</code> and <code>og:image:alt</code> of
 <code>site/index.html</code>, and runs the whole script against a stub browser (four cards, no placeholder left, a failing browser
-named); <code>tests/audit-workflow.test.sh</code> runs <code>plugin/skills/audit-to-backlog/audit.js</code> with stubbed <code>agent</code>, <code>parallel</code> and
+named); <code>tests/site-analytics.test.sh</code> runs <code>site/assets/analytics.js</code> on a stub page and
+expects no script and no event off the published site or with an opt-out, the cookieless configuration, a page type on
+every event, no typed or copied text in any event, and links sent by beacon; <code>tests/audit-workflow.test.sh</code> runs <code>plugin/skills/audit-to-backlog/audit.js</code> with stubbed <code>agent</code>, <code>parallel</code> and
 <code>pipeline</code> and expects a throw on missing or text <code>args</code>, the merge of one finding found twice, every screened <code>Check</code> returned in <code>checks</code> and no agent started for one,
 <code>readRoot</code> and <code>runRoot</code> named in the briefs, <code>lastIds</code> numbering and sessions of at most six items;
 <code>tests/audit-run-checks.test.sh</code> runs audit-to-backlog's <code>run_checks.py</code> in a temporary repository and expects a status
@@ -490,8 +519,8 @@ before any <code>cd</code>), calls <code>assert_eq NAME WANT GOT</code> through 
 <code>tests/parallel-rules.test.sh</code>, <code>tests/state-card-compactions.test.sh</code>, <code>tests/subagent-rules.test.sh</code>,
 <code>tests/project-baseline-probes.test.sh</code> and <code>tests/instruction-review-probes.test.sh</code> (a <code>fails</code> counter, another
 argument order or output stream), <code>tests/site-page.test.sh</code> (it greps a file), <code>tests/conventions-probes.test.sh</code> and the
-<code>expect</code> of the <code>check-*</code> tests (they run a command and compare its pass or fail), and <code>tests/hooks-wiring.test.sh</code> and
-<code>tests/audit-workflow.test.sh</code> (their assertions are Python and Node).
+<code>expect</code> of the <code>check-*</code> tests (they run a command and compare its pass or fail), and <code>tests/hooks-wiring.test.sh</code>,
+<code>tests/audit-workflow.test.sh</code> and <code>tests/site-analytics.test.sh</code> (their assertions are Python and Node).
 After changing a hook, run its test from the repository root, for example <code>sh tests/guard.test.sh</code>,
 and add a fixture for the case you changed.</p>
     <h2 id="usage-reports">Usage reports</h2>

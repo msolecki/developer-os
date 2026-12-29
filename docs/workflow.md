@@ -516,6 +516,21 @@ line DELETE/KEEP/REWRITE with a source, flags hedges and contradictions, never c
 rules, lists what it did NOT RUN, and applies nothing without approval. Inside the developer-os
 repository it also reviews `plugin/rules/core.md`.
 
+## This website
+
+The documentation website (`msolecki.github.io/developer-os`) counts visits; the plugin does not. The numbers go to
+PostHog, on servers in the EU, and answer one question: which pages lead a visitor to an install.
+
+- **Recorded:** the page and the page a visit came from, clicks on links and buttons, a copied install command (not the
+  text of other copied code), the video and landing sections reached, the questions opened, how many skills the filter
+  matched, loading speed, script errors, and the browser, system, screen size, language and time zone.
+- **Not recorded:** what you type in the skill filter, your IP address or a location derived from it, or a replay of the visit. The
+  statistics store no cookie or other identifier in your browser. PostHog's servers count visitors with a hash and
+  then drop the IP address.
+- **Off switch:** Do Not Track or Global Privacy Control in the browser, or open the website once with
+  `?analytics=off` added to the address, before any `#` (`?analytics=on` turns it back on); that saves one entry in the
+  browser's local storage. With any of them the page loads nothing from PostHog.
+
 ## Built-in commands with similar names
 
 Claude Code ships commands that overlap with some developer-os skills. The names never collide
