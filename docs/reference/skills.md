@@ -184,7 +184,9 @@ specialists: security (`security-auditor`), performance (`performance-engineer`)
 UI and accessibility (`frontend-reviewer`, skipped without a user interface); never a general-purpose agent. It
 first decides whether the repository is trusted (asking once when unclear): a third-party clone gets an
 `Untrusted repository` line in every brief, so reviewers only read, and your own project a
-`Trusted repository: yes` line, which lets a reviewer run an installed local scanner. Each
+`Trusted repository: yes` line, which lets a reviewer run an installed local scanner. Before the
+first dispatch it writes the decision as `Trusted: yes` or `Trusted: no` in its `.devos-state.md` section; after a
+compaction a missing line, or a state file git tracks, means not trusted. Each
 perspective's report is written to `docs/plans/.devos-audit/<date>/` (never committed), and a resumed run dispatches
 only the missing ones. Every finding needs `file:line`, current-code
 evidence, a fix, a `Done when` and a runnable `Check` (a negated grep paired with `test -f`, no

@@ -4,6 +4,8 @@ SKILL.md says when this variant applies and gives the paths of `audit.js` and `r
 
 `scope` is paths, never a diff reference, since the types, arch, ui and a11y reviewers have no shell and cannot run git: turn a diff reference into its file list yourself with `git diff --name-only <ref>` and pass that list, space-separated, as `scope`; with an empty list there is nothing to audit, so say that and make no call (an empty `scope` means the whole repository).
 
+Write the state section, its `Trusted:` line included, before the call. After a compaction, `trusted` is `true` only when that line says `yes` and counts (SKILL.md's Establish scope).
+
 When `trusted` is not `true`, SKILL.md's rule for a repository that is not trusted holds here too: run no `Check` that executes repository code, not after an approval either, never pass `--read`, and give each item whose `Check` was not run for that reason the line `Unverified: Check not run (untrusted repository)`, in place of the `Check not run` part of an `Unverified:` line it has; keep the other reasons on that line, which say what the verifier could not confirm.
 
 Then run the returned Checks yourself, with one script and no agent: write `checks` unchanged to `checks.json` in the `Reports:` directory and run, in the background when it holds test scripts:
