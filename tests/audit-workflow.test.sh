@@ -97,7 +97,7 @@ function eq(got, want, what) {
         finding({ id: 'COR-04', severity: 'P3', line: 4, problem: 'w', Check: 'Manual: look - no command' }),
       ]),
     })
-    eq(r.checks, [{ id: 'COR-05', commands: ['test -f x'] }, { id: 'COR-06', commands: ['test -f y'] }], 'checks')
+    eq(r.checks, [{ id: 'COR-05', commands: ['test -f x'], verdict: 'CONFIRMED' }, { id: 'COR-06', commands: ['test -f y'], verdict: 'NONE' }], 'checks')
     eq(calls.filter(c => /^check/.test(c.opts.label || '')).length, 0, 'check agents')
   })
 
@@ -111,7 +111,7 @@ function eq(got, want, what) {
       dup: () => ({ groups: [[1, 2], [0, 1]] }),
     })
     eq(r.items.length, 1, 'items')
-    eq(r.checks, [{ id: 'COR-01', commands: ['test -f x', 'test -f y'], unrun: ['Merged finding 2'] }], 'checks')
+    eq(r.checks, [{ id: 'COR-01', commands: ['test -f x', 'test -f y'], verdict: 'CONFIRMED', unrun: ['Merged finding 2'] }], 'checks')
     eq(r.items[0].merged.map(m => [m.id, m.Where, m.problem, m.Check]),
       [['Merged finding 1', 'a.js:1', 'y', 'test -f y'], ['Merged finding 2', 'a.js:1', 'z', 'pytest -q z']], 'the merged findings stay readable')
     // Split reviewers each number from 01, so their own IDs would name another item, or this one.
@@ -177,7 +177,7 @@ function eq(got, want, what) {
         ]),
         verify: o => ({ verdict: o.label === 'verify:COR-03' ? 'REFUTED' : 'CONFIRMED', evidence: 'a.js:1', claims: 1, claims_checked: 1, shapeTraced: true }),
       })
-      eq(r.checks, [{ id: 'COR-02', commands: ['test -f y'] }], 'checks for ' + JSON.stringify(empty))
+      eq(r.checks, [{ id: 'COR-02', commands: ['test -f y'], verdict: 'CONFIRMED' }], 'checks for ' + JSON.stringify(empty))
       const md = r.items[0].markdown.split('\n')
       eq([md[7].startsWith('  - Check: Manual: '), md[8]], [true, '  - Unverified: no Check'], 'item lines for ' + JSON.stringify(empty))
     }
@@ -189,7 +189,52 @@ function eq(got, want, what) {
       verify: () => ({ verdict: 'REFUTED', evidence: 'a.js:1', claims: 1, claims_checked: 1, shapeTraced: true }),
     })
     eq([r.items.length, r.disputed.map(d => [d.key, d.id])], [0, [['disputed-1', 'COR-01']]], 'items, disputed')
-    eq(r.checks, [{ id: 'disputed-1', commands: ['test -f x'] }], 'checks')
+    eq(r.checks, [{ id: 'disputed-1', commands: ['test -f x'], verdict: 'REFUTED' }], 'checks')
+  })
+
+  // WF-16: the session keeps a CONFIRMED item whose Check passes, so only a verifier's own CONFIRMED may say so.
+  await t('a check entry carries the verdict a verifier gave, and NONE without one that stands', async () => {
+    const full = { claims: 1, claims_checked: 1, shapeTraced: true, evidence: 'a.js:1' }
+    for (const [answer, severity, want] of [
+      [() => Object.assign({ verdict: 'CONFIRMED' }, full), 'P2', 'CONFIRMED'],
+      [() => Object.assign({ verdict: 'UNDECIDED' }, full), 'P2', 'UNDECIDED'],
+      [() => null, 'P2', 'NONE'],
+      [() => { throw new Error('stalled') }, 'P1', 'NONE'],
+      [() => Object.assign({ verdict: 'REFUTED' }, full, { claims_checked: 0 }), 'P2', 'NONE'],
+      [() => Object.assign({ verdict: 'CONFIRMED' }, full), 'P3', 'NONE'],
+    ]) {
+      const { r } = await run({ perspectives: ['correctness'] }, {
+        review: () => report('correctness', [finding({ severity, Check: 'test -f x' })]),
+        verify: answer,
+      })
+      eq(r.checks, [{ id: 'COR-01', commands: ['test -f x'], verdict: want }], severity + ' ' + want)
+    }
+  })
+
+  await t('a check entry over merged findings is CONFIRMED when a verifier confirmed any of them', async () => {
+    for (const [first, second, answers, want] of [
+      ['P1', 'P2', { 'verify:COR-01': 'UNDECIDED', 'verify:COR-02': 'CONFIRMED' }, 'CONFIRMED'],
+      ['P1', 'P3', { 'verify:COR-01': 'CONFIRMED' }, 'CONFIRMED'],
+      ['P1', 'P3', { 'verify:COR-01': 'UNDECIDED' }, 'UNDECIDED'],
+      ['P1', 'P2', { 'verify:COR-01': 'UNDECIDED', 'verify:COR-02': 'UNDECIDED' }, 'UNDECIDED'],
+      ['P3', 'P3', {}, 'NONE'],
+    ]) {
+      const { r } = await run({ perspectives: ['correctness'] }, {
+        review: () => report('correctness', [
+          finding({ id: 'COR-01', severity: first, line: 1, problem: 'x', Check: 'test -f x' }),
+          finding({ id: 'COR-02', severity: second, line: 2, problem: 'y', Check: 'test -f y' }),
+        ]),
+        verify: o => ({ verdict: answers[o.label], evidence: 'a.js:1', claims: 1, claims_checked: 1, shapeTraced: true }),
+        dup: () => ({ groups: [[0, 1]] }),
+      })
+      eq(r.checks.map(c => c.verdict), [want], first + '+' + second + ' ' + JSON.stringify(answers))
+    }
+  })
+
+  await t('the skill keeps a CONFIRMED item whose Check passes and rewrites the Check', async () => {
+    const skill = fs.readFileSync(process.argv[2].replace(/audit\.js$/, 'references/workflow.md'), 'utf8')
+    if (!/^- `done`:[^\n]*`CONFIRMED`[^\n]*keep the item[^\n]*until it runs red/m.test(skill)) throw new Error('workflow.md drops a confirmed finding whose Check passes')
+    if (!/^- `done`:[^\n]*Otherwise drop the item/m.test(skill)) throw new Error('workflow.md does not drop an unconfirmed item')
   })
 
   // #239: a frozen clone is read while the Checks run in the checkout with the installed tools.
@@ -532,7 +577,7 @@ function eq(got, want, what) {
     const { r, calls } = await run({ perspectives: ['correctness'], carried }, { review: () => report('correctness', []) })
     eq(r.items.map(i => i.was), ['CARRIED-1'], 'only the valid carried entry')
     eq(r.items[0].id, 'CARRIED-01', 'numbered under its prefix')
-    eq(r.checks, [{ id: 'CARRIED-01', commands: ['test -f nothing'] }], 'its Check is returned')
+    eq(r.checks, [{ id: 'CARRIED-01', commands: ['test -f nothing'], verdict: 'CONFIRMED' }], 'its Check is returned')
     eq(calls.some(c => c.opts.label === 'verify:CARRIED-1'), true, 'it was verified')
   })
 

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@470046814938">
+<meta name="dos-source" content="docs/reference/skills.md@de20494208f0">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -217,7 +217,9 @@ specialists: security (<code>security-auditor</code>), performance (<code>perfor
 UI and accessibility (<code>frontend-reviewer</code>, skipped without a user interface); never a general-purpose agent. It
 first decides whether the repository is trusted (asking once when unclear): a third-party clone gets an
 <code>Untrusted repository</code> line in every brief, so reviewers only read, and your own project a
-<code>Trusted repository: yes</code> line, which lets a reviewer run an installed local scanner. Each
+<code>Trusted repository: yes</code> line, which lets a reviewer run an installed local scanner. Before the
+first dispatch it writes the decision as <code>Trusted: yes</code> or <code>Trusted: no</code> in its <code>.devos-state.md</code> section; after a
+compaction a missing line, or a state file git tracks, means not trusted. Each
 perspective's report is written to <code>docs/plans/.devos-audit/&lt;date&gt;/</code> (never committed), and a resumed run dispatches
 only the missing ones. Every finding needs <code>file:line</code>, current-code
 evidence, a fix, a <code>Done when</code> and a runnable <code>Check</code> (a negated grep paired with <code>test -f</code>, no
