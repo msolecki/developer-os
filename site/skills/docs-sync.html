@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/docs-sync/SKILL.md@aa0728b1f219">
+<meta name="dos-source" content="plugin/skills/docs-sync/SKILL.md@da82a3079a4d">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -91,7 +91,7 @@ Apply which? A: all (recommended)  B: list numbers  C: none</code></pre>
     <h2 id="boundaries">Boundaries</h2>
     <div class="callout">
       <h3 id="stops-when">Stops when</h3>
-      <p>The report and the question are shown. After approval it applies exactly the approved items, lists the files written with their <code>git status</code> and stops; you commit. After a B or C answer it asks once whether to record the declined items as deliberate, and writes those pitfalls entries only on a yes. Approved items that span more than three docs without uncommitted changes may go to the docs-writer agent, with any quoted repository text fenced as untrusted data; any change no approved item covers is listed and kept only on your yes.</p>
+      <p>The report and the question are shown. After approval it applies exactly the approved items, lists the files written with their <code>git status</code> and stops; you commit. After a B or C answer it asks once whether to record the declined items as deliberate, and writes those pitfalls entries only on a yes. Approved documentation items that span more than three docs without uncommitted changes may go to the docs-writer agent, with any quoted repository text fenced as untrusted data, while <code>.gitignore</code> and instruction-file items are applied by the session itself; any change no approved item covers is listed and kept only on your yes.</p>
     </div>
     <div class="callout never">
       <h3 id="never">Never</h3>

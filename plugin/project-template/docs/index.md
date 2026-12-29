@@ -17,7 +17,7 @@ last-verified: YYYY-MM-DD
 |---|---|
 | Understand what works today and what is in progress | [CURRENT-STATE.md](CURRENT-STATE.md) |
 | A setting or pattern looks wrong | [pitfalls.md](pitfalls.md) |
-| Why something was decided | [decisions/](decisions/) |
+| Why something was decided | `decisions/NNNN-slug.md` (written when the first decision is recorded) |
 | Deploy, roll back, or fix an incident | [runbooks/](runbooks/) |
 | Write code the way this codebase does | [reference/conventions.md](reference/conventions.md) |
 | Build a specified feature | `specs/<YYYY-MM-DD-feature>-spec.md` (the spec skill writes them) |
