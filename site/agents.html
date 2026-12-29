@@ -26,7 +26,7 @@
 <meta name="dos-source" content="plugin/agents/verifier.md@6322eac052b9">
 <meta name="dos-source" content="plugin/agents/security-auditor.md@2f788a911bf8">
 <meta name="dos-source" content="plugin/agents/database-reviewer.md@a42a69d9d201">
-<meta name="dos-source" content="plugin/agents/dependency-upgrader.md@9dd9dc2f15b5">
+<meta name="dos-source" content="plugin/agents/dependency-upgrader.md@d23afc408cd6">
 <meta name="dos-source" content="plugin/agents/infra-reviewer.md@ba0dab884e74">
 <meta name="dos-source" content="plugin/agents/docs-writer.md@01a8d575a302">
 <meta name="dos-source" content="plugin/agents/architecture-reviewer.md@94be5a787d6a">
@@ -177,7 +177,7 @@
       <h3 id="what-dependency-upgrader-never-does">What dependency-upgrader never does</h3>
       <ul>
         <li>Install, update or remove a package, or edit the manifest, the lockfile or any other file.</li>
-        <li>Run a package manager command that executes the repository's code or sends an environment value to a registry the repository names: every pnpm command takes <code>--ignore-pnpmfile</code>, yarn is off when a <code>.yarnrc*</code> sets a yarn path, npm when the repository has an .npmrc, bun, deno, uv, poetry and pip under the conditions its file lists, Composer without <code>--no-plugins --no-scripts</code>, and Bundler, <code>dotnet</code>, Maven and Gradle always. It reads the lockfile instead, and returns <code>BLOCKED</code>, naming the command and the condition, when the plan cannot be made without one.</li>
+        <li>Run a package manager command that executes the repository's code or sends an environment value to a registry the repository names: every pnpm command takes <code>--ignore-pnpmfile</code>, yarn is off when a <code>.yarnrc*</code> sets <code>yarnPath</code>, <code>yarn-path</code>, <code>plugins</code> or a registry or auth key, cargo when the repository has a <code>.cargo/config*</code> or <code>rust-toolchain*</code> file, npm when it has an .npmrc,bun, deno, uv, poetry and pip under the conditions its file lists, Composer without <code>--no-plugins --no-scripts</code>, and Bundler, <code>dotnet</code>, Maven and Gradle always. It reads the lockfile instead, and returns <code>BLOCKED</code>, naming the command and the condition, when the plan cannot be made without one.</li>
         <li>Present an uncited breaking change as fact.</li>
         <li>Fetch a URL built from local file contents, except the changelog, release-notes or repository URL the dependency's own package metadata declares.</li>
       </ul>
