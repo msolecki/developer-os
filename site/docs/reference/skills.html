@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@778a92af559f">
+<meta name="dos-source" content="docs/reference/skills.md@0a22c6d0f8f5">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -557,11 +557,14 @@ runbook in <code>docs/runbooks/</code>).</li>
     </ul>
     <h3 id="release-changelog">release-changelog</h3>
     <p><a href="../../skills/release-changelog.html">Source</a>. Started by the user only
-(<code>disable-model-invocation: true</code>). From the last tag (the newest by <code>git tag --sort=-v:refname</code>, cross-checked
-against the changelog's top released heading and <code>git merge-base --is-ancestor &lt;tag&gt; HEAD</code>; a tag that is not an
-ancestor of HEAD makes it use the changelog's version and say so; the whole history when there is no tag) it reads <code>git log --no-merges &lt;tag&gt;..HEAD</code> (from the merge-base of the tag and <code>HEAD</code> when the tag is not an
-ancestor, since a first-parent log of a merge-commit branch lists only merges), and the merged PRs when
-<code>gh</code> is available; an existing <code>[Unreleased]</code> heading is the section to fill, never a second one; a commit it could not read is listed as UNVERIFIED. It copies the existing <code>CHANGELOG.md</code>
+(<code>disable-model-invocation: true</code>). From the last tag (the newest by <code>git -c versionsort.suffix=- tag --sort=-v:refname</code>,
+which puts a final release above its prereleases; the newest final tag when the newest tag is a prerelease of a version
+with no final tag; cross-checked against the changelog's top released heading, which wins on a mismatch, and
+<code>git merge-base --is-ancestor &lt;tag&gt; HEAD</code>; a tag that is not an ancestor of HEAD makes it use the changelog's version
+and say so; the whole history when there is no tag) it reads <code>git log --no-merges &lt;tag&gt;..HEAD</code> (from the merge-base of
+the tag and <code>HEAD</code> when the tag is not an ancestor, since a first-parent log of a merge-commit branch lists only
+merges), then <code>git log --merges --remerge-diff &lt;tag&gt;..HEAD</code> for merges with a change of their own (git 2.36 or newer,
+<code>--cc</code> on an older git), and the merged PRs when <code>gh</code> is available; an existing <code>[Unreleased]</code> heading is the section to fill, never a second one; a commit it could not read is listed as UNVERIFIED. It copies the existing <code>CHANGELOG.md</code>
 conventions, or uses Keep a Changelog headings and says so, groups the changes by type with breaking changes first,
 and lists the merge, formatting, CI-only and release-bookkeeping commits it dropped. It asks for the target version
 when the repository does not state it. After approval it writes only the new <code>CHANGELOG.md</code> section; it never tags,

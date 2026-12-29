@@ -544,11 +544,14 @@ publishing are separate steps the user starts.
 ### release-changelog
 
 [Source](../../plugin/skills/release-changelog/SKILL.md). Started by the user only
-(`disable-model-invocation: true`). From the last tag (the newest by `git tag --sort=-v:refname`, cross-checked
-against the changelog's top released heading and `git merge-base --is-ancestor <tag> HEAD`; a tag that is not an
-ancestor of HEAD makes it use the changelog's version and say so; the whole history when there is no tag) it reads `git log --no-merges <tag>..HEAD` (from the merge-base of the tag and `HEAD` when the tag is not an
-ancestor, since a first-parent log of a merge-commit branch lists only merges), and the merged PRs when
-`gh` is available; an existing `[Unreleased]` heading is the section to fill, never a second one; a commit it could not read is listed as UNVERIFIED. It copies the existing `CHANGELOG.md`
+(`disable-model-invocation: true`). From the last tag (the newest by `git -c versionsort.suffix=- tag --sort=-v:refname`,
+which puts a final release above its prereleases; the newest final tag when the newest tag is a prerelease of a version
+with no final tag; cross-checked against the changelog's top released heading, which wins on a mismatch, and
+`git merge-base --is-ancestor <tag> HEAD`; a tag that is not an ancestor of HEAD makes it use the changelog's version
+and say so; the whole history when there is no tag) it reads `git log --no-merges <tag>..HEAD` (from the merge-base of
+the tag and `HEAD` when the tag is not an ancestor, since a first-parent log of a merge-commit branch lists only
+merges), then `git log --merges --remerge-diff <tag>..HEAD` for merges with a change of their own (git 2.36 or newer,
+`--cc` on an older git), and the merged PRs when `gh` is available; an existing `[Unreleased]` heading is the section to fill, never a second one; a commit it could not read is listed as UNVERIFIED. It copies the existing `CHANGELOG.md`
 conventions, or uses Keep a Changelog headings and says so, groups the changes by type with breaking changes first,
 and lists the merge, formatting, CI-only and release-bookkeeping commits it dropped. It asks for the target version
 when the repository does not state it. After approval it writes only the new `CHANGELOG.md` section; it never tags,
