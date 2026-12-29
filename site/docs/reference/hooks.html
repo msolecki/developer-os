@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@1469e23dea49">
+<meta name="dos-source" content="docs/reference/hooks.md@94566654c49e">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -55,7 +55,7 @@ user's directory and rotates the file, behind both <code>errors.jsonl</code> and
 state write: a temporary file of mode 0600 (<code>O_NOFOLLOW</code>) renamed over the target, so a link planted at a marker's path is
 replaced, never written through, behind every counter, marker (the brain-nudge marker excepted: it is created with <code>O_EXCL</code>, so of two parallel dispatches one reminds) and the patterns cache; <code>emit_context()</code>, the one printer of
 the <code>additionalContext</code> output; and <code>skill_started()</code>, the one test of a transcript line for a Skill call or a typed
-command of a named skill, which <code>capture-nudge.py</code> and the brain-search reminder share); <code>guard.py</code>, which runs on nearly
+command of a named skill (the user's own text starts with a command tag, so a compaction summary or prose that quotes one does not count), which <code>capture-nudge.py</code> and the brain-search reminder share); <code>guard.py</code>, which runs on nearly
 every call, imports it only on the path that needs it. <code>plugin/hooks/_vault.py</code> holds the vault reading that
 <code>brain-index.py</code>, <code>patterns.py</code> and <code>brain-nudge.py</code> share: the project slug, the note scan, the word split and the
 brain-search reminder. <code>plugin/hooks/_notes.py</code> is the

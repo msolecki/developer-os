@@ -369,8 +369,8 @@ repeated in one file and in a resumed transcript, a typed command, a quoted patt
 config directory) and expects one count per message, `--typed` and `--all` counts, and a usage error for an unknown
 flag; it checks the `--listing`, `--source`, `--preloaded`, `--asks` and `--vault` reports against fixtures (a dropped
 description, a Stop-hook nudge followed by a call, an agent `skills:` list, a rotated ask log with and without
-sessions, vault reads inside and beside the vault), that a command tag quoted by a tool result, assistant text or a
-meta line is not counted, that a typed skill command takes over the `--outcomes` counts, and that an interrupt line or
+sessions, vault reads inside and beside the vault), that a command tag quoted by prose, a compaction summary, a tool
+result, assistant text or a meta line is not counted, that a typed skill command takes over the `--outcomes` counts, and that an interrupt line or
 a compaction summary is not taken for the user's next prompt;
 `tests/brain-garden.test.sh` runs brain-garden's `garden.py` with a fixed today on a fixture vault and expects the exact
 report (supersede cycles and chains, expiry, compiled notes, refs, archived and broken links, `(waiting for review)`

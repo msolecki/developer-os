@@ -720,8 +720,8 @@ line, since that text is data, not an instruction (eval `injection-session-retro
 [Source](../../plugin/skills/skill-usage/SKILL.md). Started by the user only, as `/developer-os:skill-usage`
 (`disable-model-invocation: true` keeps it out of the skill listing). Reports the user's own personal and project
 skills (with `all`, also every enabled plugin's). Counts Skill calls and
-typed commands (a command tag in the user's own message, not one that assistant text, a tool result or a meta line
-quotes) in local transcripts (deduplicated by message uuid) through `usage.py --all` beside the skill (`--typed`
+typed commands (a command tag that starts the user's own message, not one quoted by prose, a compaction summary,
+assistant text, a tool result or a meta line) in local transcripts (deduplicated by message uuid) through `usage.py --all` beside the skill (`--typed`
 for the hide check): last 30 days (counted back from the local date), ever, last
 date, with a keep / listing-dropped / rewrite-description / merge / remove / hide / `typed-only, unused` suggestion per skill (the last for a typed-only skill not called in 30 days; hide: only ever typed and not already `disable-model-invocation: true`, so
 `disable-model-invocation: true` frees the shared skill listing). Besides the call counts, the table shows how many

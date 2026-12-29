@@ -368,6 +368,21 @@ expect "a command tag quoted in a tool result is no user call (--source)" \
   "$(printf 'called 0 0 1 0\ntyped-block 1 0 0 0\ntyped-string 1 0 0 0')" \
   "$(CLAUDE_CONFIG_DIR=$T/quo python3 -I "$M" --source)"
 
+# SCRIPT-10: a compaction summary and prose that quotes a tag were not typed; a typed command's text starts with one of
+# its two tags, in either order, after any whitespace.
+mkdir -p "$T/sum/projects/p"
+{
+  printf '%s\n' '{"type":"user","isCompactSummary":true,"message":{"content":"'"$(tag summary-start)"'"},"uuid":"7d00-0001","timestamp":"2020-06-01T10:00:00.000Z"}'
+  printf '%s\n' '{"type":"user","isCompactSummary":true,"message":{"content":"This session is being continued. You ran '"$(tag summary-quote)"' before."},"uuid":"7d00-0002","timestamp":"2020-06-01T10:00:00.000Z"}'
+  rec user '"what does '"$(tag prose-string)"' mean?"' 7d00-0003
+  rec user '[{"type":"text","text":"see this: '"$(tag prose-block)"'"}]' 7d00-0004
+  rec user '"  \n'"$(tag name-first)"'\n<command-message>name-first</command-message>"' 7d00-0005
+  rec user '[{"type":"text","text":"<command-message>message-first</command-message>\n'"$(tag message-first)"'"}]' 7d00-0006
+} > "$T/sum/projects/p/s.jsonl"
+expect "a command tag quoted in a compaction summary or in prose is not counted" \
+  "$(printf 'message-first 0 1 2020-06-01\nname-first 0 1 2020-06-01')" \
+  "$(CLAUDE_CONFIG_DIR=$T/sum python3 -I "$U" --typed)"
+
 # SCRIPT-08: a typed skill command takes over from the previous skill as a Skill call does; a built-in such as /clear
 # does not, with or without --all.
 mkdir -p "$T/out3/projects/p"
@@ -378,6 +393,12 @@ typed() { printf '{"type":"user","message":{"content":"<command-name>/%s</comman
   typed developer-os:fix-pr 7b00-0003
   say 'no, the other one' 7b00-0004
   typed clear 7b00-0005
+  n=0
+  for builtin in background branch btw cd chrome copy desktop diff extra-usage feedback fork goal import \
+    install-slack-app new remote-control sandbox setup-bedrock setup-vertex stats tui usage-credits web-setup; do
+    n=$((n + 1))
+    typed "$builtin" "7b01-$n"
+  done
   sh_ r1 'git revert --no-edit HEAD' 7b00-0006
 } > "$T/out3/projects/p/o.jsonl"
 expect "--outcomes: a typed skill command takes over the outcomes" "$(printf 'fix-pr 1 1 0/0\nopen-pr 0 0 0/0')" \

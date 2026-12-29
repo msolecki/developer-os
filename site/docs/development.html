@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@d5b525e31cff">
+<meta name="dos-source" content="docs/development.md@a751f764c31c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -386,8 +386,8 @@ repeated in one file and in a resumed transcript, a typed command, a quoted patt
 config directory) and expects one count per message, <code>--typed</code> and <code>--all</code> counts, and a usage error for an unknown
 flag; it checks the <code>--listing</code>, <code>--source</code>, <code>--preloaded</code>, <code>--asks</code> and <code>--vault</code> reports against fixtures (a dropped
 description, a Stop-hook nudge followed by a call, an agent <code>skills:</code> list, a rotated ask log with and without
-sessions, vault reads inside and beside the vault), that a command tag quoted by a tool result, assistant text or a
-meta line is not counted, that a typed skill command takes over the <code>--outcomes</code> counts, and that an interrupt line or
+sessions, vault reads inside and beside the vault), that a command tag quoted by prose, a compaction summary, a tool
+result, assistant text or a meta line is not counted, that a typed skill command takes over the <code>--outcomes</code> counts, and that an interrupt line or
 a compaction summary is not taken for the user's next prompt;
 <code>tests/brain-garden.test.sh</code> runs brain-garden's <code>garden.py</code> with a fixed today on a fixture vault and expects the exact
 report (supersede cycles and chains, expiry, compiled notes, refs, archived and broken links, <code>(waiting for review)</code>
