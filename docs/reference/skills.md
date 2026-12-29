@@ -686,7 +686,7 @@ holding another one, a locked one, the branches of an active run, a branch with 
 merged branch is offered). A base name that a tag shares reads as the branch. The default or
 integration branch, `main`, `master`, `development`, `develop` and `dev` are never proposed; prints the Done / Not done / Needs you block; proposes,
 only where worth acting on, lessons (an addition to a note that already covers the topic is
-proposed as a diff to it), rule candidates (with the commit they would reverse), check candidates (for a
+proposed as a diff to it; a compiled note without `compiled:` first gets its old `updated` date there), rule candidates (with the commit they would reverse), check candidates (for a
 command or path to ask about first, one entry for the project's `.claude/developer-os-guard.json`), plan
 and docs updates (open items of a finished plan become `PLAN-` backlog items, P2 by default, with a
 session line), developer-os feedback (a misfired skill, hook or rule, as an issue draft and the command to file it) and
@@ -800,7 +800,8 @@ a PR number, not a SHA. It shows the final note and asks yes, inbox or no: a yes
 files it), the answer inbox writes `status: inbox` with `expires:` (30 days after `created`). A note that cites
 repository paths gets `refs: ["<project slug>:<path>"]`. When a note already covers the topic,
 it shows a dated paragraph for that note and asks A (append), B (new inbox note) or C (nothing); it
-appends only on A, whoever started the capture. An expired inbox note is no candidate for an append:
+appends only on A, whoever started the capture. An addition to a compiled note without `compiled:` first records
+its old `updated` date there. An expired inbox note is no candidate for an append:
 it is named as a possible duplicate and only B or C is offered for it. A superseded note is no candidate either: the active note
 in its `superseded_by` is offered instead; an archived note offers only B or C. When the vault is a git work tree it commits
 the note alone with `vault_commit.py` (`git commit --only`), so files already staged stay staged and out of the
@@ -820,7 +821,8 @@ yes. It commits the paths each answer changed, and the hub edits after a yes, th
 Expired inbox notes, found by `brain-search/expired.py`, are shown as one group that "archive the expired ones" names; the group belongs to the
 page shown, so its numbers can be answered like the others (later pages do not repeat the group, and its numbers
 count only while the first page is the page shown last). A promotion sets `updated` and `verified` to today and keeps a compiled note's
-`compiled:` date (a note without one gets its earlier `updated` date there). For an inbox note with `refs` it names those files first: your
+`compiled:` date (a note without one gets its earlier `updated` date there, also before a merge or a `project:`
+edit raises it). For an inbox note with `refs` it names those files first: your
 yes also confirms the claims against them. Above 20 notes it
 shows pages of 20 grouped by proposed folder, each line with `recommend: promote | merge into <note> |
 reject` and a reason, and takes range answers (`1-12 promote, 13 reject`) for the page shown.
@@ -841,7 +843,8 @@ notes or restated in two or more hubs, proposed as one brain-compile note that t
 note in scope with brain-capture's secret scan and proposes `[REDACTED]` fixes. Every
 proposed link is tagged FOUND or GUESSED. A stale note you confirm gets `verified` and `updated` set to today, one with
 `refs` only once you confirm its claims against the files the report names; a
-metadata-only fix leaves `updated` as it is in a note that has `verified`. When an applied fix retires or merges a note a hub marks
+metadata-only fix leaves `updated` as it is in a note that has `verified`. Before a fix raises `updated` on a
+compiled note without `compiled:`, it records the old date there. When an applied fix retires or merges a note a hub marks
 `(waiting for review)`, it shows that hub diff and edits only on a yes. It archives as brain-review does (name
 regex and a case-insensitive same-name check first, never overwriting a file, so a same-name note already in
 `_archive/` stops the move) and scans merged text for secrets before writing it; it commits the paths it changed through
@@ -881,6 +884,7 @@ format, written `status: active` with `verified:` today once the user's number a
 `preference` (a line for the user-level `CLAUDE.md`), `project-rule` (a line for the repository's
 instruction file), `covered` or `skip` (with the reason). An expired inbox note and a `superseded` or `archived` note
 neither cover a file nor receive an addition; a superseded one leads to its active `superseded_by` note.
+An addition to a compiled note without `compiled:` first records its old `updated` date there.
 A file that contradicts a note shows both
 claims; the newer, better-evidenced one is proposed, otherwise the note stays. Secrets, account IDs,
 IP addresses and private contact details are redacted. Applies only the numbers the user names,
