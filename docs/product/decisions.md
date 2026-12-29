@@ -71,6 +71,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-22:** one more stdlib script beside a skill, `audit-to-backlog/run_checks.py`, which runs the
   screened Checks the audit workflow returns (D40). It opens no connection itself; the commands it runs were written
   by reviewers, so a script one of them calls must be tracked by git and named with `--read` once the session read it.
+- **Amended 2026-12-29:** one more stdlib script beside a skill, `implement-backlog/worktree_hooks.py`, which names the
+  git hooks a linked worktree lacks (#261); open-pr runs it too. It runs read-only git commands and opens no connection.
 
 ## D3. The vault is read and written with the agent's own file tools
 
@@ -1636,3 +1638,4 @@ here before reversing a rule.
 | 2026-12-28 | deploy-checklist takes `N/A` for green CI and for monitoring when the repository has neither and the user names the manual substitute | `deploy-checklist` | A project without CI or monitoring got `NO-GO` on every run, so the gate carried no information |
 | 2026-12-28 | skill-usage reports the user's own personal and project skills by default, plugin skills on request; trigger source, guard asks and outcomes move to `scripts/usage-report.py` | `skill-usage`, `scripts/usage-report.py` | A user cannot apply a verdict to one skill of an installed plugin, and three of the reports feed decisions only the plugin's maintainer can change |
 | 2026-12-28 | session-retro's `## Never` names its one write before approval: the developer-os feedback body file, in a temporary directory outside the repository | `session-retro` | Step 4 writes that file so the secret scan can run before the command is given, while `## Never` forbade any write before approval |
+| 2026-12-29 | Hooks a fresh worktree lacks are installed there, or their gate is run by hand before a push and named; exit 0 from `git commit` or `git push` does not show that a hook ran | `plugin/rules/core.md`, `plugin/rules/parallel.md`, `implement-backlog`, `open-pr` | Git silently skips a hook missing under a relative, git-ignored `core.hooksPath` (husky v9), and a batch was pushed from its integration worktree without its test gate (#261) |
