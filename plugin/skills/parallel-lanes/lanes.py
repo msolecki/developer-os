@@ -1651,7 +1651,7 @@ SKIPPED_EXTENSIONS = BINARY_EXTENSIONS + (".jpe", ".svg", ".tif", ".tiff", ".pdf
 SCAN_FILES_MAX = 1000
 # The guard's SECRET, read from hooks/guard_core.py as text like secret_scan.py and harvest.py do (D2 allows no dynamic import
 # and no import outside the script's own directory): a lane commit is scanned for every shape the guard knows.
-SECRET_DEFINITION = re.compile(r'^SECRET = re\.compile\(((?:\s*r"(?:[^"\\\n]|\\.)*")+)\s*(?:,\s*(re\.[A-Z]+(?:\s*\|\s*re\.[A-Z]+)*)\s*,?\s*)?\)',
+SECRET_DEFINITION = re.compile(r'^SECRET = (?:re\.compile|lazy_regex)\(((?:\s*r"(?:[^"\\\n]|\\.)*")+)\s*(?:,\s*(re\.[A-Z]+(?:\s*\|\s*re\.[A-Z]+)*)\s*,?\s*)?\)',
                                re.M)
 
 

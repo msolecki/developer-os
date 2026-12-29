@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@2d0df031dd8f">
+<meta name="dos-source" content="docs/product/decisions.md@be68e6657151">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -921,6 +921,10 @@ globs activate a plugin skill is unverified; the descriptions still carry the tr
 <li><strong>Amended 2026-12-28:</strong> README and the skills reference now say the conventions skills load when their description
 matches, and that the <code>paths:</code> globs name the files they apply to. The paid re-test with a marketplace install stays
 open.</li>
+<li><strong>Amended 2026-12-29:</strong> the guard's patterns compile at their first use (<code>lazy_regex</code> in <code>guard_core.py</code>), not on
+import. Compiling all 104 took 5.4 of the 8.2 ms a call costs over the interpreter start, and the 20 ordinary
+calls together use 43 of them. The guard had grown until 20 ordinary calls took 6.3 times the workload on a CI runner, over the limit of
+6, which stays. In one local run the ratio was 3.41 for 0.6.0, 3.76 before this change and 2.47 after it.</li>
     </ul>
     <h2 id="d28-site-pages-are-checked-against-their-sources-in-two-ways">D28. Site pages are checked against their sources in two ways</h2>
     <ul>

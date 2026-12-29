@@ -107,6 +107,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The check reads a step reference across line breaks, reports a size row that states no size, blanks closing fences
   when it reads links, parses the Workflow scripts under `plugin/workflows/` and pins every release gate (D29 amended).
 - The pull request check for AI attribution reads the title too (D29 amended).
+- Guard: an ordinary call costs about a third less CPU, and less than in 0.6.0. A pattern compiles when a check first
+  needs it, not on every call. What the guard asks about is unchanged (D27 amended).
 - implementer and the implement-backlog brief: a new `Check` script file for each run, and Read before Write over an
   existing file, own helper scripts included; rewriting the same scratch script failed with "File has not been read
   yet" (41 subagent errors in one week).

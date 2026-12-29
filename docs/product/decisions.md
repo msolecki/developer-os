@@ -885,6 +885,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-28:** README and the skills reference now say the conventions skills load when their description
   matches, and that the `paths:` globs name the files they apply to. The paid re-test with a marketplace install stays
   open.
+- **Amended 2026-12-29:** the guard's patterns compile at their first use (`lazy_regex` in `guard_core.py`), not on
+  import. Compiling all 104 took 5.4 of the 8.2 ms a call costs over the interpreter start, and the 20 ordinary
+  calls together use 43 of them. The guard had grown until 20 ordinary calls took 6.3 times the workload on a CI runner, over the limit of
+  6, which stays. In one local run the ratio was 3.41 for 0.6.0, 3.76 before this change and 2.47 after it.
 
 ## D28. Site pages are checked against their sources in two ways
 

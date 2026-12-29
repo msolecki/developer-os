@@ -115,10 +115,10 @@ promise it makes.
 
 ## The guard's secret patterns are one parsed literal
 
-- **Where:** `plugin/hooks/guard_core.py`, `SECRET = re.compile(`
+- **Where:** `plugin/hooks/guard_core.py`, `SECRET = lazy_regex(`
 - **Looks like:** a regex that could be split into named parts or built from a list.
 - **Why it is deliberate:** `plugin/skills/brain-capture/secret_scan.py`, `plugin/skills/session-retro/harvest.py` and
-  `plugin/skills/parallel-lanes/lanes.py` parse this definition from the file's text, so it stays one `re.compile(` of raw `r"..."` literals with optional
+  `plugin/skills/parallel-lanes/lanes.py` parse this definition from the file's text, so it stays one `lazy_regex(` of raw `r"..."` literals with optional
   `re.<FLAG>` flags. The scan prints the first 4 characters of a match, so each alternative starts with a fixed prefix
   (`Bearer`, `glpat-`), not with secret characters. The `sk-` and `[sr]k_(live|test)_` prefixes need the start of
   the text or a non-alphanumeric character before them, so a note name such as `verify-task-premises-against-commits` stays clean;
