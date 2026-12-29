@@ -141,7 +141,6 @@
   document.querySelectorAll('pre, .install-line').forEach(function (pre) {
     // A pre scrolls sideways, so it takes focus; an install line wraps its command and has nothing to scroll.
     if (pre.tagName === 'PRE' && !pre.hasAttribute('tabindex')) pre.setAttribute('tabindex', '0');
-    if (pre.hasAttribute('data-nocopy')) return;
     copyCount += 1;
     var btn = document.createElement('button');
     btn.type = 'button';
