@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@1e67d96924eb">
+<meta name="dos-source" content="docs/product/decisions.md@229a647e92f8">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -1488,6 +1488,12 @@ trigger above are superseded.</li>
 skill's project-specific reviewers reach the script as <code>agents</code>, a map from a group to an agent type, accepted only
 with <code>trusted: true</code>: such an agent is defined by the audited repository, with whatever tools it names. The default
 path follows the same rule: the skill uses them only in a trusted repository, and the plugin's reviewers otherwise.</li>
+<li><strong>Amended 2026-12-29:</strong> a passing Check no longer drops a confirmed finding: a weak Check such as
+<code>test -f README.md</code> removed a real defect, which the default path keeps by rewriting the Check until it runs red.
+Each <code>checks</code> entry carries a <code>verdict</code>, <code>CONFIRMED</code> only when a verifier confirmed the item or a finding merged into
+it (else <code>UNDECIDED</code>, <code>REFUTED</code> on a disputed entry, or <code>NONE</code>, as for a P3 finding), and <code>run_checks.py</code> shows it on
+a <code>done</code> line. The session keeps a <code>CONFIRMED</code> item and rewrites its Check; only an item that is not confirmed is
+dropped as already done (WF-16).</li>
     </ul>
     <h2 id="d41-lanespy-reads-the-kernels-process-table-where-ps-cannot-run">D41. lanes.py reads the kernel's process table where <code>ps</code> cannot run</h2>
     <ul>
