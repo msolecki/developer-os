@@ -4,7 +4,7 @@ Printed because this repository has more than one worktree.
 
 - Every parallel agent gets its own git worktree (`git worktree add`, or the project's script): two sessions in one checkout corrupt each other's staging.
 - Run `git status` right before the first edit. In a shared checkout follow the core rule.
-- Git silently skips hooks a fresh worktree lacks (a git-ignored `core.hooksPath`): the orchestrator installs them, or runs their gate by hand before a push and says so.
+- Git silently skips hooks a fresh worktree lacks: the orchestrator installs them (untrusted repo: after a yes), or runs their gate by hand before a push and says so.
 - No `git stash` in a lane (worktrees share one stash); compare with `git show HEAD:<path>`.
 - One orchestrator pushes and integrates. Lanes commit in their worktree and never push, merge or rebase shared branches.
 - A lane run as a subagent is `developer-os:implementer`, never `general-purpose`; its brief carries a `Check`, or `Manual:` for docs.

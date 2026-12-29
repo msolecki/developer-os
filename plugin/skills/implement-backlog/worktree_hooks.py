@@ -60,7 +60,8 @@ def missing(tree, names):
     if "bare" in first:
         raise CannotTell("the repository is bare, so no main checkout shows which hooks %s should hold" % here)
     # git lists the git directory, not the checkout, for a submodule (which records its checkout) and for a separate
-    # git directory (which does not, so this fails and the answer is "cannot tell").
+    # git directory (which does not, so this fails and the answer is "cannot tell"). Known limit: a separate git
+    # directory itself named .git reads as the checkout around it, and nothing in git names the real one.
     there = hooks_dir(git(main, "rev-parse", "--show-toplevel"))
     ours, theirs = os.path.dirname(here), os.path.dirname(there)
     return [n for n in names if runs(there, n) and not husky_no_op(there, n, ours, theirs)

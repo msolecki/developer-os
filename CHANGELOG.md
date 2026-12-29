@@ -86,8 +86,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - implement-backlog no longer pushes past a git hook that its worktree lacks (a relative, git-ignored
   `core.hooksPath`, as husky v9 sets, which git skips without a message). `worktree_hooks.py` names the missing hooks
   after each `git worktree add` and before a push; the skill installs them, or runs the gate by hand and says so.
-  open-pr checks the same before a commit and a push from a linked worktree, and the core and parallel rules say that exit 0 from
-  `git commit` or `git push` does not show that a hook ran (#261).
+  open-pr checks the same before a commit and a push from a linked worktree. The core rules say that exit 0 from
+  `git commit` or `git push` does not show that a hook ran, and the parallel rules have the orchestrator install a
+  fresh worktree's hooks or run their gate by hand (#261).
 - parallel-lanes: `integrate` refuses a lane that changes a file a glob in its `check` reaches, such as `checks/a.sh`
   under `checks/*.sh`, instead of running the lane's own version of the check.
 - cleanup, session-retro: a branch or base name that a tag shares reads as the branch, and session-retro offers no
