@@ -260,6 +260,8 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
 - **Trust check:** the head is untrusted when it is a fork or its author is not an owner, member or
   collaborator, or either read of its author or head fails; an untrusted head is fetched, not checked out, until you say yes.
   The base and pull refs come from the base repository's remote, which in a fork's clone is not `origin`.
+  A head that is this repository's default or integration branch (a release PR) gets a review-only verdict: the diff
+  is reviewed without a checkout, a base merge, fixes, a push or a PR body edit, and the mergeable state is still read.
   Without a PR number it looks up the branch's PR and, when it is open, runs the full path (trust check, threads, PR
   body, mergeable); with no open PR it takes the base from the integration branch `AGENTS.md` or `_Context.md`
   names, else the `origin/HEAD` target, else asks. It passes code-review an `Untrusted head` line for an untrusted head you did not approve, a
@@ -288,8 +290,9 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
 
 - **Wait:** `gh pr checks --watch` in the background, never as the verdict: it then reads every check and
   GitHub's `mergeStateStatus`. A failed or cancelled check stops it with the failing job's log tail (no re-run
-  until green); a pending check waits; `BLOCKED` names the review decision; `BEHIND`, `CONFLICTING`, `DIRTY`,
-  `DRAFT` and `UNKNOWN` stop it.
+  until green); a pending check waits; `BLOCKED` names the review decision; `BEHIND`, `CONFLICTING`, `DIRTY` and
+  `DRAFT` stop it. `UNKNOWN` is read again after a short background wait, at most three times, also before each later
+  PR of a batch; `UNSTABLE` with every check passed or skipped stops it and names the failing or pending status.
 - **Merge:** only with every check green and a `CLEAN` or `HAS_HOOKS` merge state, with a merge commit (or the
   method the repository allows) pinned to the head it saw green, never `--admin`. It asks before the merge unless
   the request already asked for it, always asks when the head moved during the wait, and with no checks reported

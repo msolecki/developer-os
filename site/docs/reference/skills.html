@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@9d51a82cc8df">
+<meta name="dos-source" content="docs/reference/skills.md@8409617da597">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -289,6 +289,8 @@ commits.</li>
 <li><strong>Trust check:</strong> the head is untrusted when it is a fork or its author is not an owner, member or
 collaborator, or either read of its author or head fails; an untrusted head is fetched, not checked out, until you say yes.
 The base and pull refs come from the base repository's remote, which in a fork's clone is not <code>origin</code>.
+A head that is this repository's default or integration branch (a release PR) gets a review-only verdict: the diff
+is reviewed without a checkout, a base merge, fixes, a push or a PR body edit, and the mergeable state is still read.
 Without a PR number it looks up the branch's PR and, when it is open, runs the full path (trust check, threads, PR
 body, mergeable); with no open PR it takes the base from the integration branch <code>AGENTS.md</code> or <code>_Context.md</code>
 names, else the <code>origin/HEAD</code> target, else asks. It passes code-review an <code>Untrusted head</code> line for an untrusted head you did not approve, a
@@ -316,8 +318,9 @@ asks whether uncommitted edits are its own.</li>
     <ul>
 <li><strong>Wait:</strong> <code>gh pr checks --watch</code> in the background, never as the verdict: it then reads every check and
 GitHub's <code>mergeStateStatus</code>. A failed or cancelled check stops it with the failing job's log tail (no re-run
-until green); a pending check waits; <code>BLOCKED</code> names the review decision; <code>BEHIND</code>, <code>CONFLICTING</code>, <code>DIRTY</code>,
-<code>DRAFT</code> and <code>UNKNOWN</code> stop it.</li>
+until green); a pending check waits; <code>BLOCKED</code> names the review decision; <code>BEHIND</code>, <code>CONFLICTING</code>, <code>DIRTY</code> and
+<code>DRAFT</code> stop it. <code>UNKNOWN</code> is read again after a short background wait, at most three times, also before each later
+PR of a batch; <code>UNSTABLE</code> with every check passed or skipped stops it and names the failing or pending status.</li>
 <li><strong>Merge:</strong> only with every check green and a <code>CLEAN</code> or <code>HAS_HOOKS</code> merge state, with a merge commit (or the
 method the repository allows) pinned to the head it saw green, never <code>--admin</code>. It asks before the merge unless
 the request already asked for it, always asks when the head moved during the wait, and with no checks reported
