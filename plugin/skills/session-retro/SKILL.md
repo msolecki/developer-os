@@ -76,7 +76,7 @@ Only with a window argument: follow `references/harvest.md` beside this skill. I
 
 ## 5. Apply
 
-Ask which items to apply, by number. Apply only those: new lessons through `developer-os:brain-capture`; an addition to an existing vault note, rule, preference and plan changes as the shown diff (for a vault note, keep its other frontmatter keys and set `updated` to today). When the destination repository keeps a rules history (in developer-os, the Rules history table in `docs/product/decisions.md`), add one row for each approved rule change: `date | change | target | reason`.
+Ask which items to apply, by number. Apply only those: new lessons through `developer-os:brain-capture`; an addition to an existing vault note, rule, preference and plan changes as the shown diff (for a vault note, keep its other frontmatter keys and set `updated` to today; a note tagged `compiled` without `compiled:` first gets it, with its old `updated` date). When the destination repository keeps a rules history (in developer-os, the Rules history table in `docs/product/decisions.md`), add one row for each approved rule change: `date | change | target | reason`.
 
 ## Stop point
 

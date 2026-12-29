@@ -1452,6 +1452,12 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   skill's project-specific reviewers reach the script as `agents`, a map from a group to an agent type, accepted only
   with `trusted: true`: such an agent is defined by the audited repository, with whatever tools it names. The default
   path follows the same rule: the skill uses them only in a trusted repository, and the plugin's reviewers otherwise.
+- **Amended 2026-12-29:** a passing Check no longer drops a confirmed finding: a weak Check such as
+  `test -f README.md` removed a real defect, which the default path keeps by rewriting the Check until it runs red.
+  Each `checks` entry carries a `verdict`, `CONFIRMED` only when a verifier confirmed the item or a finding merged into
+  it (else `UNDECIDED`, `REFUTED` on a disputed entry, or `NONE`, as for a P3 finding), and `run_checks.py` shows it on
+  a `done` line. The session keeps a `CONFIRMED` item and rewrites its Check; only an item that is not confirmed is
+  dropped as already done (WF-16).
 
 ## D41. lanes.py reads the kernel's process table where `ps` cannot run
 

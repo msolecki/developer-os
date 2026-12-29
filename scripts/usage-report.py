@@ -17,10 +17,12 @@ USAGE = "usage: usage-report.py (--source | --asks | --outcomes [--all]) [<extra
 MODES = ("--source", "--asks", "--outcomes")
 
 # Claude Code's own commands run no skill: with --all they take no outcomes over from the skill before them.
-BUILTINS = frozenset("add-dir agents bashes bug clear compact config context cost doctor effort exit export fast help "
-                     "hooks ide install-github-app login logout mcp memory model output-style permissions plan plugin "
-                     "privacy-settings release-notes reload-plugins rename resume rewind skills status statusline tasks "
-                     "terminal-setup theme usage vim".split())
+BUILTINS = frozenset("add-dir agents background bashes branch btw bug cd chrome clear compact config context copy "
+                     "cost desktop diff doctor effort exit export extra-usage fast feedback fork goal help hooks ide "
+                     "import install-github-app install-slack-app login logout mcp memory model new output-style "
+                     "permissions plan plugin privacy-settings release-notes reload-plugins remote-control rename "
+                     "resume rewind sandbox setup-bedrock setup-vertex skills stats status statusline tasks "
+                     "terminal-setup theme tui usage usage-credits vim web-setup".split())
 CORRECTION = re.compile(r"(?i)^\W*(?:no|nie|nope|wrong|źle|zle)\b"
                         r"(?!\s+(?:problem|problemo|worries|need|ma\s+(?:problemu|sprawy|za\s+co)))")
 # Records written under the user's role that the user did not type: they do not use up the next-prompt slot.

@@ -118,7 +118,7 @@ and no-network rule for the plugin's Python is D2 in [decisions](../product/deci
   `## Never` (plugin/skills/fix-pr/SKILL.md:11-43, plugin/skills/pr-cycle/SKILL.md:13-58); implement-backlog's
   headings are unnumbered.
 - A skill with several procedures keeps them in `references/` beside its `SKILL.md` and links each by a relative path
-  from the step that needs it (plugin/skills/implement-backlog/SKILL.md:13, plugin/skills/implement-backlog/SKILL.md:19,
+  from the step that needs it (plugin/skills/implement-backlog/SKILL.md:13, plugin/skills/implement-backlog/SKILL.md:20,
   plugin/skills/parallel-lanes/SKILL.md:16).
 - A skill that treats outside text as untrusted data links `instruction-review/references/untrusted-data.md` as the
   definition (plugin/skills/implement-backlog/SKILL.md:11, plugin/skills/parallel-lanes/SKILL.md:12).
