@@ -97,7 +97,7 @@ files 'plugin/*.md' 'evals/*.md' 'docs/*.md' | ruby -e '
                 (r !~ /\/(?:lanes|harvest)\.py"/ || r =~ /\/(?:lanes|harvest)\.py" [a-z][a-z-]*(?: |\z)/)
         bad.("allowed-tools pre-approves Bash(#{r}), which is not a read-only run of a script of the skill itself; leave it to the permission prompt")
       end
-      w = at.gsub(/\w+\([^)]*\)/, "")[/\b(?:Edit|Write|MultiEdit|NotebookEdit|Bash)\b/] and
+      w = at.gsub(/Bash\([^)]*\)/, "")[/\b(?:Edit|Write|MultiEdit|NotebookEdit|Bash)\b/] and
         bad.("allowed-tools pre-approves #{w}; leave file writes and unscoped Bash to the permission prompt")
     end
     # Outside a fork, disallowed-tools holds until the next user message, so the caller of the skill cannot edit either.
@@ -590,7 +590,7 @@ done
 # The hooks matrix job in check.yml lists its tests by hand; a test in neither that list nor this one (the tests the
 # check job alone runs, with the tools or the minutes the matrix legs lack) would never run on macOS or Python 3.8.
 matrix=$(sed -n '/^ *for t in /,/; do$/p' .github/workflows/check.yml | sed 's/^ *for t in //; s/; do$//; s/\\//g' | tr -s ' \n' '  ')
-check_only=" audit-workflow brain-skill-searches check check-agents check-budget check-eval-graders check-hooks check-imports check-release check-shard check-site check-skill-refs check-swallow conventions-probes docs-sync-residue eval-mutate eval-summary git-env instruction-review-probes no-ai-attribution og-render project-baseline-probes site-page "
+check_only=" audit-workflow brain-skill-searches check check-agents check-budget check-eval-graders check-hooks check-imports check-release check-shard check-site check-skill-refs check-swallow conventions-probes docs-sync-residue eval-mutate eval-summary git-env instruction-review-probes no-ai-attribution og-render project-baseline-probes site-analytics site-page "
 for t in tests/*.test.sh; do
   [ -e "$t" ] || continue
   name=${t#tests/}; name=${name%.test.sh}

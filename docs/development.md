@@ -32,7 +32,7 @@ and point a `Brain vault:` line in that directory's `CLAUDE.md` at it.
 |---|---|
 | JSON | Any `*.json` does not parse (`jq empty`) |
 | Frontmatter | Frontmatter in `plugin/`, `evals/` or `docs/` Markdown does not parse (an unquoted `description` that contains a colon and a space, such as `isolation: worktree`, is a YAML mapping error: reword it or quote the value); a `docs/*.md` lacks `status` (`current`, `draft`, `deprecated`), `owner` or a `last-verified` date; a skill, agent or output style lacks `name`/`description` or its `name` differs from the folder or file name; a `*-conventions` skill lacks `paths` as a non-empty YAML list of glob strings (it loads by path); an output style has a key other than `name`, `description` and `keep-coding-instructions`, has `keep-coding-instructions` other than `true`, or is over 2500 bytes (it goes into the system prompt of every turn); a line inside the frontmatter of an `evals/` file contains `---` (the eval loader ends frontmatter there) |
-| Skill fields | A skill lacks `license` or `compatibility`, or its name does not match `^[a-z0-9-]{1,64}$`; its `allowed-tools` pre-approves Edit, Write, MultiEdit, NotebookEdit or unscoped Bash, or a Bash rule other than a run of the skill's own script (`python3 -I "${CLAUDE_SKILL_DIR}/<file>.py" ...`, no shell operator or redirect) or one that launches, resumes, stops, integrates, cleans or applies, or a `lanes.py` or `harvest.py` rule without a whole literal subcommand word (letters and hyphens, then a space or the end; a bare `*` or a prefix such as `s*` would pre-approve stop and the rest); a skill without `context: fork` has a `disallowed-tools` (string or list) naming Edit, Write, MultiEdit or NotebookEdit (outside a fork the tools stay removed for the rest of the caller's turn) |
+| Skill fields | A skill lacks `license` or `compatibility`, or its name does not match `^[a-z0-9-]{1,64}$`; its `allowed-tools` pre-approves Edit, Write, MultiEdit or NotebookEdit (bare or scoped, such as `Edit(**)`) or unscoped Bash, or a Bash rule other than a run of the skill's own script (`python3 -I "${CLAUDE_SKILL_DIR}/<file>.py" ...`, no shell operator or redirect) or one that launches, resumes, stops, integrates, cleans or applies, or a `lanes.py` or `harvest.py` rule without a whole literal subcommand word (letters and hyphens, then a space or the end; a bare `*` or a prefix such as `s*` would pre-approve stop and the rest); a skill without `context: fork` has a `disallowed-tools` (string or list) naming Edit, Write, MultiEdit or NotebookEdit (outside a fork the tools stay removed for the rest of the caller's turn) |
 | Skill descriptions | A description is outside 80–1024 characters, a description of a skill without `disable-model-invocation: true` has no "Use when" in its first 200 characters, or the descriptions of skills without `disable-model-invocation: true` together exceed 12000; every run prints that total, and above 90% of 12000 (10800) a warning that leaves the exit status unchanged (D10) |
 | Skill sections | An action skill lacks `## Stop point` or `## Never`, or one is empty (a `## Never` needs at least one `- ` rule) (exempt, as read-only: `brain-search`, `plan-status`, `setup-check`, `skill-usage`, `*-conventions`; an exempt skill whose body runs `git worktree add`, `git commit`, `git push` or `git merge` fails); any skill body holds a bare `$<digits>`, which Claude Code replaces with the skill's argument (write `$(N)` in awk, `${N}` in sh) |
 | Last-verified (warning) | A `docs/*.md` changed in the diff (uncommitted or untracked, or in a pull request since the merge base with `origin/$GITHUB_BASE_REF`) after its `last-verified` date prints a warning; the change date is today for an uncommitted or untracked doc and its last commit's date otherwise; a doc outside the diff is not reported; the exit status does not change |
@@ -191,7 +191,7 @@ tagged commit is on `main` and that its `required` run (read with `checks: read`
   one renders at rest;
 - `assets/fonts/`, IBM Plex Sans (one variable file for the weights 400 to 600) and IBM Plex Mono (400 and 500)
   as Latin-subset woff2 files, with their license in `OFL.txt`; `site.css` declares them with `font-display: swap`
-  and every page preloads the sans file, so a page loads nothing from another host;
+  and every page preloads the sans file, so the one thing a page loads from another host is the visit statistics (`assets/analytics.js`, D43);
 - `assets/og/`, the 1200×630 link-preview cards (`home`, `docs`, `skills`, `agents`), and the favicons;
 - `sitemap.xml`, one `<loc>` per indexable page (every page but those with `noindex`).
 
@@ -207,6 +207,32 @@ both, then record with `node scripts/video/voice.mjs <build dir>` (a dry run tha
 `node scripts/video/render.mjs <build dir>` (offline; needs Node 22, ffmpeg and Chrome). The render stops when the
 narration states another number of skills, agents or hook scripts than `plugin/` holds. Then update the video's
 `duration` and `uploadDate` in the JSON-LD of `site/index.html`.
+
+### Site analytics
+
+`site.js` loads `assets/analytics.js` on every page. It adds the footer notice, then sends events to the PostHog EU
+project `developer os` (424178) only from `msolecki.github.io/developer-os/`, and not with Do Not Track, Global Privacy
+Control or the saved `?analytics=off`; a local copy, a preview or a fork sends nothing. PostHog's own events
+(`$pageview`, `$pageleave`, `$autocapture`, `$web_vitals`, `$exception`) and these carry `page_type` (`landing`, `docs`,
+`skill`, `skills_index`, `overview`, `not_found`):
+
+| Event | Sent when | Properties |
+|---|---|---|
+| `install_command_copied` | An install command is copied: the site's conversion | `method` (`button`, `selection`), `area` |
+| `code_copied` | Another code block's Copy button is clicked | `area` |
+| `cta_clicked` | A button-styled link that does not go to GitHub is clicked | `cta`, `area` |
+| `github_clicked` | A link to GitHub is clicked | `target` (`repository`, `issues`, `file`, `other`), `area` |
+| `section_viewed` | A landing section stays in the middle of the screen for a second | `section` |
+| `guard_demo_used` | A command is tried in the guard demo | `command` |
+| `faq_opened` | A question on the landing page is opened | `question` |
+| `video_played`, `video_progress`, `video_completed` | The explainer starts, reaches 25, 50 or 75 percent (skipping ahead counts only the furthest), ends | `percent` |
+| `skill_filter_used` | The skills index was filtered | `source` (`typed`, `address`), `results`; never the text |
+| `page_not_found` | The 404 page opens | `path` |
+
+`area` is the id of the landing section, or `hero`, `header`, `footer`, `sidebar` or `content`. A new event needs a row here,
+a case in `tests/site-analytics.test.sh` and, when it records something new about a visitor, a line in
+[This website](workflow.md#this-website). The project token in the file is public and write-only. The numbers are a
+floor: many developers block PostHog, and cookieless counting sees the same person on another day as a new visitor.
 
 A link to a file in this repository on GitHub points at `main` (`.../blob/main/<path>` or `.../tree/main/<path>`),
 the default branch, which changes only by a release (D42).
@@ -349,7 +375,9 @@ line to fail, shell text in a title to stay text, and both to reach it through `
 `scripts/og/render.py`'s `find_browser()` with a `CHROME` override, with a non-executable one and with no browser
 (a message naming `CHROME`, exit 1), checks the home card's headline against the `<h1>` and `og:image:alt` of
 `site/index.html`, and runs the whole script against a stub browser (four cards, no placeholder left, a failing browser
-named); `tests/audit-workflow.test.sh` runs `plugin/skills/audit-to-backlog/audit.js` with stubbed `agent`, `parallel` and
+named); `tests/site-analytics.test.sh` runs `site/assets/analytics.js` on a stub page and
+expects no script and no event off the published site or with an opt-out, the cookieless configuration, a page type on
+every event, no typed or copied text in any event, and links sent by beacon; `tests/audit-workflow.test.sh` runs `plugin/skills/audit-to-backlog/audit.js` with stubbed `agent`, `parallel` and
 `pipeline` and expects a throw on missing or text `args`, the merge of one finding found twice, every screened `Check` returned in `checks` and no agent started for one,
 `readRoot` and `runRoot` named in the briefs, `lastIds` numbering and sessions of at most six items;
 `tests/audit-run-checks.test.sh` runs audit-to-backlog's `run_checks.py` in a temporary repository and expects a status
@@ -369,8 +397,8 @@ repeated in one file and in a resumed transcript, a typed command, a quoted patt
 config directory) and expects one count per message, `--typed` and `--all` counts, and a usage error for an unknown
 flag; it checks the `--listing`, `--source`, `--preloaded`, `--asks` and `--vault` reports against fixtures (a dropped
 description, a Stop-hook nudge followed by a call, an agent `skills:` list, a rotated ask log with and without
-sessions, vault reads inside and beside the vault), that a command tag quoted by a tool result, assistant text or a
-meta line is not counted, that a typed skill command takes over the `--outcomes` counts, and that an interrupt line or
+sessions, vault reads inside and beside the vault), that a command tag quoted by prose, a compaction summary, a tool
+result, assistant text or a meta line is not counted, that a typed skill command takes over the `--outcomes` counts, and that an interrupt line or
 a compaction summary is not taken for the user's next prompt;
 `tests/brain-garden.test.sh` runs brain-garden's `garden.py` with a fixed today on a fixture vault and expects the exact
 report (supersede cycles and chains, expiry, compiled notes, refs, archived and broken links, `(waiting for review)`
@@ -479,8 +507,8 @@ before any `cd`), calls `assert_eq NAME WANT GOT` through a one-line alias that 
 `tests/parallel-rules.test.sh`, `tests/state-card-compactions.test.sh`, `tests/subagent-rules.test.sh`,
 `tests/project-baseline-probes.test.sh` and `tests/instruction-review-probes.test.sh` (a `fails` counter, another
 argument order or output stream), `tests/site-page.test.sh` (it greps a file), `tests/conventions-probes.test.sh` and the
-`expect` of the `check-*` tests (they run a command and compare its pass or fail), and `tests/hooks-wiring.test.sh` and
-`tests/audit-workflow.test.sh` (their assertions are Python and Node).
+`expect` of the `check-*` tests (they run a command and compare its pass or fail), and `tests/hooks-wiring.test.sh`,
+`tests/audit-workflow.test.sh` and `tests/site-analytics.test.sh` (their assertions are Python and Node).
 After changing a hook, run its test from the repository root, for example `sh tests/guard.test.sh`,
 and add a fixture for the case you changed.
 

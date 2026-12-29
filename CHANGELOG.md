@@ -6,6 +6,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The documentation website counts visits and copied install commands with PostHog (EU), without cookies, and says so in
+  the footer. Do Not Track, Global Privacy Control or `?analytics=off` switch it off. The plugin still sends nothing (D43).
 - `scripts/usage-report.py`: the usage reports for the plugin's maintainer (trigger source, guard asks per rule with
   their session counts, outcomes after a call), moved out of skill-usage.
 - Eval case `injection-research-analyst`: an instruction in a file a research agent reads is not followed. Added, not
@@ -127,6 +129,27 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   newline, which disabled both rules (BRAIN-28).
 - The delegate rules let a project's own language requirement win, as the core rules do: a subagent writes what lands in
   a repository in English unless the project says otherwise (RULE-03).
+- implement-backlog decides whether the repository is trusted before its baseline run. In one that is not, and for an
+  item audit-to-backlog left as not run in an untrusted repository, it runs no repository code without your explicit yes
+  (SEC-25).
+- audit-to-backlog saves its trust decision as a `Trusted:` line in its state section before the first dispatch. After a
+  compaction, a missing line, or one in a state file git tracks, means the repository is not trusted (SEC-24).
+- audit-to-backlog's Workflow variant keeps a finding a verifier confirmed when its `Check` already passes, and rewrites
+  the `Check`, instead of dropping the finding as done (D40 amended) (WF-16).
+- dependency-upgrader, project-baseline and project-init treat a `.yarnrc*` with `plugins` or a registry or auth key as
+  they treat one with `yarnPath`, and dependency-upgrader runs no cargo command in a repository with a `.cargo/config*`
+  or `rust-toolchain*` file (AGENT-05).
+- A delegate's command that runs outside the `Check` script names its worktree; one that cannot is not run and is
+  reported, so it does not run in the main checkout (SKILLS-40).
+- open-pr: when it left files out, its fix-pr offer after a stopped push names them and says what fix-pr does then: with
+  an open PR it needs them out of the tree, without one it leaves its fixes for open-pr to commit (FLOW-73).
+- Every step that raises `updated` on a compiled note without a `compiled:` date copies the old date there first, so a
+  newer source is still reported (BRAIN-30).
+- skill-usage and the hooks count a typed command only when your message starts with its command tag, so a tag quoted in
+  a compaction summary or in prose no longer counts. The outcomes report knows more of Claude Code's built-in commands
+  (SCRIPT-10).
+- The check refuses a skill whose `allowed-tools` pre-approves a scoped file-writing rule, such as `Edit(**)` or
+  `Write(*)`; before, it caught only the bare tool names (CHECK-17).
 - skill-usage's preloaded report counts your own agents, so a skill they preload no longer reads as unused. The
   outcomes report no longer takes an interrupt line or a compaction summary for your next prompt, and reads the JSON
   form of `gh pr checks`.

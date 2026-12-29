@@ -252,7 +252,7 @@ Open `_views/Inbox.base` in Obsidian, or ask for **brain-review** to summarize t
 what to keep. For each note:
 
 - **Keep**: fix the summary if needed, re-check the files its `refs` name, set `status: active`, set `updated` and `verified` to today,
-  move it to its topic folder.
+  move it to its topic folder. A note tagged `compiled` without a `compiled:` date first gets its old `updated` there.
 - **Merge**: if an active note already covers it, add the new part there, then move the inbox note
   to `_archive/` with `status: archived`.
 - **Reject**: if it was only true for that afternoon, move it to `_archive/` with
@@ -277,7 +277,8 @@ disagree, broken links, duplicates, rules restated across several notes, notes w
 and superseded notes whose `superseded_by` is missing, points nowhere or loops. It proposes changes
 and applies them only after you approve. A stale note gets re-read, with the files its `refs` name, and then updated, archived, or confirmed by
 setting `verified` (and `updated`) to today. A metadata-only fix leaves `updated` as it is in a note that has
-`verified`, so the session list does not mark it changed since verified.
+`verified`, so the session list does not mark it changed since verified. Before either raises `updated` on a note
+tagged `compiled` without a `compiled:` date, the old date goes there, so a newer source is still reported.
 
 Links resolve by note name, case-insensitively. A link to an archived note (in `_archive/` or with
 `status: archived`) is an info line with no fix: archiving keeps the name on purpose. Links in a
@@ -459,7 +460,8 @@ Link from the vault to the repository by path or URL; do not copy repository con
   survive moving a note out of `_inbox/`. Unlinked notes are hard to find and easy to duplicate.
 - **Keep it short.** If a note needs headings beyond Context, Decision, Why and Links, it is
   probably two notes.
-- **Update `updated`** whenever you change what a note says.
+- **Update `updated`** whenever you change what a note says. On a note tagged `compiled` without a `compiled:` date,
+  first copy the old `updated` there.
 
 ## Privacy
 
@@ -513,6 +515,21 @@ Run `instruction-review --prune` when the default model changes and every six mo
 line DELETE/KEEP/REWRITE with a source, flags hedges and contradictions, never cuts truthfulness
 rules, lists what it did NOT RUN, and applies nothing without approval. Inside the developer-os
 repository it also reviews `plugin/rules/core.md`.
+
+## This website
+
+The documentation website (`msolecki.github.io/developer-os`) counts visits; the plugin does not. The numbers go to
+PostHog, on servers in the EU, and answer one question: which pages lead a visitor to an install.
+
+- **Recorded:** the page and the page a visit came from, clicks on links and buttons, a copied install command (not the
+  text of other copied code), the video and landing sections reached, the questions opened, how many skills the filter
+  matched, loading speed, script errors, and the browser, system, screen size, language and time zone.
+- **Not recorded:** what you type in the skill filter, your IP address or a location derived from it, or a replay of the visit. The
+  statistics store no cookie or other identifier in your browser. PostHog's servers count visitors with a hash and
+  then drop the IP address.
+- **Off switch:** Do Not Track or Global Privacy Control in the browser, or open the website once with
+  `?analytics=off` added to the address, before any `#` (`?analytics=on` turns it back on); that saves one entry in the
+  browser's local storage. With any of them the page loads nothing from PostHog.
 
 ## Built-in commands with similar names
 

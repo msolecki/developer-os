@@ -28,16 +28,20 @@ def pattern(every):
 
 
 def typed_command(rec):
-    """The command of the first tag in the user's own text of a parsed line, or None: a tag quoted by assistant text, a
-    tool result or a meta line was not typed. A line without a `type` counts as the user's."""
-    if not isinstance(rec, dict) or rec.get("type", "user") != "user" or rec.get("isMeta") is True:
+    """The command the user typed on a parsed line, or None: their own text starts with one of the two command tags. A tag
+    quoted by prose, a compaction summary, assistant text, a tool result or a meta line was not typed. A line without a
+    `type` counts as the user's."""
+    if (not isinstance(rec, dict) or rec.get("type", "user") != "user" or rec.get("isMeta") is True
+            or rec.get("isCompactSummary") is True):
         return None
     msg = rec.get("message")
     content = msg.get("content") if isinstance(msg, dict) else None
     if isinstance(content, list):
         content = "\n".join(c["text"] for c in content if isinstance(c, dict) and c.get("type") == "text"
                             and isinstance(c.get("text"), str))
-    m = TAG.search(content) if isinstance(content, str) else None
+    if not isinstance(content, str) or not content.lstrip().startswith(("<command-name>", "<command-message>")):
+        return None
+    m = TAG.search(content)
     return m.group(1) if m else None
 
 

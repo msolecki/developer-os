@@ -4,6 +4,8 @@ SKILL.md says when this variant applies and gives the paths of `audit.js` and `r
 
 `scope` is paths, never a diff reference, since the types, arch, ui and a11y reviewers have no shell and cannot run git: turn a diff reference into its file list yourself with `git diff --name-only <ref>` and pass that list, space-separated, as `scope`; with an empty list there is nothing to audit, so say that and make no call (an empty `scope` means the whole repository).
 
+Write the state section, its `Trusted:` line included, before the call. After a compaction, `trusted` is `true` only when that line says `yes` and counts (SKILL.md's Establish scope).
+
 When `trusted` is not `true`, SKILL.md's rule for a repository that is not trusted holds here too: run no `Check` that executes repository code, not after an approval either, never pass `--read`, and give each item whose `Check` was not run for that reason the line `Unverified: Check not run (untrusted repository)`, in place of the `Check not run` part of an `Unverified:` line it has; keep the other reasons on that line, which say what the verifier could not confirm.
 
 Then run the returned Checks yourself, with one script and no agent: write `checks` unchanged to `checks.json` in the `Reports:` directory and run, in the background when it holds test scripts:
@@ -14,7 +16,7 @@ python3 -I "<path of run_checks.py>" '<Reports directory>/checks.json' --root '<
 
 It prints `<id>`, a status and a detail per entry:
 
-- `done`: every Check of the item exits 0. Drop the item, take its ID out of its session line and the counts, and report it as already done; a `disputed-N` entry (the `key` of a disputed finding) with this status is reported as already done, not under Disputed.
+- `done`: every Check of the item exits 0, and the detail ends with the entry's `verdict`. With `CONFIRMED` (a verifier confirmed the item or a finding merged into it), keep the item: the defect is real and its Check too weak, so rewrite the `Check` until it runs red (`Manual:` only when no command can). Otherwise drop the item, take its ID out of its session line and the counts, and report it as already done; a `disputed-N` entry (the `key` of a disputed finding) with this status is reported as already done, not under Disputed.
 - `red`: keep the item. A `disputed-N` entry with any status but `done` stays under Disputed.
 - `broken`: rewrite the item's `Check` until it runs red, or drop the finding.
 - `rewrite`: the item's own Check exits 0, one merged into it does not (exit 126 or 127, or a grep exit 2: that Check is broken, so rewrite it first). Rewrite the item for that finding from the item's `merged` list (`Where`, `problem`, `Check`); never drop it.
