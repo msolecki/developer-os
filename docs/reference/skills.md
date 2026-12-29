@@ -841,7 +841,8 @@ notes or restated in two or more hubs, proposed as one brain-compile note that t
 note in scope with brain-capture's secret scan and proposes `[REDACTED]` fixes. Every
 proposed link is tagged FOUND or GUESSED. A stale note you confirm gets `verified` and `updated` set to today, one with
 `refs` only once you confirm its claims against the files the report names; a
-metadata-only fix leaves `updated` as it is in a note that has `verified`. When an applied fix retires or merges a note a hub marks
+metadata-only fix leaves `updated` as it is in a note that has `verified`. Before a fix raises `updated` on a
+compiled note without `compiled:`, it records the old date there. When an applied fix retires or merges a note a hub marks
 `(waiting for review)`, it shows that hub diff and edits only on a yes. It archives as brain-review does (name
 regex and a case-insensitive same-name check first, never overwriting a file, so a same-name note already in
 `_archive/` stops the move) and scans merged text for secrets before writing it; it commits the paths it changed through
@@ -881,6 +882,7 @@ format, written `status: active` with `verified:` today once the user's number a
 `preference` (a line for the user-level `CLAUDE.md`), `project-rule` (a line for the repository's
 instruction file), `covered` or `skip` (with the reason). An expired inbox note and a `superseded` or `archived` note
 neither cover a file nor receive an addition; a superseded one leads to its active `superseded_by` note.
+An addition to a compiled note without `compiled:` first records its old `updated` date there.
 A file that contradicts a note shows both
 claims; the newer, better-evidenced one is proposed, otherwise the note stays. Secrets, account IDs,
 IP addresses and private contact details are redacted. Applies only the numbers the user names,

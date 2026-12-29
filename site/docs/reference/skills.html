@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@9d51a82cc8df">
+<meta name="dos-source" content="docs/reference/skills.md@321e05b36f31">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -827,7 +827,8 @@ notes or restated in two or more hubs, proposed as one brain-compile note that t
 note in scope with brain-capture's secret scan and proposes <code>[REDACTED]</code> fixes. Every
 proposed link is tagged FOUND or GUESSED. A stale note you confirm gets <code>verified</code> and <code>updated</code> set to today, one with
 <code>refs</code> only once you confirm its claims against the files the report names; a
-metadata-only fix leaves <code>updated</code> as it is in a note that has <code>verified</code>. When an applied fix retires or merges a note a hub marks
+metadata-only fix leaves <code>updated</code> as it is in a note that has <code>verified</code>. Before a fix raises <code>updated</code> on a
+compiled note without <code>compiled:</code>, it records the old date there. When an applied fix retires or merges a note a hub marks
 <code>(waiting for review)</code>, it shows that hub diff and edits only on a yes. It archives as brain-review does (name
 regex and a case-insensitive same-name check first, never overwriting a file, so a same-name note already in
 <code>_archive/</code> stops the move) and scans merged text for secrets before writing it; it commits the paths it changed through
@@ -861,6 +862,7 @@ format, written <code>status: active</code> with <code>verified:</code> today on
 <code>preference</code> (a line for the user-level <code>CLAUDE.md</code>), <code>project-rule</code> (a line for the repository's
 instruction file), <code>covered</code> or <code>skip</code> (with the reason). An expired inbox note and a <code>superseded</code> or <code>archived</code> note
 neither cover a file nor receive an addition; a superseded one leads to its active <code>superseded_by</code> note.
+An addition to a compiled note without <code>compiled:</code> first records its old <code>updated</code> date there.
 A file that contradicts a note shows both
 claims; the newer, better-evidenced one is proposed, otherwise the note stays. Secrets, account IDs,
 IP addresses and private contact details are redacted. Applies only the numbers the user names,

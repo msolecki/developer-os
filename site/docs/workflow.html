@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/workflow.md@cabc5b795a63">
+<meta name="dos-source" content="docs/workflow.md@67807057c462">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -260,7 +260,7 @@ each further 30 calls; you approve each item.</p>
 what to keep. For each note:</p>
     <ul>
 <li><strong>Keep</strong>: fix the summary if needed, re-check the files its <code>refs</code> name, set <code>status: active</code>, set <code>updated</code> and <code>verified</code> to today,
-move it to its topic folder.</li>
+move it to its topic folder. A note tagged <code>compiled</code> without a <code>compiled:</code> date first gets its old <code>updated</code> there.</li>
 <li><strong>Merge</strong>: if an active note already covers it, add the new part there, then move the inbox note
 to <code>_archive/</code> with <code>status: archived</code>.</li>
 <li><strong>Reject</strong>: if it was only true for that afternoon, move it to <code>_archive/</code> with

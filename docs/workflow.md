@@ -252,7 +252,7 @@ Open `_views/Inbox.base` in Obsidian, or ask for **brain-review** to summarize t
 what to keep. For each note:
 
 - **Keep**: fix the summary if needed, re-check the files its `refs` name, set `status: active`, set `updated` and `verified` to today,
-  move it to its topic folder.
+  move it to its topic folder. A note tagged `compiled` without a `compiled:` date first gets its old `updated` there.
 - **Merge**: if an active note already covers it, add the new part there, then move the inbox note
   to `_archive/` with `status: archived`.
 - **Reject**: if it was only true for that afternoon, move it to `_archive/` with
