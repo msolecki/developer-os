@@ -1,8 +1,9 @@
 """Runs the Checks the audit workflow returned, one line per entry: <id> TAB <status> TAB <detail>; exit 2 on bad input.
 
-The input is the workflow's `checks` (or an object holding it): [{id, commands, unrun?}]. commands[0] is the entry's own
-Check, the rest belong to findings merged into it. The workflow screened every command; this script adds what needs the
-repository: a script a command runs must be tracked, and named with --read once the session has read it.
+The input is the workflow's `checks` (or an object holding it): [{id, commands, verdict?, unrun?}]. commands[0] is the
+entry's own Check, the rest belong to findings merged into it. The workflow screened every command; this script adds what
+needs the repository: a script a command runs must be tracked, and named with --read once the session has read it. A done
+line ends with the entry's verifier verdict, which decides whether the session keeps the item.
 """
 import json
 import os
@@ -15,6 +16,7 @@ USAGE = "usage: run_checks.py <checks.json> [--root <repository>] [--read <scrip
 RUNNERS = ("sh", "node", "python3")
 PLAIN_PATH = re.compile(r"[A-Za-z0-9._/-]+\Z")
 STATUSES = ("done", "red", "broken", "rewrite", "timeout", "unread", "blocked")
+VERDICTS = ("CONFIRMED", "UNDECIDED", "REFUTED", "NONE")
 
 
 def scripts(command):
@@ -123,6 +125,8 @@ def load(path):
             raise ValueError("%s: no commands" % e["id"])
         if not isinstance(unrun, list) or not all(isinstance(u, str) for u in unrun):
             raise ValueError("%s: unrun is not a list of ids" % e["id"])
+        if "verdict" in e and e["verdict"] not in VERDICTS:
+            raise ValueError("%s: unknown verdict" % e["id"])
         if e["id"] in seen:
             raise ValueError("%s: listed twice" % e["id"])
         seen.add(e["id"])
@@ -177,6 +181,8 @@ def main(argv):
     for e in entries:
         status, detail = judge(e, lambda c: held(root, c, read), runner)
         counts[status] += 1
+        if status == "done" and "verdict" in e:
+            detail += ", verdict " + e["verdict"]
         print("%s\t%s\t%s" % (e["id"], status, detail), flush=True)
     print("ran %d commands for %d entries: %s" % (
         ran, len(entries), ", ".join("%d %s" % (counts[s], s) for s in STATUSES if counts[s]) or "none"))

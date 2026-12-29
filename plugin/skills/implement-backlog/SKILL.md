@@ -15,6 +15,7 @@ Procedures live in `references/` beside this file: when a step names one, read i
 ## Initialize
 
 - Find the backlog paths as `developer-os:audit-to-backlog` does (its Establish scope). Read them, the project's active plan, and recent history. Git-ignored backlog, done and plan files, `approved/` included, are read and written in the main checkout, as [backlog-paths.md](../audit-to-backlog/references/backlog-paths.md) says, also from a linked worktree.
+- Before you run any repository code, the baseline included, decide trust as audit-to-backlog's Establish scope does: the user's own project, or a third-party clone (ask once when unclear). In a repository that is not trusted, and for an item with an `Unverified: Check not run (untrusted repository)` line, run no command that executes repository code, yourself or through a delegate, before the user's explicit yes, which names what will run; [references/triage.md](references/triage.md)'s definition of a safe `Check` says which commands do. Ask before the baseline, saying that delegates and validation run the same commands again. Without that yes, stop and list them; an item whose `Check` gets none leaves the batch. Keep the decision on the state section's `Trust:` line: it holds through a compaction, not into a new run, and counts for nothing in a state file git tracks.
 - Detect the repository's real validation commands and run them. If the baseline is red, stop, report the failures, and ask how to proceed.
 - An open item whose `Owner` is this machine's own checkout or worktree is an interrupted batch, not another owner's: resume it first, as [references/resume.md](references/resume.md) says.
 - Before the batch is chosen, read the `PR #N, open` and `batch/<batch>, unmerged` marks in a git-ignored done file, as [references/record.md](references/record.md) says: a closed PR or a discarded batch branch does not leave its items done.
@@ -55,6 +56,7 @@ Keep the task state in `docs/plans/.devos-state.md` (git-ignored, even when plan
 Branch: <the current git branch>
 Plan: docs/plans/2026-10-15-checkout-retry.md
 Claim: <sha of the claim commit> (batch 2026-10-15-cart)
+Trust: trusted | not trusted; yes for: <commands, or none>
 Item: CART-12 (in progress)
 Agents: .worktrees/batch-2026-10-15-cart/cart-13 → CART-13
 Status: clean | watch <risk> | blocked <on what>
@@ -70,7 +72,7 @@ Once every item is validated, review the batch and record it as [references/reco
 
 ## Stop point
 
-Stop after the batch is committed locally, or after its PR is opened when the user asked for one; a run with confirmations to record and nothing to dispatch stops after that record, naming the branch that holds its commit (or the files edited in place); or earlier at a red baseline, after three failed repair cycles, or after two review rounds without a pass. Delete the `## implement-backlog` section of `docs/plans/.devos-state.md`, and the file only when no section is left. Open the report with one line per item as [record.md](references/record.md) says, also when you stop on a question: `<ID> · DONE`, and an item stopped at its plan `<ID> · REVIEW`; then the validation evidence, review additions, and the next batch. On any stop, also before claiming or dispatching, report each item you found blocked as `<ID> · BLOCKED · Unblock owner: user | orchestrator | <item ID>`, followed by the command and output that show the block, and each item the triage dropped as its `stale:` line.
+Stop after the batch is committed locally, or after its PR is opened when the user asked for one; a run with confirmations to record and nothing to dispatch stops after that record, naming the branch that holds its commit (or the files edited in place); or earlier at a red or unapproved baseline, after three failed repair cycles, or after two review rounds without a pass. Delete the `## implement-backlog` section of `docs/plans/.devos-state.md`, and the file only when no section is left. Open the report with one line per item as [record.md](references/record.md) says, also when you stop on a question: `<ID> · DONE`, and an item stopped at its plan `<ID> · REVIEW`; then the validation evidence, review additions, and the next batch. On any stop, also before claiming or dispatching, report each item you found blocked as `<ID> · BLOCKED · Unblock owner: user | orchestrator | <item ID>`, followed by the command and output that show the block, and each item the triage dropped as its `stale:` line.
 
 ## Never
 
@@ -78,6 +80,7 @@ Stop after the batch is committed locally, or after its PR is opened when the us
 - Commit to, merge into or fast-forward the default branch or the integration branch (any protected branch, Initialize): started on one, the run works on the `batch/<YYYY-MM-DD>-<slug>` base it creates.
 - Dispatch an item with an `Awaiting` line.
 - Include authentication or security items the user did not approve up front.
+- Run code of a repository that is not trusted without the user's explicit yes.
 - Delete or skip tests, or change assertions for a contract that did not change.
 - Commit red work or files outside the batch, other than the docs a docs finding named, the confirmation record commit and the `Owner` claim and release commits, which touch only the backlog file (none when it is git-ignored).
 - Edit or delete a `Done when`, or take an item another worktree owns, other than this machine's interrupted one the user chose to adopt or re-dispatch.

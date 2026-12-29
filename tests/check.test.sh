@@ -360,6 +360,13 @@ run "a scanner-suppressed skill whose allowed-tools adds bare Bash" fail "plugin
 perl -pi -e 's/^license: /allowed-tools: Read Write\nlicense: /' "$r/plugin/skills/spec/SKILL.md"
 run "a skill whose allowed-tools pre-approves Write" fail "plugin/skills/spec/SKILL.md: allowed-tools pre-approves Write"
 
+# A scope does not make a file write read-only: only Bash rules have a validation of their own.
+perl -pi -e 's/^license: /allowed-tools: Edit(**)\nlicense: /' "$r/plugin/skills/spec/SKILL.md"
+run "a skill whose allowed-tools pre-approves a scoped Edit" fail "plugin/skills/spec/SKILL.md: allowed-tools pre-approves Edit"
+
+perl -pi -e 's/^license: /allowed-tools: Read Write(*)\nlicense: /' "$r/plugin/skills/spec/SKILL.md"
+run "a skill whose allowed-tools pre-approves a scoped Write" fail "plugin/skills/spec/SKILL.md: allowed-tools pre-approves Write"
+
 # SKILLS-32: outside a fork, disallowed-tools holds for the rest of the caller's turn, so the caller could not edit.
 perl -pi -e 's/^license: /disallowed-tools: Edit, Write, NotebookEdit\nlicense: /' "$r/plugin/skills/spec/SKILL.md"
 run "a skill without context: fork that disallows Edit" fail "plugin/skills/spec/SKILL.md: disallowed-tools removes Edit"

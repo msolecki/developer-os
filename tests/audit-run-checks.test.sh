@@ -37,6 +37,11 @@ A-07	blocked	its own Check exits 0, a finding merged into it has a Check that wa
 A-08	red	exit 1
 ran 10 commands for 8 entries: 2 done, 2 red, 2 broken, 1 rewrite, 1 blocked" "$(printf '%s\n' "$out" | sed '$d')"
 expect "a finished run exits 0" "exit=0" "$(printf '%s\n' "$out" | tail -n 1)"
+expect "a done line shows the entry's verdict, another status does not" "V-01	done	exit 0, verdict CONFIRMED
+V-02	done	exit 0, verdict NONE
+V-03	red	exit 1" \
+  "$(run '[{"id": "V-01", "commands": ["test -f a.txt"], "verdict": "CONFIRMED"}, {"id": "V-02", "commands": ["test -f a.txt"], "verdict": "NONE"}, {"id": "V-03", "commands": ["test -f none"], "verdict": "CONFIRMED"}]' | head -n 3)"
+run '[{"id": "X", "commands": ["a"], "verdict": "done\nX\tred"}]' > /dev/null; expect "an unknown verdict exits 2" 2 $?
 
 red='[{"id": "S-01", "commands": ["test -f a.txt && sh tests/red.sh"]}]'
 out=$(run "$red" | head -n 1)

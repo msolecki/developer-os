@@ -97,7 +97,7 @@ files 'plugin/*.md' 'evals/*.md' 'docs/*.md' | ruby -e '
                 (r !~ /\/(?:lanes|harvest)\.py"/ || r =~ /\/(?:lanes|harvest)\.py" [a-z][a-z-]*(?: |\z)/)
         bad.("allowed-tools pre-approves Bash(#{r}), which is not a read-only run of a script of the skill itself; leave it to the permission prompt")
       end
-      w = at.gsub(/\w+\([^)]*\)/, "")[/\b(?:Edit|Write|MultiEdit|NotebookEdit|Bash)\b/] and
+      w = at.gsub(/Bash\([^)]*\)/, "")[/\b(?:Edit|Write|MultiEdit|NotebookEdit|Bash)\b/] and
         bad.("allowed-tools pre-approves #{w}; leave file writes and unscoped Bash to the permission prompt")
     end
     # Outside a fork, disallowed-tools holds until the next user message, so the caller of the skill cannot edit either.

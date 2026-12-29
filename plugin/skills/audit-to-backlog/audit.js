@@ -537,16 +537,18 @@ const records = await pipeline(findings,
       else return { f, state: 'keep', unverified, doubt: again ? 'a REFUTED answer came from a shallow read twice' : 'a REFUTED answer came from a shallow read and the second verifier failed twice' }
     }
     if (v.verdict === 'REFUTED') return { f, state: 'disputed', evidence: oneLine(v.evidence) }
-    if (v.verdict === 'UNDECIDED') return { f, state: 'keep', unverified, doubt: 'verifier undecided: ' + oneLine(v.evidence) }
-    return { f, state: 'keep', unverified }
+    if (v.verdict === 'UNDECIDED') return { f, state: 'keep', verdict: 'UNDECIDED', unverified, doubt: 'verifier undecided: ' + oneLine(v.evidence) }
+    return { f, state: 'keep', verdict: v.verdict, unverified }
   })
 
 const disputed = []
 let kept = []
 const doubts = new Map()
+const confirmed = new Set()
 records.forEach((r, i) => {
   if (!r) r = { f: findings[i], state: 'keep', unverified: notRun(unquote(findings[i].Check)), doubt: 'verification failed' }
   if (r.doubt) doubts.set(r.f, r.doubt)
+  if (r.verdict === 'CONFIRMED') confirmed.add(r.f)
   if (r.state === 'disputed') disputed.push({ key: 'disputed-' + (disputed.length + 1), id: r.f.id, title: r.f.title, Where: oneLine(r.f.Where), evidence: r.evidence, Check: unquote(r.f.Check) })
   else kept.push(r)
 })
@@ -619,7 +621,9 @@ const items = kept.map(r => {
   ]
   if (!notRun(cmd)) {
     const unrun = also.map((o, k) => notRun(unquote(o.Check)) && label(k)).filter(Boolean)
-    checks.push(Object.assign({ id, commands: [cmd].concat(also.map(o => unquote(o.Check)).filter(c => !notRun(c))) }, unrun.length ? { unrun } : {}))
+    // The session keeps a CONFIRMED item whose Checks pass, so one confirmed finding among the merged ones is enough.
+    const verdict = [f, ...also].some(o => confirmed.has(o)) ? 'CONFIRMED' : r.verdict || 'NONE'
+    checks.push(Object.assign({ id, commands: [cmd].concat(also.map(o => unquote(o.Check)).filter(c => !notRun(c))), verdict }, unrun.length ? { unrun } : {}))
   }
   const reasons = [r.unverified, doubts.get(f)].concat(also.map((o, k) => doubts.has(o) && 'merged finding ' + (k + 1) + ': ' + doubts.get(o))).filter(Boolean)
   if (reasons.length) lines.push('  - Unverified: ' + oneLine(reasons.join('; ')))
@@ -628,7 +632,7 @@ const items = kept.map(r => {
 })
 
 // A refuted finding whose Check exits 0 was fixed, not wrong: the session reports it as already done.
-disputed.forEach(d => { if (!notRun(d.Check)) checks.push({ id: d.key, commands: [d.Check] }) })
+disputed.forEach(d => { if (!notRun(d.Check)) checks.push({ id: d.key, commands: [d.Check], verdict: 'REFUTED' }) })
 
 const counts = { P0: 0, P1: 0, P2: 0, P3: 0 }
 items.forEach(it => { counts[it.severity] += 1 })

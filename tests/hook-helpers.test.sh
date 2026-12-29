@@ -292,5 +292,14 @@ print([_devos.skill_started(e, "brain-search") for e in (
   sk([{"type": "tool_result", "content": "<command-name>/brain-search</command-name>"}], "user"),
   sk("<command-name>/brain-searches</command-name>", "user"), None, [], {"type": "user"})])')" \
   "[True, True, False, False, True, True, False, False, False, False, False]"
+# A typed command's text starts with one of its two tags; a compaction summary, a meta line or prose only quotes one.
+check "skill_started: a quoted command tag is no typed command" "$(py 'tag = "<command-name>/brain-search</command-name>"
+u = lambda c, **k: dict({"type": "user", "message": {"content": c}}, **k)
+print([_devos.skill_started(e, "brain-search") for e in (
+  u(tag, isCompactSummary=True), u("It ran " + tag + " before.", isCompactSummary=True), u(tag, isMeta=True),
+  u("what does " + tag + " mean?"), u([{"type": "text", "text": "see " + tag}]),
+  u("  \n" + tag + "\n<command-message>brain-search</command-message>"),
+  u("<command-message>brain-search</command-message>\n" + tag))])')" \
+  "[False, False, False, False, False, True, True]"
 
 [ "$failed" -eq 0 ] && echo PASS || { echo "FAIL"; exit 1; }

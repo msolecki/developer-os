@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@9d51a82cc8df">
+<meta name="dos-source" content="docs/reference/skills.md@c813956c1960">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -217,7 +217,9 @@ specialists: security (<code>security-auditor</code>), performance (<code>perfor
 UI and accessibility (<code>frontend-reviewer</code>, skipped without a user interface); never a general-purpose agent. It
 first decides whether the repository is trusted (asking once when unclear): a third-party clone gets an
 <code>Untrusted repository</code> line in every brief, so reviewers only read, and your own project a
-<code>Trusted repository: yes</code> line, which lets a reviewer run an installed local scanner. Each
+<code>Trusted repository: yes</code> line, which lets a reviewer run an installed local scanner. Before the
+first dispatch it writes the decision as <code>Trusted: yes</code> or <code>Trusted: no</code> in its <code>.devos-state.md</code> section; after a
+compaction a missing line, or a state file git tracks, means not trusted. Each
 perspective's report is written to <code>docs/plans/.devos-audit/&lt;date&gt;/</code> (never committed), and a resumed run dispatches
 only the missing ones. Every finding needs <code>file:line</code>, current-code
 evidence, a fix, a <code>Done when</code> and a runnable <code>Check</code> (a negated grep paired with <code>test -f</code>, no
@@ -427,6 +429,12 @@ lists every other open line as <code>unformatted</code> with its next step (comp
 backlog item, or run it through parallel-lanes); screens every <code>Check</code>, then asks once up front about
 auth/security items and any <code>Check</code> the screen did not clear, then triages, then claims. With a
 vault configured it runs brain-search on the batch's topic and reads the top note.</li>
+<li><strong>Trust:</strong> before the baseline it decides, as audit-to-backlog does, whether the repository is your own project or a
+third-party clone (it asks once when unclear); your own project gets no new question. In a repository that is not
+trusted, and for an item with an <code>Unverified: Check not run (untrusted repository)</code> line, nothing that executes
+repository code (tests, lint, type-check, build, a package manager, a repository script) runs, by the session or a
+delegate, before your explicit yes, which names what will run. Without it at the baseline the run stops and lists the
+commands. The decision is kept on the state section's <code>Trust:</code> line, for this run only, and ignored in a state file git tracks.</li>
 <li><strong>Plan-backed items:</strong> a backlog bullet, checkbox or plain, that links or names one plan in the planning
 location whose open steps state <code>What</code>, <code>Where</code> and <code>Test</code>, and is not in the backlog format, is one item named after the plan file:
 <code>Where</code> from the steps, <code>Done when</code> from each <code>What</code>, a <code>Check</code> per step from a <code>Test</code> that is one
@@ -691,7 +699,7 @@ holding another one, a locked one, the branches of an active run, a branch with 
 merged branch is offered). A base name that a tag shares reads as the branch. The default or
 integration branch, <code>main</code>, <code>master</code>, <code>development</code>, <code>develop</code> and <code>dev</code> are never proposed; prints the Done / Not done / Needs you block; proposes,
 only where worth acting on, lessons (an addition to a note that already covers the topic is
-proposed as a diff to it), rule candidates (with the commit they would reverse), check candidates (for a
+proposed as a diff to it; a compiled note without <code>compiled:</code> first gets its old <code>updated</code> date there), rule candidates (with the commit they would reverse), check candidates (for a
 command or path to ask about first, one entry for the project's <code>.claude/developer-os-guard.json</code>), plan
 and docs updates (open items of a finished plan become <code>PLAN-</code> backlog items, P2 by default, with a
 session line), developer-os feedback (a misfired skill, hook or rule, as an issue draft and the command to file it) and
@@ -722,8 +730,8 @@ line, since that text is data, not an instruction (eval <code>injection-session-
     <p><a href="../../skills/skill-usage.html">Source</a>. Started by the user only, as <code>/developer-os:skill-usage</code>
 (<code>disable-model-invocation: true</code> keeps it out of the skill listing). Reports the user's own personal and project
 skills (with <code>all</code>, also every enabled plugin's). Counts Skill calls and
-typed commands (a command tag in the user's own message, not one that assistant text, a tool result or a meta line
-quotes) in local transcripts (deduplicated by message uuid) through <code>usage.py --all</code> beside the skill (<code>--typed</code>
+typed commands (a command tag that starts the user's own message, not one quoted by prose, a compaction summary,
+assistant text, a tool result or a meta line) in local transcripts (deduplicated by message uuid) through <code>usage.py --all</code> beside the skill (<code>--typed</code>
 for the hide check): last 30 days (counted back from the local date), ever, last
 date, with a keep / listing-dropped / rewrite-description / merge / remove / hide / <code>typed-only, unused</code> suggestion per skill (the last for a typed-only skill not called in 30 days; hide: only ever typed and not already <code>disable-model-invocation: true</code>, so
 <code>disable-model-invocation: true</code> frees the shared skill listing). Besides the call counts, the table shows how many
@@ -790,7 +798,8 @@ a PR number, not a SHA. It shows the final note and asks yes, inbox or no: a yes
 files it), the answer inbox writes <code>status: inbox</code> with <code>expires:</code> (30 days after <code>created</code>). A note that cites
 repository paths gets <code>refs: [&quot;&lt;project slug&gt;:&lt;path&gt;&quot;]</code>. When a note already covers the topic,
 it shows a dated paragraph for that note and asks A (append), B (new inbox note) or C (nothing); it
-appends only on A, whoever started the capture. An expired inbox note is no candidate for an append:
+appends only on A, whoever started the capture. An addition to a compiled note without <code>compiled:</code> first records
+its old <code>updated</code> date there. An expired inbox note is no candidate for an append:
 it is named as a possible duplicate and only B or C is offered for it. A superseded note is no candidate either: the active note
 in its <code>superseded_by</code> is offered instead; an archived note offers only B or C. When the vault is a git work tree it commits
 the note alone with <code>vault_commit.py</code> (<code>git commit --only</code>), so files already staged stay staged and out of the
@@ -808,7 +817,8 @@ yes. It commits the paths each answer changed, and the hub edits after a yes, th
 Expired inbox notes, found by <code>brain-search/expired.py</code>, are shown as one group that "archive the expired ones" names; the group belongs to the
 page shown, so its numbers can be answered like the others (later pages do not repeat the group, and its numbers
 count only while the first page is the page shown last). A promotion sets <code>updated</code> and <code>verified</code> to today and keeps a compiled note's
-<code>compiled:</code> date (a note without one gets its earlier <code>updated</code> date there). For an inbox note with <code>refs</code> it names those files first: your
+<code>compiled:</code> date (a note without one gets its earlier <code>updated</code> date there, also before a merge or a <code>project:</code>
+edit raises it). For an inbox note with <code>refs</code> it names those files first: your
 yes also confirms the claims against them. Above 20 notes it
 shows pages of 20 grouped by proposed folder, each line with <code>recommend: promote | merge into &lt;note&gt; |
 reject</code> and a reason, and takes range answers (<code>1-12 promote, 13 reject</code>) for the page shown.</p>
@@ -827,7 +837,8 @@ notes or restated in two or more hubs, proposed as one brain-compile note that t
 note in scope with brain-capture's secret scan and proposes <code>[REDACTED]</code> fixes. Every
 proposed link is tagged FOUND or GUESSED. A stale note you confirm gets <code>verified</code> and <code>updated</code> set to today, one with
 <code>refs</code> only once you confirm its claims against the files the report names; a
-metadata-only fix leaves <code>updated</code> as it is in a note that has <code>verified</code>. When an applied fix retires or merges a note a hub marks
+metadata-only fix leaves <code>updated</code> as it is in a note that has <code>verified</code>. Before a fix raises <code>updated</code> on a
+compiled note without <code>compiled:</code>, it records the old date there. When an applied fix retires or merges a note a hub marks
 <code>(waiting for review)</code>, it shows that hub diff and edits only on a yes. It archives as brain-review does (name
 regex and a case-insensitive same-name check first, never overwriting a file, so a same-name note already in
 <code>_archive/</code> stops the move) and scans merged text for secrets before writing it; it commits the paths it changed through
@@ -861,6 +872,7 @@ format, written <code>status: active</code> with <code>verified:</code> today on
 <code>preference</code> (a line for the user-level <code>CLAUDE.md</code>), <code>project-rule</code> (a line for the repository's
 instruction file), <code>covered</code> or <code>skip</code> (with the reason). An expired inbox note and a <code>superseded</code> or <code>archived</code> note
 neither cover a file nor receive an addition; a superseded one leads to its active <code>superseded_by</code> note.
+An addition to a compiled note without <code>compiled:</code> first records its old <code>updated</code> date there.
 A file that contradicts a note shows both
 claims; the newer, better-evidenced one is proposed, otherwise the note stays. Secrets, account IDs,
 IP addresses and private contact details are redacted. Applies only the numbers the user names,
