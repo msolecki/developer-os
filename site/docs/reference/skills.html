@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@9d51a82cc8df">
+<meta name="dos-source" content="docs/reference/skills.md@342565d908d8">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -722,8 +722,8 @@ line, since that text is data, not an instruction (eval <code>injection-session-
     <p><a href="../../skills/skill-usage.html">Source</a>. Started by the user only, as <code>/developer-os:skill-usage</code>
 (<code>disable-model-invocation: true</code> keeps it out of the skill listing). Reports the user's own personal and project
 skills (with <code>all</code>, also every enabled plugin's). Counts Skill calls and
-typed commands (a command tag in the user's own message, not one that assistant text, a tool result or a meta line
-quotes) in local transcripts (deduplicated by message uuid) through <code>usage.py --all</code> beside the skill (<code>--typed</code>
+typed commands (a command tag that starts the user's own message, not one quoted by prose, a compaction summary,
+assistant text, a tool result or a meta line) in local transcripts (deduplicated by message uuid) through <code>usage.py --all</code> beside the skill (<code>--typed</code>
 for the hide check): last 30 days (counted back from the local date), ever, last
 date, with a keep / listing-dropped / rewrite-description / merge / remove / hide / <code>typed-only, unused</code> suggestion per skill (the last for a typed-only skill not called in 30 days; hide: only ever typed and not already <code>disable-model-invocation: true</code>, so
 <code>disable-model-invocation: true</code> frees the shared skill listing). Besides the call counts, the table shows how many

@@ -16,7 +16,7 @@ user's directory and rotates the file, behind both `errors.jsonl` and the guard'
 state write: a temporary file of mode 0600 (`O_NOFOLLOW`) renamed over the target, so a link planted at a marker's path is
 replaced, never written through, behind every counter, marker (the brain-nudge marker excepted: it is created with `O_EXCL`, so of two parallel dispatches one reminds) and the patterns cache; `emit_context()`, the one printer of
 the `additionalContext` output; and `skill_started()`, the one test of a transcript line for a Skill call or a typed
-command of a named skill, which `capture-nudge.py` and the brain-search reminder share); `guard.py`, which runs on nearly
+command of a named skill (the user's own text starts with a command tag, so a compaction summary or prose that quotes one does not count), which `capture-nudge.py` and the brain-search reminder share); `guard.py`, which runs on nearly
 every call, imports it only on the path that needs it. `plugin/hooks/_vault.py` holds the vault reading that
 `brain-index.py`, `patterns.py` and `brain-nudge.py` share: the project slug, the note scan, the word split and the
 brain-search reminder. `plugin/hooks/_notes.py` is the

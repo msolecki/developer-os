@@ -100,19 +100,22 @@ def emit_context(event, text, system_message=None):
 
 def skill_started(entry, skill):
     """entry, one parsed transcript line, shows a run of SKILL: an assistant Skill call of it (also as `<plugin>:SKILL`) or a
-    typed `/SKILL` command in the user's own text; a tool result that quotes either form is neither."""
+    typed `/SKILL` command, whose user text starts with one of the two command tags; a tool result, a meta line, a
+    compaction summary or prose that quotes either form is neither."""
     try:
         content = entry["message"]["content"]
         kind = entry.get("type")
     except (TypeError, KeyError, AttributeError):
         return False
     if kind == "user":
-        typed = re.compile(r"<command-name>/(?:[A-Za-z0-9_-]+:)?%s</command-name>" % re.escape(skill))
-        if isinstance(content, str):
-            return typed.search(content) is not None
-        return isinstance(content, list) and any(
-            isinstance(c, dict) and c.get("type") == "text" and isinstance(c.get("text"), str) and typed.search(c["text"])
-            for c in content)
+        if entry.get("isMeta") is True or entry.get("isCompactSummary") is True:
+            return False
+        if isinstance(content, list):
+            content = "\n".join(c["text"] for c in content if isinstance(c, dict) and c.get("type") == "text"
+                                and isinstance(c.get("text"), str))
+        if not isinstance(content, str) or not content.lstrip().startswith(("<command-name>", "<command-message>")):
+            return False
+        return re.search(r"<command-name>/(?:[A-Za-z0-9_-]+:)?%s</command-name>" % re.escape(skill), content) is not None
 
     def named(n):
         return isinstance(n, str) and (n == skill or n.endswith(":" + skill))
