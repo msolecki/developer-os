@@ -79,10 +79,21 @@ $V/_inbox/c-by-created.md: expires 2026-10-20
 $V/_inbox/a-day-7.md: expires 2026-10-22"
 expect "expiring within 7 days" "$want" "$(python3 -I "$E" "$V" _inbox --expiring 7 2026-10-15 2>&1)"
 expect "expiring within 0 days is today alone" "$V/_inbox/b-today.md: expires 2026-10-15" "$(python3 -I "$E" "$V" _inbox --expiring 0 2026-10-15 2>&1)"
-# Without a today the window starts on the current date.
-now=$(python3 -I -c 'import datetime; print(datetime.date.today().isoformat())')
+# Without a today the window starts on the current date. The date may change before the script runs, so there is a
+# note for tomorrow too; its line counts only when the date did change. A vault of its own keeps it from other cases.
+clock() { python3 -I -c 'import datetime, sys; print(datetime.date.today() + datetime.timedelta(int(sys.argv[1])))' "$1"; }
+now=$(clock 0)
+next=$(clock 1)
+window=$V
+V=$T/clock
+mkdir -p "$V/_inbox"
 note _inbox/h-now.md inbox "$now" "$now"
-expect "--expiring without a today" "$V/_inbox/h-now.md: expires $now" "$(python3 -I "$E" "$V" _inbox --expiring 0 2>&1)"
+note _inbox/h-next.md inbox "$next" "$next"
+got=$(python3 -I "$E" "$V" _inbox --expiring 0 2>&1)
+want="$V/_inbox/h-now.md: expires $now"
+[ "$(clock 0)" = "$next" ] && [ "$got" = "$V/_inbox/h-next.md: expires $next" ] && want=$got
+expect "--expiring without a today" "$want" "$got"
+V=$window
 for bad in "" x -1 1.5 123456; do
   out=$(python3 -I "$E" "$V" _inbox --expiring "$bad" 2026-10-15 2>&1)
   expect "--expiring '$bad' is a usage error" "2 $U" "$? $out"
