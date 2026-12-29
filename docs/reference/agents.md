@@ -92,7 +92,7 @@ Read-only by tools: architecture-reviewer, frontend-reviewer, research-analyst a
 
 research-analyst and dependency-upgrader have a web tool (`WebFetch`) next to Read, so they rely on their body rule against sending contents anywhere and on the guard's `leaks()` heuristic, which misses a patient leak (see "Known egress misses" in [hooks.md](hooks.md)).
 
-dependency-upgrader runs no package manager command that executes the repository's code or sends an environment value to a registry the repository names: every pnpm command takes `--ignore-pnpmfile`, and its file lists per tool when not to run it (yarn with a `yarnPath`, npm with an `.npmrc`, Bundler always, and so on). It reads the lockfile instead, and returns `BLOCKED` when the plan cannot be made without such a command. This is a body rule; the guard does not enforce it.
+dependency-upgrader runs no package manager command that executes the repository's code or sends an environment value to a registry the repository names: every pnpm command takes `--ignore-pnpmfile`, and its file lists per tool when not to run it (yarn when a `.yarnrc*` sets `yarnPath`, `yarn-path`, `plugins` or a registry or auth key, npm with an `.npmrc`, cargo with a `.cargo/config*` or `rust-toolchain*` file, Bundler always, and so on). It reads the lockfile instead, and returns `BLOCKED` when the plan cannot be made without such a command. This is a body rule; the guard does not enforce it.
 
 Writing: docs-writer, implementer and qa-expert. They have Bash and a file-writing tool, and form the guard's `WRITERS` set. Their limits are:
 

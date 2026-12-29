@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/agents.md@9ebb3793fe40">
+<meta name="dos-source" content="docs/reference/agents.md@09a3889dd4cf">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -126,7 +126,7 @@ contract (audit-to-backlog). The same holds for searching and collecting, which 
     <p>Read-only by guard set: code-reviewer, database-reviewer, dependency-upgrader, infra-reviewer, performance-engineer, scout and security-auditor. They have Bash and no file-writing tool. They are the guard's <code>READ_ONLY</code> set.</p>
     <p>Read-only by tools: architecture-reviewer, frontend-reviewer, research-analyst and verifier. They have no Bash and no file-writing tool, so they are not in <code>READ_ONLY</code> and the guard has no Bash call of theirs to check.</p>
     <p>research-analyst and dependency-upgrader have a web tool (<code>WebFetch</code>) next to Read, so they rely on their body rule against sending contents anywhere and on the guard's <code>leaks()</code> heuristic, which misses a patient leak (see "Known egress misses" in <a href="hooks.html">hooks.md</a>).</p>
-    <p>dependency-upgrader runs no package manager command that executes the repository's code or sends an environment value to a registry the repository names: every pnpm command takes <code>--ignore-pnpmfile</code>, and its file lists per tool when not to run it (yarn with a <code>yarnPath</code>, npm with an <code>.npmrc</code>, Bundler always, and so on). It reads the lockfile instead, and returns <code>BLOCKED</code> when the plan cannot be made without such a command. This is a body rule; the guard does not enforce it.</p>
+    <p>dependency-upgrader runs no package manager command that executes the repository's code or sends an environment value to a registry the repository names: every pnpm command takes <code>--ignore-pnpmfile</code>, and its file lists per tool when not to run it (yarn when a <code>.yarnrc*</code> sets <code>yarnPath</code>, <code>yarn-path</code>, <code>plugins</code> or a registry or auth key, npm with an <code>.npmrc</code>, cargo with a <code>.cargo/config*</code> or <code>rust-toolchain*</code> file, Bundler always, and so on). It reads the lockfile instead, and returns <code>BLOCKED</code> when the plan cannot be made without such a command. This is a body rule; the guard does not enforce it.</p>
     <p>Writing: docs-writer, implementer and qa-expert. They have Bash and a file-writing tool, and form the guard's <code>WRITERS</code> set. Their limits are:</p>
     <ul>
 <li>docs-writer edits documentation files only, never <code>CLAUDE.md</code> or <code>AGENTS.md</code> unless the prompt names them, and never commits, also under <code>isolation: worktree</code>, where the caller copies the files out.</li>
