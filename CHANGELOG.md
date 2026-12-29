@@ -88,8 +88,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Guard: a trailing redirect or comment no longer hides the destination of a copy, link, move or `git stash`; a URL
   without a scheme names its downloaded file; a `tar -C` or `unzip` that only lists or prints no longer asks; and the
   worktree check follows a link the line creates.
-- Guard: reading or mentioning `core.hooksPath` no longer asks, only a `git push` with its own `$` or backquote asks
-  as a default-branch push, and a local URL with a port and a path is no longer read as a password.
+- Guard: a complete `git config` read of `core.hooksPath`, and a `grep`, `echo`, `sed -n` print or `git log` of it,
+  no longer ask; any other mention does. Only a `git push` with its own `$` or backquote asks as a default-branch
+  push, and a web URL with a port and a path is no longer read as a password.
 - Guard: a linked worktree also reads the main checkout's project rules, and a submodule's worktree counts the
   submodule's checkout as the main one.
 - parallel-lanes: `integrate` finds a relative `core.hooksPath` hook in the main checkout, reuses only the integration
