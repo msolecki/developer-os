@@ -277,7 +277,8 @@ disagree, broken links, duplicates, rules restated across several notes, notes w
 and superseded notes whose `superseded_by` is missing, points nowhere or loops. It proposes changes
 and applies them only after you approve. A stale note gets re-read, with the files its `refs` name, and then updated, archived, or confirmed by
 setting `verified` (and `updated`) to today. A metadata-only fix leaves `updated` as it is in a note that has
-`verified`, so the session list does not mark it changed since verified.
+`verified`, so the session list does not mark it changed since verified. Before either raises `updated` on a note
+tagged `compiled` without a `compiled:` date, the old date goes there, so a newer source is still reported.
 
 Links resolve by note name, case-insensitively. A link to an archived note (in `_archive/` or with
 `status: archived`) is an info line with no fix: archiving keeps the name on purpose. Links in a
@@ -459,7 +460,8 @@ Link from the vault to the repository by path or URL; do not copy repository con
   survive moving a note out of `_inbox/`. Unlinked notes are hard to find and easy to duplicate.
 - **Keep it short.** If a note needs headings beyond Context, Decision, Why and Links, it is
   probably two notes.
-- **Update `updated`** whenever you change what a note says.
+- **Update `updated`** whenever you change what a note says. On a note tagged `compiled` without a `compiled:` date,
+  first copy the old `updated` there.
 
 ## Privacy
 
