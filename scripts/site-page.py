@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render a doc under docs/ into its page under site/docs/, in the site's chrome, with a fresh dos-source hash.
 
-site-page.py [--root DIR] [--out FILE] docs/<path>.md [DESCRIPTION]
+site-page.py [--root DIR] docs/<path>.md [DESCRIPTION]
 
 Works on the repository it lives in (or --root DIR), never the current directory's. The page keeps the chrome of
 its current version, or of another page at the same depth for a new doc; the head metas, <main> and the dos-source
@@ -244,9 +244,6 @@ def pagination(page):
 
 
 def main(args):
-    out_file = None
-    if args[:1] == ["--out"] and len(args) > 1:
-        out_file, args = args[1], args[2:]
     if not args or not re.match(r"^docs/.+\.md$", args[0]):
         print(__doc__.strip(), file=sys.stderr)
         return 2
@@ -303,8 +300,8 @@ def main(args):
     s = tmpl
     for pattern, value in subs:
         s = re.sub(pattern, lambda _m, v=value: v, s, count=1, flags=re.S)
-    pathlib.Path(out_file or dest).write_text(s, encoding="utf-8")
-    print(out_file or dest)
+    dest.write_text(s, encoding="utf-8")
+    print(dest)
     return 0
 
 
@@ -313,7 +310,5 @@ if __name__ == "__main__":
     root = pathlib.Path(__file__).resolve().parent.parent
     if argv[:1] == ["--root"] and len(argv) > 1:
         root, argv = pathlib.Path(argv[1]).resolve(), argv[2:]
-    if argv[:1] == ["--out"] and len(argv) > 1:
-        argv[1] = str(pathlib.Path(argv[1]).resolve())
     os.chdir(root)
     sys.exit(main(argv))

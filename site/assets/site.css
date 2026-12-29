@@ -190,7 +190,7 @@ html.fig-lock { overflow: hidden; }
 
 /* Skill library cards (skills index, landing) */
 .lib-group { margin: 0 0 2.75rem; }
-.lib-group > h2, .lib-group > h3 { margin: 0 0 0.25rem; border: 0; padding: 0; font-size: 1.15rem; }
+.lib-group > h2 { margin: 0 0 0.25rem; border: 0; padding: 0; font-size: 1.15rem; }
 .lib-group > p { margin: 0 0 1rem; color: var(--muted); font-size: 0.95rem; }
 .lib { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 0.75rem; list-style: none; padding: 0; margin: 0; }
 .lib li { margin: 0; }
@@ -295,7 +295,6 @@ html.fig-lock { overflow: hidden; }
 .fit-card { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; padding: 1.5rem; }
 .fit-card h3 { font-size: 1.1rem; margin-bottom: 1rem; }
 .two + .fit-card { margin-top: 1.5rem; }
-#problem .hooks + p { margin-top: 1.5rem; }
 
 .hooks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1.25rem; }
 .hook { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; padding: 1.15rem 1.2rem; }
@@ -455,17 +454,13 @@ ol.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 0
 .ships-all summary { cursor: pointer; font-weight: 500; color: var(--pine); }
 .ships-all .wf-ships { margin-top: 1.5rem; }
 .install-cols .faq { margin-top: 0.75rem; }
-.install-cols h3 + .table-wrap { margin-top: 0.75rem; }
-.install-cols .table-wrap + h3 { margin-top: 2.25rem; }
 
 /* Landing-page blocks inside an article column (workflow.html): the column is narrow whatever the viewport. */
-.prose .layers, .prose .hooks { grid-template-columns: minmax(0, 1fr); margin: 0 0 1.25rem; }
-.prose .two { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin: 0 0 1.25rem; }
-.prose :is(.layer, .fit-card) h3 { margin-top: 0; }
+.prose .layers { grid-template-columns: minmax(0, 1fr); margin: 0 0 1.25rem; }
+.prose .layer h3 { margin-top: 0; }
 .prose .layer ul { margin-top: 0.25rem; }
 .prose .layer li, .prose .checklist li, .prose .doc-grid li { margin: 0; }
 .prose .checklist, .prose .doc-grid { padding: 0; margin: 0 0 1.25rem; }
-.prose .fit-card .checklist { margin-bottom: 0; }
 .prose .section-copy { font-size: 1rem; margin-bottom: 1.25rem !important; }
 
 /* 404.html */
@@ -485,7 +480,7 @@ ol.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 0
 .prose .video-frame { margin: 0 0 1.5rem; }
 
 /* Refresh (2026-11): a floating white header, a hairline frame with crosshair marks, two-tone headings,
-   numbered section labels, pill buttons, a mint accent, a statement band and a dark video band. */
+   numbered section labels, pill buttons, a mint accent and a dark video band. */
 :root { --mint: #5fd3a6; --night: #0b1220; }
 body { background: var(--paper); }
 .btn { border-radius: 999px; }
@@ -531,13 +526,6 @@ html { scroll-padding-top: 6rem; }
 .land h2 span { color: var(--muted-soft); }
 .sec-label { display: flex; gap: 0.9rem; align-items: baseline; font: 400 0.74rem "IBM Plex Mono", monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); border-top: 1px solid var(--rule-strong); padding-top: 0.7rem; margin: -2.5rem 0 2.25rem !important; }
 .sec-label b { font-weight: 500; color: var(--ink); }
-
-/* Statement: one sentence, mixed weight */
-.land section.statement { padding: 5rem 0 4.5rem; background: var(--paper); }
-.statement p { font-size: clamp(1.45rem, 2.6vw, 2.15rem); line-height: 1.3; letter-spacing: -0.025em; color: var(--ink-2); max-width: 34ch; margin: 0; font-weight: 400; }
-@media (min-width: 900px) { .statement p { max-width: 46ch; } }
-.statement b { color: var(--ink); font-weight: 600; }
-.statement span { color: var(--muted); }
 
 /* Dark video band */
 .land section.dark { background:
