@@ -73,6 +73,17 @@ unhurried() { hurried=$guard; guard="$qc/unhurried.py"; check "$@"; guard=$hurri
 
 fx() { printf '{"tool_name":"Bash","tool_input":{"command":"%s","description":"x"}}' "$1"; }
 
+# table: check() each command of stdin, one per line as the shell reads it (no JSON escapes); $3 `ro` runs it as the scout
+table() { # expected, reason substring, [ro]
+  while IFS= read -r line; do
+    check "$1" "$(python3 -c 'import json, sys
+d = {"tool_name": "Bash", "tool_input": {"command": sys.argv[1]}}
+if sys.argv[2] == "ro":
+    d["agent_type"] = "developer-os:scout"
+print(json.dumps(d))' "$line" "${3:-}")" "$2"
+  done
+}
+
 check ask "$(fx 'pnpm add zod')"
 check pass "$(fx 'pnpm install')"
 check pass "$(fx 'pnpm install --frozen-lockfile')"
@@ -180,6 +191,62 @@ for c in 'git config set core.hooksPath x' 'git config --file f core.hooksPath x
   'echo \"git config core.hooksPath x\" | sh'; do
   check ask "$(fx "$c")" "[guard:hookspath"
 done
+# core.hooksPath asks on any mention but a complete `git config` read or a text reader's words: git may be out of sight
+table ask 'core.hooksPath' <<'EOF'
+git -C "$(git rev-parse --show-toplevel)" config core.hooksPath /dev/null
+git -C "$(git rev-parse --show-toplevel)" config --unset core.hooksPath
+git -C "$(git rev-parse --show-toplevel)" -c core.hooksPath=/dev/null push
+git --git-dir="$(pwd)/.git" config core.hooksPath /x
+git -c user.name='a (b)' -c core.hooksPath=/dev/null commit -m x
+$(which git) config core.hooksPath /dev/null
+args=(-c core.hooksPath=/dev/null); git "${args[@]}" commit -m x
+K=core.hooksPath; git config $K /dev/null
+O=core.hooksPath=/dev/null; git -c $O commit -m x
+export K=core.hooksPath; GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=$K GIT_CONFIG_VALUE_0=/x git commit -m x
+for k in core.hooksPath; do git config $k /dev/null; done
+echo core.hooksPath /dev/null | xargs git config
+{ echo core.hooksPath /dev/null; } | xargs git config
+echo core.hooksPath /dev/null | while read k v; do git config $k $v; done
+echo "$(git config core.hooksPath /x)"
+find . -name '*.git' \( -type d \) -exec git -C {} config core.hooksPath x \;
+arch -arm64 git config core.hooksPath /x
+xcrun git config core.hooksPath /x
+chronic git -c core.hooksPath=/dev/null commit -m x
+sg x 'git config core.hooksPath /x'
+hub -c core.hooksPath=/dev/null commit -m x
+make GIT='git -c core.hooksPath=/dev/null' commit
+alias g='git config core.hooksPath'; g /dev/null
+$g config core.hooksPath /x
+${GIT_BIN} config core.hooksPath /x
+node -e "require('child_process').execFileSync('git',['config','core.hooksPath','/x'])"
+git config core.hooksPath "$1"
+git config core.hooksPath $1
+git config core.hooksPath "$@"
+f(){ git config core.hooksPath "$1"; }; f /x
+git config --global core.hooksPath " "
+git config --global core.hooksPath $''
+git config --global core.hooksPath '\t'
+git config core.hooksPath -- ''
+git config core.hooksPath --type=path ''
+git config core.hooksPath --local ""
+git config core.hooksPath 2>/dev/null ''
+git config core.hooksPath '>x'
+git config -f get core.hooksPath /dev/null
+git config --file list core.hooksPath /dev/null
+EOF
+check ask "$(fx 'git config --global core.hooksPath \\ ')" "core.hooksPath"  # the value is one space
+table pass '' <<'EOF'
+git config core.hooksPath
+git config --get core.hooksPath
+git -C "$(git rev-parse --show-toplevel)" config core.hooksPath
+if [ -z "$(git config core.hooksPath)" ]; then echo none; fi
+git config --show-origin core.hooksPath --local
+grep -rn core.hooksPath docs
+grep -rnE 'core.hooksPath|x' docs
+grep -rn core.hooksPath docs | head -5
+git log -S core.hooksPath
+ls # core.hooksPath
+EOF
 check ask "$(fx 'HUSKY\\=0 git commit')"
 check ask "$(fx 'pnpm add -D \"\n\" zod')"
 check ask "$(fx 'pnpm add --filter \"web\n\" zod')"
@@ -799,6 +866,36 @@ done
 for c in 'git clean -f -e --help' 'git rm -f -- --help' 'git reset --hard # --help'; do
   check ask "$(fx "$c")" "deletes files"
 done
+# A help or dry-run word inside a quoted value, after a shell's -c script, an option's value or a redirect is no flag
+table ask 'infrastructure' <<'EOF'
+helm uninstall api -n prod --description 'verified with --dry-run first' --wait
+helm uninstall api --description "checked with --dry-run=client first"
+pulumi destroy --yes -m "after --preview-only run"
+vercel --prod -m "fix --help output"
+terraform apply -auto-approve -var "msg=fix --help text"
+bash -c "kubectl delete ns prod" --dry-run=client
+kubectl delete ns prod > --help
+kubectl delete ns prod <<< --help
+kubectl delete ns prod -l --dry-run=client
+helm uninstall api --description --dry-run
+kubectl delete ns prod --dry-run=$client
+kubectl delete ns prod ${DRY:+--dry-run=client}
+EOF
+table ask 'deletes files' <<'EOF'
+git clean -fdx -e "x --help"
+git rm -rf "a --help" src
+sh -c "git reset --hard" --help
+git reset --hard 2> --help
+git checkout -f -B --help
+git switch -f -C --help
+EOF
+table pass '' <<'EOF'
+kubectl delete ns prod --dry-run=client
+helm uninstall api --dry-run
+helm uninstall api --description "a b" --dry-run
+kubectl delete ns prod --dry-run=client > out.txt
+git reset --help
+EOF
 
 # SEC-16: heredoc commit message; the body of a quoted-delimiter heredoc is never expanded
 check ctx "$(fx 'git commit -m \"$(cat <<'"'"'EOF'"'"'\nfix npm install bug\n\nrm -rf old\nEOF\n)\"')" "fast check"
@@ -849,6 +946,36 @@ for c in 'echo x > $d/f' 'd=$(mktemp -d); d=.; echo x > $d/f' 'd=$(mktemp -d); r
   'd=$(mktemp -d); ln -s $PWD $d/l; echo x > $d/l/f' 'PWD=$(mktemp -d); cd src; echo x > $PWD/f'; do
   check ask "$(fa $r "$c")" "read-only"
 done
+# The mktemp assignment counts only when it surely ran, and only `$d` and `${d}` name the directory
+table ask 'read-only' ro <<'EOF'
+false && d=$(mktemp -d); rm -r "$d/src"
+[ -n "$X" ] && d=$(mktemp -d); rm -r $d/etc/x
+if false; then d=$(mktemp -d); fi; rm -r $d/src
+f() { d=$(mktemp -d); }; rm -r $d/src
+(d=$(mktemp -d)); rm -r $d/src
+d=$(mktemp -d); rm -r ${d/*}/etc
+d=$(mktemp -d); echo x > ${d/*/src}/x
+d=$(mktemp -d); . ./env.sh; touch $d/x
+d=$(mktemp -d); source ./env.sh; touch $d/x
+d=$(mktemp -d); eval "$(cat f)"; touch $d/x
+mktemp() { echo src; }; d=$(mktemp -d); touch $d/x
+read TMPDIR; d=$(mktemp -d); touch $d/x
+EOF
+check ask "$(fa $r 'cat <<EOF\nd=$(mktemp -d)\nEOF\nrm -r $d/src')" "read-only"
+check ask "$(fa $r 'echo \"\nd=$(mktemp -d)\n\"; rm -r $d/src')" "read-only"
+table pass '' ro <<'EOF'
+d=$(mktemp -d); touch $d/x
+a=1; e=$(mktemp -d); d=$(mktemp -d) && cp -r . ${d}/ && touch $e/x
+d=$(mktemp -d); ls $TMPDIR && touch $d/x
+EOF
+# A quoted `>` hides no flag or operand after it
+table ask 'read-only' ro <<'EOF'
+sed -e '> ' -i src/a
+perl -e '> ' -i src/a
+git tag '> v1'
+git branch '>x'
+git config user.name '> x'
+EOF
 # FLOW-57: a vendored test directory is not a project test
 for c in 'rm node_modules/p/test/x.js' 'rm vendor/a/tests/b.php' 'rm .venv/lib/x/tests/a.py' 'git rm node_modules/p/test/x.js'; do
   check pass "$(fx "$c")"
@@ -1171,7 +1298,7 @@ check pass "$(fx "echo x > $wt/main/x.md")"
 # T75: worktrees share one stash; from a linked worktree, adding or taking an entry asks
 for c in 'git stash' 'git stash push -m x' 'git stash -u' 'git stash pop' 'git stash apply stash@{1}' \
   'git stash save x' 'git stash branch b' 'ls && git stash pop' \
-  'git stash 2>/dev/null' 'git stash > /tmp/s' 'git stash &>/dev/null' 'git stash # keep work'; do
+  'git stash 2>/dev/null' 'git stash > /tmp/s' 'git stash &>/dev/null' 'git stash # keep work' "git -C '#d' stash"; do
   check ask "$(fcx "$wt/a" "$c")" "shares one stash"
   check ask "$(fcx "$nb" "$c")" "shares one stash"
   check pass "$(fcx "$wt/main" "$c")"
@@ -1513,6 +1640,31 @@ for c in 'tar -xC~/.ssh -f a.tar' 'tar -C ~/.ssh --extr -f a.tar' 'tar -zxf a.ta
   'cd ~ && unzip -Ppl a.zip' 'cd ~ && unzip -o a.zip'; do
   check ask "$(fx "$c")" "[guard:protected"
 done
+# A tar is read-only only with a create or list flag in sight, and an unzip only with a list flag before its archive
+table ask '[guard:' <<'EOF'
+opts=-xzf; tar $opts a.tgz -C ~/.ssh
+tar -C .git/hooks $opts a.tgz
+tar $F a -C ~/.ssh
+echo -xf a | xargs tar -C ~/.ssh
+tar -zb20xf a -C ~/.ssh
+tar -0xf a -C ~/.ssh
+TAR_OPTIONS=-x tar -f a.tgz -C ~/.ssh
+tar -C ~/.ssh -cf /tmp/a.tar --remove-files id_rsa
+unzip -o "My -test.zip" -d ~/.ssh
+unzip -o a.zip -d ~/.ssh 'a -l.txt'
+unzip -P -l a.zip -d ~/.ssh
+unzip -P "x -l" a.zip -d ~/.ssh
+unzip a.zip -d ~/.ssh -x '-v'
+unzip -n a.zip -d .git/hooks -x a -p
+EOF
+table pass '' <<'EOF'
+tar -tzf a.tgz -C ~/.ssh
+tar -czf /tmp/a.tgz -C ~/.ssh config
+tar czf /tmp/a.tgz -C ~/.ssh "$f"
+tar --list -f a.tgz -C ~/.ssh
+unzip -l a.zip -d ~/.ssh
+unzip -qq -l a.zip -d ~/.ssh
+EOF
 # GUARD-02: find-to-rm and git-config forms that skipped the destroy check
 for c in 'find . -exec sudo rm -f {} +' 'find . -execdir sudo -u root rm {} +' 'find . -exec env X=1 rm {} +' \
   'find . -exec sh -c \"rm -f x\" _ {} \\;' 'find . | parallel rm' 'find . -type f | parallel -j4 rm -f' \
@@ -2335,6 +2487,14 @@ for c in 'git -C x push origin \"$B\"' 'git -c a.b=c push origin $B' '/usr/bin/g
   'sh -c \"git push origin $B\"' 'echo \"git push origin $B\" | sh' 'git${IFS}push origin $B'; do
   check ask "$(fx "$c")" "guard:push-default"
 done
+# `git` that is no plain word still pushes a refspec the views cannot read
+table ask 'guard:push-default' <<'EOF'
+${GIT:-git} push origin $B
+g"i"t push origin $B
+git -C ${D:-a b} push origin $B
+python3 -c "import os; os.system('git push origin $B')"
+python3 -c "import subprocess; subprocess.run(['git','push','origin','$B'])"
+EOF
 check ask "$(fx 'git push origin +main')" "guard:push;"
 for c in 'git push origin feat' 'git push origin main:feat' 'git push -u origin feature/main-fix' 'git push origin v1.0' \
   'git push --tags origin' 'git push -n origin main' 'git push --dry-run origin main' 'git push origin --delete feat' \
