@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@1e67d96924eb">
+<meta name="dos-source" content="docs/product/decisions.md@adb459979619">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -1529,6 +1529,23 @@ decision 2026-12-10). A release merged with a merge commit keeps <code>main</cod
 <li><strong>Amended 2026-12-20:</strong> feature pull requests into <code>development</code> are merged with a merge commit too, not squashed
 (user decision): #229 and #232 to #236 were, and it is merge-when-green's default. The decision's "still squashed" no
 longer holds; a release into <code>main</code> stays a merge commit, never squash or rebase.</li>
+    </ul>
+    <h2 id="d43-the-website-counts-visits-cookieless-the-plugin-still-sends-nothing">D43. The website counts visits, cookieless; the plugin still sends nothing</h2>
+    <ul>
+<li><strong>Date:</strong> 2026-12-29</li>
+<li><strong>Decision:</strong> <code>site/assets/analytics.js</code> sends page views and a short list of named events to PostHog Cloud EU, only
+from the published site. It runs in <code>cookieless_mode: 'always'</code> with <code>person_profiles: 'never'</code>, without session
+replay, surveys or heatmaps, stores no identifier in the browser and so shows a footer notice instead of a consent
+banner. Do Not Track, Global Privacy Control and <code>?analytics=off</code> stop it before anything loads. The script comes
+from PostHog's EU asset host. The plugin is unchanged: no telemetry and no network call (D2).</li>
+<li><strong>Why:</strong> the Q1 2027 goal is outside users who stay, and GitHub's traffic page keeps 14 days and cannot say which
+page leads to an install. Copying the install command is the last step the site can see.</li>
+<li><strong>Alternatives:</strong> a consent banner with cookies (rejected: most visitors would refuse, and the site needs no
+returning-visitor identity); <code>cookieless_mode: 'on_reject'</code> (rejected: needs the same banner); a copy of posthog-js
+in the repository (rejected: a large third-party bundle to review and update by hand); a proxy on an own domain to pass ad
+blockers (rejected: GitHub Pages has none, and a visitor who blocks statistics has answered).</li>
+<li><strong>Costs:</strong> no countries and no bot detection (PostHog drops the IP address first), no retention across days, and
+visitors with a blocker are missing, so the numbers show direction and ratios, not totals.</li>
     </ul>
     <h2 id="rules-history">Rules history</h2>
     <p>One row per approved change to <code>plugin/rules/core.md</code> or a skill's rules, added with the change
