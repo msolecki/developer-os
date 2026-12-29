@@ -480,11 +480,11 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
 ### plan-status
 
 [Source](../../plugin/skills/plan-status/SKILL.md). Counts, never estimates: done, open and blocked
-in the active plan (a top-level file of the planning location, or a plan set: any subdirectory other than `approved/` and `lanes/`, its files counted per file) by a
+in the active plan (a top-level file of the planning location, or a plan set: any subdirectory other than `approved/`, `lanes/` and dot-directories such as `.devos-audit/`, its files counted per file) by a
 stated rule; backlog items per P0–P3 and in exactly one of orphaned (an
 `Owner` older than 7 days), waiting, awaiting you (an `Awaiting` line), claimed or ready; an orphaned `Owner` whose
 worktree is still present gets `worktree present: implement-backlog resumes it`; a backlog bullet that links or names a plan, outside the backlog format, counts as
-one item, under its `P0`–`P3` section, else a priority it names, else P2. Open decisions become at most five numbered
+one item, under its `P0`–`P3` section, else a priority it names, else P2; the template's `EXAMPLE-01` item is not counted. Open decisions become at most five numbered
 A/B/C questions. It runs no test or build to get a number, and it edits no file. From a linked worktree it reads
 git-ignored plans and backlog in the main checkout.
 
