@@ -27,7 +27,7 @@
 - Before a task that needs a plan, read its vault notes (the session-start list, or `brain-search` with a configured vault) and the active plan. Search raw session transcripts only when the user asks.
 - During compaction, keep the modified-file list, the test commands, the current objective and the user's language; task state that must survive it lives in `docs/plans/.devos-state.md`.
 - Show only failures from tests and builds, never a full passing log.
-- Judge a gate by its own exit status: pipe it into `| tail` or `| grep` only after `set -o pipefail`, or redirect it to a file and read its summary line; a check that decides the next step and may print nothing ends with `; echo "exit=$?"`.
+- Judge a gate by its own exit status: pipe it into `| tail` or `| grep` only after `set -o pipefail`, or redirect it to a file and read its summary line; a check that decides the next step and may print nothing ends with `; echo "exit=$?"`. Exit 0 from `git commit` or `git push` does not show that a hook ran.
 - Claims like "works" or "fixed" need evidence (test output, command result, screenshot). A new or changed gate or test counts only after you saw it fail: for new behavior, run it red against the unchanged code; for existing behavior, mutate with an edit, see it red, undo it by hand, not with git; if auto mode refuses that edit, ask the user.
 - Before saying done, stop the background shells and tasks you started that are no longer needed.
 - Never promise to report back later: you cannot act between turns; run the work as a background task that notifies on completion, or give an ETA and what to check.

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@e13340d9400b">
+<meta name="dos-source" content="CHANGELOG.md@ef2623630a44">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -123,6 +123,11 @@ audit and say to use a workflow.</li>
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>implement-backlog no longer pushes past a git hook that its worktree lacks (a relative, git-ignored
+<code>core.hooksPath</code>, as husky v9 sets, which git skips without a message). <code>worktree_hooks.py</code> names the missing hooks
+after each <code>git worktree add</code> and before a push; the skill installs them, or runs the gate by hand and says so.
+open-pr checks the same before a commit and a push from a linked worktree, and the core and parallel rules say that exit 0 from
+<code>git commit</code> or <code>git push</code> does not show that a hook ran (#261).</li>
 <li>parallel-lanes: <code>integrate</code> refuses a lane that changes a file a glob in its <code>check</code> reaches, such as <code>checks/a.sh</code>
 under <code>checks/*.sh</code>, instead of running the lane's own version of the check.</li>
 <li>cleanup, session-retro: a branch or base name that a tag shares reads as the branch, and session-retro offers no

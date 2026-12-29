@@ -444,6 +444,12 @@ own path, so it runs from any directory;
 finding for a cited line that moved, was removed or was rewritten (one line printed as `path:N`), and none for a
 doc line the range changed, a new doc or a missing file. It also checks the working tree as the head, a run from a
 subdirectory, `diff.interHunkContext` and a textconv driver, and the exit codes (0, 1, 2);
+`tests/worktree-hooks.test.sh` runs implement-backlog's `worktree_hooks.py` on temporary repositories with a linked
+worktree. It first shows git skipping a `pre-push` that a relative, git-ignored `core.hooksPath` leaves out of the
+worktree, then expects that hook to be named, husky's shims without a project hook to be left out, a
+husky hook only the main checkout wrote and one missing from a submodule's worktree to be named, silence for hooks
+every worktree shares, and the exit codes (0, 1, 2; 2 also for a bare repository or a separate git directory with a
+relative path);
 `tests/patterns.test.sh` feeds edits to `patterns.py` and expects the note for each pattern and silence
 for a test path, a Markdown file and an edit that adds nothing, a state directory of mode 700 with files of
 mode 600, a session file 9 days old removed while newer ones stay, and the list of shown notes cut to its

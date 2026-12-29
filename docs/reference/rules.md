@@ -10,12 +10,12 @@ The plugin ships three rule files in `plugin/rules/`: `core.md`, `parallel.md` a
 
 ## The rule files
 
-Sizes were measured with `wc -c` on 2026-12-28.
+Sizes were measured with `wc -c` on 2026-12-29.
 
 | File | Governs | Loaded by | Receives it | Budget | Size | Switch |
 |---|---|---|---|---|---|---|
-| [core.md](../../plugin/rules/core.md) | Security, workflow, communication and stack defaults for every task | `SessionStart`, no matcher: startup, resume, clear, compact and fork | The main session, and a subagent after its own compaction | 7100 bytes (`CORE_CAP` in `scripts/check-budget.py`) | 6718 bytes | None; disable the plugin or override a rule in `~/.claude/CLAUDE.md` |
-| [parallel.md](../../plugin/rules/parallel.md) | Running several agents or sessions in git worktrees | `SessionStart` on startup, clear, compact, resume and fork, through `parallel-rules.py`, only when the repository has two or more live worktrees | The main session, and a subagent after its own compaction | 1800 bytes (`CAP` in `parallel-rules.py`) | 1744 bytes | `DEVELOPER_OS_PARALLEL_RULES=off` or the plugin option `parallel_rules` set to `false` |
+| [core.md](../../plugin/rules/core.md) | Security, workflow, communication and stack defaults for every task | `SessionStart`, no matcher: startup, resume, clear, compact and fork | The main session, and a subagent after its own compaction | 7100 bytes (`CORE_CAP` in `scripts/check-budget.py`) | 6788 bytes | None; disable the plugin or override a rule in `~/.claude/CLAUDE.md` |
+| [parallel.md](../../plugin/rules/parallel.md) | Running several agents or sessions in git worktrees | `SessionStart` on startup, clear, compact, resume and fork, through `parallel-rules.py`, only when the repository has two or more live worktrees | The main session, and a subagent after its own compaction | 1800 bytes (`CAP` in `parallel-rules.py`) | 1799 bytes | `DEVELOPER_OS_PARALLEL_RULES=off` or the plugin option `parallel_rules` set to `false` |
 | [delegate.md](../../plugin/rules/delegate.md) | The work of a subagent that can change files | `SubagentStart`, through `subagent-rules.py`, for every agent except a read-only one | A subagent, never the main session | 1200 bytes (`CAP` in `subagent-rules.py`) | 1194 bytes | `DEVELOPER_OS_DELEGATE_RULES=off` or the plugin option `delegate_rules` set to `false` |
 
 The core rules are printed by a `cat` in `hooks.json`, not by a script, so they do not depend on Python. The same command prints a warning when no `python3` 3.8 or later is on `PATH`, because every other hook needs it.
@@ -51,7 +51,7 @@ Subagents, verify their work:
 - Keep an agent handoff to objective, paths, constraints, output format and what is not started or verified.
 - Read the vault notes and the active plan before a task that needs a plan.
 - Preserve the modified-file list, test commands, objective and language through compaction; task state lives in `docs/plans/.devos-state.md`.
-- Show only failures from tests and builds, and judge a gate by its own exit status.
+- Show only failures from tests and builds, and judge a gate by its own exit status; exit 0 from `git commit` or `git push` does not show that a hook ran.
 - Back "works" or "fixed" with evidence, and count a new or changed gate only after seeing it fail.
 - Stop background tasks you started before saying done, and never promise to report back later.
 - Propose a skill or hook when the user asks for the same thing three times.
@@ -77,10 +77,11 @@ Parallel agents:
 
 ## parallel.md
 
-The file is one flat list of eleven rules under the heading "developer-os parallel-agent rules".
+The file is one flat list of twelve rules under the heading "developer-os parallel-agent rules".
 
 - Run every parallel agent in its own git worktree.
 - Re-run `git status` right before the first edit, and follow the core rule in a shared checkout.
+- Have the orchestrator, not a lane, install the git hooks a fresh worktree lacks, which git skips without a message (a relative, git-ignored `core.hooksPath`, as husky sets), or run their gate by hand before a push and say so.
 - Do not use `git stash` in a lane, because worktrees share one stash.
 - Let one orchestrator own push and integrate; lanes commit inside their worktree and stop.
 - Dispatch a lane that runs as a subagent as `developer-os:implementer`, not `general-purpose`, with a `Check` in its brief, or `Manual:` for a docs lane.
