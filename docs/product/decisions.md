@@ -1494,6 +1494,23 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   (user decision): #229 and #232 to #236 were, and it is merge-when-green's default. The decision's "still squashed" no
   longer holds; a release into `main` stays a merge commit, never squash or rebase.
 
+## D43. The website counts visits, cookieless; the plugin still sends nothing
+
+- **Date:** 2026-12-29
+- **Decision:** `site/assets/analytics.js` sends page views and a short list of named events to PostHog Cloud EU, only
+  from the published site. It runs in `cookieless_mode: 'always'` with `person_profiles: 'never'`, without session
+  replay, surveys or heatmaps, stores no identifier in the browser and so shows a footer notice instead of a consent
+  banner. Do Not Track, Global Privacy Control and `?analytics=off` stop it before anything loads. The script comes
+  from PostHog's EU asset host. The plugin is unchanged: no telemetry and no network call (D2).
+- **Why:** the Q1 2027 goal is outside users who stay, and GitHub's traffic page keeps 14 days and cannot say which
+  page leads to an install. Copying the install command is the last step the site can see.
+- **Alternatives:** a consent banner with cookies (rejected: most visitors would refuse, and the site needs no
+  returning-visitor identity); `cookieless_mode: 'on_reject'` (rejected: needs the same banner); a copy of posthog-js
+  in the repository (rejected: a large third-party bundle to review and update by hand); a proxy on an own domain to pass ad
+  blockers (rejected: GitHub Pages has none, and a visitor who blocks statistics has answered).
+- **Costs:** no countries and no bot detection (PostHog drops the IP address first), no retention across days, and
+  visitors with a blocker are missing, so the numbers show direction and ratios, not totals.
+
 ## Rules history
 
 One row per approved change to `plugin/rules/core.md` or a skill's rules, added with the change

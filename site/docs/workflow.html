@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/workflow.md@cabc5b795a63">
+<meta name="dos-source" content="docs/workflow.md@16c266230d22">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -498,6 +498,20 @@ Disputed list and do not block the verdict or enter the backlog.</p>
 line DELETE/KEEP/REWRITE with a source, flags hedges and contradictions, never cuts truthfulness
 rules, lists what it did NOT RUN, and applies nothing without approval. Inside the developer-os
 repository it also reviews <code>plugin/rules/core.md</code>.</p>
+    <h2 id="this-website">This website</h2>
+    <p>The documentation website (<code>msolecki.github.io/developer-os</code>) counts visits; the plugin does not. The numbers go to
+PostHog, on servers in the EU, and answer one question: which pages lead a visitor to an install.</p>
+<ul>
+<li><strong>Recorded:</strong> the page and the page a visit came from, clicks on links and buttons, a copied install command (not the
+text of other copied code), the video and landing sections reached, the questions opened, how many skills the filter
+matched, loading speed, script errors, and the browser, system, screen size, language and time zone.</li>
+<li><strong>Not recorded:</strong> what you type in the skill filter, your IP address or a location derived from it, or a replay of the visit. The
+statistics store no cookie or other identifier in your browser. PostHog's servers count visitors with a hash and
+then drop the IP address.</li>
+<li><strong>Off switch:</strong> Do Not Track or Global Privacy Control in the browser, or open the website once with
+<code>?analytics=off</code> added to the address, before any <code>#</code> (<code>?analytics=on</code> turns it back on); that saves one entry in the
+browser's local storage. With any of them the page loads nothing from PostHog.</li>
+</ul>
     <h2 id="built-in-commands-with-similar-names">Built-in commands with similar names</h2>
     <p>Claude Code ships commands that overlap with some developer-os skills. The names never collide
 (plugin skills are invoked as <code>developer-os:&lt;name&gt;</code>), but the choice matters:</p>
