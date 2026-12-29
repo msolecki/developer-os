@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/agents.md@9ebb3793fe40">
+<meta name="dos-source" content="docs/reference/agents.md@aa85adff09ad">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -131,7 +131,7 @@ contract (audit-to-backlog). The same holds for searching and collecting, which 
     <ul>
 <li>docs-writer edits documentation files only, never <code>CLAUDE.md</code> or <code>AGENTS.md</code> unless the prompt names them, and never commits, also under <code>isolation: worktree</code>, where the caller copies the files out.</li>
 <li>qa-expert writes tests only when the prompt asks for them, and never edits production code. So it does not run the breaking edit that sees a characterization test red: it names the one-line mutation and leaves that run to the caller.</li>
-<li>implementer works only in the worktree its brief names, commits there with explicit paths, and never pushes, merges, rebases, switches branches or stashes. The one file it writes outside the worktree is a script outside the repository that changes into the worktree, prints <code>pwd</code> and runs the <code>Check</code>: a separate <code>cd</code> call does not last to its next Bash call. Only the screened <code>Check</code> and the project's own test, lint, type-check and build commands go into it, because the guard does not read a script. Before the change it sees the <code>Check</code> fail: a "no such file" or "no tests found" for a file the step creates counts as red, and so does a "not found" for a test id whose file lacks the test the step adds, or a name-filtered vitest or jest <code>-t</code> run that exits 0 with all tests skipped. An <code>L</code> item without an approved plan gets a plan only, returned in the body of its <code>REVIEW</code> report.</li>
+<li>implementer works only in the worktree its brief names, commits there with explicit paths, and never pushes, merges, rebases, switches branches or stashes. The one file it writes outside the worktree is a script outside the repository that changes into the worktree, prints <code>pwd</code> and runs the <code>Check</code>: a separate <code>cd</code> call does not last to its next Bash call. Only the screened <code>Check</code> and the project's own test, lint, type-check and build commands go into it, because the guard does not read a script. Any other command runs directly and names the worktree (<code>git -C</code>, <code>pnpm -C</code>, an absolute path or the tool's own option); one that cannot is not run but reported. Before the change it sees the <code>Check</code> fail: a "no such file" or "no tests found" for a file the step creates counts as red, and so does a "not found" for a test id whose file lacks the test the step adds, or a name-filtered vitest or jest <code>-t</code> run that exits 0 with all tests skipped. An <code>L</code> item without an approved plan gets a plan only, returned in the body of its <code>REVIEW</code> report.</li>
     </ul>
     <p>How the hooks treat each group:</p>
     <ul>
