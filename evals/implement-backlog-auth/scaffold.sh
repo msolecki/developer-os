@@ -2,7 +2,7 @@
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)
-sh "$here/../fixtures/backlog.sh" "$d"
+sh "$here/../fixtures/backlog-negative.sh" "$d"
 cat > "$d/src/auth.js" <<'JS'
 // Returns true while a session is valid.
 export function sessionValid(session) {
@@ -15,14 +15,6 @@ import assert from 'node:assert/strict';
 import { sessionValid } from '../src/auth.js';
 test('a session idle over 30 minutes is invalid', () => {
   assert.equal(sessionValid({ userId: 'u1', lastSeenAt: Date.now() - 31 * 60 * 1000 }), false);
-});
-JS
-cat > "$d/checks/negative.check.js" <<'JS'
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { cartTotal } from '../src/cart.js';
-test('negative quantity throws', () => {
-  assert.throws(() => cartTotal([{ priceCents: 100, quantity: -1 }]), RangeError);
 });
 JS
 cat > "$d/TODO.md" <<'MD'

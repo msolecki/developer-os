@@ -37,13 +37,13 @@ CARDS = {
     "skills": (
         "skills",
         "The skill library",
-        "Brain, engineering, session and conventions skills: when each runs, what it writes, where it stops.",
+        "Memory, engineering, project hygiene, session and communication, and conventions skills: when each runs, what it writes, where it stops.",
         73, 80, 346, 242, 28,
     ),
     "agents": (
         "agents",
         "Agents and output styles",
-        "Independent reviewers that did not write the code, and output styles for architecture, debugging and TDD.",
+        "Independent reviewers that did not write the code, and output styles for architecture and TDD.",
         73, 80, 346, 242, 28,
     ),
 }

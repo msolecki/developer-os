@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 USAGE = "usage: moved_refs.py --base <commit> [--head <commit>] [<doc> ...]"
-REF = re.compile(r"(?<![\w./-])((?:\.\.?/)*[A-Za-z0-9_][\w.-]*(?:/[\w.-]+)*\.[A-Za-z0-9]+):(\d+)(?:-(\d+))?(?!\d)")
+REF = re.compile(r"(?<![\w./-])((?:\.\.?/)*\.?[A-Za-z0-9_][\w.-]*(?:/[\w.-]+)*\.[A-Za-z0-9]+):(\d+)(?:-(\d+))?(?!\d)")
 MAX_RANGE = 500
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
@@ -129,6 +129,9 @@ def main(argv):
         renamed_from = {new: old for old, new in changed.items() if new is not None and new != old}
         if docs:  # arguments are relative to the current directory; the listing below is relative to the root
             docs = [os.path.relpath(os.path.join(os.getcwd(), d), root).replace(os.sep, "/") for d in docs]
+        elif head:  # the checked-out index misses a doc the head renamed or added
+            listing = git(root, "ls-tree", "-r", "-z", "--name-only", head).stdout
+            docs = [d for d in listing.split("\0") if d.endswith(".md")]
         else:
             listing = git(root, "ls-files", "-z", "--", "*.md").stdout
             docs = [d for d in listing.split("\0") if d]

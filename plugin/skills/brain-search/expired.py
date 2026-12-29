@@ -11,14 +11,13 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..
 import _notes as notes  # noqa: E402
 
 USAGE = "usage: expired.py <vault> [<folder>] [--expiring <days>] [<today YYYY-MM-DD>]"
-HEAD = 65536
 
 
 def frontmatter(path):
     """The note's leading `---` block as {key: value}; empty when it has none or cannot be read."""
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
-            return notes.frontmatter(fh.read(HEAD)) or {}
+            return notes.frontmatter(fh.read(notes.HEAD)) or {}
     except OSError:
         return {}  # an unreadable note has no frontmatter, so it never reads as expired
 
@@ -32,7 +31,7 @@ def inbox_ends(vault, folder):
             if name.startswith(".") or not name.lower().endswith(".md") or os.path.islink(path):
                 continue
             fm = frontmatter(path)
-            if notes.unquote(fm.get("status", "")).lower() != "inbox":   # the hooks read the status in lower case
+            if not notes.unreviewed(fm):
                 continue
             end = notes.expires_on(fm)
             if end:

@@ -62,8 +62,8 @@
     },
     "capture_nudge": {
       "type": "boolean",
-      "title": "Capture nudge",
-      "description": "Suggest saving lessons to the vault at the end of a long task. Off: the same as DEVELOPER_OS_CAPTURE_NUDGE=off.",
+      "title": "Session wrap-up reminder",
+      "description": "After each 30 tool calls, at the end of a task, offer session-retro (git state, cleanup, plan, lessons). Off: the same as DEVELOPER_OS_CAPTURE_NUDGE=off.",
       "required": false,
       "default": true
     },

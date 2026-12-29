@@ -34,8 +34,8 @@ jobs:
           path: ~/.cache/dos-tools
           key: check-tools-${{ runner.os }}-${{ hashFiles('.github/workflows/check.yml') }}
       # agnix: static lint of skills, hooks and plugin manifests, run by scripts/check.sh; settings and suppressions in .agnix.toml.
-      # ripgrep: tests/conventions-probes.test.sh and tests/project-baseline-probes.test.sh run the skills' rg probes
-      # (tests/setup-check.test.sh stubs it). Each binary is pinned by its own hash, not by a
+      # ripgrep: tests/brain-skill-searches.test.sh, tests/conventions-probes.test.sh and
+      # tests/project-baseline-probes.test.sh run the skills' rg searches (tests/setup-check.test.sh stubs it). Each binary is pinned by its own hash, not by a
       # checksum file from the same release. curl retries transient errors (408, 429, 5xx, refused connections) with
       # exponential backoff: GitHub's release host has answered 504 for minutes at a time. A try lasts at most 60 s and
       # no try starts after 240 s, so one tarball takes at most about 5 minutes; the step's own timeout caps them all.
@@ -247,7 +247,8 @@ jobs:
           for t in guard-cpu guard hook-helpers hooks-wiring state-card state-card-compactions session-start subagent-rules \
             parallel-rules repeat-failure capture-nudge notices patterns brain-index brain-nudge brain-expired brain-garden \
             brain-vault-commit brain-secret-scan brain-setup-gitignore session-retro-state session-retro-harvest \
-            session-retro-harvest-success docs-sync-moved-refs audit-run-checks skill-usage setup-check lanes; do
+            session-retro-harvest-success docs-sync-moved-refs audit-run-checks skill-usage setup-check lanes lanes-rules lanes-integrate lanes-hook \
+            lanes-scan lanes-stop; do
             all="$all $t"
             if [ "$t" = guard-cpu ]; then sh -c "$one" sh "$logs" guard-cpu; else rest="$rest $t"; fi
           done

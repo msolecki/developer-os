@@ -48,7 +48,23 @@
     // The text under the reader's cursor or focus does not change while they read it.
     ['mouseenter', 'focusin'].forEach(function (e) { list.addEventListener(e, function () { held = true; }); });
     ['mouseleave', 'focusout'].forEach(function (e) { list.addEventListener(e, function () { held = false; }); });
+    // Only one step's text is open, so the list is held at its tallest state: a tick never moves the page below it.
+    function level() {
+      var tall = 0;
+      list.classList.add('measuring');
+      list.style.minHeight = '';
+      items.forEach(function (open) {
+        items.forEach(function (li) { li.classList.toggle('on', li === open); });
+        tall = Math.max(tall, list.offsetHeight);
+      });
+      go(cur);
+      list.style.minHeight = tall + 'px';
+      list.classList.remove('measuring');
+    }
     go(0);
+    level();
+    window.addEventListener('resize', level);
+    if (document.fonts) document.fonts.ready.then(level);
     if (reduce) { stop(); if (play) play.hidden = true; } else start();
   })();
 
@@ -87,7 +103,7 @@
     var btns = document.querySelectorAll('.wf-actions .wf-btn');
     function act(k) {
       var a = ACTS[k], sup = a.old === 'superseded';
-      note.style.left = 'calc(' + a.col + ' * (100% + 12px) / 3 + 8px)';
+      note.setAttribute('data-col', a.col);
       note.style.setProperty('--nc', 'var(' + a.c + ')'); noteSt.textContent = a.s;
       oldSt.textContent = a.old; oldSb.innerHTML = sup ? '<br>superseded_by: "[[queue-kafka]]"' : '';
       old.style.setProperty('--nc', sup ? 'var(--muted)' : 'var(--ok)'); old.style.opacity = sup ? '0.7' : '1';
@@ -118,9 +134,8 @@
     var btn = $('wf-hooks-play');
     function rest() { fill.style.width = '100%'; evs.forEach(function (e) { e.classList.add('lit'); }); cs.forEach(function (c) { c.classList.remove('lit'); }); }
     if (reduce) { rest(); return; }
-    if (btn) btn.hidden = false;
     // One pass, started when the timeline is on screen; the button pauses, resumes and replays it.
-    var DUR = 14000, elapsed = 0, last = null, running = false, frameId = null;
+    var DUR = 14000, elapsed = 0, last = null, running = false, started = false, frameId = null;
     function label(t) { if (btn) btn.textContent = t; }
     function frame(ts) {
       if (last !== null) elapsed += ts - last;
@@ -129,15 +144,18 @@
       if (elapsed >= DUR) { running = false; rest(); label('Replay'); return; }
       frameId = requestAnimationFrame(frame);
     }
-    function run() { running = true; last = null; label('Pause'); frameId = requestAnimationFrame(frame); }
+    function run() { running = true; started = true; last = null; label('Pause'); frameId = requestAnimationFrame(frame); }
+    // The page starts it once; a reader who already pressed the button keeps what they chose.
+    function begin() { if (!started) run(); }
+    label('Play'); if (btn) btn.hidden = false;
     function pause() { running = false; cancelAnimationFrame(frameId); label('Resume'); }
     if (btn) btn.addEventListener('click', function () {
       if (running) pause();
       else { if (elapsed >= DUR) { elapsed = 0; evs.forEach(function (e) { e.classList.remove('lit'); }); } run(); }
     });
     if ('IntersectionObserver' in window) {
-      new IntersectionObserver(function (es, o) { if (es[0].isIntersecting) { run(); o.disconnect(); } }, { threshold: 0.4 }).observe(track);
-    } else run();
+      new IntersectionObserver(function (es, o) { if (es[0].isIntersecting) { begin(); o.disconnect(); } }, { threshold: 0.4 }).observe(track);
+    } else begin();
   })();
 
   /* The hook and skill lines quote the plugin's own wording; the task is an example. */

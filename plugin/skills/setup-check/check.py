@@ -171,7 +171,7 @@ def promoted(path):
                 m = re.match(r"---[ \t]*\r?\n(.*?)^---[ \t]*\r?$", head(full, 4096), re.M | re.S)
             except OSError:
                 continue
-            if m and re.search(r"^status:[ \t]*[\"']?active[\"']?[ \t]*\r?$", m.group(1), re.M):
+            if m and re.search(r"^status:[ \t]*[\"']?active[\"']?[ \t]*\r?$", m.group(1), re.M | re.I):
                 return True
     return False
 

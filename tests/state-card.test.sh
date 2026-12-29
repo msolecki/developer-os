@@ -233,6 +233,35 @@ printf 'Branch: main\nItem: CART-12\n' > "$repo/docs/plans/.devos-state.md"
 run compact "$repo"
 printf '%s' "$out" | grep -q '^Warning:' && r=yes || r=no
 check "a state file from this branch has no warning" "$r" no
+for written in '`main`' 'main, PR 12' '`main`, PR 12' 'main.'; do
+  printf 'Branch: %s\nItem: CART-12\n' "$written" > "$repo/docs/plans/.devos-state.md"
+  run compact "$repo"
+  printf '%s' "$out" | grep -q '^Warning:' && r=yes || r=no
+  check "Branch: $written on main has no warning" "$r" no
+done
+
+# During a rebase HEAD is detached: the branch being rebased is the session's branch.
+for backend in --merge --apply; do
+  rb="$tmp/rebase$backend"
+  git -C "$tmp" init -q -b main "$rb" 2>/dev/null
+  git -C "$rb" config core.excludesFile /dev/null
+  printf 'docs/plans/\n' > "$rb/.gitignore"
+  printf 'base\n' > "$rb/f"; git -C "$rb" add .gitignore f; git -C "$rb" commit -qm base
+  git -C "$rb" checkout -q -b feature/a; printf 'ours\n' > "$rb/f"; git -C "$rb" commit -qam ours
+  git -C "$rb" checkout -q main; printf 'theirs\n' > "$rb/f"; git -C "$rb" commit -qam theirs
+  git -C "$rb" checkout -q feature/a; git -C "$rb" rebase -q "$backend" main >/dev/null 2>&1
+  mkdir -p "$rb/docs/plans"
+  printf 'Branch: feature/a\nItem: CART-12\n' > "$rb/docs/plans/.devos-state.md"
+  run compact "$rb"
+  printf '%s' "$out" | grep -q '^In progress: rebase' && printf '%s' "$out" | grep -q '^Item: CART-12' && r=yes || r=no
+  check "rebase $backend: the fixture stops in a rebase" "$r" yes
+  printf '%s' "$out" | grep -q '^Warning:' && r=yes || r=no
+  check "rebase $backend: the rebased branch's state has no warning" "$r" no
+  printf 'Branch: main\nItem: CART-12\n' > "$rb/docs/plans/.devos-state.md"
+  run compact "$rb"
+  printf '%s' "$out" | grep -q '^Warning: the state file names branch main, this session is on feature/a;' && r=yes || r=no
+  check "rebase $backend: another branch's state still warns" "$r" yes
+done
 
 printf '## parallel-lanes\nBranch: main\nRun: .worktrees/runs/r1\n## pr-cycle\nBranch: feature-y\nPlan: PR 12\n' > "$repo/docs/plans/.devos-state.md"
 run compact "$repo"

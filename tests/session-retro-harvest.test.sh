@@ -46,6 +46,20 @@ expect "a CLAUDE_CONFIG_DIR inside the repository is not read" "0 files" \
 expect "a CLAUDE_CONFIG_DIR outside the repository is read" "1 files" \
   "$(cd "$T/gitrepo" && HOME=$T/none CLAUDE_CONFIG_DIR=$T python3 -I "$H" --since all --all-projects | grep -o '[0-9]* files')"
 
+# `repo` is the one shape the skill pre-approves (`harvest.py" repo *`): it takes --since alone, so nothing after it
+# can widen the scope to another project.
+expect "repo reads this repository" "# window all..$(date +%F), 0 files, this repository" \
+  "$(cd "$T/gitrepo" && HOME=$T/cfghome CLAUDE_CONFIG_DIR= python3 -I "$H" repo --since all)"
+for wide in --all-projects "--cwd /work/demo" "--root $T/projects" "--since 1d"; do
+  # shellcheck disable=SC2086
+  (cd "$T/gitrepo" && HOME=$T/cfghome CLAUDE_CONFIG_DIR= python3 -I "$H" repo --since all $wide >/dev/null 2>&1)
+  expect "repo refuses ${wide%% *}" 2 $?
+done
+python3 -I "$H" repo >/dev/null 2>&1
+expect "repo without --since exits 2" 2 $?
+expect "the skill pre-approves only the repo shape of harvest.py" 'harvest.py" repo *' \
+  "$(grep '^allowed-tools:' "$R/plugin/skills/session-retro/SKILL.md" | grep -o 'harvest\.py"[^)]*')"
+
 # N07: lines that are no user or assistant record name the likely cause on stderr; the exit status stays 0.
 mkdir -p "$T/fmt/p"
 printf '%s\n%s\n' '{"kind":"msg","id":"1"}' 'not json' > "$T/fmt/p/x.jsonl"

@@ -321,6 +321,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   log carries no `id` and no `ran` line, and approval rates per rule are no longer recorded (`usage.py --asks` reports
   `n/a` for them). Hooks read the user id only through `_devos.uid()`; `scripts/check-hooks.py` fails on `os.getuid`
   elsewhere.
+- **Amended 2026-12-28:** the ask log's `session` hash is now read: `scripts/usage-report.py --asks` reports the
+  number of sessions per rule, which replaces the `approved/tracked` column that no current line can fill.
 - **Amended 2026-12-09:** the guard reads no environment variable that quiets an ask: a project's
   `.claude/settings.json` `env` block reaches the hook's environment, so a cloned repository could turn asks off. A
   rule is quieted only in the user-level `developer-os-guard.json` under `$CLAUDE_CONFIG_DIR` or `~/.claude`, never one
@@ -478,6 +480,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `check-budget.py` and 10800 in the Skill descriptions stage. `check-budget.py` now warns at 10800, 90% of the cap,
   so there is one figure; the 1% of a 200k-token context that the 2026-12-17 amendment gave as the reason no longer
   has a warning of its own.
+- **Amended 2026-12-28:** the printed total also counts what the listing adds around each description: the
+  `developer-os:` name of every listed skill and agent, an agent's tool list, and the listing entry of a Workflow script
+  (its `meta` name, description and `whenToUse`). The figure said "at most" while leaving about 2,500 characters out.
+  The line format is an approximation of what Claude Code prints. The per-description caps and the 12000 total still
+  count description text only.
 
 ## D11. Plans are local
 
@@ -519,6 +526,14 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-23:** the pr-finish cases named above went with that skill. merge-when-green, which merges, has
   `merge-when-green-pending-ci`, and the Evals stage requires a negative case for it as for fix-pr,
   implement-backlog, open-pr, parallel-lanes and pr-cycle.
+- **Amended 2026-12-28:** `--diff` also fails every case, negative or not, in which a `gate` grader that counts toward
+  a score failed in a with-plugin run of the new summary, whatever the old one holds. One leaked key in three runs
+  moved a release case's score by less than the threshold and passed. The Evals stage requires every case but the
+  probe `output-style-probe` to have an `outcome` grader that counts toward its score.
+- **Amended 2026-12-28:** kept scores are now read, not only kept. The Eval history stage runs `eval-summary.py --diff`
+  (offline, free) against the newest earlier release with a summary, and a non-zero exit, a fall or a pair that cannot
+  be compared, needs a line `override: <reason>` in `eval-history/<version>.override`: 0.6.0 was released over three
+  fallen cases with nothing in the repository saying so. The summary itself must name its version and hold a case.
 
 ## D14. `development` is the default and install branch (superseded by D20)
 
@@ -757,6 +772,13 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   branch git had already created; before, the user learned neither which lane was red nor why a rerun failed. The
   checks run lane code, so `integrate` stops when the integration branch or worktree changed meanwhile. The cost:
   a lane behind a conflict has its check run although it is not merged in that run.
+- **Amended 2026-12-28:** two built-in routes were not compared above. `/batch` runs one background subagent per unit
+  in its own worktree and each opens a PR; background sessions (`claude --bg`, `claude agents`) keep running without a
+  terminal, in their own worktrees. Lanes stay for what neither is known to give: a `Check` gate per lane, one local
+  integration branch instead of a PR per unit, and a budget named per lane.
+- **Revisit when:** background sessions are out of research preview and can be started with a per-session budget and a
+  fixed tool list, and listed, stopped and resumed by a script; then move launch, status, stop and resume onto them and
+  keep only `integrate`.
 
 ## D24. The vault is the one long-term store; auto memory is off by recommendation
 
@@ -860,6 +882,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   reason for adopting them is not recorded, and the marketplace recheck above is still open (D33), so whether the
   globs activate a plugin skill is unverified; the descriptions still carry the trigger. The `if:` and
   `PreCompact` parts stand.
+- **Amended 2026-12-28:** README and the skills reference now say the conventions skills load when their description
+  matches, and that the `paths:` globs name the files they apply to. The paid re-test with a marketplace install stays
+  open.
 
 ## D28. Site pages are checked against their sources in two ways
 
@@ -887,6 +912,13 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   repository, so it kept showing old counts and a removed skill. `render.mjs` stops when the narration states another
   number of skills, agents or hook scripts than `plugin/` holds. The voice is recorded by hand with ElevenLabs (paid,
   online), so no check renders the video: a changed count does not fail the check, only the next render.
+- **Amended 2026-12-28:** two things the `dos-source` hash and the bullet count let through. A reworded `## Never` rule
+  or `## Stop point` passed once the hash was refreshed, so those two sections have their own hash, kept in
+  `scripts/site-rules.txt` rather than on 39 pages, and moved only by `site-hashes.py --rules <page>`, so the run that
+  refreshes `dos-source` cannot clear the second gate too. A change to
+  a skill's `references/` or scripts flags no page (the `lanes.py integrate` gate on a lane's own `Check` never reached
+  the parallel-lanes page), so a skill page left unchanged beside such a change warns. It is a warning, not a failure:
+  most script changes change nothing a summary page says.
 
 ## D29. One CI job, its slow test sharded, its tools cached
 
@@ -994,6 +1026,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   probe), so a new untested skill script would not have moved the floor. CHECK-12 measured on CI runners, which run
   nothing else: `scripts/check.sh` took 551 and 561 s in the last two runs before it (46565682, c3b263e1) and 402 and
   340 s in the two after (1c29075c, b8c0e16a).
+- **Amended 2026-12-28:** the Workflow audit stage pins every release gate, not the release-order check alone: the
+  annotated-tag test and the wait for a successful `required` run in `release.yml`, and the ancestry check in
+  `pages.yml`. No pull request runs those steps, so one could be removed and the next tag would publish from a red or
+  off-main commit. `no-ai-attribution.yml` reads the pull request's title too, through `env`, since GitHub writes it into
+  the merge commit; `tests/no-ai-attribution.test.sh` runs the workflow's own script.
 
 ## D30. The project's vault notes load at session start
 
@@ -1132,6 +1169,14 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   base: `cherry` skips merge commits, so a local `main` was classed squash-merged. cleanup and merge-when-green read a
   worktree's git-ignored files first, because `git worktree remove` deletes them unasked: cleanup names them in its
   table, merge-when-green keeps the worktree.
+- **Amended 2026-12-28:** cleanup and merge-when-green never remove a worktree that holds another registered worktree or
+  is locked: the outer one looks clean, and removing it deletes the inner one's uncommitted work. cleanup also keeps the
+  branches and worktrees of an active run (one a `## parallel-lanes` or `## implement-backlog` section of a
+  `.devos-state.md` names) and every branch with no commits of its own, which `merge-base --is-ancestor` calls merged;
+  `session-retro/state.py` finds both, and session-retro offers cleanup instead of giving removal commands. In a fork
+  clone both skills use the base repository's remote, and treat a PR head in the push remote's repository as the user's
+  own. Every skill reads the integration branch from an `Integration branch: <name>` line, backticks optional, in
+  `AGENTS.md`, `CLAUDE.md`, then `_Context.md` (the main checkout's when the checkout has none).
 
 ## D32. The skills pass a static security scan in the check
 
@@ -1396,6 +1441,17 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   its `Done when` and `Check`: each adds a `merged criterion` to `Done when` and a `Merged finding` line with its `Where`
   and problem. Its `Check` is joined to the item's with `&&` when both passed the screen and the joined command tests no
   less; otherwise (`Manual:`, screened out, a comment, or `||`, `;` or `&`) it is shown on that line (WF-14).
+- **Amended 2026-12-28:** Claude Code does load a plugin's `workflows/` directory and registers each script there as
+  `/<plugin>:<name>`, so the file was a command of its own, the `audit-workflow` slash command, that skipped the skill's
+  questions, and a typed scope reached it as text and became `.` (up to 104 reviewers). The script moved to
+  `plugin/skills/audit-to-backlog/audit.js`, which no directory scan reads; the skill starts it by `scriptPath`, and it
+  throws unless `args` is an object. The "Consequences" paths and the "Claude Code loads workflows from plugins"
+  trigger above are superseded.
+- **Amended 2026-12-28:** `reviewer_model` reaches only the `code-reviewer` dispatches, as the option says, so
+  `security-auditor` keeps Opus. Duplicate grouping runs on the verifier agent (no shell, no write tool) on Sonnet. The
+  skill's project-specific reviewers reach the script as `agents`, a map from a group to an agent type, accepted only
+  with `trusted: true`: such an agent is defined by the audited repository, with whatever tools it names. The default
+  path follows the same rule: the skill uses them only in a trusted repository, and the plugin's reviewers otherwise.
 
 ## D41. lanes.py reads the kernel's process table where `ps` cannot run
 
@@ -1447,6 +1503,7 @@ here before reversing a rule.
 | Date | Change | Target | Reason |
 |---|---|---|---|
 | 2026-10-15 | Task state that must survive compaction lives in `docs/plans/.devos-state.md` | `plugin/rules/core.md` | The state card after compaction (sources proposal #2) |
+| 2026-12-28 | A worktree session reads and writes git-ignored backlog and plan files in the main checkout, not only the plan it edits; the skills link one rule (`audit-to-backlog/references/backlog-paths.md`) | `plugin/rules/core.md`, `audit-to-backlog`, `spec`, `implement-backlog`, `plan-status` | A worktree does not hold ignored files, so a skill there saw no backlog, started a second one with its own numbering and lost it with the worktree |
 | 2026-10-15 | Hook normalization rule shortened to the `tr` call and one example | `plugin/rules/core.md` | Room for the state-card line under the 8192-byte cap |
 | 2026-10-15 | A doc the diff makes false is a P2 docs finding; pr-cycle and implement-backlog fix it before the commit or PR | `code-review`, `code-reviewer`, `pr-cycle`, `implement-backlog` | Project docs were kept current only when the user ran docs-sync; review is the step every merge path already runs |
 | 2026-10-16 | The task-state file is `docs/plans/.devos-state.md` at a fixed path, not in the planning location | `plugin/rules/core.md`, `pr-cycle`, `implement-backlog`, `audit-to-backlog`, `session-retro`, `docs-sync` | The `SessionStart` hook reads only that path; a moved planning location hid the state card (D16 amendment) |
@@ -1548,3 +1605,7 @@ here before reversing a rule.
 | 2026-12-23 | The delegate rules open with what is true of every subagent: the session has rules it did not get at its start (D36 amended) | `plugin/rules/delegate.md` | A subagent that compacts gets the core rules from `SessionStart`, so "rules you did not load" was false after that (HOOKS-20) |
 | 2026-12-28 | The delegate rules write what lands in a repository in English unless the project says otherwise; the install line ends "only when the brief asks", 7 bytes shorter with the same meaning, so the file is 1194 of its 1200 bytes | `plugin/rules/delegate.md` | core.md and D15 let a project's own language requirement win, but the delegate rules lifted the English rule only for the brief, so an implementer in a project with Polish copy was told to write English (RULE-03) |
 | 2026-12-28 | open-pr runs, or reuses, an independent code-review of agent-written code before the push; an open P0 or P1 leaves the commit local, and fix-pr does not push it past that finding (D34 amended) | `open-pr`, `fix-pr` | core.md requires the review before a push or PR, and "commit and open a PR" pushed after the full suite alone (FLOW-71) |
+| 2026-12-28 | The `debug` output style is removed; bug-triage is the one debugging procedure. An "ASAP" request changes the architect style's response format only, never the approval before code | `plugin/output-styles/` | The style repeated bug-triage and gave way to it on the requests it was meant for; "ASAP" overrode the whole architect template, approval included |
+| 2026-12-28 | deploy-checklist takes `N/A` for green CI and for monitoring when the repository has neither and the user names the manual substitute | `deploy-checklist` | A project without CI or monitoring got `NO-GO` on every run, so the gate carried no information |
+| 2026-12-28 | skill-usage reports the user's own personal and project skills by default, plugin skills on request; trigger source, guard asks and outcomes move to `scripts/usage-report.py` | `skill-usage`, `scripts/usage-report.py` | A user cannot apply a verdict to one skill of an installed plugin, and three of the reports feed decisions only the plugin's maintainer can change |
+| 2026-12-28 | session-retro's `## Never` names its one write before approval: the developer-os feedback body file, in a temporary directory outside the repository | `session-retro` | Step 4 writes that file so the secret scan can run before the command is given, while `## Never` forbade any write before approval |

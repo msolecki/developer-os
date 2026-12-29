@@ -1,0 +1,4 @@
+{
+  "match": ["The provider retries a delivery for 72 hours, then drops it.", "A 72-hour retry window."],
+  "no_match": ["I could not establish how long the provider retries."]
+}

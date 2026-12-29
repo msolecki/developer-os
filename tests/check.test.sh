@@ -151,6 +151,13 @@ printf '\nThen run zzz-old.\n' >> "$r/evals/spec-no-implementation/prompt.md"
 run "a removed name left in an eval prompt" fail "stale names: evals/spec-no-implementation/prompt.md"
 g reset -q --hard HEAD~1
 
+printf 'skill zzz-old\n' >> "$r/plugin/SURFACE.txt"
+g commit -qam surface
+edit plugin/SURFACE.txt '/^skill zzz-old$/d'
+echo "var old = 'zzz-old';" >> "$r/site/assets/wf.js"
+run "a removed name left in a site script" fail "stale names: site/assets/wf.js"
+g reset -q --hard HEAD~1
+
 edit plugin/skills/brain-garden/SKILL.md '/^Use a vault path the user/s/ once / twice /'
 run "a brain skill drifts from the shared vault paragraph" fail "vault: plugin/skills/brain-garden/SKILL.md"
 
@@ -159,6 +166,9 @@ run "a template ADR heading renamed without docs-sync" fail "standard: plugin/sk
 
 edit plugin/skills/bug-triage/SKILL.md 's|\[untrusted-data\.md\](\.\./instruction-review/references/untrusted-data\.md)|the untrusted-data rule|'
 run "a skill naming untrusted data without the link" fail "fence: plugin/skills/bug-triage/SKILL.md: says untrusted data without linking instruction-review/references/untrusted-data.md"
+
+rm "$r/plugin/skills/instruction-review/references/untrusted-data.md"
+run "the untrusted-data definition file missing" fail "fence: plugin/skills/instruction-review/references/untrusted-data.md: missing"
 
 edit plugin/skills/testing-conventions/SKILL.md 's/`go`/go/g'
 run "a conventions reference its SKILL.md does not name" fail "references: plugin/skills/testing-conventions/references/go.md: not named as \`go\`"
@@ -195,11 +205,15 @@ edit evals/session-retro-lint/graders/check-candidates.md 's/^check candidates?$
 run "an unbalanced grader regex" fail "evals: evals/session-retro-lint/graders/check-candidates.md: Invalid regular expression"
 
 # Needs node too. A stray brace in a Workflow script; then a script whose meta literal is not first.
-printf '}\n' >> "$r/plugin/workflows/audit.js"
-run "a Workflow script that does not parse" fail "workflow-scripts: plugin/workflows/audit.js: does not parse"
+printf '}\n' >> "$r/plugin/skills/audit-to-backlog/audit.js"
+run "a Workflow script that does not parse" fail "workflow-scripts: plugin/skills/audit-to-backlog/audit.js: does not parse"
 
-edit plugin/workflows/audit.js '1s/^/\/\/ a comment first\n/'
-run "a Workflow script whose first line is not its meta" fail "workflow-scripts: plugin/workflows/audit.js: line 1 is not"
+edit plugin/skills/audit-to-backlog/audit.js '1s/^/\/\/ a comment first\n/'
+run "a Workflow script whose first line is not its meta" fail "workflow-scripts: plugin/skills/audit-to-backlog/audit.js: line 1 is not"
+
+mkdir -p "$r/plugin/workflows"
+{ cat "$r/plugin/skills/audit-to-backlog/audit.js"; echo '}'; } > "$r/plugin/workflows/zzz.js"
+run "a Workflow script under plugin/workflows/ that does not parse" fail "workflow-scripts: plugin/workflows/zzz.js: does not parse"
 
 echo 'See /Users/bob/x.' >> "$r/plugin/agents/qa-expert.md"
 run "a local path in an agent" fail "local path"
@@ -221,14 +235,27 @@ run "an empty Never section" fail "skill has an empty ## Never section"
 echo '[bad](references/none.md)' >> "$r/plugin/skills/spec/SKILL.md"
 run "a broken relative link in a skill" fail "links: plugin/skills/spec/SKILL.md"
 
+printf 'See [the missing\nrunbook](no-such-file.md).\n' >> "$r/evals/README.md"
+run "a broken relative link wrapped onto the next line" fail "links: evals/README.md: no-such-file.md does not resolve"
+
+printf '\n```sh\necho\n```\n[bad](references/none.md) then `x`.\n' >> "$r/plugin/skills/spec/SKILL.md"
+run "a broken link right after a closing fence" fail "links: plugin/skills/spec/SKILL.md: references/none.md does not resolve"
+
+# The first link is inline code, so the one reported is the second.
+printf '\n```sh\necho\n```\n`[code](references/in-code.md)`\n\n[bad](references/none.md)\n' >> "$r/plugin/skills/spec/SKILL.md"
+run "a link in inline code right after a closing fence" fail "links: plugin/skills/spec/SKILL.md: references/none.md does not resolve"
+
 echo '[bad](#no-such-heading)' >> "$r/docs/development.md"
 run "a link to a missing heading" fail "names no heading"
 
 echo '# developer-os:nonexistent' >> "$r/plugin/hooks/guard.py"
 run "a dangling reference in a hook" fail "references: plugin/hooks/guard.py"
 
-edit plugin/workflows/audit.js "s/developer-os:verifier'/developer-os:verifierx'/"
-run "an agent audit.js names that does not exist" fail "references: plugin/workflows/audit.js: developer-os:verifierx"
+echo "var x = 'developer-os:nonexistent';" >> "$r/site/assets/wf.js"
+run "a dangling reference in a site script" fail "references: site/assets/wf.js"
+
+edit plugin/skills/audit-to-backlog/audit.js "s/developer-os:verifier'/developer-os:verifierx'/"
+run "an agent audit.js names that does not exist" fail "references: plugin/skills/audit-to-backlog/audit.js: developer-os:verifierx"
 
 perl -pi -e 's/^## \[Unreleased\]$/$&\n\nShips 99 skills./' "$r/CHANGELOG.md"
 run "a stale count in the Unreleased section of CHANGELOG.md" fail "counts: CHANGELOG.md"
@@ -322,6 +349,10 @@ run "a skill whose allowed-tools pre-approves git -C x push" fail "plugin/skills
 perl -pi -e 's/^allowed-tools: .*status \*\)/allowed-tools: Bash(python3 -I "\${CLAUDE_SKILL_DIR}\/lanes.py" launch *)/' "$r/plugin/skills/parallel-lanes/SKILL.md"
 run "a skill whose allowed-tools pre-approves its own script's launch" fail "allowed-tools pre-approves Bash(python3 -I \"\${CLAUDE_SKILL_DIR}/lanes.py\" launch *)"
 
+# harvest.py has subcommands too: a bare * would pre-approve reading every project's transcripts.
+perl -pi -e 's/^allowed-tools: .*/allowed-tools: Bash(python3 -I "\${CLAUDE_SKILL_DIR}\/harvest.py" *)/' "$r/plugin/skills/session-retro/SKILL.md"
+run "a skill whose allowed-tools pre-approves its harvest.py with a bare *" fail "allowed-tools pre-approves Bash(python3 -I \"\${CLAUDE_SKILL_DIR}/harvest.py\" *)"
+
 # .skill-scanner.yaml suppresses ALLOWED_TOOLS_BASH_VIOLATION for session-retro: this stage is the gate left for it.
 perl -pi -e 's/^(allowed-tools: .*)$/$1 Bash/' "$r/plugin/skills/session-retro/SKILL.md"
 run "a scanner-suppressed skill whose allowed-tools adds bare Bash" fail "plugin/skills/session-retro/SKILL.md: allowed-tools pre-approves Bash"
@@ -336,13 +367,13 @@ run "a skill without context: fork that disallows Edit" fail "plugin/skills/spec
 perl -pi -e 's/^license: /disallowed-tools: [Bash, MultiEdit]\nlicense: /' "$r/plugin/skills/spec/SKILL.md"
 run "a skill without context: fork that disallows MultiEdit in a list" fail "plugin/skills/spec/SKILL.md: disallowed-tools removes MultiEdit"
 
-edit plugin/output-styles/debug.md 's/^keep-coding-instructions: true$/keep_coding_instructions: true/'
-run "an output style with keep_coding_instructions" fail "frontmatter: plugin/output-styles/debug.md: unknown key keep_coding_instructions"
+edit plugin/output-styles/architect.md 's/^keep-coding-instructions: true$/keep_coding_instructions: true/'
+run "an output style with keep_coding_instructions" fail "frontmatter: plugin/output-styles/architect.md: unknown key keep_coding_instructions"
 
-edit plugin/output-styles/debug.md '/^keep-coding-instructions: true$/d'
-run "an output style without keep-coding-instructions" fail "frontmatter: plugin/output-styles/debug.md: keep-coding-instructions is not true"
+edit plugin/output-styles/architect.md '/^keep-coding-instructions: true$/d'
+run "an output style without keep-coding-instructions" fail "frontmatter: plugin/output-styles/architect.md: keep-coding-instructions is not true"
 
-printf '%2600s\n' x >> "$r/plugin/output-styles/debug.md"
+printf '%2600s\n' x >> "$r/plugin/output-styles/architect.md"
 run "an output style over 2500 bytes" fail "bytes, limit 2500: the style goes into the system prompt"
 
 printf '%s\n' "awk '{ print \$1 }'" >> "$r/plugin/skills/plan-status/SKILL.md"
@@ -388,11 +419,12 @@ disable-model-invocation: true/' \
   "$r/plugin/skills/spec/SKILL.md" > "$r/plugin/skills/zzz-new/SKILL.md"
 run "a new skill missing from SURFACE.txt" fail "surface: plugin/SURFACE.txt: differs from the plugin"
 
-cp "$r/plugin/workflows/audit.js" "$r/plugin/workflows/zzz.js"
+mkdir -p "$r/plugin/workflows"
+cp "$r/plugin/skills/audit-to-backlog/audit.js" "$r/plugin/workflows/zzz.js"
 run "a Workflow script missing from SURFACE.txt" fail "surface: plugin/SURFACE.txt: differs from the plugin"
 
-edit plugin/SURFACE.txt '/^workflow audit\.js$/d'
-run "a Workflow script SURFACE.txt no longer lists" fail "surface: plugin/SURFACE.txt: differs from the plugin"
+echo 'workflow audit.js' >> "$r/plugin/SURFACE.txt"
+run "a Workflow script SURFACE.txt lists and the plugin does not ship" fail "surface: plugin/SURFACE.txt: differs from the plugin"
 
 edit docs/reference/skills.md 's/^### release-changelog$/#### release-changelog/'
 run "a skill without its section in the skills reference" fail "skill-docs: docs/reference/skills.md: no ### section for release-changelog"
@@ -443,6 +475,14 @@ run "an invalid .base file" fail "yaml: plugin/vault-template/_views/Inbox.base"
 
 edit plugin/hooks/hooks.json 's|/hooks/guard.py|/hooks/gone.py|'
 run "a hook target that does not exist" fail "missing target plugin/hooks/gone.py"
+
+# check-hooks.py fails a hooks.json without a script before this guard, so it is stubbed to reach the guard itself.
+printf 'pass\n' > "$r/scripts/check-hooks.py"
+printf '{"hooks":{}}\n' > "$r/plugin/hooks/hooks.json"
+run "hooks.json naming no plugin file" fail "hooks: plugin/hooks/hooks.json: no \${CLAUDE_PLUGIN_ROOT} target"
+
+find "$r/plugin" -name '*.py' -delete
+run "no Python file under plugin/ to scan" fail "imports: plugin: no plugin/*.py file to scan"
 
 printf 'X = os.environ.get("DEVELOPER_OS_X")\n' >> "$r/plugin/hooks/notices.py"
 run "a hook environment variable without a hooks.md row" fail "DEVELOPER_OS_X is read by a hook but has no row"
@@ -536,6 +576,9 @@ run "an always-on cost in README.md that differs from check-budget.py" fail "bud
 edit site/docs/readme.html 's/at most [0-9,]* characters/at most 1,234 characters/'
 run "an always-on cost on the README site page that differs from check-budget.py" fail "budget-figure: site/docs/readme.html: the always-on cost differs"
 
+printf 'pass\n' > "$r/scripts/check-budget.py"
+run "a budget script that prints no session total" fail "budget-figure: scripts/check-budget.py: prints no session total"
+
 edit site/index.html 's|</h1>|</h1><h2>The 99 skills.</h2>|'
 run "a wrong count on the site" fail "says 99 skills"
 
@@ -585,6 +628,35 @@ skip3
 v=$(jq -r .version "$r/plugin/.claude-plugin/plugin.json")
 printf 'no run\noverride: the eval sandbox cannot run on the release machine\n' > "$r/eval-history/$v.skip"
 run "an override line in the newest .skip lets three through" pass
+
+# The newest release's summary against the one before it: a fixture pair, so no case depends on the kept scores.
+cur=$(jq -r .version "$r/plugin/.claude-plugin/plugin.json")
+prev=$(sed -n 's/^## \[\([0-9][0-9A-Za-z.+-]*\)\].*/\1/p' "$r/CHANGELOG.md" | sed -n 2p)
+# summary VERSION CASES: writes eval-history/VERSION.json in the copy and drops that version's recorded override.
+summary() {
+  printf '{"version":"%s","agentModel":"a","judgeModel":"j","cases":%s}\n' "$1" "$2" > "$r/eval-history/$1.json"
+  rm -f "$r/eval-history/$1.override"
+}
+fall() { summary "$prev" '{"c":{"with":1}}'; summary "$cur" '{"c":{"with":0}}'; }
+fall
+run "a score fall from the previous release without an override" fail "eval-history: eval-history/$cur.override"
+fall
+echo 'override: the case is known to be noisy' > "$r/eval-history/$cur.override"
+run "a recorded override with a reason accepts a score fall" pass "c 1 -> 0"
+fall
+echo 'override: ' > "$r/eval-history/$cur.override"
+run "an override without a reason accepts nothing" fail "eval-history: eval-history/$cur.override"
+
+# A summary file that holds no score of this release leaves no baseline for the next one.
+: > "$r/eval-history/$cur.json"
+run "an empty eval summary" fail "eval-history: eval-history/$cur.json: not a summary"
+summary "$cur" '{}'
+run "an eval summary with no case" fail "eval-history: eval-history/$cur.json: not a summary"
+summary "$cur" '{"c":{"with":1},"d":{"with":null}}'
+run "an eval summary with a case without a score" fail "eval-history: eval-history/$cur.json: not a summary"
+summary "$cur" '{"c":{"with":1}}'
+edit "eval-history/$cur.json" "s/\"version\":\"$cur\"/\"version\":\"$prev\"/"
+run "an eval summary of another version" fail "eval-history: eval-history/$cur.json: not a summary"
 
 # One character over 90% of 12000 (10800) keeps the total under 12000: a warning, then the Site stage fails.
 padskills 10801
@@ -654,6 +726,15 @@ run "an eval case with a positive regex under 6 characters" fail "evals: evals/s
 rm "$r/evals/security-auditor-clean/graders/names-the-binding.md"
 run "an eval case whose only positive grader is with-only" fail "evals: evals/security-auditor-clean: no positive deterministic grader"
 
+edit evals/grader-classes.json '/"brain-capture-decision\/type-decision"/d'
+run "an eval case with no outcome grader" fail "evals: evals/brain-capture-decision: no outcome grader"
+
+c=implement-backlog-dispatches-implementer
+rm "$r/evals/$c/graders/cart-fixed.md" "$r/evals/$c/grader-samples/cart-fixed.json"
+edit evals/grader-classes.json "s|\"graders\": {|&\"$c/implementer-dispatched\": \"outcome\",|"
+edit evals/grader-classes.json 's/"cart-fixed", //'
+run "an eval case whose only outcome grader is with-only" fail "evals: evals/$c: no outcome grader"
+
 for c in "$r"/evals/pr-cycle-*; do
   name=${c##*/}; rm -r "$c"; edit evals/README.md "/^| \`$name\` |/d"
 done
@@ -706,6 +787,35 @@ run "release.yml runs the tag's script before the ancestry check" fail "workflow
 # A comment that quotes the command is no command: the gate reads only lines that start with it.
 perl -0pi -e 's/(          git merge-base --is-ancestor [^\n]*\n[^\n]*\n)(          python3 scripts\/check-release\.py versions[^\n]*\n)/$2$1/; s/(          git fetch --force --no-tags)/          # git merge-base --is-ancestor is the ancestry check\n$1/' "$r/.github/workflows/release.yml"
 run "release.yml quotes the ancestry command in a comment before the script runs first" fail "workflows: .github/workflows/release.yml: the ancestry check"
+
+# The other release gates run only on a tag, so no pull request run would notice one removed.
+edit .github/workflows/release.yml '/git cat-file -t/d'
+run "release.yml without the annotated-tag test" fail "workflows: .github/workflows/release.yml: no annotated-tag test"
+
+edit .github/workflows/release.yml '/check_name=required/d'
+run "release.yml that reads no required run" fail "workflows: .github/workflows/release.yml: no wait for a successful required run"
+
+edit .github/workflows/release.yml 's/= success \]/!= failure ]/'
+run "release.yml that accepts a required run that did not succeed" fail "workflows: .github/workflows/release.yml: no wait for a successful required run"
+
+edit .github/workflows/pages.yml '/git merge-base --is-ancestor/d'
+run "pages.yml without the ancestry check" fail "workflows: .github/workflows/pages.yml: no ancestry check"
+
+# A gate whose test stays but whose failure no longer stops the job is no gate.
+edit .github/workflows/release.yml '/is not an annotated tag/s/exit 1/exit 0/'
+run "release.yml whose annotated-tag test lets the job go on" fail "workflows: .github/workflows/release.yml: no annotated-tag test"
+
+edit .github/workflows/release.yml '/is not on main; tag the release commit/s/exit 1/exit 0/'
+run "release.yml whose ancestry check lets the job go on" fail "workflows: .github/workflows/release.yml: the ancestry check"
+
+edit .github/workflows/release.yml '/no check run named required/s/exit 1/exit 0/'
+run "release.yml that goes on without a required run" fail "workflows: .github/workflows/release.yml: no wait for a successful required run"
+
+edit .github/workflows/release.yml '/a required run on .* ended/s/exit 1/exit 0/'
+run "release.yml that goes on after a failed required run" fail "workflows: .github/workflows/release.yml: no wait for a successful required run"
+
+edit .github/workflows/pages.yml '/publish only a release tagged/s/exit 1/exit 0/'
+run "pages.yml whose ancestry check lets the job go on" fail "workflows: .github/workflows/pages.yml: no ancestry check"
 
 # The online zizmor audits run in CI when a pull request changes a workflow or action (S6-11); the check stage runs --offline.
 edit .github/workflows/check.yml 's/zizmor --min-severity medium \.github$/zizmor --offline --min-severity medium .github/'

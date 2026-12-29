@@ -190,12 +190,10 @@ def _option(config, name="brain_vault"):
     return None
 
 
-def off(env, name=None):
-    """The env switch is `off` or the option is false (or "false"); without a name settings.json is not read."""
+def off(env, name):
+    """The env switch is `off` or the option is false (or "false")."""
     if os.environ.get(env) == "off":
         return True
-    if name is None:
-        return False
     v = _option(_config_dir(), name)
     return v is False or (isinstance(v, str) and v.strip().lower() == "false")
 
@@ -222,7 +220,6 @@ ERRORS_BYTES = 1 << 16
 
 def crashed(hook):
     """Trace the exception being handled without changing the hook's output, never its message."""
-    import time
     import traceback
     if os.environ.get("DEVELOPER_OS_HOOK_TRACE") == "1":
         sys.stderr.write(traceback.format_exc())

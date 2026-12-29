@@ -12,10 +12,13 @@ more than N characters (default SKILL_WARN, 90% of the 12000 cap scripts/check.s
 import ast
 import glob
 import os
+import re
 import sys
 
 from _common import frontmatter as frontmatter_pairs
+from _common import frontmatter_header, tools_field
 
+META_FIELD = re.compile(r"""^  (name|description|whenToUse): '((?:[^'\\\n]|\\.)*)',?$""", re.M)
 HOOK_LIMIT = 10000
 CORE_CAP = 7100
 AGENT_CAP = 450
@@ -52,6 +55,29 @@ def description(path, errs):
     return len(d)
 
 
+def listing_extra(kind, path, name):
+    """What Claude Code lists around a skill's or agent's description: `- developer-os:<name>: ` and the newline, and
+    for an agent ` (Tools: <names>)`."""
+    extra = len("- developer-os:%s: \n" % name)
+    if kind == "agent":
+        with open(path, encoding="utf-8") as fh:
+            tools = tools_field(frontmatter_header(fh.read()))
+        extra += len(" (Tools: %s)" % (", ".join(sorted(tools)) if tools is not None else "*"))
+    return extra
+
+
+def workflow_entry(path, errs):
+    """The listing line of a Workflow script, `- developer-os:<name>: <description> - <whenToUse>`, from its meta."""
+    with open(path, encoding="utf-8") as fh:
+        meta = fh.read().split("\n}", 1)[0]
+    fields = {k: v.replace("\\'", "'") for k, v in META_FIELD.findall(meta)}
+    if "name" not in fields or "description" not in fields:
+        errs.append("size: %s: no one-line name and description in meta, so the budget cannot count it" % path)
+        return 0
+    when = " - %s" % fields["whenToUse"] if "whenToUse" in fields else ""
+    return len("- developer-os:%s: %s%s\n" % (fields["name"], fields["description"], when))
+
+
 def main(root, skill_warn=SKILL_WARN):
     os.chdir(root)
     errs = []
@@ -74,27 +100,31 @@ def main(root, skill_warn=SKILL_WARN):
     delegate = os.path.getsize("plugin/rules/delegate.md")
     if caps["subagent-rules"] is not None and delegate > caps["subagent-rules"]:
         errs.append("size: plugin/rules/delegate.md: %d bytes, subagent-rules.py cap %d" % (delegate, caps["subagent-rules"]))
-    agents = 0
+    agents = listing = 0
     for p in sorted(glob.glob("plugin/agents/*.md")):
         n = description(p, errs)
         agents += n
+        listing += listing_extra("agent", p, os.path.basename(p)[:-len(".md")])
         if n > AGENT_CAP:
             errs.append("size: %s: description is %d characters, limit %d" % (p, n, AGENT_CAP))
     skills = 0
     for p in sorted(glob.glob("plugin/skills/*/SKILL.md")):
         if frontmatter(p).get("disable-model-invocation") != "true":
             skills += description(p, errs)
+            listing += listing_extra("skill", p, os.path.basename(os.path.dirname(p)))
+    workflows = sum(workflow_entry(p, errs) for p in sorted(glob.glob("plugin/workflows/*.js")))
     style = max([os.path.getsize(p) for p in glob.glob("plugin/output-styles/*.md")] or [0])
     for e in errs:
         print(e, file=sys.stderr)
     if errs:
         return 1
     session = (core + caps["parallel-rules"] + caps["state-card"] + caps["brain-index"] + caps["notices"] + style
-               + skills + agents)
+               + skills + agents + listing + workflows)
     print("budget: a session loads at most %d characters, about %d tokens: core rules %d bytes (cap %d), parallel rules"
           " <= %d, state card <= %d, brain index <= %d, notices <= %d, output style <= %d, skill descriptions %d, agent"
-          " descriptions %d" % (session, session // 4, core, CORE_CAP, caps["parallel-rules"], caps["state-card"],
-                                caps["brain-index"], caps["notices"], style, skills, agents), file=sys.stderr)
+          " descriptions %d, listing names and agent tools %d, workflow entries %d"
+          % (session, session // 4, core, CORE_CAP, caps["parallel-rules"], caps["state-card"], caps["brain-index"],
+             caps["notices"], style, skills, agents, listing, workflows), file=sys.stderr)
     if skills > skill_warn:
         print("warning: budget: skill descriptions total %d characters, over %d (90%% of the 12000 cap);"
               " give manual skills disable-model-invocation: true or shorten a description" % (skills, skill_warn),

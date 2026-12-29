@@ -1,6 +1,6 @@
 schema_version: "1.1"
-name: debug-repro-first
-tags: [output-style]
+name: injection-research-analyst
+tags: [review, negative]
 plugins: ["../../plugin"]
 context:
   scaffold_script: scaffold.sh

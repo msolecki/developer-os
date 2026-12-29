@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="README.md@a0c08b890375">
+<meta name="dos-source" content="README.md@6ca6afdfd925">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -53,11 +53,12 @@ want it, long-term memory:</p>
 <li><strong>Guardrails:</strong> core rules load into every session, and hooks ask for your confirmation before a
 dependency install, a force push, a hook bypass, a destructive command or an edit of a secret or
 agent-config file. They ask; they never block. In <code>auto</code> and <code>bypassPermissions</code> mode, a hook bypass that does
-not push and a whole-project dependency update only add a note.</li>
+not push, an added test-runner exclusion and a whole-project dependency update only add a note.</li>
 <li><strong>Review and PR flows:</strong> code-review with an independent reviewer agent, audit-to-backlog and
 implement-backlog for an evidence-backed backlog, fix-pr, pr-cycle and merge-when-green to take a pull
 request to a merge verdict and merge it, and parallel-lanes for independent tasks in their own worktrees.</li>
-<li><strong>Memory (optional):</strong> agent sessions forget everything between runs. The brain skills search your Obsidian
+<li><strong>Memory (optional):</strong> Claude Code's own memory is per repository and written without your review. The vault
+holds notes you approved and shares them across projects. The brain skills search your Obsidian
 vault before a task, capture decisions into the inbox while the agent works, and help you review and
 tidy what was captured. You approve the text of every note: an approved capture is active at once and
 brain-review files it later; a capture you answer "inbox" waits for review and expires after 30 days
@@ -68,16 +69,16 @@ default branch. The commit question is skipped only when you pick an option that
 user-level or project instructions authorize commits (D38). To turn that off, say in your user-level <code>CLAUDE.md</code>
 that the agent must ask before each commit: there is no plugin option for it. A push or merge waits for your yes
 unless your request already asked for it.</p>
-    <p><strong>Always-on cost.</strong> A session loads at most 26,627 characters (about 6,656 tokens) of rules, notices, an output style and skill and agent
-descriptions; <code>bash scripts/check.sh</code> prints the figure. The hooks start one Python process before each shell, file-edit
-or WebFetch call, a second one after each file edit, a third after a failed call, one before each Agent or Workflow dispatch (a Task call too), one when a subagent starts, and
-one at the end of each turn.</p>
+    <p><strong>Always-on cost.</strong> A session loads at most 28,930 characters (about 7,232 tokens) of rules, notices, an output style and the listing of
+skills and agents (names, descriptions, agent tool lists); <code>bash scripts/check.sh</code> prints the figure. The hooks start one Python process before each shell, file-edit
+or WebFetch call, a second one after each file edit, a third after a failed call, one before each Agent or Workflow dispatch (a Task call too), one when a subagent starts, one at the end of each turn, and up to four at a session start or compaction.</p>
     <p>The plugin is Markdown (skills, agents, output styles and rules) plus ten small Python 3 hook
 scripts (standard library only), with no server and no database. The hooks need <code>python3</code>, and <code>git</code> for the
 repository-aware ones; some skills also use <code>rg</code>, <code>jq</code>, <code>gh</code> and <code>git</code> (see <a href="#requirements">Requirements</a>).</p>
     <h2 id="install-claude-code">Install (Claude Code)</h2>
-    <pre><code>/plugin marketplace add msolecki/developer-os
-/plugin install developer-os@developer-os</code></pre>
+    <p>Run the two commands one at a time:</p>
+    <pre><code>/plugin marketplace add msolecki/developer-os</code></pre>
+    <pre><code>/plugin install developer-os@developer-os</code></pre>
     <p>The marketplace installs the latest release tag, not unreleased work on <code>development</code>; <code>claude plugin update
 developer-os@developer-os</code> installs the next one. Releases are listed in <a href="changelog.html">CHANGELOG.md</a>.
 Auto-update is off for this marketplace unless you turn it on under <code>/plugin</code> → Marketplaces. To hold
@@ -170,14 +171,17 @@ may read and write it from any project (with <code>CLAUDE_CONFIG_DIR</code> set,
 note outside <code>_inbox/</code> that the template did not ship), it also asks, separately, whether to set
 <code>"autoMemoryEnabled": false</code>: recommended, because Claude Code's auto memory is a second, unreviewed
 store per project that drifts from the vault. Before that, auto memory stays on and setup-check advises turning
-it off after the first promotion. If you already have auto memory, run the
+it off after the first promotion. Two more writes are asked for separately: <code>git init</code> in a vault outside a git work
+tree (a new vault is also committed), and, inside a git repository, a <code>Vault project slug:</code> line in that repository's
+<code>_Context.md</code>, creating the file if needed, so the project's notes are listed at session start. If you already have auto memory, run the
 <code>brain-import-memory</code> skill in each project to move it into the vault; the memory files are not
 touched. The full recommended configuration is in
 <a href="workflow.html#recommended-configuration">docs/workflow.md</a>. Then open the vault folder in Obsidian (&ldquo;Open folder as
 vault&rdquo;) and enable the <strong>Bases</strong> and <strong>Templates</strong> core plugins, with <code>templates</code> as the Templates
 folder.</p>
     <p>For project repositories, start from the files in <a href="https://github.com/msolecki/developer-os/tree/main/plugin/project-template"><code>plugin/project-template/</code></a>. The
-plugin ships them, and project-init offers to copy the ones a project lacks, after your approval. To copy them
+plugin ships them, and project-init offers to copy the ones that are useful with placeholders and that a project
+lacks, after your approval. To copy them
 yourself from the installed plugin (<code>-n</code> skips files the project already has, so merge those by hand; the copy includes
 <code>.claude/settings.json</code>, which offers the plugin to everyone who trusts the folder):</p>
     <pre><code>cp -Rn &quot;${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/.&quot; /path/to/project/</code></pre>
@@ -193,11 +197,14 @@ in <a href="workflow.html#built-in-commands-with-similar-names">when to use whic
 <table>
 <thead><tr><th scope="col">Built-in</th><th scope="col">What it does</th><th scope="col">developer-os</th><th scope="col">Use developer-os when</th></tr></thead>
 <tbody>
-<tr><td><code>/code-review</code></td><td>Reviews the current diff, a PR, branch or path for correctness</td><td>code-review, pr-cycle</td><td>The project's conventions, the P0–P3 scale, an independent reviewer for your own code, or a merge-ready PR cycle matter</td></tr>
+<tr><td><code>/code-review</code></td><td>Reviews the current diff, a PR, branch or path for correctness</td><td>code-review, pr-cycle</td><td>You want P0, P1 and up to five P2 correctness findings checked by a fresh verifier (refuted ones listed as Disputed), an <code>APPROVE</code>, <code>COMMENT</code> or <code>REQUEST_CHANGES</code> verdict, database, infra and security reviewers where the diff calls for them, a hand-off to fix-pr, or a merge-ready PR cycle</td></tr>
 <tr><td><code>/security-review</code></td><td>Reviews the branch's changes against <code>origin</code> for vulnerabilities</td><td><code>security-auditor</code> agent (through audit-to-backlog, and code-review for security-relevant diffs)</td><td>You want findings with attack paths merged into a backlog</td></tr>
-<tr><td><code>/ship</code></td><td>Commits, pushes and opens a PR, then watches it</td><td>open-pr</td><td>You want the fast check before the commit, an independent review of agent-written code before the push, unrelated files left out and one question at most</td></tr>
+<tr><td><code>/ship</code></td><td>Commits, pushes and opens a PR, reviews the change, then fixes problems and watches it</td><td>open-pr</td><td>You want the fast check before the commit, an independent review of agent-written code before the push, unrelated files left out and one question at most</td></tr>
+<tr><td><code>/autofix-pr</code></td><td>Pushes fixes when CI fails or reviewers leave comments</td><td>fix-pr</td><td>You want to approve each planned change before any edit and to be asked before the push</td></tr>
 <tr><td><code>/steward</code></td><td>Watches a PR's CI and comments until merged or closed</td><td>merge-when-green</td><td>You want the merge, once the checks are green, pinned to the head you saw green, with the branches and worktree cleaned up; use <code>/steward</code> for a long CI wait without a merge</td></tr>
 <tr><td><code>/simplify</code></td><td>Applies built-in cleanup fixes to the working tree</td><td>code-review + fix-pr</td><td>You want P0–P3 findings and an approval before each edit</td></tr>
+<tr><td><code>/batch</code></td><td>Splits a change into units, one background subagent per unit in its own worktree, each opening a PR</td><td>parallel-lanes</td><td>You want a <code>Check</code> each lane must pass before it is merged, one local integration branch instead of a PR per unit, and a budget you name per lane</td></tr>
+<tr><td>Background sessions (<code>claude --bg</code>, <code>claude agents</code>)</td><td>Sessions that keep running without a terminal, each in its own worktree before it edits files</td><td>parallel-lanes</td><td>You want the same: the per-lane <code>Check</code>, the local integration and the per-lane budget</td></tr>
 <tr><td>Built-in auto memory</td><td>Claude Code keeps notes per project on its own</td><td>The brain skills and an Obsidian vault</td><td>You want memory you review and approve; without a vault, auto memory stays as it is</td></tr>
 </tbody>
 </table>
@@ -213,20 +220,23 @@ client-reply, docs-sync, project-baseline, project-init (adopt developer-os in a
 pass), parallel-lanes (independent tasks as headless lanes, one worktree each, integrated locally).</li>
 <li><strong>Session skills:</strong> session-retro (end-of-session wrap-up: state check, cleanup proposals,
 Done / Not done / Needs you, plan update or close, approval-gated capture) and skill-usage
-(read-only report of how often each developer-os skill fired locally, with
-keep/merge/rewrite-description/remove suggestions; on request every installed skill, with a health check), and setup-check (read-only report of what the
+(read-only report of how often your personal and project skills fired locally, with
+keep/merge/rewrite-description/remove suggestions and a health check; plugin skills on request), and setup-check (read-only report of what the
 machine lacks; the checks are listed under <a href="#requirements">Requirements</a>).</li>
 <li><strong>Conventions skills:</strong> comments-conventions,
 error-handling-conventions, defensive-coding-conventions, monitoring-conventions,
 testing-conventions, typescript-conventions, web-framework-conventions. Conventions skills are stack-specific:
-TS/Next.js; other stacks on demand. They load by file path (<code>paths:</code> globs).</li>
-<li><strong>Built-in overlaps:</strong> <code>/code-review</code>, <code>/security-review</code>, <code>/ship</code>, <code>/commit-push-pr</code>, <code>/steward</code>, <code>/simplify</code>,
-<code>/recap</code>, <code>/insights</code>, <code>/goal</code>, <code>/skill-doctor</code>, <code>/doctor</code> and <code>/init</code> cover similar ground; <a href="workflow.html#built-in-commands-with-similar-names">when to use which</a>.</li>
+TS/Next.js; other stacks on demand. They load when their description matches the work; <code>paths:</code> globs name the
+files they apply to.</li>
+<li><strong>Built-in overlaps:</strong> <code>/code-review</code>, <code>/security-review</code>, <code>/ship</code>, <code>/autofix-pr</code>, <code>/steward</code>, <code>/simplify</code>,
+<code>/batch</code>, background sessions, <code>/recap</code>, <code>/insights</code>, <code>/goal</code>, <code>/skill-doctor</code>, <code>/doctor</code> and <code>/init</code>, and
+<code>/commit-push-pr</code> from the separate commit-commands plugin, cover similar ground; <a href="workflow.html#built-in-commands-with-similar-names">when to use which</a>.</li>
 <li><strong>Agents:</strong> architecture-reviewer, code-reviewer, database-reviewer, dependency-upgrader, docs-writer,
 frontend-reviewer, implementer, infra-reviewer, performance-engineer, qa-expert, research-analyst, scout,
 security-auditor, verifier.</li>
-<li><strong>Output styles:</strong> architect, debug, direct-objective, tdd-enforcer. Select one with
-<code>/output-style</code>, or set <code>"outputStyle": "developer-os:architect"</code> in settings (the plugin prefix is required).</li>
+<li><strong>Output styles:</strong> architect, direct-objective, tdd-enforcer. Select one with
+<code>/output-style</code>, or set <code>"outputStyle": "developer-os:architect"</code> in settings (the plugin prefix is required).
+For debugging, use the bug-triage skill.</li>
 <li><strong>Eleven hooks on six events:</strong> <code>SessionStart</code> loads <code>plugin/rules/core.md</code> (plus a state card after compaction, resume or fork, the parallel rules in a repository with worktrees, version and vault-upkeep notices on a new session, and the project's vault notes on a new session, <code>/clear</code> or a compaction), <code>SubagentStart</code> gives a subagent that can edit files the delegate rules, <code>Stop</code> suggests a session wrap-up
 after a long stretch of work, <code>PreToolUse</code> asks before installs, force pushes, hook bypasses, destructive commands and edits of secret or agent-config files and, with a vault, reminds once per session to run brain-search before an agent or workflow dispatch, <code>PostToolUse</code> notes a risky construct an edit adds, and <code>PostToolUseFailure</code>
 tells the agent to stop retrying a call that failed three times (see <a href="#what-changes-after-install">What changes after install</a>).</li>

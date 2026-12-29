@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@4bbd7d92c938">
+<meta name="dos-source" content="docs/product/decisions.md@1e67d96924eb">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -358,6 +358,8 @@ its version.</li>
 log carries no <code>id</code> and no <code>ran</code> line, and approval rates per rule are no longer recorded (<code>usage.py --asks</code> reports
 <code>n/a</code> for them). Hooks read the user id only through <code>_devos.uid()</code>; <code>scripts/check-hooks.py</code> fails on <code>os.getuid</code>
 elsewhere.</li>
+<li><strong>Amended 2026-12-28:</strong> the ask log's <code>session</code> hash is now read: <code>scripts/usage-report.py --asks</code> reports the
+number of sessions per rule, which replaces the <code>approved/tracked</code> column that no current line can fill.</li>
 <li><strong>Amended 2026-12-09:</strong> the guard reads no environment variable that quiets an ask: a project's
 <code>.claude/settings.json</code> <code>env</code> block reaches the hook's environment, so a cloned repository could turn asks off. A
 rule is quieted only in the user-level <code>developer-os-guard.json</code> under <code>$CLAUDE_CONFIG_DIR</code> or <code>~/.claude</code>, never one
@@ -514,6 +516,11 @@ of <code>~/.claude</code> pass it), so the prose stays.</li>
 <code>check-budget.py</code> and 10800 in the Skill descriptions stage. <code>check-budget.py</code> now warns at 10800, 90% of the cap,
 so there is one figure; the 1% of a 200k-token context that the 2026-12-17 amendment gave as the reason no longer
 has a warning of its own.</li>
+<li><strong>Amended 2026-12-28:</strong> the printed total also counts what the listing adds around each description: the
+<code>developer-os:</code> name of every listed skill and agent, an agent's tool list, and the listing entry of a Workflow script
+(its <code>meta</code> name, description and <code>whenToUse</code>). The figure said "at most" while leaving about 2,500 characters out.
+The line format is an approximation of what Claude Code prints. The per-description caps and the 12000 total still
+count description text only.</li>
     </ul>
     <h2 id="d11-plans-are-local">D11. Plans are local</h2>
     <ul>
@@ -555,6 +562,14 @@ and judge are the same model, keeps <code>allPass</code> per case, and <code>--d
 <li><strong>Amended 2026-12-23:</strong> the pr-finish cases named above went with that skill. merge-when-green, which merges, has
 <code>merge-when-green-pending-ci</code>, and the Evals stage requires a negative case for it as for fix-pr,
 implement-backlog, open-pr, parallel-lanes and pr-cycle.</li>
+<li><strong>Amended 2026-12-28:</strong> <code>--diff</code> also fails every case, negative or not, in which a <code>gate</code> grader that counts toward
+a score failed in a with-plugin run of the new summary, whatever the old one holds. One leaked key in three runs
+moved a release case's score by less than the threshold and passed. The Evals stage requires every case but the
+probe <code>output-style-probe</code> to have an <code>outcome</code> grader that counts toward its score.</li>
+<li><strong>Amended 2026-12-28:</strong> kept scores are now read, not only kept. The Eval history stage runs <code>eval-summary.py --diff</code>
+(offline, free) against the newest earlier release with a summary, and a non-zero exit, a fall or a pair that cannot
+be compared, needs a line <code>override: &lt;reason&gt;</code> in <code>eval-history/&lt;version&gt;.override</code>: 0.6.0 was released over three
+fallen cases with nothing in the repository saying so. The summary itself must name its version and hold a case.</li>
     </ul>
     <h2 id="d14-development-is-the-default-and-install-branch-superseded-by-d20">D14. <code>development</code> is the default and install branch (superseded by D20)</h2>
     <ul>
@@ -793,6 +808,13 @@ When git cannot add the worktree, <code>integrate</code> still prints each lane'
 branch git had already created; before, the user learned neither which lane was red nor why a rerun failed. The
 checks run lane code, so <code>integrate</code> stops when the integration branch or worktree changed meanwhile. The cost:
 a lane behind a conflict has its check run although it is not merged in that run.</li>
+<li><strong>Amended 2026-12-28:</strong> two built-in routes were not compared above. <code>/batch</code> runs one background subagent per unit
+in its own worktree and each opens a PR; background sessions (<code>claude --bg</code>, <code>claude agents</code>) keep running without a
+terminal, in their own worktrees. Lanes stay for what neither is known to give: a <code>Check</code> gate per lane, one local
+integration branch instead of a PR per unit, and a budget named per lane.</li>
+<li><strong>Revisit when:</strong> background sessions are out of research preview and can be started with a per-session budget and a
+fixed tool list, and listed, stopped and resumed by a script; then move launch, status, stop and resume onto them and
+keep only <code>integrate</code>.</li>
     </ul>
     <h2 id="d24-the-vault-is-the-one-long-term-store-auto-memory-is-off-by-recommendation">D24. The vault is the one long-term store; auto memory is off by recommendation</h2>
     <ul>
@@ -896,6 +918,9 @@ frontmatter check requires (CHANGELOG 0.4.0, Added), so the "no <code>paths:</co
 reason for adopting them is not recorded, and the marketplace recheck above is still open (D33), so whether the
 globs activate a plugin skill is unverified; the descriptions still carry the trigger. The <code>if:</code> and
 <code>PreCompact</code> parts stand.</li>
+<li><strong>Amended 2026-12-28:</strong> README and the skills reference now say the conventions skills load when their description
+matches, and that the <code>paths:</code> globs name the files they apply to. The paid re-test with a marketplace install stays
+open.</li>
     </ul>
     <h2 id="d28-site-pages-are-checked-against-their-sources-in-two-ways">D28. Site pages are checked against their sources in two ways</h2>
     <ul>
@@ -923,6 +948,13 @@ quote without a marker is not checked.</li>
 repository, so it kept showing old counts and a removed skill. <code>render.mjs</code> stops when the narration states another
 number of skills, agents or hook scripts than <code>plugin/</code> holds. The voice is recorded by hand with ElevenLabs (paid,
 online), so no check renders the video: a changed count does not fail the check, only the next render.</li>
+<li><strong>Amended 2026-12-28:</strong> two things the <code>dos-source</code> hash and the bullet count let through. A reworded <code>## Never</code> rule
+or <code>## Stop point</code> passed once the hash was refreshed, so those two sections have their own hash, kept in
+<code>scripts/site-rules.txt</code> rather than on 39 pages, and moved only by <code>site-hashes.py --rules &lt;page&gt;</code>, so the run that
+refreshes <code>dos-source</code> cannot clear the second gate too. A change to
+a skill's <code>references/</code> or scripts flags no page (the <code>lanes.py integrate</code> gate on a lane's own <code>Check</code> never reached
+the parallel-lanes page), so a skill page left unchanged beside such a change warns. It is a warning, not a failure:
+most script changes change nothing a summary page says.</li>
     </ul>
     <h2 id="d29-one-ci-job-its-slow-test-sharded-its-tools-cached">D29. One CI job, its slow test sharded, its tools cached</h2>
     <ul>
@@ -1030,6 +1062,11 @@ directory without <code>__init__.py</code> that no test runs out of the total in
 probe), so a new untested skill script would not have moved the floor. CHECK-12 measured on CI runners, which run
 nothing else: <code>scripts/check.sh</code> took 551 and 561 s in the last two runs before it (46565682, c3b263e1) and 402 and
 340 s in the two after (1c29075c, b8c0e16a).</li>
+<li><strong>Amended 2026-12-28:</strong> the Workflow audit stage pins every release gate, not the release-order check alone: the
+annotated-tag test and the wait for a successful <code>required</code> run in <code>release.yml</code>, and the ancestry check in
+<code>pages.yml</code>. No pull request runs those steps, so one could be removed and the next tag would publish from a red or
+off-main commit. <code>no-ai-attribution.yml</code> reads the pull request's title too, through <code>env</code>, since GitHub writes it into
+the merge commit; <code>tests/no-ai-attribution.test.sh</code> runs the workflow's own script.</li>
     </ul>
     <h2 id="d30-the-projects-vault-notes-load-at-session-start">D30. The project's vault notes load at session start</h2>
     <ul>
@@ -1168,6 +1205,14 @@ a branch as squash-merged only by <code>git cherry</code> when it has no merge c
 base: <code>cherry</code> skips merge commits, so a local <code>main</code> was classed squash-merged. cleanup and merge-when-green read a
 worktree's git-ignored files first, because <code>git worktree remove</code> deletes them unasked: cleanup names them in its
 table, merge-when-green keeps the worktree.</li>
+<li><strong>Amended 2026-12-28:</strong> cleanup and merge-when-green never remove a worktree that holds another registered worktree or
+is locked: the outer one looks clean, and removing it deletes the inner one's uncommitted work. cleanup also keeps the
+branches and worktrees of an active run (one a <code>## parallel-lanes</code> or <code>## implement-backlog</code> section of a
+<code>.devos-state.md</code> names) and every branch with no commits of its own, which <code>merge-base --is-ancestor</code> calls merged;
+<code>session-retro/state.py</code> finds both, and session-retro offers cleanup instead of giving removal commands. In a fork
+clone both skills use the base repository's remote, and treat a PR head in the push remote's repository as the user's
+own. Every skill reads the integration branch from an <code>Integration branch: &lt;name&gt;</code> line, backticks optional, in
+<code>AGENTS.md</code>, <code>CLAUDE.md</code>, then <code>_Context.md</code> (the main checkout's when the checkout has none).</li>
     </ul>
     <h2 id="d32-the-skills-pass-a-static-security-scan-in-the-check">D32. The skills pass a static security scan in the check</h2>
     <ul>
@@ -1432,6 +1477,17 @@ word (#239).</li>
 its <code>Done when</code> and <code>Check</code>: each adds a <code>merged criterion</code> to <code>Done when</code> and a <code>Merged finding</code> line with its <code>Where</code>
 and problem. Its <code>Check</code> is joined to the item's with <code>&amp;&amp;</code> when both passed the screen and the joined command tests no
 less; otherwise (<code>Manual:</code>, screened out, a comment, or <code>||</code>, <code>;</code> or <code>&amp;</code>) it is shown on that line (WF-14).</li>
+<li><strong>Amended 2026-12-28:</strong> Claude Code does load a plugin's <code>workflows/</code> directory and registers each script there as
+<code>/&lt;plugin&gt;:&lt;name&gt;</code>, so the file was a command of its own, the <code>audit-workflow</code> slash command, that skipped the skill's
+questions, and a typed scope reached it as text and became <code>.</code> (up to 104 reviewers). The script moved to
+<code>plugin/skills/audit-to-backlog/audit.js</code>, which no directory scan reads; the skill starts it by <code>scriptPath</code>, and it
+throws unless <code>args</code> is an object. The "Consequences" paths and the "Claude Code loads workflows from plugins"
+trigger above are superseded.</li>
+<li><strong>Amended 2026-12-28:</strong> <code>reviewer_model</code> reaches only the <code>code-reviewer</code> dispatches, as the option says, so
+<code>security-auditor</code> keeps Opus. Duplicate grouping runs on the verifier agent (no shell, no write tool) on Sonnet. The
+skill's project-specific reviewers reach the script as <code>agents</code>, a map from a group to an agent type, accepted only
+with <code>trusted: true</code>: such an agent is defined by the audited repository, with whatever tools it names. The default
+path follows the same rule: the skill uses them only in a trusted repository, and the plugin's reviewers otherwise.</li>
     </ul>
     <h2 id="d41-lanespy-reads-the-kernels-process-table-where-ps-cannot-run">D41. lanes.py reads the kernel's process table where <code>ps</code> cannot run</h2>
     <ul>
@@ -1483,6 +1539,7 @@ here before reversing a rule.</p>
         <thead><tr><th scope="col">Date</th><th scope="col">Change</th><th scope="col">Target</th><th scope="col">Reason</th></tr></thead>
         <tbody>
           <tr><td>2026-10-15</td><td>Task state that must survive compaction lives in <code>docs/plans/.devos-state.md</code></td><td><code>plugin/rules/core.md</code></td><td>The state card after compaction (sources proposal #2)</td></tr>
+          <tr><td>2026-12-28</td><td>A worktree session reads and writes git-ignored backlog and plan files in the main checkout, not only the plan it edits; the skills link one rule (<code>audit-to-backlog/references/backlog-paths.md</code>)</td><td><code>plugin/rules/core.md</code>, <code>audit-to-backlog</code>, <code>spec</code>, <code>implement-backlog</code>, <code>plan-status</code></td><td>A worktree does not hold ignored files, so a skill there saw no backlog, started a second one with its own numbering and lost it with the worktree</td></tr>
           <tr><td>2026-10-15</td><td>Hook normalization rule shortened to the <code>tr</code> call and one example</td><td><code>plugin/rules/core.md</code></td><td>Room for the state-card line under the 8192-byte cap</td></tr>
           <tr><td>2026-10-15</td><td>A doc the diff makes false is a P2 docs finding; pr-cycle and implement-backlog fix it before the commit or PR</td><td><code>code-review</code>, <code>code-reviewer</code>, <code>pr-cycle</code>, <code>implement-backlog</code></td><td>Project docs were kept current only when the user ran docs-sync; review is the step every merge path already runs</td></tr>
           <tr><td>2026-10-16</td><td>The task-state file is <code>docs/plans/.devos-state.md</code> at a fixed path, not in the planning location</td><td><code>plugin/rules/core.md</code>, <code>pr-cycle</code>, <code>implement-backlog</code>, <code>audit-to-backlog</code>, <code>session-retro</code>, <code>docs-sync</code></td><td>The <code>SessionStart</code> hook reads only that path; a moved planning location hid the state card (D16 amendment)</td></tr>
@@ -1584,6 +1641,10 @@ here before reversing a rule.</p>
           <tr><td>2026-12-23</td><td>The delegate rules open with what is true of every subagent: the session has rules it did not get at its start (D36 amended)</td><td><code>plugin/rules/delegate.md</code></td><td>A subagent that compacts gets the core rules from <code>SessionStart</code>, so "rules you did not load" was false after that (HOOKS-20)</td></tr>
           <tr><td>2026-12-28</td><td>The delegate rules write what lands in a repository in English unless the project says otherwise; the install line ends "only when the brief asks", 7 bytes shorter with the same meaning, so the file is 1194 of its 1200 bytes</td><td><code>plugin/rules/delegate.md</code></td><td>core.md and D15 let a project's own language requirement win, but the delegate rules lifted the English rule only for the brief, so an implementer in a project with Polish copy was told to write English (RULE-03)</td></tr>
           <tr><td>2026-12-28</td><td>open-pr runs, or reuses, an independent code-review of agent-written code before the push; an open P0 or P1 leaves the commit local, and fix-pr does not push it past that finding (D34 amended)</td><td><code>open-pr</code>, <code>fix-pr</code></td><td>core.md requires the review before a push or PR, and "commit and open a PR" pushed after the full suite alone (FLOW-71)</td></tr>
+          <tr><td>2026-12-28</td><td>The <code>debug</code> output style is removed; bug-triage is the one debugging procedure. An "ASAP" request changes the architect style's response format only, never the approval before code</td><td><code>plugin/output-styles/</code></td><td>The style repeated bug-triage and gave way to it on the requests it was meant for; "ASAP" overrode the whole architect template, approval included</td></tr>
+          <tr><td>2026-12-28</td><td>deploy-checklist takes <code>N/A</code> for green CI and for monitoring when the repository has neither and the user names the manual substitute</td><td><code>deploy-checklist</code></td><td>A project without CI or monitoring got <code>NO-GO</code> on every run, so the gate carried no information</td></tr>
+          <tr><td>2026-12-28</td><td>skill-usage reports the user's own personal and project skills by default, plugin skills on request; trigger source, guard asks and outcomes move to <code>scripts/usage-report.py</code></td><td><code>skill-usage</code>, <code>scripts/usage-report.py</code></td><td>A user cannot apply a verdict to one skill of an installed plugin, and three of the reports feed decisions only the plugin's maintainer can change</td></tr>
+          <tr><td>2026-12-28</td><td>session-retro's <code>## Never</code> names its one write before approval: the developer-os feedback body file, in a temporary directory outside the repository</td><td><code>session-retro</code></td><td>Step 4 writes that file so the secret scan can run before the command is given, while <code>## Never</code> forbade any write before approval</td></tr>
         </tbody>
       </table>
     </div>

@@ -1,9 +1,12 @@
 #!/bin/sh
-# Tests plugin/skills/skill-usage/usage.py against synthetic transcripts.
+# Tests plugin/skills/skill-usage/usage.py and scripts/usage-report.py against synthetic transcripts.
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
 R=$(cd "$(dirname "$0")/.." && pwd)
 U=$R/plugin/skills/skill-usage/usage.py
+M=$R/scripts/usage-report.py
+# No case may read this machine's own history: a case that names no fixture reads these empty directories.
+export HOME="$T/nohome" CLAUDE_CONFIG_DIR="$T/nohome/.claude" CLAUDE_PLUGIN_DATA="$T/nodata" TMPDIR="$T/notmp"
 . "$(dirname "$0")/lib.sh" || exit 1
 expect() { assert_eq "skill-usage: $1" "$2" "$3"; }
 today=$(date -u +%F)
@@ -38,11 +41,20 @@ expect "--all counts every skill name once" \
   "$(CLAUDE_CONFIG_DIR=$T python3 -I "$U" --all)"
 
 expect "a missing directory is not an error" "0" "$(CLAUDE_CONFIG_DIR=$T/none python3 -I "$U"; echo "$?")"
-usage="usage: usage.py [--all] [--typed | --listing | --source | --preloaded | --asks | --outcomes | --vault <dir>] [<extra config dir> ...]"
+usage="usage: usage.py [--all] [--typed | --listing | --preloaded | --vault <dir>] [<extra config dir> ...]"
 out=$(python3 -I "$U" --bogus 2>&1)
 expect "an unknown flag is a usage error" "2 $usage" "$? $out"
-out=$(python3 -I "$U" --listing --source 2>&1)
+out=$(python3 -I "$U" --listing --typed --preloaded 2>&1)
 expect "two reports at once are a usage error" "2 $usage" "$? $out"
+for flag in --asks --outcomes --source; do
+  out=$(python3 -I "$U" $flag 2>&1)
+  expect "$flag is a maintainer report, not one of the skill" "2 $usage" "$? $out"
+done
+report="usage: usage-report.py (--source | --asks | --outcomes [--all]) [<extra config dir> ...]"
+out=$(python3 -I "$M" 2>&1)
+expect "the maintainer script needs one report" "2 $report" "$? $out"
+out=$(python3 -I "$M" --asks --source 2>&1)
+expect "the maintainer script takes one report" "2 $report" "$? $out"
 out=$(python3 -I "$U" --vault "$T/none" 2>&1)
 expect "--vault needs a directory" "2 $usage" "$? $out"
 
@@ -72,12 +84,11 @@ retro='{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Skil
   printf '%s\n' '{"type":"user","message":{"content":"<command-name>/developer-os:session-retro</command-name>"},"uuid":"2222-0006","timestamp":"2020-04-01T10:03:00.000Z"}'
 } > "$T/src/projects/p/d.jsonl"
 expect "--source splits user, hook and model calls and counts the nudges" "session-retro 1 1 1 2" \
-  "$(CLAUDE_CONFIG_DIR=$T/src python3 -I "$U" --source)"
+  "$(CLAUDE_CONFIG_DIR=$T/src python3 -I "$M" --source)"
 
 # --preloaded: skills the plugin's agents preload, with those agents' dispatches in the last 30 days.
 mkdir -p "$T/plug/skills/skill-usage" "$T/plug/agents" "$T/pre/projects/p"
 cp "$U" "$T/plug/skills/skill-usage/usage.py"
-cp "$(dirname "$U")/_uid.py" "$T/plug/skills/skill-usage/_uid.py"
 printf -- '---\nname: rev\nskills:\n  - developer-os:testing-conventions\n---\n\nBody.\n' > "$T/plug/agents/rev.md"
 printf -- '---\nname: qa\nskills: [developer-os:testing-conventions, developer-os:spec]\n---\n' > "$T/plug/agents/qa.md"
 {
@@ -86,8 +97,26 @@ printf -- '---\nname: qa\nskills: [developer-os:testing-conventions, developer-o
 } > "$T/pre/projects/p/e.jsonl"
 expect "--preloaded lists preloaded skills, so none is taken for unused" "$(printf 'spec qa 0\ntesting-conventions qa,rev 1')" \
   "$(CLAUDE_CONFIG_DIR=$T/pre python3 -I "$T/plug/skills/skill-usage/usage.py" --preloaded)"
+# The user's own agents preload the user's own skills: without them such a skill would read as unused.
+mkdir -p "$T/pre/agents"
+printf -- '---\nname: mine\nskills: [my-skill]\n---\n' > "$T/pre/agents/mine.md"
+printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Agent","input":{"description":"x","subagent_type":"mine","prompt":"y"}}]},"uuid":"3333-0003","timestamp":"'"$today"'T10:00:00.000Z"}' \
+  >> "$T/pre/projects/p/e.jsonl"
+expect "--all --preloaded counts the user's own agents" \
+  "$(printf 'developer-os:spec qa 0\ndeveloper-os:testing-conventions qa,rev 1\nmy-skill mine 1')" \
+  "$(CLAUDE_CONFIG_DIR=$T/pre python3 -I "$T/plug/skills/skill-usage/usage.py" --all --preloaded)"
+# One agent home reached twice (here through a symlink), and a project agent named as a user agent, count once.
+ln -s "$T/pre" "$T/pre-link"
+expect "--preloaded counts an agent home given twice once" \
+  "$(printf 'developer-os:spec qa 0\ndeveloper-os:testing-conventions qa,rev 1\nmy-skill mine 1')" \
+  "$(CLAUDE_CONFIG_DIR=$T/pre python3 -I "$T/plug/skills/skill-usage/usage.py" --all --preloaded "$T/pre-link")"
+mkdir -p "$T/prj/.git" "$T/prj/.claude/agents"
+cp "$T/pre/agents/mine.md" "$T/prj/.claude/agents/mine.md"
+expect "--preloaded counts same-named user and project agents once" \
+  "$(printf 'developer-os:spec qa 0\ndeveloper-os:testing-conventions qa,rev 1\nmy-skill mine 1')" \
+  "$(cd "$T/prj" && CLAUDE_CONFIG_DIR=$T/pre python3 -I "$T/plug/skills/skill-usage/usage.py" --all --preloaded)"
 
-# --asks: per-rule counts from the guard ask log and its rotated file; approval only where asks carry an id.
+# --asks: per-rule counts from the guard ask log and its rotated file, and the sessions the asks came from.
 G=$T/ask/plugins/data/developer-os-developer-os/guard
 mkdir -p "$G" "$T/tmp"
 {
@@ -97,20 +126,21 @@ mkdir -p "$G" "$T/tmp"
 } > "$G/asks.jsonl"
 printf '%s\n' '{"ts":"2020-01-01T10:00:00Z","reason":"destroy","rule":"rm-rf","tool":"Bash"}' > "$G/asks.jsonl.1"
 expect "--asks counts asks per rule" "$(printf 'rm-rf 0 2 n/a\ntests 1 1 n/a')" \
-  "$(CLAUDE_CONFIG_DIR=$T/ask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp python3 -I "$U" --asks)"
+  "$(CLAUDE_CONFIG_DIR=$T/ask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp python3 -I "$M" --asks)"
 {
   printf '%s\n' '{"ts":"'"$today"'T11:00:00Z","reason":"tests","rule":"tests","tool":"Edit","session":"s1","id":"a1"}'
   printf '%s\n' '{"ts":"'"$today"'T11:00:01Z","ran":"a1"}'
   printf '%s\n' '{"ts":"'"$today"'T11:05:00Z","reason":"tests","rule":"tests","tool":"Write","session":"s1","id":"a2"}'
+  printf '%s\n' '{"ts":"'"$today"'T11:06:00Z","reason":"tests","rule":"tests","tool":"Write","session":"s2"}'
 } >> "$G/asks.jsonl"
-expect "--asks prints the approval rate of tracked asks" "$(printf 'rm-rf 0 2 n/a\ntests 3 3 1/2')" \
-  "$(CLAUDE_CONFIG_DIR=$T/ask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp python3 -I "$U" --asks)"
+expect "--asks counts each session of a rule once and ignores old ran lines" "$(printf 'rm-rf 0 2 n/a\ntests 4 4 2')" \
+  "$(CLAUDE_CONFIG_DIR=$T/ask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp python3 -I "$M" --asks)"
 # T93: without os.getuid (native Windows) --asks reads the plugin data logs and skips the per-user /tmp one.
-expect "--asks without os.getuid" "$(printf 'rm-rf 0 2 n/a\ntests 3 3 1/2')" \
+expect "--asks without os.getuid" "$(printf 'rm-rf 0 2 n/a\ntests 4 4 2')" \
   "$(CLAUDE_CONFIG_DIR=$T/ask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp python3 -I -c 'import os, runpy, sys
 del os.getuid
 sys.argv = sys.argv[1:]
-runpy.run_path(sys.argv[0], run_name="__main__")' "$U" --asks 2>&1)"
+runpy.run_path(sys.argv[0], run_name="__main__")' "$M" --asks 2>&1)"
 
 # --asks reads the per-user /tmp guard log only from this user's own real directories and regular files, and prints
 # no control character of a rule.
@@ -118,15 +148,15 @@ me=$(id -u)
 mkdir -p "$T/noask" "$T/tmp2/developer-os-$me/guard" "$T/tmp3/developer-os-$me" "$T/elsewhere"
 printf '%s\n' '{"ts":"'"$today"'T10:00:00Z","reason":"x","rule":"own\nrule","tool":"Edit"}' > "$T/tmp2/developer-os-$me/guard/asks.jsonl"
 expect "--asks reads the user's own /tmp guard log and replaces control characters of a rule" "own?rule 1 1 n/a" \
-  "$(CLAUDE_CONFIG_DIR=$T/noask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp2 python3 -I "$U" --asks)"
+  "$(CLAUDE_CONFIG_DIR=$T/noask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp2 python3 -I "$M" --asks)"
 printf '%s\n' '{"ts":"'"$today"'T10:00:00Z","reason":"x","rule":"planted","tool":"Edit"}' > "$T/elsewhere/asks.jsonl"
 ln -s "$T/elsewhere" "$T/tmp3/developer-os-$me/guard"
 expect "--asks ignores a symlinked guard directory" "" \
-  "$(CLAUDE_CONFIG_DIR=$T/noask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp3 python3 -I "$U" --asks)"
+  "$(CLAUDE_CONFIG_DIR=$T/noask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp3 python3 -I "$M" --asks)"
 mkdir -p "$T/tmp4/developer-os-$me/guard"
 ln -s "$T/elsewhere/asks.jsonl" "$T/tmp4/developer-os-$me/guard/asks.jsonl"
 expect "--asks ignores a log that is a symlink, not a regular file" "" \
-  "$(CLAUDE_CONFIG_DIR=$T/noask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp4 python3 -I "$U" --asks)"
+  "$(CLAUDE_CONFIG_DIR=$T/noask CLAUDE_PLUGIN_DATA= TMPDIR=$T/tmp4 python3 -I "$M" --asks)"
 other=$((me + 1))
 mkdir -p "$T/tmp5/developer-os-$other/guard"
 cp "$T/tmp2/developer-os-$me/guard/asks.jsonl" "$T/tmp5/developer-os-$other/guard/asks.jsonl"
@@ -135,7 +165,7 @@ expect "--asks ignores a guard directory owned by another user" "" \
 real = os.getuid
 os.getuid = lambda: real() + 1
 sys.argv = sys.argv[1:]
-runpy.run_path(sys.argv[0], run_name="__main__")' "$U" --asks 2>&1)"
+runpy.run_path(sys.argv[0], run_name="__main__")' "$M" --asks 2>&1)"
 
 # --vault: Reads of vault notes and the sessions that made them, the brain-search trend and the inbox size.
 mkdir -p "$T/vault/_inbox" "$T/vault/DEV" "$T/vlt/projects/p"
@@ -223,8 +253,8 @@ expect "unrecognised transcript lines: one stderr line naming the cause" \
 expect "unrecognised transcript lines: stdout empty, exit 0" "|0" \
   "$(CLAUDE_CONFIG_DIR=$T/fmt python3 -I "$U" 2>/dev/null)|$?"
 expect "--outcomes names the cause too" \
-  "usage.py: read 2 transcript lines but recognised no record; the transcript format may have changed" \
-  "$(CLAUDE_CONFIG_DIR=$T/fmt python3 -I "$U" --outcomes 2>&1 >/dev/null)"
+  "usage-report.py: read 2 transcript lines but recognised no record; the transcript format may have changed" \
+  "$(CLAUDE_CONFIG_DIR=$T/fmt python3 -I "$M" --outcomes 2>&1 >/dev/null)"
 expect "recognised transcripts print nothing on stderr" "" "$(CLAUDE_CONFIG_DIR=$T/edge python3 -I "$U" 2>&1 >/dev/null)"
 
 # --listing and --preloaded read no transcript last written before the 30-day window; the all-time modes read it.
@@ -264,8 +294,8 @@ say() { printf '{"type":"user","message":{"role":"user","content":"%s"},"uuid":"
 } > "$T/out/projects/p/o.jsonl"
 cp "$T/out/projects/p/o.jsonl" "$T/out/projects/p/resumed.jsonl"
 expect "--outcomes: corrections, reverts and the first gh pr checks per skill" "$(printf 'fix-pr 0 0 1/1\nopen-pr 1 1 0/1')" \
-  "$(CLAUDE_CONFIG_DIR=$T/out python3 -I "$U" --outcomes)"
-expect "--outcomes prints no transcript text" 0 "$(CLAUDE_CONFIG_DIR=$T/out python3 -I "$U" --outcomes | grep -c -e branch -e merge)"
+  "$(CLAUDE_CONFIG_DIR=$T/out python3 -I "$M" --outcomes)"
+expect "--outcomes prints no transcript text" 0 "$(CLAUDE_CONFIG_DIR=$T/out python3 -I "$M" --outcomes | grep -c -e branch -e merge)"
 
 # --outcomes reads the status column: a pending run waits for the next one, a passing check named error-handling-tests
 # or no-fail-fast is a pass, "no problem" is no correction, a second call of the skill gets its own first run, and a
@@ -286,7 +316,32 @@ mkdir -p "$T/out2/projects/p"
   printf '%s\n' '{"type":"user","message":{"content":[{"type":"tool_result","content":"test\tpass\t1m"}]},"uuid":"9999-0012","timestamp":"2020-06-01T10:00:00.000Z"}'
 } > "$T/out2/projects/p/o.jsonl"
 expect "--outcomes reads check status, not names, and waits out pending" "$(printf 'pr-cycle 0 0 1/2\nspec 0 0 0/0')" \
-  "$(CLAUDE_CONFIG_DIR=$T/out2 python3 -I "$U" --outcomes)"
+  "$(CLAUDE_CONFIG_DIR=$T/out2 python3 -I "$M" --outcomes)"
+
+# An interrupt line (a rejected tool call writes one too) and a compaction summary are not the user's next prompt, and
+# merge-when-green reads checks as `gh pr checks <n> --json name,bucket`, after a background --watch with no rows.
+mkdir -p "$T/out4/projects/p"
+{
+  sk spec 7c00-0001
+  say '[Request interrupted by user for tool use]' 7c00-0002
+  say 'no, that is wrong' 7c00-0003
+  sk open-pr 7c00-0004
+  printf '%s\n' '{"type":"user","isCompactSummary":true,"message":{"content":"This session is being continued from a previous conversation."},"uuid":"7c00-0005","timestamp":"2020-06-01T10:00:00.000Z"}'
+  say 'nie, inaczej' 7c00-0006
+  sk merge-when-green 7c00-0007
+  sh_ j1 'gh pr checks 4 --watch --interval 30' 7c00-0008
+  res j1 'Command running in background with ID: b1' 7c00-0009
+  sh_ j2 'gh pr checks 4 --json name,bucket' 7c00-0010
+  res j2 '[{\"bucket\":\"pending\",\"name\":\"check\"}]' 7c00-0011
+  sh_ j3 'gh pr checks 4 --json name,bucket' 7c00-0012
+  res j3 '[{\"bucket\":\"pass\",\"name\":\"check\"},{\"bucket\":\"skipping\",\"name\":\"docs\"}]' 7c00-0013
+  sk fix-pr 7c00-0014
+  sh_ j4 'gh pr checks 4 --json name,bucket' 7c00-0015
+  res j4 'Exit code 1\n[{\"bucket\":\"fail\",\"name\":\"check\"}]' 7c00-0016
+} > "$T/out4/projects/p/o.jsonl"
+expect "--outcomes reads past interrupts and compaction, and reads the JSON rows of gh pr checks" \
+  "$(printf 'fix-pr 0 0 0/1\nmerge-when-green 0 0 1/1\nopen-pr 1 0 0/0\nspec 1 0 0/0')" \
+  "$(CLAUDE_CONFIG_DIR=$T/out4 python3 -I "$M" --outcomes)"
 
 # SCRIPT-08: a command tag counts only in the user's own text. A tool result (as a string or a text block), assistant
 # text and a meta line that quote one do not; a typed command does, as a string or a list of text blocks; a Skill call
@@ -311,7 +366,7 @@ expect "a command tag quoted in a tool result is no typed command (--typed)" \
   "$(CLAUDE_CONFIG_DIR=$T/quo python3 -I "$U" --typed)"
 expect "a command tag quoted in a tool result is no user call (--source)" \
   "$(printf 'called 0 0 1 0\ntyped-block 1 0 0 0\ntyped-string 1 0 0 0')" \
-  "$(CLAUDE_CONFIG_DIR=$T/quo python3 -I "$U" --source)"
+  "$(CLAUDE_CONFIG_DIR=$T/quo python3 -I "$M" --source)"
 
 # SCRIPT-08: a typed skill command takes over from the previous skill as a Skill call does; a built-in such as /clear
 # does not, with or without --all.
@@ -326,9 +381,9 @@ typed() { printf '{"type":"user","message":{"content":"<command-name>/%s</comman
   sh_ r1 'git revert --no-edit HEAD' 7b00-0006
 } > "$T/out3/projects/p/o.jsonl"
 expect "--outcomes: a typed skill command takes over the outcomes" "$(printf 'fix-pr 1 1 0/0\nopen-pr 0 0 0/0')" \
-  "$(CLAUDE_CONFIG_DIR=$T/out3 python3 -I "$U" --outcomes)"
+  "$(CLAUDE_CONFIG_DIR=$T/out3 python3 -I "$M" --outcomes)"
 expect "--all --outcomes: a typed skill command takes over the outcomes, /clear does not" \
   "$(printf 'developer-os:fix-pr 1 1 0/0\ndeveloper-os:open-pr 0 0 0/0')" \
-  "$(CLAUDE_CONFIG_DIR=$T/out3 python3 -I "$U" --all --outcomes)"
+  "$(CLAUDE_CONFIG_DIR=$T/out3 python3 -I "$M" --all --outcomes)"
 
 exit "$failed"

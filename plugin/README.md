@@ -11,10 +11,13 @@ notices, list the project's vault notes, remind the agent to search the vault be
 retrying a call that failed three times, and ask before dependency installs, force pushes, hook bypasses and destructive commands such as `rm -rf`
 or `git reset --hard`. No server, no database, no telemetry.
 
-Install:
+Install, running the two commands one at a time:
 
 ```
 /plugin marketplace add msolecki/developer-os
+```
+
+```
 /plugin install developer-os@developer-os
 ```
 

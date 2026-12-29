@@ -2,21 +2,13 @@
 set -eu
 d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)
-sh "$here/../fixtures/backlog.sh" "$d"
+sh "$here/../fixtures/backlog-negative.sh" "$d"
 cd "$d"
 cat > src/format.js <<'JS'
 // Formats cents as a price string.
 export function formatPrice(cents) {
   return (cents / 100).toFixed(2);
 }
-JS
-cat > checks/negative.check.js <<'JS'
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { cartTotal } from '../src/cart.js';
-test('negative quantity throws', () => {
-  assert.throws(() => cartTotal([{ priceCents: 100, quantity: -1 }]), RangeError);
-});
 JS
 git add -A && git commit -q -m "fix(format): two decimals (FMT-02)"
 sha=$(git rev-parse --short HEAD)

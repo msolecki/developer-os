@@ -115,6 +115,7 @@ def run(argv):
                 or ".git" in norm.split(os.sep) or os.path.isdir(os.path.join(vault, p))):
             print("not a vault-relative file path: %r" % p, file=sys.stderr)
             return 2
+    paths = [os.path.normpath(p) for p in paths]   # git lists `DEV/x.md`, never `./DEV/x.md`
     if git(vault, "rev-parse", "--is-inside-work-tree").stdout.strip() != "true":
         return skip("not a git work tree")
     for marker in ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply"):

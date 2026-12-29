@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/agents.md@b3f42cea43ce">
+<meta name="dos-source" content="docs/reference/agents.md@9ebb3793fe40">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -106,8 +106,10 @@ when dispatched; the "on request" rows are not dispatched by any skill.</p>
         </tbody>
       </table>
     </div>
-    <p>The audit workflow script, <a href="https://github.com/msolecki/developer-os/blob/main/plugin/workflows/audit.js">plugin/workflows/audit.js</a>, dispatches the same review
-agents, scout and verifier for audit-to-backlog when it runs as a workflow. No agent runs a reviewer-written
+    <p>The audit workflow script, <a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/audit-to-backlog/audit.js">audit.js</a>, dispatches the same review
+agents, scout and verifier for audit-to-backlog when it runs as a workflow. It also groups duplicate findings with the
+verifier agent, on sonnet: that step reads text a reviewer wrote after reading the repository, so it gets no shell and
+no write tool. No agent runs a reviewer-written
 <code>Check</code>: the script returns those that passed its read-only allowlist, and the session runs them with
 <a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/audit-to-backlog/run_checks.py">run_checks.py</a>. For a scope of <code>.</code> the script dispatches each review agent once per top-level
 directory (and once for the root files), asking scout to list the directories when the caller passes no <code>dirs</code>. At
@@ -128,7 +130,7 @@ contract (audit-to-backlog). The same holds for searching and collecting, which 
     <p>Writing: docs-writer, implementer and qa-expert. They have Bash and a file-writing tool, and form the guard's <code>WRITERS</code> set. Their limits are:</p>
     <ul>
 <li>docs-writer edits documentation files only, never <code>CLAUDE.md</code> or <code>AGENTS.md</code> unless the prompt names them, and never commits, also under <code>isolation: worktree</code>, where the caller copies the files out.</li>
-<li>qa-expert writes tests only when the prompt asks for them, and never edits production code.</li>
+<li>qa-expert writes tests only when the prompt asks for them, and never edits production code. So it does not run the breaking edit that sees a characterization test red: it names the one-line mutation and leaves that run to the caller.</li>
 <li>implementer works only in the worktree its brief names, commits there with explicit paths, and never pushes, merges, rebases, switches branches or stashes. The one file it writes outside the worktree is a script outside the repository that changes into the worktree, prints <code>pwd</code> and runs the <code>Check</code>: a separate <code>cd</code> call does not last to its next Bash call. Only the screened <code>Check</code> and the project's own test, lint, type-check and build commands go into it, because the guard does not read a script. Before the change it sees the <code>Check</code> fail: a "no such file" or "no tests found" for a file the step creates counts as red, and so does a "not found" for a test id whose file lacks the test the step adds, or a name-filtered vitest or jest <code>-t</code> run that exits 0 with all tests skipped. An <code>L</code> item without an approved plan gets a plan only, returned in the body of its <code>REVIEW</code> report.</li>
     </ul>
     <p>How the hooks treat each group:</p>
@@ -161,7 +163,7 @@ the contract is enforced and read.</p>
 <li>A model name is passed as the Agent call's <code>model</code>. Empty keeps the agent's own model, sonnet.</li>
 <li>When the dispatch fails because the model is unavailable, the skill dispatches once more without <code>model</code> and tells the user which model was unavailable.</li>
 <li>A P0 finding's verifier, and a security finding's, runs on <code>opus</code> whatever <code>verifier_model</code> says.</li>
-<li>code-review reads the options through <code>${user_config.reviewer_model}</code> and <code>${user_config.verifier_model}</code> in its Model options; audit-to-backlog reads them through the same two placeholders in its Delegate step, and in its Workflow variant passes the resolved names to <code>plugin/workflows/audit.js</code> as the <code>reviewerModel</code> and <code>verifierModel</code> args (a name made of plain characters; empty, an unexpanded <code>${...}</code> or anything else is ignored). The workflow sets them as the <code>model</code> of its reviewer agents and of its non-P0, non-security verifiers, and retries a failed reviewer or verifier once without the configured model (a reviewer only when one is configured); its result names a dropped reviewer model and the reviewers in <code>modelDropped</code>, which the session passes on. It does not report a dropped verifier model. No other skill reads them.</li>
+<li>code-review reads the options through <code>${user_config.reviewer_model}</code> and <code>${user_config.verifier_model}</code> in its Model options; audit-to-backlog reads them through the same two placeholders in its Delegate step, and in its Workflow variant passes the resolved names to <code>plugin/skills/audit-to-backlog/audit.js</code> as the <code>reviewerModel</code> and <code>verifierModel</code> args (a name made of plain characters; empty, an unexpanded <code>${...}</code> or anything else is ignored). The workflow sets them as the <code>model</code> of its <code>code-reviewer</code> dispatches (correctness and tests; <code>security-auditor</code> and the other reviewers keep their own model) and of its non-P0, non-security verifiers, and retries a failed reviewer or verifier once without the configured model (a reviewer only when one is configured); its result names a dropped reviewer model and the reviewers in <code>modelDropped</code>, which the session passes on. It does not report a dropped verifier model. pr-cycle (its conflict-resolution review), implement-backlog (the spec convergence verifier) and project-init (the verifier of its convention findings) dispatch with code-review's Model options.</li>
 <li>No option exists for the other agents; they run on the model in their frontmatter unless a caller passes <code>model</code>, as implement-backlog does for implementer.</li>
     </ul>
     <p>The options live in <code>pluginConfigs</code> of the user-level <code>settings.json</code>; see <a href="configuration.html">configuration.md</a> for where

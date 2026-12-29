@@ -64,8 +64,10 @@ when dispatched; the "on request" rows are not dispatched by any skill.
 | security-auditor | code-review, audit-to-backlog | code-review: a diff that touches authentication, sessions, permission checks, middleware, tenant scoping, cryptography, deserialization or an outbound request built from input. audit-to-backlog: the security perspective |
 | verifier | code-review, audit-to-backlog, project-init, pr-cycle, implement-backlog | A fresh verifier per P0 or P1 finding and per P2 correctness finding (at most five P2s), given only the claim; `opus` for a P0 or security finding. project-init verifies its conventions findings as audit-to-backlog does. pr-cycle uses it alone on an untrusted head. implement-backlog uses it for the spec convergence check |
 
-The audit workflow script, [plugin/workflows/audit.js](../../plugin/workflows/audit.js), dispatches the same review
-agents, scout and verifier for audit-to-backlog when it runs as a workflow. No agent runs a reviewer-written
+The audit workflow script, [audit.js](../../plugin/skills/audit-to-backlog/audit.js), dispatches the same review
+agents, scout and verifier for audit-to-backlog when it runs as a workflow. It also groups duplicate findings with the
+verifier agent, on sonnet: that step reads text a reviewer wrote after reading the repository, so it gets no shell and
+no write tool. No agent runs a reviewer-written
 `Check`: the script returns those that passed its read-only allowlist, and the session runs them with
 [run_checks.py](../../plugin/skills/audit-to-backlog/run_checks.py). For a scope of `.` the script dispatches each review agent once per top-level
 directory (and once for the root files), asking scout to list the directories when the caller passes no `dirs`. At
@@ -95,7 +97,7 @@ dependency-upgrader runs no package manager command that executes the repository
 Writing: docs-writer, implementer and qa-expert. They have Bash and a file-writing tool, and form the guard's `WRITERS` set. Their limits are:
 
 - docs-writer edits documentation files only, never `CLAUDE.md` or `AGENTS.md` unless the prompt names them, and never commits, also under `isolation: worktree`, where the caller copies the files out.
-- qa-expert writes tests only when the prompt asks for them, and never edits production code.
+- qa-expert writes tests only when the prompt asks for them, and never edits production code. So it does not run the breaking edit that sees a characterization test red: it names the one-line mutation and leaves that run to the caller.
 - implementer works only in the worktree its brief names, commits there with explicit paths, and never pushes, merges, rebases, switches branches or stashes. The one file it writes outside the worktree is a script outside the repository that changes into the worktree, prints `pwd` and runs the `Check`: a separate `cd` call does not last to its next Bash call. Only the screened `Check` and the project's own test, lint, type-check and build commands go into it, because the guard does not read a script. Before the change it sees the `Check` fail: a "no such file" or "no tests found" for a file the step creates counts as red, and so does a "not found" for a test id whose file lacks the test the step adds, or a name-filtered vitest or jest `-t` run that exits 0 with all tests skipped. An `L` item without an approved plan gets a plan only, returned in the body of its `REVIEW` report.
 
 How the hooks treat each group:
@@ -131,7 +133,7 @@ Two plugin options, `reviewer_model` and `verifier_model`, set the `model` of th
 - A model name is passed as the Agent call's `model`. Empty keeps the agent's own model, sonnet.
 - When the dispatch fails because the model is unavailable, the skill dispatches once more without `model` and tells the user which model was unavailable.
 - A P0 finding's verifier, and a security finding's, runs on `opus` whatever `verifier_model` says.
-- code-review reads the options through `${user_config.reviewer_model}` and `${user_config.verifier_model}` in its Model options; audit-to-backlog reads them through the same two placeholders in its Delegate step, and in its Workflow variant passes the resolved names to `plugin/workflows/audit.js` as the `reviewerModel` and `verifierModel` args (a name made of plain characters; empty, an unexpanded `${...}` or anything else is ignored). The workflow sets them as the `model` of its reviewer agents and of its non-P0, non-security verifiers, and retries a failed reviewer or verifier once without the configured model (a reviewer only when one is configured); its result names a dropped reviewer model and the reviewers in `modelDropped`, which the session passes on. It does not report a dropped verifier model. No other skill reads them.
+- code-review reads the options through `${user_config.reviewer_model}` and `${user_config.verifier_model}` in its Model options; audit-to-backlog reads them through the same two placeholders in its Delegate step, and in its Workflow variant passes the resolved names to `plugin/skills/audit-to-backlog/audit.js` as the `reviewerModel` and `verifierModel` args (a name made of plain characters; empty, an unexpanded `${...}` or anything else is ignored). The workflow sets them as the `model` of its `code-reviewer` dispatches (correctness and tests; `security-auditor` and the other reviewers keep their own model) and of its non-P0, non-security verifiers, and retries a failed reviewer or verifier once without the configured model (a reviewer only when one is configured); its result names a dropped reviewer model and the reviewers in `modelDropped`, which the session passes on. It does not report a dropped verifier model. pr-cycle (its conflict-resolution review), implement-backlog (the spec convergence verifier) and project-init (the verifier of its convention findings) dispatch with code-review's Model options.
 - No option exists for the other agents; they run on the model in their frontmatter unless a caller passes `model`, as implement-backlog does for implementer.
 
 The options live in `pluginConfigs` of the user-level `settings.json`; see [configuration.md](configuration.md) for where

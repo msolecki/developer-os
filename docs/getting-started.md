@@ -13,10 +13,13 @@ examples; your text will differ.
 
 ## Install
 
-In Claude Code, type:
+In Claude Code, run the two commands one at a time:
 
 ```
 /plugin marketplace add msolecki/developer-os
+```
+
+```
 /plugin install developer-os@developer-os
 ```
 
@@ -57,23 +60,26 @@ Do not test with a command that could lose work: without a working `python3` the
 
 The guard asks the same way before `git reset --hard`, a dependency install, a force push, a skipped
 git hook or an edit of a secret or agent-config file. It asks and never blocks on its own; in `auto` and
-`bypassPermissions` mode a skipped git hook that does not push and a whole-project dependency update only
-add a note. In `claude -p`, where nobody can answer, an ask resolves to a denial.
+`bypassPermissions` mode a skipped git hook that does not push, an added test-runner exclusion and a
+whole-project dependency update only add a note. In `claude -p`, where nobody can answer, an ask resolves to a denial.
 
 ## Bring a project in
 
-In a terminal, copy the project template into your repository:
+Ask Claude Code to run `project-init` in your repository. It detects the stack, runs project-baseline,
+docs-sync and instruction-review, audits the code against the conventions that apply, offers to copy the
+project template files that are useful with placeholders, and gives one numbered report. It asks where the
+backlog goes and, with a vault set up, for the project's vault slug. It writes nothing until you approve.
+
+To copy the whole template by hand instead, in a terminal:
 
 ```
 cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/
 ```
 
 `-n` keeps any file that already exists. Then run the docs-sync skill: it reports what the copy left unfilled
-(placeholders, the `EXAMPLE-01` backlog item) as residue. Without the copy, project-init offers to copy the
-missing files and docs-sync proposes them one by one, and `setup-check` reports what the machine itself lacks. Then ask Claude Code to run `project-init` in that
-repository. It detects the stack, runs project-baseline, docs-sync and instruction-review, audits
-the code against the conventions that apply, and gives one numbered report. It writes nothing until
-you approve items from that one report.
+(placeholders, the `EXAMPLE-01` backlog item) as residue. If the repository already had a `CLAUDE.md` with
+instructions, the copy adds an `AGENTS.md` that nothing imports; docs-sync proposes moving the text there and
+leaving `CLAUDE.md` as `@AGENTS.md`.
 
 ## Wrap up
 
@@ -97,6 +103,11 @@ Then it shows a diff and changes nothing until you approve: a `Brain vault: <pat
 `~/.claude/settings.json`. Once the vault holds a promoted note (an active note outside `_inbox/`; a new vault
 holds none yet), it asks separately whether to set `"autoMemoryEnabled": false`, which stops Claude Code's auto
 memory from keeping a second, unreviewed store. Before that, `setup-check` stays quiet about auto memory.
+
+Two more writes are asked for separately. For a vault outside a git work tree it offers to keep the history in
+git (`git init`, plus a first commit of a new vault). In a git repository it proposes a `Vault project slug:`
+line for that repository's `_Context.md`, creating the file if needed; the slug is how a project's notes are
+listed at session start.
 
 It ends with a smoke test: a search for "webhooks" in a new vault. If auto memory files already
 exist, it gives a count per project and offers `brain-import-memory`, which moves what is worth

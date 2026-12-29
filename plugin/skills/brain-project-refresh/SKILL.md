@@ -19,7 +19,7 @@ The slug comes from the `Vault project slug:` line in `_Context.md` at the repos
 
 ```bash
 V='/path/to/vault'; slug='my-app'
-rg -l0 -g '*.md' -g '!templates/' -g '!_archive/' -g '!_reports/' "^project:.*[\[\][:space:],\"]$slug([\[\][:space:],\"].*)?$" "$V" | xargs -0 -r rg -l '^type:[[:space:]]*"?project"?[[:space:]]*$'
+rg -U -l0 -g '*.md' -g '!templates/' -g '!_archive/' -g '!_reports/' -e "^project:[^\n]*[\[\] \t,\"']$slug([\[\] \t,\"'\r][^\n]*)?$" -e "^project:[ \t]*\r?\n([ \t]*-[^\n]*\n)*?[ \t]*-[ \t]+[\"']?$slug[\"']?[ \t]*\r?$" "$V" | xargs -0 -r rg -l '^type:[[:space:]]*"?project"?[[:space:]]*$'
 ```
 
 The search covers `_inbox/`: a `type: project` note there with the slug is the hub still waiting for review; refresh it in place and tell the user to promote it with brain-review.
@@ -70,7 +70,7 @@ Changed refs carry no number: no answer, "all" included, applies them.
 
 ## 6. Apply
 
-Apply only the numbers the user names. Keep every frontmatter key you do not change and set `updated` to today, except when the hub has `verified` and every applied edit is metadata only (a link, a review marker or a frontmatter key: kinds 3 to 5): then leave `updated` as it is, or every session start marks the hub `[changed since verified]`. Edit only the hub; a new hub is written only to `_inbox/`. Then commit the hub alone with brain-capture's script (`../brain-capture/vault_commit.py` relative to this skill's base directory when `${CLAUDE_PLUGIN_ROOT}` reads as a literal `${...}`), its path relative to the vault, the one found in step 2 (`PROJECTS/<slug>.md`, `_inbox/<slug>.md` for a hub still waiting for review, or wherever the hub lives): `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/brain-capture/vault_commit.py" '/path/to/vault' 'brain-project-refresh: <slug>' '<hub path relative to the vault>'`. Report the path, the applied numbers and the line the script prints (`committed <sha>` or `skipped: <reason>`).
+Apply only the numbers the user names. Keep every frontmatter key you do not change and set `updated` to today, except when the hub has `verified` and every applied edit is metadata only (a link, a review marker or a frontmatter key: kinds 3 to 5): then leave `updated` as it is, or every session start marks the hub `[changed since verified]`. When the hub is `status: inbox`, also set `expires:` to today plus 30 days and show it in the diff: expiry counts from `expires` or `created`, never from `updated`, so without it an old draft stays expired and brain-search keeps skipping the edits. Edit only the hub; a new hub is written only to `_inbox/`. Then commit the hub alone with brain-capture's script (`../brain-capture/vault_commit.py` relative to this skill's base directory when `${CLAUDE_PLUGIN_ROOT}` reads as a literal `${...}`), its path relative to the vault, the one found in step 2 (`PROJECTS/<slug>.md`, `_inbox/<slug>.md` for a hub still waiting for review, or wherever the hub lives): `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/brain-capture/vault_commit.py" '/path/to/vault' 'brain-project-refresh: <slug>' '<hub path relative to the vault>'`. Report the path, the applied numbers and the line the script prints (`committed <sha>` or `skipped: <reason>`).
 
 ## Stop point
 

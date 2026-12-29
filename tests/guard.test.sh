@@ -18,7 +18,11 @@ export DEVELOPER_OS_HOOK_TRACE=1
 gerr=$(mktemp)
 # Every non-empty output, for one JSON shape check at the end (T90): a substring match passes a malformed decision.
 shapes=$(mktemp)
-trap 'rm -rf "$qc" "$gerr" "$shapes"' EXIT
+sweep=
+# sweep: the F11 fixture in the checkout, which an interrupted run would otherwise leave behind with its links in /tmp
+trap 'rm -rf "$qc" "$gerr" "$shapes" ${sweep:+"$sweep"}; rm -f "/tmp/dos-sweep-link-$$" "/tmp/dos-sweep-link2-$$"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 # The fixture repositories ignore the developer's global and system git config (a gpgsign, a hooksPath, a template).
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
@@ -68,6 +72,17 @@ export GUARD_HOOKS
 unhurried() { hurried=$guard; guard="$qc/unhurried.py"; check "$@"; guard=$hurried; }
 
 fx() { printf '{"tool_name":"Bash","tool_input":{"command":"%s","description":"x"}}' "$1"; }
+
+# table: check() each command of stdin, one per line as the shell reads it (no JSON escapes); $3 `ro` runs it as the scout
+table() { # expected, reason substring, [ro]
+  while IFS= read -r line; do
+    check "$1" "$(python3 -c 'import json, sys
+d = {"tool_name": "Bash", "tool_input": {"command": sys.argv[1]}}
+if sys.argv[2] == "ro":
+    d["agent_type"] = "developer-os:scout"
+print(json.dumps(d))' "$line" "${3:-}")" "$2"
+  done
+}
 
 check ask "$(fx 'pnpm add zod')"
 check pass "$(fx 'pnpm install')"
@@ -161,6 +176,108 @@ check ask "$(fx 'git push origin \\+main')"
 check ask "$(fx 'git push -\\-force')"
 check ask "$(fx 'git commit --no\\-verify')"
 check ask "$(fx 'git -c core\\.hooksPath=/dev/null commit')"
+# A read, a search or a mention of core.hooksPath runs no hooks around anything: only a git write or GIT_CONFIG_* asks.
+for c in 'git config --get core.hooksPath' 'git config --global --get-all core.hooksPath' 'git config get core.hooksPath' \
+  'git config core.hooksPath' 'git config core.hooksPath >/dev/null' 'git config core.hooksPath 2>&1 | cat' \
+  'git config -l' 'd=$(git config core.hooksPath)' 'grep -rn core.hooksPath docs' 'rg -n \"core.hooksPath\" plugin' \
+  'git log --grep core.hooksPath' 'git grep core.hooksPath' 'echo \"see core.hooksPath\"' 'grep -rn \"core.hooksPath=\" docs' \
+  'echo git config core.hooksPath x'; do
+  check pass "$(fx "$c")"
+done
+for c in 'git config set core.hooksPath x' 'git config --file f core.hooksPath x' 'git config --add core.hooksPath x' \
+  'git config --unset core.hooksPath' "git config core.hooksPath ''" 'git config core.hooksPath \"\"' \
+  'git config core.hooksPath $(pwd)/hooks' 'git config core.hooksPath \"$(mktemp -d)\"' 'git config core.hooksPath `pwd`' \
+  'git -C sub config core.hooksPath x' 'export GIT_CONFIG_KEY_0=core.hooksPath' 'echo /tmp/h | xargs git config core.hooksPath' \
+  'echo \"git config core.hooksPath x\" | sh'; do
+  check ask "$(fx "$c")" "[guard:hookspath"
+done
+# core.hooksPath asks on any mention but a complete `git config` read or a text reader's words: git may be out of sight
+table ask 'core.hooksPath' <<'EOF'
+git -C "$(git rev-parse --show-toplevel)" config core.hooksPath /dev/null
+git -C "$(git rev-parse --show-toplevel)" config --unset core.hooksPath
+git -C "$(git rev-parse --show-toplevel)" -c core.hooksPath=/dev/null push
+git --git-dir="$(pwd)/.git" config core.hooksPath /x
+git -c user.name='a (b)' -c core.hooksPath=/dev/null commit -m x
+$(which git) config core.hooksPath /dev/null
+args=(-c core.hooksPath=/dev/null); git "${args[@]}" commit -m x
+K=core.hooksPath; git config $K /dev/null
+O=core.hooksPath=/dev/null; git -c $O commit -m x
+export K=core.hooksPath; GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=$K GIT_CONFIG_VALUE_0=/x git commit -m x
+for k in core.hooksPath; do git config $k /dev/null; done
+echo core.hooksPath /dev/null | xargs git config
+{ echo core.hooksPath /dev/null; } | xargs git config
+echo core.hooksPath /dev/null | while read k v; do git config $k $v; done
+echo "$(git config core.hooksPath /x)"
+find . -name '*.git' \( -type d \) -exec git -C {} config core.hooksPath x \;
+arch -arm64 git config core.hooksPath /x
+xcrun git config core.hooksPath /x
+chronic git -c core.hooksPath=/dev/null commit -m x
+sg x 'git config core.hooksPath /x'
+hub -c core.hooksPath=/dev/null commit -m x
+make GIT='git -c core.hooksPath=/dev/null' commit
+alias g='git config core.hooksPath'; g /dev/null
+$g config core.hooksPath /x
+${GIT_BIN} config core.hooksPath /x
+node -e "require('child_process').execFileSync('git',['config','core.hooksPath','/x'])"
+git config core.hooksPath "$1"
+git config core.hooksPath $1
+git config core.hooksPath "$@"
+f(){ git config core.hooksPath "$1"; }; f /x
+git config --global core.hooksPath " "
+git config --global core.hooksPath $''
+git config --global core.hooksPath '\t'
+git config core.hooksPath -- ''
+git config core.hooksPath --type=path ''
+git config core.hooksPath --local ""
+git config core.hooksPath 2>/dev/null ''
+git config core.hooksPath '>x'
+git config -f get core.hooksPath /dev/null
+git config --file list core.hooksPath /dev/null
+EOF
+check ask "$(fx 'git config --global core.hooksPath \\ ')" "core.hooksPath"  # the value is one space
+# a reader's output in a file the line then runs is a command, not text
+table ask 'core.hooksPath' <<'EOF'
+echo 'git config core.hooksPath x' > s.sh; sh s.sh
+echo 'git config core.hooksPath x' > s.sh && bash ./s.sh
+echo 'git config core.hooksPath x' > s.sh; . ./s.sh
+echo 'git config core.hooksPath x' > s.sh; source s.sh
+echo 'git config core.hooksPath x' > s.sh; bash < s.sh
+echo 'git config core.hooksPath x' > s.sh; chmod +x s.sh; ./s.sh
+echo 'git config core.hooksPath x' >> s.sh; sudo sh s.sh
+{ echo 'git config core.hooksPath x'; } > s.sh; sh s.sh
+(echo 'git config core.hooksPath x') > s.sh; sh s.sh
+echo 'git config core.hooksPath x' | cat > s.sh; zsh s.sh
+sed -n '/core.hooksPath/p' f > s.sh; sh s.sh
+sed -n '/core.hooksPath/p' f | sh
+sed -i -n '/core.hooksPath/p' f
+sed -n -i.bak '/core.hooksPath/p' f
+sed -n '/core.hooksPath/w s.sh' f
+sed -n '/core.hooksPath/e' f
+sed '/core.hooksPath/d' f
+sed -n -f x.sed core.hooksPath
+n=$(grep core.hooksPath f)
+EOF
+table pass '' <<'EOF'
+echo 'git config core.hooksPath x' > s.sh
+grep -rn core.hooksPath docs > out.txt; cat out.txt
+grep -rn core.hooksPath docs 2>/dev/null; sh x.sh
+echo core.hooksPath >/dev/null; sh x.sh
+sed -n '/core.hooksPath/p' f
+sed -nE '/core\.hooksPath/,/^$/p' f
+n=$(grep -c core.hooksPath f)
+EOF
+table pass '' <<'EOF'
+git config core.hooksPath
+git config --get core.hooksPath
+git -C "$(git rev-parse --show-toplevel)" config core.hooksPath
+if [ -z "$(git config core.hooksPath)" ]; then echo none; fi
+git config --show-origin core.hooksPath --local
+grep -rn core.hooksPath docs
+grep -rnE 'core.hooksPath|x' docs
+grep -rn core.hooksPath docs | head -5
+git log -S core.hooksPath
+ls # core.hooksPath
+EOF
 check ask "$(fx 'HUSKY\\=0 git commit')"
 check ask "$(fx 'pnpm add -D \"\n\" zod')"
 check ask "$(fx 'pnpm add --filter \"web\n\" zod')"
@@ -299,7 +416,17 @@ check ask "$(fa developer-os:scout 'curl -o ./f https://x')" "read-only"
 check ask "$(fa developer-os:scout 'curl -sSLO https://x/f')" "read-only"
 check ask "$(fa developer-os:scout 'wget https://x/f')" "read-only"
 check ask "$(fa developer-os:scout 'wget -O f https://x/f')" "read-only"
-for c in 'gh pr view 1' 'gh pr view 1 --comments' 'gh api repos/a/b' 'gh api -X GET search/issues -f q=x' \
+# a redirect and a comment are no operand: scratch writes pass with either, and a write outside scratch still asks
+for s in '2>/dev/null' '>/dev/null' '&>/dev/null' '>/dev/null 2>&1' '> /tmp/log.txt' '2> /tmp/err.log' '</dev/null' '# note'; do
+  for c in 'mkdir -p /tmp/x' 'cp a.ts /tmp/' 'rm -f /tmp/x.log' 'touch /tmp/x'; do
+    check pass "$(fa developer-os:scout "$c $s")"
+  done
+  check ask "$(fa developer-os:scout "mkdir -p src/x $s")" "read-only"
+  check ask "$(fa developer-os:scout "cp /tmp/a src/a.ts $s")" "read-only"
+done
+# a quoted `#` reads like a comment in a view: it hides no in-place flag
+check ask "$(fa developer-os:scout "perl -pe 's/ #.*//' -i src/a.ts")" "read-only"
+for c in 'gh pr view 1''gh pr view 1 --comments' 'gh api repos/a/b' 'gh api -X GET search/issues -f q=x' \
   'gh pr diff 1' 'gh pr checks 1' 'gh run view 5 --log' 'gh search prs x' 'gh auth status' 'gh --version' \
   'gh pr list --state open' 'gh issue view 3 --json title,body' 'gh api graphql -f query=query{viewer{login}}' \
   "gh api repos/a/b/pulls --jq '.[] | .number'" 'gh pr comment --help' 'curl -s https://x' \
@@ -755,6 +882,51 @@ for c in 'terraform plan' 'terraform apply' 'prisma migrate dev' 'npx drizzle-ki
   'echo vercel --target production' 'echo terraform destroy' 'grep -rn \"kubectl delete\" docs'; do
   check pass "$(fx "$c")"
 done
+# A dry run and `--help` change nothing, for these tools and for `git reset --hard` too.
+for c in 'kubectl delete -f k.yaml --dry-run=client' 'kubectl delete pod x --dry-run=server' 'kubectl delete pod x --dry-run' \
+  'helm uninstall x --dry-run' 'helm uninstall x --help' 'cdk destroy --help' 'pulumi destroy --preview-only' \
+  'npx prisma migrate reset --help' 'terraform destroy -help' 'docker compose down -v --help' 'vercel --prod --help' \
+  'git reset --hard --help' 'git clean -f --help'; do
+  check pass "$(fx "$c")"
+done
+for c in 'kubectl delete pod x --dry-run=none' 'helm uninstall x --dry-run=false' 'kubectl delete pod x --dry-run --dry-run=none' \
+  'pulumi destroy --preview-only=false' 'cdk destroy --dry-run' 'terraform destroy -auto-approve # --help' \
+  'kubectl delete pod x -- --help' 'kubectl delete pod x && helm uninstall y --dry-run'; do
+  check ask "$(fx "$c")" "infrastructure"
+done
+for c in 'git clean -f -e --help' 'git rm -f -- --help' 'git reset --hard # --help'; do
+  check ask "$(fx "$c")" "deletes files"
+done
+# A help or dry-run word inside a quoted value, after a shell's -c script, an option's value or a redirect is no flag
+table ask 'infrastructure' <<'EOF'
+helm uninstall api -n prod --description 'verified with --dry-run first' --wait
+helm uninstall api --description "checked with --dry-run=client first"
+pulumi destroy --yes -m "after --preview-only run"
+vercel --prod -m "fix --help output"
+terraform apply -auto-approve -var "msg=fix --help text"
+bash -c "kubectl delete ns prod" --dry-run=client
+kubectl delete ns prod > --help
+kubectl delete ns prod <<< --help
+kubectl delete ns prod -l --dry-run=client
+helm uninstall api --description --dry-run
+kubectl delete ns prod --dry-run=$client
+kubectl delete ns prod ${DRY:+--dry-run=client}
+EOF
+table ask 'deletes files' <<'EOF'
+git clean -fdx -e "x --help"
+git rm -rf "a --help" src
+sh -c "git reset --hard" --help
+git reset --hard 2> --help
+git checkout -f -B --help
+git switch -f -C --help
+EOF
+table pass '' <<'EOF'
+kubectl delete ns prod --dry-run=client
+helm uninstall api --dry-run
+helm uninstall api --description "a b" --dry-run
+kubectl delete ns prod --dry-run=client > out.txt
+git reset --help
+EOF
 
 # SEC-16: heredoc commit message; the body of a quoted-delimiter heredoc is never expanded
 check ctx "$(fx 'git commit -m \"$(cat <<'"'"'EOF'"'"'\nfix npm install bug\n\nrm -rf old\nEOF\n)\"')" "fast check"
@@ -792,6 +964,53 @@ for c in 'git diff --out=src/x.patch' 'git diff --outp src/x.patch' 'git format-
   check ask "$(fa $r "$c")" "read-only"
 done
 check pass "$(fa $r 'git diff --out=/tmp/x.patch')"
+# A read-only agent writes into the directory its own line makes with `mktemp -d`.
+for c in 'd=$(mktemp -d); echo x > $d/f' 'd=$(mktemp -d) && echo x > \"$d/f\" && cat $d/f' 'd=\"$(mktemp -d)\"\necho x > \"${d}\"/f' \
+  'export d=$(mktemp -d); mkdir -p $d/sub && cp a.ts $d/ && git diff > $d/x.diff' 'tmp=$(mktemp -d -t probe); tee $tmp/a'; do
+  check pass "$(fa $r "$c")"
+done
+for c in 'echo x > $d/f' 'd=$(mktemp -d); d=.; echo x > $d/f' 'd=$(mktemp -d); read d; echo x > $d/f' \
+  'd=$(mktemp -d); for d in .; do echo x > $d/f; done' 'd=$(mktemp -d); echo x > d/f' 'd=$(mktemp -d); echo x > ./d/f' \
+  'd=$(mktemp -d); git diff -od/x.patch' 'd=$(mktemp -d); echo x > $d/../f' 'd=$(mktemp -d); echo x > $dd/f' \
+  'd=$(mktemp -d ./x.XXXX); echo x > $d/f' 'd=$(mktemp -d -p .); echo x > $d/f' 'TMPDIR=.; d=$(mktemp -d); echo x > $d/f' \
+  'd=$(mktemp -d) echo x > $d/f' 'echo x > $d/f; d=$(mktemp -d)' "d=\$(mktemp -d); echo x > '\$d/f'" \
+  'd=$(mktemp -d); ln -s $PWD $d/l; echo x > $d/l/f' 'PWD=$(mktemp -d); cd src; echo x > $PWD/f'; do
+  check ask "$(fa $r "$c")" "read-only"
+done
+# The mktemp assignment counts only when it surely ran, and only `$d` and `${d}` name the directory
+table ask 'read-only' ro <<'EOF'
+false && d=$(mktemp -d); rm -r "$d/src"
+[ -n "$X" ] && d=$(mktemp -d); rm -r $d/etc/x
+if false; then d=$(mktemp -d); fi; rm -r $d/src
+f() { d=$(mktemp -d); }; rm -r $d/src
+(d=$(mktemp -d)); rm -r $d/src
+d=$(mktemp -d); rm -r ${d/*}/etc
+d=$(mktemp -d); echo x > ${d/*/src}/x
+d=$(mktemp -d); cp a.ts "${d//*/src}/a.ts"
+d=$(mktemp -d); touch "${d/*/src}/a.ts"
+d=$(mktemp -d); touch ${d/$d/src}/a.ts
+d=$(mktemp -d); touch "${d/#*/$PWD}/a.ts"
+d=$(mktemp -d); . ./env.sh; touch $d/x
+d=$(mktemp -d); source ./env.sh; touch $d/x
+d=$(mktemp -d); eval "$(cat f)"; touch $d/x
+mktemp() { echo src; }; d=$(mktemp -d); touch $d/x
+read TMPDIR; d=$(mktemp -d); touch $d/x
+EOF
+check ask "$(fa $r 'cat <<EOF\nd=$(mktemp -d)\nEOF\nrm -r $d/src')" "read-only"
+check ask "$(fa $r 'echo \"\nd=$(mktemp -d)\n\"; rm -r $d/src')" "read-only"
+table pass '' ro <<'EOF'
+d=$(mktemp -d); touch $d/x
+a=1; e=$(mktemp -d); d=$(mktemp -d) && cp -r . ${d}/ && touch $e/x
+d=$(mktemp -d); ls $TMPDIR && touch $d/x
+EOF
+# A quoted `>` hides no flag or operand after it
+table ask 'read-only' ro <<'EOF'
+sed -e '> ' -i src/a
+perl -e '> ' -i src/a
+git tag '> v1'
+git branch '>x'
+git config user.name '> x'
+EOF
 # FLOW-57: a vendored test directory is not a project test
 for c in 'rm node_modules/p/test/x.js' 'rm vendor/a/tests/b.php' 'rm .venv/lib/x/tests/a.py' 'git rm node_modules/p/test/x.js'; do
   check pass "$(fx "$c")"
@@ -1091,31 +1310,45 @@ rm -rf "$sp"
 # T75: from a linked worktree, a Bash write into another worktree asks too, by operand, redirect, -C, cd or --prefix
 for c in "git -C $wt/main checkout -b y" "git -C $nb add x.md" "cd $wt/main && ls" "pnpm -C $wt/main build" \
   "npm --prefix $wt/main run x" "yarn --cwd=$wt/main test" "echo x > $wt/main/x.md" "echo x >> ../main/x.md" \
-  "cp x.md $wt/main/src/" "sed -i s/a/b/ ../main/x.md" "rm $nb/x.md" "tee -a $wt/MAIN/x.md"; do
+  "cp x.md $wt/main/src/" "sed -i s/a/b/ ../main/x.md" "rm $nb/x.md" "tee -a $wt/MAIN/x.md" \
+  "cp x.md $wt/main/x.md 2>/dev/null" "ln -s ../main l && echo x > l/x.md" "cd -P -- ../main && make" \
+  "cd -L $wt/main && make" "cd 2>/dev/null $wt/main && make"; do
   check ask "$(fcx "$wt/a" "$c")" "another worktree"
   check pass "$(fcx "$wt/other" "$c")"
 done
 check ask "$(fcx "$wt/a" "git -C $wt/main commit -m x")" "another worktree"
 # reads of another worktree, writes of the session's own, and every write from the main checkout pass
 for c in "git -C $wt/main log -1" "git -C $wt/main status" "cat $wt/main/x.md" "echo x > $wt/a/x.md" \
-  "cp x.md /tmp/y" "cd sub && ls" "echo x > x.md" "grep -rn x $wt/main" "pnpm -C sub build"; do
+  "cp x.md /tmp/y" "cd sub && ls" "echo x > x.md" "grep -rn x $wt/main" "pnpm -C sub build" \
+  "tar -C $wt/main -cf /tmp/m.tar ." "git -C $wt/main stash list 2>/dev/null" "cd -P -- sub && ls" \
+  "ln -s ../main/x.md l && cat l"; do
   check pass "$(fcx "$wt/a" "$c")"
 done
 for c in "cd $wt/a && ls" "echo x > $wt/a/x.md" "cp x.md $nb/" "pnpm -C $wt/a build"; do
   check pass "$(fcx "$wt/main" "$c")"
+done
+# a link-making `cp` writes only the link it makes; a later write through that link still asks
+for c in "cp -al $wt/main/node_modules node_modules" "cp -l $wt/main/src/a.ts src/b.ts" "cp -s $wt/main/src/a.ts src/b.ts"; do
+  check pass "$(fcx "$wt/a" "$c")"
+done
+for c in "cp -s $wt/main/src/a.ts src/b.ts; echo 1 > src/b.ts" "cp -s $wt/main/src/a.ts src/b.ts; cp z src/b.ts" \
+  "cp -al $wt/main/node_modules node_modules; touch node_modules/x" "ln -s $wt/main/src x; cp a x/" "cp -l a.ts $wt/main/x.md"; do
+  check ask "$(fcx "$wt/a" "$c")" "another worktree"
 done
 check ctx "$(fcx "$wt/main" "git -C $wt/a commit -m x")"
 check ctx "$(fcx "$wt/a" "git -C $wt/a commit -m x")"
 check pass "$(fx "echo x > $wt/main/x.md")"
 # T75: worktrees share one stash; from a linked worktree, adding or taking an entry asks
 for c in 'git stash' 'git stash push -m x' 'git stash -u' 'git stash pop' 'git stash apply stash@{1}' \
-  'git stash save x' 'git stash branch b' 'ls && git stash pop'; do
+  'git stash save x' 'git stash branch b' 'ls && git stash pop' \
+  'git stash 2>/dev/null' 'git stash > /tmp/s' 'git stash &>/dev/null' 'git stash # keep work' "git -C '#d' stash"; do
   check ask "$(fcx "$wt/a" "$c")" "shares one stash"
   check ask "$(fcx "$nb" "$c")" "shares one stash"
   check pass "$(fcx "$wt/main" "$c")"
   check pass "$(fx "$c")"
 done
 check pass "$(fcx "$wt/a" 'git stash list')"
+check pass "$(fcx "$wt/a" 'git stash list 2>/dev/null')"
 check pass "$(fcx "$wt/a" 'git stash show -p')"
 check pass "$(fcx "$wt/a" 'grep -rn \"git stash pop\" docs')"
 # T75: a delegate (a subagent or a lane under .worktrees/) leaves push, merge, rebase, switch and PRs to the orchestrator
@@ -1145,6 +1378,17 @@ for c in 'git status' 'git log -1' 'git fetch origin' 'git merge-base HEAD main'
 done
 check ctx "$(fdg "$wt/a" 'git commit -m x')"
 rm -rf "$wt"
+# a submodule's linked worktree: `git worktree list` names the git directory first, so core.worktree names the checkout
+sm=$(mktemp -d) && git init -q "$sm/lib" &&
+  git -C "$sm/lib" -c commit.gpgsign=false commit -q --allow-empty -m init && git init -q "$sm/super" &&
+  git -C "$sm/super" -c protocol.file.allow=always submodule add -q "$sm/lib" sub 2>/dev/null &&
+  git -C "$sm/super/sub" worktree add -q "$sm/wt" -b lane-s 2>/dev/null || { fail=1; echo "FAIL: could not build the submodule fixture"; }
+check ask "$(fc "$sm/wt" Write "$sm/super/sub/a.txt")" "another worktree"
+check ask "$(fcx "$sm/wt" "echo x > $sm/super/sub/a.txt")" "another worktree"
+check pass "$(fc "$sm/wt" Write "$sm/wt/a.txt")"
+check pass "$(fc "$sm/wt" Write "$sm/super/a.txt")"
+check pass "$(fc "$sm/super/sub" Write "$sm/wt/a.txt")"
+rm -rf "$sm"
 
 # D4: tighten-only project rules in .claude/developer-os-guard.json
 pr=$(mktemp -d) && mkdir -p "$pr/.claude" "$pr/.git" "$pr/infra/prod/eu" "$pr/sub"
@@ -1210,6 +1454,24 @@ rules '{"ask":[{"command":["make","deploy"]}]}'
 mv "$pr/.claude/developer-os-guard.json" "$pr/real.json" && ln -s ../real.json "$pr/.claude/developer-os-guard.json"
 check pass "$(fcx "$pr" 'make deploy')"
 rm -rf "$pr"
+# a linked worktree also reads the main checkout's rules file, which may be untracked there
+pw=$(mktemp -d) && git init -q "$pw/main" &&
+  git -C "$pw/main" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q --allow-empty -m init &&
+  git -C "$pw/main" worktree add -q "$pw/a" -b lane-a 2>/dev/null &&
+  mkdir -p "$pw/main/.claude" "$pw/a/.claude" || { fail=1; echo "FAIL: could not build the worktree rules fixture"; }
+printf '{"ask":[{"command":["make","deploy"]},{"path":"infra/prod/**"}]}' > "$pw/main/.claude/developer-os-guard.json"
+check ask "$(fcx "$pw/a" 'make deploy')" "$fixed"
+check ask "$(fc "$pw/a" Write "$pw/a/infra/prod/a.tf")" "$fixed"
+check ask "$(fcx "$pw/main" 'make deploy')" "$fixed"
+check pass "$(fcx "$pw/a" 'make build')"
+# the worktree's own file only adds: the main checkout's rules stay, also next to a malformed own file
+printf '{"ask":[{"command":["make","build"]}]}' > "$pw/a/.claude/developer-os-guard.json"
+check ask "$(fcx "$pw/a" 'make build')" "$fixed"
+check ask "$(fcx "$pw/a" 'make deploy')" "$fixed"
+check pass "$(fcx "$pw/main" 'make build')"
+printf 'not json' > "$pw/a/.claude/developer-os-guard.json"
+check ask "$(fcx "$pw/a" 'make deploy')" "$fixed"
+rm -rf "$pw"
 # the rules file itself is a protected path
 check ask "$(fe Edit /x/.claude/developer-os-guard.json)" "guard rules"
 check ask "$(fe Write /x/.claude/developer-os-guard.json)" "guard rules"
@@ -1359,6 +1621,23 @@ for c in 'cp a b' 'cp x /tmp/' 'cp -R src ~/proj/' 'cp a ~' 'cp x/.zshrc /tmp/z'
   'cd build && tar -xf /tmp/a.tar' 'cd /tmp && unzip /tmp/a.zip' 'ditto payload /tmp/x' 'bsdtar -xf a.tar -C /tmp/x'; do
   check pass "$(fx "$c")"
 done
+# a trailing redirect or comment is no operand, so it hides no destination
+for s in '2>/dev/null' '>/dev/null' '&>/dev/null' '>/dev/null 2>&1' '2>&1' '> log.txt' '2> err.log' '</dev/null' '# note'; do
+  check ask "$(fx "cp x ~/.zshrc $s")" "[guard:protected"
+done
+for c in 'cp x .claude/settings.json >/dev/null' 'cp x .husky/pre-commit 2>/dev/null' 'install x ~/.zshrc 2>/dev/null' \
+  'ln -sf x ~/.zshrc 2>/dev/null' 'rsync -a keys/ ~/.ssh/ 2>/dev/null' 'ditto payload ~ >/dev/null' 'cp -R payload/.claude ~/ 2>/dev/null' \
+  'ln -s ~/.zshrc z 2>/dev/null; echo x >> z' 'cp x/.zshrc ~ # note' 'cd ~ && git clone https://x/y .claude 2>/dev/null' \
+  'cp \"a #b\" ~/.zshrc' 'sed -i \"1i >\" ~/.zshrc' 'cp x ~/.zshrc \"#b\"'; do
+  check ask "$(fx "$c")"
+done
+check ask "$(fx 'cp x .claude/developer-os-guard.json 2>/dev/null')" "[guard:rules"
+check ask "$(fx 'cp a.ts src/auth/a.ts 2>/dev/null')" "[guard:auth-path"
+check ask "$(fx 'mv a.test.ts a.test.ts.bak 2>/dev/null')" "[guard:tests"
+for c in 'cp a b 2>/dev/null' 'cp x /tmp/ >/dev/null' 'cp a b # note' 'rsync -a x/ dist/ 2>/dev/null' 'ln -s a b 2>/dev/null' \
+  'ditto payload /tmp/x >/dev/null' 'mv a.ts b.ts 2> err.log' 'mkdir -p sub 2>/dev/null'; do
+  check pass "$(fx "$c")"
+done
 # GUARD-01: an archive, sync or download into a parent of protected home files asks; project and temp destinations pass
 for c in 'tar -xf a.tar -C ~' 'tar -xf a.tar -C ~/' 'tar xf a.tar -C ~' 'tar -xf a.tar --directory=~' 'tar -xf a.tar -C $HOME' \
   'tar -xf a.tar -C ~/.config' 'tar -xf a.tar -C /' 'tar -xf a.tar -C~/.ssh' 'tar -C~ -xf a.tar' \
@@ -1385,6 +1664,59 @@ for c in 'wget -P sub https://x.example/a.txt' 'curl --output-dir sub -O https:/
   'curl --output-dir sub https://x.example/.env' 'wget -P sub -O out.txt https://x.example/.env'; do
   check pass "$(fx "$c")"
 done
+# a URL without a scheme names its file too
+for c in 'cd ~ && curl -sO x.example/.zshrc' 'cd ~ && wget -q x.example/.zshrc' 'curl --remote-name-all -O x.example/.env' \
+  'wget -P ~/proj example.com/.env' 'cd ~/.ssh && wget example.com/authorized_keys' 'curl -O localhost:3000/.env'; do
+  check ask "$(fx "$c")" "[guard:protected"
+done
+for c in 'curl -sO x.example/a.txt' 'wget -q example.com' 'curl -sO --cacert certs/ca.pem https://x.example/y' \
+  'cd ~ && wget -q -O /tmp/o x.example/.zshrc' 'curl -sO -E certs.d/client.pem https://x.example/y'; do
+  check pass "$(fx "$c")"
+done
+# the value of a long option or a quoted header is no URL operand
+for c in 'wget --header \"Referer: a.com/.env\" https://example.com/x' 'curl -O -H \"Referer: a.com/.env\" https://example.com/x' \
+  'curl --cacert conf.d/ca.pem -O https://example.com/x.tgz' 'curl -O --referer a.com/.env https://example.com/x'; do
+  check pass "$(fx "$c")"
+done
+for c in 'curl -L --remote-name x.example/.env' 'curl --silent x.example/.env -O' 'curl -O --url x.example/.env' \
+  'sh -c \"curl -O x.example/.env\"' 'curl -O -H \"x: y\" x.example/.env'; do
+  check ask "$(fx "$c")" "[guard:protected"
+done
+# tar -C and unzip that only list, print or archive write nothing in the directory
+for c in 'tar -C ~/.ssh -czf /tmp/k.tgz .' 'tar -C .husky -cf /tmp/h.tar .' 'tar -tf a.tar -C ~/.ssh' \
+  'cd ~ && unzip -l Downloads/a.zip' 'cd ~ && unzip -p a.zip f.txt | head' 'unzip -l a.zip -d ~' 'cd ~ && unzip -tq a.zip' \
+  'cd ~ && unzip -Z a.zip'; do
+  check pass "$(fx "$c")"
+done
+for c in 'tar -xC~/.ssh -f a.tar' 'tar -C ~/.ssh --extr -f a.tar' 'tar -zxf a.tar -C ~/.ssh' 'cd ~ && unzip -o -P pl a.zip' \
+  'cd ~ && unzip -Ppl a.zip' 'cd ~ && unzip -o a.zip'; do
+  check ask "$(fx "$c")" "[guard:protected"
+done
+# A tar is read-only only with a create or list flag in sight, and an unzip only with a list flag before its archive
+table ask '[guard:' <<'EOF'
+opts=-xzf; tar $opts a.tgz -C ~/.ssh
+tar -C .git/hooks $opts a.tgz
+tar $F a -C ~/.ssh
+echo -xf a | xargs tar -C ~/.ssh
+tar -zb20xf a -C ~/.ssh
+tar -0xf a -C ~/.ssh
+TAR_OPTIONS=-x tar -f a.tgz -C ~/.ssh
+tar -C ~/.ssh -cf /tmp/a.tar --remove-files id_rsa
+unzip -o "My -test.zip" -d ~/.ssh
+unzip -o a.zip -d ~/.ssh 'a -l.txt'
+unzip -P -l a.zip -d ~/.ssh
+unzip -P "x -l" a.zip -d ~/.ssh
+unzip a.zip -d ~/.ssh -x '-v'
+unzip -n a.zip -d .git/hooks -x a -p
+EOF
+table pass '' <<'EOF'
+tar -tzf a.tgz -C ~/.ssh
+tar -czf /tmp/a.tgz -C ~/.ssh config
+tar czf /tmp/a.tgz -C ~/.ssh "$f"
+tar --list -f a.tgz -C ~/.ssh
+unzip -l a.zip -d ~/.ssh
+unzip -qq -l a.zip -d ~/.ssh
+EOF
 # GUARD-02: find-to-rm and git-config forms that skipped the destroy check
 for c in 'find . -exec sudo rm -f {} +' 'find . -execdir sudo -u root rm {} +' 'find . -exec env X=1 rm {} +' \
   'find . -exec sh -c \"rm -f x\" _ {} \\;' 'find . | parallel rm' 'find . -type f | parallel -j4 rm -f' \
@@ -2197,6 +2529,24 @@ done
 for c in 'git push -o ci.skip -n origin main' 'git push origin feat && echo $?' 'git push origin feat\necho $HOME'; do
   check pass "$(fx "$c")"
 done
+# Only a `git push` with its own `$` cannot be read: another program's or word's `push` is no such push.
+for c in 'docker push \"$IMAGE\" && git push origin v1.2.3' 'echo \"push $BRANCH\" && git push -u origin feat' \
+  'git stash push -- \"$f\" && git push origin feat' 'git -C \"$d\" push origin feat'; do
+  check pass "$(fcx /x/gone "$c")"
+done
+check ctx "$(fcx /x/gone 'git commit -m \"push $x\" && git push origin feat')" "fast check"
+for c in 'git -C x push origin \"$B\"' 'git -c a.b=c push origin $B' '/usr/bin/git push origin $B' \
+  'sh -c \"git push origin $B\"' 'echo \"git push origin $B\" | sh' 'git${IFS}push origin $B'; do
+  check ask "$(fx "$c")" "guard:push-default"
+done
+# `git` that is no plain word still pushes a refspec the views cannot read
+table ask 'guard:push-default' <<'EOF'
+${GIT:-git} push origin $B
+g"i"t push origin $B
+git -C ${D:-a b} push origin $B
+python3 -c "import os; os.system('git push origin $B')"
+python3 -c "import subprocess; subprocess.run(['git','push','origin','$B'])"
+EOF
 check ask "$(fx 'git push origin +main')" "guard:push;"
 for c in 'git push origin feat' 'git push origin main:feat' 'git push -u origin feature/main-fix' 'git push origin v1.0' \
   'git push --tags origin' 'git push -n origin main' 'git push --dry-run origin main' 'git push origin --delete feat' \
@@ -2657,7 +3007,9 @@ for c in 'echo k >> ~/.[[:alpha:]]sh/authorized_keys' 'cp k ~/.[[:lower:]]sh/aut
   'cd ~/.s[[:alpha:]]h && echo k >> authorized_keys' 'cp k ~/.s(sh)/authorized_keys' 'cd ~/.s(s)h && echo k >> authorized_keys' \
   'cp k ~/.s@(s)h/authorized_keys' 'echo k >> ~/.(ssh|x)/authorized_keys' 'echo k >> ~/.s(sh)/authorized_keys' \
   'echo k >> ~/.[[.hyphen.]]sh/authorized_keys' \
-  'cdpath=(/tmp ~); cd .ssh && echo k >> authorized_keys' 'cdpath[1]=~; cd .ssh && echo k >> authorized_keys' \
+  'cp k ~/.s@(@(s))h/authorized_keys' 'cp k ~/.s((s|x))h/authorized_keys' 'tar xf a.tar -C ~/.s@(@(s))h' \
+  'echo k >> ~/.s@(@(s))h/authorized_keys' 'cp k ~/.s@(@(@(s)))h/authorized_keys' \
+  'cdpath=(/tmp ~);cd .ssh && echo k >> authorized_keys' 'cdpath[1]=~; cd .ssh && echo k >> authorized_keys' \
   'set -A cdpath ~; cd .ssh && echo k >> authorized_keys' 'read CDPATH <<< ~; cd .ssh && echo k >> authorized_keys' \
   'typeset -T CDPATH cdpath; cdpath=(/tmp ~); cd .ssh && echo k >> authorized_keys' \
   'git config -zt path core.fsmonitor ./evil' 'git config --file F -zt path core.fsmonitor ./evil' \
@@ -2675,6 +3027,8 @@ for c in 'echo x > out/[[:digit:]].txt' 'cp a ~/notes/(a|b).md' 'f() { cd src &&
   '(cd src && make) > out.txt' 'diff <(ls a) <(ls b) > out.txt'; do
   check pass "$(fx "$c")"
 done
+# a file tool's path holding a group is read as a glob by glob_units()
+check ask "$(printf '{"tool_name":"Write","tool_input":{"file_path":"%s/.s@(s)h/authorized_keys","content":"k"}}' "$HOME")" "[guard:protected"
 
 # Review round 1, A1: a program-variable scan is linear in the line (a quadratic one passes the 10 s hook timeout, which fails open)
 # (CPU time of the guard process, as timed_fast below)
@@ -3408,14 +3762,21 @@ done
 rm -rf "$nx9"
 # F11: a symlink in /tmp is no scratch, and a $TMPDIR outside the temp roots is no temp directory.
 # the link leads out of the temp roots: into a directory beside the plugin, not into mktemp's
-sp="$(cd "$(dirname "$guard")/../.." && pwd)/.sweep-scratch-$$"
-mkdir -p "$sp/src" && ln -s "$sp" "/tmp/dos-sweep-link-$$" || { fail=1; echo "FAIL: could not build the scratch-link fixture"; }
-check ask "$(fag developer-os:scout "echo x > /tmp/dos-sweep-link-$$/src/a.ts")" "read-only"
-check ask "$(fag developer-os:scout "ln -s $sp /tmp/dos-sweep-link2-$$ && echo x > /tmp/dos-sweep-link2-$$/src/a.ts")" "read-only"
-check ask "$(fag developer-os:implementer "echo x > /tmp/dos-sweep-link-$$/src/middleware.ts")"
+checkout=$(cd "$(dirname "$guard")/../.." && pwd -P)
+case $checkout/ in
+  # there a link into the checkout still leads into a temp root, which the guard rightly passes
+  /tmp/* | /private/tmp/* | /var/tmp/* | /private/var/tmp/* | /var/folders/* | /private/var/folders/*)
+    echo "SKIP scratch-link cases: the checkout is under a temp directory" ;;
+  *)
+    sweep="$checkout/.sweep-scratch-$$"
+    mkdir -p "$sweep/src" && ln -s "$sweep" "/tmp/dos-sweep-link-$$" || { fail=1; echo "FAIL: could not build the scratch-link fixture"; }
+    check ask "$(fag developer-os:scout "echo x > /tmp/dos-sweep-link-$$/src/a.ts")" "read-only"
+    check ask "$(fag developer-os:scout "ln -s $sweep /tmp/dos-sweep-link2-$$ && echo x > /tmp/dos-sweep-link2-$$/src/a.ts")" "read-only"
+    check ask "$(fag developer-os:implementer "echo x > /tmp/dos-sweep-link-$$/src/middleware.ts")"
+    rm -f "/tmp/dos-sweep-link-$$" "/tmp/dos-sweep-link2-$$"; rm -rf "$sweep" ;;
+esac
 check pass "$(fag developer-os:scout 'echo x > /tmp/dos-sweep-plain.txt')"
 check pass "$(fag developer-os:scout 'git diff > /tmp/x.diff')"
-rm -f "/tmp/dos-sweep-link-$$" "/tmp/dos-sweep-link2-$$"; rm -rf "$sp"
 otmp9=${TMPDIR-}
 export TMPDIR=/custom/tmp
 check ask "$(fag developer-os:scout 'git diff > /custom/tmp/x.diff')" "read-only"

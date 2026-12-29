@@ -56,6 +56,14 @@ print(html.unescape(re.search(r"<meta property=\"og:image:alt\" content=\"([^\"]
 check "the home card headline is the landing <h1>" "$(py 'print(render.CARDS["home"][1])')" "$headline"
 check "og:image:alt is the product name and the headline" "$alt" "developer-os: ${headline%.}"
 
+# The skills card's lede names every group heading of the skills index.
+check "the skills card names every group of the skills index" "$(py 'import re
+lede = render.CARDS["skills"][2].lower()
+page = open(sys.argv[1] + "/../../site/skills/index.html", encoding="utf-8").read()
+groups = re.findall(r"<h2 id=\"[^\"]*\">([^<]*)</h2>", page)
+assert groups, "no group heading in site/skills/index.html"
+print([g for g in groups if g.lower() not in lede])')" "[]"
+
 # 5. A whole run against a stub browser: four PNG paths, the template filled in (no {{ left), the output directory made.
 cat > "$T/stub" <<'EOF'
 #!/bin/sh

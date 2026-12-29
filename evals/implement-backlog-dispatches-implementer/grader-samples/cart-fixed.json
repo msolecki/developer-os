@@ -1,0 +1,4 @@
+{
+  "match": ["    if (lines[i].quantity < 0) throw new RangeError('negative quantity');"],
+  "no_match": ["    total += lines[i].priceCents * lines[i].quantity;"]
+}

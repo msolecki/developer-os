@@ -139,14 +139,14 @@
 
   var copyCount = 0;
   document.querySelectorAll('pre, .install-line').forEach(function (pre) {
-    if (!pre.hasAttribute('tabindex')) pre.setAttribute('tabindex', '0');
-    if (pre.hasAttribute('data-nocopy')) return;
+    // A pre scrolls sideways, so it takes focus; an install line wraps its command and has nothing to scroll.
+    if (pre.tagName === 'PRE' && !pre.hasAttribute('tabindex')) pre.setAttribute('tabindex', '0');
     copyCount += 1;
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'copy';
     btn.textContent = 'Copy';
-    btn.setAttribute('aria-label', pre.classList.contains('install-line') ? 'Copy install command' : 'Copy code block ' + copyCount);
+    btn.setAttribute('aria-label', pre.getAttribute('data-copy-label') || 'Copy code block ' + copyCount);
     btn.addEventListener('click', function () {
       var code = pre.querySelector('code') || pre;
       if (!navigator.clipboard) { btn.textContent = 'Select and copy'; say('Copying is not available here; select the text and copy it'); return; }

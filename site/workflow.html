@@ -86,12 +86,12 @@
     </div>
 
     <h2 id="three-layers-one-plugin">Three layers, one plugin</h2>
-    <p>Agent sessions forget everything between runs, and an agent's defaults are not a careful engineer's habits. developer-os adds what is missing in three layers that load at different costs.</p>
+    <p>Claude Code's own memory is per repository and written without your review, and an agent's defaults are not a careful engineer's habits. developer-os adds what is missing in three layers that load at different costs.</p>
     <div class="layers">
       <article class="layer">
         <span class="k">memory</span>
         <h3>A vault that remembers, if you want one</h3>
-        <p>Decisions, lessons and references live in an Obsidian vault of plain Markdown. The agent searches it before work and captures into its inbox; you review what stays.</p>
+        <p>Decisions, lessons and references live in an Obsidian vault of plain Markdown, shared across projects. The agent searches it before work and captures into its inbox the notes you approve.</p>
         <ul>
           <li><span>Writes outside the inbox</span><span>only on approval</span></li>
           <li><span>Deletes</span><span>never, archives</span></li>
@@ -183,11 +183,11 @@
       <table>
         <thead><tr><th scope="col">Action</th><th scope="col">Policy</th><th scope="col">Where it is enforced</th></tr></thead>
         <tbody>
-          <tr><td>Write in the vault outside <code>_inbox/</code>, move, merge or archive a note</td><td><span class="badge ok">only what you name</span></td><td>brain-review, brain-garden, brain-project-refresh, brain-import-memory; brain-capture for an addition to a note</td></tr>
+          <tr><td>Write in the vault outside <code>_inbox/</code>, move, merge or archive a note</td><td><span class="badge ok">only what you name</span></td><td>brain-review, brain-garden, brain-project-refresh, brain-import-memory; brain-capture for an addition to a note; brain-compile to refresh a compiled note, after your answer</td></tr>
           <tr><td>Delete a note</td><td><span class="badge never">never</span></td><td>No skill deletes; notes retire to <code>_archive/</code></td></tr>
           <tr><td>Edit <code>~/.claude/CLAUDE.md</code> or <code>settings.json</code></td><td><span class="badge ok">diff first</span></td><td>brain-setup, brain-import-memory</td></tr>
           <tr><td>Edit an instruction file, create backlog files or add backlog items</td><td><span class="badge ok">after approval</span></td><td>instruction-review and session-retro show the diff; audit-to-backlog, project-baseline, project-init, spec, implement-backlog and session-retro write the backlog</td></tr>
-          <tr><td>Edit code for review findings, commit, push</td><td><span class="badge ask">asks you</span></td><td>fix-pr asks per edit, per commit and before each push; pr-cycle commits the base merge after a green fast check and fixes after one A/B/C answer, then asks before pushing; implement-backlog commits only green batch work and pushes only its batch branch, only when you ask for a PR; open-pr commits and pushes a feature branch after one question, skipped when your request already answers it, and pushes agent-written code only after a passing independent review</td></tr>
+          <tr><td>Edit code for review findings, commit, push</td><td><span class="badge ask">asks you</span></td><td>fix-pr asks per edit and per commit, unless a code-review answer already covers them (a project rule can cover the commit), and before each push; pr-cycle commits the base merge after a green fast check and fixes after one A/B/C answer, then asks before pushing; implement-backlog commits only green batch work and pushes only its batch branch, only when you ask for a PR; open-pr commits and pushes a feature branch after one question, skipped when your request already answers it, and pushes agent-written code only after a passing independent review</td></tr>
           <tr><td>Merge a PR</td><td><span class="badge ask">asks you</span></td><td>Only merge-when-green, and only when you asked for the merge or said yes to its question and CI is green; no other skill merges</td></tr>
           <tr><td>Push to a base branch, force-push, rebase a pushed branch</td><td><span class="badge never">never</span></td><td>No skill does this</td></tr>
           <tr><td>Send email, chat messages or issues</td><td><span class="badge never">never</span></td><td>client-reply drafts; session-retro prints a command for you</td></tr>

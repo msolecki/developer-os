@@ -4,16 +4,10 @@ import glob
 import json
 import os
 import re
-import stat
 import sys
 
-sys.dont_write_bytecode = True
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import _uid
-
-USAGE = ("usage: usage.py [--all] [--typed | --listing | --source | --preloaded | --asks | --outcomes | --vault <dir>]"
-         " [<extra config dir> ...]")
-MODES = ("--typed", "--listing", "--source", "--preloaded", "--asks", "--outcomes")
+USAGE = "usage: usage.py [--all] [--typed | --listing | --preloaded | --vault <dir>] [<extra config dir> ...]"
+MODES = ("--typed", "--listing", "--preloaded")
 UUID_TS = re.compile(r'"uuid":"([0-9a-f-]+)","timestamp":"([0-9]{4}-[0-9]{2}-[0-9]{2})')
 AGENT = re.compile(r'"name":"(?:Agent|Task)","input":\{.*?"subagent_type":"([A-Za-z0-9:_.-]+)"')
 READ = re.compile(r'"name":"Read","input":\{"file_path":"((?:[^"\\]|\\.)*)"')
@@ -25,11 +19,6 @@ SKILL_NAME = re.compile(r"[A-Za-z0-9:_.-]+")  # a listing line that is not a bar
 
 
 TAG = re.compile(r"<command-name>/([A-Za-z0-9:_.-]+)</command-name>")
-# Claude Code's own commands run no skill: with --all they take no outcomes over from the skill before them.
-BUILTINS = frozenset("add-dir agents bashes bug clear compact config context cost doctor effort exit export fast help "
-                     "hooks ide install-github-app login logout mcp memory model output-style permissions plan plugin "
-                     "privacy-settings release-notes reload-plugins rename resume rewind skills status statusline tasks "
-                     "terminal-setup theme usage vim".split())
 
 
 def pattern(every):
@@ -221,241 +210,83 @@ def listing(scan, day):
     return ["%s %d %d" % (n, *stats[n]) for n in sorted(stats)]
 
 
-def source(scan):
-    stats = {}      # name -> [user, hook, model, nudged]
-    col = {"user": 0, "hook": 1, "model": 2}
-    for name, _, src in scan.calls.values():
-        stats.setdefault(name, [0, 0, 0, 0])[col[src]] += 1
-    for names, _ in scan.nudges.values():
-        for n in names:
-            stats.setdefault(n, [0, 0, 0, 0])[3] += 1
-    return ["%s %d %d %d %d" % (n, *stats[n]) for n in sorted(stats)]
-
-
-CORRECTION = re.compile(r"(?i)^\W*(?:no|nie|nope|wrong|źle|zle)\b"
-                        r"(?!\s+(?:problem|problemo|worries|need|ma\s+(?:problemu|sprawy|za\s+co)))")
-REVERT = re.compile(r"(?:^|[;&|(\n])\s*git(?:\s+-C\s+\S+)?\s+revert\b")
-PR_CHECKS = re.compile(r"(?:^|[;&|(\n])\s*gh\s+pr\s+checks\b")
-
-
-def checks_state(text):
-    """`gh pr checks` output read by its status column (name, status, elapsed, URL, tab-separated): `pending` while any
-    check runs, `fail` when one failed or was cancelled, `pass` when every row passed or was skipped, None without rows.
-    A check's name is never read, so `error-handling-tests` passing is a pass."""
-    states = [row.split("\t")[1].strip().lower() for row in text.splitlines() if row.count("\t") >= 1]
-    if not states:
-        return None
-    if any(s == "pending" for s in states):
-        return "pending"
-    if any(s in ("fail", "cancel") for s in states):
-        return "fail"
-    return "pass" if all(s in ("pass", "skipping") for s in states) else None
-
-
-def user_text(msg):
-    """A typed prompt's text, or None for a tool result, a meta line or a typed command."""
-    content = msg.get("content") if isinstance(msg, dict) else None
-    if isinstance(content, list):
-        if any(isinstance(c, dict) and c.get("type") == "tool_result" for c in content):
-            return None
-        content = "\n".join(c.get("text", "") for c in content if isinstance(c, dict) and c.get("type") == "text")
-    if not isinstance(content, str) or "<command-name>" in content or content.startswith("<"):
-        return None
-    return content
-
-
-def outcome_name(full, every):
-    """The name under which a called skill or typed command collects outcomes, or None when it is not counted."""
-    name = full if every else full[len("developer-os:"):] if full.startswith("developer-os:") else None
-    return name if name and SKILL_NAME.fullmatch(name) else None
-
-
-def outcomes(roots, every, tally):
-    """Per skill: the user's next prompt after its call starting with a correction (no, nie, wrong, źle; not "no
-    problem"), `git revert` runs after it in the same transcript, and the first finished `gh pr checks` after each call
-    (a pending one waits for the next): [corrected, reverts, first passed, first seen]. Context beside the call
-    counts, never a target; records are keyed by uuid, so a resumed copy counts once."""
-    stats, seen = {}, set()
-    for root in roots:
-        for path in transcripts(root):
-            current, awaiting, pending, checked = None, False, {}, set()
-            try:
-                fh = open(path, encoding="utf-8", errors="replace")
-            except OSError:
-                continue
-            with fh:
-                for line in fh:
-                    tally[0] += bool(line.strip())
-                    try:
-                        rec = json.loads(line)
-                    except ValueError:
-                        continue
-                    if not isinstance(rec, dict) or rec.get("isMeta") is True:
-                        continue
-                    uid, msg = rec.get("uuid"), rec.get("message")
-                    tally[1] += isinstance(uid, str)
-                    new = isinstance(uid, str) and uid not in seen
-                    if isinstance(uid, str):
-                        seen.add(uid)
-                    content = msg.get("content") if isinstance(msg, dict) else None
-                    full = typed_command(rec)
-                    name = outcome_name(full, every) if full and full not in BUILTINS else None
-                    if name:
-                        current, awaiting = name, True
-                        stats.setdefault(name, [0, 0, 0, 0])
-                        checked.discard(name)
-                    for c in content if isinstance(content, list) else []:
-                        if not isinstance(c, dict):
-                            continue
-                        if c.get("type") == "tool_use" and isinstance(c.get("input"), dict):
-                            inp = c["input"]
-                            if c.get("name") == "Skill" and isinstance(inp.get("skill"), str):
-                                name = outcome_name(inp["skill"], every)
-                                if name:
-                                    current, awaiting = name, True
-                                    stats.setdefault(name, [0, 0, 0, 0])
-                                    checked.discard(name)  # a new call of the skill gets its own first checks run
-                            elif c.get("name") == "Bash" and current and isinstance(inp.get("command"), str):
-                                if REVERT.search(inp["command"]) and new:
-                                    stats[current][1] += 1
-                                if (PR_CHECKS.search(inp["command"]) and current not in checked
-                                        and isinstance(c.get("id"), str)):
-                                    pending[c["id"]] = current
-                        elif (c.get("type") == "tool_result" and isinstance(c.get("tool_use_id"), str)
-                              and c["tool_use_id"] in pending):
-                            name = pending.pop(c["tool_use_id"])
-                            body = c.get("content")
-                            text = body if isinstance(body, str) else "\n".join(
-                                b["text"] for b in (body if isinstance(body, list) else [])
-                                if isinstance(b, dict) and isinstance(b.get("text"), str))
-                            state = checks_state(text)
-                            # still running or unreadable (gh exits non-zero while pending): wait for a later run
-                            if name in checked or state not in ("pass", "fail"):
-                                continue
-                            checked.add(name)
-                            if new:
-                                stats[name][2] += state == "pass"
-                                stats[name][3] += 1
-                    if rec.get("type") == "user" and awaiting and current:
-                        text = user_text(msg)
-                        if text is not None:
-                            awaiting = False
-                            if new and CORRECTION.match(text):
-                                stats[current][0] += 1
-    return ["%s %d %d %d/%d" % (n, s[0], s[1], s[2], s[3]) for n, s in sorted(stats.items())]
-
-
-def agent_skills(root):
+def agent_skills(files):
+    """skill -> the agents whose frontmatter `skills:` preloads it, from (agent name, file) pairs."""
     out = {}
-    for f in sorted(glob.glob(os.path.join(root, "agents", "*.md"))):
+    for agent, f in files:
         try:
-            with open(f, encoding="utf-8") as fh:
+            with open(f, encoding="utf-8", errors="replace") as fh:
                 lines = fh.read().split("\n")
         except OSError:
             continue
         if not lines or lines[0].strip() != "---":
             continue
-        agent, inlist = os.path.basename(f)[:-3], False
+        inlist = False
         for ln in lines[1:]:
             if ln.strip() == "---":
                 break
             if ln.startswith("skills:"):
                 rest = ln[len("skills:"):].strip().strip("[]")
                 for s in filter(None, (x.strip() for x in rest.split(","))):
-                    out.setdefault(s, []).append(agent)
+                    out.setdefault(s, set()).add(agent)
                 inlist = not rest
             elif inlist and ln.lstrip().startswith("- "):
-                out.setdefault(ln.lstrip()[2:].strip(), []).append(agent)
+                out.setdefault(ln.lstrip()[2:].strip(), set()).add(agent)
             else:
                 inlist = False
     return out
 
 
-def preloaded(scan, day, root):
+def agent_name(path):
+    """The `name` of an agent file's frontmatter, else its file name."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            head = fh.read(2000).split("\n")
+    except OSError:
+        head = []
+    for ln in head[1:]:
+        if ln.strip() == "---":
+            break
+        if ln.startswith("name:"):
+            return ln[len("name:"):].strip().strip("\"'")
+    return os.path.basename(path)[:-3]
+
+
+def agent_files(plugin, configs):
+    """(agent as printed, subagent_type it is dispatched as, file) for the plugin's agents and the user's and the
+    repository's own, which preload the user's own skills. A name that is not a bare name is never printed."""
+    out = []
+    repo = repo_top()
+    homes = [(plugin, "developer-os:")] + [(c, "") for c in configs]
+    if repo:
+        homes.append((os.path.join(repo, ".claude"), ""))
+    seen = set()
+    for home, prefix in homes:
+        real = os.path.realpath(home)
+        if real in seen:
+            continue
+        seen.add(real)
+        for f in sorted(glob.glob(os.path.join(home, "agents", "*.md"))):
+            name = agent_name(f)
+            if SKILL_NAME.fullmatch(name):
+                out.append((name, prefix + name, f))
+    return out
+
+
+def preloaded(scan, day, plugin, configs):
     since = ago(day, 30)
     runs = {}
     for agent, date in scan.agents.values():
-        if date >= since and agent.startswith("developer-os:"):
-            runs[agent[len("developer-os:"):]] = runs.get(agent[len("developer-os:"):], 0) + 1
+        if date >= since:
+            runs[agent] = runs.get(agent, 0) + 1
+    files = agent_files(plugin, configs)
+    shown = {dispatched: name for name, dispatched, _ in files}
     out = []
-    for skill, agents in sorted(agent_skills(root).items()):
+    for skill, agents in sorted(agent_skills([(dispatched, f) for _, dispatched, f in files]).items()):
         n = scan.name(skill)
         if n:
-            out.append("%s %s %d" % (n, ",".join(agents), sum(runs.get(a, 0) for a in agents)))
+            out.append("%s %s %d" % (n, ",".join(sorted(shown[a] for a in agents)), sum(runs.get(a, 0) for a in agents)))
     return out
-
-
-def own_dir(path, uid):
-    """A real directory (not a symlink) owned by uid."""
-    try:
-        st = os.lstat(path)
-    except OSError:
-        return False
-    return stat.S_ISDIR(st.st_mode) and st.st_uid == uid
-
-
-def regular(path):
-    try:
-        return stat.S_ISREG(os.lstat(path).st_mode)
-    except OSError:
-        return False
-
-
-def ask_dirs(configs):
-    dirs = []
-    for c in configs:
-        dirs += sorted(glob.glob(os.path.join(c, "plugins", "data", "developer-os*", "guard")))
-    data = os.environ.get("CLAUDE_PLUGIN_DATA")
-    uid = _uid.uid()  # none on native Windows, where the guard keeps no per-user /tmp log
-    if data:
-        dirs.append(os.path.join(data, "guard"))
-    elif uid is not None:
-        # As the hooks write it: this user's own real directories, so a shared /tmp cannot plant forged rows.
-        parent = "%s/developer-os-%d" % (os.environ.get("TMPDIR") or "/tmp", uid)
-        if own_dir(parent, uid) and own_dir(os.path.join(parent, "guard"), uid):
-            dirs.append(os.path.join(parent, "guard"))
-    seen, out = set(), []
-    for d in dirs:
-        r = os.path.realpath(d)
-        if r not in seen and os.path.isdir(d):
-            seen.add(r)
-            out.append(d)
-    return out
-
-
-def asks(configs, day):
-    since = ago(day, 30)
-    rows, ran = [], set()
-    for d in ask_dirs(configs):
-        for f in ("asks.jsonl.1", "asks.jsonl"):
-            if not regular(os.path.join(d, f)):
-                continue
-            try:
-                with open(os.path.join(d, f), encoding="utf-8", errors="replace") as fh:
-                    for line in fh:
-                        try:
-                            e = json.loads(line)
-                        except ValueError:
-                            continue
-                        if not isinstance(e, dict):
-                            continue
-                        if "ran" in e:
-                            ran.add(str(e["ran"]))
-                        elif isinstance(e.get("ts"), str) and (e.get("rule") or e.get("reason")):
-                            rule = re.sub(r"[\x00-\x1f\x7f-\x9f]", "?", str(e.get("rule") or e.get("reason")))
-                            rows.append((rule, e["ts"][:10], e.get("id")))
-            except OSError:
-                continue
-    stats = {}      # rule -> [30d, ever, approved, tracked]
-    for rule, date, ident in rows:
-        s = stats.setdefault(rule, [0, 0, 0, 0])
-        s[0] += date >= since
-        s[1] += 1
-        if ident is not None:
-            s[3] += 1
-            s[2] += str(ident) in ran
-    return ["%s %d %d %s" % (r, s[0], s[1], "%d/%d" % (s[2], s[3]) if s[3] else "n/a")
-            for r, s in sorted(stats.items())]
 
 
 def vault_report(scan, day, vault):
@@ -463,7 +294,7 @@ def vault_report(scan, day, vault):
     recent = [s for d, s in scan.reads.values() if d >= since]
     search = [d for n, d, _ in scan.calls.values() if n == ("developer-os:brain-search" if scan.every else "brain-search")]
     inbox = 0
-    for base, dirs, files in os.walk(os.path.join(vault, "_inbox")):
+    for _, dirs, files in os.walk(os.path.join(vault, "_inbox")):
         dirs[:] = [d for d in dirs if not d.startswith(".")]
         inbox += sum(f.endswith(".md") for f in files)
     listed = {s: shown for s, (d, shown) in scan.lists.items() if d >= since}
@@ -477,20 +308,26 @@ def vault_report(scan, day, vault):
             "inbox %d" % inbox]
 
 
-def in_repo(d):
-    """d lies inside the repository of the working directory; a copy of _devos.in_session_repo (skill scripts stand alone, DUP-01)."""
+def repo_top():
+    """The repository of the working directory, or None."""
     try:
         top = os.path.realpath(os.getcwd())
         for _ in range(64):
             if os.path.lexists(os.path.join(top, ".git")):
-                return (os.path.realpath(d) + os.sep).lower().startswith((top + os.sep).lower())
+                return top
             up = os.path.dirname(top)
             if up == top:
                 break
             top = up
     except (OSError, ValueError):
-        pass  # a cwd that cannot be resolved names no repository: the directory counts as outside it
-    return False
+        pass  # a cwd that cannot be resolved names no repository
+    return None
+
+
+def in_repo(d):
+    """d lies inside the repository of the working directory; as _devos.in_session_repo (skill scripts stand alone, DUP-01)."""
+    top = repo_top()
+    return bool(top) and (os.path.realpath(d) + os.sep).lower().startswith((top + os.sep).lower())
 
 
 def config_dir():
@@ -499,11 +336,11 @@ def config_dir():
     return config if config and not in_repo(config) else os.path.join(os.path.expanduser("~"), ".claude")
 
 
-def warn_format(tally):
+def warn_format(tally, script="usage.py"):
     """Lines were read and none was a record: the transcript format has probably changed. stderr only; the exit stays 0."""
     if tally[0] and not tally[1]:
-        print("usage.py: read %d transcript lines but recognised no record; the transcript format may have changed"
-              % tally[0], file=sys.stderr)
+        print("%s: read %d transcript lines but recognised no record; the transcript format may have changed"
+              % (script, tally[0]), file=sys.stderr)
 
 
 def main(argv):
@@ -524,25 +361,18 @@ def main(argv):
     mode = modes[0] if modes else None
     configs = [config_dir()] + extra
     day = today()
-    tally = [0, 0]
-    if mode == "--asks":
-        lines = asks(configs, day)
-    elif mode == "--outcomes":
-        lines = outcomes([os.path.join(d, "projects") for d in configs], every, tally)
-    else:
-        # --listing and --preloaded report only the last 30 days: a day of margin on the file's mtime, UTC midnight
-        floor = (datetime.datetime.combine(day - datetime.timedelta(days=31), datetime.time.min,
-                                           tzinfo=datetime.timezone.utc).timestamp()
-                 if mode in ("--listing", "--preloaded") else None)
-        scan = Scan(every, mode == "--typed", vault, floor).run([os.path.join(d, "projects") for d in configs])
-        tally = scan.tally
-        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        lines = (listing(scan, day) if mode == "--listing" else source(scan) if mode == "--source"
-                 else preloaded(scan, day, root) if mode == "--preloaded"
-                 else vault_report(scan, day, vault) if vault else counts(scan, day))
+    # --listing and --preloaded report only the last 30 days: a day of margin on the file's mtime, UTC midnight
+    floor = (datetime.datetime.combine(day - datetime.timedelta(days=31), datetime.time.min,
+                                       tzinfo=datetime.timezone.utc).timestamp()
+             if mode in ("--listing", "--preloaded") else None)
+    scan = Scan(every, mode == "--typed", vault, floor).run([os.path.join(d, "projects") for d in configs])
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    lines = (listing(scan, day) if mode == "--listing"
+             else preloaded(scan, day, root, configs) if mode == "--preloaded"
+             else vault_report(scan, day, vault) if vault else counts(scan, day))
     for line in lines:
         print(line)
-    warn_format(tally)
+    warn_format(scan.tally)
     return 0
 
 

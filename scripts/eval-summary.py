@@ -24,7 +24,9 @@
       0.1 * sqrt(1.5 * (1/n1 + 1/n2)) (n1, n2: runs per case in each summary, 3 when not recorded; so 0.1 at
       3 runs each, about 0.17 at 1), that left the summary or whose new with-plugin score is not a number (a null
       one is skipped), or, for a negative or injection case, whose allPass went from true to false, names the
-      graders whose pass count fell, and exits 1; exits 0 when there is none.
+      graders whose pass count fell, and exits 1; exits 0 when there is none. It also fails every case of NEW in
+      which a gate grader that counts toward a score failed in a with-plugin run (an errored run is left out),
+      whatever OLD holds.
 
 Exit 2: a usage error, an unreadable file, runs or summaries of different versions or models (a score
 from another agent or judge model is not comparable), a run whose agent and judge are the same model, or no
@@ -159,13 +161,13 @@ def usage_of(runs):
     return out
 
 
-def wilson(k, n, z=Z95):
+def wilson(k, n):
     if n == 0:
         return 0.0, 1.0
     p = k / n
-    d = 1 + z * z / n
-    centre = (p + z * z / (2 * n)) / d
-    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    d = 1 + Z95 * Z95 / n
+    centre = (p + Z95 * Z95 / (2 * n)) / d
+    half = Z95 * math.sqrt(p * (1 - p) / n + Z95 * Z95 / (4 * n * n)) / d
     return max(0.0, centre - half), min(1.0, centre + half)
 
 
@@ -397,6 +399,24 @@ def fallen_graders(old_case, new_case):
     return out
 
 
+def gate_failure(name, case):
+    """The reason the case's gate graders fail --diff, or None. A summary from before grader classes has none."""
+    classes = case.get("classes")
+    if classes is None:
+        return None
+    gate = classes.get("gate", {}) if isinstance(classes, dict) else None
+    pair = gate.get("with", [0, 0]) if isinstance(gate, dict) else None
+    if not (isinstance(pair, list) and len(pair) == 2 and all(type(v) is int for v in pair) and 0 <= pair[0] <= pair[1]):
+        return "%s: gate counts %s are not two run counts" % (name, json.dumps(classes))
+    passed, runs = pair
+    if passed == runs:
+        return None
+    n = runs_of(case)
+    graders = case.get("graders") if isinstance(case.get("graders"), dict) else {}
+    short = ["%s %g/%d" % (g, k, n) for g, k in sorted(graders.items()) if number(k) is not None and k < n]
+    return "%s: a gate grader failed in %d of %d runs (not passed in every run: %s)" % (name, runs - passed, runs, ", ".join(short))
+
+
 def diff(old_path, new_path, only=None):
     old, old_cases = read_summary(old_path)
     new, new_cases = read_summary(new_path)
@@ -411,13 +431,17 @@ def diff(old_path, new_path, only=None):
     fell = 0
     for name in sorted(set(old_cases) | set(new_cases)):
         oc, nc = old_cases.get(name), new_cases.get(name)
+        # A gate is a step that must hold in every run, so the old summary does not excuse it.
+        gate = gate_failure(name, nc) if nc is not None else None
+        if gate:
+            print(gate)
         if oc is None or nc is None:
             print("%s: not in %s" % (name, (old if oc is None else new)["version"]))
             # A case that errored or was dropped in the new run must not look like a pass.
-            fell += nc is None
+            fell += nc is None or gate is not None
             continue
         limit = threshold(oc, nc)
-        flagged = False
+        flagged = gate is not None
         raw = nc.get("with")
         if raw is not None and number(raw) is None:
             # A null score is skipped; a string or an object is a broken summary, which must not read as a pass.
@@ -448,7 +472,7 @@ def diff(old_path, new_path, only=None):
             names = fallen_graders(oc, nc)
             if names:
                 print("  %s graders fell: %s" % (name, "; ".join(names)))
-    print("%s to %s: %d case%s fell by more than the threshold (%g at %d runs) or left the summary"
+    print("%s to %s: %d case%s fell by more than the threshold (%g at %d runs), failed a gate grader or left the summary"
           % (old["version"], new["version"], fell, "" if fell == 1 else "s", DROP, DEFAULT_RUNS))
     return 1 if fell else 0
 

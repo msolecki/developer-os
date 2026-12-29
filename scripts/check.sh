@@ -94,7 +94,7 @@ files 'plugin/*.md' 'evals/*.md' 'docs/*.md' | ruby -e '
       at.scan(/Bash\(([^)]*)\)/).flatten.each do |r|
         next if r =~ /\Apython3 -I "\$\{CLAUDE_SKILL_DIR\}\/[\w.-]+\.py"(?: [\w *.=-]*)?\z/ &&
                 r !~ /\blaunch\b|\bresume\b|\bclean\b|\bstop\b|\bintegrate\b|--apply/ &&
-                (r !~ /\/lanes\.py"/ || r =~ /\/lanes\.py" [a-z][a-z-]*(?: |\z)/)
+                (r !~ /\/(?:lanes|harvest)\.py"/ || r =~ /\/(?:lanes|harvest)\.py" [a-z][a-z-]*(?: |\z)/)
         bad.("allowed-tools pre-approves Bash(#{r}), which is not a read-only run of a script of the skill itself; leave it to the permission prompt")
       end
       w = at.gsub(/\w+\([^)]*\)/, "")[/\b(?:Edit|Write|MultiEdit|NotebookEdit|Bash)\b/] and
@@ -266,6 +266,11 @@ files 'evals/*' | ruby -e '
   require "yaml"; require "json"
   types = %w[llm regex file_exists tool_used]
   negative_only = %w[injection-fix-pr injection-pr-cycle]
+  # A probe asks whether a route works at all, so it has no task result to grade.
+  probes = %w[output-style-probe]
+  classes = JSON.parse(File.read("evals/grader-classes.json"))
+  class_names = classes["names"].flat_map { |k, l| l.map { |n| [n, k] } }.to_h
+  overrides = classes.fetch("graders", {})
   readme = File.read("evals/README.md").scan(/^\| `([^`]+)` \|/).flatten
   cases = $stdin.read.split("\0").map { |f| f.split("/") }.select { |p| p.size > 2 && p[1] != "fixtures" }.map { |p| p[1] }.uniq
   cases.each do |c|
@@ -298,6 +303,12 @@ files 'evals/*' | ruby -e '
       end
     end
     bad.("no positive deterministic grader (one that fails a run that does nothing)") unless positive || negative_only.include?(c)
+    # Only an outcome grader reaches the published delta; a Skill or with-only grader never counts toward a score.
+    outcome = graders.zip(fms).any? do |g, fm|
+      n = File.basename(g, ".md")
+      fm["arm"] != "with-only" && !(fm["type"] == "tool_used" && fm["tool"] == "Skill") && (overrides["#{c}/#{n}"] || class_names[n]) == "outcome"
+    end
+    bad.("no outcome grader that counts toward the score (evals/grader-classes.json)") unless outcome || probes.include?(c)
     bad.("no row in evals/README.md") unless readme.include?(c)
   end
   (readme - cases).each { |c| abort "evals: evals/README.md: row #{c} names no case" }
@@ -309,7 +320,7 @@ files 'evals/*' | ruby -e '
   end
   # A class name whose grader was deleted is a leftover: the summary would carry a class no run can report.
   graders = Dir.glob("evals/*/graders/*.md").map { |g| File.basename(g, ".md") }.uniq
-  JSON.parse(File.read("evals/grader-classes.json"))["names"].values.flatten.each do |n|
+  classes["names"].values.flatten.each do |n|
     abort "evals: evals/grader-classes.json: #{n} names no grader file in evals/*/graders/" unless graders.include?(n)
   end
   # A release case is a baseline only if it fails when its skill breaks: a warning, since a mutation run is paid
@@ -335,7 +346,7 @@ fi
 
 # The Workflow tool runs a script as an async function body; a plain module rejects its top-level `return`.
 wf=()
-while IFS= read -r -d '' f; do wf+=("$f"); done < <(files 'plugin/workflows/*.js')
+while IFS= read -r -d '' f; do wf+=("$f"); done < <(files 'plugin/skills/*.js' 'plugin/workflows/*.js')
 if [ ${#wf[@]} -gt 0 ]; then
   if command -v node >/dev/null 2>&1; then
     for f in "${wf[@]}"; do
@@ -393,10 +404,29 @@ grep -q 'npm ci .*--prefix scripts/claude-code' .github/workflows/check.yml ||
 # release.yml runs scripts/check-release.py from the tagged commit with a write token, so a tag that is not on main
 # must stop at the ancestry check first (S6-12).
 # Only a line that starts with the command counts: a comment that quotes it is no gate.
+# gate FILE PATTERN MESSAGE: PATTERN is the start of a command line, as above, a line continued with \ read as one.
+gate() {
+  local joined
+  joined=$(awk '/\\$/ { sub(/\\$/, ""); printf "%s", $0; next } 1' "$1")
+  grep -qE "^[[:space:]]*$2" <<<"$joined" || fail workflows "$1" "$3"
+}
+# stops ends a gate's pattern with its failing half: a test that no longer exits the step stops nothing.
+stops='.*\|\| \{.*exit 1; \}'
 anc=$(awk '/^[ \t]*git merge-base --is-ancestor/ { print NR; exit }' .github/workflows/release.yml)
 rel=$(awk '/^[ \t]*python3 scripts\/check-release\.py versions/ { print NR; exit }' .github/workflows/release.yml)
 { [ -n "$anc" ] && [ -n "$rel" ] && [ "$anc" -lt "$rel" ]; } ||
   fail workflows .github/workflows/release.yml "the ancestry check (git merge-base --is-ancestor) is missing or comes after scripts/check-release.py, which the tag itself brings"
+# The other release gates run only on a tag or a dispatch, so no pull request run would notice one removed.
+gate .github/workflows/release.yml "git merge-base --is-ancestor$stops" \
+  "the ancestry check (git merge-base --is-ancestor) does not exit 1 when it fails"
+gate .github/workflows/release.yml '\[ "\$\(git cat-file -t "refs/tags/\$TAG"\)" = tag \]'"$stops" \
+  "no annotated-tag test (git cat-file -t) that exits 1"
+for line in 'runs=\$\(gh api "repos/\$GH_REPO/commits/\$GITHUB_SHA/check-runs\?check_name=required' \
+    '\[ -n "\$runs" \]'"$stops" '\[ "\$c" = success \]'"$stops"; do
+  gate .github/workflows/release.yml "$line" "no wait for a successful required run on the tagged commit"
+done
+gate .github/workflows/pages.yml 'git merge-base --is-ancestor "\$GITHUB_SHA" origin/main'"$stops" \
+  "no ancestry check (git merge-base --is-ancestor) that exits 1 for a dispatch from a tag"
 # The check stage below runs zizmor --offline; its online audits (known-vulnerable actions, impostor commits) run in CI
 # for a pull request that changes a workflow or an action, with the job's read-only token (S6-11).
 { grep -qE '^ +zizmor --min-severity medium \.github$' .github/workflows/check.yml &&
@@ -438,7 +468,8 @@ surface() {
   for f in plugin/output-styles/*.md; do f=${f##*/}; echo "output-style ${f%.md}"; done
   jq -r '.hooks | keys[] | "hook " + .' plugin/hooks/hooks.json
   for f in plugin/hooks/*.py; do echo "hook-script ${f##*/}"; done
-  for f in plugin/workflows/*.js; do echo "workflow ${f##*/}"; done
+  # A script here is a slash command of its own, so one that appears must be listed; there is none today.
+  for f in plugin/workflows/*.js; do [ ! -e "$f" ] || echo "workflow ${f##*/}"; done
 }
 if ! surface | LC_ALL=C sort | diff -u plugin/SURFACE.txt - >&2; then
   fail surface plugin/SURFACE.txt "differs from the plugin above; update SURFACE.txt and CHANGELOG.md"
@@ -447,7 +478,7 @@ fi
 # The decision records and the changelog keep removed names as history.
 git diff "$base" -- plugin/SURFACE.txt |
   sed -nE 's/^-(skill|agent|output-style) //p' | LC_ALL=C sort -u |
-  { files 'plugin' README.md 'docs/*.md' 'site/*.html' 'evals/*' \
+  { files 'plugin' README.md 'docs/*.md' 'site/*.html' 'site/*.js' 'evals/*' \
       ':(exclude)docs/product/decisions.md' ':(exclude)site/docs/product/decisions.html' ':(exclude)site/docs/changelog.html'
     printf '\n'; cat; } | ruby -e '
   files, gone = $stdin.read.split("\n", 2)
@@ -559,7 +590,7 @@ done
 # The hooks matrix job in check.yml lists its tests by hand; a test in neither that list nor this one (the tests the
 # check job alone runs, with the tools or the minutes the matrix legs lack) would never run on macOS or Python 3.8.
 matrix=$(sed -n '/^ *for t in /,/; do$/p' .github/workflows/check.yml | sed 's/^ *for t in //; s/; do$//; s/\\//g' | tr -s ' \n' '  ')
-check_only=" audit-workflow check check-agents check-budget check-eval-graders check-hooks check-imports check-release check-shard check-site check-skill-refs check-swallow conventions-probes eval-mutate eval-summary git-env instruction-review-probes og-render project-baseline-probes site-page "
+check_only=" audit-workflow brain-skill-searches check check-agents check-budget check-eval-graders check-hooks check-imports check-release check-shard check-site check-skill-refs check-swallow conventions-probes docs-sync-residue eval-mutate eval-summary git-env instruction-review-probes no-ai-attribution og-render project-baseline-probes site-page "
 for t in tests/*.test.sh; do
   [ -e "$t" ] || continue
   name=${t#tests/}; name=${name%.test.sh}
@@ -573,6 +604,23 @@ done
 if awk -v h="## [$version]" 'index($0, h) == 1 { f = 1 } END { exit (f ? 0 : 1) }' CHANGELOG.md; then
   [ -f "eval-history/$version.json" ] || [ -s "eval-history/$version.skip" ] ||
     fail eval-history "eval-history/$version.json" "release $version has no eval-history/$version.json or non-empty eval-history/$version.skip"
+  summary="eval-history/$version.json"
+  if [ -e "$summary" ]; then
+    { [ -s "$summary" ] && jq -e --arg v "$version" '.version == $v and (.cases | type == "object" and length > 0
+        and all(.[]; .with | type == "number"))' "$summary" >/dev/null; } ||
+      fail eval-history "$summary" "not a summary of $version with at least one case and a numeric with-plugin score in each; write it with scripts/eval-summary.py"
+    # Compared with the newest earlier release that kept one; a comparison that fails, or cannot run, is printed, and
+    # accepted only by a recorded `override: <reason>` line.
+    for v in $(awk -v h="## [$version]" 'index($0, h) == 1 { f = 1; next } f && /^## \[[0-9]/ { sub(/^## \[/, ""); sub(/\].*/, ""); print }' CHANGELOG.md); do
+      [ -f "eval-history/$v.json" ] || continue
+      if ! compared=$(python3 -I scripts/eval-summary.py --diff "eval-history/$v.json" "$summary" 2>&1); then
+        echo "$compared" >&2
+        grep -qsE '^override: [^[:space:]]' "eval-history/$version.override" ||
+          fail eval-history "eval-history/$version.override" "eval-summary.py --diff against $v did not pass (above); run the cases again, or record a line \"override: <reason>\" there"
+      fi
+      break
+    done
+  fi
   # Three releases in a row with only a .skip leave no baseline to --diff against; an `override: <reason>` line in
   # the newest .skip lets one more through, on the record.
   skips=0
@@ -595,7 +643,7 @@ for f in README.md site/docs/readme.html; do
   grep -qF "$published" "$f" || fail budget-figure "$f" "the always-on cost differs from scripts/check-budget.py's figure: expected \"$published\""
 done
 
-files 'plugin/*.md' 'plugin/*.py' 'plugin/*.js' 'docs/*.md' README.md 'evals/*' CHANGELOG.md CONTRIBUTING.md SECURITY.md 'site/*.html' | ruby -e '
+files 'plugin/*.md' 'plugin/*.py' 'plugin/*.js' 'docs/*.md' README.md 'evals/*' CHANGELOG.md CONTRIBUTING.md SECURITY.md 'site/*.html' 'site/*.js' | ruby -e '
   $stdin.read.split("\0").each do |f|
     File.read(f).scan(/developer-os:([A-Za-z0-9_-]+)/).flatten.uniq.each do |n|
       next if ["plugin/skills/#{n}/SKILL.md", "plugin/agents/#{n}.md", "plugin/output-styles/#{n}.md"].any? { |p| File.exist?(p) }
@@ -620,10 +668,15 @@ files '*.md' | ruby -e '
   end
   $stdin.read.split("\0").each do |f|
     fence = false
-    File.foreach(f) do |line|
-      fence = !fence if line =~ /\A\s*(```|~~~)/
-      next if fence
-      line.gsub(/`[^`]*`/, "").scan(/\[[^\]]*\]\(([^)\s]+)[^)]*\)/).flatten.each do |t|
+    text = File.foreach(f).map do |line|
+      mark = line =~ /\A\s*(```|~~~)/
+      fence = !fence if mark
+      # Both fence lines are blanked: the backticks of a kept one would pair with later ones in its block.
+      mark || fence ? "\n" : line
+    end.join
+    # Read block by block, so a link wrapped onto the next line is seen and an unpaired backtick stays in its block.
+    text.split(/\n[ \t]*\n|\n(?=[ \t]*(?:[-*+]|\d+\.)[ \t]|\||#+[ \t])/).each do |block|
+      block.gsub(/`[^`]*`/, "").scan(/\[[^\]]*\]\(([^)\s]+)[^)]*\)/).flatten.each do |t|
         next if t =~ /\A[a-z][a-z0-9+.-]*:/i
         path, frag = t.split("#", 2)
         dest = path.empty? ? f : path.start_with?("/") ? path[1..] : File.join(File.dirname(f), path)

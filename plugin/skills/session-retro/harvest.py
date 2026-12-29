@@ -5,7 +5,8 @@ import os
 import re
 import sys
 
-USAGE = "usage: harvest.py --since 14d|YYYY-MM-DD|all [--root <projects dir>] [--cwd <path> | --all-projects]"
+USAGE = ("usage: harvest.py repo --since 14d|YYYY-MM-DD|all\n"
+         "       harvest.py --since 14d|YYYY-MM-DD|all [--root <projects dir>] [--cwd <path> | --all-projects]")
 LIMIT = 15
 REDACTED = "[REDACTED]"
 # The definition secret_scan.py parses: the pattern is read from guard_core.py's text, since D2 allows no dynamic import.
@@ -78,6 +79,11 @@ def config_dir():
 
 
 def parse_args(argv):
+    # `repo` is the shape the skill pre-approves (`harvest.py" repo *`), so it takes nothing that widens the scope.
+    if argv[:1] == ["repo"]:
+        argv = argv[1:]
+        if len(argv) != 2 or argv[0] != "--since":
+            usage()
     opts = {"--since": None, "--root": None, "--cwd": None}
     every = "--all-projects" in argv
     argv = [a for a in argv if a != "--all-projects"]
@@ -181,8 +187,9 @@ def project_name(cwd):
     return (name[:-4] if name.endswith(".git") else name) or "-"
 
 
-def options_end(words, i, value_options):
-    """Index of the first word from i on that is not an option (or the value of one in value_options)."""
+def options_end(words, value_options):
+    """Index of the first word after words[0] that is not an option (or the value of one in value_options)."""
+    i = 1
     while i < len(words) and words[i].startswith("-"):
         i += 2 if words[i] in value_options else 1
     return i
@@ -221,13 +228,13 @@ def redirections_only(words):
 def finishing(words):
     """True when one simple command is a real `git commit` or `gh pr merge`: not a dry run, help or `--auto`."""
     while words and (words[0] in PREFIXES or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0])):
-        words = words[options_end(words, 1, PREFIXES[words[0]]) if words[0] in PREFIXES else 1:]  # sudo, A=1 ...
+        words = words[options_end(words, PREFIXES[words[0]]) if words[0] in PREFIXES else 1:]  # sudo, A=1 ...
     if words[:1] == ["git"]:
-        i = options_end(words, 1, GIT_VALUE_OPTIONS)
+        i = options_end(words, GIT_VALUE_OPTIONS)
         return words[i:i + 1] == ["commit"] and not {"--dry-run", "--help", "-h"} & flags(
             words[i + 1:], COMMIT_VALUE_OPTIONS)
     if words[:1] == ["gh"]:
-        i = options_end(words, 1, {"-R", "--repo"})
+        i = options_end(words, {"-R", "--repo"})
         return words[i:i + 2] == ["pr", "merge"] and not {"--help", "-h", "--auto"} & flags(
             words[i + 2:], MERGE_VALUE_OPTIONS)
     return False

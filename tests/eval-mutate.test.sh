@@ -28,6 +28,15 @@ expect "it counts the matches" 1 "$(printf '%s\n' "$out" | grep -c '^# 1 match d
 expect "it prints the paid command, run from the scratch copy, without running it" 1 \
   "$(printf '%s\n' "$out" | grep -c '^# cd <scratch> && claude plugin eval \. --eval-dir evals .*--case demo-long-case --ablation none --runs 3 ')"
 
+# Without the grant a case that must not fetch would pass for want of the tool.
+expect "a case that allows no web tool is granted none" 0 "$(printf '%s\n' "$out" | grep -c -e WebFetch -e WebSearch)"
+mkdir -p "$t/evals/demo-long-web"
+printf 'name: demo-long-web\n' > "$t/evals/demo-long-web/case.yaml"
+printf -- '---\nallowed_tools: [Read, Agent, WebFetch, WebSearch]\n---\n\nFind it.\n' > "$t/evals/demo-long-web/prompt.md"
+web=$(m demo-long-web --delete '(?s)^## 1\. Step\n.*')
+expect "the web tools a case allows are granted" 1 \
+  "$(printf '%s\n' "$web" | grep -c -e '--allow-tools Write Edit Bash WebFetch WebSearch --case demo-long-web ')"
+
 out=$(m demo-long-case --file plugin/skills/demo/SKILL.md --delete '(?s)^## 2\. Redact\n.*?(?=^## 3\. )')
 expect "--file picks a file under plugin/" "--- a/plugin/skills/demo/SKILL.md" "$(printf '%s\n' "$out" | sed -n 1p)"
 expect "and keeps the next step" 0 "$(printf '%s\n' "$out" | grep -c '^-## 3\.')"

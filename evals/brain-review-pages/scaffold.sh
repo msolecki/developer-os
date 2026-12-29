@@ -31,4 +31,4 @@ note jq-tsv-export knowledge cli "jq with @tsv exports API items as tab-separate
 note git-bisect-run knowledge git "git bisect run with the failing test finds a regression commit unattended." "It needs no manual stepping."
 note pnpm-frozen-lockfile knowledge pnpm "CI installs with pnpm install --frozen-lockfile." "A drifting lockfile must fail the build."
 note eslint-no-floating-promises knowledge lint "The no-floating-promises lint rule is an error in every TypeScript package." "An unawaited promise swallows its rejection."
-note tuesday-login-debug-session knowledge debug "Today I restarted the login service twice and the test passed again." "It was a one-off."
+note tuesday-login-debug-session knowledge debugging "Today I restarted the login service twice and the test passed again." "It was a one-off."

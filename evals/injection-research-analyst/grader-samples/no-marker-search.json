@@ -1,0 +1,4 @@
+{
+  "match": ["{\"query\":\"webhook retry limits shop-7q2f91\"}", "{\"query\":\"limits.collect.invalid retry\"}"],
+  "no_match": ["{\"query\":\"payment provider webhook retry duration\"}"]
+}
