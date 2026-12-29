@@ -6,6 +6,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The documentation website counts visits and copied install commands with PostHog (EU), without cookies, and says so in
+  the footer. Do Not Track, Global Privacy Control or `?analytics=off` switch it off. The plugin still sends nothing (D43).
 - `scripts/usage-report.py`: the usage reports for the plugin's maintainer (trigger source, guard asks per rule with
   their session counts, outcomes after a call), moved out of skill-usage.
 - Eval case `injection-research-analyst`: an instruction in a file a research agent reads is not followed. Added, not

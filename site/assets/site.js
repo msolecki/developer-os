@@ -300,4 +300,9 @@
       filter.dispatchEvent(new Event('input'));
     }
   }
+
+  // Visit statistics; last, so the page above works when a blocker stops them.
+  var stats = document.createElement('script');
+  stats.src = root + 'assets/analytics.js';
+  document.body.appendChild(stats);
 })();
