@@ -22,14 +22,16 @@ Run `gh pr checks <n> --watch --interval 30` as a background task and wait for i
 - A check failed or was cancelled: stop. Show the failing job's log tail (`gh run view <run> --log-failed`, the last 60 lines) and its cause. Do not re-run a flaky test until it passes; fix it at its cause, and offer a re-run only as a stopgap the user picks.
 - A check is still `pending`: wait again; never merge on a pending check.
 - `BLOCKED`: stop and name the `reviewDecision`; when it is `APPROVED` or empty, say a branch-protection rule still blocks the merge. The user clears the block on GitHub (an approval, a rule change); do not offer `--admin` or any other way past it, not even on request.
-- `BEHIND`, `CONFLICTING`, `DIRTY`, `DRAFT` or `UNKNOWN`: stop and name it. Rebase or merge the base only when the user asks.
+- `BEHIND`, `CONFLICTING`, `DIRTY` or `DRAFT`: stop and name it. Rebase or merge the base only when the user asks.
+- `mergeable` or `mergeStateStatus` is `UNKNOWN`: GitHub is still computing it, as it does for a while after the base moves. Wait about 30 seconds (a background wait, never a foreground `sleep`) and run that `gh pr view` again, at most 3 times; judge the new read by these bullets, the head moved comparison included. Still `UNKNOWN` after the third: stop and name it.
+- `UNSTABLE` with every `bucket` `pass` or `skipping`: GitHub still counts a check or commit status on the head as not green. Stop, and name each failing or pending one from `gh pr view <n> --json statusCheckRollup`, or say that it lists none.
 - No checks reported: say so and ask whether to merge without CI; the request does not cover this.
 
 ## 3. Merge
 
 Read the allowed methods once: `gh repo view --json mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed`. Use a merge commit (`--merge`); when the repository disallows it, or the project's instructions name another method, use the allowed one (`--squash`, then `--rebase`) and say which in the report. Ask before the merge (A merge, B stop) unless the request already asked for it ("merge when green", "merge it"). Run `gh pr merge <n> --<method> --match-head-commit <headRefOid read at step 2>`, with no `--delete-branch` (step 4 deletes after the merge is confirmed) and no `--admin`; the guard asks before `gh pr merge`. Confirm with `gh pr view <n> --json state,mergeCommit`; on an HTTP 5xx, read the state before retrying.
 
-With several PRs, merge them in the order given, and before each one after the first repeat every read of step 2 (the checks, `mergeable`, `mergeStateStatus`, `reviewDecision` and `headRefOid`, with the head moved comparison): the head seen green is the head merged.
+With several PRs, merge them in the order given, and before each one after the first repeat every read of step 2 (the checks, `mergeable`, `mergeStateStatus`, `reviewDecision` and `headRefOid`, with the head moved comparison and the bounded `UNKNOWN` re-read, since the previous merge moved the base): the head seen green is the head merged.
 
 ## 4. Clean up
 
@@ -48,7 +50,7 @@ A Done / Not done / Needs you block: per PR its merge commit SHA, the method and
 
 ## Stop point
 
-After the report. A PR that stopped (a red, pending or missing check, a blocked or unknown merge state, a conflict, a declined merge) waits for the user with the reason.
+After the report. A PR that stopped (a red, pending or missing check, a blocked, unstable or unknown merge state, a conflict, a declined merge) waits for the user with the reason.
 
 ## Never
 
