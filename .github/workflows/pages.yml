@@ -30,11 +30,14 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      # A dispatch from a tag skips release.yml's checks, so the tagged commit must be on main here too (D39).
+      # A dispatch from a tag skips release.yml's checks, so the tagged commit must be on main here too (D39), on its
+      # first-parent line: a merged development commit is an ancestor of main whose tree main never held.
       - name: The tagged commit is on main
         run: |
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
             || { echo "::error::$GITHUB_REF_NAME is not on main; publish only a release tagged on origin/main (D39)"; exit 1; }
+          git rev-list --first-parent origin/main | grep -x "$(git rev-parse "$GITHUB_SHA^{commit}")" >/dev/null \
+            || { echo "::error::$GITHUB_REF_NAME is not a commit main itself pointed at; publish only a release tagged on origin/main (D39)"; exit 1; }
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

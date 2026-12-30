@@ -290,6 +290,17 @@ expect "a declared fill does not excuse a reworded sentence" fail "the text quot
 quote_fixture
 mkdir -p "$T/site/assets"; printf "var A = [/*quote:plugin/hooks/h.py*/ 'Run the fast check first, if you have not.'];\n" > "$T/site/assets/q.js"
 expect "a js quote that differs from its plugin file fails" fail "site: site/assets/q.js: the text quoted from plugin/hooks/h.py is not in it: \"Run the fast check first, if you have not.\""
+# A marker before anything but a single-quoted literal would check nothing (CHECK-18).
+unread="site: site/assets/q.js:2: a /*quote: marker is not followed by a single-quoted string"
+quote_fixture
+mkdir -p "$T/site/assets"; printf 'var A = [\n/*quote:plugin/missing.py*/ "x"];\n' > "$T/site/assets/q.js"
+expect "a js quote marker before a double-quoted string fails" fail "$unread"
+quote_fixture
+mkdir -p "$T/site/assets"; printf 'var A = [\n/*quote:plugin/hooks/h.py*/ `Run the fast check first`];\n' > "$T/site/assets/q.js"
+expect "a js quote marker before a template string fails" fail "$unread"
+quote_fixture
+mkdir -p "$T/site/assets"; printf "var A = [\n/*quote:plugin/hooks/h.py*/ \"x\", /*quote:plugin/hooks/h.py*/ 'Run the fast check first if you have not (core rules).'];\n" > "$T/site/assets/q.js"
+expect "a later quoted literal does not cover an unread marker before it" fail "$unread"
 
 # The home Open Graph card's headline is the landing page's <h1>.
 base

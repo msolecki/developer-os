@@ -552,7 +552,7 @@ an `id` and `ran` lines).
 | `remote-code` | `curl-pipe-shell` |
 | `auth` | `auth-path` |
 | `project` | `project-command`, `project-path` |
-| `slow` | `slow`: the command is over 131072 characters (more than LINE_MAX; asked before any scan, so it holds on a slow machine) or was too large to scan inside the hook timeout, so the guard asks instead of letting the hook time out; `slow-written`: the command names more than 2000 written paths, each resolved on disk, creates links under more than 256 possible paths (from about 128 `ln` commands, since the last operand may be a directory), has more than 4000 command separators beside a link or a `cd` and an auth word, or one longer than 1024 bytes (more than PATH_MAX), or reading its written paths (their `cd` walk included) runs past 5 s from the start of the scan, or resolving them on disk runs past 7 s from the start of the scan or follows more than 32 symbolic links in one path |
+| `slow` | `slow`: the command is over 131072 characters (more than LINE_MAX; asked before any scan, so it holds on a slow machine) or was too large to scan inside the hook timeout, so the guard asks instead of letting the hook time out; `slow-written`: the command names more than 2000 written paths, each resolved on disk, creates links under more than 256 possible paths (from about 128 `ln` commands, since the last operand may be a directory), has more than 4000 command separators beside a link or a `cd`, or one longer than 1024 bytes (more than PATH_MAX), or reading its written paths (their `cd` walk included) runs past 5 s from the start of the scan, or resolving them on disk runs past 7 s from the start of the scan or follows more than 32 symbolic links in one path |
 
 Asks per rule, most frequent first:
 
