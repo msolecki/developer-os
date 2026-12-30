@@ -376,8 +376,10 @@ of `pre-commit` and `commit-msg` before the commit and that of `pre-push` before
 (also for "commit only") and the PR; past a gate it cannot find or run it pushes only after your yes. It then
 pushes without force to your push remote and opens the PR in the base repository with `gh pr create` (from a fork with
 `--head <owner>:<branch>`; it stops when no remote names the base repository), the body from the repository's template,
-or reports the PR the branch already has. A hook that refuses the commit or the push is final; it
-never merges the PR.
+or reports the PR the branch already has. The PR title goes in single quotes, so the shell runs nothing in a commit
+subject, and a branch or remote name outside the safe pattern of
+[untrusted-data](../../plugin/skills/instruction-review/references/untrusted-data.md) stops it. A hook that refuses the
+commit or the push is final; it never merges the PR.
 
 ### Which PR skill
 

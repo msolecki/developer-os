@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@e60c91b35248">
+<meta name="dos-source" content="docs/reference/skills.md@571e920d34e2">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -399,8 +399,10 @@ of <code>pre-commit</code> and <code>commit-msg</code> before the commit and tha
 (also for "commit only") and the PR; past a gate it cannot find or run it pushes only after your yes. It then
 pushes without force to your push remote and opens the PR in the base repository with <code>gh pr create</code> (from a fork with
 <code>--head &lt;owner&gt;:&lt;branch&gt;</code>; it stops when no remote names the base repository), the body from the repository's template,
-or reports the PR the branch already has. A hook that refuses the commit or the push is final; it
-never merges the PR.</p>
+or reports the PR the branch already has. The PR title goes in single quotes, so the shell runs nothing in a commit
+subject, and a branch or remote name outside the safe pattern of
+<a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/instruction-review/references/untrusted-data.md">untrusted-data</a> stops it. A hook that refuses the
+commit or the push is final; it never merges the PR.</p>
     <h3 id="which-pr-skill">Which PR skill</h3>
     <div class="table-wrap">
       <table>
