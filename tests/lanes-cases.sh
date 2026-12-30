@@ -2909,18 +2909,26 @@ finally:
 PY
 mkdir -p "$T/orphans"
 orphan() { python3 -I "$T/orphan.py" "$lanes" "$T/orphans" "$2" "$1" 2>&1; }
-out=$(orphan gone-unproven "$T/orphans/elsewhere")
-has "a group whose leader is gone and that works elsewhere is left running" "member alive record removed" "$out"
-has "and it says which group it left" "left process group" "$out"
-has "a record with no start time proves nothing by itself" "member alive" "$(orphan gone-unknown "$T/orphans/elsewhere")"
-has "a group with a member under .worktrees/<run>/ is the run's own" "member killed" \
-  "$(orphan gone-own "$T/orphans/.worktrees/r/a")"
-has "a leader with another start time is another process" "member alive" "$(orphan reused "$T/orphans/.worktrees/r/a")"
-has "a record written before this boot is dropped" "member alive record removed" \
-  "$(orphan gone-boot "$T/orphans/.worktrees/r/a")"
-has "a leader with the recorded identity is killed, whatever the record's mtime says" "member killed" \
-  "$(orphan same-boot "$T/orphans/elsewhere")"
-has "a leader with the recorded start time is killed with its group" "member killed" "$(orphan same "$T/orphans/elsewhere")"
+# orphan.py asks `ps` whether the member still lives, so these cases need a `ps` that runs; a sandbox may deny it. Such a
+# sandbox withholds the boot time too, which the takeover of a lock with no identity needs (further down).
+psruns=
+if ps -p $$ > /dev/null 2>&1; then psruns=1; fi
+if [ -n "$psruns" ]; then
+  out=$(orphan gone-unproven "$T/orphans/elsewhere")
+  has "a group whose leader is gone and that works elsewhere is left running" "member alive record removed" "$out"
+  has "and it says which group it left" "left process group" "$out"
+  has "a record with no start time proves nothing by itself" "member alive" "$(orphan gone-unknown "$T/orphans/elsewhere")"
+  has "a group with a member under .worktrees/<run>/ is the run's own" "member killed" \
+    "$(orphan gone-own "$T/orphans/.worktrees/r/a")"
+  has "a leader with another start time is another process" "member alive" "$(orphan reused "$T/orphans/.worktrees/r/a")"
+  has "a record written before this boot is dropped" "member alive record removed" \
+    "$(orphan gone-boot "$T/orphans/.worktrees/r/a")"
+  has "a leader with the recorded identity is killed, whatever the record's mtime says" "member killed" \
+    "$(orphan same-boot "$T/orphans/elsewhere")"
+  has "a leader with the recorded start time is killed with its group" "member killed" "$(orphan same "$T/orphans/elsewhere")"
+else
+  echo "SKIP lanes: the recorded process group cases and the lock written before this boot: \`ps\` cannot be run here (a sandbox denies it)"
+fi
 
 # --- one lanes.py at a time acts on a run: launch, resume, integrate and clean --apply take the run's lock
 mkinteg locked
@@ -2953,10 +2961,12 @@ has "and holds it with an mtime before this boot" "another lanes.py (PID $owner)
 printf '%s %s' "$owner" "$(identity "$owner" other)" > "$R/lock.1"
 l clean "$R" --apply > /dev/null 2>&1
 expect "a lock whose PID another process reused is taken over" 0 $?
-printf '%s' "$owner" > "$R/lock.1"
-python3 -I -c 'import os, sys; os.utime(sys.argv[1], (1000, 1000))' "$R/lock.1"
-l clean "$R" --apply > /dev/null 2>&1
-expect "a lock written before this boot is taken over" 0 $?
+if [ -n "$psruns" ]; then
+  printf '%s' "$owner" > "$R/lock.1"
+  python3 -I -c 'import os, sys; os.utime(sys.argv[1], (1000, 1000))' "$R/lock.1"
+  l clean "$R" --apply > /dev/null 2>&1
+  expect "a lock written before this boot is taken over" 0 $?
+fi
 taken=$(python3 -I -c 'import importlib.util, sys
 s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
 with open(m.lock_run(sys.argv[2])) as f:
