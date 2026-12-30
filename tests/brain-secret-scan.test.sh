@@ -105,7 +105,11 @@ for t in "docu""ment_$a32" "xntn_$a32" "dsbp_$a32" "bgsk_$a32" "foxai-$a32" "mda
   'the ntn_token_refresh_handler_function_name' 'an xai-powered-recommendation-system-for-users' 'call dapi_client_session_factory_builder()' \
   'sbp_update_user_profile_from_the_request_body' 'gsk_load_model_weights_from_the_local_cache' 'rubygems_api_key_for_the_release_workflow_step' \
   'AccountKey=getAccountKeyFromConfiguration()' 'AccountKey=<your-storage-account-key>' \
-  'POST https://discord.com/api/webhooks/{webhook.id}/{webhook.token}' 'the PuTTY-User-Key-File header marks a .ppk file'; do
+  'POST https://discord.com/api/webhooks/{webhook.id}/{webhook.token}' 'the PuTTY-User-Key-File header marks a .ppk file' \
+  'sb_secret_key_from_environment_variable' 'dckr_pat_for_the_release_workflow' 'hvs.get_health_value_status_for_user' \
+  'ATATT3_is_the_token_prefix_we_use' 'gl''rt-runner-registration-tokens-guide' 'x.pscale_''pw_rotation_schedule_for_production_db' \
+  'figd_file_import_graph_definition_loader_v' 'xoxe-exchange-token-rotation-guide' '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ok' \
+  'sntrys_token_environment_variable_name_for_ci'; do
   expect "stays clean: $t" "exit=0" "$(scan "$t" "$S" | tail -n 1)"
 done
 
