@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@9012c52e9855">
+<meta name="dos-source" content="docs/reference/hooks.md@07358526011d">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -224,8 +224,8 @@ says; the rest follow by their match with the branch's work (below), then newest
 by path. A note whose <code>updated</code> date is later than its <code>verified:</code> date ends with <code>[changed since verified &lt;date&gt;]</code>:
 its claims were checked before the last edit.</p>
     <p><strong>Ranking by the branch's work (D30, amended 2026-12-10):</strong> the work words come from the branch name (not on
-<code>development</code>, <code>dev</code>, <code>main</code>, <code>master</code> or a detached HEAD), the files <code>git diff-index --name-only HEAD</code> lists
-(by their stat: a file only touched since the last index refresh counts too, a submodule only when its commit moved), and the files
+<code>development</code>, <code>dev</code>, <code>main</code>, <code>master</code> or a detached HEAD), the staged files (<code>git diff-index --cached --name-only
+HEAD</code>; a change that is not staged ranks nothing), and the files
 of the last 50 non-merge commits since the nearest of <code>development</code>, <code>dev</code>, <code>main</code>, <code>master</code> and their <code>origin/</code>
 copies that exist (the one with the fewest commits to HEAD), at most 150 paths from each source, with
 <code>core.quotepath=false</code>; each git call has 1 s and all of them 2 s together, after which the ranking uses what it has
@@ -241,8 +241,8 @@ first, as before. No file content of the repository is read.</p>
     <p><strong>The repository's config starts no program</strong> (a repository delivered with its <code>.git</code> directory can name one): every
 hook's git call goes through <code>_devos.run_git</code>, with <code>core.fsmonitor=false</code>, <code>log.showSignature=false</code> (no <code>gpg.program</code>)
 and, so that a partial clone fetches no missing object, <code>GIT_NO_LAZY_FETCH=1</code> and an empty <code>GIT_ALLOW_PROTOCOL</code>.
-<code>diff-index</code>, unlike <code>git diff</code>, runs no <code>post-index-change</code> hook. It can still run a clean filter, so a repository whose
-own config defines one (<code>filter.&lt;name&gt;.clean</code> or <code>.process</code>, as <code>git lfs install --local</code> does) gets no names from it.</p>
+No call compares a file of the working tree: that can start a clean filter, and a filter from the user's own config can
+run a command the repository's names (git-lfs extensions), which is why the ranking reads the index only.</p>
     <p><strong>Lost slug:</strong> when <code>_Context.md</code> at the git root (the main checkout's in a worktree) is missing, has no slug line or
 an invalid slug, while the vault holds a regular file <code>PROJECTS/&lt;directory name&gt;.md</code>, where the directory name is the
 main checkout's and matches the slug pattern, the hook prints two lines instead of a list: the header

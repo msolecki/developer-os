@@ -213,8 +213,8 @@ by path. A note whose `updated` date is later than its `verified:` date ends wit
 its claims were checked before the last edit.
 
 **Ranking by the branch's work (D30, amended 2026-12-10):** the work words come from the branch name (not on
-`development`, `dev`, `main`, `master` or a detached HEAD), the files `git diff-index --name-only HEAD` lists
-(by their stat: a file only touched since the last index refresh counts too, a submodule only when its commit moved), and the files
+`development`, `dev`, `main`, `master` or a detached HEAD), the staged files (`git diff-index --cached --name-only
+HEAD`; a change that is not staged ranks nothing), and the files
 of the last 50 non-merge commits since the nearest of `development`, `dev`, `main`, `master` and their `origin/`
 copies that exist (the one with the fewest commits to HEAD), at most 150 paths from each source, with
 `core.quotepath=false`; each git call has 1 s and all of them 2 s together, after which the ranking uses what it has
@@ -231,8 +231,8 @@ first, as before. No file content of the repository is read.
 **The repository's config starts no program** (a repository delivered with its `.git` directory can name one): every
 hook's git call goes through `_devos.run_git`, with `core.fsmonitor=false`, `log.showSignature=false` (no `gpg.program`)
 and, so that a partial clone fetches no missing object, `GIT_NO_LAZY_FETCH=1` and an empty `GIT_ALLOW_PROTOCOL`.
-`diff-index`, unlike `git diff`, runs no `post-index-change` hook. It can still run a clean filter, so a repository whose
-own config defines one (`filter.<name>.clean` or `.process`, as `git lfs install --local` does) gets no names from it.
+No call compares a file of the working tree: that can start a clean filter, and a filter from the user's own config can
+run a command the repository's names (git-lfs extensions), which is why the ranking reads the index only.
 
 **Lost slug:** when `_Context.md` at the git root (the main checkout's in a worktree) is missing, has no slug line or
 an invalid slug, while the vault holds a regular file `PROJECTS/<directory name>.md`, where the directory name is the

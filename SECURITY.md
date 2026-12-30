@@ -43,7 +43,8 @@ Never include the content of a vault or a secret. Describe it instead.
   `.claude/settings.json`, `.claude/hooks/` and `.mcp.json` (or another agent's equivalents) and start the
   session in plan mode: its hooks run at session start, before any rule can apply. When it came with its `.git`
   directory (an archive, not a clone), read `.git/config`, `.git/info/attributes` and
-  `.git/hooks/` too: they can name programs that git runs. The core rules keep
+  `.git/hooks/` too: they can name programs that git runs. Delete a `docs/plans/` you did not write there: no check can
+  tell its untracked state or approval files from your own. The core rules keep
   only the last step: copy none of its configuration into `~/.claude` unread; `/developer-os:setup-check` repeats the whole
   procedure at the end of its report.
 - Updates come from this Git repository through the Claude Code plugin marketplace: each update

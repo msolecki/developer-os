@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@5d90e2833e57">
+<meta name="dos-source" content="docs/product/decisions.md@e30e5bea55f6">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -1168,6 +1168,11 @@ the line (subagents read 62 of 434 named notes); raising <code>MIN_SCORE</code> 
 <strong>Revisit when:</strong> a headless run is reported to have missed a vault note that matched a file it edited, or a later
 count of the same kind still shows interactive main sessions reading under 5% of the notes named (then drop the line
 there too).</li>
+<li><strong>Amended 2026-12-30 (SEC-28):</strong> the ranking reads the branch name, its commits and the index, no longer the working
+tree. Git compares a changed file through its clean filter, which a repository delivered with its <code>.git</code> directory can
+name, so opening a session there ran a program of the repository's choice. Checking the config for such a filter was
+tried first and rejected: two review rounds found a filter it missed, one of them the user's own (git-lfs runs the
+extensions a repository's config names). The cost: a change that is not staged ranks no note at session start.</li>
     </ul>
     <h2 id="d31-a-skill-merges-a-pr-only-on-a-merge-chosen-up-front">D31. A skill merges a PR only on a merge chosen up front</h2>
     <ul>

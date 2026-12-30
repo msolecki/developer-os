@@ -1132,6 +1132,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   **Revisit when:** a headless run is reported to have missed a vault note that matched a file it edited, or a later
   count of the same kind still shows interactive main sessions reading under 5% of the notes named (then drop the line
   there too).
+- **Amended 2026-12-30 (SEC-28):** the ranking reads the branch name, its commits and the index, no longer the working
+  tree. Git compares a changed file through its clean filter, which a repository delivered with its `.git` directory can
+  name, so opening a session there ran a program of the repository's choice. Checking the config for such a filter was
+  tried first and rejected: two review rounds found a filter it missed, one of them the user's own (git-lfs runs the
+  extensions a repository's config names). The cost: a change that is not staged ranks no note at session start.
 
 ## D31. A skill merges a PR only on a merge chosen up front
 
