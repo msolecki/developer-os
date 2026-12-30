@@ -86,6 +86,29 @@ for t in 'http://localhost:5173/@vite/client' 'http://localhost:8080/?next=@home
   expect "stays clean: $t" "exit=0" "$(scan "$t" "$S" | tail -n 1)"
 done
 
+# SEC-26: fixed vendor prefixes, each with its own fake token; the label is the prefix, never the token.
+a32="$(rep a 16)$(rep 7 16)"
+for k in "hvs~h""vs.$a32" "GOCSPX~GOCS""PX-$a32" "lin_api~lin_api_""$a32" "ntn~nt""n_$a32" "sntrys~sntr""ys_eyJpYXQiOj$a32" \
+  "sntryu~sntr""yu_$a32" "sbp~sb""p_$a32" "sb_secret~sb_se""cret_$a32" "dckr_pat~dckr_""pat_$a32" "ATATT3~ATA""TT3xFfGF0$a32" \
+  "figd~fi""gd_$a32" "glsa~gl""sa_${a32}_1a2b3c4d" "gsk~gs""k_$a32" "xai~xa""i-$a32" "rubygems~ruby""gems_$(rep a 48)" \
+  "dp.pt~dp.p""t.$a32$(rep b 8)" "pscale_pw~pscale_""pw_$a32" "NRAK~NR""AK-$(rep A 14)$(rep 7 13)" \
+  "PMAK~PM""AK-$(rep a 24)-$(rep b 34)" "gldt~gl""dt-$a32" "glrt~gl""rt-$a32" "glptt~glp""tt-$(rep a 40)" \
+  "xoxe~xo""xe-1-$a32" "dapi~da""pi$(rep a 32)" "AccountKey~DefaultEndpointsProtocol=https;Account""Key=$(rep a 86)==" \
+  "discord~https://discord.com/api/web""hooks/$(rep 1 18)/$(rep a 68)" \
+  "discordapp~https://ptb.discordapp.com/api/v10/web""hooks/$(rep 1 19)/$(rep a 68)" \
+  "PuTTY~PuTTY-User-""Key-File-3: ssh-ed25519" "after_underscore~MY_gs""k_$a32"; do
+  expect "token found: ${k%%~*}" "exit=1" "$(scan "x ${k#*~}" "$S" | tail -n 1)"
+  case "$(redacted "x ${k#*~}")" in *'[REDACTED]'*) ;; *) echo "FAIL harvest: not redacted: ${k%%~*}" >&2; failed=1 ;; esac
+done
+# A short prefix inside a word, a prefix in an ordinary name and a placeholder stay clean.
+for t in "docu""ment_$a32" "xntn_$a32" "dsbp_$a32" "bgsk_$a32" "foxai-$a32" "mdapi$(rep a 32)" "mdp.pt.$a32" "shvs.$a32" \
+  'the ntn_token_refresh_handler_function_name' 'an xai-powered-recommendation-system-for-users' 'call dapi_client_session_factory_builder()' \
+  'sbp_update_user_profile_from_the_request_body' 'gsk_load_model_weights_from_the_local_cache' 'rubygems_api_key_for_the_release_workflow_step' \
+  'AccountKey=getAccountKeyFromConfiguration()' 'AccountKey=<your-storage-account-key>' \
+  'POST https://discord.com/api/webhooks/{webhook.id}/{webhook.token}' 'the PuTTY-User-Key-File header marks a .ppk file'; do
+  expect "stays clean: $t" "exit=0" "$(scan "$t" "$S" | tail -n 1)"
+done
+
 # `_pass` and `_pwd` name ordinary variables too: code, references and placeholders stay clean.
 P="P""ASS" p="pa""ss" W="P""WD" w="pw""d"
 for t in "const db_$w = process.env.DB_$W" "db_$p = os.getenv('X')" "tests_$p = result.returncode == 0" "all_$p = all(checks)" \
