@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@7b6b6cccf292">
+<meta name="dos-source" content="CHANGELOG.md@6eff1757fad9">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -134,6 +134,8 @@ audit and say to use a workflow.</li>
 <ul>
 <li>project-init says <code>No probes for: &lt;framework&gt;</code> when a detected web framework has no probes of its own (all but
 Next.js), instead of reporting it as if it had been checked.</li>
+<li>project-init proposes its <code>[settings]</code> item also when only one of the two developer-os entries is missing, and not when
+the project set the plugin to <code>false</code> (SKILLS-43).</li>
 <li>project-baseline's pinned-actions probe no longer reports a commented-out <code>uses:</code> line or a quoted local action.</li>
 <li>A script test run directly no longer writes to the repository a caller's <code>GIT_DIR</code> names, where it could leave
 <code>core.hooksPath=/dev/null</code> and turn the git hooks off. Every test loads <code>tests/lib.sh</code>, which drops the

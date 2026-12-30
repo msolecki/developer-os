@@ -64,7 +64,7 @@ docs-sync checks the first two paths with `git check-ignore` and lists a missing
 
 ### .claude/settings.json
 
-The file holds an `extraKnownMarketplaces` entry named `developer-os` with a GitHub source (`msolecki/developer-os`) and `"developer-os@developer-os": true` under `enabledPlugins`. A teammate who trusts the folder is offered the plugin. project-init never copies the file. It proposes one `[settings]` item that creates the file, or, when the file exists, adds only the missing keys and keeps every other key.
+The file holds an `extraKnownMarketplaces` entry named `developer-os` with a GitHub source (`msolecki/developer-os`) and `"developer-os@developer-os": true` under `enabledPlugins`. A teammate who trusts the folder is offered the plugin. project-init never copies the file. It proposes one `[settings]` item that creates the file, or, when the file exists, adds only the missing keys and keeps every other key; when the project set the plugin to `false`, it proposes nothing.
 
 ### docs/ skeleton
 
