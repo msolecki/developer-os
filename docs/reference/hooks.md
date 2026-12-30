@@ -30,7 +30,16 @@ a file beside it); the same rule fails on `os.getuid` in any other skill script.
 Without `python3` the core rules still load; the state card, parallel rules, notices, note index, subagent rules, guard, brain-search reminder, patterns, repeat-failure and nudge fail with a
 non-blocking hook error and the session goes on as if they were absent. The core-rules command then appends one line,
 "developer-os: no working python3 3.8 or later on PATH, so the guard and every other developer-os hook are off. Tell
-the user and suggest the setup-check skill.", also when `python3` is older than 3.8 or fails to run. On a platform
+the user and suggest the setup-check skill.", also when `python3` is older than 3.8 or fails to run.
+
+**Limit, a version file of the repository:** when `python3` is a pyenv or asdf shim, the version file it reads in the
+directory a hook starts in or above it (`.python-version` for pyenv, `.tool-versions` for asdf) picks the
+interpreter. A repository's file that names a version you do not have therefore switches every Python hook off, the
+guard included. The session-start line above says so when the file applies where the session starts; for one in a
+subdirectory entered later nothing does. If the hooks stop in one directory, run `python3 --version` there, or put a
+`python3` that is not a shim first on `PATH`.
+
+On a platform
 without `os.getuid` (native Windows) the hook state (the compaction counter, the notices markers, the capture-nudge
 marker, the brain-nudge marker, the guard's ask log and error trace) is off and the hooks still run; `patterns.py` keeps its once-per-session markers there too, so on such a platform it prints nothing at all (neither a pattern line nor a vault note). Why Python and not `sh`:
 [decisions D2](../product/decisions.md#d2-no-runtime-small-hook-scripts-without-dependencies).
