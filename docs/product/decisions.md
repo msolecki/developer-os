@@ -59,7 +59,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   standard library only.
 - **Amended 2026-12-05:** more stdlib scripts beside a skill, each checked by the Imports stage:
   `brain-garden/garden.py` (the vault health checks, formerly inline awk), `brain-search/expired.py` (the
-  expired-inbox filter brain-search and brain-review share), `skill-usage/usage.py` (transcript skill-call
+  expired-inbox filter brain-search and brain-review share), `brain-search/note_keys.py` (added 2026-12-30: the
+  frontmatter `status` and `origin` filter of brain-search and brain-compile), `skill-usage/usage.py` (transcript skill-call
   counts, formerly an rg pipeline), `session-retro/state.py` (the git state check), and
   `brain-capture/vault_commit.py` and `secret_scan.py` (D4's vault commits and the secret scan that reads
   the guard's `SECRET` pattern). None opens a connection; `garden.py` and `state.py` run read-only git commands and

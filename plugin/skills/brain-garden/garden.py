@@ -80,10 +80,15 @@ def garden(vault, today):
         seen = {}
         fm = nfm = 0
         has = set()
-        st = ty = cr = up = sm = sb = ex = vf = cp = rf = key = sec = ""
+        st = ty = cr = up = sm = sb = ex = vf = cp = key = sec = ""
         comp = code = False
-        with open(os.path.join(vault, rel), encoding="utf-8", errors="replace", newline="") as fh:
-            text = fh.read()
+        try:
+            with open(os.path.join(vault, rel), encoding="utf-8", errors="replace", newline="") as fh:
+                text = fh.read()
+        except OSError as e:
+            out.append(f + ": cannot read (" + e.__class__.__name__ + ")")
+            (arch if archived_path else live).add(k)   # the note exists, so a link to it is not broken
+            continue
         meta = notes_mod.frontmatter(text)   # the hooks' block: a fence may end in blanks, an unclosed one is none
         lines = text.split("\n")
         if lines[-1] == "":
@@ -122,12 +127,10 @@ def garden(vault, today):
                             vf = v
                         elif key == "compiled":
                             cp = v
-                if key == "refs":
-                    v = re.sub(r"^refs:", "", line, count=1)
-                    rf += "," + re.sub(r"^[ \t]*-[ \t]*", "", v, count=1)
                 if key == "tags" and re.search(r"(^|[^a-z-])compiled([^a-z-]|$)", line):
                     comp = True
-            elif re.match(r"[ \t]*(```|~~~)", line):     # a fence inside a list item is indented
+            # A fence inside a list item is indented; a backtick later on a ``` line makes it inline code.
+            elif re.match(r"[ \t]*(~~~|```+(?!`)[^`]*\Z)", line):
                 code = not code
                 continue
             elif code:
@@ -200,13 +203,18 @@ def garden(vault, today):
             out.append(f + ": invalid verified: " + vf)
         if "compiled" in has and not notes_mod.parse_day(cp):
             out.append(f + ": invalid compiled: " + cp)
+        refs = []
         if "refs" in has:   # shape only: "<slug>:<repo-relative path>"; the files are checked by brain-search
             if "verified" not in has:
                 out.append(f + ": refs without verified")
-            for e in re.sub(r"^[, \t]*\[|\][ \t]*\Z", "", rf).split(","):
-                e = re.sub(r"^[\"']|[\"']\Z", "", e.strip(" \t"))
-                if e and (not re.match(r"[a-z0-9-]+:[^:/-][^:]*\Z", e) or re.search(r"\.\.|[\"'$`\\]", e)):
+            for e in notes_mod.ref_entries(meta.get("refs")):
+                if notes_mod.REF.fullmatch(e):
+                    refs.append(e)
+                else:
                     out.append(f + ": invalid refs entry: " + e)
+        checked = notes_mod.parse_day(vf)   # the hooks flag the same pair as [changed since verified]
+        if st == "active" and checked and upd_day and upd_day > checked:
+            out.append(f + ": changed since verified " + checked.isoformat() + (", re-check: " + ", ".join(refs) if refs else ""))
         if rel.startswith("_inbox/"):
             if st == "superseded":
                 out.append(f + ": status: superseded in _inbox/")

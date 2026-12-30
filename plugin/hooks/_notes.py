@@ -10,6 +10,8 @@ RETENTION_DAYS = 30  # an unreviewed (`status: inbox`) note expires this long af
 HEAD = 65536  # how much of a note notices and expired.py read for its frontmatter; brain-index keeps its own, shorter
 # Group 2 is non-empty when text is glued to the day (`2026-01-01x`, `2026-01-011`).
 DATE = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})((?![ \tT]|$).)?")
+# A `refs:` entry is "<slug>:<repository-relative path>"; the path must stay inside the repository: no `..` segment.
+REF = re.compile(r"([a-z0-9-]{1,64}):((?![-/])(?!(?:[^\n]*/)?\.\.(?:/|\Z))[^'\"$`\\\n]{1,512})")
 
 
 def unquote(v):
@@ -17,6 +19,14 @@ def unquote(v):
     if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
         v = v[1:-1]
     return v.strip()
+
+
+def ref_entries(value):
+    """The entries of a `refs:` value, unquoted; REF says which of them are valid."""
+    v = (value or "").strip()
+    if v.startswith("[") and v.endswith("]"):
+        v = v[1:-1]
+    return [e for e in (unquote(r) for r in v.split(",")) if e]
 
 
 def parse_day(text):

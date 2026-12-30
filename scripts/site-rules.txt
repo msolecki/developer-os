@@ -1,6 +1,6 @@
 # <skill page> <hash of its skill's ## Never and ## Stop point>; scripts/site-hashes.py --rules <page> writes it.
 site/skills/audit-to-backlog.html 00ccdc511484
-site/skills/brain-capture.html c5c4c09125d9
+site/skills/brain-capture.html 6f532d204a73
 site/skills/brain-compile.html 2e9e6fdf97e8
 site/skills/brain-garden.html 317f442ecde8
 site/skills/brain-import-memory.html eae2b9b8c1c3

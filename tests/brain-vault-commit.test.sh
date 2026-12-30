@@ -74,6 +74,14 @@ expect "no git tree" "skipped: not a git work tree" "$(vc "$T/plain" 'm' a.md)"
 init "$T/fresh"; printf 'n\n' > "$T/fresh/a.md"
 expect "first commit" "committed" "$(vc "$T/fresh" 'brain-capture: a' a.md)"
 
+# SCRIPT-11: git quotes `"` and `\` in a listed name, which must not read as another path.
+for n in 'DEV/a"b.md' 'DEV/c\d.md'; do
+  printf 'q\n' > "$T/fresh/a.md"; mkdir -p "$T/fresh/DEV"; printf 'n\n' > "$T/fresh/$n"
+  expect "a new note named $n commits" "committed" "$(vc "$T/fresh" 'brain-capture: odd' "$n" 2>&1)"
+  printf 'edit\n' >> "$T/fresh/$n"
+  expect "an edit of $n commits" "committed" "$(vc "$T/fresh" 'brain-garden: odd' "$n" 2>&1)"
+done
+
 python3 -I "$C" "$V" 'm' ../escape.md 2>/dev/null; expect "a .. path is refused" "2" "$?"
 python3 -I "$C" relative 'm' a.md 2>/dev/null; expect "a relative vault is refused" "2" "$?"
 # A path naming the whole vault, a directory or git's own files would commit every pending change.

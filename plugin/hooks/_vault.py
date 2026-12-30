@@ -10,7 +10,7 @@ import re
 import time
 
 import _devos
-from _notes import expires_on, frontmatter, parse_day, unquote, unreviewed
+from _notes import REF, expires_on, frontmatter, parse_day, ref_entries, unquote, unreviewed
 
 HEAD, MAX_FILES = 4096, 5000
 SCAN_SECONDS = 2.0  # a vault on a cloud or network mount stops the scan here, inside the hook's 10 s timeout
@@ -25,8 +25,6 @@ GENERIC = {"src", "lib", "libs", "app", "apps", "package", "packages", "test", "
            "from", "into", "mdx", "tsx", "jsx", "mjs", "cjs", "json", "yml", "yaml", "css", "scss", "html", "lock",
            "config", "component", "components", "util", "utils", "type", "types", "main", "master", "development",
            "dev", "new", "old", "update", "add", "use", "script", "scripts", "file", "files"}
-# A `refs:` entry is "<slug>:<repository-relative path>"; the path must stay inside the repository.
-REF = re.compile(r"([a-z0-9-]{1,64}):((?!-)(?!/)(?!.*(?:^|/)\.\.(?:/|$))[^'\"$`\\\n]{1,512})")
 
 
 def project_slug(dirs):
@@ -74,15 +72,7 @@ def tagset(value):
 
 def refset(value, slug):
     """The repository paths of a note's `refs:` that name SLUG; an entry outside the pattern is skipped."""
-    v = (value or "").strip()
-    if v.startswith("[") and v.endswith("]"):
-        v = v[1:-1]
-    out = set()
-    for r in v.split(","):
-        m = REF.fullmatch(unquote(r))
-        if m and m.group(1) == slug:
-            out.add(m.group(2))
-    return out
+    return {m.group(2) for m in map(REF.fullmatch, ref_entries(value)) if m and m.group(1) == slug}
 
 
 def expired(meta, today):

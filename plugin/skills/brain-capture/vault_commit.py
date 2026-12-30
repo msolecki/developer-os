@@ -86,8 +86,9 @@ def known(vault, path):
 
 def directory(vault, path):
     """git lists something under path other than path itself: a directory, also one already deleted on disk."""
-    for args in (("ls-files", "--", path), ("ls-tree", "-r", "--name-only", "HEAD", "--", path)):
-        if any(line != path for line in git(vault, *args).stdout.splitlines()):
+    for args in (("ls-files", "-z", "--", path), ("ls-tree", "-r", "-z", "--name-only", "HEAD", "--", path)):
+        # -z: without it git quotes a name holding `"` or `\`, which would read as another path
+        if any(name not in ("", path) for name in git(vault, *args).stdout.split("\0")):
             return True
     return False
 
