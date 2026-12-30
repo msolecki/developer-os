@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@13159c68e3ac">
+<meta name="dos-source" content="docs/product/decisions.md@ec6f10b80298">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -1554,6 +1554,11 @@ decision 2026-12-10). A release merged with a merge commit keeps <code>main</cod
 <li><strong>Amended 2026-12-20:</strong> feature pull requests into <code>development</code> are merged with a merge commit too, not squashed
 (user decision): #229 and #232 to #236 were, and it is merge-when-green's default. The decision's "still squashed" no
 longer holds; a release into <code>main</code> stays a merge commit, never squash or rebase.</li>
+<li><strong>Amended 2026-12-30 (DOCS-15):</strong> the Why above said a release merged with a merge commit keeps <code>main</code> an ancestor of
+the next release's head. It does not: the release's merge commit exists on <code>main</code> only, so from the first release on
+<code>main</code> holds commits <code>development</code> does not. What the merge commit keeps is a shared history, with the previous
+release's head as the merge base, so the next release pull request merges without the conflicts of #198 and #199. No
+release step merges <code>main</code> back (user decision).</li>
     </ul>
     <h2 id="d43-the-website-counts-visits-cookieless-the-plugin-still-sends-nothing">D43. The website counts visits, cookieless; the plugin still sends nothing</h2>
     <ul>

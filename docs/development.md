@@ -510,8 +510,9 @@ without a run and an unchanged tree, and exit 2 for a pattern that matches nothi
 case, a file outside `plugin/` or an invalid pattern.
 `tests/lib.sh` is the shared assertion helper, not a test: a test sources it by path (`. "$(dirname "$0")/lib.sh" || exit 1`,
 before any `cd` and any git command), calls `assert_eq NAME WANT GOT` through a one-line alias that keeps its own call sites, and ends with
-`exit "$failed"`. The tests with another contract load it too, for the git variables it drops, and keep their own helper: `tests/guard.test.sh`, `tests/lanes.test.sh`,
-`tests/parallel-rules.test.sh`, `tests/state-card-compactions.test.sh`, `tests/subagent-rules.test.sh`,
+`exit "$failed"`. `tests/parallel-rules.test.sh`, `tests/state-card-compactions.test.sh` and
+`tests/subagent-rules.test.sh` call its `check GOT WANT NAME`, which takes the value under test first.
+The tests with another contract load it too, for the git variables it drops, and keep their own helper: `tests/guard.test.sh`, `tests/lanes.test.sh`,
 `tests/project-baseline-probes.test.sh` and `tests/instruction-review-probes.test.sh` (a `fails` counter, another
 argument order or output stream), `tests/site-page.test.sh` (it greps a file), `tests/conventions-probes.test.sh` and the
 `expect` of the `check-*` tests (they run a command and compare its pass or fail), and `tests/hooks-wiring.test.sh`,
@@ -575,8 +576,10 @@ Every added line must replace or shorten another, unless a D10 amendment raises 
 ## Branches and releases
 
 - `development` is the integration branch (D42): pull requests target it and are merged with a merge commit. `main` changes only by a
-  release, a pull request from `development` merged with a merge commit, never squash or rebase, so `main` stays
-  an ancestor of `development`. `main` is the GitHub default branch; users install the tag, not a branch.
+  release, a pull request from `development` merged with a merge commit, never squash or rebase, so the two branches
+  keep a shared history and the next release pull request starts from it. The release's merge commit stays on `main`
+  only: after a release `main` holds a commit that `development` does not, and nothing merges it back. `main` is the
+  GitHub default branch; users install the tag, not a branch.
 - A fix that lands on `main` outside a release goes back to `development` at once, through a pull request merged
   with a merge commit.
 - `plugin/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` carry the same `version`;

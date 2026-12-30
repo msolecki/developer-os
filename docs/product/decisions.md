@@ -1518,6 +1518,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-20:** feature pull requests into `development` are merged with a merge commit too, not squashed
   (user decision): #229 and #232 to #236 were, and it is merge-when-green's default. The decision's "still squashed" no
   longer holds; a release into `main` stays a merge commit, never squash or rebase.
+- **Amended 2026-12-30 (DOCS-15):** the Why above said a release merged with a merge commit keeps `main` an ancestor of
+  the next release's head. It does not: the release's merge commit exists on `main` only, so from the first release on
+  `main` holds commits `development` does not. What the merge commit keeps is a shared history, with the previous
+  release's head as the merge base, so the next release pull request merges without the conflicts of #198 and #199. No
+  release step merges `main` back (user decision).
 
 ## D43. The website counts visits, cookieless; the plugin still sends nothing
 

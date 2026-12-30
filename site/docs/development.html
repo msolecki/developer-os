@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@1ce2d8420cbc">
+<meta name="dos-source" content="docs/development.md@88c349e29e88">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -527,8 +527,9 @@ without a run and an unchanged tree, and exit 2 for a pattern that matches nothi
 case, a file outside <code>plugin/</code> or an invalid pattern.
 <code>tests/lib.sh</code> is the shared assertion helper, not a test: a test sources it by path (<code>. &quot;$(dirname &quot;$0&quot;)/lib.sh&quot; || exit 1</code>,
 before any <code>cd</code> and any git command), calls <code>assert_eq NAME WANT GOT</code> through a one-line alias that keeps its own call sites, and ends with
-<code>exit &quot;$failed&quot;</code>. The tests with another contract load it too, for the git variables it drops, and keep their own helper: <code>tests/guard.test.sh</code>, <code>tests/lanes.test.sh</code>,
-<code>tests/parallel-rules.test.sh</code>, <code>tests/state-card-compactions.test.sh</code>, <code>tests/subagent-rules.test.sh</code>,
+<code>exit &quot;$failed&quot;</code>. <code>tests/parallel-rules.test.sh</code>, <code>tests/state-card-compactions.test.sh</code> and
+<code>tests/subagent-rules.test.sh</code> call its <code>check GOT WANT NAME</code>, which takes the value under test first.
+The tests with another contract load it too, for the git variables it drops, and keep their own helper: <code>tests/guard.test.sh</code>, <code>tests/lanes.test.sh</code>,
 <code>tests/project-baseline-probes.test.sh</code> and <code>tests/instruction-review-probes.test.sh</code> (a <code>fails</code> counter, another
 argument order or output stream), <code>tests/site-page.test.sh</code> (it greps a file), <code>tests/conventions-probes.test.sh</code> and the
 <code>expect</code> of the <code>check-*</code> tests (they run a command and compare its pass or fail), and <code>tests/hooks-wiring.test.sh</code>,
@@ -586,8 +587,10 @@ Every added line must replace or shorten another, unless a D10 amendment raises 
     <h2 id="branches-and-releases">Branches and releases</h2>
     <ul>
 <li><code>development</code> is the integration branch (D42): pull requests target it and are merged with a merge commit. <code>main</code> changes only by a
-release, a pull request from <code>development</code> merged with a merge commit, never squash or rebase, so <code>main</code> stays
-an ancestor of <code>development</code>. <code>main</code> is the GitHub default branch; users install the tag, not a branch.</li>
+release, a pull request from <code>development</code> merged with a merge commit, never squash or rebase, so the two branches
+keep a shared history and the next release pull request starts from it. The release's merge commit stays on <code>main</code>
+only: after a release <code>main</code> holds a commit that <code>development</code> does not, and nothing merges it back. <code>main</code> is the
+GitHub default branch; users install the tag, not a branch.</li>
 <li>A fix that lands on <code>main</code> outside a release goes back to <code>development</code> at once, through a pull request merged
 with a merge commit.</li>
 <li><code>plugin/.claude-plugin/plugin.json</code> and <code>.claude-plugin/marketplace.json</code> carry the same <code>version</code>;
