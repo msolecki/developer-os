@@ -206,6 +206,24 @@ sed 's/^status: active$/status: superseded\nsuperseded_by: "[[summary]]"/' "$A/D
 sed 's/^status: active$/status: "Archived"/' "$A/DEV/summary.md" > "$A/DEV/shelved.md"
 expect "a superseded or archived compiled note is not reported as out of date" "" "$(garden "$A" | grep -E '(replaced|shelved)\.md: (source|compiled)')"
 
+# SCRIPT-09: a fence indented inside a list item hides its links like one at the start of the line.
+I=$T/indented
+mkdir -p "$I/DEV"
+printf -- '---\ntype: decision\nstatus: active\ncreated: %s\nupdated: %s\nproject: shop\ntags: [x]\nsummary: "x"\n---\n\n- step:\n\n  ```bash\n  [[ -z x ]]\n  ```\n\n\t~~~\n\t[[in-tab-fence]]\n\t~~~\n\n[[after-fences]]\n' $d $d > "$I/DEV/hub.md"
+expect "an indented fence hides its links, and a link after it is still read" \
+"./DEV/hub.md → [[after-fences]]: no such note" "$(garden "$I" | grep -v -e orphan -e totals)"
+
+# BRAIN-29: a superseded note left in _inbox/ has its superseded_by checked like one in a topic folder.
+U=$T/inbox-superseded
+mkdir -p "$U/_inbox"
+printf -- '---\ntype: decision\nstatus: superseded\ncreated: %s\nupdated: %s\nproject: shop\ntags: [x]\nsummary: "x"\nsuperseded_by: "[[nope]]"\n---\n' $d $d > "$U/_inbox/a.md"
+printf -- '---\ntype: decision\nstatus: superseded\ncreated: %s\nupdated: %s\nproject: shop\ntags: [x]\nsummary: "x"\n---\n' $d $d > "$U/_inbox/b.md"
+expect "superseded_by is checked for a note in _inbox/" \
+"./_inbox/a.md: status: superseded in _inbox/
+./_inbox/b.md: status: superseded in _inbox/
+./_inbox/b.md: status: superseded without superseded_by
+./_inbox/a.md: superseded_by [[nope]]: no such note" "$(garden "$U" | grep -v -e orphan -e totals)"
+
 out=$(python3 -I "$G" "$V" yesterday 2>&1)
 expect "a bad date is a usage error" "2 usage: garden.py <vault> [<today YYYY-MM-DD>]" "$? $out"
 out=$(python3 -I "$G" "$V" 2026-13-45 2>&1)

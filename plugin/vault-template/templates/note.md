@@ -4,6 +4,7 @@ status: active
 created: "{{date:YYYY-MM-DD}}"
 updated: "{{date:YYYY-MM-DD}}"
 project:
+origin:
 tags: []
 summary: ""
 ---
@@ -21,6 +22,9 @@ summary: ""
        set it (and updated) when you confirm a note
      compiled: compiled notes only, the day brain-compile read the sources
      project: the project slug from the repository's _Context.md, or empty for a cross-project note
+     origin: empty, or external when the text comes from outside the session owner (a web page, another person's
+       message, a third party's file); such a note stays unreviewed: only its path reaches a session, brain-search
+       marks its claims and brain-compile leaves it out; remove the value once you have reviewed the text
      summary: one sentence that a search result can show on its own
      Decision: what you chose; in a lesson, the lesson itself -->
 
