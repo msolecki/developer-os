@@ -10,7 +10,7 @@ USAGE = ("usage: harvest.py repo --since 14d|YYYY-MM-DD|all\n"
 LIMIT = 15
 REDACTED = "[REDACTED]"
 # The definition secret_scan.py parses: the pattern is read from guard_core.py's text, since D2 allows no dynamic import.
-DEFINITION = re.compile(r'^SECRET = re\.compile\(((?:\s*r"(?:[^"\\\n]|\\.)*")+)\s*(?:,\s*(re\.[A-Z]+(?:\s*\|\s*re\.[A-Z]+)*)\s*,?\s*)?\)',
+DEFINITION = re.compile(r'^SECRET = (?:re\.compile|lazy_regex)\(((?:\s*r"(?:[^"\\\n]|\\.)*")+)\s*(?:,\s*(re\.[A-Z]+(?:\s*\|\s*re\.[A-Z]+)*)\s*,?\s*)?\)',
                         re.M)
 PRIVATE_KEY = re.compile(r"-----BEGIN[^-]*-----.*?(?:-----END[^-]*-----|\Z)", re.S)
 PERSONAL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\b\d{1,3}(?:\.\d{1,3}){3}\b")

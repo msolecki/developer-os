@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@94566654c49e">
+<meta name="dos-source" content="docs/reference/hooks.md@702e3a7c5951">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -289,7 +289,8 @@ error exits 0 with no output.</p>
     <h2 id="pretooluse-on-bash-monitor-powershell-edit-write-multiedit-notebookedit-and-webfetch--guardpy">PreToolUse on Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch - <code>guard.py</code></h2>
     <p><strong>Matcher:</strong> <code>Bash|Monitor|PowerShell|Edit|Write|MultiEdit|NotebookEdit|WebFetch</code>.</p>
     <p><code>guard.py</code> is an entry point that imports <code>guard_core.py</code>, where the rules live, so Python reuses its cached
-bytecode; if the import or the run fails, the hook prints nothing and exits 0. A crash appends one line to
+bytecode; its patterns are written as <code>lazy_regex(...)</code> and compile at their first use, so a call pays only for those it
+needs (a module-level <code>re.compile</code> fails <code>tests/guard.test.sh</code>). If the import or the run fails, the hook prints nothing and exits 0. A crash appends one line to
 <code>${CLAUDE_PLUGIN_DATA}/errors.jsonl</code> (time, hook, exception class, file and line; never the message, which can hold
 the command or a path; at 64 KiB the file moves to <code>errors.jsonl.1</code>); <code>DEVELOPER_OS_GUARD_LOG=off</code> turns that off too,
 and <code>DEVELOPER_OS_HOOK_TRACE=1</code> prints the traceback to stderr, which the hook tests use to tell a crash from a pass.</p>

@@ -2114,6 +2114,31 @@ unhurried ask "$(fx "$(python3 -c 'print("echo " + "word " * 4000 + "; pnpm add 
 imports=$(fx 'git status --short' | python3 -X importtime "$guard" 2>&1 >/dev/null)
 printf '%s\n' "$imports" | grep -q '| *guard_core$' || { fail=1; echo "FAIL: guard.py does not import guard_core"; }
 printf '%s\n' "$imports" | grep -q '| *subprocess$' && { fail=1; echo "FAIL: an ordinary call imports subprocess"; }
+# Compiling every pattern on import cost more than the rest of a call, so each one compiles at its first use: importing
+# the rules compiles none of theirs, an ordinary call not the secret pattern (the dearest), and every one is valid, since a
+# broken one would now fail open only at the call that needs it.
+out=$(python3 -B -c 'import io, json, re, sys
+sys.path.insert(0, sys.argv[1])
+import guard_core as g
+def patterns(v):
+    if isinstance(v, (re.Pattern, g.lazy_regex)):
+        yield v
+    elif isinstance(v, (dict, tuple, list)):
+        for x in v.values() if isinstance(v, dict) else v:
+            yield from patterns(x)
+found = [(n, p) for n, v in vars(g).items() for p in patterns(v)]
+eager = [n for n, p in found if isinstance(p, re.Pattern)]
+assert not eager, "compiled on import: %s" % eager
+assert len(found) > 90, "only %d patterns found" % len(found)
+g.RAW.append(json.dumps({"tool_name": "Bash", "tool_input": {"command": "git status --short"}}).encode())
+g.main()
+assert "search" not in vars(g.SECRET), "an ordinary call compiles SECRET"
+for n, p in found:
+    real = re.compile(*p.source)
+    assert (p.pattern, p.flags) == (real.pattern, real.flags), n
+assert g.SECRET.search("AKIA" + "A" * 16) and "search" in vars(g.SECRET), "SECRET keeps no compiled method"
+print("ok")' "$GUARD_HOOKS" 2>&1)
+[ "$out" = ok ] || { fail=1; echo "FAIL: the patterns compile at their first use: $out"; }
 # The shim finds guard_core under `python3 -I`, and without it fails open.
 out=$(fx 'pnpm add zod' | python3 -I "$guard")
 printf '%s' "$out" | grep -q '"permissionDecision":"ask"' || { fail=1; echo "FAIL: python3 -I guard.py does not ask"; }
