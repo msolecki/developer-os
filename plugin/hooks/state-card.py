@@ -13,6 +13,7 @@ except ImportError:
     sys.exit(0)
 
 CAP = 1024
+CUT = b"[section cut: read the file]"
 READ = 16384  # bytes of the state file read: enough for every section, which fit() then shares the card between
 STATE = "docs/plans/.devos-state.md"
 WEEK = 7 * 86400
@@ -76,9 +77,14 @@ def tracked_plans():
 
 
 def local_state(tracked):
-    """Only a fresh, untracked, ignored regular file, so a cloned repository cannot plant instructions there."""
-    return (tracked is not None and os.path.isfile(STATE) and not _devos.exact(".", STATE)
-            and norm(STATE) not in tracked and budgeted_git("check-ignore", "-q", STATE)[0] == 0 and fresh(STATE))
+    """(shown, why not): only a fresh, untracked, ignored regular file is shown, so a cloned repository cannot plant
+    instructions there. A file left out only because git does not ignore it gets a fixed line, never its text."""
+    if not (tracked is not None and os.path.isfile(STATE) and not _devos.exact(".", STATE)
+            and norm(STATE) not in tracked and fresh(STATE)):
+        return False, ""
+    code = budgeted_git("check-ignore", "-q", STATE)[0]
+    why = "State (%s) left out: git does not ignore it (add docs/plans/ to .gitignore or .git/info/exclude).\n" % STATE
+    return code == 0, why if code == 1 else ""
 
 
 def newest_plan(tracked):
@@ -134,26 +140,38 @@ def section_name(part):
     return m.group(1).decode("utf-8", "replace").rstrip() if m else ""
 
 
+def shorten(part, room):
+    """PART in ROOM bytes: its heading, the leading lines that fit, then every `If:` and `Next:` line, which say what
+    to do; an overlong one of those is cut, never inside a UTF-8 character."""
+    lines = part.split(b"\n")
+    head = [lines.pop(0)] if part.startswith(b"## ") else []
+    last = [l for l in lines if l.startswith((b"If:", b"Next:"))]
+    free = room - sum(len(l) + 1 for l in head) - len(CUT) - 1
+    if sum(len(l) + 1 for l in last) > free:
+        share = max(0, free // max(1, len(last)) - 1)
+        last = [l[:share].decode("utf-8", "ignore").encode() for l in last]
+    free -= sum(len(l) + 1 for l in last)
+    first = []
+    for line in lines:
+        if line.startswith((b"If:", b"Next:")):
+            continue
+        free -= len(line) + 1
+        if free < 0:
+            break
+        first.append(line)
+    return b"\n".join(head + first + [CUT] + last)
+
+
 def fit(parts, room):
     """Equal shares of room, so one long section cannot push the others out; a short one leaves its rest to them."""
     sizes = [len(p) + 1 for p in parts]
-    if len(parts) < 2 or sum(sizes) <= room:
+    if sum(sizes) <= room:
         return parts
     limit, left = {}, room
     for k, i in enumerate(sorted(range(len(parts)), key=lambda i: sizes[i])):
         limit[i] = min(sizes[i], left // (len(parts) - k))
         left -= limit[i]
-    out = []
-    for i, p in enumerate(parts):
-        if sizes[i] <= limit[i]:
-            out.append(p)
-            continue
-        marker = b"[section cut]"
-        head, _, body = p.partition(b"\n") if p.startswith(b"## ") else (b"", b"", p)
-        cut = body[:max(0, limit[i] - len(head) - len(marker) - 3)]
-        cut = cut[:cut.rfind(b"\n") + 1]
-        out.append((head + b"\n" if head else b"") + cut + marker)
-    return out
+    return [p if sizes[i] <= limit[i] else shorten(p, limit[i]) for i, p in enumerate(parts)]
 
 
 def main():
@@ -173,7 +191,7 @@ def main():
     os.chdir(top)
 
     tracked = tracked_plans()
-    own = local_state(tracked)
+    own, left_out = local_state(tracked)
     state = b""
     if own:
         with open(STATE, "rb") as f:
@@ -204,6 +222,7 @@ def main():
     if busy:
         card += ("In progress: %s (git status shows how to continue or abort)\n" % busy).encode()
     card += ("Newest plan%s: %s\n" % (where, plan)).encode()
+    card += left_out.encode()
     if own:
         parts = sections(state)
         here = rebasing(gitdir) or on

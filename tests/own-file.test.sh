@@ -71,6 +71,18 @@ expect "nor is an absent one behind it the user's to write" "$code" 1
 run --in "$t/link" "$S"
 expect "a file behind a symlink does not count" "$code:$out" "1:not own: $S: it is reached through a symlink"
 
+# A missing file behind a folded name may lie behind a link: writing it would write into the link's target.
+git init -q "$t/alike" && mkdir -p "$t/alike/docs" "$t/alike/x" && ln -s ../x "$t/alike/docs/plan${long_s}"
+if [ -e "$t/alike/docs/plans" ]; then
+  run --in "$t/alike" "$S"
+  expect "an absent file behind a look-alike symlink is not the user's to write" "$code:$out" \
+    "1:not own: $S: another name that the volume reads as this one is there"
+else
+  echo "skip a look-alike symlink: this volume does not fold it"
+fi
+run --in "$t/own" no/such/dir.md
+expect "a really absent file stays absent" "$code:$out" "0:absent: no/such/dir.md"
+
 planted inner . .devos-state.md
 git init -q "$t/super.src" && git -C "$t/super.src" -c protocol.file.allow=always submodule add -q "$t/inner.src" docs/plans 2>/dev/null &&
   git -C "$t/super.src" commit -qm x && git -c protocol.file.allow=always clone -q --recurse-submodules "$t/super.src" "$t/super" 2>/dev/null

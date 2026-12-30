@@ -91,6 +91,16 @@ mkdir -p "$tmp/off"
 printf '{"pluginConfigs":{"developer-os@x":{"options":{"repeat_failure":false}}}}' > "$tmp/off/settings.json"
 check "repeat_failure option false" "$(run "$(bash_fail s5 'ls')" CLAUDE_CONFIG_DIR="$tmp/off")" silent
 check "bad JSON" "$(run 'not json')" silent
+# HOOKS-27: an empty entry of an older marketplace does not hide the active one's option.
+printf '{"pluginConfigs":{"developer-os@old":{"options":{}},"developer-os@new":{"options":{"repeat_failure":false}}}}' > "$tmp/off/settings.json"
+run "$(bash_fail s19 'ls')" CLAUDE_CONFIG_DIR="$tmp/off" >/dev/null; run "$(bash_fail s19 'ls')" CLAUDE_CONFIG_DIR="$tmp/off" >/dev/null
+check "an entry without the option does not hide a later one" "$(run "$(bash_fail s19 'ls')" CLAUDE_CONFIG_DIR="$tmp/off")" silent
+# HOOKS-27: the same command in another directory is another call.
+cwd_fail() { printf '{"session_id":"s20","cwd":"%s","tool_name":"Bash","tool_input":{"command":"npm test"}}' "$1"; }
+run "$(cwd_fail /a)" >/dev/null; run "$(cwd_fail /b)" >/dev/null
+check "one failure in each of three directories: silent" "$(run "$(cwd_fail /c)")" silent
+run "$(cwd_fail /a)" >/dev/null
+check "a third failure in one directory fires" "$(run "$(cwd_fail /a)")" fire
 mkdir -p "$tmp/data/repeat-failure" && printf '[]' > "$tmp/data/repeat-failure/s7"
 run "$(bash_fail s7 'make')" >/dev/null; run "$(bash_fail s7 'make')" >/dev/null
 check "corrupt state file is reset" "$(run "$(bash_fail s7 'make')")" fire

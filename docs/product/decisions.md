@@ -813,6 +813,7 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-10:** the stack listing of other projects' notes no longer skips `_inbox/`: an active note there is an
   approved capture (D4) and counts like a filed one, so a lesson the user approved reaches other projects of its stack
   without waiting for brain-review. A `status: inbox` note and an `origin: external` note stay out (BRAIN-02).
+- **Amended 2026-12-31:** the stack listing needs a listed note of the slug itself (D30, amended 2026-12-31).
 
 ## D25. Every agent has a turn cap
 
@@ -856,6 +857,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   counts.
 - **Amended 2026-12-30:** PowerShell and Monitor calls with a command are keyed on the command, as Bash is, and a
   subagent, which has no user to ask, is told to stop and report back in its final answer (HOOKS-22).
+- **Amended 2026-12-31:** the key also holds the input's `cwd`: one command that fails once in each of three
+  directories is three calls (HOOKS-27).
 
 ## D27. No skill `paths:`, hook `if:` or `PreCompact` hook yet
 
@@ -1152,6 +1155,14 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   name, so opening a session there ran a program of the repository's choice. Checking the config for such a filter was
   tried first and rejected: two review rounds found a filter it missed, one of them the user's own (git-lfs runs the
   extensions a repository's config names). The cost: a change that is not staged ranks no note at session start.
+- **Amended 2026-12-31 (HOOKS-25):** at an edit, a note without a `refs:` match is named only when it carries two of
+  the path's words, or one word that both the edited file's name and the note's file name carry, and its line says
+  `may cover`. One shared tag or word named a note for most files of this repository (323 of 378).
+- **Amended 2026-12-31 (HOOKS-28):** `brain-index.py` prints nothing for a slug with no listed note of its own, so
+  no other project's note is shown either: a cloned repository with an invented slug and a `package.json` got up to 3
+  paths and summaries of other projects. What stays: a repository that names the slug of one of your projects gets
+  that project's notes and up to 3 same-stack notes of your other projects; `DEVELOPER_OS_BRAIN_INDEX=off` is the
+  escape. Cost: a new project gets no cross-project note until it has one of its own.
 
 ## D31. A skill merges a PR only on a merge chosen up front
 

@@ -75,8 +75,8 @@ def option(config):
     try:
         configs = json.loads(head(os.path.join(config, "settings.json"), 1 << 20)).get("pluginConfigs") or {}
         for key, entry in configs.items():
-            if key.split("@")[0] == "developer-os":
-                v = (entry.get("options") or {}).get("brain_vault")
+            if key.split("@")[0] == "developer-os" and "brain_vault" in (entry.get("options") or {}):
+                v = entry["options"]["brain_vault"]
                 return v.strip() if isinstance(v, str) else ""
     except (OSError, ValueError, AttributeError):
         pass  # a missing or malformed settings.json means the option is unset

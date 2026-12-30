@@ -186,8 +186,9 @@ def _option(config, name="brain_vault"):
     try:
         configs = json.loads(read_regular(os.path.join(config, "settings.json"), 1 << 20)).get("pluginConfigs") or {}
         for key, entry in configs.items():
-            if key.split("@")[0] == "developer-os":
-                return (entry.get("options") or {}).get(name)
+            # An entry of a marketplace no longer used stays in the file, so one without the option is passed over.
+            if key.split("@")[0] == "developer-os" and name in (entry.get("options") or {}):
+                return entry["options"][name]
     except (OSError, ValueError, AttributeError):
         pass  # a missing or malformed settings.json means the option is unset
     return None
@@ -290,13 +291,15 @@ ABSENT = "no file has exactly that name"
 
 
 def exact(top, path):
-    """"" when every part of PATH (relative to TOP) exists under exactly that name and is no symlink, else why not. A
-    volume that folds names also opens `docs/plan\u017f` as docs/plans, and git's `icase` folds ASCII only."""
+    """"" when every part of PATH (relative to TOP) exists under exactly that name and is no symlink, else why not;
+    ABSENT only when nothing opens under the missing name. A volume that folds names also opens `docs/plan\u017f` as
+    docs/plans, a link included, and git's `icase` folds ASCII only."""
     at = top
     for part in path.split("/"):
         try:
             if part not in os.listdir(at):
-                return ABSENT
+                there = os.path.lexists(os.path.join(at, part))
+                return "another name that the volume reads as this one is there" if there else ABSENT
         except OSError:
             return "it cannot be read"
         at = os.path.join(at, part)
