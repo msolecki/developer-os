@@ -201,6 +201,15 @@ expect "redaction: a repeated error" \
   "$(printf 'repeated-error\t%s\t2\tdemo\t-\tBash: cannot reach postgres[REDACTED] key [REDACTED]' "$today")" "$(printf '%s\n' "$out" | grep '^repeated-error')"
 expect "redaction: an opener" \
   "$(printf 'clean-finish\t%s\t1\tdemo\t-\tdeploy with [REDACTED] please' "$today")" "$(printf '%s\n' "$out" | grep '^clean-finish')"
+# SEC-33: a PuTTY key file goes whole, up to its Private-MAC line, or to the end of a paste cut before that line.
+ppk=$(python3 -I -B -c 'import sys
+sys.path.insert(0, sys.argv[1])
+import harvest
+key = "PuTTY-User-Key-File-3: ssh-ed25519\nEncryption: none\nComment: c\nPublic-Lines: 1\nFAKEpublic\nPrivate-Lines: 1\nFAKEprivate\n"
+print(" ".join(harvest.redact("before\n" + key + "Private-MAC: 00ff\nafter").split()))
+print(" ".join(harvest.redact("before\n" + key).split()))' "$R/plugin/skills/session-retro")
+expect "redaction: a PuTTY key file leaves no line, the text around it stays" \
+  "$(printf 'before [REDACTED] after\nbefore [REDACTED]')" "$ppk"
 mkdir -p "$T/bare/skills/session-retro"
 cp "$H" "$T/bare/skills/session-retro/harvest.py"
 out=$(python3 -I "$T/bare/skills/session-retro/harvest.py" --since 14d --root "$T/secret" --cwd /work/demo)

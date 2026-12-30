@@ -12,7 +12,8 @@ REDACTED = "[REDACTED]"
 # The definition secret_scan.py parses: the pattern is read from guard_core.py's text, since D2 allows no dynamic import.
 DEFINITION = re.compile(r'^SECRET = (?:re\.compile|lazy_regex)\(((?:\s*r"(?:[^"\\\n]|\\.)*")+)\s*(?:,\s*(re\.[A-Z]+(?:\s*\|\s*re\.[A-Z]+)*)\s*,?\s*)?\)',
                         re.M)
-PRIVATE_KEY = re.compile(r"-----BEGIN[^-]*-----.*?(?:-----END[^-]*-----|\Z)", re.S)
+PRIVATE_KEY = re.compile(r"-----BEGIN[^-]*-----.*?(?:-----END[^-]*-----|\Z)"
+                         r"|PuTTY-User-Key-File-\d+:.*?(?:Private-MAC:[^\n]*|\Z)", re.S)
 PERSONAL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\b\d{1,3}(?:\.\d{1,3}){3}\b")
 RETRACTION = re.compile(r"you['\u2019]?re right|I was wrong|my mistake|I misread|that was incorrect|I retract", re.I)
 REJECTED = "User rejected tool use"
