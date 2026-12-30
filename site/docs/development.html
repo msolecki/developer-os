@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@8d9f16c6ac87">
+<meta name="dos-source" content="docs/development.md@0f0507f54ede">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -508,8 +508,8 @@ every worktree shares, and the exit codes (0, 1, 2; 2 also for a bare repository
 relative path);
 <code>tests/patterns.test.sh</code> feeds edits to <code>patterns.py</code> and expects the note for each pattern and silence
 for a test path, a Markdown file and an edit that adds nothing, a state directory of mode 700 with files of
-mode 600, a session file 9 days old removed while newer ones stay (also by a run that prints nothing), and the
-list of shown notes cut to its newest 5000;
+mode 600, a session file 9 days old removed while newer ones stay (also by a run that prints nothing, which keeps
+its own session's files however old), and the list of shown notes cut to its newest 5000;
 <code>tests/setup-check.test.sh</code> runs setup-check's <code>check.py</code> with a fake <code>PATH</code> and config directory and checks
 each line, that a vault path in a project's <code>CLAUDE.md</code> is ignored, that <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY=1</code>
 counts as auto memory off, that the auto-memory advice waits for a promoted note (an empty vault, an approved capture in <code>_inbox/</code>, an inbox, archived or template note and a shipped sample do not count; a missing vault holds none), that the script runs without <code>os.getuid</code>, and that a hanging <code>gh auth status</code> is cut off with a warning while the later
