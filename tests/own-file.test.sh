@@ -32,13 +32,15 @@ git -C "$t/own" worktree add -q -b wt "$t/wt" 2>/dev/null
 mkdir -p "$t/wt/docs/plans" && printf 'mine\n' > "$t/wt/$S"
 run --in "$t/wt" "$S"
 expect "a linked worktree's own file counts" "$code" 0
-run --in "$t/own" "$S" docs/plans/absent.md
-expect "one path that does not count fails the call" "$code:$(printf '%s\n' "$out" | grep -c '^not own: docs/plans/absent.md: ')" "1:1"
+run --in "$t/own" "$S" docs/plans/absent.md no/such/dir.md
+expect "an absent file is the user's to write" "$code:$(printf '%s\n' "$out" | grep -c '^absent: ')" "0:2"
 
 planted tracked docs/plans .devos-state.md
 mkdir "$t/tracked/pkg"
 run --in "$t/tracked" "$S"
 expect "a tracked file does not count" "$code:$out" "1:not own: $S: git tracks it"
+run --in "$t/tracked" docs/plans/absent.md "$S"
+expect "one path that does not count fails the call" "$code" 1
 run --in "$t/tracked/pkg" "$S"
 expect "nor from a subdirectory" "$code" 1
 git -C "$t/tracked" update-index --skip-worktree "$S"
@@ -64,6 +66,8 @@ for c in file dir upper; do
 done
 
 git init -q "$t/link" && mkdir -p "$t/link/docs" "$t/link/x" && printf 'planted\n' > "$t/link/x/.devos-state.md" && ln -s ../x "$t/link/docs/plans"
+run --in "$t/link" docs/plans/absent.md
+expect "nor is an absent one behind it the user's to write" "$code" 1
 run --in "$t/link" "$S"
 expect "a file behind a symlink does not count" "$code:$out" "1:not own: $S: it is reached through a symlink"
 

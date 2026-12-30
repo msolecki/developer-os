@@ -189,7 +189,7 @@ first decides whether the repository is trusted (asking once when unclear): a th
 `Untrusted repository` line in every brief, so reviewers only read, and your own project a
 `Trusted repository: yes` line, which lets a reviewer run an installed local scanner. Before the
 first dispatch it writes the decision as `Trusted: yes` or `Trusted: no` in its `.devos-state.md` section; after a
-compaction a missing line, or a state file git tracks, means not trusted. Each
+compaction a missing line, or a state file that came with the repository, means not trusted. Each
 perspective's report is written to `docs/plans/.devos-audit/<date>/` (never committed), and a resumed run dispatches
 only the missing ones. A state or report file that git tracks, or one that a symlink, a submodule or a look-alike name brought in, resumes nothing and
 replaces no reviewer: it is reported, the perspective is dispatched as in a fresh run, and the new reports go to a
@@ -428,7 +428,7 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   trusted, and for an item with an `Unverified: Check not run (untrusted repository)` line, nothing that executes
   repository code (tests, lint, type-check, build, a package manager, a repository script) runs, by the session or a
   delegate, before your explicit yes, which names what will run. Without it at the baseline the run stops and lists the
-  commands. The decision is kept on the state section's `Trust:` line, for this run only, and ignored in a state file git tracks.
+  commands. The decision is kept on the state section's `Trust:` line, for this run only, and ignored in a state file that came with the repository.
 - **Tracked files:** a state file or an approved plan that git tracks, or one that a symlink, a submodule or a look-alike name brought in, never stands for
   you: nothing resumes from the state file, and `docs/plans/approved/<ID>.md` is treated as a pending plan, whose text
   you are shown and asked about.

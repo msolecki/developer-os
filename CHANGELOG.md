@@ -93,7 +93,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Session hooks no longer start a program that a repository's own git configuration or hooks name. In a repository
   delivered with its `.git` directory, brain-index ran a clean filter (a submodule's too), `gpg.program`, the
   `post-index-change` hook or a partial clone's remote command at session start when a vault was configured. SECURITY.md
-  and setup-check say to read `.git/config`, `.git/info/attributes` and `.git/hooks/` first (SEC-28).
+  and setup-check say to read `.git/config`, `.git/info/attributes` and `.git/hooks/` first. The ranking of the listed
+  notes no longer counts changes that are not staged (D30 amended) (SEC-28).
 - pr-cycle, audit-to-backlog and implement-backlog no longer take a file git tracks as your own decision. A committed
   `docs/plans/.devos-state.md` resumes nothing, a committed review report replaces no reviewer, and a committed
   `docs/plans/approved/<ID>.md` is a pending plan that you are asked about. One script, `own_file.py`, tells such a file

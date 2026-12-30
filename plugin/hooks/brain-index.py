@@ -22,7 +22,7 @@ STACKS = [("node", ("package.json",), {"nodejs", "javascript", "js"}),
           ("rust", ("Cargo.toml",), set()),
           ("go", ("go.mod",), {"golang"})]
 COMPACT_NOTES = 6  # after a compaction: the hub and the next 5 notes
-# Ranking by the branch's work: its name, the files its commits and the working tree change (D30, amended 2026-12-10).
+# Ranking by the branch's work: its name, the files its commits and the index change (D30, amended 2026-12-30).
 BASES = ("development", "origin/development", "dev", "origin/dev", "main", "origin/main", "master", "origin/master")
 DEFAULT_BRANCHES = {"development", "dev", "main", "master", "HEAD"}
 MAX_COMMITS, MAX_PATHS, GIT_SECONDS, WORK_SECONDS = 50, 300, 1, 2.0
@@ -53,24 +53,13 @@ def git_lines(top, end, *args):
     return os.fsdecode(out).splitlines() if code == 0 else []
 
 
-def own_filter(top, end):
-    """Whether the repository's own config defines a clean filter, or git cannot say: diff-index then runs it on a file
-    whose index entry looks unchanged but is no older than the index, which a delivered .git can arrange."""
-    left = end - time.monotonic()
-    code, out = _devos.run_git("-C", top, "config", "--show-scope", "--name-only", "--get-regexp",
-                               r"^filter\..*\.(clean|process)$", timeout=min(GIT_SECONDS, left)) if left > 0.05 else (-1, b"")
-    return code != 1 and (code != 0 or any(s.startswith((b"local", b"worktree")) for s in out.splitlines()))
-
-
 def work_terms(top):
-    """Words of the branch name and of the files its commits and the working tree change; reads no file content.
+    """Words of the branch name and of the files its commits and the index change; reads no file of the working tree.
     All git calls share WORK_SECONDS, so a slow repository costs the ranking, never the list."""
     end = time.monotonic() + WORK_SECONDS
     branch = (git_lines(top, end, "rev-parse", "--abbrev-ref", "HEAD") or [""])[0]
-    # Not `git diff`: it runs the repository's clean filters and its post-index-change hook; `dirty`, or git runs
-    # `status` inside each submodule, under that submodule's own config.
-    paths = [] if own_filter(top, end) else git_lines(
-        top, end, "diff-index", "--name-only", "--ignore-submodules=dirty", "HEAD")[:MAX_PATHS // 2]
+    # --cached: comparing a file of the working tree can start a clean filter that the repository's config names.
+    paths = git_lines(top, end, "diff-index", "--cached", "--name-only", "HEAD")[:MAX_PATHS // 2]
     if branch and branch not in DEFAULT_BRANCHES:
         # One listing finds the bases that exist, so a missing one costs no call.
         refs = ["refs/heads/" + b if "/" not in b else "refs/remotes/" + b for b in BASES]

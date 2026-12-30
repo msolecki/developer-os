@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@d0501deae687">
+<meta name="dos-source" content="CHANGELOG.md@495de522f0f7">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -135,7 +135,8 @@ audit and say to use a workflow.</li>
 <li>Session hooks no longer start a program that a repository's own git configuration or hooks name. In a repository
 delivered with its <code>.git</code> directory, brain-index ran a clean filter (a submodule's too), <code>gpg.program</code>, the
 <code>post-index-change</code> hook or a partial clone's remote command at session start when a vault was configured. SECURITY.md
-and setup-check say to read <code>.git/config</code>, <code>.git/info/attributes</code> and <code>.git/hooks/</code> first (SEC-28).</li>
+and setup-check say to read <code>.git/config</code>, <code>.git/info/attributes</code> and <code>.git/hooks/</code> first. The ranking of the listed
+notes no longer counts changes that are not staged (D30 amended) (SEC-28).</li>
 <li>pr-cycle, audit-to-backlog and implement-backlog no longer take a file git tracks as your own decision. A committed
 <code>docs/plans/.devos-state.md</code> resumes nothing, a committed review report replaces no reviewer, and a committed
 <code>docs/plans/approved/&lt;ID&gt;.md</code> is a pending plan that you are asked about. One script, <code>own_file.py</code>, tells such a file
