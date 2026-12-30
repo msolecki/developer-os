@@ -184,7 +184,9 @@ names() {
   # A template the sed below no longer reads would compare nothing and pass.
   [ "$count" -gt 0 ] || fail standard plugin/project-template/ "no name read for the docs/$1 line of \"## The standard\""
 }
-sed -nE 's/^## (.*)/\1/p; s/^\*\*([^*:]+):\*\*.*/\1/p' "$t/decisions/0001-template.md" | names decisions/
+# Headings and bold fields go separately: together, either kind kept the count above zero with the other gone.
+sed -nE 's/^## (.*)/\1/p' "$t/decisions/0001-template.md" | names decisions/
+sed -nE 's/^\*\*([^*:]+):\*\*.*/\1/p' "$t/decisions/0001-template.md" | names decisions/
 sed -nE 's/^- \*\*([^*:]+):\*\*.*/\1/p' "$t/pitfalls.md" | names pitfalls.md
 sed -nE 's/^(## .*)/\1/p' "$t/CURRENT-STATE.md" | names CURRENT-STATE.md
 

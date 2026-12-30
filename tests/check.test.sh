@@ -169,6 +169,13 @@ run "a template ADR heading renamed without docs-sync" fail "standard: plugin/sk
 edit plugin/project-template/docs/pitfalls.md '/^- \*\*[^*]*:\*\*/d'
 run "a template with no name to compare" fail "standard: plugin/project-template/: no name read for the docs/pitfalls.md line"
 
+# CHECK-21: Date and Status kept the ADR template's count above zero with every heading gone.
+edit plugin/project-template/docs/decisions/0001-template.md '/^## /d'
+run "an ADR template without headings" fail "standard: plugin/project-template/: no name read for the docs/decisions/ line"
+
+edit plugin/project-template/docs/decisions/0001-template.md '/^\*\*[^*]*:\*\*/d'
+run "an ADR template without bold fields" fail "standard: plugin/project-template/: no name read for the docs/decisions/ line"
+
 edit plugin/skills/bug-triage/SKILL.md 's|\[untrusted-data\.md\](\.\./instruction-review/references/untrusted-data\.md)|the untrusted-data rule|'
 run "a skill naming untrusted data without the link" fail "fence: plugin/skills/bug-triage/SKILL.md: says untrusted data without linking instruction-review/references/untrusted-data.md"
 

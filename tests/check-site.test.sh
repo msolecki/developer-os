@@ -301,6 +301,33 @@ expect "a js quote marker before a template string fails" fail "$unread"
 quote_fixture
 mkdir -p "$T/site/assets"; printf "var A = [\n/*quote:plugin/hooks/h.py*/ \"x\", /*quote:plugin/hooks/h.py*/ 'Run the fast check first if you have not (core rules).'];\n" > "$T/site/assets/q.js"
 expect "a later quoted literal does not cover an unread marker before it" fail "$unread"
+# CHECK-21: forms that were skipped without a message. jsq TEXT: a site script of one array that holds TEXT on line 2.
+jsq() { quote_fixture; mkdir -p "$T/site/assets"; printf 'var A = [\n%s\n];\n' "$1" > "$T/site/assets/q.js"; }
+said='Run the fast check first if you have not (core rules).'
+jsq "/*quote:plugin/missing.py*//*quote:plugin/hooks/h.py*/ '$said'"
+expect "two markers without a space: the first is reported, not joined to the second" fail "$unread"
+jsq "/*quote:plugin/hooks/h.py*/ 'Run the fast check first ' + 'and then deploy.'"
+expect "a concatenated quote fails" fail "site: site/assets/q.js:2: a quoted string is concatenated with +, so only its first part is checked"
+jsq "/*quote:plugin/hooks/h.py*/ 'Run the fast check first ' /* why */
+  + 'and then deploy.'"
+expect "a quote concatenated on the next line fails" fail "is concatenated with +"
+jsq "/** quote:plugin/hooks/h.py */ '$said'"
+expect "a quote marker in a doc comment fails" fail "$unread"
+jsq "//quote:plugin/hooks/h.py
+'$said'"
+expect "a quote marker in a line comment fails" fail "$unread"
+quote_fixture
+printf "<p>x</p>\n<p data-quote='plugin/hooks/h.py'>Anything.</p>\n" > "$T/site/q.html"
+expect "a single-quoted data-quote attribute fails" fail "site: site/q.html:2: a data-quote attribute is not read"
+quote_fixture
+printf '<p data-quote="plugin/hooks/h.py">Anything.\n' > "$T/site/q.html"
+expect "a data-quote element that is never closed fails" fail "site: site/q.html:1: a data-quote attribute is not read"
+quote_fixture
+printf "<script>\nvar A = /*quote:plugin/hooks/h.py*/ 'Run it twice.';\n</script>\n" > "$T/site/q.html"
+expect "a quote in an inline script is compared" fail "site: site/q.html: the text quoted from plugin/hooks/h.py is not in it: \"Run it twice.\""
+quote_fixture
+printf '<p>x</p>\n<script type="module">\nvar A = /*quote:plugin/hooks/h.py*/ "x";\n</script>\n' > "$T/site/q.html"
+expect "an unread marker in an inline script names its line" fail "site: site/q.html:3: a /*quote: marker is not followed by a single-quoted string"
 
 # The home Open Graph card's headline is the landing page's <h1>.
 base
