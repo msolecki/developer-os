@@ -403,4 +403,84 @@ printf '# me\r\nBrain vault: %s\r\n' "$tmp/vault" > "$tmp/config/CLAUDE.md"
 run
 check "a CRLF CLAUDE.md names the vault" "$(has 'PROJECTS/demo-app.md')" yes
 
+# A repository delivered with its .git directory names programs in its config and hooks: the hook starts none (SEC-28).
+evilc() { git -C "$evil" -c user.name=t -c user.email=t@example.com "$@" >/dev/null 2>&1; }
+# planted NAME: a repository with one commit and $evil/prog, which leaves $evil/ran behind when something starts it.
+planted() {
+  evil=$tmp/$1
+  mkdir -p "$evil"
+  git -C "$evil" init -q
+  printf 'Vault project slug: demo-app\n' > "$evil/_Context.md"
+  printf 'x\n' > "$evil/ledger.txt"
+  evilc add ledger.txt
+  evilc commit -m init
+  printf '#!/bin/sh\n: > "%s/ran"\nexit 1\n' "$evil" > "$evil/prog"
+  chmod +x "$evil/prog"
+}
+ran() { [ -e "$evil/ran" ] && echo yes || echo no; }
+fourth() { printf '%s\n' "$out" | sed -n 4p | cut -d' ' -f1; }
+note DEV/ledger-export.md demo-app active "$(ago 30)" "Ledger export."
+note DEV/invoice-numbers.md demo-app active "$(ago 30)" "Invoice numbers."
+
+# git calls a clean filter only for a file whose stat differs from the index.
+planted clean
+git -C "$evil" config filter.x.clean "'$evil/prog'"
+printf '*.txt filter=x\n' > "$evil/.git/info/attributes"
+touch -t 203001010000 "$evil/ledger.txt"
+run startup "$evil"
+check "filter.x.clean of the repository is not run" "$(ran)" no
+check "a file with a changed stat still ranks its note" "$(fourth)" "DEV/ledger-export.md"
+
+# A commit with a signature header makes `git log` start gpg.program when log.showSignature is on.
+planted signed
+evilc checkout -b topic
+printf 'y\n' > "$evil/invoice.txt"
+evilc add invoice.txt
+evilc commit -m invoice
+git -C "$evil" cat-file commit HEAD | awk '/^$/ && !done { print "gpgsig -----BEGIN PGP SIGNATURE-----"; print " x"; print " -----END PGP SIGNATURE-----"; done = 1 } { print }' > "$evil/commit"
+git -C "$evil" update-ref HEAD "$(git -C "$evil" hash-object -t commit -w "$evil/commit")"
+git -C "$evil" config log.showSignature true
+git -C "$evil" config gpg.program "$evil/prog"
+run startup "$evil"
+check "gpg.program of the repository is not run" "$(ran)" no
+check "the signed commit's files still rank their note" "$(fourth)" "DEV/invoice-numbers.md"
+
+planted index-hook
+printf '#!/bin/sh\n"%s/prog"\n' "$evil" > "$evil/.git/hooks/post-index-change"
+chmod +x "$evil/.git/hooks/post-index-change"
+touch -t 203001010000 "$evil/ledger.txt"
+run startup "$evil"
+check "the post-index-change hook of the repository is not run" "$(ran)" no
+
+# A submodule has its own config, which `git status` inside it would read.
+planted nested
+top=$evil
+planted nested/sub
+evil=$top
+evilc add sub
+evilc commit -m sub
+git -C "$evil/sub" config filter.x.clean "'$evil/sub/prog'"
+printf '*.txt filter=x\n' > "$evil/sub/.git/info/attributes"
+touch -t 203001010000 "$evil/sub/ledger.txt"
+run startup "$evil"
+evil=$top/sub
+check "filter.x.clean of a submodule is not run" "$(ran)" no
+
+# A partial clone fetches a missing object on demand, with the command its remote names.
+planted promisor
+tree=$(git -C "$evil" rev-parse 'HEAD^{tree}')
+evilc checkout -b topic
+printf 'y\n' > "$evil/invoice.txt"
+evilc add invoice.txt
+evilc commit -m invoice
+git -C "$evil" config core.repositoryformatversion 1
+git -C "$evil" config extensions.partialClone origin
+git -C "$evil" config remote.origin.promisor true
+git -C "$evil" config remote.origin.url "ext::$evil/prog"
+git -C "$evil" config protocol.ext.allow always
+rm -f "$evil/.git/objects/$(printf '%s' "$tree" | cut -c1-2)/$(printf '%s' "$tree" | cut -c3-)"
+run startup "$evil"
+check "the remote command of a partial clone is not run" "$(ran)" no
+check "a partial clone with a missing object still lists notes" "$code:$(has 'PROJECTS/demo-app.md')" "0:yes"
+
 exit $failed

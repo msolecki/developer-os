@@ -58,7 +58,9 @@ def work_terms(top):
     All git calls share WORK_SECONDS, so a slow repository costs the ranking, never the list."""
     end = time.monotonic() + WORK_SECONDS
     branch = (git_lines(top, end, "rev-parse", "--abbrev-ref", "HEAD") or [""])[0]
-    paths = git_lines(top, end, "diff", "--name-only", "HEAD")[:MAX_PATHS // 2]
+    # Not `git diff`: it runs the repository's clean filters and its post-index-change hook; `dirty`, or git runs
+    # `status` inside each submodule, under that submodule's own config.
+    paths = git_lines(top, end, "diff-index", "--name-only", "--ignore-submodules=dirty", "HEAD")[:MAX_PATHS // 2]
     if branch and branch not in DEFAULT_BRANCHES:
         # One listing finds the bases that exist, so a missing one costs no call.
         refs = ["refs/heads/" + b if "/" not in b else "refs/remotes/" + b for b in BASES]
