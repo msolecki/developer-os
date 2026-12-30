@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@cbd6c76c1b47">
+<meta name="dos-source" content="docs/development.md@5169bd88126c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -427,11 +427,12 @@ a compaction summary is not taken for the user's next prompt;
 <code>tests/brain-garden.test.sh</code> runs brain-garden's <code>garden.py</code> with a fixed today on a fixture vault and expects the exact
 report (supersede cycles and chains, expiry, compiled notes, refs, archived and broken links, <code>(waiting for review)</code>
 hub markers whose note left <code>_inbox/</code>, orphans, skipped folders, git-ignored notes), and that the vault template has
-no such marker, that a code fence indented inside a list item hides its links, and runs the skill's secret-scan loop on a note named <code>a|b&amp;c.md</code>; <code>tests/brain-expired.test.sh</code> runs <code>brain-search/expired.py</code> on the whole vault and on <code>_inbox</code>, and its
+no such marker, that a code fence indented inside a list item hides its links, that a superseded note in <code>_inbox/</code> has its <code>superseded_by</code> checked, and runs the skill's secret-scan loop on a note named <code>a|b&amp;c.md</code>; <code>tests/brain-expired.test.sh</code> runs <code>brain-search/expired.py</code> on the whole vault and on <code>_inbox</code>, and its
 <code>--expiring</code> window with a fixed today (today and day 7 in, yesterday and day 8 out, soonest first) and its usage errors;
 <code>tests/brain-skill-searches.test.sh</code> runs the <code>rg</code> searches taken from the brain skills' <code>SKILL.md</code> files on temporary
 vaults: brain-project-refresh's hub search on every <code>project:</code> form the hooks accept, and the <code>status:</code> filters of
-brain-search, brain-compile and brain-setup on quoted and capitalized values;
+brain-search, brain-compile and brain-setup on quoted and capitalized values, and the <code>origin: external</code> filters of
+brain-search and brain-compile;
 <code>tests/brain-vault-commit.test.sh</code> runs <code>plugin/skills/brain-capture/vault_commit.py</code> in a temporary repository whose
 vault is a subdirectory and checks that only the named paths are committed while an unrelated staged file stays
 staged, both sides of a move (also when the move is already staged), a never-tracked move source and an ignored path

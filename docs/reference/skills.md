@@ -714,7 +714,7 @@ holding another one, a locked one, the branches of an active run, a branch with 
 merged branch is offered). A base name that a tag shares reads as the branch. The default or
 integration branch, `main`, `master`, `development`, `develop` and `dev` are never proposed; prints the Done / Not done / Needs you block; proposes,
 only where worth acting on, lessons (an addition to a note that already covers the topic is
-proposed as a diff to it; a compiled note without `compiled:` first gets its old `updated` date there), rule candidates (with the commit they would reverse), check candidates (for a
+proposed as a diff to it and applied through brain-capture, which refuses a dead note, scans for secrets and commits), rule candidates (with the commit they would reverse), check candidates (for a
 command or path to ask about first, one entry for the project's `.claude/developer-os-guard.json`), plan
 and docs updates (open items of a finished plan become `PLAN-` backlog items, P2 by default, with a
 session line), developer-os feedback (a misfired skill, hook or rule, as an issue draft and the command to file it) and
@@ -810,7 +810,7 @@ then smoke-tests with brain-search, passing it the vault path. Inside a git repo
 [Source](../../plugin/skills/brain-search/SKILL.md). Finds the vault from the path you give, the
 plugin's `brain_vault` option or the `Brain vault:` line of the user-level `CLAUDE.md` (never a project file, never by searching the disk), searches content and frontmatter with `rg`, drops archived notes (and `rejected`, an old status no skill writes; the status is read quoted or in any case),
 skips inbox notes that have expired (a passed `expires:`, or 30 days after `created` when the note has no such key) and ends with
-their count, ranks by `summary`/`tags`/name match, project slug, `active` over `inbox` and recency, reads the
+their count, marks every claim from an `origin: external` note as unreviewed, ranks by `summary`/`tags`/name match, project slug, `active` over `inbox` or external and recency, reads the
 top five (expired inbox notes are found by `expired.py` beside the skill; an `expires:` that is no real date counts as absent; its `--expiring <days>` option, which session-retro uses, lists instead the notes not yet expired that end within that many days), follows a superseded note's `superseded_by` chain to the current note (a broken or looping
 chain is incomplete history, with no note named current), and answers only from them with a path
 per claim. In the repository whose slug a note's `refs:` names, a claim whose file has a commit after
@@ -826,7 +826,8 @@ code is re-read in the current tree and cited as repository path plus defining s
 a PR number, not a SHA. It shows the final note and asks yes, inbox or no: a yes writes it
 `status: active` with `verified:` today (D4 amended 2026-12-09; it stays in `_inbox/` until brain-review
 files it), the answer inbox writes `status: inbox` with `expires:` (30 days after `created`). A note that cites
-repository paths gets `refs: ["<project slug>:<path>"]`. When a note already covers the topic,
+repository paths gets `refs: ["<project slug>:<path>"]`, and one whose text comes from outside the session owner
+gets `origin: external`, which keeps it unreviewed; such text is never appended to a note without that key. When a note already covers the topic,
 it shows a dated paragraph for that note and asks A (append), B (new inbox note) or C (nothing); it
 appends only on A, whoever started the capture. An addition to a compiled note without `compiled:` first records
 its old `updated` date there. An expired inbox note is no candidate for an append:
@@ -842,7 +843,7 @@ vault paths the same way.
 topic folder, likely duplicates, missing frontmatter keys and leaked secrets. Before a move it
 checks the name (`^[a-z0-9-]+$`) and that no other note has it, case-insensitively. It can supersede
 a named active note by another active one (not itself, not one already superseded; the old note
-stays in its folder); when the new note lacks a `project:` slug of the old one, it says so and adds the slug only on a yes. When a project hub links a note that left `_inbox/` in the run (promoted, merged, rejected or
+stays in its folder, and one still in `_inbox/` is filed into its topic folder first); when the new note lacks a `project:` slug of the old one, it says so and adds the slug only on a yes. When a project hub links a note that left `_inbox/` in the run (promoted, merged, rejected or
 archived as expired) as `(waiting for review)`, it shows the hub-line change as a diff and applies it only after a
 yes. It commits the paths each answer changed, and the hub edits after a yes, through brain-capture's
 `vault_commit.py`.
@@ -863,7 +864,7 @@ frontmatter (including `created:`, `updated:` and the shape of `expires:`, `refs
 as 2026-13-45, is invalid), inbox notes older than 7 days, expired inbox notes (an invalid `expires:` counts as absent,
 so the note expires 30 days after `created`), active notes not updated in 180 days, status/folder
 mismatches, broken links and links to archived notes, superseded notes whose `superseded_by` is
-missing, dangling or looping, compiled notes with a source updated after their `compiled:` date (without one, after
+missing, dangling or looping (also for one left in `_inbox/`), compiled notes with a source updated after their `compiled:` date (without one, after
 their `updated`), compiled notes with an archived source, `(waiting for review)` hub markers whose
 note is no longer in `_inbox/`, orphans with a percentage (a superseded note is never one), likely
 duplicates (a project note and its `-overview` note are not), and rules stated by three or more
@@ -882,7 +883,7 @@ regex and a case-insensitive same-name check first, never overwriting a file, so
 ### brain-compile
 
 [Source](../../plugin/skills/brain-compile/SKILL.md). Takes 2–8 active notes on a topic (an approved
-`status: active` note in `_inbox/` counts; no `status: inbox`, archived or compiled notes). When a compiled note for the
+`status: active` note in `_inbox/` counts; no `status: inbox`, archived, compiled or `origin: external` notes). When a compiled note for the
 topic already exists (in `_inbox/` or filed; a superseded, archived or rejected one does not count, and its `superseded_by` is followed), it shows the diff against it and asks A refresh it in place
 (recommended), B write a new `-2` note, C stop, so garden's out-of-date line clears with no new file. The note
 records the day its sources were read in `compiled:`; when only that date is behind, A writes the date alone, except in
@@ -901,7 +902,7 @@ summary or status that no longer fits). A note of the slug whose `refs:` file ch
 `verified` date (checked with `git -C <repository root>`, so the working directory does not matter) is listed under Verify, with a `Changed refs` count; the skill does not edit it. A drifted code fact is usually replaced by a link to the
 repository doc, since the hub keeps only what outlives the repository. A claim it cannot check is
 listed as unchecked, not changed. Applied edits set `updated` to today, except link, marker and frontmatter edits alone in a
-hub that has `verified` (a rewritten `summary` is a claim, so it does raise `updated`). A hub still `status: inbox` also gets `expires:` 30 days ahead, or an old draft would stay expired.
+hub that has `verified` (a rewritten `summary` is a claim, so it does raise `updated`). The hub text passes brain-capture's secret scan before it is written. A hub still `status: inbox` also gets `expires:` 30 days ahead, or an old draft would stay expired.
 
 ### brain-import-memory
 
@@ -913,7 +914,8 @@ format, written `status: active` with `verified:` today once the user's number a
 `preference` (a line for the user-level `CLAUDE.md`), `project-rule` (a line for the repository's
 instruction file), `covered` or `skip` (with the reason). An expired inbox note and a `superseded` or `archived` note
 neither cover a file nor receive an addition; a superseded one leads to its active `superseded_by` note.
-An addition to a compiled note without `compiled:` first records its old `updated` date there.
+An addition to a compiled note without `compiled:` first records its old `updated` date there, and passes the secret scan first.
+Text from outside the session owner becomes a `new` note with `origin: external`, never an `add` to a note without that key.
 A file that contradicts a note shows both
 claims; the newer, better-evidenced one is proposed, otherwise the note stays. Secrets, account IDs,
 IP addresses and private contact details are redacted. Applies only the numbers the user names,

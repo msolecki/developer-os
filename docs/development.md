@@ -410,11 +410,12 @@ a compaction summary is not taken for the user's next prompt;
 `tests/brain-garden.test.sh` runs brain-garden's `garden.py` with a fixed today on a fixture vault and expects the exact
 report (supersede cycles and chains, expiry, compiled notes, refs, archived and broken links, `(waiting for review)`
 hub markers whose note left `_inbox/`, orphans, skipped folders, git-ignored notes), and that the vault template has
-no such marker, that a code fence indented inside a list item hides its links, and runs the skill's secret-scan loop on a note named `a|b&c.md`; `tests/brain-expired.test.sh` runs `brain-search/expired.py` on the whole vault and on `_inbox`, and its
+no such marker, that a code fence indented inside a list item hides its links, that a superseded note in `_inbox/` has its `superseded_by` checked, and runs the skill's secret-scan loop on a note named `a|b&c.md`; `tests/brain-expired.test.sh` runs `brain-search/expired.py` on the whole vault and on `_inbox`, and its
 `--expiring` window with a fixed today (today and day 7 in, yesterday and day 8 out, soonest first) and its usage errors;
 `tests/brain-skill-searches.test.sh` runs the `rg` searches taken from the brain skills' `SKILL.md` files on temporary
 vaults: brain-project-refresh's hub search on every `project:` form the hooks accept, and the `status:` filters of
-brain-search, brain-compile and brain-setup on quoted and capitalized values;
+brain-search, brain-compile and brain-setup on quoted and capitalized values, and the `origin: external` filters of
+brain-search and brain-compile;
 `tests/brain-vault-commit.test.sh` runs `plugin/skills/brain-capture/vault_commit.py` in a temporary repository whose
 vault is a subdirectory and checks that only the named paths are committed while an unrelated staged file stays
 staged, both sides of a move (also when the move is already staged), a never-tracked move source and an ignored path
