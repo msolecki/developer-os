@@ -382,7 +382,9 @@ pushes without force to your push remote and opens the PR in the base repository
 or reports the PR the branch already has. The PR title goes in single quotes, so the shell runs nothing in a commit
 subject, and a branch or remote name outside the safe pattern of
 [untrusted-data](../../plugin/skills/instruction-review/references/untrusted-data.md) stops it. A hook that refuses the
-commit or the push is final; it never merges the PR.
+commit or the push is final; it never merges the PR. It decides trust before any repository code runs: your own project
+gets no new question, while in a repository that is not trusted it asks before the fast check, the full suite and the
+commit and push hooks, naming their commands, stops without a yes, and gives code-review the `Untrusted repository` line.
 
 ### Which PR skill
 
@@ -599,7 +601,11 @@ bumps a version, pushes, publishes or rewrites a released section.
 backlog items, and backlog bullets that link a plan, go to implement-backlog. Before a launch: a clean tree, `claude` and `python3` on
 `PATH`, a known fast check, 2–6 lanes whose owned paths do not overlap (shared files such as a
 lockfile belong to no lane), a budget in USD you name for each lane (there is no default), and a
-git-ignored run directory and `.worktrees/`. The skill writes `lanes.json` (the root, the base commit,
+git-ignored run directory and `.worktrees/`. Before the first worktree the skill decides trust (your own project gets no
+new question) and keeps it on the `Trust:` line of its state section; a missing line, or one in a state file git tracks,
+counts as not trusted. In a repository that is not trusted it adds worktrees with `core.hooksPath` off and runs no
+worktree script of the project, its integration plan also names the full suite and the regeneration command, its commits
+in `_integrate` run no hook, and every integration review round gets the `Untrusted repository` line. The skill writes `lanes.json` (the root, the base commit,
 the turn cap and, per lane, its budget, optional model, fast check and extra tools) and shows it with one command;
 a lane that only searches, collects or verifies gets `"model": "sonnet"`, passed as `--model`;
 `lanes.py`, a standard-library script beside the skill, launches, reports, stops, resumes, integrates and cleans up the lanes
