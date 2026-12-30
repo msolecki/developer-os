@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@3bbddf5b19b5">
+<meta name="dos-source" content="docs/reference/skills.md@185349e8f09b">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -60,8 +60,8 @@ and audit skills below in one pass.</p>
 (<a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/project-baseline/references/stacks.md">stacks.md</a>: the ecosystems, their lockfiles,
 workspace markers, test files and outdated commands), plus <code>next.config.*</code>, the test runner, CI workflows,
 infrastructure code, API routes or handlers, a database and migrations, and a UI. It runs nothing to find them.
-In a workspace it reports a <code>Workspaces:</code> line and probes each package against its own stack; a language with
-no probe references file gets <code>No probes for: &lt;language&gt;</code>.</li>
+In a workspace it reports a <code>Workspaces:</code> line and probes each package against its own stack; a language or web
+framework with no probe references file gets <code>No probes for: &lt;name&gt;</code> (of the frameworks, only Next.js has one).</li>
 <li><strong>Which skills apply:</strong> project-baseline and docs-sync always; instruction-review when a
 <code>CLAUDE.md</code>/<code>AGENTS.md</code> exists; each conventions skill when its stack is present (typescript:
 <code>tsconfig.json</code> or <code>*.ts</code>; web-framework: a web framework dependency (<code>next</code>, <code>nuxt</code>, <code>@sveltejs/kit</code>,
@@ -564,11 +564,12 @@ publishing are separate steps the user starts.</p>
     <h3 id="deploy-checklist">deploy-checklist</h3>
     <p><a href="../../skills/deploy-checklist.html">Source</a>. Run before a release, not at setup.</p>
     <ul>
-<li><strong>Pre-deploy:</strong> the repository's real test, lint, typecheck and build commands, green CI and the
-release branch; migrations (staging run, backward compatibility, backup, lock time, tested
+<li><strong>Pre-deploy:</strong> the release commit's SHA on the release branch; the repository's real test, lint, typecheck and
+build commands, run on a clean checkout of that commit, and green CI for the same commit; migrations (staging run, backward compatibility, backup, lock time, tested
 rollback); feature-flag defaults; dashboards, error tracking, alerts and abort thresholds; the
 exact rollback command; a deployment window and an owner for an hour of monitoring.</li>
-<li><strong>Verdict:</strong> any failed or UNVERIFIED item is <code>NO-GO</code>; missing evidence is never counted as
+<li><strong>Verdict:</strong> <code>GO</code> or <code>NO-GO</code> with the release commit's short SHA, valid for that commit only. Any failed or
+UNVERIFIED item is <code>NO-GO</code>; missing evidence is never counted as
 passed. Migrations, flags, communication, monitoring and green CI can be <code>N/A: &lt;reason&gt;</code> when the repository
 shows they do not apply (for CI and monitoring the user also names the manual substitute); <code>N/A</code> passes the gate
 and is listed under the verdict. A specific fact you state counts as evidence,
@@ -974,8 +975,9 @@ retried, in one layer; authorization reads server-held facts.</p>
     <h3 id="comments-conventions">comments-conventions</h3>
     <p><a href="../../skills/comments-conventions.html">Source</a>. Loads when writing or reviewing code comments in TypeScript, JavaScript, Python or shell files. No comment by
 default (rename or extract first); never restate the next line or explain the change; a comment
-only for a past bug, a directive with its reason, the reason a swallowed error is correct, or a non-obvious platform fact, in one line; update or delete the
-comment with the code it describes. It governs only the comments the agent adds and leaves
+only for a past bug, a directive with its reason, the reason a swallowed error is correct, or a non-obvious platform fact, in one line; a docstring
+or JSDoc block only when a linter, a documentation generator or the project's own public API asks for it, stating what the
+signature does not show; update or delete the comment with the code it describes. It governs only the comments the agent adds and leaves
 existing ones alone, so project-init does not audit it.</p>
     <h2 id="related">Related</h2>
     <ul>

@@ -65,6 +65,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   verifies its findings with the configured verifier model.
 - deploy-checklist accepts `N/A` for green CI and for monitoring when the repository has neither and you name the manual
   substitute.
+- deploy-checklist names the release commit and gives its verdict for that commit only: the local checks count on a clean
+  checkout of it, and CI must be green for the same SHA.
+- comments-conventions covers docstrings and JSDoc (only when a linter, a documentation generator or the project's own
+  public API asks for them) and loads for `.mjs`, `.cjs`, `.mts` and `.cts` files.
+- project-init reads its rules for the `[settings]` and `[scaffold]` items from a references file, only when one of them
+  is needed.
 - postmortem and bug-triage backlog items use the audit-to-backlog item format (`INC-` and `BUG-` prefixes).
 - `eval-summary.py --diff` fails a case in which a `gate` grader failed in any with-plugin run, and the check requires an
   outcome grader in every eval case but the probe.
@@ -83,6 +89,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- project-init says `No probes for: <framework>` when a detected web framework has no probes of its own (all but
+  Next.js), instead of reporting it as if it had been checked.
+- project-baseline's pinned-actions probe no longer reports a commented-out `uses:` line or a quoted local action.
 - A script test run directly no longer writes to the repository a caller's `GIT_DIR` names, where it could leave
   `core.hooksPath=/dev/null` and turn the git hooks off. Every test loads `tests/lib.sh`, which drops the
   caller's git variables, and `tests/git-env.test.sh` names a test file that does not.

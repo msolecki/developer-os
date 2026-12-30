@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@3395fd9639d8">
+<meta name="dos-source" content="CHANGELOG.md@53bcaa17c21b">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -107,6 +107,12 @@ is retried without the configured model. The script moved to <code>plugin/skills
 verifies its findings with the configured verifier model.</li>
 <li>deploy-checklist accepts <code>N/A</code> for green CI and for monitoring when the repository has neither and you name the manual
 substitute.</li>
+<li>deploy-checklist names the release commit and gives its verdict for that commit only: the local checks count on a clean
+checkout of it, and CI must be green for the same SHA.</li>
+<li>comments-conventions covers docstrings and JSDoc (only when a linter, a documentation generator or the project's own
+public API asks for them) and loads for <code>.mjs</code>, <code>.cjs</code>, <code>.mts</code> and <code>.cts</code> files.</li>
+<li>project-init reads its rules for the <code>[settings]</code> and <code>[scaffold]</code> items from a references file, only when one of them
+is needed.</li>
 <li>postmortem and bug-triage backlog items use the audit-to-backlog item format (<code>INC-</code> and <code>BUG-</code> prefixes).</li>
 <li><code>eval-summary.py --diff</code> fails a case in which a <code>gate</code> grader failed in any with-plugin run, and the check requires an
 outcome grader in every eval case but the probe.</li>
@@ -125,6 +131,9 @@ audit and say to use a workflow.</li>
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>project-init says <code>No probes for: &lt;framework&gt;</code> when a detected web framework has no probes of its own (all but
+Next.js), instead of reporting it as if it had been checked.</li>
+<li>project-baseline's pinned-actions probe no longer reports a commented-out <code>uses:</code> line or a quoted local action.</li>
 <li>A script test run directly no longer writes to the repository a caller's <code>GIT_DIR</code> names, where it could leave
 <code>core.hooksPath=/dev/null</code> and turn the git hooks off. Every test loads <code>tests/lib.sh</code>, which drops the
 caller's git variables, and <code>tests/git-env.test.sh</code> names a test file that does not.</li>
