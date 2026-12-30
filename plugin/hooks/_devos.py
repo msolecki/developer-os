@@ -291,13 +291,15 @@ ABSENT = "no file has exactly that name"
 
 
 def exact(top, path):
-    """"" when every part of PATH (relative to TOP) exists under exactly that name and is no symlink, else why not. A
-    volume that folds names also opens `docs/plan\u017f` as docs/plans, and git's `icase` folds ASCII only."""
+    """"" when every part of PATH (relative to TOP) exists under exactly that name and is no symlink, else why not;
+    ABSENT only when nothing opens under the missing name. A volume that folds names also opens `docs/plan\u017f` as
+    docs/plans, a link included, and git's `icase` folds ASCII only."""
     at = top
     for part in path.split("/"):
         try:
             if part not in os.listdir(at):
-                return ABSENT
+                there = os.path.lexists(os.path.join(at, part))
+                return "another name that the volume reads as this one is there" if there else ABSENT
         except OSError:
             return "it cannot be read"
         at = os.path.join(at, part)
