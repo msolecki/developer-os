@@ -45,7 +45,7 @@ Then check one thing no script can see, your own context: the core rules load as
 
 If every line is `ok` and the user asked why a hook does not run, say what the script cannot see: whether the plugin is enabled (`/plugin`), which hooks are registered (`/hooks`), and that a `DEVELOPER_OS_<HOOK>=off` variable turns one hook off.
 
-Then give the one step no script can check, since it comes before a session starts: before the first Claude Code session in an external (client or OSS) repository, read its `.claude/settings.json`, `.claude/hooks/` and `.mcp.json` (and `.git/config`, `.git/info/attributes` and `.git/hooks/` when it came with its `.git` directory, as in an archive: they can name programs git runs) and start that session in plan mode, because its hooks run at session start, before any rule applies; copy none of its configuration into `~/.claude` unread (developer-os's `SECURITY.md`).
+Then give the one step no script can check, since it comes before a session starts: before the first Claude Code session in an external (client or OSS) repository, read its `.claude/settings.json`, `.claude/hooks/` and `.mcp.json` (and `.git/config`, `.git/info/attributes` and `.git/hooks/` when it came with its `.git` directory, as in an archive: they can name programs git runs; delete a `docs/plans/` there that is not the user's work, since no check can tell its files from the user's own) and start that session in plan mode, because its hooks run at session start, before any rule applies; copy none of its configuration into `~/.claude` unread (developer-os's `SECURITY.md`).
 
 End with the count of `missing` and `warn` lines and "Nothing was changed."
 

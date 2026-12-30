@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@291f9d38b799">
+<meta name="dos-source" content="docs/reference/hooks.md@b24791b141de">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -223,7 +223,7 @@ path before the scan, so the 5000-file limit never drops it, and is listed first
 says; the rest follow by their match with the branch's work (below), then newest <code>updated</code> (else <code>created</code>) first, then
 by path. A note whose <code>updated</code> date is later than its <code>verified:</code> date ends with <code>[changed since verified &lt;date&gt;]</code>:
 its claims were checked before the last edit.</p>
-    <p><strong>Ranking by the branch's work (D30, amended 2026-12-10):</strong> the work words come from the branch name (not on
+    <p><strong>Ranking by the branch's work (D30, amended 2026-12-30):</strong> the work words come from the branch name (not on
 <code>development</code>, <code>dev</code>, <code>main</code>, <code>master</code> or a detached HEAD), the staged files (<code>git diff-index --cached --name-only
 HEAD</code>; a change that is not staged ranks nothing), and the files
 of the last 50 non-merge commits since the nearest of <code>development</code>, <code>dev</code>, <code>main</code>, <code>master</code> and their <code>origin/</code>

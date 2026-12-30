@@ -212,7 +212,7 @@ says; the rest follow by their match with the branch's work (below), then newest
 by path. A note whose `updated` date is later than its `verified:` date ends with `[changed since verified <date>]`:
 its claims were checked before the last edit.
 
-**Ranking by the branch's work (D30, amended 2026-12-10):** the work words come from the branch name (not on
+**Ranking by the branch's work (D30, amended 2026-12-30):** the work words come from the branch name (not on
 `development`, `dev`, `main`, `master` or a detached HEAD), the staged files (`git diff-index --cached --name-only
 HEAD`; a change that is not staged ranks nothing), and the files
 of the last 50 non-merge commits since the nearest of `development`, `dev`, `main`, `master` and their `origin/`

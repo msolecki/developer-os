@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@02346f9cfdf8">
+<meta name="dos-source" content="docs/reference/skills.md@bb3d88f9ace3">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -799,7 +799,7 @@ a project file; a <code>CLAUDE_CONFIG_DIR</code> inside the repository is ignore
 version (<code>claude</code> on <code>PATH</code>, 2.1.353 or later), and <code>hook errors</code> (a hook that crashed in the last 7 days and failed open).
 It then gives the fix for each line that is not <code>ok</code>, and last the external-repository step no
 script can check (read <code>.claude/settings.json</code>, <code>.claude/hooks/</code> and <code>.mcp.json</code> before the first session there,
-and <code>.git/config</code>, <code>.git/info/attributes</code> and <code>.git/hooks/</code> when the repository came with its <code>.git</code> directory, and start it in plan mode). Read-only: it installs nothing and edits no setting.</p>
+and <code>.git/config</code>, <code>.git/info/attributes</code> and <code>.git/hooks/</code> when the repository came with its <code>.git</code> directory, where a <code>docs/plans/</code> you did not write goes too, and start it in plan mode). Read-only: it installs nothing and edits no setting.</p>
     <p>After the script's lines it asks the model whether <code># developer-os core rules</code>, the first line of the core rules'
 SessionStart output, is in its context: no script can see that, and without it no plugin rule applies in the session.</p>
     <h2 id="brain-obsidian-vault">Brain (Obsidian vault)</h2>
