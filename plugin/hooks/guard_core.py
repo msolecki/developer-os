@@ -1249,10 +1249,55 @@ LOCAL_PROJECT = lazy_regex(r"\.(\[[\w,.-]*\])?/?")
 
 
 PIP_VERSIONED = lazy_regex(r"pip[0-9][0-9.]*")
+# A `<`, `>` or `#` that is no redirect or comment: after a backslash, or the `#` of `$#` and `${#x}`.
+SHELL_SIGN = lazy_regex(r"[<>#]")
+ESCAPED_SIGN = lazy_regex(r"\\[<>#]|\$\{?#")
+# What can put words behind a redirect that no view shows there: a substitution cuts the segment, `$@` is dropped.
+HIDDEN_WORDS = lazy_regex(r"\$[(@*]|\$\{[@*]|`")
+COMMAND_CUT = lazy_regex(r"[;\n]|&&|\|")
+
+
+def shell_text_sign(text):
+    """A line whose redirects and comments the views cannot tell: they drop quotes and `$`, so a quoted or escaped `<`, `>`
+    or `#` reads as a real one, and a substitution after a redirect hides the words behind it."""
+    if SHELL_SIGN.search(text) is None:
+        return False
+    if ESCAPED_SIGN.search(text) or any(SHELL_SIGN.search(m.group(0)) for m in quoted_spans(text)):
+        return True
+    for part in COMMAND_CUT.split(text):
+        sign = SHELL_SIGN.search(part)
+        if sign and HIDDEN_WORDS.search(part, sign.end()):
+            return True
+    return False
+
+
+def no_operands(words):
+    """The indexes of the words that are no operand: each redirect with its target, and a comment. Empty when a sign on the
+    line is text (shell_text_sign()). An operator that ends the words keeps its place: a `(…)` after it cut them, so
+    `<(…)` can name a package file and `> >(…) x` hides the package behind it."""
+    out, skip = set(), False
+    if LINE["textsign"]:
+        return out
+    for i, x in enumerate(words):
+        if x.startswith("#") and not skip:
+            out.update(range(i, len(words)))
+            break
+        operator = REDIRECT_WORD.match(x) is not None
+        bare = operator and REDIRECT_WORD.fullmatch(x) is not None  # its target is the next word
+        if (skip or operator) and not (bare and i + 1 == len(words)):
+            out.add(i)
+        skip = bare and not skip
+    return out
+
+
+def own_go_packages(pkgs):
+    """Every `go install` operand is a package of this project (`./...`, `./cmd/x`), which adds no dependency."""
+    return all(p.startswith("./") and "@" not in p and ".." not in p.split("/") for p in pkgs)
 
 
 def installs(words, pos=None):
     """The ask-log rule for a package install or whole-project update in command position; `pip install -e .` is none."""
+    drop = None
     for i in starts(words) if pos is None else pos:
         name = words[i].rsplit("/", 1)[-1]
         if name.startswith("pip") and PIP_VERSIONED.fullmatch(name):  # `pip3.12`, `pip2`
@@ -1260,12 +1305,15 @@ def installs(words, pos=None):
         # The name first: reading the rest of the words for every position is quadratic on a chain (`eval eval … x`).
         if name not in INSTALL_NAMES and not re.fullmatch(r"python[\d.]*", name):
             continue
-        rest = words[i + 1:]
+        drop = no_operands(words) if drop is None else drop
+        rest = [x for k, x in enumerate(words[i + 1:], i + 1) if k not in drop]
         ops = [x for k, x in enumerate(rest) if not x.startswith("-") and (k == 0 or rest[k - 1] not in PKG_VALUE)]
         if name == "npx" and ops and any(x in ("-y", "--yes") for x in rest):
             return "install"
         if name in UPDATE_ALL and ops[:1] == ["update"]:
             return "install-update"
+        if name == "go" and ops[:1] == ["install"] and own_go_packages(ops[1:]):
+            continue
         if any(name == m and tuple(ops[:len(s)]) == s and len(ops) > len(s) and not project_only(ops[len(s):])
                for m, s in PKG):
             return "install"
@@ -1896,7 +1944,7 @@ def drops_tests(words, pos=None):
 # Facts about the Bash line that a view no longer shows (it drops `$`), set by main() before the scan.
 LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True, "pushcfg": True,
         "substvar": True, "spaced": False, "dlsub": False, "hookspath": False, "fakeflag": False, "tarvar": False,
-        "fakelist": False,
+        "fakelist": False, "textsign": False,
         "tempvars": frozenset(), "headers": frozenset()}
 # Only `$TMPDIR`/`${TMPDIR}` before `/` or the word's end name the temp root; `${TMPDIR:-x}` is any other expansion.
 TMPDIR_REF = lazy_regex(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s'\";&|()<>`]|\\[\"ntr]|$)")
@@ -2490,6 +2538,7 @@ def scan(line):
     for words, first, pos in segs:
         pm = sub = upd = git = push = force = skip = False
         pmops = 0  # operands after the package manager word, past option values
+        drop = None  # no_operands(), read once a package manager is seen
         bypassed = False
         at = set(pos)
         ran = at - set(first)  # a command a runner runs (`npm exec -- rm`) is no install alias
@@ -2522,7 +2571,9 @@ def scan(line):
             if pm and x in PM_VALUE:
                 skip = True
                 continue
-            if sub and (not x.startswith("-") or x == "--latest"):
+            if pm and drop is None:
+                drop = no_operands(words)
+            if sub and i not in drop and (not x.startswith("-") or x == "--latest"):
                 sub = False
                 yield "install"
             # After `run`/`exec`/`dlx` a word is a script (`npm run up`), unless that is a flag's value (`--cwd exec`).
@@ -2530,7 +2581,7 @@ def scan(line):
                     i > 1 and words[i - 1] in ("run", "exec", "dlx") and not words[i - 2].startswith("-")):
                 # A bare update counts only as the first operand (`npm run migrate up`); `bun upgrade` updates bun.
                 sub, upd = True, x in PM_UPDATE and not pmops and not (pm == "bun" and x == "upgrade")
-            if pm and not x.startswith("-"):
+            if pm and not x.startswith("-") and i not in drop:
                 pmops += 1
             if PM_WORD.search(x) and (i in at or loose):
                 pm, pmops = x.rsplit("/", 1)[-1], 0
@@ -5230,6 +5281,7 @@ def main():
     LINE["headers"] = header_words(plain)
     LINE["hookspath"] = hides_hookspath(plain)
     LINE["fakeflag"] = fake_flag(plain)
+    LINE["textsign"] = shell_text_sign(plain)
     LINE["tarvar"] = TAR_VARIABLE.search(plain) is not None
     LINE["fakelist"] = "unzip" in plain.lower() and any(
         re.search(r"\s", m.group(0)) and UNZIP_LIST_WORD.search(m.group(0)) for m in quoted_spans(plain))

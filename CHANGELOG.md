@@ -116,6 +116,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The check reads a step reference across line breaks, reports a size row that states no size, blanks closing fences
   when it reads links, parses the Workflow scripts under `plugin/workflows/` and pins every release gate (D29 amended).
 - The pull request check for AI attribution reads the title too (D29 amended).
+- Guard: an install without a package no longer asks when its output is redirected or a comment follows it
+  (`npm install > /tmp/i.log 2>&1`), nor does `go install` of the project's own packages (`go install ./...`)
+  (GUARD-54).
 - Guard: an ordinary call costs about a third less CPU, and less than in 0.6.0. A pattern compiles when a check first
   needs it, not on every call. What the guard asks about is unchanged (D27 amended).
 - implementer and the implement-backlog brief: a new `Check` script file for each run, and Read before Write over an
