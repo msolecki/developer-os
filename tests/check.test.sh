@@ -847,6 +847,19 @@ run "pages.yml without the first-parent check" fail "workflows: .github/workflow
 edit .github/workflows/pages.yml '/not a commit main itself pointed at/s/exit 1/exit 0/'
 run "pages.yml whose first-parent check lets the job go on" fail "workflows: .github/workflows/pages.yml: no first-parent check"
 
+# CHECK-19: nothing else fails without these four lines, and only a tag push would show their absence.
+edit .github/workflows/release.yml 's/ versions --tag "\$TAG"$/ versions/'
+run "release.yml that does not compare the tag (versions --tag)" fail "workflows: .github/workflows/release.yml: scripts/check-release.py does not compare the tag"
+
+edit .github/workflows/release.yml '/^    needs: release$/d'
+run "release.yml whose pages job lost needs: release" fail "workflows: .github/workflows/release.yml: the pages job does not wait"
+
+edit .github/workflows/pages.yml '/^    if: startsWith/d'
+run "pages.yml that deploys from any ref" fail "workflows: .github/workflows/pages.yml: the deploy job is not limited to v* tags"
+
+edit .github/workflows/check.yml '/^    needs: \[check, hooks\]$/d'
+run "check.yml whose required job lost needs: [check, hooks]" fail "workflows: .github/workflows/check.yml: the required job does not need check and hooks"
+
 # The online zizmor audits run in CI when a pull request changes a workflow or action (S6-11); the check stage runs --offline.
 edit .github/workflows/check.yml 's/zizmor --min-severity medium \.github$/zizmor --offline --min-severity medium .github/'
 run "an online zizmor step that runs --offline" fail "workflows: .github/workflows/check.yml: no online zizmor step"

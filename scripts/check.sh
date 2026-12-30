@@ -440,6 +440,12 @@ gate .github/workflows/release.yml "$fp"'"\$TAG\^\{commit\}"\)" >/dev/null'"$sto
   "the first-parent check (git rev-list --first-parent) does not exit 1 when it fails"
 gate .github/workflows/pages.yml "$fp"'"\$GITHUB_SHA\^\{commit\}"\)" >/dev/null'"$stops" \
   "no first-parent check (git rev-list --first-parent) that exits 1 for a dispatch from a tag"
+gate .github/workflows/release.yml 'python3 scripts/check-release\.py versions --tag "\$TAG"$' \
+  "scripts/check-release.py does not compare the tag (versions --tag \"\$TAG\")"
+gate .github/workflows/release.yml 'needs: release$' "the pages job does not wait for the release job (needs: release)"
+gate .github/workflows/pages.yml "if: startsWith\(github\.ref, 'refs/tags/v'\)\$" \
+  "the deploy job is not limited to v* tags (if: startsWith(github.ref, 'refs/tags/v'))"
+gate .github/workflows/check.yml 'needs: \[check, hooks\]$' "the required job does not need check and hooks (needs: [check, hooks])"
 # The check stage below runs zizmor --offline; its online audits (known-vulnerable actions, impostor commits) run in CI
 # for a pull request that changes a workflow or an action, with the job's read-only token (S6-11).
 { grep -qE '^ +zizmor --min-severity medium \.github$' .github/workflows/check.yml &&
