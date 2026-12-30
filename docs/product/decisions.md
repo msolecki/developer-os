@@ -1221,8 +1221,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Decision:** `plugin.json` declares no `engines` range, and the `PreSkillShellCommand` hook event,
   `"onFailure": "block"` and a subagent check in `state-card.py` are not adopted.
 - **Why not `engines`:** only 2.1.323 and later read `engines["claude-code"]` and refuse a plugin outside it.
-  The plugin's real floor is 2.1.246, the oldest release that returns an agent's output marked partial at its turn
-  cap (D25), and every release that reads the field is above it, so the range would refuse nothing. Older releases
+  The plugin's real floor is 2.1.246 (now 2.1.271, amended 2026-12-30 below), the oldest release that returns an
+  agent's output marked partial at its turn cap (D25), and every release that reads the field is above it, so the range would refuse nothing. Older releases
   ignore it, except 2.0.15 to 2.1.75, which reject a manifest that has the field (Claude Code's plugins reference).
 - **Why not `PreSkillShellCommand`:** it lets a hook refuse a skill's inline shell commands as the skill loads, but
   it cannot ask: `ask`, `defer` and `updatedInput` block the command like `deny`. A guard on it would deny, against
@@ -1246,6 +1246,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   and its output reaches the subagent. `state-card.py` now checks `agent_id`, never `agent_type`: for a subagent it
   neither counts the compaction nor prints the fresh-session line, and the rest of the card still prints. A release
   that passes no `agent_id` behaves as before, so `engines` stays undeclared (HOOKS-20).
+- **Amended 2026-12-30:** the floor is 2.1.271, not 2.1.246. The `verifier` agent's `omitClaudeMd: true`, which keeps
+  the user's and project's instructions out of its context, needs 2.1.271 or later (Claude Code's sub-agents
+  reference). The docs do not say whether an older release ignores or rejects the key, so the plugin promises nothing
+  below that version. Every release that reads `engines` is above this floor too, so it stays undeclared.
 
 ## D34. open-pr ships a change as a PR, so third-party plugins can go
 
