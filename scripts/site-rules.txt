@@ -1,7 +1,7 @@
 # <skill page> <hash of its skill's ## Never and ## Stop point>; scripts/site-hashes.py --rules <page> writes it.
 site/skills/audit-to-backlog.html 00ccdc511484
 site/skills/brain-capture.html c5c4c09125d9
-site/skills/brain-compile.html bf022ed58dc6
+site/skills/brain-compile.html 2e9e6fdf97e8
 site/skills/brain-garden.html 317f442ecde8
 site/skills/brain-import-memory.html eae2b9b8c1c3
 site/skills/brain-project-refresh.html b8c65f158822
@@ -10,7 +10,7 @@ site/skills/brain-setup.html e314a4f9a6c2
 site/skills/bug-triage.html 69928188c495
 site/skills/cleanup.html c8590f353745
 site/skills/client-reply.html 94ddbf3057df
-site/skills/code-review.html 36f651d43f46
+site/skills/code-review.html ba66c0ff2463
 site/skills/deploy-checklist.html a8b26ab962a8
 site/skills/docs-sync.html 260916a875a7
 site/skills/fix-pr.html b17c66cdf19e

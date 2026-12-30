@@ -206,7 +206,20 @@ SECRET = lazy_regex(r"-----BEGIN|A[KS]IA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|
                     r"|\*{3,})(?:[\s\"']|$)|\$\(|\$\{\w{1,64}(?::?\?[^}\n]{0,100}|:?[-=+][^}\s\"']{0,3})\}(?:[\s\"']|$))[^\s\"']{4,}"
                     r"|xapp-[0-9]-[A-Za-z0-9-]{20,}|(?<![A-Za-z0-9])SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}"
                     r"|(?<![A-Za-z0-9_])hf_[A-Za-z0-9]{30,}|pypi-AgE[A-Za-z0-9_-]{16,}|ya29\.[A-Za-z0-9_-]{20,}"
-                    r"|do[opr]_v1_[A-Fa-f0-9]{40,}|shp(?:at|ca|pa|ss)_[A-Fa-f0-9]{32,}|AGE-SECRET-KEY-1[0-9A-Z]{20,}")
+                    r"|do[opr]_v1_[A-Fa-f0-9]{40,}|shp(?:at|ca|pa|ss)_[A-Fa-f0-9]{32,}|AGE-SECRET-KEY-1[0-9A-Z]{20,}"
+                    r"|(?<![A-Za-z0-9])(?:hvs\.(?=[a-z_-]{0,40}[A-Z0-9])[A-Za-z0-9_-]{24}"
+                    r"|GOCSPX-(?=[a-z_-]{0,40}[A-Z0-9])[A-Za-z0-9_-]{20}|lin_api_[A-Za-z0-9]{32}|ntn_[A-Za-z0-9]{32}"
+                    r"|sntry[su]_(?=[a-z+/=_-]{0,40}[A-Z0-9])[A-Za-z0-9+/=_-]{32}|sbp_[A-Za-z0-9]{32}"
+                    r"|sb_secret_(?=[a-z_-]{0,40}[A-Z0-9])[A-Za-z0-9_-]{20}"
+                    r"|dckr_pat_(?=[a-z_-]{0,40}[A-Z0-9])[A-Za-z0-9_-]{20}"
+                    r"|ATATT3(?=[a-z_=-]{0,40}[A-Z0-9])[A-Za-z0-9_=-]{20}"
+                    r"|figd_(?=[a-z_-]{0,40}[A-Z0-9])[A-Za-z0-9_-]{32}|glsa_[A-Za-z0-9]{32}"
+                    r"|gsk_[A-Za-z0-9]{32}|xai-[A-Za-z0-9]{32}|rubygems_[a-f0-9]{32}|dp\.pt\.[A-Za-z0-9]{32}"
+                    r"|pscale_pw_(?=[a-z_.-]{0,40}[A-Z0-9])[A-Za-z0-9_.-]{32}|NRAK-[A-Z0-9]{20}|PMAK-[A-Fa-f0-9]{24}"
+                    r"|gl(?:dt|rt)-(?=[a-z_-]{0,40}[A-Z0-9])[A-Za-z0-9_-]{20}|glptt-[a-f0-9]{20}"
+                    r"|xoxe-(?=[a-z-]{0,40}[A-Z0-9])[A-Za-z0-9-]{20}|dapi[a-f0-9]{32})"
+                    r"|AccountKey=[A-Za-z0-9+/]{64}|PuTTY-User-Key-File-[1-3]:"
+                    r"|discord(?:app)?\.com/api(?:/v\d{1,2})?/webhooks/\d{10,24}/[A-Za-z0-9_-]{32}")
 INSTALL = {"i", "in", "ins", "inst", "insta", "instal", "install", "isnt", "isnta", "isntal", "isntall", "it", "add", "a",
            "update", "up", "upgrade", "remove", "rm", "uninstall", "un"}
 # Read after the call: a PreToolUse additionalContext arrives with the tool's result, so the commit exists by then.

@@ -171,12 +171,16 @@ names() {
   # A here-string: under pipefail `grep -m 1` stopping early could SIGPIPE a printf writer and fail a found line.
   line=$(grep -m 1 -F -e "- \`docs/$1" <<<"$std") ||
     fail standard plugin/skills/docs-sync/SKILL.md "no \"- \`docs/$1\" line under \"## The standard\""
+  local count=0
   while IFS= read -r h; do
+    count=$((count + 1))
     for b in ' ' '`'; do for a in ',' '.' ' (' '`'; do
       case $line in *"$b$h$a"*) continue 3 ;; esac
     done; done
     fail standard plugin/skills/docs-sync/SKILL.md "\"$h\" from plugin/project-template/ is missing from the docs/$1 line of \"## The standard\""
   done
+  # A template the sed below no longer reads would compare nothing and pass.
+  [ "$count" -gt 0 ] || fail standard plugin/project-template/ "no name read for the docs/$1 line of \"## The standard\""
 }
 sed -nE 's/^## (.*)/\1/p; s/^\*\*([^*:]+):\*\*.*/\1/p' "$t/decisions/0001-template.md" | names decisions/
 sed -nE 's/^- \*\*([^*:]+):\*\*.*/\1/p' "$t/pitfalls.md" | names pitfalls.md
@@ -427,6 +431,15 @@ for line in 'runs=\$\(gh api "repos/\$GH_REPO/commits/\$GITHUB_SHA/check-runs\?c
 done
 gate .github/workflows/pages.yml 'git merge-base --is-ancestor "\$GITHUB_SHA" origin/main'"$stops" \
   "no ancestry check (git merge-base --is-ancestor) that exits 1 for a dispatch from a tag"
+# A merged development commit is an ancestor of main too, so both also require main's first-parent line (CI-13).
+fp='git rev-list --first-parent origin/main \| grep -x "\$\(git rev-parse '
+fpl=$(awk '/^[ \t]*git rev-list --first-parent origin\/main/ { print NR; exit }' .github/workflows/release.yml)
+{ [ -n "$fpl" ] && [ "$fpl" -lt "$rel" ]; } ||
+  fail workflows .github/workflows/release.yml "the first-parent check (git rev-list --first-parent) is missing or comes after scripts/check-release.py, which the tag itself brings"
+gate .github/workflows/release.yml "$fp"'"\$TAG\^\{commit\}"\)" >/dev/null'"$stops" \
+  "the first-parent check (git rev-list --first-parent) does not exit 1 when it fails"
+gate .github/workflows/pages.yml "$fp"'"\$GITHUB_SHA\^\{commit\}"\)" >/dev/null'"$stops" \
+  "no first-parent check (git rev-list --first-parent) that exits 1 for a dispatch from a tag"
 # The check stage below runs zizmor --offline; its online audits (known-vulnerable actions, impostor commits) run in CI
 # for a pull request that changes a workflow or an action, with the job's read-only token (S6-11).
 { grep -qE '^ +zizmor --min-severity medium \.github$' .github/workflows/check.yml &&

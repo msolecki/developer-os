@@ -27,3 +27,9 @@ has() { case $1 in *"$2"*) echo yes ;; *) echo no ;; esac; }
 # fixture's `git config` and objects to the caller's repository. The same list as scripts/run-scrubbed.sh.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR \
   GIT_NAMESPACE GIT_PREFIX GIT_CONFIG GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
+
+# A switch the developer exported (DEVELOPER_OS_PARALLEL_RULES=off) would turn correct code red: a test sets the ones it
+# needs after sourcing this. tests/hook-helpers.test.sh compares the list with the hooks.
+unset DEVELOPER_OS_BRAIN_INDEX DEVELOPER_OS_CAPTURE_NUDGE DEVELOPER_OS_CAPTURE_NUDGE_MIN DEVELOPER_OS_DELEGATE_RULES \
+  DEVELOPER_OS_GUARD_LOG DEVELOPER_OS_NOTICES DEVELOPER_OS_PARALLEL_RULES DEVELOPER_OS_PATTERNS \
+  DEVELOPER_OS_REPEAT_FAILURE

@@ -1,8 +1,8 @@
 name: release
 
 # On a pushed v* tag: the tag, both manifests (the marketplace entry pins this tag) and the first released
-# CHANGELOG.md section name one version and the tagged commit is on main; then the GitHub release is created from
-# that CHANGELOG.md section unless it exists, and site/ at the tag is published to GitHub Pages (D39).
+# CHANGELOG.md section name one version and the tagged commit is on main's first-parent line; then the GitHub release
+# is created from that CHANGELOG.md section unless it exists, and site/ at the tag is published to GitHub Pages (D39).
 on:
   push:
     tags: ['v*']
@@ -35,6 +35,10 @@ jobs:
           # main must not run it, with this job's contents: write token, before main's reviewers saw that commit.
           git merge-base --is-ancestor "$TAG^{commit}" origin/main \
             || { echo "::error::$TAG is not on main; tag the release commit on origin/main (D39)"; exit 1; }
+          # An ancestor is not enough: after a release merge every merged development commit is one, and main never held
+          # its tree, so require main's first-parent line. grep reads to the end; -q would stop early and SIGPIPE git.
+          git rev-list --first-parent origin/main | grep -x "$(git rev-parse "$TAG^{commit}")" >/dev/null \
+            || { echo "::error::$TAG is not a commit main itself pointed at; tag the release commit on origin/main (D39)"; exit 1; }
           python3 scripts/check-release.py versions --tag "$TAG"
       # The tagged commit is on main, where the check workflow ran on push. Its `required` job passes only when `check`
       # and every `hooks` leg passed: a failed `required` run stops the release; one still running or not created yet

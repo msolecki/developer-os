@@ -122,6 +122,7 @@ The file is the template of Obsidian's Templates plugin. Its frontmatter fields 
 - `status`: `active` by default. The values are `inbox`, `active`, `superseded` and `archived`.
 - `created` and `updated`: `{{date:YYYY-MM-DD}}`, filled in when the template is inserted.
 - `project`: empty by default. It holds the project slug from the repository's `_Context.md`, or stays empty for a cross-project note.
+- `origin`: empty by default. `external` marks text from outside the session owner: the hooks list only the note's path, brain-search marks its claims unreviewed and brain-compile leaves it out.
 - `tags`: an empty list.
 - `summary`: an empty quoted string, one sentence a search result can show on its own.
 

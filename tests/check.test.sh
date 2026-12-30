@@ -165,6 +165,10 @@ run "a brain skill drifts from the shared vault paragraph" fail "vault: plugin/s
 edit plugin/project-template/docs/decisions/0001-template.md 's/^## Revisit when$/## Revisit/'
 run "a template ADR heading renamed without docs-sync" fail "standard: plugin/skills/docs-sync/SKILL.md: \"Revisit\""
 
+# CHECK-18: a template that yields no name compares nothing.
+edit plugin/project-template/docs/pitfalls.md '/^- \*\*[^*]*:\*\*/d'
+run "a template with no name to compare" fail "standard: plugin/project-template/: no name read for the docs/pitfalls.md line"
+
 edit plugin/skills/bug-triage/SKILL.md 's|\[untrusted-data\.md\](\.\./instruction-review/references/untrusted-data\.md)|the untrusted-data rule|'
 run "a skill naming untrusted data without the link" fail "fence: plugin/skills/bug-triage/SKILL.md: says untrusted data without linking instruction-review/references/untrusted-data.md"
 
@@ -791,11 +795,11 @@ edit .github/workflows/check.yml 's/npm ci --ignore-scripts/npm install -g --ign
 run "CI installs Claude Code without the lockfile" fail "versions: .github/workflows/check.yml: Claude Code is not installed with npm ci"
 
 # release.yml runs the tag's own check-release.py with a write token, so the ancestry check must come before it (S6-12).
-perl -0pi -e 's/(          git merge-base --is-ancestor [^\n]*\n[^\n]*\n)(          python3 scripts\/check-release\.py versions[^\n]*\n)/$2$1/' "$r/.github/workflows/release.yml"
+perl -0pi -e 's/(          git merge-base --is-ancestor [^\n]*\n[^\n]*\n)((?:          [^\n]*\n)*?)(          python3 scripts\/check-release\.py versions[^\n]*\n)/$3$1$2/' "$r/.github/workflows/release.yml"
 run "release.yml runs the tag's script before the ancestry check" fail "workflows: .github/workflows/release.yml: the ancestry check"
 
 # A comment that quotes the command is no command: the gate reads only lines that start with it.
-perl -0pi -e 's/(          git merge-base --is-ancestor [^\n]*\n[^\n]*\n)(          python3 scripts\/check-release\.py versions[^\n]*\n)/$2$1/; s/(          git fetch --force --no-tags)/          # git merge-base --is-ancestor is the ancestry check\n$1/' "$r/.github/workflows/release.yml"
+perl -0pi -e 's/(          git merge-base --is-ancestor [^\n]*\n[^\n]*\n)((?:          [^\n]*\n)*?)(          python3 scripts\/check-release\.py versions[^\n]*\n)/$3$1$2/; s/(          git fetch --force --no-tags)/          # git merge-base --is-ancestor is the ancestry check\n$1/' "$r/.github/workflows/release.yml"
 run "release.yml quotes the ancestry command in a comment before the script runs first" fail "workflows: .github/workflows/release.yml: the ancestry check"
 
 # The other release gates run only on a tag, so no pull request run would notice one removed.
@@ -824,8 +828,24 @@ run "release.yml that goes on without a required run" fail "workflows: .github/w
 edit .github/workflows/release.yml '/a required run on .* ended/s/exit 1/exit 0/'
 run "release.yml that goes on after a failed required run" fail "workflows: .github/workflows/release.yml: no wait for a successful required run"
 
-edit .github/workflows/pages.yml '/publish only a release tagged/s/exit 1/exit 0/'
+edit .github/workflows/pages.yml '/is not on main; publish only/s/exit 1/exit 0/'
 run "pages.yml whose ancestry check lets the job go on" fail "workflows: .github/workflows/pages.yml: no ancestry check"
+
+# An ancestor of main may be a merged development commit, so both also require main's first-parent line (CI-13).
+edit .github/workflows/release.yml '/git rev-list --first-parent origin\/main/d'
+run "release.yml without the first-parent check" fail "workflows: .github/workflows/release.yml: the first-parent check"
+
+edit .github/workflows/release.yml '/not a commit main itself pointed at/s/exit 1/exit 0/'
+run "release.yml whose first-parent check lets the job go on" fail "workflows: .github/workflows/release.yml: the first-parent check"
+
+perl -0pi -e 's/(          git rev-list --first-parent [^\n]*\n[^\n]*\n)(          python3 scripts\/check-release\.py versions[^\n]*\n)/$2$1/' "$r/.github/workflows/release.yml"
+run "release.yml runs the tag's script before the first-parent check" fail "workflows: .github/workflows/release.yml: the first-parent check"
+
+edit .github/workflows/pages.yml '/git rev-list --first-parent origin\/main/d'
+run "pages.yml without the first-parent check" fail "workflows: .github/workflows/pages.yml: no first-parent check"
+
+edit .github/workflows/pages.yml '/not a commit main itself pointed at/s/exit 1/exit 0/'
+run "pages.yml whose first-parent check lets the job go on" fail "workflows: .github/workflows/pages.yml: no first-parent check"
 
 # The online zizmor audits run in CI when a pull request changes a workflow or action (S6-11); the check stage runs --offline.
 edit .github/workflows/check.yml 's/zizmor --min-severity medium \.github$/zizmor --offline --min-severity medium .github/'

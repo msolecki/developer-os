@@ -5,10 +5,11 @@
 # GUARD_TEST_LIST=FILE appends the number of each case that ran.
 guard="$(dirname "$0")/../plugin/hooks/guard.py"
 fail=0
-# The ask log is off for every fixture but its own, so a test run never writes to the user's log.
-export DEVELOPER_OS_GUARD_LOG=off
-# For the caller's git variables it drops; check() below replaces its own.
+# For the caller's git variables and hook switches it drops; check() below replaces its own.
 . "$(dirname "$0")/lib.sh" || exit 1
+# The ask log is off for every fixture but its own, so a test run never writes to the user's log. After lib.sh, which
+# unsets it.
+export DEVELOPER_OS_GUARD_LOG=off
 # An empty user-level config directory, so the developer's own quiet file (T96) cannot change a fixture.
 qc=$(mktemp -d)
 export CLAUDE_CONFIG_DIR="$qc"

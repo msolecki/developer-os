@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/templates.md@12975cba0f7b">
+<meta name="dos-source" content="docs/reference/templates.md@1ee5513e2f04">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -138,6 +138,7 @@
 <li><code>status</code>: <code>active</code> by default. The values are <code>inbox</code>, <code>active</code>, <code>superseded</code> and <code>archived</code>.</li>
 <li><code>created</code> and <code>updated</code>: <code>{{date:YYYY-MM-DD}}</code>, filled in when the template is inserted.</li>
 <li><code>project</code>: empty by default. It holds the project slug from the repository's <code>_Context.md</code>, or stays empty for a cross-project note.</li>
+<li><code>origin</code>: empty by default. <code>external</code> marks text from outside the session owner: the hooks list only the note's path, brain-search marks its claims unreviewed and brain-compile leaves it out.</li>
 <li><code>tags</code>: an empty list.</li>
 <li><code>summary</code>: an empty quoted string, one sentence a search result can show on its own.</li>
     </ul>

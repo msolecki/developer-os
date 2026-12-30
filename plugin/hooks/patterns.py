@@ -290,13 +290,18 @@ def main():
                     lines.append(nudge)
         except Exception:
             _devos.crashed("patterns")  # the reminder fails open like the vault part
-    if not lines and not marked:
-        return 0
-    _devos.write_file(state, json.dumps(seen[-5000:]))  # also when nothing is shown, so the file's first edit is remembered
+    if lines or marked:
+        _devos.write_file(state, json.dumps(seen[-5000:]))  # also when nothing is shown, so the first edit is remembered
+    # Upkeep on every run that reaches the state, after this session's own files are made fresh: a session resumed after
+    # 8 idle days keeps what it was shown.
+    for own in (state, state + ".vault.json"):
+        try:
+            os.utime(own)
+        except OSError:
+            pass  # not written by this session
+    _devos.prune(state_dir)
     if not lines:
         return 0
-
-    _devos.prune(state_dir)
 
     _devos.emit_context("PostToolUse", "\n".join(lines))
     return 0
