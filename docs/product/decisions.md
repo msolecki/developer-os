@@ -1148,6 +1148,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   name, so opening a session there ran a program of the repository's choice. Checking the config for such a filter was
   tried first and rejected: two review rounds found a filter it missed, one of them the user's own (git-lfs runs the
   extensions a repository's config names). The cost: a change that is not staged ranks no note at session start.
+- **Amended 2026-12-31 (HOOKS-25):** at an edit, a note without a `refs:` match is named only when it carries two of
+  the path's words, or one word that both the edited file's name and the note's file name carry, and its line says
+  `may cover`. One shared tag or word named a note for most files of this repository (323 of 378).
 
 ## D31. A skill merges a PR only on a merge chosen up front
 
