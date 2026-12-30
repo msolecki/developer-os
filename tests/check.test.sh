@@ -859,7 +859,7 @@ run "pages.yml whose ancestry check lets the job go on" fail "workflows: .github
 edit .github/workflows/release.yml '/git rev-list --first-parent origin\/main/d'
 run "release.yml without the first-parent check" fail "workflows: .github/workflows/release.yml: the first-parent check"
 
-edit .github/workflows/release.yml '/not a commit main itself pointed at/s/exit 1/exit 0/'
+edit .github/workflows/release.yml '/is not on main.s first-parent line/s/exit 1/exit 0/'
 run "release.yml whose first-parent check lets the job go on" fail "workflows: .github/workflows/release.yml: the first-parent check"
 
 perl -0pi -e 's/(          git rev-list --first-parent [^\n]*\n[^\n]*\n)(          python3 scripts\/check-release\.py versions[^\n]*\n)/$2$1/' "$r/.github/workflows/release.yml"
@@ -868,7 +868,7 @@ run "release.yml runs the tag's script before the first-parent check" fail "work
 edit .github/workflows/pages.yml '/git rev-list --first-parent origin\/main/d'
 run "pages.yml without the first-parent check" fail "workflows: .github/workflows/pages.yml: no first-parent check"
 
-edit .github/workflows/pages.yml '/not a commit main itself pointed at/s/exit 1/exit 0/'
+edit .github/workflows/pages.yml '/is not on main.s first-parent line/s/exit 1/exit 0/'
 run "pages.yml whose first-parent check lets the job go on" fail "workflows: .github/workflows/pages.yml: no first-parent check"
 
 # CHECK-19: nothing else fails without these four lines, and only a tag push would show their absence.

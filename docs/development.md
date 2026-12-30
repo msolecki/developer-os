@@ -587,6 +587,9 @@ Every added line must replace or shorten another, unless a D10 amendment raises 
   keep a shared history and the next release pull request starts from it. The release's merge commit stays on `main`
   only: after a release `main` holds a commit that `development` does not, and nothing merges it back. `main` is the
   GitHub default branch; users install the tag, not a branch.
+- A release is tagged and published only from `main`'s first-parent line, so never fast-forward `main`: that puts
+  `development` commits on the line, where the gate accepts a tag on one of them, and can drop a commit `main` pointed
+  at off it, as happened to v0.3.0.
 - A fix that lands on `main` outside a release goes back to `development` at once, through a pull request merged
   with a merge commit.
 - `plugin/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` carry the same `version`;
