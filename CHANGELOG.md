@@ -68,7 +68,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - deploy-checklist names the release commit and gives its verdict for that commit only: the local checks count on a clean
   checkout of it, and CI must be green for the same SHA.
 - comments-conventions covers docstrings and JSDoc (only when a linter, a documentation generator or the project's own
-  public API asks for them) and loads for `.mjs`, `.cjs`, `.mts` and `.cts` files.
+  public API asks for them), and its globs name `.mjs`, `.cjs`, `.mts` and `.cts` files. typescript-conventions names
+  `.mts` and `.cts` files too.
 - project-init reads its rules for the `[settings]` and `[scaffold]` items from a references file, only when one of them
   is needed.
 - postmortem and bug-triage backlog items use the audit-to-backlog item format (`INC-` and `BUG-` prefixes).

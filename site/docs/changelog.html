@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@9f4d68425bc9">
+<meta name="dos-source" content="CHANGELOG.md@7b6b6cccf292">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -110,7 +110,8 @@ substitute.</li>
 <li>deploy-checklist names the release commit and gives its verdict for that commit only: the local checks count on a clean
 checkout of it, and CI must be green for the same SHA.</li>
 <li>comments-conventions covers docstrings and JSDoc (only when a linter, a documentation generator or the project's own
-public API asks for them) and loads for <code>.mjs</code>, <code>.cjs</code>, <code>.mts</code> and <code>.cts</code> files.</li>
+public API asks for them), and its globs name <code>.mjs</code>, <code>.cjs</code>, <code>.mts</code> and <code>.cts</code> files. typescript-conventions names
+<code>.mts</code> and <code>.cts</code> files too.</li>
 <li>project-init reads its rules for the <code>[settings]</code> and <code>[scaffold]</code> items from a references file, only when one of them
 is needed.</li>
 <li>postmortem and bug-triage backlog items use the audit-to-backlog item format (<code>INC-</code> and <code>BUG-</code> prefixes).</li>

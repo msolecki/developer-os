@@ -929,8 +929,8 @@ Each conventions skill carries a `paths:` frontmatter key, a YAML list of globs 
 globs that activate a skill, relative to the primary working directory, as a comma string or a YAML list). Whether
 the globs activate a plugin skill is unverified (D27), so the trigger is the description; the globs name the files
 a skill applies to. The check requires a non-empty list of strings on every `*-conventions` skill (a comma string is
-rejected so the list stays checkable). The globs follow each skill's "Use when" scope: `typescript` is `**/*.ts` and
-`**/*.tsx`; `testing` the test file patterns; `monitoring` IaC and CI files plus alert and monitor files under `alerts/`, `monitoring/` or named `alert*.yml` and
+rejected so the list stays checkable). The globs follow each skill's "Use when" scope: `typescript` is `**/*.ts`,
+`**/*.tsx`, `**/*.mts` and `**/*.cts`; `testing` the test file patterns; `monitoring` IaC and CI files plus alert and monitor files under `alerts/`, `monitoring/` or named `alert*.yml` and
 `monitor*.yml` (a UI `alert.tsx` does not load it); `web-framework` `next.config.*`, the Next route files under `app/`
 (`page`, `layout`, `route`, `actions`, so an Angular `app/` folder does not load it), the `pages/` files, and `proxy.ts`
 and `middleware.ts`; `testing` also matches `__tests__/`, `tests/` and `e2e/` at any depth; `comments`,
