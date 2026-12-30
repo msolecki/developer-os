@@ -4,7 +4,7 @@ How project-init drafts and applies the two items that come from the plugin's pr
 
 ## `[settings]`
 
-One numbered item that adds the missing entries to `.claude/settings.json`, so every teammate who trusts the folder is offered the plugin (the content of the project template's `.claude/settings.json`, restated here): `{ "extraKnownMarketplaces": { "developer-os": { "source": { "source": "github", "repo": "msolecki/developer-os" } } }, "enabledPlugins": { "developer-os@developer-os": true } }`. With no file, the item creates it; with one, the item is a diff that adds only the missing keys and keeps every other key. Step 6 merges it with no other item.
+One numbered item that adds the missing entries to `.claude/settings.json`, so every teammate who trusts the folder is offered the plugin (the content of the project template's `.claude/settings.json`, restated here): `{ "extraKnownMarketplaces": { "developer-os": { "source": { "source": "github", "repo": "msolecki/developer-os" } } }, "enabledPlugins": { "developer-os@developer-os": true } }`. With no file, the item creates it; with one, the item is a diff that adds only the missing keys and keeps every other key, an existing developer-os entry included, as it is. Step 6 merges it with no other item.
 
 ## `[scaffold]`
 

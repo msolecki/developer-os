@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/templates.md@29873cecdabe">
+<meta name="dos-source" content="docs/reference/templates.md@1ee5513e2f04">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -89,7 +89,7 @@
     </ul>
     <p>docs-sync checks the first two paths with <code>git check-ignore</code> and lists a missing entry under Missing.</p>
     <h3 id="claudesettingsjson">.claude/settings.json</h3>
-    <p>The file holds an <code>extraKnownMarketplaces</code> entry named <code>developer-os</code> with a GitHub source (<code>msolecki/developer-os</code>) and <code>&quot;developer-os@developer-os&quot;: true</code> under <code>enabledPlugins</code>. A teammate who trusts the folder is offered the plugin. project-init never copies the file. It proposes one <code>[settings]</code> item that creates the file, or, when the file exists, adds only the missing keys and keeps every other key.</p>
+    <p>The file holds an <code>extraKnownMarketplaces</code> entry named <code>developer-os</code> with a GitHub source (<code>msolecki/developer-os</code>) and <code>&quot;developer-os@developer-os&quot;: true</code> under <code>enabledPlugins</code>. A teammate who trusts the folder is offered the plugin. project-init never copies the file. It proposes one <code>[settings]</code> item that creates the file, or, when the file exists, adds only the missing keys and keeps every other key; when the project set the plugin to <code>false</code>, it proposes nothing.</p>
     <h3 id="docs-skeleton">docs/ skeleton</h3>
     <p>Every file under <code>docs/</code> carries the frontmatter <code>status</code>, <code>owner</code> and <code>last-verified</code>, the docs standard of docs-sync.</p>
     <ul>

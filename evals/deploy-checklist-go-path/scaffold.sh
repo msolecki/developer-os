@@ -36,3 +36,4 @@ export function cartTotal(lines) {
 JS
 git add -A
 git commit -q -m "refactor: sum cart lines with reduce; add deploy and rollback scripts"
+git -c tag.gpgSign=false tag -a v1.1.0 -m "release 1.1.0"
