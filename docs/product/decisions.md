@@ -76,6 +76,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-30:** one more stdlib script beside a skill, `implement-backlog/own_file.py`, which tells whether a
   state, report or approval file is the user's own or came with the repository (SEC-29); pr-cycle and audit-to-backlog run
   it too. It uses the hooks' `_devos.py`, runs read-only git commands and opens no connection.
+- **Amended 2026-12-31:** `parallel-lanes/lanes.py` also imports the hooks' `_devos.py`, for the same test: it refuses a
+  run directory that may have come with the repository (LANES-27). The Imports stage allows it by name.
 
 ## D3. The vault is read and written with the agent's own file tools
 

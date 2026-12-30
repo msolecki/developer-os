@@ -666,7 +666,9 @@ answer in Needs you. A pre-commit hook defined in git config (`hook.<name>.event
 prints a note. Files a hook reads that none of these screens cover, such as `lint-staged` in `package.json`, stay for
 a read of the diff), reads a `pids.txt` line only when it holds a lane name, a numeric PID and a UUID session id,
 and marks a lane whose worktree `.git` file no longer points into the repository's own `.git/worktrees`,
-without running git there. The budget is checked after a response, so a
+without running git there. Every subcommand but `stop` first refuses a run directory that may have come with the
+repository: one git tracks, one reached through a symlink below the checkout, or one that holds a symlink (`_devos.foreign()`,
+the test `own_file.py` uses), before it takes the run's lock. The budget is checked after a response, so a
 lane can pass it; a lane cut off by it is marked. A finished lane with no report or a `CONTINUING` one
 can be resumed: `lanes.py resume` continues its session with `claude -p --resume` and the same
 `--max-budget-usd` after the user's yes, and refuses a lane with a changed `LANES.md`, `lanes.json`,

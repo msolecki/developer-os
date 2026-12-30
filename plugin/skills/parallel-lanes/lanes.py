@@ -11,7 +11,9 @@ import time
 # last so no file there stands in for a standard module.
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True  # no __pycache__ in the installed plugin
+sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "hooks"))
 
+import _devos  # noqa: E402
 from lanes_rules import DENY, LANE, number, validate  # noqa: E402
 
 USAGE = ("usage: lanes.py launch <run-dir> [--missing] | status|conflicts <run-dir> | integrate <run-dir> [<lane> ...]"
@@ -136,6 +138,27 @@ def checkout_root(run, named=None):
     if named is not None and not (os.path.isabs(named) and os.path.isdir(named) and os.path.samefile(named, top)):
         fail("lanes.json: root %s is not %s, the checkout that holds the run directory" % (one_line(named, 200), top))
     return top
+
+
+def require_own_run(named, run):
+    """Stops at a run directory that may have come with the repository: tracked, reached through a symlink or holding one,
+    as _devos.foreign() reads it. named: the path as the user gave it, so the links on it are still there to see."""
+    root = checkout_root(run)
+    at = os.path.abspath(named)
+    rel = os.path.relpath(run, root)
+    if os.path.realpath(at) == run:
+        parent = os.path.dirname(at)
+        while parent != os.path.dirname(parent):
+            # The outermost match: a link inside the checkout that points back to it stays part of the path below.
+            if os.path.isdir(parent) and os.path.samefile(parent, root):
+                rel = os.path.relpath(at, parent)
+            parent = os.path.dirname(parent)
+    why = _devos.foreign(root, rel, git=lambda _flag, top, *args: git(top, *args))
+    if not why:
+        why = next(("%s in it is a symlink" % one_line(name, 200) for name in sorted(os.listdir(run))
+                    if os.path.islink(os.path.join(run, name))), "")
+    if why:
+        fail("%s is refused: %s, so the run may have come with the repository; nothing was done with it" % (rel, why))
 
 
 def locate(run):
@@ -2089,6 +2112,9 @@ def main():
     run = os.path.realpath(argv[1])
     if not os.path.isdir(run):
         fail("%s: not a directory" % argv[1])
+    # Before the lock, which writes into the directory. stop only signals a lane's own processes and must always work.
+    if argv[0] != "stop":
+        require_own_run(argv[1], run)
     locked = argv[0] in ("launch", "resume", "integrate") or argv[0] == "clean" and len(argv) == 3
     lock = lock_run(run) if locked else None
     try:

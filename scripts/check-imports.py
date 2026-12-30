@@ -17,8 +17,9 @@ ALLOWED = {"__future__", "calendar", "datetime", "glob", "hashlib", "itertools",
 ALLOWED_SUBMODULES = {"urllib.parse"}
 # lanes.py reads the kernel's process table through ctypes where a sandbox denies the exec of `ps` (D41).
 # expired.py and garden.py import the hooks' own _notes.py (the one copy of the note frontmatter and expiry rules),
-# own_file.py their _devos.py (the one test of whether a file came with the repository, which state-card.py uses too).
-ALLOWED_IN = {"plugin/skills/parallel-lanes/lanes.py": {"ctypes"},
+# own_file.py and lanes.py their _devos.py (the one test of whether a file came with the repository, which state-card.py
+# uses too).
+ALLOWED_IN = {"plugin/skills/parallel-lanes/lanes.py": {"ctypes", "_devos"},
               "plugin/skills/brain-search/expired.py": {"_notes"},
               "plugin/skills/brain-garden/garden.py": {"_notes"},
               "plugin/skills/implement-backlog/own_file.py": {"_devos"}}
