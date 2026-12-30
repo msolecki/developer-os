@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@ca241937c4f0">
+<meta name="dos-source" content="docs/development.md@66f1d07d6de9">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -335,6 +335,11 @@ that prints its <code>GIT_*</code> variables (none of the scrubbed ones may appe
 1 s limit (exit 142 and the message), on one that leaves a background child or ignores SIGTERM (exit 142, no child survives), on a nested run under an outer
 3 s limit (the fixture started, its grandchild does not survive), on one that exits 3 (status kept, no message), and on <code>tests/brain-index.test.sh</code> with
 the variables set.</p>
+    <p>A test run directly (<code>sh tests/&lt;name&gt;.test.sh</code>) is protected by <code>tests/lib.sh</code>, which unsets the same variables. Without
+that, a caller's <code>GIT_DIR</code> (a git hook sets it) sent a fixture's <code>git config core.hooksPath /dev/null</code> to the caller's
+repository and turned its hooks off. Every other <code>tests/*.sh</code> file loads <code>tests/lib.sh</code> before any line that names git
+(a <code>lanes*</code> test through <code>tests/lanes-cases.sh</code>): <code>tests/git-env.test.sh</code> names each file that does not, and runs <code>tests/worktree-hooks.test.sh</code> and
+<code>tests/no-ai-attribution.test.sh</code> under a <code>GIT_DIR</code> whose repository must stay unchanged.</p>
     <p><code>tests/state-card.test.sh</code> runs <code>state-card.py</code> in a temporary git repository and checks that it
 prints nothing outside <code>compact</code>/<code>resume</code>/<code>fork</code>, that the card holds the plan and state file only when they are
 safe to show, and that the card is cut to its cap; it also checks the main checkout's plan in a linked worktree, a
@@ -521,8 +526,8 @@ case that allows them); it expects the diff and the paid command
 without a run and an unchanged tree, and exit 2 for a pattern that matches nothing or only empty text, an unknown
 case, a file outside <code>plugin/</code> or an invalid pattern.
 <code>tests/lib.sh</code> is the shared assertion helper, not a test: a test sources it by path (<code>. &quot;$(dirname &quot;$0&quot;)/lib.sh&quot; || exit 1</code>,
-before any <code>cd</code>), calls <code>assert_eq NAME WANT GOT</code> through a one-line alias that keeps its own call sites, and ends with
-<code>exit &quot;$failed&quot;</code>. The tests with another contract keep their own helper: <code>tests/guard.test.sh</code>, <code>tests/lanes.test.sh</code>,
+before any <code>cd</code> and any git command), calls <code>assert_eq NAME WANT GOT</code> through a one-line alias that keeps its own call sites, and ends with
+<code>exit &quot;$failed&quot;</code>. The tests with another contract load it too, for the git variables it drops, and keep their own helper: <code>tests/guard.test.sh</code>, <code>tests/lanes.test.sh</code>,
 <code>tests/parallel-rules.test.sh</code>, <code>tests/state-card-compactions.test.sh</code>, <code>tests/subagent-rules.test.sh</code>,
 <code>tests/project-baseline-probes.test.sh</code> and <code>tests/instruction-review-probes.test.sh</code> (a <code>fails</code> counter, another
 argument order or output stream), <code>tests/site-page.test.sh</code> (it greps a file), <code>tests/conventions-probes.test.sh</code> and the

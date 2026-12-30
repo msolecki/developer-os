@@ -3,6 +3,7 @@
 # against a workflow with pinned, unpinned, local and swallowed-failure lines.
 # Run from the repository root: sh tests/project-baseline-probes.test.sh
 command -v rg >/dev/null 2>&1 || { [ -n "${CI:-}" ] && { echo "FAIL project-baseline-probes: rg not found" >&2; exit 1; }; echo "SKIP project-baseline-probes: rg not found"; exit 0; }
+. "$(dirname "$0")/lib.sh" || exit 1
 skill=${ROOT:-$PWD}/plugin/skills/project-baseline/SKILL.md
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT

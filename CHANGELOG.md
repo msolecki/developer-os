@@ -83,6 +83,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A script test run directly no longer writes to the repository a caller's `GIT_DIR` names, where it could leave
+  `core.hooksPath=/dev/null` and turn the git hooks off. Every test loads `tests/lib.sh`, which drops the
+  caller's git variables, and `tests/git-env.test.sh` names a test file that does not.
 - implement-backlog no longer pushes past a git hook that its worktree lacks (a relative, git-ignored
   `core.hooksPath`, as husky v9 sets, which git skips without a message). `worktree_hooks.py` names the missing hooks
   after each `git worktree add` and before a push; the skill installs them, or runs the gate by hand and says so.

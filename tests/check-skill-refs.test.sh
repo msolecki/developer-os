@@ -5,7 +5,7 @@
 # Run from the repository root: sh tests/check-skill-refs.test.sh
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 script=$(cd "$(dirname "$0")/.." && pwd)/scripts/check-skill-refs.py
 
 # The target skills: cap with step headings and a nested list under step 2, cyc with numbered top-level steps.

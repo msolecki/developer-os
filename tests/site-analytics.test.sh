@@ -2,6 +2,7 @@
 # Runs site/assets/analytics.js against a stub page: where it may start, what it sends and what it never sends.
 # Run from the repository root: sh tests/site-analytics.test.sh
 command -v node >/dev/null 2>&1 || { [ -n "${CI:-}" ] && { echo "FAIL site-analytics: node not found" >&2; exit 1; }; echo "SKIP site-analytics: node not found"; exit 0; }
+. "$(dirname "$0")/lib.sh" || exit 1
 root=$(cd "$(dirname "$0")/.." && pwd) || exit 1
 [ -f "$root/site/assets/analytics.js" ] || { echo "FAIL site-analytics: site/assets/analytics.js missing" >&2; exit 1; }
 node - "$root/site/assets/analytics.js" "$root/site/assets/site.js" <<'JS'

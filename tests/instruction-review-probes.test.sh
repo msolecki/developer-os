@@ -4,6 +4,7 @@
 # provenance marker and one with it mid-line, a plain number, a doc outside the briefings, and an unreadable briefing.
 # Run from the repository root: sh tests/instruction-review-probes.test.sh
 command -v rg >/dev/null 2>&1 || { [ -n "${CI:-}" ] && { echo "FAIL instruction-review-probes: rg not found" >&2; exit 1; }; echo "SKIP instruction-review-probes: rg not found"; exit 0; }
+. "$(dirname "$0")/lib.sh" || exit 1
 ref=${ROOT:-$PWD}/plugin/skills/instruction-review/references/history.md
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT

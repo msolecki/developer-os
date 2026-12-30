@@ -2,6 +2,7 @@
 # Tests plugin/skills/audit-to-backlog/audit.js with stubbed agent, pipeline and parallel: merge, done-drop, lastIds
 # numbering and session chunking. Run from the repository root: sh tests/audit-workflow.test.sh
 command -v node >/dev/null 2>&1 || { [ -n "${CI:-}" ] && { echo "FAIL audit-workflow: node not found" >&2; exit 1; }; echo "SKIP audit-workflow: node not found"; exit 0; }
+. "$(dirname "$0")/lib.sh" || exit 1
 root=$(cd "$(dirname "$0")/.." && pwd) || exit 1
 [ -f "$root/plugin/skills/audit-to-backlog/audit.js" ] || { echo "FAIL audit-workflow: $root/plugin/skills/audit-to-backlog/audit.js missing" >&2; exit 1; }
 node - "$root/plugin/skills/audit-to-backlog/audit.js" <<'JS'

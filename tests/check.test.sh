@@ -2,6 +2,7 @@
 # Tests for scripts/check.sh: each case breaks a copy of the repository and expects the stage's message.
 # Run: sh tests/check.test.sh. It copies the repository it lives in, from any working directory.
 # CHECK_TEST_SHARD=K/N runs every Nth case from the Kth; a skipped case still resets the copy so its setup cannot leak.
+. "$(dirname "$0")/lib.sh" || exit 1
 cd "$(dirname "$0")/.." || exit 1
 shard=${CHECK_TEST_SHARD:-1/1}
 k=${shard%%/*} n=${shard#*/}
@@ -439,13 +440,15 @@ run "a skill without its section in the skills reference" fail "skill-docs: docs
 edit docs/product/functional-spec.md 's|(\.\./\.\./plugin/skills/monitoring-conventions/SKILL\.md)|(../../plugin/skills/monitoring-conventions/)|'
 run "a skill without its link in the functional specification" fail "skill-docs: docs/product/functional-spec.md: no link to monitoring-conventions's SKILL.md"
 
-printf 'exit 1\n' > "$r/tests/guard.test.sh"
+# It loads lib.sh: tests/git-env.test.sh, which the check reports first, names a test file that does not.
+failing() { printf '. "$(dirname "$0")/lib.sh" || exit 1\nexit 1\n' > "$r/tests/guard.test.sh"; }
+failing
 runtests=1
 run "a failing hook test fails the check" fail "tests: tests/guard.test.sh: exited non-zero"
 # CHECK-12: the last stages run beside the tests, and the first failure in the documented order is the one reported.
 stubs() { for f in "$r"/tests/*.test.sh; do printf 'exit 0\n' > "$f"; done; }
 old_release() { jq '.plugins[0].version = "9.9.9"' "$r/.claude-plugin/marketplace.json" > "$tmp/x" && mv "$tmp/x" "$r/.claude-plugin/marketplace.json"; }
-stubs; old_release; printf 'exit 1\n' > "$r/tests/guard.test.sh"
+stubs; old_release; failing
 run "a failing test is reported before a failing last stage" fail "tests: tests/guard.test.sh: exited non-zero"
 stubs; old_release
 run "a last stage that fails beside passing tests" fail "marketplace.json: version 9.9.9"
