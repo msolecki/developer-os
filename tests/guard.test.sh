@@ -2169,6 +2169,61 @@ fx 'pnpm add zod' | DEVELOPER_OS_GUARD_LOG= CLAUDE_PLUGIN_DATA="$sd/link" python
 [ -e "$sd/elsewhere" ] && { fail=1; echo "FAIL: errors.jsonl is written behind a symlinked data directory"; }
 rm -rf "$sd"
 
+# GUARD-62: a check safe() wraps that raises is traced like a crash of the whole hook, and the call still passes.
+sd=$(mktemp -d) || exit 1
+cat > "$sd/injected.py" <<'PY'
+import os
+import sys
+sys.path.insert(0, os.environ["GUARD_HOOKS"])
+import _devos
+import guard_core
+
+
+def boom(*args):
+    raise RuntimeError("secret-msg")
+
+
+guard_core.project_command = boom
+if sys.argv[1:] == ["recorder"]:
+    _devos.crashed = boom
+guard_core.main()
+PY
+out=$(fx 'ls' | python3 "$sd/injected.py" 2>"$sd/err"); code=$?
+{ [ -z "$out" ] && [ $code -eq 0 ] && grep -q '^RuntimeError: secret-msg' "$sd/err"; } ||
+  { fail=1; echo "FAIL: a raising wrapped check does not print its traceback and pass (exit $code)"; }
+out=$(fx 'ls' | DEVELOPER_OS_HOOK_TRACE= DEVELOPER_OS_GUARD_LOG= CLAUDE_PLUGIN_DATA="$sd/data" \
+  python3 "$sd/injected.py" 2>"$sd/err"); code=$?
+{ [ -z "$out" ] && [ $code -eq 0 ] && [ ! -s "$sd/err" ]; } ||
+  { fail=1; echo "FAIL: a logged crash of a wrapped check is not silent (exit $code)"; }
+python3 -c 'import json, sys
+lines = open(sys.argv[1]).read().splitlines()
+e = json.loads(lines[0])
+sys.exit(not (len(lines) == 1 and e["hook"] == "guard" and e["error"] == "RuntimeError"
+              and e["at"].startswith("injected.py:") and "secret" not in lines[0]))' "$sd/data/errors.jsonl" ||
+  { fail=1; echo "FAIL: errors.jsonl does not hold one line for a raising wrapped check"; }
+out=$(fx 'ls' | python3 "$sd/injected.py" recorder 2>"$sd/err"); code=$?
+{ [ -z "$out" ] && [ $code -eq 0 ] && [ ! -s "$sd/err" ]; } ||
+  { fail=1; echo "FAIL: a crash recorder that raises does not fail open (exit $code)"; sed 's/^/  /' "$sd/err"; }
+# Failures a wrapped check expects are no crash (check() requires an empty stderr): input that is no JSON, a quiet or
+# rules file nested past the parser's depth, an ask log that cannot be written.
+check pass '{"tool_name":"Bash","tool_input":{"command":"ls"},}'
+check ask '{"tool_name":"Bash","tool_input":{"command":"pnpm add zod"},}'
+check pass '[{"command":"ls"}]'
+check ask '{"tool_name":"Bash","tool_input":{"command":"git commit -n -m x"},"permission_mode":"auto",}'
+python3 -c 'print("[" * 8000)' > "$qc/developer-os-guard.json"
+check ask "$(fx 'pnpm add zod')"
+mkdir -p "$sd/proj/.claude" && git -C "$sd/proj" init -q &&
+  cp "$qc/developer-os-guard.json" "$sd/proj/.claude/developer-os-guard.json" ||
+  { fail=1; echo "FAIL: could not build the nested rules fixture"; }
+rm -f "$qc/developer-os-guard.json"
+check pass "$(printf '{"cwd":"%s","tool_name":"Bash","tool_input":{"command":"ls"}}' "$sd/proj")"
+: > "$sd/file"
+export DEVELOPER_OS_GUARD_LOG= CLAUDE_PLUGIN_DATA="$sd/file"
+check ask "$(fx 'pnpm add zod')"
+export DEVELOPER_OS_GUARD_LOG=off
+unset CLAUDE_PLUGIN_DATA
+rm -rf "$sd"
+
 # T05: a mention passes; git and gh text options and quoted-delimiter heredocs into inert commands are not scanned.
 for c in 'grep -rn \"npm install\" docs' 'make SKIP=lint' 'grep -- --no-verify docs' 'echo git push --force' \
   'git tag -a v1 -m \"fix: npm install; rm -rf old\"' 'git stash push -m \"(pnpm add zod)\"' \

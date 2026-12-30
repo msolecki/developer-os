@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@f36185ac66b9">
+<meta name="dos-source" content="docs/product/decisions.md@99024fb4ebc0">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -110,6 +110,9 @@ screened Checks the audit workflow returns (D40). It opens no connection itself;
 by reviewers, so a script one of them calls must be tracked by git and named with <code>--read</code> once the session read it.</li>
 <li><strong>Amended 2026-12-29:</strong> one more stdlib script beside a skill, <code>implement-backlog/worktree_hooks.py</code>, which names the
 git hooks a linked worktree lacks (#261); open-pr runs it too. It runs read-only git commands and opens no connection.</li>
+<li><strong>Amended 2026-12-30:</strong> one more stdlib script beside a skill, <code>implement-backlog/own_file.py</code>, which tells whether a
+state, report or approval file is the user's own or came with the repository (SEC-29); pr-cycle and audit-to-backlog run
+it too. It uses the hooks' <code>_devos.py</code>, runs read-only git commands and opens no connection.</li>
     </ul>
     <h2 id="d3-the-vault-is-read-and-written-with-the-agents-own-file-tools">D3. The vault is read and written with the agent's own file tools</h2>
     <ul>
@@ -1176,6 +1179,11 @@ the line (subagents read 62 of 434 named notes); raising <code>MIN_SCORE</code> 
 <strong>Revisit when:</strong> a headless run is reported to have missed a vault note that matched a file it edited, or a later
 count of the same kind still shows interactive main sessions reading under 5% of the notes named (then drop the line
 there too).</li>
+<li><strong>Amended 2026-12-30 (SEC-28):</strong> the ranking reads the branch name, its commits and the index, no longer the working
+tree. Git compares a changed file through its clean filter, which a repository delivered with its <code>.git</code> directory can
+name, so opening a session there ran a program of the repository's choice. Checking the config for such a filter was
+tried first and rejected: two review rounds found a filter it missed, one of them the user's own (git-lfs runs the
+extensions a repository's config names). The cost: a change that is not staged ranks no note at session start.</li>
     </ul>
     <h2 id="d31-a-skill-merges-a-pr-only-on-a-merge-chosen-up-front">D31. A skill merges a PR only on a merge chosen up front</h2>
     <ul>
@@ -1268,8 +1276,8 @@ because a comment named <code>pytest</code>, a testing word that makes the rule 
 <li><strong>Decision:</strong> <code>plugin.json</code> declares no <code>engines</code> range, and the <code>PreSkillShellCommand</code> hook event,
 <code>&quot;onFailure&quot;: &quot;block&quot;</code> and a subagent check in <code>state-card.py</code> are not adopted.</li>
 <li><strong>Why not <code>engines</code>:</strong> only 2.1.323 and later read <code>engines[&quot;claude-code&quot;]</code> and refuse a plugin outside it.
-The plugin's real floor is 2.1.246, the oldest release that returns an agent's output marked partial at its turn
-cap (D25), and every release that reads the field is above it, so the range would refuse nothing. Older releases
+The plugin's real floor is 2.1.246 (now 2.1.271, amended 2026-12-30 below), the oldest release that returns an
+agent's output marked partial at its turn cap (D25), and every release that reads the field is above it, so the range would refuse nothing. Older releases
 ignore it, except 2.0.15 to 2.1.75, which reject a manifest that has the field (Claude Code's plugins reference).</li>
 <li><strong>Why not <code>PreSkillShellCommand</code>:</strong> it lets a hook refuse a skill's inline shell commands as the skill loads, but
 it cannot ask: <code>ask</code>, <code>defer</code> and <code>updatedInput</code> block the command like <code>deny</code>. A guard on it would deny, against
@@ -1293,6 +1301,10 @@ was seen to run inside a compacting subagent, with the main session's <code>sess
 and its output reaches the subagent. <code>state-card.py</code> now checks <code>agent_id</code>, never <code>agent_type</code>: for a subagent it
 neither counts the compaction nor prints the fresh-session line, and the rest of the card still prints. A release
 that passes no <code>agent_id</code> behaves as before, so <code>engines</code> stays undeclared (HOOKS-20).</li>
+<li><strong>Amended 2026-12-30:</strong> the floor is 2.1.271, not 2.1.246. The <code>verifier</code> agent's <code>omitClaudeMd: true</code>, which keeps
+the user's and project's instructions out of its context, needs 2.1.271 or later (Claude Code's sub-agents
+reference). The docs do not say whether an older release ignores or rejects the key, so the plugin promises nothing
+below that version. Every release that reads <code>engines</code> is above this floor too, so it stays undeclared.</li>
     </ul>
     <h2 id="d34-open-pr-ships-a-change-as-a-pr-so-third-party-plugins-can-go">D34. open-pr ships a change as a PR, so third-party plugins can go</h2>
     <ul>

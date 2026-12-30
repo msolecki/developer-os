@@ -190,9 +190,11 @@ first decides whether the repository is trusted (asking once when unclear): a th
 `Untrusted repository` line in every brief, so reviewers only read, and your own project a
 `Trusted repository: yes` line, which lets a reviewer run an installed local scanner. Before the
 first dispatch it writes the decision as `Trusted: yes` or `Trusted: no` in its `.devos-state.md` section; after a
-compaction a missing line, or a state file git tracks, means not trusted. Each
+compaction a missing line, or a state file that came with the repository, means not trusted. Each
 perspective's report is written to `docs/plans/.devos-audit/<date>/` (never committed), and a resumed run dispatches
-only the missing ones. Every finding needs `file:line`, current-code
+only the missing ones. A state or report file that git tracks, or one that a symlink, a submodule or a look-alike name brought in, resumes nothing and
+replaces no reviewer: it is reported, the perspective is dispatched as in a fresh run, and the new reports go to a
+directory git tracks nothing in. Every finding needs `file:line`, current-code
 evidence, a fix, a `Done when` and a runnable `Check` (a negated grep paired with `test -f`, no
 error swallowed into a default; not two commands joined by prose, a trailing `| head`, a test that
 already passes, the project's whole gate alone or a restatement of the current code); a `Check` the screen blocks, or
@@ -290,7 +292,9 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
   suite first too.
 - **Resume:** its state section keeps the step, your fix choice and the approved findings. An interrupted run
   continues at the recorded step (at the conflict step while the merge is in progress), and from the fix step on
-  asks whether uncommitted edits are its own.
+  asks whether uncommitted edits are its own. A state file that git tracks, or one that a symlink, a submodule or a look-alike name brought in, is
+  reported and ignored, so nothing resumes from it; a run that does resume still makes the trust read before a step
+  that runs the head's code.
 
 ### merge-when-green
 
@@ -375,8 +379,10 @@ of `pre-commit` and `commit-msg` before the commit and that of `pre-push` before
 (also for "commit only") and the PR; past a gate it cannot find or run it pushes only after your yes. It then
 pushes without force to your push remote and opens the PR in the base repository with `gh pr create` (from a fork with
 `--head <owner>:<branch>`; it stops when no remote names the base repository), the body from the repository's template,
-or reports the PR the branch already has. A hook that refuses the commit or the push is final; it
-never merges the PR.
+or reports the PR the branch already has. The PR title goes in single quotes, so the shell runs nothing in a commit
+subject, and a branch or remote name outside the safe pattern of
+[untrusted-data](../../plugin/skills/instruction-review/references/untrusted-data.md) stops it. A hook that refuses the
+commit or the push is final; it never merges the PR.
 
 ### Which PR skill
 
@@ -425,7 +431,10 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   trusted, and for an item with an `Unverified: Check not run (untrusted repository)` line, nothing that executes
   repository code (tests, lint, type-check, build, a package manager, a repository script) runs, by the session or a
   delegate, before your explicit yes, which names what will run. Without it at the baseline the run stops and lists the
-  commands. The decision is kept on the state section's `Trust:` line, for this run only, and ignored in a state file git tracks.
+  commands. The decision is kept on the state section's `Trust:` line, for this run only, and ignored in a state file that came with the repository.
+- **Tracked files:** a state file or an approved plan that git tracks, or one that a symlink, a submodule or a look-alike name brought in, never stands for
+  you: nothing resumes from the state file, and `docs/plans/approved/<ID>.md` is treated as a pending plan, whose text
+  you are shown and asked about.
 - **Plan-backed items:** a backlog bullet, checkbox or plain, that links or names one plan in the planning
   location whose open steps state `What`, `Where` and `Test`, and is not in the backlog format, is one item named after the plan file:
   `Where` from the steps, `Done when` from each `What`, a `Check` per step from a `Test` that is one
@@ -792,7 +801,7 @@ a project file; a `CLAUDE_CONFIG_DIR` inside the repository is ignored, as the h
 version (`claude` on `PATH`, 2.1.353 or later), and `hook errors` (a hook that crashed in the last 7 days and failed open).
 It then gives the fix for each line that is not `ok`, and last the external-repository step no
 script can check (read `.claude/settings.json`, `.claude/hooks/` and `.mcp.json` before the first session there,
-and start it in plan mode). Read-only: it installs nothing and edits no setting.
+and `.git/config`, `.git/info/attributes` and `.git/hooks/` when the repository came with its `.git` directory, where a `docs/plans/` you did not write goes too, and start it in plan mode). Read-only: it installs nothing and edits no setting.
 
 After the script's lines it asks the model whether `# developer-os core rules`, the first line of the core rules'
 SessionStart output, is in its context: no script can see that, and without it no plugin rule applies in the session.

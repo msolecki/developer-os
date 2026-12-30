@@ -104,7 +104,8 @@ heading and whole lines and ends with `[section cut]`. A section whose `Branch:`
 session's gets its own warning line; backticks and punctuation around the name are dropped, and during a rebase the
 session's branch is the one being rebased (`head-name`).
 
-The state file appears only when a local agent could have written it: a regular file, with no
+The state file appears only when a local agent could have written it: a regular file under exactly that name (a volume
+that folds letters also opens a committed look-alike such as `docs/planſ`), with no
 symlink on its path (`docs`, `docs/plans`, the file), not tracked by git (paths compared case-folded, so a tracked
 `Docs/plans/...` counts on a case-insensitive volume; a failed `git ls-files` counts as tracked), git-ignored, and changed in
 the last 7 days (an older file is left over from a finished run). A cloned repository therefore
@@ -211,8 +212,9 @@ says; the rest follow by their match with the branch's work (below), then newest
 by path. A note whose `updated` date is later than its `verified:` date ends with `[changed since verified <date>]`:
 its claims were checked before the last edit.
 
-**Ranking by the branch's work (D30, amended 2026-12-10):** the work words come from the branch name (not on
-`development`, `dev`, `main`, `master` or a detached HEAD), the files `git diff --name-only HEAD` lists, and the files
+**Ranking by the branch's work (D30, amended 2026-12-30):** the work words come from the branch name (not on
+`development`, `dev`, `main`, `master` or a detached HEAD), the staged files (`git diff-index --cached --name-only
+HEAD`; a change that is not staged ranks nothing), and the files
 of the last 50 non-merge commits since the nearest of `development`, `dev`, `main`, `master` and their `origin/`
 copies that exist (the one with the fewest commits to HEAD), at most 150 paths from each source, with
 `core.quotepath=false`; each git call has 1 s and all of them 2 s together, after which the ranking uses what it has
@@ -225,6 +227,12 @@ A note scores 2 per work word in its file name or `tags` and 1 per work word onl
 header gains `, notes matching this branch first` when a note other than the hub scores. The same score orders the
 same-stack notes of other projects. With no work words (the default branch, a clean tree) the order is the newest
 first, as before. No file content of the repository is read.
+
+**The repository's config starts no program** (a repository delivered with its `.git` directory can name one): every
+hook's git call goes through `_devos.run_git`, with `core.fsmonitor=false`, `log.showSignature=false` (no `gpg.program`)
+and, so that a partial clone fetches no missing object, `GIT_NO_LAZY_FETCH=1` and an empty `GIT_ALLOW_PROTOCOL`.
+No call compares a file of the working tree: that can start a clean filter, and a filter from the user's own config can
+run a command the repository's names (git-lfs extensions), which is why the ranking reads the index only.
 
 **Lost slug:** when `_Context.md` at the git root (the main checkout's in a worktree) is missing, has no slug line or
 an invalid slug, while the vault holds a regular file `PROJECTS/<directory name>.md`, where the directory name is the
@@ -301,6 +309,8 @@ needs (a module-level `re.compile` fails `tests/guard.test.sh`). If the import o
 `${CLAUDE_PLUGIN_DATA}/errors.jsonl` (time, hook, exception class, file and line; never the message, which can hold
 the command or a path; at 64 KiB the file moves to `errors.jsonl.1`); `DEVELOPER_OS_GUARD_LOG=off` turns that off too,
 and `DEVELOPER_OS_HOOK_TRACE=1` prints the traceback to stderr, which the hook tests use to tell a crash from a pass.
+A check that reads the disk or runs git and fails counts as no hit and the other checks go on; unless the failure is an
+`OSError` (an unreadable file, a spent git budget), it is logged and traced as a crash is.
 
 A command name is compared in lower case: on a case-insensitive volume `RM -rf src`, `GIT reset --hard` and
 `/bin/Rm` run the real binaries, so each asks as its lower-case form does.

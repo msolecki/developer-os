@@ -20,7 +20,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- Hook changes: `_devos.py`, `_notes.py`, `_vault.py`, `guard_core.py`, `notices.py`, `patterns.py`,
+- Hook changes: `_devos.py`, `_notes.py`, `_vault.py`, `brain-index.py`, `guard_core.py`, `notices.py`, `patterns.py`,
   `repeat-failure.py` and `state-card.py` changed since 0.6.0; the Changed and Fixed entries in this section say how.
 - Guard: the secret pattern also finds Slack app, SendGrid, Hugging Face, PyPI, Google OAuth, DigitalOcean, Shopify
   and age tokens, a `Basic` credential, a `curl -u name:password`, a URL that holds only a password and a `_pass` or
@@ -90,6 +90,23 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Session hooks no longer start a program that a repository's own git configuration or hooks name. In a repository
+  delivered with its `.git` directory, brain-index ran a clean filter (a submodule's too), `gpg.program`, the
+  `post-index-change` hook or a partial clone's remote command at session start when a vault was configured. SECURITY.md
+  and setup-check say to read `.git/config`, `.git/info/attributes` and `.git/hooks/` first. The ranking of the listed
+  notes no longer counts changes that are not staged (D30 amended) (SEC-28).
+- pr-cycle, audit-to-backlog and implement-backlog no longer take a file git tracks as your own decision. A committed
+  `docs/plans/.devos-state.md` resumes nothing, a committed review report replaces no reviewer, and a committed
+  `docs/plans/approved/<ID>.md` is a pending plan that you are asked about. One script, `own_file.py`, tells such a file
+  from your own, also behind a symlink, in a submodule or under a look-alike name, which the state card refuses too
+  (SEC-29).
+- open-pr and implement-backlog write the PR title in single quotes, so the shell no longer runs a command between
+  backticks in a commit subject. Both refuse a branch or base name outside the safe pattern, open-pr a remote name too
+  (SEC-30).
+- Guard: a crash inside a check that reads the disk or runs git is logged and traced like any other crash, instead of
+  passing without a word. The call still passes, and an `OSError` stays unlogged (GUARD-62).
+- The documented Claude Code floor is 2.1.271, the oldest release that keeps your `CLAUDE.md` out of the verifier's
+  context (`omitClaudeMd`). The README still asks for 2.1.353 (D33 amended) (AGENT-06).
 - project-init says `No probes for: <framework>` when a detected web framework has no probes of its own (all but
   Next.js), instead of reporting it as if it had been checked.
 - project-init proposes its `[settings]` item also when only one of the two developer-os entries is missing, and not when

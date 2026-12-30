@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="SECURITY.md@fd86c318aa2d">
+<meta name="dos-source" content="SECURITY.md@4dd9209a2941">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -80,8 +80,10 @@ The ten scripts, and the four modules they import (<code>_devos.py</code>, <code
 server or network code.</li>
 <li>Before the first Claude Code session in an external (client or OSS) repository, read its
 <code>.claude/settings.json</code>, <code>.claude/hooks/</code> and <code>.mcp.json</code> (or another agent's equivalents) and start the
-session in plan mode: its hooks run at session start, before any rule can apply. The core rules keep only the
-last step: copy none of its configuration into <code>~/.claude</code> unread; <code>/developer-os:setup-check</code> repeats the whole
+session in plan mode: its hooks run at session start, before any rule can apply. When it came with its <code>.git</code>
+directory (an archive, not a clone), read <code>.git/config</code>, <code>.git/info/attributes</code> and <code>.git/hooks/</code> too: they can name programs that git runs. Delete a <code>docs/plans/</code> you did not write there: no check can
+tell its untracked state or approval files from your own. The core rules keep
+only the last step: copy none of its configuration into <code>~/.claude</code> unread; <code>/developer-os:setup-check</code> repeats the whole
 procedure at the end of its report.</li>
 <li>Updates come from this Git repository through the Claude Code plugin marketplace: each update
 installs the latest release tag. An update can change <code>plugin/hooks/hooks.json</code> and the

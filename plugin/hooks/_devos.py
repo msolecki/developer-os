@@ -264,11 +264,14 @@ def append_line(sub, name, line, limit):
 
 
 def run_git(*args, timeout=3):
-    """No stdin and no fsmonitor, so neither a prompt nor a configured daemon can stall the hook."""
+    """No stdin and no fsmonitor, so neither a prompt nor a configured daemon can stall the hook. The repository's
+    config cannot start a program through a signature check or, in a partial clone, a fetch of a missing object."""
     import subprocess  # here, not at the top: a hook that never runs git skips about 8-10 ms of import
     try:
-        r = subprocess.run(("git", "-c", "core.fsmonitor=false") + args, stdin=subprocess.DEVNULL,
-                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=timeout)
+        # An empty GIT_ALLOW_PROTOCOL also covers a git without GIT_NO_LAZY_FETCH, and no protocol.* config lifts it.
+        r = subprocess.run(("git", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false") + args,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=timeout,
+                           env=dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL=""))
     except (OSError, subprocess.TimeoutExpired):
         return -1, b""
     return r.returncode, r.stdout
@@ -281,6 +284,39 @@ def git_dirs(cwd, timeout=3):
     if len(lines) != 3:
         return None
     return tuple(os.path.abspath(os.path.join(cwd, os.fsdecode(p))) for p in lines)
+
+
+ABSENT = "no file has exactly that name"
+
+
+def exact(top, path):
+    """"" when every part of PATH (relative to TOP) exists under exactly that name and is no symlink, else why not. A
+    volume that folds names also opens `docs/plan\u017f` as docs/plans, and git's `icase` folds ASCII only."""
+    at = top
+    for part in path.split("/"):
+        try:
+            if part not in os.listdir(at):
+                return ABSENT
+        except OSError:
+            return "it cannot be read"
+        at = os.path.join(at, part)
+        if os.path.islink(at):
+            return "it is reached through a symlink"
+    return ""
+
+
+def foreign(top, path, git=run_git):
+    """Why the file or directory PATH (relative to TOP) may have come with the repository, "" when it did not."""
+    why = exact(top, path)
+    if why:
+        return why
+    code = git("-C", top, "ls-files", "--error-unmatch", "--", ":(top,icase,literal)" + path)[0]
+    if code == 0:
+        return "git tracks it"
+    if code != 1:
+        return "git cannot say whether it is tracked"
+    # 128 for a path inside a submodule, which the outer repository's ls-files does not list.
+    return "" if git("-C", top, "check-ignore", "-q", "--", path)[0] in (0, 1) else "it lies inside a submodule"
 
 
 def main_checkout(top, common):

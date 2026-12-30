@@ -140,6 +140,9 @@ atpath "another module still fails in lanes.py" fail "import socket is outside" 
   plugin/skills/parallel-lanes/lanes.py 'import ctypes, socket'
 atpath "_notes passes in brain-search's expired.py, which shares the hooks' note rules" pass "" \
   plugin/skills/brain-search/expired.py 'import _notes'
+atpath "_devos passes in implement-backlog's own_file.py, which shares the hooks' file test" pass "" \
+  plugin/skills/implement-backlog/own_file.py 'import _devos'
+atpath "_devos fails in another skill script" fail "import _devos is outside" plugin/skills/implement-backlog/x.py 'import _devos'
 atpath "_notes fails in another skill script" fail "import _notes is outside" plugin/skills/brain-review/x.py 'import _notes'
 
 [ "$failed" -eq 0 ] && echo "check-imports: all passed"

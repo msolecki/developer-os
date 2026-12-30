@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@c9fb10cd6dc8">
+<meta name="dos-source" content="CHANGELOG.md@685321d2cf0c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -63,7 +63,7 @@ amended).</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
-<li>Hook changes: <code>_devos.py</code>, <code>_notes.py</code>, <code>_vault.py</code>, <code>guard_core.py</code>, <code>notices.py</code>, <code>patterns.py</code>,
+<li>Hook changes: <code>_devos.py</code>, <code>_notes.py</code>, <code>_vault.py</code>, <code>brain-index.py</code>, <code>guard_core.py</code>, <code>notices.py</code>, <code>patterns.py</code>,
 <code>repeat-failure.py</code> and <code>state-card.py</code> changed since 0.6.0; the Changed and Fixed entries in this section say how.</li>
 <li>Guard: the secret pattern also finds Slack app, SendGrid, Hugging Face, PyPI, Google OAuth, DigitalOcean, Shopify
 and age tokens, a <code>Basic</code> credential, a <code>curl -u name:password</code>, a URL that holds only a password and a <code>_pass</code> or
@@ -132,6 +132,23 @@ audit and say to use a workflow.</li>
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>Session hooks no longer start a program that a repository's own git configuration or hooks name. In a repository
+delivered with its <code>.git</code> directory, brain-index ran a clean filter (a submodule's too), <code>gpg.program</code>, the
+<code>post-index-change</code> hook or a partial clone's remote command at session start when a vault was configured. SECURITY.md
+and setup-check say to read <code>.git/config</code>, <code>.git/info/attributes</code> and <code>.git/hooks/</code> first. The ranking of the listed
+notes no longer counts changes that are not staged (D30 amended) (SEC-28).</li>
+<li>pr-cycle, audit-to-backlog and implement-backlog no longer take a file git tracks as your own decision. A committed
+<code>docs/plans/.devos-state.md</code> resumes nothing, a committed review report replaces no reviewer, and a committed
+<code>docs/plans/approved/&lt;ID&gt;.md</code> is a pending plan that you are asked about. One script, <code>own_file.py</code>, tells such a file
+from your own, also behind a symlink, in a submodule or under a look-alike name, which the state card refuses too
+(SEC-29).</li>
+<li>open-pr and implement-backlog write the PR title in single quotes, so the shell no longer runs a command between
+backticks in a commit subject. Both refuse a branch or base name outside the safe pattern, open-pr a remote name too
+(SEC-30).</li>
+<li>Guard: a crash inside a check that reads the disk or runs git is logged and traced like any other crash, instead of
+passing without a word. The call still passes, and an <code>OSError</code> stays unlogged (GUARD-62).</li>
+<li>The documented Claude Code floor is 2.1.271, the oldest release that keeps your <code>CLAUDE.md</code> out of the verifier's
+context (<code>omitClaudeMd</code>). The README still asks for 2.1.353 (D33 amended) (AGENT-06).</li>
 <li>project-init says <code>No probes for: &lt;framework&gt;</code> when a detected web framework has no probes of its own (all but
 Next.js), instead of reporting it as if it had been checked.</li>
 <li>project-init proposes its <code>[settings]</code> item also when only one of the two developer-os entries is missing, and not when

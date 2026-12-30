@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/agents.md@cfe62af8eca3">
+<meta name="dos-source" content="docs/reference/agents.md@d5b20b5ca4cf">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -79,7 +79,7 @@ changes to add an agent. The product summary of each agent (its role, tools and 
 <li><code>maxTurns</code>: the turn cap. At the cap Claude Code returns the agent's output marked partial, and audit-to-backlog then names the missing perspective (decision D25 in <a href="../product/decisions.html">decisions.md</a>).</li>
 <li><code>tools</code>: the tools the agent can call. It decides which hook rules apply; see <a href="#read-only-and-writing-agents">Read-only and writing agents</a>. <code>Skill</code> lets the agent load a conventions skill by name.</li>
 <li><code>skills</code>: skills whose text is preloaded into the agent's context at start.</li>
-<li><code>omitClaudeMd</code>: when true, the user's, project's and local <code>CLAUDE.md</code> stay out of the agent's context. Only verifier sets it, so it sees the claim and the code (an amendment dated 2026-11-08 in <a href="../product/decisions.html">decisions.md</a>).</li>
+<li><code>omitClaudeMd</code>: when true, the user's, project's and local <code>CLAUDE.md</code> stay out of the agent's context. It needs Claude Code 2.1.271 or later (D33). Only verifier sets it, so it sees the claim and the code (an amendment dated 2026-11-08 in <a href="../product/decisions.html">decisions.md</a>).</li>
     </ul>
     <h2 id="who-dispatches-each-agent">Who dispatches each agent</h2>
     <p>A skill names an agent as <code>developer-os:&lt;name&gt;</code> in its text, and the References stage checks that the name exists
