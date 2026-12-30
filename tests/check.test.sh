@@ -176,6 +176,9 @@ run "an ADR template without headings" fail "standard: plugin/project-template/:
 edit plugin/project-template/docs/decisions/0001-template.md '/^\*\*[^*]*:\*\*/d'
 run "an ADR template without bold fields" fail "standard: plugin/project-template/: no name read for the docs/decisions/ line"
 
+edit plugin/skills/testing-conventions/SKILL.md '/^paths:/,/^[a-z-]*:/{/^paths:/d;/^  - /d;}'
+run "a conventions skill without paths" fail "frontmatter: plugin/skills/testing-conventions/SKILL.md: a *-conventions skill needs paths"
+
 edit plugin/skills/bug-triage/SKILL.md 's|\[untrusted-data\.md\](\.\./instruction-review/references/untrusted-data\.md)|the untrusted-data rule|'
 run "a skill naming untrusted data without the link" fail "fence: plugin/skills/bug-triage/SKILL.md: says untrusted data without linking instruction-review/references/untrusted-data.md"
 

@@ -238,6 +238,17 @@ rm "$repo/.git/MERGE_HEAD"
 run compact "$repo"
 printf '%s' "$out" | grep -q '^In progress:' && r=yes || r=no
 check "no In progress line without one" "$r" no
+# in_progress FILE LINE: with that file in the git directory the card says LINE.
+in_progress() {
+  git -C "$repo" rev-parse HEAD > "$repo/.git/$1"
+  run compact "$repo"
+  printf '%s' "$out" | grep -q "^$2 (git status" && r=yes || r=no
+  check "$2 is named" "$r" yes
+  rm "$repo/.git/$1"
+}
+in_progress CHERRY_PICK_HEAD 'In progress: cherry-pick'
+in_progress REVERT_HEAD 'In progress: revert'
+in_progress BISECT_LOG 'In progress: bisect'
 
 printf 'Branch: feature-x\nItem: CART-12\n' > "$repo/docs/plans/.devos-state.md"
 run compact "$repo"
