@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@66f1d07d6de9">
+<meta name="dos-source" content="docs/development.md@97ad36b857c8">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -402,7 +402,8 @@ named); <code>tests/site-analytics.test.sh</code> runs <code>site/assets/analyti
 expects no script and no event off the published site or with an opt-out, the cookieless configuration, a page type on
 every event, no typed or copied text in any event, and links sent by beacon; <code>tests/audit-workflow.test.sh</code> runs <code>plugin/skills/audit-to-backlog/audit.js</code> with stubbed <code>agent</code>, <code>parallel</code> and
 <code>pipeline</code> and expects a throw on missing or text <code>args</code>, the merge of one finding found twice, every screened <code>Check</code> returned in <code>checks</code> and no agent started for one,
-<code>readRoot</code> and <code>runRoot</code> named in the briefs, <code>lastIds</code> numbering and sessions of at most six items;
+<code>readRoot</code> and <code>runRoot</code> named in the briefs, a run of a refused <code>Check</code> after approval promised only by a trusted
+run's briefs, <code>lastIds</code> numbering and sessions of at most six items;
 <code>tests/audit-run-checks.test.sh</code> runs audit-to-backlog's <code>run_checks.py</code> in a temporary repository and expects a status
 per entry (done, red, broken, rewrite, timeout), no run of an untracked script, of a directory, of a quoted
 separator read as a script name or of a script not named with <code>--read</code>, and exit 2 on bad input or a wrong root;

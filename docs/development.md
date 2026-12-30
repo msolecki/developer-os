@@ -385,7 +385,8 @@ named); `tests/site-analytics.test.sh` runs `site/assets/analytics.js` on a stub
 expects no script and no event off the published site or with an opt-out, the cookieless configuration, a page type on
 every event, no typed or copied text in any event, and links sent by beacon; `tests/audit-workflow.test.sh` runs `plugin/skills/audit-to-backlog/audit.js` with stubbed `agent`, `parallel` and
 `pipeline` and expects a throw on missing or text `args`, the merge of one finding found twice, every screened `Check` returned in `checks` and no agent started for one,
-`readRoot` and `runRoot` named in the briefs, `lastIds` numbering and sessions of at most six items;
+`readRoot` and `runRoot` named in the briefs, a run of a refused `Check` after approval promised only by a trusted
+run's briefs, `lastIds` numbering and sessions of at most six items;
 `tests/audit-run-checks.test.sh` runs audit-to-backlog's `run_checks.py` in a temporary repository and expects a status
 per entry (done, red, broken, rewrite, timeout), no run of an untracked script, of a directory, of a quoted
 separator read as a script name or of a script not named with `--read`, and exit 2 on bad input or a wrong root;

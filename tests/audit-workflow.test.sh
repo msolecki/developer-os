@@ -743,6 +743,20 @@ function eq(got, want, what) {
     if (!/Unverified: Check not run \(the script screened out the command "pnpm"/.test(r.items[0].markdown)) throw new Error(r.items[0].markdown)
   })
 
+  await t('an untrusted brief promises no Check run, a trusted one a run after approval', async () => {
+    const briefFor = async trusted => {
+      const { calls } = await run({ perspectives: ['correctness'], trusted }, { review: () => report('correctness', []) })
+      return calls.find(c => c.opts.label === 'review:correctness').brief
+    }
+    for (const trusted of [undefined, false, 'yes']) {
+      const brief = await briefFor(trusted)
+      if (/after approval/.test(brief)) throw new Error('trusted=' + trusted + ' promises a run: ' + brief)
+      if (!/it is not run here: it is kept and marked Unverified: Check not run\./.test(brief)) throw new Error('trusted=' + trusted + ' lost the not-run sentence: ' + brief)
+    }
+    const brief = await briefFor(true)
+    if (!/it is kept and marked Unverified: Check not run, and the session runs it after approval\./.test(brief)) throw new Error('the trusted brief lost the run after approval: ' + brief)
+  })
+
   // WF-08: untrusted text goes into a fence whose id the text does not contain.
   function fenceOf(brief) {
     const open = /<untrusted-data id="([^"]+)" source="[^"]*">\n([\s\S]*?)\n<\/untrusted-data id="([^"]+)">/.exec(brief)
