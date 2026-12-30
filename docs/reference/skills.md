@@ -447,6 +447,8 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   writes outside the repository; reads any script a `Check` calls first; asks first for one that changes git
   state, installs a package or deletes or rewrites files (build and test output aside). The definition is in
   `implement-backlog/references/triage.md`.
+- **Merged findings:** an item's `Merged finding` lines go into its brief; a `Check not joined` command there is screened
+  and run like the item's own `Check`, and the item stays open until all of them pass.
 - **Triage:** before the claim, checks every batch item itself, read-only: its `Where` still
   exists (for a `FEAT-`, `BASE-` or `PLAN-` item, its nearest existing ancestor must lie inside the repository, so a new directory passes), its `Check` fails
   now (exit 126 or 127, a grep exit 2 or a "no such file" or "no tests found" message is a broken
