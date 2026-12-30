@@ -277,7 +277,9 @@ not updated in 180 days), `_inbox/` notes older than 7 days, notes whose folder 
 disagree, broken links, duplicates, rules restated across several notes, notes without a summary,
 and superseded notes whose `superseded_by` is missing, points nowhere or loops. It proposes changes
 and applies them only after you approve. A stale note gets re-read, with the files its `refs` name, and then updated, archived, or confirmed by
-setting `verified` (and `updated`) to today. A metadata-only fix leaves `updated` as it is in a note that has
+setting `verified` (and `updated`) to today. It also lists an active note updated after the day it was verified,
+for example by an approved addition, which session starts mark `[changed since verified]`; confirming it sets
+`verified` to today, with `refs` only once you confirm its claims against those files. A metadata-only fix leaves `updated` as it is in a note that has
 `verified`, so the session list does not mark it changed since verified. Before either raises `updated` on a note
 tagged `compiled` without a `compiled:` date, the old date goes there, so a newer source is still reported.
 

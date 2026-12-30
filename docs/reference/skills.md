@@ -880,7 +880,8 @@ note only moves it.
 (hidden folders, `templates/` and git-ignored files skipped): missing or invalid
 frontmatter (including `created:`, `updated:` and the shape of `expires:`, `refs:` and `verified:`; a date that is not a real calendar date, such
 as 2026-13-45, is invalid), inbox notes older than 7 days, expired inbox notes (an invalid `expires:` counts as absent,
-so the note expires 30 days after `created`), active notes not updated in 180 days, status/folder
+so the note expires 30 days after `created`), active notes not updated in 180 days, active notes updated after
+their `verified` date (`changed since verified`, with their `refs` to re-check; confirming one sets `verified` to today), status/folder
 mismatches, broken links and links to archived notes, superseded notes whose `superseded_by` is
 missing, dangling or looping (also for one left in `_inbox/`), compiled notes with a source updated after their `compiled:` date (without one, after
 their `updated`), compiled notes with an archived source, `(waiting for review)` hub markers whose

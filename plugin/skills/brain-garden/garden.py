@@ -200,6 +200,7 @@ def garden(vault, today):
             out.append(f + ": invalid verified: " + vf)
         if "compiled" in has and not notes_mod.parse_day(cp):
             out.append(f + ": invalid compiled: " + cp)
+        refs = []
         if "refs" in has:   # shape only: "<slug>:<repo-relative path>"; the files are checked by brain-search
             if "verified" not in has:
                 out.append(f + ": refs without verified")
@@ -207,6 +208,11 @@ def garden(vault, today):
                 e = re.sub(r"^[\"']|[\"']\Z", "", e.strip(" \t"))
                 if e and (not re.match(r"[a-z0-9-]+:[^:/-][^:]*\Z", e) or re.search(r"\.\.|[\"'$`\\]", e)):
                     out.append(f + ": invalid refs entry: " + e)
+                elif e:
+                    refs.append(e)
+        checked = notes_mod.parse_day(vf)   # the hooks flag the same pair as [changed since verified]
+        if st == "active" and checked and upd_day and upd_day > checked:
+            out.append(f + ": changed since verified " + checked.isoformat() + (", re-check: " + ", ".join(refs) if refs else ""))
         if rel.startswith("_inbox/"):
             if st == "superseded":
                 out.append(f + ": status: superseded in _inbox/")

@@ -224,6 +224,23 @@ expect "superseded_by is checked for a note in _inbox/" \
 ./_inbox/b.md: status: superseded without superseded_by
 ./_inbox/a.md: superseded_by [[nope]]: no such note" "$(garden "$U" | grep -v -e orphan -e totals)"
 
+# BRAIN-33: an active note updated after the day it was verified is listed, with its refs to check again.
+M=$T/marked
+mkdir -p "$M/DEV" "$M/_inbox"
+marked() {   # path status verified extra-frontmatter
+  printf -- '---\ntype: decision\nstatus: %s\ncreated: 2026-09-01\nupdated: 2026-10-10\nproject: shop\ntags: [x]\nsummary: "x"\nverified: %s\n%b---\n' \
+    "$2" "$3" "$4" > "$M/$1"
+}
+marked DEV/with-refs.md active 2026-10-01 'refs:\n  - "shop:src/a.ts"\n  - "shop:src/b.ts"\n'
+marked DEV/no-refs.md active 2026-10-01 ''
+marked DEV/same-day.md active 2026-10-10 ''
+marked DEV/replaced.md superseded 2026-10-01 'superseded_by: "[[no-refs]]"\n'
+marked _inbox/capture.md active 2026-10-09 ''
+expect "a note changed since it was verified is listed with its refs" \
+"./DEV/no-refs.md: changed since verified 2026-10-01
+./DEV/with-refs.md: changed since verified 2026-10-01, re-check: shop:src/a.ts, shop:src/b.ts
+./_inbox/capture.md: changed since verified 2026-10-09" "$(garden "$M" | grep -v -e orphan -e totals -e 'approved capture')"
+
 out=$(python3 -I "$G" "$V" yesterday 2>&1)
 expect "a bad date is a usage error" "2 usage: garden.py <vault> [<today YYYY-MM-DD>]" "$? $out"
 out=$(python3 -I "$G" "$V" 2026-13-45 2>&1)
