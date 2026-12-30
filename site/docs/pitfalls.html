@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/pitfalls.md@9f59870d6360">
+<meta name="dos-source" content="docs/pitfalls.md@9d1914d0aadc">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -153,10 +153,10 @@ is silently left out of commits.</li>
     </ul>
     <h2 id="the-guards-secret-patterns-are-one-parsed-literal">The guard's secret patterns are one parsed literal</h2>
     <ul>
-<li><strong>Where:</strong> <code>plugin/hooks/guard_core.py</code>, <code>SECRET = re.compile(</code></li>
+<li><strong>Where:</strong> <code>plugin/hooks/guard_core.py</code>, <code>SECRET = lazy_regex(</code></li>
 <li><strong>Looks like:</strong> a regex that could be split into named parts or built from a list.</li>
 <li><strong>Why it is deliberate:</strong> <code>plugin/skills/brain-capture/secret_scan.py</code>, <code>plugin/skills/session-retro/harvest.py</code> and
-<code>plugin/skills/parallel-lanes/lanes.py</code> parse this definition from the file's text, so it stays one <code>re.compile(</code> of raw <code>r&quot;...&quot;</code> literals with optional
+<code>plugin/skills/parallel-lanes/lanes.py</code> parse this definition from the file's text, so it stays one <code>lazy_regex(</code> of raw <code>r&quot;...&quot;</code> literals with optional
 <code>re.&lt;FLAG&gt;</code> flags. The scan prints the first 4 characters of a match, so each alternative starts with a fixed prefix
 (<code>Bearer</code>, <code>glpat-</code>), not with secret characters. The <code>sk-</code> and <code>[sr]k_(live|test)_</code> prefixes need the start of
 the text or a non-alphanumeric character before them, so a note name such as <code>verify-task-premises-against-commits</code> stays clean;

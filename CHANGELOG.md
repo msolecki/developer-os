@@ -83,6 +83,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- implement-backlog no longer pushes past a git hook that its worktree lacks (a relative, git-ignored
+  `core.hooksPath`, as husky v9 sets, which git skips without a message). `worktree_hooks.py` names the missing hooks
+  after each `git worktree add` and before a push; the skill installs them, or runs the gate by hand and says so.
+  open-pr checks the same before a commit and a push from a linked worktree. The core rules say that exit 0 from
+  `git commit` or `git push` does not show that a hook ran, and the parallel rules have the orchestrator install a
+  fresh worktree's hooks or run their gate by hand (#261).
 - parallel-lanes: `integrate` refuses a lane that changes a file a glob in its `check` reaches, such as `checks/a.sh`
   under `checks/*.sh`, instead of running the lane's own version of the check.
 - cleanup, session-retro: a branch or base name that a tag shares reads as the branch, and session-retro offers no
@@ -107,6 +113,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The check reads a step reference across line breaks, reports a size row that states no size, blanks closing fences
   when it reads links, parses the Workflow scripts under `plugin/workflows/` and pins every release gate (D29 amended).
 - The pull request check for AI attribution reads the title too (D29 amended).
+- Guard: an ordinary call costs about a third less CPU, and less than in 0.6.0. A pattern compiles when a check first
+  needs it, not on every call. What the guard asks about is unchanged (D27 amended).
 - implementer and the implement-backlog brief: a new `Check` script file for each run, and Read before Write over an
   existing file, own helper scripts included; rewriting the same scratch script failed with "File has not been read
   yet" (41 subagent errors in one week).

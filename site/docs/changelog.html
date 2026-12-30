@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@5521f802f989">
+<meta name="dos-source" content="CHANGELOG.md@4351968f7dfe">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -125,6 +125,12 @@ audit and say to use a workflow.</li>
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>implement-backlog no longer pushes past a git hook that its worktree lacks (a relative, git-ignored
+<code>core.hooksPath</code>, as husky v9 sets, which git skips without a message). <code>worktree_hooks.py</code> names the missing hooks
+after each <code>git worktree add</code> and before a push; the skill installs them, or runs the gate by hand and says so.
+open-pr checks the same before a commit and a push from a linked worktree. The core rules say that exit 0 from
+<code>git commit</code> or <code>git push</code> does not show that a hook ran, and the parallel rules have the orchestrator install a
+fresh worktree's hooks or run their gate by hand (#261).</li>
 <li>parallel-lanes: <code>integrate</code> refuses a lane that changes a file a glob in its <code>check</code> reaches, such as <code>checks/a.sh</code>
 under <code>checks/*.sh</code>, instead of running the lane's own version of the check.</li>
 <li>cleanup, session-retro: a branch or base name that a tag shares reads as the branch, and session-retro offers no
@@ -149,6 +155,8 @@ entries of the listing, so it is higher than before (D10 amended).</li>
 <li>The check reads a step reference across line breaks, reports a size row that states no size, blanks closing fences
 when it reads links, parses the Workflow scripts under <code>plugin/workflows/</code> and pins every release gate (D29 amended).</li>
 <li>The pull request check for AI attribution reads the title too (D29 amended).</li>
+<li>Guard: an ordinary call costs about a third less CPU, and less than in 0.6.0. A pattern compiles when a check first
+needs it, not on every call. What the guard asks about is unchanged (D27 amended).</li>
 <li>implementer and the implement-backlog brief: a new <code>Check</code> script file for each run, and Read before Write over an
 existing file, own helper scripts included; rewriting the same scratch script failed with &quot;File has not been read
 yet&quot; (41 subagent errors in one week).</li>

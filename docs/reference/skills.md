@@ -366,7 +366,10 @@ nothing was left out. It stops on a merge, rebase, cherry-pick or revert in prog
 then, for agent-written code (an unclear or mixed author counts), reviews the committed diff against the base through
 code-review with a reviewer other than the author, or reuses a passing review from the session that covers it; an open
 P0 or P1, or no passing verdict, leaves the commit local and offers fix-pr. With nothing to commit, it ships the commits the branch already holds over the
-base (fixes made after such a stop, or an earlier "commit only") through the same suite and review. It then
+base (fixes made after such a stop, or an earlier "commit only") through the same suite and review. In a linked
+worktree that lacks the project's git hooks (`worktree_hooks.py`, see implement-backlog) it runs their gates by hand, those
+of `pre-commit` and `commit-msg` before the commit and that of `pre-push` before the push, and names them in the report
+(also for "commit only") and the PR; past a gate it cannot find or run it pushes only after your yes. It then
 pushes without force to your push remote and opens the PR in the base repository with `gh pr create` (from a fork with
 `--head <owner>:<branch>`; it stops when no remote names the base repository), the body from the repository's template,
 or reports the PR the branch already has. A hook that refuses the commit or the push is final; it
@@ -457,6 +460,14 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   this machine is offered adopt, re-dispatch or release; integrated worktrees and branches are removed after one
   approval. Its procedures are in `references/` beside `SKILL.md`, the merge procedure shared with parallel-lanes
   (`parallel-lanes/references/merge.md`).
+- **Git hooks in worktrees:** git silently skips a hook that a relative, git-ignored `core.hooksPath` (husky v9) leaves
+  out of a fresh worktree. After each `git worktree add`, and for an adopted worktree, `worktree_hooks.py` compares the worktree with the main
+  checkout (exit 0: nothing missing, 1: the missing hooks by name, 2: cannot tell, as for a bare repository or a separate git
+  directory). The script only reads; the skill installs the hooks with the project's
+  command when dependencies are there (in a repository that is not trusted, only after your yes), otherwise records them
+  as inactive under `Not verified`, and checks again after a later dependency install; before a push it checks
+  `pre-push` again and, when that is missing, runs the project's gate by hand and names it in the report and the PR
+  (a gate it cannot find or run: it pushes only after your yes and names it as not run).
 - **Awaiting:** a `Manual:` item whose code landed, and an `L` plan that waits for the user's decision, get an `Awaiting:` line;
   such an item is not dispatched while it waits, and plan-status counts it as awaiting you. Confirming a `Manual:`
   item closes it: it is recorded like any finished item (done file, plan, spec convergence) before the claim, in a

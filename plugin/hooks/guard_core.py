@@ -123,6 +123,20 @@ import re
 import sys
 import time
 
+
+class lazy_regex:
+    """re.compile(), put off to the first use: compiling every pattern cost more than the rest of an ordinary call (D27)."""
+
+    def __init__(self, pattern, flags=0):
+        self.source = (pattern, flags)
+
+    def __getattr__(self, name):
+        # Python asks only for a name the instance lacks, so each method is looked up once and then costs nothing extra.
+        value = getattr(re.compile(*self.source), name)
+        setattr(self, name, value)
+        return value
+
+
 REASONS = {
     "cloud": "This deletes cloud resources that git cannot bring back; list them first (describe, ls), name one resource, or use the tool's dry run (--dryrun, --dry-run).",
     "data": "This drops or empties database data; take a backup first, or run it against a named scratch database.",
@@ -154,7 +168,7 @@ REASONS = {
     "vault": "This writes what looks like a secret (a key, token, password or credential URL) into the knowledge vault; redact it first.",
     "exfil": "This URL carries what looks like a secret or encoded data (a key, a long query, a base64 or hex run), and the fetch sends it to that host; check what it holds first.",
 }
-# secret_scan.py and harvest.py parse this text: one re.compile of r"..." literals (tests/brain-secret-scan.test.sh).
+# secret_scan.py, harvest.py and lanes.py parse this text: one lazy_regex() of r"..." literals (tests/brain-secret-scan.test.sh).
 # The scan prints a match's first 4 characters, so an alternative starts with a fixed prefix; URL parts are bounded.
 # A JWT header has no upper bound only at the start of its run (a certificate chain makes a long one): unbounded from every
 # `eyJ` of a run, the search is quadratic and outlasts the hook timeout.
@@ -162,7 +176,7 @@ REASONS = {
 # (`postgres://u:12345/x@h` is a password). `_pass` and `_pwd` also name ordinary variables, so there a reference or a
 # placeholder, a call, an unquoted attribute chain, `changeme` and a round number (`num_pass=100000`) are no password.
 # `curl -u` skips a URL, `user:password` in words or braces, a numeric `uid:gid`, a variable and a short default.
-SECRET = re.compile(r"-----BEGIN|A[KS]IA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{22,}"
+SECRET = lazy_regex(r"-----BEGIN|A[KS]IA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{22,}"
                     r"|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{36}|whsec_[A-Za-z0-9+/=]{20,}|(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}"
                     r"|(?<![A-Za-z0-9])[sr]k_(live|test)_[A-Za-z0-9]{16,}|AIza[0-9A-Za-z_-]{35}|(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}\.eyJ|eyJ[A-Za-z0-9_-]{10,1024}\.eyJ|xox[baprs]-"
                     r"|hooks\.slack\.com/services/T[A-Za-z0-9]+/|[Bb]earer[ \t]+[A-Za-z0-9._~+/-]{20,}"
@@ -198,7 +212,7 @@ INSTALL = {"i", "in", "ins", "inst", "insta", "instal", "install", "isnt", "isnt
 COMMIT = "If the fast check did not pass before this commit, run it now and fix in a new commit (core rules)."
 # Matched relative to the project root, without case (auth_path()): a middleware or Next.js proxy file, an auth module,
 # anything under an auth/, authentication/ or middleware/ directory; dependencies and build output pass, docs too.
-AUTH_PATH = re.compile(r"^(?!(?:.*/)?(?:node_modules|vendor|\.venv|dist|build|\.next)/)(?:.*/)?(?:(?:middleware|auth(?:\.config)?)"
+AUTH_PATH = lazy_regex(r"^(?!(?:.*/)?(?:node_modules|vendor|\.venv|dist|build|\.next)/)(?:.*/)?(?:(?:middleware|auth(?:\.config)?)"
                        r"\.(?:[cm]?[jt]sx?|py|go|rb|php)|(?:auth|authentication|middlewares?)/.+)$"
                        r"|^(?:src/)?proxy\.[cm]?[jt]s$", re.I)
 # A test, lint or check run in command position piped into a filter: the line's exit status is the filter's.
@@ -209,9 +223,9 @@ GATE = (r"(?:(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+(?:test|lint|check|typecheck|bui
 # Descriptor duplications (`2>&1`, `&>`) are blanked first (DUP), so the filler is one character class, and a script
 # path is bounded to 200 characters: alternatives that could each take a digit made it exponential in the number of
 # `2>&1`, and an unbounded `\S*` quadratic in a long run without spaces.
-DUP = re.compile(r"(?:(?<![0-9])[0-9]+)?[<>]&[0-9-]*|&>")
-PIPED_GATE = re.compile(r"(?:^|[;&(\n])\s*(?:[A-Za-z_]\w*=\S*\s+)*" + GATE + r"[^;&|\n]*\|&?\s*(?:tail|head|grep)\b")
-PIPEFAIL = re.compile(r"(?:^|\s)-[A-Za-z]*o\s+pipefail\b")  # set -o pipefail, set -euo pipefail, bash -o pipefail
+DUP = lazy_regex(r"(?:(?<![0-9])[0-9]+)?[<>]&[0-9-]*|&>")
+PIPED_GATE = lazy_regex(r"(?:^|[;&(\n])\s*(?:[A-Za-z_]\w*=\S*\s+)*" + GATE + r"[^;&|\n]*\|&?\s*(?:tail|head|grep)\b")
+PIPEFAIL = lazy_regex(r"(?:^|\s)-[A-Za-z]*o\s+pipefail\b")  # set -o pipefail, set -euo pipefail, bash -o pipefail
 PIPE = ("developer-os guard, not asked: this pipes a test, lint or check run into tail, head or grep without"
         " `set -o pipefail`, so the line's exit status is the filter's; add `set -o pipefail;` or redirect the run to a"
         " file and read its summary line (core rules).")
@@ -337,7 +351,7 @@ def command(raw):
 # command holds the quotes as `\"` (still JSON-escaped), and each alternative starts with its own character.
 # A shell backslash is `\\` in it, so an escaped character is `\\` and the character (`\\ `, `\\\"`, `\\\\`), read in pairs: each
 # alternative starts with its own next characters, so the match never backtracks over a backslash run.
-QUOTED_ASSIGN = re.compile(r"""(^|[\s;&|(`"'])([A-Za-z_]\w*\+?=)((?:[^\s;&|()<>`"'\\]|\\\\(?:\\"|\\\\|[^\\])"""
+QUOTED_ASSIGN = lazy_regex(r"""(^|[\s;&|(`"'])([A-Za-z_]\w*\+?=)((?:[^\s;&|()<>`"'\\]|\\\\(?:\\"|\\\\|[^\\])"""
                            r"""|\\"(?:[^\\]|\\\\(?:\\"|\\\\|[^\\])|\\(?![\\"]))*\\"|'[^']*'|\\(?![\\"]))*)""")
 
 
@@ -394,11 +408,11 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False,
 # A redirect operator that holds `&` or `|` (`2>&1`, `&>`, `>& f`, `>|`, `<>`) is no separator: the views read it with a
 # marker for the `&` (\x03 a descriptor copy, \x02 any other), so a command's words stay one segment (`git reset 2>&1 --hard`).
 # A run of digits is read only from its first one: retried from each digit, a long run is quadratic and outlasts the timeout.
-REDIR_OPS = re.compile(r"((?:(?<!\d)\d+)?[<>])&(\d+-?|-)(?=[\s;&|()`]|$)|(?<!&)&(?=>)|([<>])&(?!&)"
+REDIR_OPS = lazy_regex(r"((?:(?<!\d)\d+)?[<>])&(\d+-?|-)(?=[\s;&|()`]|$)|(?<!&)&(?=>)|([<>])&(?!&)"
                        r"|((?:(?<!\d)\d+)?>)\|(?![|&])|((?:(?<!\d)\d+)?)<>(?!>)")
 
 
-ATTACHED_REDIR = re.compile(r"(?<=[^\s;&|()`<>])(?=&>|[<>]&|>>?|>\||<>)")
+ATTACHED_REDIR = lazy_regex(r"(?<=[^\s;&|()`<>])(?=&>|[<>]&|>>?|>\||<>)")
 WORD_START = " \t\n;&|()`"
 
 
@@ -434,10 +448,10 @@ def redirect_ops(s):
 
 
 # What decides whether a backslash-newline is a continuation: an escaped character, a quoted string, a comment.
-CONTINUED = re.compile(r"""\\.|\$'(?:[^'\\]|\\.)*'|'[^']*'|"(?:[^"\\]|\\.)*"|(?<![^\s;&|()<>])#[^\n]*""", re.S)
+CONTINUED = lazy_regex(r"""\\.|\$'(?:[^'\\]|\\.)*'|'[^']*'|"(?:[^"\\]|\\.)*"|(?<![^\s;&|()<>])#[^\n]*""", re.S)
 # A line that ends in a backslash, and a comment sign in it, wherever the quotes stand; one pass per line, so linear.
-LINE_CONTINUED = re.compile(r"^([^\n]*\\)\n", re.M)
-COMMENT_SIGN = re.compile(r"(?<![^\s;&|()<>])#")
+LINE_CONTINUED = lazy_regex(r"^([^\n]*\\)\n", re.M)
+COMMENT_SIGN = lazy_regex(r"(?<![^\s;&|()<>])#")
 
 
 def continued(cmd, drop):
@@ -468,8 +482,8 @@ def short(x, c):
     return re.fullmatch(r"-[a-zA-Z]+", x) is not None and c in x[1:]  # linear: `-[a-z]*c[a-z]*` is quadratic on a long miss
 
 
-WORD_GAP = re.compile(r"[ \t\n]+")
-DUP_WORD = re.compile(r"\d*[<>]\x03(?:\d+-?|-)")
+WORD_GAP = lazy_regex(r"[ \t\n]+")
+DUP_WORD = lazy_regex(r"\d*[<>]\x03(?:\d+-?|-)")
 
 
 def split_words(seg):
@@ -492,11 +506,11 @@ def split_words(seg):
 
 
 # Compiled once: these run per word of every view, where a pattern string costs a cache lookup each time.
-SHELL_RE = re.compile(SHELL)
-ASSIGN_WORD = re.compile(r"[A-Za-z_]\w*=.*")
-GIT_WORD = re.compile(r"(^|/)git$")
-PM_WORD = re.compile(r"(^|/)(npm|pnpm|yarn|bun)$")
-NO_VERIFY = re.compile(r"--no-veri(f|fy)?")
+SHELL_RE = lazy_regex(SHELL)
+ASSIGN_WORD = lazy_regex(r"[A-Za-z_]\w*=.*")
+GIT_WORD = lazy_regex(r"(^|/)git$")
+PM_WORD = lazy_regex(r"(^|/)(npm|pnpm|yarn|bun)$")
+NO_VERIFY = lazy_regex(r"--no-veri(f|fy)?")
 
 
 def starts(words):
@@ -583,9 +597,9 @@ GCE_SECTIONS = {"core", "sequence", "diff", "gpg", "credential", "pager", "filte
                 "mergetool", "difftool", "interactive", "alias", "submodule", "init", "uploadpack", "trailer", "sendemail",
                 "browser", "man", "protocol", "hook", "tar", "imap"}  # sections that hold a key of GCE_KEY, GCE_ALIAS or GCE_VALUE_KEY
 # The editor variables: with `git config -e`, the editor rewrites the config file.
-GCE_EDITOR = re.compile(r"(?:git_editor|editor|visual)=")
+GCE_EDITOR = lazy_regex(r"(?:git_editor|editor|visual)=")
 # Variables that make git run a program or read another config when set before the command.
-GCE_ENV = re.compile(r"(?:git_(?:config_global|config_system|config|ssh|ssh_command|pager|external_diff|askpass|proxy_command"
+GCE_ENV = lazy_regex(r"(?:git_(?:config_global|config_system|config|ssh|ssh_command|pager|external_diff|askpass|proxy_command"
                      r"|template_dir|exec_path|editor|sequence_editor)|ssh_askpass)=")
 GCE_INERT = {"", ":", "cat", "less", "more", "true", "false", "/dev/null"}  # values that run nothing: `GIT_PAGER=cat git log`
 # Options that name a program git runs on the remote's behalf, and the commands that take them.
@@ -598,7 +612,7 @@ GCE_PACK_SUBS = {"clone", "fetch", "pull", "ls-remote", "push", "archive", "send
 # key asks with any value once its value is read: gce_key().)
 GCE_SUBST_TAIL = r"(?:[^\s;&|]{0,200}?[$`]|[^\s;&|]{201})"
 GCE_PROGRAM_KEY = r"core\.(?:pager|editor|askpass|sshcommand|fsmonitor)|sequence\.editor|diff\.external|pager\.[\w-]+"
-GCE_SUBST = re.compile(r"(?i)(?<![\w.-])(?:(?:%s)=|(?:%s)(?:=|\s+))%s" % (
+GCE_SUBST = lazy_regex(r"(?i)(?<![\w.-])(?:(?:%s)=|(?:%s)(?:=|\s+))%s" % (
     r"git_(?:config_global|config_system|config|ssh|ssh_command|pager|external_diff|askpass|proxy_command"
     r"|template_dir|exec_path|editor|sequence_editor)|ssh_askpass|(?:editor|visual)", GCE_PROGRAM_KEY, GCE_SUBST_TAIL))
 # `git config` options that take the next word as their value, and those that only read or remove.
@@ -654,7 +668,7 @@ def gce_key(key, value):
 
 
 # A quoted key whose subsection holds a space (`"hook.a b.command"`): the views drop quotes and split at the space.
-SPACED_KEY = re.compile(r"(?:%s)\.[^\"'\n]*\s" % "|".join(sorted(GCE_SECTIONS)))
+SPACED_KEY = lazy_regex(r"(?:%s)\.[^\"'\n]*\s" % "|".join(sorted(GCE_SECTIONS)))
 CONFIG_STOP = {";", ";;", "&", "&&", "|", "||", "|&", "(", ")", "\n"}
 
 
@@ -717,10 +731,10 @@ def bare_assignment(words):
 SET_UNKNOWN = ("printf", "read", "readonly", "local", "declare", "typeset", "eval", "mapfile", "readarray", "getopts", "let")
 
 
-PROGRAM_VAR_RAW = re.compile(r"git_(?:config_global|config_system|config|ssh_command|ssh|pager|external_diff|askpass|proxy_command"
+PROGRAM_VAR_RAW = lazy_regex(r"git_(?:config_global|config_system|config|ssh_command|ssh|pager|external_diff|askpass|proxy_command"
                              r"|template_dir|exec_path|editor|sequence_editor)(?![a-z0-9_])|(?:editor|visual)(?![a-z0-9_])")
-OPTION_CLUSTER = re.compile(r"-[a-z]*")
-PROGRAM_VAR_RUN = re.compile(r"[a-z0-9_.-]+")
+OPTION_CLUSTER = lazy_regex(r"-[a-z]*")
+PROGRAM_VAR_RUN = lazy_regex(r"[a-z0-9_.-]+")
 
 
 def program_vars(text):
@@ -857,8 +871,8 @@ def exported_env(segs):
 RAWS_MAX = 64  # variables whose values exported_env() keeps to join with a tail
 HELD_WORK = 200000  # key tests held_names() makes for one line
 SHELL_NAMES = ("bash", "sh", "zsh", "dash", "ksh")
-OPTION_NAME_FLAG = re.compile(r"([-+])[0-9a-zA-Z]*o")
-SHELLOPTS_ALLEXPORT = re.compile(r"(?i)shellopts\+?=[^=]*allexport")
+OPTION_NAME_FLAG = lazy_regex(r"([-+])[0-9a-zA-Z]*o")
+SHELLOPTS_ALLEXPORT = lazy_regex(r"(?i)shellopts\+?=[^=]*allexport")
 
 
 def allexport_effect(words, i):
@@ -889,7 +903,7 @@ def allexport_effect(words, i):
     return None
 
 
-GCE_VISUAL = re.compile(r"(?:editor|visual)=")
+GCE_VISUAL = lazy_regex(r"(?:editor|visual)=")
 MESSAGE_GIVEN = {"-F", "--file", "--message", "--no-edit"}
 COMMAND_VALUED = {"commit": "CctFm", "tag": "umF", "merge": "mFsX", "notes": "mFCc"}  # short options that take a value
 # short options whose value is only ever attached (`-S[<keyid>]`, `-u[<mode>]`): the rest of the cluster, never the next word
@@ -1058,10 +1072,10 @@ def git_off(value):
     return True
 
 
-ENV_CLEAN = re.compile(r"(?i)git_config_(key_\d+=|parameters=.*)clean\.requireforce")
+ENV_CLEAN = lazy_regex(r"(?i)git_config_(key_\d+=|parameters=.*)clean\.requireforce")
 
 
-PATHSPEC_EXCLUDE = re.compile(r":[!^]")
+PATHSPEC_EXCLUDE = lazy_regex(r":[!^]")
 
 
 def restores_all(rest):
@@ -1101,15 +1115,15 @@ def helps(rest, takes_value, names=("--help",)):
     return not LINE["fakeflag"] and any(x in names and (k == 0 or not takes_value(part[k - 1])) for k, x in enumerate(part))
 
 
-FLAG_WORD = re.compile(r"(?<![\w-])(?:--?help|--dry-run|--preview-only)(?![\w-])")
+FLAG_WORD = lazy_regex(r"(?<![\w-])(?:--?help|--dry-run|--preview-only)(?![\w-])")
 # A flag whose value or presence an expansion decides: `--dry-run=$c`, `${DRY:+--dry-run=client}`.
-EXPANDED_FLAG = re.compile(r"--(?:dry-run|preview-only)=?[^\s;&|'\"]{0,100}[$`]|\$\{[^}]{0,100}--(?:help|dry-run|preview-only)")
+EXPANDED_FLAG = lazy_regex(r"--(?:dry-run|preview-only)=?[^\s;&|'\"]{0,100}[$`]|\$\{[^}]{0,100}--(?:help|dry-run|preview-only)")
 # What stands before a quoted script of a shell's `-c`, and the words after its closing quote.
-SHELL_SCRIPT = re.compile(r"(?:^|[\s;&|(/])(?:ba|z|da|k)?sh(?:[ \t]+-\S+){0,8}?[ \t]+-[A-Za-z]*c[A-Za-z]*[ \t]+$")
-SCRIPT_TAIL = re.compile(r"[^;&|\n]{0,300}")
+SHELL_SCRIPT = lazy_regex(r"(?:^|[\s;&|(/])(?:ba|z|da|k)?sh(?:[ \t]+-\S+){0,8}?[ \t]+-[A-Za-z]*c[A-Za-z]*[ \t]+$")
+SCRIPT_TAIL = lazy_regex(r"[^;&|\n]{0,300}")
 # An escaped character, a comment, or a quoted string, an unclosed one to the end: a quote never fails to match, so no
 # text is scanned again from a later one.
-QUOTED_SPAN = re.compile(r"""\\.|(?<![^\s;&|()<>])#[^\n]*|"(?:[^"\\]|\\.)*(?:"|\\?\Z)|'[^']*(?:'|\Z)""", re.S)
+QUOTED_SPAN = lazy_regex(r"""\\.|(?<![^\s;&|()<>])#[^\n]*|"(?:[^"\\]|\\.)*(?:"|\\?\Z)|'[^']*(?:'|\Z)""", re.S)
 
 
 def quoted_spans(text):
@@ -1134,7 +1148,7 @@ def fake_flag(text):
 
 
 # git options whose next word is a value, also last in a cluster (`git clean -fe --help` excludes a file of that name).
-GIT_HELP_VALUE = re.compile(r"-[A-Za-z]*[esmbBcC]|--exclude|--source|--message|--orphan|--create|--force-create")
+GIT_HELP_VALUE = lazy_regex(r"-[A-Za-z]*[esmbBcC]|--exclude|--source|--message|--orphan|--create|--force-create")
 
 
 def destroys(words, pos=None, env=False):
@@ -1231,10 +1245,10 @@ def project_only(pkgs):
 
 
 # The project directory as a pip operand, with extras: `pip install -e .`, `pip install ".[dev]"`.
-LOCAL_PROJECT = re.compile(r"\.(\[[\w,.-]*\])?/?")
+LOCAL_PROJECT = lazy_regex(r"\.(\[[\w,.-]*\])?/?")
 
 
-PIP_VERSIONED = re.compile(r"pip[0-9][0-9.]*")
+PIP_VERSIONED = lazy_regex(r"pip[0-9][0-9.]*")
 
 
 def installs(words, pos=None):
@@ -1397,13 +1411,13 @@ DB_CLIENTS = {"psql", "mysql", "mariadb", "sqlite3"}
 # Commands that run a given command elsewhere (`docker exec db psql`, `ssh host "psql ..."`).
 REMOTE = {"docker", "podman", "nerdctl", "docker-compose", "kubectl", "oc", "ssh"}
 # `drop` or `truncate` as a word of its own: not `dropbox`, `drop.sql`, `--add-drop-table`.
-SQL_DROP = re.compile(r"(?<![\w.-])(?:drop|truncate)(?![\w.-])", re.I)
+SQL_DROP = lazy_regex(r"(?<![\w.-])(?:drop|truncate)(?![\w.-])", re.I)
 FETCHERS = {"curl", "wget"}
 # A shell that reads its script from a pipe, also by a versioned name (`ksh93`, `zsh5.9`); `SHELL` is `$SHELL` once a
 # view drops the `$`.
-RUN_SHELL = re.compile(r"(?:(?:ba|z|da|k|mk|a|c|tc)?sh|fish|yash|oksh|pdksh)[0-9.]*|SHELL", re.I)
+RUN_SHELL = lazy_regex(r"(?:(?:ba|z|da|k|mk|a|c|tc)?sh|fish|yash|oksh|pdksh)[0-9.]*|SHELL", re.I)
 # The interpreters parallel-lanes names (lanes_rules.py INTERPRETERS) that read a program from stdin, with no argument or `-`.
-RUN_INTERP = re.compile(r"python[0-9.]*|pypy[0-9.]*|perl|ruby|node(?:js)?|php|lua(?:jit)?|osascript|pwsh|powershell|tclsh|wish|rscript")
+RUN_INTERP = lazy_regex(r"python[0-9.]*|pypy[0-9.]*|perl|ruby|node(?:js)?|php|lua(?:jit)?|osascript|pwsh|powershell|tclsh|wish|rscript")
 # `gh api` endpoints where a write merges, moves a ref, runs or reruns a workflow (also a repository_dispatch),
 # creates or edits a release, or changes a secret or variable.
 GH_ENDPOINT_MAX = 1024  # a longer endpoint asks: it is no API path, and a pattern search over it would not be linear
@@ -1433,7 +1447,7 @@ def gh_write_endpoint(endpoint):
             and last in ("rerun", "rerun-failed-jobs"))
         or last in ("secrets", "variables") or tail(2) in ("secrets", "variables"))
 # A view drops braces (`mutation{mergePullRequest` is one word), so only the end is bounded.
-GH_GRAPHQL = re.compile(r"(?:mergePullRequest|enablePullRequestAutoMerge|addPullRequestReview|submitPullRequestReview"
+GH_GRAPHQL = lazy_regex(r"(?:mergePullRequest|enablePullRequestAutoMerge|addPullRequestReview|submitPullRequestReview"
                         r"|mergeBranch|updateRefs?|deleteRef|createCommitOnBranch|(?:update|delete)BranchProtectionRule)"
                         r"(?![A-Za-z])")
 # `gh api` options whose value is the next word, so it is not read as the endpoint.
@@ -1569,7 +1583,7 @@ def exec_positions(words, pos=None):
     return sorted(out)
 
 
-LETTER_CLUSTER = re.compile(r"-[a-zA-Z]+")
+LETTER_CLUSTER = lazy_regex(r"-[a-zA-Z]+")
 
 
 def cluster_has(x, letters):
@@ -1736,10 +1750,10 @@ def reads_program(name, args):
 
 # The opening quote of an argument of a shell, `eval`, `source` or `.`; every quantifier is bounded. A path may hold the
 # quote the search before it ended at (`a"/bin/sh "`), so with a path a quote starts the word too.
-ARG_QUOTE = re.compile(r"""(?:(?:^|[\s;&|(`])(?:\S{0,200}/)?|["']\S{0,200}/)(?:eval|source|\.|(?:ba|z|da|k|mk|a|c|tc)?sh|fish)(?=\s)[^;&|\n"']{0,200}["']""", re.I)
-FETCH_WORD = re.compile(r"(?:curl|wget)(?=\s)", re.I)
-SUBST_OPEN = re.compile(r"\$\(|`")
-CLOSING = {'"': re.compile(r'(?<!\\)(?:\\\\)*(")'), "'": re.compile("(')")}
+ARG_QUOTE = lazy_regex(r"""(?:(?:^|[\s;&|(`])(?:\S{0,200}/)?|["']\S{0,200}/)(?:eval|source|\.|(?:ba|z|da|k|mk|a|c|tc)?sh|fish)(?=\s)[^;&|\n"']{0,200}["']""", re.I)
+FETCH_WORD = lazy_regex(r"(?:curl|wget)(?=\s)", re.I)
+SUBST_OPEN = lazy_regex(r"\$\(|`")
+CLOSING = {'"': lazy_regex(r'(?<!\\)(?:\\\\)*(")'), "'": lazy_regex("(')")}
 
 
 def arg_download(line):
@@ -1849,14 +1863,14 @@ class TestPath:
 
 TEST_PATH = TestPath()
 # A marker that skips or focuses a test (`it.skip(`, `@pytest.mark.skip`, Rust's `#[ignore]`); `model.fit(` is none.
-SKIP_MARK = re.compile(r"\b(?:it|test|describe)\.(?:skip|skipIf|fixme)\(|(?<![\w.])(?:xit|xtest|xdescribe|fit|fdescribe)\(|"
+SKIP_MARK = lazy_regex(r"\b(?:it|test|describe)\.(?:skip|skipIf|fixme)\(|(?<![\w.])(?:xit|xtest|xdescribe|fit|fdescribe)\(|"
                        r"\.only\(|@pytest\.mark\.(?:skip|xfail)|pytest\.skip\(|@unittest\.skip|@Disabled|@Ignore|\bt\.Skip|"
                        r"#\[ignore\b")
 # A test runner's config; in TEST_EXCLUDE a bare `exclude` is no marker: ruff, mypy and Vite use it for other things.
-TEST_CONFIG = re.compile(r"(^|/)(?:(?:jest|vitest|vite|playwright|cypress)\.config\.[cm]?[jt]s|pytest\.ini|tox\.ini|"
+TEST_CONFIG = lazy_regex(r"(^|/)(?:(?:jest|vitest|vite|playwright|cypress)\.config\.[cm]?[jt]s|pytest\.ini|tox\.ini|"
                          r"setup\.cfg|pyproject\.toml|conftest\.py|package\.json)$")
 # pytest's `--ignore` counts only near pytest or addopts: `flake8 --ignore` and `nodemon --ignore` exclude no test.
-TEST_EXCLUDE = re.compile(r"(?m)\b(?:testPathIgnorePatterns|modulePathIgnorePatterns|testIgnore|excludeSpecPattern|"
+TEST_EXCLUDE = lazy_regex(r"(?m)\b(?:testPathIgnorePatterns|modulePathIgnorePatterns|testIgnore|excludeSpecPattern|"
                           r"collect_ignore(?:_glob)?|norecursedirs)\b"
                           r"|^(?:(?=[^\n]*(?:pytest|addopts))[^\n]*?|[ \t]*[\"'])--(?:ignore(?:-glob)?|deselect)(?![\w-])")
 
@@ -1885,17 +1899,17 @@ LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True,
         "fakelist": False,
         "tempvars": frozenset(), "headers": frozenset()}
 # Only `$TMPDIR`/`${TMPDIR}` before `/` or the word's end name the temp root; `${TMPDIR:-x}` is any other expansion.
-TMPDIR_REF = re.compile(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s'\";&|()<>`]|\\[\"ntr]|$)")
+TMPDIR_REF = lazy_regex(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s'\";&|()<>`]|\\[\"ntr]|$)")
 # A `git push` whose own command holds `$` or a backquote: the views drop `$`, so its refspec cannot be read.
 # Each command is read word by word, once (a pattern tried from every `push` was quadratic on `push push …`).
-PUSH_END = re.compile(r"[;&|\n]")
-EXPANSION = re.compile(r"[$`]")
+PUSH_END = lazy_regex(r"[;&|\n]")
+EXPANSION = lazy_regex(r"[$`]")
 # A quoted string, an unclosed one to the end: always succeeds, so no scan is repeated from a later quote.
-QUOTED_ANY = re.compile(r""""(?:[^"\\]|\\.)*(?:"|\Z)|'[^']*(?:'|\Z)""", re.S)
-SHELL_WORD = re.compile(r"\S+")
+QUOTED_ANY = lazy_regex(r""""(?:[^"\\]|\\.)*(?:"|\Z)|'[^']*(?:'|\Z)""", re.S)
+SHELL_WORD = lazy_regex(r"\S+")
 # `git` in a view, then `--git-dir` or `--work-tree` anywhere after it: searched once from the first `git`.
-GIT_START = re.compile(r"(?:^|[\s/])git(?=\s)")
-GIT_ELSEWHERE = re.compile(r"\s(?:--git-dir|--work-tree)(?:[\s=]|$)")
+GIT_START = lazy_regex(r"(?:^|[\s/])git(?=\s)")
+GIT_ELSEWHERE = lazy_regex(r"\s(?:--git-dir|--work-tree)(?:[\s=]|$)")
 
 
 def git_push_end(piece):
@@ -1945,14 +1959,14 @@ def git_elsewhere(view_text):
     m = GIT_START.search(view_text)
     return m is not None and GIT_ELSEWHERE.search(view_text, m.end()) is not None
 # A file-descriptor copy (`2>&1`, `>&2`, `<&0`, `2>&-`): one redirect word whose target is attached.
-FD_DUP = re.compile(r"((?:(?<!\d)\d+)?[<>])&(\d+-?|-)(?=[\s;&|()`]|$)")
+FD_DUP = lazy_regex(r"((?:(?<!\d)\d+)?[<>])&(\d+-?|-)(?=[\s;&|()`]|$)")
 # A redirect or pipe holding `&` left after FD_DUP (`&>`, `>& file`, `|&`): it splits an rm's words, so it asks.
-AMP_REDIRECT = re.compile(r"[<>][&\x02]|[&\x02]>|\|&")
+AMP_REDIRECT = lazy_regex(r"[<>][&\x02]|[&\x02]>|\|&")
 # Commands that hand an `rm` after them operands the line does not show (stdin, `:::` lists, find's matches).
 FEEDERS = {"xargs", "parallel", "-exec", "-execdir"}
 # Directories a tool regenerates: `rm -rf` of one inside the working directory passes when git ignores it.
 REGEN = {"node_modules", ".venv", "dist", "build", ".next", "target", "__pycache__"}
-REDIRECT_WORD = re.compile(r"\d*(?:>>?|<<<|<<?|>\||<>)[&\x02\x03]?|[&\x02]>>?")
+REDIRECT_WORD = lazy_regex(r"\d*(?:>>?|<<<|<<?|>\||<>)[&\x02\x03]?|[&\x02]>>?")
 
 
 def temp_roots():
@@ -2247,18 +2261,18 @@ def find_xargs_rm(segs):
 
 
 # `rm -f $(find . -type f)`: a view drops the `$`, so the substitution reads as `(find ...)`.
-RM_LISTED = re.compile(r"(?:^|[^\w-])rm\s+(?:-\S+\s+)*[(`]\s*(?:find|git\s+ls-files)\b", re.I)
+RM_LISTED = lazy_regex(r"(?:^|[^\w-])rm\s+(?:-\S+\s+)*[(`]\s*(?:find|git\s+ls-files)\b", re.I)
 
 
 GIT_CONFIG_READS = ("--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l")
 GIT_CONFIG_WRITES = {"--unset", "--unset-all", "--add", "--replace-all", "--rename-section", "--remove-section", "-e", "--edit"}
 HOOKS_KEY = "core.hookspath"
 # The pieces of shell text: what starts a substitution, a redirect, an operator, a blank, a part of a word.
-HOOK_PIECE = re.compile(
+HOOK_PIECE = lazy_regex(
     r"(?P<comment>(?<![^\s;&|()<>])#[^\n]*)|(?P<ansi>\$'(?:[^'\\]|\\.)*'?)|(?P<sq>'[^']*'?)|(?P<subst>\$\(|[<>]\(|`)"
     r"|(?P<esc>\\.)|(?P<redir>\d*(?:&>>?|>&|<&|<<<|<<-?|>>|>\||<>|>|<))|(?P<op>&&|\|\||\|&|;;|[;&|\n()])|(?P<dq>\")"
     r"|(?P<gap>[ \t\r]+)|(?P<text>[^\s;&|()<>\\'\"`$#0-9]+|[0-9]+|.)", re.S)
-HOOK_QUOTED = re.compile(r"(?P<esc>\\.)|(?P<subst>\$\(|`)|(?P<dq>\")|(?P<text>[^\\\"$`]+|.)", re.S)
+HOOK_QUOTED = lazy_regex(r"(?P<esc>\\.)|(?P<subst>\$\(|`)|(?P<dq>\")|(?P<text>[^\\\"$`]+|.)", re.S)
 # Commands that only print or search their words, and what may read their output from a pipe.
 TEXT_READERS = {"grep", "egrep", "fgrep", "rg", "ag", "echo", "cat"}
 TEXT_SINKS = TEXT_READERS | {"head", "tail", "wc", "sort", "uniq", "less", "more", "cut", "tr", "nl", "column", "jq", "git"}
@@ -2266,7 +2280,7 @@ GIT_READERS = {"log", "grep", "show", "diff"}
 GROUP_OPEN, GROUP_CLOSE = {"{", "do", "if"}, {"}", "done", "fi"}
 # A `sed -n` script that only prints the addressed lines: no `w`, `e` or anything else.
 SED_ADDRESS = r"(?:[0-9]+|\$|/(?:[^/\\]|\\.)*/)"
-SED_PRINT = re.compile(r"\s*%s(?:\s*,\s*%s)?\s*p\s*" % (SED_ADDRESS, SED_ADDRESS))
+SED_PRINT = lazy_regex(r"\s*%s(?:\s*,\s*%s)?\s*p\s*" % (SED_ADDRESS, SED_ADDRESS))
 
 
 def sed_prints(args):
@@ -2566,9 +2580,9 @@ def read_only(raw):
 
 
 # A documentation file by its extension, or anything under a `docs/` or `doc/` directory of the project.
-DOC_PATH = re.compile(r"\.(md|mdx|markdown|rst|adoc|asciidoc)$|(^|/)docs?/", re.I)
+DOC_PATH = lazy_regex(r"\.(md|mdx|markdown|rst|adoc|asciidoc)$|(^|/)docs?/", re.I)
 # Test support next to TEST_PATH: e2e suites, fixtures, mocks, snapshots, pytest's conftest.py.
-QA_PATH = re.compile(r"(^|/)(e2e|cypress|specs?|fixtures|__fixtures__|__mocks__|__snapshots__)/|(^|/)conftest\.py$|\.snap$")
+QA_PATH = lazy_regex(r"(^|/)(e2e|cypress|specs?|fixtures|__fixtures__|__mocks__|__snapshots__)/|(^|/)conftest\.py$|\.snap$")
 INSTRUCTIONS = {"claude.md", "agents.md"}
 
 
@@ -2639,8 +2653,8 @@ def git_writes(sub, rest):
     return False
 
 
-ANSI_C = re.compile(r"\\(?:x([0-9a-fA-F]{1,2})|u([0-9a-fA-F]{1,4})|U([0-9a-fA-F]{1,8})|([0-7]{1,3})|c(.)|(.))", re.S)
-ANSI_C_BODY = re.compile(r"(?:[^\\']|\\.)*", re.S)
+ANSI_C = lazy_regex(r"\\(?:x([0-9a-fA-F]{1,2})|u([0-9a-fA-F]{1,4})|U([0-9a-fA-F]{1,8})|([0-7]{1,3})|c(.)|(.))", re.S)
+ANSI_C_BODY = lazy_regex(r"(?:[^\\']|\\.)*", re.S)
 ANSI_C_CHAR = {"a": "\a", "b": "\b", "e": "\x1b", "E": "\x1b", "f": "\f", "n": "\n", "r": "\r", "t": "\t", "v": "\v"}
 
 
@@ -2667,7 +2681,7 @@ def option_values(w):
 
 
 # The pieces of unquoted shell text: a descriptor copy (no separator), what ends a command, a group sign, blanks, a word.
-RUN_PIECE = re.compile(r"[<>]&|&>|([;&|\n])|([()`])|(\s+)|((?:\\.|[^\s;&|()`<>\\])+|[<>\\])", re.S)
+RUN_PIECE = lazy_regex(r"[<>]&|&>|([;&|\n])|([()`])|(\s+)|((?:\\.|[^\s;&|()`<>\\])+|[<>\\])", re.S)
 
 
 class RunText:
@@ -2829,7 +2843,7 @@ def unquoted_text(s):
 
 
 # `-m "$(cat <<'EOF'` or `<<"EOF"`, up to the end of the delimiter line.
-HEREDOC = re.compile(r"""(\s(?:-[a-zA-Z]*m|--message)(?:=|\s+))"\$\(\s*cat\s+<<(-?)\s*(['"])(\w+)\3[ \t]*\n""")
+HEREDOC = lazy_regex(r"""(\s(?:-[a-zA-Z]*m|--message)(?:=|\s+))"\$\(\s*cat\s+<<(-?)\s*(['"])(\w+)\3[ \t]*\n""")
 
 
 def in_commit(s, at):
@@ -2874,12 +2888,12 @@ def runs(quoted):
 
 
 # A shell word after spaces, tabs or a backslash-newline; a bare newline or an operator ends the command.
-WORD = re.compile(r"""(?:[ \t]|\\\n)+((?:[^\s;&|()<>"'`\\]+|\\[^\n]|"(?:[^"\\]|\\.)*"|'[^']*')+)""")
-QUOTED = re.compile(r""""(?:[^"\\]|\\.)*"|'[^']*'""")
+WORD = lazy_regex(r"""(?:[ \t]|\\\n)+((?:[^\s;&|()<>"'`\\]+|\\[^\n]|"(?:[^"\\]|\\.)*"|'[^']*')+)""")
+QUOTED = lazy_regex(r""""(?:[^"\\]|\\.)*"|'[^']*'""")
 # (command, its subcommands whose option values are text, those options).
 TEXT_OPTIONS = {"git": ({"commit", "tag", "stash", "merge", "log", "notes"},
-                        re.compile(r"-[a-zA-Z]*m|-F|--message|--file|--grep")),
-                "gh": ({"pr", "issue", "release"}, re.compile(r"-[tbn]|--title|--body|--notes"))}
+                        lazy_regex(r"-[a-zA-Z]*m|-F|--message|--file|--grep")),
+                "gh": ({"pr", "issue", "release"}, lazy_regex(r"-[tbn]|--title|--body|--notes"))}
 TEXT_GLOBAL = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--attr-source", "--config-env", "-R", "--repo"}
 
 
@@ -2919,7 +2933,7 @@ def texts(s):
 # Commands that never run the text they read: a quoted-delimiter heredoc into them is data (`gh` only without `api`).
 INERT = {"cat", "tee", "git", "gh", "echo", "printf", "cd", "mkdir", "ls", "pwd", "true", "wc", "head", "tail", "grep",
          "rg", "sort", "diff"}
-HEREDOC_OP = re.compile(r"<<(-?)[ \t]*(?:'(\w+)'|\"(\w+)\"|\\?(\w+))")
+HEREDOC_OP = lazy_regex(r"<<(-?)[ \t]*(?:'(\w+)'|\"(\w+)\"|\\?(\w+))")
 
 
 def bodies(s):
@@ -3058,12 +3072,12 @@ def joined(cmd):
     return json.dumps("".join(out), ensure_ascii=False)[1:-1]
 
 
-TEMP_ASSIGN = re.compile(r"[ \t\n]*(?:export[ \t]+)?([A-Za-z_]\w*)=(\"?)\$\(mktemp -d(?: -t [\w.-]+)?\)\2[ \t]*"
+TEMP_ASSIGN = lazy_regex(r"[ \t\n]*(?:export[ \t]+)?([A-Za-z_]\w*)=(\"?)\$\(mktemp -d(?: -t [\w.-]+)?\)\2[ \t]*"
                          r"(?:;|&&|\n|$)")
-PLAIN_ASSIGN = re.compile(r"[ \t\n]*(?:export[ \t]+)?(?!PATH=)[A-Za-z_]\w*=(?:[\w./:@%+,-]|'[^']*'|\"[^\"$`\\]*\")*[ \t]*"
+PLAIN_ASSIGN = lazy_regex(r"[ \t\n]*(?:export[ \t]+)?(?!PATH=)[A-Za-z_]\w*=(?:[\w./:@%+,-]|'[^']*'|\"[^\"$`\\]*\")*[ \t]*"
                           r"(?:;|&&|\n)")
 # What may redefine `mktemp`, a name or TMPDIR behind the line's back.
-TEMP_UNSURE = re.compile(r"(?:^|[\s;&|()`])(?:source|eval|alias)(?=\s)|(?:^|[;&|()`\n{]|\b(?:then|do|else)\b)[ \t]*\.(?=\s)"
+TEMP_UNSURE = lazy_regex(r"(?:^|[\s;&|()`])(?:source|eval|alias)(?=\s)|(?:^|[;&|()`\n{]|\b(?:then|do|else)\b)[ \t]*\.(?=\s)"
                          r"|mktemp[ \t]*\(|\bfunction[ \t]+mktemp|(?<![$\w{])TMPDIR|\$\{TMPDIR(?!\})")
 
 
@@ -3114,7 +3128,7 @@ def scratch(path):
 
 
 # A redirect's `&` sign or marker, and the word after it.
-REDIRECT = re.compile(r"(?<![<=-])>[>|]?\s*([&\x02\x03]?)\s*([^\s;&|()<>\x02\x03]*)")
+REDIRECT = lazy_regex(r"(?<![<=-])>[>|]?\s*([&\x02\x03]?)\s*([^\s;&|()<>\x02\x03]*)")
 
 
 def redirect_files(line):
@@ -3208,7 +3222,7 @@ GH_TOP_READS = {"status", "search", "help", "version"}
 NET_SEND = {"nc", "ncat", "netcat", "socat", "telnet", "ftp", "scp", "sftp", "rsync", "ssh", "mail", "mailx", "sendmail",
             "dig", "nslookup", "host"}
 # A shell expansion in a command's words: `$(...)`, a backtick, `${...}` or `$NAME`.
-EXPANDS = re.compile(r"\$\(|`|\$\{|\$[A-Za-z_]")
+EXPANDS = lazy_regex(r"\$\(|`|\$\{|\$[A-Za-z_]")
 # The two download tools' options, read by one parser (fetch_options()). A long option is named `--x`, a short one `-x`.
 # value: short options that take a value (the rest of the cluster, or the next word); flags: short options without one
 # that matter here. posix: `--` ends the options and a short option's value word is read as no option of its own (curl);
@@ -3341,7 +3355,7 @@ def fetch_expands(cmd):
     return False
 
 
-QUOTED_PART = re.compile(r"""\\.|'[^']*'|"(?:[^"\\]|\\.)*\"""", re.S)
+QUOTED_PART = lazy_regex(r"""\\.|'[^']*'|"(?:[^"\\]|\\.)*\"""", re.S)
 
 
 def quotes_joined(cmd, chars):
@@ -3445,7 +3459,7 @@ def protected(path):
     return "rules" if any(p.endswith(os.sep + RULES_FILE.replace("/", os.sep)) for p in paths) else None
 
 
-GLOB = re.compile(r"[*?\[(]")  # `(`: a zsh group (`~/.s(sh)`) or a bash extglob (`~/.s@(s)h`)
+GLOB = lazy_regex(r"[*?\[(]")  # `(`: a zsh group (`~/.s(sh)`) or a bash extglob (`~/.s@(s)h`)
 GLOB_PARTS = {}
 STAR = None  # a glob unit that matches any run of characters
 GLOB_CLASSES = {"alpha": str.isalpha, "upper": str.isalpha, "lower": str.isalpha, "digit": str.isdigit,
@@ -3568,15 +3582,15 @@ def forms(q):
 
 FIRMLINK = "/System/Volumes/Data"  # macOS: the same files as under `/`, and realpath keeps this spelling
 # `/System/Volumes/Data$HOME/x` as a view reads it; HOME in its own case only: a lower-case `home` there is a directory
-FIRMLINK_HOME = re.compile(r"(?i:/+System/+Volumes/+Data)/*HOME(?=/|$)")
+FIRMLINK_HOME = lazy_regex(r"(?i:/+System/+Volumes/+Data)/*HOME(?=/|$)")
 
 
 def user_home(home):
     """The home directory spelled as its parent plus `$USER` or `$LOGNAME`, as a view reads it (no `$`)."""
     parent = [re.escape(p) for p in os.path.dirname(home).split("/") if p]
     if not parent:  # `/root`: a bare `/$USER` is no home directory
-        return re.compile(r"(?!)")
-    return re.compile(r"(?i:(?:/+System/+Volumes/+Data)?/+%s)/+(?:USER|LOGNAME)(?=/|$)" % "/+".join(parent))
+        return lazy_regex(r"(?!)")
+    return lazy_regex(r"(?i:(?:/+System/+Volumes/+Data)?/+%s)/+(?:USER|LOGNAME)(?=/|$)" % "/+".join(parent))
 
 
 USER_HOME = user_home(os.path.expanduser("~"))
@@ -3771,8 +3785,8 @@ def linked(cwd):
 RULES_FILE = ".claude/developer-os-guard.json"
 RULES_BYTES, RULES_MAX = 16 << 10, 50
 # A rule is literal: a command word has no shell or pattern character, a path only the wildcards `*`, `?`, `**`.
-RULE_WORD = re.compile(r"[A-Za-z0-9._:/@=+-]{1,64}")
-RULE_GLOB = re.compile(r"[A-Za-z0-9._/@+*?-]{1,128}")
+RULE_WORD = lazy_regex(r"[A-Za-z0-9._:/@=+-]{1,64}")
+RULE_GLOB = lazy_regex(r"[A-Za-z0-9._/@+*?-]{1,128}")
 
 
 def rules_file(path):
@@ -3988,7 +4002,7 @@ def tar_extracts(rest):
 
 
 # `tar $opts` or `tar "$F"`: the mode is in a variable, which a view reads as letters.
-TAR_VARIABLE = re.compile(r"(?:^|[\s;&|(/])(?:bsd|g)?tar[ \t]+[\"']?\$")
+TAR_VARIABLE = lazy_regex(r"(?:^|[\s;&|(/])(?:bsd|g)?tar[ \t]+[\"']?\$")
 TAR_READ_LONG = ("--create", "--list", "--append", "--update", "--help", "--version")
 
 
@@ -4001,7 +4015,7 @@ def tar_only_reads(rest):
 
 
 # A list flag of `unzip` inside a quoted value with spaces (`-P "x -l"`), which the views read as a flag.
-UNZIP_LIST_WORD = re.compile(r"(?<![\w-])-[A-Za-z]{0,20}[lptvzZ]")
+UNZIP_LIST_WORD = lazy_regex(r"(?<![\w-])-[A-Za-z]{0,20}[lptvzZ]")
 
 
 def unzip_extracts(rest):
@@ -4025,7 +4039,7 @@ URL_VALUE = {"--header", "--referer", "--user-agent", "--cacert", "--capath", "-
              "--netrc-file", "--unix-socket", "--trace", "--trace-ascii", "--dump-header", "--stderr", "--resolve",
              "--connect-to", "--ca-certificate", "--ca-directory", "--certificate", "--private-key", "--load-cookies",
              "--save-cookies", "--output-document", "--directory-prefix", "--output-file", "--append-output"}
-HEADER_VALUE = re.compile(r"(?<![\w-])(?:--header|--referer|--user-agent|-[HAe])(?:[ \t]+|=)?(?=[\"'])")
+HEADER_VALUE = lazy_regex(r"(?<![\w-])(?:--header|--referer|--user-agent|-[HAe])(?:[ \t]+|=)?(?=[\"'])")
 
 
 def header_words(text):
@@ -4199,8 +4213,8 @@ def cd_words(words):
 
 
 CDPATH_MAX = 8  # directories read from CDPATH; past them OVERFLOWED, so a line of thousands cannot cost a quadratic walk
-CDPATH_NAME = re.compile(r"(?i)(?<![\w.-])cdpath(?![\w.-])(\+?=)?")
-CDPATH_VALUE = re.compile(r"[^\s;&|()`]*")
+CDPATH_NAME = lazy_regex(r"(?i)(?<![\w.-])cdpath(?![\w.-])(\+?=)?")
+CDPATH_VALUE = lazy_regex(r"[^\s;&|()`]*")
 
 
 def cd_path(line):
@@ -4221,7 +4235,7 @@ def cd_path(line):
     return tuple(dict.fromkeys(dirs))
 
 
-UNKNOWN_DIR = re.compile(r"^(?:~(?:-|[+-]?\d)|[+-]\d+$)|(?<!\w)(?:OLDPWD|(?i:dirstack))(?!\w)")
+UNKNOWN_DIR = lazy_regex(r"^(?:~(?:-|[+-]?\d)|[+-]\d+$)|(?<!\w)(?:OLDPWD|(?i:dirstack))(?!\w)")
 
 
 def unknown_dir(word):
@@ -4271,7 +4285,7 @@ def enter(entered, seen, words, may_fail=False, homes=None, cdpath=()):
 
 # a group glued to the word before it: no `$(`, `<(`, `>(`, `=(` or `a=(`, and no blank, `;`, `&` or redirect inside
 # (`|` is the group's alternation), so `f()`, subshells and arrays stay as they are
-GLOB_GROUP = re.compile(r"(?<=[^\s;&|()`$<>=])[@+!?*]?\((?:[^()\s;&`<>]|\([^()\s;&`<>]*\))+\)")
+GLOB_GROUP = lazy_regex(r"(?<=[^\s;&|()`$<>=])[@+!?*]?\((?:[^()\s;&`<>]|\([^()\s;&`<>]*\))+\)")
 
 
 def glob_star(line):
@@ -4327,7 +4341,7 @@ def cd_walk(line, start=()):
             entered, pending = cap_dirs(entered + pending), ()
 
 
-STACK_WORD = re.compile(r"(?:~(?:[+-]|[+-]?\d+)|OLDPWD)(/.*)?$")  # a view reads `$OLDPWD` as `OLDPWD`
+STACK_WORD = lazy_regex(r"(?:~(?:[+-]|[+-]?\d+)|OLDPWD)(/.*)?$")  # a view reads `$OLDPWD` as `OLDPWD`
 
 
 def stack_targets(word, ever):
@@ -4484,7 +4498,7 @@ def operand_targets(line, start=()):
     return out
 
 
-SEPARATOR = re.compile(r"[;&|()`]")
+SEPARATOR = lazy_regex(r"[;&|()`]")
 ROOTED_MAX = 4000  # separators of a line read a second time from the hook's directory (a `cd` or a link on it)
 LINKS_MAX = 256  # links one line may create: each is compared with every written path
 
@@ -4975,8 +4989,8 @@ def auth_written(cwd, targets, reds):
                if w and w != "-" and not w.isdigit())
 
 
-AUTH_WORD = re.compile(r"auth|middleware|proxy", re.I)
-LINKING = re.compile(r"(?:^|[\s;&|()`/])ln\s|(?:^|[\s;&|()`/])cp\s[^;&|]{0,200}?-(?:[a-zA-Z]{0,20}[sl]|-symb|-link)", re.I)
+AUTH_WORD = lazy_regex(r"auth|middleware|proxy", re.I)
+LINKING = lazy_regex(r"(?:^|[\s;&|()`/])ln\s|(?:^|[\s;&|()`/])cp\s[^;&|]{0,200}?-(?:[a-zA-Z]{0,20}[sl]|-symb|-link)", re.I)
 
 
 def piped_gate(line):
@@ -5033,16 +5047,16 @@ def ps_removes(line):
 
 
 # Data in a URL; a query piece counts per slash segment, so a `?next=/Account/...` path adds nothing but base64 does.
-B64_RUN = re.compile(r"[A-Za-z0-9+=_-]{64,}")
-B64_PIECE = re.compile(r"[A-Za-z0-9+/=_-]{16,}")
-SLUG = re.compile(r"[A-Za-z0-9]{1,15}(?:-[A-Za-z0-9]{1,15}){3,}")
+B64_RUN = lazy_regex(r"[A-Za-z0-9+=_-]{64,}")
+B64_PIECE = lazy_regex(r"[A-Za-z0-9+/=_-]{16,}")
+SLUG = lazy_regex(r"[A-Za-z0-9]{1,15}(?:-[A-Za-z0-9]{1,15}){3,}")
 SLUG_MAX = 120
-HEX_RUN = re.compile(r"[0-9a-fA-F]{80,}")
+HEX_RUN = lazy_regex(r"[0-9a-fA-F]{80,}")
 QUERY_MAX = 512
 URL_MAX = 8192
 ENCODED_MAX = 96
 # A URL in a command line, whole: & and ? are part of it, so a split at command separators does not cut it.
-LINE_URL = re.compile(r"https?://[^\s'\"`;|()<>]+")
+LINE_URL = lazy_regex(r"https?://[^\s'\"`;|()<>]+")
 
 
 def encoded(run):
@@ -5067,7 +5081,7 @@ def leaks(url):
 
 
 QUIET_FILE = "developer-os-guard.json"
-RULE_NAME = re.compile(r"[a-z0-9-]{1,64}")
+RULE_NAME = lazy_regex(r"[a-z0-9-]{1,64}")
 QUIET = []
 
 

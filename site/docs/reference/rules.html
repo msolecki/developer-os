@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/rules.md@1a1cec8e90df">
+<meta name="dos-source" content="docs/reference/rules.md@0eae5b402a6f">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -47,13 +47,13 @@
     <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/reference/rules.md">docs/reference/rules.md</a></span><span>Verified 2026-12-28</span></p>
     <p>The plugin ships three rule files in <code>plugin/rules/</code>: <code>core.md</code>, <code>parallel.md</code> and <code>delegate.md</code>. Each is plain Markdown that a <code>SessionStart</code> or <code>SubagentStart</code> hook prints into the context of a session or a subagent. This page maps what each file governs, who receives it, how big it may be and how a contributor changes it. It is a map of the rules, not a copy of their text; read the files for the wording. Hook input and output are in <a href="hooks.html">hooks.md</a>, the load model in <a href="../architecture/overview.html#2-load-model">overview.md, Load model</a>, and the one-table summary of the core rules in <a href="../product/functional-spec.html#1-always-on-core-rules">functional-spec.md, Always on: core rules</a>.</p>
     <h2 id="the-rule-files">The rule files</h2>
-    <p>Sizes were measured with <code>wc -c</code> on 2026-12-28.</p>
+    <p>Sizes were measured with <code>wc -c</code> on 2026-12-29.</p>
     <div class="table-wrap">
       <table>
         <thead><tr><th scope="col">File</th><th scope="col">Governs</th><th scope="col">Loaded by</th><th scope="col">Receives it</th><th scope="col">Budget</th><th scope="col">Size</th><th scope="col">Switch</th></tr></thead>
         <tbody>
-          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/core.md">core.md</a></td><td>Security, workflow, communication and stack defaults for every task</td><td><code>SessionStart</code>, no matcher: startup, resume, clear, compact and fork</td><td>The main session, and a subagent after its own compaction</td><td>7100 bytes (<code>CORE_CAP</code> in <code>scripts/check-budget.py</code>)</td><td>6718 bytes</td><td>None; disable the plugin or override a rule in <code>~/.claude/CLAUDE.md</code></td></tr>
-          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/parallel.md">parallel.md</a></td><td>Running several agents or sessions in git worktrees</td><td><code>SessionStart</code> on startup, clear, compact, resume and fork, through <code>parallel-rules.py</code>, only when the repository has two or more live worktrees</td><td>The main session, and a subagent after its own compaction</td><td>1800 bytes (<code>CAP</code> in <code>parallel-rules.py</code>)</td><td>1744 bytes</td><td><code>DEVELOPER_OS_PARALLEL_RULES=off</code> or the plugin option <code>parallel_rules</code> set to <code>false</code></td></tr>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/core.md">core.md</a></td><td>Security, workflow, communication and stack defaults for every task</td><td><code>SessionStart</code>, no matcher: startup, resume, clear, compact and fork</td><td>The main session, and a subagent after its own compaction</td><td>7100 bytes (<code>CORE_CAP</code> in <code>scripts/check-budget.py</code>)</td><td>6788 bytes</td><td>None; disable the plugin or override a rule in <code>~/.claude/CLAUDE.md</code></td></tr>
+          <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/parallel.md">parallel.md</a></td><td>Running several agents or sessions in git worktrees</td><td><code>SessionStart</code> on startup, clear, compact, resume and fork, through <code>parallel-rules.py</code>, only when the repository has two or more live worktrees</td><td>The main session, and a subagent after its own compaction</td><td>1800 bytes (<code>CAP</code> in <code>parallel-rules.py</code>)</td><td>1796 bytes</td><td><code>DEVELOPER_OS_PARALLEL_RULES=off</code> or the plugin option <code>parallel_rules</code> set to <code>false</code></td></tr>
           <tr><td><a href="https://github.com/msolecki/developer-os/blob/main/plugin/rules/delegate.md">delegate.md</a></td><td>The work of a subagent that can change files</td><td><code>SubagentStart</code>, through <code>subagent-rules.py</code>, for every agent except a read-only one</td><td>A subagent, never the main session</td><td>1200 bytes (<code>CAP</code> in <code>subagent-rules.py</code>)</td><td>1194 bytes</td><td><code>DEVELOPER_OS_DELEGATE_RULES=off</code> or the plugin option <code>delegate_rules</code> set to <code>false</code></td></tr>
         </tbody>
       </table>
@@ -87,7 +87,7 @@
 <li>Keep an agent handoff to objective, paths, constraints, output format and what is not started or verified.</li>
 <li>Read the vault notes and the active plan before a task that needs a plan.</li>
 <li>Preserve the modified-file list, test commands, objective and language through compaction; task state lives in <code>docs/plans/.devos-state.md</code>.</li>
-<li>Show only failures from tests and builds, and judge a gate by its own exit status.</li>
+<li>Show only failures from tests and builds, and judge a gate by its own exit status; exit 0 from <code>git commit</code> or <code>git push</code> does not show that a hook ran.</li>
 <li>Back "works" or "fixed" with evidence, and count a new or changed gate only after seeing it fail.</li>
 <li>Stop background tasks you started before saying done, and never promise to report back later.</li>
 <li>Propose a skill or hook when the user asks for the same thing three times.</li>
@@ -112,10 +112,11 @@
 <li>Follow the project's existing stack and add a framework or service only with an explicit decision.</li>
     </ul>
     <h2 id="parallelmd">parallel.md</h2>
-    <p>The file is one flat list of eleven rules under the heading "developer-os parallel-agent rules".</p>
+    <p>The file is one flat list of twelve rules under the heading "developer-os parallel-agent rules".</p>
     <ul>
 <li>Run every parallel agent in its own git worktree.</li>
 <li>Re-run <code>git status</code> right before the first edit, and follow the core rule in a shared checkout.</li>
+<li>Have the orchestrator, not a lane, install the git hooks a fresh worktree lacks, which git skips without a message (a relative, git-ignored <code>core.hooksPath</code>, as husky sets), in an untrusted repository only after a yes, or run their gate by hand before a push and say so.</li>
 <li>Do not use <code>git stash</code> in a lane, because worktrees share one stash.</li>
 <li>Let one orchestrator own push and integrate; lanes commit inside their worktree and stop.</li>
 <li>Dispatch a lane that runs as a subagent as <code>developer-os:implementer</code>, not <code>general-purpose</code>, with a <code>Check</code> in its brief, or <code>Manual:</code> for a docs lane.</li>

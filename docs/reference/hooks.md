@@ -296,7 +296,8 @@ error exits 0 with no output.
 **Matcher:** `Bash|Monitor|PowerShell|Edit|Write|MultiEdit|NotebookEdit|WebFetch`.
 
 `guard.py` is an entry point that imports `guard_core.py`, where the rules live, so Python reuses its cached
-bytecode; if the import or the run fails, the hook prints nothing and exits 0. A crash appends one line to
+bytecode; its patterns are written as `lazy_regex(...)` and compile at their first use, so a call pays only for those it
+needs (a module-level `re.compile` fails `tests/guard.test.sh`). If the import or the run fails, the hook prints nothing and exits 0. A crash appends one line to
 `${CLAUDE_PLUGIN_DATA}/errors.jsonl` (time, hook, exception class, file and line; never the message, which can hold
 the command or a path; at 64 KiB the file moves to `errors.jsonl.1`); `DEVELOPER_OS_GUARD_LOG=off` turns that off too,
 and `DEVELOPER_OS_HOOK_TRACE=1` prints the traceback to stderr, which the hook tests use to tell a crash from a pass.

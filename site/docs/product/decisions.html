@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@2d0df031dd8f">
+<meta name="dos-source" content="docs/product/decisions.md@d98bd5d11c78">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -108,6 +108,8 @@ when an edit adds a construct (BRAIN-12, D30 amended 2026-12-10). Standard libra
 <li><strong>Amended 2026-12-22:</strong> one more stdlib script beside a skill, <code>audit-to-backlog/run_checks.py</code>, which runs the
 screened Checks the audit workflow returns (D40). It opens no connection itself; the commands it runs were written
 by reviewers, so a script one of them calls must be tracked by git and named with <code>--read</code> once the session read it.</li>
+<li><strong>Amended 2026-12-29:</strong> one more stdlib script beside a skill, <code>implement-backlog/worktree_hooks.py</code>, which names the
+git hooks a linked worktree lacks (#261); open-pr runs it too. It runs read-only git commands and opens no connection.</li>
     </ul>
     <h2 id="d3-the-vault-is-read-and-written-with-the-agents-own-file-tools">D3. The vault is read and written with the agent's own file tools</h2>
     <ul>
@@ -921,6 +923,10 @@ globs activate a plugin skill is unverified; the descriptions still carry the tr
 <li><strong>Amended 2026-12-28:</strong> README and the skills reference now say the conventions skills load when their description
 matches, and that the <code>paths:</code> globs name the files they apply to. The paid re-test with a marketplace install stays
 open.</li>
+<li><strong>Amended 2026-12-29:</strong> the guard's patterns compile at their first use (<code>lazy_regex</code> in <code>guard_core.py</code>), not on
+import. Compiling all 104 took 5.4 of the 8.2 ms a call costs over the interpreter start, and the 20 ordinary
+calls together use 43 of them. The guard had grown until 20 ordinary calls took 6.3 times the workload on a CI runner, over the limit of
+6, which stays. In one local run the ratio was 3.41 for 0.6.0, 3.76 before this change and 2.47 after it.</li>
     </ul>
     <h2 id="d28-site-pages-are-checked-against-their-sources-in-two-ways">D28. Site pages are checked against their sources in two ways</h2>
     <ul>
@@ -1668,6 +1674,7 @@ here before reversing a rule.</p>
           <tr><td>2026-12-28</td><td>deploy-checklist takes <code>N/A</code> for green CI and for monitoring when the repository has neither and the user names the manual substitute</td><td><code>deploy-checklist</code></td><td>A project without CI or monitoring got <code>NO-GO</code> on every run, so the gate carried no information</td></tr>
           <tr><td>2026-12-28</td><td>skill-usage reports the user's own personal and project skills by default, plugin skills on request; trigger source, guard asks and outcomes move to <code>scripts/usage-report.py</code></td><td><code>skill-usage</code>, <code>scripts/usage-report.py</code></td><td>A user cannot apply a verdict to one skill of an installed plugin, and three of the reports feed decisions only the plugin's maintainer can change</td></tr>
           <tr><td>2026-12-28</td><td>session-retro's <code>## Never</code> names its one write before approval: the developer-os feedback body file, in a temporary directory outside the repository</td><td><code>session-retro</code></td><td>Step 4 writes that file so the secret scan can run before the command is given, while <code>## Never</code> forbade any write before approval</td></tr>
+          <tr><td>2026-12-29</td><td>Hooks a fresh worktree lacks are installed there, or their gate is run by hand before a push and named; exit 0 from <code>git commit</code> or <code>git push</code> does not show that a hook ran</td><td><code>plugin/rules/core.md</code>, <code>plugin/rules/parallel.md</code>, <code>implement-backlog</code>, <code>open-pr</code></td><td>Git silently skips a hook missing under a relative, git-ignored <code>core.hooksPath</code> (husky v9), and a batch was pushed from its integration worktree without its test gate (#261)</td></tr>
         </tbody>
       </table>
     </div>
