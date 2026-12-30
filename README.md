@@ -32,7 +32,7 @@ unless your request already asked for it.
 
 **Always-on cost.** A session loads at most 29,008 characters (about 7,252 tokens) of rules, notices, an output style and the listing of
 skills and agents (names, descriptions, agent tool lists); `bash scripts/check.sh` prints the figure. The hooks start one Python process before each shell, file-edit
-or WebFetch call, a second one after each file edit, a third after a failed call, one before each Agent or Workflow dispatch (a Task call too), one when a subagent starts, one at the end of each turn, and up to four at a session start or compaction.
+or WebFetch call, a second one after each file edit, a third after a failed call, one before each Agent or Workflow dispatch, one when a subagent starts, one at the end of each turn, and up to four at a session start or compaction.
 
 The plugin is Markdown (skills, agents, output styles and rules) plus ten small Python 3 hook
 scripts (standard library only), with no server and no database. The hooks need `python3`, and `git` for the

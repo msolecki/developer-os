@@ -12,7 +12,7 @@ try:
 except ImportError:
     sys.exit(0)
 
-TOOLS = {"Agent": "an Agent dispatch", "Task": "an Agent dispatch", "Workflow": "a Workflow run"}
+TOOLS = {"Agent": "an Agent dispatch", "Workflow": "a Workflow run"}
 # Look-ups that start no large task: they neither get the reminder nor spend the session's one marker.
 LOOKUPS = {"Explore", "claude-code-guide", "statusline-setup", "web-fetch",
              "developer-os:scout", "developer-os:research-analyst"}

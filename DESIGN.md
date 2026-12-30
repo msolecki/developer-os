@@ -87,7 +87,7 @@ components:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.on-primary}"
     rounded: "{rounded.pill}"
-    padding: "12px 16px"
+    padding: "10px 16px"
   button-primary-hover:
     backgroundColor: "{colors.ink-hover}"
     textColor: "{colors.on-primary}"
@@ -206,7 +206,7 @@ header and the video frame; `hero` (18px) is the system map; `pill` is `.btn` bu
 ## Components
 
 - `button-primary`: the dark pill with white text, the one main action per view (Install, the hero call to action). The header
-  one is a 10px-radius rectangle.
+  one is a 10px-radius rectangle. In a call-to-action row both buttons grow to about 12px by 18px.
 - `button-ghost`: a white pill with a `rule-strong` border for the secondary action; the border turns `ink` on hover.
 - `card`: a `sheet` surface with a `rule` border, used for skill cards and documentation links; the border turns
   `primary` on hover. Layers and hooks look alike at `xl` radius, without a hover.

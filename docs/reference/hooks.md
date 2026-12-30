@@ -639,13 +639,13 @@ The reminder and the pattern lines share the output; an error in the vault part 
 **A plan starts a large task (#215):** a write or edit of a Markdown file directly under `docs/plans/` (a file of a
 plan set in a subdirectory gives no reminder; not
 `.devos-state.md` or another dot file, not `backlog.md`, `backlog-done.md` or a file a `Backlog:` line at the repository root names) also gives the session's one
-brain-search reminder, described under [`brain-nudge.py`](#pretooluse-on-agent-task-and-workflow---brain-nudgepy),
+brain-search reminder, described under [`brain-nudge.py`](#pretooluse-on-agent-and-workflow---brain-nudgepy),
 naming the plan's file name. The check lives here, not in a PreToolUse hook on `Write`, so no second process runs
 on every edit (D30). It follows the same `brain_index` switch.
 
-## PreToolUse on Agent, Task and Workflow - `brain-nudge.py`
+## PreToolUse on Agent and Workflow - `brain-nudge.py`
 
-**Matcher:** `Agent|Task|Workflow` (`Task` is the Agent tool's name in older Claude Code releases), timeout 10.
+**Matcher:** `Agent|Workflow`, timeout 10.
 The core rules ask for a vault lookup before a task that needs a plan, and nothing checked it: an agent planning a
 large refactor skipped it and hit a failure a vault note described (#215). At the first dispatch of an agent or
 workflow in a session, when a vault is configured (the user-level `brain_vault` option or `Brain vault:` line, as

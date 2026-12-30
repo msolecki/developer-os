@@ -18,8 +18,7 @@ fails = 0
 ROWS = (
         ("PreToolUse", "guard.py", {"Bash", "Monitor", "PowerShell", "Edit", "Write", "MultiEdit", "NotebookEdit", "WebFetch"}),
         ("PostToolUse", "patterns.py", {"Edit", "Write", "MultiEdit", "NotebookEdit"}),
-        # Agent was Task in older Claude Code releases (#215).
-        ("PreToolUse", "brain-nudge.py", {"Agent", "Task", "Workflow"}),
+        ("PreToolUse", "brain-nudge.py", {"Agent", "Workflow"}),
         ("SubagentStart", "subagent-rules.py", {"*"}),
         # A forked session may run lanes, so it gets the parallel rules as well as the state card.
         ("SessionStart", "parallel-rules.py", {"startup", "clear", "compact", "resume", "fork"}),
