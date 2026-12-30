@@ -502,8 +502,8 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
 - **Review:** the batch diff through code-review (at most two rounds), which gets an `Untrusted repository` line
   unless the state section's `Trust:` line says the repository is trusted, so the reviewers only read; a P0/P1 whose fix neither
   the item's `Done when` nor the spec settles goes to you as an intent gap; the base moves only by a
-  fast-forward after the review passes. When you ask for a PR, it pushes the batch branch and opens
-  one whose body lists the items, dropped and unverified items and review verdicts, instead of the
+  fast-forward after the review passes. When you ask for a PR, it pushes the batch branch and opens,
+  as open-pr does (base repository, push remote, secret scan of the body), one whose body lists the items, dropped and unverified items and review verdicts, instead of the
   fast-forward; it never merges it, and the done items are marked `PR #N, open`. A run that ends with unpushed
   commits names open-pr as the step that ships them.
 - **Done marks:** with a git-ignored backlog, the next run reads `PR #N, open` (through `gh`) and
