@@ -39,13 +39,11 @@ base
 # skill is not counted.
 expect "the base fixture passes and prints the budget" pass "budget: a session loads at most 6918 characters, about 1729 tokens"
 expect "notices and the longest output style are counted" pass "notices <= 1000, output style <= 13,"
-expect "listing names and agent tool lists are counted" pass "listing names and agent tools 56, workflow entries 0"
+expect "listing names and agent tool lists are counted" pass "listing names and agent tools 56"
+# D40: no Workflow script ships under plugin/workflows/; its listing entry would load unseen by this budget.
 mkdir -p "$T/plugin/workflows"
-printf "export const meta = {\n  name: 'wf',\n  description: 'Does it.',\n  whenToUse: 'When asked',\n  phases: [\n    { title: 'A' },\n  ],\n}\n" > "$T/plugin/workflows/w.js"
-expect "a workflow's listing entry is counted" pass "a session loads at most 6959 characters"
-mkdir -p "$T/plugin/workflows"
-printf 'export const meta = {\n  name: "wf",\n}\n' > "$T/plugin/workflows/w.js"
-expect "a workflow whose meta cannot be read fails" fail "size: plugin/workflows/w.js: no one-line name and description in meta"
+printf "export const meta = {\n  name: 'wf',\n  description: 'Does it.',\n}\n" > "$T/plugin/workflows/w.js"
+expect "a file under plugin/workflows/ fails" fail "size: plugin/workflows/w.js: the plugin ships no Workflow script here"
 printf 'LIMIT = 10\n' > "$T/plugin/hooks/notices.py"
 expect "notices.py without CAP fails" fail "size: plugin/hooks/notices.py: no module-level CAP"
 warn="--skill-warn 8"

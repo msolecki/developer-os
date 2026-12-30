@@ -539,6 +539,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   (offline, free) against the newest earlier release with a summary, and a non-zero exit, a fall or a pair that cannot
   be compared, needs a line `override: <reason>` in `eval-history/<version>.override`: 0.6.0 was released over three
   fallen cases with nothing in the repository saying so. The summary itself must name its version and hold a case.
+- **Amended 2026-12-31:** the override accepts exit 1 only, and only for the runs its `runs:` line names: it excused
+  any later failure, an unreadable baseline included, so scores of 0 in the baseline still passed. A comparison that
+  cannot run is not overridable.
 
 ## D14. `development` is the default and install branch (superseded by D20)
 
