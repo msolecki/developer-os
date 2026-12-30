@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@d98bd5d11c78">
+<meta name="dos-source" content="docs/product/decisions.md@0be60a476f41">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -1412,6 +1412,11 @@ a repository with one maintainer. <code>CODEOWNERS</code> is therefore a record 
 enforced gate: "needs the maintainer's review" above is not backed by a setting. <code>release.yml</code> now runs its ancestry check (<code>git merge-base --is-ancestor</code> of the tag
 on <code>origin/main</code>) before <code>scripts/check-release.py</code>, which is the tagged commit's own file: a tag on a commit that is
 not on <code>main</code> ran that commit's code with the job's write token first. The Workflow audit stage pins the order.</li>
+<li><strong>Amended 2026-12-30 (CI-13):</strong> an ancestor of <code>main</code> is not enough to release or publish. After a release merge every
+merged <code>development</code> commit is one, so a tag on it passed and published a tree <code>main</code> never held. <code>release.yml</code> and
+<code>pages.yml</code> now also require the commit on <code>main</code>'s first-parent line (<code>git rev-list --first-parent origin/main</code>), in
+<code>release.yml</code> before <code>scripts/check-release.py</code>; the Workflow audit stage pins both checks, their <code>exit 1</code> and that
+order. A run uses the tagged commit's own copy of the workflows, so a tag made before this change is not checked.</li>
     </ul>
     <h2 id="d40-audit-to-backlog-has-an-opt-in-workflow-variant">D40. audit-to-backlog has an opt-in Workflow variant</h2>
     <ul>

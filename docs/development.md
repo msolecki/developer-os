@@ -75,7 +75,7 @@ and point a `Brain vault:` line in that directory's `CLAUDE.md` at it.
 | agnix | `agnix --target claude-code --strict --config .agnix.toml .` reports an error or warning; the stage runs when `agnix` is on `PATH`, prints `SKIP agnix` otherwise, and fails when it is missing in CI; `AGNIX` overrides the command |
 | Secrets | `gitleaks` is not on `PATH` (`GITLEAKS` overrides the command), or `gitleaks dir` finds a secret in tracked or untracked-not-ignored files |
 | Skill scan | `skill-scanner scan-all` over the tracked `plugin/skills/`, static analyzers only, with `.skill-scanner.yaml`, reports a high or critical finding or cannot run; the stage runs when `skill-scanner` is on `PATH`, prints `SKIP skill-scanner` otherwise, and fails when it is missing in CI; `SKILL_SCANNER` overrides the command, and the copies `tests/check.test.sh` makes skip the stage unless a case sets it (D32) |
-| Workflow audit | `release.yml` has no line that starts with `git merge-base --is-ancestor` before its line that starts with `python3 scripts/check-release.py versions` (a comment quoting either does not count), or `check.yml` has no online zizmor step (`zizmor --min-severity medium .github` with `GH_TOKEN`, run when a pull request changes `.github/workflows` or `.github/actions`; it runs in CI only, never in the check); `release.yml` lost its annotated-tag test (`git cat-file -t`), its ancestry check or its wait for a successful `required` run, or `pages.yml` its ancestry check (each a command line with the `exit 1` it fails with, on the line or the `||` line that continues it, since no pull request runs these steps); `actionlint` or `zizmor --offline --min-severity medium` reports a finding in `.github/workflows/*.yml` or `.github/dependabot.yml`; each runs when on `PATH`, prints `SKIP` otherwise, and fails when it is missing in CI; `ACTIONLINT` and `ZIZMOR` override the commands, and the copies `tests/check.test.sh` makes skip the stage unless a case sets one |
+| Workflow audit | `release.yml` has no line that starts with `git merge-base --is-ancestor` before its line that starts with `python3 scripts/check-release.py versions` (a comment quoting either does not count), or `check.yml` has no online zizmor step (`zizmor --min-severity medium .github` with `GH_TOKEN`, run when a pull request changes `.github/workflows` or `.github/actions`; it runs in CI only, never in the check); `release.yml` has no first-parent check (a line that starts with `git rev-list --first-parent origin/main`) before that same line; `release.yml` lost its annotated-tag test (`git cat-file -t`), its ancestry check, its first-parent check or its wait for a successful `required` run, or `pages.yml` its ancestry or first-parent check (each a command line with the `exit 1` it fails with, on the line or the `||` line that continues it, since no pull request runs these steps); `actionlint` or `zizmor --offline --min-severity medium` reports a finding in `.github/workflows/*.yml` or `.github/dependabot.yml`; each runs when on `PATH`, prints `SKIP` otherwise, and fails when it is missing in CI; `ACTIONLINT` and `ZIZMOR` override the commands, and the copies `tests/check.test.sh` makes skip the stage unless a case sets one |
 
 The file set is tracked plus untracked-not-ignored files, so a new doc is checked before it is
 committed. The Workflow audit row's `grep` checks (the release gates in `release.yml` and `pages.yml`, the online zizmor
@@ -159,7 +159,7 @@ the claude-code one together with `claude_code` in `.agnix.toml` (the Tool versi
 `.github/workflows/release.yml` runs on a pushed `v*` tag. It checks that the tag, both manifests, the marketplace
 entry's pinned `ref` and the first released `CHANGELOG.md` section name one version, that the tag is an annotated
 one (the signature is not verified there, the runner has no key: run `git tag -v v<version>` by hand) and that the
-tagged commit is on `main` and that its `required` run (read with `checks: read`, waited for while it runs) ended `success`, so a tag on a commit whose `check` or `hooks` job failed or never ran releases nothing. The ancestry check runs first, before `scripts/check-release.py`, which comes from the tagged commit: a tag on a commit that is not on `main` runs none of that commit's code, with this job's write token (the Workflow audit stage's release-order check pins it). `.github/CODEOWNERS` records the maintainer as the owner of `plugin/hooks/**` and of the gate paths above. It then creates the GitHub release from that changelog section, unless the release exists, and calls
+tagged commit is on `main` and that its `required` run (read with `checks: read`, waited for while it runs) ended `success`, so a tag on a commit whose `check` or `hooks` job failed or never ran releases nothing. The ancestry check runs first, before `scripts/check-release.py`, which comes from the tagged commit: a tag on a commit that is not on `main` runs none of that commit's code, with this job's write token (the Workflow audit stage's release-order check pins it). The commit must also be on `main`'s first-parent line, checked before the script too: after a release merge every merged `development` commit is an ancestor of `main`, with a tree `main` never held. `.github/CODEOWNERS` records the maintainer as the owner of `plugin/hooks/**` and of the gate paths above. It then creates the GitHub release from that changelog section, unless the release exists, and calls
 `pages.yml` to publish `site/` from the tag (D39).
 
 ## The site
@@ -296,7 +296,7 @@ gitleaks allow marker, so a page that quotes it writes its colon as `&#58;`.
 `.github/workflows/pages.yml` publishes `site/` to GitHub Pages. `release.yml` calls it, as its `pages` job, after a
 pushed `v*` tag passes the release checks, so the site always describes a released plugin; a failed deploy is retried
 once. It can also be dispatched by hand from a `v*` tag to republish that release; its job runs only on a `v*` tag, so
-a dispatch from a branch publishes nothing, and one from a tag that is not on `origin/main` fails before the deploy. The repository's Pages source must be "GitHub Actions", and the
+a dispatch from a branch publishes nothing, and one from a tag that is not on the first-parent line of `origin/main` fails before the deploy. The repository's Pages source must be "GitHub Actions", and the
 `github-pages` environment must allow `v*` tags.
 
 ## Script tests
@@ -617,9 +617,10 @@ Release, by hand:
    `CHANGELOG.md` needs a "Hook changes" line naming what changed (the Release stage fails without it). Until the tag is pushed,
    the entry on `main` names a tag that does not exist and a fresh install fails, so do not leave this step for
    later. The `release-tags` ruleset forbids moving or deleting a `v*` tag.
-3. `release.yml` checks the tag against the manifests, the entry's `ref` and `CHANGELOG.md`, creates the GitHub
-   release from the changelog section and publishes `site/` from the tag to GitHub Pages, retrying a failed deploy
-   once. Confirm both jobs passed (`gh run list --workflow release.yml -L 1`, then `gh run view <id>`); when one
+3. `release.yml` checks that the tag is on the first-parent line of `origin/main` (an ancestor is not enough: every
+   merged `development` commit is one) and checks it against the manifests, the entry's `ref` and `CHANGELOG.md`,
+   creates the GitHub release from the changelog section and publishes `site/` from the tag to GitHub Pages, retrying
+   a failed deploy once. Confirm both jobs passed (`gh run list --workflow release.yml -L 1`, then `gh run view <id>`); when one
    failed, rerun it (`gh run rerun <id> --failed`).
 
 ### Rollback after a bad release

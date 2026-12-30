@@ -1376,6 +1376,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   enforced gate: "needs the maintainer's review" above is not backed by a setting. `release.yml` now runs its ancestry check (`git merge-base --is-ancestor` of the tag
   on `origin/main`) before `scripts/check-release.py`, which is the tagged commit's own file: a tag on a commit that is
   not on `main` ran that commit's code with the job's write token first. The Workflow audit stage pins the order.
+- **Amended 2026-12-30 (CI-13):** an ancestor of `main` is not enough to release or publish. After a release merge every
+  merged `development` commit is one, so a tag on it passed and published a tree `main` never held. `release.yml` and
+  `pages.yml` now also require the commit on `main`'s first-parent line (`git rev-list --first-parent origin/main`), in
+  `release.yml` before `scripts/check-release.py`; the Workflow audit stage pins both checks, their `exit 1` and that
+  order. A run uses the tagged commit's own copy of the workflows, so a tag made before this change is not checked.
 
 ## D40. audit-to-backlog has an opt-in Workflow variant
 
