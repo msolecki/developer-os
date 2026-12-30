@@ -43,7 +43,7 @@ CARDS = {
     "agents": (
         "agents",
         "Agents and output styles",
-        "Independent reviewers that did not write the code, and output styles for architecture and TDD.",
+        "Independent reviewers that did not write the code, and output styles for architecture, TDD and direct pushback.",
         73, 80, 346, 242, 28,
     ),
 }

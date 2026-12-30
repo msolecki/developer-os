@@ -164,7 +164,7 @@ site/                             public documentation site, published by .githu
 <text class="sm" x="285" y="281" text-anchor="middle">nothing (a read-only agent),</text>
 <line class="edge" x1="80" y1="365" x2="681" y2="365" marker-end="url(#arch-seq-arrow)"/>
 <text class="sm" x="382" y="341" text-anchor="middle">every Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit, WebFetch call (guard);</text>
-<text class="sm" x="382" y="357" text-anchor="middle">every Agent, Task and Workflow call (brain-nudge)</text>
+<text class="sm" x="382" y="357" text-anchor="middle">every Agent and Workflow call (brain-nudge)</text>
 <line class="edge dash" x1="685" y1="425" x2="84" y2="425" marker-end="url(#arch-seq-arrow)"/>
 <text class="sm" x="382" y="417" text-anchor="middle">additionalContext (fast-check reminder on git commit; brain-search reminder once per session)</text>
 <text class="sm" x="382" y="401" text-anchor="middle">{"permissionDecision":"ask", reason} or</text>
@@ -333,6 +333,22 @@ and at every third failure of the same hash, each within 10 minutes of the last,
 <rect class="box" x="300" y="880" width="200" height="34" rx="6"/>
 <text x="400" y="902" text-anchor="middle">brain-search</text>
 </svg></div>
+    <p>The diagram's arrows by source, invocations first:</p>
+    <ul>
+      <li>pr-cycle invokes code-review and fix-pr; dotted to merge-when-green (next step).</li>
+      <li>fix-pr invokes code-review; dotted to pr-cycle (Trust check).</li>
+      <li>code-review invokes code-reviewer, fresh verifier agent and security-auditor; dotted to fix-pr (next step).</li>
+      <li>audit-to-backlog invokes security-auditor, performance-engineer, code-reviewer, fresh verifier agent, architecture-reviewer and frontend-reviewer; dotted to implement-backlog (backlog).</li>
+      <li>implement-backlog invokes implementer and code-review.</li>
+      <li>bug-triage invokes research-analyst; dotted to brain-capture (offers).</li>
+      <li>spec: dotted to implement-backlog (backlog items).</li>
+      <li>project-baseline: dotted to implement-backlog (BASE items).</li>
+      <li>session-retro invokes brain-capture.</li>
+      <li>brain-setup invokes brain-search; dotted to brain-import-memory (offers).</li>
+      <li>deploy-checklist: dotted to brain-capture (offers).</li>
+      <li>code-reviewer: dotted to defensive-coding-conventions (preloads).</li>
+      <li>qa-expert: dotted to testing-conventions (preloads).</li>
+    </ul>
     <p>Every dispatched agent answers with a final status (<code>DONE</code>, <code>REVIEW</code>, <code>BLOCKED</code>, <code>CONTINUING</code>) that
     the orchestrating skill reads before integrating. Solid arrows are invocations; dotted arrows are hand-offs through a file (the backlog), an offer
     the user accepts, or a step one skill borrows from another (fix-pr applies pr-cycle's Trust check). Other edges: pr-cycle and code-review borrow open-pr's Base repository rule; pr-cycle sends its conflict resolutions to code-reviewer; open-pr has agent-written code reviewed through code-review before the push and offers fix-pr when it does not pass; session-retro calls brain-search and offers docs-sync; brain-garden runs brain-compile for a shared rule the user names; bug-triage offers spec; brain-compile borrows brain-capture's step 5 secret scan and brain-import-memory its steps 5 and 6. Three skills sit outside the diagram: parallel-lanes reviews its integrated branch through

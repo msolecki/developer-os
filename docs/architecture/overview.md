@@ -30,7 +30,7 @@ plugin/                           the installed payload
   hooks/subagent-rules.py         SubagentStart: delegate.md for a subagent that can edit files
   hooks/guard.py                  PreToolUse guard for Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch
   hooks/guard_core.py             the guard's rules, imported by guard.py so its bytecode is cached
-  hooks/brain-nudge.py            PreToolUse on Agent, Task and Workflow: one brain-search reminder per session
+  hooks/brain-nudge.py            PreToolUse on Agent and Workflow: one brain-search reminder per session
   hooks/patterns.py               PostToolUse: a note when an edit adds a risky construct or touches a vault note's area
   hooks/repeat-failure.py         PostToolUseFailure: stop retrying a call that failed 3 times
   hooks/capture-nudge.py          Stop hook: session wrap-up nudge
@@ -103,7 +103,7 @@ sequenceDiagram
   SR-->>CC: nothing (a read-only agent), or additionalContext = delegate.md
   CC->>G: every Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch call, JSON on stdin
   G-->>CC: nothing (allow normal flow), {"permissionDecision":"ask", reason} or additionalContext (fast-check reminder) on git commit
-  CC->>BN: every Agent, Task and Workflow call, JSON on stdin
+  CC->>BN: every Agent and Workflow call, JSON on stdin
   BN-->>CC: nothing, or additionalContext "Run the developer-os:brain-search skill..." once per session
   CC->>P: after every Edit, Write, MultiEdit and NotebookEdit call, JSON on stdin
   P-->>CC: nothing, or additionalContext naming a risky construct the edit added
@@ -205,6 +205,22 @@ flowchart LR
   code-reviewer -. preloads .-> defensive-coding-conventions
   qa-expert -. preloads .-> testing-conventions
 ```
+
+The diagram's arrows by source, invocations first:
+
+- pr-cycle invokes code-review and fix-pr; dotted to merge-when-green (next step).
+- fix-pr invokes code-review; dotted to pr-cycle (Trust check).
+- code-review invokes code-reviewer, fresh verifier agent and security-auditor; dotted to fix-pr (next step).
+- audit-to-backlog invokes security-auditor, performance-engineer, code-reviewer, fresh verifier agent, architecture-reviewer and frontend-reviewer; dotted to implement-backlog (backlog).
+- implement-backlog invokes implementer and code-review.
+- bug-triage invokes research-analyst; dotted to brain-capture (offers).
+- spec: dotted to implement-backlog (backlog items).
+- project-baseline: dotted to implement-backlog (BASE items).
+- session-retro invokes brain-capture.
+- brain-setup invokes brain-search; dotted to brain-import-memory (offers).
+- deploy-checklist: dotted to brain-capture (offers).
+- code-reviewer: dotted to defensive-coding-conventions (preloads).
+- qa-expert: dotted to testing-conventions (preloads).
 
 Every dispatched agent answers with a final status (`DONE`, `REVIEW`, `BLOCKED`, `CONTINUING`) that
 the orchestrating skill reads before integrating. Solid arrows are invocations; dotted arrows are hand-offs through a file (the backlog), an offer

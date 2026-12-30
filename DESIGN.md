@@ -87,7 +87,7 @@ components:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.on-primary}"
     rounded: "{rounded.pill}"
-    padding: "12px 16px"
+    padding: "10px 16px"
   button-primary-hover:
     backgroundColor: "{colors.ink-hover}"
     textColor: "{colors.on-primary}"
@@ -147,8 +147,8 @@ Every colour in a rule comes from one of these properties; a hex or `rgba()` val
 
 - `paper` is the page background; `sheet` is every card, panel and input; `sheet-2` is table headers and hover fills.
 - `ink` is headings and strong text; `ink-2` is running text; `muted` is secondary text and meets WCAG AA (4.77:1) on every light
-  background it sits on; `muted-soft` is only the second tone of a large heading.
-- `rule` is hairline borders; `rule-strong` is input borders, dashed connectors and the hairline frame.
+  background it sits on; `muted-soft` is the second tone of a large heading and the border of a text field (3:1).
+- `rule` is hairline borders; `rule-strong` is button borders, dashed connectors and the hairline frame.
 - `primary` is links, the current navigation item and focus outlines; `primary-soft` is its tint. `on-primary` is text on a
   filled blue or dark surface.
 - `ink` fills the solid button, with `ink-hover` on hover.
@@ -206,7 +206,7 @@ header and the video frame; `hero` (18px) is the system map; `pill` is `.btn` bu
 ## Components
 
 - `button-primary`: the dark pill with white text, the one main action per view (Install, the hero call to action). The header
-  one is a 10px-radius rectangle.
+  one is a 10px-radius rectangle. In a call-to-action row both buttons grow to about 12px by 18px.
 - `button-ghost`: a white pill with a `rule-strong` border for the secondary action; the border turns `ink` on hover.
 - `card`: a `sheet` surface with a `rule` border, used for skill cards and documentation links; the border turns
   `primary` on hover. Layers and hooks look alike at `xl` radius, without a hover.
