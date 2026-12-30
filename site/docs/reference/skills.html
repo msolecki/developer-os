@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@3bbddf5b19b5">
+<meta name="dos-source" content="docs/reference/skills.md@02200875a18f">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -856,8 +856,9 @@ duplicates (a project note and its <code>-overview</code> note are not), and rul
 notes or restated in two or more hubs, proposed as one brain-compile note that the hubs link. It also scans every
 note in scope with brain-capture's secret scan and proposes <code>[REDACTED]</code> fixes. Every
 proposed link is tagged FOUND or GUESSED. A stale note you confirm gets <code>verified</code> and <code>updated</code> set to today, one with
-<code>refs</code> only once you confirm its claims against the files the report names; a
-metadata-only fix leaves <code>updated</code> as it is in a note that has <code>verified</code>. Before a fix raises <code>updated</code> on a
+<code>refs</code> only once you confirm its claims against the files the report names; the fixes for <code>status: inbox</code>
+outside <code>_inbox/</code> and for <code>refs</code> without <code>verified</code> wait for the same confirmation; a
+metadata-only fix (a rewritten <code>summary</code> is not one) leaves <code>updated</code> as it is in a note that has <code>verified</code>. Before a fix raises <code>updated</code> on a
 compiled note without <code>compiled:</code>, it records the old date there. When an applied fix retires or merges a note a hub marks
 <code>(waiting for review)</code>, it shows that hub diff and edits only on a yes. It archives as brain-review does (name
 regex and a case-insensitive same-name check first, never overwriting a file, so a same-name note already in
@@ -882,7 +883,7 @@ summary or status that no longer fits). A note of the slug whose <code>refs:</co
 <code>verified</code> date (checked with <code>git -C &lt;repository root&gt;</code>, so the working directory does not matter) is listed under Verify, with a <code>Changed refs</code> count; the skill does not edit it. A drifted code fact is usually replaced by a link to the
 repository doc, since the hub keeps only what outlives the repository. A claim it cannot check is
 listed as unchecked, not changed. Applied edits set <code>updated</code> to today, except link, marker and frontmatter edits alone in a
-hub that has <code>verified</code>. A hub still <code>status: inbox</code> also gets <code>expires:</code> 30 days ahead, or an old draft would stay expired.</p>
+hub that has <code>verified</code> (a rewritten <code>summary</code> is a claim, so it does raise <code>updated</code>). A hub still <code>status: inbox</code> also gets <code>expires:</code> 30 days ahead, or an old draft would stay expired.</p>
     <h3 id="brain-import-memory">brain-import-memory</h3>
     <p><a href="../../skills/brain-import-memory.html">Source</a>. Finds the current repository's
 auto-memory folder (<code>&lt;config&gt;/projects/&lt;path with every non-alphanumeric character as -&gt;/memory/</code>,

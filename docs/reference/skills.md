@@ -870,8 +870,9 @@ duplicates (a project note and its `-overview` note are not), and rules stated b
 notes or restated in two or more hubs, proposed as one brain-compile note that the hubs link. It also scans every
 note in scope with brain-capture's secret scan and proposes `[REDACTED]` fixes. Every
 proposed link is tagged FOUND or GUESSED. A stale note you confirm gets `verified` and `updated` set to today, one with
-`refs` only once you confirm its claims against the files the report names; a
-metadata-only fix leaves `updated` as it is in a note that has `verified`. Before a fix raises `updated` on a
+`refs` only once you confirm its claims against the files the report names; the fixes for `status: inbox`
+outside `_inbox/` and for `refs` without `verified` wait for the same confirmation; a
+metadata-only fix (a rewritten `summary` is not one) leaves `updated` as it is in a note that has `verified`. Before a fix raises `updated` on a
 compiled note without `compiled:`, it records the old date there. When an applied fix retires or merges a note a hub marks
 `(waiting for review)`, it shows that hub diff and edits only on a yes. It archives as brain-review does (name
 regex and a case-insensitive same-name check first, never overwriting a file, so a same-name note already in
@@ -900,7 +901,7 @@ summary or status that no longer fits). A note of the slug whose `refs:` file ch
 `verified` date (checked with `git -C <repository root>`, so the working directory does not matter) is listed under Verify, with a `Changed refs` count; the skill does not edit it. A drifted code fact is usually replaced by a link to the
 repository doc, since the hub keeps only what outlives the repository. A claim it cannot check is
 listed as unchecked, not changed. Applied edits set `updated` to today, except link, marker and frontmatter edits alone in a
-hub that has `verified`. A hub still `status: inbox` also gets `expires:` 30 days ahead, or an old draft would stay expired.
+hub that has `verified` (a rewritten `summary` is a claim, so it does raise `updated`). A hub still `status: inbox` also gets `expires:` 30 days ahead, or an old draft would stay expired.
 
 ### brain-import-memory
 
