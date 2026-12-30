@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@53bcaa17c21b">
+<meta name="dos-source" content="CHANGELOG.md@9f4d68425bc9">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -167,6 +167,9 @@ entries of the listing, so it is higher than before (D10 amended).</li>
 <li>The check reads a step reference across line breaks, reports a size row that states no size, blanks closing fences
 when it reads links, parses the Workflow scripts under <code>plugin/workflows/</code> and pins every release gate (D29 amended).</li>
 <li>The pull request check for AI attribution reads the title too (D29 amended).</li>
+<li>Guard: an install without a package no longer asks when its output is redirected or a comment follows it
+(<code>npm install &gt; /tmp/i.log 2&gt;&amp;1</code>), nor does <code>go install</code> of the project's own packages (<code>go install ./...</code>)
+(GUARD-54).</li>
 <li>Guard: an ordinary call costs about a third less CPU, and less than in 0.6.0. A pattern compiles when a check first
 needs it, not on every call. What the guard asks about is unchanged (D27 amended).</li>
 <li>implementer and the implement-backlog brief: a new <code>Check</code> script file for each run, and Read before Write over an
