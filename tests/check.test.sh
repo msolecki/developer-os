@@ -828,7 +828,7 @@ run "release.yml that goes on without a required run" fail "workflows: .github/w
 edit .github/workflows/release.yml '/a required run on .* ended/s/exit 1/exit 0/'
 run "release.yml that goes on after a failed required run" fail "workflows: .github/workflows/release.yml: no wait for a successful required run"
 
-edit .github/workflows/pages.yml '/publish only a release tagged/s/exit 1/exit 0/'
+edit .github/workflows/pages.yml '/is not on main; publish only/s/exit 1/exit 0/'
 run "pages.yml whose ancestry check lets the job go on" fail "workflows: .github/workflows/pages.yml: no ancestry check"
 
 # An ancestor of main may be a merged development commit, so both also require main's first-parent line (CI-13).
@@ -843,6 +843,9 @@ run "release.yml runs the tag's script before the first-parent check" fail "work
 
 edit .github/workflows/pages.yml '/git rev-list --first-parent origin\/main/d'
 run "pages.yml without the first-parent check" fail "workflows: .github/workflows/pages.yml: no first-parent check"
+
+edit .github/workflows/pages.yml '/not a commit main itself pointed at/s/exit 1/exit 0/'
+run "pages.yml whose first-parent check lets the job go on" fail "workflows: .github/workflows/pages.yml: no first-parent check"
 
 # The online zizmor audits run in CI when a pull request changes a workflow or action (S6-11); the check stage runs --offline.
 edit .github/workflows/check.yml 's/zizmor --min-severity medium \.github$/zizmor --offline --min-severity medium .github/'
