@@ -301,6 +301,8 @@ needs (a module-level `re.compile` fails `tests/guard.test.sh`). If the import o
 `${CLAUDE_PLUGIN_DATA}/errors.jsonl` (time, hook, exception class, file and line; never the message, which can hold
 the command or a path; at 64 KiB the file moves to `errors.jsonl.1`); `DEVELOPER_OS_GUARD_LOG=off` turns that off too,
 and `DEVELOPER_OS_HOOK_TRACE=1` prints the traceback to stderr, which the hook tests use to tell a crash from a pass.
+A check that reads the disk or runs git and fails counts as no hit and the other checks go on; unless the failure is an
+`OSError` (an unreadable file, a spent git budget), it is logged and traced as a crash is.
 
 A command name is compared in lower case: on a case-insensitive volume `RM -rf src`, `GIT reset --hard` and
 `/bin/Rm` run the real binaries, so each asks as its lower-case form does.

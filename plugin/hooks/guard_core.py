@@ -79,7 +79,8 @@ quieted; a malformed file or a symlink quiets nothing.
 Every ask is appended to `${CLAUDE_PLUGIN_DATA}/guard/asks.jsonl` (log()): time, reason key, rule name, tool, and
 a hash of the session id, never the command or the path. The ask is printed first; a log that cannot be written
 changes nothing. A crash is logged by _devos.crashed() to `${CLAUDE_PLUGIN_DATA}/errors.jsonl` (exception class and
-file:line only), and DEVELOPER_OS_HOOK_TRACE=1 prints the traceback.
+file:line only), and DEVELOPER_OS_HOOK_TRACE=1 prints the traceback; so is a check that safe() skips, unless it
+raised an OSError.
 
 Inside the read-only agents (code-reviewer, database-reviewer, dependency-upgrader, infra-reviewer,
 performance-engineer, scout, security-auditor; `agent_type` is `developer-os:<name>`) a Bash call also asks when it writes: a
@@ -3863,7 +3864,7 @@ def rules_file(path):
             else:
                 return none
         return commands, globs
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return none
 
 
@@ -4755,7 +4756,7 @@ def delegate_git(line):
 
 
 def hook_cwd(raw):
-    return json.loads(raw).get("cwd")
+    return hook_json(raw).get("cwd")
 
 
 # npx options after which it fetches nothing (`--no`) or runs a shell line (`-c`); `-y` is the install check's.
@@ -4926,12 +4927,20 @@ def npx_fetches(cwd, views):
 
 
 def safe(check, *args):
-    """A check that reads the disk or runs git: any failure counts as no hit (fail open); Slow is the slow ask."""
+    """A check that reads the disk or runs git: any failure counts as no hit (fail open); Slow is the slow ask. An OSError
+    is the machine's (a file it cannot read, a spent git budget); anything else is a bug and is traced by crashed(), so a
+    check handles the failures its input can cause itself."""
     try:
         return check(*args)
     except Slow:
         raise
+    except OSError:
+        return False
     except Exception:
+        try:
+            devos().crashed("guard")
+        except Exception:
+            pass  # the recorder failed too: the call still passes
         return False
 
 
@@ -4952,11 +4961,19 @@ DEADLINE = [0.0]  # the monotonic time cd_walk() and operand_targets() stop at (
 RAW = []
 
 
+def hook_json(raw):
+    """The hook input object; {} for input that is none, which a Bash call may be, since command() reads it by regex."""
+    try:
+        data = json.loads(raw)
+    except (ValueError, RecursionError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def ask_ids():
     """A session_id hash, so the ask log can count asks per session without holding the id."""
     import hashlib  # here, not at the top: only an ask pays for it
-    data = json.loads(RAW[-1]) if RAW else None
-    v = data.get("session_id") if isinstance(data, dict) else None
+    v = hook_json(RAW[-1]).get("session_id") if RAW else None
     return {"session": hashlib.sha256(v.encode("utf-8", "replace")).hexdigest()[:16]} if isinstance(v, str) and v else {}
 
 
@@ -5152,8 +5169,11 @@ def quiet():
     path = quiet_path()
     if path is None or os.path.islink(path) or not os.path.isfile(path) or os.path.getsize(path) > RULES_BYTES:
         return QUIET[0]
-    with open(path, "rb") as f:
-        data = json.loads(f.read(RULES_BYTES + 1).decode("utf-8"))
+    try:
+        with open(path, "rb") as f:
+            data = json.loads(f.read(RULES_BYTES + 1).decode("utf-8"))
+    except (ValueError, RecursionError):
+        return QUIET[0]
     names = data.get("quiet") if isinstance(data, dict) and set(data) == {"quiet"} else None
     if isinstance(names, list) and len(names) <= RULES_MAX and all(isinstance(n, str) and RULE_NAME.fullmatch(n) for n in names):
         QUIET[0] = frozenset(names)
@@ -5169,8 +5189,7 @@ SOFT_HITS = []  # (reason, rule) of the soft hits loud() let through as context
 
 
 def mode():
-    data = json.loads(RAW[-1]) if RAW else None
-    v = data.get("permission_mode") if isinstance(data, dict) else None
+    v = hook_json(RAW[-1]).get("permission_mode") if RAW else None
     return v if isinstance(v, str) else ""
 
 
