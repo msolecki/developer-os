@@ -637,7 +637,7 @@ release, never an edit of the old one:
 2. Mark the bad release so nobody picks it: `gh release edit v<bad> --prerelease`. `release.yml` leaves an existing
    release as it is. Name the fix in the new version's `CHANGELOG.md` section.
 3. When the bad release also published a wrong site, republish an earlier one until the patch is out:
-   `gh workflow run pages.yml --ref v<good>` (`pages.yml` publishes only from a `v*` tag that is on `main`, and a
+   `gh workflow run pages.yml --ref v<good>` (`pages.yml` publishes only from a `v*` tag on the first-parent line of `origin/main`, and a
    dispatch from a branch publishes nothing). The patch release publishes its own site from its tag.
 4. A user who must stay on a good release meanwhile adds the marketplace at its tag
    (`/plugin marketplace add msolecki/developer-os#v<good>`).
