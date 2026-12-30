@@ -788,7 +788,7 @@ a project file; a `CLAUDE_CONFIG_DIR` inside the repository is ignored, as the h
 version (`claude` on `PATH`, 2.1.353 or later), and `hook errors` (a hook that crashed in the last 7 days and failed open).
 It then gives the fix for each line that is not `ok`, and last the external-repository step no
 script can check (read `.claude/settings.json`, `.claude/hooks/` and `.mcp.json` before the first session there,
-and start it in plan mode). Read-only: it installs nothing and edits no setting.
+and `.git/config` when the repository came with its `.git` directory, and start it in plan mode). Read-only: it installs nothing and edits no setting.
 
 After the script's lines it asks the model whether `# developer-os core rules`, the first line of the core rules'
 SessionStart output, is in its context: no script can see that, and without it no plugin rule applies in the session.

@@ -264,11 +264,14 @@ def append_line(sub, name, line, limit):
 
 
 def run_git(*args, timeout=3):
-    """No stdin and no fsmonitor, so neither a prompt nor a configured daemon can stall the hook."""
+    """No stdin and no fsmonitor, so neither a prompt nor a configured daemon can stall the hook. The repository's
+    config cannot start a program through a signature check or, in a partial clone, a fetch of a missing object."""
     import subprocess  # here, not at the top: a hook that never runs git skips about 8-10 ms of import
     try:
-        r = subprocess.run(("git", "-c", "core.fsmonitor=false") + args, stdin=subprocess.DEVNULL,
-                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=timeout)
+        # An empty GIT_ALLOW_PROTOCOL also covers a git without GIT_NO_LAZY_FETCH, and no protocol.* config lifts it.
+        r = subprocess.run(("git", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false") + args,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=timeout,
+                           env=dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL=""))
     except (OSError, subprocess.TimeoutExpired):
         return -1, b""
     return r.returncode, r.stdout

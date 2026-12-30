@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/setup-check/SKILL.md@d4d6abe48aa4">
+<meta name="dos-source" content="plugin/skills/setup-check/SKILL.md@021af53bb218">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -68,7 +68,7 @@
       <li><strong>Reports with a fix.</strong> Every line as printed, then one fix per line that is not <code>ok</code>, with what breaks without it. Without <code>python3</code>, no hook but the core rules can start: Claude Code shows at most a hook error, and the core-rules hook adds one line saying python3 is missing, which is the usual answer to "why do the hooks not run". A hook that crashed failed open and skipped its work; the fix is to rerun the action with <code>DEVELOPER_OS_HOOK_TRACE=1</code> and report the traceback. Install commands (Homebrew on macOS, the distribution's package manager on Linux and WSL) are named for you to run; the skill does not run them, and it edits and writes no file.</li>
       <li><strong>Checks that the core rules loaded.</strong> It says whether <code># developer-os core rules</code>, the first line of their session-start output, is in its own context; without it no plugin rule applies, and it names the fix (<code>/plugin</code>, <code>/hooks</code>, a new session).</li>
       <li><strong>Says what it cannot see.</strong> When every line is <code>ok</code> and you asked why a hook does not run, it points to <code>/plugin</code> (is the plugin enabled), <code>/hooks</code> (which hooks are registered) and the <code>DEVELOPER_OS_&lt;HOOK&gt;=off</code> variables.</li>
-      <li><strong>Names the step before a session.</strong> No script can check it: before the first session in an external (client or OSS) repository, read its <code>.claude/settings.json</code>, <code>.claude/hooks/</code> and <code>.mcp.json</code> and start that session in plan mode, because its hooks run at session start; copy none of its configuration into <code>~/.claude</code> unread.</li>
+      <li><strong>Names the step before a session.</strong> No script can check it: before the first session in an external (client or OSS) repository, read its <code>.claude/settings.json</code>, <code>.claude/hooks/</code> and <code>.mcp.json</code> (and <code>.git/config</code> when it came with its <code>.git</code> directory, as in an archive: it can name programs git runs) and start that session in plan mode, because its hooks run at session start; copy none of its configuration into <code>~/.claude</code> unread.</li>
     </ol>
 
     <h2 id="example-output">Example output</h2>
