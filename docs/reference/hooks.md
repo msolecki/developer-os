@@ -40,7 +40,8 @@ Tests: `tests/session-start.test.sh`, `tests/state-card.test.sh`, `tests/state-c
 boolean plugin option, set when the plugin is enabled or later in `/plugin`: `notices`, `brain_index`,
 `parallel_rules`, `delegate_rules`, `repeat_failure` and `capture_nudge`. The hook reads it from `pluginConfigs` in the
 user-level `settings.json`, never from a project; `false` (or the string `"false"`) turns the hook off like `off` does,
-and a missing or other value leaves it on.
+and a missing or other value leaves it on. Of several `developer-os@<marketplace>` entries, the first that holds the
+option counts, so an empty entry of a marketplace no longer used hides nothing.
 
 ## SessionStart - core rules and state card
 
@@ -110,7 +111,9 @@ that folds letters also opens a committed look-alike such as `docs/planſ`), wit
 symlink on its path (`docs`, `docs/plans`, the file), not tracked by git (paths compared case-folded, so a tracked
 `Docs/plans/...` counts on a case-insensitive volume; a failed `git ls-files` counts as tracked), git-ignored, and changed in
 the last 7 days (an older file is left over from a finished run). A cloned repository therefore
-cannot plant instructions or a link to a local secret there. Control characters are stripped.
+cannot plant instructions or a link to a local secret there. Control characters are stripped. A file that passes every
+other condition but is not git-ignored is named in one fixed line, `State (docs/plans/.devos-state.md) left out: git
+does not ignore it ...`, never with its text.
 
 `docs/plans/.devos-state.md` holds one `## <skill>` section per running skill, written by implement-backlog,
 pr-cycle, audit-to-backlog and parallel-lanes at every
@@ -689,7 +692,7 @@ does not fire it.
 **Input:** the hook JSON on stdin; uses `session_id`, `tool_name`, `tool_input`, `agent_id`, `error` and
 `is_interrupt`.
 
-**Counts** one failure per call key: `agent_id`, `tool_name` and `tool_input` (for Bash, PowerShell and Monitor
+**Counts** one failure per call key: `agent_id`, `cwd`, `tool_name` and `tool_input` (for Bash, PowerShell and Monitor
 with a command string only `tool_input.command`, since the description changes between otherwise identical retries), hashed. For a git
 `cherry-pick`, `rebase`, `revert`, `merge` or `am` step with `--continue` or `--skip`, the key also holds `error`:
 each run that stops on the next commit's conflict names another commit, so a progressing sequence is not a repeat,

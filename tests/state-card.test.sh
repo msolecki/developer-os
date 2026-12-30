@@ -314,6 +314,20 @@ card=$(printf '%s\n' "$out" | wc -c | tr -d ' ')
 check "a card with a long section stays within the cap ($card bytes)" "$r" yes
 printf 'Branch: main\nItem: CART-12\n' > "$repo/docs/plans/.devos-state.md"
 
+# HOOKS-27: a state file git does not ignore is left out with the reason, never its text.
+mv "$repo/.gitignore" "$tmp/gitignore"
+printf 'Item: SECRETMARK\n' > "$repo/docs/plans/.devos-state.md"
+run compact "$repo"
+printf '%s' "$out" | grep -q '^State (docs/plans/.devos-state.md) left out: git does not ignore it' && r=yes || r=no
+check "a state file that is not ignored: the card says why it is left out" "$r" yes
+printf '%s' "$out" | grep -q SECRETMARK && r=yes || r=no
+check "and shows none of its text" "$r" no
+mv "$tmp/gitignore" "$repo/.gitignore"
+run compact "$repo"
+printf '%s' "$out" | grep -q 'left out' && r=yes || r=no
+check "an ignored state file: no such line" "$r" no
+printf 'Branch: main\nItem: CART-12\n' > "$repo/docs/plans/.devos-state.md"
+
 ln -s /dev/zero "$repo/AGENTS.md"
 run compact "$repo"
 printf '%s' "$out" | grep -q '^Newest plan: docs/plans/2026-10-15-checkout-retry.md (changed' && r=yes || r=no

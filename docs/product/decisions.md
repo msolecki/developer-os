@@ -855,6 +855,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   counts.
 - **Amended 2026-12-30:** PowerShell and Monitor calls with a command are keyed on the command, as Bash is, and a
   subagent, which has no user to ask, is told to stop and report back in its final answer (HOOKS-22).
+- **Amended 2026-12-31:** the key also holds the input's `cwd`: one command that fails once in each of three
+  directories is three calls (HOOKS-27).
 
 ## D27. No skill `paths:`, hook `if:` or `PreCompact` hook yet
 

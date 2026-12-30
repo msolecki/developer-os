@@ -77,9 +77,14 @@ def tracked_plans():
 
 
 def local_state(tracked):
-    """Only a fresh, untracked, ignored regular file, so a cloned repository cannot plant instructions there."""
-    return (tracked is not None and os.path.isfile(STATE) and not _devos.exact(".", STATE)
-            and norm(STATE) not in tracked and budgeted_git("check-ignore", "-q", STATE)[0] == 0 and fresh(STATE))
+    """(shown, why not): only a fresh, untracked, ignored regular file is shown, so a cloned repository cannot plant
+    instructions there. A file left out only because git does not ignore it gets a fixed line, never its text."""
+    if not (tracked is not None and os.path.isfile(STATE) and not _devos.exact(".", STATE)
+            and norm(STATE) not in tracked and fresh(STATE)):
+        return False, ""
+    code = budgeted_git("check-ignore", "-q", STATE)[0]
+    why = "State (%s) left out: git does not ignore it (add docs/plans/ to .gitignore or .git/info/exclude).\n" % STATE
+    return code == 0, why if code == 1 else ""
 
 
 def newest_plan(tracked):
@@ -186,7 +191,7 @@ def main():
     os.chdir(top)
 
     tracked = tracked_plans()
-    own = local_state(tracked)
+    own, left_out = local_state(tracked)
     state = b""
     if own:
         with open(STATE, "rb") as f:
@@ -217,6 +222,7 @@ def main():
     if busy:
         card += ("In progress: %s (git status shows how to continue or abort)\n" % busy).encode()
     card += ("Newest plan%s: %s\n" % (where, plan)).encode()
+    card += left_out.encode()
     if own:
         parts = sections(state)
         here = rebasing(gitdir) or on

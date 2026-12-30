@@ -35,7 +35,7 @@ def main():
         args = args["command"]  # the description changes between otherwise identical retries
         if SEQUENCER_STEP.search(args):
             args = [args, data.get("error") if isinstance(data.get("error"), str) else ""]
-    key = json.dumps([data.get("agent_id") or "", tool, args], sort_keys=True)
+    key = json.dumps([data.get("agent_id") or "", data.get("cwd") or "", tool, args], sort_keys=True)
     key = hashlib.sha256(key.encode("utf-8", "replace")).hexdigest()[:16]
 
     state_dir = _devos.data_dir("repeat-failure")
