@@ -108,6 +108,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   context (`omitClaudeMd`). The README still asks for 2.1.353 (D33 amended) (AGENT-06).
 - project-init says `No probes for: <framework>` when a detected web framework has no probes of its own (all but
   Next.js), instead of reporting it as if it had been checked.
+- project-init proposes its `[settings]` item also when only one of the two developer-os entries is missing, and not when
+  the project set the plugin to `false` (SKILLS-43).
 - project-baseline's pinned-actions probe no longer reports a commented-out `uses:` line or a quoted local action.
 - A script test run directly no longer writes to the repository a caller's `GIT_DIR` names, where it could leave
   `core.hooksPath=/dev/null` and turn the git hooks off. Every test loads `tests/lib.sh`, which drops the

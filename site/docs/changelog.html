@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@d0501deae687">
+<meta name="dos-source" content="CHANGELOG.md@b73630b25a59">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -150,6 +150,8 @@ passing without a word. The call still passes, and an <code>OSError</code> stays
 context (<code>omitClaudeMd</code>). The README still asks for 2.1.353 (D33 amended) (AGENT-06).</li>
 <li>project-init says <code>No probes for: &lt;framework&gt;</code> when a detected web framework has no probes of its own (all but
 Next.js), instead of reporting it as if it had been checked.</li>
+<li>project-init proposes its <code>[settings]</code> item also when only one of the two developer-os entries is missing, and not when
+the project set the plugin to <code>false</code> (SKILLS-43).</li>
 <li>project-baseline's pinned-actions probe no longer reports a commented-out <code>uses:</code> line or a quoted local action.</li>
 <li>A script test run directly no longer writes to the repository a caller's <code>GIT_DIR</code> names, where it could leave
 <code>core.hooksPath=/dev/null</code> and turn the git hooks off. Every test loads <code>tests/lib.sh</code>, which drops the

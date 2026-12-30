@@ -58,8 +58,9 @@ and audit skills below in one pass.
   backlog item or `Backlog:` line is written before the answer.
 - **Vault project slug:** with a vault configured and no valid `Vault project slug:` line, the report
   asks question `S` with a proposed slug (the rule of brain-setup step 3a). "All" does not answer it.
-- **Plugin for teammates:** when `.claude/settings.json` has neither developer-os's `extraKnownMarketplaces` entry nor
-  its `enabledPlugins` entry, a `[settings]` item adds both and keeps every other key.
+- **Plugin for teammates:** when `.claude/settings.json` lacks developer-os's `extraKnownMarketplaces` entry, its
+  `enabledPlugins` entry or both, a `[settings]` item adds what is missing and keeps every other key. A plugin entry set
+  to `false` is a choice: nothing is proposed.
 - **Scaffold:** of the plugin's project template (`plugin/project-template/`), only the files useful
   with placeholders are copied: `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `_Context.md` and
   `docs/index.md`. Those the repository lacks become one `[scaffold]` item naming each file. After
