@@ -191,7 +191,9 @@ first decides whether the repository is trusted (asking once when unclear): a th
 first dispatch it writes the decision as `Trusted: yes` or `Trusted: no` in its `.devos-state.md` section; after a
 compaction a missing line, or a state file git tracks, means not trusted. Each
 perspective's report is written to `docs/plans/.devos-audit/<date>/` (never committed), and a resumed run dispatches
-only the missing ones. Every finding needs `file:line`, current-code
+only the missing ones. A state or report file that git tracks, or one reached through a symlink, resumes nothing and
+replaces no reviewer: it is reported, the perspective is dispatched as in a fresh run, and the new reports go to a
+directory git tracks nothing in. Every finding needs `file:line`, current-code
 evidence, a fix, a `Done when` and a runnable `Check` (a negated grep paired with `test -f`, no
 error swallowed into a default; not two commands joined by prose, a trailing `| head`, a test that
 already passes, the project's whole gate alone or a restatement of the current code); a `Check` the screen blocks, or
@@ -287,7 +289,9 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
   suite first too.
 - **Resume:** its state section keeps the step, your fix choice and the approved findings. An interrupted run
   continues at the recorded step (at the conflict step while the merge is in progress), and from the fix step on
-  asks whether uncommitted edits are its own.
+  asks whether uncommitted edits are its own. A state file that git tracks, or one reached through a symlink, is
+  reported and ignored, so nothing resumes from it; a run that does resume still makes the trust read before a step
+  that runs the head's code.
 
 ### merge-when-green
 
@@ -423,6 +427,9 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   repository code (tests, lint, type-check, build, a package manager, a repository script) runs, by the session or a
   delegate, before your explicit yes, which names what will run. Without it at the baseline the run stops and lists the
   commands. The decision is kept on the state section's `Trust:` line, for this run only, and ignored in a state file git tracks.
+- **Tracked files:** a state file or an approved plan that git tracks, or one reached through a symlink, never stands for
+  you: nothing resumes from the state file, and `docs/plans/approved/<ID>.md` is treated as a pending plan, whose text
+  you are shown and asked about.
 - **Plan-backed items:** a backlog bullet, checkbox or plain, that links or names one plan in the planning
   location whose open steps state `What`, `Where` and `Test`, and is not in the backlog format, is one item named after the plan file:
   `Where` from the steps, `Done when` from each `What`, a `Check` per step from a `Test` that is one
