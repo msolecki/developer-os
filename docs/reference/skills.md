@@ -869,8 +869,8 @@ edit raises it). For an inbox note with `refs` it names those files first: your
 yes also confirms the claims against them. Above 20 notes it
 shows pages of 20 grouped by proposed folder, each line with `recommend: promote | merge into <note> |
 reject` and a reason, and takes range answers (`1-12 promote, 13 reject`) for the page shown.
-A note's line shows `origin: external`. A merge needs a surviving note that is not superseded, archived or an
-expired inbox note (for a superseded one it offers the active note in `superseded_by`), and it does not fold an
+A note's line shows `origin: external`. No superseded or archived note survives a merge or is folded into one; the
+surviving note is also no expired inbox note (for a superseded survivor it offers the active note in `superseded_by`), and it does not fold an
 `origin: external` note into a note without that key: you promote or reject it instead. Promoting a superseded
 note only moves it.
 
@@ -898,7 +898,7 @@ compiled note without `compiled:`, it records the old date there. When an applie
 regex and a case-insensitive same-name check first, never overwriting a file, so a same-name note already in
 `_archive/` stops the move) and scans merged text for secrets before writing it; it commits the paths it changed through
 `vault_commit.py`, and skips the commit when no path changed. It shows `origin: external` on a duplicate's line,
-checks a merge as brain-review does, and fixes a superseded note left in `_inbox/` by moving it to its topic
+checks a merge as brain-review does (for an `origin: external` duplicate it offers to make that note the survivor, archive it or keep both), and fixes a superseded note left in `_inbox/` by moving it to its topic
 folder with `status` and `superseded_by` unchanged.
 
 ### brain-compile
