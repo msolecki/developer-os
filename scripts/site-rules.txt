@@ -10,7 +10,7 @@ site/skills/brain-setup.html e314a4f9a6c2
 site/skills/bug-triage.html 69928188c495
 site/skills/cleanup.html c8590f353745
 site/skills/client-reply.html 94ddbf3057df
-site/skills/code-review.html 36f651d43f46
+site/skills/code-review.html ba66c0ff2463
 site/skills/deploy-checklist.html a8b26ab962a8
 site/skills/docs-sync.html 260916a875a7
 site/skills/fix-pr.html b17c66cdf19e

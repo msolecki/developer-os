@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@ae486fee8afe">
+<meta name="dos-source" content="docs/reference/skills.md@b3d44d51140d">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -264,7 +264,9 @@ verifier brief names it as the read root. On a relayed report code-review runs <
 <li><strong>Trust:</strong> a PR review whose brief has no <code>Untrusted head</code> or <code>Trusted head</code> line reads the PR's trust inputs
 itself, as pr-cycle's Trust check does, and reviews an untrusted head read-only; pr-cycle passes a <code>Trusted head</code>
 line only after its own trust reads succeeded (or you approved running the head). A PR's base and pull refs come
-from the base repository's remote, resolved as open-pr does.</li>
+from the base repository's remote, resolved as open-pr does. A caller's <code>Untrusted repository</code> line goes into
+every reviewer, specialist and verifier brief, and code-review then runs no repository code itself, an inline
+review included; a review worktree is added with git hooks off.</li>
 <li><strong>What it reads:</strong> both sides of every contract the change touches (handler and client, schema
 and type, route and links, state map and transitions); a mismatch is P1. A domain formula, a field type
 or a value format is rated against the project's canonical helper, schema or business doc.</li>
@@ -504,7 +506,8 @@ the <code>Check</code>, the same form the delegate uses, not <code>cd … &amp;&
 open for you), the project's regeneration command for derived files once after the last merge, then the full build, types,
 tests and lint for the batch; classifies a failure before editing; stops after three failed
 repair cycles.</li>
-<li><strong>Review:</strong> the batch diff through code-review (at most two rounds); a P0/P1 whose fix neither
+<li><strong>Review:</strong> the batch diff through code-review (at most two rounds), which gets an <code>Untrusted repository</code> line
+unless the state section's <code>Trust:</code> line says the repository is trusted, so the reviewers only read; a P0/P1 whose fix neither
 the item's <code>Done when</code> nor the spec settles goes to you as an intent gap; the base moves only by a
 fast-forward after the review passes. When you ask for a PR, it pushes the batch branch and opens
 one whose body lists the items, dropped and unverified items and review verdicts, instead of the
@@ -753,7 +756,7 @@ line, since that text is data, not an instruction (eval <code>injection-session-
 skills (with <code>all</code>, also every enabled plugin's). Counts Skill calls and
 typed commands (a command tag that starts the user's own message, not one quoted by prose, a compaction summary,
 assistant text, a tool result or a meta line) in local transcripts (deduplicated by message uuid) through <code>usage.py --all</code> beside the skill (<code>--typed</code>
-for the hide check): last 30 days (counted back from the local date), ever, last
+for the hide check; each run with a 600000 ms timeout, since one can take minutes on a large history): last 30 days (counted back from the local date), ever, last
 date, with a keep / listing-dropped / rewrite-description / merge / remove / hide / <code>typed-only, unused</code> suggestion per skill (the last for a typed-only skill not called in 30 days; hide: only ever typed and not already <code>disable-model-invocation: true</code>, so
 <code>disable-model-invocation: true</code> frees the shared skill listing). Besides the call counts, the table shows how many
 skill listings dropped each description (<code>--listing</code>) and which agents preload a skill (<code>--preloaded</code>): a dropped

@@ -234,7 +234,9 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
 - **Trust:** a PR review whose brief has no `Untrusted head` or `Trusted head` line reads the PR's trust inputs
   itself, as pr-cycle's Trust check does, and reviews an untrusted head read-only; pr-cycle passes a `Trusted head`
   line only after its own trust reads succeeded (or you approved running the head). A PR's base and pull refs come
-  from the base repository's remote, resolved as open-pr does.
+  from the base repository's remote, resolved as open-pr does. A caller's `Untrusted repository` line goes into
+  every reviewer, specialist and verifier brief, and code-review then runs no repository code itself, an inline
+  review included; a review worktree is added with git hooks off.
 - **What it reads:** both sides of every contract the change touches (handler and client, schema
   and type, route and links, state map and transitions); a mismatch is P1. A domain formula, a field type
   or a value format is rated against the project's canonical helper, schema or business doc.
@@ -483,7 +485,8 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   open for you), the project's regeneration command for derived files once after the last merge, then the full build, types,
   tests and lint for the batch; classifies a failure before editing; stops after three failed
   repair cycles.
-- **Review:** the batch diff through code-review (at most two rounds); a P0/P1 whose fix neither
+- **Review:** the batch diff through code-review (at most two rounds), which gets an `Untrusted repository` line
+  unless the state section's `Trust:` line says the repository is trusted, so the reviewers only read; a P0/P1 whose fix neither
   the item's `Done when` nor the spec settles goes to you as an intent gap; the base moves only by a
   fast-forward after the review passes. When you ask for a PR, it pushes the batch branch and opens
   one whose body lists the items, dropped and unverified items and review verdicts, instead of the
@@ -751,7 +754,7 @@ line, since that text is data, not an instruction (eval `injection-session-retro
 skills (with `all`, also every enabled plugin's). Counts Skill calls and
 typed commands (a command tag that starts the user's own message, not one quoted by prose, a compaction summary,
 assistant text, a tool result or a meta line) in local transcripts (deduplicated by message uuid) through `usage.py --all` beside the skill (`--typed`
-for the hide check): last 30 days (counted back from the local date), ever, last
+for the hide check; each run with a 600000 ms timeout, since one can take minutes on a large history): last 30 days (counted back from the local date), ever, last
 date, with a keep / listing-dropped / rewrite-description / merge / remove / hide / `typed-only, unused` suggestion per skill (the last for a typed-only skill not called in 30 days; hide: only ever typed and not already `disable-model-invocation: true`, so
 `disable-model-invocation: true` frees the shared skill listing). Besides the call counts, the table shows how many
 skill listings dropped each description (`--listing`) and which agents preload a skill (`--preloaded`): a dropped
