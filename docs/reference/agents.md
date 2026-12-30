@@ -39,7 +39,7 @@ Each file also has `name`, which equals the file name, and a one-line `descripti
 - `maxTurns`: the turn cap. At the cap Claude Code returns the agent's output marked partial, and audit-to-backlog then names the missing perspective (decision D25 in [decisions.md](../product/decisions.md)).
 - `tools`: the tools the agent can call. It decides which hook rules apply; see [Read-only and writing agents](#read-only-and-writing-agents). `Skill` lets the agent load a conventions skill by name.
 - `skills`: skills whose text is preloaded into the agent's context at start.
-- `omitClaudeMd`: when true, the user's, project's and local `CLAUDE.md` stay out of the agent's context. Only verifier sets it, so it sees the claim and the code (an amendment dated 2026-11-08 in [decisions.md](../product/decisions.md)).
+- `omitClaudeMd`: when true, the user's, project's and local `CLAUDE.md` stay out of the agent's context. It needs Claude Code 2.1.271 or later (D33). Only verifier sets it, so it sees the claim and the code (an amendment dated 2026-11-08 in [decisions.md](../product/decisions.md)).
 
 ## Who dispatches each agent
 

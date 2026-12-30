@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@5f8890089bbd">
+<meta name="dos-source" content="docs/product/decisions.md@7a1b4ee25f7f">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -1257,8 +1257,8 @@ because a comment named <code>pytest</code>, a testing word that makes the rule 
 <li><strong>Decision:</strong> <code>plugin.json</code> declares no <code>engines</code> range, and the <code>PreSkillShellCommand</code> hook event,
 <code>&quot;onFailure&quot;: &quot;block&quot;</code> and a subagent check in <code>state-card.py</code> are not adopted.</li>
 <li><strong>Why not <code>engines</code>:</strong> only 2.1.323 and later read <code>engines[&quot;claude-code&quot;]</code> and refuse a plugin outside it.
-The plugin's real floor is 2.1.246, the oldest release that returns an agent's output marked partial at its turn
-cap (D25), and every release that reads the field is above it, so the range would refuse nothing. Older releases
+The plugin's real floor is 2.1.246 (now 2.1.271, amended 2026-12-30 below), the oldest release that returns an
+agent's output marked partial at its turn cap (D25), and every release that reads the field is above it, so the range would refuse nothing. Older releases
 ignore it, except 2.0.15 to 2.1.75, which reject a manifest that has the field (Claude Code's plugins reference).</li>
 <li><strong>Why not <code>PreSkillShellCommand</code>:</strong> it lets a hook refuse a skill's inline shell commands as the skill loads, but
 it cannot ask: <code>ask</code>, <code>defer</code> and <code>updatedInput</code> block the command like <code>deny</code>. A guard on it would deny, against
@@ -1282,6 +1282,10 @@ was seen to run inside a compacting subagent, with the main session's <code>sess
 and its output reaches the subagent. <code>state-card.py</code> now checks <code>agent_id</code>, never <code>agent_type</code>: for a subagent it
 neither counts the compaction nor prints the fresh-session line, and the rest of the card still prints. A release
 that passes no <code>agent_id</code> behaves as before, so <code>engines</code> stays undeclared (HOOKS-20).</li>
+<li><strong>Amended 2026-12-30:</strong> the floor is 2.1.271, not 2.1.246. The <code>verifier</code> agent's <code>omitClaudeMd: true</code>, which keeps
+the user's and project's instructions out of its context, needs 2.1.271 or later (Claude Code's sub-agents
+reference). The docs do not say whether an older release ignores or rejects the key, so the plugin promises nothing
+below that version. Every release that reads <code>engines</code> is above this floor too, so it stays undeclared.</li>
     </ul>
     <h2 id="d34-open-pr-ships-a-change-as-a-pr-so-third-party-plugins-can-go">D34. open-pr ships a change as a PR, so third-party plugins can go</h2>
     <ul>
