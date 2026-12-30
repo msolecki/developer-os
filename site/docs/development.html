@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@2f8d6ac77da3">
+<meta name="dos-source" content="docs/development.md@ca241937c4f0">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -402,14 +402,15 @@ every event, no typed or copied text in any event, and links sent by beacon; <co
 per entry (done, red, broken, rewrite, timeout), no run of an untracked script, of a directory, of a quoted
 separator read as a script name or of a script not named with <code>--read</code>, and exit 2 on bad input or a wrong root;
 <code>tests/conventions-probes.test.sh</code> runs the <code>rg</code> probes on the <code>Probes:</code> lines of the conventions skills against
-positive and negative snippets, <code>tests/project-baseline-probes.test.sh</code> runs the two <code>rg</code> probes of
+positive and negative snippets and fails when a file with such a line lacks either, <code>tests/project-baseline-probes.test.sh</code> runs the two <code>rg</code> probes of
 project-baseline against a fixture workflow, and <code>tests/instruction-review-probes.test.sh</code> runs the history probe of
 instruction-review's <code>references/history.md</code> against fixture briefings (hits, a nested rules file, a line ending in
 the provenance marker and one with it mid-line, a plain number, a doc outside the briefings, clean briefings, an
 unreadable briefing that only stderr tells from a clean run); an <code>rg</code> error fails the case instead of reading as a miss, and without
 <code>rg</code> on <code>PATH</code> they skip locally and fail when <code>CI</code> is set;
 <code>tests/docs-sync-residue.test.sh</code> runs docs-sync's template residue probe over filled copies of the project
-template: sample design tokens are reported, an <code>AGENTS.md</code> with its placeholders filled is not;
+template: sample design tokens, each unfilled placeholder of <code>_Context.md</code> and an unfilled <code>DESIGN.md</code> description are
+reported, an <code>AGENTS.md</code> with its placeholders filled is not;
 <code>tests/skill-usage.test.sh</code> runs skill-usage's <code>usage.py</code> and <code>scripts/usage-report.py</code> against synthetic transcripts (a model call, the same call
 repeated in one file and in a resumed transcript, a typed command, a quoted pattern, a <code>wireToolInputs</code> copy, an extra
 config directory) and expects one count per message, <code>--typed</code> and <code>--all</code> counts, and a usage error for an unknown

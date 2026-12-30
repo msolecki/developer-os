@@ -67,7 +67,9 @@ and audit skills below in one pass.
   `DESIGN.md` lines and the index rows that would point at nothing (an index left with no row is not copied). A file another item creates is left
   to that item. The content docs and `DESIGN.md` are left to docs-sync.
 - **Local plans:** when `git check-ignore -q docs/plans/x` fails, a `[local]` item appends `docs/plans/`
-  to the repository's untracked `.git/info/exclude` after approval, so plans never reach a commit.
+  to the repository's untracked `.git/info/exclude` after approval, so plans never reach a commit. That item
+  is the only one for ignoring `docs/plans/`: it covers docs-sync's state file too, so docs-sync's
+  `.gitignore` item keeps only its other lines.
 - **Deliberate choices:** a practice the project's `AGENTS.md`, `docs/pitfalls.md` or decision
   records reject on purpose is reported as `deliberate`, never proposed; a P0 or P1 finding against
   one is asked as a conflict question instead.
@@ -154,8 +156,9 @@ standard.
   commit, as a diff.
 - **Likely agent mistakes:** at most three, from reverts and repeated fix commits in git history
   and from corrections in the current conversation, each with a commit or session as evidence.
-- **Applying:** approved items that span more than three docs without uncommitted changes may go
-  to the `docs-writer` agent; any hunk no approved item covers is listed and kept only on a yes.
+- **Applying:** approved documentation items that span more than three docs without uncommitted changes
+  may go to the `docs-writer` agent, while `.gitignore` and instruction-file items are applied by the
+  session itself; any hunk no approved item covers is listed and kept only on a yes.
 
 ### instruction-review
 
@@ -262,6 +265,8 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
 - **Trust check:** the head is untrusted when it is a fork or its author is not an owner, member or
   collaborator, or either read of its author or head fails; an untrusted head is fetched, not checked out, until you say yes.
   The base and pull refs come from the base repository's remote, which in a fork's clone is not `origin`.
+  A head that is this repository's default or integration branch (a release PR) gets a review-only verdict: the diff
+  is reviewed without a checkout, a base merge, fixes, a push or a PR body edit, and the mergeable state is still read.
   Without a PR number it looks up the branch's PR and, when it is open, runs the full path (trust check, threads, PR
   body, mergeable); with no open PR it takes the base from the integration branch `AGENTS.md` or `_Context.md`
   names, else the `origin/HEAD` target, else asks. It passes code-review an `Untrusted head` line for an untrusted head you did not approve, a
@@ -290,20 +295,21 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
 
 - **Wait:** `gh pr checks --watch` in the background, never as the verdict: it then reads every check and
   GitHub's `mergeStateStatus`. A failed or cancelled check stops it with the failing job's log tail (no re-run
-  until green); a pending check waits; `BLOCKED` names the review decision; `BEHIND`, `CONFLICTING`, `DIRTY`,
-  `DRAFT` and `UNKNOWN` stop it.
+  until green); a pending check waits; `BLOCKED` names the review decision; `BEHIND`, `CONFLICTING`, `DIRTY` and
+  `DRAFT` stop it. `UNKNOWN` is read again after a short background wait, at most three times, also before each later
+  PR of a batch; `UNSTABLE` with every check passed or skipped stops it and names the failing or pending status.
 - **Merge:** only with every check green and a `CLEAN` or `HAS_HOOKS` merge state, with a merge commit (or the
   method the repository allows) pinned to the head it saw green, never `--admin`. It asks before the merge unless
   the request already asked for it, always asks when the head moved during the wait, and with no checks reported
   asks whether to merge without CI.
 - **Clean-up:** leaves the head branch (switches the main worktree to the base, removes another clean linked
   worktree; one with git-ignored files other than dependency and build directories, one that is locked and one that
-  holds another registered worktree are kept with their local branch and listed under Needs you), fetches with prune and fast-forwards the base, deletes the local branch (`-D` only when its work is
+  holds another registered worktree are kept with their local branch and listed under Needs you), fetches with prune and fast-forwards the local base (a pull on a main checkout that is on it, a fetch without a switch when no worktree holds it; a base held by a linked worktree or diverged is listed under Needs you, and a missing one is not created), deletes the local branch (`-D` only when its work is
   in the base, or, after a squash or rebase merge, when its tip equals the pinned head; otherwise it offers
   `developer-os:cleanup`) and the remote branch in this repository (or the user's fork), only when its tip is the merged head and no open
   PR targets it. It never deletes the default or integration branch, the PR's base, `main`, `master`, `development`,
   `develop` or `dev`: after a release PR with such a head it switches no checkout and removes no worktree, and
-  fast-forwards the base only when the main checkout is already on it. For a fork's PR it touches a same-named local
+  still fast-forwards the base as above. For a fork's PR it touches a same-named local
   branch only when its tip is the merged head.
 - **Fork clone:** it uses the base repository's remote as open-pr does, and deletes the head branch on the push remote
   when the PR's head is in that repository, never in a contributor's fork.
@@ -499,11 +505,11 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
 ### plan-status
 
 [Source](../../plugin/skills/plan-status/SKILL.md). Counts, never estimates: done, open and blocked
-in the active plan (a top-level file of the planning location, or a plan set: any subdirectory other than `approved/` and `lanes/`, its files counted per file) by a
+in the active plan (a top-level file of the planning location, or a plan set: any subdirectory other than `approved/`, `lanes/` and dot-directories such as `.devos-audit/`, its files counted per file) by a
 stated rule; backlog items per P0–P3 and in exactly one of orphaned (an
 `Owner` older than 7 days), waiting, awaiting you (an `Awaiting` line), claimed or ready; an orphaned `Owner` whose
 worktree is still present gets `worktree present: implement-backlog resumes it`; a backlog bullet that links or names a plan, outside the backlog format, counts as
-one item, under its `P0`–`P3` section, else a priority it names, else P2. Open decisions become at most five numbered
+one item, under its `P0`–`P3` section, else a priority it names, else P2; the template's `EXAMPLE-01` item is not counted. Open decisions become at most five numbered
 A/B/C questions. It runs no test or build to get a number, and it edits no file. From a linked worktree it reads
 git-ignored plans and backlog in the main checkout.
 
@@ -560,11 +566,14 @@ publishing are separate steps the user starts.
 ### release-changelog
 
 [Source](../../plugin/skills/release-changelog/SKILL.md). Started by the user only
-(`disable-model-invocation: true`). From the last tag (the newest by `git tag --sort=-v:refname`, cross-checked
-against the changelog's top released heading and `git merge-base --is-ancestor <tag> HEAD`; a tag that is not an
-ancestor of HEAD makes it use the changelog's version and say so; the whole history when there is no tag) it reads `git log --no-merges <tag>..HEAD` (from the merge-base of the tag and `HEAD` when the tag is not an
-ancestor, since a first-parent log of a merge-commit branch lists only merges), and the merged PRs when
-`gh` is available; an existing `[Unreleased]` heading is the section to fill, never a second one; a commit it could not read is listed as UNVERIFIED. It copies the existing `CHANGELOG.md`
+(`disable-model-invocation: true`). From the last tag (the newest by `git -c versionsort.suffix=- tag --sort=-v:refname`,
+which puts a final release above its prereleases; the newest final tag when the newest tag is a prerelease of a version
+with no final tag; cross-checked against the changelog's top released heading, which wins on a mismatch, and
+`git merge-base --is-ancestor <tag> HEAD`; a tag that is not an ancestor of HEAD makes it use the changelog's version
+and say so; the whole history when there is no tag) it reads `git log --no-merges <tag>..HEAD` (from the merge-base of
+the tag and `HEAD` when the tag is not an ancestor, since a first-parent log of a merge-commit branch lists only
+merges), then `git log --merges --remerge-diff <tag>..HEAD` for merges with a change of their own (git 2.36 or newer,
+`--cc` on an older git), and the merged PRs when `gh` is available; an existing `[Unreleased]` heading is the section to fill, never a second one; a commit it could not read is listed as UNVERIFIED. It copies the existing `CHANGELOG.md`
 conventions, or uses Keep a Changelog headings and says so, groups the changes by type with breaking changes first,
 and lists the merge, formatting, CI-only and release-bookkeeping commits it dropped. It asks for the target version
 when the repository does not state it. After approval it writes only the new `CHANGELOG.md` section; it never tags,
@@ -944,8 +953,8 @@ from forms, APIs and route parameters is schema-validated; every endpoint that c
 ownership, and a page, layout or edge check does not cover it; one server-side data layer authorizes and returns
 minimal fields and alone reads secrets; no secret in a browser-shipped variable (`NEXT_PUBLIC_`, `VITE_`, `PUBLIC_`);
 UI mutations return `{ ok, data? | error }`; analytics through the wrapper behind consent. Framework rules and
-probes are in `references/<framework>.md` (`nextjs`: Server Components by default, every `use server` function is a
-public POST endpoint, `proxy.ts` is optimistic, a `server-only` Data Access Layer with DTOs, bracket params are input).
+probes are in `references/<framework>.md` (`nextjs`: Server Components by default, every Server Action, inline ones
+included, exported or not, is a public POST endpoint, `proxy.ts` is optimistic, a `server-only` Data Access Layer with DTOs, bracket params are input).
 
 ### error-handling-conventions
 

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/architecture/overview.md@feb00a7e3f9d">
+<meta name="dos-source" content="docs/architecture/overview.md@ee3efe538bc9">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -99,8 +99,8 @@ site/                             public documentation site, published by .githu
           <tr><td>Skill names and descriptions</td><td>Every session, by Claude Code's skill listing; a skill with <code>disable-model-invocation: true</code> lists no description</td><td>About 6,350 characters: the descriptions of 36 of the 38 skills (release-changelog and skill-usage set <code>disable-model-invocation: true</code>), each at most 200 characters since 2026-12-17, as the Skill descriptions stage of <code>scripts/check.sh</code> counts them</td><td>80–1024 each, 12000 total of the listed ones (<code>scripts/check.sh</code>); the listing's own character budget, 1% of the context window, is shared with every other plugin and skill, and the least-invoked skills lose their descriptions first (D10)</td></tr>
           <tr><td>Agent descriptions</td><td>Every session, in the Agent tool's listing of the 14 agents</td><td>Small</td><td>450 characters each, on one line (<code>scripts/check-budget.py</code>)</td></tr>
           <tr><td>Output-style descriptions</td><td>Shown in the <code>/config</code> output-style picker, not sent to the model; the model gets a style's body with every request only while the style is selected</td><td>Small</td><td>-</td></tr>
-          <tr><td>A skill's body</td><td>When the model or the user invokes it</td><td>1.7–20.0 KB per<code>SKILL.md</code> file (the size of the whole file, frontmatter included; 1000 bytes to the KB)</td><td>One screen where possible (CONTRIBUTING)</td></tr>
-          <tr><td>An agent's body</td><td>When a skill or the main agent dispatches it, in the subagent's own context</td><td>2.4–7.9 KB per file (the size of the whole file, frontmatter included)</td><td>-</td></tr>
+          <tr><td>A skill's body</td><td>When the model or the user invokes it</td><td>1.7–20.2 KB per <code>SKILL.md</code> file (the size of the whole file, frontmatter included; 1000 bytes to the KB)</td><td>One screen where possible (CONTRIBUTING)</td></tr>
+          <tr><td>An agent's body</td><td>When a skill or the main agent dispatches it, in the subagent's own context</td><td>2.4–8.0 KB per file (the size of the whole file, frontmatter included)</td><td>-</td></tr>
           <tr><td>An output style</td><td>When selected; replaces the default style but keeps coding instructions</td><td>0.6–2.4 KB</td><td>2500 bytes each, only <code>name</code>, <code>description</code> and <code>keep-coding-instructions: true</code> in the frontmatter (Frontmatter stage of <code>scripts/check.sh</code>)</td></tr>
         </tbody>
       </table>
@@ -341,7 +341,7 @@ project-baseline, docs-sync and instruction-review up to their reports, loads ea
 sends blocking findings to the verifier as audit-to-backlog does. audit-to-backlog also
 dispatches database-reviewer (data) and infra-reviewer (infra); code-review adds them for migration,
 schema, query, IaC or CI diffs, and security-auditor for auth, session, permission, middleware, tenant, crypto,
-deserialization or input-built outbound-request diffs; docs-sync may hand approved items to docs-writer; project-baseline asks
+deserialization or input-built outbound-request diffs; docs-sync may hand approved documentation items to docs-writer; project-baseline asks
 dependency-upgrader for the three dependencies furthest behind; session-retro, docs-sync, brain-search and
 brain-capture hand any searching or collecting they delegate to scout. The backlog contract shared by audit-to-backlog, project-baseline and
     implement-backlog is the <code>Backlog: &lt;todo path&gt;, &lt;done path&gt;</code> line, defaulting to <code>TODO.md</code> and

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@a26415c53588">
+<meta name="dos-source" content="docs/reference/skills.md@3bbddf5b19b5">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -102,7 +102,9 @@ approval it copies them one at a time, never overwriting a file that exists, the
 <code>DESIGN.md</code> lines and the index rows that would point at nothing (an index left with no row is not copied). A file another item creates is left
 to that item. The content docs and <code>DESIGN.md</code> are left to docs-sync.</li>
 <li><strong>Local plans:</strong> when <code>git check-ignore -q docs/plans/x</code> fails, a <code>[local]</code> item appends <code>docs/plans/</code>
-to the repository's untracked <code>.git/info/exclude</code> after approval, so plans never reach a commit.</li>
+to the repository's untracked <code>.git/info/exclude</code> after approval, so plans never reach a commit. That item
+is the only one for ignoring <code>docs/plans/</code>: it covers docs-sync's state file too, so docs-sync's
+<code>.gitignore</code> item keeps only its other lines.</li>
 <li><strong>Deliberate choices:</strong> a practice the project's <code>AGENTS.md</code>, <code>docs/pitfalls.md</code> or decision
 records reject on purpose is reported as <code>deliberate</code>, never proposed; a P0 or P1 finding against
 one is asked as a conflict question instead.</li>
@@ -189,8 +191,9 @@ sources.</li>
 commit, as a diff.</li>
 <li><strong>Likely agent mistakes:</strong> at most three, from reverts and repeated fix commits in git history
 and from corrections in the current conversation, each with a commit or session as evidence.</li>
-<li><strong>Applying:</strong> approved items that span more than three docs without uncommitted changes may go
-to the <code>docs-writer</code> agent; any hunk no approved item covers is listed and kept only on a yes.</li>
+<li><strong>Applying:</strong> approved documentation items that span more than three docs without uncommitted changes
+may go to the <code>docs-writer</code> agent, while <code>.gitignore</code> and instruction-file items are applied by the
+session itself; any hunk no approved item covers is listed and kept only on a yes.</li>
     </ul>
     <h3 id="instruction-review">instruction-review</h3>
     <p><a href="../../skills/instruction-review.html">Source</a>. Reviews <code>CLAUDE.md</code>/<code>AGENTS.md</code> (the
@@ -291,6 +294,8 @@ commits.</li>
 <li><strong>Trust check:</strong> the head is untrusted when it is a fork or its author is not an owner, member or
 collaborator, or either read of its author or head fails; an untrusted head is fetched, not checked out, until you say yes.
 The base and pull refs come from the base repository's remote, which in a fork's clone is not <code>origin</code>.
+A head that is this repository's default or integration branch (a release PR) gets a review-only verdict: the diff
+is reviewed without a checkout, a base merge, fixes, a push or a PR body edit, and the mergeable state is still read.
 Without a PR number it looks up the branch's PR and, when it is open, runs the full path (trust check, threads, PR
 body, mergeable); with no open PR it takes the base from the integration branch <code>AGENTS.md</code> or <code>_Context.md</code>
 names, else the <code>origin/HEAD</code> target, else asks. It passes code-review an <code>Untrusted head</code> line for an untrusted head you did not approve, a
@@ -318,20 +323,21 @@ asks whether uncommitted edits are its own.</li>
     <ul>
 <li><strong>Wait:</strong> <code>gh pr checks --watch</code> in the background, never as the verdict: it then reads every check and
 GitHub's <code>mergeStateStatus</code>. A failed or cancelled check stops it with the failing job's log tail (no re-run
-until green); a pending check waits; <code>BLOCKED</code> names the review decision; <code>BEHIND</code>, <code>CONFLICTING</code>, <code>DIRTY</code>,
-<code>DRAFT</code> and <code>UNKNOWN</code> stop it.</li>
+until green); a pending check waits; <code>BLOCKED</code> names the review decision; <code>BEHIND</code>, <code>CONFLICTING</code>, <code>DIRTY</code> and
+<code>DRAFT</code> stop it. <code>UNKNOWN</code> is read again after a short background wait, at most three times, also before each later
+PR of a batch; <code>UNSTABLE</code> with every check passed or skipped stops it and names the failing or pending status.</li>
 <li><strong>Merge:</strong> only with every check green and a <code>CLEAN</code> or <code>HAS_HOOKS</code> merge state, with a merge commit (or the
 method the repository allows) pinned to the head it saw green, never <code>--admin</code>. It asks before the merge unless
 the request already asked for it, always asks when the head moved during the wait, and with no checks reported
 asks whether to merge without CI.</li>
 <li><strong>Clean-up:</strong> leaves the head branch (switches the main worktree to the base, removes another clean linked
 worktree; one with git-ignored files other than dependency and build directories, one that is locked and one that
-holds another registered worktree are kept with their local branch and listed under Needs you), fetches with prune and fast-forwards the base, deletes the local branch (<code>-D</code> only when its work is
+holds another registered worktree are kept with their local branch and listed under Needs you), fetches with prune and fast-forwards the local base (a pull on a main checkout that is on it, a fetch without a switch when no worktree holds it; a base held by a linked worktree or diverged is listed under Needs you, and a missing one is not created), deletes the local branch (<code>-D</code> only when its work is
 in the base, or, after a squash or rebase merge, when its tip equals the pinned head; otherwise it offers
 <code>developer-os:cleanup</code>) and the remote branch in this repository (or the user's fork), only when its tip is the merged head and no open
 PR targets it. It never deletes the default or integration branch, the PR's base, <code>main</code>, <code>master</code>, <code>development</code>,
 <code>develop</code> or <code>dev</code>: after a release PR with such a head it switches no checkout and removes no worktree, and
-fast-forwards the base only when the main checkout is already on it. For a fork's PR it touches a same-named local
+still fast-forwards the base as above. For a fork's PR it touches a same-named local
 branch only when its tip is the merged head.</li>
 <li><strong>Fork clone:</strong> it uses the base repository's remote as open-pr does, and deletes the head branch on the push remote
 when the PR's head is in that repository, never in a contributor's fork.</li>
@@ -519,11 +525,11 @@ record commit sets that plan's <code>Status: in progress</code> to <code>Status:
     </ul>
     <h3 id="plan-status">plan-status</h3>
     <p><a href="../../skills/plan-status.html">Source</a>. Counts, never estimates: done, open and blocked
-in the active plan (a top-level file of the planning location, or a plan set: any subdirectory other than <code>approved/</code> and <code>lanes/</code>, its files counted per file) by a
+in the active plan (a top-level file of the planning location, or a plan set: any subdirectory other than <code>approved/</code>, <code>lanes/</code> and dot-directories such as <code>.devos-audit/</code>, its files counted per file) by a
 stated rule; backlog items per P0–P3 and in exactly one of orphaned (an
 <code>Owner</code> older than 7 days), waiting, awaiting you (an <code>Awaiting</code> line), claimed or ready; an orphaned <code>Owner</code> whose
 worktree is still present gets <code>worktree present: implement-backlog resumes it</code>; a backlog bullet that links or names a plan, outside the backlog format, counts as
-one item, under its <code>P0</code>–<code>P3</code> section, else a priority it names, else P2. Open decisions become at most five numbered
+one item, under its <code>P0</code>–<code>P3</code> section, else a priority it names, else P2; the template's <code>EXAMPLE-01</code> item is not counted. Open decisions become at most five numbered
 A/B/C questions. It runs no test or build to get a number, and it edits no file. From a linked worktree it reads
 git-ignored plans and backlog in the main checkout.</p>
     <h3 id="bug-triage">bug-triage</h3>
@@ -573,11 +579,14 @@ runbook in <code>docs/runbooks/</code>).</li>
     </ul>
     <h3 id="release-changelog">release-changelog</h3>
     <p><a href="../../skills/release-changelog.html">Source</a>. Started by the user only
-(<code>disable-model-invocation: true</code>). From the last tag (the newest by <code>git tag --sort=-v:refname</code>, cross-checked
-against the changelog's top released heading and <code>git merge-base --is-ancestor &lt;tag&gt; HEAD</code>; a tag that is not an
-ancestor of HEAD makes it use the changelog's version and say so; the whole history when there is no tag) it reads <code>git log --no-merges &lt;tag&gt;..HEAD</code> (from the merge-base of the tag and <code>HEAD</code> when the tag is not an
-ancestor, since a first-parent log of a merge-commit branch lists only merges), and the merged PRs when
-<code>gh</code> is available; an existing <code>[Unreleased]</code> heading is the section to fill, never a second one; a commit it could not read is listed as UNVERIFIED. It copies the existing <code>CHANGELOG.md</code>
+(<code>disable-model-invocation: true</code>). From the last tag (the newest by <code>git -c versionsort.suffix=- tag --sort=-v:refname</code>,
+which puts a final release above its prereleases; the newest final tag when the newest tag is a prerelease of a version
+with no final tag; cross-checked against the changelog's top released heading, which wins on a mismatch, and
+<code>git merge-base --is-ancestor &lt;tag&gt; HEAD</code>; a tag that is not an ancestor of HEAD makes it use the changelog's version
+and say so; the whole history when there is no tag) it reads <code>git log --no-merges &lt;tag&gt;..HEAD</code> (from the merge-base of
+the tag and <code>HEAD</code> when the tag is not an ancestor, since a first-parent log of a merge-commit branch lists only
+merges), then <code>git log --merges --remerge-diff &lt;tag&gt;..HEAD</code> for merges with a change of their own (git 2.36 or newer,
+<code>--cc</code> on an older git), and the merged PRs when <code>gh</code> is available; an existing <code>[Unreleased]</code> heading is the section to fill, never a second one; a commit it could not read is listed as UNVERIFIED. It copies the existing <code>CHANGELOG.md</code>
 conventions, or uses Keep a Changelog headings and says so, groups the changes by type with breaking changes first,
 and lists the merge, formatting, CI-only and release-bookkeeping commits it dropped. It asks for the target version
 when the repository does not state it. After approval it writes only the new <code>CHANGELOG.md</code> section; it never tags,
@@ -917,8 +926,8 @@ from forms, APIs and route parameters is schema-validated; every endpoint that c
 ownership, and a page, layout or edge check does not cover it; one server-side data layer authorizes and returns
 minimal fields and alone reads secrets; no secret in a browser-shipped variable (<code>NEXT_PUBLIC_</code>, <code>VITE_</code>, <code>PUBLIC_</code>);
 UI mutations return <code>{ ok, data? | error }</code>; analytics through the wrapper behind consent. Framework rules and
-probes are in <code>references/&lt;framework&gt;.md</code> (<code>nextjs</code>: Server Components by default, every <code>use server</code> function is a
-public POST endpoint, <code>proxy.ts</code> is optimistic, a <code>server-only</code> Data Access Layer with DTOs, bracket params are input).</p>
+probes are in <code>references/&lt;framework&gt;.md</code> (<code>nextjs</code>: Server Components by default, every Server Action, inline ones
+included, exported or not, is a public POST endpoint, <code>proxy.ts</code> is optimistic, a <code>server-only</code> Data Access Layer with DTOs, bracket params are input).</p>
     <h3 id="error-handling-conventions">error-handling-conventions</h3>
     <p><a href="../../skills/error-handling-conventions.html">Source</a>. Loads for error handling in
 server and library code, in any language. An error raised while handling another keeps the original as

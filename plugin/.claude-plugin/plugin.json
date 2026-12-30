@@ -35,7 +35,7 @@
     "brain_index": {
       "type": "boolean",
       "title": "Project note index",
-      "description": "List the vault notes of the current project at session start. Off: the same as DEVELOPER_OS_BRAIN_INDEX=off.",
+      "description": "List the project's vault notes at session start, name matching ones at edits and remind to run brain-search. Off: the same as DEVELOPER_OS_BRAIN_INDEX=off.",
       "required": false,
       "default": true
     },

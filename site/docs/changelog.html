@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@f6114007a090">
+<meta name="dos-source" content="CHANGELOG.md@4351968f7dfe">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -195,6 +195,25 @@ a compaction summary or in prose no longer counts. The outcomes report knows mor
 (SCRIPT-10).</li>
 <li>The check refuses a skill whose <code>allowed-tools</code> pre-approves a scoped file-writing rule, such as <code>Edit(**)</code> or
 <code>Write(*)</code>; before, it caught only the bare tool names (CHECK-17).</li>
+<li>merge-when-green re-reads an <code>UNKNOWN</code> merge state up to three times before it stops, and stops on <code>UNSTABLE</code> with the
+failing or pending status named. pr-cycle gives a review-only verdict for a PR whose head is the default or
+integration branch (FLOW-69).</li>
+<li>merge-when-green fast-forwards the local base without a switch when no worktree holds it, also after a release PR, and
+reads the remote head's tip right before it deletes that branch (FLOW-72).</li>
+<li>release-changelog: the tag command puts a final release above its prereleases, a prerelease of an unreleased version no
+longer counts as the last release, and a second read finds merges with changes of their own, such as conflict
+resolutions (FLOW-70).</li>
+<li>plan-status and session-retro no longer read <code>.devos-audit/</code> or another dot-directory as a plan set, and plan-status
+no longer counts the project template's <code>EXAMPLE-01</code> item as work (SKILLS-37).</li>
+<li>project-init lists one item for ignoring <code>docs/plans/</code>. docs-sync's residue probe catches the unfilled fields of
+<code>_Context.md</code> and the <code>DESIGN.md</code> description, and docs-sync no longer hands <code>.gitignore</code> or instruction-file items to
+docs-writer. The template docs index no longer links to a missing <code>decisions/</code> (SKILLS-38).</li>
+<li>The PHP date probe also matches the <code>T</code> form and <code>\DateTimeImmutable</code>, and the Server Action probe finds an inline
+<code>'use server'</code>. implementer loads monitoring-conventions and comments-conventions, and code review checks the comments
+a diff adds against comments-conventions (CONV-06).</li>
+<li>The <code>brain_index</code> option description names all three things it turns off (the note list, the notes named at edits and
+the brain-search reminder), and the configuration reference no longer says the hooks read <code>brain_vault</code> from managed
+settings (HOOKS-24).</li>
 <li>skill-usage's preloaded report counts your own agents, so a skill they preload no longer reads as unused. The
 outcomes report no longer takes an interrupt line or a compaction summary for your next prompt, and reads the JSON
 form of <code>gh pr checks</code>.</li>

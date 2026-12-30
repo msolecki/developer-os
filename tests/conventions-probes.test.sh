@@ -25,9 +25,13 @@ expect() {
   p=$(probe "$refs/$2" "$3")
   if [ -z "$p" ]; then echo "FAIL $1: no probe containing $3 in $2" >&2; failed=1; return; fi
   ext=${2##*/}; ext=${ext%.md}
-  f="$tmp/$n.$ext"
+  case $ext in typescript|nextjs|SKILL) ext=ts ;; python) ext=py ;; go) ext=_test.go ;; esac
+  # A probe may name `tests` itself, so it runs in a case directory that has one, never in the repository's.
+  mkdir -p "$tmp/$n/tests" || exit 1
+  f="$tmp/$n/tests/case.$ext"
   printf '%s\n' "$5" > "$f"
-  got=$(run "$p" "$f")
+  printf '%s %s\n' "$2" "$4" >> "$tmp/covered"
+  got=$(cd "$tmp/$n" && run "$p" "$f")
   if [ "$got" = "$4" ]; then echo "ok   $1"; else echo "FAIL $1: expected $4, got $got with probe $p" >&2; failed=1; fi
 }
 
@@ -72,6 +76,56 @@ expect "next secret in a public variable" "$next" 'NEXT_PUBLIC_' hit 'const k = 
 expect "next public site URL" "$next" 'NEXT_PUBLIC_' miss 'const u = process.env.NEXT_PUBLIC_SITE_URL;'
 expect "next action file" "$next" 'use server' hit "'use server'"
 expect "next client file" "$next" 'use server' miss "'use client'"
+expect "next inline action" "$next" 'use server' hit 'async function save(data: FormData) {
+  "use server";
+}'
+expect "next directive named in a comment" "$next" 'use server' miss "  // no 'use server' here"
+
+tp=testing-conventions/references/php.md
+expect "php local-time fixture" "$tp" 'DateTime' hit "\$at = new DateTime('2030-01-01 08:00');"
+expect "php local-time fixture, T form" "$tp" 'DateTime' hit "\$at = new DateTimeImmutable('2030-01-01T08:00');"
+expect "php fully qualified DateTime" "$tp" 'DateTime' hit "\$at = new \\DateTime('2030-01-01 08:00');"
+expect "php fully qualified DateTimeImmutable" "$tp" 'DateTime' hit "\$at = new \\DateTimeImmutable('2030-01-01T08:00:00');"
+expect "php UTC fixture" "$tp" 'DateTime' miss "\$at = new DateTimeImmutable('2030-01-01T08:00:00Z');"
+expect "php fixture with an offset" "$tp" 'DateTime' miss "\$at = new \\DateTime('2030-01-01 08:00:00+01:00');"
+expect "php fixture with a negative offset" "$tp" 'DateTime' miss "\$at = new DateTime('2030-01-01T08:00-05:00');"
+
+py=testing-conventions/references/python.md
+expect "python naive fixture" "$py" 'datetime' hit 'at = datetime(2030, 1, 1, 8, 0)'
+expect "python aware fixture" "$py" 'datetime' miss 'at = datetime(2030, 1, 1, 8, 0, tzinfo=timezone.utc)'
+
+tg=testing-conventions/references/go.md
+expect "go ambient time" "$tg" 'time\.Local' hit 'at := time.Now()'
+expect "go pinned instant" "$tg" 'time\.Local' miss 'at := time.Date(2030, 1, 1, 8, 0, 0, 0, time.UTC)'
+
+eg=error-handling-conventions/references/go.md
+expect "go dropped error" "$eg" '_ = ' hit '_ = f.Close()'
+expect "go handled error" "$eg" '_ = ' miss 'err := f.Close()'
+expect "go empty error branch" "$eg" 'if err' hit 'if err != nil {
+}'
+expect "go error branch that returns" "$eg" 'if err' miss 'if err != nil {
+	return err
+}'
+
+ep=error-handling-conventions/references/python.md
+expect "python swallowed error" "$ep" 'pass' hit 'try:
+    a()
+except KeyError:
+    pass'
+expect "python handled error" "$ep" 'pass' miss 'try:
+    a()
+except KeyError:
+    load()'
+expect "python bare except" "$ep" '^\s*except' hit 'except:'
+expect "python typed except" "$ep" '^\s*except' miss 'except KeyError:'
+
+touch "$tmp/covered"
+for file in $(cd "$refs" && grep -rl '^Probes:' .); do
+  file=${file#./}
+  for want in hit miss; do
+    grep -qxF "$file $want" "$tmp/covered" || { echo "FAIL $file ships a Probes: line and has no $want case" >&2; failed=1; }
+  done
+done
 
 [ "$failed" -eq 0 ] && echo "conventions-probes: $n cases passed"
 exit "$failed"
