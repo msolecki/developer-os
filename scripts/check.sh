@@ -171,12 +171,16 @@ names() {
   # A here-string: under pipefail `grep -m 1` stopping early could SIGPIPE a printf writer and fail a found line.
   line=$(grep -m 1 -F -e "- \`docs/$1" <<<"$std") ||
     fail standard plugin/skills/docs-sync/SKILL.md "no \"- \`docs/$1\" line under \"## The standard\""
+  local count=0
   while IFS= read -r h; do
+    count=$((count + 1))
     for b in ' ' '`'; do for a in ',' '.' ' (' '`'; do
       case $line in *"$b$h$a"*) continue 3 ;; esac
     done; done
     fail standard plugin/skills/docs-sync/SKILL.md "\"$h\" from plugin/project-template/ is missing from the docs/$1 line of \"## The standard\""
   done
+  # A template the sed below no longer reads would compare nothing and pass.
+  [ "$count" -gt 0 ] || fail standard plugin/project-template/ "no name read for the docs/$1 line of \"## The standard\""
 }
 sed -nE 's/^## (.*)/\1/p; s/^\*\*([^*:]+):\*\*.*/\1/p' "$t/decisions/0001-template.md" | names decisions/
 sed -nE 's/^- \*\*([^*:]+):\*\*.*/\1/p' "$t/pitfalls.md" | names pitfalls.md

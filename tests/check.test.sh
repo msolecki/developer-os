@@ -165,6 +165,10 @@ run "a brain skill drifts from the shared vault paragraph" fail "vault: plugin/s
 edit plugin/project-template/docs/decisions/0001-template.md 's/^## Revisit when$/## Revisit/'
 run "a template ADR heading renamed without docs-sync" fail "standard: plugin/skills/docs-sync/SKILL.md: \"Revisit\""
 
+# CHECK-18: a template that yields no name compares nothing.
+edit plugin/project-template/docs/pitfalls.md '/^- \*\*[^*]*:\*\*/d'
+run "a template with no name to compare" fail "standard: plugin/project-template/: no name read for the docs/pitfalls.md line"
+
 edit plugin/skills/bug-triage/SKILL.md 's|\[untrusted-data\.md\](\.\./instruction-review/references/untrusted-data\.md)|the untrusted-data rule|'
 run "a skill naming untrusted data without the link" fail "fence: plugin/skills/bug-triage/SKILL.md: says untrusted data without linking instruction-review/references/untrusted-data.md"
 
