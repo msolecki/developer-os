@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@ae486fee8afe">
+<meta name="dos-source" content="docs/reference/skills.md@40328445e382">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -93,8 +93,9 @@ return <code>file:line</code> matches; the session judges and rates.</li>
 backlog item or <code>Backlog:</code> line is written before the answer.</li>
 <li><strong>Vault project slug:</strong> with a vault configured and no valid <code>Vault project slug:</code> line, the report
 asks question <code>S</code> with a proposed slug (the rule of brain-setup step 3a). "All" does not answer it.</li>
-<li><strong>Plugin for teammates:</strong> when <code>.claude/settings.json</code> has neither developer-os's <code>extraKnownMarketplaces</code> entry nor
-its <code>enabledPlugins</code> entry, a <code>[settings]</code> item adds both and keeps every other key.</li>
+<li><strong>Plugin for teammates:</strong> when <code>.claude/settings.json</code> lacks developer-os's <code>extraKnownMarketplaces</code> entry, its
+<code>enabledPlugins</code> entry or both, a <code>[settings]</code> item adds what is missing and keeps every other key. A plugin entry set
+to <code>false</code> is a choice: nothing is proposed.</li>
 <li><strong>Scaffold:</strong> of the plugin's project template (<code>plugin/project-template/</code>), only the files useful
 with placeholders are copied: <code>AGENTS.md</code>, <code>CLAUDE.md</code>, <code>.gitignore</code>, <code>_Context.md</code> and
 <code>docs/index.md</code>. Those the repository lacks become one <code>[scaffold]</code> item naming each file. After
