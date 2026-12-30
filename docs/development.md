@@ -377,7 +377,7 @@ description and pagination on an existing page, and failures for a new page with
 and for a link to a missing file, a raw quote in code written as `&quot;`, and a refusal of a page holding an `<svg>`
 and of a source with a mermaid diagram or a nested code block; `tests/no-ai-attribution.test.sh` takes the script out
 of `no-ai-attribution.yml`, runs it in a temporary repository and expects a title or description with an attribution
-line to fail, shell text in a title to stay text, and both to reach it through `env`; `tests/og-render.test.sh` runs
+line to fail, a sentence that only mentions the `claude` command to pass, shell text in a title to stay text, and both to reach it through `env`; `tests/og-render.test.sh` runs
 `scripts/og/render.py`'s `find_browser()` with a `CHROME` override, with a non-executable one and with no browser
 (a message naming `CHROME`, exit 1), checks the home card's headline against the `<h1>` and `og:image:alt` of
 `site/index.html`, and runs the whole script against a stub browser (four cards, no placeholder left, a failing browser

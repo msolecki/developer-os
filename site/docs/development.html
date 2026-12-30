@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@94165fa1afc5">
+<meta name="dos-source" content="docs/development.md@fe6e13459958">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -394,7 +394,7 @@ description and pagination on an existing page, and failures for a new page with
 and for a link to a missing file, a raw quote in code written as <code>&amp;quot;</code>, and a refusal of a page holding an <code>&lt;svg&gt;</code>
 and of a source with a mermaid diagram or a nested code block; <code>tests/no-ai-attribution.test.sh</code> takes the script out
 of <code>no-ai-attribution.yml</code>, runs it in a temporary repository and expects a title or description with an attribution
-line to fail, shell text in a title to stay text, and both to reach it through <code>env</code>; <code>tests/og-render.test.sh</code> runs
+line to fail, a sentence that only mentions the <code>claude</code> command to pass, shell text in a title to stay text, and both to reach it through <code>env</code>; <code>tests/og-render.test.sh</code> runs
 <code>scripts/og/render.py</code>'s <code>find_browser()</code> with a <code>CHROME</code> override, with a non-executable one and with no browser
 (a message naming <code>CHROME</code>, exit 1), checks the home card's headline against the <code>&lt;h1&gt;</code> and <code>og:image:alt</code> of
 <code>site/index.html</code>, and runs the whole script against a stub browser (four cards, no placeholder left, a failing browser
