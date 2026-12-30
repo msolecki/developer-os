@@ -678,7 +678,8 @@ process table (D41). `lanes.py stop` ends the whole group (SIGTERM, SIGKILL afte
 recorded PID alone would leave `claude` running. `launch --missing` starts the lanes a launch that stopped part-way
 did not start, and refuses after a changed hashed file. `clean` prints which lane worktrees go and which stay;
 `clean --apply` removes them without `--force`, keeps any branch with commits past the base, copies each report into
-the run directory and leaves `_integrate` alone; a lane or `_hook` worktree that holds another registered worktree
+the run directory and leaves `_integrate` alone; a lane worktree whose HEAD is not on `lanes/<run>/<lane>` (detached or
+switched) stays, because commits made there may be on no branch once it is gone; a lane or `_hook` worktree that holds another registered worktree
 stays (compared by device and inode), in `clean` and in `integrate`, since its status does not show that one's ignored
 directory; when the run is finished or abandoned with no lane left to resume,
 the skill then deletes the run's `## parallel-lanes` section of `docs/plans/.devos-state.md`. On macOS each lane runs under `caffeinate -i -w`. The skill's

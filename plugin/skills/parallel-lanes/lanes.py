@@ -1026,6 +1026,12 @@ def clean(run, flag=""):
             print("keep %s: not a worktree of this repository, or its .git file changed; inspect it by reading files"
                   % where)
             continue
+        branch = branch_of(run, name)
+        # Commits made off the lane branch are not counted below; on a detached HEAD only the worktree holds them.
+        if git(tree, "symbolic-ref", "-q", "HEAD")[1].strip() != "refs/heads/" + branch:
+            print("keep %s: HEAD is not on %s; commits made there may be on no branch once the worktree is gone"
+                  % (where, branch))
+            continue
         code, out = git(tree, "status", "--porcelain")
         if code != 0 or out.strip():
             print("keep %s: %s" % (where, "uncommitted changes" if code == 0 else "git status failed"))
@@ -1034,7 +1040,6 @@ def clean(run, flag=""):
         if held:
             print("keep %s: %s" % (where, held))
             continue
-        branch = branch_of(run, name)
         code, out = git(root, "rev-list", branch, "^%s" % base) if base else (-1, "")
         ahead = len(out.splitlines()) if code == 0 else None
         if ahead == 0:

@@ -2434,6 +2434,22 @@ expect "clean --apply deletes the empty branch and keeps the others" "lanes/run/
   "$(git -C "$repo" for-each-ref --format='%(refname:short)' 'refs/heads/lanes/run/' | tr '\n' ' ' | sed 's/ $//')"
 expect "clean --apply keeps the lane's report in the run directory" "BLOCKED" "$(cat "$R/REPORT-b.md" 2>/dev/null)"
 
+# --- clean --apply keeps a worktree whose HEAD left the lane branch: commits there are not counted on that branch, and on a
+# detached HEAD no ref holds them once the worktree is gone
+mkrepo detached
+l launch "$R" > /dev/null 2>&1
+settle
+git -C "$repo/.worktrees/run/a" checkout -q --detach
+printf 'detached work\n' > "$repo/.worktrees/run/a/f.txt"
+commit "$repo/.worktrees/run/a" "detached work"
+git -C "$repo/.worktrees/run/b" checkout -q -b side
+out=$(l clean "$R" --apply 2>&1)
+has "clean keeps a worktree on a detached HEAD and says why" "keep .worktrees/run/a: HEAD is not on lanes/run/a" "$out"
+has "clean keeps a worktree on another branch and says why" "keep .worktrees/run/b: HEAD is not on lanes/run/b" "$out"
+expect "the detached commit is still checked out" "detached work" "$(git -C "$repo/.worktrees/run/a" log -1 --format=%s 2>/dev/null)"
+expect "clean --apply deletes no branch of a worktree it keeps" "lanes/run/a lanes/run/b" \
+  "$(git -C "$repo" for-each-ref --format='%(refname:short)' 'refs/heads/lanes/run/' | tr '\n' ' ' | sed 's/ $//')"
+
 # --- clean --apply keeps a lane worktree that holds another registered worktree: its status does not show the ignored
 # .worktrees/ directory, so removing it would delete the inner one's uncommitted files
 mkrepo nested
