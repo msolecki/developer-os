@@ -3,7 +3,10 @@
 # their sources, the hash-only warning, the since lookup), and scripts/site-hashes.py (summary pages refreshed only
 # when named). Run from the repository root: sh tests/check-site.test.sh
 T=$(mktemp -d) || exit 1
-trap 'rm -rf "$T"' EXIT
+# O holds the file outside the fixture: a sandbox may allow writes only inside mktemp's own directories.
+O=
+trap 'rm -rf "$T" "$O"' EXIT
+O=$(mktemp -d) || exit 1
 . "$(dirname "$0")/lib.sh" || exit 1
 root=$(cd "$(dirname "$0")/.." && pwd)
 check="$root/scripts/check-site.py"
@@ -231,9 +234,10 @@ python3 "$hashes" --root "$T" plugin/agents/scout.md >/dev/null
 if grep -q "@$(hash plugin/agents/scout.md)\"" "$T/site/agents.html"; then echo "ok   site-hashes: refreshes the page of a named source"; else echo "FAIL site-hashes: refreshes the page of a named source" >&2; failed=1; fi
 base
 # A dos-source outside the repository or not tracked by git is never hashed: the run fails and the page keeps its hash.
-printf 'secret\n' > "$T/../site-hashes-outside.md"
+outside=../${O##*/}/site-hashes-outside.md
+printf 'secret\n' > "$T/$outside"
 printf 'new\n' > "$T/docs/untracked.md"
-for src in ../site-hashes-outside.md docs/untracked.md; do
+for src in "$outside" docs/untracked.md; do
   printf '<meta name="dos-source" content="%s@000000000000">\n' "$src" > "$T/site/docs/bad.html"
   if out=$(python3 "$hashes" --root "$T" 2>&1); then
     echo "FAIL site-hashes: a dos-source $src is refused" >&2; printf '%s\n' "$out" >&2; failed=1
@@ -243,13 +247,13 @@ done
 rm -f "$T/site/docs/bad.html"
 # A refused page leaves every page as it was, also one that sorts before it and is stale.
 echo 'More.' >> "$T/docs/guide.md"
-printf '<meta name="dos-source" content="../site-hashes-outside.md@000000000000">\n' > "$T/site/zz-bad.html"
+printf '<meta name="dos-source" content="%s@000000000000">\n' "$outside" > "$T/site/zz-bad.html"
 before=$(cat "$T/site/docs/guide.html")
 if out=$(python3 "$hashes" --root "$T" 2>&1); then
   echo "FAIL site-hashes: a refused page fails the run" >&2; failed=1
 elif [ "$(cat "$T/site/docs/guide.html")" = "$before" ]; then echo "ok   site-hashes: a refused page leaves every page unwritten"
 else echo "FAIL site-hashes: a refused page left an earlier page rewritten" >&2; failed=1; fi
-rm -f "$T/../site-hashes-outside.md" "$T/site/zz-bad.html"
+rm -f "$T/site/zz-bad.html"
 base
 if python3 "$hashes" --root "$T" site/nope.html 2>/dev/null; then echo "FAIL site-hashes: an unknown name fails" >&2; failed=1; else echo "ok   site-hashes: an unknown name fails"; fi
 
