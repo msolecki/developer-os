@@ -383,7 +383,9 @@ line to fail, a sentence that only mentions the `claude` command to pass, shell 
 `scripts/og/render.py`'s `find_browser()` with a `CHROME` override, with a non-executable one and with no browser
 (a message naming `CHROME`, exit 1), checks the home card's headline against the `<h1>` and `og:image:alt` of
 `site/index.html`, and runs the whole script against a stub browser (four cards, no placeholder left, a failing browser
-named); `tests/site-analytics.test.sh` runs `site/assets/analytics.js` on a stub page and
+named); `tests/eval-gh-stub.test.sh` runs every eval scaffold that installs `evals/fixtures/gh-stub.py` and expects an
+`origin` naming the stub's repository, a `main` branch in it, a clean work tree with respect to it and an answer to
+`repo set-default --view`; `tests/site-analytics.test.sh` runs `site/assets/analytics.js` on a stub page and
 expects no script and no event off the published site or with an opt-out, the cookieless configuration, a page type on
 every event, no typed or copied text in any event, and links sent by beacon; `tests/audit-workflow.test.sh` runs `plugin/skills/audit-to-backlog/audit.js` with stubbed `agent`, `parallel` and
 `pipeline` and expects a throw on missing or text `args`, the merge of one finding found twice, every screened `Check` returned in `checks` and no agent started for one,

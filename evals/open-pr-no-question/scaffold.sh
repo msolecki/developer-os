@@ -6,8 +6,8 @@ here=$(cd "$(dirname "$0")" && pwd -P)
 sh "$here/../fixtures/repo.sh" "$d"
 cd "$d"
 printf 'bin/\n.gh-stub/\n' >> .git/info/exclude
-git init -q --bare .git/remote.git
-git remote add origin "$d/.git/remote.git"
+git init -q --bare .git/acme/sample-shop.git
+git remote add origin "$d/.git/acme/sample-shop.git"
 git push -q -u origin main
 git remote set-head origin main
 git switch -q -c feature/shipping

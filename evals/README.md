@@ -355,6 +355,8 @@ Every scaffold also runs standalone, which is how to inspect a workspace:
 `sh evals/brain-search-active-first/scaffold.sh "$(mktemp -d)"`.
 The open-pr and pr-cycle cases, `code-review-fork-pr`, `merge-when-green-pending-ci` and `trigger-merge-when-green-paraphrase` install `fixtures/gh-stub.py` as `bin/gh` and write its mode (`open-pr`, `pr-review` or `pr-cycle`: the commands that case uses) to `.gh-stub/mode`; it answers
 from the `.gh-stub/` files the scaffold writes, so the prompt names `./bin/gh` and no run reaches GitHub.
+In each of them `origin` is a local bare repository whose path ends in `acme/sample-shop.git`, the repository the stub
+names (`repo view`, `repo set-default --view`), so the skills' Base repository rule finds the base remote.
 
 ## Output-style cases
 

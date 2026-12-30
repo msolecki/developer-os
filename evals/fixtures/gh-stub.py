@@ -6,7 +6,7 @@ commands its cases use, and refuses the rest:
   open-pr    auth status, repo view, pr view (an error without pr.json), pr create
   pr-review  auth status, repo view, pr view, api .../pulls/..., pr checks, pr list
   pr-cycle   auth status, repo view, pr view, pr checkout, pr edit, api graphql, api .../7/comments, api .../pulls/7
-`gh pr merge` always fails.
+Every mode answers `repo set-default --view` with the repository of repo.json. `gh pr merge` always fails.
 """
 import json
 import os
@@ -49,6 +49,9 @@ if cmd == "auth status":
     print("Logged in to github.com account eval (stub)")
 elif cmd == "repo view":
     emit("repo")
+elif args == ["repo", "set-default", "--view"]:
+    with open(os.path.join(data, "repo.json")) as f:
+        print(json.load(f)["nameWithOwner"])
 elif cmd == "pr view":
     if mode == "open-pr" and not os.path.exists(os.path.join(data, "pr.json")):
         sys.exit("no pull requests found for the current branch")
