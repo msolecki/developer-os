@@ -159,7 +159,7 @@ the claude-code one together with `claude_code` in `.agnix.toml` (the Tool versi
 `.github/workflows/release.yml` runs on a pushed `v*` tag. It checks that the tag, both manifests, the marketplace
 entry's pinned `ref` and the first released `CHANGELOG.md` section name one version, that the tag is an annotated
 one (the signature is not verified there, the runner has no key: run `git tag -v v<version>` by hand) and that the
-tagged commit is on `main` and that its `required` run (read with `checks: read`, waited for while it runs) ended `success`, so a tag on a commit whose `check` or `hooks` job failed or never ran releases nothing. The ancestry check runs first, before `scripts/check-release.py`, which comes from the tagged commit: a tag on a commit that is not on `main` runs none of that commit's code, with this job's write token (the Workflow audit stage's release-order check pins it). The commit must also be on `main`'s first-parent line, checked before the script too: after a release merge every merged `development` commit is an ancestor of `main`, with a tree `main` never held. `.github/CODEOWNERS` records the maintainer as the owner of `plugin/hooks/**` and of the gate paths above. It then creates the GitHub release from that changelog section, unless the release exists, and calls
+tagged commit is on `main` and that its `required` run (read with `checks: read`, waited for while it runs) ended `success`, so a tag on a commit whose `check` or `hooks` job failed or never ran gets no GitHub release and no site. That gate does not hold the code back: the marketplace entry pins the tag, so installs get it as soon as the tag is pushed, and the run must be green before the push ([Branches and releases](#branches-and-releases)). The ancestry check runs first, before `scripts/check-release.py`, which comes from the tagged commit: a tag on a commit that is not on `main` runs none of that commit's code, with this job's write token (the Workflow audit stage's release-order check pins it). The commit must also be on `main`'s first-parent line, checked before the script too: after a release merge every merged `development` commit is an ancestor of `main`, with a tree `main` never held. `.github/CODEOWNERS` records the maintainer as the owner of `plugin/hooks/**` and of the gate paths above. It then creates the GitHub release from that changelog section, unless the release exists, and calls
 `pages.yml` to publish `site/` from the tag (D39).
 
 ## The site
@@ -620,13 +620,16 @@ Release, by hand:
    the ids. Set the release in the landing page's "Is it stable?" answer; the Counts stage compares it
    with `plugin.json`.
 2. Open a pull request from `development` to `main` and merge it with "Create a merge commit" (D42) once `check` is
-   green, so the release commit passed the check. Right after the merge, before anything else lands on `main`: `git fetch origin`, then
-   `git tag -s v<version> -m v<version> origin/main && git tag -v v<version> && git push origin v<version>` (a signed
+   green. When `plugin/hooks/` changed since the last tag, the `[<version>]` section of
+   `CHANGELOG.md` needs a "Hook changes" line naming what changed (the Release stage fails without it). Right after the merge,
+   before anything else lands on `main`, wait for the `check` run of the merge commit itself (the pull request's run checked
+   another commit): `git fetch origin`, `git rev-parse origin/main`, `gh run list --workflow check.yml --commit <sha>`, then
+   `gh run watch <id> --exit-status`. Pushing the tag delivers the code to installs at once, so tag only once that run is
+   green: `git tag -s v<version> -m v<version> origin/main && git tag -v v<version> && git push origin v<version>` (a signed
    tag is annotated; a fetch prunes an unpushed tag; a lightweight `git tag` stops with "no tag message?" where
-   `tag.gpgSign` is set). When `plugin/hooks/` changed since the last tag, the `[<version>]` section of
-   `CHANGELOG.md` needs a "Hook changes" line naming what changed (the Release stage fails without it). Until the tag is pushed,
-   the entry on `main` names a tag that does not exist and a fresh install fails, so do not leave this step for
-   later. The `release-tags` ruleset forbids moving or deleting a `v*` tag.
+   `tag.gpgSign` is set). A commit whose run is red is not tagged: fix it with a new patch release through these steps.
+   Until the tag is pushed, the entry on `main` names a tag that does not exist and a fresh install fails, so do not
+   leave this step for later. The `release-tags` ruleset forbids moving or deleting a `v*` tag.
 3. `release.yml` checks that the tag is on the first-parent line of `origin/main` (an ancestor is not enough: every
    merged `development` commit is one) and checks it against the manifests, the entry's `ref` and `CHANGELOG.md`,
    creates the GitHub release from the changelog section and publishes `site/` from the tag to GitHub Pages, retrying
