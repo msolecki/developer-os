@@ -487,8 +487,8 @@ every worktree shares, and the exit codes (0, 1, 2; 2 also for a bare repository
 relative path);
 `tests/patterns.test.sh` feeds edits to `patterns.py` and expects the note for each pattern and silence
 for a test path, a Markdown file and an edit that adds nothing, a state directory of mode 700 with files of
-mode 600, a session file 9 days old removed while newer ones stay, and the list of shown notes cut to its
-newest 5000;
+mode 600, a session file 9 days old removed while newer ones stay (also by a run that prints nothing), and the
+list of shown notes cut to its newest 5000;
 `tests/setup-check.test.sh` runs setup-check's `check.py` with a fake `PATH` and config directory and checks
 each line, that a vault path in a project's `CLAUDE.md` is ignored, that `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`
 counts as auto memory off, that the auto-memory advice waits for a promoted note (an empty vault, an approved capture in `_inbox/`, an inbox, archived or template note and a shipped sample do not count; a missing vault holds none), that the script runs without `os.getuid`, and that a hanging `gh auth status` is cut off with a warning while the later

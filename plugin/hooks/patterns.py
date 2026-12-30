@@ -290,13 +290,12 @@ def main():
                     lines.append(nudge)
         except Exception:
             _devos.crashed("patterns")  # the reminder fails open like the vault part
+    _devos.prune(state_dir)  # also for a run that prints nothing: it may have written the vault cache or a marker
     if not lines and not marked:
         return 0
     _devos.write_file(state, json.dumps(seen[-5000:]))  # also when nothing is shown, so the file's first edit is remembered
     if not lines:
         return 0
-
-    _devos.prune(state_dir)
 
     _devos.emit_context("PostToolUse", "\n".join(lines))
     return 0
