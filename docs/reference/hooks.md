@@ -99,8 +99,9 @@ section and does not replace it.
 
 The state file holds one `## <skill>` section per owning skill (lines before the first heading, from a file written
 before that format, form one more section). Every section prints; when they do not all fit, each gets an equal share
-of the room left under the cap, a section that needs less leaves the rest to the others, and a longer one keeps its
-heading and whole lines and ends with `[section cut]`. A section whose `Branch:` line names another branch than the
+of the room left under the cap, a section that needs less leaves the rest to the others, and a longer one (a single
+section too) keeps its heading, the leading lines that fit, `[section cut: read the file]` and then every `If:` and
+`Next:` line, an overlong one of those cut short. A section whose `Branch:` line names another branch than the
 session's gets its own warning line; backticks and punctuation around the name are dropped, and during a rebase the
 session's branch is the one being rebased (`head-name`).
 

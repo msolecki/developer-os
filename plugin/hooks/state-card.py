@@ -13,6 +13,7 @@ except ImportError:
     sys.exit(0)
 
 CAP = 1024
+CUT = b"[section cut: read the file]"
 READ = 16384  # bytes of the state file read: enough for every section, which fit() then shares the card between
 STATE = "docs/plans/.devos-state.md"
 WEEK = 7 * 86400
@@ -134,26 +135,38 @@ def section_name(part):
     return m.group(1).decode("utf-8", "replace").rstrip() if m else ""
 
 
+def shorten(part, room):
+    """PART in ROOM bytes: its heading, the leading lines that fit, then every `If:` and `Next:` line, which say what
+    to do; an overlong one of those is cut, never inside a UTF-8 character."""
+    lines = part.split(b"\n")
+    head = [lines.pop(0)] if part.startswith(b"## ") else []
+    last = [l for l in lines if l.startswith((b"If:", b"Next:"))]
+    free = room - sum(len(l) + 1 for l in head) - len(CUT) - 1
+    if sum(len(l) + 1 for l in last) > free:
+        share = max(0, free // max(1, len(last)) - 1)
+        last = [l[:share].decode("utf-8", "ignore").encode() for l in last]
+    free -= sum(len(l) + 1 for l in last)
+    first = []
+    for line in lines:
+        if line.startswith((b"If:", b"Next:")):
+            continue
+        free -= len(line) + 1
+        if free < 0:
+            break
+        first.append(line)
+    return b"\n".join(head + first + [CUT] + last)
+
+
 def fit(parts, room):
     """Equal shares of room, so one long section cannot push the others out; a short one leaves its rest to them."""
     sizes = [len(p) + 1 for p in parts]
-    if len(parts) < 2 or sum(sizes) <= room:
+    if sum(sizes) <= room:
         return parts
     limit, left = {}, room
     for k, i in enumerate(sorted(range(len(parts)), key=lambda i: sizes[i])):
         limit[i] = min(sizes[i], left // (len(parts) - k))
         left -= limit[i]
-    out = []
-    for i, p in enumerate(parts):
-        if sizes[i] <= limit[i]:
-            out.append(p)
-            continue
-        marker = b"[section cut]"
-        head, _, body = p.partition(b"\n") if p.startswith(b"## ") else (b"", b"", p)
-        cut = body[:max(0, limit[i] - len(head) - len(marker) - 3)]
-        cut = cut[:cut.rfind(b"\n") + 1]
-        out.append((head + b"\n" if head else b"") + cut + marker)
-    return out
+    return [p if sizes[i] <= limit[i] else shorten(p, limit[i]) for i, p in enumerate(parts)]
 
 
 def main():
