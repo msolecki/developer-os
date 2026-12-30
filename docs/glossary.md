@@ -24,7 +24,7 @@ reference page links there: agents in [reference/agents.md](reference/agents.md)
 | Plugin option | A setting declared in the plugin's `plugin.json` (`brain_vault`, the hook switches, `reviewer_model`, `verifier_model`), set in `/config` or the plugin's configuration dialog and read only from user-level settings. |
 | Core rules | `plugin/rules/core.md`, printed into every session by the `SessionStart` hook. |
 | Brain, vault | The user's Obsidian vault of Markdown notes, the agent's long-term memory. |
-| `Brain vault:` line | `Brain vault: <absolute path>` in the user-level `CLAUDE.md`; how skills find the vault when the optional `brain_vault` plugin option is unset. |
+| `Brain vault:` line | `Brain vault: <absolute path>` (a leading `~` works) in the user-level `CLAUDE.md`; how skills find the vault when the optional `brain_vault` plugin option is unset. |
 | Inbox note | A note an agent created in `_inbox/`. With the user's yes to its text at capture it is `status: active` and stays in `_inbox/` until brain-review files it; with the answer `inbox` it is `status: inbox`, unreviewed, a draft rather than a fact, and expires 30 days after `created` (its `expires:` date): brain-search then skips it and brain-review offers to archive it. |
 | Promote | Move an inbox note the user names to a topic folder, as `status: active` (brain-review). |
 | Archive | Move a note to `_archive/` with `status: archived`. The plugin's replacement for deletion. |

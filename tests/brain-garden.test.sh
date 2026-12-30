@@ -261,6 +261,29 @@ if [ ! -r "$E/DEV/locked.md" ]; then
 totals: notes 1, orphans 1 (100%), inbox 0" "$? $out"
 fi
 
+# BRAIN-34: garden.py and the hooks judge a refs entry by one rule.
+N=$T/refs-rule
+mkdir -p "$N/DEV"
+refs='app:app/[...slug]/page.tsx app:a..b/c app:src/a:b.ts app:../up.ts app:src/../../up.ts app:src/.. app:/etc/x app:-x app:$x'
+{
+  printf -- '---\ntype: decision\nstatus: active\ncreated: %s\nupdated: %s\nproject: app\ntags: [x]\nsummary: "x"\nverified: %s\nrefs:\n' $d $d $d
+  printf '%s\n' "$refs" | tr ' ' '\n' | sed 's/.*/  - "&"/'
+  printf -- '---\n'
+} > "$N/DEV/refs.md"
+expect "a ref with three dots in a segment is valid; one that leaves the repository is not" \
+"./DEV/refs.md: invalid refs entry: app:../up.ts
+./DEV/refs.md: invalid refs entry: app:src/../../up.ts
+./DEV/refs.md: invalid refs entry: app:src/..
+./DEV/refs.md: invalid refs entry: app:/etc/x
+./DEV/refs.md: invalid refs entry: app:-x
+./DEV/refs.md: invalid refs entry: app:\$x" "$(garden "$N" | grep -v -e orphan -e totals)"
+expect "the hooks accept the same entries" "a..b/c app/[...slug]/page.tsx src/a:b.ts" \
+  "$(python3 -I -B -c 'import sys
+sys.path.insert(0, sys.argv[1] + "/plugin/hooks")
+import _notes, _vault
+meta = _notes.frontmatter(open(sys.argv[2]).read())
+print(*sorted(_vault.refset(meta["refs"], "app")))' "$R" "$N/DEV/refs.md" 2>&1)"
+
 out=$(python3 -I "$G" "$V" yesterday 2>&1)
 expect "a bad date is a usage error" "2 usage: garden.py <vault> [<today YYYY-MM-DD>]" "$? $out"
 out=$(python3 -I "$G" "$V" 2026-13-45 2>&1)

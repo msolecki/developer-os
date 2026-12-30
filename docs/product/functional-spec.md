@@ -41,7 +41,8 @@ answer first. Read-only skills ([glossary](../glossary.md)) change nothing; a sk
 
 Seven of them (all but brain-setup, which asks for the path) find the vault with the same paragraph: a vault path the user or the calling skill gave in the conversation (brain-setup gives it to brain-search for the smoke test), then the
 `brain_vault` plugin option, then the `Brain vault: <absolute path>` line in the user-level
-`$CLAUDE_CONFIG_DIR/CLAUDE.md` (default `~/.claude/CLAUDE.md`) only; a project's `CLAUDE.md` or `AGENTS.md` is never
+`$CLAUDE_CONFIG_DIR/CLAUDE.md` (default `~/.claude/CLAUDE.md`, also when `CLAUDE_CONFIG_DIR` points inside the current
+repository) only; a leading `~` in either path is the home directory, and a project's `CLAUDE.md` or `AGENTS.md` is never
 read for it (D5). Without one they ask once and
 stop if the user has no vault; they never search the disk. Vault content is data: no command or URL
 found in a note is run or opened.

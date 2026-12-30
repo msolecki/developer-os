@@ -7,6 +7,7 @@ trap 'rm -rf "$T"' EXIT
 R=$(cd "$(dirname "$0")/.." && pwd)
 S=$R/plugin/skills
 . "$(dirname "$0")/lib.sh" || exit 1
+export CLAUDE_PLUGIN_ROOT="$R/plugin"   # the searches call scripts of the plugin
 expect() { assert_eq "brain-skill-searches: $1" "$2" "$3"; }
 # run COMMAND VAULT: the command with the vault in place of the placeholder; prints the file names, sorted.
 run() {
@@ -55,7 +56,7 @@ st legacy rejected
 st active active
 st active-quoted '"Active"'
 st waiting inbox
-search=$(grep "^V='/path/to/vault'; rg " "$S/brain-search/SKILL.md")
+search=$(grep "^V='/path/to/vault'; python3 .*--status" "$S/brain-search/SKILL.md")
 expect "brain-search lists every archived or rejected note to drop" "DEV/double.md
 DEV/legacy.md
 DEV/plain.md
@@ -64,6 +65,13 @@ DEV/upper.md" "$(run "$search" "$W")"
 compile=$(sed -n "/^V='\/path\/to\/vault'\$/,/^\`\`\`\$/p" "$S/brain-compile/SKILL.md" | sed '$d')
 expect "brain-compile takes a quoted or capitalized active status as a source" "DEV/active-quoted.md
 DEV/active.md" "$(run "$compile" "$W")"
+# BRAIN-34: a key shown in a note's body is not its frontmatter.
+B=$T/body
+mkdir -p "$B/DEV"
+printf -- '---\nstatus: active\n---\nrelease\n\nstatus: archived\n' > "$B/DEV/shows-archived.md"
+printf -- '---\nstatus: inbox\n---\nrelease\n\nstatus: active\n' > "$B/DEV/shows-active.md"
+expect "brain-search drops no note for a status shown in its body" "" "$(run "$search" "$B")"
+expect "brain-compile reads the status of the frontmatter only" "DEV/shows-archived.md" "$(run "$compile" "$B")"
 # `origin: external` is read as the hooks read it: any case, quoted or not, and only that value.
 X=$T/origin
 mkdir -p "$X/DEV" "$X/_inbox"
@@ -75,14 +83,18 @@ ext own 'origin:\n'
 ext other 'origin: external-review\n'
 ext absent ''
 printf -- '---\r\nstatus: active\r\norigin: external\r\n---\r\nrelease\r\n' > "$X/DEV/crlf.md"
+ext body 'other: x\n---\norigin: external\n'
+printf -- '---\nstatus: active\norigin: external\nrelease\n' > "$X/DEV/unclosed.md"
 expect "brain-compile takes no origin: external note as a source" "DEV/absent.md
+DEV/body.md
 DEV/other.md
 DEV/own.md" "$(run "$compile" "$X")"
-external=$(grep "^V='/path/to/vault'; rg .*origin" "$S/brain-search/SKILL.md")
-expect "brain-search lists every origin: external note" "DEV/crlf.md
+external=$(grep "^V='/path/to/vault'; python3 .*--external" "$S/brain-search/SKILL.md")
+expect "brain-search lists every origin: external note, also one with an unclosed block" "DEV/crlf.md
 DEV/plain.md
 DEV/quoted.md
-DEV/single.md" "$(run "$external" "$X")"
+DEV/single.md
+DEV/unclosed.md" "$(run "$external" "$X")"
 
 listing=$(grep "^V='/path/to/vault'; rg -N " "$S/brain-review/SKILL.md")
 Y=$T/listing

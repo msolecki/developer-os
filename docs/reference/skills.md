@@ -822,7 +822,7 @@ then smoke-tests with brain-search, passing it the vault path. Inside a git repo
 ### brain-search
 
 [Source](../../plugin/skills/brain-search/SKILL.md). Finds the vault from the path you give, the
-plugin's `brain_vault` option or the `Brain vault:` line of the user-level `CLAUDE.md` (never a project file, never by searching the disk), searches content and frontmatter with `rg`, drops archived notes (and `rejected`, an old status no skill writes; the status is read quoted or in any case),
+plugin's `brain_vault` option or the `Brain vault:` line of the user-level `CLAUDE.md` (never a project file, never by searching the disk), searches content and frontmatter with `rg`, drops archived notes (and `rejected`, an old status no skill writes; `note_keys.py` beside the skill reads `status` and `origin` from the frontmatter only, quoted or in any case),
 skips inbox notes that have expired (a passed `expires:`, or 30 days after `created` when the note has no such key) and ends with
 their count, marks every claim from an `origin: external` note as unreviewed, ranks by `summary`/`tags`/name match, project slug, `active` over `inbox` or external and recency, reads the
 top five (expired inbox notes are found by `expired.py` beside the skill; an `expires:` that is no real date counts as absent; its `--expiring <days>` option, which session-retro uses, lists instead the notes not yet expired that end within that many days), follows a superseded note's `superseded_by` chain to the current note (a broken or looping
@@ -844,7 +844,7 @@ repository paths gets `refs: ["<project slug>:<path>"]`, and one whose text come
 gets `origin: external`, which keeps it unreviewed; such text is never appended to a note without that key. When a note already covers the topic,
 it shows a dated paragraph for that note and asks A (append), B (new inbox note) or C (nothing); it
 appends only on A, whoever started the capture. An addition to a compiled note without `compiled:` first records
-its old `updated` date there. An expired inbox note is no candidate for an append:
+its old `updated` date there, and one to a `status: inbox` note sets `expires:` 30 days ahead. An expired inbox note is no candidate for an append:
 it is named as a possible duplicate and only B or C is offered for it. A superseded note is no candidate either: the active note
 in its `superseded_by` is offered instead; an archived note offers only B or C. When the vault is a git work tree it commits
 the note alone with `vault_commit.py` (`git commit --only`), so files already staged stay staged and out of the
@@ -904,7 +904,7 @@ folder with `status` and `superseded_by` unchanged.
 ### brain-compile
 
 [Source](../../plugin/skills/brain-compile/SKILL.md). Takes 2–8 active notes on a topic (an approved
-`status: active` note in `_inbox/` counts; no `status: inbox`, archived, compiled or `origin: external` notes). When a compiled note for the
+`status: active` note in `_inbox/` counts; no `status: inbox`, archived, compiled or `origin: external` notes; `status` and `origin` are read from the frontmatter only). When a compiled note for the
 topic already exists (in `_inbox/` or filed; a superseded, archived or rejected one does not count, and its `superseded_by` is followed), it shows the diff against it and asks A refresh it in place
 (recommended), B write a new `-2` note, C stop, so garden's out-of-date line clears with no new file. The note
 records the day its sources were read in `compiled:`; when only that date is behind, A writes the date alone, except in
@@ -937,7 +937,7 @@ format, written `status: active` with `verified:` today once the user's number a
 `preference` (a line for the user-level `CLAUDE.md`), `project-rule` (a line for the repository's
 instruction file), `covered` or `skip` (with the reason). An expired inbox note and a `superseded` or `archived` note
 neither cover a file nor receive an addition; a superseded one leads to its active `superseded_by` note.
-An addition to a compiled note without `compiled:` first records its old `updated` date there, and passes the secret scan first.
+An addition to a compiled note without `compiled:` first records its old `updated` date there, one to a `status: inbox` note sets `expires:` 30 days ahead, and each passes the secret scan first.
 Text from outside the session owner becomes a `new` note with `origin: external`, never an `add` to a note without that key.
 A file that contradicts a note shows both
 claims; the newer, better-evidenced one is proposed, otherwise the note stays. Secrets, account IDs,

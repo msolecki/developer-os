@@ -172,6 +172,8 @@ tags: []
 summary: "<one sentence>"
 sources: []  # optional, compiled notes only
 verified: YYYY-MM-DD  # optional, the day the text was last confirmed, against its refs files when it has any
+refs: ["<project slug>:<repo-relative path>"]  # optional, the repository files the claims rest on
+expires: YYYY-MM-DD  # optional, inbox notes only: the last day an unreviewed note is answered from
 compiled: YYYY-MM-DD  # compiled notes only
 ---
 ```

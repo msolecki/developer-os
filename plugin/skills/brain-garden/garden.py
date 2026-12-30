@@ -80,7 +80,7 @@ def garden(vault, today):
         seen = {}
         fm = nfm = 0
         has = set()
-        st = ty = cr = up = sm = sb = ex = vf = cp = rf = key = sec = ""
+        st = ty = cr = up = sm = sb = ex = vf = cp = key = sec = ""
         comp = code = False
         try:
             with open(os.path.join(vault, rel), encoding="utf-8", errors="replace", newline="") as fh:
@@ -127,9 +127,6 @@ def garden(vault, today):
                             vf = v
                         elif key == "compiled":
                             cp = v
-                if key == "refs":
-                    v = re.sub(r"^refs:", "", line, count=1)
-                    rf += "," + re.sub(r"^[ \t]*-[ \t]*", "", v, count=1)
                 if key == "tags" and re.search(r"(^|[^a-z-])compiled([^a-z-]|$)", line):
                     comp = True
             # A fence inside a list item is indented; a backtick later on a ``` line makes it inline code.
@@ -210,12 +207,11 @@ def garden(vault, today):
         if "refs" in has:   # shape only: "<slug>:<repo-relative path>"; the files are checked by brain-search
             if "verified" not in has:
                 out.append(f + ": refs without verified")
-            for e in re.sub(r"^[, \t]*\[|\][ \t]*\Z", "", rf).split(","):
-                e = re.sub(r"^[\"']|[\"']\Z", "", e.strip(" \t"))
-                if e and (not re.match(r"[a-z0-9-]+:[^:/-][^:]*\Z", e) or re.search(r"\.\.|[\"'$`\\]", e)):
-                    out.append(f + ": invalid refs entry: " + e)
-                elif e:
+            for e in notes_mod.ref_entries(meta.get("refs")):
+                if notes_mod.REF.fullmatch(e):
                     refs.append(e)
+                else:
+                    out.append(f + ": invalid refs entry: " + e)
         checked = notes_mod.parse_day(vf)   # the hooks flag the same pair as [changed since verified]
         if st == "active" and checked and upd_day and upd_day > checked:
             out.append(f + ": changed since verified " + checked.isoformat() + (", re-check: " + ", ".join(refs) if refs else ""))

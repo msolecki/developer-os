@@ -20,9 +20,10 @@ command of a named skill (the user's own text starts with a command tag, so a co
 every call, imports it only on the path that needs it. `plugin/hooks/_vault.py` holds the vault reading that
 `brain-index.py`, `patterns.py` and `brain-nudge.py` share: the project slug, the note scan, the word split and the
 brain-search reminder. `plugin/hooks/_notes.py` is the
-one copy of the note frontmatter parser, `RETENTION_DAYS` (30), `HEAD` (the 64 KB of a note that `notices.py` and `expired.py` read), `parse_day`, `valid_date`, `unreviewed` and `expires_on`; `_vault.py`,
-`notices.py`, brain-search's `expired.py` and brain-garden's `garden.py` use it (the two skill scripts add the hooks directory, found from
-their own path, to `sys.path` and import it; `scripts/check-imports.py` allows that import in those two files only), so a date such as `2026-12-31 # extended`
+one copy of the note frontmatter parser, `RETENTION_DAYS` (30), `HEAD` (the 64 KB of a note that `notices.py` and `expired.py` read), `parse_day`, `valid_date`, `unreviewed`, `expires_on` and the one `refs:` rule (`ref_entries`, `REF`: `<slug>:<path>`, the
+path relative with no `..` segment and no leading `-`; `a/[...slug]/b` is valid); `_vault.py`,
+`notices.py`, brain-search's `expired.py` and `note_keys.py` and brain-garden's `garden.py` use it (the three skill scripts add the hooks directory, found from
+their own path, to `sys.path` and import it; `scripts/check-imports.py` allows that import in those three files only), so a date such as `2026-12-31 # extended`
 is valid everywhere. `_devos.uid()` is the only place a hook reads
 the user id: `scripts/check-hooks.py` fails on `os.getuid` in any other hook file. The skill scripts under
 `plugin/skills/` read it through the `_uid.py` next to them (a copy of the same four lines, since a skill imports only
