@@ -235,7 +235,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   brain-import-memory scan for secrets before they write; brain-review files an inbox note before it supersedes it,
   and brain-garden checks `superseded_by` in `_inbox/` too. brain-capture and brain-import-memory mark text from
   outside the session owner with `origin: external`; brain-search marks such a note as unreviewed and brain-compile
-  leaves it out (BRAIN-29).
+  leaves it out. brain-review and brain-garden refuse to merge such a note into one without the mark, or any note into
+  a replaced, archived or expired one, and moving a replaced note out of `_inbox/` keeps its status; implement-backlog
+  reads an external note as context only (BRAIN-29).
 - Brain skills, wording: an `expires:` that is no real date counts as absent, brain-compile reports a refresh of the
   `compiled:` date alone as such, two brain-garden fixes wait for your confirmation, and a rewritten `summary` is not
   a metadata-only edit (BRAIN-31). brain-garden ignores links in an indented code fence (SCRIPT-09).
