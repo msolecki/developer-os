@@ -17,16 +17,49 @@ check() { assert_eq "$1" "$3" "$2"; }
 set_git_env() {
   export GIT_DIR=$tmp/d GIT_WORK_TREE=$tmp/w GIT_INDEX_FILE=$tmp/i GIT_OBJECT_DIRECTORY=$tmp/o \
     GIT_ALTERNATE_OBJECT_DIRECTORIES=$tmp/a GIT_COMMON_DIR=$tmp/c GIT_NAMESPACE=n GIT_PREFIX=p GIT_CONFIG_COUNT=1 \
-    GIT_CONFIG_KEY_0=core.logAllRefUpdates GIT_CONFIG_VALUE_0=false GIT_CONFIG_PARAMETERS="'core.x=y'"
+    GIT_CONFIG_KEY_0=core.logAllRefUpdates GIT_CONFIG_VALUE_0=false GIT_CONFIG_PARAMETERS="'core.x=y'" GIT_CONFIG=$tmp/g
 }
+scrubbed='^GIT_(DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|COMMON_DIR|NAMESPACE|PREFIX|CONFIG|CONFIG_COUNT|CONFIG_PARAMETERS)='
 
 # 1. None of the scrubbed variables reaches the command; the rest of the environment does.
 printf '%s\n' 'env | grep "^GIT_" | sort; echo "keep=$KEEP_ME"' > "$tmp/env.test.sh"
 out=$(set_git_env; KEEP_ME=yes; export KEEP_ME; sh "$run" 30 sh "$tmp/env.test.sh" 2>&1)
 check "the command's exit status" "$?" 0
-leaked=$(printf '%s\n' "$out" | grep -E '^GIT_(DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|COMMON_DIR|NAMESPACE|PREFIX|CONFIG_COUNT|CONFIG_PARAMETERS)=')
+leaked=$(printf '%s\n' "$out" | grep -E "$scrubbed")
 check "no repository-location git variable survives" "$leaked" ""
 check "another variable is kept" "$(printf '%s\n' "$out" | grep -c '^keep=yes$')" 1
+
+# A test run directly, without run-scrubbed.sh, must not write to the repository a caller's GIT_DIR names (a git hook sets
+# it): `git -C <fixture> config core.hooksPath /dev/null` would turn that repository's hooks off. tests/lib.sh drops the
+# same variables. Every other file here loads it (a lanes test through lanes-cases.sh), whether it runs git itself or only
+# through a script it calls, and loads it before any line that names git.
+out=$(set_git_env; . "$here/lib.sh"; env | grep -E "$scrubbed")
+check "lib.sh drops the repository-location git variables" "$out" ""
+# unprotected DIR: the .sh files of DIR that never load lib.sh, or name git on an earlier line that is no comment.
+unprotected() {
+  for f in "$1"/*.sh; do
+    [ "${f##*/}" = lib.sh ] || awk -v f="${f##*/}" '/^[[:space:]]*#/ || loaded { next }
+      /^\. ".*\/(lib|lanes-cases)\.sh"/ { loaded = 1; next }
+      !early && /(^|[^A-Za-z0-9_.-])git([^A-Za-z0-9_-]|$)/ { early = FNR }
+      END { if (early) print f ": git on line " early " before lib.sh"; else if (!loaded) print f ": no lib.sh" }' "$f"
+  done
+}
+mkdir "$tmp/scan"
+printf '. "$(dirname "$0")/lib.sh" || exit 1\ngit init -q r\n' > "$tmp/scan/good.test.sh"
+printf 'sh -c "git  checkout -b x"\n. "$here/lib.sh" || exit 1\n' > "$tmp/scan/late.test.sh"
+printf '# . "$here/lib.sh"\nunset GIT_DIR\npython3 x.py\n' > "$tmp/scan/none.test.sh"
+check "the scan names a file that loads lib.sh late or never" "$(unprotected "$tmp/scan")" \
+  "late.test.sh: git on line 1 before lib.sh
+none.test.sh: no lib.sh"
+check "every test file loads lib.sh before it names git" "$(unprotected "$here")" ""
+(unset GIT_DIR GIT_WORK_TREE; git init -q "$tmp/caller") || exit 1
+files() { find "$tmp/caller" -type f -exec cksum {} + | sort; }
+before=$(files)
+for t in worktree-hooks no-ai-attribution; do
+  out=$(GIT_DIR=$tmp/caller/.git; export GIT_DIR; sh "$here/$t.test.sh" 2>&1)
+  check "$t.test.sh passes under a caller's GIT_DIR" "$?" 0
+  check "$t.test.sh leaves the caller's repository alone" "$(files)" "$before"
+done
 
 # 2. A command over the limit is killed with exit 142 and a message that names the limit; a failing one gets none.
 printf '%s\n' 'sleep 20' > "$tmp/slow.test.sh"

@@ -4,7 +4,7 @@
 # when named). Run from the repository root: sh tests/check-site.test.sh
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 root=$(cd "$(dirname "$0")/.." && pwd)
 check="$root/scripts/check-site.py"
 hashes="$root/scripts/site-hashes.py"

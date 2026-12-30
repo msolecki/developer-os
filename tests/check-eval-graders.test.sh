@@ -5,7 +5,7 @@
 command -v node >/dev/null 2>&1 || { [ -n "${CI:-}" ] && { echo "FAIL check-eval-graders: node not found" >&2; exit 1; }; echo "SKIP check-eval-graders: node not found"; exit 0; }
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 script=$PWD/scripts/eval-graders.sh
 
 # grader CASE NAME FRONTMATTER BODY: writes CASE/graders/NAME.md in a fresh tree under $T/e.

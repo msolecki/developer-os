@@ -11,6 +11,8 @@ case $1 in
   --load) case $2 in '' | *[!0-9]*) echo "$usage" >&2; exit 2 ;; esac; load=$2 ;;
   *) echo "$usage" >&2; exit 2 ;;
 esac
+# For the git variables it drops; the assertions below replace its own.
+. "$(dirname "$0")/lib.sh" || exit 1
 # part NAME: true in the run of that part; every case sits in exactly one part.
 part() { [ "$LANES_PART" = "$1" ]; }
 lanes="$(cd "$(dirname "$0")/.." && pwd -P)/plugin/skills/parallel-lanes/lanes.py"

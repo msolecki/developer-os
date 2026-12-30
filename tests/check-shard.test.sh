@@ -5,7 +5,7 @@
 [ -e tests/check.test.sh ] || { echo "SKIP check-shard: no tests/check.test.sh"; exit 0; }
 # Each listing copies the repository (about 30 s in all): run it by hand with CI=1 after changing the shard logic.
 [ -n "${CI:-}" ] || { echo "SKIP check-shard: runs only in CI, as tests/check.test.sh does"; exit 0; }
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 
 # A leading zero (1/08) would reach shell arithmetic, which reads it as octal and dies with another message.
 for spec in 0/2 3/2 1/0 a/b 1/2/3 /2 2/ 1-2 1/08 01/2; do

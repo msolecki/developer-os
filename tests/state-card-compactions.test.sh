@@ -7,11 +7,11 @@ t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 # A temp home and no global or system git config, so the developer's own config cannot change a fixture (T90).
 mkdir -p "$t/home"
 export HOME="$t/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+. "$here/lib.sh" || exit 1
 git -C "$t" init -q r
 export CLAUDE_PLUGIN_DATA="$t/data"
 # A crash prints its traceback (T18) into $t/stderr, which must stay empty.
 export DEVELOPER_OS_HOOK_TRACE=1
-. "$here/lib.sh" || exit 1
 run() { printf '{"source":"%s","session_id":"%s","cwd":"%s"}' "$1" "$2" "$t/r" | python3 -I "$HOOK" 2>>"$t/stderr"; }
 S=aaaaaaaa-1111-2222-3333-444444444444
 check "$(has "$(run compact $S)" "Compacted")" no  "1st compaction: no notice"

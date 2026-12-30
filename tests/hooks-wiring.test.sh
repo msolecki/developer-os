@@ -5,6 +5,7 @@
 # switch read through _devos.off is a boolean userConfig option in plugin/.claude-plugin/plugin.json.
 # Run from anywhere: sh tests/hooks-wiring.test.sh
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/lib.sh" || exit 1
 python3 -I -c 'import json, sys
 hooks = json.load(open(sys.argv[1]))["hooks"]
 def tools(event, script):

@@ -3,7 +3,7 @@
 # Run from the repository root: sh tests/site-page.test.sh
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 root=$(cd "$(dirname "$0")/.." && pwd)
 page="$root/scripts/site-page.py"
 # has LABEL FILE TEXT: the case passes when FILE contains TEXT as a fixed string.

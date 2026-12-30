@@ -6,7 +6,7 @@ root=${ROOT:-$(pwd)}
 refs="$root/plugin/skills"
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 n=0
 
 # probe FILE KEY: prints the backticked `rg ...` probe on FILE's Probes: line that contains KEY.

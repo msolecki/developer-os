@@ -4,7 +4,7 @@
 # Run from the repository root: sh tests/no-ai-attribution.test.sh
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 wf=$(cd "$(dirname "$0")/.." && pwd)/.github/workflows/no-ai-attribution.yml
 g() { git -C "$T/r" -c user.name=t -c user.email=t@example.com -c core.hooksPath=/dev/null -c commit.gpgsign=false "$@"; }
 awk '/^ *run: \|$/ { f = 1; next } f' "$wf" | sed 's/^          //' > "$T/step.sh"
