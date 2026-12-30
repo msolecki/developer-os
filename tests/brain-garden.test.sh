@@ -213,6 +213,13 @@ printf -- '---\ntype: decision\nstatus: active\ncreated: %s\nupdated: %s\nprojec
 expect "an indented fence hides its links, and a link after it is still read" \
 "./DEV/hub.md → [[after-fences]]: no such note" "$(garden "$I" | grep -v -e orphan -e totals)"
 
+# SCRIPT-12: backticks closed on their own line are inline code, not a fence; a fence with an info string still is one.
+K=$T/inline-fence
+mkdir -p "$K/DEV"
+printf -- '---\ntype: decision\nstatus: active\ncreated: %s\nupdated: %s\nproject: shop\ntags: [x]\nsummary: "x"\n---\n\n- s:\n  ```x``` text\n\n[[after-inline]]\n\n```bash title="x"\n[[in-fence]]\n```\n\n~~~ `x`\n[[in-tilde]]\n~~~\n' $d $d > "$K/DEV/hub.md"
+expect "a link after inline triple backticks is checked" \
+"./DEV/hub.md → [[after-inline]]: no such note" "$(garden "$K" | grep -v -e orphan -e totals)"
+
 # BRAIN-29: a superseded note left in _inbox/ has its superseded_by checked like one in a topic folder.
 U=$T/inbox-superseded
 mkdir -p "$U/_inbox"
