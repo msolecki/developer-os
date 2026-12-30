@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@d98bd5d11c78">
+<meta name="dos-source" content="docs/product/decisions.md@5f8890089bbd">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -1675,6 +1675,9 @@ here before reversing a rule.</p>
           <tr><td>2026-12-28</td><td>skill-usage reports the user's own personal and project skills by default, plugin skills on request; trigger source, guard asks and outcomes move to <code>scripts/usage-report.py</code></td><td><code>skill-usage</code>, <code>scripts/usage-report.py</code></td><td>A user cannot apply a verdict to one skill of an installed plugin, and three of the reports feed decisions only the plugin's maintainer can change</td></tr>
           <tr><td>2026-12-28</td><td>session-retro's <code>## Never</code> names its one write before approval: the developer-os feedback body file, in a temporary directory outside the repository</td><td><code>session-retro</code></td><td>Step 4 writes that file so the secret scan can run before the command is given, while <code>## Never</code> forbade any write before approval</td></tr>
           <tr><td>2026-12-29</td><td>Hooks a fresh worktree lacks are installed there, or their gate is run by hand before a push and named; exit 0 from <code>git commit</code> or <code>git push</code> does not show that a hook ran</td><td><code>plugin/rules/core.md</code>, <code>plugin/rules/parallel.md</code>, <code>implement-backlog</code>, <code>open-pr</code></td><td>Git silently skips a hook missing under a relative, git-ignored <code>core.hooksPath</code> (husky v9), and a batch was pushed from its integration worktree without its test gate (#261)</td></tr>
+          <tr><td>2026-12-30</td><td>deploy-checklist names the release commit; local checks count only on a clean checkout of it, CI only for the same SHA, and the verdict holds for that commit only</td><td><code>deploy-checklist</code></td><td>A <code>GO</code> could rest on a dirty tree or on a CI run of another commit than the one shipped</td></tr>
+          <tr><td>2026-12-30</td><td>project-init adds <code>No probes for: &lt;framework&gt;</code> for a web framework without a references file; its template items move to <code>references/template-items.md</code></td><td><code>project-init</code></td><td>Only Next.js has framework probes, so an audit of a Django or Express project read as clean; the drafting rules are needed only when a template item is proposed</td></tr>
+          <tr><td>2026-12-30</td><td>A docstring or JSDoc block counts as a comment, written only when a linter, a documentation generator or the project's own public API asks for it; the <code>paths:</code> globs add <code>.mjs</code>, <code>.cjs</code>, <code>.mts</code> and <code>.cts</code></td><td><code>comments-conventions</code></td><td>The rule did not say whether public API documentation falls under "no comment by default"</td></tr>
         </tbody>
       </table>
     </div>

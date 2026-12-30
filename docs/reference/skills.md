@@ -25,8 +25,8 @@ and audit skills below in one pass.
   ([stacks.md](../../plugin/skills/project-baseline/references/stacks.md): the ecosystems, their lockfiles,
   workspace markers, test files and outdated commands), plus `next.config.*`, the test runner, CI workflows,
   infrastructure code, API routes or handlers, a database and migrations, and a UI. It runs nothing to find them.
-  In a workspace it reports a `Workspaces:` line and probes each package against its own stack; a language with
-  no probe references file gets `No probes for: <language>`.
+  In a workspace it reports a `Workspaces:` line and probes each package against its own stack; a language or web
+  framework with no probe references file gets `No probes for: <name>` (of the frameworks, only Next.js has one).
 - **Which skills apply:** project-baseline and docs-sync always; instruction-review when a
   `CLAUDE.md`/`AGENTS.md` exists; each conventions skill when its stack is present (typescript:
   `tsconfig.json` or `*.ts`; web-framework: a web framework dependency (`next`, `nuxt`, `@sveltejs/kit`,
@@ -550,11 +550,12 @@ publishing are separate steps the user starts.
 
 [Source](../../plugin/skills/deploy-checklist/SKILL.md). Run before a release, not at setup.
 
-- **Pre-deploy:** the repository's real test, lint, typecheck and build commands, green CI and the
-  release branch; migrations (staging run, backward compatibility, backup, lock time, tested
+- **Pre-deploy:** the release commit's SHA on the release branch; the repository's real test, lint, typecheck and
+  build commands, run on a clean checkout of that commit, and green CI for the same commit; migrations (staging run, backward compatibility, backup, lock time, tested
   rollback); feature-flag defaults; dashboards, error tracking, alerts and abort thresholds; the
   exact rollback command; a deployment window and an owner for an hour of monitoring.
-- **Verdict:** any failed or UNVERIFIED item is `NO-GO`; missing evidence is never counted as
+- **Verdict:** `GO` or `NO-GO` with the release commit's short SHA, valid for that commit only. Any failed or
+  UNVERIFIED item is `NO-GO`; missing evidence is never counted as
   passed. Migrations, flags, communication, monitoring and green CI can be `N/A: <reason>` when the repository
   shows they do not apply (for CI and monitoring the user also names the manual substitute); `N/A` passes the gate
   and is listed under the verdict. A specific fact you state counts as evidence,
@@ -928,8 +929,8 @@ Each conventions skill carries a `paths:` frontmatter key, a YAML list of globs 
 globs that activate a skill, relative to the primary working directory, as a comma string or a YAML list). Whether
 the globs activate a plugin skill is unverified (D27), so the trigger is the description; the globs name the files
 a skill applies to. The check requires a non-empty list of strings on every `*-conventions` skill (a comma string is
-rejected so the list stays checkable). The globs follow each skill's "Use when" scope: `typescript` is `**/*.ts` and
-`**/*.tsx`; `testing` the test file patterns; `monitoring` IaC and CI files plus alert and monitor files under `alerts/`, `monitoring/` or named `alert*.yml` and
+rejected so the list stays checkable). The globs follow each skill's "Use when" scope: `typescript` is `**/*.ts`,
+`**/*.tsx`, `**/*.mts` and `**/*.cts`; `testing` the test file patterns; `monitoring` IaC and CI files plus alert and monitor files under `alerts/`, `monitoring/` or named `alert*.yml` and
 `monitor*.yml` (a UI `alert.tsx` does not load it); `web-framework` `next.config.*`, the Next route files under `app/`
 (`page`, `layout`, `route`, `actions`, so an Angular `app/` folder does not load it), the `pages/` files, and `proxy.ts`
 and `middleware.ts`; `testing` also matches `__tests__/`, `tests/` and `e2e/` at any depth; `comments`,
@@ -1011,8 +1012,9 @@ retried, in one layer; authorization reads server-held facts.
 
 [Source](../../plugin/skills/comments-conventions/SKILL.md). Loads when writing or reviewing code comments in TypeScript, JavaScript, Python or shell files. No comment by
 default (rename or extract first); never restate the next line or explain the change; a comment
-only for a past bug, a directive with its reason, the reason a swallowed error is correct, or a non-obvious platform fact, in one line; update or delete the
-comment with the code it describes. It governs only the comments the agent adds and leaves
+only for a past bug, a directive with its reason, the reason a swallowed error is correct, or a non-obvious platform fact, in one line; a docstring
+or JSDoc block only when a linter, a documentation generator or the project's own public API asks for it, stating what the
+signature does not show; update or delete the comment with the code it describes. It governs only the comments the agent adds and leaves
 existing ones alone, so project-init does not audit it.
 
 ## Related

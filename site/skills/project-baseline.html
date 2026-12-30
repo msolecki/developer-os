@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/project-baseline/SKILL.md@1ffd35cd9c29">
+<meta name="dos-source" content="plugin/skills/project-baseline/SKILL.md@63e7c1555e0d">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -93,7 +93,7 @@
           <li>When <code>.worktrees/</code> is git-ignored, the test, lint and type-check configs exclude it, so a gate run in the main checkout does not pick up lane worktrees' copies: P3.</li>
           <li>Every CI and validation gate exits non-zero on failure, with no swallowed failure (an or-true fallback, <code>continue-on-error</code>): P2.</li>
         </ul>
-        The pinned-actions and gate-verdict probes are <code>rg</code> commands written out in the skill, so their pipes are copied as written.
+        The pinned-actions and gate-verdict probes are <code>rg</code> commands written out in the skill, so their pipes are copied as written. The pinned-actions probe leaves out commented-out lines and local <code>./</code> actions, quoted or not.
       </li>
       <li><strong>Leaves decisions to you.</strong> It never proposes a default for the package manager, the test runner, the authentication library, the monitoring stack or the commit message language. When the repository is inconsistent (two lockfiles, two test runners), it lists the evidence and asks you to choose.</li>
       <li><strong>Drafts the backlog items.</strong> One item per missing practice in the audit-to-backlog shape, filed under its severity and deduplicated against both backlog files. Each item is then matched against the plans and the backlog: labelled <code>new</code> or <code>extends &lt;ref&gt;</code> (written with an <code>Extends:</code> line), left out when a plan already covers it, and asked as a conflict question <code>D&lt;n&gt;</code> after the write question, with one side as A and the other as B, when it contradicts a plan step.</li>

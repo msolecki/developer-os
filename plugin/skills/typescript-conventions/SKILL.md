@@ -1,11 +1,13 @@
 ---
 name: typescript-conventions
-description: Use when about to write, change or review TypeScript (*.ts, *.tsx), even one small function; load it first. Strict mode, no new any, no as on external data, no floating promises.
+description: Use when about to write, change or review TypeScript (*.ts, *.tsx, *.mts, *.cts), even one function; load it first. Strict mode, no new any, no as on external data, no floating promises.
 license: MIT
 compatibility: "Claude Code"
 paths:
   - "**/*.ts"
   - "**/*.tsx"
+  - "**/*.mts"
+  - "**/*.cts"
 ---
 
 # TypeScript rules

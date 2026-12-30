@@ -13,14 +13,14 @@ Mark each item pass, fail, UNVERIFIED or `N/A: <reason>`. Mark it UNVERIFIED whe
 
 ## Pre-deploy
 
-1. Detect the package manager from the lockfile and run the repository's actual test, lint, typecheck, and build commands. Require green CI and the intended release branch.
+1. Name the release commit: the full SHA of the commit the deployment ships, on the intended release branch (for a tag, `git rev-parse '<tag>^{commit}'`, since an annotated tag has a SHA of its own; for a branch the deployment reads from the remote, the remote tip after a `git fetch`); ask when it is unclear. Detect the package manager from the lockfile and run the repository's actual test, lint, typecheck, and build commands on that commit: they count only when `git rev-parse HEAD` is that SHA and `git status --porcelain` was empty before they ran. Otherwise mark them UNVERIFIED and say what differs; never stash, reset or switch the user's checkout to get there. Require green CI for that same SHA (for example `gh run list --commit <sha>`); a run on another commit is not evidence, and a `user-stated` run counts when the user ties it to that commit ("the current main commit").
 2. For migrations, verify local/staging execution, backward compatibility, backup, expected lock/runtime, and tested rollback.
 3. Verify feature-flag defaults and rollout percentages for risky behavior.
 4. Confirm dashboards, error tracking, alerts, and explicit abort thresholds.
 5. Draft deployment/client/status communication when needed, but do not send without explicit authorization.
 6. Write the exact rollback command, estimated recovery steps, and trigger metrics.
 7. Confirm an appropriate deployment window and an owner available for at least one hour of monitoring.
-8. Return `GO` or `NO-GO`. Any failed or UNVERIFIED item from steps 1–7 means `NO-GO`; list what would turn it into `GO`. `N/A` items pass the gate: list each under the verdict with its reason, and its manual substitute where one stands in. When every item passes or is `N/A`, return `GO`.
+8. Return `GO` or `NO-GO` with the release commit's short SHA (`GO for 1a2b3c4`); the verdict holds for that commit only, so a new commit needs a new check. Any failed or UNVERIFIED item from steps 1–7 means `NO-GO`; list what would turn it into `GO`. `N/A` items pass the gate: list each under the verdict with its reason, and its manual substitute where one stands in. When every item passes or is `N/A`, return `GO`.
 
 ## Post-deploy
 

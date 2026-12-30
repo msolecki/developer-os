@@ -22,7 +22,7 @@ site/skills/open-pr.html 1d1df625d56d
 site/skills/parallel-lanes.html 362fd4644841
 site/skills/pr-cycle.html d66c0ac3899b
 site/skills/project-baseline.html ba505c3b7c24
-site/skills/project-init.html be53bf1e239d
+site/skills/project-init.html f68113c475d9
 site/skills/release-changelog.html 57e8061399c2
 site/skills/session-retro.html 07cc64c5680a
 site/skills/setup-check.html 492f02f2fd7e

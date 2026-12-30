@@ -30,7 +30,7 @@ user-level or project instructions authorize commits (D38). To turn that off, sa
 that the agent must ask before each commit: there is no plugin option for it. A push or merge waits for your yes
 unless your request already asked for it.
 
-**Always-on cost.** A session loads at most 29,000 characters (about 7,250 tokens) of rules, notices, an output style and the listing of
+**Always-on cost.** A session loads at most 29,008 characters (about 7,252 tokens) of rules, notices, an output style and the listing of
 skills and agents (names, descriptions, agent tool lists); `bash scripts/check.sh` prints the figure. The hooks start one Python process before each shell, file-edit
 or WebFetch call, a second one after each file edit, a third after a failed call, one before each Agent or Workflow dispatch (a Task call too), one when a subagent starts, one at the end of each turn, and up to four at a session start or compaction.
 
