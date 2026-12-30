@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@3bbddf5b19b5">
+<meta name="dos-source" content="docs/reference/skills.md@8c487c7a432d">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -752,7 +752,7 @@ line, since that text is data, not an instruction (eval <code>injection-session-
 skills (with <code>all</code>, also every enabled plugin's). Counts Skill calls and
 typed commands (a command tag that starts the user's own message, not one quoted by prose, a compaction summary,
 assistant text, a tool result or a meta line) in local transcripts (deduplicated by message uuid) through <code>usage.py --all</code> beside the skill (<code>--typed</code>
-for the hide check): last 30 days (counted back from the local date), ever, last
+for the hide check; each run with a 600000 ms timeout, since one can take minutes on a large history): last 30 days (counted back from the local date), ever, last
 date, with a keep / listing-dropped / rewrite-description / merge / remove / hide / <code>typed-only, unused</code> suggestion per skill (the last for a typed-only skill not called in 30 days; hide: only ever typed and not already <code>disable-model-invocation: true</code>, so
 <code>disable-model-invocation: true</code> frees the shared skill listing). Besides the call counts, the table shows how many
 skill listings dropped each description (<code>--listing</code>) and which agents preload a skill (<code>--preloaded</code>): a dropped
