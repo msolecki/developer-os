@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@5f8890089bbd">
+<meta name="dos-source" content="docs/product/decisions.md@991a867d4ca1">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -886,6 +886,8 @@ left failures 4 to 20 of a runaway loop silent, and the state file grew without 
 <code>--skip</code>, the hashed key also holds the error text. Each run of such a sequence that stops on the next commit's
 conflict names another commit and was counted as one repeated failure (#204); the same commit failing again still
 counts.</li>
+<li><strong>Amended 2026-12-30:</strong> PowerShell and Monitor calls with a command are keyed on the command, as Bash is, and a
+subagent, which has no user to ask, is told to stop and report back in its final answer (HOOKS-22).</li>
     </ul>
     <h2 id="d27-no-skill-paths-hook-if-or-precompact-hook-yet">D27. No skill <code>paths:</code>, hook <code>if:</code> or <code>PreCompact</code> hook yet</h2>
     <ul>

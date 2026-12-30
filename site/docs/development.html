@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@ee2a0bb9557e">
+<meta name="dos-source" content="docs/development.md@462ee39f81fd">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -337,7 +337,8 @@ that prints its <code>GIT_*</code> variables (none of the scrubbed ones may appe
 the variables set.</p>
     <p>A test run directly (<code>sh tests/&lt;name&gt;.test.sh</code>) is protected by <code>tests/lib.sh</code>, which unsets the same variables. Without
 that, a caller's <code>GIT_DIR</code> (a git hook sets it) sent a fixture's <code>git config core.hooksPath /dev/null</code> to the caller's
-repository and turned its hooks off. Every other <code>tests/*.sh</code> file loads <code>tests/lib.sh</code> before any line that names git
+repository and turned its hooks off. <code>tests/lib.sh</code> also unsets the <code>DEVELOPER_OS_*</code> switches a developer may have
+exported (<code>off</code> turned correct code red), so a test sets the ones it needs after sourcing it. Every other <code>tests/*.sh</code> file loads <code>tests/lib.sh</code> before any line that names git
 (a <code>lanes*</code> test through <code>tests/lanes-cases.sh</code>): <code>tests/git-env.test.sh</code> names each file that does not, and runs <code>tests/worktree-hooks.test.sh</code> and
 <code>tests/no-ai-attribution.test.sh</code> under a <code>GIT_DIR</code> whose repository must stay unchanged.</p>
     <p><code>tests/state-card.test.sh</code> runs <code>state-card.py</code> in a temporary git repository and checks that it
@@ -346,7 +347,8 @@ safe to show, and that the card is cut to its cap; it also checks the main check
 detached HEAD, a merge in progress, the <code>Branch:</code> mismatch warning, the state file's age, every <code>## &lt;skill&gt;</code> section
 shared under the cap, an <code>AGENTS.md</code> that is a link to <code>/dev/zero</code>, and the shared budget of a hanging git;
 <code>tests/hook-helpers.test.sh</code> checks the helpers in <code>_devos.py</code> the hooks share, <code>git_dirs</code> and <code>main_checkout</code>
-among them;
+among them, that no other hook defines a function of a <code>_devos.py</code> name, that a run of each hook script but
+<code>guard.py</code> leaves no <code>__pycache__</code>, and that <code>tests/lib.sh</code> unsets every switch the plugin reads;
 <code>tests/session-start.test.sh</code> runs the core-rules command and expects the python3 warning line only when no working
 python3 3.8 or later is on <code>PATH</code>;
 <code>tests/subagent-rules.test.sh</code> runs <code>subagent-rules.py</code> for a writing agent, a read-only built-in or developer-os
@@ -363,7 +365,7 @@ directory cannot be used;
 <code>tests/guard-cpu.test.sh</code> holds the guard's CPU-time limits (2000 <code>-c</code> words, 3000 <code>git -c</code> pairs, 10000 quoted words and the other linear-input cases, each within 1 s or 25 times the calibration workload, whichever is more, and the ordinary-call and 300-line <code>--body</code> budgets as ratios to a calibration workload; a guard that exits non-zero or writes to stderr fails a case too, since a crash fails open fast), split out so only it runs alone; the hook tests run the hooks
 with <code>DEVELOPER_OS_HOOK_TRACE=1</code> and fail on any stderr, so a crash cannot pass as a silent pass (a crash also
 appends a line to <code>errors.jsonl</code> in the plugin data directory, next to the guard's <code>asks.jsonl</code>);
-<code>tests/repeat-failure.test.sh</code> feeds failed tool calls to <code>repeat-failure.py</code> and expects the reminder at every third failure of the same call and the ask-the-user escalation from the sixth;
+<code>tests/repeat-failure.test.sh</code> feeds failed tool calls to <code>repeat-failure.py</code> and expects the reminder at every third failure of the same call and the ask-the-user escalation from the sixth (a subagent is told to report back), with the PowerShell and Monitor call keys;
 <code>tests/capture-nudge.test.sh</code> builds synthetic transcripts and checks the exit code, the JSON output and the message;
 <code>tests/brain-nudge.test.sh</code> runs <code>brain-nudge.py</code> and the plan trigger of <code>patterns.py</code> with a temporary vault and synthetic transcripts and checks the one reminder per session across both triggers, silence after a brain-search Skill call or a typed <code>/brain-search</code> (not after either form quoted in a tool result), at a look-up agent's dispatch without spending the marker, without a vault, in a subagent, with the <code>brain_index</code> switch off, and for the state card and backlog files under <code>docs/plans/</code>;
 <code>tests/notices.test.sh</code> runs <code>notices.py</code> with a fake plugin root, config directory and vault and checks each notice, its throttle, that a project's <code>CLAUDE.md</code> is ignored, that the <code>brain_vault</code> option in the user-level <code>settings.json</code> wins over the line, an empty one falls back to it and its environment variable is ignored, and that no note name is printed;
@@ -506,8 +508,8 @@ every worktree shares, and the exit codes (0, 1, 2; 2 also for a bare repository
 relative path);
 <code>tests/patterns.test.sh</code> feeds edits to <code>patterns.py</code> and expects the note for each pattern and silence
 for a test path, a Markdown file and an edit that adds nothing, a state directory of mode 700 with files of
-mode 600, a session file 9 days old removed while newer ones stay, and the list of shown notes cut to its
-newest 5000;
+mode 600, a session file 9 days old removed while newer ones stay (also by a run that prints nothing), and the
+list of shown notes cut to its newest 5000;
 <code>tests/setup-check.test.sh</code> runs setup-check's <code>check.py</code> with a fake <code>PATH</code> and config directory and checks
 each line, that a vault path in a project's <code>CLAUDE.md</code> is ignored, that <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY=1</code>
 counts as auto memory off, that the auto-memory advice waits for a promoted note (an empty vault, an approved capture in <code>_inbox/</code>, an inbox, archived or template note and a shipped sample do not count; a missing vault holds none), that the script runs without <code>os.getuid</code>, and that a hanging <code>gh auth status</code> is cut off with a warning while the later

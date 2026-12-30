@@ -319,7 +319,8 @@ the variables set.
 
 A test run directly (`sh tests/<name>.test.sh`) is protected by `tests/lib.sh`, which unsets the same variables. Without
 that, a caller's `GIT_DIR` (a git hook sets it) sent a fixture's `git config core.hooksPath /dev/null` to the caller's
-repository and turned its hooks off. Every other `tests/*.sh` file loads `tests/lib.sh` before any line that names git
+repository and turned its hooks off. `tests/lib.sh` also unsets the `DEVELOPER_OS_*` switches a developer may have
+exported (`off` turned correct code red), so a test sets the ones it needs after sourcing it. Every other `tests/*.sh` file loads `tests/lib.sh` before any line that names git
 (a `lanes*` test through `tests/lanes-cases.sh`): `tests/git-env.test.sh` names each file that does not, and runs `tests/worktree-hooks.test.sh` and
 `tests/no-ai-attribution.test.sh` under a `GIT_DIR` whose repository must stay unchanged.
 
@@ -329,7 +330,8 @@ safe to show, and that the card is cut to its cap; it also checks the main check
 detached HEAD, a merge in progress, the `Branch:` mismatch warning, the state file's age, every `## <skill>` section
 shared under the cap, an `AGENTS.md` that is a link to `/dev/zero`, and the shared budget of a hanging git;
 `tests/hook-helpers.test.sh` checks the helpers in `_devos.py` the hooks share, `git_dirs` and `main_checkout`
-among them;
+among them, that no other hook defines a function of a `_devos.py` name, that a run of each hook script but
+`guard.py` leaves no `__pycache__`, and that `tests/lib.sh` unsets every switch the plugin reads;
 `tests/session-start.test.sh` runs the core-rules command and expects the python3 warning line only when no working
 python3 3.8 or later is on `PATH`;
 `tests/subagent-rules.test.sh` runs `subagent-rules.py` for a writing agent, a read-only built-in or developer-os
@@ -346,7 +348,7 @@ directory cannot be used;
 `tests/guard-cpu.test.sh` holds the guard's CPU-time limits (2000 `-c` words, 3000 `git -c` pairs, 10000 quoted words and the other linear-input cases, each within 1 s or 25 times the calibration workload, whichever is more, and the ordinary-call and 300-line `--body` budgets as ratios to a calibration workload; a guard that exits non-zero or writes to stderr fails a case too, since a crash fails open fast), split out so only it runs alone; the hook tests run the hooks
 with `DEVELOPER_OS_HOOK_TRACE=1` and fail on any stderr, so a crash cannot pass as a silent pass (a crash also
 appends a line to `errors.jsonl` in the plugin data directory, next to the guard's `asks.jsonl`);
-`tests/repeat-failure.test.sh` feeds failed tool calls to `repeat-failure.py` and expects the reminder at every third failure of the same call and the ask-the-user escalation from the sixth;
+`tests/repeat-failure.test.sh` feeds failed tool calls to `repeat-failure.py` and expects the reminder at every third failure of the same call and the ask-the-user escalation from the sixth (a subagent is told to report back), with the PowerShell and Monitor call keys;
 `tests/capture-nudge.test.sh` builds synthetic transcripts and checks the exit code, the JSON output and the message;
 `tests/brain-nudge.test.sh` runs `brain-nudge.py` and the plan trigger of `patterns.py` with a temporary vault and synthetic transcripts and checks the one reminder per session across both triggers, silence after a brain-search Skill call or a typed `/brain-search` (not after either form quoted in a tool result), at a look-up agent's dispatch without spending the marker, without a vault, in a subagent, with the `brain_index` switch off, and for the state card and backlog files under `docs/plans/`;
 `tests/notices.test.sh` runs `notices.py` with a fake plugin root, config directory and vault and checks each notice, its throttle, that a project's `CLAUDE.md` is ignored, that the `brain_vault` option in the user-level `settings.json` wins over the line, an empty one falls back to it and its environment variable is ignored, and that no note name is printed;
@@ -489,8 +491,8 @@ every worktree shares, and the exit codes (0, 1, 2; 2 also for a bare repository
 relative path);
 `tests/patterns.test.sh` feeds edits to `patterns.py` and expects the note for each pattern and silence
 for a test path, a Markdown file and an edit that adds nothing, a state directory of mode 700 with files of
-mode 600, a session file 9 days old removed while newer ones stay, and the list of shown notes cut to its
-newest 5000;
+mode 600, a session file 9 days old removed while newer ones stay (also by a run that prints nothing), and the
+list of shown notes cut to its newest 5000;
 `tests/setup-check.test.sh` runs setup-check's `check.py` with a fake `PATH` and config directory and checks
 each line, that a vault path in a project's `CLAUDE.md` is ignored, that `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`
 counts as auto memory off, that the auto-memory advice waits for a promoted note (an empty vault, an approved capture in `_inbox/`, an inbox, archived or template note and a shipped sample do not count; a missing vault holds none), that the script runs without `os.getuid`, and that a hanging `gh auth status` is cut off with a warning while the later

@@ -147,9 +147,18 @@ check "linked worktree: main checkout found" "$(D=$tmp/lane M=$tmp/repo py "$mc"
 check "main checkout subdirectory: none" "$(D=$tmp/repo/sub M=$tmp/repo py "$mc")" "False None"
 check "outside git: no dirs" "$(D=$tmp/plain py 'print(_devos.git_dirs(os.environ["D"]))')" None
 
+# TEST-13: a switch the developer exported must not reach a test, so lib.sh drops every one a hook or skill reads
+# (DEVELOPER_OS_HOOK_TRACE only adds a traceback; the tests set it themselves).
+for v in $(grep -rhoE --include='*.py' 'DEVELOPER_OS_[A-Z_]+' "$hooks" "$here/../plugin/skills" | sort -u |
+  grep -v '^DEVELOPER_OS_HOOK_TRACE$'); do
+  check "lib.sh drops $v" "$(export "$v=off"; . "$here/lib.sh"; printenv "$v" || echo unset)" unset
+done
+
 # Each hook loads the module under python3 -I (no script directory on sys.path) and fails open without it.
-for h in brain-index brain-nudge capture-nudge notices parallel-rules repeat-failure state-card; do
-  check "$h imports _devos" "$(grep -c '^    import _devos$' "$hooks/$h.py")" 1
+for h in "$hooks"/*.py; do
+  n=${h##*/}
+  case $n in _*|guard.py|guard_core.py|patterns.py) continue ;; esac
+  check "${n%.py} imports _devos" "$(grep -c '^    import _devos$' "$h")" 1
 done
 mkdir -p "$tmp/lone"
 cp "$hooks/state-card.py" "$tmp/lone/"
@@ -157,7 +166,10 @@ check "missing module: exit 0, no output" \
   "$(printf '{"source":"compact"}' | python3 -I "$tmp/lone/state-card.py" 2>&1; echo "exit=$?")" "exit=0"
 
 # The guard (guard.py, guard_core.py) and patterns.py do not load _devos.py, so they may keep their own helpers.
-dups=$(grep -lE '^def (field|owned_dir|option|vault_path|head|git)\(' "$hooks"/*.py | grep -vE '/(_devos|guard|guard_core|patterns)\.py$' || true)
+names=$(<"$hooks/_devos.py" sed -n 's/^def \([A-Za-z0-9_]*\)(.*/\1/p' | tr '\n' '|')
+names=${names%|}
+check "helper names come from _devos.py" "$(has "|$names|" '|read_regular|')" yes
+dups=$(grep -lE "^def ($names)\(" "$hooks"/*.py | grep -vE '/(_devos|guard|guard_core|patterns)\.py$' || true)
 check "no copied helper outside _devos.py" "$dups" ""
 
 # guard_core.vault_path() delegates to _devos.vault_path(): both read the same vault from the same config.
@@ -208,8 +220,18 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.environ["HOOKS"])
 import _devos
 print(_devos.vault_path(os.environ["C"]), _devos.vault_path(os.environ["C"] + "/..") is not None)')" "None True"
-[ -d "$hooks/__pycache__" ] && [ -n "$(find "$hooks/__pycache__" -name '_devos*' -newer "$tmp/f" 2>/dev/null)" ] && r=yes || r=no
-check "running the helpers writes no bytecode into the plugin" "$r" no
+# HOOKS-18: a hook run by plain python3 leaves no __pycache__ in the (installed) plugin directory. guard.py keeps its
+# bytecode on purpose. The list comes from the files, so a hook that drops the flag stays on it.
+cp -R "$hooks" "$tmp/hookcopy"
+mkdir -p "$tmp/bc-home"
+for h in "$tmp/hookcopy"/*.py; do
+  n=${h##*/}
+  case $n in _*|guard.py|guard_core.py) continue ;; esac
+  rm -rf "$tmp/hookcopy/__pycache__"
+  (cd "$tmp/bc-home" && printf '{}' | env -u PYTHONDONTWRITEBYTECODE -u PYTHONPYCACHEPREFIX HOME="$tmp/bc-home" \
+    CLAUDE_CONFIG_DIR="$tmp/bc-home" CLAUDE_PLUGIN_DATA="$tmp/bc-home/data" python3 "$h" >/dev/null 2>&1)
+  check "$n writes no bytecode into the plugin" "$?$([ -e "$tmp/hookcopy/__pycache__" ] && echo ' __pycache__')" 0
+done
 
 # PRUNE-01: prune(dir, days=8) removes regular files older than the limit; links, directories and young files stay; a
 # missing or unreadable directory raises nothing. repeat-failure.py prunes its state dir with this helper too (HOOKS-16).

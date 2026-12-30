@@ -850,6 +850,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   `--skip`, the hashed key also holds the error text. Each run of such a sequence that stops on the next commit's
   conflict names another commit and was counted as one repeated failure (#204); the same commit failing again still
   counts.
+- **Amended 2026-12-30:** PowerShell and Monitor calls with a command are keyed on the command, as Bash is, and a
+  subagent, which has no user to ask, is told to stop and report back in its final answer (HOOKS-22).
 
 ## D27. No skill `paths:`, hook `if:` or `PreCompact` hook yet
 
