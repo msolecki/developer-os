@@ -253,12 +253,14 @@ project or empty (in `_inbox/` too, where an approved capture waits; `status: in
 stack (or an alias: `nodejs`, `javascript`, `js`, `ts`, `next`, `golang`), is a candidate. After the project's notes,
 and only when all of them are listed, the newest 3 follow under `Same stack, other projects (<stacks>):`, within the same
 25-line and 3000-byte caps. After a compaction there is no such section, and a repository without a marker has none.
-A note reaches another project's session only through a stack tag you gave it; `DEVELOPER_OS_BRAIN_INDEX=off` (option
+A note reaches another project's session only through a stack tag you gave it, and only in a repository whose slug
+has a listed note of its own; a slug without one prints nothing. `DEVELOPER_OS_BRAIN_INDEX=off` (option
 `brain_index`) turns the whole index off.
 
 **Trust:** the slug is repository content. The project template tracks `_Context.md` (D30), so a cloned repository
-carries it: one whose `_Context.md` names another of your projects' slugs gets that project's note paths and
-summaries into its sessions; it cannot name a directory, since the vault
+carries it: one whose `_Context.md` names the slug of one of your projects gets that project's note paths and
+summaries into its sessions, and with a stack marker up to 3 of the same-stack notes of your other projects; an
+invented slug gets nothing. It cannot name a directory, since the vault
 path comes from user-level config only and the slug pattern admits no path. When you work in a repository you do
 not trust, start the session with `DEVELOPER_OS_BRAIN_INDEX=off`.
 

@@ -384,7 +384,11 @@ cfg3 startup "$tmp/repo2"
 check "stack follows the markers: Cargo.toml names rust, package.json node" "$(has 'Same stack, other projects (node, rust):')$(has 'rust-tip')$(has 'node-cache')$(has 'ts-strict')" yesyesyesno
 rm -f "$vault"/DEV/ts-own.md "$vault"/_inbox/*.md "$vault"/DEV/fresh-claim.md "$vault"/DEV/stale-claim.md "$vault"/DEV/quoted-verified.md "$vault"/DEV/no-verified.md
 cfg3 startup "$tmp/repo2"
-check "cross-project only: header and section" "$(has '## Project knowledge in the vault (demo-app)')$(has 'Same stack')" yesyes
+# HOOKS-28: a slug with no note of its own, as a cloned repository can invent, is shown no other project's note.
+check "no note of the slug: no other project's note either" "$out" ""
+note DEV/own-again.md demo-app active "$(ago 1)" "Own note."
+cfg3 startup "$tmp/repo2"
+check "one note of the slug: the stack section follows" "$(has 'DEV/own-again.md')$(has 'Same stack')" yesyes
 rm -f "$vault"/DEV/*.md
 cfg3 startup "$tmp/repo2"
 check "nothing for the project and the stack: silent" "$out" ""
@@ -393,10 +397,11 @@ check "nothing for the project and the stack: silent" "$out" ""
 note _inbox/node-approved.md '' active "$(ago 2)" "Approved lesson, still in the inbox folder." "tags: [node]\n"
 note _inbox/node-pending.md '' inbox "$(ago 1)" "Waiting for review." "tags: [node]\n"
 note _inbox/node-imported.md '' active "$(ago 1)" "Imported." "tags: [node]\norigin: external\n"
+note DEV/own-again.md demo-app active "$(ago 1)" "Own note."
 cfg3 startup "$tmp/repo2"
 check "cross-project: an active _inbox/ note with empty project is listed with its summary" "$(has 'Same stack, other projects')$(printf '%s\n' "$out" | grep -c '^_inbox/node-approved.md — Approved lesson, still in the inbox folder.$')" "yes1"
 check "cross-project: an unreviewed _inbox/ note stays out" "$(has 'node-pending')$(has 'node-imported')" nono
-rm -f "$vault"/_inbox/*.md
+rm -f "$vault"/_inbox/*.md "$vault"/DEV/own-again.md
 unset vault
 
 # A CRLF user-level CLAUDE.md still names the vault (T14).
