@@ -4,7 +4,7 @@
 # Run from the repository root: sh tests/check-release.test.sh
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
-failed=0
+. "$(dirname "$0")/lib.sh" || exit 1
 script=$(cd "$(dirname "$0")/.." && pwd)/scripts/check-release.py
 r=$T/repo
 # An identity of its own: `git tag -a` needs one, and a CI runner has none.

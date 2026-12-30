@@ -867,7 +867,7 @@ if [ -z "${CHECK_TEST_COPY:-}" ] || [ -n "${CHECK_TEST_RUN_TESTS:-}" ]; then
   mkdir "$tlogs"
   # The tests build their own fixture repositories: a caller's repository-location git variables (a sandboxed worker
   # sets GIT_OBJECT_DIRECTORY and GIT_ALTERNATE_OBJECT_DIRECTORIES) would send every fixture's objects to the caller's
-  # repository and break `git push` and `git rev-parse` there. A test run directly scrubs them itself (tests/guard.test.sh).
+  # repository and break `git push` and `git rev-parse` there. A test run directly drops them through tests/lib.sh.
   # No test runs longer than CHECK_TEST_TIMEOUT (default 400 s): a hung test fails with a message and the worker's
   # Stop hook, which gives the whole check 850 s, never waits for it (scripts/run-scrubbed.sh, tests/git-env.test.sh).
   # tests/guard.test.sh, the slowest, runs as shards side by side: `<test>@K` is its Kth of $shards (GUARD_TEST_SHARD).

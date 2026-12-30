@@ -317,6 +317,12 @@ that prints its `GIT_*` variables (none of the scrubbed ones may appear, other v
 3 s limit (the fixture started, its grandchild does not survive), on one that exits 3 (status kept, no message), and on `tests/brain-index.test.sh` with
 the variables set.
 
+A test run directly (`sh tests/<name>.test.sh`) is protected by `tests/lib.sh`, which unsets the same variables. Without
+that, a caller's `GIT_DIR` (a git hook sets it) sent a fixture's `git config core.hooksPath /dev/null` to the caller's
+repository and turned its hooks off. Every other `tests/*.sh` file loads `tests/lib.sh` before any line that names git
+(a `lanes*` test through `tests/lanes-cases.sh`): `tests/git-env.test.sh` names each file that does not, and runs `tests/worktree-hooks.test.sh` and
+`tests/no-ai-attribution.test.sh` under a `GIT_DIR` whose repository must stay unchanged.
+
 `tests/state-card.test.sh` runs `state-card.py` in a temporary git repository and checks that it
 prints nothing outside `compact`/`resume`/`fork`, that the card holds the plan and state file only when they are
 safe to show, and that the card is cut to its cap; it also checks the main checkout's plan in a linked worktree, a
@@ -503,8 +509,8 @@ case that allows them); it expects the diff and the paid command
 without a run and an unchanged tree, and exit 2 for a pattern that matches nothing or only empty text, an unknown
 case, a file outside `plugin/` or an invalid pattern.
 `tests/lib.sh` is the shared assertion helper, not a test: a test sources it by path (`. "$(dirname "$0")/lib.sh" || exit 1`,
-before any `cd`), calls `assert_eq NAME WANT GOT` through a one-line alias that keeps its own call sites, and ends with
-`exit "$failed"`. The tests with another contract keep their own helper: `tests/guard.test.sh`, `tests/lanes.test.sh`,
+before any `cd` and any git command), calls `assert_eq NAME WANT GOT` through a one-line alias that keeps its own call sites, and ends with
+`exit "$failed"`. The tests with another contract load it too, for the git variables it drops, and keep their own helper: `tests/guard.test.sh`, `tests/lanes.test.sh`,
 `tests/parallel-rules.test.sh`, `tests/state-card-compactions.test.sh`, `tests/subagent-rules.test.sh`,
 `tests/project-baseline-probes.test.sh` and `tests/instruction-review-probes.test.sh` (a `fails` counter, another
 argument order or output stream), `tests/site-page.test.sh` (it greps a file), `tests/conventions-probes.test.sh` and the

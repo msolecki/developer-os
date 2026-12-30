@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@58fe9592e1f4">
+<meta name="dos-source" content="CHANGELOG.md@282fdb9af589">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -125,6 +125,9 @@ audit and say to use a workflow.</li>
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>A script test run directly no longer writes to the repository a caller's <code>GIT_DIR</code> names, where it could leave
+<code>core.hooksPath=/dev/null</code> and turn the git hooks off. Every test loads <code>tests/lib.sh</code>, which drops the
+caller's git variables, and <code>tests/git-env.test.sh</code> names a test file that does not.</li>
 <li>implement-backlog no longer pushes past a git hook that its worktree lacks (a relative, git-ignored
 <code>core.hooksPath</code>, as husky v9 sets, which git skips without a message). <code>worktree_hooks.py</code> names the missing hooks
 after each <code>git worktree add</code> and before a push; the skill installs them, or runs the gate by hand and says so.

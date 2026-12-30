@@ -22,3 +22,8 @@ check() { assert_eq "$3" "$2" "$1"; }
 
 # has HAYSTACK NEEDLE: prints yes or no, so a case can read: check "$(has "$out" text)" yes "names the text".
 has() { case $1 in *"$2"*) echo yes ;; *) echo no ;; esac; }
+
+# A caller's repository-location variables (a git hook sets GIT_DIR, a sandboxed worker GIT_OBJECT_DIRECTORY) would send a
+# fixture's `git config` and objects to the caller's repository. The same list as scripts/run-scrubbed.sh.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR \
+  GIT_NAMESPACE GIT_PREFIX GIT_CONFIG GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
