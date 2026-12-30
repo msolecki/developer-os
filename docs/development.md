@@ -99,7 +99,7 @@ attribution line (D29 amended 2026-12-18 and 2026-12-28); it is not a required c
 A separate `hooks` job (D29) runs the hook and skill-script tests (those that need only `python3`, `git` and `sh`: the
 list is in the job) on `ubuntu-24.04` with Python 3.8 and 3.13, `macos-15-intel` with 3.8 and `macos-15` with 3.13 through
 `actions/setup-python`; 3.8 has no arm64 macOS build, hence the Intel image. Each leg runs `tests/guard-cpu.test.sh`
-first and alone, then the other tests side by side (`xargs -P`, one per CPU) into per-test logs, each test under `scripts/run-scrubbed.sh` with a 400 s limit (1000 s on the coverage leg, where coverage.py slows every `python3` subprocess, and on the Intel macOS leg, where the guard test ran past 400 s); it prints the log of every expected
+first and alone, then the other tests side by side (`xargs -P`, one per CPU), the slowest ones started first and `tests/guard.test.sh` split into shards (`GUARD_TEST_SHARD=K/N`, one per CPU, at most six), into per-test logs (one per shard), each test or shard under `scripts/run-scrubbed.sh` with a 400 s limit (1000 s on the coverage leg, where coverage.py slows every `python3` subprocess, and on the Intel macOS leg, where the guard test ran past 400 s); it prints the log of every expected
 test when the step ends, also when the step is cancelled, and names every test that did not pass (failed, hung or never
 started). It never replaces `check`. A `required` job (`needs: [check, hooks]`, `if: always()`) fails unless `check` and every
 `hooks` leg succeeded; a skipped or cancelled job fails it too.

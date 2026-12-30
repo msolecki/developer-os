@@ -411,7 +411,8 @@ def scan(path, start, scope, seen, found, errors, gone=None):
                         names[b.get("id")] = b.get("name", "?")
                         said = ""  # text followed by a tool call is not what the user answers
                         command = (b.get("input") or {}).get("command") if b.get("name") == "Bash" else None
-                        if isinstance(command, str) and finishes(command):
+                        # finishes() reads the command as the shell does, which is costly over a wide window.
+                        if isinstance(command, str) and ("commit" in command or "merge" in command) and finishes(command):
                             finishers.add(b.get("id"))
                     elif b.get("type") == "text":
                         text = b.get("text", "")

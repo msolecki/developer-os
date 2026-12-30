@@ -1051,6 +1051,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   plugin eval") turned the run red; it passes now. Claude followed by another word ("for", "on", "via") passes too.
 - **Amended 2026-12-30 (CHECK-18):** the Docs standard stage fails when it reads no name from a project template. A
   template rewritten past the stage's patterns gave it nothing to compare, and it passed.
+- **Amended 2026-12-31 (PERF-09):** each `hooks` leg runs `tests/guard.test.sh` as shards side by side, one per CPU and
+  at most six, and starts the slowest tests first, as `scripts/check.sh` does: the slowest leg sets a pull request's wait.
+  The gain was estimated at 1 to 4 minutes and is not yet measured on a runner.
 
 ## D30. The project's vault notes load at session start
 
