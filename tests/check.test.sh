@@ -791,11 +791,11 @@ edit .github/workflows/check.yml 's/npm ci --ignore-scripts/npm install -g --ign
 run "CI installs Claude Code without the lockfile" fail "versions: .github/workflows/check.yml: Claude Code is not installed with npm ci"
 
 # release.yml runs the tag's own check-release.py with a write token, so the ancestry check must come before it (S6-12).
-perl -0pi -e 's/(          git merge-base --is-ancestor [^\n]*\n[^\n]*\n)(          python3 scripts\/check-release\.py versions[^\n]*\n)/$2$1/' "$r/.github/workflows/release.yml"
+perl -0pi -e 's/(          git merge-base --is-ancestor [^\n]*\n[^\n]*\n)((?:          [^\n]*\n)*?)(          python3 scripts\/check-release\.py versions[^\n]*\n)/$3$1$2/' "$r/.github/workflows/release.yml"
 run "release.yml runs the tag's script before the ancestry check" fail "workflows: .github/workflows/release.yml: the ancestry check"
 
 # A comment that quotes the command is no command: the gate reads only lines that start with it.
-perl -0pi -e 's/(          git merge-base --is-ancestor [^\n]*\n[^\n]*\n)(          python3 scripts\/check-release\.py versions[^\n]*\n)/$2$1/; s/(          git fetch --force --no-tags)/          # git merge-base --is-ancestor is the ancestry check\n$1/' "$r/.github/workflows/release.yml"
+perl -0pi -e 's/(          git merge-base --is-ancestor [^\n]*\n[^\n]*\n)((?:          [^\n]*\n)*?)(          python3 scripts\/check-release\.py versions[^\n]*\n)/$3$1$2/; s/(          git fetch --force --no-tags)/          # git merge-base --is-ancestor is the ancestry check\n$1/' "$r/.github/workflows/release.yml"
 run "release.yml quotes the ancestry command in a comment before the script runs first" fail "workflows: .github/workflows/release.yml: the ancestry check"
 
 # The other release gates run only on a tag, so no pull request run would notice one removed.
