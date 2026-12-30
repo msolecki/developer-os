@@ -92,13 +92,16 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Session hooks no longer start a program that a repository's own git configuration or hooks name. In a repository
   delivered with its `.git` directory, brain-index ran a clean filter (a submodule's too), `gpg.program`, the
-  `post-index-change` hook or a partial clone's remote command at session start when a vault was configured.
-  SECURITY.md and setup-check say to read `.git/config` first (SEC-28).
+  `post-index-change` hook or a partial clone's remote command at session start when a vault was configured. SECURITY.md
+  and setup-check say to read `.git/config`, `.git/info/attributes` and `.git/hooks/` first (SEC-28).
 - pr-cycle, audit-to-backlog and implement-backlog no longer take a file git tracks as your own decision. A committed
   `docs/plans/.devos-state.md` resumes nothing, a committed review report replaces no reviewer, and a committed
-  `docs/plans/approved/<ID>.md` is a pending plan that you are asked about (SEC-29).
+  `docs/plans/approved/<ID>.md` is a pending plan that you are asked about. One script, `own_file.py`, tells such a file
+  from your own, also behind a symlink, in a submodule or under a look-alike name, which the state card refuses too
+  (SEC-29).
 - open-pr and implement-backlog write the PR title in single quotes, so the shell no longer runs a command between
-  backticks in a commit subject. open-pr refuses a branch, base or remote name outside the safe pattern (SEC-30).
+  backticks in a commit subject. Both refuse a branch or base name outside the safe pattern, open-pr a remote name too
+  (SEC-30).
 - Guard: a crash inside a check that reads the disk or runs git is logged and traced like any other crash, instead of
   passing without a word. The call still passes, and an `OSError` stays unlogged (GUARD-62).
 - The documented Claude Code floor is 2.1.271, the oldest release that keeps your `CLAUDE.md` out of the verifier's

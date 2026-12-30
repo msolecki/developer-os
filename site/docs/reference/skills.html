@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@f0d0efe73a64">
+<meta name="dos-source" content="docs/reference/skills.md@451b53eae3f8">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -224,7 +224,7 @@ first decides whether the repository is trusted (asking once when unclear): a th
 first dispatch it writes the decision as <code>Trusted: yes</code> or <code>Trusted: no</code> in its <code>.devos-state.md</code> section; after a
 compaction a missing line, or a state file git tracks, means not trusted. Each
 perspective's report is written to <code>docs/plans/.devos-audit/&lt;date&gt;/</code> (never committed), and a resumed run dispatches
-only the missing ones. A state or report file that git tracks, or one reached through a symlink, resumes nothing and
+only the missing ones. A state or report file that git tracks, or one that a symlink, a submodule or a look-alike name brought in, resumes nothing and
 replaces no reviewer: it is reported, the perspective is dispatched as in a fresh run, and the new reports go to a
 directory git tracks nothing in. Every finding needs <code>file:line</code>, current-code
 evidence, a fix, a <code>Done when</code> and a runnable <code>Check</code> (a negated grep paired with <code>test -f</code>, no
@@ -318,7 +318,7 @@ and reviewed, and a red suite is never pushed. The push of the base merge alone,
 suite first too.</li>
 <li><strong>Resume:</strong> its state section keeps the step, your fix choice and the approved findings. An interrupted run
 continues at the recorded step (at the conflict step while the merge is in progress), and from the fix step on
-asks whether uncommitted edits are its own. A state file that git tracks, or one reached through a symlink, is
+asks whether uncommitted edits are its own. A state file that git tracks, or one that a symlink, a submodule or a look-alike name brought in, is
 reported and ignored, so nothing resumes from it; a run that does resume still makes the trust read before a step
 that runs the head's code.</li>
     </ul>
@@ -450,7 +450,7 @@ trusted, and for an item with an <code>Unverified: Check not run (untrusted repo
 repository code (tests, lint, type-check, build, a package manager, a repository script) runs, by the session or a
 delegate, before your explicit yes, which names what will run. Without it at the baseline the run stops and lists the
 commands. The decision is kept on the state section's <code>Trust:</code> line, for this run only, and ignored in a state file git tracks.</li>
-<li><strong>Tracked files:</strong> a state file or an approved plan that git tracks, or one reached through a symlink, never stands for
+<li><strong>Tracked files:</strong> a state file or an approved plan that git tracks, or one that a symlink, a submodule or a look-alike name brought in, never stands for
 you: nothing resumes from the state file, and <code>docs/plans/approved/&lt;ID&gt;.md</code> is treated as a pending plan, whose text
 you are shown and asked about.</li>
 <li><strong>Plan-backed items:</strong> a backlog bullet, checkbox or plain, that links or names one plan in the planning
@@ -795,7 +795,7 @@ a project file; a <code>CLAUDE_CONFIG_DIR</code> inside the repository is ignore
 version (<code>claude</code> on <code>PATH</code>, 2.1.353 or later), and <code>hook errors</code> (a hook that crashed in the last 7 days and failed open).
 It then gives the fix for each line that is not <code>ok</code>, and last the external-repository step no
 script can check (read <code>.claude/settings.json</code>, <code>.claude/hooks/</code> and <code>.mcp.json</code> before the first session there,
-and <code>.git/config</code> when the repository came with its <code>.git</code> directory, and start it in plan mode). Read-only: it installs nothing and edits no setting.</p>
+and <code>.git/config</code>, <code>.git/info/attributes</code> and <code>.git/hooks/</code> when the repository came with its <code>.git</code> directory, and start it in plan mode). Read-only: it installs nothing and edits no setting.</p>
     <p>After the script's lines it asks the model whether <code># developer-os core rules</code>, the first line of the core rules'
 SessionStart output, is in its context: no script can see that, and without it no plugin rule applies in the session.</p>
     <h2 id="brain-obsidian-vault">Brain (Obsidian vault)</h2>

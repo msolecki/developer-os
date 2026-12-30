@@ -485,6 +485,9 @@ worktree, then expects that hook to be named, husky's shims without a project ho
 husky hook only the main checkout wrote and one missing from a submodule's worktree to be named, silence for hooks
 every worktree shares, and the exit codes (0, 1, 2; 2 also for a bare repository or a separate git directory with a
 relative path);
+`tests/own-file.test.sh` runs implement-backlog's `own_file.py` on temporary repositories: the user's own file counts,
+also ignored, from a subdirectory or in a linked worktree; a tracked one, one behind a symlink or in a submodule, a
+committed look-alike name (on a volume that folds it) and any file outside a repository do not;
 `tests/patterns.test.sh` feeds edits to `patterns.py` and expects the note for each pattern and silence
 for a test path, a Markdown file and an edit that adds nothing, a state directory of mode 700 with files of
 mode 600, a session file 9 days old removed while newer ones stay, and the list of shown notes cut to its

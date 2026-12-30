@@ -77,13 +77,13 @@ def tracked_plans():
 
 def local_state(tracked):
     """Only a fresh, untracked, ignored regular file, so a cloned repository cannot plant instructions there."""
-    return (tracked is not None and os.path.isfile(STATE) and not any(os.path.islink(p) for p in (STATE, "docs/plans", "docs"))
+    return (tracked is not None and os.path.isfile(STATE) and not _devos.exact(".", STATE)
             and norm(STATE) not in tracked and budgeted_git("check-ignore", "-q", STATE)[0] == 0 and fresh(STATE))
 
 
 def newest_plan(tracked):
     """Newest untracked plan of the last 7 days with a plain name (no byte can carry text into the card)."""
-    if tracked is None or os.path.islink("docs") or os.path.islink("docs/plans") or not os.path.isdir("docs/plans"):
+    if tracked is None or _devos.exact(".", "docs/plans") or not os.path.isdir("docs/plans"):
         return ""
     skip, backlogs = tracked, _devos.backlog_paths(".")
     plans = []

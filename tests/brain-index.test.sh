@@ -429,7 +429,17 @@ printf '*.txt filter=x\n' > "$evil/.git/info/attributes"
 touch -t 203001010000 "$evil/ledger.txt"
 run startup "$evil"
 check "filter.x.clean of the repository is not run" "$(ran)" no
-check "a file with a changed stat still ranks its note" "$(fourth)" "DEV/ledger-export.md"
+
+# An index entry that looks unchanged but is no older than the index: git compares the content, through the filter.
+for key in clean process; do
+  planted "racy-$key"
+  touch -t 203001010000 "$evil/ledger.txt"
+  evilc update-index --refresh
+  git -C "$evil" config "filter.x.$key" "'$evil/prog'"
+  printf '*.txt filter=x\n' > "$evil/.git/info/attributes"
+  run startup "$evil"
+  check "filter.x.$key is not run for an index entry that looks unchanged" "$(ran)" no
+done
 
 # A commit with a signature header makes `git log` start gpg.program when log.showSignature is on.
 planted signed
@@ -451,6 +461,10 @@ chmod +x "$evil/.git/hooks/post-index-change"
 touch -t 203001010000 "$evil/ledger.txt"
 run startup "$evil"
 check "the post-index-change hook of the repository is not run" "$(ran)" no
+check "a file with a changed stat still ranks its note" "$(fourth)" "DEV/ledger-export.md"
+printf '[filter "mine"]\n\tclean = cat\n' > "$tmp/gitconfig"
+GIT_CONFIG_GLOBAL=$tmp/gitconfig run startup "$evil"
+check "a filter in the user's own config keeps the ranking" "$(fourth)" "DEV/ledger-export.md"
 
 # A submodule has its own config, which `git status` inside it would read.
 planted nested

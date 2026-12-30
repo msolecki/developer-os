@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@66f1d07d6de9">
+<meta name="dos-source" content="docs/development.md@3527bcaecf7e">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -502,6 +502,9 @@ worktree, then expects that hook to be named, husky's shims without a project ho
 husky hook only the main checkout wrote and one missing from a submodule's worktree to be named, silence for hooks
 every worktree shares, and the exit codes (0, 1, 2; 2 also for a bare repository or a separate git directory with a
 relative path);
+<code>tests/own-file.test.sh</code> runs implement-backlog's <code>own_file.py</code> on temporary repositories: the user's own file counts,
+also ignored, from a subdirectory or in a linked worktree; a tracked one, one behind a symlink or in a submodule, a
+committed look-alike name (on a volume that folds it) and any file outside a repository do not;
 <code>tests/patterns.test.sh</code> feeds edits to <code>patterns.py</code> and expects the note for each pattern and silence
 for a test path, a Markdown file and an edit that adds nothing, a state directory of mode 700 with files of
 mode 600, a session file 9 days old removed while newer ones stay, and the list of shown notes cut to its

@@ -286,6 +286,36 @@ def git_dirs(cwd, timeout=3):
     return tuple(os.path.abspath(os.path.join(cwd, os.fsdecode(p))) for p in lines)
 
 
+def exact(top, path):
+    """"" when every part of PATH (relative to TOP) exists under exactly that name and is no symlink, else why not. A
+    volume that folds names also opens `docs/plan\u017f` as docs/plans, and git's `icase` folds ASCII only."""
+    at = top
+    for part in path.split("/"):
+        try:
+            if part not in os.listdir(at):
+                return "no file has exactly that name"
+        except OSError:
+            return "it cannot be read"
+        at = os.path.join(at, part)
+        if os.path.islink(at):
+            return "it is reached through a symlink"
+    return ""
+
+
+def foreign(top, path, git=run_git):
+    """Why the file or directory PATH (relative to TOP) may have come with the repository, "" when it did not."""
+    why = exact(top, path)
+    if why:
+        return why
+    code = git("-C", top, "ls-files", "--error-unmatch", "--", ":(top,icase,literal)" + path)[0]
+    if code == 0:
+        return "git tracks it"
+    if code != 1:
+        return "git cannot say whether it is tracked"
+    # 128 for a path inside a submodule, which the outer repository's ls-files does not list.
+    return "" if git("-C", top, "check-ignore", "-q", "--", path)[0] in (0, 1) else "it lies inside a submodule"
+
+
 def main_checkout(top, common):
     """The main checkout when top is a linked worktree; a bare repository or submodule (no .git common dir) gives None."""
     if os.path.basename(common) != ".git":
