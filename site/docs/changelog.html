@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@6eff1757fad9">
+<meta name="dos-source" content="CHANGELOG.md@161b06652297">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -63,8 +63,8 @@ amended).</li>
 </ul>
     <h3 id="unreleased-changed">Changed</h3>
 <ul>
-<li>Hook changes: <code>_devos.py</code>, <code>_notes.py</code>, <code>_vault.py</code>, <code>guard_core.py</code>, <code>notices.py</code>, <code>patterns.py</code> and
-<code>state-card.py</code> changed since 0.6.0; the Changed and Fixed entries in this section say how.</li>
+<li>Hook changes: <code>_devos.py</code>, <code>_notes.py</code>, <code>_vault.py</code>, <code>guard_core.py</code>, <code>notices.py</code>, <code>patterns.py</code>,
+<code>repeat-failure.py</code> and <code>state-card.py</code> changed since 0.6.0; the Changed and Fixed entries in this section say how.</li>
 <li>Guard: the secret pattern also finds Slack app, SendGrid, Hugging Face, PyPI, Google OAuth, DigitalOcean, Shopify
 and age tokens, a <code>Basic</code> credential, a <code>curl -u name:password</code>, a URL that holds only a password and a <code>_pass</code> or
 <code>_pwd</code> value.</li>
@@ -261,6 +261,17 @@ agents social cards name the current groups and output styles.</li>
 <li>Docs: the approval model and workflow page state when fix-pr asks and list brain-compile's in-place refresh; one
 adoption path in getting-started; corrected claims on memory, conventions loading, built-in commands and the test-runner
 exclusion note; the two install commands are shown apart.</li>
+<li>implement-backlog and code-review: the batch review of a repository that is not trusted gets an <code>Untrusted repository</code> line in every reviewer, specialist and verifier brief, and runs no repository code, checkout hooks included (SEC-27).</li>
+<li>Guard: the secret pattern also finds HashiCorp Vault, Google OAuth client, Linear, Notion, Sentry, Supabase, Docker Hub, Atlassian, Figma, Grafana, Groq, xAI, RubyGems, Doppler, PlanetScale, New Relic, Postman, Databricks, Azure storage and more GitLab and Slack tokens, Discord webhook addresses and PuTTY key files (SEC-26).</li>
+<li>audit-to-backlog's Workflow variant: a confirmed item whose <code>Check</code> already passes is first read again in the repository the Checks ran in, and is reported as already done when the defect is gone there (WF-18); the brief for a repository that is not trusted no longer promises a later run of a refused <code>Check</code> (WF-17).</li>
+<li>The repeated-failure reminder counts PowerShell and Monitor retries by their command, as for Bash, and tells a subagent to report back instead of asking the user (HOOKS-22). <code>patterns.py</code> removes its old state files also in a run that prints nothing (HOOKS-23).</li>
+<li>Brain skills, note life cycle: session-retro adds to a note through brain-capture; brain-project-refresh and brain-import-memory scan for secrets before they write; brain-review files an inbox note before it supersedes it, and brain-garden checks <code>superseded_by</code> in <code>_inbox/</code> too. brain-capture and brain-import-memory mark text from outside the session owner with <code>origin: external</code>; brain-search marks such a note as unreviewed and brain-compile leaves it out (BRAIN-29).</li>
+<li>Brain skills, wording: an <code>expires:</code> that is no real date counts as absent, brain-compile reports a refresh of the <code>compiled:</code> date alone as such, two brain-garden fixes wait for your confirmation, and a rewritten <code>summary</code> is not a metadata-only edit (BRAIN-31). brain-garden ignores links in an indented code fence (SCRIPT-09).</li>
+<li>project-init and brain-garden add a missing final newline before they append a line to a file (SKILLS-42). open-pr reads the head of the open pull request it compares with yours (FLOW-74). skill-usage gives each pass over the transcripts a 10-minute timeout (PERF-07).</li>
+<li>CI: a release or a site publish needs a commit on the first-parent line of <code>main</code>, so a tag on a merged <code>development</code> commit is refused (CI-13); the attribution check passes a sentence that only mentions the <code>claude</code> command (CI-14).</li>
+<li>The check fails on a site quote marker it cannot compare and on a docs template that yields no names (CHECK-18). The hook tests ignore <code>DEVELOPER_OS_*</code> switches set in your shell, and the checks for bytecode and copied helpers can fail (TEST-13).</li>
+<li>Docs: the development guide and D42 no longer say that <code>main</code> stays an ancestor of <code>development</code>, and the guide and the hooks reference match the test helpers and the guard (DOCS-15).</li>
+<li>Site: without JavaScript the documentation menu can be opened on a wide screen (A11Y-04).</li>
 </ul>
     <h2 id="060---2026-12-24">[0.6.0] - 2026-12-24</h2>
     <h3 id="060-added">Added</h3>
