@@ -66,7 +66,7 @@ What occupies the context of a session, and when:
 | Skill names and descriptions | Every session, by Claude Code's skill listing; a skill with `disable-model-invocation: true` lists no description | About 6,350 characters: the descriptions of 36 of the 38 skills (release-changelog and skill-usage set `disable-model-invocation: true`), each at most 200 characters since 2026-12-17, as the Skill descriptions stage of `scripts/check.sh` counts them | 80–1024 each, 12000 total of the listed ones (`scripts/check.sh`); the listing's own character budget, 1% of the context window, is shared with every other plugin and skill, and the least-invoked skills lose their descriptions first (D10) |
 | Agent descriptions | Every session, in the Agent tool's listing of the 14 agents | Small | 450 characters each, on one line (`scripts/check-budget.py`) |
 | Output-style descriptions | Shown in the `/config` output-style picker, not sent to the model; the model gets a style's body with every request only while the style is selected | Small | - |
-| A skill's body | When the model or the user invokes it | 1.9–19.0 KB per `SKILL.md` file (the size of the whole file, frontmatter included; 1000 bytes to the KB) | One screen where possible (CONTRIBUTING) |
+| A skill's body | When the model or the user invokes it | 1.9–19.2 KB per `SKILL.md` file (the size of the whole file, frontmatter included; 1000 bytes to the KB) | One screen where possible (CONTRIBUTING) |
 | An agent's body | When a skill or the main agent dispatches it, in the subagent's own context | 2.4–8.0 KB per file (the size of the whole file, frontmatter included) | - |
 | An output style | When selected; replaces the default style but keeps coding instructions | 0.6–2.4 KB | 2500 bytes each, only `name`, `description` and `keep-coding-instructions: true` in the frontmatter (Frontmatter stage of `scripts/check.sh`) |
 
@@ -162,9 +162,9 @@ sequenceDiagram
   marker in `${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}/capture-nudge/` holding the transcript offset and
   counts, so it re-arms after another threshold of calls and reads only the new tail. Markers 8 days old
   or older are removed.
-- `repeat-failure.py` hashes the agent, tool and input of each failed call (for Bash, the command, plus the error for a git `--continue`/`--skip` sequencer step),
+- `repeat-failure.py` hashes the agent, tool and input of each failed call (for Bash, PowerShell and Monitor, the command, plus the error for a git `--continue`/`--skip` sequencer step),
   keeps the counts per session in `${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}/repeat-failure/`,
-  and at every third failure of the same hash, each within 10 minutes of the last, adds a "stop retrying" reminder (from the sixth, ask the user). It stores no command text.
+  and at every third failure of the same hash, each within 10 minutes of the last, adds a "stop retrying" reminder (from the sixth, ask the user; a subagent reports back). It stores no command text.
 
 The ten scripts are Python 3, standard library only; without `python3` they fail open. Exact inputs, outputs and switches: [reference/hooks.md](../reference/hooks.md).
 

@@ -20,8 +20,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- Hook changes: `_devos.py`, `_notes.py`, `_vault.py`, `guard_core.py`, `notices.py`, `patterns.py` and
-  `state-card.py` changed since 0.6.0; the Changed and Fixed entries in this section say how.
+- Hook changes: `_devos.py`, `_notes.py`, `_vault.py`, `guard_core.py`, `notices.py`, `patterns.py`,
+  `repeat-failure.py` and `state-card.py` changed since 0.6.0; the Changed and Fixed entries in this section say how.
 - Guard: the secret pattern also finds Slack app, SendGrid, Hugging Face, PyPI, Google OAuth, DigitalOcean, Shopify
   and age tokens, a `Basic` credential, a `curl -u name:password`, a URL that holds only a password and a `_pass` or
   `_pwd` value.
@@ -219,6 +219,40 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Docs: the approval model and workflow page state when fix-pr asks and list brain-compile's in-place refresh; one
   adoption path in getting-started; corrected claims on memory, conventions loading, built-in commands and the test-runner
   exclusion note; the two install commands are shown apart.
+- implement-backlog and code-review: the batch review of a repository that is not trusted gets an `Untrusted
+  repository` line in every reviewer, specialist and verifier brief, and runs no repository code, checkout hooks
+  included (SEC-27).
+- Guard: the secret pattern also finds HashiCorp Vault, Google OAuth client, Linear, Notion, Sentry, Supabase, Docker
+  Hub, Atlassian, Figma, Grafana, Groq, xAI, RubyGems, Doppler, PlanetScale, New Relic, Postman, Databricks, Azure
+  storage and more GitLab and Slack tokens, Discord webhook addresses and PuTTY key files (SEC-26).
+- audit-to-backlog's Workflow variant: a confirmed item whose `Check` already passes is first read again in the
+  repository the Checks ran in, and is reported as already done when the defect is gone there (WF-18); the brief for a
+  repository that is not trusted no longer promises a later run of a refused `Check` (WF-17).
+- The repeated-failure reminder counts PowerShell and Monitor retries by their command, as for Bash, and tells a
+  subagent to report back instead of asking the user (HOOKS-22). `patterns.py` removes its old state files also in a
+  run that prints nothing (HOOKS-23).
+- Brain skills, note life cycle: session-retro adds to a note through brain-capture; brain-project-refresh and
+  brain-import-memory scan for secrets before they write; brain-review files an inbox note before it supersedes it,
+  and brain-garden checks `superseded_by` in `_inbox/` too. brain-capture and brain-import-memory mark text from
+  outside the session owner with `origin: external`; brain-search marks such a note as unreviewed and brain-compile
+  leaves it out. brain-review and brain-garden refuse to merge such a note into one without the mark, or any note into
+  a replaced, archived or expired one, and moving a replaced note out of `_inbox/` keeps its status; implement-backlog
+  reads an external note as context only (BRAIN-29).
+- Brain skills, wording: an `expires:` that is no real date counts as absent, brain-compile reports a refresh of the
+  `compiled:` date alone as such, two brain-garden fixes wait for your confirmation, and a rewritten `summary` is not
+  a metadata-only edit (BRAIN-31). brain-garden ignores links in an indented code fence (SCRIPT-09).
+- project-init and brain-garden add a missing final newline before they append a line to a file (SKILLS-42). open-pr
+  reads the head of the open pull request it compares with yours (FLOW-74). skill-usage gives each pass over the
+  transcripts a 10-minute timeout (PERF-07).
+- CI: a release or a site publish needs a commit on the first-parent line of `main`, so a tag on a merged
+  `development` commit is refused (CI-13); the attribution check passes a sentence that only mentions the `claude`
+  command (CI-14).
+- The check fails on a site quote marker it cannot compare and on a docs template that yields no names (CHECK-18). The
+  hook tests ignore `DEVELOPER_OS_*` switches set in your shell, and the checks for bytecode and copied helpers can
+  fail (TEST-13).
+- Docs: the development guide and D42 no longer say that `main` stays an ancestor of `development`, and the guide and
+  the hooks reference match the test helpers and the guard (DOCS-15).
+- Site: without JavaScript the documentation menu can be opened on a wide screen (A11Y-04).
 
 ## [0.6.0] - 2026-12-24
 

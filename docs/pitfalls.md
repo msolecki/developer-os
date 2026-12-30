@@ -123,7 +123,11 @@ promise it makes.
   (`Bearer`, `glpat-`), not with secret characters. The `sk-` and `[sr]k_(live|test)_` prefixes need the start of
   the text or a non-alphanumeric character before them, so a note name such as `verify-task-premises-against-commits` stays clean;
   `sk-` after `-` or `/` (`[[my-sk-learn-pipeline-tuning-notes]]`) still matches, and a real key glued to a letter
-  or digit (`xsk-…`) is no longer detected.
+  or digit (`xsk-…`) is no longer detected. The group of further vendor prefixes (`hvs.`, `ntn_`, `gsk_`, `dapi` and
+  the rest) has the same left boundary (`_` may precede), so a token glued to an escape (`\ngsk_…`, `%3Dgsk_…`) is
+  missed too. Each asks for a minimum body length without the separators its format lacks, and one whose body may hold
+  `_`, `-` or `.` also for a digit or a capital in it, so `ntn_token_refresh_handler`, `an xai-powered-…` and
+  `sb_secret_key_from_environment_variable` stay clean.
 - **Breaks if changed:** the vault secret scan finds no patterns, or prints part of a secret
   (`tests/brain-secret-scan.test.sh`).
 

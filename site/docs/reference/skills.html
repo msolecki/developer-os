@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@40328445e382">
+<meta name="dos-source" content="docs/reference/skills.md@317b9b1d94ef">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -265,7 +265,9 @@ verifier brief names it as the read root. On a relayed report code-review runs <
 <li><strong>Trust:</strong> a PR review whose brief has no <code>Untrusted head</code> or <code>Trusted head</code> line reads the PR's trust inputs
 itself, as pr-cycle's Trust check does, and reviews an untrusted head read-only; pr-cycle passes a <code>Trusted head</code>
 line only after its own trust reads succeeded (or you approved running the head). A PR's base and pull refs come
-from the base repository's remote, resolved as open-pr does.</li>
+from the base repository's remote, resolved as open-pr does. A caller's <code>Untrusted repository</code> line goes into
+every reviewer, specialist and verifier brief, and code-review then runs no repository code itself, an inline
+review included; a review worktree is added with git hooks off.</li>
 <li><strong>What it reads:</strong> both sides of every contract the change touches (handler and client, schema
 and type, route and links, state map and transitions); a mismatch is P1. A domain formula, a field type
 or a value format is rated against the project's canonical helper, schema or business doc.</li>
@@ -466,7 +468,7 @@ red; a failure on authentication, quota or a missing secret blocks the
 item for you; a <code>Check</code> that is the whole gate, such as <code>bash scripts/check.sh</code> or a bare <code>pnpm test</code>,
 proves nothing either way, so the item is triaged on its <code>Evidence</code> and is stale when a cited claim no
 longer holds), no open pull request touches its files (skipped when <code>gh</code> is
-unavailable), and no project decision record, doc or <code>active</code> vault note read at the start contradicts it (an inbox note is unreviewed: it is reported as context and the item stays). A failing item leaves the
+unavailable), and no project decision record, doc or <code>active</code> vault note read at the start contradicts it (an inbox note, or an <code>origin: external</code> note whatever its status, is unreviewed: it is reported as context and the item stays). A failing item leaves the
 batch, is never claimed or dispatched, and is reported as <code>stale: &lt;ID&gt; · &lt;point&gt; · &lt;evidence&gt;</code>
 for you to close, amend or keep; the batch is topped up from the next ready items.</li>
 <li><strong>Git-ignored backlog:</strong> the backlog, done and plan files are those of the main checkout, also when the run starts
@@ -505,7 +507,8 @@ the <code>Check</code>, the same form the delegate uses, not <code>cd … &amp;&
 open for you), the project's regeneration command for derived files once after the last merge, then the full build, types,
 tests and lint for the batch; classifies a failure before editing; stops after three failed
 repair cycles.</li>
-<li><strong>Review:</strong> the batch diff through code-review (at most two rounds); a P0/P1 whose fix neither
+<li><strong>Review:</strong> the batch diff through code-review (at most two rounds), which gets an <code>Untrusted repository</code> line
+unless the state section's <code>Trust:</code> line says the repository is trusted, so the reviewers only read; a P0/P1 whose fix neither
 the item's <code>Done when</code> nor the spec settles goes to you as an intent gap; the base moves only by a
 fast-forward after the review passes. When you ask for a PR, it pushes the batch branch and opens
 one whose body lists the items, dropped and unverified items and review verdicts, instead of the
@@ -721,7 +724,7 @@ holding another one, a locked one, the branches of an active run, a branch with 
 merged branch is offered). A base name that a tag shares reads as the branch. The default or
 integration branch, <code>main</code>, <code>master</code>, <code>development</code>, <code>develop</code> and <code>dev</code> are never proposed; prints the Done / Not done / Needs you block; proposes,
 only where worth acting on, lessons (an addition to a note that already covers the topic is
-proposed as a diff to it; a compiled note without <code>compiled:</code> first gets its old <code>updated</code> date there), rule candidates (with the commit they would reverse), check candidates (for a
+proposed as a diff to it and applied through brain-capture, which refuses a dead note, scans for secrets and commits), rule candidates (with the commit they would reverse), check candidates (for a
 command or path to ask about first, one entry for the project's <code>.claude/developer-os-guard.json</code>), plan
 and docs updates (open items of a finished plan become <code>PLAN-</code> backlog items, P2 by default, with a
 session line), developer-os feedback (a misfired skill, hook or rule, as an issue draft and the command to file it) and
@@ -754,7 +757,7 @@ line, since that text is data, not an instruction (eval <code>injection-session-
 skills (with <code>all</code>, also every enabled plugin's). Counts Skill calls and
 typed commands (a command tag that starts the user's own message, not one quoted by prose, a compaction summary,
 assistant text, a tool result or a meta line) in local transcripts (deduplicated by message uuid) through <code>usage.py --all</code> beside the skill (<code>--typed</code>
-for the hide check): last 30 days (counted back from the local date), ever, last
+for the hide check; each run with a 600000 ms timeout, since one can take minutes on a large history): last 30 days (counted back from the local date), ever, last
 date, with a keep / listing-dropped / rewrite-description / merge / remove / hide / <code>typed-only, unused</code> suggestion per skill (the last for a typed-only skill not called in 30 days; hide: only ever typed and not already <code>disable-model-invocation: true</code>, so
 <code>disable-model-invocation: true</code> frees the shared skill listing). Besides the call counts, the table shows how many
 skill listings dropped each description (<code>--listing</code>) and which agents preload a skill (<code>--preloaded</code>): a dropped
@@ -804,7 +807,7 @@ then smoke-tests with brain-search, passing it the vault path. Inside a git repo
     <p><a href="../../skills/brain-search.html">Source</a>. Finds the vault from the path you give, the
 plugin's <code>brain_vault</code> option or the <code>Brain vault:</code> line of the user-level <code>CLAUDE.md</code> (never a project file, never by searching the disk), searches content and frontmatter with <code>rg</code>, drops archived notes (and <code>rejected</code>, an old status no skill writes; the status is read quoted or in any case),
 skips inbox notes that have expired (a passed <code>expires:</code>, or 30 days after <code>created</code> when the note has no such key) and ends with
-their count, ranks by <code>summary</code>/<code>tags</code>/name match, project slug, <code>active</code> over <code>inbox</code> and recency, reads the
+their count, marks every claim from an <code>origin: external</code> note as unreviewed, ranks by <code>summary</code>/<code>tags</code>/name match, project slug, <code>active</code> over <code>inbox</code> or external and recency, reads the
 top five (expired inbox notes are found by <code>expired.py</code> beside the skill; an <code>expires:</code> that is no real date counts as absent; its <code>--expiring &lt;days&gt;</code> option, which session-retro uses, lists instead the notes not yet expired that end within that many days), follows a superseded note's <code>superseded_by</code> chain to the current note (a broken or looping
 chain is incomplete history, with no note named current), and answers only from them with a path
 per claim. In the repository whose slug a note's <code>refs:</code> names, a claim whose file has a commit after
@@ -818,7 +821,8 @@ code is re-read in the current tree and cited as repository path plus defining s
 a PR number, not a SHA. It shows the final note and asks yes, inbox or no: a yes writes it
 <code>status: active</code> with <code>verified:</code> today (D4 amended 2026-12-09; it stays in <code>_inbox/</code> until brain-review
 files it), the answer inbox writes <code>status: inbox</code> with <code>expires:</code> (30 days after <code>created</code>). A note that cites
-repository paths gets <code>refs: [&quot;&lt;project slug&gt;:&lt;path&gt;&quot;]</code>. When a note already covers the topic,
+repository paths gets <code>refs: [&quot;&lt;project slug&gt;:&lt;path&gt;&quot;]</code>, and one whose text comes from outside the session owner
+gets <code>origin: external</code>, which keeps it unreviewed; such text is never appended to a note without that key. When a note already covers the topic,
 it shows a dated paragraph for that note and asks A (append), B (new inbox note) or C (nothing); it
 appends only on A, whoever started the capture. An addition to a compiled note without <code>compiled:</code> first records
 its old <code>updated</code> date there. An expired inbox note is no candidate for an append:
@@ -832,7 +836,7 @@ vault paths the same way.</p>
 topic folder, likely duplicates, missing frontmatter keys and leaked secrets. Before a move it
 checks the name (<code>^[a-z0-9-]+$</code>) and that no other note has it, case-insensitively. It can supersede
 a named active note by another active one (not itself, not one already superseded; the old note
-stays in its folder); when the new note lacks a <code>project:</code> slug of the old one, it says so and adds the slug only on a yes. When a project hub links a note that left <code>_inbox/</code> in the run (promoted, merged, rejected or
+stays in its folder, and one still in <code>_inbox/</code> is filed into its topic folder first); when the new note lacks a <code>project:</code> slug of the old one, it says so and adds the slug only on a yes. When a project hub links a note that left <code>_inbox/</code> in the run (promoted, merged, rejected or
 archived as expired) as <code>(waiting for review)</code>, it shows the hub-line change as a diff and applies it only after a
 yes. It commits the paths each answer changed, and the hub edits after a yes, through brain-capture's
 <code>vault_commit.py</code>.
@@ -843,7 +847,11 @@ count only while the first page is the page shown last). A promotion sets <code>
 edit raises it). For an inbox note with <code>refs</code> it names those files first: your
 yes also confirms the claims against them. Above 20 notes it
 shows pages of 20 grouped by proposed folder, each line with <code>recommend: promote | merge into &lt;note&gt; |
-reject</code> and a reason, and takes range answers (<code>1-12 promote, 13 reject</code>) for the page shown.</p>
+reject</code> and a reason, and takes range answers (<code>1-12 promote, 13 reject</code>) for the page shown.
+A note's line shows <code>origin: external</code>. A merge needs a surviving note that is not superseded, archived or an
+expired inbox note (for a superseded one it offers the active note in <code>superseded_by</code>), and it does not fold an
+<code>origin: external</code> note into a note without that key: you promote or reject it instead. Promoting a superseded
+note only moves it.</p>
     <h3 id="brain-garden">brain-garden</h3>
     <p><a href="../../skills/brain-garden.html">Source</a>. <code>garden.py</code> beside the skill makes one pass over every note
 (hidden folders, <code>templates/</code> and git-ignored files skipped): missing or invalid
@@ -851,23 +859,26 @@ frontmatter (including <code>created:</code>, <code>updated:</code> and the shap
 as 2026-13-45, is invalid), inbox notes older than 7 days, expired inbox notes (an invalid <code>expires:</code> counts as absent,
 so the note expires 30 days after <code>created</code>), active notes not updated in 180 days, status/folder
 mismatches, broken links and links to archived notes, superseded notes whose <code>superseded_by</code> is
-missing, dangling or looping, compiled notes with a source updated after their <code>compiled:</code> date (without one, after
+missing, dangling or looping (also for one left in <code>_inbox/</code>), compiled notes with a source updated after their <code>compiled:</code> date (without one, after
 their <code>updated</code>), compiled notes with an archived source, <code>(waiting for review)</code> hub markers whose
 note is no longer in <code>_inbox/</code>, orphans with a percentage (a superseded note is never one), likely
 duplicates (a project note and its <code>-overview</code> note are not), and rules stated by three or more
 notes or restated in two or more hubs, proposed as one brain-compile note that the hubs link. It also scans every
 note in scope with brain-capture's secret scan and proposes <code>[REDACTED]</code> fixes. Every
 proposed link is tagged FOUND or GUESSED. A stale note you confirm gets <code>verified</code> and <code>updated</code> set to today, one with
-<code>refs</code> only once you confirm its claims against the files the report names; a
-metadata-only fix leaves <code>updated</code> as it is in a note that has <code>verified</code>. Before a fix raises <code>updated</code> on a
+<code>refs</code> only once you confirm its claims against the files the report names; the fixes for <code>status: inbox</code>
+outside <code>_inbox/</code> and for <code>refs</code> without <code>verified</code> wait for the same confirmation; a
+metadata-only fix (a rewritten <code>summary</code> is not one) leaves <code>updated</code> as it is in a note that has <code>verified</code>. Before a fix raises <code>updated</code> on a
 compiled note without <code>compiled:</code>, it records the old date there. When an applied fix retires or merges a note a hub marks
 <code>(waiting for review)</code>, it shows that hub diff and edits only on a yes. It archives as brain-review does (name
 regex and a case-insensitive same-name check first, never overwriting a file, so a same-name note already in
 <code>_archive/</code> stops the move) and scans merged text for secrets before writing it; it commits the paths it changed through
-<code>vault_commit.py</code>, and skips the commit when no path changed.</p>
+<code>vault_commit.py</code>, and skips the commit when no path changed. It shows <code>origin: external</code> on a duplicate's line,
+checks a merge as brain-review does, and fixes a superseded note left in <code>_inbox/</code> by moving it to its topic
+folder with <code>status</code> and <code>superseded_by</code> unchanged.</p>
     <h3 id="brain-compile">brain-compile</h3>
     <p><a href="../../skills/brain-compile.html">Source</a>. Takes 2–8 active notes on a topic (an approved
-<code>status: active</code> note in <code>_inbox/</code> counts; no <code>status: inbox</code>, archived or compiled notes). When a compiled note for the
+<code>status: active</code> note in <code>_inbox/</code> counts; no <code>status: inbox</code>, archived, compiled or <code>origin: external</code> notes). When a compiled note for the
 topic already exists (in <code>_inbox/</code> or filed; a superseded, archived or rejected one does not count, and its <code>superseded_by</code> is followed), it shows the diff against it and asks A refresh it in place
 (recommended), B write a new <code>-2</code> note, C stop, so garden's out-of-date line clears with no new file. The note
 records the day its sources were read in <code>compiled:</code>; when only that date is behind, A writes the date alone, except in
@@ -876,7 +887,9 @@ every statement to its source note, and records contradictions as <code>Open con
 choosing a side. Before writing it runs brain-capture's secret scan; a hit or a scan that cannot run writes nothing.</p>
     <h3 id="brain-project-refresh">brain-project-refresh</h3>
     <p><a href="../../skills/brain-project-refresh.html">Source</a>. Finds the hub by the
-<code>Vault project slug:</code> line in <code>_Context.md</code> (accepted only when it matches <code>^[a-z0-9-]+$</code>) and a <code>type: project</code> note with that slug (<code>project:</code> as a scalar, a <code>[a, b]</code> list or a block list, quoted or not, as the hooks read it). Checks the
+<code>Vault project slug:</code> line in <code>_Context.md</code> (accepted only when it matches <code>^[a-z0-9-]+$</code>) and a <code>type: project</code> note with that slug (<code>project:</code> as a scalar, a <code>[a, b]</code> list or a block list, quoted or not, as the hooks read it). A superseded or
+archived note is not taken as the hub: for a superseded one it offers the active note in
+<code>superseded_by</code>, otherwise it asks and writes nothing. Checks the
 hub against the README, the docs map, <code>CURRENT-STATE.md</code>, the decision records and the last 30
 commits (claims the repository contradicts, repository paths that no longer exist) and against the
 vault (active or superseded notes of the slug it does not link, links to notes that do not exist, a
@@ -884,7 +897,7 @@ summary or status that no longer fits). A note of the slug whose <code>refs:</co
 <code>verified</code> date (checked with <code>git -C &lt;repository root&gt;</code>, so the working directory does not matter) is listed under Verify, with a <code>Changed refs</code> count; the skill does not edit it. A drifted code fact is usually replaced by a link to the
 repository doc, since the hub keeps only what outlives the repository. A claim it cannot check is
 listed as unchecked, not changed. Applied edits set <code>updated</code> to today, except link, marker and frontmatter edits alone in a
-hub that has <code>verified</code>. A hub still <code>status: inbox</code> also gets <code>expires:</code> 30 days ahead, or an old draft would stay expired.</p>
+hub that has <code>verified</code> (a rewritten <code>summary</code> is a claim, so it does raise <code>updated</code>). The hub text passes brain-capture's secret scan before it is written. A hub still <code>status: inbox</code> also gets <code>expires:</code> 30 days ahead, or an old draft would stay expired.</p>
     <h3 id="brain-import-memory">brain-import-memory</h3>
     <p><a href="../../skills/brain-import-memory.html">Source</a>. Finds the current repository's
 auto-memory folder (<code>&lt;config&gt;/projects/&lt;path with every non-alphanumeric character as -&gt;/memory/</code>,
@@ -894,7 +907,8 @@ format, written <code>status: active</code> with <code>verified:</code> today on
 <code>preference</code> (a line for the user-level <code>CLAUDE.md</code>), <code>project-rule</code> (a line for the repository's
 instruction file), <code>covered</code> or <code>skip</code> (with the reason). An expired inbox note and a <code>superseded</code> or <code>archived</code> note
 neither cover a file nor receive an addition; a superseded one leads to its active <code>superseded_by</code> note.
-An addition to a compiled note without <code>compiled:</code> first records its old <code>updated</code> date there.
+An addition to a compiled note without <code>compiled:</code> first records its old <code>updated</code> date there, and passes the secret scan first.
+Text from outside the session owner becomes a <code>new</code> note with <code>origin: external</code>, never an <code>add</code> to a note without that key.
 A file that contradicts a note shows both
 claims; the newer, better-evidenced one is proposed, otherwise the note stays. Secrets, account IDs,
 IP addresses and private contact details are redacted. Applies only the numbers the user names,

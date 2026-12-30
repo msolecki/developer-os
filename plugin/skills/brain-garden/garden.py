@@ -58,6 +58,17 @@ def garden(vault, today):
     waiting = []    # (src, target)
     notes = []      # (path, key)
     inbox = 0
+
+    def supersede(f, k, sb):    # a superseded note, wherever it sits, must name its replacement
+        sup.add(k)
+        t = re.sub(r"^\[\[", "", sb, count=1)
+        t = strip_md(re.sub(r"[\]|#].*", "", t, count=1).rsplit("/", 1)[-1])
+        if t == "":
+            out.append(f + ": status: superseded without superseded_by")
+        else:
+            sbt[k] = t.lower()
+            sbf[k] = f
+
     for rel in listed(vault):
         f = "./" + rel
         k = strip_md(rel.rsplit("/", 1)[-1]).lower()
@@ -116,7 +127,7 @@ def garden(vault, today):
                     rf += "," + re.sub(r"^[ \t]*-[ \t]*", "", v, count=1)
                 if key == "tags" and re.search(r"(^|[^a-z-])compiled([^a-z-]|$)", line):
                     comp = True
-            elif re.match(r"(```|~~~)", line):
+            elif re.match(r"[ \t]*(```|~~~)", line):     # a fence inside a list item is indented
                 code = not code
                 continue
             elif code:
@@ -197,7 +208,10 @@ def garden(vault, today):
                 if e and (not re.match(r"[a-z0-9-]+:[^:/-][^:]*\Z", e) or re.search(r"\.\.|[\"'$`\\]", e)):
                     out.append(f + ": invalid refs entry: " + e)
         if rel.startswith("_inbox/"):
-            if st == "active":   # a capture the user approved (D4, 2026-12-09): valid; brain-review files it
+            if st == "superseded":
+                out.append(f + ": status: superseded in _inbox/")
+                supersede(f, k, sb)
+            elif st == "active":   # a capture the user approved (D4, 2026-12-09): valid; brain-review files it
                 if crd and crd < inbox_cut:
                     out.append(f + ": approved capture in _inbox/ since " + crd.isoformat() + " (> 7 days): file it with brain-review")
             elif st != "inbox":
@@ -216,14 +230,7 @@ def garden(vault, today):
         elif st == "archived":
             out.append(f + ": status: archived outside _archive/")
         elif st == "superseded":
-            sup.add(k)
-            t = re.sub(r"^\[\[", "", sb, count=1)
-            t = strip_md(re.sub(r"[\]|#].*", "", t, count=1).rsplit("/", 1)[-1])
-            if t == "":
-                out.append(f + ": status: superseded without superseded_by")
-            else:
-                sbt[k] = t.lower()
-                sbf[k] = f
+            supersede(f, k, sb)
         else:
             out.append(f + ": invalid status: " + st)
     for src, t, p, q, _ in links:

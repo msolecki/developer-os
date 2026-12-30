@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/pitfalls.md@9d1914d0aadc">
+<meta name="dos-source" content="docs/pitfalls.md@1312e1b4a09f">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -161,7 +161,11 @@ is silently left out of commits.</li>
 (<code>Bearer</code>, <code>glpat-</code>), not with secret characters. The <code>sk-</code> and <code>[sr]k_(live|test)_</code> prefixes need the start of
 the text or a non-alphanumeric character before them, so a note name such as <code>verify-task-premises-against-commits</code> stays clean;
 <code>sk-</code> after <code>-</code> or <code>/</code> (<code>[[my-sk-learn-pipeline-tuning-notes]]</code>) still matches, and a real key glued to a letter
-or digit (<code>xsk-…</code>) is no longer detected.</li>
+or digit (<code>xsk-…</code>) is no longer detected. The group of further vendor prefixes (<code>hvs.</code>, <code>ntn_</code>, <code>gsk_</code>, <code>dapi</code> and
+the rest) has the same left boundary (<code>_</code> may precede), so a token glued to an escape (<code>\ngsk_…</code>, <code>%3Dgsk_…</code>) is
+missed too. Each asks for a minimum body length without the separators its format lacks, and one whose body may hold
+<code>_</code>, <code>-</code> or <code>.</code> also for a digit or a capital in it, so <code>ntn_token_refresh_handler</code>, <code>an xai-powered-…</code> and
+<code>sb_secret_key_from_environment_variable</code> stay clean.</li>
 <li><strong>Breaks if changed:</strong> the vault secret scan finds no patterns, or prints part of a secret
 (<code>tests/brain-secret-scan.test.sh</code>).</li>
     </ul>

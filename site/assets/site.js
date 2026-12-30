@@ -77,6 +77,7 @@
     side.innerHTML = html;
     var details = side.closest('details');
     if (details) {
+      details.classList.add('scripted');
       var wide = window.matchMedia('(min-width: 861px)');
       if (wide.matches) details.open = true;
       // Crossing the breakpoint after load: open at the wide layout, where the summary is hidden, closed below it.

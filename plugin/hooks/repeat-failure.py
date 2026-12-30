@@ -31,9 +31,9 @@ def main():
     args = data.get("tool_input")
     if not (_devos.valid_sid(sid) and isinstance(tool, str) and isinstance(args, dict)):
         return 0
-    if tool == "Bash":
-        args = args.get("command")  # the description changes between otherwise identical retries
-        if isinstance(args, str) and SEQUENCER_STEP.search(args):
+    if tool in ("Bash", "PowerShell", "Monitor") and isinstance(args.get("command"), str):
+        args = args["command"]  # the description changes between otherwise identical retries
+        if SEQUENCER_STEP.search(args):
             args = [args, data.get("error") if isinstance(data.get("error"), str) else ""]
     key = json.dumps([data.get("agent_id") or "", tool, args], sort_keys=True)
     key = hashlib.sha256(key.encode("utf-8", "replace")).hexdigest()[:16]
@@ -75,6 +75,10 @@ def main():
     else:
         msg = ("developer-os: this exact %s call has now failed %d times, each within 10 minutes of the last. "
                "Retrying has not worked: stop and ask the user, with the error and what you tried." % (tool, n))
+    if data.get("agent_id"):  # a subagent has no user to ask: it reports back to its caller
+        report = "stop, and report the error and what you tried in your final answer."
+        msg = (msg.replace("stop and ask the user, with the error and what you tried.", report)
+               .replace("ask the user.", report))
     _devos.emit_context("PostToolUseFailure", msg)
     return 0
 

@@ -186,7 +186,9 @@ def size_errors():
 
 
 HTML_QUOTE = re.compile(r'<(\w+)\b([^>]*\bdata-quote="[^"]*"[^>]*)>(.*?)</\1>', re.S)
-JS_QUOTE = re.compile(r"/\*\s*quote:(\S+?)(?:\s+fill=([^*]*?))?\s*\*/\s*'((?:[^'\\]|\\.)*)'")
+JS_MARKER = re.compile(r"/\*\s*quote:")
+# The path never runs past the marker's own "*/", so an unread marker cannot borrow a later marker's literal.
+JS_QUOTE = re.compile(r"/\*\s*quote:((?:(?!\*/)\S)+?)(?:\s+fill=([^*]*?))?\s*\*/\s*'((?:[^'\\]|\\.)*)'")
 # What a plugin message fills in at run time: a `%d`, `%s` or `%(name)s` the page shows as a value.
 PLACEHOLDER = r"(?:%[ds]|%\([A-Za-z_]\w*\)[ds])"
 
@@ -228,8 +230,15 @@ def quote_errors():
             check(page, re.search(r'\bdata-quote="([^"]*)"', attrs).group(1), text_of(inner),
                   html.unescape(fill.group(1)) if fill else "")
     for page in sorted(glob.glob("site/**/*.js", recursive=True)):
-        for path, fill, literal in JS_QUOTE.findall(open(page, encoding="utf-8").read()):
-            check(page, path, re.sub(r"\\(.)", r"\1", literal), fill)
+        text = open(page, encoding="utf-8").read()
+        for marker in JS_MARKER.finditer(text):
+            quote = JS_QUOTE.match(text, marker.start())
+            if quote:
+                path, fill, literal = quote.groups(default="")
+                check(page, path, re.sub(r"\\(.)", r"\1", literal), fill)
+            else:
+                errs.append("site: %s:%d: a /*quote: marker is not followed by a single-quoted string, so nothing is checked"
+                            % (page, text.count("\n", 0, marker.start()) + 1))
     return errs
 
 

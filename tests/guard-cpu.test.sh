@@ -5,10 +5,10 @@
 # copies (CHECK_TEST_COPY: shards side by side share the CPUs).
 guard="$(dirname "$0")/../plugin/hooks/guard.py"
 fail=0
-export DEVELOPER_OS_GUARD_LOG=off
+. "$(dirname "$0")/lib.sh" || exit 1
+export DEVELOPER_OS_GUARD_LOG=off  # after lib.sh, which unsets it
 # A guard that crashes fails open, exit 0 and no output; the trace puts the crash on stderr, which a case reads as a failure.
 export DEVELOPER_OS_HOOK_TRACE=1
-. "$(dirname "$0")/lib.sh" || exit 1
 # An empty user-level config directory, so the developer's own quiet file cannot change a fixture.
 qc=$(mktemp -d)
 export CLAUDE_CONFIG_DIR="$qc"
