@@ -84,6 +84,12 @@ DEV/plain.md
 DEV/quoted.md
 DEV/single.md" "$(run "$external" "$X")"
 
+listing=$(grep "^V='/path/to/vault'; rg -N " "$S/brain-review/SKILL.md")
+Y=$T/listing
+mkdir -p "$Y/_inbox"
+printf -- '---\nstatus: inbox\norigin: external\n---\nrelease\n' > "$Y/_inbox/web.md"
+expect "brain-review's paged listing shows origin" "_inbox/web.md:origin: external" "$(run "$listing" "$Y")"
+
 setup=$(sed -n 's/.*that the template did not ship: `\(rg [^`]*\)`.*/\1/p' "$S/brain-setup/SKILL.md")
 expect "brain-setup counts a quoted or capitalized active status as promoted" "DEV/active-quoted.md
 DEV/active.md" "$(run "V='/path/to/vault'; $setup" "$W")"

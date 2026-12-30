@@ -254,7 +254,8 @@ what to keep. For each note:
 - **Keep**: fix the summary if needed, re-check the files its `refs` name, set `status: active`, set `updated` and `verified` to today,
   move it to its topic folder. A note tagged `compiled` without a `compiled:` date first gets its old `updated` there.
 - **Merge**: if an active note already covers it, add the new part there, then move the inbox note
-  to `_archive/` with `status: archived`.
+  to `_archive/` with `status: archived`. A superseded, archived or expired inbox note takes no merge, and
+  an `origin: external` note is never merged into a note without that key.
 - **Reject**: if it was only true for that afternoon, move it to `_archive/` with
   `status: archived`.
 - **Supersede**: if it replaces an active decision, keep it, then set the old note to

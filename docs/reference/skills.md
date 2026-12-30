@@ -447,7 +447,7 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   item for you; a `Check` that is the whole gate, such as `bash scripts/check.sh` or a bare `pnpm test`,
   proves nothing either way, so the item is triaged on its `Evidence` and is stale when a cited claim no
   longer holds), no open pull request touches its files (skipped when `gh` is
-  unavailable), and no project decision record, doc or `active` vault note read at the start contradicts it (an inbox note is unreviewed: it is reported as context and the item stays). A failing item leaves the
+  unavailable), and no project decision record, doc or `active` vault note read at the start contradicts it (an inbox note, or an `origin: external` note whatever its status, is unreviewed: it is reported as context and the item stays). A failing item leaves the
   batch, is never claimed or dispatched, and is reported as `stale: <ID> · <point> · <evidence>`
   for you to close, amend or keep; the batch is topped up from the next ready items.
 - **Git-ignored backlog:** the backlog, done and plan files are those of the main checkout, also when the run starts
@@ -860,6 +860,10 @@ edit raises it). For an inbox note with `refs` it names those files first: your
 yes also confirms the claims against them. Above 20 notes it
 shows pages of 20 grouped by proposed folder, each line with `recommend: promote | merge into <note> |
 reject` and a reason, and takes range answers (`1-12 promote, 13 reject`) for the page shown.
+A note's line shows `origin: external`. A merge needs a surviving note that is not superseded, archived or an
+expired inbox note (for a superseded one it offers the active note in `superseded_by`), and it does not fold an
+`origin: external` note into a note without that key: you promote or reject it instead. Promoting a superseded
+note only moves it.
 
 ### brain-garden
 
@@ -883,7 +887,9 @@ compiled note without `compiled:`, it records the old date there. When an applie
 `(waiting for review)`, it shows that hub diff and edits only on a yes. It archives as brain-review does (name
 regex and a case-insensitive same-name check first, never overwriting a file, so a same-name note already in
 `_archive/` stops the move) and scans merged text for secrets before writing it; it commits the paths it changed through
-`vault_commit.py`, and skips the commit when no path changed.
+`vault_commit.py`, and skips the commit when no path changed. It shows `origin: external` on a duplicate's line,
+checks a merge as brain-review does, and fixes a superseded note left in `_inbox/` by moving it to its topic
+folder with `status` and `superseded_by` unchanged.
 
 ### brain-compile
 
@@ -899,7 +905,9 @@ choosing a side. Before writing it runs brain-capture's secret scan; a hit or a 
 ### brain-project-refresh
 
 [Source](../../plugin/skills/brain-project-refresh/SKILL.md). Finds the hub by the
-`Vault project slug:` line in `_Context.md` (accepted only when it matches `^[a-z0-9-]+$`) and a `type: project` note with that slug (`project:` as a scalar, a `[a, b]` list or a block list, quoted or not, as the hooks read it). Checks the
+`Vault project slug:` line in `_Context.md` (accepted only when it matches `^[a-z0-9-]+$`) and a `type: project` note with that slug (`project:` as a scalar, a `[a, b]` list or a block list, quoted or not, as the hooks read it). A superseded,
+archived or expired inbox note is not taken as the hub: for a superseded one it offers the active note in
+`superseded_by`, otherwise it asks and writes nothing. Checks the
 hub against the README, the docs map, `CURRENT-STATE.md`, the decision records and the last 30
 commits (claims the repository contradicts, repository paths that no longer exist) and against the
 vault (active or superseded notes of the slug it does not link, links to notes that do not exist, a
