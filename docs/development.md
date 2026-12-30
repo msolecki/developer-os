@@ -319,7 +319,8 @@ the variables set.
 
 A test run directly (`sh tests/<name>.test.sh`) is protected by `tests/lib.sh`, which unsets the same variables. Without
 that, a caller's `GIT_DIR` (a git hook sets it) sent a fixture's `git config core.hooksPath /dev/null` to the caller's
-repository and turned its hooks off. Every other `tests/*.sh` file loads `tests/lib.sh` before any line that names git
+repository and turned its hooks off. `tests/lib.sh` also unsets the `DEVELOPER_OS_*` switches a developer may have
+exported (`off` turned correct code red), so a test sets the ones it needs after sourcing it. Every other `tests/*.sh` file loads `tests/lib.sh` before any line that names git
 (a `lanes*` test through `tests/lanes-cases.sh`): `tests/git-env.test.sh` names each file that does not, and runs `tests/worktree-hooks.test.sh` and
 `tests/no-ai-attribution.test.sh` under a `GIT_DIR` whose repository must stay unchanged.
 
@@ -329,7 +330,8 @@ safe to show, and that the card is cut to its cap; it also checks the main check
 detached HEAD, a merge in progress, the `Branch:` mismatch warning, the state file's age, every `## <skill>` section
 shared under the cap, an `AGENTS.md` that is a link to `/dev/zero`, and the shared budget of a hanging git;
 `tests/hook-helpers.test.sh` checks the helpers in `_devos.py` the hooks share, `git_dirs` and `main_checkout`
-among them;
+among them, that no other hook defines a function of a `_devos.py` name, that a run of each hook script but
+`guard.py` leaves no `__pycache__`, and that `tests/lib.sh` unsets every switch the plugin reads;
 `tests/session-start.test.sh` runs the core-rules command and expects the python3 warning line only when no working
 python3 3.8 or later is on `PATH`;
 `tests/subagent-rules.test.sh` runs `subagent-rules.py` for a writing agent, a read-only built-in or developer-os

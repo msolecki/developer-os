@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@b273e8f9394f">
+<meta name="dos-source" content="docs/development.md@46544a89abc4">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -337,7 +337,8 @@ that prints its <code>GIT_*</code> variables (none of the scrubbed ones may appe
 the variables set.</p>
     <p>A test run directly (<code>sh tests/&lt;name&gt;.test.sh</code>) is protected by <code>tests/lib.sh</code>, which unsets the same variables. Without
 that, a caller's <code>GIT_DIR</code> (a git hook sets it) sent a fixture's <code>git config core.hooksPath /dev/null</code> to the caller's
-repository and turned its hooks off. Every other <code>tests/*.sh</code> file loads <code>tests/lib.sh</code> before any line that names git
+repository and turned its hooks off. <code>tests/lib.sh</code> also unsets the <code>DEVELOPER_OS_*</code> switches a developer may have
+exported (<code>off</code> turned correct code red), so a test sets the ones it needs after sourcing it. Every other <code>tests/*.sh</code> file loads <code>tests/lib.sh</code> before any line that names git
 (a <code>lanes*</code> test through <code>tests/lanes-cases.sh</code>): <code>tests/git-env.test.sh</code> names each file that does not, and runs <code>tests/worktree-hooks.test.sh</code> and
 <code>tests/no-ai-attribution.test.sh</code> under a <code>GIT_DIR</code> whose repository must stay unchanged.</p>
     <p><code>tests/state-card.test.sh</code> runs <code>state-card.py</code> in a temporary git repository and checks that it
@@ -346,7 +347,8 @@ safe to show, and that the card is cut to its cap; it also checks the main check
 detached HEAD, a merge in progress, the <code>Branch:</code> mismatch warning, the state file's age, every <code>## &lt;skill&gt;</code> section
 shared under the cap, an <code>AGENTS.md</code> that is a link to <code>/dev/zero</code>, and the shared budget of a hanging git;
 <code>tests/hook-helpers.test.sh</code> checks the helpers in <code>_devos.py</code> the hooks share, <code>git_dirs</code> and <code>main_checkout</code>
-among them;
+among them, that no other hook defines a function of a <code>_devos.py</code> name, that a run of each hook script but
+<code>guard.py</code> leaves no <code>__pycache__</code>, and that <code>tests/lib.sh</code> unsets every switch the plugin reads;
 <code>tests/session-start.test.sh</code> runs the core-rules command and expects the python3 warning line only when no working
 python3 3.8 or later is on <code>PATH</code>;
 <code>tests/subagent-rules.test.sh</code> runs <code>subagent-rules.py</code> for a writing agent, a read-only built-in or developer-os
