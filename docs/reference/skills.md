@@ -49,7 +49,7 @@ and audit skills below in one pass.
   database; for Python, Go and PHP, a bare `except:`, a discarded `err`, an empty `catch` and the
   like, from `references/<lang>.md` beside the error-handling and testing skills). Judgment rules (function size, composition) are sampled: at most five `file:line`
   cases per rule plus the total. Unsure is a question, not a finding; findings are verified as in
-  audit-to-backlog. Findings become `CONV-NN`
+  audit-to-backlog, except that no `Check` that executes repository code is run. Findings become `CONV-NN`
   backlog items with a `Check` that fails while the violation is there. With the Agent tool and two or
   more conventions skills or several packages, the probe sweeps go to parallel `developer-os:scout` agents, which
   return `file:line` matches; the session judges and rates.
@@ -289,7 +289,7 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
   push.
 - **Checks:** the fast check before each fix commit, the full suite once before the push; its repairs are committed
   and reviewed, and a red suite is never pushed. The push of the base merge alone, offered after C, runs the full
-  suite first too.
+  suite first too, and is not offered while a P0 or P1 on the conflict resolutions is open.
 - **Resume:** its state section keeps the step, your fix choice and the approved findings. An interrupted run
   continues at the recorded step (at the conflict step while the merge is in progress), and from the fix step on
   asks whether uncommitted edits are its own. A state file that git tracks, or one that a symlink, a submodule or a look-alike name brought in, is
@@ -414,7 +414,7 @@ not settle is written `[NEEDS CLARIFICATION: …]`, never guessed. It then check
 them against each other (a coverage table from criteria to steps both ways, vague words,
 placeholders, scope reduction, conflicts with decision records) and puts every hit and every
 clarification marker under open questions. It then asks each clarification marker as a question, writes the
-answers in, and sets `status: approved` once you confirm the spec; only then can it turn the steps into `FEAT-`
+answers in (removing each from the plan's open questions), and sets `status: approved` once you confirm the spec; only then can it turn the steps into `FEAT-`
 backlog items, in sessions of 5–7, with `Blocked by` on each step that needs an earlier one (implement-backlog drops
 `FEAT-` items from a draft spec). A git-ignored plan or backlog is written in the main checkout.
 
