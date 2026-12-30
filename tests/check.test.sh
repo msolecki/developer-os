@@ -590,6 +590,9 @@ run "an always-on cost in README.md that differs from check-budget.py" fail "bud
 edit site/docs/readme.html 's/at most [0-9,]* characters/at most 1,234 characters/'
 run "an always-on cost on the README site page that differs from check-budget.py" fail "budget-figure: site/docs/readme.html: the always-on cost differs"
 
+edit site/index.html 's/at most [0-9,]* characters/at most 1,234 characters/'
+run "an always-on cost on the landing page that differs from check-budget.py" fail "budget-figure: site/index.html: the always-on cost differs"
+
 printf 'pass\n' > "$r/scripts/check-budget.py"
 run "a budget script that prints no session total" fail "budget-figure: scripts/check-budget.py: prints no session total"
 

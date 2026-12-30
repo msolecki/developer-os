@@ -648,11 +648,12 @@ fi
 # D10, the per-session budget.
 budget=$(python3 scripts/check-budget.py . 2>&1) || { echo "$budget" >&2; fail size plugin "a SessionStart output or an agent description is over its cap above"; }
 echo "$budget" >&2
-# README.md and its site page publish the figure by hand (with thousands commas); the Counts stage skips such numbers.
+# README.md, its site page and the landing page publish the figure by hand (with thousands commas); the Counts stage
+# skips such numbers.
 published=$(printf '%s\n' "$budget" | sed -n 's/^budget: a session loads at most \([0-9]*\) characters, about \([0-9]*\) tokens.*/\1 \2/p' |
   sed -E -e :a -e 's/([0-9])([0-9]{3})( |,|$)/\1,\2\3/;ta' | sed 's/^\([0-9,]*\) \([0-9,]*\)$/at most \1 characters (about \2 tokens)/')
 [ -n "$published" ] || fail budget-figure scripts/check-budget.py "prints no session total"
-for f in README.md site/docs/readme.html; do
+for f in README.md site/docs/readme.html site/index.html; do
   grep -qF "$published" "$f" || fail budget-figure "$f" "the always-on cost differs from scripts/check-budget.py's figure: expected \"$published\""
 done
 
