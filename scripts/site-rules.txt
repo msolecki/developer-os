@@ -13,7 +13,7 @@ site/skills/client-reply.html 94ddbf3057df
 site/skills/code-review.html ba66c0ff2463
 site/skills/deploy-checklist.html a8b26ab962a8
 site/skills/docs-sync.html 260916a875a7
-site/skills/fix-pr.html b17c66cdf19e
+site/skills/fix-pr.html ac73d987c012
 site/skills/implement-backlog.html 38cdae78af0d
 site/skills/incident-postmortem.html 4f50b27fbaeb
 site/skills/instruction-review.html c815a5c4d60f

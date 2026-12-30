@@ -49,7 +49,7 @@ and audit skills below in one pass.
   database; for Python, Go and PHP, a bare `except:`, a discarded `err`, an empty `catch` and the
   like, from `references/<lang>.md` beside the error-handling and testing skills). Judgment rules (function size, composition) are sampled: at most five `file:line`
   cases per rule plus the total. Unsure is a question, not a finding; findings are verified as in
-  audit-to-backlog. Findings become `CONV-NN`
+  audit-to-backlog, except that no `Check` that executes repository code is run. Findings become `CONV-NN`
   backlog items with a `Check` that fails while the violation is there. With the Agent tool and two or
   more conventions skills or several packages, the probe sweeps go to parallel `developer-os:scout` agents, which
   return `file:line` matches; the session judges and rates.
@@ -289,7 +289,7 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
   push.
 - **Checks:** the fast check before each fix commit, the full suite once before the push; its repairs are committed
   and reviewed, and a red suite is never pushed. The push of the base merge alone, offered after C, runs the full
-  suite first too.
+  suite first too, and is not offered while a P0 or P1 on the conflict resolutions is open.
 - **Resume:** its state section keeps the step, your fix choice and the approved findings. An interrupted run
   continues at the recorded step (at the conflict step while the merge is in progress), and from the fix step on
   asks whether uncommitted edits are its own. A state file that git tracks, or one that a symlink, a submodule or a look-alike name brought in, is
@@ -360,7 +360,9 @@ backlog proposals. Without a PR, and for the findings of a working-tree code-rev
 runs in working-tree mode, where nothing is pushed and open-pr is the offered next step. On the default or integration branch, or in working-tree mode
 when the tree had changes before its first edit, it commits nothing, leaves the fixes uncommitted and offers open-pr.
 A code-review A, B or C answer approves the edits and their commits; a standing commit authorization skips the
-commit question; push and thread resolution are one A/B/C question (push and resolve, push only, stop).
+commit question; push and thread resolution are one A/B/C question (push and resolve, push only, stop). Replies go out
+only after a successful push: A approves them, after "push only" or with no commit to push it shows them and asks,
+and when a push did not happen it posts none.
 
 ### open-pr
 
@@ -412,7 +414,7 @@ not settle is written `[NEEDS CLARIFICATION: …]`, never guessed. It then check
 them against each other (a coverage table from criteria to steps both ways, vague words,
 placeholders, scope reduction, conflicts with decision records) and puts every hit and every
 clarification marker under open questions. It then asks each clarification marker as a question, writes the
-answers in, and sets `status: approved` once you confirm the spec; only then can it turn the steps into `FEAT-`
+answers in (removing each from the plan's open questions), and sets `status: approved` once you confirm the spec; only then can it turn the steps into `FEAT-`
 backlog items, in sessions of 5–7, with `Blocked by` on each step that needs an earlier one (implement-backlog drops
 `FEAT-` items from a draft spec). A git-ignored plan or backlog is written in the main checkout.
 
@@ -447,6 +449,8 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   writes outside the repository; reads any script a `Check` calls first; asks first for one that changes git
   state, installs a package or deletes or rewrites files (build and test output aside). The definition is in
   `implement-backlog/references/triage.md`.
+- **Merged findings:** an item's `Merged finding` lines go into its brief; a `Check not joined` command there is screened
+  and run like the item's own `Check`, and the item stays open until all of them pass.
 - **Triage:** before the claim, checks every batch item itself, read-only: its `Where` still
   exists (for a `FEAT-`, `BASE-` or `PLAN-` item, its nearest existing ancestor must lie inside the repository, so a new directory passes), its `Check` fails
   now (exit 126 or 127, a grep exit 2 or a "no such file" or "no tests found" message is a broken
@@ -498,8 +502,8 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
 - **Review:** the batch diff through code-review (at most two rounds), which gets an `Untrusted repository` line
   unless the state section's `Trust:` line says the repository is trusted, so the reviewers only read; a P0/P1 whose fix neither
   the item's `Done when` nor the spec settles goes to you as an intent gap; the base moves only by a
-  fast-forward after the review passes. When you ask for a PR, it pushes the batch branch and opens
-  one whose body lists the items, dropped and unverified items and review verdicts, instead of the
+  fast-forward after the review passes. When you ask for a PR, it pushes the batch branch and opens,
+  as open-pr does (base repository, push remote, secret scan of the body), one whose body lists the items, dropped and unverified items and review verdicts, instead of the
   fast-forward; it never merges it, and the done items are marked `PR #N, open`. A run that ends with unpushed
   commits names open-pr as the step that ships them.
 - **Done marks:** with a git-ignored backlog, the next run reads `PR #N, open` (through `gh`) and
