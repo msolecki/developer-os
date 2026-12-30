@@ -905,8 +905,8 @@ choosing a side. Before writing it runs brain-capture's secret scan; a hit or a 
 ### brain-project-refresh
 
 [Source](../../plugin/skills/brain-project-refresh/SKILL.md). Finds the hub by the
-`Vault project slug:` line in `_Context.md` (accepted only when it matches `^[a-z0-9-]+$`) and a `type: project` note with that slug (`project:` as a scalar, a `[a, b]` list or a block list, quoted or not, as the hooks read it). A superseded,
-archived or expired inbox note is not taken as the hub: for a superseded one it offers the active note in
+`Vault project slug:` line in `_Context.md` (accepted only when it matches `^[a-z0-9-]+$`) and a `type: project` note with that slug (`project:` as a scalar, a `[a, b]` list or a block list, quoted or not, as the hooks read it). A superseded or
+archived note is not taken as the hub: for a superseded one it offers the active note in
 `superseded_by`, otherwise it asks and writes nothing. Checks the
 hub against the README, the docs map, `CURRENT-STATE.md`, the decision records and the last 30
 commits (claims the repository contradicts, repository paths that no longer exist) and against the

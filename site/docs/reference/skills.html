@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@173bf5e2b6bd">
+<meta name="dos-source" content="docs/reference/skills.md@317b9b1d94ef">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -887,8 +887,8 @@ every statement to its source note, and records contradictions as <code>Open con
 choosing a side. Before writing it runs brain-capture's secret scan; a hit or a scan that cannot run writes nothing.</p>
     <h3 id="brain-project-refresh">brain-project-refresh</h3>
     <p><a href="../../skills/brain-project-refresh.html">Source</a>. Finds the hub by the
-<code>Vault project slug:</code> line in <code>_Context.md</code> (accepted only when it matches <code>^[a-z0-9-]+$</code>) and a <code>type: project</code> note with that slug (<code>project:</code> as a scalar, a <code>[a, b]</code> list or a block list, quoted or not, as the hooks read it). A superseded,
-archived or expired inbox note is not taken as the hub: for a superseded one it offers the active note in
+<code>Vault project slug:</code> line in <code>_Context.md</code> (accepted only when it matches <code>^[a-z0-9-]+$</code>) and a <code>type: project</code> note with that slug (<code>project:</code> as a scalar, a <code>[a, b]</code> list or a block list, quoted or not, as the hooks read it). A superseded or
+archived note is not taken as the hub: for a superseded one it offers the active note in
 <code>superseded_by</code>, otherwise it asks and writes nothing. Checks the
 hub against the README, the docs map, <code>CURRENT-STATE.md</code>, the decision records and the last 30
 commits (claims the repository contradicts, repository paths that no longer exist) and against the
