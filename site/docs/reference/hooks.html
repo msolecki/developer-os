@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@8e904ec3f562">
+<meta name="dos-source" content="docs/reference/hooks.md@0d2d2908e0ed">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -601,8 +601,8 @@ command exits non-zero; a call rejected before it runs (permission denial, inval
 does not fire it.</p>
     <p><strong>Input:</strong> the hook JSON on stdin; uses <code>session_id</code>, <code>tool_name</code>, <code>tool_input</code>, <code>agent_id</code>, <code>error</code> and
 <code>is_interrupt</code>.</p>
-    <p><strong>Counts</strong> one failure per call key: <code>agent_id</code>, <code>tool_name</code> and <code>tool_input</code> (for Bash only
-<code>tool_input.command</code>, since the description changes between otherwise identical retries), hashed. For a git
+    <p><strong>Counts</strong> one failure per call key: <code>agent_id</code>, <code>tool_name</code> and <code>tool_input</code> (for Bash, PowerShell and Monitor
+with a command string only <code>tool_input.command</code>, since the description changes between otherwise identical retries), hashed. For a git
 <code>cherry-pick</code>, <code>rebase</code>, <code>revert</code>, <code>merge</code> or <code>am</code> step with <code>--continue</code> or <code>--skip</code>, the key also holds <code>error</code>:
 each run that stops on the next commit's conflict names another commit, so a progressing sequence is not a repeat,
 while the same commit failing again still is. A
@@ -618,7 +618,8 @@ the key in the current run of failures is not a multiple of 3.</p>
     <pre><code>{&quot;hookSpecificOutput&quot;: {&quot;hookEventName&quot;: &quot;PostToolUseFailure&quot;, &quot;additionalContext&quot;: &quot;developer-os: this exact &lt;tool&gt; call has failed 3 times, each within 10 minutes of the last. If nothing changed between the runs, do not run it again unchanged: read the error, find the cause, then change the approach or ask the user.&quot;}}</code></pre>
     <p>and exits 0. From the 6th failure on, the text is <code>developer-os: this exact &lt;tool&gt; call has now failed &lt;n&gt; times,
 each within 10 minutes of the last. Retrying has not worked: stop and ask the user, with the error and what you
-tried.</code> No decision: the call has already failed. Checked in <code>claude -p</code>: the text reaches the model.</p>
+tried.</code> A subagent (the input has <code>agent_id</code>) has no user to ask: in both texts the last clause reads <code>stop, and
+report the error and what you tried in your final answer</code>. No decision: the call has already failed. Checked in <code>claude -p</code>: the text reaches the model.</p>
     <p><strong>State:</strong> one JSON file per session, mapping each key to its count and the time of its last failure, in
 <code>${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-&lt;uid&gt;}/repeat-failure/</code>, created with mode 700 and
 removed after 8 days; entries whose last failure is older than 10 minutes are dropped on each write; the hook fails open when that directory or its parent is a symlink or owned by

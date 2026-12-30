@@ -674,8 +674,8 @@ does not fire it.
 **Input:** the hook JSON on stdin; uses `session_id`, `tool_name`, `tool_input`, `agent_id`, `error` and
 `is_interrupt`.
 
-**Counts** one failure per call key: `agent_id`, `tool_name` and `tool_input` (for Bash only
-`tool_input.command`, since the description changes between otherwise identical retries), hashed. For a git
+**Counts** one failure per call key: `agent_id`, `tool_name` and `tool_input` (for Bash, PowerShell and Monitor
+with a command string only `tool_input.command`, since the description changes between otherwise identical retries), hashed. For a git
 `cherry-pick`, `rebase`, `revert`, `merge` or `am` step with `--continue` or `--skip`, the key also holds `error`:
 each run that stops on the next commit's conflict names another commit, so a progressing sequence is not a repeat,
 while the same commit failing again still is. A
@@ -697,7 +697,8 @@ the key in the current run of failures is not a multiple of 3.
 
 and exits 0. From the 6th failure on, the text is `developer-os: this exact <tool> call has now failed <n> times,
 each within 10 minutes of the last. Retrying has not worked: stop and ask the user, with the error and what you
-tried.` No decision: the call has already failed. Checked in `claude -p`: the text reaches the model.
+tried.` A subagent (the input has `agent_id`) has no user to ask: in both texts the last clause reads `stop, and
+report the error and what you tried in your final answer`. No decision: the call has already failed. Checked in `claude -p`: the text reaches the model.
 
 **State:** one JSON file per session, mapping each key to its count and the time of its last failure, in
 `${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/developer-os-<uid>}/repeat-failure/`, created with mode 700 and

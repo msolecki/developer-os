@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@66f1d07d6de9">
+<meta name="dos-source" content="docs/development.md@37ffa6c0abd3">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -363,7 +363,7 @@ directory cannot be used;
 <code>tests/guard-cpu.test.sh</code> holds the guard's CPU-time limits (2000 <code>-c</code> words, 3000 <code>git -c</code> pairs, 10000 quoted words and the other linear-input cases, each within 1 s or 25 times the calibration workload, whichever is more, and the ordinary-call and 300-line <code>--body</code> budgets as ratios to a calibration workload; a guard that exits non-zero or writes to stderr fails a case too, since a crash fails open fast), split out so only it runs alone; the hook tests run the hooks
 with <code>DEVELOPER_OS_HOOK_TRACE=1</code> and fail on any stderr, so a crash cannot pass as a silent pass (a crash also
 appends a line to <code>errors.jsonl</code> in the plugin data directory, next to the guard's <code>asks.jsonl</code>);
-<code>tests/repeat-failure.test.sh</code> feeds failed tool calls to <code>repeat-failure.py</code> and expects the reminder at every third failure of the same call and the ask-the-user escalation from the sixth;
+<code>tests/repeat-failure.test.sh</code> feeds failed tool calls to <code>repeat-failure.py</code> and expects the reminder at every third failure of the same call and the ask-the-user escalation from the sixth (a subagent is told to report back), with the PowerShell and Monitor call keys;
 <code>tests/capture-nudge.test.sh</code> builds synthetic transcripts and checks the exit code, the JSON output and the message;
 <code>tests/brain-nudge.test.sh</code> runs <code>brain-nudge.py</code> and the plan trigger of <code>patterns.py</code> with a temporary vault and synthetic transcripts and checks the one reminder per session across both triggers, silence after a brain-search Skill call or a typed <code>/brain-search</code> (not after either form quoted in a tool result), at a look-up agent's dispatch without spending the marker, without a vault, in a subagent, with the <code>brain_index</code> switch off, and for the state card and backlog files under <code>docs/plans/</code>;
 <code>tests/notices.test.sh</code> runs <code>notices.py</code> with a fake plugin root, config directory and vault and checks each notice, its throttle, that a project's <code>CLAUDE.md</code> is ignored, that the <code>brain_vault</code> option in the user-level <code>settings.json</code> wins over the line, an empty one falls back to it and its environment variable is ignored, and that no note name is printed;

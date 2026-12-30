@@ -45,6 +45,32 @@ check "6th failure escalates to asking the user" "$r" yes
 python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["stale"]=[2, 0]; json.dump(d, open(p, "w"))' "$tmp/data/repeat-failure/s1x"
 run "$(bash_fail s1x 'other')" >/dev/null
 check "entries older than the window are pruned" "$(grep -c stale "$tmp/data/repeat-failure/s1x")" 0
+# HOOKS-22: PowerShell and Monitor carry a description too; a subagent has no user to ask.
+# tool_fail SESSION TOOL COMMAND DESCRIPTION [AGENT]: a failed call of a command tool.
+tool_fail() {
+  printf '{"session_id":"%s","agent_id":"%s","tool_name":"%s","tool_input":{"command":"%s","description":"%s"},"error":"Exit code 1"}' "$1" "${5:-}" "$2" "$3" "$4"
+}
+for t in PowerShell Monitor; do
+  run "$(tool_fail "s15$t" "$t" 'npm test' one)" >/dev/null; run "$(tool_fail "s15$t" "$t" 'npm test' two)" >/dev/null
+  check "$t: 3rd failure with another description fires" "$(run "$(tool_fail "s15$t" "$t" 'npm test' three)")" fire
+done
+cont='git rebase --continue'
+for c in aaa1111 bbb2222; do
+  run "{\"session_id\":\"s16\",\"tool_name\":\"PowerShell\",\"tool_input\":{\"command\":\"$cont\"},\"error\":\"$c\"}" >/dev/null
+done
+check "PowerShell: --continue stopping on a new commit is not a repeat" \
+  "$(run "{\"session_id\":\"s16\",\"tool_name\":\"PowerShell\",\"tool_input\":{\"command\":\"$cont\"},\"error\":\"ccc3333\"}")" silent
+ws() { printf '{"session_id":"s17","tool_name":"Monitor","tool_input":{"ws":{"url":"%s"},"description":"d"}}' "$1"; }
+run "$(ws wss://a.test)" >/dev/null; run "$(ws wss://a.test)" >/dev/null
+check "Monitor without a command keys on the whole input" "$(run "$(ws wss://b.test)")" silent
+for i in 1 2; do run "$(tool_fail s18 Bash make d a1)" >/dev/null; done
+third=$(text "$(tool_fail s18 Bash make d a1)")
+for i in 4 5; do run "$(tool_fail s18 Bash make d a1)" >/dev/null; done
+sixth=$(text "$(tool_fail s18 Bash make d a1)")
+for pair in "3rd~$third" "6th~$sixth"; do
+  case ${pair#*~} in *"ask the user"*) r=asks ;; *"stop, and report the error and what you tried in your final answer"*) r=reports ;; *) r="output ${pair#*~}" ;; esac
+  check "${pair%%~*} failure in a subagent says to report back" "$r" reports
+done
 check "other command" "$(run "$(bash_fail s1 'npm run lint')")" silent
 check "other session" "$(run "$(bash_fail s2 'npm test')")" silent
 run "$(bash_fail s3 'make')" >/dev/null; run "$(bash_fail s3 'make')" >/dev/null
