@@ -55,6 +55,8 @@ function eq(got, want, what) {
   if (g !== w) throw new Error(what + ': expected ' + w + ', got ' + g)
 }
 
+// A promise that never settles ends Node with status 0; only the last line of this function may report success.
+process.exitCode = 1
 ;(async () => {
   await t('same file:line and problem merge into the higher severity', async () => {
     const { r } = await run({ perspectives: ['security', 'correctness'] }, {
