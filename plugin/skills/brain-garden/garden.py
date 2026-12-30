@@ -116,7 +116,7 @@ def garden(vault, today):
                     rf += "," + re.sub(r"^[ \t]*-[ \t]*", "", v, count=1)
                 if key == "tags" and re.search(r"(^|[^a-z-])compiled([^a-z-]|$)", line):
                     comp = True
-            elif re.match(r"(```|~~~)", line):
+            elif re.match(r"[ \t]*(```|~~~)", line):     # a fence inside a list item is indented
                 code = not code
                 continue
             elif code:
