@@ -98,21 +98,21 @@ if need:
 # cap NAME FILE: the integer a line `NAME = <int>` of FILE in the copy sets.
 cap() { sed -n "s/^$1 = \\([0-9][0-9]*\\).*/\\1/p" "$r/$2"; }
 
-mv "$r/plugin/skills/implement-backlog" "$r/plugin/skills/backlog-run"
-edit plugin/skills/backlog-run/SKILL.md 's/^name: implement-backlog$/name: backlog-run/'
-edit plugin/SURFACE.txt 's/^skill implement-backlog$/skill backlog-run/'
+mv "$r/plugin/skills/fix-pr" "$r/plugin/skills/pr-fixes"
+edit plugin/skills/pr-fixes/SKILL.md 's/^name: fix-pr$/name: pr-fixes/'
+edit plugin/SURFACE.txt 's/^skill fix-pr$/skill pr-fixes/'
 LC_ALL=C sort "$r/plugin/SURFACE.txt" > "$tmp/x" && mv "$tmp/x" "$r/plugin/SURFACE.txt"
-run "a renamed skill leaves its old bare name" fail "implement-backlog was removed from plugin/SURFACE.txt"
+run "a renamed skill leaves its old bare name" fail "fix-pr was removed from plugin/SURFACE.txt"
 
 g update-ref refs/remotes/origin/development HEAD
-mv "$r/plugin/skills/implement-backlog" "$r/plugin/skills/backlog-run"
-edit plugin/skills/backlog-run/SKILL.md 's/^name: implement-backlog$/name: backlog-run/'
-edit plugin/SURFACE.txt 's/^skill implement-backlog$/skill backlog-run/'
+mv "$r/plugin/skills/fix-pr" "$r/plugin/skills/pr-fixes"
+edit plugin/skills/pr-fixes/SKILL.md 's/^name: fix-pr$/name: pr-fixes/'
+edit plugin/SURFACE.txt 's/^skill fix-pr$/skill pr-fixes/'
 LC_ALL=C sort "$r/plugin/SURFACE.txt" > "$tmp/x" && mv "$tmp/x" "$r/plugin/SURFACE.txt"
 g add -A && g commit -qm rename
 if mine; then
   out=$(cd "$r" && GITHUB_BASE_REF=development bash scripts/check.sh 2>&1) && got=pass || got=fail
-  case $out in *"implement-backlog was removed from plugin/SURFACE.txt"*) ;; *) got="$got without the stale name" ;; esac
+  case $out in *"fix-pr was removed from plugin/SURFACE.txt"*) ;; *) got="$got without the stale name" ;; esac
   if [ "$got" = fail ]; then echo "ok   a committed rename fails in a pull request"; else echo "FAIL a committed rename fails in a pull request: got $got" >&2; failed=1; fi
 fi
 g reset -q --hard origin/development && g update-ref -d refs/remotes/origin/development
