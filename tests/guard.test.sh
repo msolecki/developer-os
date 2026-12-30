@@ -2541,6 +2541,25 @@ done
 for c in 'pip install requests' 'pip install -e ../other' 'pip install -e . requests' 'npm install zod' 'pip install ./x'; do
   check ask "$(fx "$c")" "guard:install"
 done
+# GUARD-54: a redirect, its target and a comment are no package; a package beside them still asks. `go install` of the
+# project's own packages adds no dependency.
+for c in 'npm install > /tmp/i.log 2>&1' 'npm install >/tmp/i.log' 'npm install 2> /tmp/i.err' 'npm install &> /tmp/i.log' \
+  'npm install < /dev/null' 'pnpm install --frozen-lockfile > /tmp/f' 'yarn install >> /tmp/i.log' 'npm install # from the lockfile' \
+  'npm install > \"/tmp/i.log\" 2>&1' 'npm install 2>&1 | tail -5' 'pip install -e . > /tmp/i.log' \
+  'pip install -r requirements.txt > /tmp/i.log 2>&1' 'python3 -m pip install -e . 2>&1' 'cargo install > /tmp/i.log' \
+  'go install ./...' 'go install ./cmd/x' 'go install -v ./cmd/x ./cmd/y > /tmp/i.log' \
+  'npm install > $LOG 2>&1' 'npm install > /tmp/i.log 2>&1; echo $(date)' 'npm install > /tmp/i.log && echo $(date)'; do
+  check pass "$(fx "$c")"
+done
+for c in 'npm install zod > /tmp/i.log' 'npm install > /tmp/i.log zod' 'npm install >/tmp/i.log zod' 'npm install 2>&1 zod' \
+  'npm install --message \"a>\" zod' 'npm install --message=\"a >\" zod' 'npm install --message=\"a #\" zod' \
+  'npm install \\> zod' 'npm install <(cat list)' 'npm install > >(tee log) zod' 'pip install > /tmp/i.log requests' 'pip install requests # needed' \
+  'pip install --log \"a >\" requests' 'pnpm up > /tmp/i.log' 'go install example.com/x@latest' 'go install example.com/x@latest ./cmd/x' \
+  'go install ../other/cmd/x' 'go install ./../other' 'go install ./cmd/x@latest' 'go get ./...' \
+  'npm install >/tmp/$(date +%s).log zod' 'npm install > /tmp/i.log $(cat pkgs.txt)' \
+  'pip install 2>/dev/null `cat reqs.txt`' 'npm install > /tmp/i.log $@' 'npm install $# zod' 'npm install ${#a} zod'; do
+  check ask "$(fx "$c")" "guard:install"
+done
 # A push to a default branch asks, force or not; a feature branch, a dry run and a tag pass.
 for c in 'git push origin main' 'git push origin master' 'git push origin development' 'git push origin dev' \
   'git push origin HEAD:main' 'git push origin refs/heads/main' 'git push origin feat:main' 'git push -u origin main' \
