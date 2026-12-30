@@ -795,6 +795,16 @@ files 'site/*.html' 'site/*.js' | ruby -e '
     (pages - [p]).each { |o| errs << "site: #{o}: names #{src}, which belongs to #{p}" }
   end
   Dir.glob("site/docs/**/*.html").each { |f| errs << "site: site/assets/site.js: #{f} is missing from NAV" unless nav.include?(f.delete_prefix("site/")) }
+  menu = File.file?("site/assets/site.js") ? File.read("site/assets/site.js").scan(/\[\x27([^\x27]+\.html)\x27, \x27([^\x27]+)\x27\]/) : []
+  menu.each_with_index do |(page, _), k|
+    next unless File.file?("site/#{page}")
+    foot = File.read("site/#{page}")[%r{<nav class="doc-foot" aria-label="Pagination">.*?</nav>}m]
+    next unless foot
+    links = foot.scan(/<a href="([^"]+)">([^<]*)<\/a>/).map { |h, t| [File.expand_path(h, File.dirname("site/#{page}")).delete_prefix("#{Dir.pwd}/"), t] }
+    near = [k - 1, k + 1].select { |j| j >= 0 && j < menu.size }.map { |j| ["site/#{menu[j][0]}", menu[j][1]] }
+    next if links == near
+    errs << "site: site/#{page}: pagination differs from the menu in site/assets/site.js; it should link #{near.map { |h, t| "#{t} (#{h})" }.join(" and ")}"
+  end
   sitemap = File.file?("site/sitemap.xml") ? File.read("site/sitemap.xml").scan(%r{<loc>([^<]+)</loc>}).flatten : []
   (locs - sitemap).each { |u| errs << "site: site/sitemap.xml: missing #{u}" }
   (sitemap - locs).each { |u| errs << "site: site/sitemap.xml: #{u} is not a page" }

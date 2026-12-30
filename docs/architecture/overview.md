@@ -205,6 +205,22 @@ flowchart LR
   qa-expert -. preloads .-> testing-conventions
 ```
 
+The diagram's arrows by source, invocations first:
+
+- pr-cycle invokes code-review and fix-pr; dotted to merge-when-green (next step).
+- fix-pr invokes code-review; dotted to pr-cycle (Trust check).
+- code-review invokes code-reviewer, fresh verifier agent and security-auditor; dotted to fix-pr (next step).
+- audit-to-backlog invokes security-auditor, performance-engineer, code-reviewer, fresh verifier agent, architecture-reviewer and frontend-reviewer; dotted to implement-backlog (backlog).
+- implement-backlog invokes implementer and code-review.
+- bug-triage invokes research-analyst; dotted to brain-capture (offers).
+- spec: dotted to implement-backlog (backlog items).
+- project-baseline: dotted to implement-backlog (BASE items).
+- session-retro invokes brain-capture.
+- brain-setup invokes brain-search; dotted to brain-import-memory (offers).
+- deploy-checklist: dotted to brain-capture (offers).
+- code-reviewer: dotted to defensive-coding-conventions (preloads).
+- qa-expert: dotted to testing-conventions (preloads).
+
 Every dispatched agent answers with a final status (`DONE`, `REVIEW`, `BLOCKED`, `CONTINUING`) that
 the orchestrating skill reads before integrating. Solid arrows are invocations; dotted arrows are hand-offs through a file (the backlog), an offer
 the user accepts, or a step one skill borrows from another (fix-pr applies pr-cycle's Trust check). Other edges: pr-cycle and code-review borrow open-pr's Base repository rule; pr-cycle sends its conflict resolutions to code-reviewer; open-pr has agent-written code reviewed through code-review before the push and offers fix-pr when it does not pass; session-retro calls brain-search and offers docs-sync; brain-garden runs brain-compile for a shared rule the user names; bug-triage offers spec; brain-compile borrows brain-capture's step 5 secret scan and brain-import-memory its steps 5 and 6. Three skills sit outside the diagram: parallel-lanes reviews its integrated branch through

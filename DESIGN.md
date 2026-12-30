@@ -147,8 +147,8 @@ Every colour in a rule comes from one of these properties; a hex or `rgba()` val
 
 - `paper` is the page background; `sheet` is every card, panel and input; `sheet-2` is table headers and hover fills.
 - `ink` is headings and strong text; `ink-2` is running text; `muted` is secondary text and meets WCAG AA (4.77:1) on every light
-  background it sits on; `muted-soft` is only the second tone of a large heading.
-- `rule` is hairline borders; `rule-strong` is input borders, dashed connectors and the hairline frame.
+  background it sits on; `muted-soft` is the second tone of a large heading and the border of a text field (3:1).
+- `rule` is hairline borders; `rule-strong` is button borders, dashed connectors and the hairline frame.
 - `primary` is links, the current navigation item and focus outlines; `primary-soft` is its tint. `on-primary` is text on a
   filled blue or dark surface.
 - `ink` fills the solid button, with `ink-hover` on hover.

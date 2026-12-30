@@ -379,5 +379,39 @@ else
   echo "SKIP site.js top menu: node not found; CI runs it"
 fi
 
+# A control that does nothing without the script ships hidden with data-needs-script, and site.js shows it.
+for hit in 'index.html:href="#try-guard"' 'skills/index.html:id="skill-filter-box"' '404.html:role="search"'; do
+  if grep -F "${hit#*:}" "$root/site/${hit%%:*}" | grep -qF 'data-needs-script hidden'; then
+    echo "ok   site/${hit%%:*}: ${hit#*:} is hidden until the script runs"
+  else
+    echo "FAIL site/${hit%%:*}: ${hit#*:} is not hidden until the script runs" >&2; failed=1
+  fi
+done
+if command -v node >/dev/null 2>&1; then
+  out=$(node - "$site_js" <<'JS' 2>&1
+const fs = require('fs'), vm = require('vm');
+const controls = [{ hidden: true }, { hidden: true }];
+const none = () => Object.assign([], { forEach: Array.prototype.forEach });
+const el = () => ({ setAttribute() {}, appendChild() {}, style: {}, classList: { add() {} } });
+const document = {
+  documentElement: { getAttribute: () => '', classList: el().classList },
+  body: el(),
+  createElement: () => Object.assign(el(), { pathname: '/dos/' }),
+  querySelectorAll: sel => sel === '[data-needs-script]' ? controls : none(),
+  querySelector: () => null,
+  getElementById: () => null,
+};
+const window = { addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) };
+vm.runInNewContext(fs.readFileSync(process.argv[2], 'utf8'), { document, window, location: { pathname: '/dos/', search: '' } });
+process.exit(controls.some(c => c.hidden) ? 1 : 0);
+JS
+  ); rc=$?
+  if [ "$rc" -eq 0 ]; then echo "ok   site.js: shows the controls that need it"; else echo "FAIL site.js: shows the controls that need it" >&2; printf '%s\n' "$out" >&2; failed=1; fi
+elif [ -n "${CI:-}" ]; then
+  echo "FAIL site.js: node not found" >&2; failed=1
+else
+  echo "SKIP site.js hidden controls: node not found; CI runs it"
+fi
+
 [ "$failed" -eq 0 ] && echo "check-site: all passed"
 exit "$failed"

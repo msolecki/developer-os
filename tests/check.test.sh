@@ -584,6 +584,9 @@ grep '<meta name="dos-source"' "$r/site/docs/pitfalls.html" > "$tmp/m"
 edit site/docs/glossary.html "/<meta name=\"dos-source\"/r $tmp/m"
 run "a page naming another page's source" fail "site: site/docs/glossary.html: names docs/pitfalls.md, which belongs to site/docs/pitfalls.html"
 
+edit site/docs/readme.html 's|"../docs/getting-started.html">Your first 30 minutes</a>|"../docs/workflow.html">How to work: brain + code</a>|'
+run "a pagination link that skips a page of the menu" fail "site: site/docs/readme.html: pagination differs from the menu in site/assets/site.js"
+
 edit README.md 's/at most [0-9,]* characters/at most 1,234 characters/'
 run "an always-on cost in README.md that differs from check-budget.py" fail "budget-figure: README.md: the always-on cost differs"
 

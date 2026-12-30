@@ -25,7 +25,7 @@
   --ask-soft: #fdf1e1;
   --never: #c0362c;
   --never-soft: #fbeceb;
-  --muted-soft: #7b8aa1;    /* the second tone of a large heading only, never small text */
+  --muted-soft: #7b8aa1;    /* the second tone of a large heading and a text field's border (3:1), never small text */
   --ink-hover: #1e293b;
   --ink-rgb: 15, 23, 42;    /* --ink as channels, for the shadows and the grid, which need an alpha */
   --code-bg: #eef2f7;
@@ -200,7 +200,7 @@ html.fig-lock { overflow: hidden; }
 .lib b { display: block; font: 500 0.88rem "IBM Plex Mono", monospace; color: var(--ink); margin-bottom: 0.3rem; }
 .lib span { display: block; font-size: 0.9rem; line-height: 1.5; }
 .lib em { display: block; margin-top: 0.55rem; font-size: 0.8rem; font-style: normal; color: var(--pine); }
-.filter { width: 100%; max-width: 440px; font: 400 0.95rem "IBM Plex Sans", sans-serif; padding: 0.6rem 0.85rem; border-radius: 8px; border: 1px solid var(--rule-strong); background: var(--sheet); color: var(--ink); margin: 0.35rem 0 2.25rem; }
+.filter { width: 100%; max-width: 440px; font: 400 0.95rem "IBM Plex Sans", sans-serif; padding: 0.6rem 0.85rem; border-radius: 8px; border: 1px solid var(--muted-soft); background: var(--sheet); color: var(--ink); margin: 0.35rem 0 2.25rem; }
 
 /* Footer */
 .site-footer { border-top: 1px solid var(--rule); background: var(--sheet); padding: 2.25rem 0 2.75rem; color: var(--muted); font-size: 0.88rem; }
@@ -393,6 +393,8 @@ ol.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 0
 .wf-note .fn { font-family: "IBM Plex Mono", monospace; font-weight: 500; overflow-wrap: anywhere; color: var(--ink); }
 .wf-note .fm { font-family: "IBM Plex Mono", monospace; color: var(--muted); font-size: 0.7rem; margin-top: 0.25rem; overflow-wrap: anywhere; }
 .wf-note .st { color: var(--nc, var(--ask)); }
+/* A border, not a fade: faded text falls under 4.5:1. */
+.wf-note.superseded { border-style: dashed; border-color: var(--muted); }
 .wf-cap { color: var(--ink-2); min-height: 3em; margin: 0.9rem 0 0; }
 /* Phones: the folders stack, each row tall enough for its note; the middle row holds both notes. !important beats the
    old note's inline position, which the page needs without scripts. */
