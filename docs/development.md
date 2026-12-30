@@ -423,7 +423,8 @@ brain-search and brain-compile, and that brain-review's paged listing shows `ori
 vault is a subdirectory and checks that only the named paths are committed while an unrelated staged file stays
 staged, both sides of a move (also when the move is already staged), a never-tracked move source and an ignored path
 dropped, a skip for a merge in progress, a detached HEAD, a refused commit and no git tree, and a usage error with
-nothing committed for `.`, a trailing slash, a directory (also one deleted on disk) and a path into `.git`;
+nothing committed for `.`, a trailing slash, a directory (also one deleted on disk) and a path into `.git`, and that a
+note named with a quote or a backslash commits;
 `tests/brain-secret-scan.test.sh` checks that brain-capture's `secret_scan.py` reads the `SECRET` patterns from the
 guard and flags each of them, on stdin or in the files named, and that an unreadable file fails the scan;
 `tests/brain-setup-gitignore.test.sh` runs the `.gitignore` block of brain-setup's step 2b, taken from its `SKILL.md`,

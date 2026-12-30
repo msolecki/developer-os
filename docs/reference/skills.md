@@ -877,7 +877,7 @@ note only moves it.
 ### brain-garden
 
 [Source](../../plugin/skills/brain-garden/SKILL.md). `garden.py` beside the skill makes one pass over every note
-(hidden folders, `templates/` and git-ignored files skipped): missing or invalid
+(hidden folders, `templates/` and git-ignored files skipped; an unreadable note is named and the run goes on): missing or invalid
 frontmatter (including `created:`, `updated:` and the shape of `expires:`, `refs:` and `verified:`; a date that is not a real calendar date, such
 as 2026-13-45, is invalid), inbox notes older than 7 days, expired inbox notes (an invalid `expires:` counts as absent,
 so the note expires 30 days after `created`), active notes not updated in 180 days, active notes updated after

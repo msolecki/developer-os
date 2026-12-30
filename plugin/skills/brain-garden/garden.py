@@ -82,8 +82,13 @@ def garden(vault, today):
         has = set()
         st = ty = cr = up = sm = sb = ex = vf = cp = rf = key = sec = ""
         comp = code = False
-        with open(os.path.join(vault, rel), encoding="utf-8", errors="replace", newline="") as fh:
-            text = fh.read()
+        try:
+            with open(os.path.join(vault, rel), encoding="utf-8", errors="replace", newline="") as fh:
+                text = fh.read()
+        except OSError as e:
+            out.append(f + ": cannot read (" + e.__class__.__name__ + ")")
+            (arch if archived_path else live).add(k)   # the note exists, so a link to it is not broken
+            continue
         meta = notes_mod.frontmatter(text)   # the hooks' block: a fence may end in blanks, an unclosed one is none
         lines = text.split("\n")
         if lines[-1] == "":

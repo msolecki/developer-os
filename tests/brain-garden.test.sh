@@ -241,6 +241,19 @@ expect "a note changed since it was verified is listed with its refs" \
 ./DEV/with-refs.md: changed since verified 2026-10-01, re-check: shop:src/a.ts, shop:src/b.ts
 ./_inbox/capture.md: changed since verified 2026-10-09" "$(garden "$M" | grep -v -e orphan -e totals -e 'approved capture')"
 
+# SCRIPT-11: a note that cannot be read is named, stays a link target, and the run goes on. Root reads any file.
+E=$T/unreadable
+mkdir -p "$E/DEV"
+printf 'x\n' > "$E/DEV/locked.md"
+printf -- '---\ntype: decision\nstatus: active\ncreated: %s\nupdated: %s\nproject: shop\ntags: [x]\nsummary: "x"\n---\n[[locked]]\n' $d $d > "$E/DEV/reader.md"
+chmod 000 "$E/DEV/locked.md"
+if [ ! -r "$E/DEV/locked.md" ]; then
+  out=$(garden "$E" 2>&1)
+  expect "an unreadable note is reported and the run goes on" "0 ./DEV/locked.md: cannot read (PermissionError)
+./DEV/reader.md: orphan
+totals: notes 1, orphans 1 (100%), inbox 0" "$? $out"
+fi
+
 out=$(python3 -I "$G" "$V" yesterday 2>&1)
 expect "a bad date is a usage error" "2 usage: garden.py <vault> [<today YYYY-MM-DD>]" "$? $out"
 out=$(python3 -I "$G" "$V" 2026-13-45 2>&1)
