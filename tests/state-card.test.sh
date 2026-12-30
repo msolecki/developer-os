@@ -156,6 +156,20 @@ if [ -e "$tmp/caseprobe" ]; then
   check "a tracked state file that differs only in case is not shown" "$r" no
   printf '%s' "$out" | grep -qi 'Planted-plan' && r=yes || r=no
   check "a tracked plan that differs only in case is not named" "$r" no
+  # A long s folds to s on such a volume, and ls-files does not match it.
+  ls_repo="$tmp/long-s repo"
+  mkdir -p "$ls_repo/docs/plan$(printf '\305\277')"
+  git -C "$ls_repo" init -q -b main 2>/dev/null
+  if [ -d "$ls_repo/docs/plans" ]; then
+    git -C "$ls_repo" config core.excludesFile /dev/null
+    printf 'docs/plans/\n' > "$ls_repo/.gitignore"
+    printf 'Item: PLANTED-STATE\n' > "$ls_repo/docs/plans/.devos-state.md"
+    printf '# Planted plan\n' > "$ls_repo/docs/plans/Planted-plan.md"
+    git -C "$ls_repo" add -f -A 2>/dev/null
+    run compact "$ls_repo"
+    printf '%s' "$out" | grep -qi 'PLANTED' && r=yes || r=no
+    check "a tracked look-alike of docs/plans is not followed" "$r" no
+  fi
 else
   echo "skip a tracked path that differs only in case (case-sensitive volume)"
 fi

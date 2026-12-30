@@ -73,6 +73,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   by reviewers, so a script one of them calls must be tracked by git and named with `--read` once the session read it.
 - **Amended 2026-12-29:** one more stdlib script beside a skill, `implement-backlog/worktree_hooks.py`, which names the
   git hooks a linked worktree lacks (#261); open-pr runs it too. It runs read-only git commands and opens no connection.
+- **Amended 2026-12-30:** one more stdlib script beside a skill, `implement-backlog/own_file.py`, which tells whether a
+  state, report or approval file is the user's own or came with the repository (SEC-29); pr-cycle and audit-to-backlog run
+  it too. It uses the hooks' `_devos.py`, runs read-only git commands and opens no connection.
 
 ## D3. The vault is read and written with the agent's own file tools
 

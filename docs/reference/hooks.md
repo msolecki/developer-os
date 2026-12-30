@@ -104,7 +104,8 @@ heading and whole lines and ends with `[section cut]`. A section whose `Branch:`
 session's gets its own warning line; backticks and punctuation around the name are dropped, and during a rebase the
 session's branch is the one being rebased (`head-name`).
 
-The state file appears only when a local agent could have written it: a regular file, with no
+The state file appears only when a local agent could have written it: a regular file under exactly that name (a volume
+that folds letters also opens a committed look-alike such as `docs/planſ`), with no
 symlink on its path (`docs`, `docs/plans`, the file), not tracked by git (paths compared case-folded, so a tracked
 `Docs/plans/...` counts on a case-insensitive volume; a failed `git ls-files` counts as tracked), git-ignored, and changed in
 the last 7 days (an older file is left over from a finished run). A cloned repository therefore
@@ -229,8 +230,9 @@ first, as before. No file content of the repository is read.
 
 **The repository's config starts no program** (a repository delivered with its `.git` directory can name one): every
 hook's git call goes through `_devos.run_git`, with `core.fsmonitor=false`, `log.showSignature=false` (no `gpg.program`)
-and, so that a partial clone fetches no missing object, `GIT_NO_LAZY_FETCH=1` and an empty `GIT_ALLOW_PROTOCOL`;
-`diff-index`, unlike `git diff`, runs no clean filter and no `post-index-change` hook.
+and, so that a partial clone fetches no missing object, `GIT_NO_LAZY_FETCH=1` and an empty `GIT_ALLOW_PROTOCOL`.
+`diff-index`, unlike `git diff`, runs no `post-index-change` hook. It can still run a clean filter, so a repository whose
+own config defines one (`filter.<name>.clean` or `.process`, as `git lfs install --local` does) gets no names from it.
 
 **Lost slug:** when `_Context.md` at the git root (the main checkout's in a worktree) is missing, has no slug line or
 an invalid slug, while the vault holds a regular file `PROJECTS/<directory name>.md`, where the directory name is the

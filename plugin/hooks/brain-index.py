@@ -53,6 +53,15 @@ def git_lines(top, end, *args):
     return os.fsdecode(out).splitlines() if code == 0 else []
 
 
+def own_filter(top, end):
+    """Whether the repository's own config defines a clean filter, or git cannot say: diff-index then runs it on a file
+    whose index entry looks unchanged but is no older than the index, which a delivered .git can arrange."""
+    left = end - time.monotonic()
+    code, out = _devos.run_git("-C", top, "config", "--show-scope", "--name-only", "--get-regexp",
+                               r"^filter\..*\.(clean|process)$", timeout=min(GIT_SECONDS, left)) if left > 0.05 else (-1, b"")
+    return code != 1 and (code != 0 or any(s.startswith((b"local", b"worktree")) for s in out.splitlines()))
+
+
 def work_terms(top):
     """Words of the branch name and of the files its commits and the working tree change; reads no file content.
     All git calls share WORK_SECONDS, so a slow repository costs the ranking, never the list."""
@@ -60,7 +69,8 @@ def work_terms(top):
     branch = (git_lines(top, end, "rev-parse", "--abbrev-ref", "HEAD") or [""])[0]
     # Not `git diff`: it runs the repository's clean filters and its post-index-change hook; `dirty`, or git runs
     # `status` inside each submodule, under that submodule's own config.
-    paths = git_lines(top, end, "diff-index", "--name-only", "--ignore-submodules=dirty", "HEAD")[:MAX_PATHS // 2]
+    paths = [] if own_filter(top, end) else git_lines(
+        top, end, "diff-index", "--name-only", "--ignore-submodules=dirty", "HEAD")[:MAX_PATHS // 2]
     if branch and branch not in DEFAULT_BRANCHES:
         # One listing finds the bases that exist, so a missing one costs no call.
         refs = ["refs/heads/" + b if "/" not in b else "refs/remotes/" + b for b in BASES]

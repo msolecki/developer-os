@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@004d4c8c1867">
+<meta name="dos-source" content="docs/reference/hooks.md@9012c52e9855">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -134,7 +134,8 @@ of the room left under the cap, a section that needs less leaves the rest to the
 heading and whole lines and ends with <code>[section cut]</code>. A section whose <code>Branch:</code> line names another branch than the
 session's gets its own warning line; backticks and punctuation around the name are dropped, and during a rebase the
 session's branch is the one being rebased (<code>head-name</code>).</p>
-    <p>The state file appears only when a local agent could have written it: a regular file, with no
+    <p>The state file appears only when a local agent could have written it: a regular file under exactly that name (a volume
+that folds letters also opens a committed look-alike such as <code>docs/planſ</code>), with no
 symlink on its path (<code>docs</code>, <code>docs/plans</code>, the file), not tracked by git (paths compared case-folded, so a tracked
 <code>Docs/plans/...</code> counts on a case-insensitive volume; a failed <code>git ls-files</code> counts as tracked), git-ignored, and changed in
 the last 7 days (an older file is left over from a finished run). A cloned repository therefore
@@ -239,8 +240,9 @@ same-stack notes of other projects. With no work words (the default branch, a cl
 first, as before. No file content of the repository is read.</p>
     <p><strong>The repository's config starts no program</strong> (a repository delivered with its <code>.git</code> directory can name one): every
 hook's git call goes through <code>_devos.run_git</code>, with <code>core.fsmonitor=false</code>, <code>log.showSignature=false</code> (no <code>gpg.program</code>)
-and, so that a partial clone fetches no missing object, <code>GIT_NO_LAZY_FETCH=1</code> and an empty <code>GIT_ALLOW_PROTOCOL</code>;
-<code>diff-index</code>, unlike <code>git diff</code>, runs no clean filter and no <code>post-index-change</code> hook.</p>
+and, so that a partial clone fetches no missing object, <code>GIT_NO_LAZY_FETCH=1</code> and an empty <code>GIT_ALLOW_PROTOCOL</code>.
+<code>diff-index</code>, unlike <code>git diff</code>, runs no <code>post-index-change</code> hook. It can still run a clean filter, so a repository whose
+own config defines one (<code>filter.&lt;name&gt;.clean</code> or <code>.process</code>, as <code>git lfs install --local</code> does) gets no names from it.</p>
     <p><strong>Lost slug:</strong> when <code>_Context.md</code> at the git root (the main checkout's in a worktree) is missing, has no slug line or
 an invalid slug, while the vault holds a regular file <code>PROJECTS/&lt;directory name&gt;.md</code>, where the directory name is the
 main checkout's and matches the slug pattern, the hook prints two lines instead of a list: the header

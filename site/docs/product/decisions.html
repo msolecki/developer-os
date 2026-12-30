@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@7a1b4ee25f7f">
+<meta name="dos-source" content="docs/product/decisions.md@5d90e2833e57">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -110,6 +110,9 @@ screened Checks the audit workflow returns (D40). It opens no connection itself;
 by reviewers, so a script one of them calls must be tracked by git and named with <code>--read</code> once the session read it.</li>
 <li><strong>Amended 2026-12-29:</strong> one more stdlib script beside a skill, <code>implement-backlog/worktree_hooks.py</code>, which names the
 git hooks a linked worktree lacks (#261); open-pr runs it too. It runs read-only git commands and opens no connection.</li>
+<li><strong>Amended 2026-12-30:</strong> one more stdlib script beside a skill, <code>implement-backlog/own_file.py</code>, which tells whether a
+state, report or approval file is the user's own or came with the repository (SEC-29); pr-cycle and audit-to-backlog run
+it too. It uses the hooks' <code>_devos.py</code>, runs read-only git commands and opens no connection.</li>
     </ul>
     <h2 id="d3-the-vault-is-read-and-written-with-the-agents-own-file-tools">D3. The vault is read and written with the agent's own file tools</h2>
     <ul>
