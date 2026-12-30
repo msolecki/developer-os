@@ -292,6 +292,16 @@ check "a run with nothing to say prints nothing" "$(result x)" silent
 check "a run with nothing to say keeps its marker" "$([ -e "$tmp/quiet/data/patterns/q1" ] && echo kept || echo missing)" kept
 check "a run with nothing to say removes an old session file" \
   "$([ -e "$tmp/quiet/data/patterns/old-session" ] && echo kept || echo removed)" removed
+# A session resumed after 8 idle days: the same edit again says nothing and must not drop its own marker or note cache.
+touch -t 202001010000 "$tmp/quiet/data/patterns/q1" "$tmp/quiet/data/patterns/q1.vault.json" "$tmp/quiet/data/patterns/old-session"
+run "$(printf '{"session_id":"q1","tool_name":"Edit","cwd":"%s","tool_input":{"file_path":"%s/a.py","old_string":"x","new_string":"y"}}' \
+  "$tmp/quiet/repo" "$tmp/quiet/repo")" CLAUDE_CONFIG_DIR="$tmp/quiet/config" CLAUDE_PLUGIN_DATA="$tmp/quiet/data"
+check "a resumed session: nothing to say" "$(result x)" silent
+for f in q1 q1.vault.json; do
+  check "a resumed session keeps its own $f" "$([ -e "$tmp/quiet/data/patterns/$f" ] && echo kept || echo removed)" kept
+done
+check "a resumed session still removes another's old file" \
+  "$([ -e "$tmp/quiet/data/patterns/old-session" ] && echo kept || echo removed)" removed
 fresh; python3 -c 'import json, sys
 json.dump(["k%015d" % i for i in range(6000)], open(sys.argv[1], "w"))' "$tmp/data/patterns/$sid"
 run "$(input "$sid" Edit src/a.py 'x = eval(data)')"
