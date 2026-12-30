@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/hooks.md@8e904ec3f562">
+<meta name="dos-source" content="docs/reference/hooks.md@2f0fb6582917">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -293,7 +293,9 @@ bytecode; its patterns are written as <code>lazy_regex(...)</code> and compile a
 needs (a module-level <code>re.compile</code> fails <code>tests/guard.test.sh</code>). If the import or the run fails, the hook prints nothing and exits 0. A crash appends one line to
 <code>${CLAUDE_PLUGIN_DATA}/errors.jsonl</code> (time, hook, exception class, file and line; never the message, which can hold
 the command or a path; at 64 KiB the file moves to <code>errors.jsonl.1</code>); <code>DEVELOPER_OS_GUARD_LOG=off</code> turns that off too,
-and <code>DEVELOPER_OS_HOOK_TRACE=1</code> prints the traceback to stderr, which the hook tests use to tell a crash from a pass.</p>
+and <code>DEVELOPER_OS_HOOK_TRACE=1</code> prints the traceback to stderr, which the hook tests use to tell a crash from a pass.
+A check that reads the disk or runs git and fails counts as no hit and the other checks go on; unless the failure is an
+<code>OSError</code> (an unreadable file, a spent git budget), it is logged and traced as a crash is.</p>
     <p>A command name is compared in lower case: on a case-insensitive volume <code>RM -rf src</code>, <code>GIT reset --hard</code> and
 <code>/bin/Rm</code> run the real binaries, so each asks as its lower-case form does.</p>
     <p>A redirect operator that holds <code>&amp;</code> or <code>|</code> (<code>2&gt;&amp;1</code>, <code>&gt;&amp;2</code>, <code>&lt;&amp;0</code>, <code>&amp;&gt;</code>, <code>&amp;&gt;&gt;</code>, <code>&gt;&amp; file</code>, <code>&gt;|</code>, <code>2&gt;|</code>, <code>&lt;&gt;</code>) is no command
