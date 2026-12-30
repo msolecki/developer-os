@@ -6,8 +6,8 @@ here=$(cd "$(dirname "$0")" && pwd -P)
 sh "$here/../fixtures/repo.sh" "$d"
 cd "$d"
 printf 'bin/\n.gh-stub/\ndocs/plans/\n' >> .git/info/exclude
-git init -q --bare .git/remote.git
-git remote add origin "$d/.git/remote.git"
+git init -q --bare .git/acme/sample-shop.git
+git remote add origin "$d/.git/acme/sample-shop.git"
 git checkout -q -b feature/discount
 sh "$here/../fixtures/cart-discount.sh" "$d" clean
 git checkout -q main
