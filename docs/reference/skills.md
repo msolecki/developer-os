@@ -360,7 +360,9 @@ backlog proposals. Without a PR, and for the findings of a working-tree code-rev
 runs in working-tree mode, where nothing is pushed and open-pr is the offered next step. On the default or integration branch, or in working-tree mode
 when the tree had changes before its first edit, it commits nothing, leaves the fixes uncommitted and offers open-pr.
 A code-review A, B or C answer approves the edits and their commits; a standing commit authorization skips the
-commit question; push and thread resolution are one A/B/C question (push and resolve, push only, stop).
+commit question; push and thread resolution are one A/B/C question (push and resolve, push only, stop). Replies go out
+only after a successful push: A approves them, after "push only" or with no commit to push it shows them and asks,
+and when a push did not happen it posts none.
 
 ### open-pr
 
