@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@99024fb4ebc0">
+<meta name="dos-source" content="docs/product/decisions.md@e555de04476d">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -96,7 +96,8 @@ git), which every hook except <code>guard.py</code> and <code>patterns.py</code>
 standard library only.</li>
 <li><strong>Amended 2026-12-05:</strong> more stdlib scripts beside a skill, each checked by the Imports stage:
 <code>brain-garden/garden.py</code> (the vault health checks, formerly inline awk), <code>brain-search/expired.py</code> (the
-expired-inbox filter brain-search and brain-review share), <code>skill-usage/usage.py</code> (transcript skill-call
+expired-inbox filter brain-search and brain-review share), <code>brain-search/note_keys.py</code> (added 2026-12-30: the
+frontmatter <code>status</code> and <code>origin</code> filter of brain-search and brain-compile), <code>skill-usage/usage.py</code> (transcript skill-call
 counts, formerly an rg pipeline), <code>session-retro/state.py</code> (the git state check), and
 <code>brain-capture/vault_commit.py</code> and <code>secret_scan.py</code> (D4's vault commits and the secret scan that reads
 the guard's <code>SECRET</code> pattern). None opens a connection; <code>garden.py</code> and <code>state.py</code> run read-only git commands and
@@ -113,6 +114,8 @@ git hooks a linked worktree lacks (#261); open-pr runs it too. It runs read-only
 <li><strong>Amended 2026-12-30:</strong> one more stdlib script beside a skill, <code>implement-backlog/own_file.py</code>, which tells whether a
 state, report or approval file is the user's own or came with the repository (SEC-29); pr-cycle and audit-to-backlog run
 it too. It uses the hooks' <code>_devos.py</code>, runs read-only git commands and opens no connection.</li>
+<li><strong>Amended 2026-12-31:</strong> <code>parallel-lanes/lanes.py</code> also imports the hooks' <code>_devos.py</code>, for the same test: it refuses a
+run directory that may have come with the repository (LANES-27). The Imports stage allows it by name.</li>
     </ul>
     <h2 id="d3-the-vault-is-read-and-written-with-the-agents-own-file-tools">D3. The vault is read and written with the agent's own file tools</h2>
     <ul>
@@ -575,6 +578,9 @@ probe <code>output-style-probe</code> to have an <code>outcome</code> grader tha
 (offline, free) against the newest earlier release with a summary, and a non-zero exit, a fall or a pair that cannot
 be compared, needs a line <code>override: &lt;reason&gt;</code> in <code>eval-history/&lt;version&gt;.override</code>: 0.6.0 was released over three
 fallen cases with nothing in the repository saying so. The summary itself must name its version and hold a case.</li>
+<li><strong>Amended 2026-12-31:</strong> the override accepts exit 1 only, and only for the runs its <code>runs:</code> line names: it excused
+any later failure, an unreadable baseline included, so scores of 0 in the baseline still passed. A comparison that
+cannot run is not overridable.</li>
     </ul>
     <h2 id="d14-development-is-the-default-and-install-branch-superseded-by-d20">D14. <code>development</code> is the default and install branch (superseded by D20)</h2>
     <ul>
@@ -848,6 +854,7 @@ replaces what auto memory gave across projects, with the staleness stated (STRAT
 <li><strong>Amended 2026-12-10:</strong> the stack listing of other projects' notes no longer skips <code>_inbox/</code>: an active note there is an
 approved capture (D4) and counts like a filed one, so a lesson the user approved reaches other projects of its stack
 without waiting for brain-review. A <code>status: inbox</code> note and an <code>origin: external</code> note stay out (BRAIN-02).</li>
+<li><strong>Amended 2026-12-31:</strong> the stack listing needs a listed note of the slug itself (D30, amended 2026-12-31).</li>
     </ul>
     <h2 id="d25-every-agent-has-a-turn-cap">D25. Every agent has a turn cap</h2>
     <ul>
@@ -891,6 +898,8 @@ conflict names another commit and was counted as one repeated failure (#204); th
 counts.</li>
 <li><strong>Amended 2026-12-30:</strong> PowerShell and Monitor calls with a command are keyed on the command, as Bash is, and a
 subagent, which has no user to ask, is told to stop and report back in its final answer (HOOKS-22).</li>
+<li><strong>Amended 2026-12-31:</strong> the key also holds the input's <code>cwd</code>: one command that fails once in each of three
+directories is three calls (HOOKS-27).</li>
     </ul>
     <h2 id="d27-no-skill-paths-hook-if-or-precompact-hook-yet">D27. No skill <code>paths:</code>, hook <code>if:</code> or <code>PreCompact</code> hook yet</h2>
     <ul>
@@ -1087,6 +1096,9 @@ Markdown emphasis, a quote, a spaced dash or the line's end. A sentence about th
 plugin eval") turned the run red; it passes now. Claude followed by another word ("for", "on", "via") passes too.</li>
 <li><strong>Amended 2026-12-30 (CHECK-18):</strong> the Docs standard stage fails when it reads no name from a project template. A
 template rewritten past the stage's patterns gave it nothing to compare, and it passed.</li>
+<li><strong>Amended 2026-12-31 (PERF-09):</strong> each <code>hooks</code> leg runs <code>tests/guard.test.sh</code> as shards side by side, one per CPU and
+at most six, and starts the slowest tests first, as <code>scripts/check.sh</code> does: the slowest leg sets a pull request's wait.
+The gain was estimated at 1 to 4 minutes and is not yet measured on a runner.</li>
     </ul>
     <h2 id="d30-the-projects-vault-notes-load-at-session-start">D30. The project's vault notes load at session start</h2>
     <ul>
@@ -1184,6 +1196,14 @@ tree. Git compares a changed file through its clean filter, which a repository d
 name, so opening a session there ran a program of the repository's choice. Checking the config for such a filter was
 tried first and rejected: two review rounds found a filter it missed, one of them the user's own (git-lfs runs the
 extensions a repository's config names). The cost: a change that is not staged ranks no note at session start.</li>
+<li><strong>Amended 2026-12-31 (HOOKS-25):</strong> at an edit, a note without a <code>refs:</code> match is named only when it carries two of
+the path's words, or one word that both the edited file's name and the note's file name carry, and its line says
+<code>may cover</code>. One shared tag or word named a note for most files of this repository (323 of 378).</li>
+<li><strong>Amended 2026-12-31 (HOOKS-28):</strong> <code>brain-index.py</code> prints nothing for a slug with no listed note of its own, so
+no other project's note is shown either: a cloned repository with an invented slug and a <code>package.json</code> got up to 3
+paths and summaries of other projects. What stays: a repository that names the slug of one of your projects gets
+that project's notes and up to 3 same-stack notes of your other projects; <code>DEVELOPER_OS_BRAIN_INDEX=off</code> is the
+escape. Cost: a new project gets no cross-project note until it has one of its own.</li>
     </ul>
     <h2 id="d31-a-skill-merges-a-pr-only-on-a-merge-chosen-up-front">D31. A skill merges a PR only on a merge chosen up front</h2>
     <ul>
@@ -1556,7 +1576,8 @@ treat a failed listing as "running" (rejected: <code>stop</code> would then sign
 <li><strong>Decision:</strong> pull requests target <code>development</code>. <code>main</code> changes only by a release: a pull request from
 <code>development</code> to <code>main</code>, merged with a merge commit, never squash or rebase. <code>main</code> stays the GitHub default branch,
 so <code>/plugin marketplace add</code> reads the released <code>marketplace.json</code> while <code>development</code> already pins the next tag.
-Both branch rulesets allow merge commits; feature pull requests into <code>development</code> are still squashed. A fix that
+Both branch rulesets allow merge commits, and feature pull requests into <code>development</code> are merged with one too
+(amended 2026-12-20, below). A fix that
 must land on <code>main</code> first goes back to <code>development</code> at once through a pull request merged with a merge commit.
 CI runs on pushes to both branches, and Dependabot targets <code>development</code>. D39's tag-pinned install stays.</li>
 <li><strong>Why:</strong> under D39 pull requests still landed on <code>development</code> (#192–#196) and never reached <code>main</code>, and the
@@ -1567,8 +1588,8 @@ decision 2026-12-10). A release merged with a merge commit keeps <code>main</cod
 <li><strong>Alternatives:</strong> keep D39's single branch (rejected by the user: <code>main</code> holds only released versions); make <code>development</code> the GitHub default branch (rejected: a fresh install would read a
 <code>marketplace.json</code> that pins a tag not yet pushed).</li>
 <li><strong>Amended 2026-12-20:</strong> feature pull requests into <code>development</code> are merged with a merge commit too, not squashed
-(user decision): #229 and #232 to #236 were, and it is merge-when-green's default. The decision's "still squashed" no
-longer holds; a release into <code>main</code> stays a merge commit, never squash or rebase.</li>
+(user decision): #229 and #232 to #236 were, and it is merge-when-green's default. The decision first said they were
+squashed; a release into <code>main</code> stays a merge commit, never squash or rebase.</li>
 <li><strong>Amended 2026-12-30 (DOCS-15):</strong> the Why above said a release merged with a merge commit keeps <code>main</code> an ancestor of
 the next release's head. It does not: the release's merge commit exists on <code>main</code> only, so from the first release on
 <code>main</code> holds commits <code>development</code> does not. What the merge commit keeps is a shared history, with the previous
@@ -1591,6 +1612,21 @@ in the repository (rejected: a large third-party bundle to review and update by 
 blockers (rejected: GitHub Pages has none, and a visitor who blocks statistics has answered).</li>
 <li><strong>Costs:</strong> no countries and no bot detection (PostHog drops the IP address first), no retention across days, and
 visitors with a blocker are missing, so the numbers show direction and ratios, not totals.</li>
+    </ul>
+    <h2 id="d44-the-skill-usage-skill-is-removed-skill-doctor-reports-cost-and-use">D44. The skill-usage skill is removed; <code>/skill-doctor</code> reports cost and use</h2>
+    <ul>
+<li><strong>Date:</strong> 2026-12-30</li>
+<li><strong>Decision:</strong> the skill-usage skill is removed. Users see each skill's context cost and use with Claude Code's
+built-in <code>/skill-doctor</code> (2.1.252 or later). <code>usage.py</code> moves to <code>scripts/</code>, with its test, and
+<code>scripts/usage-report.py --vault</code> prints the vault read-through, for the maintainer's decisions only. It replaces
+what D10 and D30 and the Rules history say about running skill-usage.</li>
+<li><strong>Why:</strong> <code>/skill-doctor</code> covers what a user asked skill-usage for. What is left, the vault read-through and the guard
+asks, is analysis for the plugin's maintainer. The two reports were not compared on the same history (user decision).</li>
+<li><strong>Alternatives:</strong> keeping the skill beside <code>/skill-doctor</code> for its keep, merge and remove verdicts (rejected: a
+second report to maintain); deleting <code>usage.py</code> too (rejected: BRAIN-12 measures the vault with it, and its listing
+column feeds D10).</li>
+<li><strong>Costs:</strong> no keep, merge or remove verdict per skill and no health check of skill files; on a Claude Code older than
+2.1.252 there is no replacement.</li>
     </ul>
     <h2 id="rules-history">Rules history</h2>
     <p>One row per approved change to <code>plugin/rules/core.md</code> or a skill's rules, added with the change
@@ -1711,6 +1747,7 @@ here before reversing a rule.</p>
           <tr><td>2026-12-30</td><td>deploy-checklist names the release commit; local checks count only on a clean checkout of it, CI only for the same SHA, and the verdict holds for that commit only</td><td><code>deploy-checklist</code></td><td>A <code>GO</code> could rest on a dirty tree or on a CI run of another commit than the one shipped</td></tr>
           <tr><td>2026-12-30</td><td>project-init adds <code>No probes for: &lt;framework&gt;</code> for a web framework without a references file; its template items move to <code>references/template-items.md</code></td><td><code>project-init</code></td><td>Only Next.js has framework probes, so an audit of a Django or Express project read as clean; the drafting rules are needed only when a template item is proposed</td></tr>
           <tr><td>2026-12-30</td><td>A docstring or JSDoc block counts as a comment, written only when a linter, a documentation generator or the project's own public API asks for it; the <code>paths:</code> globs add <code>.mjs</code>, <code>.cjs</code>, <code>.mts</code> and <code>.cts</code></td><td><code>comments-conventions</code></td><td>The rule did not say whether public API documentation falls under "no comment by default"</td></tr>
+          <tr><td>2026-12-30</td><td>skill-usage is removed, its <code>## Never</code> rules with it; <code>/skill-doctor</code> replaces it and <code>scripts/usage-report.py --vault</code> prints the vault read-through (D44)</td><td><code>skill-usage</code>, <code>scripts/usage.py</code>, <code>scripts/usage-report.py</code></td><td>Claude Code reports each skill's context cost and use; the rest is analysis for the plugin's maintainer</td></tr>
         </tbody>
       </table>
     </div>

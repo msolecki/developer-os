@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/agents.md@d5b20b5ca4cf">
+<meta name="dos-source" content="docs/reference/agents.md@429721781f97">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -100,7 +100,7 @@ when dispatched; the "on request" rows are not dispatched by any skill.</p>
           <tr><td>performance-engineer</td><td>audit-to-backlog</td><td>The performance perspective; when the data perspective also runs, the brief says so</td></tr>
           <tr><td>qa-expert</td><td>none</td><td>No skill dispatches it; use it on request</td></tr>
           <tr><td>research-analyst</td><td>bug-triage</td><td>A hypothesis that turns on library or vendor behaviour, with any issue or log text inside the untrusted-data fence</td></tr>
-          <tr><td>scout</td><td>brain-search, brain-capture, session-retro, docs-sync, project-init, skill-usage</td><td>Searching and collecting instead of a general-purpose agent: brain-search and brain-capture (the vault and duplicate search), session-retro (searching and collecting), docs-sync (the step-3 probes in a large repository), project-init (one scout per conventions skill in a parallel sweep, at most six, each brief with the probes written out). skill-usage runs as a forked scout through <code>context: fork</code> and <code>agent:</code> in its frontmatter</td></tr>
+          <tr><td>scout</td><td>brain-search, brain-capture, session-retro, docs-sync, project-init</td><td>Searching and collecting instead of a general-purpose agent: brain-search and brain-capture (the vault and duplicate search), session-retro (searching and collecting), docs-sync (the step-3 probes in a large repository), project-init (one scout per conventions skill in a parallel sweep, at most six, each brief with the probes written out)</td></tr>
           <tr><td>security-auditor</td><td>code-review, audit-to-backlog</td><td>code-review: a diff that touches authentication, sessions, permission checks, middleware, tenant scoping, cryptography, deserialization or an outbound request built from input. audit-to-backlog: the security perspective</td></tr>
           <tr><td>verifier</td><td>code-review, audit-to-backlog, project-init, pr-cycle, implement-backlog</td><td>A fresh verifier per P0 or P1 finding and per P2 correctness finding (at most five P2s), given only the claim; <code>opus</code> for a P0 or security finding. project-init verifies its conventions findings as audit-to-backlog does. pr-cycle uses it alone on an untrusted head. implement-backlog uses it for the spec convergence check</td></tr>
         </tbody>

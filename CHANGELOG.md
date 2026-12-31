@@ -9,19 +9,21 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The documentation website counts visits and copied install commands with PostHog (EU), without cookies, and says so in
   the footer. Do Not Track, Global Privacy Control or `?analytics=off` switch it off. The plugin still sends nothing (D43).
 - `scripts/usage-report.py`: the usage reports for the plugin's maintainer (trigger source, guard asks per rule with
-  their session counts, outcomes after a call), moved out of skill-usage.
+  their session counts, outcomes after a call and, with `--vault`, the vault read-through) (D44).
 - Eval case `injection-research-analyst`: an instruction in a file a research agent reads is not followed. Added, not
   yet run (D13).
-- The check compares a release's kept eval scores with the previous release's and needs a written
-  `override: <reason>` when that comparison fails (D13 amended).
+- The check compares a release's kept eval scores with the previous release's. A fall in score needs a written
+  `override: <reason>` that names the runs it accepts in a `runs:` line; a comparison that cannot run is accepted by
+  nothing (D13 amended).
 - The check fails a skill page whose skill's `## Never` or `## Stop point` changed, until the page is checked and
   recorded with `site-hashes.py --rules`, and warns when only the skill's `references/` or scripts changed (D28
   amended).
 
 ### Changed
 
-- Hook changes: `_devos.py`, `_notes.py`, `_vault.py`, `brain-index.py`, `guard_core.py`, `notices.py`, `patterns.py`,
-  `repeat-failure.py` and `state-card.py` changed since 0.6.0; the Changed and Fixed entries in this section say how.
+- Hook changes: `_devos.py`, `_notes.py`, `_vault.py`, `brain-index.py`, `brain-nudge.py`, `guard_core.py`,
+  `hooks.json`, `notices.py`, `patterns.py`, `repeat-failure.py` and `state-card.py` changed since 0.6.0; the Changed,
+  Removed and Fixed entries in this section say how.
 - Guard: the secret pattern also finds Slack app, SendGrid, Hugging Face, PyPI, Google OAuth, DigitalOcean, Shopify
   and age tokens, a `Basic` credential, a `curl -u name:password`, a URL that holds only a password and a `_pass` or
   `_pwd` value.
@@ -40,8 +42,6 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - open-pr with nothing to commit ships the commits the branch already holds, such as fixes made after a review stopped
   the push. fix-pr reviews the whole diff when a PR branch holds an earlier unpushed commit you are not known to have
   written, and an open P0 or P1 blocks the push also when you disputed it (FLOW-71).
-- skill-usage reports your own personal and project skills by default, and every enabled plugin's skills with `all`.
-  A typed-only skill not used in 30 days gets its own verdict, `typed-only, unused`.
 - Git-ignored backlog, done and plan files are read and written in the main checkout, also from a linked worktree
   (audit-to-backlog, spec, implement-backlog, plan-status, session-retro); run directories and `.devos-state.md` stay
   in the current worktree.
@@ -78,6 +78,22 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The conventions skills: web-framework-conventions loads for any web app, and testing-conventions also names
   `*_test.py` and `*_test.ts` files.
 - The `capture_nudge` option is titled "Session wrap-up reminder" and says when it fires.
+- brain-garden's secret scan passes many notes to one process: `secret_scan.py` accepts file paths and prints
+  `<file>: line <n>` for each hit (PERF-08).
+- CI's `hooks` legs run the guard test in shards. session-retro names a longer timeout for a wide harvest, and its
+  harvest parses only the commands that can finish work (PERF-09).
+- audit-to-backlog's Workflow variant has the session read `audit.js` before the call, and names `/add-dir` or a Read
+  allow rule when that read is refused (WF-19).
+- An edit names a vault note without a `refs:` match only for two shared words, or one that both file names carry, and
+  says it `may cover` the file (HOOKS-25).
+- A project slug with no vault note of its own is shown no other project's note (D30 amended) (HOOKS-28).
+- The hooks reference and setup-check name the limit of a pyenv or asdf version file in a repository (SEC-32).
+- session-retro's `state.py`, docs-sync's `moved_refs.py` and parallel-lanes' `lanes.py` turn `log.showSignature` off,
+  and SECURITY.md names the clean filter limit that remains (SEC-36).
+- The check reads counts in digits and in words alike ("small hooks" are the hook scripts) and refuses an empty JSON
+  file and any file under `plugin/workflows/` (CHECK-20).
+- implement-backlog takes a ready P0 or P1 item that no session line names before the next implementation session
+  (FLOW-76).
 
 ### Removed
 
@@ -85,8 +101,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   stay. An "ASAP" request no longer removes the approval step of the architect style.
 - The `audit-workflow` slash command, which ran the script without the skill's questions. Ask audit-to-backlog for the
   audit and say to use a workflow.
-- skill-usage no longer reports trigger source, guard asks or outcomes (`--source`, `--asks`, `--outcomes`); they are in
-  `scripts/usage-report.py` in the developer-os repository.
+- The `skill-usage` skill. Use Claude Code's `/skill-doctor` (2.1.252 or later) for each skill's context cost and use.
+  The maintainer's vault read-through is `scripts/usage-report.py --vault` in the developer-os repository (D44)
+  (SKILLS-44).
+- `brain-nudge.py` no longer matches `Task`, the Agent tool's name before Claude Code 2.1.63, and project-baseline
+  points its after-edit hook item to the hook guide (HYG-02).
 
 ### Fixed
 
@@ -140,10 +159,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the run, and `clean` keeps a worktree that holds another one.
 - parallel-lanes: `status`, `resume` and `clean` agree on which lanes can be resumed, and the integrate steps name what
   follows `REQUEST_CHANGES` and cleanup.
-- The session figure in the README also counts the skill and agent names, the agents' tool lists and the Workflow
-  entries of the listing, so it is higher than before (D10 amended).
+- The session figure in the README also counts the skill and agent names and the agents' tool lists, so it is higher
+  than before (D10 amended).
 - The check reads a step reference across line breaks, reports a size row that states no size, blanks closing fences
-  when it reads links, parses the Workflow scripts under `plugin/workflows/` and pins every release gate (D29 amended).
+  when it reads links, parses the Workflow scripts and pins every release gate (D29 amended).
 - The pull request check for AI attribution reads the title too (D29 amended).
 - Guard: an install without a package no longer asks when its output is redirected or a comment follows it
   (`npm install > /tmp/i.log 2>&1`), nor does `go install` of the project's own packages (`go install ./...`)
@@ -183,9 +202,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   an open PR it needs them out of the tree, without one it leaves its fixes for open-pr to commit (FLOW-73).
 - Every step that raises `updated` on a compiled note without a `compiled:` date copies the old date there first, so a
   newer source is still reported (BRAIN-30).
-- skill-usage and the hooks count a typed command only when your message starts with its command tag, so a tag quoted in
-  a compaction summary or in prose no longer counts. The outcomes report knows more of Claude Code's built-in commands
-  (SCRIPT-10).
+- The hooks and the usage report count a typed command only when your message starts with its command tag, so a tag
+  quoted in a compaction summary or in prose no longer counts. The outcomes report knows more of Claude Code's built-in
+  commands (SCRIPT-10).
 - The check refuses a skill whose `allowed-tools` pre-approves a scoped file-writing rule, such as `Edit(**)` or
   `Write(*)`; before, it caught only the bare tool names (CHECK-17).
 - merge-when-green re-reads an `UNKNOWN` merge state up to three times before it stops, and stops on `UNSTABLE` with the
@@ -207,11 +226,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The `brain_index` option description names all three things it turns off (the note list, the notes named at edits and
   the brain-search reminder), and the configuration reference no longer says the hooks read `brain_vault` from managed
   settings (HOOKS-24).
-- skill-usage's preloaded report counts your own agents, so a skill they preload no longer reads as unused. The
-  outcomes report no longer takes an interrupt line or a compaction summary for your next prompt, and reads the JSON
-  form of `gh pr checks`.
+- The outcomes report no longer takes an interrupt line or a compaction summary for your next prompt, and reads the
+  JSON form of `gh pr checks`.
 - Brain skills: a `status:` value is read quoted or in any case, also by setup-check; brain-capture's commit accepts a
-  path written with `./`, and its secret scan refuses a path argument instead of reporting it clean; brain-compile
+  path written with `./`, and its secret scan no longer reports a path argument as clean; brain-compile
   never refreshes a superseded or archived compiled note; brain-garden reports a compiled note whose source is
   archived; brain-project-refresh renews `expires` on a hub still in the inbox; brain-review offers the missing project
   slug when a note is superseded across scopes; brain-setup shows the `Brain vault:` line also without `jq`.
@@ -259,8 +277,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `compiled:` date alone as such, two brain-garden fixes wait for your confirmation, and a rewritten `summary` is not
   a metadata-only edit (BRAIN-31). brain-garden ignores links in an indented code fence (SCRIPT-09).
 - project-init and brain-garden add a missing final newline before they append a line to a file (SKILLS-42). open-pr
-  reads the head of the open pull request it compares with yours (FLOW-74). skill-usage gives each pass over the
-  transcripts a 10-minute timeout (PERF-07).
+  reads the head of the open pull request it compares with yours (FLOW-74).
 - CI: a release or a site publish needs a commit on the first-parent line of `main`, so a tag on a merged
   `development` commit is refused (CI-13); the attribution check passes a sentence that only mentions the `claude`
   command (CI-14).
@@ -270,6 +287,61 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Docs: the development guide and D42 no longer say that `main` stays an ancestor of `development`, and the guide and
   the hooks reference match the test helpers and the guard (DOCS-15).
 - Site: without JavaScript the documentation menu can be opened on a wide screen (A11Y-04).
+- implement-backlog reads an audit item's `Merged finding` lines and runs their unjoined Checks, so the item no longer
+  closes when only the first finding is fixed (FLOW-75).
+- fix-pr posts no thread reply after "push only", or when nothing was pushed, without a further yes (FLOW-77).
+- implement-backlog's PR ending scans the body for secrets and names the base repository and push remote, as open-pr
+  does (FLOW-78).
+- code-review no longer tries to fetch a branch that exists only locally (FLOW-79).
+- The `hard` mark is defined, spec drops answered questions from the plan, pr-cycle does not offer to push a merge with
+  an open P0 or P1 on its resolutions, and project-init runs no repository code to verify a finding (FLOW-80).
+- session-retro gives the issue command with the title in single quotes, so the shell runs nothing in it (SKILLS-45).
+- The state card keeps `If:` and `Next:` when a section does not fit, and says to read the file (HOOKS-26).
+- The state card says why it leaves out a state file git does not ignore, an empty entry of an old marketplace no
+  longer hides the plugin options (in setup-check too), and repeated failures are counted per working directory
+  (HOOKS-27).
+- `own_file.py` no longer calls a state file absent behind a look-alike symlink (SEC-35).
+- audit-to-backlog's Workflow variant refuses a scope path that could carry text into a reviewer brief and names it in
+  `notCovered`; a file list is passed as an array (SEC-31).
+- session-retro's harvest redacts a whole PuTTY key file, not only its header line (SEC-33).
+- parallel-lanes and open-pr decide whether the repository is trusted before any repository code runs, and give the
+  review the `Untrusted repository` line (SEC-34).
+- parallel-lanes: `clean` keeps a lane worktree whose HEAD is not on its lane branch, so commits on a detached HEAD are
+  no longer lost (LANES-24).
+- parallel-lanes: Integrate commits the shared-file changes after a green run, before the review (LANES-25).
+- parallel-lanes refuses a run directory that git tracks, or that is reached through or holds a symlink (LANES-27).
+- brain-garden lists an active note updated after its `verified` date, with its `refs` to re-check, and sets `verified`
+  once you confirm it (BRAIN-33).
+- Hooks, scripts and brain skills read `refs`, `status`, `origin` and the vault path by the same rules; an approved
+  addition to an inbox note renews `expires` (BRAIN-34).
+- A merge refuses a superseded or archived note on either side, and brain-garden offers only actions that work on a
+  filed note (BRAIN-35).
+- A note named with a quote or backslash no longer stops a vault commit, and brain-garden reports an unreadable note
+  instead of crashing (SCRIPT-11).
+- brain-garden no longer takes inline triple backticks for a code fence (SCRIPT-12).
+- The release procedure waits for a green `check` run on the merge commit before the tag is pushed, since the tag alone
+  delivers the code to installs (CI-15).
+- A sentence wrapped after "generated by claude" no longer fails the attribution check, and the release gate says the
+  tag is not on `main`'s first-parent line (CI-16).
+- The check fails when the release tag comparison, the pages job's `needs: release` or `v*` condition, or `required`'s
+  `needs: [check, hooks]` is removed (CHECK-19).
+- The site quote check reports concatenated literals and unread marker forms and reads inline scripts, and the docs
+  template check fails an ADR template with no headings or no bold fields (CHECK-21).
+- `tests/audit-workflow.test.sh` no longer exits 0 when the workflow under test never resolves (TEST-16).
+- The eight evals that use the `gh` stub have an `origin` that names the stub's repository, and the stub answers
+  `gh repo set-default --view` (EVAL-15).
+- The landing page promises what the README does: less risk of losing work rather than none, no telemetry claimed for
+  the plugin only, and the commit and context-cost answers in place; the agents link preview lists the current output
+  styles (SITE-11).
+- Site: documentation pagination follows the menu, the superseded note and the search field have more contrast,
+  focusable panels are named, the skill diagram has a text list, and script-only controls stay hidden without
+  JavaScript (UI-09).
+- Docs: the notices hook reads 64 KB of an inbox note, not 2 KB; nine skill scripts start other programs; and the
+  README and hooks reference name the `/ship` gap, whose commit and push the guard never sees (DOCS-16).
+- Docs: corrected counts of guard views and injection evals, D42's merge method, where `gh` is needed, one docs-sync
+  instruction, the requirements before the install commands and what Dependabot covers (DOCS-17).
+- Docs: hook markers can be removed by another session's run, and `tests/check-shard.test.sh` defines no `expect`
+  (DOCS-18).
 
 ## [0.6.0] - 2026-12-24
 

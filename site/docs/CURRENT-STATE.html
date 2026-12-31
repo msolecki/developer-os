@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/CURRENT-STATE.md@addad4486194">
+<meta name="dos-source" content="docs/CURRENT-STATE.md@29cc3b6b690a">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -56,7 +56,7 @@
 over <code>plugin/hooks/guard_core.py</code>), the vault note index (<code>plugin/hooks/brain-index.py</code>) and the subagent rules
 (<code>SubagentStart</code>, <code>plugin/hooks/subagent-rules.py</code>). Each fails open and records a crash in <code>errors.jsonl</code>
 through <code>_devos.crashed()</code>.</li>
-<li>Components: 38 skills under <code>plugin/skills/</code>, 14 agents under <code>plugin/agents/</code>, 3 output styles under
+<li>Components: 37 skills under <code>plugin/skills/</code>, 14 agents under <code>plugin/agents/</code>, 3 output styles under
 <code>plugin/output-styles/</code>, the project template in <code>plugin/project-template/</code>, the vault template in
 <code>plugin/vault-template/</code>.</li>
 <li>The check: <code>scripts/check.sh</code> exits 0 at the commit above; CI runs it in the <code>check</code> job of
