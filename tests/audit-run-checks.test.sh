@@ -97,6 +97,20 @@ expect "126 is broken, a plain exit 2 is red" "E-01	broken	exit 126
 E-02	red	exit 2" \
   "$(run '[{"id": "E-01", "commands": ["sh tests/code.sh 126"]}, {"id": "E-02", "commands": ["sh tests/code.sh 2"]}]' --read tests/code.sh | head -n 2)"
 
+printf 'sleep 30 &\necho $! > child.pid\nwait\n' > "$r/tests/child.sh"
+git -C "$r" add tests/child.sh
+run '[{"id": "T-04", "commands": ["sh tests/child.sh"]}]' --read tests/child.sh --timeout 1 > /dev/null
+child=$(cat "$r/child.pid" 2>/dev/null)
+# kill -0 finds a killed orphan until the system reaps it, so ask for up to 2 s; one that was not killed sleeps for 30.
+for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+  left=gone
+  kill -0 "${child:-$$}" 2>/dev/null && left="alive: ${child:-no pid written}"
+  [ "$left" = gone ] && break
+  perl -e 'select(undef, undef, undef, 0.1)'
+done
+expect "a timeout ends the child processes" gone "$left"
+[ "$left" = gone ] || kill "$child" 2>/dev/null
+
 start=$(date +%s)
 expect "a Check over the limit is a timeout" "T-01	timeout	over 1 s" \
   "$(run '[{"id": "T-01", "commands": ["sh tests/slow.sh"]}]' --read tests/slow.sh --timeout 1 | head -n 1)"
