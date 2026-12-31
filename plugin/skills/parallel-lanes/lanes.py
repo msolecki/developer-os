@@ -153,7 +153,8 @@ def require_own_run(named, run):
         typed = os.path.dirname(typed)
     if os.path.lexists(os.path.join(typed, ".git")) and not os.path.samefile(typed, root):
         fail("%s is refused: it is reached through a symlink into another checkout, so the link may have come with the"
-             " repository; nothing was done with it" % one_line(at, 200))
+             " repository; nothing was done with it; if you made the link, name the run by its real path: %s"
+             % (one_line(at, 200), one_line(run, 200)))
     if os.path.realpath(at) == run:
         parent = os.path.dirname(at)
         while parent != os.path.dirname(parent):

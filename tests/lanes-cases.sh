@@ -543,6 +543,20 @@ ln -s "$other/docs/plans/lanes/run" "$R"
 for sub in status clean; do
   has "$sub refuses a link to a run of another checkout" "is refused: it is reached through a symlink" "$(l "$sub" "$R" 2>&1)"
 done
+# LANES-28: a run behind the user's own link, from a linked worktree to the main checkout's docs/plans: the refusal names the
+# real path, which works. A link git tracks is refused the same way.
+mkrepo ownlink
+git -C "$repo" worktree add -q "$T/ownlink-wt" -b ownlink "$base"
+mkdir -p "$T/ownlink-wt/docs"
+ln -s "$repo/docs/plans" "$T/ownlink-wt/docs/plans"
+err=$(l clean "$T/ownlink-wt/docs/plans/lanes/run" 2>&1)
+expect "a run behind the user's own link is refused (LANES-28)" 1 $?
+has "the refusal names the real path of a run behind the user's own link (LANES-28)" "if you made the link, name the run by its real path: $R" "$err"
+l clean "$R" > /dev/null 2>&1
+expect "the real path it names is accepted (LANES-28)" 0 $?
+git -C "$T/ownlink-wt" add -f docs/plans
+l clean "$T/ownlink-wt/docs/plans/lanes/run" > /dev/null 2>&1
+expect "a run behind a link git tracks is still refused (LANES-28)" 1 $?
 # The hashes of the launch files are of their bytes: no filter of the repository runs on them.
 mkrepo hashfilter
 git -C "$repo" config filter.y.clean "touch '$T/filter-marker'; cat"
