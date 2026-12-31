@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@0b9f626149f7">
+<meta name="dos-source" content="docs/product/decisions.md@60a50ca2d853">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -408,9 +408,10 @@ checked like an Edit, against the agent's own role (rule <code>scope-&lt;agent&g
 machine or acts on GitHub asks (reason <code>egress</code>), implementer included, so a POST to localhost asks as well. A write
 by operand (<code>tee</code>, <code>sed -i</code>, <code>cp</code>, a download) stays unchecked (GUARD-42).</li>
 <li><strong>Amended 2026-12-31:</strong> the <code>rm -rf</code> pass of 2026-12-08 no longer ends at any expansion: <code>$?</code>, <code>$$</code> and <code>$!</code> outside
-the operand name no path, and an operand that starts with a variable the line sets with <code>mktemp -d</code> lies in a
-directory the line made. A <code>cwd</code> that is itself a temp root is no project, so an absolute operand below it passes.
-Every other expansion still asks (GUARD-70).</li>
+the operand name no path, and an operand that is only a variable the line sets with <code>mktemp -d</code> (<code>&quot;$d&quot;</code>, <code>${d}</code>) is a
+directory the line made. A path below it asks, since a failed <code>mktemp</code> leaves the variable empty and <code>$d/x</code> names
+<code>/x</code>; so does a line that names <code>IFS</code>. A <code>cwd</code> that is itself a temp root is no project, so an absolute operand below
+it passes. Every other expansion still asks (GUARD-70).</li>
 <li><strong>Amended 2026-12-31:</strong> <code>develop</code> is a default branch too: in a git-flow repository it is the shared branch, and the
 skills already protected it (FLOW-82).</li>
     </ul>
@@ -842,9 +843,10 @@ integration branch instead of a PR per unit, and a budget named per lane.</li>
 <li><strong>Amended 2026-12-31:</strong> a lane of a repository that is not trusted runs with <code>--setting-sources user
 --strict-mcp-config</code>, on launch and resume, because <code>claude -p</code> shows no trust dialog and would run the project's
 hooks and <code>.mcp.json</code> servers. <code>trusted</code> in <code>lanes.json</code> holds the decision; a missing one means not trusted. The
-cost: such a lane also lacks the user's own MCP servers. In such a repository the skill names the programs of its git
-config (<code>lanes.py programs</code>) and stops for a yes; it asks and does not refuse. It asks again at resume and integrate
-for a program the user has not approved in that session (SEC-37, SEC-38).</li>
+cost: such a lane also lacks the user's own MCP servers. In such a repository the skill names the programs it finds in its
+git config, every include there and every nested repository (<code>lanes.py programs</code>, a best-effort list) and stops for a
+yes; it asks and does not refuse. It asks again at status, resume, integrate and clean for one the user has not
+approved in that session (SEC-37, SEC-38).</li>
 <li><strong>Amended 2026-12-31:</strong> the lane's tool list no longer names bare <code>Read</code>, <code>Edit</code> and <code>Write</code>: such a rule approves
 any path. A real <code>claude -p</code> run on 2026-12-31 showed that a lane without a bare <code>Write</code> rule is refused a write
 outside its worktree, that a project hook and an MCP server did not start in a repository that is not trusted and did
@@ -1302,7 +1304,9 @@ own. Every skill reads the integration branch from an <code>Integration branch: 
 changes, also when the request asked for the merge, because GitHub reports <code>CLEAN</code> without a required-review rule.
 Before the CI wait it says that the guard asks once more at <code>gh pr merge</code> and names the quiet entry <code>gh-pr-merge</code>. For
 a single PR in a repository with auto-merge on and every check required it offers <code>gh pr merge --auto</code>, saying that
-GitHub then also merges a commit pushed later; it is taken only on a yes.</li>
+GitHub then also merges a commit pushed later; it is taken only on a yes. The skill turns it off
+(<code>gh pr merge --disable-auto</code>) on every stop, on a requested change and when the head moves, and reports a merged head
+other than the pinned one with its commits.</li>
     </ul>
     <h2 id="d32-the-skills-pass-a-static-security-scan-in-the-check">D32. The skills pass a static security scan in the check</h2>
     <ul>
@@ -1814,6 +1818,11 @@ here before reversing a rule.</p>
           <tr><td>2026-12-31</td><td>A subagent's uncommitted changes are reviewed, and committed only once the check is green and a commit is authorized</td><td><code>plugin/rules/core.md</code></td><td>The old sentence asked for a commit of red or unfinished work and read as a standing consent (RULES-05, D38)</td></tr>
           <tr><td>2026-12-31</td><td>The <code>paths:</code> globs add <code>.mjs</code>, <code>.cjs</code>, <code>.mts</code> and <code>.cts</code></td><td><code>error-handling-conventions</code>, <code>defensive-coding-conventions</code></td><td><code>server/webhook.mjs</code> matched neither skill (SKILLS-51)</td></tr>
           <tr><td>2026-12-31</td><td>The database-import probe matches the last path segment and the client packages</td><td><code>web-framework-conventions</code></td><td>It reported the rule clean for <code>@prisma/client</code>, <code>../lib/db</code> and <code>@/server/db</code> (SKILLS-53)</td></tr>
+          <tr><td>2026-12-31</td><td>pr-cycle, fix-pr, code-review and bug-triage decide whether the repository is trusted first; in one that is not, no code of it runs, and no git command its git config could hook into, before a yes that names it</td><td><code>pr-cycle</code>, <code>fix-pr</code>, <code>code-review</code>, <code>bug-triage</code></td><td>A hostile repository's owner passed the author check, so the suite ran without a question; SEC-27 and SEC-34 closed this for the other skills only (SEC-42)</td></tr>
+          <tr><td>2026-12-31</td><td>A PR body or a thread reply the secret scan did not pass is not published</td><td><code>pr-cycle</code>, <code>fix-pr</code></td><td>Both texts quote findings and command output, and only the user's reading stood between a quoted key and GitHub (SEC-43)</td></tr>
+          <tr><td>2026-12-31</td><td>No secret and no client's personal data in a postmortem or its backlog items; <code>[REDACTED]</code> stands in its place</td><td><code>incident-postmortem</code></td><td>Logs and chat exports feed the timeline and the items of a tracked backlog, and no line of the skill said to redact (SEC-44)</td></tr>
+          <tr><td>2026-12-31</td><td>A PR with requested changes is merged, and auto-merge turned on, only on a yes to that question; auto-merge is turned off on every stop, on a requested change and when the head moves (D31 amended)</td><td><code>merge-when-green</code></td><td>GitHub reports <code>CLEAN</code> for requested changes without a required-review rule, and an armed auto-merge outlived the skill's stop (FLOW-81)</td></tr>
+          <tr><td>2026-12-31</td><td>The Never line on reading outside the repository also excepts the plugin files the skill links</td><td><code>docs-sync</code></td><td>The skill reads project-init's <code>references/template-items.md</code>, which the line forbade</td></tr>
         </tbody>
       </table>
     </div>

@@ -360,11 +360,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - pr-cycle, fix-pr, code-review and bug-triage decide whether the repository is trusted before they run anything, as
   open-pr does. In someone else's repository each names the commands it would run and waits for your yes; your own
   project gets no new question (SEC-42).
-- In a repository that is not trusted, open-pr, pr-cycle, fix-pr, code-review and bug-triage name the programs its
-  git config names and wait for your yes before a git command can start one; parallel-lanes does the
-  same, and names the fsmonitor, diff and gpg programs too (`lanes.py programs`). parallel-lanes' script,
-  session-retro's state check and docs-sync's moved-reference probe no longer let git fetch lazily in a partial clone
-  (SEC-38).
+- In a repository that is not trusted, open-pr, pr-cycle, fix-pr, code-review, bug-triage and parallel-lanes run
+  `lanes.py programs` and wait for your yes before a git command can start what it names: the program keys of its git
+  config it knows (hooks, filters, merge and diff drivers, fsmonitor, signing, ssh, credential helpers and more), every
+  include and every nested repository. The list is best-effort. A lane also starts with `core.fsmonitor` off, and
+  parallel-lanes' script, session-retro's state check and docs-sync's moved-reference probe no longer let git fetch
+  lazily in a partial clone (SEC-38).
 - parallel-lanes: in a repository you do not trust, a lane starts and resumes without the project's settings, hooks and
   MCP servers. `lanes.json` has a new `trusted` key; a file without it counts as not trusted (SEC-37).
 - parallel-lanes: a lane no longer gets bare `Read`, `Edit` and `Write` rules, which approved paths outside its
@@ -450,7 +451,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - project-init probes every package and skill pair, also beyond six (SKILLS-61).
 - parallel-lanes: the refusal of a run directory behind a link to another checkout names its real path (LANES-28).
 - parallel-lanes: launch refuses a lane whose `check` names a path the lane owns, before any budget is spent;
-  `lanes.json` takes the owned paths as `owns` (LANES-29).
+  `lanes.json` takes the owned paths as `owns`. The skill asks before it commits a missing check script (LANES-29).
 - parallel-lanes: launch refuses a `check` that needs a shell (`CI=true pnpm test`, `sh checks/*.sh`) instead of
   failing at integrate (LANES-30).
 - parallel-lanes: `resume --unblocked` tells the lane that the block was lifted and sets its old report aside, so status

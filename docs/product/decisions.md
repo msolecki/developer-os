@@ -807,9 +807,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-31:** a lane of a repository that is not trusted runs with `--setting-sources user
   --strict-mcp-config`, on launch and resume, because `claude -p` shows no trust dialog and would run the project's
   hooks and `.mcp.json` servers. `trusted` in `lanes.json` holds the decision; a missing one means not trusted. The
-  cost: such a lane also lacks the user's own MCP servers. In such a repository the skill names the programs of its git
-  config (`lanes.py programs`) and stops for a yes; it asks and does not refuse. It asks again at resume and integrate
-  for a program the user has not approved in that session (SEC-37, SEC-38).
+  cost: such a lane also lacks the user's own MCP servers. In such a repository the skill names the programs it finds in its
+  git config, every include there and every nested repository (`lanes.py programs`, a best-effort list) and stops for a
+  yes; it asks and does not refuse. It asks again at status, resume, integrate and clean for one the user has not
+  approved in that session (SEC-37, SEC-38).
 - **Amended 2026-12-31:** the lane's tool list no longer names bare `Read`, `Edit` and `Write`: such a rule approves
   any path. A real `claude -p` run on 2026-12-31 showed that a lane without a bare `Write` rule is refused a write
   outside its worktree, that a project hook and an MCP server did not start in a repository that is not trusted and did

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@2d6dd817483b">
+<meta name="dos-source" content="CHANGELOG.md@b348f0044d02">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -145,8 +145,8 @@ file and any file under <code>plugin/workflows/</code> (CHECK-20).</li>
 depend on an earlier answer (RULES-03).</li>
 <li>pr-cycle reuses a passing review of the same head and asks nothing when nothing is open, and open-pr offers
 merge-when-green first after a passing review (FLOW-86).</li>
-<li>merge-when-green says before the CI wait that the guard asks once more at the merge, and can offer auto-merge
-(FLOW-92).</li>
+<li>merge-when-green says before the CI wait that the guard asks once more at the merge, and can offer auto-merge,
+which it turns off again when it stops, a reviewer requests changes or the head moves (FLOW-92).</li>
 <li>fix-pr asks once for the edits and their commits (D38 amended) (FLOW-93).</li>
 <li>bug-triage fixes the bug and adds its regression test when you asked for a fix and the cause is demonstrated
 (SKILLS-48).</li>
@@ -380,11 +380,12 @@ styles (SITE-11).</li>
 <li>pr-cycle, fix-pr, code-review and bug-triage decide whether the repository is trusted before they run anything, as
 open-pr does. In someone else's repository each names the commands it would run and waits for your yes; your own
 project gets no new question (SEC-42).</li>
-<li>In a repository that is not trusted, open-pr, pr-cycle, fix-pr, code-review and bug-triage name the hook, filter and
-merge programs of its git config and wait for your yes before a git command can start one; parallel-lanes does the
-same, and names the fsmonitor, diff and gpg programs too (<code>lanes.py programs</code>). parallel-lanes' script,
-session-retro's state check and docs-sync's moved-reference probe no longer let git fetch lazily in a partial clone
-(SEC-38).</li>
+<li>In a repository that is not trusted, open-pr, pr-cycle, fix-pr, code-review, bug-triage and parallel-lanes run
+<code>lanes.py programs</code> and wait for your yes before a git command can start what it names: the program keys of its git
+config it knows (hooks, filters, merge and diff drivers, fsmonitor, signing, ssh, credential helpers and more), every
+include and every nested repository. The list is best-effort. A lane also starts with <code>core.fsmonitor</code> off, and
+parallel-lanes' script, session-retro's state check and docs-sync's moved-reference probe no longer let git fetch
+lazily in a partial clone (SEC-38).</li>
 <li>parallel-lanes: in a repository you do not trust, a lane starts and resumes without the project's settings, hooks and
 MCP servers. <code>lanes.json</code> has a new <code>trusted</code> key; a file without it counts as not trusted (SEC-37).</li>
 <li>parallel-lanes: a lane no longer gets bare <code>Read</code>, <code>Edit</code> and <code>Write</code> rules, which approved paths outside its
@@ -407,7 +408,7 @@ as <code>grep -rn &quot;eslint --fix&quot; .github</code> (GUARD-71).</li>
 <li>Guard: running a test by a quoted name that holds an install word (<code>npm test -- -t &quot;remove item&quot;</code>) no longer asks as
 a dependency install (GUARD-68).</li>
 <li>Guard: <code>rm -rf</code> of a temp or ignored path no longer asks because <code>$?</code>, <code>$$</code> or <code>$!</code> stands elsewhere on the line, and
-<code>rm -rf &quot;$d&quot;</code> passes after <code>d=$(mktemp -d)</code> (GUARD-70).</li>
+<code>rm -rf &quot;$d&quot;</code> passes after <code>d=$(mktemp -d)</code>; a path below it (<code>$d/x</code>) still asks (GUARD-70).</li>
 <li>State card: a long <code>Next:</code> line gets the room a short <code>If:</code> leaves, before any other line of its section (HOOKS-29).</li>
 <li>State card: a headless run (<code>claude -p</code>, a lane) is no longer told to hand its task to a fresh session after the
 second compaction (HOOKS-30).</li>
@@ -421,7 +422,8 @@ its first 30 minutes only (HOOKS-33).</li>
 (HOOKS-34).</li>
 <li>The session-start notices no longer download cloud-only inbox notes of a vault on iCloud or Dropbox, and their inbox
 scan stops after 2 s (HOOKS-35).</li>
-<li>brain-setup and brain-import-memory no longer write to a <code>CLAUDE_CONFIG_DIR</code> inside the repository, and brain-setup
+<li>brain-setup and brain-import-memory no longer write to a <code>CLAUDE_CONFIG_DIR</code> inside the repository or one that does not
+exist, and brain-setup
 no longer counts a <code>status:</code> line in a note's body as a promoted note (BRAIN-36).</li>
 <li>A merge into an inbox note renews its expiry, so the merged text does not expire on the old date, and an approved
 note is not merged into an unreviewed one (BRAIN-37).</li>
@@ -437,7 +439,8 @@ lists the item under Needs you (FLOW-88).</li>
 <li>implement-backlog no longer takes the template's <code>EXAMPLE-01</code> item as work; it names it once as residue to delete
 (FLOW-91).</li>
 <li>audit-to-backlog's Workflow variant saves its whole result before the <code>Check</code>s run, so a compaction before the merge
-no longer starts every reviewer again (WF-20).</li>
+no longer starts every reviewer again (WF-20). A resume from that file shows every command of its <code>Check</code>s and runs
+them only on your yes (SEC-04).</li>
 <li>Only a parallel agent that writes files gets its own worktree, so a reviewer of uncommitted changes sees them
 (RULES-04).</li>
 <li>The core rules no longer tell the session to commit what a subagent left uncommitted; it reviews it, and commits
@@ -468,7 +471,7 @@ checkout's (SKILLS-46).</li>
 <li>project-init probes every package and skill pair, also beyond six (SKILLS-61).</li>
 <li>parallel-lanes: the refusal of a run directory behind a link to another checkout names its real path (LANES-28).</li>
 <li>parallel-lanes: launch refuses a lane whose <code>check</code> names a path the lane owns, before any budget is spent;
-<code>lanes.json</code> takes the owned paths as <code>owns</code> (LANES-29).</li>
+<code>lanes.json</code> takes the owned paths as <code>owns</code>. The skill asks before it commits a missing check script (LANES-29).</li>
 <li>parallel-lanes: launch refuses a <code>check</code> that needs a shell (<code>CI=true pnpm test</code>, <code>sh checks/*.sh</code>) instead of
 failing at integrate (LANES-30).</li>
 <li>parallel-lanes: <code>resume --unblocked</code> tells the lane that the block was lifted and sets its old report aside, so status
