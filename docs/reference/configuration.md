@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-23
+last-verified: 2026-12-31
 ---
 
 # Configuration reference
@@ -34,22 +34,22 @@ file and a project one optional file of guard rules. This page lists every one o
 | `DEVELOPER_OS_PATTERNS` | Shell environment | The `PostToolUse` patterns hook; `off` disables the risky-construct note; the only switch of this hook, with no plugin option, unlike the other hooks ([hooks.md](hooks.md#environment-variables)) | The user |
 | `DEVELOPER_OS_REPEAT_FAILURE` | Shell environment | The `PostToolUseFailure` hook; `off` disables the repeated-failure reminder ([hooks.md](hooks.md#environment-variables)) | The user |
 
-brain-setup and the brain skills' vault lookup resolve the config directory
-as `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`; brain-setup edits files in place, so symlinked config files
-stay symlinks.
+brain-setup, brain-import-memory and the brain skills' vault lookup resolve the config directory
+as `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`, and ignore a `CLAUDE_CONFIG_DIR` inside the current repository, which a
+project's settings can set (D5); brain-setup edits files in place, so symlinked config files stay symlinks.
 
 ## Project level
 
 | Setting | Where | Read by | Default without it |
 |---|---|---|---|
-| `Backlog: <todo path>, <done path>` | Project `AGENTS.md` or `CLAUDE.md` | audit-to-backlog, implement-backlog, plan-status, project-baseline, project-init, docs-sync, spec, session-retro, the `SessionStart` hook (skips them as plans), the guard, `patterns.py` | `TODO.md`, `TODO-done.md`; audit-to-backlog and project-baseline ask before creating them and write the line |
+| `Backlog: <todo path>, <done path>` | Project `AGENTS.md` or `CLAUDE.md` | audit-to-backlog, implement-backlog, plan-status, project-baseline, project-init, docs-sync, spec, session-retro, bug-triage, incident-postmortem, the `SessionStart` hook (skips them as plans), the guard, `patterns.py` | `TODO.md`, `TODO-done.md`; audit-to-backlog and project-baseline ask before creating them and write the line, and bug-triage and incident-postmortem do as audit-to-backlog does |
 | Planning location | Project `AGENTS.md` or `CLAUDE.md` | Core rules, plan-status, spec, session-retro, parallel-lanes | `docs/plans/<YYYY-MM-DD-task>.md`, git-ignored |
 | Specification location | Project `AGENTS.md` or `CLAUDE.md` | spec | spec proposes `docs/specs/` and asks |
 | Fast check and full suite commands | Project `AGENTS.md` or `CLAUDE.md` | Core rules, pr-cycle, fix-pr, implement-backlog, deploy-checklist, parallel-lanes | Derived from the package manifest, README, CONTRIBUTING or Makefile; otherwise the agent asks before committing |
 | `Vault project slug:` | `_Context.md` | brain-search, brain-capture, brain-project-refresh and brain-import-memory, which read `_Context.md` at the repository root when the line is not in context; the note-index hook on startup, `/clear` and compaction; `patterns.py`, for the vault notes it names at an edit; docs-sync, which scaffolds the line in `_Context.md`; brain-setup, which proposes it and writes it after a yes | Empty `project:`; brain-project-refresh asks for the slug once, brain-import-memory proposes notes with an empty `project:` and asks |
 | Docs root | `AGENTS.md` | docs-sync | `docs/` |
 | Task state | `docs/plans/.devos-state.md` (fixed, even when the planning location is overridden) | The `SessionStart` hook after compaction, resume and fork | One `## <skill>` section each, written by implement-backlog, pr-cycle, audit-to-backlog and parallel-lanes; a skill rewrites or deletes only its section, and deletes the file only when no section is left; none |
-| `TODO.md` item format | The backlog todo file | audit-to-backlog, project-baseline, implement-backlog, plan-status, spec (`FEAT-` items), project-init (`CONV-` items), session-retro (open items of a finished plan) | `plugin/project-template/TODO.md` shows it |
+| `TODO.md` item format | The backlog todo file | audit-to-backlog, project-baseline, implement-backlog, plan-status, spec (`FEAT-` items), project-init (`CONV-` items), session-retro (open items of a finished plan), bug-triage (`BUG-` items), incident-postmortem (`INC-` items) | `plugin/project-template/TODO.md` shows it |
 | Guard rules: `{"ask": [{"command": ["make", "deploy"]}, {"path": "infra/prod/**"}]}` | `.claude/developer-os-guard.json` at the repository root; at most 50 entries and 16 KiB, literal command words and path globs only | The `PreToolUse` guard, which asks with one fixed reason before a matching Bash command or a matching Edit, Write, MultiEdit or NotebookEdit path. The file can only add questions; a malformed one adds none, and editing it asks ([hooks.md](hooks.md#project-rules---claudedeveloper-os-guardjson)) | No extra rule: the built-in categories alone |
 | `DESIGN.md` | Repository root, for projects with a UI | Agents doing UI work (the template `AGENTS.md` line), project-baseline (beside a generated theme, also a decision record naming the token source of truth), docs-sync, code-review (a line the diff makes false) | project-baseline proposes it as a backlog item |
 

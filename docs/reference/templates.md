@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-23
+last-verified: 2026-12-31
 ---
 
 # Templates reference
@@ -12,18 +12,18 @@ The overview of both templates is [Templates in the functional specification](..
 
 ## Project template
 
-The template is used by `project-init` and `docs-sync`. `project-init` scaffolds only `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `_Context.md` and `docs/index.md` (the table below says what each is for): it copies those a repository lacks, after one approval, with `cp -n`, so an existing file is never overwritten. `docs-sync` scaffolds a missing piece of the docs standard from the copy in the template and reports leftover placeholders as residue. Each file keeps its placeholders (`<Project name>`, `<name or team>`, `YYYY-MM-DD`) until someone fills them.
+The template is used by `project-init` and `docs-sync`. `project-init` scaffolds only `CLAUDE.md` and `.gitignore` (the table below says what each file is for): it copies those a repository lacks, after one approval, with `cp -n`, so an existing file is never overwritten. `docs-sync`, also inside a `project-init` run, scaffolds a missing piece of the docs standard from the copy in the template, `AGENTS.md`, `_Context.md` and `docs/index.md` included, fills it from the code and reports leftover placeholders as residue. Each file keeps its placeholders (`<Project name>`, `<name or team>`, `YYYY-MM-DD`) until someone fills them.
 
 | File | Purpose | Skill that scaffolds or reads it | When it is copied |
 |---|---|---|---|
-| [AGENTS.md](../../plugin/project-template/AGENTS.md) | Project-specific instructions, under 100 lines | project-init copies it, docs-sync scaffolds it, instruction-review reviews it | Only when the project lacks it |
+| [AGENTS.md](../../plugin/project-template/AGENTS.md) | Project-specific instructions, under 100 lines | docs-sync (also inside a project-init run) scaffolds it, instruction-review reviews it | Only when the project lacks it |
 | [CLAUDE.md](../../plugin/project-template/CLAUDE.md) | One line, `@AGENTS.md`, that imports the instructions | project-init, docs-sync | Only when the project lacks it |
-| [_Context.md](../../plugin/project-template/_Context.md) | Navigation signpost and the vault project slug | project-init, docs-sync; brain-setup writes the slug line | Only when the project lacks it |
+| [_Context.md](../../plugin/project-template/_Context.md) | Navigation signpost and the vault project slug | docs-sync (also inside a project-init run); brain-setup writes the slug line | Only when the project lacks it |
 | [DESIGN.md](../../plugin/project-template/DESIGN.md) | Design tokens and rules for a project with a UI | docs-sync, project-baseline | Not copied by project-init; docs-sync drafts it from the app's theme |
-| [TODO.md](../../plugin/project-template/TODO.md) | Example of the backlog item format | Read by the Backlog example check; created for a project by audit-to-backlog, project-baseline or spec | Not copied by project-init |
-| [.gitignore](../../plugin/project-template/.gitignore) | Entries the plugin's hooks and skills rely on | project-init copies it; docs-sync checks the same two paths | Only when the project lacks it |
+| [TODO.md](../../plugin/project-template/TODO.md) | Example of the backlog item format | Read by the Backlog example check; created for a project by audit-to-backlog, project-baseline, spec, bug-triage or incident-postmortem | Not copied by project-init |
+| [.gitignore](../../plugin/project-template/.gitignore) | Entries the plugin's hooks and skills rely on | project-init copies it; docs-sync checks the same two paths | Only when the project lacks it, without the lines that would change what git already ignores ([below](#gitignore)) |
 | [.claude/settings.json](../../plugin/project-template/.claude/settings.json) | Offers the plugin to every teammate who trusts the folder | project-init, as its own settings item | project-init never copies it as a file, it merges it as a diff; the manual `cp -Rn` does copy it |
-| [docs/index.md](../../plugin/project-template/docs/index.md) | Routes a task to the one doc to read first | project-init, docs-sync | Only when the project lacks it |
+| [docs/index.md](../../plugin/project-template/docs/index.md) | Routes a task to the one doc to read first | docs-sync (also inside a project-init run) | Only when the project lacks it |
 | [docs/CURRENT-STATE.md](../../plugin/project-template/docs/CURRENT-STATE.md) | What works, what is in progress, what is broken, verified at a commit | docs-sync | Not copied by project-init |
 | [docs/pitfalls.md](../../plugin/project-template/docs/pitfalls.md) | Deliberate settings that look like defects | docs-sync | Not copied by project-init |
 | [docs/decisions/0001-template.md](../../plugin/project-template/docs/decisions/0001-template.md) | Copy source for a decision record | docs-sync | Never kept: project-init leaves it out and docs-sync reports a tracked copy as residue |
@@ -61,6 +61,8 @@ The file has four active lines:
 - `!TODO.md` and `!TODO-done.md` keep the backlog tracked even when a global gitignore lists `TODO.md`.
 
 docs-sync checks the first two paths with `git check-ignore` and lists a missing entry under Missing.
+
+A project-init scaffold never changes what git ignores without saying so. It leaves `!TODO.md` or `!TODO-done.md` out of the copy for a path the user's global or exclude file already ignores, and leaves `docs/plans/` out when the report proposes to ignore it in the exclude file instead (`[local]`); the item names every line it keeps and leaves out.
 
 ### .claude/settings.json
 
@@ -122,7 +124,7 @@ The file is the template of Obsidian's Templates plugin. Its frontmatter fields 
 - `status`: `active` by default. The values are `inbox`, `active`, `superseded` and `archived`.
 - `created` and `updated`: `{{date:YYYY-MM-DD}}`, filled in when the template is inserted.
 - `project`: empty by default. It holds the project slug from the repository's `_Context.md`, or stays empty for a cross-project note.
-- `origin`: empty by default. `external` marks text from outside the session owner: the hooks list only the note's path, brain-search marks its claims unreviewed and brain-compile leaves it out.
+- `origin`: empty by default. `external` marks text from outside the session owner; any value other than empty, `null` or `~` counts as it: the hooks list only the note's path, brain-search marks its claims unreviewed and brain-compile leaves it out.
 - `tags`: an empty list.
 - `summary`: an empty quoted string, one sentence a search result can show on its own.
 
