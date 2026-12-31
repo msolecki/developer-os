@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-28
+last-verified: 2026-12-31
 ---
 
 # Rules reference
@@ -10,12 +10,12 @@ The plugin ships three rule files in `plugin/rules/`: `core.md`, `parallel.md` a
 
 ## The rule files
 
-Sizes were measured with `wc -c` on 2026-12-29.
+Sizes were measured with `wc -c` on 2026-12-31.
 
 | File | Governs | Loaded by | Receives it | Budget | Size | Switch |
 |---|---|---|---|---|---|---|
-| [core.md](../../plugin/rules/core.md) | Security, workflow, communication and stack defaults for every task | `SessionStart`, no matcher: startup, resume, clear, compact and fork | The main session, and a subagent after its own compaction | 7100 bytes (`CORE_CAP` in `scripts/check-budget.py`) | 6788 bytes | None; disable the plugin or override a rule in `~/.claude/CLAUDE.md` |
-| [parallel.md](../../plugin/rules/parallel.md) | Running several agents or sessions in git worktrees | `SessionStart` on startup, clear, compact, resume and fork, through `parallel-rules.py`, only when the repository has two or more live worktrees | The main session, and a subagent after its own compaction | 1800 bytes (`CAP` in `parallel-rules.py`) | 1796 bytes | `DEVELOPER_OS_PARALLEL_RULES=off` or the plugin option `parallel_rules` set to `false` |
+| [core.md](../../plugin/rules/core.md) | Security, workflow, communication and stack defaults for every task | `SessionStart`, no matcher: startup, resume, clear, compact and fork | The main session, and a subagent after its own compaction | 7100 bytes (`CORE_CAP` in `scripts/check-budget.py`) | 6875 bytes | None; disable the plugin or override a rule in `~/.claude/CLAUDE.md` |
+| [parallel.md](../../plugin/rules/parallel.md) | Running several agents or sessions in git worktrees | `SessionStart` on startup, clear, compact, resume and fork, through `parallel-rules.py`, only when the repository has two or more live worktrees | The main session, and a subagent after its own compaction | 1800 bytes (`CAP` in `parallel-rules.py`) | 1799 bytes | `DEVELOPER_OS_PARALLEL_RULES=off` or the plugin option `parallel_rules` set to `false` |
 | [delegate.md](../../plugin/rules/delegate.md) | The work of a subagent that can change files | `SubagentStart`, through `subagent-rules.py`, for every agent except a read-only one | A subagent, never the main session | 1200 bytes (`CAP` in `subagent-rules.py`) | 1194 bytes | `DEVELOPER_OS_DELEGATE_RULES=off` or the plugin option `delegate_rules` set to `false` |
 
 The core rules are printed by a `cat` in `hooks.json`, not by a script, so they do not depend on Python. The same command prints a warning when no `python3` 3.8 or later is on `PATH`, because every other hook needs it.
@@ -39,7 +39,7 @@ Validation, two tiers:
 Subagents, verify their work:
 
 - Treat a subagent's authentication, 2FA or security change as unauthorized until reviewed.
-- Compare the tree with the commit after a subagent finishes, and commit its uncommitted changes.
+- Compare the tree with the commit after a subagent finishes, and review its uncommitted changes; commit them only once the check is green and a commit is authorized.
 - Treat a reviewer's finding as a hypothesis: check it against the code and run the area's tests before applying the fix.
 
 ### Workflow
@@ -58,7 +58,7 @@ Subagents, verify their work:
 
 Parallel agents:
 
-- Give each parallel agent its own git worktree, named before dispatch, and integrate in a separate worktree and branch. The section points to `rules/parallel.md`.
+- Give each parallel agent that writes files its own git worktree, named before dispatch, and integrate in a separate worktree and branch. The section points to `rules/parallel.md`.
 - In a shared checkout, stage explicit paths, commit with `-- <paths>`, and tell the other session before a commit, a branch switch or an edit of a shared file.
 
 ### Communication
@@ -79,7 +79,7 @@ Parallel agents:
 
 The file is one flat list of twelve rules under the heading "developer-os parallel-agent rules".
 
-- Run every parallel agent in its own git worktree.
+- Run every parallel agent that writes files in its own git worktree.
 - Re-run `git status` right before the first edit, and follow the core rule in a shared checkout.
 - Have the orchestrator, not a lane, install the git hooks a fresh worktree lacks, which git skips without a message (a relative, git-ignored `core.hooksPath`, as husky sets), in an untrusted repository only after a yes, or run their gate by hand before a push and say so.
 - Do not use `git stash` in a lane, because worktrees share one stash.

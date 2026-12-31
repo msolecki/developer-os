@@ -637,7 +637,7 @@ files; a word that more than a quarter of the notes (at least 4) carry is droppe
 file name or `tags` and 1 per word only in its `summary`, and 100 when one of its `refs:` entries is
 `<slug>:<that path>` or `<slug>:<the path relative to the git root>`. A `refs:` match names the note; any other
 match needs two of the path's words in the note, or one word that both the file's name and the note's file name
-carry, so one shared tag names nothing. The best score comes first. An inbox or `origin: external` note matches by its
+carry, so one shared tag names nothing. The best score comes first. An inbox or external note matches by its
 file name only, has no refs, and is named by path only, marked unreviewed. Each line is
 
 ```

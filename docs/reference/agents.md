@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-23
+last-verified: 2026-12-31
 ---
 
 # Agents reference
@@ -45,12 +45,12 @@ Each file also has `name`, which equals the file name, and a one-line `descripti
 
 A skill names an agent as `developer-os:<name>` in its text, and the References stage checks that the name exists
 ([development.md, The check](../development.md#the-check)). The skills below dispatch the agents. Agents run only
-when dispatched; the "on request" rows are not dispatched by any skill.
+when dispatched.
 
 | Agent | Dispatched by | When and with what brief |
 |---|---|---|
 | architecture-reviewer | audit-to-backlog | The types and arch perspectives, in one brief that names both and gets a report section for each |
-| code-reviewer | code-review, audit-to-backlog, pr-cycle, implement-backlog and open-pr (through code-review) | code-review: when this session wrote the code under review and the brief has no `Untrusted head` line, with a neutral brief (diff, spec, rubric, no author or rationale). audit-to-backlog: the correctness perspective, and the tests perspective with a testing brief that writes nothing; the two are separate dispatches. pr-cycle: the PR review and the review of conflict resolutions and fix commits. implement-backlog: the batch diff, because the delegates' code counts as written in this session. open-pr: the committed diff against the base before a push of agent-written code, unless a passing review from the session covers it |
+| code-reviewer | code-review, audit-to-backlog, pr-cycle, implement-backlog and open-pr (through code-review) | code-review: when this session wrote the code under review and the brief has no `Untrusted head` line, with a neutral brief (diff, spec, rubric, no author or rationale). audit-to-backlog: the correctness perspective. pr-cycle: the PR review and the review of conflict resolutions and fix commits. implement-backlog: the batch diff, because the delegates' code counts as written in this session. open-pr: the committed diff against the base before a push of agent-written code, unless a passing review from the session covers it |
 | database-reviewer | code-review, audit-to-backlog | code-review: a diff that touches a migration, a schema definition or the query layer. audit-to-backlog: the data perspective, skipped without a database |
 | dependency-upgrader | project-baseline, project-init | One dispatch per dependency, for at most the three furthest behind, after the user says yes to the upgrade question; the steps of a `DONE` report go into the backlog item's Fix and its estimate into Size, and after any other report the probe's Fix and Size stay and the item notes the blocker. project-init turns that question into one numbered item |
 | docs-writer | docs-sync | Approved documentation items that span more than three docs, when none of those docs has uncommitted changes; the skill applies `.gitignore` and instruction-file items itself. The brief holds only the approved documentation items with evidence; the skill then compares the diff with the items hunk by hunk |
@@ -58,9 +58,9 @@ when dispatched; the "on request" rows are not dispatched by any skill.
 | implementer | implement-backlog, the main session under `rules/parallel.md` | Every delegate, one per item, with `model: "sonnet"` for S and M items and the session's model for L items and items marked hard; the brief follows implement-backlog's `references/brief.md`. `rules/parallel.md` sends it a lane that runs as a subagent, docs-writer's included when the lane must commit inside its worktree |
 | infra-reviewer | code-review, audit-to-backlog | code-review: a diff that touches IaC or a CI workflow. audit-to-backlog: the infra perspective, skipped without either |
 | performance-engineer | audit-to-backlog | The performance perspective; when the data perspective also runs, the brief says so |
-| qa-expert | none | No skill dispatches it; use it on request |
+| qa-expert | audit-to-backlog | The tests perspective, with a brief for an assessment only that forbids writing any file; on request it also writes missing tests |
 | research-analyst | bug-triage | A hypothesis that turns on library or vendor behaviour, with any issue or log text inside the untrusted-data fence |
-| scout | brain-search, brain-capture, session-retro, docs-sync, project-init | Searching and collecting instead of a general-purpose agent: brain-search and brain-capture (the vault and duplicate search), session-retro (searching and collecting), docs-sync (the step-3 probes in a large repository), project-init (one scout per conventions skill in a parallel sweep, at most six, each brief with the probes written out) |
+| scout | brain-search, brain-capture, session-retro, docs-sync, project-init | Searching and collecting instead of a general-purpose agent: brain-search and brain-capture (the vault and duplicate search), session-retro (searching and collecting), docs-sync (the step-3 probes in a large repository), project-init (one scout per conventions skill in a parallel sweep, at most six per message, in further batches until every pair is probed, each brief with the probes written out) |
 | security-auditor | code-review, audit-to-backlog | code-review: a diff that touches authentication, sessions, permission checks, middleware, tenant scoping, cryptography, deserialization or an outbound request built from input. audit-to-backlog: the security perspective |
 | verifier | code-review, audit-to-backlog, project-init, pr-cycle, implement-backlog | A fresh verifier per P0 or P1 finding and per P2 correctness finding (at most five P2s), given only the claim; `opus` for a P0 or security finding. project-init verifies its conventions findings as audit-to-backlog does. pr-cycle uses it alone on an untrusted head. implement-backlog uses it for the spec convergence check |
 
@@ -133,7 +133,7 @@ Two plugin options, `reviewer_model` and `verifier_model`, set the `model` of th
 - A model name is passed as the Agent call's `model`. Empty keeps the agent's own model, sonnet.
 - When the dispatch fails because the model is unavailable, the skill dispatches once more without `model` and tells the user which model was unavailable.
 - A P0 finding's verifier, and a security finding's, runs on `opus` whatever `verifier_model` says.
-- code-review reads the options through `${user_config.reviewer_model}` and `${user_config.verifier_model}` in its Model options; audit-to-backlog reads them through the same two placeholders in its Delegate step, and in its Workflow variant passes the resolved names to `plugin/skills/audit-to-backlog/audit.js` as the `reviewerModel` and `verifierModel` args (a name made of plain characters; empty, an unexpanded `${...}` or anything else is ignored). The workflow sets them as the `model` of its `code-reviewer` dispatches (correctness and tests; `security-auditor` and the other reviewers keep their own model) and of its non-P0, non-security verifiers, and retries a failed reviewer or verifier once without the configured model (a reviewer only when one is configured); its result names a dropped reviewer model and the reviewers in `modelDropped`, which the session passes on. It does not report a dropped verifier model. pr-cycle (its conflict-resolution review), implement-backlog (the spec convergence verifier) and project-init (the verifier of its convention findings) dispatch with code-review's Model options.
+- code-review reads the options through `${user_config.reviewer_model}` and `${user_config.verifier_model}` in its Model options; audit-to-backlog reads them through the same two placeholders in its Delegate step, and in its Workflow variant passes the resolved names to `plugin/skills/audit-to-backlog/audit.js` as the `reviewerModel` and `verifierModel` args (a name made of plain characters; empty, an unexpanded `${...}` or anything else is ignored). The workflow sets them as the `model` of its `code-reviewer` dispatches (correctness; `security-auditor`, `qa-expert` and the other reviewers keep their own model) and of its non-P0, non-security verifiers, and retries a failed reviewer or verifier once without the configured model (a reviewer only when one is configured); its result names a dropped reviewer model and the reviewers in `modelDropped`, which the session passes on. It does not report a dropped verifier model. pr-cycle (its conflict-resolution review), implement-backlog (the spec convergence verifier) and project-init (the verifier of its convention findings) dispatch with code-review's Model options.
 - No option exists for the other agents; they run on the model in their frontmatter unless a caller passes `model`, as implement-backlog does for implementer.
 
 The options live in `pluginConfigs` of the user-level `settings.json`; see [configuration.md](configuration.md) for where
