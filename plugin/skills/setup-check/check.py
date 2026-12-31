@@ -224,7 +224,7 @@ def main():
             ("jq",) + tool("jq")]
     gh = tool("gh", GH_MIN, "; merge-when-green reads `gh pr checks --json`")
     out.append(("gh",) + gh)
-    if gh[0] == "ok":
+    if gh[0] != "missing" and not gh[1].startswith("timed out"):  # an old gh still has a login
         code, first = run(["gh", "auth", "status"], timeout=10)
         if code == TIMED_OUT:
             out.append(("gh auth", "warn", "no answer within 10 s"))
