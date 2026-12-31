@@ -1,6 +1,10 @@
 # Parallel lanes: Clean
 
-For a run the user is done with: integrated, or abandoned with lanes left in Needs you, failed or stopped. Print the plan, which changes nothing:
+For a run the user is done with: integrated, or abandoned with lanes left in Needs you, failed or stopped.
+
+In a repository that is not trusted ([integrate.md](integrate.md) step 1 says how to read that), first run `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/parallel-lanes/lanes.py" programs "<repository root>"`: when it prints a line (a program, an include or a nested repository) the user has not said yes to in this session, show every line and stop for a yes before any other git command, the script's `clean` included. On any other failure, stop too.
+
+Print the plan, which changes nothing:
 
 ```bash
 python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/parallel-lanes/lanes.py" clean "<run dir>"

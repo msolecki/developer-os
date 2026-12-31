@@ -29,8 +29,8 @@
       whatever OLD holds.
 
 Exit 2: a usage error, an unreadable file, runs or summaries of different versions or models (a score
-from another agent or judge model is not comparable), a run whose agent and judge are the same model, or no
-scored case. It reads result files only;
+from another agent or judge model is not comparable), a run whose agent and judge are the same model, no
+scored case, or a crash (the traceback is printed; it is not a fall in score). It reads result files only;
 it never runs an eval (D13). Standard library only.
 """
 import json
@@ -38,6 +38,7 @@ import math
 import os
 import re
 import sys
+import traceback
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DROP = 0.1  # the tolerated fall of a score or fired rate at DEFAULT_RUNS runs per case
@@ -523,5 +524,9 @@ if __name__ == "__main__":
         code = main(sys.argv[1:])
     except Refuse as e:
         sys.stderr.write("eval-summary: %s\n" % e)
+        code = 2
+    except Exception:
+        # Python ends a traceback with 1, which the release check reads as a fall in score that an override accepts.
+        traceback.print_exc()
         code = 2
     sys.exit(code)

@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-23
+last-verified: 2026-12-31
 ---
 
 # Skills reference
@@ -51,8 +51,9 @@ and audit skills below in one pass.
   cases per rule plus the total. Unsure is a question, not a finding; findings are verified as in
   audit-to-backlog, except that no `Check` that executes repository code is run. Findings become `CONV-NN`
   backlog items with a `Check` that fails while the violation is there. With the Agent tool and two or
-  more conventions skills or several packages, the probe sweeps go to parallel `developer-os:scout` agents, which
-  return `file:line` matches; the session judges and rates.
+  more conventions skills or several packages, the probe sweeps go to parallel `developer-os:scout` agents (at most six
+  per message, in further batches until every pair is probed), which
+  return `file:line` matches; the session judges and rates, and its verifiers take the `verifier_model` option.
 - **Backlog paths:** without a `Backlog:` line and default files, the report asks question `P`
   (the defaults, or paths you name), and the `Backlog:` line is a numbered item like the rest. No
   backlog item or `Backlog:` line is written before the answer.
@@ -61,12 +62,13 @@ and audit skills below in one pass.
 - **Plugin for teammates:** when `.claude/settings.json` lacks developer-os's `extraKnownMarketplaces` entry, its
   `enabledPlugins` entry or both, a `[settings]` item adds what is missing and keeps every other key. A plugin entry set
   to `false` is a choice: nothing is proposed.
-- **Scaffold:** of the plugin's project template (`plugin/project-template/`), only the files useful
-  with placeholders are copied: `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `_Context.md` and
-  `docs/index.md`. Those the repository lacks become one `[scaffold]` item naming each file. After
-  approval it copies them one at a time, never overwriting a file that exists, then drops the
-  `DESIGN.md` lines and the index rows that would point at nothing (an index left with no row is not copied). A file another item creates is left
-  to that item. The content docs and `DESIGN.md` are left to docs-sync.
+- **Scaffold:** of the plugin's project template (`plugin/project-template/`), only `CLAUDE.md` and
+  `.gitignore` are copied. Those the repository lacks become one `[scaffold]` item naming each file and the
+  lines the `.gitignore` copy keeps and leaves out (`!TODO.md` or `!TODO-done.md` for a path already
+  ignored, `docs/plans/` when `[local]` is proposed). After approval it copies them one at a time, never
+  overwriting a file that exists. A file another item creates is left to that item. `AGENTS.md`,
+  `_Context.md`, `docs/index.md`, the content docs and `DESIGN.md` are docs-sync's, filled from the code, and
+  a `BASE` item for a file docs-sync creates is dropped.
 - **Local plans:** when `git check-ignore -q docs/plans/x` fails, a `[local]` item appends `docs/plans/`
   to the repository's untracked `.git/info/exclude` after approval, so plans never reach a commit. That item
   is the only one for ignoring `docs/plans/`: it covers docs-sync's state file too, so docs-sync's
@@ -80,9 +82,12 @@ and audit skills below in one pass.
   from different skills that ask for opposite end states of the same code, or an item that
   contradicts a plan step, become one conflict question `D<n>` with sides A and B, never two
   numbered items that "all" could accept together.
+- **Outdated probe:** one that project-baseline marks "ask first" is not run and not asked about mid-run; the
+  report lists it as `probe not run: <command>`, and it runs only when you ask afterwards.
 - **Output:** the stack, which skills applied, one numbered list across all of them, one
   A/B/C question, `P` and `S` when they apply, and a `D<n>` A/B question per conflict, answered in
-  the same line ("A PA SA D1A").
+  the same line ("A PA SA D1A"), in the form of
+  [references/report.md](../../plugin/skills/project-init/references/report.md).
 
 ### project-baseline
 
@@ -135,10 +140,13 @@ standard.
   (`git check-ignore -q .worktrees/x`), frontmatter on every tracked doc (`git ls-files docs`),
   `docs/index.md`, `docs/CURRENT-STATE.md`, `docs/pitfalls.md`, decision records, runbooks. It
   proposes only pieces that would carry real content now, scaffolded from the plugin's copy in
-  `plugin/project-template/`. A `_Context.md` holding only the slug line counts as missing. A
+  `plugin/project-template/` (a copy is filled as project-init's
+  [template-items.md](../../plugin/skills/project-init/references/template-items.md) says). A `_Context.md` holding
+  only the slug line counts as missing, but in a linked worktree one that the main checkout has counts as
+  present. A
   `CLAUDE.md` with instructions that does not import `AGENTS.md` is one item: the text moves to
   `AGENTS.md` and `CLAUDE.md` becomes `@AGENTS.md`. `<project-slug>` is not filled from the code: the
-  slug is proposed and written only when you confirm it.
+  slug is proposed and written only when you confirm it; without a vault the placeholder is not listed.
 - **Drift:** commands in `AGENTS.md`/`CLAUDE.md`/README that are not in the manifest or `Makefile`;
   paths and `path:line` references that no longer exist (`git ls-files`, `rg`), also in project
   agents, skills and `*.md.disabled` agents (a disabled agent is proposed for deletion, with a warning when it is untracked);
@@ -159,7 +167,9 @@ standard.
   and from corrections in the current conversation, each with a commit or session as evidence.
 - **Applying:** approved documentation items that span more than three docs without uncommitted changes
   may go to the `docs-writer` agent, while `.gitignore` and instruction-file items are applied by the
-  session itself; any hunk no approved item covers is listed and kept only on a yes.
+  session itself; any new file or hunk no approved item covers is listed and kept only on a yes.
+- **Never:** it reads no session transcript and no file outside the repository, except the plugin's own project
+  template and the plugin files the skill links.
 
 ### instruction-review
 
@@ -183,7 +193,7 @@ standard.
 
 [Source](../../plugin/skills/audit-to-backlog/SKILL.md). A broad code audit by parallel
 specialists: security (`security-auditor`), performance (`performance-engineer`), tests
-(`code-reviewer` with a testing brief; it writes nothing), correctness (`code-reviewer`), data (`database-reviewer`, skipped without a database), infra
+(`qa-expert`, with a brief for an assessment only; it writes nothing), correctness (`code-reviewer`), data (`database-reviewer`, skipped without a database), infra
 (`infra-reviewer`, skipped without IaC or CI), types and architecture and dead code (`architecture-reviewer`), and
 UI and accessibility (`frontend-reviewer`, skipped without a user interface); never a general-purpose agent. It
 first decides whether the repository is trusted (asking once when unclear): a third-party clone gets an
@@ -192,7 +202,9 @@ first decides whether the repository is trusted (asking once when unclear): a th
 first dispatch it writes the decision as `Trusted: yes` or `Trusted: no` in its `.devos-state.md` section; after a
 compaction a missing line, or a state file that came with the repository, means not trusted. Each
 perspective's report is written to `docs/plans/.devos-audit/<date>/` (never committed), and a resumed run dispatches
-only the missing ones. A state or report file that git tracks, or one that a symlink, a submodule or a look-alike name brought in, resumes nothing and
+only the missing ones; the Workflow variant saves its whole result there as `result.json` before the Checks run, and a
+resume with one that is your own starts no reviewer, shows you every command of its Checks and runs them only on your
+yes (without it they are reported as not run). A state or report file that git tracks, or one that a symlink, a submodule or a look-alike name brought in, resumes nothing and
 replaces no reviewer: it is reported, the perspective is dispatched as in a fresh run, and the new reports go to a
 directory git tracks nothing in. Every finding needs `file:line`, current-code
 evidence, a fix, a `Done when` and a runnable `Check` (a negated grep paired with `test -f`, no
@@ -234,12 +246,14 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
   (diff, spec or `Done when`, the vault notes that bear on the changed files, rubric, the conventions skills the
   changed files call for; no author, no rationale). When the review uses a worktree, every reviewer, specialist and
   verifier brief names it as the read root. On a relayed report code-review runs `moved_refs.py` itself.
-- **Trust:** a PR review whose brief has no `Untrusted head` or `Trusted head` line reads the PR's trust inputs
+- **Trust:** it first decides whether the repository is trusted
+  ([the shared rule](../../plugin/skills/open-pr/references/repository-trust.md)); in one that is not, it runs no
+  repository code and waits for your yes to each program the git config names, and without it reviews nothing. A PR review whose brief has no `Untrusted head` or `Trusted head` line reads the PR's trust inputs
   itself, as pr-cycle's Trust check does, and reviews an untrusted head read-only; pr-cycle passes a `Trusted head`
   line only after its own trust reads succeeded (or you approved running the head). A PR's base and pull refs come
-  from the base repository's remote, resolved as open-pr does. A caller's `Untrusted repository` line goes into
-  every reviewer, specialist and verifier brief, and code-review then runs no repository code itself, an inline
-  review included; a review worktree is added with git hooks off.
+  from the base repository's remote, resolved as open-pr does. The `Untrusted repository` line, from the caller or its
+  own decision, goes into every reviewer, specialist and verifier brief, and code-review then runs no repository code
+  itself, an inline review included; it fetches and adds a review worktree with git hooks off.
 - **What it reads:** both sides of every contract the change touches (handler and client, schema
   and type, route and links, state map and transitions); a mismatch is P1. A domain formula, a field type
   or a value format is rated against the project's canonical helper, schema or business doc.
@@ -267,14 +281,18 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
 
 [Source](../../plugin/skills/pr-cycle/SKILL.md). Takes a PR to a merge verdict.
 
-- **Trust check:** the head is untrusted when it is a fork or its author is not an owner, member or
+- **Trust check:** it first decides whether the repository is trusted
+  ([the shared rule](../../plugin/skills/open-pr/references/repository-trust.md)); in one that is not, every head is
+  untrusted and one question names the checks, the git hooks and the programs of the git config; without a yes it stops
+  when the config names a program, else it fetches the PR's pull ref with hooks off and reviews that diff only. Otherwise the head is
+  untrusted when it is a fork or its author is not an owner, member or
   collaborator, or either read of its author or head fails; an untrusted head is fetched, not checked out, until you say yes.
   The base and pull refs come from the base repository's remote, which in a fork's clone is not `origin`.
   A head that is this repository's default or integration branch (a release PR) gets a review-only verdict: the diff
   is reviewed without a checkout, a base merge, fixes, a push or a PR body edit, and the mergeable state is still read.
   Without a PR number it looks up the branch's PR and, when it is open, runs the full path (trust check, threads, PR
   body, mergeable); with no open PR it takes the base from the integration branch `AGENTS.md` or `_Context.md`
-  names, else the `origin/HEAD` target, else asks. It passes code-review an `Untrusted head` line for an untrusted head you did not approve, a
+  names, else the `origin/HEAD` target, else asks. Without `gh` the default branch is read from `origin/HEAD`. It passes code-review an `Untrusted head` line for an untrusted head you did not approve, a
   `Trusted head` line only when both trust reads succeeded and found it trusted or you approved running it (code-review
   then skips its own trust read), and neither line when it made no trust read (no open PR, no `gh`).
 - **Purpose check:** when the base changed files the PR also changes, gives an update, rework or
@@ -283,13 +301,19 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
   intent is clear, never takes a side wholesale, and runs the fast check before the merge commit. With
   more than about ten hunks it first splits them read-only into mechanical (one fixed rule) and manual,
   shows the split, and regenerates derived files last, asking before a lockfile's regeneration.
-- **Review:** code-review on the PR diff, the conflict resolutions sent to `code-reviewer`, and the
-  unresolved review threads rated P0–P3, those from non-collaborators marked; fix commits are reviewed again before the push (at most two
+- **Review:** code-review on the branch's diff against the base, local commits the PR does not show included (they
+  are named in the questions), or a passing review of the same head from this session reused; the conflict resolutions
+  sent to `code-reviewer`; and the
+  unresolved review threads rated P0–P3, those from non-collaborators marked. Without findings it asks nothing, and only
+  when nothing at all is unpushed, its own merge commits included, it skips the suite, the fix review and the push. Fix commits are reviewed again before the push (at most two
   rounds). A `COMMENT` from a blocked reviewer is not a review: one retry, then it stops before the
   push.
 - **Checks:** the fast check before each fix commit, the full suite once before the push; its repairs are committed
-  and reviewed, and a red suite is never pushed. The push of the base merge alone, offered after C, runs the full
-  suite first too, and is not offered while a P0 or P1 on the conflict resolutions is open.
+  and reviewed, and a red suite is never pushed. The push without fixes, offered after C (the base merge and any
+  earlier local commits), runs the full suite first too, and is not offered while a P0 or P1 on the conflict
+  resolutions or in an earlier local commit is open.
+- **PR body:** the draft is scanned for secrets before it is shown and applied only after your yes; the step is skipped
+  when the cycle changed nothing and no docs finding is open.
 - **Resume:** its state section keeps the step, your fix choice and the approved findings. An interrupted run
   continues at the recorded step (at the conflict step while the merge is in progress), and from the fix step on
   asks whether uncommitted edits are its own. A state file that git tracks, or one that a symlink, a submodule or a look-alike name brought in, is
@@ -305,6 +329,12 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
   until green); a pending check waits; `BLOCKED` names the review decision; `BEHIND`, `CONFLICTING`, `DIRTY` and
   `DRAFT` stop it. `UNKNOWN` is read again after a short background wait, at most three times, also before each later
   PR of a batch; `UNSTABLE` with every check passed or skipped stops it and names the failing or pending status.
+  Before the wait it says that the guard asks once more at `gh pr merge` and names the quiet entry `gh-pr-merge`; for a
+  single PR in a repository with auto-merge on and every check required it also offers `gh pr merge --auto`, taken only
+  on a yes and turned off (`--disable-auto`) on every stop, on a requested change and when the head moves. When GitHub
+  merged another head than the pinned one, the report names it with its commits.
+- **Requested changes:** the reviewers are named and you are asked whether to merge anyway, also when the request asked
+  for the merge.
 - **Merge:** only with every check green and a `CLEAN` or `HAS_HOOKS` merge state, with a merge commit (or the
   method the repository allows) pinned to the head it saw green, never `--admin`. It asks before the merge unless
   the request already asked for it, always asks when the head moved during the wait, and with no checks reported
@@ -344,8 +374,11 @@ listed under Needs you and never deleted; remote branches are deleted only when 
 
 [Source](../../plugin/skills/fix-pr/SKILL.md). Works through unresolved review threads (GraphQL
 `reviewThreads`, `isResolved: false`, paginated) and findings pasted, named in a file, picked in a
-code-review answer or reported by the review that stopped an open-pr push, also when the PR has threads. It stops before any edit when the PR is `MERGED` or `CLOSED` (not in
-working-tree mode). Flags authors who are not
+code-review answer or reported by the review that stopped an open-pr push, also when the PR has threads. It first decides
+whether the repository is trusted
+([the shared rule](../../plugin/skills/open-pr/references/repository-trust.md)); in one that is not, without your yes it
+lists the threads and proposed fixes and edits and runs nothing. It stops before any edit when the PR is `MERGED` or `CLOSED` (not in
+working-tree mode; without a PR number, a past release PR of the default or integration branch is ignored). Flags authors who are not
 collaborators, reads the referenced code for each thread and decides fix or justified no-change,
 runs the narrowest test after each fix and the fast check before each commit, sends its fix
 commits through code-review (a new P0 or P1 goes back to the fix step, for at most two rounds; a
@@ -359,9 +392,9 @@ pattern: matches in the PR's files are fixed under the same approval, the rest g
 backlog proposals. Without a PR, and for the findings of a working-tree code-review on a branch that has one, it
 runs in working-tree mode, where nothing is pushed and open-pr is the offered next step. On the default or integration branch, or in working-tree mode
 when the tree had changes before its first edit, it commits nothing, leaves the fixes uncommitted and offers open-pr.
-A code-review A, B or C answer approves the edits and their commits; a standing commit authorization skips the
-commit question; push and thread resolution are one A/B/C question (push and resolve, push only, stop). Replies go out
-only after a successful push: A approves them, after "push only" or with no commit to push it shows them and asks,
+One question approves the edits and their commits (or the edits without a commit, or stops); a code-review A, B or C
+answer stands for it. Push and thread resolution are one A/B/C question (push and resolve, push only, stop). Replies go out
+only after a successful push and a secret scan of their text: A approves them, after "push only" or with no commit to push it shows them and asks,
 and when a push did not happen it posts none.
 
 ### open-pr
@@ -370,8 +403,8 @@ and when a push did not happen it posts none.
 (proposing one when it is on the default or integration branch, on a detached HEAD, or when the branch's PR is
 merged or closed; after a feature branch's merged or closed PR the new branch starts at the fetched base), stages explicit paths only and
 leaves out another task's files, plans, generated output and `.env*`, runs the fast check, then asks
-once (commit, push and open the PR; commit only; or stop) unless the request already names the action and
-nothing was left out. It stops on a merge, rebase, cherry-pick or revert in progress. It runs the full suite before the push,
+once (commit, push and open the PR; commit only; or stop) unless the request already names the action, a fast check ran
+green and nothing was left out (a project with no fast check is always asked). It stops on a merge, rebase, cherry-pick or revert in progress. It runs the full suite before the push,
 then, for agent-written code (an unclear or mixed author counts), reviews the committed diff against the base through
 code-review with a reviewer other than the author, or reuses a passing review from the session that covers it; an open
 P0 or P1, or no passing verdict, leaves the commit local and offers fix-pr. With nothing to commit, it ships the commits the branch already holds over the
@@ -384,10 +417,14 @@ pushes without force to your push remote and opens the PR in the base repository
 or reports the PR the branch already has. The PR title goes in single quotes, so the shell runs nothing in a commit
 subject, and a branch or remote name outside the safe pattern of
 [untrusted-data](../../plugin/skills/instruction-review/references/untrusted-data.md) stops it. A hook that refuses the
-commit or the push is final; it never merges the PR. It decides trust before any repository code runs: your own project
+commit or the push is final; it never merges the PR. It decides trust before anything else
+([the shared rule](../../plugin/skills/open-pr/references/repository-trust.md)): your own project
 gets no new question, while in a repository that is not trusted it asks before the fast check, the full suite and the
-commit and push hooks, naming their commands, stops without a yes, creates the branch with hooks off, and gives code-review
-the `Untrusted repository` line.
+commit and push hooks, naming their commands and the programs its git config names, stops without
+a yes, creates the branch with hooks off, and gives code-review
+the `Untrusted repository` line. After a passing review, with the branch not behind the base, it offers merge-when-green
+first and pr-cycle only for open P2 or P3 findings; otherwise pr-cycle first. Without a PR (no working `gh`) it offers
+no merge-when-green and names the compare URL.
 
 ### Which PR skill
 
@@ -407,8 +444,9 @@ the `Untrusted repository` line.
 [Source](../../plugin/skills/spec/SKILL.md). Inspects the code before its first question and, with a
 vault configured, runs brain-search on the topic; the first reply shows a `Research map` of at most 15
 lines (the files the feature touches, the data flow, the existing tests, any vault note read) and asks
-whether it is right. It then interviews you one question at a time (not asking what
-the repository already answers) and writes a spec (frontmatter with
+whether it is right. It then asks its independent questions in one numbered batch with A/B/C options and a
+recommendation (not asking what the repository already answers), holds back only those that depend on an earlier
+answer, and writes a spec (frontmatter with
 `status: draft`, `owner` and `last-verified`; goals, non-goals, flows,
 design, decisions with rejected alternatives, contracts, failure handling, acceptance criteria,
 tests) and a plan whose steps carry What, Where, How, Test, `Done when` and S/M/L. Each acceptance
@@ -416,7 +454,7 @@ criterion is `WHEN <event> THEN <observable result>`; anything the code, the vau
 not settle is written `[NEEDS CLARIFICATION: …]`, never guessed. It then checks
 them against each other (a coverage table from criteria to steps both ways, vague words,
 placeholders, scope reduction, conflicts with decision records) and puts every hit and every
-clarification marker under open questions. It then asks each clarification marker as a question, writes the
+clarification marker under open questions. It then asks the clarification markers in one batch, writes the
 answers in (removing each from the plan's open questions), and sets `status: approved` once you confirm the spec; only then can it turn the steps into `FEAT-`
 backlog items, in sessions of 5–7, with `Blocked by` on each step that needs an earlier one (implement-backlog drops
 `FEAT-` items from a draft spec). A git-ignored plan or backlog is written in the main checkout.
@@ -426,7 +464,8 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
 [Source](../../plugin/skills/implement-backlog/SKILL.md). Executes ready backlog items in batches.
 
 - **Before starting:** runs the project's validation and stops on a red baseline; takes only ready
-  items in the backlog format or plan-backed items (no open `Blocked by`, no other `Owner`) and
+  items in the backlog format or plan-backed items (no open `Blocked by`, no other `Owner`), never the template's
+  `EXAMPLE-01` (named once as residue to delete), and
   lists every other open line as `unformatted` with its next step (complete the plan, rewrite it as a
   backlog item, or run it through parallel-lanes); screens every `Check`, then asks once up front about
   auth/security items and any `Check` the screen did not clear, then triages, then claims. With a
@@ -510,7 +549,9 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   fast-forward; it never merges it, and the done items are marked `PR #N, open`. A run that ends with unpushed
   commits names open-pr as the step that ships them.
 - **Done marks:** with a git-ignored backlog, the next run reads `PR #N, open` (through `gh`) and
-  `batch/<batch>, unmerged` in the done file, drops the mark once the work is merged, and proposes moving an item
+  `batch/<batch>, unmerged` in the done file, drops the mark once the work is merged and in this run's base (an item
+  blocked by a marked one is ready only when that code, the batch branch's tip, the PR head or a merged PR's merge
+  commit, is an ancestor of the base; otherwise it is listed under Needs you), and proposes moving an item
   back to the todo file when its PR was closed or its batch branch is gone. A batch branch that is gone or fails the
   ancestor test is first looked up with `gh pr list --head`: a merged PR drops the mark when it is not
   cross-repository, its base is the integration branch and its head is the branch's tip, an open one turns it into
@@ -535,7 +576,9 @@ git-ignored plans and backlog in the main checkout.
 
 ### bug-triage
 
-[Source](../../plugin/skills/bug-triage/SKILL.md). Severity first, for a live P0/P1 an immediate reversible
+[Source](../../plugin/skills/bug-triage/SKILL.md). Before the first git command or repro it decides whether the
+repository is trusted ([the shared rule](../../plugin/skills/open-pr/references/repository-trust.md)); in one that is
+not, the repro commands wait for your yes. Severity first, for a live P0/P1 an immediate reversible
 mitigation proposal, then the stack trace,
 reproduction, affected users, frequency and first-known time (during a live P0 with a readable stack trace, the logs
 and the trace are read at once, and every hypothesis stays unconfirmed until the repro exists). Before any hypothesis, one repro
@@ -549,8 +592,11 @@ one condition switches the failure on and off, or moves a measured rate to `0/N`
 `research-analyst` for a sourced answer. Proposes mitigation, root-cause fix, regression test,
 variants (the same pattern searched across the repository once the root cause is demonstrated; one proposed as a
 backlog item takes the audit-to-backlog item format, `BUG-` prefix) and
-rollback criteria; applies none of them. With a vault configured it runs brain-search on the
-symptom, after the repro and before the hypotheses, and reads the top note; without one it skips that silently.
+rollback criteria. It writes the regression test and applies the fix only when the request asks for a fix and the cause
+is demonstrated, never a mitigation, and not a fix of more than 50 lines or of authentication or middleware you did not
+name; it commits only where your or the project's rules allow. With a vault configured it runs brain-search on the
+symptom, after the repro and before the hypotheses, reads the top note and at the end offers brain-capture for a
+lasting lesson; without one it skips both silently.
 
 ### incident-postmortem
 
@@ -562,9 +608,10 @@ resolved), marking a time `[inferred]` or `[reported]`; states the impact with a
 writes the root cause as a chain (trigger, defect, why checks, tests, review or alerts did not stop it), naming
 systems and changes, never people, each claim graded `[demonstrated]`, `[evidence: X]` or `[hypothesis]`; and lists
 ranked `prevent`, `detect` or `mitigate` actions with an owner role, a P0–P3 priority and a verifiable done
-condition. It never queries or changes production. It stops after the postmortem text; backlog items (in the
-audit-to-backlog item format, `INC-` prefix, the owner role never in `Owner:`), tickets and
-publishing are separate steps the user starts.
+condition. Secrets and personal data are written as `[REDACTED]`. It never queries or changes production. It stops
+after the postmortem text and its offers to save it and to write backlog items (in the audit-to-backlog item format,
+`INC-` prefix, only for actions that change the repository, the graded root cause or a `file:line` as `Evidence`, the
+owner role never in `Owner:`); saving, items, tickets and publishing are separate steps the user starts.
 
 ### deploy-checklist
 
@@ -608,10 +655,18 @@ backlog items, and backlog bullets that link a plan, go to implement-backlog. Be
 lockfile belong to no lane), a budget in USD you name for each lane (there is no default), and a
 git-ignored run directory and `.worktrees/`. Before the first worktree the skill decides trust (your own project gets no
 new question) and keeps it on the `Trust:` line of its state section; a missing line, or one in a state file git tracks,
-counts as not trusted. In a repository that is not trusted it adds worktrees with `core.hooksPath` off and runs no
+counts as not trusted. In a repository that is not trusted it first runs `lanes.py programs`, which names the programs
+it finds in the repository's own git config (hook, filter, merge and diff driver, fsmonitor, gpg, ssh, pager, editor,
+credential and remote helper, trailer command, `!` alias, `ext::` url, `protocol.*.allow`), every `include.path` and
+`includeIf.*.path`, whose file may apply only in a lane's worktree, and each nested repository (a gitlink directory with
+its own `.git`); the list is best-effort. It stops for your yes when there is one, asking again at status, resume,
+integrate and clean for one you have not approved in that session. In any repository it shows a missing check script and
+asks before it commits one, on a new branch when yours is protected. In one that is not trusted it adds
+worktrees with `core.hooksPath` and lazy fetches off and runs no
 worktree script of the project, its integration plan also names the full suite and the regeneration command, its commits
 in `_integrate` run no hook, and every integration review round gets the `Untrusted repository` line. The skill writes `lanes.json` (the root, the base commit,
-the turn cap and, per lane, its budget, optional model, fast check and extra tools) and shows it with one command;
+`trusted` (the trust decision; a missing one counts as not trusted),
+the turn cap and, per lane, its budget, optional model, owned paths (`owns`), fast check and extra tools) and shows it with one command;
 a lane that only searches, collects or verifies gets `"model": "sonnet"`, passed as `--model`;
 `lanes.py`, a standard-library script beside the skill, launches, reports, stops, resumes, integrates and cleans up the lanes
 (it is the one entry point; what a `lanes.json` may ask for is checked in `lanes_rules.py` beside it;
@@ -626,13 +681,18 @@ starts from the base commit recorded in `lanes.json`, which the launch checks. E
 recorded `--session-id`, a log readable by its owner only (mode 0600, as are the check's and the hook's output),
 a `--max-turns` cap, `--max-budget-usd`, `--output-format stream-json --verbose`,
 `--settings '{"outputStyle":"default"}'` (a user output style cannot add an approval gate a headless lane cannot
-answer), and
+answer), no bare
+`Read`, `Edit` or `Write` rule (`acceptEdits` covers the worktree; a bare rule would approve any path, though one in
+your own settings still holds in a lane, which the launch question names), and
 `--disallowedTools` for edits to the manifest,
 `Makefile`, hook directories and `.claude/` unless it owns them, and always for `.git`, anything under
 it and a `.git` in a subdirectory: a lane that rewrote its worktree's `.git` file, or planted a repository in a
-subdirectory, could point git at a config of its own. `lanes.py`
+subdirectory, could point git at a config of its own. In a repository that is not trusted a lane also gets
+`--setting-sources user --strict-mcp-config`, so it loads no project or local settings, runs no hook of theirs and
+starts no configured MCP server, your own included, and its git fetches no missing object; in a trusted one `claude -p`
+runs the project's hooks and `.mcp.json` servers without a trust dialog. `lanes.py`
 refuses a `lanes.json` with an unknown key, a budget or turn cap that is not a finite number, a `model`
-that is not an alias or model id, a `fast_check` or `check` holding a parenthesis, a comma, a control character or a shell operator (`&&`, `||`, `|`, `;`, `&`, `<`, `>`), a `fast_check`, `check` or `allow` entry that runs git, a `fast_check` or `allow` entry that
+that is not an alias or model id, a `fast_check` or `check` holding a parenthesis, a comma, a control character or a shell operator (`&&`, `||`, `|`, `;`, `&`, `<`, `>`), a `check` that starts with a variable assignment, holds an unquoted `*` or `?` (a quoted glob passes) or names a path the lane owns, a `fast_check`, `check` or `allow` entry that runs git, a `fast_check` or `allow` entry that
 opens any command (a bare `Bash`, a shell, a wrapper or an interpreter with no script after it, a package runner such as `pnpm exec`, `uv run`, `poetry run`, `bundle exec` or `mise x` with nothing or a shell or code flag after it, a package runner with only options and their values, such as `npm -w web` or `pnpm -r`, a build tool with no target (`make`, `just`, `go`, `cargo`, `gradle`, `mvn`, `docker`, `podman`, `go run`, `docker run`, `docker container run`, `npm run`, `npm run -w web`; only options that run no file of their own may come before the target, as in `mvn -B verify` or `make -C api test`; a named target still takes further arguments, so it is no sandbox), a `*` in any word; `check` is exempt from this rule, because integrate runs it and no lane is granted it, and `resume` and `integrate` do not apply it to a run already launched, except that they still refuse a command prefix that is empty or only `*`), an `allow` entry that
 is not one tool rule, or a file rule with an absolute, `~` or `..` path; its prompt allows only the lane's
 paths and commits in the worktree, and its report's first line is exactly one status (`DONE`, `REVIEW` or `BLOCKED`, which are final, or `CONTINUING`; `DONE (with notes)` counts as none, and the status table says so) and lists what is not
@@ -643,7 +703,7 @@ line, the lane's commits, any changed file outside its owned paths, and a `LANES
 prompt whose hash differs from the one recorded at launch; it flags a lane with no worktree at its path. `lanes.py` runs git only in the checkout that holds the run
 directory (a `lanes.json` whose `root` names another directory is refused before any git call), with `core.fsmonitor` and
 hooks off and no bare-repository discovery (`safe.bareRepository=explicit`), so a bare repository a cloned project
-carries names no program for it to run; it hashes the launch files with `--no-filters`. It starts every lane with `core.hooksPath` forced to `/dev/null` through `GIT_CONFIG_*` (so its allowed
+carries names no program for it to run; it hashes the launch files with `--no-filters`. It starts every lane with `core.fsmonitor` forced to `false` and `core.hooksPath` to `/dev/null` through `GIT_CONFIG_*` (so its allowed
 `git commit` runs no hook a lane wrote; the lane still runs the fast check itself; at integrate, before a lane merges,
 `lanes.py` runs the project's own `pre-commit` hook (a relative `core.hooksPath` is looked up in `root` first, then in
 the main checkout when `root` has no executable one; a `note:` line names the file, or says that a set path holds none;
@@ -679,12 +739,14 @@ a read of the diff), reads a `pids.txt` line only when it holds a lane name, a n
 and marks a lane whose worktree `.git` file no longer points into the repository's own `.git/worktrees`,
 without running git there. Every subcommand but `stop` first refuses a run directory that may have come with the
 repository: one git tracks, one reached through a symlink below the checkout, or one that holds a symlink (`_devos.foreign()`,
-the test `own_file.py` uses), before it takes the run's lock. The budget is checked after a response, so a
+the test `own_file.py` uses), before it takes the run's lock (`programs` takes the repository, not a run directory);
+the refusal of a link into another checkout names the run's real path. The budget is checked after a response, so a
 lane can pass it; a lane cut off by it is marked. A finished lane with no report or a `CONTINUING` one
 can be resumed: `lanes.py resume` continues its session with `claude -p --resume` and the same
 `--max-budget-usd` after the user's yes, and refuses a lane with a changed `LANES.md`, `lanes.json`,
 own prompt (not another lane's) or worktree `.git` file. A `BLOCKED` or `REVIEW` lane resumes only with `--unblocked`,
-after the user's yes; `DONE` is final. `status`, `resume` and `clean` share that one answer. A lane counts as running while its wrapper PID, or a process in the group that PID
+after the user's yes; the script then renames the old report to `REPORT-<lane>.unblocked-<n>.md` and tells the lane that
+a new one is due; `DONE` is final. `status`, `resume` and `clean` share that one answer. A lane counts as running while its wrapper PID, or a process in the group that PID
 leads, holds `claude -p` and the session id, or failing that, while a process of that group works in the lane's
 worktree. Where `ps` cannot run (a sandbox such as srt denies it), `lanes.py` reads the same facts from the kernel's
 process table (D41). `lanes.py stop` ends the whole group (SIGTERM, SIGKILL after 10 s) and logs `--- stopped`; killing the
@@ -697,7 +759,7 @@ stays (compared by device and inode), in `clean` and in `integrate`, since its s
 directory; when the run is finished or abandoned with no lane left to resume,
 the skill then deletes the run's `## parallel-lanes` section of `docs/plans/.devos-state.md`. The skill's
 `allowed-tools` pre-approves only `python3 -I "${CLAUDE_SKILL_DIR}/lanes.py" status|conflicts`; launch, resume,
-stop, integrate and clean go through your permission settings. Its procedures are in `references/` beside
+stop, integrate, clean and programs go through your permission settings. Its procedures are in `references/` beside
 `SKILL.md`, one per mode, with the merge procedure in `references/merge.md` shared with implement-backlog. Each lane has a runnable `Check` next to its `Done when`; the
 lane has no access to the run directory and writes its report to a git-ignored file in its own
 worktree. `lanes.py integrate <run-dir> <lane>...` takes the lanes in the planned order and merges, with
@@ -735,6 +797,7 @@ review is "ready, not yet live", with no date. An offer the user did not give go
 
 [Source](../../plugin/skills/session-retro/SKILL.md). Checks, through `state.py` beside the skill (read-only, one
 call, run through `${CLAUDE_SKILL_DIR}`, which the skill's `allowed-tools` pre-approves), `git status`, unpushed commits,
+(without an upstream, those no remote-tracking ref holds),
 branches not merged into the base (the integration branch the project names, else `origin/HEAD`), your open PRs and still-running background work; offers
 `developer-os:cleanup` for merged branches instead of giving removal commands, and lists what must stay (a worktree
 holding another one, a locked one, the branches of an active run, a branch with no commits of its own; when a
@@ -751,6 +814,9 @@ outside the repository before approval, the one file it writes then, so it can b
 inbox notes (not expired, ending within 7 days, today included; the start notice's window; soonest first, each with
 its end date) with brain-search's `expired.py _inbox --expiring 7`, another skill's script, so that call asks for
 permission and a session started by the Stop hook skips the item.
+A run the Stop hook starts also skips the status block, shows only what is new since the last retro and never offers a
+declined item again. Without a vault it calls no brain skill and asks for no vault path. User preferences go to
+`~/.claude/CLAUDE.md`, or to `$CLAUDE_CONFIG_DIR/CLAUDE.md` when that is set outside the repository.
 Every check result names the commit it ran on (`<command>: <result> at <short SHA>`, plus
 `+ uncommitted: <changed files>` on a dirty tree).
 With a window argument (`14d`, a date or `all`) it follows `references/harvest.md` and runs `harvest.py` beside the
@@ -764,7 +830,8 @@ yields none, and the transcript carries no language-independent signal of approv
 session column. At most 15 per kind: the highest count, then the newest, in turn per project.
 Snippets are redacted before the cut (the guard's secret patterns, private keys, e-mail and IPv4 addresses), and all
 are withheld when those patterns cannot be read. From them it proposes at most five lessons routed by the step 4
-table, behind the same question. A candidate from another project goes only to the vault, and nothing goes to
+table, behind the same question. A candidate from another project goes only to the vault (without one, to the
+user-level `CLAUDE.md`), and nothing goes to
 `CLAUDE.md` or `AGENTS.md` unless the user approves that file by name.
 
 Every rule candidate and skill or hook candidate carries a `source:` (`user-message`, `transcript`, `tool-output`
@@ -805,14 +872,15 @@ or not (connect, only after you agree); in connect mode adds only missing folder
 template, `.gitignore` lines and `types.json` keys, never overwriting a file. Shows the
 `Brain vault:` line, the `additionalDirectories` change and, after a separate yes,
 `"autoMemoryEnabled": false` as one diff, only once the vault holds a promoted note (D24 amended 2026-12-09), and says the optional `brain_vault` plugin option wins over the line; merges absent `.obsidian/types.json` keys after approval;
-then smoke-tests with brain-search, passing it the vault path. Inside a git repository it proposes a `Vault project slug:` line for `_Context.md` at the git root (the main checkout's in a worktree) and writes it after a yes; without it the note-index hook stays silent there. When the vault is not in a git work tree it offers
+then smoke-tests with brain-search, passing it the vault path. A `CLAUDE_CONFIG_DIR` inside the current repository, or one that does not exist, is
+ignored (`~/.claude` is edited instead), and a note counts as promoted by its frontmatter `status` only. Inside a git repository it proposes a `Vault project slug:` line for `_Context.md` at the git root (the main checkout's in a worktree) and writes it after a yes; without it the note-index hook stays silent there. When the vault is not in a git work tree it offers
 `git init` as a yes/no with the config diff; a new vault gets an initial commit, a connected vault only the
 `.gitignore` lines.
 
 ### brain-search
 
 [Source](../../plugin/skills/brain-search/SKILL.md). Finds the vault from the path you give, the
-plugin's `brain_vault` option or the `Brain vault:` line of the user-level `CLAUDE.md` (never a project file, never by searching the disk), searches content and frontmatter with `rg`, drops archived notes (and `rejected`, an old status no skill writes; `note_keys.py` beside the skill reads `status` and `origin` from the frontmatter only, quoted or in any case),
+plugin's `brain_vault` option or the `Brain vault:` line of the user-level `CLAUDE.md` (never a project file, never by searching the disk), searches content and frontmatter with `rg`, drops archived notes (and `rejected`, an old status no skill writes; `note_keys.py` beside the skill reads `status` and `origin` from the frontmatter only, quoted, in any case, with a comment or as a list; any non-empty `origin` counts as external),
 skips inbox notes that have expired (a passed `expires:`, or 30 days after `created` when the note has no such key) and ends with
 their count, marks every claim from an `origin: external` note as unreviewed, ranks by `summary`/`tags`/name match, project slug, `active` over `inbox` or external and recency, reads the
 top five (expired inbox notes are found by `expired.py` beside the skill; an `expires:` that is no real date counts as absent; its `--expiring <days>` option, which session-retro uses, lists instead the notes not yet expired that end within that many days), follows a superseded note's `superseded_by` chain to the current note (a broken or looping
@@ -839,7 +907,8 @@ it is named as a possible duplicate and only B or C is offered for it. A superse
 in its `superseded_by` is offered instead; an archived note offers only B or C. When the vault is a git work tree it commits
 the note alone with `vault_commit.py` (`git commit --only`), so files already staged stay staged and out of the
 commit; brain-review, brain-garden, brain-compile, brain-import-memory and brain-project-refresh commit their changed
-vault paths the same way.
+vault paths the same way. With no path configured it asks once and waits. When you have no vault or give no path (or nobody can answer, in a headless run) it writes no note: the request goes to auto memory when that is on, or is
+offered as a `CLAUDE.md` line written only after a yes, and brain-setup is named.
 
 ### brain-review
 
@@ -861,15 +930,16 @@ shows pages of 20 grouped by proposed folder, each line with `recommend: promote
 reject` and a reason, and takes range answers (`1-12 promote, 13 reject`) for the page shown.
 A note's line shows `origin: external`. No superseded or archived note survives a merge or is folded into one; the
 surviving note is also no expired inbox note (for a superseded survivor it offers the active note in `superseded_by`), and it does not fold an
-`origin: external` note into a note without that key: you promote or reject it instead. Promoting a superseded
-note only moves it.
+`origin: external` note into a note without that key: you promote or reject it instead. An `active` note is not
+merged into a `status: inbox` one before that one is promoted; an inbox survivor gets `expires:` 30 days ahead.
+Promoting a superseded note only moves it.
 
 ### brain-garden
 
 [Source](../../plugin/skills/brain-garden/SKILL.md). `garden.py` beside the skill makes one pass over every note
 (hidden folders, `templates/` and git-ignored files skipped; an unreadable note is named and the run goes on): missing or invalid
 frontmatter (including `created:`, `updated:` and the shape of `expires:`, `refs:` and `verified:`; a date that is not a real calendar date, such
-as 2026-13-45, is invalid), inbox notes older than 7 days, expired inbox notes (an invalid `expires:` counts as absent,
+as 2026-13-45, is invalid), a non-empty `origin:` other than `external` (`invalid origin`), inbox notes older than 7 days, expired inbox notes (an invalid `expires:` counts as absent,
 so the note expires 30 days after `created`), active notes not updated in 180 days, active notes updated after
 their `verified` date (`changed since verified`, with their `refs` to re-check; confirming one sets `verified` to today), status/folder
 mismatches, broken links and links to archived notes, superseded notes whose `superseded_by` is
@@ -888,7 +958,7 @@ compiled note without `compiled:`, it records the old date there. When an applie
 regex and a case-insensitive same-name check first, never overwriting a file, so a same-name note already in
 `_archive/` stops the move) and scans merged text for secrets before writing it; it commits the paths it changed through
 `vault_commit.py`, and skips the commit when no path changed. It shows `origin: external` on a duplicate's line,
-checks a merge as brain-review does (for an `origin: external` duplicate it offers to make that note the survivor, archive it or keep both), and fixes a superseded note left in `_inbox/` by moving it to its topic
+checks a merge as brain-review does, the `active`-into-`inbox` refusal and the renewed `expires:` included (for an `origin: external` duplicate it offers to make that note the survivor, archive it or keep both), and fixes a superseded note left in `_inbox/` by moving it to its topic
 folder with `status` and `superseded_by` unchanged.
 
 ### brain-compile
@@ -915,13 +985,15 @@ summary or status that no longer fits). A note of the slug whose `refs:` file ch
 `verified` date (checked with `git -C <repository root>`, so the working directory does not matter) is listed under Verify, with a `Changed refs` count; the skill does not edit it. A drifted code fact is usually replaced by a link to the
 repository doc, since the hub keeps only what outlives the repository. A claim it cannot check is
 listed as unchecked, not changed. Applied edits set `updated` to today, except link, marker and frontmatter edits alone in a
-hub that has `verified` (a rewritten `summary` is a claim, so it does raise `updated`). The hub text passes brain-capture's secret scan before it is written. A hub still `status: inbox` also gets `expires:` 30 days ahead, or an old draft would stay expired.
+hub that has `verified` (a rewritten `summary` is a claim, so it does raise `updated`). The hub text passes brain-capture's secret scan before it is written or moved. A hub still `status: inbox` also gets `expires:` 30 days ahead, or an old draft would stay expired. An applied
+`archived` status moves the hub to `_archive/` (after the name and same-name checks) and commits both paths.
 
 ### brain-import-memory
 
 [Source](../../plugin/skills/brain-import-memory/SKILL.md). Finds the current repository's
 auto-memory folder (`<config>/projects/<path with every non-alphanumeric character as ->/memory/`,
-or `autoMemoryDirectory` from the user-level `settings.json` only, never a project file), or asks which project when it is missing. Reads every
+or `autoMemoryDirectory` from the user-level `settings.json` only, never a project file; a `CLAUDE_CONFIG_DIR` inside
+the repository is ignored), or asks which project when it is missing. Reads every
 topic file, searches the vault for each one and labels it: `new` (an `_inbox/` note in brain-capture's
 format, written `status: active` with `verified:` today once the user's number approves it; files on one topic make one note), `add` (sentences for an existing note, as a diff),
 `preference` (a line for the user-level `CLAUDE.md`), `project-rule` (a line for the repository's

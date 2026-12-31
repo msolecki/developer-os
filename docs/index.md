@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-23
+last-verified: 2026-12-31
 ---
 
 # developer-os - documentation index
@@ -44,9 +44,7 @@ Outside `docs/`: [README](../README.md) (install, component list),
 - Technical documentation is in English. Every document under `docs/` starts with the frontmatter
   above: `status` (`current`, `draft` or `deprecated`), `owner`, and `last-verified`, the day it was
   checked against the code.
-- Cite files and section headings, not line numbers; line numbers move with every edit. The one exception is
-  [reference/conventions.md](reference/conventions.md), whose `file:line` format the docs standard requires and
-  docs-sync checks for drift.
+- Cite files and section headings, functions or check stages, not line numbers; line numbers move with every edit.
 - A reference page adds what no other page says and links the rest; it ends with a `## Related` list.
 - Plans live in `docs/plans/`, which is git-ignored, and are deleted when the task is done.
 - `scripts/check.sh` enforces this frontmatter, and checks every relative link in these files and every `developer-os:<name>`

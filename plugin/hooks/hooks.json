@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cat \"${CLAUDE_PLUGIN_ROOT}/rules/core.md\" && { python3 -c 'import sys; sys.exit(sys.version_info < (3, 8))' >/dev/null 2>&1 || echo 'developer-os: no working python3 3.8 or later on PATH, so the guard and every other developer-os hook are off. Tell the user and suggest the setup-check skill.'; }",
+            "command": "cat \"${CLAUDE_PLUGIN_ROOT}/rules/core.md\" && { python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 8))' >/dev/null 2>&1 || echo 'developer-os: no working python3 3.8 or later on PATH, so the guard and every other developer-os hook are off. Tell the user and suggest the setup-check skill.'; }",
             "timeout": 10
           }
         ]
@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/parallel-rules.py\"",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/parallel-rules.py\"",
             "timeout": 10
           }
         ]
@@ -25,7 +25,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/state-card.py\"",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/state-card.py\"",
             "timeout": 10
           }
         ]
@@ -35,7 +35,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/notices.py\"",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/notices.py\"",
             "timeout": 10
           }
         ]
@@ -45,7 +45,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/brain-index.py\"",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/brain-index.py\"",
             "timeout": 10
           }
         ]
@@ -56,7 +56,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/subagent-rules.py\"",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/subagent-rules.py\"",
             "timeout": 10
           }
         ]
@@ -68,7 +68,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.py\"",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.py\"",
             "timeout": 10
           }
         ]
@@ -78,7 +78,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/brain-nudge.py\"",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/brain-nudge.py\"",
             "timeout": 10
           }
         ]
@@ -90,7 +90,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/patterns.py\"",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/patterns.py\"",
             "timeout": 10
           }
         ]
@@ -101,7 +101,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/repeat-failure.py\"",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/repeat-failure.py\"",
             "timeout": 10
           }
         ]
@@ -112,7 +112,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/capture-nudge.py\"",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/capture-nudge.py\"",
             "timeout": 10
           }
         ]

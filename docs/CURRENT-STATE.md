@@ -14,7 +14,7 @@ What is true at that commit plus the 0.6.0 release change, checked against the c
 ## Works
 
 - Core rules in every session: the `SessionStart` entry of `plugin/hooks/hooks.json` prints `plugin/rules/core.md`
-  (6788 of its 7100 bytes) and warns when no Python 3.8 or later is on `PATH`.
+  (6875 of its 7100 bytes) and warns when no Python 3.8 or later is on `PATH`.
 - Hooks: ten scripts wired in `plugin/hooks/hooks.json`, among them the guard (`PreToolUse`, `plugin/hooks/guard.py`
   over `plugin/hooks/guard_core.py`), the vault note index (`plugin/hooks/brain-index.py`) and the subagent rules
   (`SubagentStart`, `plugin/hooks/subagent-rules.py`). Each fails open and records a crash in `errors.jsonl`

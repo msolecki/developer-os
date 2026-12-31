@@ -77,6 +77,16 @@ expect "a scoped run over another repository's records prints nothing on stderr"
   "$(python3 -I "$H" --since all --root "$T/foreign" --cwd /work/none 2>&1 >/dev/null)"
 expect "recognised transcripts print nothing on stderr" "" "$(python3 -I "$H" --since all --root "$T/projects" --cwd /work/demo 2>&1 >/dev/null)"
 
+# A record whose message is no object is skipped; the rest of the transcript is still harvested.
+mkdir -p "$T/badmsg/p"
+{ printf '{"type":"user","timestamp":"%sT10:00:00.000Z","cwd":"/work/demo","message":"plain"}\n' "$today"
+  printf '{"type":"assistant","timestamp":"%sT10:00:01.000Z","cwd":"/work/demo","message":["plain"]}\n' "$today"
+  printf '{"type":"assistant","timestamp":"%sT11:00:00.000Z","cwd":"/work/demo","message":{"content":[{"type":"text","text":"I was wrong about that."}]}}\n' "$today"
+} > "$T/badmsg/p/s.jsonl"
+out=$(python3 -I "$H" --since all --all-projects --root "$T/badmsg" 2>&1)
+expect "a message that is no object: exit 0" 0 $?
+expect "a message that is no object: the next record is harvested" 1 "$(printf '%s\n' "$out" | grep -c 'I was wrong about that')"
+
 # r ID DATE CWD TEXT [SESSION]: one assistant retraction line.
 r() { printf '{"type":"assistant","uuid":"%s","sessionId":"%s","timestamp":"%sT11:00:00.000Z","cwd":"%s","message":{"content":[{"type":"text","text":"I was wrong about %s."}]}}\n' "$1" "${5:--}" "$2" "$3" "$4"; }
 

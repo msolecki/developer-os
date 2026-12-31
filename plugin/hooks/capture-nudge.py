@@ -19,6 +19,8 @@ LAUNCH = re.compile(
 MONITOR = re.compile(
     r'"tool_use_id":"[A-Za-z0-9_]+","type":"tool_result","content":(?:\[\{"type":"text","text":)?"Monitor started \(task ')
 MONITOR_FIELDS = re.compile(r'.*"tool_use_id":"([A-Za-z0-9_]*)","type":"tool_result".*"timestamp":"([0-9T:.Z-]*)"')
+# "Command running in background with ID: b1", also when a running command was moved there.
+SHELL_LAUNCH = re.compile(r"\bbackground(?:ed)?\b[^\n]{0,80}? with ID: ([A-Za-z0-9_-]+)")
 MARKER = re.compile(r"([0-9]{1,15}) ([0-9]{1,9}) ([0-9]{1,9})")
 
 
@@ -57,6 +59,54 @@ def ends_task(text):
     return not text.rstrip().rstrip("*_` \t").endswith("?")
 
 
+def shell_ids(tasks):
+    """The ids of the in-flight tasks when every one is a shell task, else None: an agent, a monitor, an unknown kind or
+    an entry without an id is something the turn waits for."""
+    if not all(isinstance(t, dict) and t.get("type") == "shell" and isinstance(t.get("id"), str) and t["id"] for t in tasks):
+        return None
+    return {t["id"] for t in tasks}
+
+
+def launched(raw, ids):
+    """({ids of IDS that this transcript line launched}, its timestamp or "")."""
+    if b"with ID: " not in raw or not any(i.encode("utf-8", "replace") in raw for i in ids):
+        return set(), ""
+    try:
+        entry = json.loads(raw.decode("utf-8", "replace"))
+        content = entry["message"]["content"]
+        if entry.get("type") != "user" or not isinstance(content, list):
+            return set(), ""
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return set(), ""
+    found = set()
+    for c in content:
+        if isinstance(c, dict) and c.get("type") == "tool_result":
+            inner = c.get("content")
+            texts = [inner] if isinstance(inner, str) else [
+                t.get("text") for t in inner if isinstance(t, dict)] if isinstance(inner, list) else []
+            for text in texts:
+                m = SHELL_LAUNCH.search(text) if isinstance(text, str) else None
+                if m and m.group(1) in ids:
+                    found.add(m.group(1))
+    stamp = entry.get("timestamp")
+    return found, stamp if isinstance(stamp, str) else ""
+
+
+def young_shell(transcript, ids, cutoff):
+    """Whether one of the shell tasks IDS started after CUTOFF, or its start is not in the transcript (then it defers, as
+    every task did before). Read from the start of the file: the launch can lie before the marker's offset."""
+    left = set(ids)
+    with open(transcript, "rb") as f:
+        for raw in f:
+            found, stamp = launched(raw, left)
+            if found and (not stamp or stamp > cutoff):
+                return True
+            left -= found
+            if not left:
+                return False
+    return True
+
+
 def main():
     if _devos.off("DEVELOPER_OS_CAPTURE_NUDGE", "capture_nudge"):
         return 0
@@ -68,9 +118,13 @@ def main():
     if data.get("stop_hook_active") is True or "agent_id" in data:
         return 0
 
-    # A non-empty list means the turn ended to wait, so the hook defers without touching the marker.
+    # An agent, a monitor or a scheduled wakeup means the turn ended to wait, so the hook defers without touching the
+    # marker. A shell task may be a server that never ends: it defers for its first 30 minutes only, checked below.
     tasks, crons = data.get("background_tasks"), data.get("session_crons")
-    if (isinstance(tasks, list) and tasks) or (isinstance(crons, list) and crons):
+    if isinstance(crons, list) and crons:
+        return 0
+    shells = shell_ids(tasks) if isinstance(tasks, list) else set()
+    if shells is None:
         return 0
     last = data.get("last_assistant_message")
     if isinstance(last, str) and not ends_task(last):
@@ -133,12 +187,16 @@ def main():
     if not ends_task(last):
         return 0
 
-    # background_tasks present and empty: the transcript guess below, for older releases, is not needed.
+    now = time.time()
+    cutoff = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(now - 1800))
+    if shells and young_shell(transcript, shells, cutoff):
+        return 0
+
+    # With background_tasks present the transcript guess below, for older releases, is not needed.
     if isinstance(tasks, list):
         launches, monitors = [], []
 
     # The mtime bound: a notification is not guaranteed, and a task that vanished would defer for the whole session.
-    now = time.time()
     for task_id, out in launches:
         if task_id in finished:
             continue
@@ -152,7 +210,6 @@ def main():
                 pass  # the task output is gone, so it defers nothing
 
     # Only a Monitor's terminal notice carries <tool-use-id>; expiry may leave none, so the start time bounds the wait.
-    cutoff = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(now - 1800))
     for line in monitors:
         m = MONITOR_FIELDS.match(line)
         if m and m.group(2) > cutoff and m.group(1) not in finished:

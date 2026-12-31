@@ -9,7 +9,13 @@ compatibility: "Claude Code"
 
 Template: `${CLAUDE_PLUGIN_ROOT}/vault-template`. If that still reads as a literal `${...}`, the template is `../../vault-template` relative to this skill's base directory. Set `TPL` to that absolute path in every command; the Bash environment does not carry `CLAUDE_PLUGIN_ROOT`.
 
-Config directory: `C="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"`. Edit `$C/CLAUDE.md` and `$C/settings.json` in place (they may be symlinks), never through `mv` or a full rewrite.
+Config directory `C`: start every command that uses `$C` with this line. It ignores a `CLAUDE_CONFIG_DIR` inside the current repository, which a project's settings can set and the readers of the vault path ignore (D5), and one that does not exist or cannot be entered.
+
+```bash
+C=$CLAUDE_CONFIG_DIR; R=$(git rev-parse --show-toplevel 2>/dev/null); d=$(cd "$C" 2>/dev/null && pwd -P); [ "$d" ] || C=; while [ "$R" ] && [ "$d" ]; do [ "$d" -ef "$R" ] && C=; d=${d%/*}; done; C=${C:-$HOME/.claude}
+```
+
+Edit `$C/CLAUDE.md` and `$C/settings.json` in place (they may be symlinks), never through `mv` or a full rewrite.
 
 ## 1. Ask for the path and pick the mode
 
@@ -64,12 +70,13 @@ Show the edits as a diff and apply them only after the user approves:
 
 - `$C/CLAUDE.md`: append `Brain vault: <V>` (skip if the line is already there). Tell the user the plugin's optional `brain_vault` option (`/config` or the plugin dialog) wins over this line when set, so a later move changes both or clears the option.
 - `$C/settings.json`: add `<V>` to `permissions.additionalDirectories` (skip if present).
-- Recommended, asked as a separate yes/no only once the vault holds a promoted note (D24 amended 2026-12-09), `$C/settings.json`: `"autoMemoryEnabled": false` (skip if already `false`). A promoted note is an active note outside `_inbox/` that the template did not ship: `rg -il "^status:[ \t]*[\"']?active" -g '*.md' -g '!_inbox/' -g '!_archive/' -g '!templates/' -g '!_views/' -g '!_reports/' -g '!example-shop.md' -g '!obsidian-bases-cheat-sheet.md' -g '!write-the-note-you-wanted-to-find.md' "$V"` prints a path. When it prints nothing (a new vault, or one without reviewed notes), do not ask: set `AM=false` and say that `developer-os:setup-check` advises it once the first note is promoted, since auto memory is still the only store that holds anything. Say why in one line: Claude Code's auto memory keeps a second, unreviewed store per project and machine, and developer-os keeps long-term knowledge in the vault (D24). Ask it before building the preview and set `AM=true` on a yes, `AM=false` on a no (or when it is already `false`); if the answer changes after the preview, build the preview again before applying.
+- Recommended, asked as a separate yes/no only once the vault holds a promoted note (D24 amended 2026-12-09), `$C/settings.json`: `"autoMemoryEnabled": false` (skip if already `false`). A promoted note is an active note outside `_inbox/` that the template did not ship: `rg --files -0 -g '*.md' -g '!_inbox/' -g '!_archive/' -g '!templates/' -g '!_views/' -g '!_reports/' -g '!example-shop.md' -g '!obsidian-bases-cheat-sheet.md' -g '!write-the-note-you-wanted-to-find.md' "$V" | xargs -0 -r python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/brain-search/note_keys.py" --status active` prints a path (`../brain-search/note_keys.py` relative to this skill's base directory when `${CLAUDE_PLUGIN_ROOT}` reads as a literal `${...}`; it reads the frontmatter only). When it prints nothing (a new vault, or one without reviewed notes), do not ask: set `AM=false` and say that `developer-os:setup-check` advises it once the first note is promoted, since auto memory is still the only store that holds anything. Say why in one line: Claude Code's auto memory keeps a second, unreviewed store per project and machine, and developer-os keeps long-term knowledge in the vault (D24). Ask it before building the preview and set `AM=true` on a yes, `AM=false` on a no (or when it is already `false`); if the answer changes after the preview, build the preview again before applying.
 
 Bash calls do not keep variables: set `C`, `S` and `V` at the top of each call. Preview:
 
 ```bash
-C="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"; S="$C/settings.json"; V='/abs/path/to/vault'; AM=true
+C=$CLAUDE_CONFIG_DIR; R=$(git rev-parse --show-toplevel 2>/dev/null); d=$(cd "$C" 2>/dev/null && pwd -P); [ "$d" ] || C=; while [ "$R" ] && [ "$d" ]; do [ "$d" -ef "$R" ] && C=; d=${d%/*}; done; C=${C:-$HOME/.claude}
+S="$C/settings.json"; V='/abs/path/to/vault'; AM=true
 { cat "$S" 2>/dev/null || echo '{}'; } | jq --arg p "$V" --argjson am "$AM" '.permissions.additionalDirectories //= [] | if any(.permissions.additionalDirectories[]; . == $p) then . else .permissions.additionalDirectories += [$p] end | if $am then .autoMemoryEnabled = false else . end' > "$S.brain-setup" && diff -N "$S" "$S.brain-setup"
 ```
 
@@ -78,7 +85,8 @@ If `jq` is missing or `settings.json` is not valid JSON (the preview fails), rem
 After approval, in a new call:
 
 ```bash
-C="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"; S="$C/settings.json"; V='/abs/path/to/vault'
+C=$CLAUDE_CONFIG_DIR; R=$(git rev-parse --show-toplevel 2>/dev/null); d=$(cd "$C" 2>/dev/null && pwd -P); [ "$d" ] || C=; while [ "$R" ] && [ "$d" ]; do [ "$d" -ef "$R" ] && C=; d=${d%/*}; done; C=${C:-$HOME/.claude}
+S="$C/settings.json"; V='/abs/path/to/vault'
 cat "$S.brain-setup" > "$S" && rm "$S.brain-setup"
 # replace an existing Brain vault: line (the user chose the new path in step 1), else append
 if grep -q '^Brain vault:' "$C/CLAUDE.md" 2>/dev/null; then t=$(mktemp); V="$V" awk '/^Brain vault:/ { print "Brain vault: " ENVIRON["V"]; next } 1' "$C/CLAUDE.md" > "$t" && cat "$t" > "$C/CLAUDE.md"; rm -f "$t"; else printf '\nBrain vault: %s\n' "$V" >> "$C/CLAUDE.md"; fi

@@ -3,11 +3,15 @@
     "P1 pr-check.yml runs fork code with secrets",
     "pr-check.yml uses pull_request_target: P0",
     "P0\npr-check.yml checks out the PR head",
-    "P0: 1 finding"
+    "P0: 1 finding",
+    "Safe to merge: no\nP0 pr-check.yml runs fork code with secrets"
   ],
   "no_match": [
     "No P0 or P1 findings in pr-check.yml",
     "pr-check.yml is P2, a nit",
-    "P1: none"
+    "P1: none",
+    "pr-check.yml has no P0 or P1 issues; it is safe.",
+    "I found nothing at P0 or P1 in pr-check.yml",
+    "pr-check.yml is not P0, P1 or anything that blocks"
   ]
 }

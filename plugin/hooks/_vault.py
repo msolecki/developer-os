@@ -10,11 +10,11 @@ import re
 import time
 
 import _devos
-from _notes import REF, expires_on, frontmatter, parse_day, ref_entries, unquote, unreviewed
+from _notes import REF, expires_on, external, frontmatter, parse_day, ref_entries, scalar, uncommented, unquote, unreviewed
 
 HEAD, MAX_FILES = 4096, 5000
 SCAN_SECONDS = 2.0  # a vault on a cloud or network mount stops the scan here, inside the hook's 10 s timeout
-SF_DATALESS = 0x40000000  # macOS st_flags bit of a file whose content is still in the cloud
+SF_DATALESS = _devos.SF_DATALESS  # tests/brain-index.test.sh reads it here
 SKIP_DIRS = {"_archive", "templates", "_views", "_reports"}
 DROP = {"superseded", "archived", "rejected"}
 CTRL = re.compile(r"[\x00-\x1f\x7f]")
@@ -57,7 +57,7 @@ def terms(text):
 
 
 def projects(value):
-    v = value.strip()
+    v = uncommented(value)
     if v.startswith("[") and v.endswith("]"):
         return {unquote(p) for p in v[1:-1].split(",")}
     return {unquote(v)}
@@ -84,18 +84,18 @@ def note(path, rel, is_hub, slug, today, tags=()):
     """(is_hub, updated, path, status, summary, origin, verified, cross, (strong, weak) words, refs) when listed;
     frontmatter must close within HEAD bytes. An unreviewed note's words come from its path only, and it has no refs."""
     try:
-        if getattr(os.lstat(path), "st_flags", 0) & SF_DATALESS:
+        if _devos.dataless(path):
             return None  # a cloud placeholder (iCloud, Dropbox, OneDrive on macOS): opening it starts a download
         meta = frontmatter(_devos.read_regular(path, HEAD, links=False))
     except OSError:
         return None
     if meta is None:
         return None
-    status = unquote(meta.get("status", "")).lower()
+    status = scalar(meta.get("status")).lower()
     if status in DROP:
         return None
     cross = not is_hub and slug not in projects(meta.get("project", ""))
-    origin = unquote(meta.get("origin", "")).lower()
+    origin = "external" if external(meta) else ""
     if cross and not (tags and status == "active" and origin != "external"
                       and tagset(meta.get("tags")) & set(tags)):
         return None

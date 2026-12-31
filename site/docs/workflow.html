@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/workflow.md@a7c04bc71d7c">
+<meta name="dos-source" content="docs/workflow.md@64766b630ff9">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="how-to-work-brain--code">How to work: brain + code</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/workflow.md">docs/workflow.md</a></span><span>Verified 2026-12-23</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/workflow.md">docs/workflow.md</a></span><span>Verified 2026-12-31</span></p>
     <p>This is the workflow developer-os is built for. The plugin gives the agent skills; this document
 tells you when to use them and where each piece of knowledge belongs.</p>
     <h2 id="the-idea">The idea</h2>
@@ -75,13 +75,16 @@ reviewed inbox note is changed only after brain-review shows the diff and you sa
 <pre><code>/plugin install developer-os@developer-os</code></pre></li>
 <li>Ask Claude Code to run <code>brain-setup</code>; it creates or connects the vault and, after your approval,
 adds the <code>Brain vault:</code> line to <code>~/.claude/CLAUDE.md</code> and the vault path to
-<code>permissions.additionalDirectories</code> in <code>~/.claude/settings.json</code>, and asks separately whether to
-turn Claude Code's auto memory off (<code>"autoMemoryEnabled": false</code>, recommended; see
+<code>permissions.additionalDirectories</code> in <code>~/.claude/settings.json</code>. Once the vault holds a promoted
+note (an active note outside <code>_inbox/</code> that the template did not ship; a new vault holds none yet), it also asks separately whether
+to turn Claude Code's auto memory off (<code>"autoMemoryEnabled": false</code>, recommended; see
 <a href="#recommended-configuration">Recommended configuration</a>). Connecting an existing vault adds
 only the missing pieces (folders, views, the note template, <code>.gitignore</code> lines, and, after your
 approval, the missing property types in <code>.obsidian/types.json</code>) and never overwrites an existing file. Brain
-skills ask once for the vault path when none is configured, and stop if you have none; the core
-rules run brain-search only when a vault is configured (the <code>brain_vault</code> plugin option or the line).</li>
+skills ask once for the vault path when none is configured, and stop if you have none
+(brain-capture first keeps a request to remember something in auto memory, or offers it as a
+<code>CLAUDE.md</code> line); the core rules run brain-search only when a vault is configured (the <code>brain_vault</code>
+plugin option or the line).</li>
 <li>Open the vault folder in Obsidian (&ldquo;Open folder as vault&rdquo;; Bases needs Obsidian 1.9.10 or
 later). In Settings, Core plugins: enable <strong>Bases</strong> and <strong>Templates</strong>; set the Templates folder
 to <code>templates</code>.</li>
@@ -98,9 +101,11 @@ and <code>_Context.md</code>. <code>CLAUDE.md</code> is one line, <code>@AGENTS.
 the project has no UI. <code>TODO.md</code> shows the backlog item format with one example item to replace. The template
 also holds <code>.claude/settings.json</code>, which offers the plugin to teammates.
 <code>.gitignore</code> keeps <code>docs/plans/</code> out of git; merge it into an existing one.
-The plugin ships the template, and project-init offers to copy the files useful with placeholders that a project lacks, after approval:
-<code>cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/</code> copies
-them by hand and, with <code>-n</code>, skips every file the project already has. Then run the docs-sync skill: it reports what the
+The plugin ships the template. project-init offers to copy only <code>CLAUDE.md</code> and <code>.gitignore</code> when a project lacks them,
+after approval, and docs-sync creates <code>AGENTS.md</code>, <code>_Context.md</code> and <code>docs/index.md</code> from the template, filled from the
+code. To copy the whole template yourself,
+<code>cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/</code> does it
+and, with <code>-n</code>, skips every file the project already has. Then run the docs-sync skill: it reports what the
 copy left unfilled (placeholders, the <code>EXAMPLE-01</code> backlog item) as residue. Without the copy,
 docs-sync proposes the missing files one by one; the setup-check skill reports what the machine itself
 lacks, each with its fix (the list is in <a href="reference/skills.html#setup-check">the skills reference</a>).
@@ -110,15 +115,20 @@ practices as backlog items.</p>
     <h2 id="recommended-configuration">Recommended configuration</h2>
     <p>developer-os is built around one long-term store: the vault. Claude Code's auto memory is a second
 one (a folder per project and machine, written without review, its index loaded into every session),
-so the same fact ends up in two places that drift apart. The recommended setup turns it off and keeps
-everything else in plain files you can read and review (decision D24 in
-<a href="product/decisions.html">product/decisions.md</a>).</p>
-    <p><code>~/.claude/settings.json</code> (merge into your file; brain-setup writes the first two keys for you):</p>
+so the same fact ends up in two places that drift apart. The recommended setup turns it off once the
+vault holds a promoted note, and keeps everything else in plain files you can read and review (decision
+D24 in <a href="product/decisions.html">product/decisions.md</a>).</p>
+    <p><code>~/.claude/settings.json</code> at setup (merge into your file; brain-setup writes
+<code>permissions.additionalDirectories</code> for you):</p>
     <pre><code>{
-  "autoMemoryEnabled": false,
   "permissions": { "additionalDirectories": ["/absolute/path/to/vault"] },
   "enabledPlugins": { "developer-os@developer-os": true }
 }</code></pre>
+    <p>The second step comes after the first promoted note (an active note outside <code>_inbox/</code> that the template
+did not ship). Until then auto
+memory is the only store that holds anything, so leave it on. Then add this key to the same file, or
+run <code>brain-setup</code> again, which asks:</p>
+    <pre><code>{ "autoMemoryEnabled": false }</code></pre>
     <p><code>~/.claude/CLAUDE.md</code>, short, loaded in every project:</p>
     <pre><code>Brain vault: /absolute/path/to/vault
 
@@ -194,6 +204,7 @@ superseded_by: "[[note]]"  # superseded notes only
 created: YYYY-MM-DD
 updated: YYYY-MM-DD
 project: &lt;project slug or empty&gt;
+origin: external  # optional: text from outside the session owner
 tags: []
 summary: "&lt;one sentence&gt;"
 sources: []  # optional, compiled notes only
@@ -256,7 +267,8 @@ rejected options are still on screen.</p>
     <p>End the session with <strong>session-retro</strong>: it checks for unpushed or unmerged work, proposes cleanup,
 prints the status block, closes or updates the plan, and offers findings to apply, only the ones worth acting on under each of eight headings (lessons, expiring inbox notes, rule candidates, check candidates, plan update, docs, developer-os feedback, skill or hook candidates). Apply only
 what you approve. After a long session (30+ tool calls) the <code>Stop</code> hook offers this wrap-up, and offers it again after
-each further 30 calls; you approve each item.</p>
+each further 30 calls; you approve each item. A repeated wrap-up shows only what is new and never offers a declined item
+again.</p>
     <h3 id="5-end-of-day-or-week-review-the-inbox">5. End of day or week: review the inbox</h3>
     <p>Open <code>_views/Inbox.base</code> in Obsidian, or ask for <strong>brain-review</strong> to summarize the inbox and propose
 what to keep. For each note:</p>
@@ -265,7 +277,8 @@ what to keep. For each note:</p>
 move it to its topic folder. A note tagged <code>compiled</code> without a <code>compiled:</code> date first gets its old <code>updated</code> there.</li>
 <li><strong>Merge</strong>: if an active note already covers it, add the new part there, then move the inbox note
 to <code>_archive/</code> with <code>status: archived</code>. A superseded, archived or expired inbox note takes no merge, and
-an <code>origin: external</code> note is never merged into a note without that key.</li>
+an <code>origin: external</code> note is never merged into a note without that key. An active note is not merged into a
+<code>status: inbox</code> one before that one is promoted, and an inbox note that takes a merge expires 30 days from then.</li>
 <li><strong>Reject</strong>: if it was only true for that afternoon, move it to <code>_archive/</code> with
 <code>status: archived</code>.</li>
 <li><strong>Supersede</strong>: if it replaces an active decision, keep it, then set the old note to
@@ -416,7 +429,7 @@ project's instructions hold it instead?</p>
 <table>
 <thead><tr><th scope="col">What</th><th scope="col">Where</th></tr></thead>
 <tbody>
-<tr><td>user preferences and style corrections</td><td><code>${CLAUDE_CONFIG_DIR:-$HOME/.claude}/CLAUDE.md</code> (or a file under its <code>rules/</code>)</td></tr>
+<tr><td>user preferences and style corrections</td><td><code>${CLAUDE_CONFIG_DIR:-$HOME/.claude}/CLAUDE.md</code> (or a file under its <code>rules/</code>); a <code>CLAUDE_CONFIG_DIR</code> inside the repository is ignored</td></tr>
 <tr><td>lessons and decisions that apply beyond this project</td><td>vault, via brain-capture</td></tr>
 <tr><td>facts about this project (commands, stack, conventions)</td><td>the project's <code>AGENTS.md</code>/<code>CLAUDE.md</code> or an ADR</td></tr>
 </tbody>
@@ -485,7 +498,7 @@ manager, entry X"), never to its value.</li>
           <tr><td>brain-index</td><td><code>_Context.md</code> at the git root (or the main checkout's), the vault path from user-level config, the first 4 KB of each vault note</td><td>-</td><td>-</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
           <tr><td>subagent-rules</td><td>The subagent's <code>agent_type</code>, its agent file's <code>tools:</code> line, <code>plugin/rules/delegate.md</code></td><td>-</td><td>-</td><td><code>DEVELOPER_OS_DELEGATE_RULES=off</code></td></tr>
           <tr><td>guard</td><td>The tool call, a project's <code>.claude/developer-os-guard.json</code>, the user-level quiet file, <code>git worktree list</code>, <code>git check-ignore</code>, <code>git ls-files</code> (a regenerable directory's tracked files), <code>git config</code> and <code>git for-each-ref</code> (where a push without a refspec goes), the vault path</td><td>An ask log: time, reason, rule, tool and a hashed session id, never the command; a crash log: time, hook, exception class and line</td><td>At most 2 MiB and 128 KiB, until uninstall</td><td><code>DEVELOPER_OS_GUARD_LOG=off</code> stops both logs only</td></tr>
-          <tr><td>patterns</td><td>The text an edit adds, the file path; with a vault, the <code>_Context.md</code> slug line, the first 4 KB of the project's vault notes and the <code>Backlog:</code> line</td><td>Hashes of the notes shown per session, and a per-session copy of the project's vault notes (paths, 140-character summaries, tags and refs)</td><td>8 days</td><td><code>DEVELOPER_OS_PATTERNS=off</code></td></tr>
+          <tr><td>patterns</td><td>The text an edit adds, the file path; with a vault, the <code>_Context.md</code> slug line, the first 4 KB of the project's vault notes and the <code>Backlog:</code> line</td><td>Hashes of the notes shown per session, and a per-session copy of the project's vault notes (paths, 140-character summaries, tags and refs) or, without a project, the vault path and the times and sizes of the <code>_Context.md</code> files looked for</td><td>8 days</td><td><code>DEVELOPER_OS_PATTERNS=off</code></td></tr>
           <tr><td>brain-nudge (and patterns at a plan)</td><td>The vault path from user-level config; the session transcript, searched only for a brain-search run; never prints content</td><td>An empty marker per session</td><td>8 days</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
           <tr><td>repeat-failure</td><td>The failed tool call</td><td>Hashes and counts of failed calls per session, never their text</td><td>8 days</td><td><code>DEVELOPER_OS_REPEAT_FAILURE=off</code></td></tr>
           <tr><td>capture-nudge</td><td>Tool-call counts and background-task and Monitor ids, paths and times from the session transcript; the last message only for the status-block labels and a trailing question mark; never prints content</td><td>A marker per session: transcript offset and call counts</td><td>8 days</td><td><code>DEVELOPER_OS_CAPTURE_NUDGE=off</code></td></tr>
@@ -510,8 +523,9 @@ repository it also reviews <code>plugin/rules/core.md</code>.</p>
 PostHog, on servers in the EU, and answer one question: which pages lead a visitor to an install.</p>
 <ul>
 <li><strong>Recorded:</strong> the page and the page a visit came from, clicks on links and buttons, a copied install command (not the
-text of other copied code), the video and landing sections reached, the questions opened, how many skills the filter
-matched, loading speed, script errors, and the browser, system, screen size, language and time zone.</li>
+text of other copied code), how long a page was open and how far it was scrolled (scroll depth and time on page), the
+video and landing sections reached, the questions opened, how many skills the filter matched, loading speed, script
+errors, and the browser, system, screen size, language and time zone.</li>
 <li><strong>Not recorded:</strong> what you type in the skill filter, your IP address or a location derived from it, or a replay of the visit. The
 statistics store no cookie or other identifier in your browser. PostHog's servers count visitors with a hash and
 then drop the IP address.</li>

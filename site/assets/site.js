@@ -140,8 +140,9 @@
 
   var copyCount = 0;
   document.querySelectorAll('pre, .install-line').forEach(function (pre) {
-    // A pre scrolls sideways, so it takes focus; an install line wraps its command and has nothing to scroll.
-    if (pre.tagName === 'PRE' && !pre.hasAttribute('tabindex')) pre.setAttribute('tabindex', '0');
+    // A code block scrolls sideways, so its scroll box takes focus; an install line wraps its command and has nothing to scroll.
+    var box = pre.tagName === 'PRE' ? pre.querySelector('code') || pre : null;
+    if (box && !box.hasAttribute('tabindex')) box.setAttribute('tabindex', '0');
     copyCount += 1;
     var btn = document.createElement('button');
     btn.type = 'button';
@@ -284,11 +285,13 @@
   if (filter) {
     // The count goes to a role="status" element, so a screen reader hears how many skills the filter left.
     var status = document.getElementById('skill-filter-status');
+    // Skill names are hyphenated, and a visitor types them with spaces.
+    var plain = function (s) { return s.toLowerCase().replace(/[-\s]+/g, ' ').trim(); };
     filter.addEventListener('input', function () {
-      var q = filter.value.trim().toLowerCase();
+      var q = plain(filter.value);
       var shown = 0;
       document.querySelectorAll('.lib li').forEach(function (li) {
-        li.hidden = q && li.textContent.toLowerCase().indexOf(q) < 0;
+        li.hidden = q && plain(li.textContent).indexOf(q) < 0;
         if (!li.hidden) shown++;
       });
       document.querySelectorAll('.lib-group').forEach(function (g) {

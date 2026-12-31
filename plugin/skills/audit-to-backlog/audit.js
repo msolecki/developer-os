@@ -39,8 +39,8 @@ const GROUPS = [
   { key: 'security', agentType: 'developer-os:security-auditor', perspectives: ['security'] },
   { key: 'correctness', agentType: 'developer-os:code-reviewer', perspectives: ['correctness'] },
   {
-    key: 'tests', agentType: 'developer-os:code-reviewer', perspectives: ['tests'],
-    extra: 'This is a testing brief: coverage gaps, weak assertions and missing regression tests, against developer-os:testing-conventions (load it with the Skill tool). Write nothing.',
+    key: 'tests', agentType: 'developer-os:qa-expert', perspectives: ['tests'],
+    extra: 'This is an assessment only: write, edit and delete no file, tests included. Report coverage gaps, weak assertions and missing regression tests, against developer-os:testing-conventions (load it with the Skill tool when it is not in your context).',
   },
   { key: 'performance', agentType: 'developer-os:performance-engineer', perspectives: ['performance'] },
   { key: 'data', agentType: 'developer-os:database-reviewer', perspectives: ['data'] },
@@ -357,12 +357,16 @@ function notAllowed(cmd) {
     // Allowlisted words that can still run a program or write a file through an option or operand.
     // An unquoted glob expands to file names: with nothing or a `-` before it, a planted file name becomes an option; uniq
     // takes a second operand as its output file, so any glob is refused there.
-    if (['rg', 'sort', 'uniq'].includes(w)) {
+    if (['rg', 'sort', 'uniq', 'test', '['].includes(w)) {
       const globbed = litSegs[si].trim().replace(/^!\s*/, '').split(/\s+/).slice(1).some(a => {
         const at = a.search(/[*?\[]/)
         return at >= 0 && (w === 'uniq' || at === 0 || a.startsWith('-'))
       })
       if (globbed) return 'an unquoted glob in "' + w + '" that may expand into an option or an output operand'
+    }
+    // -v and -R expand an array subscript a second time, and some shells do so for -eq; `$''(` is no `$(` to UNSAFE.
+    if ((w === 'test' || w === '[') && args.some(a => a === '-v' || a === '-R' || (a.includes('[') && /[$`]/.test(a)))) {
+      return '"test -v", "test -R" or an array subscript that may run a command'
     }
     if (w === 'rg' && args.some(a => /^--(?:pre|hostname-bin)/.test(a))) return '"rg --pre" or "--hostname-bin", which run a program'
     if (w === 'sort' && args.some(a => a.startsWith('-') && a !== '-' && !SORT_SHORT.test(a) && !SORT_LONG.test(a))) {

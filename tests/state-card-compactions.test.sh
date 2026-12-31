@@ -12,6 +12,8 @@ git -C "$t" init -q r
 export CLAUDE_PLUGIN_DATA="$t/data"
 # A crash prints its traceback (T18) into $t/stderr, which must stay empty.
 export DEVELOPER_OS_HOOK_TRACE=1
+# Run from a headless session (a lane), the test would inherit its entrypoint; each headless case sets its own.
+unset CLAUDE_CODE_ENTRYPOINT
 run() { printf '{"source":"%s","session_id":"%s","cwd":"%s"}' "$1" "$2" "$t/r" | python3 -I "$HOOK" 2>>"$t/stderr"; }
 S=aaaaaaaa-1111-2222-3333-444444444444
 check "$(has "$(run compact $S)" "Compacted")" no  "1st compaction: no notice"
@@ -62,5 +64,13 @@ check "$([ -e "$t/data/compactions/$F" ] && echo created || echo absent)" absent
 typed() { printf '{"agent_type":"reviewer","source":"compact","session_id":"%s","cwd":"%s"}' "$F" "$t/r" | python3 -I "$HOOK" 2>>"$t/stderr"; }
 typed >/dev/null
 check "$(has "$(typed)" "Compacted 2 times")" yes "agent_type without agent_id: counted as the main session"
+# HOOKS-30: a headless session (claude -p, a lane) has nobody to open a fresh session, so it is not told to hand over.
+H=99999999-1111-2222-3333-444444444444
+CLAUDE_CODE_ENTRYPOINT=sdk-cli run compact $H >/dev/null
+headless=$(CLAUDE_CODE_ENTRYPOINT=sdk-cli run compact $H)
+check "$(has "$headless" "state card")$(has "$headless" "Compacted")$(has "$headless" "fresh session")" yesnono \
+  "headless: the card without the fresh-session line"
+check "$(cat "$t/data/compactions/$H")" 2 "headless: the compactions are still counted"
+check "$(has "$(CLAUDE_CODE_ENTRYPOINT=cli run compact $H)" "Compacted 3 times")" yes "resumed interactively: the line is back"
 check "$(cat "$t/stderr" 2>/dev/null)" "" "no run printed to stderr (no crash)"
 [ "$failed" -eq 0 ] && echo PASS || exit 1

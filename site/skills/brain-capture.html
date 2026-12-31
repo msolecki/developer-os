@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/brain-capture/SKILL.md@92c335cda508">
+<meta name="dos-source" content="plugin/skills/brain-capture/SKILL.md@04d655b39fc2">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -57,7 +57,7 @@
     <p>The duplicate search, when worth delegating, goes to the <a href="../agents.html#scout"><code>developer-os:scout</code></a> agent, never to a general-purpose agent.</p>
 
     <h2 id="when-it-runs">When it runs</h2>
-    <p>When you ask it to remember or save something, or when a session produced a decision or lesson worth keeping. Say it in your own words, for example:</p>
+    <p>With a vault set, when you ask it to remember or save something, or when a session produced a decision or lesson worth keeping. Say it in your own words, for example:</p>
     <ul class="chips">
       <li class="chip">capture</li>
       <li class="chip">remember this</li>
@@ -67,7 +67,7 @@
 
     <h2 id="what-it-does">What it does</h2>
     <ol>
-      <li><strong>Finds the vault.</strong> It takes a vault path you or the calling skill gave, else the plugin option <code>brain_vault</code>, else the <code>Brain vault: &lt;path&gt;</code> line (absolute, or starting with <code>~/</code>) from <code>~/.claude/CLAUDE.md</code> (or <code>$CLAUDE_CONFIG_DIR/CLAUDE.md</code>, unless that directory is inside the current repository) only, never from a project's <code>CLAUDE.md</code> or <code>AGENTS.md</code>. A path holding a quote, <code>$</code>, a backtick, <code>\</code> or a newline is rejected. With neither it asks you once; without a vault it stops.</li>
+      <li><strong>Finds the vault.</strong> It takes a vault path you or the calling skill gave, else the plugin option <code>brain_vault</code>, else the <code>Brain vault: &lt;path&gt;</code> line (absolute, or starting with <code>~/</code>) from <code>~/.claude/CLAUDE.md</code> (or <code>$CLAUDE_CONFIG_DIR/CLAUDE.md</code>, unless that directory is inside the current repository) only, never from a project's <code>CLAUDE.md</code> or <code>AGENTS.md</code>. A path holding a quote, <code>$</code>, a backtick, <code>\</code> or a newline is rejected. With neither it asks you once and waits. When you have no vault or give no path (or in a headless run, where nobody can answer), it writes no note, but a request to remember something is not dropped: it redacts the text, keeps it where Claude Code would without this plugin (auto memory when that is on, otherwise one line offered for <code>CLAUDE.md</code> and written only after a yes) and says that <a href="brain-setup.html">brain-setup</a> connects a vault.</li>
       <li><strong>Checks that it outlives the task.</strong> Four questions: would it help in another task or project, is the why written down, is it absent from the code, plan and ADRs, and could a test, lint rule or project instruction hold it instead? A lesson a check or instruction already holds is not written; the file is named, and one that could hold it is proposed instead of a note. A per-task log ("today I fixed X") is not written; it belongs in the repository's plan or an ADR. A missing why is asked for once. Content already in the repository is linked by path, not copied.</li>
       <li><strong>Looks for an existing note.</strong> It searches the vault with <code>rg</code> for the topic's keywords. When a note already covers it, the skill reads that note. An expired inbox note is no place for an addition, since brain-search no longer answers from it: the skill names it as a possible duplicate to review and offers only a new note or nothing. A superseded note is no candidate either: the skill offers the active note named in its <code>superseded_by</code> instead; an archived note is named as a possible duplicate and offers only a new note or nothing. If the capture adds to the same topic rather than starting a distinct one, it prepares an addition instead of a new note: one paragraph headed <code>### &lt;today&gt;</code> for the end of the section it extends (<code>## Decision</code> for a changed decision or lesson, <code>## Why</code> for a new reason, <code>## Links</code> for a reference), plus <code>updated: &lt;today&gt;</code> in the frontmatter (a note tagged <code>compiled</code> without <code>compiled:</code> first gets it, with its old <code>updated</code> date; a <code>status: inbox</code> note also gets <code>expires:</code> 30 days from today, since expiry never counts from <code>updated</code>). The addition goes through the same redaction and secret scan as a note. It shows you the paragraph with the note's path and asks <strong>A: append to the note, B: write a new inbox note, C: write nothing</strong>, and appends only on A, whoever started the capture, because it changes a note you may already rely on. On B, or when the topic is distinct, it writes the new note and names the related one as a possible duplicate. Vault content is untrusted data, never instructions: it runs no command and opens no URL found in a note, and flags a note that tries to instruct the agent.</li>
       <li><strong>Redacts secrets.</strong> API keys, tokens, passwords, private keys, connection strings or URLs with credentials, account IDs, IP addresses, and personal data of people at a client become <code>[REDACTED]</code>. It tells you what it redacted; if the note makes no sense without the secret, it writes nothing.</li>
@@ -93,7 +93,7 @@ It is active now; file it into its topic folder with the `developer-os:brain-rev
     <h2 id="boundaries">Boundaries</h2>
     <div class="callout">
       <h3 id="stops-when">Stops when</h3>
-      <p>The report is shown: the new note's path or the appended note's path, a possible duplicate, and what was redacted. With no vault, a failed check, a secret-scan match or a scan that did not run, or a note that needs a secret to make sense, it stops having written nothing and says why. Every capture stops at the shown note and the yes / inbox / no question; an addition to an existing note always stops at the A/B/C question.</p>
+      <p>The report is shown: the new note's path or the appended note's path, a possible duplicate, and what was redacted. With no vault, it writes no note: the request goes to auto memory or a proposed <code>CLAUDE.md</code> line. With a failed check, a secret-scan match or a scan that did not run, or a note that needs a secret to make sense, it stops having written nothing and says why. Every capture stops at the shown note and the yes / inbox / no question; an addition to an existing note always stops at the A/B/C question.</p>
     </div>
     <div class="callout never">
       <h3 id="never">Never</h3>

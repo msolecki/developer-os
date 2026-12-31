@@ -71,6 +71,20 @@ for pair in "3rd~$third" "6th~$sixth"; do
   case ${pair#*~} in *"ask the user"*) r=asks ;; *"stop, and report the error and what you tried in your final answer"*) r=reports ;; *) r="output ${pair#*~}" ;; esac
   check "${pair%%~*} failure in a subagent says to report back" "$r" reports
 done
+# HOOKS-34: a headless main session (claude -p, a lane) has no user to ask either.
+htext() { printf '%s' "$1" | env -i PATH="$PATH" HOME="$tmp/home" CLAUDE_PLUGIN_DATA="$tmp/data" CLAUDE_CONFIG_DIR="$tmp/config" \
+  CLAUDE_CODE_ENTRYPOINT="$2" DEVELOPER_OS_HOOK_TRACE=1 python3 "$hook" 2>>"$tmp/stderr"; }
+for e in sdk-cli sdk-py cli; do
+  [ "$e" = cli ] && want=asks || want=reports
+  for i in 1 2; do run "$(bash_fail "s22$e" make)" >/dev/null; done
+  third=$(htext "$(bash_fail "s22$e" make)" "$e")
+  for i in 4 5; do run "$(bash_fail "s22$e" make)" >/dev/null; done
+  sixth=$(htext "$(bash_fail "s22$e" make)" "$e")
+  for pair in "3rd~$third" "6th~$sixth"; do
+    case ${pair#*~} in *"ask the user"*) r=asks ;; *"stop, and report the error and what you tried in your final answer"*) r=reports ;; *) r="output ${pair#*~}" ;; esac
+    check "entrypoint $e, ${pair%%~*} failure: $want" "$r" "$want"
+  done
+done
 check "other command" "$(run "$(bash_fail s1 'npm run lint')")" silent
 check "other session" "$(run "$(bash_fail s2 'npm test')")" silent
 run "$(bash_fail s3 'make')" >/dev/null; run "$(bash_fail s3 'make')" >/dev/null
@@ -133,6 +147,19 @@ check "git -C ... rebase --skip on a new commit is not a repeat" "$(run "$(cont_
 run "$(cont_fail s14 'git rebase --abort' aaa1111)" >/dev/null; run "$(cont_fail s14 'git rebase --abort' bbb2222)" >/dev/null
 check "rebase --abort keeps the command-only key" "$(run "$(cont_fail s14 'git rebase --abort' ccc3333)")" fire
 check "other commands ignore the error text" "$(run "$(cont_fail s12 'npm test' ccc3333)")" fire
+# TEST-25: one file per session, so an old one is pruned; a link at the state path is not read, though it holds two failures.
+printf '{}' > "$tmp/data/repeat-failure/old-session"
+touch -t "$(python3 -c 'import time; print(time.strftime("%Y%m%d%H%M", time.localtime(time.time() - 8.5 * 86400)))')" "$tmp/data/repeat-failure/old-session"
+run "$(bash_fail s23 'make')" >/dev/null
+check "an old state file is pruned" "$([ -e "$tmp/data/repeat-failure/old-session" ] && echo kept || echo removed)" removed
+check "the session's own state file stays" "$([ -e "$tmp/data/repeat-failure/s23" ] && echo kept || echo removed)" kept
+run "$(bash_fail s23 'make')" >/dev/null
+mv "$tmp/data/repeat-failure/s23" "$tmp/planted"
+cp "$tmp/planted" "$tmp/planted.before"
+ln -s "$tmp/planted" "$tmp/data/repeat-failure/s23"
+check "a linked state file is refused: no output" "$(run "$(bash_fail s23 'make')")" silent
+check "a linked state file is refused: the link and its target are unchanged" \
+  "$([ -L "$tmp/data/repeat-failure/s23" ] && cmp "$tmp/planted" "$tmp/planted.before" && echo same)" same
 check "bad session id" "$(run "$(bash_fail '../x' 'ls')")" silent
 mkdir -p "$tmp/link-data" && ln -s "$tmp/elsewhere" "$tmp/link-data/repeat-failure"
 mkdir -p "$tmp/elsewhere"

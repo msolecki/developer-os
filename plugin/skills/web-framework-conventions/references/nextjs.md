@@ -11,4 +11,4 @@
 
 Sources: https://nextjs.org/docs/app/guides/data-security, https://nextjs.org/docs/app/guides/authentication, https://nextjs.org/docs/app/api-reference/file-conventions/proxy
 
-Probes: `rg -l "^\s*['\"]use server['\"]"` for action files and inline actions, each action checked for a session call; `rg -n 'NEXT_PUBLIC_\w*(SECRET|TOKEN|PASSWORD|PRIVATE)'` for a secret shipped to the browser; `rg -n "from ['\"](@/)?(lib/)?(db|prisma|drizzle)"` in `'use client'` files and components outside the Data Access Layer.
+Probes: `rg -l "^\s*['\"]use server['\"]"` for action files and inline actions, each action checked for a session call; `rg -n 'NEXT_PUBLIC_\w*(SECRET|TOKEN|PASSWORD|PRIVATE)'` for a secret shipped to the browser; `rg -n "from ['\"]([^'\"]*/)?(db|prisma|drizzle)['\"/.]|from ['\"](@prisma/client|drizzle-orm)"` in `'use client'` files and components outside the Data Access Layer.

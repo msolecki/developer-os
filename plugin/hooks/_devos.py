@@ -132,6 +132,14 @@ def read_regular(path, size, links=True):
         return f.read(size).decode("utf-8", "replace")
 
 
+SF_DATALESS = 0x40000000  # macOS st_flags bit of a file whose content is still in the cloud
+
+
+def dataless(path):
+    """PATH is a cloud placeholder (iCloud, Dropbox, OneDrive on macOS): opening it starts a download. May raise OSError."""
+    return bool(getattr(os.lstat(path), "st_flags", 0) & SF_DATALESS)
+
+
 def in_session_repo(d, cwd=None):
     """d lies inside the repository of the session's cwd (the hook's working directory unless given): a project `env`
     block can point CLAUDE_CONFIG_DIR there. Read from the `.git` entries, no git process."""

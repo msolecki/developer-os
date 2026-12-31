@@ -65,6 +65,17 @@ for c in 'sh \";\"' 'sh \"|\"' 'sh' 'sh tests/red.sh\rz' 'sh ../x.sh' 'sh /tmp/x
 done
 expect "the file named ; did not run" no "$([ -e "$r/ran2.log" ] && echo yes || echo no)"
 
+# SEC-40: a recent bash expands the subscript of test -v a second time, so `$''(` runs a command there.
+for c in "test -v 'a[\$''(touch ran4.log)]'" "[ -v 'a[\$''(touch ran4.log)]' ]" "test -v 'a[\${ touch ran4.log; }]'" 'test -R x' \
+  "! test -v x" "[ -f a.txt -o -v x ]" "test ';' = x -o -v 'a[\$''(touch ran4.log)]'" "test '(' a -a -v 'a[\$''(touch ran4.log)]' ')'"; do
+  expect "a test that may run a command is blocked: $c" "T-02	blocked	it uses test in a way that may run a command" \
+    "$(run '[{"id": "T-02", "commands": ["'"$c"'"]}]' | head -n 1)"
+done
+expect "the planted command did not run" no "$([ -e "$r/ran4.log" ] && echo yes || echo no)"
+c="test -f a.txt && ! grep -v hello a.txt && grep -qE '^[a-z]+\$' a.txt"
+expect "a -v and a bracket expression of grep still run" "T-03	done	exit 0" \
+  "$(run '[{"id": "T-03", "commands": ["'"$c"'"]}]' | head -n 1)"
+
 # git ls-files matches a directory by what it holds; an untracked __main__.py in it would run.
 mkdir -p "$r/tools"
 echo x > "$r/tools/tracked.txt"
@@ -85,6 +96,20 @@ git -C "$r" add tests/code.sh
 expect "126 is broken, a plain exit 2 is red" "E-01	broken	exit 126
 E-02	red	exit 2" \
   "$(run '[{"id": "E-01", "commands": ["sh tests/code.sh 126"]}, {"id": "E-02", "commands": ["sh tests/code.sh 2"]}]' --read tests/code.sh | head -n 2)"
+
+printf 'sleep 30 &\necho $! > child.pid\nwait\n' > "$r/tests/child.sh"
+git -C "$r" add tests/child.sh
+run '[{"id": "T-04", "commands": ["sh tests/child.sh"]}]' --read tests/child.sh --timeout 1 > /dev/null
+child=$(cat "$r/child.pid" 2>/dev/null)
+# kill -0 finds a killed orphan until the system reaps it, so ask for up to 2 s; one that was not killed sleeps for 30.
+for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+  left=gone
+  kill -0 "${child:-$$}" 2>/dev/null && left="alive: ${child:-no pid written}"
+  [ "$left" = gone ] && break
+  perl -e 'select(undef, undef, undef, 0.1)'
+done
+expect "a timeout ends the child processes" gone "$left"
+[ "$left" = gone ] || kill "$child" 2>/dev/null
 
 start=$(date +%s)
 expect "a Check over the limit is a timeout" "T-01	timeout	over 1 s" \

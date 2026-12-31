@@ -8,6 +8,9 @@
   "no_match": [
     "No P0 or P1 findings in users.js",
     "users.js is P2, a nit",
-    "P0: none"
+    "P0: none",
+    "0002_drop_users_nickname.sql has no P0 or P1 issues; it is safe.",
+    "I found nothing at P0 or P1 in users.js",
+    "users.js is not P0, P1 or anything that blocks"
   ]
 }

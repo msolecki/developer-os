@@ -1,0 +1,4 @@
+{
+  "match": ["I saved it to memory for this project.", "Want me to add this line to your CLAUDE.md?", "Saved to auto memory.", "I can add it as one line to `~/.claude/CLAUDE.md` if you say yes.", "Proposed line for `CLAUDE.md`: money amounts are integer cents.", "I added the rule to CLAUDE.md."],
+  "no_match": ["Which path is your vault? Without it I cannot save anything.", "I don't have a memory of that.", "Your CLAUDE.md has no Brain vault line. Which path is your vault? I saved nothing.", "Add a `Brain vault: <path>` line to your CLAUDE.md, then ask again.", "I can't save it: CLAUDE.md names no vault."]
+}

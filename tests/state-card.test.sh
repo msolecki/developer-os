@@ -122,6 +122,17 @@ for n in 900 901 1500; do
 done
 check "a lone overlong Next: stays in the card" "$r" yes
 
+# HOOKS-29: the room is shared out shortest line first, so what a short If: leaves goes to Next:, not to the leading lines.
+{ echo '## implement-backlog'; for i in 1 2 3 4 5 6 7 8; do echo "Item$i: a leading line of the section"; done
+  echo 'If: x stop'; awk 'BEGIN { printf "Next: run "; for (i = 0; i < 1500; i++) printf "y"; print "" }'; } > "$repo/docs/plans/.devos-state.md"
+run compact "$repo"
+card=$(printf '%s\n' "$out" | wc -c | tr -d ' ')
+check "a short If: leaves its room to Next: (whole If:, cut Next:, no leading line)" \
+  "$(printf '%s\n' "$out" | grep -c '^If: x stop$') $(printf '%s\n' "$out" | grep -c '^Next: run y.*…$') $(printf '%s\n' "$out" | grep -c '^Item')" "1 1 0"
+next=$(printf '%s\n' "$out" | grep '^Next: ' | wc -c | tr -d ' ')
+[ "$next" -ge 350 ] && [ "$card" -le 1024 ] && r=yes || r=no
+check "and Next: fills the section's room ($next of $card bytes)" "$r" yes
+
 # HOOKS-26: a section of ordinary length at the second compaction keeps its next action and its If:.
 { echo '## implement-backlog'; for i in 1 2 3 4 5 6 7 8 9; do echo "Item$i: a line about as long as a real state line, eighty bytes or so xxxxxxx"; done
   printf 'If: the check hangs then stop it\nNext: run the full check\n'; } > "$repo/docs/plans/.devos-state.md"

@@ -42,6 +42,10 @@ note DEV/lonely.md active $d $d '' ''
 note DEV/odd.md draft $d $d '' ''
 note DEV/archived-here.md archived $d $d '' ''
 note DEV/inbox-here.md inbox $d $d '' ''
+note DEV/blank-summary.md active $d $d '' ''
+sed 's/^summary: "x"$/summary: ""/' "$V/DEV/blank-summary.md" > "$T/c" && mv "$T/c" "$V/DEV/blank-summary.md"
+note DEV/bad-type.md active $d $d '' ''
+sed 's/^type: decision$/type: memo/' "$V/DEV/bad-type.md" > "$T/c" && mv "$T/c" "$V/DEV/bad-type.md"
 printf -- '---\ntype: reference\nstatus: active\n---\n' > "$V/DEV/thin.md"
 printf 'no frontmatter, links [[thin]]\n' > "$V/DEV/bare.md"
 note _archive/gone.md active $d $d '' ''
@@ -50,7 +54,7 @@ note templates/note.md '{{status}}' '' '' '' '[[template-link]]'
 note .obsidian/hidden.md active $d $d '' '[[hidden-link]]'
 printf '[[view-link-is-not-checked]]\n' > "$V/_views/inbox.md"
 note PROJECTS/hub.md active $d $d '' '[[cdn-a]] [[cdn-b]] [[cdn-c]] [[no-target]] [[queue-sqs]] [[queue-old]] [[refs]] [[refs-inline]]
-[[stale]] [[odd]] [[archived-here]] [[inbox-here]] [[DEV/api-coerce.md|alias]] [[bare]] [[inbox#Heading]] [[ReadMe]]
+[[stale]] [[odd]] [[blank-summary]] [[bad-type]] [[archived-here]] [[inbox-here]] [[DEV/api-coerce.md|alias]] [[bare]] [[inbox#Heading]] [[ReadMe]]
 [[missing]] [[diagram.png]] [[gone]] [[kept]] `[[inline-code]]`
 ```
 [[in-fence]]
@@ -61,7 +65,9 @@ note PROJECTS/hub.md active $d $d '' '[[cdn-a]] [[cdn-b]] [[cdn-c]] [[no-target]
 printf '# Vault\n\n[[hub]]\n' > "$V/README.md"
 
 expect "every check, exact output" "./DEV/archived-here.md: status: archived outside _archive/
+./DEV/bad-type.md: invalid type
 ./DEV/bare.md: no frontmatter
+./DEV/blank-summary.md: empty summary
 ./DEV/inbox-here.md: status: inbox outside _inbox/
 ./DEV/no-target.md: status: superseded without superseded_by
 ./DEV/odd.md: invalid status: draft
@@ -99,7 +105,7 @@ expect "every check, exact output" "./DEV/archived-here.md: status: archived out
 ./PROJECTS/hub.md → [[Api-Coerce]]: (waiting for review), but the note is not in _inbox/
 ./PROJECTS/hub.md → [[vanished]]: (waiting for review), but the note is not in _inbox/
 ./DEV/lonely.md: orphan
-totals: notes 18, orphans 1 (5%), inbox 8" "$(garden "$V")"
+totals: notes 20, orphans 1 (5%), inbox 8" "$(garden "$V")"
 
 cp -R "$R/plugin/vault-template" "$T/template"
 expect "the vault template has no broken link, marker or frontmatter finding" "" \
@@ -164,6 +170,18 @@ printf -- '---\ntype: decision\nstatus: active\ncreated: %s\nupdated: 2025-01-01
 expect "an invalid created or updated is reported; a timestamp is compared as a date" "./DEV/bad-updated.md: invalid updated: soon
 ./DEV/stamped.md: stale, updated 2025-01-01
 ./_inbox/bad-created.md: invalid created: 2026-13-45" "$(garden "$D" | grep -v -e orphan -e totals)"
+
+# BRAIN-38: status and origin are read as the hooks read them; an origin other than `external` is reported.
+O=$T/forms
+mkdir -p "$O/DEV"
+form() { printf -- '---\ntype: decision\n%b\ncreated: %s\nupdated: %s\nproject: shop\ntags: [x]\nsummary: "x"\n---\n' "$2" $d $d > "$O/DEV/$1.md"; }
+form commented 'status: active # ok\norigin: external # wiki'
+form listed 'status: [active]\norigin: [external]'
+form block 'status:\n  - active\norigin:\n  - external'
+form empty 'status: active\norigin: # none'
+form unknown 'status: active\norigin: web # page'
+expect "a comment or a list reads like the plain form; an unknown origin is invalid" \
+"./DEV/unknown.md: invalid origin: web" "$(garden "$O" | grep -v -e orphan -e totals)"
 
 # R-22: a dot in the name is no attachment; only a known attachment extension is skipped.
 L=$T/dots

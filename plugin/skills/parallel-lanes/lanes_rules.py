@@ -239,6 +239,20 @@ def shell_operator(command):
     return None
 
 
+def needs_shell(command):
+    """Why a check cannot run without a shell although it is one command, with the way out, or None: an assignment before
+    the program, or a `*` or `?` outside quotes, which reaches the program as it is written. A `[` is no glob here: it is
+    the test command (`[ -f x ]`) or part of a file name (`app/[id]/page.tsx`)."""
+    if "=" in shlex.split(command)[0]:
+        return "starts with a variable assignment, and it runs without a shell; put the command in a script"
+    # What a shell reads literally: an escaped character, a single-quoted and a double-quoted string.
+    bare = re.sub(r"\\.|'[^']*'|\"(?:[^\"\\]|\\.)*\"", "", command)
+    if re.search(r"[*?]", bare):
+        return ("holds an unquoted glob, and it runs without a shell; quote the glob when the program expands it itself, or"
+                " put the command in a script")
+    return None
+
+
 def command_problems(name, key, command, screen=True):
     """fast_check becomes a Bash rule, where `)` or `,` would open another; check runs without a shell, and integrate runs
     it itself, so no lane is granted it and the rule on commands that run anything does not apply to it."""
@@ -257,6 +271,8 @@ def command_problems(name, key, command, screen=True):
                     % (name, shell_operator(command))]
         return ["%s: fast_check holds the shell operator %s, which would let the Bash rule cover a second command; "
                 "put the commands in a script and allow it as `sh <script>`" % (name, shell_operator(command))]
+    if key == "check" and screen and needs_shell(command):
+        return ["%s: check %s" % (name, needs_shell(command))]
     if key != "check" and not screen and every_command(command):
         return ["%s: %s allows every Bash command; name a command" % (name, key)]
     if key != "check" and screen and opens_any_command(command):
@@ -270,7 +286,10 @@ def validate(cfg, screen=True):
     integrate, skips the rule on commands that run anything: the launch applied the one of its version."""
     if not isinstance(cfg, dict):
         return ["lanes.json: not an object"]
-    errors = ["lanes.json: unknown key %s" % k for k in sorted(set(cfg) - {"root", "base", "max_turns", "manifests", "lanes"})]
+    errors = ["lanes.json: unknown key %s" % k for k in sorted(set(cfg) - {"root", "base", "trusted", "max_turns", "manifests",
+                                                                                     "lanes"})]
+    if not isinstance(cfg.get("trusted", False), bool):
+        errors.append("lanes.json: trusted is not true or false (step 1's decision; without it the repository is not trusted)")
     root = cfg.get("root")
     if not (isinstance(root, str) and os.path.isabs(root) and os.path.isdir(root)):
         errors.append("lanes.json: root is not an absolute path to a directory")
@@ -294,14 +313,14 @@ def validate(cfg, screen=True):
         seen.add(name)
         errors += ["%s: unknown key %s" % (name, k)
                    for k in sorted(set(lane) - {"name", "budget_usd", "model", "fast_check", "check", "allow",
-                                                "drop_deny"})]
+                                                "drop_deny", "owns"})]
         if not (number(lane.get("budget_usd")) and lane["budget_usd"] > 0):
             errors.append("%s: budget_usd is required: a positive number of US dollars, there is no default" % name)
         if "model" in lane and not (isinstance(lane["model"], str) and re.fullmatch(MODEL, lane["model"])):
             errors.append("%s: model is not a model alias or id such as sonnet or claude-sonnet-5-6" % name)
         errors += command_problems(name, "fast_check", lane.get("fast_check"), screen)
         if "check" in lane:
-            errors += command_problems(name, "check", lane["check"])
+            errors += command_problems(name, "check", lane["check"], screen)
         allow = lane.get("allow", [])
         if not strings(allow) or any(re.search(r"[\x00-\x1f\x7f]", x) for x in allow):
             errors.append("%s: allow is not a list of single tool rules such as Bash(node check.mjs:*)" % name)
@@ -309,6 +328,10 @@ def validate(cfg, screen=True):
             errors.append("%s: allow names a git command; a lane gets only git status, add and commit" % name)
         else:
             errors += ["%s: allow entry %s %s" % (name, x, rule_problem(x, screen)) for x in allow if rule_problem(x, screen)]
+        owns = lane.get("owns", [])
+        if not strings(owns) or any(p.startswith(("/", "~")) or ".." in p.split("/")
+                                    or re.search(r"[*?\[]", p[:-3] if p.endswith("/**") else p) for p in owns):
+            errors.append("%s: owns is not a list of paths inside the worktree (a file, or a directory as src or src/**)" % name)
         drop = lane.get("drop_deny", [])
         known = DENY + (cfg["manifests"] if strings(cfg.get("manifests")) else [])
         if not (strings(drop) and all(p in known for p in drop)):

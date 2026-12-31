@@ -18,7 +18,8 @@ or a mention passes), a git config key that makes git run a program
 (core.fsmonitor, core.sshCommand, ... : gitconfig_exec()), and before a
 command that destroys uncommitted or untracked work: `rm` with both a recursive and a force flag,
 `git reset --hard`, `git clean -f` (not a dry run), `git checkout -f`, `git switch --discard-changes`,
-`git worktree remove --force`, `git rm -f`, `git stash drop`/`clear`, `find -delete`, and `git checkout` or `git restore` of `.`, `:/` or `*` (an unstage-only restore passes),
+`git worktree remove --force`, `git rm -f`, `git stash drop`/`clear`, `git read-tree --reset -u`,
+`git checkout-index -f`, `find -delete`, and `git checkout` or `git restore` of `.`, `:/` or `*` (an unstage-only restore passes),
 each in command position (starts; also past a wrapper such as `caffeinate -i` or `gtimeout 5`, or run by a runner
 such as `pnpm exec`, `npx`, `uv run`, `direnv exec .` or `op run --`: exec_positions()), so a mention such as `grep -rn "rm -rf"` passes. Branch
 deletion (`git push --delete`, `git push origin :branch`) and `git stash push -f` pass. It also asks before an
@@ -151,7 +152,7 @@ REASONS = {
     "slow": "This command is too long for the guard to check in time; read it before running it.",
     "install": "Dependency install, update or removal rewrites dependencies and the lockfile.",
     "push": "Force push can overwrite others' commits; use --force-with-lease alone.",
-    "pushdefault": "This pushes to a default branch (main, master, development, dev), which others build on and deploy from; push a feature branch and open a pull request.",
+    "pushdefault": "This pushes to a default branch (main, master, development, develop, dev), which others build on and deploy from; push a feature branch and open a pull request.",
     "destroy": "This deletes files outside a temp directory or discards uncommitted work; git cannot bring back uncommitted changes or untracked files.",
     "protected": "This file holds secrets, your user-level agent or shell config, or the project's agent config; edit it only on your request.",
     "hooks": "This file sets which git hooks run or what they do (git config, a hook script, husky, lefthook, pre-commit); change it only on your request.",
@@ -1193,6 +1194,11 @@ def destroys(words, pos=None, env=False):
             return True
         if sub == "rm" and force:  # `-f` removes files with uncommitted changes
             return True
+        if sub == "checkout-index" and force:
+            return True
+        if sub == "read-tree" and any(long(x, "--reset", 5) for x in rest) and any(short(x, "u") for x in rest) and not any(
+                long(x, "--dry-run", 3) or short(x, "n") for x in rest):
+            return True
         if sub == "stash" and rest[:1] in (["drop"], ["clear"]):
             return True
         if sub == "worktree" and rest[:1] == ["remove"] and force:
@@ -1411,6 +1417,24 @@ def infra_dry(name, rest):
     return bool(runs) and runs[-1]
 
 
+KUBE_READS = {"auth", "get", "describe", "logs", "explain"}
+KUBE_VALUE = {"-n", "--namespace", "--context", "--cluster", "--user", "--kubeconfig", "-s", "--server", "--as"}
+
+
+def kube_reads(rest):
+    """`kubectl` whose first operand is a read verb (`auth can-i delete pods`). A word after an option that is not known
+    to take a value or to stand alone may be either, so it is no verb. Nor is any word on a line with an expansion: an
+    empty `$x` leaves the next word in its place (`kubectl -n $ns get delete pods`)."""
+    if LINE["vars"] or LINE["tmpdir"]:
+        return False
+    k = 0
+    while k < len(rest) and rest[k].startswith("-"):
+        if rest[k] not in KUBE_VALUE and "=" not in rest[k]:
+            return False
+        k += 1 if "=" in rest[k] else 2
+    return k < len(rest) and rest[k] in KUBE_READS
+
+
 def infra(words, pos=None):
     """A command from INFRA in command position, also after RUNNERS; a dry run and a help flag pass."""
     for i in starts(words) if pos is None else pos:
@@ -1422,6 +1446,8 @@ def infra(words, pos=None):
             continue
         name, rest = words[i].rsplit("/", 1)[-1], words[i + 1:]
         if helps(rest, INFRA_HELP_VALUE.__contains__, INFRA_HELP.get(name, ("--help",))) or infra_dry(name, rest):
+            continue
+        if name == "kubectl" and kube_reads(rest):
             continue
         ops = [x for k, x in enumerate(rest) if not x.startswith("-") and (k == 0 or rest[k - 1] not in INFRA_VALUE)]
         flags = {x.split("=")[0] for x in rest if x.startswith("-")}
@@ -1937,8 +1963,23 @@ TEST_EXCLUDE = lazy_regex(r"(?m)\b(?:testPathIgnorePatterns|modulePathIgnorePatt
                           r"|^(?:(?=[^\n]*(?:pytest|addopts))[^\n]*?|[ \t]*[\"'])--(?:ignore(?:-glob)?|deselect)(?![\w-])")
 
 
+def doc_file(path):
+    """A Markdown file under a project's `docs/` or `doc/` (`docs/specs/x.md`), which is no test. Only a relative path on a
+    line without expansions, since a view reads `$docs/x` as `docs/x`, and without a change of directory, which may lead
+    into the tests (`cd tests && rm docs/x.md`). `tests/docs/x.md` is a fixture, so it stays a test."""
+    if LINE["vars"] or LINE["cd"] or LINE["elsewhere"]:
+        return False
+    parts = path.split("/")
+    first = next((p for p in parts[:-1] if p in TEST_DIRS or p in ("docs", "doc")), None)
+    return path.endswith(".md") and first in ("docs", "doc") and not (path[0] in "/~" or ".." in parts)
+
+
 def drops_tests(words, pos=None):
-    """`rm`/`git rm` of a test file, or `mv` of one to `.bak`, `.disabled` or `.skip`; temp paths pass."""
+    """`rm`/`git rm` of a test file, or `mv` of one to `.bak`, `.disabled` or `.skip`; temp paths and doc_file() pass."""
+    moved = any(w.startswith(("-C", "--chdir")) for w in words)  # `git -C tests`, `env -C tests`: see doc_file()
+
+    def test(path):
+        return TEST_PATH.search(path) and (moved or not doc_file(path))
     pos = starts(words) if pos is None else pos
     for i in pos:
         name = words[i].rsplit("/", 1)[-1]
@@ -1946,20 +1987,20 @@ def drops_tests(words, pos=None):
             continue
         for tail in readings(words[i + 1:]):
             args = [w for w in tail if not w.startswith("-") and not scratch(w)]
-            if name == "rm" and any(TEST_PATH.search(a) for a in args):
+            if name == "rm" and any(test(a) for a in args):
                 return True
             if name == "mv" and len(args) > 1 and re.search(r"\.(bak|disabled|skip)$", args[-1]) and any(
-                    TEST_PATH.search(a) for a in args[:-1]):
+                    test(a) for a in args[:-1]):
                 return True
-    return any(sub == "rm" and any(TEST_PATH.search(x) for x in rest if not x.startswith("-"))
+    return any(sub == "rm" and any(test(x) for x in rest if not x.startswith("-"))
                for sub, rest in git_subs(words, pos))
 
 
 # Facts about the Bash line that a view no longer shows (it drops `$`), set by main() before the scan.
 LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True, "pushcfg": True,
         "substvar": True, "spaced": False, "dlsub": False, "hookspath": False, "fakeflag": False, "tarvar": False,
-        "fakelist": False, "textsign": False,
-        "tempvars": frozenset(), "headers": frozenset()}
+        "fakelist": False, "textsign": False, "feeds": True, "hidden": True, "glued": "",
+        "tempvars": frozenset(), "made": frozenset(), "headers": frozenset()}
 # Only `$TMPDIR`/`${TMPDIR}` before `/` or the word's end name the temp root; `${TMPDIR:-x}` is any other expansion.
 TMPDIR_REF = lazy_regex(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s'\";&|()<>`]|\\[\"ntr]|$)")
 # A `git push` whose own command holds `$` or a backquote: the views drop `$`, so its refspec cannot be read.
@@ -2044,8 +2085,13 @@ def temp_roots():
 
 
 def disposable(op):
-    """An `rm -rf` operand inside a temp root or an ignored REGEN dir; with `$X` the view reads `/tmp/X`, so none is."""
-    if not op or LINE["vars"] or re.search(r"[*?\[\]~]|(^|/)\.\.(/|$)", op):
+    """An `rm -rf` operand inside a temp root, a directory the line made with `mktemp -d` or an ignored REGEN dir; with `$X`
+    the view reads `/tmp/X`, so none is (see rm_expansions())."""
+    if not op or LINE["hidden"] or re.search(r"[*?\[\]~]|(^|/)\.\.(/|$)", op):
+        return False
+    if op in LINE["made"]:  # the bare variable only: when mktemp fails it is empty, and `$d/x` names `/x`
+        return True
+    if op in LINE["glued"]:
         return False
     cwd = LINE["cwd"]
     here = resolve(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd) else None
@@ -2063,7 +2109,8 @@ def disposable(op):
     real, roots = resolve(p), temp_roots()
     if real in roots or (here and (here + "/").startswith(real.rstrip("/") + "/")):  # a root, cwd or above it
         return False
-    inside = bool(here) and real.startswith(here + "/")
+    # a temp root as the working directory is no project of its own; a relative operand still asks there
+    inside = bool(here) and real.startswith(here + "/") and not (here in roots and os.path.isabs(op))
     if not inside and any(real.startswith(r + "/") for r in roots):
         return True
     return inside and os.path.basename(os.path.normpath(p)) in REGEN and regen_ignored(real)
@@ -2137,7 +2184,7 @@ def removes(words, at, fed, closed=False):
     return False
 
 
-DEFAULT_BRANCHES = {"main", "master", "development", "dev"}
+DEFAULT_BRANCHES = {"main", "master", "development", "develop", "dev"}
 # `git push` options whose value is the next word, so it is neither the remote nor a refspec.
 PUSH_VALUE = {"--repo", "-o", "--push-option", "--receive-pack", "--exec"}
 BRANCH = {}
@@ -2256,6 +2303,8 @@ def scan_cost(line):
 
 # Commands that may run text as code (`echo "npm i x" | sh`), with RUN_SHELL, RUN_INTERP and REMOTE.
 TEXT_RUNNERS = {"eval", "source", ".", "xargs", "parallel", "su", "script", "trap", "alias"}
+# Commands that hand the text they read to a shell (`| at now`, `| make -f -`).
+LATE_RUNNERS = {"at", "batch", "make", "gmake"}
 # Commands that run git hooks, directly or through a package script (`pnpm commit --no-verify`).
 HOOK_RUNNERS = {"git", "pre-commit", "prek", "lefthook", "husky", "npm", "pnpm", "yarn", "bun", "npx"}
 
@@ -2272,6 +2321,13 @@ def git_runs(words, pos):
 def feeds(names):
     """A command name that may run text as code; a line with one is scanned word by word."""
     return any(RUN_SHELL.fullmatch(n) or RUN_INTERP.fullmatch(n) or n in REMOTE or n in TEXT_RUNNERS for n in names)
+
+
+def feeds_line(line):
+    """feeds() over the commands of every segment, LATE_RUNNERS included."""
+    segs = map(split_words, re.split(r"[;&|()`]", line))
+    names = {words[i].rsplit("/", 1)[-1] for words in segs for i in exec_positions(words)}
+    return feeds(names) or bool(names & LATE_RUNNERS)
 
 
 def shell_fed(line):
@@ -2995,6 +3051,79 @@ def texts(s):
     return s
 
 
+# A package manager that is the command of its segment, past plain `NAME=value` words.
+PM_START = lazy_regex(r"(?:^|(?<=[;&|(])|(?<=\n)(?<!\\\n))[ \t]*(?:[A-Za-z_]\w*=[\w./:@%+,-]*[ \t]+)*"
+                      r"(?:[^\s;&|()<>\"'`=]*/)?(?:npm|pnpm|yarn|bun)(?=\s)")
+TEST_WORD = lazy_regex(r"(?:.*/)?(?:test(?::[\w:.-]+)?|jest|vitest|playwright)")
+TEST_NAME = lazy_regex(r"(-t|--grep|--testNamePattern)(=?)(.*)", re.S)
+# What puts the quotes of QUOTED_SPAN out of step with the shell, or runs a part of a quoted word.
+QUOTES_UNSURE = lazy_regex(r"\$[('\"]|`|<<")
+# A character that means something to a shell which reads the quoted name again.
+NAME_UNSAFE = lazy_regex(r"[;&|()<>$`\\\n]")
+# Redirects that write no file: a descriptor copy and `/dev/null`.
+NO_FILE = lazy_regex(r"(?:>&\s*(?:\d+-?|-)|&?>>?\s*/dev/null)(?![^\s;&|()])")
+
+
+def runs_variable(s):
+    """A variable or substitution in command position (`| ${RUNNER}`), which may be any command. s is the shell's text."""
+    if "$" not in s:
+        return False
+    for seg in re.split(r"[;&|()`\n]", s):
+        if "$" in seg:
+            words = [w for w in unredirected(re.sub(r"[\"'\\]", "", seg).split()) if w not in ("{", "}")]
+            if any("$" in words[i] and not ASSIGN_WORD.fullmatch(words[i]) for i in exec_positions(words)):
+                return True
+    return False
+
+
+def rereads(s):
+    """Whether anything on the line may read its text again as code: a word that names a shell, an interpreter or another
+    feeder, wherever it stands, an unknown command or a redirect into a file. s is the shell's text."""
+    names = {w.rsplit("/", 1)[-1].lower() for w in re.split(r"[\s;&|()<>`{}=,]+", re.sub(r"[\"'\\$]", "", s))}
+    return feeds(names) or bool(names & (LATE_RUNNERS | {"watch"})) or ">" in NO_FILE.sub("", s) or runs_variable(s)
+
+
+def test_names(s):
+    """The quoted name of the test to run (`npm test -- -t "remove item"`) becomes `x`: the runner gets it as one argument.
+    Only one with a space and no NAME_UNSAFE character in it, which no package manager reads as a subcommand, on a line
+    where nothing rereads() it. The test runner's word comes right after the package manager, its options, `run` or `exec`:
+    a later `test` is another program's argument (`pnpm exec ssh test -t "rm -rf build now"`)."""
+    if not PM_START.search(s) or QUOTES_UNSURE.search(s):
+        return s
+    spans = [m.span() for m in QUOTED_SPAN.finditer(s) if m.group(0)[0] != "\\"]
+    out, last, at = [], 0, 0
+    for m in PM_START.finditer(s):
+        while at < len(spans) and spans[at][1] <= m.start():
+            at += 1
+        if m.start() < last or (at < len(spans) and spans[at][0] < m.end()):  # read already, or text in quotes
+            continue
+        p, runs_test, valued = m.end(), False, False
+        pm_values = CLI_VALUE.get(m.group(0).split()[-1].rsplit("/", 1)[-1], PM_VALUE)
+        runner, skip = True, False  # the next operand may be the runner; the next word is an option's value
+        while True:
+            w = WORD.match(s, p)
+            if not w:
+                break
+            p, word = w.end(), w.group(1)
+            name = TEST_NAME.fullmatch(word)
+            value = word if valued else name.group(3) if name and name.group(2) else ""
+            if runs_test and QUOTED.fullmatch(value) and re.search(r"\s", value) and not NAME_UNSAFE.search(value):
+                out += [s[last:p - len(value)], "x"]
+                last = p
+            valued = name is not None and not name.group(2) and not name.group(3)
+            if skip:
+                skip = False
+            elif runner and word.startswith("-"):
+                skip = word in pm_values
+            elif runner and word not in ("run", "exec"):
+                runner, runs_test = False, TEST_WORD.fullmatch(word) is not None
+        if last < p:
+            out.append(s[last:p])
+            last = p
+    named = "".join(out) + s[last:]
+    return s if named == s or rereads(named) else named
+
+
 # Commands that never run the text they read: a quoted-delimiter heredoc into them is data (`gh` only without `api`).
 INERT = {"cat", "tee", "git", "gh", "echo", "printf", "cd", "mkdir", "ls", "pwd", "true", "wc", "head", "tail", "grep",
          "rg", "sort", "diff"}
@@ -3109,7 +3238,7 @@ def messages(cmd):
     except ValueError:
         return cmd
     t = heredocs(s) if "commit" in s else s
-    t = bodies(texts(t))
+    t = bodies(test_names(texts(t)))
     return cmd if t == s else json.dumps(t, ensure_ascii=False)[1:-1]
 
 
@@ -3141,8 +3270,8 @@ TEMP_ASSIGN = lazy_regex(r"[ \t\n]*(?:export[ \t]+)?([A-Za-z_]\w*)=(\"?)\$\(mkte
                          r"(?:;|&&|\n|$)")
 PLAIN_ASSIGN = lazy_regex(r"[ \t\n]*(?:export[ \t]+)?(?!PATH=)[A-Za-z_]\w*=(?:[\w./:@%+,-]|'[^']*'|\"[^\"$`\\]*\")*[ \t]*"
                           r"(?:;|&&|\n)")
-# What may redefine `mktemp`, a name or TMPDIR behind the line's back.
-TEMP_UNSURE = lazy_regex(r"(?:^|[\s;&|()`])(?:source|eval|alias)(?=\s)|(?:^|[;&|()`\n{]|\b(?:then|do|else)\b)[ \t]*\.(?=\s)"
+# What may redefine `mktemp`, a name or TMPDIR behind the line's back, or split an unquoted `$name` into other paths (IFS).
+TEMP_UNSURE = lazy_regex(r"(?<!\w)IFS(?!\w)|(?:^|[\s;&|()`])(?:source|eval|alias)(?=\s)|(?:^|[;&|()`\n{]|\b(?:then|do|else)\b)[ \t]*\.(?=\s)"
                          r"|mktemp[ \t]*\(|\bfunction[ \t]+mktemp|(?<![$\w{])TMPDIR|\$\{TMPDIR(?!\})")
 
 
@@ -3178,6 +3307,28 @@ def temp_vars(s):
                 and not any(use.search(q) for q in quoted)):
             found.add(name)
     return frozenset(found)
+
+
+GLUED_MAX = 4096  # disposable() searches these words once per operand
+
+
+def rm_expansions(flat):
+    """What disposable() needs to know of the line's expansions, which the views drop: `hidden`, one that may name any path;
+    `made`, the temp_vars() names; `glued`, the words that hold a `$?`, `$$`, `$!` or a made name, as a view reads them:
+    `node_modules$$` reads `node_modules`, so such a word is no literal operand."""
+    s = decoded(TMPDIR_REF.sub("TMPDIR", flat))
+    if s is None:
+        return {"hidden": True, "made": frozenset(), "glued": ""}
+    made = temp_vars(decoded(flat) or "")
+    known = r"(?<!\\)\$[?$!]"
+    if made:
+        names = "|".join(sorted(made))
+        s = re.sub(r"(?<![\w$-])(?:%s)=\"?\$\(mktemp -d(?: -t [\w.-]+)?\)" % names, "", s)
+        known += r"|\$(?:(?:%s)(?!\w)|\{(?:%s)\})" % (names, names)
+    known = re.compile(known)
+    words = [re.sub(r"[\"'\\${},]", "", w) for w in re.split(r"[\s;&|()<>`]+", s) if "$" in w and known.search(w)]
+    glued = "\n".join(words)
+    return {"hidden": EXPANSION.search(known.sub("", s)) is not None or len(glued) > GLUED_MAX, "made": made, "glued": glued}
 
 
 def scratch(path):
@@ -3251,10 +3402,26 @@ def in_place(w):
     return (len(name) >= 6 and "--in-place".startswith(name)) or re.match(r"-(?![MmI])[a-zA-Z]*i", w) is not None
 
 
+SEARCHES = {"grep", "egrep", "fgrep", "rg", "diff"}
+# `git grep -O<pager>` and `rg --pre <command>` run a program.
+SEARCH_RUNS = lazy_regex(r"-[A-Za-z]*O|--op|--pre")
+
+
+def only_searches(words, pos):
+    """Every command of the segment is a search or a diff, whose words are text (`grep -rn "eslint --fix"`, `git diff -u
+    HEAD -- test`), and nothing on the line may run that text: a feeder, a command substitution or a variable in command
+    position (LINE["feeds"])."""
+    names = [words[i].rsplit("/", 1)[-1] for i in pos if words[i] not in KEYWORDS]
+    return (bool(names) and not LINE["feeds"] and all(n in SEARCHES or n == "git" for n in names)
+            and all(sub in GIT_READERS for sub, _ in git_subs(words, pos))
+            and not any(SEARCH_RUNS.match(w) for w in words))
+
+
 def rewrites(words, pos, allowed=frozenset()):
     """A rewriting tool run, `gh pr checkout` or a git write in one segment; allowed passes unless whole_tree()."""
-    if any(w.split("=")[0] in FIX_FLAGS for w in words) or (
-            {"-u", "--update"} & set(words) and TEST_RUNNERS & {w.rsplit("/", 1)[-1] for w in words}):
+    if (any(w.split("=")[0] in FIX_FLAGS for w in words) or (
+            {"-u", "--update"} & set(words) and TEST_RUNNERS & {w.rsplit("/", 1)[-1] for w in words})) and not only_searches(
+                words, pos):
         return True
     if any(words[i].rsplit("/", 1)[-1] == "gh" and words[i + 1:i + 3] == ["pr", "checkout"] for i in pos):
         return True
@@ -3443,7 +3610,8 @@ def sent(views, u, cmd="", outputs=True):
 
 def commits(line):
     for seg in re.split(r"[;&|()`]", line):
-        if any(sub == "commit" for sub, _ in git_subs(split_words(seg))):
+        words = split_words(seg)
+        if any(sub == "commit" for sub, _ in git_subs(words, exec_positions(words))):
             return True
     return False
 
@@ -5303,6 +5471,7 @@ def main():
     LINE.update(cwd=safe(hook_cwd, raw), tmpdir=TMPDIR_REF.search(flat) is not None,
                 vars=re.search(r"[$`]", TMPDIR_REF.sub("", flat)) is not None,
                 pushvar=push_var(flat.replace("\\\\\\n", "")))
+    LINE.update(rm_expansions(flat) if LINE["vars"] else {"hidden": False})
     cmd = continued(messages(cmd), True)
     # Read after messages(): a commit message that names push.default is no config the push reads.
     LINE["pushcfg"] = re.search(r"push\.default", cmd, re.I) is not None
@@ -5328,6 +5497,8 @@ def main():
         view(cmd, ";", mask=True), view(cmd, " ", mask=True)]))
     LINE["cd"] = any(re.search(r"(?:^|[\s;&|()`])(?:cd|chdir|pushd|popd)(?:[\s;&|()`]|$)", v) for v in views)
     LINE["elsewhere"] = LINE["cd"] or any(map(git_elsewhere, views))
+    LINE["feeds"] = (agent(raw) not in READ_ONLY | WRITERS or re.search(r"\$\(|`", plain) is not None
+                     or runs_variable(plain) or any(map(feeds_line, views)))
     for v in views:
         # Past the hook timeout Claude Code would run the command unchecked, so a slow one asks instead.
         if time.monotonic() - began > SCAN_SECONDS or scan_cost(v) > SCAN_COST:

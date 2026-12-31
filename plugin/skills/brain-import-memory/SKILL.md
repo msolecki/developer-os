@@ -15,8 +15,10 @@ Use a vault path the user or the calling skill gave you in this conversation (re
 
 ## 2. Find the memory folder
 
+`<config>` is `C` as the first line below sets it: a `CLAUDE_CONFIG_DIR` inside the current repository, which a project's settings can set, is ignored (D5), and so is one that does not exist. Start every command that uses `$C` with that line.
+
 ```bash
-C="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+C=$CLAUDE_CONFIG_DIR; R=$(git rev-parse --show-toplevel 2>/dev/null); d=$(cd "$C" 2>/dev/null && pwd -P); [ "$d" ] || C=; while [ "$R" ] && [ "$d" ]; do [ "$d" -ef "$R" ] && C=; d=${d%/*}; done; C=${C:-$HOME/.claude}
 # all worktrees of a repository share one memory folder, named after the main checkout
 P=$(g=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && cd "$g/.." && pwd -P || pwd -P)
 M=$(jq -r '.autoMemoryDirectory // empty' "$C/settings.json" 2>/dev/null)
@@ -81,7 +83,8 @@ Apply which? A: all (recommended)  B: list numbers  C: none
 Show each `new` note in full and each `add` as a diff before asking. `covered` and `skip` lines need no answer. When auto memory is still on (the last command in step 2 did not print `false`), the list ends with the `setting` item; preview it without writing anything:
 
 ```bash
-S="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"; if jq -e . "$S" >/dev/null 2>&1; then jq '.autoMemoryEnabled = false' "$S" | diff "$S" -; else echo "no valid $S"; fi
+C=$CLAUDE_CONFIG_DIR; R=$(git rev-parse --show-toplevel 2>/dev/null); d=$(cd "$C" 2>/dev/null && pwd -P); [ "$d" ] || C=; while [ "$R" ] && [ "$d" ]; do [ "$d" -ef "$R" ] && C=; d=${d%/*}; done; C=${C:-$HOME/.claude}
+S="$C/settings.json"; if jq -e . "$S" >/dev/null 2>&1; then jq '.autoMemoryEnabled = false' "$S" | diff "$S" -; else echo "no valid $S"; fi
 ```
 
 When it prints `no valid …`, the `setting` item shows the key to add by hand instead of a diff, as step 5 does.
@@ -90,10 +93,10 @@ When it prints `no valid …`, the `setting` item shows the key to add by hand i
 
 - `new`: write it exactly as brain-capture's steps 5 and 6 do: the secret-pattern scan first (anything but a clean result writes nothing and asks), then `_inbox/<name>.md` in brain-capture's note format, with its case-insensitive name check (`-2` suffix otherwise), `status: active`, `verified:` today, no `expires:`, `origin: external` when its text came from outside the session owner, and today's `created` and `updated` (the user's number approved exactly that text, D4 amended 2026-12-20). It stays in `_inbox/` until brain-review files it.
 - `add`: edit only the named note, never an expired, superseded or archived one (step 3), append in the matching section, keep its structure and existing keys, set `updated:` to today (a note tagged `compiled` without `compiled:` first gets it, with its old `updated` date; a `status: inbox` note also gets `expires:` today plus 30 days, since expiry never counts from `updated`). Before the edit, run brain-capture's step 5 secret scan on the note as it will exist; anything but a clean result writes nothing and asks. The user's number is the approval decision D4 requires for editing that note.
-- `preference`: append the lines to `<config>/CLAUDE.md` in place (`C="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"; [ -f "$C/CLAUDE.md" ] && printf '\n%s\n' … >> "$C/CLAUDE.md"`; when the file is missing, give the lines to the user), never with `mv` or a full rewrite; run the same secret scan on them first.
+- `preference`: append the lines to `<config>/CLAUDE.md` in place (after step 2's `C=` line, in the same call: `[ -f "$C/CLAUDE.md" ] && printf '\n%s\n' … >> "$C/CLAUDE.md"`; when the file is missing, give the lines to the user), never with `mv` or a full rewrite; run the same secret scan on them first.
 - `project-rule`: show the diff to the project file and apply it; when the repository says its instruction files change only on the owner's request, give the lines to the user instead.
 
-- `setting`: in one call, write and validate a temporary copy, then copy it over the original in place: `S=…; t="$S.import-memory"; jq '.autoMemoryEnabled = false' "$S" > "$t" && jq -e . "$t" >/dev/null && cat "$t" > "$S"; rm -f "$t"`. If `settings.json` is missing, not valid JSON or `jq` is absent, change nothing and show the key to add by hand. `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in the environment also turns it off and wins over the setting. Then run the last command of step 2 again: when it does not print `false`, a project settings file (`.claude/settings.local.json` or `.claude/settings.json`) still sets it, so name that file and say auto memory stays on in this project.
+- `setting`: in one call, write and validate a temporary copy, then copy it over the original in place (`C` and `S` set as in step 4's preview): `S="$C/settings.json"; t="$S.import-memory"; jq '.autoMemoryEnabled = false' "$S" > "$t" && jq -e . "$t" >/dev/null && cat "$t" > "$S"; rm -f "$t"`. If `settings.json` is missing, not valid JSON or `jq` is absent, change nothing and show the key to add by hand. `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in the environment also turns it off and wins over the setting. Then run the last command of step 2 again: when it does not print `false`, a project settings file (`.claude/settings.local.json` or `.claude/settings.json`) still sets it, so name that file and say auto memory stays on in this project.
 
 Leave every memory file where it is: the import copies knowledge, it does not move files.
 

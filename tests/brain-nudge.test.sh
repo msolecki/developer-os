@@ -79,6 +79,16 @@ check "a read-only Explore dispatch: silent" "$r" silent
 check "a read-only dispatch spends no marker" "$v" no
 run brain-nudge.py "$(json a16 "$tmp/empty.jsonl" Agent ',"tool_input":{"subagent_type":"developer-os:scout"}')"
 check "a scout dispatch: silent" "$r" silent
+# HOOKS-32: a review or a verification of finished work is no large task.
+for a in architecture-reviewer code-reviewer database-reviewer frontend-reviewer infra-reviewer \
+  performance-engineer security-auditor verifier; do
+  [ -f "$hooks/../agents/$a.md" ] && v=yes || v=no
+  check "$a is an agent of the plugin" "$v" yes
+  run brain-nudge.py "$(json a16 "$tmp/empty.jsonl" Agent ',"tool_input":{"subagent_type":"developer-os:'"$a"'"}')"
+  check "a $a dispatch: silent" "$r" silent
+done
+[ -e "$tmp/data/brain-nudge/a16" ] && v=yes || v=no
+check "a review dispatch spends no marker" "$v" no
 run brain-nudge.py "$(json a16 "$tmp/empty.jsonl" Agent ',"tool_input":{"subagent_type":"developer-os:implementer"}')"
 check "a later implementer dispatch still reminds" "$r" fire
 rm -f "$tmp/data/errors.jsonl"

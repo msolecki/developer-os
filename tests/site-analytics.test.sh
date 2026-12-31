@@ -179,5 +179,21 @@ t('a visitor sees the notice, also when nothing is sent', () => {
   eq([!!load().footer.notice, !!load({ navigator: { doNotTrack: '1' } }).footer.notice], [true, true], 'notice')
 })
 t('site.js loads analytics.js on every page', () => eq(/assets\/analytics\.js/.test(siteJs), true, 'loader'))
+t('the skills filter finds a skill typed with spaces or hyphens', () => {
+  const skills = ['bug-triage', 'pr-cycle', 'code-review'].map(name => ({ textContent: name + 'What it does.', hidden: false }))
+  const filter = part({ value: '' }), status = { textContent: '' }
+  const document = {
+    documentElement: { getAttribute: () => '' }, body: { appendChild() {} },
+    createElement: () => ({ setAttribute() {}, pathname: '/' }),
+    getElementById: id => id === 'skill-filter' ? filter : id === 'skill-filter-status' ? status : null,
+    querySelector: () => null, querySelectorAll: s => s === '.lib li' ? skills : [],
+  }
+  vm.runInNewContext(siteJs, { document, window: { addEventListener() {} }, location: { pathname: '/', search: '' }, setTimeout() {} })
+  for (const [typed, want] of [['bug triage', 'bug-triage'], ['pr cycle', 'pr-cycle'], ['Code   review', 'code-review'], ['code-review', 'code-review']]) {
+    filter.value = typed
+    filter.on('input')
+    eq([skills.filter(s => !s.hidden).map(s => s.textContent.replace('What it does.', '')), status.textContent], [[want], '1 skill matches.'], typed)
+  }
+})
 process.exit(failed)
 JS

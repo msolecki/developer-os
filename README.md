@@ -30,7 +30,7 @@ user-level or project instructions authorize commits (D38). To turn that off, sa
 that the agent must ask before each commit: there is no plugin option for it. A push or merge waits for your yes
 unless your request already asked for it.
 
-**Always-on cost.** A session loads at most 29,008 characters (about 7,252 tokens) of rules, notices, an output style and the listing of
+**Always-on cost.** A session loads at most 29,094 characters (about 7,273 tokens) of rules, notices, an output style and the listing of
 skills and agents (names, descriptions, agent tool lists); `bash scripts/check.sh` prints the figure. The hooks start one Python process before each shell, file-edit
 or WebFetch call, a second one after each file edit, a third after a failed call, one before each Agent or Workflow dispatch, one when a subagent starts, one at the end of each turn, and up to four at a session start or compaction.
 
@@ -111,8 +111,8 @@ The plugin has 11 hooks:
 | A new session, `/clear` or a compaction in a repository whose `_Context.md` names a vault project | One line per project note from the vault, at most 25, the notes matching the branch's work first (after a compaction the hub and the next 5) | `DEVELOPER_OS_BRAIN_INDEX=off` |
 | Before a risky Bash, Monitor or PowerShell call, Edit, Write, MultiEdit, NotebookEdit or WebFetch | The guard asks for your confirmation; in `claude -p` an ask resolves to a denial. It records each ask in its local ask log | Disable the plugin; quiet one rule in your user-level `developer-os-guard.json`; `DEVELOPER_OS_GUARD_LOG=off` stops only its local logs |
 | After an edit adds a risky construct (`eval(`, `shell=True`, `.innerHTML =` and the like); with a vault configured, at an agent's first edit of a file (not in a `claude -p` main session) | A note to the agent with the safer form; up to 2 of the project's vault notes that match the file's path | `DEVELOPER_OS_PATTERNS=off`; the vault notes alone: `DEVELOPER_OS_BRAIN_INDEX=off` |
-| With a vault configured, the first agent or workflow dispatch, or the first plan written under `docs/plans/`, in a session that has not run brain-search | One reminder to the agent to run brain-search and pass the notes it finds to running agents and later briefs | `DEVELOPER_OS_BRAIN_INDEX=off` |
-| The same call fails for the third time, each failure within 10 minutes of the last (and every third time after) | The agent is told to diagnose instead of retrying; from the sixth failure, to stop and ask you | `DEVELOPER_OS_REPEAT_FAILURE=off` |
+| With a vault configured, the first agent or workflow dispatch (a look-up or reviewer agent does not count), or the first plan written under `docs/plans/`, in a session that has not run brain-search | One reminder to the agent to run brain-search and pass the notes it finds to running agents and later briefs | `DEVELOPER_OS_BRAIN_INDEX=off` |
+| The same call fails for the third time, each failure within 10 minutes of the last (and every third time after) | The agent is told to diagnose instead of retrying; from the sixth failure, to stop and ask you (a subagent or a headless run is told to report back instead) | `DEVELOPER_OS_REPEAT_FAILURE=off` |
 | After 30 tool calls (and again after each further 30 since the last nudge or session-retro), at a turn that ends with the status block and no open question, not while `/loop` or another scheduled wakeup is pending | The agent is asked to offer the session-retro wrap-up | `DEVELOPER_OS_CAPTURE_NUDGE=off` |
 
 Six of these switches are also plugin options under `/plugin` (`notices`, `brain_index`, `parallel_rules`,
@@ -165,8 +165,8 @@ vault") and enable the **Bases** and **Templates** core plugins, with `templates
 folder.
 
 For project repositories, start from the files in [`plugin/project-template/`](plugin/project-template/). The
-plugin ships them, and project-init offers to copy the ones that are useful with placeholders and that a project
-lacks, after your approval. To copy them
+plugin ships them; project-init offers to copy `CLAUDE.md` and `.gitignore` when a project lacks them, after your
+approval, and docs-sync creates `AGENTS.md`, `_Context.md` and `docs/index.md` from the code. To copy them
 yourself from the installed plugin (`-n` skips files the project already has, so merge those by hand; the copy includes
 `.claude/settings.json`, which offers the plugin to everyone who trusts the folder):
 

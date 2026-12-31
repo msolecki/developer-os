@@ -23,8 +23,9 @@ STACKS = [("node", ("package.json",), {"nodejs", "javascript", "js"}),
           ("go", ("go.mod",), {"golang"})]
 COMPACT_NOTES = 6  # after a compaction: the hub and the next 5 notes
 # Ranking by the branch's work: its name, the files its commits and the index change (D30, amended 2026-12-30).
-BASES = ("development", "origin/development", "dev", "origin/dev", "main", "origin/main", "master", "origin/master")
-DEFAULT_BRANCHES = {"development", "dev", "main", "master", "HEAD"}
+BASES = ("development", "origin/development", "develop", "origin/develop", "dev", "origin/dev", "main", "origin/main",
+         "master", "origin/master")
+DEFAULT_BRANCHES = {"development", "develop", "dev", "main", "master", "HEAD"}
 MAX_COMMITS, MAX_PATHS, GIT_SECONDS, WORK_SECONDS = 50, 300, 1, 2.0
 
 
