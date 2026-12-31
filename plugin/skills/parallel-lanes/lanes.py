@@ -227,19 +227,7 @@ def spawn(script, args, cwd, log, mode):
     with open_private(log, mode) as out:
         p = subprocess.Popen(["sh", "-c", script, "lane"] + args, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out,
                              stderr=subprocess.STDOUT, start_new_session=True, env=lane_env())
-    keep_awake(p.pid)
     return p.pid
-
-
-def keep_awake(pid):
-    """On macOS a detached lane stalls in idle sleep; fails open: no caffeinate, no keep-awake."""
-    if sys.platform != "darwin":
-        return
-    try:
-        subprocess.Popen(["caffeinate", "-i", "-w", str(pid)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, start_new_session=True)
-    except (OSError, ValueError):
-        pass  # no caffeinate: the lane runs without keep-awake, as the docstring says
 
 
 def session_id():

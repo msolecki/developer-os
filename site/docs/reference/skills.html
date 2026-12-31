@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@2e45d70f659c">
+<meta name="dos-source" content="docs/reference/skills.md@9cfebc88b550">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -706,7 +706,7 @@ the run directory and leaves <code>_integrate</code> alone; a lane worktree whos
 switched) stays, because commits made there may be on no branch once it is gone; a lane or <code>_hook</code> worktree that holds another registered worktree
 stays (compared by device and inode), in <code>clean</code> and in <code>integrate</code>, since its status does not show that one's ignored
 directory; when the run is finished or abandoned with no lane left to resume,
-the skill then deletes the run's <code>## parallel-lanes</code> section of <code>docs/plans/.devos-state.md</code>. On macOS each lane runs under <code>caffeinate -i -w</code>. The skill's
+the skill then deletes the run's <code>## parallel-lanes</code> section of <code>docs/plans/.devos-state.md</code>. The skill's
 <code>allowed-tools</code> pre-approves only <code>python3 -I &quot;${CLAUDE_SKILL_DIR}/lanes.py&quot; status|conflicts</code>; launch, resume,
 stop, integrate and clean go through your permission settings. Its procedures are in <code>references/</code> beside
 <code>SKILL.md</code>, one per mode, with the merge procedure in <code>references/merge.md</code> shared with implement-backlog. Each lane has a runnable <code>Check</code> next to its <code>Done when</code>; the

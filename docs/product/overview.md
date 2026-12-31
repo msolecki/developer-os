@@ -36,7 +36,7 @@ stored index, binary or network call in the plugin's hooks. Nine skill scripts s
 `git` in brain-capture, brain-garden, docs-sync, session-retro, implement-backlog (two scripts) and parallel-lanes;
 `gh auth status` (which asks GitHub whether the login works) and version checks in setup-check; in parallel-lanes also
 the `claude -p` lanes you approved (through `sh`), each lane's check and the repository's `pre-commit` hook at
-integrate, `caffeinate` on macOS, `ps` and `lsof`; and `git ls-files` and the screened backlog `Check`s (`sh -c`) in
+integrate, `ps` and `lsof`; and `git ls-files` and the screened backlog `Check`s (`sh -c`) in
 audit-to-backlog's `run_checks.py`, used by its Workflow variant only; a script a `Check` runs must be tracked and
 named with `--read`.
 

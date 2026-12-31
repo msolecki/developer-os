@@ -107,6 +107,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (SKILLS-44).
 - `brain-nudge.py` no longer matches `Task`, the Agent tool's name before Claude Code 2.1.63, and project-baseline
   points its after-edit hook item to the hook guide (HYG-02).
+- parallel-lanes no longer starts `caffeinate` for a lane on macOS, so a Mac that goes to sleep pauses its lanes.
 
 ### Fixed
 

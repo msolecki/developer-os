@@ -476,7 +476,7 @@ result reports zero), the resume refusals (a forged `pids.txt` line never reache
 preview (a lane still running is left out; a failing `git merge-tree` exits 1), stop (a lane whose wrapper alone was
 killed still runs and resume refuses it; stop ends the group and its child), `launch --missing` after a failed spawn,
 `clean` (plan, then `--apply`: dirty worktree kept, empty branch deleted, report copied), the stream-json turns and
-last action, the default output style argument, and caffeinate on macOS through a stub; integrate (two `DONE` lanes
+last action, and the default output style argument; integrate (two `DONE` lanes
 merged in order with `--no-ff`; a red check, a report that is not `DONE`, uncommitted changes and a changed prompt
 refused; a conflict stops mid-merge; the main checkout's HEAD and index unchanged); the stub's child lives while its
 marker file exists and the cases poll process state against a deadline, so they hold under load; the stub writes

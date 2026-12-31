@@ -695,7 +695,7 @@ the run directory and leaves `_integrate` alone; a lane worktree whose HEAD is n
 switched) stays, because commits made there may be on no branch once it is gone; a lane or `_hook` worktree that holds another registered worktree
 stays (compared by device and inode), in `clean` and in `integrate`, since its status does not show that one's ignored
 directory; when the run is finished or abandoned with no lane left to resume,
-the skill then deletes the run's `## parallel-lanes` section of `docs/plans/.devos-state.md`. On macOS each lane runs under `caffeinate -i -w`. The skill's
+the skill then deletes the run's `## parallel-lanes` section of `docs/plans/.devos-state.md`. The skill's
 `allowed-tools` pre-approves only `python3 -I "${CLAUDE_SKILL_DIR}/lanes.py" status|conflicts`; launch, resume,
 stop, integrate and clean go through your permission settings. Its procedures are in `references/` beside
 `SKILL.md`, one per mode, with the merge procedure in `references/merge.md` shared with implement-backlog. Each lane has a runnable `Check` next to its `Done when`; the
