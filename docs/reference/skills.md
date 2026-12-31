@@ -300,8 +300,8 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
 - **Review:** code-review on the branch's diff against the base, local commits the PR does not show included (they
   are named in the questions), or a passing review of the same head from this session reused; the conflict resolutions
   sent to `code-reviewer`; and the
-  unresolved review threads rated P0–P3, those from non-collaborators marked. Without findings it asks nothing, and with
-  nothing to push it skips the suite, the fix review and the push. Fix commits are reviewed again before the push (at most two
+  unresolved review threads rated P0–P3, those from non-collaborators marked. Without findings it asks nothing, and only
+  when nothing at all is unpushed, its own merge commits included, it skips the suite, the fix review and the push. Fix commits are reviewed again before the push (at most two
   rounds). A `COMMENT` from a blocked reviewer is not a review: one retry, then it stops before the
   push.
 - **Checks:** the fast check before each fix commit, the full suite once before the push; its repairs are committed
