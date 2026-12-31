@@ -2170,7 +2170,7 @@ def removes(words, at, fed, closed=False):
     return False
 
 
-DEFAULT_BRANCHES = {"main", "master", "development", "dev"}
+DEFAULT_BRANCHES = {"main", "master", "development", "develop", "dev"}
 # `git push` options whose value is the next word, so it is neither the remote nor a refspec.
 PUSH_VALUE = {"--repo", "-o", "--push-option", "--receive-pack", "--exec"}
 BRANCH = {}

@@ -4015,6 +4015,15 @@ pnpm exec playwright test --grep add to cart
 echo " npm test -t "; npm install zod; " x "
 echo $'\' npm test -t "' ; npm install zod; echo "a"
 EOF
+# FLOW-82: git-flow's shared branch
+table ask 'guard:push-default' <<'EOF'
+git push origin develop
+git push origin HEAD:develop
+EOF
+table pass '' <<'EOF'
+git push origin feature/develop
+git push origin develop-x
+EOF
 
 [ $fail -eq 0 ] && echo "guard: all passed (shard $shard, $case_no cases in all)"
 exit $fail
