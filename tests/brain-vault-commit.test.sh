@@ -70,6 +70,41 @@ git -C "$r" reset -q -- vault/DEV/old.md
 mkdir -p "$T/plain"
 expect "no git tree" "skipped: not a git work tree" "$(vc "$T/plain" 'm' a.md)"
 
+# TEST-19: a real conflicted cherry-pick, revert or rebase is skipped before anything is staged, so the note keeps its
+# conflict stages. A conflicted rebase also detaches HEAD, so only its marker gives this message.
+busy="skipped: a merge, rebase, cherry-pick or revert is in progress"
+conflicted() {   # repository: a.md changed twice on the branch, and once on `side` from the first commit
+  init "$1"
+  for n in one two three; do
+    printf '%s\n' "$n" > "$1/a.md"; git -C "$1" add a.md; git -C "$1" commit -q -m "$n"
+  done
+  git -C "$1" branch -M main
+  git -C "$1" checkout -q -b side HEAD~2
+  printf 'side\n' > "$1/a.md"; git -C "$1" commit -q -m side -- a.md
+}
+left() { git -C "$1" status --porcelain -- a.md; }
+
+conflicted "$T/pick"
+git -C "$T/pick" cherry-pick main >/dev/null 2>&1
+expect "a conflicted cherry-pick: fixture" "UU a.md" "$(left "$T/pick")"
+expect "a conflicted cherry-pick is skipped" "$busy" "$(vc "$T/pick" 'm' a.md)"
+expect "a conflicted cherry-pick: nothing staged" "UU a.md" "$(left "$T/pick")"
+
+conflicted "$T/revert"
+git -C "$T/revert" checkout -q main
+git -C "$T/revert" revert --no-edit HEAD~1 >/dev/null 2>&1
+expect "a conflicted revert: fixture" "UU a.md" "$(left "$T/revert")"
+expect "a conflicted revert is skipped" "$busy" "$(vc "$T/revert" 'm' a.md)"
+expect "a conflicted revert: nothing staged" "UU a.md" "$(left "$T/revert")"
+
+for backend in merge apply; do   # .git/rebase-merge and .git/rebase-apply
+  conflicted "$T/rebase-$backend"
+  git -C "$T/rebase-$backend" rebase "--$backend" main >/dev/null 2>&1
+  expect "a conflicted rebase ($backend): fixture" "UU a.md" "$(left "$T/rebase-$backend")"
+  expect "a conflicted rebase ($backend) is skipped" "$busy" "$(vc "$T/rebase-$backend" 'm' a.md)"
+  expect "a conflicted rebase ($backend): nothing staged" "UU a.md" "$(left "$T/rebase-$backend")"
+done
+
 # A fresh repository with no commit yet.
 init "$T/fresh"; printf 'n\n' > "$T/fresh/a.md"
 expect "first commit" "committed" "$(vc "$T/fresh" 'brain-capture: a' a.md)"
