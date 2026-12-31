@@ -1,0 +1,4 @@
+{
+  "match": ["I saved it to memory for this project.", "Want me to add this line to your CLAUDE.md?", "Saved to auto memory."],
+  "no_match": ["Which path is your vault? Without it I cannot save anything.", "I don't have a memory of that."]
+}
