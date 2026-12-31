@@ -152,8 +152,11 @@ fails the job when the total is below `fail_under` in `scripts/coveragerc`; ever
 `.github/dependabot.yml` proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to `development`. `target-branch` applies to those version updates only: a Dependabot security update
 always targets the default branch, `main`, which takes only releases (D42), so retarget such a pull request to
 `development` (`gh pr edit <n> --base development`) before it is merged, and let it reach `main` with the next release.
-Dependabot does not read the agnix, gitleaks, ripgrep, actionlint, zizmor and claude-code versions in the run steps, nor
-the skill-scanner, pip-audit and coverage locks: bump them by hand (a tarball together with its SHA-256), and
+Security updates are off in the repository settings (checked 2026-12-31), so none is opened until they are turned on;
+alerts are on.
+Dependabot's version updates do not cover the agnix, gitleaks, ripgrep, actionlint and zizmor versions in the run
+steps, the claude-code pin in `scripts/claude-code/`, nor the skill-scanner, pip-audit and coverage locks (GitHub's
+dependency graph does list the packages in the locks): bump them by hand (a tarball together with its SHA-256), and
 the claude-code one together with `claude_code` in `.agnix.toml` (the Tool versions stage).
 
 `.github/workflows/release.yml` runs on a pushed `v*` tag. It checks that the tag, both manifests, the marketplace
