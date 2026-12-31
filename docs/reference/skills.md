@@ -168,6 +168,8 @@ standard.
 - **Applying:** approved documentation items that span more than three docs without uncommitted changes
   may go to the `docs-writer` agent, while `.gitignore` and instruction-file items are applied by the
   session itself; any new file or hunk no approved item covers is listed and kept only on a yes.
+- **Never:** it reads no session transcript and no file outside the repository, except the plugin's own project
+  template and the plugin files the skill links.
 
 ### instruction-review
 
@@ -417,10 +419,11 @@ subject, and a branch or remote name outside the safe pattern of
 commit or the push is final; it never merges the PR. It decides trust before anything else
 ([the shared rule](../../plugin/skills/open-pr/references/repository-trust.md)): your own project
 gets no new question, while in a repository that is not trusted it asks before the fast check, the full suite and the
-commit and push hooks, naming their commands and the hook, filter and merge programs of the git config, stops without
+commit and push hooks, naming their commands and the programs its git config names, stops without
 a yes, creates the branch with hooks off, and gives code-review
 the `Untrusted repository` line. After a passing review, with the branch not behind the base, it offers merge-when-green
-first and pr-cycle only for open P2 or P3 findings; otherwise pr-cycle first.
+first and pr-cycle only for open P2 or P3 findings; otherwise pr-cycle first. Without a PR (no working `gh`) it offers
+no merge-when-green and names the compare URL.
 
 ### Which PR skill
 
@@ -977,7 +980,7 @@ summary or status that no longer fits). A note of the slug whose `refs:` file ch
 `verified` date (checked with `git -C <repository root>`, so the working directory does not matter) is listed under Verify, with a `Changed refs` count; the skill does not edit it. A drifted code fact is usually replaced by a link to the
 repository doc, since the hub keeps only what outlives the repository. A claim it cannot check is
 listed as unchecked, not changed. Applied edits set `updated` to today, except link, marker and frontmatter edits alone in a
-hub that has `verified` (a rewritten `summary` is a claim, so it does raise `updated`). The hub text passes brain-capture's secret scan before it is written. A hub still `status: inbox` also gets `expires:` 30 days ahead, or an old draft would stay expired. An applied
+hub that has `verified` (a rewritten `summary` is a claim, so it does raise `updated`). The hub text passes brain-capture's secret scan before it is written or moved. A hub still `status: inbox` also gets `expires:` 30 days ahead, or an old draft would stay expired. An applied
 `archived` status moves the hub to `_archive/` (after the name and same-name checks) and commits both paths.
 
 ### brain-import-memory

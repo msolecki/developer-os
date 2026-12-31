@@ -12,7 +12,7 @@ site/skills/cleanup.html c8590f353745
 site/skills/client-reply.html 94ddbf3057df
 site/skills/code-review.html 278e826e559e
 site/skills/deploy-checklist.html a8b26ab962a8
-site/skills/docs-sync.html ae006c716d33
+site/skills/docs-sync.html 995f9f35fef2
 site/skills/fix-pr.html baf6c1939b0d
 site/skills/implement-backlog.html 38cdae78af0d
 site/skills/incident-postmortem.html a94a61f3fa02

@@ -360,8 +360,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - pr-cycle, fix-pr, code-review and bug-triage decide whether the repository is trusted before they run anything, as
   open-pr does. In someone else's repository each names the commands it would run and waits for your yes; your own
   project gets no new question (SEC-42).
-- In a repository that is not trusted, open-pr, pr-cycle, fix-pr, code-review and bug-triage name the hook, filter and
-  merge programs of its git config and wait for your yes before a git command can start one; parallel-lanes does the
+- In a repository that is not trusted, open-pr, pr-cycle, fix-pr, code-review and bug-triage name the programs its
+  git config names and wait for your yes before a git command can start one; parallel-lanes does the
   same, and names the fsmonitor, diff and gpg programs too (`lanes.py programs`). parallel-lanes' script,
   session-retro's state check and docs-sync's moved-reference probe no longer let git fetch lazily in a partial clone
   (SEC-38).
