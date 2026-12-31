@@ -401,7 +401,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (HOOKS-34).
 - The session-start notices no longer download cloud-only inbox notes of a vault on iCloud or Dropbox, and their inbox
   scan stops after 2 s (HOOKS-35).
-- brain-setup and brain-import-memory no longer write to a `CLAUDE_CONFIG_DIR` inside the repository, and brain-setup
+- brain-setup and brain-import-memory no longer write to a `CLAUDE_CONFIG_DIR` inside the repository or one that does not
+  exist, and brain-setup
   no longer counts a `status:` line in a note's body as a promoted note (BRAIN-36).
 - A merge into an inbox note renews its expiry, so the merged text does not expire on the old date, and an approved
   note is not merged into an unreviewed one (BRAIN-37).
@@ -417,7 +418,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - implement-backlog no longer takes the template's `EXAMPLE-01` item as work; it names it once as residue to delete
   (FLOW-91).
 - audit-to-backlog's Workflow variant saves its whole result before the `Check`s run, so a compaction before the merge
-  no longer starts every reviewer again (WF-20).
+  no longer starts every reviewer again (WF-20). A resume from that file shows every command of its `Check`s and runs
+  them only on your yes (SEC-04).
 - Only a parallel agent that writes files gets its own worktree, so a reviewer of uncommitted changes sees them
   (RULES-04).
 - The core rules no longer tell the session to commit what a subagent left uncommitted; it reviews it, and commits

@@ -203,7 +203,8 @@ first dispatch it writes the decision as `Trusted: yes` or `Trusted: no` in its 
 compaction a missing line, or a state file that came with the repository, means not trusted. Each
 perspective's report is written to `docs/plans/.devos-audit/<date>/` (never committed), and a resumed run dispatches
 only the missing ones; the Workflow variant saves its whole result there as `result.json` before the Checks run, and a
-resume with one that is your own starts no reviewer. A state or report file that git tracks, or one that a symlink, a submodule or a look-alike name brought in, resumes nothing and
+resume with one that is your own starts no reviewer, shows you every command of its Checks and runs them only on your
+yes (without it they are reported as not run). A state or report file that git tracks, or one that a symlink, a submodule or a look-alike name brought in, resumes nothing and
 replaces no reviewer: it is reported, the perspective is dispatched as in a fresh run, and the new reports go to a
 directory git tracks nothing in. Every finding needs `file:line`, current-code
 evidence, a fix, a `Done when` and a runnable `Check` (a negated grep paired with `test -f`, no
@@ -867,7 +868,7 @@ or not (connect, only after you agree); in connect mode adds only missing folder
 template, `.gitignore` lines and `types.json` keys, never overwriting a file. Shows the
 `Brain vault:` line, the `additionalDirectories` change and, after a separate yes,
 `"autoMemoryEnabled": false` as one diff, only once the vault holds a promoted note (D24 amended 2026-12-09), and says the optional `brain_vault` plugin option wins over the line; merges absent `.obsidian/types.json` keys after approval;
-then smoke-tests with brain-search, passing it the vault path. A `CLAUDE_CONFIG_DIR` inside the current repository is
+then smoke-tests with brain-search, passing it the vault path. A `CLAUDE_CONFIG_DIR` inside the current repository, or one that does not exist, is
 ignored (`~/.claude` is edited instead), and a note counts as promoted by its frontmatter `status` only. Inside a git repository it proposes a `Vault project slug:` line for `_Context.md` at the git root (the main checkout's in a worktree) and writes it after a yes; without it the note-index hook stays silent there. When the vault is not in a git work tree it offers
 `git init` as a yes/no with the config diff; a new vault gets an initial commit, a connected vault only the
 `.gitignore` lines.
