@@ -35,6 +35,8 @@ From step 1's sections. Worktrees and branches: give no removal command; when th
 
 ## 3. Status block
 
+When the Stop hook started the run, skip this step: the last message already holds the block.
+
 ```
 Done: <what was finished and verified, with evidence>
 Not done: <what remains, and why>
@@ -45,7 +47,7 @@ In Done, write each check that ran as `<command>: <result> at <short SHA>`, the 
 
 ## 4. Findings
 
-List only the items worth acting on under each heading; omit empty headings.
+List only the items worth acting on under each heading; omit empty headings. In a run the Stop hook started, show only findings, cleanup proposals and Needs you lines that are new since the last retro of this session, never offer a declined item again (one offered and not picked), and treat commits the last status block names as nothing to report.
 
 Label every candidate `persistent` (true in the next task) or `this-task` (a temporary path, a limit of this task, a one-off workaround). Only `persistent` items go to the vault or instruction files; a `this-task` item goes at most to the plan.
 
@@ -55,14 +57,14 @@ Route each item, here and in step 4a, by this table:
 
 | What | Where |
 |---|---|
-| user preferences and style corrections | `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/CLAUDE.md` (never auto memory, D24) |
-| lessons and decisions that apply beyond this project | vault, via `developer-os:brain-capture`, after `brain-search` finds no note that says it |
+| user preferences and style corrections | `~/.claude/CLAUDE.md`, or `$CLAUDE_CONFIG_DIR/CLAUDE.md` when that is set outside the repository (one inside it is ignored, as the hooks do); never auto memory (D24) |
+| lessons and decisions that apply beyond this project | vault, via `developer-os:brain-capture`, after `brain-search` finds no note that says it; without a vault, the user-level `CLAUDE.md` of the row above, or leave it to auto memory when that is on |
 | a rule an agent must know before touching this project (a command, a correction) | one line in the project's `AGENTS.md`/`CLAUDE.md`; from step 4a only when the user approves that file by name |
 | other facts about this project (stack, architecture, history) | the project's docs (`docs/reference/` or an ADR) |
 | a repeat a script can detect | a hook or check proposal, as text |
 
-- **Lessons**: a decision or lesson that outlives the task, with its destination. Propose a vault lesson only when it cost a retry, a correction or a re-derivation in this session; a decision needs no such cost. Propose either only after `brain-search` finds no note that already says it. When a note covers the topic but lacks the new part, propose the addition to that note as a diff instead of a new note; step 5 applies it through `developer-os:brain-capture`.
-- **Expiring inbox notes**: when a vault is configured (a path given in this conversation, the `brain_vault` option, which reads `${user_config.brain_vault}` (unset if empty or a `${...}` placeholder), or the user-level `Brain vault:` line), list at most 3 `_inbox/` notes that are not expired and expire within 7 days, today included (on `expires:`, else 30 days after `created`; `developer-os:brain-review` defines expiry). `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/brain-search/expired.py" '<vault>' _inbox --expiring 7` (`../brain-search/expired.py` relative to this skill's base directory when `${CLAUDE_PLUGIN_ROOT}` reads as a literal `${...}`) lists them, soonest first, with each end date; it is another skill's script, so it asks for permission, and a session started by the Stop hook skips this item. Show the first 3, each with its end date, brain-review's `recommend: promote | merge into <note> | reject` and a one-clause reason. Apply only the numbers the user names, as brain-review would.
+- **Lessons**: a decision or lesson that outlives the task, with its destination. Propose a vault lesson only when it cost a retry, a correction or a re-derivation in this session; a decision needs no such cost. Propose either only after `brain-search` finds no note that already says it. When a note covers the topic but lacks the new part, propose the addition to that note as a diff instead of a new note; step 5 applies it through `developer-os:brain-capture`. A vault is configured by a path given in this conversation, the `brain_vault` option, which reads `${user_config.brain_vault}` (unset if empty or a `${...}` placeholder), or the user-level `Brain vault:` line; without a vault, call no brain skill and ask for no path, here or in step 4a, and route the lesson by the table's vault row.
+- **Expiring inbox notes**: when a vault is configured, list at most 3 `_inbox/` notes that are not expired and expire within 7 days, today included (on `expires:`, else 30 days after `created`; `developer-os:brain-review` defines expiry). `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/brain-search/expired.py" '<vault>' _inbox --expiring 7` (`../brain-search/expired.py` relative to this skill's base directory when `${CLAUDE_PLUGIN_ROOT}` reads as a literal `${...}`) lists them, soonest first, with each end date; it is another skill's script, so it asks for permission, and a session started by the Stop hook skips this item. Show the first 3, each with its end date, brain-review's `recommend: promote | merge into <note> | reject` and a one-clause reason. Apply only the numbers the user names, as brain-review would.
 - **Rule candidates**: a correction the user made (e.g. "no, use pnpm"), as a minimal diff to the destination file in instruction-review style. Before proposing one, search the destination's history for its key phrase (`git log -p -S '<phrase>' -- <file>`; in the developer-os repository, `plugin/rules` and `plugin/skills`). If the change reverses an earlier commit, show that commit and ask whether to reverse it.
 - **Check candidates**: the same mistake made at least twice that a lint rule, a test, a `check.sh`-style script or a hook can detect. Propose the check, not a rule; prose does not stop a repeated mechanical mistake. When the mistake is a command or a path the agent should ask about first, propose one entry for the project's `.claude/developer-os-guard.json` (a literal command prefix or a path glob; the guard hook then asks) as a diff.
 - **Plan update**: for the active plan (found as `developer-os:plan-status` finds it: top-level files of the planning location, default `docs/plans/`, and the files of a plan-set subdirectory other than `approved/`, `lanes/` and dot-directories such as `.devos-audit/`; the `Backlog:` files and `.devos-state.md` are not plans; git-ignored plan and backlog files are read and written in the checkout [backlog-paths.md](../audit-to-backlog/references/backlog-paths.md) names). Finished: propose deleting it and the sections of `docs/plans/.devos-state.md` that belong to the finished task (the file only when no section is left), and moving open items to the backlog (the todo path of the project's `Backlog:` line, default `TODO.md`), each as an item in the `developer-os:audit-to-backlog` format with the `PLAN-` prefix and the next free number, P2 unless the user names another, the plan's goal line quoted as `Evidence`, and a `Session N:` line for them. Not finished: the new status line and a Next action ending with `Next session: 3 notes` (what to do first, what to avoid, what is still unverified), and each check that ran in the Done format, so a later commit or edit visibly outdates it.
@@ -76,11 +78,11 @@ Only with a window argument: follow `references/harvest.md` beside this skill. I
 
 ## 5. Apply
 
-Ask which items to apply, by number. Apply only those: new lessons, and an addition to an existing vault note, through `developer-os:brain-capture` (it refuses an expired, superseded or archived note, scans for secrets, asks on the shown paragraph and commits); rule, preference and plan changes as the shown diff. When the destination repository keeps a rules history (in developer-os, the Rules history table in `docs/product/decisions.md`), add one row for each approved rule change: `date | change | target | reason`.
+Ask which items to apply, by number. Apply only those: new vault lessons, and an addition to an existing vault note, through `developer-os:brain-capture` (it refuses an expired, superseded or archived note, scans for secrets, asks on the shown paragraph and commits); rule, preference and plan changes as the shown diff. When the destination repository keeps a rules history (in developer-os, the Rules history table in `docs/product/decisions.md`), add one row for each approved rule change: `date | change | target | reason`.
 
 ## Stop point
 
-Stops after the status block and findings with the question "Which items should I apply?". When started by the Stop hook, that question ends the turn; if nothing qualifies (clean git state, nothing running, no findings), it ends the turn with no output: no status block and no question. After the user answers, it applies the approved items and reports each file it changed.
+Stops after the status block and findings with the question "Which items should I apply?". When started by the Stop hook, that question ends the turn; if nothing qualifies (clean git state, nothing running, no findings; or, after an earlier retro in this session, nothing new since it), it ends the turn with no output: no status block and no question. After the user answers, it applies the approved items and reports each file it changed.
 
 ## Never
 
