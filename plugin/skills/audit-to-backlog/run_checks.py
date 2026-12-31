@@ -19,6 +19,19 @@ STATUSES = ("done", "red", "broken", "rewrite", "timeout", "unread", "blocked")
 VERDICTS = ("CONFIRMED", "UNDECIDED", "REFUTED", "NONE")
 
 
+def reads_a_variable(words):
+    """Whether a test or [ among the words of a command has -v or -R before the next separator."""
+    inside = False
+    for word in words:
+        if re.match(r"[();<>|&]+$", word):
+            inside = False
+        elif word in ("test", "["):
+            inside = True
+        elif inside and word in ("-v", "-R"):
+            return True
+    return False
+
+
 def scripts(command):
     """The paths the command hands to sh, node or python3; ValueError when it does not parse or a path is not plain."""
     if re.search(r"[\x00-\x08\x0a-\x1f\x7f]", command):
@@ -31,6 +44,11 @@ def scripts(command):
         words = list(lex)
     except ValueError:
         raise ValueError("it does not parse as a shell command")
+    # test -v expands an array subscript a second time, and quotes hide the `$(` from the workflow's screen. The whole
+    # command is searched for one, since a quoted `;` or `(` makes the end of the test unknown here.
+    if {"test", "["} & set(words) and (any("[" in w and re.search(r"\$[({\[]|`", w) for w in words)
+                                       or reads_a_variable(words)):
+        raise ValueError("it uses test in a way that may run a command")
     # shlex hands over a quoted `;` like a real one, so a runner that meets a separator before a path is refused: the
     # shell may read that separator as the script's name.
     for word in words + [";"]:

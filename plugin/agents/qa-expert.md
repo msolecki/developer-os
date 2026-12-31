@@ -1,6 +1,6 @@
 ---
 name: qa-expert
-description: Assess test quality and coverage gaps for a named change or module, and write the missing tests when asked. Use when you need to know whether a change is actually verified.
+description: Dispatched by audit-to-backlog (its tests pass) to assess test quality and coverage gaps. Use it directly to learn whether a change is verified, or to write its missing tests.
 tools: Read, Grep, Glob, Bash, Write, Edit, Skill
 model: sonnet
 maxTurns: 100
