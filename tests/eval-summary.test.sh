@@ -266,6 +266,22 @@ spec.loader.exec_module(m); print(m.negative(sys.argv[1], "ghost-case"))' "$T/ta
 expect "an unreadable case.yaml is not negative" False "$(cat "$T/neg.out")"
 expect "an unreadable case.yaml warns naming the case" 1 "$(grep -c 'warning: .*ghost-case.*case.yaml' "$T/neg.err")"
 
+# A crash would exit 1, which the release check reads as a fall that an override accepts.
+big=1$(printf '%0400d' 0)
+printf '{"version":"1.0.0","agentModel":"a","judgeModel":"j","cases":{"c":{"with":%s}}}\n' "$big" > "$T/huge.json"
+printf '{"version":"1.1.0","agentModel":"a","judgeModel":"j","cases":{"c":{"with":0.5}}}\n' > "$T/half.json"
+s --diff "$T/huge.json" "$T/half.json" >/dev/null 2>"$T/err"
+expect "a crash is not a fall in score: it exits 2" 2 $?
+expect "and still prints the traceback" 1 "$(grep -c '^OverflowError' "$T/err")"
+
+# The errored run holds a passing skill-fired grader and no not-* one, and still did not fire.
+printf '%s\n' '{"startedAt":"2030-03-01T10:00:00.000Z","suite":{"modelOverride":"a","judgeModel":"j","plugins":[{"name":"developer-os","version":"9.99.0"}]},
+"cases":[{"name":"trig","aggregates":{"score":1},"arms":{"with":[
+{"error":null,"graders":[{"name":"skill-fired","passed":true}]},
+{"error":"timed out","graders":[{"name":"skill-fired","passed":true}]}]}}]}' > "$T/errored-fired.json"
+s --out-dir "$T/h" "$T/errored-fired.json" >/dev/null 2>&1
+expect "an errored run did not fire" 0.5 "$(field "$T/h/9.99.0.json" 'd["cases"]["trig"]["fired"]')"
+
 expect "eval-history/ in the repository is as it was" "$tracked" "$(ls eval-history 2>/dev/null)"
 
 exit $failed
