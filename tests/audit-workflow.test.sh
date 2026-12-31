@@ -283,6 +283,16 @@ process.exitCode = 1
     if (!/screened by the definition of a safe `Check` in \[triage\.md\]\(\.\.\/implement-backlog\/references\/triage\.md\)/.test(main)) throw new Error('SKILL.md does not link the definition')
   })
 
+  // WF-20: until the merge, the findings are only in the conversation.
+  await t('the skill saves the whole result before the Checks run, and a resume with it starts no reviewer', async () => {
+    const skill = fs.readFileSync(process.argv[2].replace(/audit\.js$/, 'references/workflow.md'), 'utf8')
+    const saved = skill.search(/write the whole returned object, unchanged, to `result\.json` in the `Reports:` directory/)
+    if (saved < 0 || saved > skill.indexOf('to `checks.json`')) throw new Error('workflow.md does not save result.json before checks.json')
+    if (!/On a resume[^\n]*`own:`[^\n]*`result\.json`[^\n]*start no reviewer/.test(skill)) throw new Error('workflow.md does not resume from result.json')
+    const main = fs.readFileSync(process.argv[2].replace(/audit\.js$/, 'SKILL.md'), 'utf8')
+    if (!/On a resume[^\n]*`result\.json`[^\n]*dispatch no reviewer/.test(main)) throw new Error('the resume rule of SKILL.md ignores result.json')
+  })
+
   await t('the skill turns a diff reference into a file list before the call, since some reviewers have no shell', async () => {
     const skill = fs.readFileSync(process.argv[2].replace(/audit\.js$/, 'references/workflow.md'), 'utf8')
     if (!/diff reference[^\n]*git diff --name-only[^\n]*as `scope`/.test(skill)) throw new Error('workflow.md lacks the rule')
@@ -385,6 +395,9 @@ process.exitCode = 1
       'rg [-]-pre=sh x f', 'sort *o f', 'uniq ?x f',
       // a glob whose literal text before it is empty or starts with `-` can expand into an option; any glob in uniq into an operand
       'rg -* f', 'rg --p* pat f', 'rg --pr?=./x.sh pat f', "sort ''*o f", 'sort ""?o f', "rg ''[-]-pre=x pat f", 'uniq a*', 'uniq a?',
+      // SEC-40: test -v and [ -v expand an array subscript a second time, and $''( is no $( to UNSAFE
+      "test -v 'a[$''(cmd)]'", "[ -v 'a[$''(cmd)]' ]", "test -v 'a[${ cmd; }]'", 'test -R x', "test '-v' a", 'test ! -v a',
+      "[ -f a -o -v 'a[$''(cmd)]' ]", "test ';' = x -o -v 'a[$''(cmd)]'", "test 'a[$''(cmd)]' -eq 1", 'test ?v a', '[ -[v] a ]',
     ]
     for (const c of bad) if (await runnable(c)) throw new Error('passed the screen: ' + c)
   })
@@ -402,6 +415,8 @@ process.exitCode = 1
       'rg -n foo . | wc -l', "grep -q 'a => b' f",
       // WF-10: a glob after a literal prefix, or a quoted glob, stays allowed
       'rg pat src/*.py', 'sort a*.txt', 'rg "a*" f', "rg -g '*.md' pat", 'cat a*', 'grep -q x *.md',
+      // SEC-40: -v and a bracket expression stay allowed outside test
+      "test -f a && ! grep -v x a", "test -f a && grep -qE '^[a-z]+$' a", 'test -f src/*.js', '[ a = b ]',
     ]
     for (const c of good) if (!(await runnable(c))) throw new Error('screened out: ' + c)
   })

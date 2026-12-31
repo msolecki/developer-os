@@ -65,6 +65,17 @@ for c in 'sh \";\"' 'sh \"|\"' 'sh' 'sh tests/red.sh\rz' 'sh ../x.sh' 'sh /tmp/x
 done
 expect "the file named ; did not run" no "$([ -e "$r/ran2.log" ] && echo yes || echo no)"
 
+# SEC-40: a recent bash expands the subscript of test -v a second time, so `$''(` runs a command there.
+for c in "test -v 'a[\$''(touch ran4.log)]'" "[ -v 'a[\$''(touch ran4.log)]' ]" "test -v 'a[\${ touch ran4.log; }]'" 'test -R x' \
+  "! test -v x" "[ -f a.txt -o -v x ]" "test ';' = x -o -v 'a[\$''(touch ran4.log)]'" "test '(' a -a -v 'a[\$''(touch ran4.log)]' ')'"; do
+  expect "a test that may run a command is blocked: $c" "T-02	blocked	it uses test in a way that may run a command" \
+    "$(run '[{"id": "T-02", "commands": ["'"$c"'"]}]' | head -n 1)"
+done
+expect "the planted command did not run" no "$([ -e "$r/ran4.log" ] && echo yes || echo no)"
+c="test -f a.txt && ! grep -v hello a.txt && grep -qE '^[a-z]+\$' a.txt"
+expect "a -v and a bracket expression of grep still run" "T-03	done	exit 0" \
+  "$(run '[{"id": "T-03", "commands": ["'"$c"'"]}]' | head -n 1)"
+
 # git ls-files matches a directory by what it holds; an untracked __main__.py in it would run.
 mkdir -p "$r/tools"
 echo x > "$r/tools/tracked.txt"
