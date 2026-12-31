@@ -386,7 +386,8 @@ subject, and a branch or remote name outside the safe pattern of
 [untrusted-data](../../plugin/skills/instruction-review/references/untrusted-data.md) stops it. A hook that refuses the
 commit or the push is final; it never merges the PR. It decides trust before any repository code runs: your own project
 gets no new question, while in a repository that is not trusted it asks before the fast check, the full suite and the
-commit and push hooks, naming their commands, stops without a yes, and gives code-review the `Untrusted repository` line.
+commit and push hooks, naming their commands, stops without a yes, creates the branch with hooks off, and gives code-review
+the `Untrusted repository` line.
 
 ### Which PR skill
 

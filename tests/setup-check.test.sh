@@ -149,6 +149,9 @@ check "an empty option falls back to the line" "$(line vault)" "ok vault: $tmp/v
 printf '{"pluginConfigs":{"developer-os@old":{"options":{}},"developer-os@new":{"options":{"brain_vault":"%s"}}},"autoMemoryEnabled":false}\n' "$tmp/other-vault" > "$cfg/settings.json"
 run
 check "an entry without the option does not hide a later one, as in the hooks" "$(line vault)" "ok vault: $tmp/other-vault (brain_vault option in settings.json)"
+printf '{"pluginConfigs":{"developer-os@developer-os":{"options":["brain_vault"]}},"autoMemoryEnabled":false}\n' > "$cfg/settings.json"
+run
+check "options that are no object count as unset" "$(line vault)" "ok vault: $tmp/vault (Brain vault: line in CLAUDE.md)"
 printf '{"autoMemoryEnabled":false}\n' > "$cfg/settings.json"
 
 printf 'Brain vault: %s\n' "$tmp/gone" > "$cfg/CLAUDE.md"

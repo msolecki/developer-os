@@ -901,6 +901,10 @@ process.exitCode = 1
   await t('a scope path under the read root is named relative to it, and a list holding . is the whole repository', async () => {
     const under = await run({ perspectives: ['correctness'], readRoot: '/tmp/c', scope: ['/tmp/c/src/a.js'] }, { review: () => report('correctness', []) })
     eq([under.r.scope, under.r.notCovered], ['src/a.js', []], 'under the read root')
+    for (const scope of ['/tmp/c', '/tmp/c/', ['/private/tmp/c']]) {
+      const root = await run({ perspectives: ['correctness'], readRoot: '/tmp/c', scope, dirs: ['scripts'] }, { review: () => report('correctness', []) })
+      eq([root.r.scope, root.r.notCovered], ['.', []], 'the read root itself: ' + JSON.stringify(scope))
+    }
     const whole = await run({ perspectives: ['correctness'], scope: ['.'], dirs: ['scripts'] }, { review: () => report('correctness', []) })
     eq([whole.r.scope, whole.calls.filter(c => /^review:/.test(c.opts.label)).length], ['.', 2], 'whole repository')
   })

@@ -187,8 +187,9 @@ def _option(config, name="brain_vault"):
         configs = json.loads(read_regular(os.path.join(config, "settings.json"), 1 << 20)).get("pluginConfigs") or {}
         for key, entry in configs.items():
             # An entry of a marketplace no longer used stays in the file, so one without the option is passed over.
-            if key.split("@")[0] == "developer-os" and name in (entry.get("options") or {}):
-                return entry["options"][name]
+            options = entry.get("options")
+            if key.split("@")[0] == "developer-os" and isinstance(options, dict) and name in options:
+                return options[name]
     except (OSError, ValueError, AttributeError):
         pass  # a missing or malformed settings.json means the option is unset
     return None

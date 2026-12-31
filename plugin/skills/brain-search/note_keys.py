@@ -14,20 +14,20 @@ USAGE = "usage: note_keys.py [-0] [--status <status>[,<status>]] [--external | -
 
 def passes(text, statuses, external):
     meta = notes.frontmatter(text)
-    if statuses is not None and notes.unquote((meta or {}).get("status", "")).lower() not in statuses:
+    closed = meta is not None
+    if not closed:   # an unclosed block or one behind a byte order mark: in doubt its keys count, but never as active
+        meta = notes.frontmatter(text.lstrip("\ufeff") + "\n---\n") or {}
+    status = notes.unquote(meta.get("status", "")).lower()
+    if statuses is not None and (status not in statuses or (status == "active" and not closed)):
         return False
-    if external is None:
-        return True
-    if meta is None:   # an unclosed block: in doubt its `origin` still counts
-        meta = notes.frontmatter(text + "\n---\n") or {}
-    return (notes.unquote(meta.get("origin", "")).lower() == "external") == external
+    return external is None or (notes.unquote(meta.get("origin", "")).lower() == "external") == external
 
 
-def listed(arg):
+def listed(arg, unreadable):
     if not os.path.isdir(arg):
         yield arg
         return
-    for root, dirs, files in os.walk(arg):
+    for root, dirs, files in os.walk(arg, onerror=unreadable):
         dirs[:] = sorted(d for d in dirs if d != "_archive" and not d.startswith("."))
         for name in sorted(files):
             path = os.path.join(root, name)
@@ -50,15 +50,19 @@ def main(args):
     if not args:
         print(USAGE, file=sys.stderr)
         return 2
-    failed = False
+    failed = []
+
+    def unreadable(e, path=None):
+        failed.append(e)
+        print("%s: cannot read (%s)" % (path or e.filename, e.__class__.__name__), file=sys.stderr)
+
     for arg in args:
-        for path in listed(arg):
+        for path in listed(arg, unreadable):
             try:
-                with open(path, encoding="utf-8-sig", errors="replace") as fh:
+                with open(path, encoding="utf-8", errors="replace") as fh:
                     text = fh.read()
             except OSError as e:
-                print("%s: cannot read (%s)" % (path, e.__class__.__name__), file=sys.stderr)
-                failed = True
+                unreadable(e, path)
                 continue
             if passes(text, statuses, external):
                 sys.stdout.write(path + end)

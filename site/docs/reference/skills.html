@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@8a61dded9901">
+<meta name="dos-source" content="docs/reference/skills.md@2e45d70f659c">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -409,7 +409,8 @@ subject, and a branch or remote name outside the safe pattern of
 <a href="https://github.com/msolecki/developer-os/blob/main/plugin/skills/instruction-review/references/untrusted-data.md">untrusted-data</a> stops it. A hook that refuses the
 commit or the push is final; it never merges the PR. It decides trust before any repository code runs: your own project
 gets no new question, while in a repository that is not trusted it asks before the fast check, the full suite and the
-commit and push hooks, naming their commands, stops without a yes, and gives code-review the <code>Untrusted repository</code> line.</p>
+commit and push hooks, naming their commands, stops without a yes, creates the branch with hooks off, and gives code-review
+the <code>Untrusted repository</code> line.</p>
     <h3 id="which-pr-skill">Which PR skill</h3>
     <div class="table-wrap">
       <table>

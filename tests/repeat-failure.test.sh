@@ -95,6 +95,9 @@ check "bad JSON" "$(run 'not json')" silent
 printf '{"pluginConfigs":{"developer-os@old":{"options":{}},"developer-os@new":{"options":{"repeat_failure":false}}}}' > "$tmp/off/settings.json"
 run "$(bash_fail s19 'ls')" CLAUDE_CONFIG_DIR="$tmp/off" >/dev/null; run "$(bash_fail s19 'ls')" CLAUDE_CONFIG_DIR="$tmp/off" >/dev/null
 check "an entry without the option does not hide a later one" "$(run "$(bash_fail s19 'ls')" CLAUDE_CONFIG_DIR="$tmp/off")" silent
+printf '{"pluginConfigs":{"developer-os@x":{"options":["repeat_failure"]}}}' > "$tmp/off/settings.json"
+run "$(bash_fail s21 'ls')" CLAUDE_CONFIG_DIR="$tmp/off" >/dev/null; run "$(bash_fail s21 'ls')" CLAUDE_CONFIG_DIR="$tmp/off" >/dev/null
+check "options that are no object leave the hook on" "$(run "$(bash_fail s21 'ls')" CLAUDE_CONFIG_DIR="$tmp/off")" fire
 # HOOKS-27: the same command in another directory is another call.
 cwd_fail() { printf '{"session_id":"s20","cwd":"%s","tool_name":"Bash","tool_input":{"command":"npm test"}}' "$1"; }
 run "$(cwd_fail /a)" >/dev/null; run "$(cwd_fail /b)" >/dev/null

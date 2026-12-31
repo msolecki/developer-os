@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@e555de04476d">
+<meta name="dos-source" content="docs/product/decisions.md@d61f00a2dab0">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -1748,6 +1748,11 @@ here before reversing a rule.</p>
           <tr><td>2026-12-30</td><td>project-init adds <code>No probes for: &lt;framework&gt;</code> for a web framework without a references file; its template items move to <code>references/template-items.md</code></td><td><code>project-init</code></td><td>Only Next.js has framework probes, so an audit of a Django or Express project read as clean; the drafting rules are needed only when a template item is proposed</td></tr>
           <tr><td>2026-12-30</td><td>A docstring or JSDoc block counts as a comment, written only when a linter, a documentation generator or the project's own public API asks for it; the <code>paths:</code> globs add <code>.mjs</code>, <code>.cjs</code>, <code>.mts</code> and <code>.cts</code></td><td><code>comments-conventions</code></td><td>The rule did not say whether public API documentation falls under "no comment by default"</td></tr>
           <tr><td>2026-12-30</td><td>skill-usage is removed, its <code>## Never</code> rules with it; <code>/skill-doctor</code> replaces it and <code>scripts/usage-report.py --vault</code> prints the vault read-through (D44)</td><td><code>skill-usage</code>, <code>scripts/usage.py</code>, <code>scripts/usage-report.py</code></td><td>Claude Code reports each skill's context cost and use; the rest is analysis for the plugin's maintainer</td></tr>
+          <tr><td>2026-12-31</td><td>fix-pr posts a thread reply only after a successful push, and after "push only" or with nothing to push only on a further yes</td><td><code>fix-pr</code></td><td>A public reply could say "fixed" for a commit the pull request does not have (FLOW-77)</td></tr>
+          <tr><td>2026-12-31</td><td>implement-backlog takes ready P0 and P1 items that no session line names before the next session, and an item's <code>Merged finding</code> lines are part of it</td><td><code>implement-backlog</code></td><td>A new P0 waited behind every P3 session, and an item closed with its second finding unfixed (FLOW-75, FLOW-76)</td></tr>
+          <tr><td>2026-12-31</td><td>parallel-lanes and open-pr decide whether the repository is trusted before any of its code runs; when it is not, the questions name each command and the review only reads</td><td><code>parallel-lanes</code>, <code>open-pr</code></td><td>SEC-27 closed this gap for implement-backlog only (SEC-34)</td></tr>
+          <tr><td>2026-12-31</td><td>A note that is superseded or archived neither survives a merge nor is folded into another note</td><td><code>brain-review</code>, <code>brain-garden</code></td><td>A merge could bring a replaced claim back into a current note (BRAIN-35)</td></tr>
+          <tr><td>2026-12-31</td><td>An approved addition to an inbox note renews its <code>expires</code></td><td><code>brain-capture</code>, <code>brain-import-memory</code></td><td>A note just added to could expire within days of the addition (BRAIN-34)</td></tr>
         </tbody>
       </table>
     </div>

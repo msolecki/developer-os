@@ -110,6 +110,16 @@ for pad in x xy; do
   [ "$(printf '%s\n' "$out" | wc -c | tr -d ' ')" -le 1024 ] || r=no
 done
 check "an overlong Next: is cut to valid UTF-8 and leaves If: in the card" "$r" yes
+check "a cut line says so" "$(printf '%s\n' "$out" | grep '^Next: x' | grep -c '…$')" 1
+# With no If: the cut line fills the section's room exactly, so the card's own cut falls right after it.
+r=yes
+for n in 900 901 1500; do
+  { printf '## implement-backlog\nItem: A-1\nNext: run '; awk -v n="$n" 'BEGIN { for (i = 0; i < n; i++) printf "y"; print "" }'; } > "$repo/docs/plans/.devos-state.md"
+  run compact "$repo"
+  printf '%s\n' "$out" | grep -q '^Next: run y' || r=no
+  [ "$(printf '%s\n' "$out" | wc -c | tr -d ' ')" -le 1024 ] || r=no
+done
+check "a lone overlong Next: stays in the card" "$r" yes
 
 # HOOKS-26: a section of ordinary length at the second compaction keeps its next action and its If:.
 { echo '## implement-backlog'; for i in 1 2 3 4 5 6 7 8 9; do echo "Item$i: a line about as long as a real state line, eighty bytes or so xxxxxxx"; done

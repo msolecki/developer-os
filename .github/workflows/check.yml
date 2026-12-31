@@ -251,7 +251,7 @@ jobs:
           trap 'exit 130' INT
           for t in guard-cpu lanes guard patterns setup-check brain-index state-card hook-helpers hooks-wiring \
             state-card-compactions session-start subagent-rules parallel-rules repeat-failure capture-nudge notices \
-            brain-nudge brain-expired brain-garden brain-vault-commit brain-secret-scan brain-setup-gitignore \
+            brain-nudge brain-expired brain-note-keys brain-garden brain-vault-commit brain-secret-scan brain-setup-gitignore \
             session-retro-state session-retro-harvest session-retro-harvest-success docs-sync-moved-refs worktree-hooks \
             own-file audit-run-checks usage-report lanes-rules lanes-integrate lanes-hook lanes-scan lanes-stop; do
             names=$t

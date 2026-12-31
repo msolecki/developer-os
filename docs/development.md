@@ -418,7 +418,7 @@ a compaction summary is not taken for the user's next prompt;
 `tests/brain-garden.test.sh` runs brain-garden's `garden.py` with a fixed today on a fixture vault and expects the exact
 report (supersede cycles and chains, expiry, compiled notes, refs, archived and broken links, `(waiting for review)`
 hub markers whose note left `_inbox/`, orphans, skipped folders, git-ignored notes), and that the vault template has
-no such marker, that a code fence indented inside a list item hides its links, that a superseded note in `_inbox/` has its `superseded_by` checked, and runs the skill's secret-scan command on a note named `a|b&c.md`; `tests/brain-expired.test.sh` runs `brain-search/expired.py` on the whole vault and on `_inbox`, and its
+no such marker, that a code fence indented inside a list item hides its links, that a superseded note in `_inbox/` has its `superseded_by` checked, and runs the skill's secret-scan command on a note named `a|b&c.md`; `tests/brain-note-keys.test.sh` checks that `brain-search/note_keys.py` reads `status` and `origin` from the frontmatter only, and its usage errors; `tests/brain-expired.test.sh` runs `brain-search/expired.py` on the whole vault and on `_inbox`, and its
 `--expiring` window with a fixed today (today and day 7 in, yesterday and day 8 out, soonest first) and its usage errors;
 `tests/brain-skill-searches.test.sh` runs the searches taken from the brain skills' `SKILL.md` files on temporary
 vaults: brain-project-refresh's hub search on every `project:` form the hooks accept, and the `status:` filters of

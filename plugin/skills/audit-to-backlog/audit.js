@@ -160,6 +160,7 @@ const READ_NOTE = 'Read every file under "' + READ_ROOT + '" by its absolute pat
 function relative(s) {
   if (READ_ROOT === '.' || typeof s !== 'string') return s
   // macOS resolves /tmp and /var to /private/tmp and /private/var.
+  if ([READ_ROOT, '/private' + READ_ROOT].includes(s.replace(/\/+$/, ''))) return '.'
   const at = [READ_ROOT + '/', '/private' + READ_ROOT + '/'].find(p => s.startsWith(p))
   return at ? s.slice(at.length) : s
 }

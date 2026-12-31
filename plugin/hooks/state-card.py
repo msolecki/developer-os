@@ -142,14 +142,15 @@ def section_name(part):
 
 def shorten(part, room):
     """PART in ROOM bytes: its heading, the leading lines that fit, then every `If:` and `Next:` line, which say what
-    to do; an overlong one of those is cut, never inside a UTF-8 character."""
+    to do; an overlong one of those is cut, never inside a UTF-8 character, and ends in an ellipsis."""
     lines = part.split(b"\n")
     head = [lines.pop(0)] if part.startswith(b"## ") else []
     last = [l for l in lines if l.startswith((b"If:", b"Next:"))]
     free = room - sum(len(l) + 1 for l in head) - len(CUT) - 1
     if sum(len(l) + 1 for l in last) > free:
         share = max(0, free // max(1, len(last)) - 1)
-        last = [l[:share].decode("utf-8", "ignore").encode() for l in last]
+        last = [l if len(l) <= share else l[:max(0, share - 3)].decode("utf-8", "ignore").encode() + ("…".encode() if share > 2 else b"")
+                for l in last]
     free -= sum(len(l) + 1 for l in last)
     first = []
     for line in lines:
@@ -239,7 +240,7 @@ def main():
     # Over the cap: cut by bytes, drop the partial last line (it may end inside a UTF-8 character), say so.
     if len(card) > CAP:
         cut = card[:CAP - 40]
-        card = cut[:cut.rstrip(b"\n").rfind(b"\n") + 1] + b"[state card cut at %d bytes]\n" % CAP
+        card = cut[:cut.rfind(b"\n") + 1] + b"[state card cut at %d bytes]\n" % CAP
     sys.stdout.buffer.write(card)
 
 
