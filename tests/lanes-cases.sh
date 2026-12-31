@@ -62,11 +62,12 @@ mkdir -p "$STUB" "$T/bin"
 cat > "$T/bin/claude" <<'SH'
 #!/bin/sh
 lane=$(basename "$PWD")
-cat > /dev/null
+cat > "$STUB/stdin-$lane"
 # Its own PID and its child's, so the test finds them without `ps`, which a sandbox may deny.
 echo "$$" > "$STUB/pid-$lane"
 printf '%s\n' "$@" > "$STUB/args-$lane"
 env | grep '^GIT_CONFIG_' | sort > "$STUB/env-$lane"
+echo "${GIT_NO_LAZY_FETCH-unset}/${GIT_ALLOW_PROTOCOL-unset}" > "$STUB/fetch-$lane"
 printf '%s\n' "$PWD" >> "$STUB/pwd-$lane"
 sid=
 prev=
@@ -263,6 +264,30 @@ expect "a model that reads as a flag is refused" 1 $?
 has "the refusal names the model" "a: model" "$err"
 [ ! -e "$R/pids.txt" ] && ok "nothing starts with a flag as the model" || bad "pids.txt written with a flag as the model"
 
+# LANES-29: integrate refuses a lane that changed what its check names, so launch refuses the pair before any spend.
+# ownedlaunch NAME OWNS CHECK: launches a run whose lane b owns OWNS and has CHECK; its output is in $err.
+ownedlaunch() {
+  mkrepo "$1"
+  sed "s#\"budget_usd\": 1.5,#& \"owns\": [\"$2\"], \"check\": \"$3\",#" "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+  err=$(l launch "$R" 2>&1)
+}
+n=0
+for pair in 'src/r.test.ts|npx eslint src/r.test.ts' 'tests/a.py|pytest tests' 'src/api/|sh src/api/verify.sh' 'src/**|npx eslint src/api'; do
+  n=$((n + 1))
+  ownedlaunch "owned$n" "${pair%|*}" "${pair#*|}"
+  expect "launch refuses the check '${pair#*|}' of a lane that owns ${pair%|*} (LANES-29)" 1 $?
+  has "the refusal names the lane and its path ${pair%|*} (LANES-29)" "b: check names ${pair%|*}, which the lane owns" "$err"
+  [ ! -e "$R/pids.txt" ] && ok "nothing starts with a check on ${pair%|*} (LANES-29)" || bad "pids.txt written with a check on ${pair%|*}"
+done
+ownedlaunch ownedout '../x' 'sh check.sh'
+has "an owned path outside the worktree is refused (LANES-29)" "b: owns is not a list of paths" "$err"
+ownedlaunch ownedglob 'src/*.ts' 'sh check.sh'
+has "an owned path with a wildcard is refused (LANES-29)" "b: owns is not a list of paths" "$err"
+ownedlaunch ownedok 'src/**' 'sh check.sh'
+expect "a check the lane does not own launches (LANES-29)" "" "$(printf '%s\n' "$err" | grep -v '^[ab] [0-9]')"
+settle
+rm -f "$STUB/runs-a" "$STUB/runs-b"  # the cost cases below count from the first run
+
 # git must not run in a worktree whose .git a lane rewrote: launch checks the file first.
 mkrepo rewritten
 printf 'gitdir: fk\n' > "$repo/.worktrees/run/a/.git"
@@ -309,6 +334,13 @@ has "the manifest is denied" "Edit(package.json) Write(package.json) Edit(Makefi
 case "$args" in *"git diff"*) bad "the lane may run git diff, whose --output writes outside the worktree" ;; *) ok "the lane may not run git diff" ;; esac
 hasnt "a dropped deny path is not denied" "Edit(.claude/**)" "$args"
 hasnt "no permission bypass" "skip-permissions" "$args"
+# SEC-41: a bare Edit, Write or Read rule approves the tool outside the worktree too, the run directory included.
+granted=${args#*--allowedTools }
+granted=" ${granted%%--disallowedTools*}"
+has "the lane's allowed tools are read from its arguments (SEC-41)" " Bash(git add:*) " "$granted"
+for tool in Edit Write Read; do
+  hasnt "the lane has no bare $tool rule, which would reach outside its worktree (SEC-41)" " $tool " "$granted"
+done
 laneenv=$(tr '\n' ' ' < "$STUB/env-a")
 has "the lane's git runs no hooks: core.hooksPath is /dev/null" "GIT_CONFIG_KEY_0=core.hooksPath" "$laneenv"
 has "the lane's hooksPath value is /dev/null" "GIT_CONFIG_VALUE_0=/dev/null" "$laneenv"
@@ -349,7 +381,7 @@ expect "resume adds a pids.txt line with the same session id" 2 "$(grep -c "^a [
 args=$(tr '\n' ' ' < "$STUB/args-a")
 has "resume continues the session" "--resume $ida " "$args"
 has "resume keeps the model" "--model sonnet " "$args"
-has "resume keeps the budget, the output style and the tools" "--max-budget-usd 3 --output-format stream-json --verbose --settings {\"outputStyle\":\"default\"} --permission-mode acceptEdits --allowedTools Read Edit Write Glob Grep " "$args"
+has "resume keeps the budget, the output style and the tools" "--max-budget-usd 3 --output-format stream-json --verbose --settings {\"outputStyle\":\"default\"} --permission-mode acceptEdits --allowedTools Glob Grep " "$args"
 has "the log marks the resume" "--- resumed " "$(cat "$R/log-a.txt")"
 out=$(l status "$R")
 row=$(printf '%s\n' "$out" | grep '^| ⚠ a |')
@@ -512,6 +544,82 @@ ln -s "$other/docs/plans/lanes/run" "$R"
 for sub in status clean; do
   has "$sub refuses a link to a run of another checkout" "is refused: it is reached through a symlink" "$(l "$sub" "$R" 2>&1)"
 done
+# SEC-37: `claude -p` asks for no trust, so the project hooks of an untrusted repository and its .mcp.json servers stay out of a
+# lane: only the user's settings are loaded. lanes.json says when the repository is trusted; without it, it is not.
+mkrepo untrusted
+rm -f "$STUB/result-a" "$STUB/exit-a"
+l launch "$R" > /dev/null 2>&1
+settle
+nosettings="--setting-sources user --strict-mcp-config "
+has "launch keeps the project hooks of an untrusted repository out of the lane (SEC-37)" "$nosettings" "$(tr '\n' ' ' < "$STUB/args-a")"
+has "a lane of an untrusted repository keeps the lane settings (SEC-37)" '--settings {"outputStyle":"default"} ' "$(tr '\n' ' ' < "$STUB/args-a")"
+expect "its git fetches no missing object (SEC-38)" "1/" "$(cat "$STUB/fetch-a")"
+l resume "$R" a > /dev/null 2>&1
+settle
+has "resume keeps the project hooks of an untrusted repository out too (SEC-37)" "$nosettings" "$(tr '\n' ' ' < "$STUB/args-a")"
+mkrepo trusted
+sed 's/"max_turns": 50/"trusted": true, &/' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+l launch "$R" > /dev/null 2>&1
+expect "a run of a trusted repository launches (SEC-37)" 0 $?
+settle
+args=$(tr '\n' ' ' < "$STUB/args-a")
+hasnt "a trusted repository's lanes keep its settings (SEC-37)" "--setting-sources" "$args"
+hasnt "a trusted repository's lanes keep its MCP servers (SEC-37)" "--strict-mcp-config" "$args"
+expect "a trusted repository's lanes may fetch (SEC-38)" "unset/unset" "$(cat "$STUB/fetch-a")"
+mkrepo trustword
+sed 's/"max_turns": 50/"trusted": "no", &/' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+has "a trusted that is no boolean is refused (SEC-37)" "lanes.json: trusted is not true or false" "$(l launch "$R" 2>&1)"
+
+# SEC-38: `programs` names what a repository's own git config would start, and starts none of it.
+mkrepo cfgprograms
+expect "a repository whose git config names no program passes (SEC-38)" "none" "$(l programs "$repo" 2>&1)"
+git -C "$repo" config filter.x.smudge "touch '$T/program-marker'; cat"
+git -C "$repo" config filter.x.clean "touch '$T/program-marker'; cat"
+git -C "$repo" config filter.y.process "touch $T/program-marker"
+git -C "$repo" config hook.Planted.event post-checkout
+git -C "$repo" config hook.Planted.command "touch $T/program-marker"
+git -C "$repo" config merge.m.driver "touch $T/program-marker"
+git -C "$repo" config core.fsmonitor "touch $T/program-marker"
+printf '* filter=x merge=m\n' > "$repo/.git/info/attributes"
+printf '[filter "users"]\n\tsmudge = users-own-tool\n' > "$T/users.gitconfig"
+mkdir -p "$repo/sub"
+out=$(GIT_CONFIG_GLOBAL="$T/users.gitconfig" l programs "$repo/sub" 2>&1)
+expect "a git config that names programs stops with exit 1 (SEC-38)" 1 $?
+has "a config-defined hook of an untrusted repository is named with its command (SEC-38)" "hook.Planted.command = touch $T/program-marker" "$out"
+has "a smudge filter of an untrusted repository is named with its command (SEC-38)" "filter.x.smudge = touch '$T/program-marker'; cat" "$out"
+has "its clean filter is named (SEC-38)" "filter.x.clean = " "$out"
+has "its filter process is named (SEC-38)" "filter.y.process = " "$out"
+has "its merge driver is named (SEC-38)" "merge.m.driver = " "$out"
+has "its fsmonitor program is named (SEC-38)" "core.fsmonitor = " "$out"
+hasnt "a filter of the user's own global config is not the repository's (SEC-38)" "users-own-tool" "$out"
+[ ! -e "$T/program-marker" ] && ok "naming the programs starts none (SEC-38)" || bad "a program of the git config ran while it was named"
+git -C "$repo" config core.fsmonitor true
+hasnt "the built-in fsmonitor is no program (SEC-38)" "core.fsmonitor" "$(l programs "$repo" 2>&1)"
+# A partial clone fetches a missing object through a command its config names: lanes.py's git may not fetch.
+mkdir -p "$T/envgit"
+printf '#!/bin/sh\necho "${GIT_NO_LAZY_FETCH-unset}/${GIT_ALLOW_PROTOCOL-unset}"\n' > "$T/envgit/git"
+chmod +x "$T/envgit/git"
+cat > "$T/envgit.py" <<'PY'
+import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print(m.git(".", "status")[1].strip(), m.git_bytes(".", 99, "show")[1].decode().strip())
+PY
+expect "lanes.py's git fetches no missing object (SEC-38)" "1/ 1/" "$(PATH="$T/envgit:$PATH" "$py" -I "$T/envgit.py" "$lanes" 2>&1)"
+
+# LANES-28: a run behind the user's own link, from a linked worktree to the main checkout's docs/plans: the refusal names the
+# real path, which works. A link git tracks is refused the same way.
+mkrepo ownlink
+git -C "$repo" worktree add -q "$T/ownlink-wt" -b ownlink "$base"
+mkdir -p "$T/ownlink-wt/docs"
+ln -s "$repo/docs/plans" "$T/ownlink-wt/docs/plans"
+err=$(l clean "$T/ownlink-wt/docs/plans/lanes/run" 2>&1)
+expect "a run behind the user's own link is refused (LANES-28)" 1 $?
+has "the refusal names the real path of a run behind the user's own link (LANES-28)" "if you made the link, name the run by its real path: $R" "$err"
+l clean "$R" > /dev/null 2>&1
+expect "the real path it names is accepted (LANES-28)" 0 $?
+git -C "$T/ownlink-wt" add -f docs/plans
+l clean "$T/ownlink-wt/docs/plans/lanes/run" > /dev/null 2>&1
+expect "a run behind a link git tracks is still refused (LANES-28)" 1 $?
 # The hashes of the launch files are of their bytes: no filter of the repository runs on them.
 mkrepo hashfilter
 git -C "$repo" config filter.y.clean "touch '$T/filter-marker'; cat"
@@ -559,6 +667,18 @@ l resume "$R" a --unblocked > /dev/null 2>&1
 expect "a BLOCKED lane resumes with --unblocked (LANES-14)" 0 $?
 settle
 expect "the resumed BLOCKED lane has a second pids.txt line (LANES-14)" 2 "$(grep -c '^a ' "$R/pids.txt")"
+# LANES-31: the resumed lane is told that the block was lifted, and its old report no longer speaks for it.
+has "the lane is told that the block was lifted (LANES-31)" "the block was lifted" "$(cat "$STUB/stdin-a")"
+has "the lane is told where its old report is (LANES-31)" "REPORT-a.unblocked-1.md" "$(cat "$STUB/stdin-a")"
+expect "the old report is kept under that name (LANES-31)" "BLOCKED" \
+  "$(head -1 "$repo/.worktrees/run/a/docs/plans/lanes/run/REPORT-a.unblocked-1.md" 2>/dev/null)"
+out=$(l status "$R")
+hasnt "status no longer shows the old block (LANES-31)" "BLOCKED" "$out"
+has "a lane cut off again after it is resumable without the flag (LANES-31)" "Resumable: a" "$out"
+l resume "$R" a > /dev/null 2>&1
+expect "it resumes without the flag (LANES-31)" 0 $?
+settle
+hasnt "an ordinary resume claims no lifted block (LANES-31)" "the block was lifted" "$(cat "$STUB/stdin-a")"
 printf 'REVIEW\n' > "$repo/.worktrees/run/a/docs/plans/lanes/run/REPORT-a.md"
 l resume "$R" a > /dev/null 2>&1
 expect "a REVIEW lane without the flag is refused (LANES-14)" 1 $?
@@ -840,7 +960,7 @@ done
 # Without the screen (resume, integrate) a rule or fast_check that is bare Bash is still refused.
 unscreened() { python3 -I -c 'import importlib.util, sys
 s = importlib.util.spec_from_file_location("lanes_rules", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
-why = m.command_problems("a", "fast_check", sys.argv[3], False) if sys.argv[2] == "fast_check" else m.rule_problem(sys.argv[3], False)
+why = m.command_problems("a", sys.argv[2], sys.argv[3], False) if sys.argv[2] in ("fast_check", "check") else m.rule_problem(sys.argv[3], False)
 print("refused" if why else "allowed")' "$rules_py" "$1" "$2"; }
 for rule in 'Bash(*)' 'Bash(:*)' 'Bash(**)' 'Bash( *)' 'Bash(*:*)'; do
   expect "without the screen allow '$rule' is refused" refused "$(unscreened allow "$rule")"
@@ -921,6 +1041,18 @@ has "the check refusal says it runs no second command (LANES-06)" "runs no secon
 msg=$(cmdmsg fast_check 'node a.js && node b.js')
 hasnt "the fast_check refusal does not claim it runs no second command (LANES-06)" "runs no second command" "$msg"
 has "the fast_check refusal says the rule would cover a second command (LANES-06)" "Bash rule cover a second command" "$msg"
+
+# LANES-30: integrate runs the check's words without a shell, so nothing sets a variable or expands a glob.
+for c in 'CI=true pnpm test' 'A=1 B=2 sh check.sh' 'sh checks/*.sh' 'pytest tests/test_?.py' 'sh check[s]/a.sh' \
+  'grep -q "a*" src/*.ts'; do
+  expect "check '$c' is refused: it needs a shell (LANES-30)" refused "$(cmdprob check "$c")"
+done
+for c in "node --test '**/*.test.js'" 'node --test "a?.js"' 'grep -q a\*b f.txt' 'sh -c "sh checks/*.sh"' 'pnpm test --grep=x' \
+  "grep -q \"it's *\" f.txt"; do
+  expect "check '$c' stays allowed: no shell is needed (LANES-30)" allowed "$(cmdprob check "$c")"
+done
+has "the refusal names the way out (LANES-30)" "put the command in a script" "$(cmdmsg check 'CI=true pnpm test')"
+expect "without the screen a launched run's glob check is left to integrate (LANES-30)" allowed "$(unscreened check 'sh checks/*.sh')"
 
 # The rule on commands that run anything covers what a lane is granted: integrate runs `check` itself, no lane does.
 for c in 'make -f ci.mk test' 'sh -c true' 'env A=1 pytest'; do

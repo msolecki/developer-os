@@ -17,14 +17,15 @@ import _devos  # noqa: E402
 from lanes_rules import DENY, LANE, number, validate  # noqa: E402
 
 USAGE = ("usage: lanes.py launch <run-dir> [--missing] | status|conflicts <run-dir> | integrate <run-dir> [<lane> ...]"
-         " | resume <run-dir> <lane> [--unblocked] | stop <run-dir> <lane> | clean <run-dir> [--apply]")
+         " | resume <run-dir> <lane> [--unblocked] | stop <run-dir> <lane> | clean <run-dir> [--apply]"
+         " | programs <repository>")
 # A headless lane cannot answer: an output style with approval gates (tdd-enforcer) would stop it with no report.
 LANE_SETTINGS = '{"outputStyle":"default"}'
 # POSIX signal numbers, the same on macOS and Linux (the `signal` module is outside the D2 import allowlist).
 SIGTERM, SIGKILL = 15, 9
 # No `git diff`: its `--output=<file>` writes anywhere, such as the main checkout's .git/config or a shell rc file.
-TOOLS = ["Read", "Edit", "Write", "Glob", "Grep",
-         "Bash(git status:*)", "Bash(git add:*)", "Bash(git commit:*)"]
+# No bare Read, Edit or Write: such a rule approves any path, the run directory included; acceptEdits covers the worktree.
+TOOLS = ["Glob", "Grep", "Bash(git status:*)", "Bash(git add:*)", "Bash(git commit:*)"]
 # Never dropped: a lane-written .git, nested too, names a config whose core.fsmonitor or filters git would run.
 GIT_DENY = [".git", ".git/**", "**/.git", "**/.git/**"]
 # No lane-chosen config may run a command when this script itself calls git; nor may a bare repository a project carries.
@@ -66,7 +67,10 @@ HOOK_ENV_DROP = {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
 SESSION = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 FINAL = ("DONE", "REVIEW", "BLOCKED")
 START = 'p=${1}; shift; claude -p "$@" < "$p"; echo "EXIT=$?"'
-CONTINUE = 'echo "Continue the task; your final report is not written yet." | claude -p "$@"; echo "EXIT=$?"'
+CONTINUE = 'm=${1}; shift; echo "$m" | claude -p "$@"; echo "EXIT=$?"'
+CONTINUE_TEXT = "Continue the task; your final report is not written yet."
+UNBLOCKED_TEXT = ("The user has dealt with what you reported: the block was lifted. Your old report is now %s and no longer "
+                  "counts. Continue the task and write a new report to %s.")
 WARN = "⚠"
 # Seconds a git call may take: a read answers fast, but `worktree add` or `merge` on a large repository does not, and a
 # kill half-way leaves a half-made worktree or merge.
@@ -81,12 +85,19 @@ def fail(*lines):
     sys.exit(1)
 
 
+def no_fetch_env():
+    """In a partial clone git fetches a missing object through a remote or ssh command the repository's config names; an
+    empty GIT_ALLOW_PROTOCOL also covers a git without GIT_NO_LAZY_FETCH."""
+    return dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="")
+
+
 def git(cwd, *args, stdin_text=None):
     """Returns (exit code, stdout); (-1, "") when git cannot run there or timed out (then stderr names the operation)."""
     limit = WRITE_TIMEOUT if args[:1] and args[0] in WRITING_GIT else READ_TIMEOUT
     try:
         p = subprocess.run(("git",) + GIT_SAFE + ("-C", cwd) + args, stdout=subprocess.PIPE,
-                           stderr=subprocess.DEVNULL, universal_newlines=True, timeout=limit, input=stdin_text)
+                           stderr=subprocess.DEVNULL, universal_newlines=True, timeout=limit, input=stdin_text,
+                           env=no_fetch_env())
     except subprocess.TimeoutExpired:
         print("git %s timed out after %d s in %s and was killed; inspect that path before running this again"
               % (" ".join(args[:2]), limit, cwd), file=sys.stderr)
@@ -153,7 +164,8 @@ def require_own_run(named, run):
         typed = os.path.dirname(typed)
     if os.path.lexists(os.path.join(typed, ".git")) and not os.path.samefile(typed, root):
         fail("%s is refused: it is reached through a symlink into another checkout, so the link may have come with the"
-             " repository; nothing was done with it" % one_line(at, 200))
+             " repository; nothing was done with it; if you made the link, name the run by its real path: %s"
+             % (one_line(at, 200), one_line(run, 200)))
     if os.path.realpath(at) == run:
         parent = os.path.dirname(at)
         while parent != os.path.dirname(parent):
@@ -190,7 +202,9 @@ def lane_args(cfg, lane):
     drop = lane.get("drop_deny", [])
     paths = [p for p in cfg["manifests"] + DENY if p not in drop] + GIT_DENY
     deny = [rule % p for p in paths for rule in ("Edit(%s)", "Write(%s)")]
-    args = (["--model", lane["model"]] if "model" in lane else []) + [
+    # `claude -p` shows no trust dialog: a third-party repository's settings hooks and .mcp.json servers would just start.
+    foreign = [] if cfg.get("trusted") is True else ["--setting-sources", "user", "--strict-mcp-config"]
+    args = (["--model", lane["model"]] if "model" in lane else []) + foreign + [
         "--max-turns", str(int(cfg["max_turns"])), "--max-budget-usd", str(lane["budget_usd"]),
         # stream-json writes one event per line as the lane works, so status can show its last action.
         "--output-format", "stream-json", "--verbose", "--settings", LANE_SETTINGS,
@@ -198,10 +212,11 @@ def lane_args(cfg, lane):
     return args + (["--disallowedTools"] + deny if deny else [])
 
 
-def lane_env():
+def lane_env(trusted):
     """The lane's environment with core.hooksPath forced to /dev/null: its allowed `git commit` runs no hook a lane wrote.
-    The lane still runs the project's fast check itself; only git's hooks are off."""
-    env = dict(os.environ)
+    The lane still runs the project's fast check itself; only git's hooks are off, and in a repository that is not trusted
+    the fetch of a missing object."""
+    env = dict(os.environ) if trusted else no_fetch_env()
     try:
         n = max(int(env.get("GIT_CONFIG_COUNT", "0")), 0)
     except ValueError:
@@ -222,11 +237,11 @@ def open_private(path, mode, **kwargs):
     return open(path, mode, opener=opener, **kwargs)
 
 
-def spawn(script, args, cwd, log, mode):
+def spawn(script, args, cwd, log, mode, trusted):
     """Starts the lane as the leader of a new session (setsid), so the end of the caller's turn does not kill it."""
     with open_private(log, mode) as out:
         p = subprocess.Popen(["sh", "-c", script, "lane"] + args, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out,
-                             stderr=subprocess.STDOUT, start_new_session=True, env=lane_env())
+                             stderr=subprocess.STDOUT, start_new_session=True, env=lane_env(trusted))
     return p.pid
 
 
@@ -630,6 +645,34 @@ def one_line(text, limit):
     return text if len(text) <= limit else text[:limit - 1] + "…"
 
 
+# Config keys whose value git starts as a program on status, add, commit, diff, merge or `worktree add`.
+PROGRAM_KEYS = re.compile(r"hook\..*\.command|filter\..*\.(clean|smudge|process)|merge\..*\.driver|core\.fsmonitor"
+                          r"|diff\.external|diff\..*\.(command|textconv)|gpg\.(.*\.)?program", re.S)
+
+
+def programs(path):
+    """Names every program the repository's own git config (local and worktree scope) would start, exit 1 when there is
+    one: in a repository that is not trusted the skill stops there for a yes. Reading the config starts none of them."""
+    root = checkout_root(path)
+    code, out = git(root, "config", "--list", "--show-scope", "-z")
+    parts = out.split("\0")
+    entries = list(zip(parts[::2], parts[1::2]))
+    if code != 0:  # git before 2.26 has no --show-scope: name the programs of every scope
+        code, out = git(root, "config", "--list", "-z")
+        entries = [("local", entry) for entry in out.split("\0")]
+    if code != 0:
+        fail("cannot read the git config of %s" % root)
+    found = []
+    for scope, entry in entries:
+        key, _, value = entry.partition("\n")
+        switch = key == "core.fsmonitor" and value.lower() in ("true", "false", "yes", "no", "on", "off", "1", "0")
+        if scope in ("local", "worktree") and PROGRAM_KEYS.fullmatch(key) and value.strip() and not switch:
+            found.append("%s = %s" % (one_line(key, 200), one_line(value, 2000)))
+    print("\n".join(found) or "none")
+    if found:
+        sys.exit(1)
+
+
 def launch(run, flag=""):
     """Starts every lane; with --missing, after a launch that stopped part-way, only the lanes pids.txt does not name."""
     missing = flag == "--missing"
@@ -655,6 +698,8 @@ def launch(run, flag=""):
         name = lane["name"]
         if not os.path.isfile(os.path.join(run, "prompt-%s.md" % name)):
             problems.append("%s: no prompt-%s.md in the run directory" % (name, name))
+        problems += ["%s: check names %s, which the lane owns: integrate would refuse its work there; name a script or "
+                     "test of the base that the lane does not own" % (name, one_line(p, 200)) for p in owned_by_lane(lane)]
         tree = tree_of(root, run, name)
         # A plain directory answers rev-parse with the checkout's HEAD, so the lane would commit on the user's branch.
         if not own_tree(tree, root):
@@ -687,7 +732,8 @@ def launch(run, flag=""):
     started = sorted(started_before)
     for (name, sid, _), argv in zip(plans, argvs):
         try:
-            pid = spawn(START, argv, tree_of(root, run, name), os.path.join(run, "log-%s.txt" % name), "wb")
+            pid = spawn(START, argv, tree_of(root, run, name), os.path.join(run, "log-%s.txt" % name), "wb",
+                        cfg.get("trusted") is True)
         except (OSError, ValueError) as e:
             fail("%s: cannot start: %s" % (name, e),
                  "started before it: %s; check them with status, and once the cause is fixed start the rest with "
@@ -727,10 +773,24 @@ def resume(run, name, flag=""):
         fail("%s: no worktree at %s" % (name, tree))
     if not own_gitdir(tree, root):
         fail("%s: worktree .git file changed; do not resume it, inspect the worktree" % name)
+    text = CONTINUE_TEXT
+    if state == "unblock":
+        # Set aside, not deleted: it holds what the lane asked for. Left in place, status would show the old block again.
+        reports = os.path.join(tree, rel)
+        report, n = "REPORT-%s.md" % name, 1
+        while os.path.lexists(os.path.join(reports, "REPORT-%s.unblocked-%d.md" % (name, n))):
+            n += 1
+        old = "REPORT-%s.unblocked-%d.md" % (name, n)
+        try:
+            os.rename(os.path.join(reports, report), os.path.join(reports, old))
+        except OSError as e:
+            fail("%s: cannot set its old report aside: %s" % (name, e))
+        text = UNBLOCKED_TEXT % (old, report)
     log = os.path.join(run, "log-%s.txt" % name)
     with open_private(log, "a", encoding="utf-8") as f:
         f.write("--- resumed %s\n" % time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
-    pid = spawn(CONTINUE, ["--resume", sid] + lane_args(cfg, lane), tree, log, "ab")
+    pid = spawn(CONTINUE, [text, "--resume", sid] + lane_args(cfg, lane), tree, log, "ab",
+                cfg.get("trusted") is True)
     with open(os.path.join(run, "pids.txt"), "a", encoding="utf-8") as f:
         f.write("%s %d %s\n" % (name, pid, sid))
     print("%s %d %s" % (name, pid, sid))
@@ -1475,18 +1535,10 @@ def glob_reaches(pattern, path):
     return len(parts) >= len(words) and all(re.fullmatch(glob_part(w), p) for w, p in zip(words, parts))
 
 
-def touched_by_check(root, rel, cfg, lane, tip):
-    """Why the lane may not merge because its diff changes a file its check runs (or lanes.json), or None. A glob guards
-    the directory before its first wildcard, or without one the paths it can match.
-    --no-renames: a rename lists both names, so moving a file away cannot hide it."""
-    code, out = git(root, "diff", "--no-renames", "--name-only", "-z", cfg["base"], tip)
-    if code != 0:
-        return "cannot read the lane's diff against the base"
-    changed = [p for p in out.split("\0") if p]
-    try:
-        tokens = shlex.split(lane["check"])
-    except ValueError as e:
-        return "check is not a valid command line: %s" % e
+def check_paths(check):
+    """(paths, globs) a check's words name. A glob names the directory before its first wildcard, or without one it is
+    returned as a glob. Raises ValueError on an unbalanced quote."""
+    tokens = shlex.split(check)
     named, globs = set(), set()
     skip = 0  # words of a runner's subcommand still to skip (`pnpm test` names a package script, not test/)
     after_runner = False
@@ -1518,6 +1570,35 @@ def touched_by_check(root, rel, cfg, lane, tip):
                     named.add(before.rpartition("/")[0])
                 else:
                     globs.add(norm)
+    return named, globs
+
+
+def owned_by_lane(lane):
+    """The owned paths of lanes.json that hold, or lie under, a path the lane's check names: integrate would refuse the
+    lane's work there after its budget is spent."""
+    if "check" not in lane:
+        return []
+    named, globs = check_paths(lane["check"])
+    hits = []
+    for owned in lane.get("owns", []):
+        path = os.path.normpath(owned[:-3] if owned.endswith("/**") else owned)
+        if (path == "." and named | globs or any(path == n or path.startswith(n + "/") or n.startswith(path + "/") for n in named)
+                or any(glob_reaches(g, path) for g in globs)):
+            hits.append(owned)
+    return hits
+
+
+def touched_by_check(root, rel, cfg, lane, tip):
+    """Why the lane may not merge because its diff changes a file its check runs (or lanes.json), or None.
+    --no-renames: a rename lists both names, so moving a file away cannot hide it."""
+    code, out = git(root, "diff", "--no-renames", "--name-only", "-z", cfg["base"], tip)
+    if code != 0:
+        return "cannot read the lane's diff against the base"
+    changed = [p for p in out.split("\0") if p]
+    try:
+        named, globs = check_paths(lane["check"])
+    except ValueError as e:
+        return "check is not a valid command line: %s" % e
     named.add(os.path.normpath(os.path.join(rel, "lanes.json")))
     hits = [p for p in changed if any(p == n or p.startswith(n + "/") for n in named)
             or any(glob_reaches(g, p) for g in globs)]
@@ -1711,7 +1792,8 @@ def git_bytes(root, limit, *args):
     """(exit code, stdout bytes, cut): at most `limit` bytes of git's stdout; cut is true when there was more. A git that
     outlives READ_TIMEOUT is killed: (-1, b"", False), and stderr names the operation, as git() does."""
     try:
-        p = subprocess.Popen(("git",) + GIT_SAFE + ("-C", root) + args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        p = subprocess.Popen(("git",) + GIT_SAFE + ("-C", root) + args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             env=no_fetch_env())
     except OSError:
         return -1, b"", False
     deadline = time.monotonic() + READ_TIMEOUT
@@ -2088,7 +2170,7 @@ def integrate(run, *names):
 def main():
     argv = sys.argv[1:]
     commands = {"launch": launch, "status": status, "conflicts": conflicts, "resume": resume, "integrate": integrate,
-                "stop": stop, "clean": clean}
+                "stop": stop, "clean": clean, "programs": programs}
     flags = {"launch": "--missing", "clean": "--apply"}
     if not argv or argv[0] not in commands:
         ok = False
@@ -2108,8 +2190,9 @@ def main():
     run = os.path.realpath(argv[1])
     if not os.path.isdir(run):
         fail("%s: not a directory" % argv[1])
-    # Before the lock, which writes into the directory. stop only signals a lane's own processes and must always work.
-    if argv[0] != "stop":
+    # Before the lock, which writes into the directory. stop only signals a lane's own processes and must always work;
+    # programs takes the repository itself, before there is a run directory.
+    if argv[0] not in ("stop", "programs"):
         require_own_run(argv[1], run)
     locked = argv[0] in ("launch", "resume", "integrate") or argv[0] == "clean" and len(argv) == 3
     lock = lock_run(run) if locked else None
