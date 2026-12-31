@@ -169,6 +169,16 @@ run "a template ADR heading renamed without docs-sync" fail "standard: plugin/sk
 edit plugin/project-template/docs/pitfalls.md '/^- \*\*[^*]*:\*\*/d'
 run "a template with no name to compare" fail "standard: plugin/project-template/: no name read for the docs/pitfalls.md line"
 
+# CHECK-21: Date and Status kept the ADR template's count above zero with every heading gone.
+edit plugin/project-template/docs/decisions/0001-template.md '/^## /d'
+run "an ADR template without headings" fail "standard: plugin/project-template/: no name read for the docs/decisions/ line"
+
+edit plugin/project-template/docs/decisions/0001-template.md '/^\*\*[^*]*:\*\*/d'
+run "an ADR template without bold fields" fail "standard: plugin/project-template/: no name read for the docs/decisions/ line"
+
+edit plugin/skills/testing-conventions/SKILL.md '/^paths:/,/^[a-z-]*:/{/^paths:/d;/^  - /d;}'
+run "a conventions skill without paths" fail "frontmatter: plugin/skills/testing-conventions/SKILL.md: a *-conventions skill needs paths"
+
 edit plugin/skills/bug-triage/SKILL.md 's|\[untrusted-data\.md\](\.\./instruction-review/references/untrusted-data\.md)|the untrusted-data rule|'
 run "a skill naming untrusted data without the link" fail "fence: plugin/skills/bug-triage/SKILL.md: says untrusted data without linking instruction-review/references/untrusted-data.md"
 
@@ -463,6 +473,16 @@ for kind in agents hooks 'eval cases'; do
   run "a stale count of $kind" fail "says 99 $kind"
 done
 
+# CHECK-20: digits and number words read the same nouns, and "small hooks" are the hook scripts, not the entries.
+perl -pi -e 's/^## \[Unreleased\]$/$&\n\nShips 99 subagents./' "$r/CHANGELOG.md"
+run "a stale count of 99 subagents in digits" fail "says 99 agents"
+
+perl -pi -e 's/^## \[Unreleased\]$/$&\n\nShips 11 small hooks./' "$r/CHANGELOG.md"
+run "small hooks counted in digits are the hook scripts" fail "says 11 hook scripts, the repository has"
+
+perl -pi -e 's/^## \[Unreleased\]$/$&\n\nShips eleven small hooks./' "$r/CHANGELOG.md"
+run "small hooks counted in words are the hook scripts" fail "says 11 hook scripts, the repository has"
+
 edit site/sitemap.xml '/\/agents\.html<\/loc>/d'
 run "a page missing from the sitemap" fail "site/sitemap.xml: missing https://msolecki.github.io/developer-os/agents.html"
 
@@ -654,22 +674,36 @@ cur=$(jq -r .version "$r/plugin/.claude-plugin/plugin.json")
 prev=$(sed -n 's/^## \[\([0-9][0-9A-Za-z.+-]*\)\].*/\1/p' "$r/CHANGELOG.md" | sed -n 2p)
 # summary VERSION CASES: writes eval-history/VERSION.json in the copy and drops that version's recorded override.
 summary() {
-  printf '{"version":"%s","agentModel":"a","judgeModel":"j","cases":%s}\n' "$1" "$2" > "$r/eval-history/$1.json"
+  printf '{"version":"%s","agentModel":"a","judgeModel":"j","runs":["run-2"],"cases":%s}\n' "$1" "$2" > "$r/eval-history/$1.json"
   rm -f "$r/eval-history/$1.override"
 }
+# override REASON [RUN]: the current release's override file; RUN names the runs of the scores it accepts.
+override() { printf 'override: %s\nruns: %s\n' "$1" "${2:-run-2}" > "$r/eval-history/$cur.override"; }
 fall() { summary "$prev" '{"c":{"with":1}}'; summary "$cur" '{"c":{"with":0}}'; }
 fall
 run "a score fall from the previous release without an override" fail "eval-history: eval-history/$cur.override"
 fall
-echo 'override: the case is known to be noisy' > "$r/eval-history/$cur.override"
+override 'the case is known to be noisy'
 run "a recorded override with a reason accepts a score fall" pass "c 1 -> 0"
 fall
-echo 'override: ' > "$r/eval-history/$cur.override"
+override ''
 run "an override without a reason accepts nothing" fail "eval-history: eval-history/$cur.override"
+fall
+override 'the case is known to be noisy' run-1
+run "an override recorded for the scores of other runs accepts nothing" fail "eval-history: eval-history/$cur.override"
+# CHECK-20: an override accepts a fall that was read, not a comparison that could not run.
+fall
+override 'the case is known to be noisy'
+printf '{"version":"%s"}\n' "$prev" > "$r/eval-history/$prev.json"
+run "an override does not excuse an unreadable baseline" fail "an override does not excuse it"
+fall
+override 'the case is known to be noisy'
+: > "$r/eval-history/$prev.json"
+run "an empty baseline summary" fail "json: eval-history/$prev.json: empty file"
 
 # A summary file that holds no score of this release leaves no baseline for the next one.
 : > "$r/eval-history/$cur.json"
-run "an empty eval summary" fail "eval-history: eval-history/$cur.json: not a summary"
+run "an empty eval summary" fail "json: eval-history/$cur.json: empty file"
 summary "$cur" '{}'
 run "an eval summary with no case" fail "eval-history: eval-history/$cur.json: not a summary"
 summary "$cur" '{"c":{"with":1},"d":{"with":null}}'
@@ -841,7 +875,7 @@ run "pages.yml whose ancestry check lets the job go on" fail "workflows: .github
 edit .github/workflows/release.yml '/git rev-list --first-parent origin\/main/d'
 run "release.yml without the first-parent check" fail "workflows: .github/workflows/release.yml: the first-parent check"
 
-edit .github/workflows/release.yml '/not a commit main itself pointed at/s/exit 1/exit 0/'
+edit .github/workflows/release.yml '/is not on main.s first-parent line/s/exit 1/exit 0/'
 run "release.yml whose first-parent check lets the job go on" fail "workflows: .github/workflows/release.yml: the first-parent check"
 
 perl -0pi -e 's/(          git rev-list --first-parent [^\n]*\n[^\n]*\n)(          python3 scripts\/check-release\.py versions[^\n]*\n)/$2$1/' "$r/.github/workflows/release.yml"
@@ -850,8 +884,21 @@ run "release.yml runs the tag's script before the first-parent check" fail "work
 edit .github/workflows/pages.yml '/git rev-list --first-parent origin\/main/d'
 run "pages.yml without the first-parent check" fail "workflows: .github/workflows/pages.yml: no first-parent check"
 
-edit .github/workflows/pages.yml '/not a commit main itself pointed at/s/exit 1/exit 0/'
+edit .github/workflows/pages.yml '/is not on main.s first-parent line/s/exit 1/exit 0/'
 run "pages.yml whose first-parent check lets the job go on" fail "workflows: .github/workflows/pages.yml: no first-parent check"
+
+# CHECK-19: nothing else fails without these four lines, and only a tag push would show their absence.
+edit .github/workflows/release.yml 's/ versions --tag "\$TAG"$/ versions/'
+run "release.yml that does not compare the tag (versions --tag)" fail "workflows: .github/workflows/release.yml: scripts/check-release.py does not compare the tag"
+
+edit .github/workflows/release.yml '/^    needs: release$/d'
+run "release.yml whose pages job lost needs: release" fail "workflows: .github/workflows/release.yml: the pages job does not wait"
+
+edit .github/workflows/pages.yml '/^    if: startsWith/d'
+run "pages.yml that deploys from any ref" fail "workflows: .github/workflows/pages.yml: the deploy job is not limited to v* tags"
+
+edit .github/workflows/check.yml '/^    needs: \[check, hooks\]$/d'
+run "check.yml whose required job lost needs: [check, hooks]" fail "workflows: .github/workflows/check.yml: the required job does not need check and hooks"
 
 # The online zizmor audits run in CI when a pull request changes a workflow or action (S6-11); the check stage runs --offline.
 edit .github/workflows/check.yml 's/zizmor --min-severity medium \.github$/zizmor --offline --min-severity medium .github/'

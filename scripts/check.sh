@@ -39,6 +39,8 @@ trap 'interrupted 130' INT
 trap 'interrupted 143' TERM
 
 files '*.json' | while IFS= read -r -d '' f; do
+  # jq empty accepts a file with no value at all.
+  [ -s "$f" ] || fail json "$f" "empty file"
   jq empty "$f" || fail json "$f" "invalid JSON"
 done
 
@@ -182,7 +184,9 @@ names() {
   # A template the sed below no longer reads would compare nothing and pass.
   [ "$count" -gt 0 ] || fail standard plugin/project-template/ "no name read for the docs/$1 line of \"## The standard\""
 }
-sed -nE 's/^## (.*)/\1/p; s/^\*\*([^*:]+):\*\*.*/\1/p' "$t/decisions/0001-template.md" | names decisions/
+# Headings and bold fields go separately: together, either kind kept the count above zero with the other gone.
+sed -nE 's/^## (.*)/\1/p' "$t/decisions/0001-template.md" | names decisions/
+sed -nE 's/^\*\*([^*:]+):\*\*.*/\1/p' "$t/decisions/0001-template.md" | names decisions/
 sed -nE 's/^- \*\*([^*:]+):\*\*.*/\1/p' "$t/pitfalls.md" | names pitfalls.md
 sed -nE 's/^(## .*)/\1/p' "$t/CURRENT-STATE.md" | names CURRENT-STATE.md
 
@@ -440,6 +444,12 @@ gate .github/workflows/release.yml "$fp"'"\$TAG\^\{commit\}"\)" >/dev/null'"$sto
   "the first-parent check (git rev-list --first-parent) does not exit 1 when it fails"
 gate .github/workflows/pages.yml "$fp"'"\$GITHUB_SHA\^\{commit\}"\)" >/dev/null'"$stops" \
   "no first-parent check (git rev-list --first-parent) that exits 1 for a dispatch from a tag"
+gate .github/workflows/release.yml 'python3 scripts/check-release\.py versions --tag "\$TAG"$' \
+  "scripts/check-release.py does not compare the tag (versions --tag \"\$TAG\")"
+gate .github/workflows/release.yml 'needs: release$' "the pages job does not wait for the release job (needs: release)"
+gate .github/workflows/pages.yml "if: startsWith\(github\.ref, 'refs/tags/v'\)\$" \
+  "the deploy job is not limited to v* tags (if: startsWith(github.ref, 'refs/tags/v'))"
+gate .github/workflows/check.yml 'needs: \[check, hooks\]$' "the required job does not need check and hooks (needs: [check, hooks])"
 # The check stage below runs zizmor --offline; its online audits (known-vulnerable actions, impostor commits) run in CI
 # for a pull request that changes a workflow or an action, with the job's read-only token (S6-11).
 { grep -qE '^ +zizmor --min-severity medium \.github$' .github/workflows/check.yml &&
@@ -530,22 +540,28 @@ mismatches=$(files README.md plugin/README.md 'docs/*.md' evals/README.md CHANGE
   value = ->(w) { t, u = w.downcase.split("-"); tens.include?(t) ? (tens.index(t) + 2) * 10 + units.index(u.to_s).to_i : units.index(t) }
   prose = ["between two skills", "each of six hooks", "Three skills sit outside", "(two skills cover"]
   history = %w[docs/product/decisions.md site/docs/product/decisions.html]
-  words = /(?<![\w-])(#{num}) (?:developer-os )?(?:small )?(skills|agents|subagents|output styles|hooks|(?:Python 3 )?hook scripts|Python 3 scripts)(?![\w-]|\.\w)/i
+  # Digits and number words read the same nouns; "small hooks" are the hook scripts, a bare "hooks" the entries.
+  noun = "(?:developer-os )?(small )?(skills|agents|subagents|output styles|hooks|(?:Python 3 )?hook scripts|Python 3 scripts)(?![\\w-]|\\.\\w)"
+  words = /(?<![\w-])(#{num}) #{noun}/i
+  digits = /(?<![\w-])(?<!Python )([0-9]+) #{noun}/i
+  kind = ->(small, n) {
+    k = n.downcase.sub("subagents", "agents").sub(/\A(?:python 3 )?(?:hook )?scripts\z/, "hook scripts")
+    small && k == "hooks" ? "hook scripts" : k
+  }
   $stdin.read.split("\0").each do |f|
     lines = File.readlines(f)
     lines.each.with_index(1) do |l, i|
       break if f == "CHANGELOG.md" && l.start_with?("## [") && !l.start_with?("## [Unreleased]")
       break if f == "site/docs/changelog.html" && l =~ /<h2[^>]*>\[/ && l !~ /\[Unreleased\]/
-      l.scan(/\b[0-9]+ (?:skills|agents|output styles|hooks|eval cases|cases)\b(?! of\b)/) { |m| puts "#{f}:#{i}:#{m}" }
-      l.scan(/(?<!Python )\b([0-9]+) (?:small )?(?:Python 3 )?hook scripts\b/) { |n,| puts "#{f}:#{i}:#{n} hook scripts" }
+      l.scan(/\b[0-9]+ (?:eval cases|cases)\b(?! of\b)/) { |m| puts "#{f}:#{i}:#{m}" }
+      l.scan(digits) { |n, small, what| puts "#{f}:#{i}:#{n} #{kind[small, what]}" }
       # A phrase wrapped onto the next line is read whole, but only a number word on this line counts.
       unless history.include?(f)
         cur = l.chomp
         w = prose.reduce("#{cur} #{lines[i].to_s.strip[/\A(?:\S+\s+){0,3}\S*/]}") { |s, p| s.gsub(p) { " " * p.size } }
         w.to_enum(:scan, words).map { Regexp.last_match }.each do |m|
           next if m.begin(1) >= cur.size
-          k = m[2].downcase.sub("subagents", "agents").sub(/\A(?:python 3 )?(?:hook )?scripts\z/, "hook scripts")
-          puts "#{f}:#{i}:#{value[m[1]]} #{k}"
+          puts "#{f}:#{i}:#{value[m[1]]} #{kind[m[2], m[3]]}"
         end
       end
       l.scan(/^\| (Brain skills|Agents|Output styles|Hooks) \| ([0-9]+)\b|<td>(Brain skills|Agents|Output styles|Hooks)<\/td><td>([0-9]+)\b/) do |a, n, b, m|
@@ -622,14 +638,21 @@ if awk -v h="## [$version]" 'index($0, h) == 1 { f = 1 } END { exit (f ? 0 : 1) 
     { [ -s "$summary" ] && jq -e --arg v "$version" '.version == $v and (.cases | type == "object" and length > 0
         and all(.[]; .with | type == "number"))' "$summary" >/dev/null; } ||
       fail eval-history "$summary" "not a summary of $version with at least one case and a numeric with-plugin score in each; write it with scripts/eval-summary.py"
-    # Compared with the newest earlier release that kept one; a comparison that fails, or cannot run, is printed, and
-    # accepted only by a recorded `override: <reason>` line.
+    # Compared with the newest earlier release that kept one; a comparison that does not pass is printed. A recorded
+    # `override: <reason>` line accepts exit 1, a fall that was read, for the runs its `runs:` line names; a comparison
+    # that cannot run (exit 2) is accepted by nothing.
     for v in $(awk -v h="## [$version]" 'index($0, h) == 1 { f = 1; next } f && /^## \[[0-9]/ { sub(/^## \[/, ""); sub(/\].*/, ""); print }' CHANGELOG.md); do
       [ -f "eval-history/$v.json" ] || continue
-      if ! compared=$(python3 -I scripts/eval-summary.py --diff "eval-history/$v.json" "$summary" 2>&1); then
+      rc=0
+      compared=$(python3 -I scripts/eval-summary.py --diff "eval-history/$v.json" "$summary" 2>&1) || rc=$?
+      if [ "$rc" -ne 0 ]; then
         echo "$compared" >&2
-        grep -qsE '^override: [^[:space:]]' "eval-history/$version.override" ||
-          fail eval-history "eval-history/$version.override" "eval-summary.py --diff against $v did not pass (above); run the cases again, or record a line \"override: <reason>\" there"
+        [ "$rc" -eq 1 ] ||
+          fail eval-history "$summary" "eval-summary.py --diff against $v could not compare (exit $rc, above); an override does not excuse it"
+        runs=$(jq -r '.runs | if type == "array" then join(" ") else "" end' "$summary")
+        { grep -qsE '^override: [^[:space:]]' "eval-history/$version.override" && [ -n "$runs" ] &&
+          grep -qsxF -e "runs: $runs" "eval-history/$version.override"; } ||
+          fail eval-history "eval-history/$version.override" "eval-summary.py --diff against $v did not pass (above); run the cases again, or record there a line \"override: <reason>\" and the line \"runs: $runs\""
       fi
       break
     done

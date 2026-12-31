@@ -185,7 +185,23 @@ expect "--vault reports read-through, the brain-search trend and the inbox" \
   "$(CLAUDE_CONFIG_DIR=$T/vlt python3 -I "$U" --vault "$T/vault")"
 
 # vault-list: sessions given the brain-index list, those of them that read a note, and notes read on and off the list.
-listed() { printf '%s\n' '{"type":"attachment","attachment":{"type":"hook_success","hookName":"SessionStart:startup","content":"## Project knowledge in the vault (p)\nRead the note...\nDEV/x.md — X.\n_inbox/a.md (inbox) — unreviewed, summary not shown\n+3 more: use brain-search\n"},"sessionId":"'"$1"'","uuid":"'"$2"'","timestamp":"'"$3"'T09:00:00.000Z"}'; }
+# usage.py parses what brain-index.py prints, so the list is that hook's own output for this vault.
+mkdir -p "$T/idx/config" "$T/idx/repo"
+git init -q "$T/idx/repo"
+printf '**Vault project slug:** `p`\n' > "$T/idx/repo/_Context.md"
+printf 'Brain vault: %s\n' "$T/vault" > "$T/idx/config/CLAUDE.md"
+printf -- '---\nstatus: active\nupdated: %s\nsummary: "X."\nproject: p\n---\n' "$today" > "$T/vault/DEV/x.md"
+printf -- '---\nstatus: inbox\nupdated: %s\nsummary: "A."\nproject: p\n---\n' "$today" > "$T/vault/_inbox/a.md"
+index=$(printf '{"source":"startup","cwd":"%s"}' "$T/idx/repo" |
+  env -i PATH="$PATH" HOME="$T/idx" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 CLAUDE_CONFIG_DIR="$T/idx/config" \
+    CLAUDE_PLUGIN_DATA="$T/idx/data" DEVELOPER_OS_HOOK_TRACE=1 python3 "$R/plugin/hooks/brain-index.py" 2>&1)
+listed() {
+  python3 -I -c 'import json, sys
+body, session, uid, day = sys.argv[1:]
+att = {"type": "hook_success", "hookName": "SessionStart:startup", "content": body}
+print(json.dumps({"type": "attachment", "attachment": att, "sessionId": session, "uuid": uid,
+                  "timestamp": day + "T09:00:00.000Z"}, separators=(",", ":"), ensure_ascii=False))' "$index" "$1" "$2" "$3"
+}
 {
   listed s1 5555-0001 "$today"
   listed s4 5555-0002 "$today"

@@ -112,8 +112,10 @@ Every release keeps the scores of one run, so the next release has a baseline to
   newest `.skip` has a line `override: <reason>`. The check's Eval history stage fails a released version (a
   `## [<version>]` section in `CHANGELOG.md`) that has neither.
 - The Eval history stage of `scripts/check.sh` also runs `eval-summary.py --diff` itself, against the newest earlier
-  release that kept a `.json`. A release whose comparison fails, or cannot run, needs `eval-history/<version>.override`
-  with a line `override: <reason>`.
+  release that kept a `.json`. A release whose scores fall (exit 1) needs `eval-history/<version>.override` with a
+  line `override: <reason>` and a line `runs:` naming the summary's `runs` values, space-separated, so the override
+  covers those scores only. A comparison that cannot run (exit 2: an unreadable baseline, other models) is not
+  overridable.
 
 ## Cases
 
