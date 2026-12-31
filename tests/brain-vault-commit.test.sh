@@ -99,7 +99,8 @@ expect "nothing was committed" "$head" "$(git -C "$r" rev-parse HEAD)"
 
 # BRAIN-21: a hook that never ends, or no git at all, ends as `skipped:`, never a hang or a traceback.
 printf 'slow\n' > "$V/DEV/slow.md"
-mkdir -p "$T/slowhooks"; printf '#!/bin/sh\necho $$ > "%s/hookpid"\nsleep 30 &\necho $! > "%s/sleeppid"\nwait\n' "$T" "$T" > "$T/slowhooks/pre-commit"
+# The hook writes nowhere: holding git's pipes, one that was not killed would keep vault_commit.py waiting until it ended.
+mkdir -p "$T/slowhooks"; printf '#!/bin/sh\nexec >/dev/null 2>&1\necho $$ > "%s/hookpid"\nsleep 30 &\necho $! > "%s/sleeppid"\nwait\n' "$T" "$T" > "$T/slowhooks/pre-commit"
 chmod +x "$T/slowhooks/pre-commit"
 git -C "$r" config core.hooksPath "$T/slowhooks"
 py=$(command -v python3)
@@ -112,8 +113,13 @@ m.COMMIT_TIMEOUT = 1
 sys.exit(m.main(sys.argv[2:]))' "$C" "$V" 'm' DEV/slow.md 2>&1)
 expect "a hanging commit hook ends as skipped" "skipped: git commit timed out after 1s" "$hang"
 expect "a timed-out commit leaves no index.lock" "absent" "$([ -e "$r/.git/index.lock" ] && echo "present: $r/.git/index.lock" || echo absent)"
-alive=none
-for f in hookpid sleeppid; do kill -0 "$(cat "$T/$f")" 2>/dev/null && alive="$f alive"; done
+# kill -0 finds a killed orphan until the system reaps it, so ask for up to 2 s; one that was not killed sleeps for 30.
+for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+  alive=none
+  for f in hookpid sleeppid; do kill -0 "$(cat "$T/$f")" 2>/dev/null && alive="$f alive"; done
+  [ "$alive" = none ] && break
+  perl -e 'select(undef, undef, undef, 0.1)'
+done
 expect "the hook's processes are gone" "none" "$alive"
 git -C "$r" config core.hooksPath /dev/null
 expect "a normal commit follows" "committed" "$(vc "$V" 'after timeout' DEV/slow.md)"
