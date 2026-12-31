@@ -529,7 +529,8 @@ before any `cd` and any git command), calls `assert_eq NAME WANT GOT` through a 
 The tests with another contract load it too, for the git variables it drops, and keep their own helper: `tests/guard.test.sh`, `tests/lanes.test.sh`,
 `tests/project-baseline-probes.test.sh` and `tests/instruction-review-probes.test.sh` (a `fails` counter, another
 argument order or output stream), `tests/site-page.test.sh` (it greps a file), `tests/conventions-probes.test.sh` and the
-`expect` of the `check-*` tests (they run a command and compare its pass or fail), and `tests/hooks-wiring.test.sh`,
+`expect` of the `check-*` tests (they run a command and compare its pass or fail; `tests/check-shard.test.sh`
+defines none), and `tests/hooks-wiring.test.sh`,
 `tests/audit-workflow.test.sh` and `tests/site-analytics.test.sh` (their assertions are Python and Node).
 After changing a hook, run its test from the repository root, for example `sh tests/guard.test.sh`,
 and add a fixture for the case you changed.
