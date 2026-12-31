@@ -43,6 +43,9 @@ run --in "$t/tracked" docs/plans/absent.md "$S"
 expect "one path that does not count fails the call" "$code" 1
 run --in "$t/tracked/pkg" "$S"
 expect "nor from a subdirectory" "$code" 1
+# TEST-20: a git hook exports these for its own repository, which does not track the file.
+out=$(GIT_DIR="$t/own/.git" GIT_INDEX_FILE="$t/own/.git/index" python3 -I "$F" --in "$t/tracked" "$S" 2>&1); code=$?
+expect "nor when the caller's GIT_DIR names another repository" "$code:$out" "1:not own: $S: git tracks it"
 git -C "$t/tracked" update-index --skip-worktree "$S"
 run --in "$t/tracked" "$S"
 expect "nor with skip-worktree set" "$code" 1
