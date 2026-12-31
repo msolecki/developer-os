@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-23
+last-verified: 2026-12-31
 ---
 
 # How to work: brain + code
@@ -43,12 +43,15 @@ The [README](../README.md) has the short version; this is the full one.
    ```
 2. Ask Claude Code to run `brain-setup`; it creates or connects the vault and, after your approval,
    adds the `Brain vault:` line to `~/.claude/CLAUDE.md` and the vault path to
-   `permissions.additionalDirectories` in `~/.claude/settings.json`, and asks separately whether to
-   turn Claude Code's auto memory off (`"autoMemoryEnabled": false`, recommended; see
+   `permissions.additionalDirectories` in `~/.claude/settings.json`. Once the vault holds a promoted
+   note (an active note outside `_inbox/` that the template did not ship; a new vault holds none yet), it also asks separately whether
+   to turn Claude Code's auto memory off (`"autoMemoryEnabled": false`, recommended; see
    [Recommended configuration](#recommended-configuration)). Connecting an existing vault adds
    only the missing pieces (folders, views, the note template, `.gitignore` lines, and, after your
-   approval, the missing property types in `.obsidian/types.json`) and never overwrites an existing file. Brain skills ask once for the vault path when none is configured, and stop if you have none; the core
-   rules run brain-search only when a vault is configured (the `brain_vault` plugin option or the line).
+   approval, the missing property types in `.obsidian/types.json`) and never overwrites an existing file. Brain skills ask once for the vault path when none is configured, and stop if you have none
+   (brain-capture first keeps a request to remember something in auto memory, or offers it as a
+   `CLAUDE.md` line); the core rules run brain-search only when a vault is configured (the `brain_vault`
+   plugin option or the line).
 3. Open the vault folder in Obsidian ("Open folder as vault"; Bases needs Obsidian 1.9.10 or
    later). In Settings, Core plugins: enable **Bases** and **Templates**; set the Templates folder
    to `templates`.
@@ -65,9 +68,11 @@ and `_Context.md`. `CLAUDE.md` is one line, `@AGENTS.md`, so Claude Code and any
 the project has no UI. `TODO.md` shows the backlog item format with one example item to replace. The template
 also holds `.claude/settings.json`, which offers the plugin to teammates.
 `.gitignore` keeps `docs/plans/` out of git; merge it into an existing one.
-The plugin ships the template, and project-init offers to copy the files useful with placeholders that a project lacks, after approval:
-`cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/` copies
-them by hand and, with `-n`, skips every file the project already has. Then run the docs-sync skill: it reports what the
+The plugin ships the template. project-init offers to copy only `CLAUDE.md` and `.gitignore` when a project lacks them,
+after approval, and docs-sync creates `AGENTS.md`, `_Context.md` and `docs/index.md` from the template, filled from the
+code. To copy the whole template yourself,
+`cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/` does it
+and, with `-n`, skips every file the project already has. Then run the docs-sync skill: it reports what the
 copy left unfilled (placeholders, the `EXAMPLE-01` backlog item) as residue. Without the copy,
 docs-sync proposes the missing files one by one; the setup-check skill reports what the machine itself
 lacks, each with its fix (the list is in [the skills reference](reference/skills.md#setup-check)).
@@ -79,18 +84,27 @@ practices as backlog items.
 
 developer-os is built around one long-term store: the vault. Claude Code's auto memory is a second
 one (a folder per project and machine, written without review, its index loaded into every session),
-so the same fact ends up in two places that drift apart. The recommended setup turns it off and keeps
-everything else in plain files you can read and review (decision D24 in
-[product/decisions.md](product/decisions.md)).
+so the same fact ends up in two places that drift apart. The recommended setup turns it off once the
+vault holds a promoted note, and keeps everything else in plain files you can read and review (decision
+D24 in [product/decisions.md](product/decisions.md)).
 
-`~/.claude/settings.json` (merge into your file; brain-setup writes the first two keys for you):
+`~/.claude/settings.json` at setup (merge into your file; brain-setup writes
+`permissions.additionalDirectories` for you):
 
 ```json
 {
-  "autoMemoryEnabled": false,
   "permissions": { "additionalDirectories": ["/absolute/path/to/vault"] },
   "enabledPlugins": { "developer-os@developer-os": true }
 }
+```
+
+The second step comes after the first promoted note (an active note outside `_inbox/` that the template
+did not ship). Until then auto
+memory is the only store that holds anything, so leave it on. Then add this key to the same file, or
+run `brain-setup` again, which asks:
+
+```json
+{ "autoMemoryEnabled": false }
 ```
 
 `~/.claude/CLAUDE.md`, short, loaded in every project:
@@ -168,6 +182,7 @@ superseded_by: "[[note]]"  # superseded notes only
 created: YYYY-MM-DD
 updated: YYYY-MM-DD
 project: <project slug or empty>
+origin: external  # optional: text from outside the session owner
 tags: []
 summary: "<one sentence>"
 sources: []  # optional, compiled notes only
@@ -246,7 +261,8 @@ rejected options are still on screen.
 End the session with **session-retro**: it checks for unpushed or unmerged work, proposes cleanup,
 prints the status block, closes or updates the plan, and offers findings to apply, only the ones worth acting on under each of eight headings (lessons, expiring inbox notes, rule candidates, check candidates, plan update, docs, developer-os feedback, skill or hook candidates). Apply only
 what you approve. After a long session (30+ tool calls) the `Stop` hook offers this wrap-up, and offers it again after
-each further 30 calls; you approve each item.
+each further 30 calls; you approve each item. A repeated wrap-up shows only what is new and never offers a declined item
+again.
 
 ### 5. End of day or week: review the inbox
 
@@ -257,7 +273,8 @@ what to keep. For each note:
   move it to its topic folder. A note tagged `compiled` without a `compiled:` date first gets its old `updated` there.
 - **Merge**: if an active note already covers it, add the new part there, then move the inbox note
   to `_archive/` with `status: archived`. A superseded, archived or expired inbox note takes no merge, and
-  an `origin: external` note is never merged into a note without that key.
+  an `origin: external` note is never merged into a note without that key. An active note is not merged into a
+  `status: inbox` one before that one is promoted, and an inbox note that takes a merge expires 30 days from then.
 - **Reject**: if it was only true for that afternoon, move it to `_archive/` with
   `status: archived`.
 - **Supersede**: if it replaces an active decision, keep it, then set the old note to
@@ -430,7 +447,7 @@ Claude Code also has its own auto memory; with the
 
 | What | Where |
 |---|---|
-| user preferences and style corrections | `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/CLAUDE.md` (or a file under its `rules/`) |
+| user preferences and style corrections | `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/CLAUDE.md` (or a file under its `rules/`); a `CLAUDE_CONFIG_DIR` inside the repository is ignored |
 | lessons and decisions that apply beyond this project | vault, via brain-capture |
 | facts about this project (commands, stack, conventions) | the project's `AGENTS.md`/`CLAUDE.md` or an ADR |
 
@@ -498,7 +515,7 @@ What the hooks read and write on their own, without a skill being called (detail
 | brain-index | `_Context.md` at the git root (or the main checkout's), the vault path from user-level config, the first 4 KB of each vault note | - | - | `DEVELOPER_OS_BRAIN_INDEX=off` |
 | subagent-rules | The subagent's `agent_type`, its agent file's `tools:` line, `plugin/rules/delegate.md` | - | - | `DEVELOPER_OS_DELEGATE_RULES=off` |
 | guard | The tool call, a project's `.claude/developer-os-guard.json`, the user-level quiet file, `git worktree list`, `git check-ignore`, `git ls-files` (a regenerable directory's tracked files), `git config` and `git for-each-ref` (where a push without a refspec goes), the vault path | An ask log: time, reason, rule, tool and a hashed session id, never the command; a crash log: time, hook, exception class and line | At most 2 MiB and 128 KiB, until uninstall | `DEVELOPER_OS_GUARD_LOG=off` stops both logs only |
-| patterns | The text an edit adds, the file path; with a vault, the `_Context.md` slug line, the first 4 KB of the project's vault notes and the `Backlog:` line | Hashes of the notes shown per session, and a per-session copy of the project's vault notes (paths, 140-character summaries, tags and refs) | 8 days | `DEVELOPER_OS_PATTERNS=off` |
+| patterns | The text an edit adds, the file path; with a vault, the `_Context.md` slug line, the first 4 KB of the project's vault notes and the `Backlog:` line | Hashes of the notes shown per session, and a per-session copy of the project's vault notes (paths, 140-character summaries, tags and refs) or, without a project, the vault path and the times and sizes of the `_Context.md` files looked for | 8 days | `DEVELOPER_OS_PATTERNS=off` |
 | brain-nudge (and patterns at a plan) | The vault path from user-level config; the session transcript, searched only for a brain-search run; never prints content | An empty marker per session | 8 days | `DEVELOPER_OS_BRAIN_INDEX=off` |
 | repeat-failure | The failed tool call | Hashes and counts of failed calls per session, never their text | 8 days | `DEVELOPER_OS_REPEAT_FAILURE=off` |
 | capture-nudge | Tool-call counts and background-task and Monitor ids, paths and times from the session transcript; the last message only for the status-block labels and a trailing question mark; never prints content | A marker per session: transcript offset and call counts | 8 days | `DEVELOPER_OS_CAPTURE_NUDGE=off` |
@@ -527,8 +544,9 @@ The documentation website (`msolecki.github.io/developer-os`) counts visits; the
 PostHog, on servers in the EU, and answer one question: which pages lead a visitor to an install.
 
 - **Recorded:** the page and the page a visit came from, clicks on links and buttons, a copied install command (not the
-  text of other copied code), the video and landing sections reached, the questions opened, how many skills the filter
-  matched, loading speed, script errors, and the browser, system, screen size, language and time zone.
+  text of other copied code), how long a page was open and how far it was scrolled (scroll depth and time on page), the
+  video and landing sections reached, the questions opened, how many skills the filter matched, loading speed, script
+  errors, and the browser, system, screen size, language and time zone.
 - **Not recorded:** what you type in the skill filter, your IP address or a location derived from it, or a replay of the visit. The
   statistics store no cookie or other identifier in your browser. PostHog's servers count visitors with a hash and
   then drop the IP address.
