@@ -107,12 +107,12 @@ and no-network rule for the plugin's Python is D2 in [decisions](../product/deci
   plugin/skills/pr-cycle/SKILL.md:6).
 - A description starts with `Use when`, quoting example phrases the user would type, then says what the skill does
   (plugin/skills/fix-pr/SKILL.md:3, plugin/skills/pr-cycle/SKILL.md:3, plugin/skills/plan-status/SKILL.md:3);
-  incident-postmortem, release-changelog and skill-usage say what they do first.
+  incident-postmortem and release-changelog say what they do first.
 - A `*-conventions` skill lists the files it applies to as a YAML list under `paths:` (plugin/skills/testing-conventions/SKILL.md:6,
   plugin/skills/typescript-conventions/SKILL.md:6, plugin/skills/comments-conventions/SKILL.md:6).
-- Only a skill with `context: fork` sets `disallowed-tools` (plugin/skills/skill-usage/SKILL.md:10): outside a fork
-  the tools stay removed until the next user message, so the caller cannot edit either. A read-only skill that runs
-  in the caller's context says so in its text (plugin/skills/brain-search/SKILL.md:10,
+- Only a skill with `context: fork` may set `disallowed-tools` (the Skill fields stage of `scripts/check.sh`; no
+  shipped skill does): outside a fork the tools stay removed until the next user message, so the caller cannot edit
+  either. A read-only skill that runs in the caller's context says so in its text (plugin/skills/brain-search/SKILL.md:10,
   plugin/skills/plan-status/SKILL.md:10, plugin/skills/setup-check/SKILL.md:11).
 - An action skill with ordered steps names them `## <N>. <Title>`, then closes with `## Stop point` followed by
   `## Never` (plugin/skills/fix-pr/SKILL.md:11-43, plugin/skills/pr-cycle/SKILL.md:13-58); implement-backlog's

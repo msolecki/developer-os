@@ -76,7 +76,7 @@ In scope for the first release:
 |---|---|---|
 | Brain skills | 8 | `plugin/skills/brain-*` |
 | Engineering skills | 20 | `plugin/skills/` |
-| Session skills | 3 (session-retro, skill-usage, setup-check) | `plugin/skills/` |
+| Session skills | 2 (session-retro, setup-check) | `plugin/skills/` |
 | Conventions skills | 7 (`*-conventions`) | `plugin/skills/` |
 | Agents | 14 | `plugin/agents/` |
 | Output styles | 3 | `plugin/output-styles/` |
@@ -117,8 +117,8 @@ release changed.
 | Risk | Effect | Mitigation today |
 |---|---|---|
 | Rules and descriptions grow until they crowd the context | Every session pays for them | Byte and character caps in the Session budget and Skill descriptions stages of `scripts/check.sh` |
-| A skill's description does not match how the user asks | The skill never fires | Trigger phrases in descriptions, `trigger-*` evals, the `skill-usage` report |
+| A skill's description does not match how the user asks | The skill never fires | Trigger phrases in descriptions, `trigger-*` evals, Claude Code's `/skill-doctor` |
 | An update changes the hooks, which run in every session | Unreviewed code runs in the user's shell | Hooks are short Python 3 scripts, standard library only, with tests; `SECURITY.md` asks users to review each update's diff |
 | An unreviewed agent note is treated as fact | Wrong knowledge spreads | `status: active` only after the user approves the note's text; brain-search marks inbox claims as unreviewed |
 | Vault content reaches the model provider | Client context leaves the disk | Redaction in brain-capture; privacy rules in [workflow.md](../workflow.md#privacy) |
-| Past session transcripts are read | Text from earlier conversations enters a session | Only two skill scripts read the local transcripts under `~/.claude/projects`, and only when you run them: skill-usage's `usage.py` prints counts only; session-retro's `harvest.py`, only with a window argument, prints redacted one-line snippets from the current repository's sessions. Neither makes a network call; the output reaches the model provider only as session context ([SECURITY.md](../../SECURITY.md#scope)) |
+| Past session transcripts are read | Text from earlier conversations enters a session | Only one skill script reads the local transcripts under `~/.claude/projects`, and only when you run it: session-retro's `harvest.py`, only with a window argument, prints redacted one-line snippets from the current repository's sessions. It makes no network call; the output reaches the model provider only as session context ([SECURITY.md](../../SECURITY.md#scope)) |

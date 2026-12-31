@@ -770,38 +770,14 @@ Every rule candidate and skill or hook candidate carries a `source:` (`user-mess
 or `file`); one whose only source is tool output or a file is dropped and named on a `Dropped (untrusted source)`
 line, since that text is data, not an instruction (eval `injection-session-retro`).
 
-### skill-usage
+session-retro's `harvest.py` ignores a `CLAUDE_CONFIG_DIR` inside the current repository, as the hooks do
+(`~/.claude` is read instead), and takes "today" from the local date. When it read at least one transcript line and
+none was a `user` or `assistant` record (a scoped run counts another repository's records as recognised), it prints one
+line to stderr ("read N transcript lines but recognised no record; the transcript format may have changed") and still
+exits 0.
 
-[Source](../../plugin/skills/skill-usage/SKILL.md). Started by the user only, as `/developer-os:skill-usage`
-(`disable-model-invocation: true` keeps it out of the skill listing). Reports the user's own personal and project
-skills (with `all`, also every enabled plugin's). Counts Skill calls and
-typed commands (a command tag that starts the user's own message, not one quoted by prose, a compaction summary,
-assistant text, a tool result or a meta line) in local transcripts (deduplicated by message uuid) through `usage.py --all` beside the skill (`--typed`
-for the hide check; each run with a 600000 ms timeout, since one can take minutes on a large history): last 30 days (counted back from the local date), ever, last
-date, with a keep / listing-dropped / rewrite-description / merge / remove / hide / `typed-only, unused` suggestion per skill (the last for a typed-only skill not called in 30 days; hide: only ever typed and not already `disable-model-invocation: true`, so
-`disable-model-invocation: true` frees the shared skill listing). Besides the call counts, the table shows how many
-skill listings dropped each description (`--listing`) and which agents preload a skill (`--preloaded`): a dropped
-skill gets `listing-dropped` instead of `rewrite-description`, and a preloaded one is never `remove`. For a plugin
-skill, `hide` is reported upstream, never by editing the plugin cache. A health section reports broken symlinks, a
-missing `SKILL.md`, missing or mismatched frontmatter, one name provided twice, the pairs that answer the same request
-and, with a vault, vault read-through, the brain-search trend and inbox size (`--vault`). It prints no transcript
-content. It runs in a forked `developer-os:scout` subagent (`context: fork`, `agent: developer-os:scout`, on the
-scout's smaller model), so only its report reaches the conversation;
-`background: false`, a skill field that applies with `context: fork` ([skills frontmatter
-reference](https://code.claude.com/docs/en/skills)), makes the invoking turn wait for that report.
-The fork sees none of the conversation, so the user's choices reach it only through `$ARGUMENTS`: `all` (plugin
-skills too), `dirs=<path>[,<path>]` (extra config directories for every `usage.py` run) and `lang=<xx>` (the
-answer's language, English by default). The verdicts are a table lookup on the counts, so the scout applies them without a
-judgment; `merge`, `remove` and overlapping pairs stay candidates for the user to judge.
-
-The reports the plugin's maintainer decides from are not part of the skill: `scripts/usage-report.py`
-([development.md](../development.md#usage-reports)).
-
-`usage.py` and session-retro's `harvest.py` ignore a `CLAUDE_CONFIG_DIR` inside the current repository, as the hooks
-do (`~/.claude` is read instead), and take "today" from the local date. When `usage.py` read at least one transcript
-line and none carried a record's `uuid` and `timestamp`, it prints one line to stderr ("read N transcript lines but
-recognised no record; the transcript format may have changed") and still exits 0; `harvest.py` does the same when
-no line was a `user` or `assistant` record (a scoped run counts another repository's records as recognised).
+For how much each skill costs in context and how often it is used, run Claude Code's built-in `/skill-doctor`
+(2.1.252 or later, [skills reference](https://code.claude.com/docs/en/skills)).
 
 ### setup-check
 

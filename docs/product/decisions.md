@@ -1576,6 +1576,21 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Costs:** no countries and no bot detection (PostHog drops the IP address first), no retention across days, and
   visitors with a blocker are missing, so the numbers show direction and ratios, not totals.
 
+## D44. The skill-usage skill is removed; `/skill-doctor` reports cost and use
+
+- **Date:** 2026-12-30
+- **Decision:** the skill-usage skill is removed. Users see each skill's context cost and use with Claude Code's
+  built-in `/skill-doctor` (2.1.252 or later). `usage.py` moves to `scripts/`, with its test, and
+  `scripts/usage-report.py --vault` prints the vault read-through, for the maintainer's decisions only. It replaces
+  what D10 and D30 and the Rules history say about running skill-usage.
+- **Why:** `/skill-doctor` covers what a user asked skill-usage for. What is left, the vault read-through and the guard
+  asks, is analysis for the plugin's maintainer. The two reports were not compared on the same history (user decision).
+- **Alternatives:** keeping the skill beside `/skill-doctor` for its keep, merge and remove verdicts (rejected: a
+  second report to maintain); deleting `usage.py` too (rejected: BRAIN-12 measures the vault with it, and its listing
+  column feeds D10).
+- **Costs:** no keep, merge or remove verdict per skill and no health check of skill files; on a Claude Code older than
+  2.1.252 there is no replacement.
+
 ## Rules history
 
 One row per approved change to `plugin/rules/core.md` or a skill's rules, added with the change
@@ -1695,3 +1710,4 @@ here before reversing a rule.
 | 2026-12-30 | deploy-checklist names the release commit; local checks count only on a clean checkout of it, CI only for the same SHA, and the verdict holds for that commit only | `deploy-checklist` | A `GO` could rest on a dirty tree or on a CI run of another commit than the one shipped |
 | 2026-12-30 | project-init adds `No probes for: <framework>` for a web framework without a references file; its template items move to `references/template-items.md` | `project-init` | Only Next.js has framework probes, so an audit of a Django or Express project read as clean; the drafting rules are needed only when a template item is proposed |
 | 2026-12-30 | A docstring or JSDoc block counts as a comment, written only when a linter, a documentation generator or the project's own public API asks for it; the `paths:` globs add `.mjs`, `.cjs`, `.mts` and `.cts` | `comments-conventions` | The rule did not say whether public API documentation falls under "no comment by default" |
+| 2026-12-30 | skill-usage is removed, its `## Never` rules with it; `/skill-doctor` replaces it and `scripts/usage-report.py --vault` prints the vault read-through (D44) | `skill-usage`, `scripts/usage.py`, `scripts/usage-report.py` | Claude Code reports each skill's context cost and use; the rest is analysis for the plugin's maintainer |

@@ -43,7 +43,7 @@
 
   <main id="main" class="prose" style="max-width:none">
     <h1 id="skills">Skills</h1>
-    <p class="lede">A skill is a set of instructions the agent loads only when a task calls for it. Name one, or describe the situation; release-changelog and skill-usage are started by you only. Action skills stop at a defined point and ask; read-only skills change nothing.</p>
+    <p class="lede">A skill is a set of instructions the agent loads only when a task calls for it. Name one, or describe the situation; release-changelog is started by you only. Action skills stop at a defined point and ask; read-only skills change nothing.</p>
     <div id="skill-filter-box" data-needs-script hidden>
       <label for="skill-filter" class="small">Filter by name, job or phrase</label><br>
       <input id="skill-filter" class="filter" type="search" placeholder="review, vault, deploy, client…" autocomplete="off" aria-describedby="skill-filter-status">
@@ -100,10 +100,9 @@
 
     <div class="lib-group">
       <h2 id="session-and-communication">Session and communication</h2>
-      <p>End sessions cleanly, see what is used, talk to clients plainly.</p>
+      <p>End sessions cleanly, check the setup, talk to clients plainly.</p>
       <ul class="lib">
         <li><a href="session-retro.html"><b>session-retro</b><span>Check unpushed or unmerged work, open PRs and running tasks, give a Done / Not done / Needs you status, propose lessons to keep, apply only what you approve.</span><em>"wrap up the session", "clean up after the session", "we are done for today"</em></a></li>
-        <li><a href="skill-usage.html"><b>skill-usage</b><span>How often your own skills fired in local session history over 30 days, with a keep, merge, rewrite-description or remove verdict; plugin skills on request. Started by you only.</span><em>"skill stats", "check all my skills"</em></a></li>
         <li><a href="setup-check.html"><b>setup-check</b><span>What this machine lacks for developer-os (python3, rg, jq, gh, git, the vault path), with the fix for each gap.</span><em>"check my developer-os setup", "why do the hooks not run"</em></a></li>
         <li><a href="client-reply.html"><b>client-reply</b><span>A reply to a client in plain business language, in your voice. Drafts only, never sends.</span><em>"reply to the client", "write to the client", "put this in plain language", "answer the feedback"</em></a></li>
       </ul>

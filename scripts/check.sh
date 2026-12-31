@@ -46,7 +46,7 @@ done
 
 files 'plugin/*.md' 'evals/*.md' 'docs/*.md' | ruby -e '
   require "date"; require "yaml"
-  read_only = %w[brain-search plan-status setup-check skill-usage]
+  read_only = %w[brain-search plan-status setup-check]
   total = 0
   $stdin.read.split("\0").each do |f|
     bad = ->(why) { abort "frontmatter: #{f}: #{why}" }

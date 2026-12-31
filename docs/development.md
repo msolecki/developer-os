@@ -34,7 +34,7 @@ and point a `Brain vault:` line in that directory's `CLAUDE.md` at it.
 | Frontmatter | Frontmatter in `plugin/`, `evals/` or `docs/` Markdown does not parse (an unquoted `description` that contains a colon and a space, such as `isolation: worktree`, is a YAML mapping error: reword it or quote the value); a `docs/*.md` lacks `status` (`current`, `draft`, `deprecated`), `owner` or a `last-verified` date; a skill, agent or output style lacks `name`/`description` or its `name` differs from the folder or file name; a `*-conventions` skill lacks `paths` as a non-empty YAML list of glob strings (it loads by path); an output style has a key other than `name`, `description` and `keep-coding-instructions`, has `keep-coding-instructions` other than `true`, or is over 2500 bytes (it goes into the system prompt of every turn); a line inside the frontmatter of an `evals/` file contains `---` (the eval loader ends frontmatter there) |
 | Skill fields | A skill lacks `license` or `compatibility`, or its name does not match `^[a-z0-9-]{1,64}$`; its `allowed-tools` pre-approves Edit, Write, MultiEdit or NotebookEdit (bare or scoped, such as `Edit(**)`) or unscoped Bash, or a Bash rule other than a run of the skill's own script (`python3 -I "${CLAUDE_SKILL_DIR}/<file>.py" ...`, no shell operator or redirect) or one that launches, resumes, stops, integrates, cleans or applies, or a `lanes.py` or `harvest.py` rule without a whole literal subcommand word (letters and hyphens, then a space or the end; a bare `*` or a prefix such as `s*` would pre-approve stop and the rest); a skill without `context: fork` has a `disallowed-tools` (string or list) naming Edit, Write, MultiEdit or NotebookEdit (outside a fork the tools stay removed for the rest of the caller's turn) |
 | Skill descriptions | A description is outside 80–1024 characters, a description of a skill without `disable-model-invocation: true` has no "Use when" in its first 200 characters, or the descriptions of skills without `disable-model-invocation: true` together exceed 12000; every run prints that total, and above 90% of 12000 (10800) a warning that leaves the exit status unchanged (D10) |
-| Skill sections | An action skill lacks `## Stop point` or `## Never`, or one is empty (a `## Never` needs at least one `- ` rule) (exempt, as read-only: `brain-search`, `plan-status`, `setup-check`, `skill-usage`, `*-conventions`; an exempt skill whose body runs `git worktree add`, `git commit`, `git push` or `git merge` fails); any skill body holds a bare `$<digits>`, which Claude Code replaces with the skill's argument (write `$(N)` in awk, `${N}` in sh) |
+| Skill sections | An action skill lacks `## Stop point` or `## Never`, or one is empty (a `## Never` needs at least one `- ` rule) (exempt, as read-only: `brain-search`, `plan-status`, `setup-check`, `*-conventions`; an exempt skill whose body runs `git worktree add`, `git commit`, `git push` or `git merge` fails); any skill body holds a bare `$<digits>`, which Claude Code replaces with the skill's argument (write `$(N)` in awk, `${N}` in sh) |
 | Last-verified (warning) | A `docs/*.md` changed in the diff (uncommitted or untracked, or in a pull request since the merge base with `origin/$GITHUB_BASE_REF`) after its `last-verified` date prints a warning; the change date is today for an uncommitted or untracked doc and its last commit's date otherwise; a doc outside the diff is not reported; the exit status does not change |
 | Vault paragraph | The first paragraph under `## 1. Locate the vault` in `brain-capture`, `brain-compile`, `brain-garden`, `brain-import-memory`, `brain-project-refresh` or `brain-review` differs from `brain-search`'s |
 | Docs standard | A `## ` heading or bold field of `plugin/project-template/docs/decisions/0001-template.md`, a bold field of `plugin/project-template/docs/pitfalls.md`, or a `## ` heading of `plugin/project-template/docs/CURRENT-STATE.md` does not appear whole, as a fixed string, on that template file's own line of `## The standard` in `docs-sync` (the skill states the standard as one line per piece, so the list cannot drift from the files it scaffolds from), or one of those template files yields no name to compare (the ADR template: no heading, or no bold field) |
@@ -404,7 +404,7 @@ unreadable briefing that only stderr tells from a clean run); an `rg` error fail
 `tests/docs-sync-residue.test.sh` runs docs-sync's template residue probe over filled copies of the project
 template: sample design tokens, each unfilled placeholder of `_Context.md` and an unfilled `DESIGN.md` description are
 reported, an `AGENTS.md` with its placeholders filled is not;
-`tests/skill-usage.test.sh` runs skill-usage's `usage.py` and `scripts/usage-report.py` against synthetic transcripts (a model call, the same call
+`tests/usage-report.test.sh` runs `scripts/usage.py` and `scripts/usage-report.py` against synthetic transcripts (a model call, the same call
 repeated in one file and in a resumed transcript, a typed command, a quoted pattern, a `wireToolInputs` copy, an extra
 config directory) and expects one count per message, `--typed` and `--all` counts, and a usage error for an unknown
 flag; it checks the `--listing`, `--source`, `--preloaded`, `--asks` and `--vault` reports against fixtures (a dropped
@@ -534,8 +534,9 @@ and add a fixture for the case you changed.
 ## Usage reports
 
 `scripts/usage-report.py` reads your local transcripts and the guard's ask log and prints counts only, for the
-decisions of this plugin; the skill-usage skill, which users run, does not carry these reports. Each takes extra
-Claude config directories as arguments.
+decisions of this plugin; users see each skill's cost and use with Claude Code's `/skill-doctor`. Each report takes
+extra Claude config directories as arguments, and reads `~/.claude` in place of a `CLAUDE_CONFIG_DIR` inside the
+current repository.
 
 - `python3 -I scripts/usage-report.py --asks`: per guard rule, the asks of the last 30 days, the asks ever and the
   sessions they came from. A rule that asks often is a candidate to narrow or to quiet (D6).
@@ -543,9 +544,14 @@ Claude config directories as arguments.
   the model, and hook requests. The follow-through of session-retro feeds D7.
 - `python3 -I scripts/usage-report.py --outcomes [--all]`: per skill, the user's corrections after a call, the
   `git revert` runs and the first finished `gh pr checks`. Context, never a target.
+- `python3 -I scripts/usage-report.py --vault <vault>`: `vault-reads` (reads 30d, reads ever, sessions 30d, sessions
+  ever), `vault-list` (sessions of the last 30 days given the brain-index list, those of them that read a vault note,
+  and the notes they read on the list and off it), `brain-search` (calls in the last 30 days and the 30 before) and
+  `inbox` (notes in `_inbox/`). These feed D30's "Revisit when".
 
-The listing column of skill-usage (`usage.py --listing`) feeds D10, and its vault figures (`usage.py --vault`) feed
-D30's "Revisit when".
+`scripts/usage.py`, which the reports build on, counts calls on its own: `--all` covers every skill name,
+`--typed` only typed commands, `--preloaded` the skills agents preload, and `--listing` how often the skill listing
+dropped a description, which feeds D10.
 
 ## Evals
 

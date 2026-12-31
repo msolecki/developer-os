@@ -1,4 +1,5 @@
-"""Counts skill calls in local transcripts (modes in SKILL.md); prints no transcript content, file names or paths."""
+"""Counts skill calls in local transcripts (modes in docs/development.md, Usage reports); prints no transcript content,
+file names or paths."""
 import datetime
 import glob
 import json
@@ -329,7 +330,7 @@ def repo_top():
 
 
 def in_repo(d):
-    """d lies inside the repository of the working directory; as _devos.in_session_repo (skill scripts stand alone, DUP-01)."""
+    """d lies inside the repository of the working directory; as _devos.in_session_repo, which lives with the hooks."""
     top = repo_top()
     return bool(top) and (os.path.realpath(d) + os.sep).lower().startswith((top + os.sep).lower())
 
@@ -370,7 +371,7 @@ def main(argv):
                                        tzinfo=datetime.timezone.utc).timestamp()
              if mode in ("--listing", "--preloaded") else None)
     scan = Scan(every, mode == "--typed", vault, floor).run([os.path.join(d, "projects") for d in configs])
-    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "plugin")
     lines = (listing(scan, day) if mode == "--listing"
              else preloaded(scan, day, root, configs) if mode == "--preloaded"
              else vault_report(scan, day, vault) if vault else counts(scan, day))

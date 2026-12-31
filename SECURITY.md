@@ -58,15 +58,13 @@ Never include the content of a vault or a secret. Describe it instead.
   hook scripts, which run in every session. Review the diff between the two release tags before you
   update (`git diff v<installed>..v<new>` in a clone); auto-update is off for this marketplace unless
   you turn it on.
-- Two skill scripts read your local Claude Code session transcripts (the `*.jsonl` files under
-  `${CLAUDE_CONFIG_DIR:-~/.claude}/projects`), and only when you run that skill. skill-usage's `usage.py`
-  reads all of them and prints counts only (skill calls, typed commands, listings, vault
-  reads), never content, file names or paths. session-retro's `harvest.py` runs only when you give
-  session-retro a window (`14d`, a date or `all`): it reads the transcripts of the current repository and
-  its worktrees (every project only with `--all-projects`) and prints one-line snippets of corrections and
-  successes, redacted (secret patterns, private keys, e-mail and IPv4 addresses) and with no file names.
-  Neither script makes a network call or writes a file; what they print becomes session context, which
-  goes to your model provider like anything else the agent reads.
+- One skill script reads your local Claude Code session transcripts (the `*.jsonl` files under
+  `${CLAUDE_CONFIG_DIR:-~/.claude}/projects`), and only when you run that skill. session-retro's `harvest.py`
+  runs only when you give session-retro a window (`14d`, a date or `all`): it reads the transcripts of the current
+  repository and its worktrees (every project only with `--all-projects`) and prints one-line snippets of corrections
+  and successes, redacted (secret patterns, private keys, e-mail and IPv4 addresses) and with no file names.
+  It makes no network call and writes no file; what it prints becomes session context, which goes to your model
+  provider like anything else the agent reads.
 - audit-to-backlog's Workflow variant runs the backlog `Check`s that passed its screen through
   `run_checks.py` (`sh -c`, in your repository); a script a `Check` runs must be tracked by git and named with
   `--read` after the session has read it.
