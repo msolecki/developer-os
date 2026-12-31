@@ -2084,7 +2084,7 @@ def disposable(op):
     the view reads `/tmp/X`, so none is (see rm_expansions())."""
     if not op or LINE["hidden"] or re.search(r"[*?\[\]~]|(^|/)\.\.(/|$)", op):
         return False
-    if op.split("/", 1)[0] in LINE["made"]:
+    if op in LINE["made"]:  # the bare variable only: when mktemp fails it is empty, and `$d/x` names `/x`
         return True
     if op in LINE["glued"]:
         return False

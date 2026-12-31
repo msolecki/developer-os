@@ -4051,10 +4051,16 @@ rm -rf /tmp/x; echo "exit=$?"
 rm -rf /tmp/x & echo $!
 mkdir /tmp/y-$$; rm -rf /tmp/x
 d=$(mktemp -d); rm -rf "$d"
-d=$(mktemp -d) && cp a.ts $d/ && rm -rf ${d}/sub "$d/x"
+d=$(mktemp -d) && cp a.ts $d/ && rm -rf ${d}
 d="$(mktemp -d)"; echo x > "$d/f"; rm -rf "$d"; echo "exit=$?"
 EOF
+# a failed mktemp leaves the variable empty, so a path below it is one below `/`
 table ask 'guard:destroy' <<'EOF'
+d=$(mktemp -d); rm -rf $d/x
+d=$(mktemp -d); rm -rf "$d/x"
+d=$(mktemp -d); rm -rf $d/
+d=$(mktemp -d) && cp a.ts $d/ && rm -rf ${d}/sub "$d/x"
+dist=$(mktemp -d); rm -rf $dist/build
 rm -rf src; echo $?
 rm -rf /tmp/x; echo $HOME
 rm -rf /tmp/x; echo $? $(pwd)
