@@ -280,7 +280,8 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
 
 - **Trust check:** it first decides whether the repository is trusted
   ([the shared rule](../../plugin/skills/open-pr/references/repository-trust.md)); in one that is not, every head is
-  untrusted and one question names the checks, the git hooks and the programs of the git config. Otherwise the head is
+  untrusted and one question names the checks, the git hooks and the programs of the git config; without a yes it stops
+  when the config names a program, else it fetches the PR's pull ref with hooks off and reviews that diff only. Otherwise the head is
   untrusted when it is a fork or its author is not an owner, member or
   collaborator, or either read of its author or head fails; an untrusted head is fetched, not checked out, until you say yes.
   The base and pull refs come from the base repository's remote, which in a fork's clone is not `origin`.
